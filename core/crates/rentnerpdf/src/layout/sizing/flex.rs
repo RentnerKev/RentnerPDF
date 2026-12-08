@@ -1,0 +1,548 @@
+//! Flex line collection, flexible length resolution and alignment in logical axes.
+
+use super::*;
+use crate::style::{FlexDirection, FlexWrap};
+
+#[derive(Clone, Copy)]
+struct Axes {
+    row: bool,
+    reverse: bool,
+    cross_reverse: bool,
+}
+
+impl Axes {
+    fn new(style: &BoxStyle) -> Self {
+        let row = matches!(
+            style.flex_direction,
+            FlexDirection::Row | FlexDirection::RowReverse
+        );
+        let rtl = style.direction == Direction::Rtl;
+        let reverse = matches!(
+            style.flex_direction,
+            FlexDirection::RowReverse | FlexDirection::ColumnReverse
+        );
+        Self {
+            row,
+            reverse: reverse ^ (row && rtl),
+            cross_reverse: (style.flex_wrap == FlexWrap::WrapReverse) ^ (!row && rtl),
+        }
+    }
+
+    fn main<T: Copy>(self, size: Size<T>) -> T {
+        if self.row { size.width } else { size.height }
+    }
+
+    fn cross<T: Copy>(self, size: Size<T>) -> T {
+        if self.row { size.height } else { size.width }
+    }
+
+    fn size<T>(self, main: T, cross: T) -> Size<T> {
+        if self.row {
+            Size {
+                width: main,
+                height: cross,
+            }
+        } else {
+            Size {
+                width: cross,
+                height: main,
+            }
+        }
+    }
+
+    fn sides<T>(self, rect: Rect<T>) -> [T; 4] {
+        let (mut start, mut end, mut before, mut after) = if self.row {
+            (rect.left, rect.right, rect.top, rect.bottom)
+        } else {
+            (rect.top, rect.bottom, rect.left, rect.right)
+        };
+        if self.reverse {
+            std::mem::swap(&mut start, &mut end);
+        }
+        if self.cross_reverse {
+            std::mem::swap(&mut before, &mut after);
+        }
+        [start, end, before, after]
+    }
+}
+
+struct Item {
+    id: BoxId,
+    basis: f32,
+    min: f32,
+    max: f32,
+    grow: f32,
+    shrink: f32,
+    inset: f32,
+    margins: [f32; 4],
+    auto: [bool; 4],
+    align: Align,
+    stretch: bool,
+    main: f32,
+    origin: f32,
+    cross: f32,
+    frozen: bool,
+}
+
+struct FlexLine {
+    range: Range<usize>,
+    cross: f32,
+    baseline: f32,
+}
+
+impl Item {
+    fn outer_main(&self) -> f32 {
+        self.main + self.margins[0] + self.margins[1]
+    }
+    fn outer_cross(&self) -> f32 {
+        self.cross + self.margins[2] + self.margins[3]
+    }
+}
+
+/// Freezes items that violate a minimum or maximum and redistributes the
+/// remaining space among the other items (CSS Flexible Box Layout §9.7).
+fn flex_lengths(items: &mut [Item], available: f32, gaps: f32) {
+    let extra = available - gaps;
+    let growing = items.iter().map(Item::outer_main).sum::<f32>() < extra;
+    let factor = |item: &Item| if growing { item.grow } else { item.shrink };
+    for item in &mut *items {
+        item.frozen = factor(item) == 0.0
+            || if growing {
+                item.basis > item.main
+            } else {
+                item.basis < item.main
+            };
+    }
+    let remaining = |items: &[Item]| {
+        extra
+            - items
+                .iter()
+                .map(|item| {
+                    (if item.frozen { item.main } else { item.basis })
+                        + item.margins[0]
+                        + item.margins[1]
+                })
+                .sum::<f32>()
+    };
+    let initial = remaining(items);
+    loop {
+        let mut factors = 0.0;
+        let mut scaled = 0.0;
+        for item in items.iter().filter(|item| !item.frozen) {
+            factors += factor(item);
+            scaled += item.shrink * (item.basis - item.inset).max(0.0);
+        }
+        if factors <= 0.0 {
+            break;
+        }
+        let mut free = remaining(items);
+        if factors < 1.0 && (initial * factors).abs() < free.abs() {
+            free = initial * factors;
+        }
+        let target = |item: &Item| {
+            if growing {
+                item.basis + free * item.grow / factors
+            } else if scaled > 0.0 {
+                item.basis - free.abs() * item.shrink * (item.basis - item.inset).max(0.0) / scaled
+            } else {
+                item.basis
+            }
+        };
+        let mut violation = 0.0;
+        for item in items.iter_mut().filter(|item| !item.frozen) {
+            let ideal = target(item);
+            item.main = ideal.min(item.max).max(item.min);
+            violation += item.main - ideal;
+        }
+        let mut changed = false;
+        for item in items.iter_mut().filter(|item| !item.frozen) {
+            let difference = item.main - target(item);
+            if violation.abs() <= f32::EPSILON || difference * violation > 0.0 {
+                item.frozen = true;
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+}
+
+impl BoxTree {
+    pub(super) fn flex_layout(
+        &mut self,
+        id: BoxId,
+        frame: &Frame,
+        input: LayoutInput,
+    ) -> LayoutOutput {
+        let style = &frame.style;
+        let axes = Axes::new(style);
+        let children = self.node(id).children.clone();
+        let mut parent = frame.inner();
+        let width_mode = input
+            .available_space
+            .width
+            .limited(frame.inset.horizontal_axis_sum());
+        let wrap = style.flex_wrap != FlexWrap::NoWrap;
+        if parent.width.is_none() {
+            let extent = |tree: &mut Self, mode| {
+                let mut sum = 0.0_f32;
+                let mut peak = 0.0_f32;
+                let mut count = 0usize;
+                for &child in &children {
+                    let node = tree.node(child);
+                    if node.is_out_of_flow() || node.is_hidden() {
+                        continue;
+                    }
+                    let margin = node.style.margin.resolve(None).horizontal_axis_sum();
+                    let width = tree.intrinsic_width(child, parent, mode) + margin;
+                    sum += width;
+                    peak = peak.max(width);
+                    count += 1;
+                }
+                if axes.row && !(wrap && mode == AvailableSpace::MinContent) {
+                    sum + (count.saturating_sub(1) as f32)
+                        * style.gap.width.resolve(None).unwrap_or(0.0)
+                } else {
+                    peak
+                }
+            };
+            let natural = match width_mode {
+                AvailableSpace::Definite(available) => extent(self, AvailableSpace::MaxContent)
+                    .min(available)
+                    .max(extent(self, AvailableSpace::MinContent)),
+                mode => extent(self, mode),
+            };
+            parent.width = Some(frame.width(natural) - frame.inset.horizontal_axis_sum());
+        }
+        let width = parent.width.unwrap_or(0.0);
+        if input.axis == RequestedAxis::Horizontal {
+            return LayoutOutput::from_outer_size(Size {
+                width: frame.width(width),
+                height: 0.0,
+            });
+        }
+        let gap = Size {
+            width: style
+                .gap
+                .width
+                .resolve(parent.width)
+                .unwrap_or(0.0)
+                .max(0.0),
+            height: style
+                .gap
+                .height
+                .resolve(parent.height)
+                .unwrap_or(0.0)
+                .max(0.0),
+        };
+        let main_gap = axes.main(gap);
+        let cross_gap = axes.cross(gap);
+        let mut items = Vec::with_capacity(children.len());
+        let mut absolute = Vec::new();
+        for child in children {
+            let node = self.node(child);
+            if node.is_hidden() {
+                continue;
+            }
+            if node.is_out_of_flow() {
+                if input.place() {
+                    absolute.push(child);
+                }
+                continue;
+            }
+            let properties = Rc::clone(&node.style);
+            let replaced = matches!(node.kind, BoxKind::Image(_));
+            let bounds = Frame::new(&properties, LayoutInput::new(parent));
+            let inset = if axes.row {
+                bounds.inset.horizontal_axis_sum()
+            } else {
+                bounds.inset.vertical_axis_sum()
+            };
+            let margins = axes.sides(bounds.margin);
+            let auto = axes.sides(properties.margin.map(Dimension::is_auto));
+            let align = properties.align(style);
+            let stretch = align == Align::Stretch
+                && axes.cross(properties.size).is_auto()
+                && !auto[2]
+                && !auto[3];
+            let specified = axes.main(properties.size.resolve(parent));
+            let basis = properties
+                .flex_basis
+                .resolve(axes.main(parent))
+                .or(specified);
+            let mut query = LayoutInput::new(parent);
+            if !axes.row && stretch {
+                query.known_dimensions.width = Some((width - margins[2] - margins[3]).max(0.0));
+            }
+            let mut natural_height = None;
+            let basis = basis
+                .unwrap_or_else(|| {
+                    if axes.row {
+                        let mode = if properties.flex_basis == Dimension::MinContent {
+                            AvailableSpace::MinContent
+                        } else {
+                            AvailableSpace::MaxContent
+                        };
+                        self.intrinsic_width(child, parent, mode)
+                    } else {
+                        let height = self.compute_child_layout(child, query).size.height;
+                        natural_height = Some(height);
+                        height
+                    }
+                })
+                .max(inset);
+            let minimum = axes
+                .main(bounds.min)
+                .unwrap_or_else(|| {
+                    if properties.overflow == Overflow::Hidden {
+                        return inset;
+                    }
+                    let content = if axes.row {
+                        let node = self.node(child);
+                        if let Some(text) = node.text() {
+                            text.width_at(None, AvailableSpace::MinContent) + inset
+                        } else if node.children.is_empty() && !replaced {
+                            inset
+                        } else {
+                            let mut query =
+                                LayoutInput::intrinsic(parent, AvailableSpace::MinContent);
+                            query.ignore_preferred_width = true;
+                            self.compute_child_layout(child, query).size.width
+                        }
+                    } else {
+                        natural_height
+                            .unwrap_or_else(|| self.compute_child_layout(child, query).size.height)
+                    };
+                    content.min(specified.unwrap_or(f32::INFINITY))
+                })
+                .max(inset);
+            let maximum = axes.main(bounds.max).unwrap_or(f32::INFINITY).max(inset);
+            let min = if axes.main(bounds.min).is_some() {
+                minimum
+            } else {
+                minimum.min(maximum)
+            };
+            items.push(Item {
+                id: child,
+                basis,
+                min,
+                max: maximum,
+                grow: properties.flex_grow,
+                shrink: properties.flex_shrink,
+                inset,
+                margins,
+                auto,
+                align,
+                stretch,
+                main: basis.min(maximum).max(min),
+                origin: 0.0,
+                cross: 0.0,
+                frozen: false,
+            });
+        }
+        let sum: f32 = items.iter().map(Item::outer_main).sum::<f32>()
+            + main_gap * items.len().saturating_sub(1) as f32;
+        let main = if axes.row {
+            width
+        } else {
+            frame.height(sum) - frame.inset.vertical_axis_sum()
+        };
+        let mut lines = Vec::new();
+        let mut start = 0;
+        let mut line_length = 0.0;
+        for (index, item) in items.iter().enumerate() {
+            if index > start && wrap && line_length + main_gap + item.outer_main() > main {
+                lines.push(FlexLine {
+                    range: start..index,
+                    cross: 0.0,
+                    baseline: 0.0,
+                });
+                start = index;
+                line_length = 0.0;
+            }
+            line_length += item.outer_main() + if index > start { main_gap } else { 0.0 };
+        }
+        if start < items.len() {
+            lines.push(FlexLine {
+                range: start..items.len(),
+                cross: 0.0,
+                baseline: 0.0,
+            });
+        }
+        for line in &mut lines {
+            let children = &mut items[line.range.clone()];
+            flex_lengths(
+                children,
+                main,
+                main_gap * children.len().saturating_sub(1) as f32,
+            );
+            let mut descent = 0.0_f32;
+            for item in children {
+                let mut measure = LayoutInput::new(parent);
+                measure.known_dimensions = axes.size(Some(item.main), None);
+                if !axes.row && !wrap && item.stretch {
+                    measure.known_dimensions.width =
+                        Some((width - item.margins[2] - item.margins[3]).max(0.0));
+                }
+                item.cross = axes.cross(self.compute_child_layout(item.id, measure).size);
+                line.cross = line.cross.max(item.outer_cross());
+                if axes.row && item.align == Align::Baseline {
+                    let top = item.margins[if axes.cross_reverse { 3 } else { 2 }];
+                    line.baseline = line.baseline.max(top + item.cross);
+                    descent = descent.max(item.margins[if axes.cross_reverse { 2 } else { 3 }]);
+                }
+            }
+            line.cross = line.cross.max(line.baseline + descent);
+        }
+        let natural_cross = lines.iter().map(|line| line.cross).sum::<f32>()
+            + cross_gap * lines.len().saturating_sub(1) as f32;
+        let cross = if axes.row {
+            frame.height(natural_cross) - frame.inset.vertical_axis_sum()
+        } else {
+            width
+        };
+        if !wrap && let Some(line) = lines.first_mut() {
+            line.cross = cross;
+        } else if matches!(
+            style.align_content,
+            Distribute::Normal | Distribute::Stretch
+        ) && natural_cross < cross
+        {
+            let extra = (cross - natural_cross) / lines.len().max(1) as f32;
+            for line in &mut lines {
+                line.cross += extra;
+            }
+        }
+        let size = axes.size(main, cross);
+        let mut output = LayoutOutput::from_outer_size(Size {
+            width: frame.width(size.width),
+            height: frame.height(size.height),
+        });
+        if !input.place() {
+            return output;
+        }
+        let line_sum = lines.iter().map(|line| line.cross).sum::<f32>()
+            + cross_gap * lines.len().saturating_sub(1) as f32;
+        let (mut line_start, between_lines) =
+            distribute(style.align_content, cross - line_sum, lines.len());
+        for line in lines {
+            let group = &mut items[line.range.clone()];
+            let free = main
+                - (group.iter().map(Item::outer_main).sum::<f32>()
+                    + main_gap * group.len().saturating_sub(1) as f32);
+            let autos: usize = group
+                .iter()
+                .map(|i| usize::from(i.auto[0]) + usize::from(i.auto[1]))
+                .sum();
+            let auto_size = if autos > 0 {
+                free.max(0.0) / autos as f32
+            } else {
+                0.0
+            };
+            let remaining = if auto_size > 0.0 { 0.0 } else { free };
+            let (leading, between) = distribute(style.justify_content, remaining, group.len());
+            let mut cursor = if axes.reverse {
+                remaining - leading - between * group.len().saturating_sub(1) as f32
+            } else {
+                leading
+            };
+            // Accumulate physical positions in painting coordinates. Reading
+            // these positions in source order keeps absolute descendants ordered.
+            let (first, last) = if axes.reverse { (1, 0) } else { (0, 1) };
+            let mut advance = |item: &mut Item| {
+                cursor += item.margins[first] + if item.auto[first] { auto_size } else { 0.0 };
+                item.origin = cursor;
+                cursor += item.main
+                    + item.margins[last]
+                    + if item.auto[last] { auto_size } else { 0.0 }
+                    + main_gap
+                    + between;
+            };
+            if axes.reverse {
+                group.iter_mut().rev().for_each(advance);
+            } else {
+                group.iter_mut().for_each(&mut advance);
+            }
+            for item in group {
+                let [_, _, before, after] = item.margins;
+                let natural = if item.stretch {
+                    (line.cross - before - after).max(0.0)
+                } else {
+                    item.cross
+                };
+                let mut query = LayoutInput::new(parent);
+                query.run_mode = RunMode::PerformLayout;
+                query.known_dimensions = axes.size(Some(item.main), Some(natural));
+                let mut result = self.compute_child_layout(item.id, query);
+                let actual = axes.cross(result.size);
+                let space = line.cross - actual - before - after;
+                let offset = if item.auto[2] || item.auto[3] {
+                    if item.auto[2] {
+                        space.max(0.0) / if item.auto[3] { 2.0 } else { 1.0 }
+                    } else {
+                        0.0
+                    }
+                } else if item.align == Align::Baseline && axes.row {
+                    if axes.cross_reverse {
+                        line.cross - line.baseline - before
+                    } else {
+                        line.baseline - item.cross - before
+                    }
+                } else {
+                    align_offset(item.align, space)
+                };
+                let cross_pos = line_start + before + offset;
+                let physical = axes.size(
+                    item.origin,
+                    if axes.cross_reverse {
+                        cross - cross_pos - actual
+                    } else {
+                        cross_pos
+                    },
+                );
+                self.place_child(
+                    item.id,
+                    Point {
+                        x: frame.inset.left + physical.width,
+                        y: frame.inset.top + physical.height,
+                    },
+                    &mut result,
+                    &mut output.oof_candidates,
+                );
+            }
+            line_start += line.cross + cross_gap + between_lines;
+        }
+        for child in absolute {
+            let properties = &self.node(child).style;
+            let mut query = LayoutInput::new(parent);
+            query.parent_size = size.map(Some);
+            let align = properties.align(style);
+            let measured = self.compute_child_layout(child, query).size;
+            let free_main = main - axes.main(measured);
+            let free_cross = cross - axes.cross(measured);
+            let (start, _) = distribute(style.justify_content, free_main, 1);
+            let offset = align_offset(align, free_cross);
+            let origin = axes.size(
+                if axes.reverse {
+                    free_main - start
+                } else {
+                    start
+                },
+                if axes.cross_reverse {
+                    free_cross - offset
+                } else {
+                    offset
+                },
+            );
+            output.oof_candidates.push(Candidate {
+                id: child,
+                origin: Point {
+                    x: frame.inset.left + origin.width,
+                    y: frame.inset.top + origin.height,
+                },
+            });
+        }
+        output
+    }
+}

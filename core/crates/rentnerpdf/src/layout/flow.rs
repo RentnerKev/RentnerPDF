@@ -17,7 +17,7 @@
 //! |                                       |            | and running totals repeat               |
 //!
 //! Positions come from the continuous layout: the space between two
-//! siblings is the difference of their Taffy positions, so collapsed
+//! siblings is the difference of their laid-out positions, so collapsed
 //! margins, gaps and `justify-content` survive fragmentation unchanged.
 //!
 //! Bands come from the items' layout order, not from their vertical
@@ -29,9 +29,10 @@
 //! order unless the layout itself reorders them (`wrap-reverse`, explicit
 //! grid placement).
 
+use super::box_style::{BoxStyle, Display};
 use super::table::TableFlow;
 use super::tree::{BoxId, BoxKind, BoxTree, Break};
-use crate::style::LengthOrAuto;
+use crate::style::{Direction, FlexDirection, FlexWrap, LengthOrAuto};
 
 /// Positions closer than this (in points) are equal.
 pub(super) const EPSILON: f32 = 0.01;
@@ -175,11 +176,11 @@ impl BoxTree {
                     return flow;
                 }
                 let vertical_flow = match node.style.display {
-                    taffy::Display::Flex => matches!(
+                    Display::Flex => matches!(
                         node.style.flex_direction,
-                        taffy::FlexDirection::Column | taffy::FlexDirection::ColumnReverse
+                        FlexDirection::Column | FlexDirection::ColumnReverse
                     ),
-                    taffy::Display::Grid => false,
+                    Display::Grid => false,
                     _ => true,
                 };
                 if vertical_flow {
@@ -238,14 +239,14 @@ impl BoxTree {
 
     /// Groups the items of a flex row or grid (in layout order) into bands
     /// of whole flex lines or grid rows, top to bottom; see the module docs.
-    fn bands(&self, style: &taffy::Style, items: &[BoxId]) -> Vec<Band> {
-        let is_flex = style.display == taffy::Display::Flex;
-        let single_line = is_flex && style.flex_wrap == taffy::FlexWrap::NoWrap;
+    fn bands(&self, style: &BoxStyle, items: &[BoxId]) -> Vec<Band> {
+        let is_flex = style.display == Display::Flex;
+        let single_line = is_flex && style.flex_wrap == FlexWrap::NoWrap;
         // Right to left, flex rows and grid columns run leftwards (and
         // `row-reverse` rightwards).
-        let rtl = style.direction == taffy::Direction::Rtl;
+        let rtl = style.direction == Direction::Rtl;
         let reversed = if is_flex {
-            (style.flex_direction == taffy::FlexDirection::RowReverse) != rtl
+            (style.flex_direction == FlexDirection::RowReverse) != rtl
         } else {
             rtl
         };

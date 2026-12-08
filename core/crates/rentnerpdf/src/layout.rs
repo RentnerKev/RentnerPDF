@@ -1,13 +1,12 @@
 //! Block, flex and grid layout with pagination (D-03).
 //!
 //! 1. `tree`: the box tree, one node per page and IR node in an index arena
-//!    (D-11), with Taffy styles converted from the computed styles
-//!    (`taffy_style`), every text node shaped once (`text`) and image nodes
+//!    (D-11), with sizing properties converted from the computed styles
+//!    (`box_style`), every text node shaped once (`text`) and image nodes
 //!    as replaced boxes sized from their headers (`image`). Headers and
 //!    footers are subtrees of their own (`template`); texts with
 //!    placeholders are shaped with estimated values (`fields`).
-//! 2. `sizing`: Taffy's block, flexbox and grid algorithms on that tree
-//!    through the low-level API; text leaves are measured by the text
+//! 2. `sizing`: block, flexbox and grid layout on that tree. Text leaves use the text
 //!    pipeline (min-content, max-content, height for a width). Headers and
 //!    footers are measured first; each page template is laid out once, at
 //!    its content width.
@@ -27,8 +26,10 @@
 //!    tables are shaped for each page in between (`table`). Painting marks
 //!    every item as the content of a box or as an artifact.
 
+mod box_style;
 mod fields;
 mod flow;
+mod geometry;
 mod image;
 mod paginate;
 mod paint;
@@ -38,7 +39,6 @@ mod regions;
 mod sizing;
 mod structure;
 mod table;
-mod taffy_style;
 mod template;
 mod text;
 mod tree;

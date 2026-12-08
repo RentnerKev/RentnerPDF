@@ -1,0 +1,594 @@
+//! Row-major grid placement and track sizing for explicit and implicit tracks.
+
+use std::collections::BTreeMap;
+
+use super::*;
+use crate::style::{GridLine, Track, TrackBreadth};
+
+#[derive(Clone, Copy)]
+struct Placement {
+    start: Option<i64>,
+    span: i64,
+}
+
+impl Placement {
+    fn new([start, end]: [GridLine; 2], explicit: usize) -> Self {
+        let line = |value| match value {
+            GridLine::Line(n) if n < 0 => Some(explicit as i64 + i64::from(n) + 1),
+            GridLine::Line(n) => Some(i64::from(n) - 1),
+            _ => None,
+        };
+        let span = match (start, end) {
+            (GridLine::Span(n), _) | (_, GridLine::Span(n)) => i64::from(n.max(1)),
+            _ => 1,
+        };
+        match (line(start), line(end)) {
+            (Some(a), Some(b)) => Self {
+                start: Some(a.min(b)),
+                span: (a - b).abs().max(1),
+            },
+            (start, end) => Self {
+                start: start.or_else(|| end.map(|end| end - span)),
+                span,
+            },
+        }
+    }
+}
+
+struct GridItem {
+    id: BoxId,
+    column: Placement,
+    row: Placement,
+    x: i64,
+    y: i64,
+}
+
+#[derive(Default)]
+struct Occupancy {
+    rows: BTreeMap<i64, Vec<Range<i64>>>,
+    spanning: Vec<(Range<i64>, Range<i64>)>,
+}
+
+impl Occupancy {
+    fn insert(&mut self, item: &GridItem) {
+        let columns = item.x..item.x + item.column.span;
+        if item.row.span == 1 {
+            let row = self.rows.entry(item.y).or_default();
+            if let Some(last) = row.last_mut()
+                && last.end == columns.start
+            {
+                last.end = columns.end;
+            } else {
+                row.push(columns);
+            }
+        } else {
+            self.spanning
+                .push((item.y..item.y + item.row.span, columns));
+        }
+    }
+
+    /// The end of an occupied area overlapping this trial placement. The
+    /// sparse intervals also represent very large spans without a cell matrix.
+    fn collision(&self, x: i64, y: i64, item: &GridItem) -> Option<(i64, i64)> {
+        let end = x + item.column.span;
+        let bottom = y + item.row.span;
+        for (row, intervals) in self.rows.range(y..bottom) {
+            if let Some(hit) = intervals.iter().find(|r| r.start < end && r.end > x) {
+                return Some((hit.end, row + 1));
+            }
+        }
+        self.spanning
+            .iter()
+            .find(|(r, c)| r.start < bottom && r.end > y && c.start < end && c.end > x)
+            .map(|(r, c)| (c.end, r.end))
+    }
+}
+
+fn place(items: &mut [GridItem], columns: usize, rows: usize) -> (Range<i64>, Range<i64>) {
+    let first_column = items
+        .iter()
+        .filter_map(|i| i.column.start)
+        .fold(0, i64::min);
+    let first_row = items.iter().filter_map(|i| i.row.start).fold(0, i64::min);
+    let mut end_column = columns as i64;
+    let mut occupied = Occupancy::default();
+    for item in &mut *items {
+        if let Some(x) = item.column.start {
+            end_column = end_column.max(x + item.column.span);
+        }
+        if let (Some(x), Some(y)) = (item.column.start, item.row.start) {
+            item.x = x;
+            item.y = y;
+            occupied.insert(item);
+        }
+    }
+    let mut next_by_row = BTreeMap::new();
+    for item in items
+        .iter_mut()
+        .filter(|i| i.row.start.is_some() && i.column.start.is_none())
+    {
+        item.y = item.row.start.unwrap_or(first_row);
+        item.x = *next_by_row.get(&item.y).unwrap_or(&first_column);
+        while let Some((end, _)) = occupied.collision(item.x, item.y, item) {
+            item.x = end;
+        }
+        occupied.insert(item);
+        next_by_row.insert(item.y, item.x + item.column.span);
+        end_column = end_column.max(item.x + item.column.span);
+    }
+    for item in items.iter().filter(|i| i.column.start.is_none()) {
+        end_column = end_column.max(first_column + item.column.span);
+    }
+    let mut x = first_column;
+    let mut y = first_row;
+    for item in items.iter_mut().filter(|i| i.row.start.is_none()) {
+        if let Some(fixed) = item.column.start {
+            if fixed < x {
+                y += 1;
+            }
+            x = fixed;
+            while let Some((_, bottom)) = occupied.collision(x, y, item) {
+                y = bottom;
+            }
+        } else {
+            loop {
+                if x + item.column.span > end_column {
+                    x = first_column;
+                    y += 1;
+                }
+                if let Some((right, _)) = occupied.collision(x, y, item) {
+                    x = right;
+                } else {
+                    break;
+                }
+            }
+        }
+        item.x = x;
+        item.y = y;
+        occupied.insert(item);
+    }
+    let end_row = items
+        .iter()
+        .map(|i| i.y + i.row.span)
+        .fold(rows as i64, i64::max);
+    (first_column..end_column, first_row..end_row)
+}
+
+struct TrackRun {
+    count: f32,
+    min: TrackBreadth,
+    max: TrackBreadth,
+    fixed_min: bool,
+    base: f32,
+    preferred: f32,
+    cap: f32,
+    fraction: f32,
+}
+
+struct Tracks {
+    /// Implicit tracks with identical contributors share one run even when
+    /// large line numbers leave thousands of empty tracks.
+    lines: Vec<i64>,
+    runs: Vec<TrackRun>,
+    gap: f32,
+    extent: f32,
+    origins: Vec<f32>,
+}
+
+impl Tracks {
+    fn new(
+        template: &[Track],
+        bounds: Range<i64>,
+        spans: impl Iterator<Item = (i64, i64)>,
+        basis: Option<f32>,
+        font: f32,
+        gap: f32,
+    ) -> Self {
+        let mut lines: Vec<_> = (0..=template.len() as i64).collect();
+        lines.extend([bounds.start, bounds.end]);
+        for (start, span) in spans {
+            lines.extend([start, start + span]);
+        }
+        lines.sort_unstable();
+        lines.dedup();
+        let fixed = |breadth| match breadth {
+            TrackBreadth::Length(length) if length.percent == 0.0 || basis.is_some() => {
+                Some(length.resolve(basis.unwrap_or(0.0), font).max(0.0))
+            }
+            _ => None,
+        };
+        let runs = lines
+            .windows(2)
+            .map(|pair| {
+                let track = usize::try_from(pair[0]).ok().and_then(|i| template.get(i));
+                let (min, max) = match track {
+                    Some(Track::Breadth(breadth @ TrackBreadth::Fr(_))) => {
+                        (TrackBreadth::Auto, *breadth)
+                    }
+                    Some(Track::Breadth(breadth)) => (*breadth, *breadth),
+                    Some(Track::MinMax(min, max)) => (*min, *max),
+                    None => (TrackBreadth::Auto, TrackBreadth::Auto),
+                };
+                let floor = fixed(min);
+                let cap = fixed(max).map_or(f32::INFINITY, |limit| limit.max(floor.unwrap_or(0.0)));
+                TrackRun {
+                    count: (pair[1] - pair[0]) as f32,
+                    min,
+                    max,
+                    fixed_min: floor.is_some(),
+                    base: floor.unwrap_or(0.0),
+                    preferred: fixed(max).unwrap_or(floor.unwrap_or(0.0)).min(cap),
+                    cap,
+                    fraction: if let TrackBreadth::Fr(fr) = max {
+                        fr
+                    } else {
+                        0.0
+                    },
+                }
+            })
+            .collect();
+        Self {
+            lines,
+            runs,
+            gap,
+            extent: 0.0,
+            origins: Vec::new(),
+        }
+    }
+
+    fn index(&self, line: i64) -> usize {
+        self.lines.partition_point(|&value| value < line)
+    }
+
+    fn contribute(&mut self, start: i64, span: i64, min: f32, max: f32) {
+        let range = self.index(start)..self.index(start + span);
+        let tracks = &mut self.runs[range];
+        let gaps = self.gap * (span - 1) as f32;
+        let current: f32 = tracks.iter().map(|t| t.base * t.count).sum();
+        let eligible: f32 = tracks
+            .iter()
+            .filter(|t| !t.fixed_min)
+            .map(|t| t.count)
+            .sum();
+        let flexible_span = span > 1 && tracks.iter().any(|t| t.fraction > 0.0);
+        for track in &mut *tracks {
+            if !track.fixed_min && eligible > 0.0 {
+                let contribution = match track.min {
+                    TrackBreadth::MaxContent => max,
+                    TrackBreadth::Auto if flexible_span => 0.0,
+                    _ => min,
+                };
+                track.base += ((contribution - current - gaps) / eligible).max(0.0);
+            }
+            track.preferred = track.preferred.max(track.base);
+        }
+        let current: f32 = tracks.iter().map(|t| t.preferred * t.count).sum();
+        let eligible: f32 = tracks
+            .iter()
+            .filter(|t| t.cap.is_infinite())
+            .map(|t| t.count)
+            .sum();
+        if eligible > 0.0 {
+            for track in tracks.iter_mut().filter(|t| t.cap.is_infinite()) {
+                let contribution = if track.max == TrackBreadth::MinContent {
+                    min
+                } else {
+                    max
+                };
+                track.preferred += ((contribution - current - gaps) / eligible).max(0.0);
+            }
+        }
+    }
+
+    fn resolve(&mut self, available: AvailableSpace, alignment: Distribute) {
+        let count =
+            self.lines.last().copied().unwrap_or(0) - self.lines.first().copied().unwrap_or(0);
+        let gaps = (count - 1).max(0) as f32 * self.gap;
+        let definite = available.definite();
+        let base_sum = self.runs.iter().map(|t| t.base * t.count).sum::<f32>();
+        let mut free = definite.map_or(f32::INFINITY, |value| (value - gaps - base_sum).max(0.0));
+        if available != AvailableSpace::MinContent {
+            // Grow non-flexible tracks evenly until they meet their individual
+            // growth limits. Only the remaining space is available to fr tracks.
+            loop {
+                let growing: f32 = self
+                    .runs
+                    .iter()
+                    .filter(|t| t.fraction == 0.0 && t.preferred > t.base)
+                    .map(|t| t.count)
+                    .sum();
+                if free <= 0.0 || growing == 0.0 {
+                    break;
+                }
+                let share = free / growing;
+                let mut consumed = 0.0;
+                for track in self
+                    .runs
+                    .iter_mut()
+                    .filter(|t| t.fraction == 0.0 && t.preferred > t.base)
+                {
+                    let before = track.base;
+                    track.base = (track.base + share).min(track.preferred);
+                    consumed += (track.base - before) * track.count;
+                }
+                if consumed == 0.0 {
+                    break;
+                }
+                free -= consumed;
+            }
+            let mut space = definite.map(|v| {
+                v - gaps
+                    - self
+                        .runs
+                        .iter()
+                        .filter(|t| t.fraction == 0.0)
+                        .map(|t| t.base * t.count)
+                        .sum::<f32>()
+            });
+            let unit = if let Some(mut space) = space.take() {
+                let mut fractions: f32 = self.runs.iter().map(|t| t.fraction * t.count).sum();
+                let mut ordered: Vec<_> = self.runs.iter().filter(|t| t.fraction > 0.0).collect();
+                ordered.sort_by(|a, b| (b.base / b.fraction).total_cmp(&(a.base / a.fraction)));
+                for t in ordered {
+                    if t.base <= t.fraction * space / fractions.max(1.0) {
+                        break;
+                    }
+                    fractions -= t.fraction * t.count;
+                    space -= t.base * t.count;
+                }
+                space / fractions.max(1.0)
+            } else {
+                self.runs
+                    .iter()
+                    .filter(|t| t.fraction > 0.0)
+                    .map(|t| t.preferred / t.fraction.max(1.0))
+                    .fold(0.0_f32, f32::max)
+            };
+            for track in &mut self.runs {
+                track.base = track.base.max(unit * track.fraction);
+            }
+        }
+        let used = self.runs.iter().map(|t| t.base * t.count).sum::<f32>() + gaps;
+        let rest = definite.map_or(0.0, |v| v - used);
+        let (mut leading, mut extra) = distribute(alignment, rest, count as usize);
+        let autos: f32 = self
+            .runs
+            .iter()
+            .filter(|t| t.max == TrackBreadth::Auto)
+            .map(|t| t.count)
+            .sum();
+        if rest > 0.0
+            && autos > 0.0
+            && matches!(alignment, Distribute::Normal | Distribute::Stretch)
+        {
+            for t in self.runs.iter_mut().filter(|t| t.max == TrackBreadth::Auto) {
+                t.base += rest / autos;
+            }
+            leading = 0.0;
+            extra = 0.0;
+        }
+        self.gap += extra;
+        self.origins.clear();
+        let mut offset = leading;
+        self.origins.push(offset);
+        for track in &self.runs {
+            offset += (track.base + self.gap) * track.count;
+            self.origins.push(offset);
+        }
+        self.extent = definite.unwrap_or(used);
+    }
+
+    fn area(&self, start: i64, span: i64) -> (f32, f32) {
+        let origin = self.origins[self.index(start)];
+        let end = self.origins[self.index(start + span)];
+        (origin, (end - self.gap - origin).max(0.0))
+    }
+}
+
+impl BoxTree {
+    pub(super) fn grid_layout(
+        &mut self,
+        id: BoxId,
+        frame: &Frame,
+        input: LayoutInput,
+    ) -> LayoutOutput {
+        let style = &frame.style;
+        let font = self.node(id).font_size;
+        let mut items = Vec::new();
+        let mut absolute = Vec::new();
+        for &child in &self.node(id).children {
+            let node = self.node(child);
+            if node.is_hidden() {
+                continue;
+            }
+            if node.is_out_of_flow() {
+                if input.place() {
+                    absolute.push(child);
+                }
+                continue;
+            }
+            items.push(GridItem {
+                id: child,
+                column: Placement::new(node.style.grid_column, style.grid_template_columns.len()),
+                row: Placement::new(node.style.grid_row, style.grid_template_rows.len()),
+                x: 0,
+                y: 0,
+            });
+        }
+        let (column_bounds, row_bounds) = place(
+            &mut items,
+            style.grid_template_columns.len(),
+            style.grid_template_rows.len(),
+        );
+        let inner = frame.inner();
+        let column_gap = style.gap.width.resolve(inner.width).unwrap_or(0.0).max(0.0);
+        let row_gap = style
+            .gap
+            .height
+            .resolve(inner.height)
+            .unwrap_or(0.0)
+            .max(0.0);
+        let mut columns = Tracks::new(
+            &style.grid_template_columns,
+            column_bounds,
+            items.iter().map(|i| (i.x, i.column.span)),
+            inner.width,
+            font,
+            column_gap,
+        );
+        let mut order: Vec<_> = items.iter().collect();
+        order.sort_by_key(|i| i.column.span);
+        for i in &order {
+            let margin = self
+                .node(i.id)
+                .style
+                .margin
+                .resolve(inner.width)
+                .horizontal_axis_sum();
+            let min = self.intrinsic_width(i.id, inner, AvailableSpace::MinContent) + margin;
+            let max = self.intrinsic_width(i.id, inner, AvailableSpace::MaxContent) + margin;
+            columns.contribute(i.x, i.column.span, min, max);
+        }
+        let available = inner.width.map_or(
+            input
+                .available_space
+                .width
+                .limited(frame.inset.horizontal_axis_sum()),
+            AvailableSpace::Definite,
+        );
+        columns.resolve(available, style.justify_content);
+        let width = frame.width(columns.extent);
+        if input.axis == RequestedAxis::Horizontal {
+            return LayoutOutput::from_outer_size(Size { width, height: 0.0 });
+        }
+        let mut rows = Tracks::new(
+            &style.grid_template_rows,
+            row_bounds,
+            items.iter().map(|i| (i.y, i.row.span)),
+            inner.height,
+            font,
+            row_gap,
+        );
+        let mut baselines = BTreeMap::<i64, f32>::new();
+        let mut row_heights = Vec::with_capacity(order.len());
+        order.sort_by_key(|i| i.row.span);
+        for i in &order {
+            let (_, width) = columns.area(i.x, i.column.span);
+            let node = self.node(i.id);
+            let margin = node.style.margin.resolve(Some(width));
+            let mut query = LayoutInput::new(Size {
+                width: Some(width),
+                height: None,
+            });
+            if node.style.size.width.is_auto() && !matches!(node.kind, BoxKind::Image(_)) {
+                query.known_dimensions.width =
+                    Some((width - margin.horizontal_axis_sum()).max(0.0));
+            }
+            let baseline = node.style.align(style) == Align::Baseline;
+            let size = self.compute_child_layout(i.id, query).size;
+            let height = size.height + margin.vertical_axis_sum();
+            let ascent = baseline.then_some(margin.top + size.height);
+            if let Some(ascent) = ascent {
+                let row = baselines.entry(i.y).or_default();
+                *row = row.max(ascent);
+            }
+            row_heights.push((height, ascent));
+        }
+        for (i, (height, ascent)) in order.into_iter().zip(row_heights) {
+            let height = height + ascent.map_or(0.0, |ascent| baselines[&i.y] - ascent);
+            rows.contribute(i.y, i.row.span, height, height);
+        }
+        rows.resolve(
+            inner
+                .height
+                .map_or(AvailableSpace::MaxContent, AvailableSpace::Definite),
+            style.align_content,
+        );
+        let height = frame.height(rows.extent);
+        let inner_height = height - frame.inset.vertical_axis_sum();
+        if inner.height.is_none() && inner_height != rows.extent {
+            rows.resolve(AvailableSpace::Definite(inner_height), style.align_content);
+        }
+        let mut output = LayoutOutput::from_outer_size(Size { width, height });
+        if !input.place() {
+            return output;
+        }
+        for item in items {
+            let (x, area_width) = columns.area(item.x, item.column.span);
+            let (y, area_height) = rows.area(item.y, item.row.span);
+            let node = self.node(item.id);
+            let properties = Rc::clone(&node.style);
+            let replaced = matches!(node.kind, BoxKind::Image(_));
+            let align = properties.align(style);
+            let auto = properties.margin.map(Dimension::is_auto);
+            let area = Size {
+                width: Some(area_width),
+                height: Some(area_height),
+            };
+            let margin = properties.margin.resolve(area.width);
+            let mut query = LayoutInput::new(area);
+            query.run_mode = RunMode::PerformLayout;
+            if properties.size.width.is_auto() && !replaced && !(auto.left || auto.right) {
+                query.known_dimensions.width =
+                    Some((area_width - margin.horizontal_axis_sum()).max(0.0));
+            }
+            if properties.size.height.is_auto()
+                && !replaced
+                && align == Align::Stretch
+                && !(auto.top || auto.bottom)
+            {
+                query.known_dimensions.height =
+                    Some((area_height - margin.vertical_axis_sum()).max(0.0));
+            }
+            let mut child = self.compute_child_layout(item.id, query);
+            let free_x = area_width - child.size.width - margin.horizontal_axis_sum();
+            let free_y = area_height - child.size.height - margin.vertical_axis_sum();
+            let rtl = style.direction == Direction::Rtl;
+            let offset = |start, end, alignment| match (start, end) {
+                (true, true) => alignment / 2.0_f32,
+                (true, false) => alignment,
+                _ => 0.0,
+            };
+            let left = if auto.left || auto.right {
+                offset(auto.left, auto.right, free_x.max(0.0))
+            } else if rtl {
+                free_x
+            } else {
+                0.0
+            };
+            let top = if auto.top || auto.bottom {
+                offset(auto.top, auto.bottom, free_y.max(0.0))
+            } else if align == Align::Baseline {
+                baselines.get(&item.y).copied().unwrap_or(child.size.height)
+                    - margin.top
+                    - child.size.height
+            } else {
+                align_offset(align, free_y)
+            };
+            let x = if rtl {
+                columns.extent - x - area_width
+            } else {
+                x
+            };
+            self.place_child(
+                item.id,
+                Point {
+                    x: frame.inset.left + x + margin.left + left,
+                    y: frame.inset.top + y + margin.top + top,
+                },
+                &mut child,
+                &mut output.oof_candidates,
+            );
+        }
+        for id in absolute {
+            output.oof_candidates.push(Candidate {
+                id,
+                origin: Point {
+                    x: frame.inset.left,
+                    y: frame.inset.top,
+                },
+            });
+        }
+        output
+    }
+}

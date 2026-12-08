@@ -108,7 +108,7 @@ fn reshaped_right_aligned_footers_match_full_layout_across_a_digit_boundary() {
 }
 
 #[test]
-fn footer_relayouts_when_taffy_and_paint_round_the_content_width_differently() {
+fn footer_relayouts_when_measurement_and_paint_round_the_content_width_differently() {
     let json = document(
         100.0,
         r#","numbering":{"start":8,"format":"upper-roman"},"footer":{"t":"text","className":"pl-[2.111pt] pr-[168.502pt] text-right","text":["1 ",{"t":"pageNumber"}]}"#,

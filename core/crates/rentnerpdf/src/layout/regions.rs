@@ -6,7 +6,9 @@
 
 use std::collections::{BTreeMap, HashMap};
 
+use super::box_style::{Dimension, Display};
 use super::fields::Facts;
+use super::geometry::Rect;
 use super::paginate::{Page, Pagination};
 use super::paint::{PagePaint, SubtreePlacement, paint_subtree};
 use super::placements::subtree_positions;
@@ -213,7 +215,7 @@ impl BoxTree {
     /// A sole in-flow block text in the synthetic fixed-width region root
     /// stretches to its parent's content width. Restrict the shortcut to
     /// fixed insets and unconstrained sizing, so changes in glyph widths
-    /// cannot reposition another box or change the width Taffy would use.
+    /// cannot reposition another box or change the width layout would use.
     fn single_line_region(&self, root: BoxId) -> Option<BoxId> {
         let parent = self.node(root);
         let [id] = parent.children.as_slice() else {
@@ -222,34 +224,28 @@ impl BoxTree {
         let node = self.node(*id);
         let style = &node.style;
         let padding = node.layout.padding;
-        // Taffy subtracts the combined horizontal insets, while paint
+        // Measurement subtracts the combined horizontal insets, while paint
         // subtracts each inset in turn. At a wrap boundary the two widths
         // can produce different line counts.
         let width = node.layout.size.width;
         let measured = width - (padding.left + padding.right);
         let painted = width - padding.left - padding.right;
-        let fixed = |v, pt| v == taffy::LengthPercentage::length(pt);
-        let defaults: taffy::Style = taffy::Style::DEFAULT;
-        (parent.style.display == taffy::Display::FlowRoot
-            && parent.style.justify_items == defaults.justify_items
-            && parent.style.direction == defaults.direction
+        let fixed = |v, pt| v == Dimension::points(pt);
+        (parent.style.display == Display::FlowRoot
+            && parent.style.direction == crate::style::Direction::Ltr
             && node.text().is_some()
-            && style.display == taffy::Display::Block
-            && style.direction == defaults.direction
-            && style.position == taffy::Position::Static
+            && style.display == Display::Block
+            && style.direction == crate::style::Direction::Ltr
+            && style.position == crate::style::Position::Static
             && style.size.width.is_auto()
             && style.size.height.is_auto()
             && style.min_size.width.is_auto()
             && style.max_size.width.is_auto()
             && style.min_size.height.is_auto()
             && style.max_size.height.is_auto()
-            && style.aspect_ratio.is_none()
-            && !style.item_is_replaced
-            && style.justify_self.is_none()
-            && style.contain == defaults.contain
-            && style.overflow == defaults.overflow
-            && style.margin == taffy::Rect::zero()
-            && style.border == taffy::Rect::zero()
+            && style.overflow == crate::style::Overflow::Visible
+            && style.margin == Rect::all(Dimension::ZERO)
+            && style.border == Rect::all(Dimension::ZERO)
             && measured.to_bits() == painted.to_bits()
             && fixed(style.padding.left, padding.left)
             && fixed(style.padding.right, padding.right)

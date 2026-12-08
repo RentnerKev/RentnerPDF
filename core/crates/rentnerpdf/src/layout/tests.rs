@@ -165,7 +165,7 @@ impl Laid {
     /// The node at an IR path such as `pages[0].children[1]`.
     fn node(&self, path: &str) -> BoxId {
         (0..self.tree.nodes.len())
-            .map(|index| BoxId::from_node(taffy::NodeId::from(index)))
+            .map(BoxId::from_index)
             .find(|id| self.tree.path(*id) == path)
             .unwrap_or_else(|| panic!("no node at {path}"))
     }

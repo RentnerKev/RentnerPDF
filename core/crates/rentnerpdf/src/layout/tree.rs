@@ -8,16 +8,15 @@ use std::num::NonZeroU32;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use taffy::NodeId;
-
+use super::box_style::{BoxStyle, Display, NodeRole, StyleInput, convert};
 use super::fields::{FieldText, Segment, estimate};
 use super::flow::Flow;
+use super::geometry::Layout;
 use super::image::{ImageLeaf, Natural};
 use super::paint_style::{Decoration, fill};
 use super::sizing::LayoutCaches;
 use super::structure::BoxTag;
 use super::table::TableBox;
-use super::taffy_style::{CalcTable, NodeRole, StyleInput, convert};
 use super::template::{Numbering, Region, Slots, TemplateLetterhead, Variants};
 use super::text::{PreparedParagraph, Shaped, TextLeaf, prepare_paragraph};
 use crate::assets::Assets;
@@ -51,17 +50,6 @@ impl BoxId {
             .ok()
             .and_then(|index| NonZeroU32::new(index.checked_add(1)?));
         Self(encoded.unwrap_or(NonZeroU32::MAX))
-    }
-
-    pub(super) fn from_node(node: NodeId) -> Self {
-        // Every NodeId the layout algorithms see was created from a BoxId.
-        Self::from_index(usize::from(node))
-    }
-}
-
-impl From<BoxId> for NodeId {
-    fn from(id: BoxId) -> Self {
-        NodeId::from(id.index())
     }
 }
 
@@ -133,15 +121,15 @@ pub(super) enum BoxKind {
 }
 
 pub(super) struct BoxNode {
-    /// Taffy's input for this node; lengths are resolved to points, `%`
+    /// Sizing properties for this node; lengths are resolved to points, `%`
     /// and `calc()` stay relative. Boxes converted from the same inputs
     /// share one style (a data table's cells of one column, for example),
-    /// so a box costs a pointer instead of a whole Taffy style.
-    pub(super) style: Rc<taffy::Style>,
+    /// so a box costs a pointer instead of a whole layout style.
+    pub(super) style: Rc<BoxStyle>,
     pub(super) kind: BoxKind,
     /// Children in layout order: document order, sorted by `order` in flex
     /// and grid containers. Absolutely positioned and `display: none`
-    /// children are included; Taffy skips them.
+    /// children are included; sizing skips them in normal flow.
     pub(super) children: Vec<BoxId>,
     pub(super) parent: Option<BoxId>,
     /// Position among the IR parent's children (the page index for roots),
@@ -155,9 +143,9 @@ pub(super) struct BoxNode {
     /// most boxes do.
     pub(super) decoration: Option<Box<Decoration>>,
     pub(super) font_size: f32,
-    /// Unrounded layout from Taffy, relative to the parent's border box
+    /// Unrounded layout, relative to the parent's border box
     /// (relative to the containing block for absolutely positioned boxes).
-    pub(super) layout: taffy::Layout,
+    pub(super) layout: Layout,
     /// How pagination treats the box; set after sizing.
     pub(super) flow: Flow,
     /// Whether the box or a descendant sets markers or has text with
@@ -170,7 +158,7 @@ pub(super) struct BoxNode {
 #[derive(Default)]
 struct BoxExtras {
     /// Absolutely positioned boxes whose containing block this node is.
-    hoisted: Vec<NodeId>,
+    hoisted: Vec<BoxId>,
     nav: Option<Box<Navigation>>,
     markers: Option<Box<[MarkerAssignment]>>,
     /// Tagged documents: the role, alt text, language and header scope of
@@ -206,7 +194,7 @@ impl BoxNode {
         self.extras.as_ref()?.generated
     }
 
-    pub(super) fn hoisted(&self) -> &[NodeId] {
+    pub(super) fn hoisted(&self) -> &[BoxId] {
         self.extras.as_ref().map_or(&[], |extras| &extras.hoisted)
     }
 
@@ -216,18 +204,18 @@ impl BoxNode {
         }
     }
 
-    pub(super) fn extend_hoisted(&mut self, hoisted: &[NodeId]) {
+    pub(super) fn extend_hoisted(&mut self, hoisted: &[BoxId]) {
         if !hoisted.is_empty() {
             self.extras_mut().hoisted.extend_from_slice(hoisted);
         }
     }
 
     pub(super) fn is_out_of_flow(&self) -> bool {
-        self.style.position == taffy::Position::Absolute
+        self.style.position == Position::Absolute
     }
 
     pub(super) fn is_hidden(&self) -> bool {
-        self.style.display == taffy::Display::None
+        self.style.display == Display::None
     }
 
     pub(super) fn text(&self) -> Option<&TextLeaf> {
@@ -273,7 +261,6 @@ pub(super) struct BoxTree {
     /// Headers and footers of every template, in template order.
     pub(super) regions: Vec<Region>,
     pub(super) letterheads: Vec<TemplateLetterhead>,
-    pub(super) calc: CalcTable,
     /// Names of the running markers that nodes set or placeholders show.
     pub(super) marker_names: Vec<String>,
     /// The first value set for each marker in document order: the estimate
@@ -286,7 +273,7 @@ pub(super) struct BoxTree {
     pub(super) reference_fields: Vec<BoxId>,
     /// Whether the content sets markers or has texts with placeholders.
     pub(super) has_dynamic_content: bool,
-    /// Taffy's measurement cache of every box, by box index, while the
+    /// The measurement cache of every box, by box index, while the
     /// layout passes run (`BoxTree::create_caches`, `BoxTree::drop_caches`);
     /// a box without one is measured anew.
     pub(super) caches: LayoutCaches,
@@ -312,7 +299,6 @@ impl BoxTree {
                 templates: Vec::with_capacity(document.pages.len()),
                 regions: Vec::new(),
                 letterheads: Vec::new(),
-                calc: CalcTable::default(),
                 marker_names: Vec::new(),
                 marker_first_values: Vec::new(),
                 max_text_bytes: text.limits.max_text_bytes,
@@ -331,7 +317,7 @@ impl BoxTree {
             region: None,
             fields: Vec::new(),
             tagged: document.is_tagged(),
-            taffy_styles: HashMap::new(),
+            box_styles: HashMap::new(),
             languages: HashMap::new(),
             paragraphs: HashMap::new(),
         };
@@ -454,8 +440,8 @@ struct Builder<'a> {
     fields: Vec<BoxId>,
     /// Whether boxes get the [`BoxTag`]s of their nodes.
     pub(super) tagged: bool,
-    /// Converted Taffy styles by their document-local inputs.
-    taffy_styles: HashMap<StyleKey, Rc<taffy::Style>>,
+    /// Converted layout styles by their document-local inputs.
+    box_styles: HashMap<StyleKey, Rc<BoxStyle>>,
     /// Effective languages are interned once to keep paragraph lookups allocation-free.
     languages: HashMap<Box<str>, usize>,
     paragraphs: HashMap<(TextStyleId, usize), Arc<PreparedParagraph>>,
@@ -746,7 +732,7 @@ impl Builder<'_> {
     fn shape_pending(&mut self, parallel: Parallel<'_>) -> Result<(), Error> {
         let pending = std::mem::take(&mut self.pending);
         let text = self.text;
-        // The leaves, not the tree: Taffy's styles cannot be shared
+        // The leaves, not the tree: box styles cannot be shared
         // between threads.
         let mut jobs = Vec::with_capacity(pending.len());
         let mut order = Vec::new();
@@ -979,10 +965,7 @@ impl Builder<'_> {
             ids.push((id, self.pools.computed(style.computed).order.unwrap_or(0)));
         }
         let parent_node = self.tree.node_mut(parent);
-        if matches!(
-            parent_node.style.display,
-            taffy::Display::Flex | taffy::Display::Grid
-        ) {
+        if matches!(parent_node.style.display, Display::Flex | Display::Grid) {
             // `order` changes the order-modified document order of flex and grid items.
             ids.sort_by_key(|&(_, order)| order);
         }
@@ -1049,7 +1032,7 @@ impl Builder<'_> {
                 "too many layout boxes",
             ));
         }
-        let taffy_style = self.taffy_style(style, role);
+        let box_style = self.box_style(style, role);
         let computed = self.pools.computed(style.computed);
         let relative = (computed.position == Some(Position::Relative)).then(|| {
             let inset = &computed.inset;
@@ -1063,12 +1046,12 @@ impl Builder<'_> {
             Some(Decoration::new(
                 computed,
                 self.pools.color(style.color),
-                &taffy_style,
+                &box_style,
             ))
             .filter(Decoration::is_needed)
         };
         self.tree.nodes.push(BoxNode {
-            style: taffy_style,
+            style: box_style,
             kind,
             children: Vec::new(),
             parent,
@@ -1077,7 +1060,7 @@ impl Builder<'_> {
             breaks: Breaks::from_style(style, computed),
             decoration: decoration.map(Box::new),
             font_size: style.font_size,
-            layout: taffy::Layout::with_order(0),
+            layout: Layout::default(),
             flow: Flow::default(),
             dynamic: false,
             extras: relative.map(|relative| {
@@ -1090,12 +1073,12 @@ impl Builder<'_> {
         Ok(id)
     }
 
-    /// The Taffy style of a box, shared with every earlier box converted
+    /// The layout style of a box, shared with every earlier box converted
     /// from the same inputs. Conversion is a pure function of them; a
     /// `calc()` length gets one entry in the calc table for all boxes that
     /// share the style, with the same value. Page roots are converted for
     /// themselves: their style carries the page size and is changed later.
-    fn taffy_style(&mut self, style: &NodeStyle, role: NodeRole) -> Rc<taffy::Style> {
+    fn box_style(&mut self, style: &NodeStyle, role: NodeRole) -> Rc<BoxStyle> {
         let input = StyleInput {
             style: self.pools.computed(style.computed),
             font_size: style.font_size,
@@ -1103,7 +1086,7 @@ impl Builder<'_> {
             direction: style.direction,
         };
         let role_key = match role {
-            NodeRole::Root { .. } => return Rc::new(convert(&input, &mut self.tree.calc)),
+            NodeRole::Root { .. } => return Rc::new(convert(&input)),
             NodeRole::Container => 0,
             NodeRole::Text => 1,
             NodeRole::Image => 2,
@@ -1115,11 +1098,11 @@ impl Builder<'_> {
             role: role_key,
             direction: style.direction,
         };
-        if let Some(shared) = self.taffy_styles.get(&key) {
+        if let Some(shared) = self.box_styles.get(&key) {
             return Rc::clone(shared);
         }
-        let converted = Rc::new(convert(&input, &mut self.tree.calc));
-        self.taffy_styles.insert(key, Rc::clone(&converted));
+        let converted = Rc::new(convert(&input));
+        self.box_styles.insert(key, Rc::clone(&converted));
         converted
     }
 }

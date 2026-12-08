@@ -9,7 +9,8 @@
 //! content in the content box when it is painted. Without them, an SVG fits
 //! by its own `preserveAspectRatio`.
 
-use taffy::{AvailableSpace, CalcHandle, LayoutInput, MaybeResolve, ResolveOrZero, SizingMode};
+use super::box_style::BoxStyle;
+use super::geometry::{AvailableSpace, LayoutInput, Size as BoxSize};
 
 use crate::style::{ComputedStyle, ObjectFit, ObjectPosition, Size};
 
@@ -69,56 +70,37 @@ impl ImageLeaf {
 
     /// The border-box size for a layout request. Sizes are border-box
     /// (Tailwind's preflight), the aspect ratio applies to the content box.
-    pub(super) fn size(
-        &self,
-        style: &taffy::Style,
-        inputs: &LayoutInput,
-        calc: impl Fn(CalcHandle, f32) -> f32,
-    ) -> taffy::Size<f32> {
+    pub(super) fn size(&self, style: &BoxStyle, inputs: &LayoutInput) -> BoxSize<f32> {
         let parent = inputs.parent_size;
-        let edges = style.padding.resolve_or_zero(parent.width, &calc)
-            + style.border.resolve_or_zero(parent.width, &calc);
+        let edges =
+            style.padding.non_negative(parent.width) + style.border.non_negative(parent.width);
         let inset = (edges.horizontal_axis_sum(), edges.vertical_axis_sum());
         let content = |value: Option<f32>, inset: f32| value.map(|value| (value - inset).max(0.0));
-        let styled = inputs.sizing_mode == SizingMode::InherentSize;
-        let resolve = |value: Option<f32>| if styled { value } else { None };
 
         let known = inputs.known_dimensions;
-        let min_width = content(
-            resolve(style.min_size.width.maybe_resolve(parent.width, &calc)),
-            inset.0,
-        )
-        .unwrap_or(0.0);
-        let max_width = content(
-            resolve(style.max_size.width.maybe_resolve(parent.width, &calc)),
-            inset.0,
-        )
-        .unwrap_or(f32::INFINITY)
-        .max(min_width);
-        let min_height = content(
-            resolve(style.min_size.height.maybe_resolve(parent.height, &calc)),
-            inset.1,
-        )
-        .unwrap_or(0.0);
-        let max_height = content(
-            resolve(style.max_size.height.maybe_resolve(parent.height, &calc)),
-            inset.1,
-        )
-        .unwrap_or(f32::INFINITY)
-        .max(min_height);
+        let min_width = content(style.min_size.width.resolve(parent.width), inset.0).unwrap_or(0.0);
+        let max_width = content(style.max_size.width.resolve(parent.width), inset.0)
+            .unwrap_or(f32::INFINITY)
+            .max(min_width);
+        let min_height =
+            content(style.min_size.height.resolve(parent.height), inset.1).unwrap_or(0.0);
+        let max_height = content(style.max_size.height.resolve(parent.height), inset.1)
+            .unwrap_or(f32::INFINITY)
+            .max(min_height);
         let width = content(known.width, inset.0).or_else(|| {
             content(
-                resolve(style.size.width.maybe_resolve(parent.width, &calc)),
+                if inputs.ignore_preferred_width {
+                    None
+                } else {
+                    style.size.width.resolve(parent.width)
+                },
                 inset.0,
             )
             .map(|width| clamp(width, min_width, max_width))
         });
         let height = content(known.height, inset.1).or_else(|| {
-            content(
-                resolve(style.size.height.maybe_resolve(parent.height, &calc)),
-                inset.1,
-            )
-            .map(|height| clamp(height, min_height, max_height))
+            content(style.size.height.resolve(parent.height), inset.1)
+                .map(|height| clamp(height, min_height, max_height))
         });
 
         let (natural_width, natural_height) = self.natural;
@@ -139,7 +121,7 @@ impl ImageLeaf {
                 (min_height, max_height),
             ),
         };
-        taffy::Size {
+        BoxSize {
             width: width + inset.0,
             height: height + inset.1,
         }

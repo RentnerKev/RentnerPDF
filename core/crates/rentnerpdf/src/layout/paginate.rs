@@ -302,17 +302,14 @@ pub(super) fn paginate(
 /// every fragment but the page root's own, which spans the page, and boxes
 /// positioned against the page by a `left` or `right` inset.
 fn mirror(tree: &BoxTree, root: BoxId, shift: f32, fragments: &mut [Fragment]) {
-    let auto = taffy::LengthPercentageAuto::auto();
+    let auto = crate::layout::box_style::Dimension::Auto;
     let page = tree.node(root);
     for fragment in fragments {
         let fixed = match fragment.kind {
             FragmentKind::Positioned => {
                 let inset = &tree.node(fragment.node).style.inset;
                 (inset.left != auto || inset.right != auto)
-                    && page
-                        .hoisted()
-                        .iter()
-                        .any(|&hoisted| BoxId::from_node(hoisted) == fragment.node)
+                    && page.hoisted().contains(&fragment.node)
             }
             _ => fragment.node == root,
         };
@@ -461,17 +458,18 @@ impl Paginator<'_> {
             .iter()
             .find(|template| template.root == node)
             .map(|template| template.height);
-        for &hoisted in container.hoisted() {
-            let id = BoxId::from_node(hoisted);
+        for &id in container.hoisted() {
             let child = self.tree.node(id);
             if child.is_hidden() {
                 continue;
             }
             let y = match page_height {
-                Some(_) if child.style.inset.top != taffy::LengthPercentageAuto::auto() => {
+                Some(_) if child.style.inset.top != crate::layout::box_style::Dimension::Auto => {
                     child.layout.location.y
                 }
-                Some(height) if child.style.inset.bottom != taffy::LengthPercentageAuto::auto() => {
+                Some(height)
+                    if child.style.inset.bottom != crate::layout::box_style::Dimension::Auto =>
+                {
                     child.layout.location.y + height - container.layout.size.height
                 }
                 _ => top + child.layout.location.y,
