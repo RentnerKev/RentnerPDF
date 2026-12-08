@@ -1,5 +1,5 @@
 # Crates.io hayro-syntax 0.9.0, upstream 3f3825c3e50bb41ed6ec6c3f4b6007978bd13def.
-# RentnerPDF routes PDF Flate streams through its shared decoder.
+# RentnerPDF uses in-tree decoders for PDF Flate and DCT streams.
 [package]
 edition = "2024"
 rust-version = "1.100"
@@ -24,7 +24,6 @@ default = [
     "images",
 ]
 images = [
-    "dep:zune-jpeg",
     "dep:hayro-ccitt",
     "dep:hayro-jbig2",
     "dep:hayro-jpeg2000",
@@ -33,15 +32,12 @@ std = [
     "hayro-jbig2?/std",
     "hayro-jpeg2000?/std",
     "dep:rustc-hash",
-    "zune-jpeg?/std",
 ]
 unsafe = [
     "std",
     "dep:memchr",
     "hayro-jbig2?/simd",
     "hayro-jpeg2000?/simd",
-    "zune-jpeg?/x86",
-    "zune-jpeg?/neon",
 ]
 
 [lib]
@@ -78,11 +74,6 @@ optional = true
 
 [dependencies.smallvec]
 version = "1"
-
-[dependencies.zune-jpeg]
-version = "0.5"
-optional = true
-default-features = false
 
 [lints.clippy]
 collection_is_never_read = "warn"
