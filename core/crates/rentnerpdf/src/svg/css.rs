@@ -11,7 +11,9 @@
 //! at-rules and other CSS are skipped (and reported by the converter).
 
 use std::collections::HashMap;
+use std::ops::Range;
 
+use super::source_range;
 use super::xml::{Document, Node, NodeId};
 use crate::style::{CssValueSyntax, split_top_level_with};
 
@@ -225,22 +227,112 @@ fn parse_selector(text: &str) -> Option<Selector> {
     })
 }
 
-/// A parsed `<style>` sheet: selectors and the declarations of their rules.
-#[derive(Debug, Default)]
-pub(super) struct StyleSheet<'a> {
-    selectors: Vec<Selector>,
-    /// The rule of each selector, as an index into `rules`.
-    selector_rules: Vec<usize>,
-    rules: Vec<Vec<Declaration<'a>>>,
-    rule_bytes: Vec<usize>,
-    selector_cost: u64,
-    /// Something was skipped: an at-rule or a selector outside the subset.
+/// A declaration's slices in the combined stylesheet source. The 4 MiB
+/// stylesheet limit keeps the offsets small on native and WebAssembly.
+#[derive(Debug, Clone)]
+struct SheetDeclaration {
+    name: Range<u32>,
+    value: Range<u32>,
+    important: bool,
+}
+
+impl SheetDeclaration {
+    fn new(source: &str, declaration: Declaration<'_>) -> Result<Self, TooComplex> {
+        // Both slices were produced by parsing a section of this source.
+        let range = |text: &str| -> Result<Range<u32>, TooComplex> {
+            let range = source_range(source, text).ok_or(TooComplex)?;
+            Ok(u32::try_from(range.start).map_err(|_| TooComplex)?
+                ..u32::try_from(range.end).map_err(|_| TooComplex)?)
+        };
+        Ok(Self {
+            name: range(declaration.name)?,
+            value: range(declaration.value)?,
+            important: declaration.important,
+        })
+    }
+
+    fn resolve<'a>(&self, source: &'a str) -> Declaration<'a> {
+        Declaration {
+            name: &source[self.name.start as usize..self.name.end as usize],
+            value: &source[self.value.start as usize..self.value.end as usize],
+            important: self.important,
+        }
+    }
+}
+
+/// The stylesheet source and the declarations matched once for each node.
+pub(super) struct MatchedStyles {
+    source: String,
+    matches: HashMap<NodeId, Vec<SheetDeclaration>>,
     pub(super) skipped: bool,
 }
 
-impl<'a> StyleSheet<'a> {
+impl MatchedStyles {
+    #[inline(never)]
+    pub(super) fn new(
+        sheets: Vec<String>,
+        document: &Document<'_>,
+        elements: u64,
+        depth: u32,
+    ) -> Result<Self, TooComplex> {
+        let mut sheets = sheets.into_iter();
+        let mut source = sheets.next().unwrap_or_default();
+        source.reserve_exact(sheets.as_slice().iter().map(String::len).sum());
+        let mut sheet = StyleSheet::default();
+        sheet.add(&source, &source, elements)?;
+        for css in sheets {
+            let start = source.len();
+            source.push_str(&css);
+            // Parse each sheet separately so incomplete rules cannot cross a
+            // style element boundary.
+            sheet.add(&source, &source[start..], elements)?;
+        }
+        let matches = sheet.match_all(document, depth)?;
+        Ok(Self {
+            source,
+            matches,
+            skipped: sheet.skipped,
+        })
+    }
+
+    pub(super) fn declarations(
+        &self,
+        id: NodeId,
+    ) -> impl Iterator<Item = Declaration<'_>> + Clone {
+        self.matches
+            .get(&id)
+            .map_or(&[][..], Vec::as_slice)
+            .iter()
+            .map(|declaration| declaration.resolve(&self.source))
+    }
+
+    pub(super) fn cost(&self) -> usize {
+        self.matches.values().fold(self.source.capacity(), |bytes, decls| {
+            bytes.saturating_add(
+                decls
+                    .capacity()
+                    .saturating_mul(std::mem::size_of::<SheetDeclaration>()),
+            )
+        })
+    }
+}
+
+/// A parsed `<style>` sheet: selectors and the declarations of their rules.
+#[derive(Debug, Default)]
+struct StyleSheet {
+    selectors: Vec<Selector>,
+    /// The rule of each selector, as an index into `rules`.
+    selector_rules: Vec<usize>,
+    rules: Vec<Vec<SheetDeclaration>>,
+    rule_bytes: Vec<usize>,
+    selector_cost: u64,
+    /// Something was skipped: an at-rule or a selector outside the subset.
+    skipped: bool,
+}
+
+impl StyleSheet {
     /// Adds the rules of one sheet's text (comments already removed).
-    pub(super) fn add(&mut self, css: &'a str, elements: u64) -> Result<(), TooComplex> {
+    fn add(&mut self, source: &str, css: &str, elements: u64) -> Result<(), TooComplex> {
         let mut rest = css;
         loop {
             rest = rest.trim_start();
@@ -304,8 +396,13 @@ impl<'a> StyleSheet<'a> {
                 }
             }
             if any {
-                self.rule_bytes.push(declaration_bytes(&declarations));
-                self.rules.push(declarations);
+                self.rule_bytes.push(declaration_bytes(declarations.iter().copied()));
+                self.rules.push(
+                    declarations
+                        .into_iter()
+                        .map(|declaration| SheetDeclaration::new(source, declaration))
+                        .collect::<Result<_, _>>()?,
+                );
             } else {
                 // Keep rule indices aligned with nothing to apply.
                 self.rule_bytes.push(0);
@@ -322,12 +419,12 @@ impl<'a> StyleSheet<'a> {
     /// # Errors
     ///
     /// [`TooComplex`] when matching would exceed the fixed budgets.
-    pub(super) fn match_all(
+    fn match_all(
         &self,
         document: &Document<'_>,
         depth: u32,
-    ) -> Result<HashMap<NodeId, Vec<Declaration<'a>>>, TooComplex> {
-        let mut matched: HashMap<NodeId, Vec<Declaration<'a>>> = HashMap::new();
+    ) -> Result<HashMap<NodeId, Vec<SheetDeclaration>>, TooComplex> {
+        let mut matched: HashMap<NodeId, Vec<SheetDeclaration>> = HashMap::new();
         if self.selectors.is_empty() {
             return Ok(matched);
         }
@@ -432,15 +529,15 @@ impl<'a> StyleSheet<'a> {
                 remaining = remaining
                     .checked_sub(self.rule_bytes[rule])
                     .ok_or(TooComplex)?;
-                list.extend(self.rules[rule].iter().copied());
+                list.extend_from_slice(&self.rules[rule]);
             }
         }
         Ok(matched)
     }
 }
 
-pub(super) fn declaration_bytes(declarations: &[Declaration<'_>]) -> usize {
-    declarations.iter().fold(0_usize, |bytes, decl| {
+pub(super) fn declaration_bytes<'a>(declarations: impl Iterator<Item = Declaration<'a>>) -> usize {
+    declarations.fold(0_usize, |bytes, decl| {
         bytes.saturating_add(std::mem::size_of::<Declaration<'_>>() + decl.value.len())
     })
 }

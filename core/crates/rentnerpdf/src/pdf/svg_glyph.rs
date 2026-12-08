@@ -83,7 +83,7 @@ struct State {
     cancel: CancelToken,
     bytes: usize,
     work: GlyphBudget,
-    prepared: HashMap<(usize, usize), PreparedGlyph>,
+    prepared: HashMap<(usize, usize), Box<PreparedGlyph>>,
     cache_bytes: usize,
     error: Option<Error>,
 }
@@ -127,7 +127,7 @@ impl State {
             let cost = prepared.cost();
             if cost <= MAX_CACHE_BYTES - self.cache_bytes {
                 self.cache_bytes += cost;
-                self.prepared.insert(key, prepared);
+                self.prepared.insert(key, Box::new(prepared));
             }
         }
         drawing
@@ -199,7 +199,14 @@ mod tests {
     #[test]
     fn glyphs_share_a_prepared_slice_with_distinct_colors_and_full_charges()
     -> Result<(), Box<dyn std::error::Error>> {
-        let markup = b"<svg xmlns='http://www.w3.org/2000/svg'><path id='glyph1' fill='currentColor' d='M0 0h8v8Z'/><path id='glyph2' fill='currentColor' d='M10 10h8v8Z'/></svg>";
+        let markup = concat!(
+            "<svg xmlns='http://www.w3.org/2000/sv&#103;'>",
+            "<style>.café { fill: red }</style>",
+            "<style><![CDATA[]]><![CDATA[.café { fill: /* comment */ currentColor !important }]]></style>",
+            "<path id='glyph1' class='café' aria-label='' d='M0 0h8v8Z'/>",
+            "<path id='gly&#112;h2' class='café' d='M10 10h8v8Z'/></svg>",
+        )
+        .as_bytes();
         let encoded = gzip::stored_fixture(markup);
         let charge = encoded.len() + markup.len();
         let initial_elements = 64;
@@ -238,7 +245,7 @@ mod tests {
             assert_eq!(state.prepared.len(), 1);
         }
         assert_eq!(state.bytes, 0);
-        assert_eq!(state.work.elements, initial_elements - 6);
+        assert_eq!(state.work.elements, initial_elements - 2 * (5 + 2));
         Ok(())
     }
 
