@@ -14,6 +14,7 @@
 ### Rendering and compatibility
 
 - Reuse font subsets and shaped text in repeated table renders. Skip line breaking for width-only measurements and improve DEFLATE match indexing in WebAssembly. [#191](https://github.com/RentnerKev/RentnerPDF/pull/191) · [#193](https://github.com/RentnerKev/RentnerPDF/pull/193) · [#199](https://github.com/RentnerKev/RentnerPDF/pull/199) · [#209](https://github.com/RentnerKev/RentnerPDF/pull/209)
+- Lower native peak RSS under concurrent invoice loads by freeing finished N-API render buffers without extra copies, streamline multi-page PDF emission and compression, and skip async promise overhead for synchronous JSX renders. [#241](https://github.com/RentnerKev/RentnerPDF/pull/241)
 - Update the optional PDF signing peers to `@libpdf/core@0.5.4` and `pkijs@4.0.1`. [#196](https://github.com/RentnerKev/RentnerPDF/pull/196) · [#203](https://github.com/RentnerKev/RentnerPDF/pull/203)
 
 ### Performance measurements
