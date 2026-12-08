@@ -6,11 +6,17 @@ const CHARSET: u16 = 15;
 const CHAR_STRINGS: u16 = 17;
 const PRIVATE: u16 = 18;
 const LOCAL_SUBRS: u16 = 19;
+const FONT_MATRIX: u16 = 0x0C07;
 const ROS: u16 = 0x0C1E;
 const CID_COUNT: u16 = 0x0C22;
 const FD_ARRAY: u16 = 0x0C24;
 const FD_SELECT: u16 = 0x0C25;
 const STANDARD_STRINGS: usize = 391;
+const IDENTITY_MATRIX: &[u8] = &[140, 139, 139, 140, 139, 139];
+// DICT real numbers use packed decimal nibbles (0.001 is 0/A/0/0/1/F).
+const DEFAULT_MATRIX: &[u8] = &[
+    30, 0x0A, 0x00, 0x1F, 139, 139, 30, 0x0A, 0x00, 0x1F, 139, 139,
+];
 
 /// Builds a CID-keyed CFF font whose CIDs match the subset's glyph order.
 /// Whole subroutine indexes preserve call biases and hinting in the retained
@@ -69,11 +75,27 @@ pub(super) fn subset(source: &[u8], glyphs: &[u16]) -> Option<Vec<u8>> {
         .collect::<Option<Vec<_>>>()?;
     let registry = string_id(&mut text, b"Adobe")?;
     let ordering = string_id(&mut text, b"Identity")?;
-    let mut top_dict = copy_properties(top)?;
+    // CID readers recognize the ROS entry at the start of the Top DICT.
+    let mut top_dict = Vec::new();
     integer(&mut top_dict, registry);
     integer(&mut top_dict, ordering);
     integer(&mut top_dict, 0);
     operator(&mut top_dict, ROS);
+    top_dict.extend_from_slice(&copy_properties(top)?);
+    let top_has_matrix = has_matrix(top);
+    let keeps_fd_scale = !top_has_matrix && dictionaries.iter().any(|(dict, _)| has_matrix(dict));
+    if !top_has_matrix {
+        // A Font DICT matrix supplies the scale when the original Top DICT
+        // has none. Make both defaults explicit without applying it twice.
+        append_matrix(
+            &mut top_dict,
+            if keeps_fd_scale {
+                IDENTITY_MATRIX
+            } else {
+                DEFAULT_MATRIX
+            },
+        );
+    }
     integer(&mut top_dict, i32::try_from(glyphs.len()).ok()?);
     operator(&mut top_dict, CID_COUNT);
     let charset_slot = reserve_offset(&mut top_dict, CHARSET);
@@ -108,7 +130,17 @@ pub(super) fn subset(source: &[u8], glyphs: &[u16]) -> Option<Vec<u8>> {
     let mut fd_dicts = Vec::with_capacity(dictionaries.len());
     for (original, private) in dictionaries {
         let mut dict = copy_properties(original)?;
-        if let Some((offset, length)) = private {
+        if !has_matrix(original) {
+            append_matrix(
+                &mut dict,
+                if keeps_fd_scale {
+                    DEFAULT_MATRIX
+                } else {
+                    IDENTITY_MATRIX
+                },
+            );
+        }
+        let (length, start) = if let Some((offset, length)) = private {
             let private_start = if let Some(&cached) = private_offsets.get(&(offset, length)) {
                 cached
             } else {
@@ -117,10 +149,16 @@ pub(super) fn subset(source: &[u8], glyphs: &[u16]) -> Option<Vec<u8>> {
                 private_offsets.insert((offset, length), start);
                 start
             };
-            integer(&mut dict, i32::try_from(length).ok()?);
-            integer(&mut dict, i32::try_from(private_start).ok()?);
-            operator(&mut dict, PRIVATE);
-        }
+            (
+                i32::try_from(length).ok()?,
+                i32::try_from(private_start).ok()?,
+            )
+        } else {
+            (0, 0)
+        };
+        integer(&mut dict, length);
+        integer(&mut dict, start);
+        operator(&mut dict, PRIVATE);
         fd_dicts.push(dict);
     }
     let fd_array_at = out.len();
@@ -137,6 +175,15 @@ pub(super) fn subset(source: &[u8], glyphs: &[u16]) -> Option<Vec<u8>> {
             .copy_from_slice(&i32::try_from(value).ok()?.to_be_bytes());
     }
     Some(out)
+}
+
+fn has_matrix(dict: &[u8]) -> bool {
+    Entries::new(dict).any(|entry| entry.is_some_and(|entry| entry.operator == FONT_MATRIX))
+}
+
+fn append_matrix(dict: &mut Vec<u8>, values: &[u8]) {
+    dict.extend_from_slice(values);
+    operator(dict, FONT_MATRIX);
 }
 
 fn private_range(dict: &[u8]) -> Option<Option<(usize, usize)>> {

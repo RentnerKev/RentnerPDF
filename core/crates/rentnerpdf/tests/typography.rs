@@ -484,26 +484,11 @@ fn opentype_svg_byte_limit_is_propagated_out_of_the_writer() {
 
 #[test]
 fn an_embedded_truetype_subset_keeps_components_of_the_requested_glyph() {
-    use hayro_syntax::Pdf;
-    use hayro_syntax::object::{Array, Dict, Stream};
-
     let output = common::engine()
         .render(one_text("é", "").as_bytes())
         .expect("render");
     assert_eq!(lines(&output), ["é"]);
-    let pdf = Pdf::new(output).expect("PDF syntax");
-    let fonts = &pdf.pages()[0].resources().fonts;
-    let subset = fonts
-        .keys()
-        .find_map(|name| {
-            let font = fonts.get::<Dict<'_>>(&name)?;
-            let descendants = font.get::<Array<'_>>(b"DescendantFonts")?;
-            let cid = descendants.iter::<Dict<'_>>().next()?;
-            let descriptor = cid.get::<Dict<'_>>(b"FontDescriptor")?;
-            descriptor.get::<Stream<'_>>(b"FontFile2")
-        })
-        .expect("embedded TrueType subset");
-    let data = subset.decoded().expect("font bytes");
+    let data = embedded_font_program(output, b"FontFile2");
 
     let table = |tag: &[u8; 4]| {
         let count = u16::from_be_bytes(data[4..6].try_into().expect("table count"));
@@ -540,6 +525,56 @@ fn an_embedded_truetype_subset_keeps_components_of_the_requested_glyph() {
         (2..glyphs).contains(&component),
         "component references a rewritten glyph ID"
     );
+}
+
+#[test]
+fn an_embedded_cff_subset_starts_its_top_dict_with_ros() {
+    let output = common::cjk_engine()
+        .render(one_text("骨漢字", "").as_bytes())
+        .expect("render");
+    assert_eq!(lines(&output), ["骨漢字"]);
+    let data = embedded_font_program(output, b"FontFile3");
+
+    // Both the CFF Name and Top DICT indexes contain one entry.
+    let index_entry = |offset: usize| {
+        assert_eq!(&data[offset..offset + 2], &[0, 1]);
+        let width = usize::from(data[offset + 2]);
+        let start = offset + 3 + 2 * width;
+        let terminal = data[offset + 3 + width..start]
+            .iter()
+            .fold(0, |value, &byte| (value << 8) | usize::from(byte));
+        start..start + terminal - 1
+    };
+    let name = index_entry(usize::from(data[2]));
+    let dictionary = &data[index_entry(name.end)];
+    let integer_length = |first| match first {
+        28 => 3,
+        29 => 5,
+        32..=246 => 1,
+        247..=254 => 2,
+        _ => panic!("expected an integer ROS operand"),
+    };
+    let operator = (0..3).fold(0, |offset, _| offset + integer_length(dictionary[offset]));
+    assert_eq!(&dictionary[operator..operator + 2], &[12, 30]);
+}
+
+fn embedded_font_program(output: Vec<u8>, entry: &[u8]) -> Vec<u8> {
+    use hayro_syntax::Pdf;
+    use hayro_syntax::object::{Array, Dict, Stream};
+
+    let pdf = Pdf::new(output).expect("PDF syntax");
+    let fonts = &pdf.pages()[0].resources().fonts;
+    let subset = fonts
+        .keys()
+        .find_map(|name| {
+            let font = fonts.get::<Dict<'_>>(&name)?;
+            let descendants = font.get::<Array<'_>>(b"DescendantFonts")?;
+            let cid = descendants.iter::<Dict<'_>>().next()?;
+            let descriptor = cid.get::<Dict<'_>>(b"FontDescriptor")?;
+            descriptor.get::<Stream<'_>>(entry)
+        })
+        .expect("embedded font subset");
+    subset.decoded().expect("font bytes").into_owned()
 }
 
 #[test]
