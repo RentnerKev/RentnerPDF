@@ -159,9 +159,19 @@ class DocumentEncoder {
     }
 
     #nodes(nodes: readonly NodeInput[] | undefined): Node[] | undefined {
-        return nodes === undefined
-            ? undefined
-            : this.#list(nodes, (node) => this.#node(node))
+        if (nodes === undefined) return undefined
+        let mapped: Node[] | undefined
+        for (let index = 0; index < nodes.length; index += 1) {
+            const item = nodes[index] as NodeInput
+            this.#path.push(index)
+            const result = this.#node(item)
+            this.#path.pop()
+            if (mapped === undefined && !Object.is(result, item)) {
+                mapped = nodes.slice(0, index) as unknown as Node[]
+            }
+            mapped?.push(result)
+        }
+        return mapped ?? (nodes as unknown as Node[])
     }
 
     #node(node: NodeInput): Node {
@@ -261,40 +271,55 @@ class DocumentEncoder {
 
     #rows(rows: TableNodeInput['children']): TableChild[] | undefined {
         if (rows === undefined) return undefined
-        return this.#list(rows, (row) => {
-            const cells =
-                row.children === undefined
-                    ? undefined
-                    : this.#list(row.children, (cell) => {
-                          const children = this.#nodes(cell.children)
-                          return children === cell.children
-                              ? (cell as RowChild)
-                              : { ...cell, children }
-                      })
-            return cells === row.children
-                ? (row as TableChild)
-                : { ...row, children: cells }
-        })
-    }
-
-    /**
-     * Maps `items` with their index on the path; returns `items` itself
-     * when every item maps to itself.
-     */
-    #list<I, O>(items: readonly I[], map: (item: I) => O): O[] {
-        let mapped: O[] | undefined
-        for (let index = 0; index < items.length; index++) {
-            const item = items[index] as I
-            this.#path.push(index)
-            const result = map(item)
-            this.#path.pop()
-            if (mapped === undefined && !Object.is(result, item)) {
-                // The first changed item: earlier ones mapped to themselves.
-                mapped = items.slice(0, index) as unknown as O[]
+        let mappedRows: TableChild[] | undefined
+        for (let rowIndex = 0; rowIndex < rows.length; rowIndex += 1) {
+            const row = rows[rowIndex] as NonNullable<
+                TableNodeInput['children']
+            >[number]
+            this.#path.push(rowIndex)
+            const rowCells = row.children
+            let mappedCells: RowChild[] | undefined
+            if (rowCells !== undefined) {
+                for (
+                    let cellIndex = 0;
+                    cellIndex < rowCells.length;
+                    cellIndex += 1
+                ) {
+                    const cell = rowCells[cellIndex] as NonNullable<
+                        typeof rowCells
+                    >[number]
+                    this.#path.push(cellIndex)
+                    const children = this.#nodes(cell.children)
+                    this.#path.pop()
+                    const encodedCell = (
+                        children === cell.children
+                            ? cell
+                            : { ...cell, children }
+                    ) as RowChild
+                    if (
+                        mappedCells === undefined &&
+                        !Object.is(encodedCell, cell)
+                    ) {
+                        mappedCells = rowCells.slice(
+                            0,
+                            cellIndex,
+                        ) as unknown as RowChild[]
+                    }
+                    mappedCells?.push(encodedCell)
+                }
             }
-            mapped?.push(result)
+            this.#path.pop()
+            const encodedRow = (
+                mappedCells === undefined
+                    ? row
+                    : { ...row, children: mappedCells }
+            ) as TableChild
+            if (mappedRows === undefined && !Object.is(encodedRow, row)) {
+                mappedRows = rows.slice(0, rowIndex) as unknown as TableChild[]
+            }
+            mappedRows?.push(encodedRow)
         }
-        return mapped ?? (items as unknown as O[])
+        return mappedRows ?? (rows as unknown as TableChild[])
     }
 
     #pathText(): string {
@@ -325,6 +350,42 @@ function encodeJson(
     return { json: JSON.stringify(encoded), assets: encoder.buffers }
 }
 
+const MAX_SCRATCH_IR_BYTES = 128 * 1024
+let scratchIr: Uint8Array | undefined
+let scratchIrInUse = false
+
+/**
+ * Encodes `json` into a reusable scratch view when it fits within the bounded
+ * buffer and no outer call is currently borrowing it. Only safe for callers
+ * that consume or copy the bytes synchronously before returning.
+ */
+function encodeBorrowedUtf8(json: string): {
+    bytes: Uint8Array
+    release: () => void
+} {
+    const worstCase = json.length * 3
+    if (scratchIrInUse || worstCase > MAX_SCRATCH_IR_BYTES) {
+        return { bytes: utf8Encoder().encode(json), release: noop }
+    }
+    if (scratchIr === undefined || scratchIr.byteLength < worstCase) {
+        // Round up to a power-of-two capacity bounded by MAX_SCRATCH_IR_BYTES.
+        let capacity = 16 * 1024
+        while (capacity < worstCase) capacity *= 2
+        scratchIr = new Uint8Array(Math.min(capacity, MAX_SCRATCH_IR_BYTES))
+    }
+    scratchIrInUse = true
+    const { written } = utf8Encoder().encodeInto(json, scratchIr)
+    return {
+        bytes: scratchIr.subarray(0, written),
+        release: releaseScratchIr,
+    }
+}
+
+const noop = (): void => undefined
+const releaseScratchIr = (): void => {
+    scratchIrInUse = false
+}
+
 function documentBytes(
     json: string,
     assets: Uint8Array[],
@@ -342,6 +403,24 @@ export function encodeDocument(
 ): EncodedDocument {
     const { json, assets } = encodeJson(document, transfer)
     return documentBytes(json, assets, transfer)
+}
+
+/**
+ * Encodes IR for a synchronous consumer (the native binding copies input bytes
+ * before returning its promise) without allocating a fresh ArrayBuffer for
+ * small-to-medium documents.
+ */
+export function withEncodedDocument<R>(
+    document: DocumentInput,
+    consume: (encoded: EncodedDocument) => R,
+): R {
+    const { json, assets } = encodeJson(document, undefined)
+    const { bytes: ir, release } = encodeBorrowedUtf8(json)
+    try {
+        return consume({ ir, assets })
+    } finally {
+        release()
+    }
 }
 
 /**

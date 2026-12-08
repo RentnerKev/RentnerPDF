@@ -39,7 +39,19 @@ export class EngineLifecycle {
         signal: this.closeSignal,
         end: () => undefined,
     }
-    readonly #work = new Set<Promise<unknown>>()
+    // Count in-flight backend promises instead of storing them in a Set:
+    // an old-space collection referencing settled PDF promises keeps their
+    // backing buffers alive across minor GCs until a full mark-compact.
+    #active = 0
+    #drained: (() => void) | undefined
+    readonly #onSettled = (): void => {
+        this.#active -= 1
+        if (this.#active === 0 && this.#drained !== undefined) {
+            const resolve = this.#drained
+            this.#drained = undefined
+            resolve()
+        }
+    }
 
     /** Throws `ENGINE_CLOSED` once `close()` was called. */
     assertOpen(): void {
@@ -75,6 +87,10 @@ export class EngineLifecycle {
         signal: AbortSignal | undefined,
         call: (signal: AbortSignal) => Promise<T>,
     ): Promise<T> {
+        if (signal === undefined) {
+            this.assertOpen()
+            return call(this.closeSignal)
+        }
         const current = this.begin(signal)
         try {
             return await call(current.signal)
@@ -88,11 +104,8 @@ export class EngineLifecycle {
      * only after all of it has settled.
      */
     track<T>(work: Promise<T>): Promise<T> {
-        this.#work.add(work)
-        const settled = (): void => {
-            this.#work.delete(work)
-        }
-        work.then(settled, settled)
+        this.#active += 1
+        work.then(this.#onSettled, this.#onSettled)
         return work
     }
 
@@ -104,9 +117,13 @@ export class EngineLifecycle {
     close(release: () => void): Promise<void> {
         if (this.#closing !== undefined) return this.#closing
         // Publish the promise before notifying listeners that may call close().
-        this.#closing = Promise.allSettled(this.#work)
-            .then(release)
-            .catch(() => undefined)
+        const drained =
+            this.#active === 0
+                ? Promise.resolve()
+                : new Promise<void>((resolve) => {
+                      this.#drained = resolve
+                  })
+        this.#closing = drained.then(release).catch(() => undefined)
         this.#closeController.abort(
             closedError('the engine was closed while the call ran'),
         )

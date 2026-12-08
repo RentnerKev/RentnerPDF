@@ -130,7 +130,12 @@ const describeItem = (item: Item): string =>
         ? `text ${quote(item.value)}`
         : `<${componentName(item.element.type)}>`
 
-const isBlank = (value: string): boolean => /^\s*$/.test(value)
+const isBlank = (value: string): boolean => {
+    if (value.length === 0) return true
+    const first = value.charCodeAt(0)
+    if (first > 32 && first < 0x80) return false
+    return /^\s*$/.test(value)
+}
 
 /** Whether an item is content: anything but blank JSX text. */
 const isContent = (item: Item): boolean =>
@@ -188,6 +193,315 @@ const isList = (value: unknown): value is readonly unknown[] =>
     Array.isArray(value)
 
 const noItems: Item[] = []
+const emptyNodes: readonly NodeInput[] = []
+
+const recordSource = (
+    element: PdfElement,
+    value: object,
+    evaluation: Evaluation,
+): void => {
+    if (hasSource(element)) {
+        evaluation.elements ??= new WeakMap()
+        evaluation.elements.set(value, element)
+    }
+}
+
+const hostKindOf = (name: HostName): Item['kind'] => {
+    switch (name) {
+        case 'Document':
+            return 'document'
+        case 'Page':
+            return 'page'
+        case 'Row':
+            return 'row'
+        case 'Cell':
+            return 'cell'
+        case 'PageNumber':
+        case 'PageReference':
+        case 'TotalPages':
+        case 'Marker':
+            return 'field'
+        default:
+            return 'node'
+    }
+}
+
+/**
+ * Pure fast path for synchronous built-in host subtrees: builds the IR node
+ * directly without intermediate `Collector` / `Item` wrapper arrays. Returns
+ * `undefined` if any descendant is a custom component, fragment, context,
+ * promise, or invalid child, so the caller can run the full path unchanged
+ * without having executed any user component code.
+ */
+function tryBuildHostSync(
+    name: HostName,
+    element: PdfElement,
+    scope: Scope | null,
+    evaluation: Evaluation,
+): Item['value'] | undefined {
+    const { props } = element
+    const rawChildren = childrenOf(element)
+    let value: Item['value']
+    switch (name) {
+        case 'Text': {
+            let content: TextInput | undefined
+            if (
+                rawChildren === null ||
+                rawChildren === undefined ||
+                typeof rawChildren === 'boolean'
+            ) {
+                content = ''
+            } else if (typeof rawChildren === 'string') {
+                content = rawChildren
+            } else if (
+                typeof rawChildren === 'number' ||
+                typeof rawChildren === 'bigint'
+            ) {
+                content = String(rawChildren)
+            } else if (Array.isArray(rawChildren)) {
+                const parts: (string | Placeholder)[] = []
+                let allStrings = true
+                for (let index = 0; index < rawChildren.length; index += 1) {
+                    const part: unknown = rawChildren[index]
+                    if (
+                        part === null ||
+                        part === undefined ||
+                        typeof part === 'boolean'
+                    ) {
+                        continue
+                    }
+                    if (typeof part === 'string') {
+                        parts.push(part)
+                    } else if (
+                        typeof part === 'number' ||
+                        typeof part === 'bigint'
+                    ) {
+                        parts.push(String(part))
+                    } else if (isElement(part)) {
+                        const fieldName = hostName(part.type)
+                        const partChildren = childrenOf(part)
+                        if (
+                            fieldName !== undefined &&
+                            fieldName in pageFields &&
+                            (partChildren === null ||
+                                partChildren === undefined ||
+                                typeof partChildren === 'boolean')
+                        ) {
+                            allStrings = false
+                            const built = pageFields[
+                                fieldName as keyof typeof pageFields
+                            ](part.props)
+                            recordSource(part, built, evaluation)
+                            parts.push(built)
+                        } else {
+                            return undefined
+                        }
+                    } else {
+                        return undefined
+                    }
+                }
+                content = allStrings ? (parts as string[]).join('') : parts
+            } else {
+                return undefined
+            }
+            value = text(props as TextAttributes, content)
+            break
+        }
+        case 'Cell': {
+            let content: string | readonly NodeInput[]
+            if (
+                rawChildren === null ||
+                rawChildren === undefined ||
+                typeof rawChildren === 'boolean'
+            ) {
+                content = emptyNodes
+            } else if (typeof rawChildren === 'string') {
+                content = isBlank(rawChildren) ? emptyNodes : rawChildren
+            } else if (
+                typeof rawChildren === 'number' ||
+                typeof rawChildren === 'bigint'
+            ) {
+                content = String(rawChildren)
+            } else {
+                const nodes: NodeInput[] = []
+                if (
+                    !tryCollectSync(
+                        rawChildren,
+                        'node',
+                        scope,
+                        evaluation,
+                        nodes,
+                    )
+                ) {
+                    return undefined
+                }
+                content = nodes
+            }
+            value = cell(props, content)
+            break
+        }
+        case 'Row': {
+            const cells: ChildValue['cell'][] = []
+            if (
+                !tryCollectSync(rawChildren, 'cell', scope, evaluation, cells)
+            ) {
+                return undefined
+            }
+            value = row(props, cells)
+            break
+        }
+        case 'View': {
+            const nodes: NodeInput[] = []
+            if (
+                !tryCollectSync(rawChildren, 'node', scope, evaluation, nodes)
+            ) {
+                return undefined
+            }
+            value = view(props, nodes)
+            break
+        }
+        case 'Link': {
+            const nodes: NodeInput[] = []
+            if (
+                !tryCollectSync(rawChildren, 'node', scope, evaluation, nodes)
+            ) {
+                return undefined
+            }
+            value = link(props as LinkAttributes, nodes)
+            break
+        }
+        case 'Keep': {
+            const nodes: NodeInput[] = []
+            if (
+                !tryCollectSync(rawChildren, 'node', scope, evaluation, nodes)
+            ) {
+                return undefined
+            }
+            value = keep(props, nodes)
+            break
+        }
+        case 'Table': {
+            if ((props as TableAttributes).data !== undefined) {
+                return undefined
+            }
+            const rows: ChildValue['row'][] = []
+            if (!tryCollectSync(rawChildren, 'row', scope, evaluation, rows)) {
+                return undefined
+            }
+            value = table(props as TableAttributes, rows)
+            break
+        }
+        case 'Image':
+        case 'Svg':
+        case 'Anchor':
+        case 'PageBreak': {
+            if (
+                rawChildren !== null &&
+                rawChildren !== undefined &&
+                typeof rawChildren !== 'boolean'
+            ) {
+                return undefined
+            }
+            value =
+                name === 'Image'
+                    ? image(props as ImageAttributes)
+                    : name === 'Svg'
+                      ? svg(props as SvgAttributes)
+                      : name === 'Anchor'
+                        ? anchor(props as AnchorAttributes)
+                        : pageBreak()
+            break
+        }
+        case 'Page': {
+            const record = props as Record<string, unknown>
+            if (pageVariantNames.some((key) => record[key] !== undefined)) {
+                return undefined
+            }
+            const tryRegion = (
+                region: unknown,
+            ): NodeInput | undefined | false => {
+                if (region === undefined || region === null) return undefined
+                if (!isElement(region)) return false
+                const regionName = hostName(region.type)
+                if (
+                    regionName === undefined ||
+                    hostKindOf(regionName) !== 'node'
+                ) {
+                    return false
+                }
+                const built = tryBuildHostSync(
+                    regionName,
+                    region,
+                    scope,
+                    evaluation,
+                )
+                return built === undefined ? false : (built as NodeInput)
+            }
+            const header = tryRegion(record.header)
+            if (header === false) return undefined
+            const footer = tryRegion(record.footer)
+            if (footer === false) return undefined
+            const nodes: NodeInput[] = []
+            if (
+                !tryCollectSync(rawChildren, 'node', scope, evaluation, nodes)
+            ) {
+                return undefined
+            }
+            const attributes =
+                header === undefined && footer === undefined
+                    ? props
+                    : { ...props, header, footer }
+            value = page(attributes, nodes)
+            break
+        }
+        case 'Document': {
+            const pages: ChildValue['page'][] = []
+            if (
+                !tryCollectSync(rawChildren, 'page', scope, evaluation, pages)
+            ) {
+                return undefined
+            }
+            value = document(props, pages)
+            break
+        }
+        default:
+            return undefined
+    }
+    recordSource(element, value, evaluation)
+    return value
+}
+
+function tryCollectSync<Kind extends ChildKind>(
+    node: unknown,
+    expected: Kind,
+    scope: Scope | null,
+    evaluation: Evaluation,
+    out: ChildValue[Kind][],
+): boolean {
+    if (node === null || node === undefined || typeof node === 'boolean') {
+        return true
+    }
+    if (typeof node === 'string') {
+        return isBlank(node)
+    }
+    if (Array.isArray(node)) {
+        for (let index = 0; index < node.length; index += 1) {
+            if (
+                !tryCollectSync(node[index], expected, scope, evaluation, out)
+            ) {
+                return false
+            }
+        }
+        return true
+    }
+    if (!isElement(node)) return false
+    const name = hostName(node.type)
+    if (name === undefined || hostKindOf(name) !== expected) return false
+    const built = tryBuildHostSync(name, node, scope, evaluation)
+    if (built === undefined) return false
+    out.push(built as ChildValue[Kind])
+    return true
+}
 
 const singleItem = (item: Item, out?: Collector): Item[] => {
     if (out === undefined) return [item]
@@ -340,6 +654,10 @@ function buildHost(
     scope: Scope | null,
     evaluation: Evaluation,
 ): Item | Promise<Item> {
+    const fast = tryBuildHostSync(name, element, scope, evaluation)
+    if (fast !== undefined) {
+        return { kind: hostKindOf(name), value: fast, element } as Item
+    }
     const children = evaluateNode(childrenOf(element), scope, evaluation)
     let regions: RegionItems | Promise<RegionItems> | undefined
     let cells: CustomCellItems | Promise<CustomCellItems> | undefined
@@ -840,9 +1158,17 @@ const noChildren = (items: readonly Item[], parent: PdfElement): void => {
 }
 
 const textOf = (items: readonly Item[], parent: PdfElement): TextInput => {
+    if (items.length === 0) return ''
+    if (items.length === 1) {
+        const first = items[0] as Item
+        if (first.kind === 'text') return first.value
+    }
     const parts: (string | Placeholder)[] = []
-    for (const item of items) {
+    let allStrings = true
+    for (let index = 0; index < items.length; index += 1) {
+        const item = items[index] as Item
         if (item.kind === 'field') {
+            allStrings = false
             parts.push(item.value)
             continue
         }
@@ -854,9 +1180,7 @@ const textOf = (items: readonly Item[], parent: PdfElement): TextInput => {
         }
         parts.push(item.value)
     }
-    return parts.every((part) => typeof part === 'string')
-        ? parts.join('')
-        : parts
+    return allStrings ? (parts as string[]).join('') : parts
 }
 
 const pathSegment = /[^.[\]]+/g

@@ -609,7 +609,10 @@ export function cell(
     if (attributes.scope !== undefined) result.scope = attributes.scope
     if (attributes.lang !== undefined) result.lang = attributes.lang
     if (attributes.dir !== undefined) result.dir = attributes.dir
-    const children = isTextInput(content) ? [text(content)] : [...content]
-    if (children.length > 0) result.children = children
+    if (isTextInput(content)) {
+        result.children = [text(content)]
+    } else if (content.length > 0) {
+        result.children = [...content]
+    }
     return result
 }
