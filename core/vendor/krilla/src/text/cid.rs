@@ -1,7 +1,6 @@
 use super::subset::GlyphRemapper;
-use pdf_writer::types::{CidFontType, FontFlags, SystemInfo, UnicodeCmap};
-use pdf_writer::writers::WMode;
-use pdf_writer::{Finish, Name, Ref, Str};
+use crate::pdf_writer::types::{CidFontType, FontFlags, SystemInfo, UnicodeCmap, WMode};
+use crate::pdf_writer::{Finish, Name, Ref, Str};
 use rustc_hash::FxHashMap;
 use skrifa::instance::Size;
 use skrifa::outline::DrawSettings;
@@ -15,10 +14,11 @@ use std::sync::Arc;
 use super::{CIDIdentifier, FontIdentifier, PDF_UNITS_PER_EM};
 use crate::chunk_container::ChunkContainer;
 use crate::configure::ValidationError;
+use crate::deflate::encode_zlib;
 use crate::error::{KrillaError, KrillaResult};
 use crate::geom::Rect;
 use crate::serialize::SerializeContext;
-use crate::stream::{deflate_encode, FilterStreamBuilder};
+use crate::stream::FilterStreamBuilder;
 use crate::surface::Location;
 use crate::text::font::FontSubset;
 use crate::text::outline::OutlineBuilder;
@@ -45,7 +45,7 @@ pub(crate) fn write_cmap_entry<G>(
     cmap: &mut UnicodeCmap<G>,
     g: G,
 ) where
-    G: pdf_writer::types::GlyphId + Into<u32> + Copy,
+    G: crate::pdf_writer::types::GlyphId + Into<u32> + Copy,
 {
     match entry {
         None => sc.register_validation_error(ValidationError::NoCodepointMapping(
@@ -452,7 +452,7 @@ fn subset_font(font: &Font, glyph_remapper: &GlyphRemapper) -> KrillaResult<Font
         .data_for_tag(Cff::TAG)
         .map_or(sfnt.as_ref(), |cff| cff.as_bytes());
     Ok(FontSubset {
-        deflated: deflate_encode(program),
+        deflated: encode_zlib(program),
         bbox: bbox.unwrap_or(global_bbox),
         glyph_count: font.num_glyphs(),
     })

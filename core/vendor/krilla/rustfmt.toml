@@ -1,0 +1,2 @@
+# Preserve the formatting of the vendored sources when compiling the fork as Rust 2024.
+style_edition = "2021"

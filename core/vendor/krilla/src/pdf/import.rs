@@ -1,16 +1,17 @@
 use std::collections::hash_map::Entry;
 
-use rentnerpdf_syntax::object::{Array, Dict, MaybeRef, ObjRef, Object, Stream};
-use rentnerpdf_syntax::{Page, Pdf};
+use rustc_hash::FxHashMap;
 
+use super::syntax::object::{Array, Dict, MaybeRef, ObjRef, Object, Stream};
+use super::syntax::{import_dict_key, import_resources, Page, Pdf, IMPORT_MAX_NESTING};
+use super::PdfError;
+use crate::deflate::encode_zlib;
+use crate::pdf_writer::{
+    Chunk, Dict as WriteDict, Filter, Name, Null, Obj, Rect, Ref, Settings, Str,
+};
 const FILTER: &[u8] = b"Filter";
 const DECODE_PARMS: &[u8] = b"DecodeParms";
 const DP: &[u8] = b"DP";
-use pdf_writer::{Chunk, Dict as WriteDict, Filter, Name, Null, Obj, Rect, Ref, Settings, Str};
-use rentnerpdf_deflate::encode_zlib;
-use rustc_hash::FxHashMap;
-
-use super::{import_dict_key, import_resources, PdfError, IMPORT_MAX_NESTING};
 
 #[derive(Clone, Copy, Debug)]
 pub(super) enum ImportPage {
@@ -252,7 +253,7 @@ impl ImportReferences<'_> {
     }
 }
 
-fn rect(source: rentnerpdf_syntax::Rect) -> Rect {
+fn rect(source: super::syntax::Rect) -> Rect {
     Rect::new(
         source.x0 as f32,
         source.y0 as f32,

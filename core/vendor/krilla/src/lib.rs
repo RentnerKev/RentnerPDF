@@ -1,11 +1,8 @@
 /*!
 A high-level, ergonomic Rust library creating PDF documents.
 
-[krilla] is a high-level Rust crate that allows for the creation of PDF files. It builds
-on top of the [pdf-writer] crate, but abstracts away all complexities that are
-involved in creating a PDF file, instead providing an interface with high-level primitives, such
-as fills, strokes, gradient, glyphs and images which can be used and combined easily
-without having to worry about low-level details.
+[krilla] creates PDFs from high-level primitives such as fills, strokes, gradients,
+glyphs and images. This fork serializes documents with RentnerPDF's PDF writer.
 
 To get started, take a look at the [`document`] module that explains how you can create
 a document using krilla.
@@ -137,10 +134,9 @@ std::fs::write(path, &pdf).unwrap();
 
 # Minimum Supported Rust Version (MSRV)
 
-The minimum supported Rust version is **1.92**.
+This fork uses the Rust toolchain pinned by RentnerPDF (1.100 or later).
 
 [krilla]: https://github.com/LaurenzV/krilla
-[pdf-writer]: https://github.com/typst/pdf-writer
 [examples]: https://github.com/LaurenzV/krilla/tree/main/crates/krilla/examples
 [`document`]: crate::document
 */
@@ -150,9 +146,11 @@ The minimum supported Rust version is **1.92**.
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
 mod chunk_container;
+pub mod deflate;
 mod graphics;
 mod interactive;
 mod interchange;
+mod pdf_writer;
 mod resource;
 mod serialize;
 mod util;

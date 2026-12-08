@@ -6,8 +6,10 @@
 //! that are supported are "link annotations", which allow you associate a certain region of
 //! the page with a link, and "widget annotations", which are part of interactive forms.
 
-use pdf_writer::types::{AnnotationFlags, HighlightEffect};
-use pdf_writer::{Finish, Name, Ref, TextStr};
+use crate::pdf_writer;
+
+use crate::pdf_writer::types::{AnnotationFlags, HighlightEffect};
+use crate::pdf_writer::{Finish, Name, Ref, TextStr};
 
 use crate::chunk_container::ChunkContainer;
 use crate::color::Color;

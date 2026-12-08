@@ -1,5 +1,5 @@
 use crate::metadata::writer::{Namespace, XmpWriter};
-use pdf_writer::Pdf;
+use crate::pdf_writer::Pdf;
 use std::sync::LazyLock;
 
 #[cfg(feature = "raster-images")]

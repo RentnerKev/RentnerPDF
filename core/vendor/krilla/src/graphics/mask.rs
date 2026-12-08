@@ -1,6 +1,6 @@
 //! Alpha and luminosity masks.
 
-use pdf_writer::{Finish, Name, Ref};
+use crate::pdf_writer::{Finish, Name, Ref};
 
 use crate::chunk_container::ChunkContainer;
 use crate::geom::{Rect, Transform};

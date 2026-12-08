@@ -1,8 +1,10 @@
 //! Embedding attachments to a PDF file.
 
+use crate::pdf_writer;
+
 use std::ops::DerefMut;
 
-use pdf_writer::{Finish, Name, Ref, Str, TextStr};
+use crate::pdf_writer::{Finish, Name, Ref, Str, TextStr};
 
 use crate::chunk_container::ChunkContainer;
 use crate::configure::{PdfVersion, ValidationError};

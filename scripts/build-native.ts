@@ -71,20 +71,35 @@ const hasProfile = args.some(
         arg === '--profile' ||
         arg.startsWith('--profile='),
 )
+// The Zig driver's rustc subcommand forwards Cargo's cdylib selection.
 const build = spawnSync(
-    process.env.CARGO ?? 'cargo',
+    zig ? 'cargo-zigbuild' : (process.env.CARGO ?? 'cargo'),
     [
-        zig ? 'zigbuild' : 'build',
-        '--manifest-path',
-        'crates/rentnerpdf-napi/Cargo.toml',
+        'rustc',
+        '-p',
+        'rentnerpdf',
+        '--lib',
+        '--crate-type',
+        'cdylib',
+        '--features',
+        'letterhead-redraw',
         '--target',
         zig && target.libc === 'glibc'
             ? `${target.triple}.2.17`
             : target.triple,
         ...(debug || hasProfile ? [] : ['--release']),
-        ...args,
+        // The former binding package had no features of its own.
+        ...args.filter(
+            (arg) =>
+                arg !== '--all-features' && arg !== '--no-default-features',
+        ),
         '--locked',
         cargoMessages,
+        '--',
+        '--cfg',
+        'rentnerpdf_napi',
+        // A render can outlive the JavaScript worker that loaded the addon.
+        ...(target.os === 'linux' ? ['-C', 'link-arg=-Wl,-z,nodelete'] : []),
     ],
     {
         cwd: core,
@@ -98,7 +113,7 @@ if (build.error) throw build.error
 if (build.signal) throw new Error(`Cargo stopped with ${build.signal}`)
 if (build.status !== 0) process.exit(build.status ?? 1)
 
-const inputs = collectCargoInputs(core, build.stdout, 'rentnerpdf_napi')
+const inputs = collectCargoInputs(core, build.stdout)
 const directory = resolve(root, 'web/src/native')
 const binary = resolve(directory, binaryFileName(manifest, target))
 copyFileSync(inputs.binary, binary)

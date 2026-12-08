@@ -102,7 +102,7 @@ fn pages_with_shared_resources() -> Vec<u8> {
     let tree = format!(
         "<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2/MediaBox[0 0 200 200]/Resources{inherited}>>"
     );
-    let mark = rentnerpdf_deflate::encode_zlib(b"1 0 0 rg 0 0 10 10 re f");
+    let mark = krilla::deflate::encode_zlib(b"1 0 0 rg 0 0 10 10 re f");
     pdf_of(&[
         b"<</Type/Catalog/Pages 2 0 R>>".to_vec(),
         tree.into_bytes(),
@@ -124,7 +124,7 @@ fn imported_pages_keep_the_order_and_share_reachable_objects() {
 
     use hayro_syntax::object::{MaybeRef, Object, Stream};
     use krilla::Document;
-    use krilla::pdf::{Pdf, PdfDocument};
+    use krilla::pdf::{PdfDocument, syntax::Pdf};
 
     let source = PdfDocument::new(Arc::new(
         Pdf::new(pages_with_shared_resources()).expect("source pages"),

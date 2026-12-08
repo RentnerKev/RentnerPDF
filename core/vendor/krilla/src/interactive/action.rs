@@ -6,8 +6,10 @@
 //! the only available action is the link action, which allows you to specify a link that
 //! should be opened, when activating the action.
 
-use pdf_writer::types::{ActionType, FormActionFlags};
-use pdf_writer::{Finish, Name, Str, TextStr};
+use crate::pdf_writer;
+
+use crate::pdf_writer::types::{ActionType, FormActionFlags};
+use crate::pdf_writer::{Finish, Name, Str, TextStr};
 
 use crate::configure::ValidationError;
 use crate::error::KrillaResult;

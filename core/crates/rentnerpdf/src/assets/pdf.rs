@@ -12,11 +12,10 @@
 #[cfg(feature = "letterhead-redraw")]
 pub(crate) mod flatten;
 
-use rentnerpdf_syntax::{self as syntax, ParseWork, Refusal};
-
 use std::sync::{Arc, OnceLock};
 
-use krilla::pdf::{Pdf, PdfDocument};
+use krilla::pdf::PdfDocument;
+use krilla::pdf::syntax::{self, ParseWork, Pdf, Refusal};
 
 use crate::error::{Error, ErrorCode};
 

@@ -8,7 +8,7 @@
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
-use pdf_writer::{Obj, Ref, Str};
+use crate::pdf_writer::{Obj, Ref, Str};
 use tiny_skia_path::Transform;
 
 use crate::chunk_container::ChunkContainer;

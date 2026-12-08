@@ -6,7 +6,7 @@ use crate::page::Pages;
 use crate::page::cached::CachedPages;
 use crate::sync::Arc;
 use crate::xref::XRef;
-use rentnerpdf_syntax::Pdf as ImportedPdf;
+use krilla::pdf::syntax::{LoadPdfError as ImportError, Pdf as ImportedPdf};
 
 use crate::metadata::Metadata;
 
@@ -35,8 +35,8 @@ impl Pdf {
     pub fn new(data: impl Into<PdfData>) -> Result<Self, LoadPdfError> {
         let data = data.into();
         let imported = ImportedPdf::new(data.as_ref().to_vec()).map_err(|error| match error {
-            rentnerpdf_syntax::LoadPdfError::Invalid => LoadPdfError::Invalid,
-            rentnerpdf_syntax::LoadPdfError::Encrypted => LoadPdfError::Encrypted,
+            ImportError::Invalid => LoadPdfError::Invalid,
+            ImportError::Encrypted => LoadPdfError::Encrypted,
         })?;
         Self::from_imported(Arc::new(imported))
     }

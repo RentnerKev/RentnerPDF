@@ -3,9 +3,9 @@ use std::fmt::Debug;
 use std::hash::Hash;
 use std::marker::PhantomData;
 
-use pdf_writer::types::ProcSet;
-use pdf_writer::writers;
-use pdf_writer::{Chunk, Dict, Finish, Name, Ref};
+use crate::pdf_writer::types::ProcSet;
+use crate::pdf_writer::writers;
+use crate::pdf_writer::{Chunk, Dict, Finish, Name, Ref};
 
 use crate::serialize::{Cacheable, SerializeContext};
 use crate::util::NameExt;

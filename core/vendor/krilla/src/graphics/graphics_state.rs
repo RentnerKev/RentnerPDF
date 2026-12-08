@@ -1,8 +1,8 @@
 use std::hash::Hash;
 use std::sync::Arc;
 
-use pdf_writer::types::BlendMode;
-use pdf_writer::{Finish, Name, Ref};
+use crate::pdf_writer::types::BlendMode;
+use crate::pdf_writer::{Finish, Name, Ref};
 
 use crate::chunk_container::ChunkContainer;
 use crate::configure::ValidationError;

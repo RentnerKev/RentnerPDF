@@ -5,7 +5,7 @@
 //! multiple fields. These fields are organized in a tree structure.
 //! Each field can be displayed on the page via one or more annotations.
 
-use pdf_writer::{types::FieldFlags, writers::Form, Finish, Ref, TextStr};
+use crate::pdf_writer::{types::FieldFlags, writers::Form, Finish, Ref, TextStr};
 
 use crate::{
     annotation::{
@@ -978,12 +978,12 @@ impl<T: SerializableField> FormField<T> {
 }
 
 pub(crate) trait SerializableField {
-    fn serialize_field<'a>(&self, field: &mut pdf_writer::writers::Field<'a>);
+    fn serialize_field<'a>(&self, field: &mut crate::pdf_writer::writers::Field<'a>);
 }
 
 /// Field kind structs.
 pub mod kind {
-    use pdf_writer::{types::CheckBoxState, Finish, Name, TextStr};
+    use crate::pdf_writer::{types::CheckBoxState, Finish, Name, TextStr};
 
     use super::variable_text::VariableText;
     use super::SerializableField;
@@ -994,8 +994,8 @@ pub mod kind {
     pub struct PushButton;
 
     impl SerializableField for PushButton {
-        fn serialize_field<'a>(&self, field: &mut pdf_writer::writers::Field<'a>) {
-            field.field_type(pdf_writer::types::FieldType::Button);
+        fn serialize_field<'a>(&self, field: &mut crate::pdf_writer::writers::Field<'a>) {
+            field.field_type(crate::pdf_writer::types::FieldType::Button);
         }
     }
 
@@ -1008,7 +1008,7 @@ pub mod kind {
     }
 
     impl SerializableField for Checkbox {
-        fn serialize_field<'a>(&self, field: &mut pdf_writer::writers::Field<'a>) {
+        fn serialize_field<'a>(&self, field: &mut crate::pdf_writer::writers::Field<'a>) {
             let value = if self.checked {
                 CheckBoxState::Yes
             } else {
@@ -1021,7 +1021,7 @@ pub mod kind {
             };
 
             field
-                .field_type(pdf_writer::types::FieldType::Button)
+                .field_type(crate::pdf_writer::types::FieldType::Button)
                 .checkbox_value(value)
                 .checkbox_default_value(default_value);
         }
@@ -1036,7 +1036,7 @@ pub mod kind {
     }
 
     impl SerializableField for Radio {
-        fn serialize_field<'a>(&self, field: &mut pdf_writer::writers::Field<'a>) {
+        fn serialize_field<'a>(&self, field: &mut crate::pdf_writer::writers::Field<'a>) {
             let value = if let Some(value) = &self.value {
                 value.as_bytes()
             } else {
@@ -1049,7 +1049,7 @@ pub mod kind {
             };
 
             field
-                .field_type(pdf_writer::types::FieldType::Button)
+                .field_type(crate::pdf_writer::types::FieldType::Button)
                 .radio_value(Name(value))
                 .radio_default_value(Name(default_value));
         }
@@ -1066,8 +1066,8 @@ pub mod kind {
     }
 
     impl SerializableField for Text {
-        fn serialize_field<'a>(&self, field: &mut pdf_writer::writers::Field<'a>) {
-            field.field_type(pdf_writer::types::FieldType::Text);
+        fn serialize_field<'a>(&self, field: &mut crate::pdf_writer::writers::Field<'a>) {
+            field.field_type(crate::pdf_writer::types::FieldType::Text);
             if let Some(value) = &self.value {
                 field.text_value(TextStr(value));
             }
@@ -1102,7 +1102,7 @@ pub mod kind {
             }
         }
 
-        fn serialize<'a>(&self, options: &mut pdf_writer::writers::ChoiceOptions<'a>) {
+        fn serialize<'a>(&self, options: &mut crate::pdf_writer::writers::ChoiceOptions<'a>) {
             match &self.display_name {
                 Some(display_name) => options.export(TextStr(display_name), TextStr(&self.value)),
                 None => options.option(TextStr(&self.value)),
@@ -1130,8 +1130,8 @@ pub mod kind {
     }
 
     impl SerializableField for ListBox {
-        fn serialize_field<'a>(&self, field: &mut pdf_writer::writers::Field<'a>) {
-            field.field_type(pdf_writer::types::FieldType::Choice);
+        fn serialize_field<'a>(&self, field: &mut crate::pdf_writer::writers::Field<'a>) {
+            field.field_type(crate::pdf_writer::types::FieldType::Choice);
             field.choice_indices(self.value.iter().map(|i| *i as i32));
 
             let mut value = self.value.iter().map(|i| self.get_option_value(*i));
@@ -1176,8 +1176,8 @@ pub mod kind {
     }
 
     impl SerializableField for ComboBox {
-        fn serialize_field<'a>(&self, field: &mut pdf_writer::writers::Field<'a>) {
-            field.field_type(pdf_writer::types::FieldType::Choice);
+        fn serialize_field<'a>(&self, field: &mut crate::pdf_writer::writers::Field<'a>) {
+            field.field_type(crate::pdf_writer::types::FieldType::Choice);
 
             if let Some(i) = self.value {
                 field.choice_indices([i as i32]);
@@ -1202,7 +1202,7 @@ pub mod kind {
 
 /// Appearance of variable text fields (text, listbox, combbox).
 pub mod variable_text {
-    use pdf_writer::{types::Quadding, Buf};
+    use crate::pdf_writer::{types::Quadding, Buf};
 
     use crate::{
         chunk_container::ChunkContainer,
@@ -1223,7 +1223,7 @@ pub mod variable_text {
     }
 
     impl VariableText {
-        pub(super) fn serialize<'a>(&self, field: &mut pdf_writer::writers::Field<'a>) {
+        pub(super) fn serialize<'a>(&self, field: &mut crate::pdf_writer::writers::Field<'a>) {
             if self.text_alignment != TextAlignment::default() {
                 field.vartext_quadding(self.text_alignment.into());
             }
@@ -1231,7 +1231,7 @@ pub mod variable_text {
             let buf = self.appearance.serialized().expect(
                 "variable text field must have its default appearance serialized separately first",
             );
-            let str = pdf_writer::Str(buf);
+            let str = crate::pdf_writer::Str(buf);
             field.vartext_default_appearance(str);
         }
     }

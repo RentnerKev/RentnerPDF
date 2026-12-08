@@ -124,8 +124,8 @@ impl Rect {
         *self = Rect::from_ltrb(left, top, right, bottom).unwrap();
     }
 
-    pub(crate) fn to_pdf_rect(self) -> pdf_writer::Rect {
-        pdf_writer::Rect::new(
+    pub(crate) fn to_pdf_rect(self) -> crate::pdf_writer::Rect {
+        crate::pdf_writer::Rect::new(
             self.left(),
             self.top(),
             self.left() + self.width(),

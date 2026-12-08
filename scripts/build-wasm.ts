@@ -16,18 +16,24 @@ const debug = process.argv.includes('--debug')
 const messages = execFileSync(
     'cargo',
     [
-        'build',
+        'rustc',
         '--locked',
         ...(debug ? [] : ['--profile', 'wasm-release']),
         '-p',
-        'rentnerpdf-wasm',
+        'rentnerpdf',
+        '--lib',
+        '--crate-type',
+        'cdylib',
         '--target',
         wasmTarget,
         cargoMessages,
+        '--',
+        '--cfg',
+        'rentnerpdf_wasm',
     ],
     { cwd: core, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] },
 )
-const inputs = collectCargoInputs(core, messages, 'rentnerpdf_wasm')
+const inputs = collectCargoInputs(core, messages)
 
 // Bundle the facade and its value adapter into the ESM loaded by every runtime.
 const result = await Bun.build({

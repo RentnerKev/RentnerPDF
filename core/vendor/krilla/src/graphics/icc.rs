@@ -4,13 +4,14 @@ use std::ops::Deref;
 use std::ops::DerefMut;
 use std::sync::Arc;
 
-use pdf_writer::{Finish, Name, Ref};
+use crate::pdf_writer::{Finish, Name, Ref};
 
 use crate::chunk_container::ChunkContainer;
+use crate::deflate::encode_zlib;
 use crate::resource;
 use crate::resource::Resourceable;
 use crate::serialize::{Cacheable, SerializeContext};
-use crate::stream::{deflate_encode, FilterStreamBuilder};
+use crate::stream::FilterStreamBuilder;
 use crate::util::Prehashed;
 
 /// An ICC profile.
@@ -31,7 +32,7 @@ impl<const C: u8> ICCProfile<C> {
         }
 
         Some(Self(Arc::new(Prehashed::new(Repr {
-            data: deflate_encode(data),
+            data: encode_zlib(data),
             metadata,
         }))))
     }

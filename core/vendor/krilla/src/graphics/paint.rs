@@ -3,7 +3,7 @@
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
-use pdf_writer::types::{LineCapStyle, LineJoinStyle};
+use crate::pdf_writer::types::{LineCapStyle, LineJoinStyle};
 
 use crate::color::SpecialColor;
 use crate::geom::Transform;

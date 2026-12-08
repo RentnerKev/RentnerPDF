@@ -47,7 +47,7 @@ pub fn stream(dictionary: &str, data: &[u8]) -> Vec<u8> {
 /// A stream object of `data` compressed with FlateDecode; `dictionary`
 /// holds the entries besides `/Filter` and `/Length`.
 pub fn flate_stream(dictionary: &str, data: &[u8]) -> Vec<u8> {
-    let data = rentnerpdf_deflate::encode_zlib(data);
+    let data = krilla::deflate::encode_zlib(data);
     let mut stream = format!(
         "<< {dictionary} /Filter /FlateDecode /Length {} >>\nstream\n",
         data.len()

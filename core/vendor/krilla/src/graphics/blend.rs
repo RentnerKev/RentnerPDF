@@ -1,6 +1,8 @@
 //! Blending.
 
 /// How to blend source and backdrop.
+use crate::pdf_writer;
+
 #[derive(Debug, Copy, Clone, Eq, PartialEq, Hash)]
 #[allow(missing_docs)]
 pub enum BlendMode {

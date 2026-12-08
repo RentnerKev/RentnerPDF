@@ -395,7 +395,7 @@ fn read_icc(data: &[u8], color_space: ImageColorspace) -> Option<GenericICCProfi
         return None;
     }
     let mut profile = Vec::new();
-    rentnerpdf_deflate::inflate_zlib(&data[name_length + 2..], |chunk| {
+    crate::deflate::inflate_zlib(&data[name_length + 2..], |chunk| {
         if chunk.len() > MAX_PNG_WORKING_BYTES - profile.len() {
             return Err(());
         }

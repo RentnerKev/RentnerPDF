@@ -6,8 +6,8 @@ use std::ops::Deref;
 
 use crate::geom::Rect;
 use crate::graphics::paint::Stroke;
+use crate::pdf_writer::Name;
 pub(crate) use deferred::*;
-use pdf_writer::Name;
 use siphasher::sip128::{Hasher128, SipHasher13};
 use tiny_skia_path::Path;
 
@@ -252,33 +252,4 @@ mod deferred {
             self.0.wait()
         }
     }
-}
-
-#[cfg(test)]
-pub(crate) mod test_utils {
-    use std::path::PathBuf;
-    use std::sync::Arc;
-    use std::sync::LazyLock;
-
-    use crate::Data;
-
-    pub(crate) static WORKSPACE_PATH: LazyLock<PathBuf> =
-        LazyLock::new(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../"));
-
-    pub(crate) static ASSETS_PATH: LazyLock<PathBuf> =
-        LazyLock::new(|| WORKSPACE_PATH.join("assets"));
-
-    static FONT_PATH: LazyLock<PathBuf> = LazyLock::new(|| ASSETS_PATH.join("fonts"));
-
-    macro_rules! lazy_font {
-        ($name:ident, $path:expr) => {
-            pub static $name: LazyLock<Data> =
-                LazyLock::new(|| Arc::new(std::fs::read($path).unwrap()).into());
-        };
-    }
-
-    lazy_font!(
-        NOTO_COLOR_EMOJI_COLR,
-        FONT_PATH.join("NotoColorEmoji.COLR.subset.ttf")
-    );
 }

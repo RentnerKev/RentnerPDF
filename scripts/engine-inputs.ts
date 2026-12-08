@@ -47,7 +47,6 @@ export function portablePackageId(
 export function collectCargoInputs(
     core: string,
     messages: string,
-    binding: 'rentnerpdf_napi' | 'rentnerpdf_wasm',
 ): CargoEngineInputs & { binary: string } {
     const artifacts: CompilerArtifact[] = messages
         .split(/\r?\n/)
@@ -59,13 +58,13 @@ export function collectCargoInputs(
         )
     const engine = artifacts.find(
         ({ target }) =>
-            target.name === binding && target.kind.includes('cdylib'),
+            target.name === 'rentnerpdf' && target.kind.includes('cdylib'),
     )
     const binary = engine?.filenames.find((file) =>
         /\.(?:dll|so|dylib|wasm)$/.test(file),
     )
     if (!engine || !binary)
-        throw new Error(`Missing Cargo build output for ${binding}`)
+        throw new Error('Missing Cargo cdylib output for rentnerpdf')
 
     // Both builds pass --target, even for the host triple. Cargo puts target
     // libraries below <target>/<profile> and host tools below <profile>:

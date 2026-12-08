@@ -5,10 +5,12 @@ use std::ops::{Deref, DerefMut};
 use std::rc::Rc;
 use std::sync::Arc;
 
+use crate::pdf_writer::types::{StructRole, StructRole2};
+use crate::pdf_writer::writers::{OutputIntent, StructTreeRoot};
+use crate::pdf_writer::{
+    Chunk, Content, Finish, Limits, Name, Obj, Pdf, Ref, Settings, Str, TextStr,
+};
 use indexmap::IndexMap;
-use pdf_writer::types::{StructRole, StructRole2};
-use pdf_writer::writers::{OutputIntent, StructTreeRoot};
-use pdf_writer::{Chunk, Content, Finish, Limits, Name, Obj, Pdf, Ref, Settings, Str, TextStr};
 
 use crate::chunk_container::ChunkContainer;
 use crate::color::{CieBasedColorSpace, DeviceColorSpace, SpecialColorSpace};
