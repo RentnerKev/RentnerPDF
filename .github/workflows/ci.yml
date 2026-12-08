@@ -89,8 +89,8 @@ jobs:
               run: cargo test --locked -p rentnerpdf --lib --features hyphenation-dutch text::hyphenation::patterns::tests
 
             - name: Refuse letterheads for standards without the redraw
-              # The workspace test enables `letterhead-redraw` through the
-              # native binding; the WebAssembly module builds without it.
+              # The workspace test enables `letterhead-redraw` explicitly.
+              # This run checks the default feature set used by WebAssembly.
               working-directory: core
               run: cargo test --locked -p rentnerpdf --test standards letterheads_in_standards_need_the_redraw
 
