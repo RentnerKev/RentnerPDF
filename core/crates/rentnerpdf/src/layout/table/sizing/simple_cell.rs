@@ -122,13 +122,14 @@ impl SimpleCell {
         let Some(size) = self.child_size(tree, width) else {
             return false;
         };
-        let mut layout = Layout::default();
-        layout.location = Point {
-            x: self.padding.left + 0.0,
-            y: self.padding.top + 0.0,
+        tree.node_mut(self.text).layout = Layout {
+            location: Point {
+                x: self.padding.left + 0.0,
+                y: self.padding.top + 0.0,
+            },
+            size,
+            ..Layout::default()
         };
-        layout.size = size;
-        tree.node_mut(self.text).layout = layout;
         true
     }
 }

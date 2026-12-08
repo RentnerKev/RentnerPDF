@@ -741,12 +741,13 @@ fn set_layout(tree: &mut BoxTree, id: BoxId, x: f32, y: f32, size: Size<f32>, ba
     let style = &tree.node(id).style;
     let padding = style.padding.non_negative(Some(basis));
     let border = style.border.non_negative(Some(basis));
-    let mut layout = crate::layout::geometry::Layout::default();
-    layout.location = Point { x, y };
-    layout.size = size;
-    layout.border = border;
-    layout.padding = padding;
-    tree.node_mut(id).layout = layout;
+    tree.node_mut(id).layout = crate::layout::geometry::Layout {
+        location: Point { x, y },
+        size,
+        border,
+        padding,
+        ..Default::default()
+    };
 }
 
 struct CellLayout {
