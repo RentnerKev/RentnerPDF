@@ -29,7 +29,6 @@ hyphenation-dutch = []
 letterhead-redraw = ["dep:hayro-interpret"]
 
 [dependencies]
-foldhash = "0.2.0"
 harfrust.workspace = true
 hayro-interpret = { workspace = true, optional = true }
 hayro-syntax.workspace = true
