@@ -56,6 +56,7 @@ pub(crate) enum FontIdentifier {
 /// A container that holds all PDF fonts belonging to an OTF font.
 pub(crate) struct FontContainer {
     font: Font,
+    pure_cid: bool,
     type3_mapper: Type3FontMapper,
     cid_font: CIDFont,
     cid_cache: FxHashMap<u32, (FontIdentifier, PDFGlyph)>,
@@ -64,13 +65,20 @@ pub(crate) struct FontContainer {
 
 impl FontContainer {
     pub(crate) fn new(font: Font) -> Self {
+        let pure_cid = font.is_pure_cid();
         Self {
+            pure_cid,
             font: font.clone(),
             type3_mapper: Type3FontMapper::new(font.clone()),
-            cid_font: CIDFont::new(font.clone()),
+            cid_font: CIDFont::new(font),
             cid_cache: Default::default(),
             type3_cache: Default::default(),
         }
+    }
+
+    #[inline]
+    pub(crate) fn is_pure_cid(&self) -> bool {
+        self.pure_cid
     }
 
     pub(crate) fn type3_mapper(&self) -> &Type3FontMapper {
@@ -82,7 +90,15 @@ impl FontContainer {
     }
 
     #[inline]
+    pub(crate) fn cid_font_mut(&mut self) -> &mut CIDFont {
+        &mut self.cid_font
+    }
+
+    #[inline]
     pub(crate) fn font_identifier(&self, glyph: ColoredGlyph) -> Option<FontIdentifier> {
+        if self.pure_cid {
+            return Some(self.cid_font.identifier());
+        }
         let (id, _) = self
             .cid_cache
             .get(&glyph.glyph_id.to_u32())
@@ -120,6 +136,10 @@ impl FontContainer {
 
     #[inline]
     pub(crate) fn add_glyph(&mut self, glyph: ColoredGlyph) -> (FontIdentifier, PDFGlyph) {
+        if self.pure_cid {
+            let cid = self.cid_font.add_glyph(glyph.glyph_id);
+            return (self.cid_font.identifier(), PDFGlyph::Cid(cid));
+        }
         if let Some(e) = self
             .cid_cache
             .get(&glyph.glyph_id.to_u32())

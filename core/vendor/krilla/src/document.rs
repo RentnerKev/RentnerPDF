@@ -146,6 +146,25 @@ impl Document {
             .map(|_| ())
     }
 
+    /// Defer page content stream compression until [`Document::compress_pending_pages`]
+    /// or [`Document::finish`] runs, allowing callers to compress batches in parallel.
+    pub fn enable_deferred_page_compression(&mut self) {
+        self.serializer_context.defer_page_compression = true;
+    }
+
+    /// Compress all pending page content streams using `compress_batch`.
+    ///
+    /// `compress_batch` receives the uncompressed page content streams in order
+    /// and must return one zlib-compressed (`FlateDecode`) stream per input in
+    /// the same order.
+    pub fn compress_pending_pages(
+        &mut self,
+        compress_batch: impl FnOnce(&[&[u8]]) -> Vec<Vec<u8>>,
+    ) {
+        self.serializer_context
+            .compress_pending_pages(compress_batch);
+    }
+
     /// Attempt to export the document to a PDF file.
     pub fn finish(self) -> KrillaResult<Vec<u8>> {
         self.finish_inner(false).map(|(pdf, _)| pdf)

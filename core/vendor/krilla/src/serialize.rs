@@ -342,6 +342,10 @@ pub(crate) struct SerializeContext {
     /// The current location, if set.
     pub(crate) location: Option<Location>,
     pub(crate) xobject_tags: XObjectTags,
+    /// Defer page stream compression so callers can compress batches in parallel.
+    pub(crate) defer_page_compression: bool,
+    /// First page index in `global_objects.pages` that may still have an uncompressed stream.
+    first_pending_page: usize,
 }
 
 impl SerializeContext {
@@ -376,6 +380,8 @@ impl SerializeContext {
             limits: Limits::new(),
             xobject_tags: XObjectTags::default(),
             validation_store: ValidationStore::new(),
+            defer_page_compression: false,
+            first_pending_page: 0,
         }
     }
 
@@ -463,7 +469,6 @@ impl SerializeContext {
         Pdf::with_settings_and_capacity(self.chunk_settings, capacity)
     }
 
-    #[cfg(any(feature = "pdf", feature = "raster-images"))]
     pub(crate) fn chunk_settings(&self) -> Settings {
         self.chunk_settings
     }
@@ -508,12 +513,57 @@ impl SerializeContext {
         self.page_tree_ref
     }
 
-    pub(crate) fn register_font_container(&mut self, font: Font) -> Rc<RefCell<FontContainer>> {
+    pub(crate) fn register_font_container_ref(
+        &mut self,
+        font: &Font,
+    ) -> Rc<RefCell<FontContainer>> {
+        if let Some(existing) = self.global_objects.font_map.get(font) {
+            return existing.clone();
+        }
+        let container = Rc::new(RefCell::new(FontContainer::new(font.clone())));
         self.global_objects
             .font_map
-            .entry(font.clone())
-            .or_insert_with(|| Rc::new(RefCell::new(FontContainer::new(font.clone()))))
-            .clone()
+            .insert(font.clone(), container.clone());
+        container
+    }
+
+    pub(crate) fn compress_pending_pages(
+        &mut self,
+        compress_batch: impl FnOnce(&[&[u8]]) -> Vec<Vec<u8>>,
+    ) {
+        let total = self.global_objects.pages.len();
+        let start = self.first_pending_page.min(total);
+        if start == total {
+            return;
+        }
+        let mut pending_indices = Vec::new();
+        for idx in start..total {
+            if self.global_objects.pages[idx].1.stream_chunk.is_pending() {
+                pending_indices.push(idx);
+            }
+        }
+        self.first_pending_page = total;
+        if pending_indices.is_empty() {
+            return;
+        }
+        let slices: Vec<&[u8]> = pending_indices
+            .iter()
+            .filter_map(|&idx| {
+                self.global_objects.pages[idx]
+                    .1
+                    .stream_chunk
+                    .pending_bytes()
+            })
+            .collect();
+        let compressed = compress_batch(&slices);
+        assert_eq!(compressed.len(), pending_indices.len());
+        let serialize_settings = self.serialize_settings.clone();
+        for (idx, deflated) in pending_indices.into_iter().zip(compressed) {
+            self.global_objects.pages[idx]
+                .1
+                .stream_chunk
+                .finish_with_deflated(deflated, &serialize_settings);
+        }
     }
 
     pub(crate) fn validation_store(&mut self) -> &mut ValidationStore {

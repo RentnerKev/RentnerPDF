@@ -5,10 +5,11 @@ use crate::pdf_writer;
 use std::cell::OnceCell;
 use std::num::NonZeroU32;
 use std::ops::DerefMut;
+use std::sync::Arc;
 
 use crate::pdf_writer::types::TabOrder;
 use crate::pdf_writer::writers::NumberTree;
-use crate::pdf_writer::{Chunk, Finish, Ref, TextStr};
+use crate::pdf_writer::{Chunk, Finish, Ref, Settings, TextStr};
 
 use crate::annotation::AnnotationType;
 use crate::chunk_container::ChunkContainer;
@@ -21,7 +22,7 @@ use crate::geom::{Rect, Size, Transform};
 use crate::interactive::annotation::Annotation;
 use crate::interchange::tagging::{Identifier, PageTagIdentifier};
 use crate::resource::ResourceDictionary;
-use crate::serialize::{PageInfo, SerializeContext};
+use crate::serialize::{PageInfo, SerializeContext, SerializeSettings};
 use crate::stream::{FilterStreamBuilder, Stream};
 use crate::surface::Surface;
 use crate::tagging::AnnotationIdentifier;
@@ -359,10 +360,89 @@ impl NumberingStyle {
     }
 }
 
+pub(crate) enum PageStreamChunk {
+    Ready(Deferred<Chunk>),
+    Pending {
+        stream_ref: Ref,
+        content: Vec<u8>,
+        chunk_settings: Settings,
+    },
+}
+
+impl PageStreamChunk {
+    pub(crate) fn is_pending(&self) -> bool {
+        matches!(self, Self::Pending { .. })
+    }
+
+    pub(crate) fn pending_bytes(&self) -> Option<&[u8]> {
+        match self {
+            Self::Pending { content, .. } => Some(content.as_slice()),
+            Self::Ready(_) => None,
+        }
+    }
+
+    pub(crate) fn finish_with_deflated(
+        &mut self,
+        deflated: Vec<u8>,
+        serialize_settings: &SerializeSettings,
+    ) {
+        let prev = std::mem::replace(
+            self,
+            Self::Pending {
+                stream_ref: Ref::new(1),
+                content: Vec::new(),
+                chunk_settings: Settings { pretty: false },
+            },
+        );
+        let Self::Pending {
+            stream_ref,
+            content: _,
+            chunk_settings,
+        } = prev
+        else {
+            *self = prev;
+            return;
+        };
+        let mut chunk = Chunk::with_settings(chunk_settings);
+        let page_stream =
+            FilterStreamBuilder::new_from_deflated(&deflated).finish(serialize_settings);
+        let mut stream = chunk.stream(stream_ref, page_stream.encoded_data());
+        page_stream.write_filters(stream.deref_mut());
+        stream.finish();
+        *self = Self::Ready(Deferred::new(move || chunk));
+    }
+
+    pub(crate) fn into_deferred(
+        self,
+        serialize_settings: &Arc<SerializeSettings>,
+    ) -> Deferred<Chunk> {
+        match self {
+            Self::Ready(chunk) => chunk,
+            Self::Pending {
+                stream_ref,
+                content,
+                chunk_settings,
+            } => {
+                let serialize_settings = serialize_settings.clone();
+                Deferred::new(move || {
+                    let mut chunk = Chunk::with_settings(chunk_settings);
+                    let page_stream =
+                        FilterStreamBuilder::new_from_content_stream(&content, &serialize_settings)
+                            .finish(&serialize_settings);
+                    let mut stream = chunk.stream(stream_ref, page_stream.encoded_data());
+                    page_stream.write_filters(stream.deref_mut());
+                    stream.finish();
+                    chunk
+                })
+            }
+        }
+    }
+}
+
 pub(crate) struct InternalPage {
     pub stream_ref: Ref,
     pub stream_resources: ResourceDictionary,
-    pub stream_chunk: Deferred<Chunk>,
+    pub stream_chunk: PageStreamChunk,
     pub page_settings: PageSettings,
     pub page_index: usize,
     pub struct_parent: Option<i32>,
@@ -385,19 +465,32 @@ impl InternalPage {
         let stream_ref = sc.new_ref();
         let serialize_settings = sc.serialize_settings().clone();
         let stream_resources = std::mem::take(&mut stream.resource_dictionary);
-        let mut chunk = sc.new_chunk();
 
-        let stream_chunk = Deferred::new(move || {
-            let page_stream =
-                FilterStreamBuilder::new_from_content_stream(&stream.content, &serialize_settings)
-                    .finish(&serialize_settings.clone());
+        let stream_chunk = if sc.defer_page_compression
+            && serialize_settings.compress_content_streams
+            && !serialize_settings.ascii_compatible
+        {
+            PageStreamChunk::Pending {
+                stream_ref,
+                content: stream.content,
+                chunk_settings: sc.chunk_settings(),
+            }
+        } else {
+            let mut chunk = sc.new_chunk();
+            PageStreamChunk::Ready(Deferred::new(move || {
+                let page_stream = FilterStreamBuilder::new_from_content_stream(
+                    &stream.content,
+                    &serialize_settings,
+                )
+                .finish(&serialize_settings.clone());
 
-            let mut stream = chunk.stream(stream_ref, page_stream.encoded_data());
-            page_stream.write_filters(stream.deref_mut());
+                let mut stream = chunk.stream(stream_ref, page_stream.encoded_data());
+                page_stream.write_filters(stream.deref_mut());
 
-            stream.finish();
-            chunk
-        });
+                stream.finish();
+                chunk
+            }))
+        };
 
         Self {
             stream_resources,
@@ -528,7 +621,10 @@ impl InternalPage {
         *annotations = annotation_refs;
 
         page.finish();
-        chunk_container.streams.pages.push(self.stream_chunk);
+        chunk_container
+            .streams
+            .pages
+            .push(self.stream_chunk.into_deferred(&sc.serialize_settings()));
 
         Ok(())
     }
