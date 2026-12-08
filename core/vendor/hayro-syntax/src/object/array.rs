@@ -115,7 +115,12 @@ impl Default for Array<'_> {
 
 impl<'a> Readable<'a> for Array<'a> {
     fn read(r: &mut Reader<'a>, ctx: &ReaderContext<'a>) -> Option<Self> {
-        let bytes = r.skip::<Array<'_>>(ctx.in_content_stream())?;
+        let bytes = if ctx.in_content_stream() {
+            r.skip::<Array<'_>>(true)?
+        } else {
+            let end = rentnerpdf_syntax::object::array_extent(r.tail()?)?;
+            r.read_bytes(end)?
+        };
 
         Some(Self {
             data: &bytes[1..bytes.len() - 1],

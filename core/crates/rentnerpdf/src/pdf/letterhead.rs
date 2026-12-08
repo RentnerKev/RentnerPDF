@@ -69,7 +69,7 @@ impl Letterheads {
             .pdf(item.asset)
             .ok_or_else(|| Error::new(ErrorCode::Internal, "letterhead missing at write time"))?;
         let Some((index, width, height)) = usize::try_from(item.page).ok().and_then(|index| {
-            let (width, height) = pdf.source().pages().get(index)?.render_dimensions();
+            let &(width, height) = pdf.pages.get(index)?;
             Some((index, width, height))
         }) else {
             return Ok(());
@@ -126,7 +126,7 @@ fn redraw(
         plan.draw(&mut painter);
         flatten::Reports::default()
     } else {
-        flatten::interpret(pdf.source(), index, &mut painter)
+        flatten::interpret(pdf.source()?, index, &mut painter)
     };
     let recording = painter.recording.take();
     painter.finish();

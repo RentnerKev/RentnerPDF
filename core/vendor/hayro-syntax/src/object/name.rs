@@ -72,6 +72,13 @@ impl Ord for Name<'_> {
 }
 
 impl<'a> Name<'a> {
+    pub(crate) fn from_decoded(name: alloc::borrow::Cow<'a, [u8]>) -> Self {
+        match name {
+            alloc::borrow::Cow::Borrowed(bytes) => Self::new_unescaped(bytes),
+            alloc::borrow::Cow::Owned(bytes) => Self(NameInner::Owned(SmallVec::from_vec(bytes))),
+        }
+    }
+
     /// Create a new name from a sequence of bytes.
     #[inline]
     pub fn new(data: &'a [u8]) -> Option<Self> {

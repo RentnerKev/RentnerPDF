@@ -131,7 +131,8 @@ fn imported_pages_keep_the_order_and_share_reachable_objects() {
     ));
     let mut document = Document::new();
     document.embed_pdf_pages(&source, &[1, 0, 1]);
-    let imported = Pdf::new(document.finish().expect("import pages")).expect("imported PDF");
+    let imported =
+        hayro_syntax::Pdf::new(document.finish().expect("import pages")).expect("imported PDF");
     let pages = imported.pages();
     assert_eq!(pages.len(), 3);
     let (first, middle, last) = (&pages[0], &pages[1], &pages[2]);

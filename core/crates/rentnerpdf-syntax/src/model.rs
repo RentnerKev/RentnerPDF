@@ -1,8 +1,6 @@
-//! The work hayro-syntax 0.9 can spend on a PDF file, measured before it
-//! reads the file (07 – Security, D-14).
-//!
-//! hayro-syntax reads lazily and without limits. Its costs grow with more
-//! than the size of a file:
+//! Measure PDF parsing work before indexing an untrusted letterhead.
+//! The charges retain the historical parser's conservative repair and lookup
+//! allowances, including work spent by the native typed interpreter.
 //!
 //! - **Repair:** a file whose cross-reference data does not match is
 //!   scanned from start to end. The scan reads a dictionary at every `<<`
@@ -27,11 +25,11 @@
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
-use hayro_syntax::object::{Array, Dict, FromBytes, MaybeRef, Object};
+use crate::object::{Array, Dict, MaybeRef, Object};
 
 use super::content;
 use super::decode::{self, Refusal};
-use super::lexer::{Entry, Item, Outcome, Span, Value};
+use super::lexer::{Entry, Item, Outcome, Span, Value, starts_object_number};
 use super::meter::{Exceeded, Meter};
 
 /// Memory of a `Page` in hayro-syntax's page list, with its resources.
@@ -98,7 +96,7 @@ fn keep(key: &[u8]) -> Option<&'static [u8]> {
 ///
 /// [`Refusal::Budget`] beyond `cap`, [`Refusal::Predictor`] for stream
 /// parameters that abort hayro-syntax.
-pub(super) fn parse_work(data: &[u8], cap: u64) -> Result<ParseWork, Refusal> {
+pub fn parse_work(data: &[u8], cap: u64) -> Result<ParseWork, Refusal> {
     let mut model = Model {
         meter: Meter::new(cap),
         buffers: vec![Cow::Borrowed(data)],
@@ -116,8 +114,8 @@ pub(super) fn parse_work(data: &[u8], cap: u64) -> Result<ParseWork, Refusal> {
     })
 }
 
-pub(super) struct ParseWork {
-    pub(super) bytes: u64,
+pub struct ParseWork {
+    pub bytes: u64,
     lookups: HashMap<u32, u64>,
 }
 
@@ -232,13 +230,7 @@ impl Model<'_> {
                 }
                 let read = outcome.position() - position;
                 self.meter.charge_bytes(read, 2)?;
-            } else if byte.is_ascii_digit()
-                && (position == 0
-                    || !self
-                        .data(0)
-                        .get(position - 1)
-                        .is_some_and(u8::is_ascii_digit))
-            {
+            } else if starts_object_number(self.data(0), position) {
                 self.header(position)?;
             }
             position += 1;
@@ -702,7 +694,11 @@ impl Model<'_> {
         else {
             return Ok(());
         };
-        if offset_width == 0 || offset_width > 8 {
+        if [type_width, offset_width, last_width]
+            .iter()
+            .any(|&width| width > 8)
+            || (type_width == 0 && offset_width == 0 && last_width == 0)
+        {
             return Ok(());
         }
         let size: Option<u32> = self.integer_entry(def.body, b"Size")?;
@@ -735,7 +731,11 @@ impl Model<'_> {
         };
         'sections: for (start, count) in subsections {
             for offset in 0..count {
-                let kind = if type_width == 0 { Some(1) } else { take(1) };
+                let kind = if type_width == 0 {
+                    Some(1)
+                } else {
+                    take(type_width)
+                };
                 let Some(number) = start.checked_add(offset) else {
                     break 'sections;
                 };
@@ -760,7 +760,7 @@ impl Model<'_> {
                             self.containers.insert(container);
                         }
                     }
-                    _ => break 'sections,
+                    _ => continue,
                 }
             }
         }
@@ -1131,17 +1131,17 @@ fn find(data: &[u8], from: usize, needle: &[u8]) -> Option<usize> {
 /// A compressed object cannot supply the instructions for decoding its own
 /// stream. Require direct filter and predictor data so the preflight context
 /// and the populated parser context agree.
-fn check_object_stream_fields(dict: &Dict<'_>, meter: &mut Meter) -> Result<(), Refusal> {
+fn check_object_stream_fields(dict: &Dict, meter: &mut Meter) -> Result<(), Refusal> {
     const INDIRECT: Refusal = Refusal::Structure("indirect object stream filter or parameters");
 
     for key in [&b"N"[..], b"First", b"F", b"Filter", b"DP", b"DecodeParms"] {
         if dict.get_ref(key).is_some() {
             return Err(INDIRECT);
         }
-        if let Some(params) = dict.get::<Dict<'_>>(key) {
+        if let Some(params) = dict.get::<Dict>(key) {
             check_predictor_fields(&params, INDIRECT)?;
         }
-        if let Some(array) = dict.get::<Array<'_>>(key) {
+        if let Some(array) = dict.get::<Array>(key) {
             for item in array.raw_iter() {
                 meter.charge(RECORD_BYTES)?;
                 match item {
@@ -1157,7 +1157,7 @@ fn check_object_stream_fields(dict: &Dict<'_>, meter: &mut Meter) -> Result<(), 
     Ok(())
 }
 
-fn check_predictor_fields(dict: &Dict<'_>, refusal: Refusal) -> Result<(), Refusal> {
+fn check_predictor_fields(dict: &Dict, refusal: Refusal) -> Result<(), Refusal> {
     for key in [
         &b"Predictor"[..],
         b"Colors",

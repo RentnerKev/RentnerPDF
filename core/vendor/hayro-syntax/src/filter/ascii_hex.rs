@@ -2,8 +2,10 @@
 
 use crate::trivia::is_white_space_character;
 use crate::util::ByteBuf;
+#[cfg(test)]
 use alloc::vec::Vec;
 
+#[cfg(test)]
 pub(crate) fn decode(data: &[u8]) -> Option<Vec<u8>> {
     decode_into(data)
 }
