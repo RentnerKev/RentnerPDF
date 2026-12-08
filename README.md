@@ -13,7 +13,16 @@ RentnerPDF is a PDF engine for JavaScript and TypeScript with a Rust core. Build
 
 ## Performance
 
-See the [release benchmark report](docs/benchmarks.md) for the comparison with the previous release.
+The native engine ran under Node.js on the same runner for each release pair. The change column compares invoice throughput, timer drift p99, and the warm median for the two documents. Memory figures show peak RSS. [v1.1.0 (`10a3275`)](https://github.com/RentnerKev/RentnerPDF/commit/10a3275032e6b77fc700ed0e0f7b36978439a7c2) · [v1.2.0 (`b45e162`)](https://github.com/RentnerKev/RentnerPDF/commit/b45e1624f9ac1a08aa856d708740d1a4ba2d8fc6) · [Benchmark run](https://github.com/RentnerKev/RentnerPDF/actions/runs/48043834781)
+
+| Focus area                                          | v1.1.0                   | v1.2.0                   | Change |
+| --------------------------------------------------- | ------------------------ | ------------------------ | ------ |
+| 10,000 invoices, 4 concurrent renders               | 1218.4 docs/s, 204.6 MiB | 1479.1 docs/s, 206.1 MiB | +21.4% |
+| HTTP invoice server, timer drift p99                | 3.14 ms at 1337.7 PDFs/s | 2.55 ms at 2069.4 PDFs/s | -19.0% |
+| 500-page statement, 24,000 rows with running totals | 613.5 ms, 425.8 MiB      | 554.8 ms, 338.9 MiB      | -9.6%  |
+| 100-page text report                                | 107.0 ms, 204.1 MiB      | 95.5 ms, 202.7 MiB       | -10.8% |
+
+[All scenarios, native and WebAssembly results on Node.js and Bun, raw data and reproduction steps](docs/benchmarks.md)
 
 ## Quick start
 

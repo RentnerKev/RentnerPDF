@@ -79,7 +79,7 @@ OpenSSF Scorecard runs on main pushes and weekly, publishes its security-practic
 
 ## GitHub release notes
 
-Run `Prepare GitHub release notes` from the intended release revision after committing the benchmark report, raw results and README table. The workflow checks the current version and its immediate published predecessor and writes the title, notes and banner to its Actions artifact. The notes use the highlights from the versioned changelog, the paired benchmark summary, install and update commands, the tagged README and the contributors verified from GitHub. [Changelog](../CHANGELOG.md) · [Release style example](https://github.com/RentnerKev/RentnerPDF/releases/tag/v1.1.0)
+Run `Prepare GitHub release notes` from the intended release revision after committing the benchmark report, raw results and README table. The workflow checks the current version and its immediate published predecessor and writes the title, notes and banner to the `release-notes` Actions artifact. The notes use the highlights from the versioned changelog, the paired benchmark summary, install and update commands, the tagged README and the contributors verified from GitHub. [Changelog](../CHANGELOG.md) · [Release style example](https://github.com/RentnerKev/RentnerPDF/releases/tag/v1.1.0)
 
 Use `release-title.txt` and `release-notes.md` when creating the GitHub release. Attach `release-banner.png` before publishing. The GitHub release publication triggers the protected npm workflow.
 
