@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import manifest from '../../../package.json' with { type: 'json' }
+import readmeReference from '../../../references/v1.2.0-readme.json' with { type: 'json' }
 import { referenceIds } from '../../lib/publish-focus.ts'
 import { publishedReport } from '../../lib/publish.ts'
 import {
@@ -191,6 +192,38 @@ const onlyNode = (result: BenchmarkResults): BenchmarkResults => ({
 })
 
 describe('release benchmark publication', () => {
+    test('uses the published README snapshot only for the selected candidate run', () => {
+        const measured = compareReleases([pair('s8', 's13', 's12', 's3')])
+        const selected = {
+            ...measured,
+            runUrl: `${repository}/actions/runs/${readmeReference.candidateRun}`,
+            candidate: {
+                version: '1.2.0',
+                commit: readmeReference.candidateCommit,
+            },
+        }
+        const readme = performanceSection(selected, options)
+        expect(readme).toContain('RentnerPDF (previous README)')
+        expect(readme).toContain('RentnerPDF v1.2.0')
+        expect(readme).toContain('Change across runs')
+        expect(readme).toContain('1,212 docs/s, 187 MiB')
+        expect(readme).toContain('89 docs/s, 1.30 GiB')
+        expect(readme).toContain('74 docs/s, 7.37 GiB')
+        expect(readme).toContain('87.5 ms, 192 MiB')
+        expect(readme).toContain('3.02 s, 1.85 GiB')
+        expect(readme).toContain(
+            `${repository}/actions/runs/${readmeReference.previousRun}`,
+        )
+        expect(readme).toContain('Node.js 24.22.3')
+        expect(readme).toContain('Node.js 24.23.0')
+        expect(publishedReport(selected, options)).toContain(
+            'two runner sessions and Node.js versions',
+        )
+        expect(() => performanceSection(measured, options)).toThrow(
+            'Missing README reference measurement',
+        )
+    })
+
     test('pairs by workload and ref, includes load curves and keeps only the two measured engines', () => {
         const first = pair('s3')
         const loads = pair('s8', 's9', 's13')

@@ -1,3 +1,4 @@
+import readmeReference from '../../references/v1.2.0-readme.json' with { type: 'json' }
 import type { RunRecord, LibraryInfo } from '../measure/Types/result.ts'
 import { formatBytes, formatMs, formatRate, known } from './format.ts'
 
@@ -9,6 +10,24 @@ export const referenceVersions = (libraries: readonly LibraryInfo[]): string =>
                 `${id === 'pdfmake' ? 'pdfmake' : 'React-PDF'} ${version}`,
         )
         .join(' and ')
+
+/** Use the published snapshot only with the selected v1.2.0 measurement run. */
+export function archivedReadmeReference(
+    runUrl: string | undefined,
+    candidateCommit: string,
+    repository: string,
+) {
+    if (
+        runUrl !==
+            `${repository}/actions/runs/${readmeReference.candidateRun}` ||
+        candidateCommit !== readmeReference.candidateCommit
+    )
+        return undefined
+    return {
+        ...readmeReference,
+        links: `[Previous README](${repository}/blob/${readmeReference.readmeCommit}/README.md#performance) · [December 6 measurements](${repository}/actions/runs/${readmeReference.previousRun}) · [December 8 measurements](${runUrl})`,
+    }
+}
 
 export const focusAreas = [
     ['s8', '10,000 invoices, 4 concurrent renders'],

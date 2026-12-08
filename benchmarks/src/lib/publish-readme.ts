@@ -1,5 +1,6 @@
 import { table } from './format.ts'
 import {
+    archivedReadmeReference,
     focusAreas,
     focusValue,
     referenceIds,
@@ -12,6 +13,11 @@ export const performanceSection = (
     comparison: ReleaseComparison,
     options: { repository: string; report: string },
 ): string => {
+    const archived = archivedReadmeReference(
+        comparison.runUrl,
+        comparison.candidate.commit,
+        options.repository,
+    )
     const references = comparison.groups.flatMap(
         (group) => group.comparison?.records ?? [],
     )
@@ -23,23 +29,26 @@ export const performanceSection = (
                 baseline.runtime === 'node',
         )
         if (!pair) throw new Error(`Missing README focus measurement for ${id}`)
-        const before = focusValue(pair.baseline)
+        const old = archived?.rows[id]
+        const before = old?.rentnerpdf ?? focusValue(pair.baseline)
         const after = focusValue(pair.candidate)
         const change =
             before.primary === 0
                 ? undefined
                 : (after.primary / before.primary - 1) * 100
-        const values = referenceIds.map((library) => {
-            const row = references.find(
-                (record) =>
-                    record.scenario === id && record.library === library,
-            )
-            if (!row)
-                throw new Error(
-                    `Missing README reference measurement for ${id}/${library}`,
+        const values =
+            old?.references ??
+            referenceIds.map((library) => {
+                const row = references.find(
+                    (record) =>
+                        record.scenario === id && record.library === library,
                 )
-            return row.unsupported ? 'Not supported' : focusValue(row).text
-        })
+                if (!row)
+                    throw new Error(
+                        `Missing README reference measurement for ${id}/${library}`,
+                    )
+                return row.unsupported ? 'Not supported' : focusValue(row).text
+            })
         return [
             name,
             before.text,
@@ -49,17 +58,22 @@ export const performanceSection = (
                 : `${change > 0 ? '+' : ''}${change.toFixed(1)}%`,
         ].concat(values)
     })
+    const comparisonSource = archived
+        ? `The previous README reports native RentnerPDF (${archived.engineCommit.slice(0, 7)}), pdfmake ${archived.pdfmakeVersion} and React-PDF ${archived.reactPdfVersion} from December 6 on Node.js ${archived.nodeVersion}. RentnerPDF v${comparison.candidate.version} comes from the December 8 run on Node.js ${comparison.groups[0]?.candidate.environment.runtimes.node}. Both runs used four-vCPU GitHub-hosted Linux runners. Change compares invoice throughput, timer drift p99 and warm document timings across the two runs. Memory figures show peak RSS. ${archived.links}`
+        : `The native RentnerPDF results and the measurements for ${referenceVersions(comparison.referenceLibraries)} use the same runner and Node.js version for each focus area. Change compares the RentnerPDF releases on invoice throughput, timer drift p99 and the warm median for the two documents. Memory figures show peak RSS. ${releaseLinks(comparison, options.repository)}`
     return [
         '## Performance',
         '',
-        `The native RentnerPDF results and the measurements for ${referenceVersions(comparison.referenceLibraries)} use the same runner and Node.js version for each focus area. Change compares the RentnerPDF releases on invoice throughput, timer drift p99 and the warm median for the two documents. Memory figures show peak RSS. ${releaseLinks(comparison, options.repository)}`,
+        comparisonSource,
         '',
         table(
             [
                 'Focus area',
-                `RentnerPDF v${comparison.baseline.version}`,
+                archived
+                    ? 'RentnerPDF (previous README)'
+                    : `RentnerPDF v${comparison.baseline.version}`,
                 `RentnerPDF v${comparison.candidate.version}`,
-                'Change',
+                archived ? 'Change across runs' : 'Change',
                 'pdfmake',
                 'React-PDF',
             ],

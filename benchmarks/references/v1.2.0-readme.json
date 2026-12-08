@@ -1,0 +1,40 @@
+{
+    "candidateRun": "48043834781",
+    "candidateCommit": "b45e1624f9ac1a08aa856d708740d1a4ba2d8fc6",
+    "readmeCommit": "b86b34182e6e2ea1fbe2128dea5d8b86a2252125",
+    "previousRun": "47594480591",
+    "engineCommit": "473b2ea719ad4a968e73c5e193ffde1ee1a7a18e",
+    "nodeVersion": "24.22.3",
+    "pdfmakeVersion": "0.3.15",
+    "reactPdfVersion": "4.9.2",
+    "rows": {
+        "s8": {
+            "rentnerpdf": {
+                "primary": 1212,
+                "text": "1,212 docs/s, 187 MiB"
+            },
+            "references": ["89 docs/s, 1.30 GiB", "74 docs/s, 7.37 GiB"]
+        },
+        "s13": {
+            "rentnerpdf": {
+                "primary": 3.16,
+                "text": "3.16 ms at 1,354 PDFs/s"
+            },
+            "references": ["198 ms at 42 PDFs/s", "280 ms at 34 PDFs/s"]
+        },
+        "s12": {
+            "rentnerpdf": {
+                "primary": 767,
+                "text": "767 ms, 432 MiB"
+            },
+            "references": ["Not supported", "Not supported"]
+        },
+        "s3": {
+            "rentnerpdf": {
+                "primary": 87.5,
+                "text": "87.5 ms, 192 MiB"
+            },
+            "references": ["707 ms, 589 MiB", "3.02 s, 1.85 GiB"]
+        }
+    }
+}
