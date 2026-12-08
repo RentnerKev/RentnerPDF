@@ -53,15 +53,16 @@ export function createNativeBackend(
         <T, R>(
             run: (input: T, token: NativeCancelToken | undefined) => Promise<R>,
         ) =>
-        async (input: T, signal?: AbortSignal): Promise<R> => {
+        (input: T, signal?: AbortSignal): Promise<R> => {
             if (signal === undefined || signal === closeSignal) {
                 return run(input, closeToken)
             }
             const { token, cleanup } = tokenFor(signal)
             try {
-                return await run(input, token)
-            } finally {
+                return run(input, token).finally(cleanup)
+            } catch (error) {
                 cleanup()
+                throw error
             }
         }
     return {

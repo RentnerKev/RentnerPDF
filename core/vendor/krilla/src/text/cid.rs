@@ -1,7 +1,6 @@
 use super::subset::GlyphRemapper;
 use crate::pdf_writer::types::{CidFontType, FontFlags, SystemInfo, UnicodeCmap, WMode};
 use crate::pdf_writer::{Finish, Name, Ref, Str};
-use rustc_hash::FxHashMap;
 use skrifa::instance::Size;
 use skrifa::outline::DrawSettings;
 use skrifa::prelude::LocationRef;
@@ -17,6 +16,7 @@ use crate::configure::ValidationError;
 use crate::deflate::encode_zlib;
 use crate::error::{KrillaError, KrillaResult};
 use crate::geom::Rect;
+use crate::resource;
 use crate::serialize::SerializeContext;
 use crate::stream::FilterStreamBuilder;
 use crate::surface::Location;
@@ -110,10 +110,16 @@ pub(crate) struct CIDFont {
     /// instead of having to distinguish according to the underlying font. See section
     /// 9.7.4.2 for more information on how glyphs are indexed in a CID-keyed font.
     glyph_remapper: GlyphRemapper,
-    /// A mapping from CIDs to their string in the original text.
-    cmap_entries: FxHashMap<u16, (String, Option<Location>)>,
+    /// A mapping from CIDs to their string in the original text, indexed by CID.
+    cmap_entries: Vec<Option<(String, Option<Location>)>>,
     /// The widths of the glyphs, _indexed by their CID_.
     widths: Vec<f32>,
+    /// Precomputed PDF advance width (`advance / font.units_per_em() * 1000.0`),
+    /// or `NaN` when the font has no advance metric for that glyph.
+    pdf_advances: Vec<f32>,
+    /// Cached PDF resource reference for this CID font within the current document.
+    resource_ref: Option<resource::Font>,
+    is_last_resort: bool,
     is_empty: bool,
 }
 
@@ -122,12 +128,20 @@ impl CIDFont {
     pub(crate) fn new(font: Font) -> CIDFont {
         // Always include the .notdef glyph. Will also always be included by the subsetter in
         // the glyph remapper.
-        let widths = vec![font.advance_width(GlyphId::new(0)).unwrap_or(0.0)];
+        let notdef_advance = font.advance_width(GlyphId::new(0));
+        let font_upem = font.units_per_em();
+        let widths = vec![notdef_advance.unwrap_or(0.0)];
+        let pdf_advances =
+            vec![notdef_advance.map_or(f32::NAN, |n| n / font_upem * PDF_UNITS_PER_EM)];
+        let is_last_resort = font.is_last_resort();
 
         Self {
             glyph_remapper: GlyphRemapper::new(),
-            cmap_entries: FxHashMap::default(),
+            cmap_entries: vec![None],
             widths,
+            pdf_advances,
+            resource_ref: None,
+            is_last_resort,
             font,
             is_empty: true,
         }
@@ -139,6 +153,28 @@ impl CIDFont {
 
     pub(crate) fn font(&self) -> Font {
         self.font.clone()
+    }
+
+    #[inline]
+    pub(crate) fn is_last_resort(&self) -> bool {
+        self.is_last_resort
+    }
+
+    /// Cached advance in PDF text units (1000 per em), or `None` if unavailable.
+    #[inline]
+    pub(crate) fn pdf_advance(&self, cid: Cid) -> Option<f32> {
+        let value = self.pdf_advances[usize::from(cid)];
+        (!value.is_nan()).then_some(value)
+    }
+
+    #[inline]
+    pub(crate) fn register_resource(&mut self, sc: &mut SerializeContext) -> resource::Font {
+        if let Some(res) = &self.resource_ref {
+            return res.clone();
+        }
+        let res = sc.register_font_identifier(self.identifier());
+        self.resource_ref = Some(res.clone());
+        res
     }
 
     // Note that this refers to the units per em in PDF (which is always 1000), and not the
@@ -162,9 +198,13 @@ impl CIDFont {
             .remap(u16::try_from(glyph_id.to_u32()).unwrap());
 
         // This means that the glyph ID has been newly assigned, and thus we need to add its width.
-        if new_id as usize >= self.widths.len() {
-            self.widths
-                .push(self.font.advance_width(glyph_id).unwrap_or(0.0));
+        if usize::from(new_id) >= self.widths.len() {
+            let advance = self.font.advance_width(glyph_id);
+            let font_upem = self.font.units_per_em();
+            self.widths.push(advance.unwrap_or(0.0));
+            self.pdf_advances
+                .push(advance.map_or(f32::NAN, |n| n / font_upem * PDF_UNITS_PER_EM));
+            self.cmap_entries.push(None);
         }
 
         new_id
@@ -172,12 +212,19 @@ impl CIDFont {
 
     #[inline]
     pub(crate) fn get_codepoints(&self, cid: Cid) -> Option<&str> {
-        self.cmap_entries.get(&cid).map(|s| s.0.as_str())
+        self.cmap_entries
+            .get(usize::from(cid))
+            .and_then(|entry| entry.as_ref())
+            .map(|s| s.0.as_str())
     }
 
     #[inline]
     pub(crate) fn set_codepoints(&mut self, cid: Cid, text: String, location: Option<Location>) {
-        self.cmap_entries.insert(cid, (text, location));
+        let idx = usize::from(cid);
+        if idx >= self.cmap_entries.len() {
+            self.cmap_entries.resize(idx + 1, None);
+        }
+        self.cmap_entries[idx] = Some((text, location));
     }
 
     #[inline]
@@ -369,7 +416,10 @@ impl CIDFont {
             // For the .notdef glyph, it's fine if no mapping exists, since it is included
             // even if it was not referenced in the text.
             for g in 1..self.glyph_remapper.num_gids() {
-                let entry = self.cmap_entries.get(&g);
+                let entry = self
+                    .cmap_entries
+                    .get(usize::from(g))
+                    .and_then(Option::as_ref);
                 write_cmap_entry(&self.font, entry, sc, &mut cmap, g);
             }
 

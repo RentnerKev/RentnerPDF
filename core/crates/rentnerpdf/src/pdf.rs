@@ -49,6 +49,7 @@ use crate::display::{
 use crate::error::{Error, ErrorCode};
 use crate::ir::{Attachment, Document, FacturX, FormField, Meta, PageNumberFormat, Standard};
 use crate::layout::Prepared;
+use crate::parallel::Parallel;
 use crate::text::{ShapedGlyph, TextContext, Typesetter};
 
 impl krilla::text::Glyph for ShapedGlyph {
@@ -106,6 +107,7 @@ impl From<Document> for WriteDocInfo {
 pub(crate) fn write(
     mut list: Prepared,
     text: TextContext<'_>,
+    parallel: Parallel<'_>,
     assets: &Assets,
     source: &WriteDocInfo,
     mut image_diagnostics: Option<&mut Vec<ImageDiagnostic>>,
@@ -140,6 +142,12 @@ pub(crate) fn write(
         settings.render_svg_glyph_fn = svg_glyph::render;
     }
     let mut document = PdfDocument::new_with(settings);
+    const PAGE_COMPRESS_BATCH: usize = 16;
+    let deferred_compression = parallel.is_enabled() && list.page_count() >= 4;
+    if deferred_compression {
+        document.enable_deferred_page_compression();
+    }
+    let mut pending_pages = 0_usize;
     document.set_metadata(crate::metadata::metadata(
         &source.meta,
         source.factur_x.as_ref(),
@@ -330,6 +338,16 @@ pub(crate) fn write(
             }
         }
         pdf_page.finish();
+        if deferred_compression {
+            pending_pages += 1;
+            if pending_pages >= PAGE_COMPRESS_BATCH {
+                cancel.check()?;
+                document.compress_pending_pages(|streams| {
+                    parallel.map_expensive(streams, |stream| krilla::deflate::encode_zlib(stream))
+                });
+                pending_pages = 0;
+            }
+        }
         Ok(())
     };
     let mut write_result = Ok(());
@@ -339,6 +357,12 @@ pub(crate) fn write(
         }
     })?;
     write_result?;
+    if deferred_compression && pending_pages > 0 {
+        cancel.check()?;
+        document.compress_pending_pages(|streams| {
+            parallel.map_expensive(streams, |stream| krilla::deflate::encode_zlib(stream))
+        });
+    }
     if let Some(structure) = &structure {
         let mut tree = tags::tag_tree(structure, leaves, source.meta.lang.as_deref());
         for (id, label) in form_tags {

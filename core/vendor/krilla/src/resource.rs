@@ -213,6 +213,26 @@ impl ResourceDictionaryBuilder {
         T::get_mapper(self).remap_with_name(obj.get_ref(), rd_prefix)
     }
 
+    pub(crate) fn register_resource_name<'a, T>(
+        &mut self,
+        obj: T,
+        buf: &'a mut [u8; 32],
+    ) -> Name<'a>
+    where
+        T: Resource,
+    {
+        let rd_prefix = self.prefix.as_bytes();
+        let kind_prefix = T::get_prefix().as_bytes();
+        let num = T::get_mapper(self).remap(obj.get_ref());
+        let mut num_buf = itoa::Buffer::new();
+        let digits = num_buf.format(num).as_bytes();
+        let total = rd_prefix.len() + kind_prefix.len() + digits.len();
+        buf[..rd_prefix.len()].copy_from_slice(rd_prefix);
+        buf[rd_prefix.len()..rd_prefix.len() + kind_prefix.len()].copy_from_slice(kind_prefix);
+        buf[rd_prefix.len() + kind_prefix.len()..total].copy_from_slice(digits);
+        Name(&buf[..total])
+    }
+
     pub(crate) fn finish(self) -> ResourceDictionary {
         ResourceDictionary {
             color_spaces: self.color_spaces.into_resource_list(),
@@ -378,6 +398,9 @@ where
 
     pub(crate) fn remap(&mut self, ref_: Ref) -> ResourceNumber {
         let forward = &mut self.forward;
+        if forward.first() == Some(&ref_) {
+            return 0;
+        }
         let backward = &mut self.backward;
 
         *backward.entry(ref_).or_insert_with(|| {

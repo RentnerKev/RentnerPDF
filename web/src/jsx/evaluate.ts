@@ -73,34 +73,16 @@ const pageFields = {
 const ignore = (): void => undefined
 const evaluationCheckpoint = Promise.resolve()
 
-/** Collects items in document order; async parts settle together. */
-class Collector {
-    #items: Item[] = []
-    #parts: Items[] | undefined
-
-    add(item: Item): void {
-        this.#items.push(item)
+const abandon = (parts: readonly Items[] | undefined): void => {
+    for (const part of parts ?? []) {
+        if (part instanceof Promise) void part.catch(ignore)
     }
+}
 
-    addAsync(items: Promise<Item[]>): void {
-        this.#parts ??= []
-        this.#parts.push(this.#items, items)
-        this.#items = []
-    }
-
-    /** The collection failed: pending parts must not reject unobserved. */
-    abandon(): void {
-        for (const part of this.#parts ?? []) {
-            if (part instanceof Promise) void part.catch(ignore)
-        }
-    }
-
-    result(): Items {
-        if (this.#parts === undefined) return this.#items
-        this.#parts.push(this.#items)
-        // oxlint-disable-next-line typescript/await-thenable -- synchronous parts keep their place in document order
-        return Promise.all(this.#parts).then((parts) => parts.flat())
-    }
+const settleParts = (parts: Items[], tail: Item[]): Promise<Item[]> => {
+    parts.push(tail)
+    // oxlint-disable-next-line typescript/await-thenable -- synchronous parts keep their place in document order
+    return Promise.all(parts).then((settled) => settled.flat())
 }
 
 const componentName = (type: unknown): string => {
@@ -130,7 +112,10 @@ const describeItem = (item: Item): string =>
         ? `text ${quote(item.value)}`
         : `<${componentName(item.element.type)}>`
 
-const isBlank = (value: string): boolean => /^\s*$/.test(value)
+const isBlank = (value: string): boolean => {
+    const first = value.charCodeAt(0)
+    return !(first > 32 && first < 128) && /^\s*$/.test(value)
+}
 
 /** Whether an item is content: anything but blank JSX text. */
 const isContent = (item: Item): boolean =>
@@ -188,10 +173,25 @@ const isList = (value: unknown): value is readonly unknown[] =>
     Array.isArray(value)
 
 const noItems: Item[] = []
+const emptyNodes: readonly NodeInput[] = []
 
-const singleItem = (item: Item, out?: Collector): Item[] => {
+const isEmpty = (value: unknown): boolean =>
+    value === null || value === undefined || typeof value === 'boolean'
+
+const recordSource = (
+    element: PdfElement,
+    value: object,
+    evaluation: Evaluation,
+): void => {
+    if (hasSource(element)) {
+        evaluation.elements ??= new WeakMap()
+        evaluation.elements.set(value, element)
+    }
+}
+
+const singleItem = (item: Item, out?: Item[]): Item[] => {
     if (out === undefined) return [item]
-    out.add(item)
+    out.push(item)
     return noItems
 }
 
@@ -201,40 +201,46 @@ function evaluateNode(
     evaluation: Evaluation,
 ): Items {
     if (!isList(node)) return evaluateSingle(node, scope, evaluation)
-    const out = new Collector()
-    try {
-        collect(node, scope, evaluation, out)
-    } catch (error) {
-        out.abandon()
-        throw error
-    }
-    return out.result()
+    const items: Item[] = []
+    const parts = collect(node, scope, evaluation, items)
+    return parts === undefined ? items : settleParts(parts, items)
 }
 
 function collect(
     node: unknown,
     scope: Scope | null,
     evaluation: Evaluation,
-    out: Collector,
-): void {
+    out: Item[],
+    parts?: Items[],
+): Items[] | undefined {
     if (isList(node)) {
-        for (const child of node) collect(child, scope, evaluation, out)
-        return
+        try {
+            for (const child of node) {
+                parts = collect(child, scope, evaluation, out, parts)
+            }
+            return parts
+        } catch (error) {
+            abandon(parts)
+            throw error
+        }
     }
     const items = evaluateSingle(node, scope, evaluation, out)
-    if (items instanceof Promise) out.addAsync(items)
-    else for (const item of items) out.add(item)
+    if (items instanceof Promise) {
+        parts ??= []
+        parts.push(out.splice(0), items)
+    } else {
+        for (const item of items) out.push(item)
+    }
+    return parts
 }
 
 function evaluateSingle(
     node: unknown,
     scope: Scope | null,
     evaluation: Evaluation,
-    out?: Collector,
+    out?: Item[],
 ): Items {
-    if (node === null || node === undefined || typeof node === 'boolean') {
-        return noItems
-    }
+    if (isEmpty(node)) return noItems
     if (typeof node === 'string')
         return singleItem({ kind: 'text', value: node }, out)
     if (typeof node === 'number' || typeof node === 'bigint') {
@@ -265,7 +271,7 @@ function evaluateElement(
     element: PdfElement,
     scope: Scope | null,
     evaluation: Evaluation,
-    out?: Collector,
+    out?: Item[],
 ): Items {
     const { type } = element
     const context = type !== Fragment && isContext(type) ? type : undefined
@@ -280,8 +286,8 @@ function evaluateElement(
                   }
         const children = childrenOf(element)
         if (out === undefined) return evaluateNode(children, inner, evaluation)
-        collect(children, inner, evaluation, out)
-        return noItems
+        const parts = collect(children, inner, evaluation, out)
+        return parts === undefined ? noItems : settleParts(parts, out.splice(0))
     }
     try {
         const name = hostName(type)
@@ -334,13 +340,43 @@ function evaluateElement(
     }
 }
 
+const leafText = (value: unknown): string | undefined =>
+    isEmpty(value)
+        ? ''
+        : typeof value === 'string'
+          ? value
+          : typeof value === 'number' || typeof value === 'bigint'
+            ? String(value)
+            : undefined
+
 function buildHost(
     name: HostName,
     element: PdfElement,
     scope: Scope | null,
     evaluation: Evaluation,
 ): Item | Promise<Item> {
-    const children = evaluateNode(childrenOf(element), scope, evaluation)
+    const raw = childrenOf(element)
+    if (name === 'Text' || name === 'Cell') {
+        const primitive = leafText(raw)
+        if (primitive !== undefined) {
+            const value =
+                name === 'Text'
+                    ? text(element.props as TextAttributes, primitive)
+                    : cell(
+                          element.props,
+                          isBlank(primitive) ? emptyNodes : primitive,
+                      )
+            recordSource(element, value, evaluation)
+            return {
+                kind: name === 'Text' ? 'node' : 'cell',
+                value,
+                element,
+            } as Item
+        }
+    }
+    const children = isEmpty(raw)
+        ? noItems
+        : evaluateNode(raw, scope, evaluation)
     let regions: RegionItems | Promise<RegionItems> | undefined
     let cells: CustomCellItems | Promise<CustomCellItems> | undefined
     try {
@@ -597,134 +633,81 @@ function build(
 ): Item {
     // JSX and jsx() type-checked the props against the component's props.
     const { props } = element
-    let item: Item
+    let kind: Exclude<Item['kind'], 'text'> = 'node'
+    let value: Exclude<Item['value'], string>
     switch (name) {
         case 'Document':
-            item = {
-                kind: 'document',
-                value: document(props, collectChildren('page', items, element)),
-                element,
-            }
+            kind = 'document'
+            value = document(props, collectChildren('page', items, element))
             break
         case 'Page':
-            item = {
-                kind: 'page',
-                value: page(
-                    pageRegions(props, regions, element),
-                    collectChildren('node', items, element),
-                ),
-                element,
-            }
+            kind = 'page'
+            value = page(
+                pageRegions(props, regions, element),
+                collectChildren('node', items, element),
+            )
             break
         case 'View':
-            item = {
-                kind: 'node',
-                value: view(props, collectChildren('node', items, element)),
-                element,
-            }
+            value = view(props, collectChildren('node', items, element))
             break
         case 'Text':
-            item = {
-                kind: 'node',
-                value: text(props as TextAttributes, textOf(items, element)),
-                element,
-            }
+            value = text(props as TextAttributes, textOf(items, element))
             break
         case 'Image':
             noChildren(items, element)
-            item = {
-                kind: 'node',
-                value: image(props as ImageAttributes),
-                element,
-            }
+            value = image(props as ImageAttributes)
             break
         case 'Svg':
             noChildren(items, element)
-            item = {
-                kind: 'node',
-                value: svg(props as SvgAttributes),
-                element,
-            }
+            value = svg(props as SvgAttributes)
             break
         case 'Link':
-            item = {
-                kind: 'node',
-                value: link(
-                    props as LinkAttributes,
-                    collectChildren('node', items, element),
-                ),
-                element,
-            }
+            value = link(
+                props as LinkAttributes,
+                collectChildren('node', items, element),
+            )
             break
         case 'Anchor':
             noChildren(items, element)
-            item = {
-                kind: 'node',
-                value: anchor(props as AnchorAttributes),
-                element,
-            }
+            value = anchor(props as AnchorAttributes)
             break
         case 'PageBreak':
             noChildren(items, element)
-            item = { kind: 'node', value: pageBreak(), element }
+            value = pageBreak()
             break
         case 'Keep':
-            item = {
-                kind: 'node',
-                value: keep(props, collectChildren('node', items, element)),
-                element,
-            }
+            value = keep(props, collectChildren('node', items, element))
             break
-        case 'Table':
-            if ((props as TableAttributes).data !== undefined) {
-                // Element rows mix into the rows from `data`.
-                item = {
-                    kind: 'node',
-                    value: table(
-                        withCustomCells(
-                            props as DataTableAttributes<object, unknown>,
-                            cells,
-                            element,
-                        ),
-                        collectChildren('row', items, element),
-                    ),
-                    element,
-                }
-                break
-            }
-            item = {
-                kind: 'node',
-                value: table(
-                    props as TableAttributes,
-                    collectChildren('row', items, element),
-                ),
-                element,
-            }
+        case 'Table': {
+            const tableProps =
+                (props as TableAttributes).data !== undefined
+                    ? withCustomCells(
+                          props as DataTableAttributes<object, unknown>,
+                          cells,
+                          element,
+                      )
+                    : (props as TableAttributes)
+            value = table(
+                tableProps as TableAttributes,
+                collectChildren('row', items, element),
+            )
             break
+        }
         case 'Row':
-            item = {
-                kind: 'row',
-                value: row(props, collectChildren('cell', items, element)),
-                element,
-            }
+            kind = 'row'
+            value = row(props, collectChildren('cell', items, element))
             break
         case 'Cell':
-            item = {
-                kind: 'cell',
-                value: cell(props, cellContentOf(items, element)),
-                element,
-            }
+            kind = 'cell'
+            value = cell(props, cellContentOf(items, element))
             break
         case 'PageNumber':
         case 'PageReference':
         case 'TotalPages':
         case 'Marker':
             noChildren(items, element)
-            item = {
-                kind: 'field',
-                value: pageFields[name](props),
-                element,
-            }
+            kind = 'field'
+            value = pageFields[name](props)
             break
         default: {
             const unreachable: never = name
@@ -733,11 +716,8 @@ function build(
             )
         }
     }
-    if (hasSource(element)) {
-        evaluation.elements ??= new WeakMap()
-        evaluation.elements.set(item.value, element)
-    }
-    return item
+    recordSource(element, value, evaluation)
+    return { kind, value, element } as Item
 }
 
 const misplaced = (item: Item, parent: PdfElement): RentnerPdfError => {
@@ -817,26 +797,28 @@ function collectChildren<Kind extends ChildKind>(
 const cellContentOf = (
     items: readonly Item[],
     parent: PdfElement,
-): NodeInput[] | TextInput => {
-    const content = items.filter(isContent)
-    if (
-        content.length > 0 &&
-        content.every((item) => item.kind === 'text' || item.kind === 'field')
-    ) {
-        return textOf(items, parent)
+): readonly NodeInput[] | TextInput => {
+    let hasContent = false
+    for (const item of items) {
+        if (!isContent(item)) continue
+        if (item.kind !== 'text' && item.kind !== 'field') {
+            return collectChildren('node', items, parent)
+        }
+        hasContent = true
     }
-    return collectChildren('node', items, parent)
+    return hasContent ? textOf(items, parent) : emptyNodes
 }
 
 /** `Image`, `Svg`, `Anchor` and `PageBreak` render no children; blank text is ignored. */
 const noChildren = (items: readonly Item[], parent: PdfElement): void => {
-    const child = items.find(isContent)
-    if (child === undefined) return
-    throw invalid(
-        `<${componentName(parent.type)}> has no children; found ${describeItem(child)}`,
-        (child.kind === 'text' ? undefined : sourceOf(child.element)) ??
-            sourceOf(parent),
-    )
+    for (const child of items) {
+        if (!isContent(child)) continue
+        throw invalid(
+            `<${componentName(parent.type)}> has no children; found ${describeItem(child)}`,
+            (child.kind === 'text' ? undefined : sourceOf(child.element)) ??
+                sourceOf(parent),
+        )
+    }
 }
 
 const textOf = (items: readonly Item[], parent: PdfElement): TextInput => {

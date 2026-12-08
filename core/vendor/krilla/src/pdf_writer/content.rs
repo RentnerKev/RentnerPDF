@@ -1,7 +1,7 @@
 use super::syntax::End;
 use super::types::{ColorSpaceOperand, LineCapStyle, LineJoinStyle, TextRenderingMode};
 use super::writers::PropertyList;
-use super::{Array, Buf, Name, Obj, Primitive, Settings, Str};
+use super::{Array, Buf, GlyphStr, Name, Obj, Primitive, Settings};
 
 pub struct Content {
     out: Buf,
@@ -160,8 +160,8 @@ impl Content {
         self.operands(matrix, b"Tm")
     }
 
-    pub fn show(&mut self, text: Str<'_>) -> &mut Self {
-        self.operand(text, b"Tj")
+    pub fn show_glyphs(&mut self, bytes: &[u8], binary: bool) -> &mut Self {
+        self.operand(GlyphStr { bytes, binary }, b"Tj")
     }
 
     pub fn show_positioned(&mut self) -> ShowPositioned<'_> {
@@ -284,8 +284,8 @@ impl PositionedItems<'_> {
         self
     }
 
-    pub fn show(&mut self, text: Str<'_>) -> &mut Self {
-        self.0.item(text);
+    pub fn show_glyphs(&mut self, bytes: &[u8], binary: bool) -> &mut Self {
+        self.0.item(GlyphStr { bytes, binary });
         self
     }
 }

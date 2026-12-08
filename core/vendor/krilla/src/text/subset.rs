@@ -14,28 +14,55 @@ use skrifa::Tag;
 
 use super::font::Font;
 
+const FAST_REMAP_LEN: usize = 512;
+const UNMAPPED_GID: u16 = u16::MAX;
+
 #[derive(Clone, Debug)]
 pub(super) struct GlyphRemapper {
     glyphs: Vec<u16>,
+    fast: Box<[u16; FAST_REMAP_LEN]>,
     ids: FxHashMap<u16, u16>,
 }
 
 impl GlyphRemapper {
     pub(super) fn new() -> Self {
+        let mut fast = Box::new([UNMAPPED_GID; FAST_REMAP_LEN]);
+        fast[0] = 0;
         Self {
             glyphs: vec![0],
+            fast,
             ids: FxHashMap::from_iter([(0, 0)]),
         }
     }
 
+    #[inline]
     pub(super) fn get(&self, source: u16) -> Option<u16> {
+        let idx = usize::from(source);
+        if idx < FAST_REMAP_LEN {
+            let mapped = self.fast[idx];
+            if mapped != UNMAPPED_GID {
+                return Some(mapped);
+            }
+            return self.ids.get(&source).copied();
+        }
         self.ids.get(&source).copied()
     }
 
+    #[inline]
     pub(super) fn remap(&mut self, source: u16) -> u16 {
+        let idx = usize::from(source);
+        if idx < FAST_REMAP_LEN {
+            let mapped = self.fast[idx];
+            if mapped != UNMAPPED_GID {
+                return mapped;
+            }
+        }
         *self.ids.entry(source).or_insert_with(|| {
             let target = self.glyphs.len() as u16;
             self.glyphs.push(source);
+            if idx < FAST_REMAP_LEN && target != UNMAPPED_GID {
+                self.fast[idx] = target;
+            }
             target
         })
     }
