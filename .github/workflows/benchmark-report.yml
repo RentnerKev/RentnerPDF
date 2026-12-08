@@ -1,13 +1,8 @@
 name: Benchmark report
 
-# The full benchmark run behind docs/benchmarks.md (06 – Performance,
-# publication): every scenario, library and runtime with full statistics on
-# GitHub-hosted Linux runners, until the dedicated machine of D-12 exists.
-# The libraries of one scenario always share a runner; the scenario groups
-# run in parallel jobs. The `benchmark-report` artifact holds the generated
-# report and its raw data; a maintainer commits them (see
-# .github/AUTOMATION.md). Runs weekly, on demand and on a pull request when
-# a maintainer adds the `benchmark-report` label.
+# Compare the checked-out version with its previous published stable release.
+# Both versions of each scenario group run on one GitHub-hosted Linux runner.
+# The report is uploaded for a maintainer to review and commit.
 
 on:
     schedule:
@@ -30,11 +25,120 @@ env:
     CARGO_TERM_COLOR: always
 
 jobs:
-    measure:
+    select:
         if: github.event_name != 'pull_request' || github.event.label.name == 'benchmark-report'
-        name: measure ${{ matrix.group }}
+        name: Select benchmark revisions
         runs-on: ubuntu-latest
-        # React-PDF needs minutes per S4 and S11 render; GitHub stops jobs at 6 hours.
+        timeout-minutes: 10
+        outputs:
+            baseline-sha: ${{ steps.revisions.outputs.baseline-sha }}
+        steps:
+            - name: Checkout candidate
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  fetch-depth: 0
+                  persist-credentials: false
+
+            - name: Set up Bun
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+              with:
+                  bun-version: ${{ env.BUN_VERSION }}
+                  no-cache: true
+
+            - name: Read published releases
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/benchmark-releases.json"
+
+            - name: Resolve benchmark commits
+              id: revisions
+              shell: bash
+              run: |
+                  baseline_tag=$(bun --no-env-file .github/scripts/ci/benchmark-baseline.ts package.json "$RUNNER_TEMP/benchmark-releases.json")
+                  [[ "$baseline_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+                  git fetch --no-tags origin \
+                      'refs/heads/main:refs/remotes/origin/main' \
+                      "refs/tags/$baseline_tag:refs/tags/$baseline_tag"
+                  baseline_sha=$(git rev-parse --verify "refs/tags/$baseline_tag^{commit}")
+                  candidate_sha=$(git rev-parse --verify 'HEAD^{commit}')
+                  [[ "$baseline_sha" =~ ^[a-f0-9]{40}$ && "$candidate_sha" == "$GITHUB_SHA" ]]
+                  [[ "$baseline_sha" != "$candidate_sha" ]]
+                  git merge-base --is-ancestor "$baseline_sha" refs/remotes/origin/main
+                  baseline_version=$(git show "$baseline_sha:package.json" | jq -er 'select(.name == "@rentnerkev/pdf") | .version | strings')
+                  [[ "v$baseline_version" == "$baseline_tag" ]]
+                  printf 'Baseline %s at %s\nCandidate at %s\n' "$baseline_tag" "$baseline_sha" "$candidate_sha"
+                  printf 'baseline-sha=%s\n' "$baseline_sha" >> "$GITHUB_OUTPUT"
+
+    build:
+        name: Build ${{ matrix.variant }} benchmark engines
+        needs: select
+        runs-on: ubuntu-latest
+        timeout-minutes: 45
+        strategy:
+            fail-fast: false
+            matrix:
+                variant: [baseline, candidate]
+        steps:
+            - name: Checkout candidate
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Switch to the verified baseline commit
+              if: matrix.variant == 'baseline'
+              shell: bash
+              env:
+                  BASELINE_SHA: ${{ needs.select.outputs.baseline-sha }}
+              run: |
+                  [[ "$BASELINE_SHA" =~ ^[a-f0-9]{40}$ ]]
+                  git fetch --no-tags --depth=1 origin "$BASELINE_SHA"
+                  [[ "$(git rev-parse --verify 'FETCH_HEAD^{commit}')" == "$BASELINE_SHA" ]]
+                  git checkout --detach "$BASELINE_SHA"
+
+            - name: Set up Node.js
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+                  package-manager-cache: false
+
+            - name: Set up Bun
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+              with:
+                  bun-version: ${{ env.BUN_VERSION }}
+                  no-cache: true
+
+            - name: Install this revision's Rust toolchain
+              working-directory: core
+              run: rustup toolchain install
+
+            - name: Install package dependencies
+              run: bun install --frozen-lockfile --ignore-scripts
+
+            - name: Build RentnerPDF
+              run: |
+                  bun run build
+                  # Older releases contain a checksum-verified installer for their WASM bindings.
+                  if [[ -f .github/scripts/ci/install-wasm-bindgen.sh ]]; then
+                      bash .github/scripts/ci/install-wasm-bindgen.sh
+                      export WASM_BINDGEN="$RUNNER_TEMP/wasm-bindgen"
+                  fi
+                  bun run build:wasm
+
+            - name: Archive the Linux release builds
+              run: tar -cf "$RUNNER_TEMP/benchmark-engines.tar" dist web/src/native web/src/wasm/pkg
+
+            - name: Upload the engines
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: benchmark-build-${{ matrix.variant }}
+                  path: ${{ runner.temp }}/benchmark-engines.tar
+                  if-no-files-found: error
+                  retention-days: 7
+
+    measure:
+        name: Measure ${{ matrix.group }}
+        needs: [select, build]
+        runs-on: ubuntu-latest
         timeout-minutes: 350
         strategy:
             fail-fast: false
@@ -42,127 +146,177 @@ jobs:
                 include:
                     - group: documents
                       scenarios: s1,s2,s3,s5
+                      comparison-scenario: s3
                     - group: typography-charts
                       scenarios: s6,s7
                     - group: s4
                       scenarios: s4
-                    # S11 runs alone: a library that runs out of memory on
-                    # 5,000 pages can take hours to fail.
                     - group: s11
                       scenarios: s11
                     - group: s12
                       scenarios: s12
+                      comparison-scenario: s12
                     - group: load
                       scenarios: s8,s9
+                      comparison-scenario: s8
                     - group: server
                       scenarios: s13
+                      comparison-scenario: s13
         defaults:
             run:
                 shell: bash
         steps:
-            - name: Checkout
+            - name: Checkout candidate
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  # The pull request's head commit, so the report names a real commit.
-                  ref: ${{ github.event.pull_request.head.sha || github.sha }}
+                  path: candidate
                   persist-credentials: false
+
+            - name: Add a worktree for the verified baseline commit
+              env:
+                  BASELINE_SHA: ${{ needs.select.outputs.baseline-sha }}
+              run: |
+                  [[ "$BASELINE_SHA" =~ ^[a-f0-9]{40}$ ]]
+                  git -C candidate fetch --no-tags --depth=1 origin "$BASELINE_SHA"
+                  [[ "$(git -C candidate rev-parse --verify 'FETCH_HEAD^{commit}')" == "$BASELINE_SHA" ]]
+                  git -C candidate worktree add --detach "$GITHUB_WORKSPACE/baseline" "$BASELINE_SHA"
 
             - name: Set up Node.js
               uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:
                   node-version: ${{ env.NODE_VERSION }}
+                  package-manager-cache: false
 
             - name: Set up Bun
               uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
               with:
                   bun-version: ${{ env.BUN_VERSION }}
+                  no-cache: true
 
-            - name: Install qpdf for the correctness gate
-              run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends qpdf
+            - name: Install qpdf on the four-vCPU measurement runner
+              run: |
+                  if [[ "$(nproc)" != 4 ]]; then
+                      echo "::error::Benchmarks require the four-vCPU Ubuntu runner."
+                      exit 1
+                  fi
+                  sudo apt-get update
+                  sudo apt-get install --yes --no-install-recommends qpdf
 
-            - name: Install pinned Rust toolchain
-              working-directory: core
-              run: rustup toolchain install
-
-            - name: Cache Cargo dependencies and build outputs
-              uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+            - name: Download the immutable engine builds
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
               with:
-                  workspaces: core
-                  cache-bin: false
+                  pattern: benchmark-build-*
+                  path: ${{ runner.temp }}/benchmark-builds
+                  merge-multiple: false
+                  digest-mismatch: error
 
-            - name: Install package dependencies
-              run: bun install --frozen-lockfile --ignore-scripts
+            - name: Prepare both revisions with the candidate benchmark harness
+              run: |
+                  rm -rf -- baseline/benchmarks baseline/fixtures/fonts
+                  git -C candidate archive HEAD benchmarks fixtures/fonts | tar -xf - -C baseline
+                  for variant in baseline candidate; do
+                      tar -xf "$RUNNER_TEMP/benchmark-builds/benchmark-build-$variant/benchmark-engines.tar" -C "$variant"
+                      bun install --cwd "$variant" --frozen-lockfile --ignore-scripts
+                      bun install --cwd "$variant/benchmarks" --frozen-lockfile --ignore-scripts
+                  done
 
-            - name: Build RentnerPDF
-              run: bun run build
-
-            - name: Build WebAssembly engine
-              run: bun run build:wasm
-
-            - name: Install harness dependencies
-              working-directory: benchmarks
-              run: bun install --frozen-lockfile --ignore-scripts
-
-            - name: Run the benchmarks
-              # Errors and crashes are results too (S11 stability); the
-              # report lists them. The harness writes partial results after
-              # every record, so a step timeout still leaves a result file.
+            - name: Measure baseline and candidate sequentially
+              # Keep failed records and attempt both variants. The harness
+              # writes partial results after every completed record.
               timeout-minutes: 320
               env:
                   GROUP: ${{ matrix.group }}
                   SCENARIOS: ${{ matrix.scenarios }}
               run: |
-                  bun run bench --scenario "$SCENARIOS" --runtime bun,node --out "results/report-$GROUP.json" \
-                    || echo "::warning::Some $GROUP runs reported errors or gate failures; see the report."
+                  pair="$RUNNER_TEMP/benchmark-pair"
+                  mkdir -p "$pair"
+                  for variant in baseline candidate; do
+                      if ! (cd "$variant/benchmarks" && bun run bench \
+                          --scenario "$SCENARIOS" --runtime bun,node \
+                          --library rentnerpdf,rentnerpdf-wasm --out "$pair/$variant.json"); then
+                          echo "::warning::Some $GROUP $variant runs reported errors or gate failures; see the results."
+                      fi
+                  done
+                  jq -es --arg scenarios "$SCENARIOS" \
+                      'length == 2 and all(.[]; (.records | length) == ($scenarios | split(",") | length * 4))' \
+                      "$pair/baseline.json" "$pair/candidate.json" > /dev/null
 
-            - name: Upload results
+            - name: Measure pdfmake and React-PDF for the headline scenario
+              if: matrix.comparison-scenario != ''
+              working-directory: candidate/benchmarks
+              env:
+                  COMPARISON_SCENARIO: ${{ matrix.comparison-scenario }}
+              run: |
+                  comparison="$RUNNER_TEMP/benchmark-pair/comparison.json"
+                  if ! bun run bench --scenario "$COMPARISON_SCENARIO" --runtime node \
+                      --library pdfmake,react-pdf --out "$comparison"; then
+                      echo "::error::Competitor benchmarks failed for $COMPARISON_SCENARIO. See the comparison artifact and benchmark logs."
+                      exit 1
+                  fi
+                  if ! jq -e --arg scenario "$COMPARISON_SCENARIO" '
+                      .environment.quick == false and
+                      ([.records[].library] | sort) == ["pdfmake", "react-pdf"] and
+                      all(.records[];
+                          .scenario == $scenario and .runtime == "node" and .error == null and
+                          (if $scenario == "s12" then
+                              (.unsupported | type == "string" and length > 0)
+                          else
+                              .unsupported == null and .gate.passed == true
+                          end))
+                  ' "$comparison" > /dev/null; then
+                      echo "::error::Expected valid Node.js records for pdfmake and React-PDF in $COMPARISON_SCENARIO."
+                      exit 1
+                  fi
+
+            - name: Upload the raw benchmark results
               if: ${{ !cancelled() }}
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: benchmark-results-${{ matrix.group }}
-                  path: benchmarks/results/report-${{ matrix.group }}.json
+                  path: ${{ runner.temp }}/benchmark-pair/*.json
                   if-no-files-found: error
                   retention-days: 90
 
     publish:
-        name: publish
-        needs: measure
-        if: ${{ !cancelled() && needs.measure.result != 'skipped' }}
+        name: Assemble benchmark report
+        needs: [select, measure]
         runs-on: ubuntu-latest
         timeout-minutes: 15
         steps:
-            - name: Checkout
+            - name: Checkout candidate
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  ref: ${{ github.event.pull_request.head.sha || github.sha }}
                   persist-credentials: false
 
             - name: Set up Bun
               uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
               with:
                   bun-version: ${{ env.BUN_VERSION }}
+                  no-cache: true
 
             - name: Install harness dependencies
               working-directory: benchmarks
               run: bun install --frozen-lockfile --ignore-scripts
 
-            - name: Download results
+            - name: Download the raw benchmark pairs
               uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
               with:
                   pattern: benchmark-results-*
-                  path: benchmarks/results/report
-                  merge-multiple: true
+                  path: ${{ runner.temp }}/benchmark-pairs
+                  merge-multiple: false
+                  digest-mismatch: error
 
-            - name: Generate docs/benchmarks.md
-              # Absolute paths: the script runs in benchmarks/.
+            - name: Generate the release comparison
               shell: bash
-              run: bun run bench:publish "$GITHUB_WORKSPACE"/benchmarks/results/report/*.json
+              run: bun run bench:publish "$RUNNER_TEMP"/benchmark-pairs/* --readme "$GITHUB_WORKSPACE/README.md"
 
             - name: Upload the report
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: benchmark-report
                   path: |
+                      README.md
                       docs/benchmarks.md
                       docs/benchmark-results.json
+                  if-no-files-found: error
                   retention-days: 90

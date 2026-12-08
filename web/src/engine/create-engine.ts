@@ -1,7 +1,7 @@
 import { raceAbort, throwIfAborted } from './abort.ts'
 import { loadBackend } from './backend.ts'
 import { loadDefaultFonts } from './default-fonts.ts'
-import { encodeDocument } from './encode.ts'
+import { withEncodedDocument } from './encode.ts'
 import { toRentnerPdfError } from './errors.ts'
 import { fontBytes } from './fonts.ts'
 import { ASYNC_DISPOSE, DISPOSE, EngineLifecycle } from './lifecycle.ts'
@@ -61,28 +61,56 @@ export async function createEngine(
         backend.themeWarnings,
     )
 
-    const renderInput =
-        <T, R>(
-            renderEncoded: (
-                document: EncodedDocument,
-                signal: AbortSignal,
-            ) => Promise<T>,
-            resultOf: (result: T, locate: SourceLocator | undefined) => R,
-        ) =>
-        (input: RenderInput, signal: AbortSignal | undefined): Promise<R> =>
+    const synchronousHandoff = backend.name === 'native'
+    const closeSignal = lifecycle.closeSignal
+    const onError = (error: unknown, locate?: SourceLocator): never => {
+        throwIfAborted(closeSignal)
+        return rethrow(error, locate)
+    }
+
+    const renderInput = <T, R>(
+        renderEncoded: (
+            document: EncodedDocument,
+            signal: AbortSignal,
+        ) => Promise<T>,
+        resultOf: (result: T, locate: SourceLocator | undefined) => R,
+    ) => {
+        const onOk = (result: T, locate?: SourceLocator): R => {
+            throwIfAborted(closeSignal)
+            return resultOf(result, locate)
+        }
+        return (
+            input: RenderInput,
+            signal: AbortSignal | undefined,
+        ): Promise<R> =>
             lifecycle.run(signal, async (call) => {
                 throwIfAborted(call)
                 const { document, locate } = await prepare(input, call)
                 throwIfAborted(call)
                 try {
-                    const encoded = encodeDocument(document)
-                    throwIfAborted(call)
-                    const work = lifecycle.track(renderEncoded(encoded, call))
-                    return resultOf(await raceAbort(work, call), locate)
+                    const work = lifecycle.track(
+                        withEncodedDocument(
+                            document,
+                            (encoded) => renderEncoded(encoded, call),
+                            synchronousHandoff,
+                        ),
+                    )
+                    if (signal !== undefined) {
+                        return resultOf(await raceAbort(work, call), locate)
+                    }
+                    // Chain directly instead of attaching to long-lived closeSignal:
+                    // native cancels via closeToken and WASM settles synchronously.
+                    return locate === undefined
+                        ? work.then(onOk, onError)
+                        : work.then(
+                              (result) => onOk(result, locate),
+                              (error: unknown) => onError(error, locate),
+                          )
                 } catch (error) {
                     return rethrow(error, locate)
                 }
             })
+    }
 
     const render = renderInput(backend.render, pdfBytes)
     const renderDetailed = renderInput(backend.renderDetailed, toRenderResult)
@@ -109,7 +137,13 @@ export async function createEngine(
             throwIfAborted(renderOptions?.signal)
             const { document, locate } = prepareSync(input)
             try {
-                return pdfBytes(backend.renderSync(encodeDocument(document)))
+                return pdfBytes(
+                    withEncodedDocument(
+                        document,
+                        (encoded) => backend.renderSync(encoded),
+                        synchronousHandoff,
+                    ),
+                )
             } catch (error) {
                 return rethrow(error, locate)
             }

@@ -289,7 +289,6 @@ class DocumentEncoder {
             const result = map(item)
             this.#path.pop()
             if (mapped === undefined && !Object.is(result, item)) {
-                // The first changed item: earlier ones mapped to themselves.
                 mapped = items.slice(0, index) as unknown as O[]
             }
             mapped?.push(result)
@@ -325,10 +324,14 @@ function encodeJson(
     return { json: JSON.stringify(encoded), assets: encoder.buffers }
 }
 
-function documentBytes(
+const MAX_SCRATCH_IR_BYTES = 1024 * 1024
+let scratchIr: Uint8Array | undefined
+let scratchIrInUse = false
+
+function encodeBytes(
     json: string,
     assets: Uint8Array[],
-    transfer: ArrayBuffer[] | undefined,
+    transfer?: ArrayBuffer[],
 ): EncodedDocument {
     const ir = utf8Encoder().encode(json)
     transfer?.push(ir.buffer)
@@ -341,7 +344,40 @@ export function encodeDocument(
     transfer?: ArrayBuffer[],
 ): EncodedDocument {
     const { json, assets } = encodeJson(document, transfer)
-    return documentBytes(json, assets, transfer)
+    return encodeBytes(json, assets, transfer)
+}
+
+/**
+ * Encodes IR for a synchronous consumer (the native binding copies input bytes
+ * before returning its promise) without allocating a fresh ArrayBuffer for
+ * small-to-medium documents.
+ */
+export function withEncodedDocument<R>(
+    document: DocumentInput,
+    consume: (encoded: EncodedDocument) => R,
+    borrow = true,
+): R {
+    const { json, assets } = encodeJson(document, undefined)
+    const enc = utf8Encoder()
+    if (!borrow || scratchIrInUse || json.length > MAX_SCRATCH_IR_BYTES) {
+        return consume({ ir: enc.encode(json), assets })
+    }
+    if (scratchIr === undefined || scratchIr.byteLength < json.length) {
+        scratchIr = new Uint8Array(
+            Math.min(MAX_SCRATCH_IR_BYTES, Math.max(65536, json.length * 2)),
+        )
+    }
+    scratchIrInUse = true
+    try {
+        const { read, written } = enc.encodeInto(json, scratchIr)
+        const ir =
+            read === json.length
+                ? scratchIr.subarray(0, written)
+                : enc.encode(json)
+        return consume({ ir, assets })
+    } finally {
+        scratchIrInUse = false
+    }
 }
 
 /**
@@ -353,5 +389,5 @@ export function prepareDocumentEncoding(
     transfer: ArrayBuffer[],
 ): () => EncodedDocument {
     const { json, assets } = encodeJson(document, transfer)
-    return () => documentBytes(json, assets, transfer)
+    return () => encodeBytes(json, assets, transfer)
 }

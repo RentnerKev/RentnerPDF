@@ -1,446 +1,297 @@
-import { competitorIds } from '../adapters/index.ts'
-import type {
-    BenchmarkResults,
-    LibraryInfo,
-    RunRecord,
-} from '../measure/Types/result.ts'
-import { documentScenarioIds, scenarioIds } from '../scenarios/index.ts'
+import type { RunRecord } from '../measure/Types/result.ts'
 import {
-    formatBytes,
-    formatMs,
-    formatRate,
-    gateLabel,
-    table,
-} from './format.ts'
-import { losses } from './losses.ts'
+    isDocumentScenarioId,
+    scenarioIds,
+    scenarios,
+} from '../scenarios/index.ts'
+import { loadScenarios } from '../scenarios/load.ts'
+import type { ScenarioId } from '../scenarios/Types/scenario.ts'
+import { formatBytes, formatMs, formatRate, known, table } from './format.ts'
+import { archivedReadmeReference, referenceVersions } from './publish-focus.ts'
 import {
-    gateFindings,
-    librariesTable,
-    methodLine,
-    scenarioSections,
-} from './report.ts'
-import { referenceBatchComparison } from './report-load.ts'
+    pairByKey,
+    type Pair,
+    type ReleaseComparison,
+} from './release-comparison.ts'
+import {
+    isConcurrencyPoint,
+    isMassPoint,
+    isServerMeasurement,
+    isWarmResult,
+} from './results.ts'
 
-// docs/benchmarks.md: the published report (06 – Performance, publication
-// rules). It merges the results of the report workflow's jobs, each with
-// its own runner, and leads with the maintainer's four focus areas.
-
-export interface PublishOptions {
-    /** Link to the raw JSON, relative to the generated document. */
-    readonly rawData: string
-    /** `https://github.com/<owner>/<repo>`, for the commit link. */
-    readonly repository: string
-    /**
-     * Marks every number as preliminary: measured while features are still
-     * being built; the final numbers come from the measuring phase before
-     * the release candidate (maintainer decision, 01.12.2026).
-     */
-    readonly preliminary?: boolean
-    /**
-     * Results of local runs on a developer machine (for example the native
-     * engine on Windows, which the hosted report does not cover), shown in
-     * a section of their own and never mixed into the hosted tables.
-     */
-    readonly local?: readonly BenchmarkResults[]
-    /**
-     * Notes about this run that the results cannot carry, such as a job
-     * that was cancelled; shown below the list of missing scenarios.
-     */
-    readonly notes?: readonly string[]
+interface Measurement {
+    readonly workload: string[]
+    readonly values: string[]
 }
 
-/** How to reproduce the numbers; the commands are the documented ones. */
-export const reproduction = [
-    '## How to reproduce',
-    '',
-    'Locally, from the repository root (results land in `benchmarks/results/`, the report in `benchmarks/results/report.md`):',
-    '',
-    '```sh',
-    'bun install --frozen-lockfile && bun run bench:install',
-    'bun run build          # release build of the native engine and the package',
-    'bun run build:wasm     # the WebAssembly engine (rentnerpdf-wasm, S10)',
-    'bun run bench          # every scenario, library and runtime on the PATH',
-    'bun run bench --scenario s12 --library rentnerpdf --runtime node',
-    'bun run bench --scenario s8,s9,s13 --library pdfmake,react-pdf,rentnerpdf',
-    'bun run bench --scenario s8 --s8-reference --runtime node --library rentnerpdf,rentnerpdf-batch,pdfkit',
-    'bun run bench:publish <results.json>...   # this page from result files',
-    '```',
-    '',
-    'The hosted numbers come from the `Benchmark report` workflow (weekly, on demand with `gh workflow run benchmark-report.yml --ref <branch>`, or with the `benchmark-report` label on a pull request); its `benchmark-report` artifact holds this page and its raw data. Pin local runs to fast cores and compare variants back to back: on a hybrid laptop CPU, separate runs of the same build differ by up to a third.',
-    '',
-    'For runner variance, dispatch `gh workflow run performance.yml --ref <branch> -f mode=variance`. It runs the same short S2 and fixed S8 workloads three times on each of five Linux runners. Each artifact includes the raw results and runner details.',
-].join('\n')
+const columns = (id: ScenarioId): string[] => {
+    switch (id) {
+        case 's8':
+            return [
+                'Invoices',
+                'Parallel renders',
+                'Mode',
+                'Docs/s',
+                'CPU per invoice',
+                'Peak RSS',
+            ]
+        case 's9':
+            return [
+                'Concurrency',
+                'Invoices',
+                'Docs/s',
+                'Latency p50',
+                'Latency p99',
+                'Peak RSS',
+            ]
+        case 's13':
+            return [
+                'Concurrency',
+                'Timer drift p99',
+                'Health p99',
+                'Invoice p99',
+                'PDFs/s',
+                'Peak RSS',
+            ]
+        default:
+            return [
+                'Warm median',
+                'Warm p95',
+                'Docs/s',
+                'Cold median',
+                'Peak RSS',
+                'PDF size',
+            ]
+    }
+}
 
-/** What the numbers do not say. */
-export const caveats = [
-    '## Caveats',
-    '',
-    '- **Shared machines.** GitHub-hosted runners are virtual machines with neighbours, and their CPU model changes between jobs (see the environment table). Compare libraries within one table; absolute times move by tens of percent between runs. Sizes, peak RSS and heap peaks are stable to a few percent.',
-    '- **Equivalent output, not identical output.** Every library renders the same content and passes the same correctness gate, but line breaks, metrics and compression differ slightly; file sizes reflect that.',
-    "- **Bun's memory numbers** come from the same `process.resourceUsage().maxRSS` call, whose equivalence with Node.js is not verified; the event-loop delay on Bun uses the timer-drift probe only.",
-    '- **Not every library can do every scenario.** React-PDF and pdfmake have no running totals (S12, "not supported"); a scenario a library fails or cannot finish in the time limit is reported as an error, not dropped.',
-    '- **One run per scenario.** Each table is one run with warm-up and many samples, not a series of runs; small differences (a few percent) are within the noise.',
-].join('\n')
+const measurements = (record: RunRecord): Measurement[] => {
+    if (
+        record.scenario === 's8' &&
+        record.mass?.length &&
+        record.mass.every(isMassPoint)
+    ) {
+        return record.mass
+            .toSorted(
+                (a, b) => a.documents - b.documents || a.workers - b.workers,
+            )
+            .map((point) => ({
+                workload: [
+                    point.documents.toLocaleString('en-US'),
+                    String(point.workers),
+                    point.parallelism === 'async'
+                        ? 'Async'
+                        : point.parallelism === 'workers'
+                          ? 'Workers'
+                          : 'renderMany',
+                ],
+                values: [
+                    formatRate(point.docsPerSecond),
+                    formatMs(point.cpuMsPerDocument),
+                    formatBytes(point.maxRssBytes),
+                ],
+            }))
+    }
+    if (
+        record.scenario === 's9' &&
+        record.concurrency?.length &&
+        record.concurrency.every(isConcurrencyPoint)
+    ) {
+        return record.concurrency
+            .toSorted((a, b) => a.concurrency - b.concurrency)
+            .map((point) => ({
+                workload: [
+                    String(point.concurrency),
+                    point.documents.toLocaleString('en-US'),
+                ],
+                values: [
+                    formatRate(point.docsPerSecond),
+                    formatMs(point.latency.p50Ms),
+                    formatMs(point.latency.p99Ms),
+                    formatBytes(point.maxRssBytes),
+                ],
+            }))
+    }
+    const server = record.server
+    if (
+        record.scenario === 's13' &&
+        server &&
+        isServerMeasurement(server) &&
+        server.server ===
+            (record.runtime === 'bun' ? 'Bun.serve' : 'node:http') &&
+        known(server.concurrency) &&
+        known(server.pdfsPerSecond)
+    ) {
+        return [
+            {
+                workload: [String(server.concurrency)],
+                values: [
+                    formatMs(server.drift.p99Ms),
+                    formatMs(server.health?.p99Ms),
+                    formatMs(server.invoiceLatency?.p99Ms),
+                    formatRate(server.pdfsPerSecond),
+                    formatBytes(server.maxRssBytes),
+                ],
+            },
+        ]
+    }
+    const warm = record.warm
+    if (
+        isDocumentScenarioId(record.scenario) &&
+        isWarmResult(warm) &&
+        known(warm.warm.p95Ms)
+    ) {
+        return [
+            {
+                workload: [],
+                values: [
+                    formatMs(warm.warm.medianMs),
+                    formatMs(warm.warm.p95Ms),
+                    formatRate(warm.throughput.docsPerSecond),
+                    formatMs(record.cold?.medianMs),
+                    formatBytes(warm.memory.maxRssBytes),
+                    formatBytes(warm.outputBytes),
+                ],
+            },
+        ]
+    }
+    throw new Error(
+        `Missing measurements for ${record.scenario}/${record.runtime}/${record.library}`,
+    )
+}
 
-const localSection = (results: readonly BenchmarkResults[]): string[] => {
-    const first = results[0]
-    if (first === undefined) return []
-    const records = results.flatMap((result) => result.records)
-    const env = first.environment
-    const commits = [
-        ...new Set(
-            results.map(
-                (result) =>
-                    `\`${result.environment.commit?.slice(0, 7) ?? 'unknown'}\``,
+const comparisonRows = ({
+    baseline,
+    candidate,
+}: Pair<RunRecord>): string[][] => {
+    const context = `${baseline.scenario}/${baseline.runtime}/${baseline.library}`
+    if (baseline.cold?.samples !== candidate.cold?.samples) {
+        throw new Error(`Cold sample counts differ for ${context}`)
+    }
+    const points = pairByKey(
+        {
+            baseline: measurements(baseline),
+            candidate: measurements(candidate),
+        },
+        ({ workload }) => workload.join('/'),
+        `workload in ${context}`,
+    )
+    return points.map((point) =>
+        [
+            baseline.runtime === 'node' ? 'Node.js' : 'Bun',
+            baseline.library === 'rentnerpdf' ? 'Native' : 'WASM',
+        ].concat(
+            point.baseline.workload,
+            point.baseline.values.map(
+                (value, index) => `${value} → ${point.candidate.values[index]}`,
             ),
         ),
-    ].join(', ')
-    const runtimes = Object.entries(env.runtimes)
-        .map(([name, version]) => `${name} ${version}`)
-        .join(', ')
-    return [
-        '## Local run',
-        '',
-        `${env.os} (${env.arch}), ${env.cpu}, ${formatBytes(env.memoryBytes)}, ${runtimes}, commit ${commits}, ${env.date.slice(0, 10)}. Compare within the same invocation and runtime.`,
-        '',
-        '### Large business documents',
-        '',
-        largeDocuments(records),
-        '',
-        '### Parallel mass generation (S8, longest batch)',
-        '',
-        massGeneration(records),
-        '',
-        ...batchComparisons(results),
-        '### Event-loop blocking (S13)',
-        '',
-        eventLoop(records),
-        '',
-        '### Peak RSS per scenario',
-        '',
-        perScenario(records),
-        '',
-        '### Warm median per scenario',
-        '',
-        perScenario(records, (record) => formatMs(record.warm?.warm.medianMs)),
-        '',
-    ]
-}
-
-/** Scenarios of the report without a single record in `records`. */
-export const missingScenarios = (records: readonly RunRecord[]): string[] => {
-    const measured = new Set<string>(records.map((record) => record.scenario))
-    return scenarioIds
-        .filter((id) => !measured.has(id))
-        .map((id) => id.toUpperCase())
-}
-
-const comparisonLibraries = new Set([
-    ...competitorIds,
-    'rentnerpdf',
-    'rentnerpdf-wasm',
-])
-
-const byScenario = (
-    records: readonly RunRecord[],
-    scenario: string,
-): RunRecord[] =>
-    records.filter(
-        (record) =>
-            record.scenario === scenario &&
-            (comparisonLibraries.has(record.library) ||
-                (scenario === 's8' && record.library === 'rentnerpdf-batch')),
-    )
-
-const largeDocuments = (records: readonly RunRecord[]): string => {
-    const rows = ['s12', 's11', 's4'].flatMap((scenario) =>
-        byScenario(records, scenario).map((record) => [
-            scenario.toUpperCase(),
-            record.library,
-            record.runtime,
-            gateLabel(record),
-            formatMs(record.warm?.warm.medianMs),
-            formatBytes(record.warm?.memory.maxRssBytes),
-            formatBytes(record.warm?.memory.heapUsedBytes),
-            formatBytes(record.warm?.outputBytes),
-        ]),
-    )
-    return table(
-        [
-            'Scenario',
-            'Library',
-            'Runtime',
-            'Gate',
-            'Warm median',
-            'Peak RSS',
-            'Heap peak',
-            'File size',
-        ],
-        rows,
     )
 }
 
-const massGeneration = (records: readonly RunRecord[]): string => {
-    const rows = byScenario(records, 's8').flatMap((record) => {
-        const longest = record.mass?.toSorted(
-            (a, b) => b.documents - a.documents || b.workers - a.workers,
-        )[0]
-        return [
-            [
-                record.library,
-                record.runtime,
-                gateLabel(record),
-                longest === undefined
-                    ? '–'
-                    : `${longest.workers} × ${longest.documents.toLocaleString('en-US')}`,
-                formatRate(longest?.docsPerSecond),
-                formatMs(longest?.cpuMsPerDocument),
-                formatBytes(longest?.maxRssBytes),
-            ],
-        ]
-    })
-    return table(
-        [
-            'Library',
-            'Runtime',
-            'Gate',
-            'Workers × invoices',
-            'Docs/s',
-            'CPU per doc',
-            'Peak RSS',
-        ],
-        rows,
-    )
-}
-
-const eventLoop = (records: readonly RunRecord[]): string =>
-    table(
-        [
-            'Library',
-            'Runtime',
-            'Gate',
-            'Timer drift p99',
-            'Timer drift max',
-            '/health p99',
-            'PDFs/s',
-        ],
-        byScenario(records, 's13').map((record) => [
-            record.library,
-            record.runtime,
-            gateLabel(record),
-            formatMs(record.server?.drift.p99Ms),
-            formatMs(record.server?.drift.maxMs),
-            formatMs(record.server?.health.p99Ms),
-            formatRate(record.server?.pdfsPerSecond),
-        ]),
-    )
-
-/** One value per scenario, runtime and library: peak RSS by default. */
-const perScenario = (
-    records: readonly RunRecord[],
-    value: (record: RunRecord) => string = (record) =>
-        formatBytes(record.warm?.memory.maxRssBytes),
+export const releaseLinks = (
+    comparison: ReleaseComparison,
+    repository: string,
 ): string => {
-    const libraries = [...comparisonLibraries]
-    const runtimes = [...new Set(records.map((record) => record.runtime))]
-    const rows = runtimes.flatMap((runtime) =>
-        documentScenarioIds
-            .filter((scenario) =>
-                records.some(
-                    (record) =>
-                        record.scenario === scenario &&
-                        record.runtime === runtime,
-                ),
-            )
-            .map((scenario) =>
-                [scenario.toUpperCase(), runtime].concat(
-                    libraries.map((library) => {
-                        const record = records.find(
-                            (entry) =>
-                                entry.scenario === scenario &&
-                                entry.runtime === runtime &&
-                                entry.library === library,
-                        )
-                        if (record === undefined) return '–'
-                        if (record.unsupported) return 'not supported'
-                        if (record.error) return 'error'
-                        return value(record)
-                    }),
-                ),
-            ),
+    const commits = [comparison.baseline, comparison.candidate].map(
+        ({ version, commit }) =>
+            `[v${version} (\`${commit.slice(0, 7)}\`)](${repository}/commit/${commit})`,
     )
-    return table(['Scenario', 'Runtime', ...libraries], rows)
-}
-
-const environmentRows = (results: readonly BenchmarkResults[]): string[][] =>
-    results.map((result) => {
-        const env = result.environment
-        const scenarios = [
-            ...new Set(result.records.map((record) => record.scenario)),
-        ].toSorted((a, b) => scenarioIds.indexOf(a) - scenarioIds.indexOf(b))
-        return [
-            scenarios.map((id) => id.toUpperCase()).join(', '),
-            [env.ci?.runner, env.ci?.image].filter(Boolean).join(' · ') || '–',
-            `${env.os} (${env.arch})`,
-            `${env.cpu}, ${env.availableCores ?? env.cores} available / ${env.cores} logical cores`,
-            formatBytes(env.memoryBytes),
-            Object.entries(env.runtimes)
-                .map(([name, version]) => `${name} ${version}`)
-                .join(', '),
-            env.date.slice(0, 16).replace('T', ' '),
-        ]
-    })
-
-const mergedLibraries = (
-    results: readonly BenchmarkResults[],
-): LibraryInfo[] => {
-    const seen = new Map<string, LibraryInfo>()
-    for (const library of results.flatMap((result) => result.libraries)) {
-        if (!seen.has(library.id)) seen.set(library.id, library)
-    }
-    return [...seen.values()]
-}
-
-const batchComparisons = (results: readonly BenchmarkResults[]): string[] =>
-    results.flatMap(({ records }) => {
-        const comparison = referenceBatchComparison(records)
-        return comparison === '' ? [] : [comparison, '']
-    })
-
-/** Within a report section every scenario and runtime must share a runner. */
-const checkInvocations = (results: readonly BenchmarkResults[]): void => {
-    const seen = new Set<string>()
-    for (const { records } of results) {
-        const workloads = new Set(
-            records.map(({ scenario, runtime }) => `${scenario}/${runtime}`),
-        )
-        for (const workload of workloads) {
-            if (seen.has(workload)) {
-                throw new Error(
-                    `separate invocations for ${workload}; use one result file per scenario and runtime in each report section`,
-                )
-            }
-            seen.add(workload)
-        }
-    }
+    return [
+        ...commits,
+        ...(comparison.runUrl ? [`[Benchmark run](${comparison.runUrl})`] : []),
+    ].join(' · ')
 }
 
 export const publishedReport = (
-    results: readonly BenchmarkResults[],
-    options: PublishOptions,
+    comparison: ReleaseComparison,
+    options: { repository: string; rawData: string; readme?: string },
 ): string => {
-    const first = results[0]
-    if (first === undefined) throw new Error('no results to publish')
-    const records = results.flatMap((result) => result.records)
-    const commit = first.environment.commit
-    const commits = new Set(results.map((result) => result.environment.commit))
-    if (commits.size > 1) {
-        throw new Error('the results come from different commits')
-    }
-    checkInvocations(results)
-    checkInvocations(options.local ?? [])
-    const quick = results.some((result) => result.environment.quick)
-    const workflowUrls = new Set(
-        results.map(({ environment }) => environment.ci?.runUrl),
+    const { baseline, candidate, records, groups } = comparison
+    const sources = releaseLinks(comparison, options.repository)
+    const archived = archivedReadmeReference(
+        comparison.runUrl,
+        candidate.commit,
+        options.repository,
     )
-    const runUrl =
-        workflowUrls.size === 1 ? first.environment.ci?.runUrl : undefined
-    const sharedRunners = results.every(
-        ({ environment: { ci } }) =>
-            ci !== undefined && ci.runner !== 'self-hosted',
-    )
-    const date = first.environment.date.slice(0, 10)
-    const lost = losses(records, mergedLibraries(results))
-    const missing = missingScenarios(records)
+    const readmeLink = options.readme ?? '../README.md'
+    const readmeContext = archived
+        ? `The [README performance table](${readmeLink}#performance) combines the v1.2.0 focus results from this report with the RentnerPDF, pdfmake and React-PDF results previously published on December 6. The comparison spans two runner sessions and Node.js versions. ${archived.links}`
+        : comparison.referenceLibraries.length
+          ? `The [README performance table](${readmeLink}#performance) includes ${referenceVersions(comparison.referenceLibraries)} for the four focus areas. Each reference used the same runner and Node.js version as the RentnerPDF releases for its scenario. The [raw results](${options.rawData}) include their measurements and unsupported workloads.`
+          : undefined
+    const environments = groups.map((group) => {
+        const env = group.candidate.environment
+        const ids = [
+            ...new Set(
+                group.candidate.records.map(({ scenario }) =>
+                    scenario.toUpperCase(),
+                ),
+            ),
+        ]
+        return [
+            ids.join(', '),
+            env.ci?.image ?? env.os,
+            env.arch,
+            `${env.cpu} (${env.availableCores ?? env.cores} available cores)`,
+            formatBytes(env.memoryBytes),
+            `Node.js ${env.runtimes.node}, Bun ${env.runtimes.bun}`,
+            group.baseline.environment.date.slice(0, 10),
+            env.date.slice(0, 10),
+        ]
+    })
+    const sections = scenarioIds.flatMap((id) => {
+        const pairs = records.filter((pair) => pair.baseline.scenario === id)
+        if (pairs.length === 0) return []
+        const scenario = isDocumentScenarioId(id)
+            ? scenarios[id]
+            : loadScenarios[id]
+        return [
+            `## ${id.toUpperCase()} – ${scenario.title}`,
+            '',
+            table(
+                ['Runtime', 'Engine', ...columns(id)],
+                pairs.flatMap(comparisonRows),
+            ),
+            '',
+        ]
+    })
+    const runId = comparison.runUrl?.split('/').at(-1) ?? '<run-id>'
     return [
-        '# Benchmarks',
+        `# RentnerPDF v${candidate.version} vs v${baseline.version} benchmarks`,
         '',
-        ...(options.preliminary === true
-            ? [
-                  '> **Preliminary numbers.** Measured while features are still being built; the final numbers are measured before the release candidate, after Phase 6 (maintainer decision, 01.12.2026).',
-                  '',
-              ]
-            : []),
-        sharedRunners
-            ? '> **Hosted-runner numbers.** These results were recorded on GitHub-hosted shared runners. Compare libraries within one table. Absolute numbers vary between runs and runner generations.'
-            : '> **Machine measurements.** The environment table identifies the machine for each invocation. Compare libraries measured together on that machine.',
-        ...(quick
-            ? [
-                  '',
-                  '> **Quick run.** Short measurements for smoke tests; these numbers are not comparable.',
-              ]
-            : []),
+        `Each measurement reads **v${baseline.version} → v${candidate.version}**. Both versions ran the same workload on the same machine within each group. All required PDF correctness checks passed for the ${records.length} paired measurements. ${sources} · [Raw results](${options.rawData})`,
         '',
-        ...(missing.length === 0
-            ? []
-            : [
-                  `Not measured in this run: ${missing.join(', ')}. ${missing.length === 1 ? 'Its section is' : 'Their sections are'} missing below.`,
-                  '',
-              ]),
-        ...(options.notes ?? []).flatMap((note) => [note, '']),
-        `Generated on ${date} from commit [\`${commit?.slice(0, 7) ?? 'unknown'}\`](${options.repository}/commit/${commit ?? ''})${runUrl === undefined ? '' : ` by [this workflow run](${runUrl})`}. Raw data: [${options.rawData}](${options.rawData}). Find the measurement method and fairness rules in the [benchmark methodology](../benchmarks/README.md#method). This file is generated by \`bun run bench:publish\`; do not edit it by hand.`,
+        ...(readmeContext ? [readmeContext, ''] : []),
+        'Warm timings measure repeated renders in one process. When a scenario has no throughput batch, its rate is calculated from the warm median. Cold timings include starting a fresh process, loading the engine and rendering once. Peak RSS is the highest resident memory reported by the process. Timings on shared runners can vary between runs.',
         '',
-        '## Focus areas',
-        '',
-        '### Large business documents',
-        '',
-        largeDocuments(records),
-        '',
-        '### Parallel mass generation (S8, longest batch)',
-        '',
-        massGeneration(records),
-        '',
-        ...batchComparisons(results),
-        '### Event-loop blocking (S13)',
-        '',
-        eventLoop(records),
-        '',
-        '### Peak RSS per scenario',
-        '',
-        perScenario(records),
-        '',
-        '## Where RentnerPDF loses',
-        '',
-        lost.length === 0
-            ? 'No measured case where a comparison library beats RentnerPDF.'
-            : [
-                  'Cases where a comparison library beats a RentnerPDF variant (fairness rule 8).',
-                  '',
-                  ...lost,
-              ].join('\n'),
-        '',
-        ...localSection(options.local ?? []),
-        caveats,
-        '',
-        '## Environment',
-        '',
-        'Each row describes a benchmark invocation. The libraries of one scenario were measured on the same machine, one process at a time.',
+        ...sections,
+        '## Measurement environments',
         '',
         table(
             [
                 'Scenarios',
-                'Runner',
-                'OS',
+                'Runner image or OS',
+                'Architecture',
                 'CPU',
-                'Memory',
+                'RAM',
                 'Runtimes',
-                'Started (UTC)',
+                `v${baseline.version} (UTC)`,
+                `v${candidate.version} (UTC)`,
             ],
-            environmentRows(results),
+            environments,
         ),
         '',
-        '## Libraries',
+        '## Reproduce the report',
         '',
-        librariesTable(mergedLibraries(results)),
+        'The [Benchmark report workflow](../.github/workflows/benchmark-report.yml) builds both source revisions and measures each pair with the candidate’s benchmark harness. The `benchmark-report` artifact contains the report, its raw results and the updated README. To regenerate them from the paired measurement artifacts, run these commands from the repository root.',
         '',
-        ...scenarioSections(records).flatMap((section) => [section, '']),
-        '## Gate findings',
-        '',
-        gateFindings(records),
-        '',
-        reproduction,
-        '',
-        methodLine,
+        '```sh',
+        `gh run download ${runId} --pattern 'benchmark-results-*' --dir benchmark-pairs`,
+        'bun install --frozen-lockfile && bun run bench:install',
+        'bun run bench:publish benchmark-pairs/* --readme README.md',
+        '```',
         '',
     ].join('\n')
 }

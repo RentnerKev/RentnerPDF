@@ -260,18 +260,21 @@ React-PDF renders in the page. RentnerPDF renders in the browser with the WebAss
 | Right-to-left text            | `dir="rtl"` on `Document`, `View`, `Text`, `Table` or `Cell`; `text-start`, `ps-*` and the `rtl:` variant follow it ([right-to-left](usage.md#right-to-left)) |
 | Justified text without rivers | `text-justify` with `hyphens-auto`; `text-pretty` breaks whole paragraphs, `text-balance` balances headings                                                   |
 
+## Form fields
+
+Use `Document.formFields` for fillable text inputs and checkboxes. [Forms and signatures](usage.md#forms-and-signatures)
+
 ## No equivalent yet
 
-| React-PDF                                                           | Status                                                                  |
-| ------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Nested `Text` (inline runs), links inside a paragraph               | Planned (`Span`)                                                        |
-| `Canvas` (`paint` callback)                                         | Planned (`canvas` node with recorded drawing commands); `Svg` meanwhile |
-| Form fields (`TextInput`, `Checkbox`, `Select`, `List`, `FieldSet`) | After 1.0 (AcroForm)                                                    |
-| `Note` annotations                                                  | Not on the roadmap                                                      |
-| `ImageBackground`                                                   | Not supported; `Page letterhead` draws a PDF page behind whole pages    |
-| `ownerPassword`, `userPassword`, `permissions`                      | Not on the roadmap                                                      |
-| `pageMode`, `pageLayout`, `modificationDate`                        | Not supported                                                           |
-| A custom `hyphenationCallback`                                      | No equivalent: `hyphens-auto` uses embedded patterns per language       |
+| React-PDF                                             | Status                                                                  |
+| ----------------------------------------------------- | ----------------------------------------------------------------------- |
+| Nested `Text` (inline runs), links inside a paragraph | Planned (`Span`)                                                        |
+| `Canvas` (`paint` callback)                           | Planned (`canvas` node with recorded drawing commands); `Svg` meanwhile |
+| `Note` annotations                                    | Not on the roadmap                                                      |
+| `ImageBackground`                                     | Not supported; `Page letterhead` draws a PDF page behind whole pages    |
+| `ownerPassword`, `userPassword`, `permissions`        | Not on the roadmap                                                      |
+| `pageMode`, `pageLayout`, `modificationDate`          | Not supported                                                           |
+| A custom `hyphenationCallback`                        | No equivalent: `hyphens-auto` uses embedded patterns per language       |
 
 ## Side by side: the S2 invoice
 

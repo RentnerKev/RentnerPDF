@@ -8,7 +8,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use crate::pdf_writer::types::TextRenderingMode;
-use crate::pdf_writer::{Content, Finish, Name, Ref, Str, TextStr};
+use crate::pdf_writer::{Content, Finish, Name, Ref, TextStr};
 use tiny_skia_path::{Path, PathSegment, PathVerb};
 
 use crate::chunk_container::ChunkContainer;
@@ -59,6 +59,10 @@ pub(crate) struct ContentBuilder {
     bbox_important: bool,
     /// A temporary buffer that's reused across the builder.
     scratch: Vec<u8>,
+    /// Reusable mapped-CID buffer for the pure-CID glyph fast path.
+    cid_scratch: Vec<u16>,
+    /// Whether glyph strings may use compact 8-bit literal string encoding.
+    binary_glyph_strings: bool,
     pub(crate) active_marked_content: bool,
     pub(crate) active_variable_text: bool,
     pub(crate) xobject_identifier: Option<XObjectTagIdentifier>,
@@ -96,6 +100,9 @@ impl ContentBuilder {
         bbox_important: bool,
         sc: &SerializeContext,
     ) -> Self {
+        let settings = sc.serialize_settings();
+        let binary_glyph_strings =
+            settings.compress_content_streams && !settings.ascii_compatible && !settings.pretty;
         Self {
             rd_builder: ResourceDictionaryBuilder::new(),
             validation_errors: HashSet::new(),
@@ -106,6 +113,8 @@ impl ContentBuilder {
             graphics_states: GraphicsStates::new(),
             bbox: None,
             scratch: Vec::new(),
+            cid_scratch: Vec::new(),
+            binary_glyph_strings,
             active_marked_content: false,
             active_variable_text: false,
             xobject_identifier: None,
@@ -509,7 +518,7 @@ impl ContentBuilder {
                         stroke_action(sb, sc, chunk_container, s);
                     },
                     glyphs,
-                    font.clone(),
+                    &font,
                     context_color,
                     text,
                     font_size,
@@ -528,7 +537,7 @@ impl ContentBuilder {
                         fill_action(sb, sc, chunk_container, f);
                     },
                     glyphs,
-                    font.clone(),
+                    &font,
                     context_color,
                     text,
                     font_size,
@@ -547,7 +556,7 @@ impl ContentBuilder {
                         stroke_action(sb, sc, chunk_container, s);
                     },
                     glyphs,
-                    font.clone(),
+                    &font,
                     context_color,
                     text,
                     font_size,
@@ -575,20 +584,21 @@ impl ContentBuilder {
         glyphs: &[impl Glyph],
         text: &str,
     ) {
+        let mut name_buf = [0u8; 32];
         let font_name = self
             .rd_builder
-            .register_resource(sc.register_font_identifier(font_identifier));
-        self.content.set_font(font_name.to_pdf_name(), size);
+            .register_resource_name(sc.register_font_identifier(font_identifier), &mut name_buf);
+        self.content.set_font(font_name, size);
         self.content.set_text_matrix(
             Transform::from_row(1.0, 0.0, 0.0, -1.0, *cur_x, cur_y).to_pdf_transform(),
         );
 
+        let font = pdf_font.font();
+        let is_last_resort = font.is_last_resort();
         for glyph in glyphs {
-            if glyph.glyph_id() == GlyphId::new(0)
-                || pdf_font.font().postscript_name() == Some("LastResort")
-            {
+            if glyph.glyph_id() == GlyphId::new(0) || is_last_resort {
                 sc.register_validation_error(ValidationError::ContainsNotDefGlyph(
-                    pdf_font.font(),
+                    font.clone(),
                     glyph.location(),
                     text[glyph.text_range()].to_string(),
                 ));
@@ -629,7 +639,7 @@ impl ContentBuilder {
         self.scratch.clear();
         let encoded = &mut self.scratch;
         pdf_glyph.encode_into(encoded);
-        self.content.show(Str(encoded));
+        self.content.show_glyphs(encoded, self.binary_glyph_strings);
         *cur_x += glyph.x_advance(size);
     }
 
@@ -643,6 +653,10 @@ impl ContentBuilder {
     ) {
         self.scratch.clear();
         let encoded = &mut self.scratch;
+        let binary = self.binary_glyph_strings;
+        let font = pdf_font.font();
+        let font_upem = font.units_per_em();
+        let pdf_upem = pdf_font.units_per_em();
 
         let mut adjustment = 0.0;
         let mut positioned = self.content.show_positioned();
@@ -653,26 +667,23 @@ impl ContentBuilder {
                 .get_gid(ColoredGlyph::new(glyph.glyph_id(), context_color))
                 .unwrap();
 
-            let scale = |val| val * pdf_font.units_per_em();
-
-            let x_advance = scale(glyph.x_advance(1.0));
-            let font_advance = pdf_font
-                .font()
+            let x_advance = glyph.x_advance(1.0) * pdf_upem;
+            let font_advance = font
                 .advance_width(glyph.glyph_id())
-                .map(|n| scale(n / pdf_font.font().units_per_em()));
-            let x_offset = scale(glyph.x_offset(1.0));
+                .map(|n| (n / font_upem) * pdf_upem);
+            let x_offset = glyph.x_offset(1.0) * pdf_upem;
 
             adjustment += x_offset;
 
             // Make sure we don't write miniscule adjustments
             if !is_negligible_text_offset(adjustment) {
                 if !encoded.is_empty() {
-                    items.show(Str(encoded));
+                    items.show_glyphs(encoded, binary);
                     encoded.clear();
                 }
 
                 // Adjustment is always in 1000 units, even for Type3 fonts.
-                items.adjust(-(adjustment / pdf_font.units_per_em() * PDF_UNITS_PER_EM));
+                items.adjust(-(adjustment / pdf_upem * PDF_UNITS_PER_EM));
                 adjustment = 0.0;
             }
 
@@ -688,11 +699,143 @@ impl ContentBuilder {
         }
 
         if !encoded.is_empty() {
-            items.show(Str(encoded));
+            items.show_glyphs(encoded, binary);
         }
 
         items.finish();
         positioned.finish();
+    }
+
+    /// Single-pass fast path for non-reversed runs using a pure-CID font (no
+    /// color/bitmap tables) when all glyphs share one baseline, have zero
+    /// `y_advance` (for multi-glyph runs), and require no `/ActualText` span.
+    #[allow(clippy::too_many_arguments)]
+    fn try_fill_stroke_pure_cid_run(
+        &mut self,
+        x: f32,
+        ys: f32,
+        sc: &mut SerializeContext,
+        fill_render_mode: TextRenderingMode,
+        font_container: &Rc<RefCell<FontContainer>>,
+        glyphs: &[impl Glyph],
+        text: &str,
+        font_size: f32,
+    ) -> bool {
+        let mut fc = font_container.borrow_mut();
+        if !fc.is_pure_cid() {
+            return false;
+        }
+
+        let first_y_offset = glyphs[0].y_offset(1.0);
+        if glyphs.len() > 1 && glyphs[0].y_advance(1.0) != 0.0 {
+            return false;
+        }
+
+        let cid_font = fc.cid_font_mut();
+        let is_last_resort = cid_font.is_last_resort();
+        let mut has_notdef = is_last_resort;
+        let mut prev_range: Option<std::ops::Range<usize>> = None;
+
+        self.cid_scratch.clear();
+        self.cid_scratch.reserve(glyphs.len());
+
+        for (idx, glyph) in glyphs.iter().enumerate() {
+            if idx > 0 && (glyph.y_offset(1.0) != first_y_offset || glyph.y_advance(1.0) != 0.0) {
+                return false;
+            }
+
+            let range = glyph.text_range();
+            if prev_range.as_ref() == Some(&range) {
+                return false;
+            }
+
+            let gid = glyph.glyph_id();
+            let cid = cid_font.add_glyph(gid);
+            let slice = &text[range.clone()];
+            match cid_font.get_codepoints(cid) {
+                Some(existing) => {
+                    if existing != slice {
+                        return false;
+                    }
+                }
+                None => {
+                    cid_font.set_codepoints(cid, slice.to_string(), glyph.location());
+                }
+            }
+
+            has_notdef |= gid == GlyphId::new(0);
+            self.cid_scratch.push(cid);
+            prev_range = Some(range);
+        }
+
+        if has_notdef {
+            let font = cid_font.font();
+            for glyph in glyphs {
+                if glyph.glyph_id() == GlyphId::new(0) || is_last_resort {
+                    sc.register_validation_error(ValidationError::ContainsNotDefGlyph(
+                        font.clone(),
+                        glyph.location(),
+                        text[glyph.text_range()].to_string(),
+                    ));
+                }
+            }
+        }
+
+        self.content.set_text_rendering_mode(fill_render_mode);
+        let font_res = cid_font.register_resource(sc);
+        let mut name_buf = [0u8; 32];
+        let font_name = self
+            .rd_builder
+            .register_resource_name(font_res, &mut name_buf);
+        self.content.set_font(font_name, font_size);
+        let run_y = ys - first_y_offset * font_size;
+        self.content
+            .set_text_matrix(Transform::from_row(1.0, 0.0, 0.0, -1.0, x, run_y).to_pdf_transform());
+
+        let binary = self.binary_glyph_strings;
+        if let [glyph] = glyphs {
+            if is_negligible_text_offset(glyph.x_offset(1.0)) {
+                let bytes = self.cid_scratch[0].to_be_bytes();
+                self.content.show_glyphs(&bytes, binary);
+                return true;
+            }
+        }
+
+        self.scratch.clear();
+        let encoded = &mut self.scratch;
+        let mut adjustment = 0.0;
+        let mut positioned = self.content.show_positioned();
+        let mut items = positioned.items();
+
+        for (glyph, &cid) in glyphs.iter().zip(&self.cid_scratch) {
+            let x_advance = glyph.x_advance(PDF_UNITS_PER_EM);
+            let font_advance = cid_font.pdf_advance(cid);
+            let x_offset = glyph.x_offset(PDF_UNITS_PER_EM);
+
+            adjustment += x_offset;
+            if !is_negligible_text_offset(adjustment) {
+                if !encoded.is_empty() {
+                    items.show_glyphs(encoded, binary);
+                    encoded.clear();
+                }
+                items.adjust(-adjustment);
+                adjustment = 0.0;
+            }
+
+            encoded.extend_from_slice(&cid.to_be_bytes());
+            if let Some(font_advance) = font_advance {
+                adjustment += x_advance - font_advance;
+            }
+            adjustment -= x_offset;
+        }
+
+        if !encoded.is_empty() {
+            items.show_glyphs(encoded, binary);
+        }
+
+        items.finish();
+        positioned.finish();
+        true
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -705,7 +848,7 @@ impl ContentBuilder {
         fill_render_mode: TextRenderingMode,
         action: impl FnOnce(&mut ContentBuilder, &mut SerializeContext, &mut ChunkContainer),
         glyphs: &[impl Glyph],
-        font: Font,
+        font: &Font,
         context_color: rgb::Color,
         text: &str,
         font_size: f32,
@@ -717,9 +860,6 @@ impl ContentBuilder {
         self.apply_isolated_op(
             |_, _, _| {},
             |sb, sc, chunk_container| {
-                let mut cur_x = x;
-                let mut cur_y = ys;
-
                 // When the glyph ranges are monotonically decreasing, the glyphs are in reverse
                 // order and we should write `/ReversedChars` marked content.
                 let reversed = glyphs.len() > 1
@@ -730,7 +870,25 @@ impl ContentBuilder {
                 action(sb, sc, chunk_container);
                 sb.content.begin_text();
 
-                let font_container = sc.register_font_container(font.clone());
+                let font_container = sc.register_font_container_ref(font);
+                if !reversed
+                    && sb.try_fill_stroke_pure_cid_run(
+                        x,
+                        ys,
+                        sc,
+                        fill_render_mode,
+                        &font_container,
+                        glyphs,
+                        text,
+                        font_size,
+                    )
+                {
+                    sb.content.end_text();
+                    return;
+                }
+
+                let mut cur_x = x;
+                let mut cur_y = ys;
                 let do_text_span = reversed
                     || use_text_spanner(
                         glyphs,
@@ -1052,13 +1210,16 @@ impl ContentBuilder {
             self.content.transform(transform.to_pdf_transform());
         }
 
-        let state = self.graphics_states.cur().ext_g_state().clone();
-
-        if !state.empty() {
-            let ext = self.rd_builder.register_resource::<resource::ExtGState>(
-                sc.register_resourceable(chunk_container, state),
-            );
-            self.content.set_parameters(ext.to_pdf_name());
+        if !self.graphics_states.cur().ext_g_state().empty() {
+            let state = self.graphics_states.cur().ext_g_state().clone();
+            let mut name_buf = [0u8; 32];
+            let ext = self
+                .rd_builder
+                .register_resource_name::<resource::ExtGState>(
+                    sc.register_resourceable(chunk_container, state),
+                    &mut name_buf,
+                );
+            self.content.set_parameters(ext);
         }
 
         op(self, sc, chunk_container);

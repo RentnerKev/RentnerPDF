@@ -25,6 +25,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [Images, SVG, links and bookmarks](#images-svg-links-and-bookmarks)
 - [Languages, scripts and typography](#languages-scripts-and-typography): fonts, right-to-left, hyphenation, justification
 - [PDF/A and attachments](#pdfa-and-attachments): archiving, e-invoices
+- [Forms and signatures](#forms-and-signatures)
 - [Accessibility](#accessibility): tagged PDF and PDF/UA-1
 - [Browser preview](#browser-preview): Web Worker, `usePdf()`, `<PdfPreview>`, [browser assets](#browser-assets)
 - [Errors, warnings and diagnostics](#errors-warnings-and-diagnostics)
@@ -1136,7 +1137,7 @@ const engine = await createEngine({
 ```
 
 - **Fallback order:** the `font-family` stack (`font-['Inter',sans-serif]`), the default family (the first registered font's), every other registered font in registration order, then the bundled Noto Sans. Emoji (`😀`, `👍🏽`, `🇩🇪`, `1️⃣`, joined sequences) prefer color fonts and stay one glyph; other characters prefer fonts without color glyphs. Characters no font covers draw as empty boxes and produce a `MISSING_GLYPH` warning; `strict` makes it a `FONT_NOT_FOUND` error.
-- **Faces:** a family's faces are separate files; `font-bold`, `italic` and `font-stretch-*` pick them by CSS font matching. There is no synthetic bold or italic and no system font.
+- **Faces:** a family's faces are separate files; `font-bold`, `italic` and `font-stretch-*` pick them by CSS font matching. Register the fonts you need. Set `style.fontSynthesis` to `'weight'`, `'style'` or `'weight style'` to synthesize a missing bold or italic face. The default is `'none'`.
 - **Scripts:** Arabic, Hebrew, Devanagari, Thai, Chinese and other scripts are shaped with their script and the text's `lang` (for language-specific forms). Thai, Lao, Khmer and Myanmar break between dictionary words; Chinese and Japanese between characters, never before closing punctuation.
 
 A variable font is registered once and serves every weight, width and slant its axes cover; `font-*`, `font-stretch-*` and `italic` select the instance, and `fontVariationSettings` (or `[font-variation-settings:'wght'_650]`) sets axes directly:
@@ -1188,7 +1189,7 @@ const invoice = (
 Lines break greedily at spaces and other opportunities. Three class families (inherited, like their CSS properties) change that:
 
 - `hyphens-auto` hyphenates words with the patterns of the text's `lang` (from the text, a view, a table or cell, or the `Document`). The npm builds embed German, English, Spanish, French and Italian patterns. `en-GB` uses the English (US) patterns. The optional Rust feature `hyphenation-dutch` adds Dutch patterns and is **experimental**. Without patterns for the language the class has no effect and warns `NO_EFFECT`. Soft hyphens (U+00AD, `­` in a JSX string) always break with a hyphen (`hyphens-manual`, the default) unless `hyphens-none` is set. Copied or searched text gives the word without the hyphen. Right-to-left text is not hyphenated.
-- `text-justify` stretches the spaces of every line but the last; letters are never spaced apart.
+- `text-justify` expands word spaces on non-final lines. It also distributes space between eligible Chinese and Japanese characters and between dictionary words in Thai.
 - `text-pretty` chooses the breaks of the whole paragraph together (Knuth–Plass): even lines, few hyphens, no lonely last word. `text-balance` gives every line of a heading about the same length.
 
 Typed `style` has `hyphens`, `textAlign: 'justify'` and `textWrapStyle: 'pretty' | 'balance'`.
@@ -1303,6 +1304,12 @@ const filed = (
 - Values are text, numbers (written as `Integer` when whole, else `Real`), booleans or lists of text (`seq Text`).
 - PDF/A-1 to PDF/A-3 need a `description` of every property, which the engine writes to the PDF/A extension schema; a missing one fails with `STANDARD_VIOLATION`. PDF/A-4f and PDF/A-4e get a RELAX NG schema of the described properties as an associated file (`xmp-metadata.rng`).
 - The namespaces the engine writes itself (Dublin Core, XMP, Adobe PDF, PDF/A, PDF/UA, Factur-X and the other schemas of the XMP specification) and their prefixes are reserved: use `title`, `author` and the other `Document` props, or `facturX`. Namespaces and prefixes are unique in the document, property names in their schema; prefixes and names are XML names without a colon. Anything else fails with `INVALID_DOCUMENT` and the path.
+
+## Forms and signatures
+
+Set `Document.formFields` to add AcroForm text inputs and checkboxes to a regular PDF. Each field takes a `name`, an accessible `label`, a one-based output `page` and a `rect` with `x`, `y`, `width` and `height` in points measured from the top left. Text inputs accept an initial `value`. Checkboxes accept an initial `checked` state. Place the boxes in reading order for keyboard navigation. PDF/A and PDF/UA profiles reject interactive fields.
+
+Use `signGeneratedPdf()` from `@rentnerkev/pdf/signing` to append an invisible PAdES B-B or B-T approval signature to a fresh, unencrypted regular PDF. Install the optional peers `@libpdf/core@0.5.4` and `pkijs@4.0.1` and supply the external digest signer. B-T also requires `tsa`, an RFC 3161 timestamp authority and its trusted certificates.
 
 ## Accessibility
 
@@ -1608,6 +1615,10 @@ const { diagnostics } = await engine.renderDetailed(
 
 Reasons: `KEEP_WITH_NEXT`, `KEEP_TOGETHER`, `KEEP_TOGETHER_TOO_TALL` (split anyway), `WIDOWS_ORPHANS`, `DOES_NOT_FIT` (also where a table breaks) and `FORCED_OVERSIZE` (taller than a page, overflows).
 
+### Raster image diagnostics
+
+`renderDetailed()` returns `imageDiagnostics` for each raster placement in page and drawing order. Each entry gives the zero-based output page, document path, pixel dimensions, horizontal and vertical effective DPI before clipping, and embedding method. `embeddedBytes` includes the encoded image and its soft mask. Repeated placements can share a PDF stream, so the sum of these fields can exceed the image data in the PDF.
+
 ## Limits
 
 ### Resource limits
@@ -1665,19 +1676,19 @@ The engine never performs network or file I/O: images, fonts, SVGs and PDFs arri
 | Area          | Not supported in this release                                                                                                                                                                                                                                                                         |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Text          | Inline runs inside a paragraph (mixed styles, inline links, `Span`); vertical text; multi-column text flow; text indent; line clamping; truncation, white space and word breaking (parsed, rendering planned); decoration styles, thickness and offset                                                |
-| Typography    | Synthetic bold and italic; system fonts; hyphenation of right-to-left text and inside ligatures or cursive and Indic scripts; inter-character justification for Chinese, Japanese and Thai; language-specific CJK font selection; Dutch hyphenation in the npm builds (an optional Rust feature)      |
-| Emoji         | COLR and CBDT color fonts are tested; sbix and SVG-in-OpenType fonts are untested                                                                                                                                                                                                                     |
+| Typography    | System fonts, hyphenation of right-to-left text and inside ligatures or cursive and Indic scripts, language-specific CJK font selection, and Dutch hyphenation in the npm builds (an optional Rust feature)                                                                                           |
+| Emoji         | sbix color fonts are untested                                                                                                                                                                                                                                                                         |
 | Layout        | Inline-level boxes (`inline`, `inline-block` lay out as blocks); content-based minimum and maximum sizes (`min-w-fit`, `max-h-max`); baseline alignment in table cells                                                                                                                                |
-| Graphics      | Opacity (parsed, rendering planned); shadows; transforms on boxes (`rotate-*`, `scale-*`; `transform` inside `Svg` markup works); 3D transforms and `transform-box` in SVG; CSS gradients (after 1.0)                                                                                                 |
-| Pages         | Page references and tables of contents with page numbers; blank pages for `break-before-left` and `break-before-right`                                                                                                                                                                                |
+| Graphics      | Opacity (parsed, rendering planned); shadows; transforms on boxes (`rotate-*`, `scale-*`; `transform` inside `Svg` markup works); 3D transforms and `transform-box` in SVG; CSS gradients                                                                                                             |
+| Pages         | Blank pages for `break-before-left` and `break-before-right`                                                                                                                                                                                                                                          |
 | Tables        | Header associations for irregular tables (`Headers`)                                                                                                                                                                                                                                                  |
 | Standards     | PDF/UA-2; PDF/UA-1 with PDF/A-1 or PDF/A-4; PDF/A files as attachments in PDF/A-2; Factur-X / ZUGFeRD in PDF/A-4, ZUGFeRD 1.0 and 2.0, Order-X; searchable text in letterheads of PDF/A and PDF/UA documents (drawn as outlines); letterheads in PDF/A and PDF/UA documents on the WebAssembly engine |
 | Accessibility | Inline structure (`Em`, `Strong`, links inside a paragraph); `Note`, `Reference`, `TOC`, `Formula`; list numbering detection                                                                                                                                                                          |
-| PDF features  | Forms, encryption, digital signatures, annotations, merging other PDFs (only letterhead pages)                                                                                                                                                                                                        |
+| PDF features  | Interactive form controls beyond text inputs and checkboxes, encryption, additional annotation types, and merging other PDFs beyond letterhead pages                                                                                                                                                  |
 | Output        | Streaming pages while they are rendered (`renderToStream()` writes the whole document first)                                                                                                                                                                                                          |
 | Runtimes      | Edge runtimes other than Cloudflare Workers with Wrangler (Next.js' edge runtime, Nitro's `cloudflare-*` presets); bundler plugins that copy the engine files for browser builds ([manual setup](#browser-assets)); React documents in the worker engine                                              |
 
-See the [1.1.0 milestone](https://github.com/RentnerKev/RentnerPDF/milestone/1) for planned follow-ups.
+Open [milestones](https://github.com/RentnerKev/RentnerPDF/milestones) track planned work.
 
 ## Performance
 

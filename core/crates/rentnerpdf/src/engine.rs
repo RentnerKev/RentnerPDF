@@ -730,6 +730,7 @@ impl Engine {
         let pdf = write(
             output,
             text,
+            parallel,
             &assets,
             &source,
             diagnose_images.then_some(&mut image_diagnostics),

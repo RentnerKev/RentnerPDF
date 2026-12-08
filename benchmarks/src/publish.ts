@@ -1,93 +1,144 @@
-// Generates the published benchmark report, docs/benchmarks.md, and its raw
-// data, docs/benchmark-results.json, from the result files of a full run
-// (the report workflow uploads them as an artifact).
+// Publishes results from back-to-back runs of the previous release and the candidate.
 import { spawnSync } from 'node:child_process'
-import { readFile, writeFile } from 'node:fs/promises'
-import { join, relative } from 'node:path'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { flag } from './lib/child-args.ts'
+import { parseArgs } from 'node:util'
 import { publishedReport } from './lib/publish.ts'
+import { performanceSection, replacePerformance } from './lib/publish-readme.ts'
 import { isRecord } from './lib/record.ts'
+import { compareReleases } from './lib/release-comparison.ts'
 import { readBenchmarkResults } from './lib/results.ts'
-import { scenarioIds } from './scenarios/index.ts'
-import type { BenchmarkResults } from './measure/Types/result.ts'
 
-const usage = `Usage: bun run bench:publish <results.json>... [options]
+const usage = `Usage: bun run bench:publish <pair-directories...> [--out <file>] [--raw <file>] [--readme <file>]
 
-  --out <file>    the report (default: docs/benchmarks.md)
-  --raw <file>    the merged raw data (default: docs/benchmark-results.json)
-  --preliminary   mark every number as preliminary (measured before the
-                  measuring phase that precedes the release candidate)
-  --local <file>  results of a local run, shown in a section of their own
-                  (repeatable)
-  --note <text>   a note about the run, below the missing scenarios
-                  (repeatable Markdown)
+Each directory contains baseline.json and candidate.json from the same runner.
+Groups with README focus areas also contain comparison.json for pdfmake and React-PDF.
+Paths are relative to the repository root. The default outputs are
+docs/benchmarks.md and docs/benchmark-results.json. --readme replaces the
+Performance section in an existing README.
 `
+const root = fileURLToPath(new URL('../../', import.meta.url))
+const linkFrom = (file: string, target: string): string =>
+    relative(dirname(file), target).replaceAll('\\', '/')
+const pathKey = (file: string): string =>
+    process.platform === 'win32' ? file.toLowerCase() : file
 
-const repositoryRoot = fileURLToPath(new URL('../../', import.meta.url))
-
-const repositoryUrl = async (): Promise<string> => {
-    const manifest: unknown = JSON.parse(
-        await readFile(join(repositoryRoot, 'package.json'), 'utf8'),
-    )
-    if (isRecord(manifest) && typeof manifest.homepage === 'string') {
-        return manifest.homepage.replace(/\/$/, '')
+const readReferences = async (file: string) => {
+    try {
+        return await readBenchmarkResults(file)
+    } catch (error) {
+        if (isRecord(error) && error.code === 'ENOENT') return undefined
+        throw error
     }
-    throw new Error('package.json has no homepage')
 }
 
-/** The position of a result file's first scenario in the report. */
-const rank = (result: BenchmarkResults): number =>
-    Math.min(
-        ...result.records.map((record) => scenarioIds.indexOf(record.scenario)),
+const formatted = (file: string, content: string): string => {
+    const result = spawnSync(
+        process.execPath,
+        ['--no-env-file', 'fmt', '--no-script', `--stdin-filepath=${file}`],
+        {
+            cwd: root,
+            encoding: 'utf8',
+            input: content,
+            maxBuffer: Buffer.byteLength(content) * 3 + 1024 ** 2,
+        },
     )
-
-/** Results in the report's scenario order. */
-const ordered = (results: BenchmarkResults[]): BenchmarkResults[] =>
-    results.toSorted((a, b) => rank(a) - rank(b))
-
-/** Result files, in the report's scenario order. */
-const readResults = async (
-    paths: readonly string[],
-): Promise<BenchmarkResults[]> =>
-    ordered(await Promise.all(paths.map((file) => readBenchmarkResults(file))))
+    if (result.status !== 0)
+        throw new Error(
+            `Could not format ${file}: ${result.stderr || result.error}`,
+        )
+    return result.stdout
+}
 
 const main = async (): Promise<void> => {
-    const args = process.argv.slice(2)
-    if (args.includes('--help') || args.length === 0) {
+    const { values, positionals } = parseArgs({
+        args: process.argv.slice(2),
+        allowPositionals: true,
+        options: {
+            help: { type: 'boolean' },
+            out: { type: 'string', default: 'docs/benchmarks.md' },
+            raw: { type: 'string', default: 'docs/benchmark-results.json' },
+            readme: { type: 'string' },
+        },
+    })
+    if (values.help) {
         process.stdout.write(usage)
         return
     }
-    const out =
-        flag(args, 'out') ?? join(repositoryRoot, 'docs', 'benchmarks.md')
-    const raw =
-        flag(args, 'raw') ??
-        join(repositoryRoot, 'docs', 'benchmark-results.json')
-    const files = args.filter(
-        (arg, index) =>
-            !arg.startsWith('--') &&
-            !['--out', '--raw', '--local', '--note'].includes(
-                args[index - 1] ?? '',
-            ),
+    if (positionals.length === 0) throw new Error(usage)
+    const out = resolve(root, values.out)
+    const raw = resolve(root, values.raw)
+    const readme =
+        values.readme === undefined ? undefined : resolve(root, values.readme)
+    const outputs = readme === undefined ? [out, raw] : [out, raw, readme]
+    const destinations = new Set(outputs.map(pathKey))
+    if (destinations.size !== outputs.length)
+        throw new Error('Report, raw data and README paths must be distinct')
+
+    const inputs = await Promise.all(
+        positionals.map(async (directory) => {
+            const baselinePath = resolve(root, directory, 'baseline.json')
+            const candidatePath = resolve(root, directory, 'candidate.json')
+            const comparisonPath = resolve(root, directory, 'comparison.json')
+            if (
+                [baselinePath, candidatePath, comparisonPath].some((file) =>
+                    destinations.has(pathKey(file)),
+                )
+            )
+                throw new Error('An output path would overwrite a measurement')
+            const [baseline, candidate, comparison] = await Promise.all([
+                readBenchmarkResults(baselinePath),
+                readBenchmarkResults(candidatePath),
+                readReferences(comparisonPath),
+            ])
+            return { baseline, candidate, comparison }
+        }),
     )
-    const locals = args.filter((_, index) => args[index - 1] === '--local')
-    const notes = args.filter((_, index) => args[index - 1] === '--note')
-    const results = await readResults(files)
-    const local = await readResults(locals)
-    const report = publishedReport(results, {
-        rawData: relative(join(out, '..'), raw).replaceAll('\\', '/'),
-        repository: await repositoryUrl(),
-        preliminary: args.includes('--preliminary'),
-        local,
-        notes,
-    })
-    await writeFile(out, report)
-    // Local results follow the hosted ones; their environment has no `ci`.
-    await writeFile(raw, `${JSON.stringify([...results, ...local], null, 4)}\n`)
-    // The repository's formatter (format:check covers docs/).
-    const formatted = spawnSync('bun', ['fmt', out, raw], { stdio: 'inherit' })
-    if (formatted.status !== 0) throw new Error('bun fmt failed')
-    process.stdout.write(`Wrote ${out} and ${raw}\n`)
+    const comparison = compareReleases(inputs)
+    const manifest: unknown = JSON.parse(
+        await readFile(join(root, 'package.json'), 'utf8'),
+    )
+    if (!isRecord(manifest) || typeof manifest.homepage !== 'string')
+        throw new Error('package.json has no homepage')
+    const repository = manifest.homepage.replace(/\/$/, '')
+    const files = [
+        {
+            path: out,
+            content: formatted(
+                out,
+                publishedReport(comparison, {
+                    repository,
+                    rawData: linkFrom(out, raw),
+                    readme: linkFrom(out, readme ?? join(root, 'README.md')),
+                }),
+            ),
+        },
+        {
+            path: raw,
+            content: formatted(raw, JSON.stringify(comparison.groups, null, 4)),
+        },
+    ]
+    if (readme !== undefined) {
+        const section = performanceSection(comparison, {
+            repository,
+            report: linkFrom(readme, out),
+        })
+        files.push({
+            path: readme,
+            content: replacePerformance(
+                await readFile(readme, 'utf8'),
+                formatted(readme, section),
+            ),
+        })
+    }
+    await Promise.all(
+        files.map(async (file) => {
+            await mkdir(dirname(file.path), { recursive: true })
+            await writeFile(file.path, file.content)
+        }),
+    )
+    process.stdout.write(`Wrote ${outputs.join(', ')}\n`)
 }
 
 await main()

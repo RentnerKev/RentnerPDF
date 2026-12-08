@@ -11,7 +11,7 @@ export type {
 /**
  * Append one invisible PAdES B-B or B-T approval signature to fresh, unencrypted
  * RentnerPDF output. PDF/A, PDF/UA, PDF/X and previously revised files are unsupported.
- * Install optional peers @libpdf/core 0.5.3 and pkijs 4.0.1 to use this entry.
+ * Install optional peers @libpdf/core 0.5.4 and pkijs 4.0.1 to use this entry.
  * Requires Web Crypto. All signing and transport belong to the supplied callbacks.
  * B-T checks the token imprint, CMS signature, timestamping EKU and certificate path
  * to the supplied anchors offline. Caller policy governs revocation and signer trust.

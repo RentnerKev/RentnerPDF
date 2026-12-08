@@ -1,0 +1,126 @@
+import { table } from './format.ts'
+import {
+    archivedReadmeReference,
+    focusAreas,
+    focusValue,
+    referenceIds,
+    referenceVersions,
+} from './publish-focus.ts'
+import { releaseLinks } from './publish.ts'
+import type { ReleaseComparison } from './release-comparison.ts'
+
+export const performanceSection = (
+    comparison: ReleaseComparison,
+    options: { repository: string; report: string },
+): string => {
+    const archived = archivedReadmeReference(
+        comparison.runUrl,
+        comparison.candidate.commit,
+        options.repository,
+    )
+    const references = comparison.groups.flatMap(
+        (group) => group.comparison?.records ?? [],
+    )
+    const rows = focusAreas.map(([id, name]) => {
+        const pair = comparison.records.find(
+            ({ baseline }) =>
+                baseline.scenario === id &&
+                baseline.library === 'rentnerpdf' &&
+                baseline.runtime === 'node',
+        )
+        if (!pair) throw new Error(`Missing README focus measurement for ${id}`)
+        const old = archived?.rows[id]
+        const before = old?.rentnerpdf ?? focusValue(pair.baseline)
+        const after = focusValue(pair.candidate)
+        const change =
+            before.primary === 0
+                ? undefined
+                : (after.primary / before.primary - 1) * 100
+        const values =
+            old?.references ??
+            referenceIds.map((library) => {
+                const row = references.find(
+                    (record) =>
+                        record.scenario === id && record.library === library,
+                )
+                if (!row)
+                    throw new Error(
+                        `Missing README reference measurement for ${id}/${library}`,
+                    )
+                return row.unsupported ? 'Not supported' : focusValue(row).text
+            })
+        return [
+            name,
+            before.text,
+            after.text,
+            change === undefined
+                ? '–'
+                : `${change > 0 ? '+' : ''}${change.toFixed(1)}%`,
+        ].concat(values)
+    })
+    const comparisonSource = archived
+        ? `The previous README reports native RentnerPDF (${archived.engineCommit.slice(0, 7)}), pdfmake ${archived.pdfmakeVersion} and React-PDF ${archived.reactPdfVersion} from December 6 on Node.js ${archived.nodeVersion}. RentnerPDF v${comparison.candidate.version} comes from the December 8 run on Node.js ${comparison.groups[0]?.candidate.environment.runtimes.node}. Both runs used four-vCPU GitHub-hosted Linux runners. Change compares invoice throughput, timer drift p99 and warm document timings across the two runs. Memory figures show peak RSS. ${archived.links}`
+        : `The native RentnerPDF results and the measurements for ${referenceVersions(comparison.referenceLibraries)} use the same runner and Node.js version for each focus area. Change compares the RentnerPDF releases on invoice throughput, timer drift p99 and the warm median for the two documents. Memory figures show peak RSS. ${releaseLinks(comparison, options.repository)}`
+    return [
+        '## Performance',
+        '',
+        comparisonSource,
+        '',
+        table(
+            [
+                'Focus area',
+                archived
+                    ? 'RentnerPDF (previous README)'
+                    : `RentnerPDF v${comparison.baseline.version}`,
+                `RentnerPDF v${comparison.candidate.version}`,
+                archived ? 'Change across runs' : 'Change',
+                'pdfmake',
+                'React-PDF',
+            ],
+            rows,
+        ),
+        '',
+        `[All scenarios, native and WebAssembly results on Node.js and Bun, raw data and reproduction steps](${options.report})`,
+    ].join('\n')
+}
+
+/** Replace the top-level README section while preserving surrounding bytes and line endings. */
+export function replacePerformance(readme: string, section: string): string {
+    let fence = ''
+    const headings: { start: number; performance: boolean }[] = []
+    for (const match of readme.matchAll(
+        /^ {0,3}(?:(`{3,}|~{3,})([^\r\n]*)|(#{1,2})[ \t]+([^\r\n]+))/gm,
+    )) {
+        const marker = match[1]
+        if (marker) {
+            if (!fence) fence = marker
+            else if (marker.startsWith(fence) && !match[2]?.trim()) fence = ''
+        } else if (!fence) {
+            headings.push({
+                start: match.index,
+                performance:
+                    match[3] === '##' && match[4]?.trim() === 'Performance',
+            })
+        }
+    }
+    const index = headings.findIndex(({ performance }) => performance)
+    const heading = headings[index]
+    if (
+        !heading ||
+        headings.some(({ performance }, i) => performance && i > index)
+    ) {
+        throw new Error(
+            'Expected exactly one ## Performance section in the README',
+        )
+    }
+    const end = headings[index + 1]?.start ?? readme.length
+    const newline = readme.slice(heading.start).match(/\r?\n/)?.[0] ?? '\n'
+    const inserted = section.trimEnd().replaceAll(/\r?\n/g, newline)
+    return (
+        readme.slice(0, heading.start) +
+        inserted +
+        newline +
+        (end < readme.length ? newline : '') +
+        readme.slice(end)
+    )
+}

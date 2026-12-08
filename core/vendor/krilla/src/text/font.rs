@@ -230,6 +230,16 @@ impl Font {
         self.0.font_info.postscript_name.as_deref()
     }
 
+    #[inline]
+    pub(crate) fn is_last_resort(&self) -> bool {
+        self.0.font_info.is_last_resort
+    }
+
+    #[inline]
+    pub(crate) fn is_pure_cid(&self) -> bool {
+        self.0.font_info.can_be_cid_font() && !self.0.font_info.has_color_tables
+    }
+
     #[cfg(feature = "raster-images")]
     pub(crate) fn is_apple_color_emoji(&self) -> bool {
         self.0.font_info.is_apple_color_emoji
@@ -399,6 +409,8 @@ pub(crate) struct FontInfo {
     has_glyf: bool,
     has_cff: bool,
     has_cff2: bool,
+    has_color_tables: bool,
+    is_last_resort: bool,
     stretch: FiniteF32,
 }
 
@@ -485,6 +497,17 @@ impl FontInfo {
         let has_glyf = font_ref.glyf().is_ok();
         let has_cff = font_ref.cff().is_ok();
         let has_cff2 = font_ref.cff2().is_ok();
+        let has_color_tables = font_ref.colr().is_ok() || font_ref.svg().is_ok() || {
+            #[cfg(feature = "raster-images")]
+            {
+                font_ref.bitmap_strikes().format().is_some()
+            }
+            #[cfg(not(feature = "raster-images"))]
+            {
+                false
+            }
+        };
+        let is_last_resort = postscript_name.as_deref() == Some("LastResort");
 
         Some(FontInfo {
             index,
@@ -505,6 +528,8 @@ impl FontInfo {
             has_glyf,
             has_cff,
             has_cff2,
+            has_color_tables,
+            is_last_resort,
             descent,
             is_monospaced,
             weight,

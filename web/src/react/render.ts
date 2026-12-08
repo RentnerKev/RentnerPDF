@@ -237,8 +237,14 @@ const renderMarkupWith = <T, R>(
         async ({ backend, lifecycle }, signal, rendered) => {
             try {
                 const work = lifecycle.track(render(backend, rendered, signal))
-                return convert(await raceAbort(work, signal))
+                const result =
+                    signal === lifecycle.closeSignal
+                        ? await work
+                        : await raceAbort(work, signal)
+                throwIfAborted(signal)
+                return convert(result)
             } catch (error) {
+                throwIfAborted(signal)
                 throw engineError(error, rendered, backend)
             }
         },

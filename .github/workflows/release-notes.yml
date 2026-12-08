@@ -1,0 +1,59 @@
+name: Prepare GitHub release notes
+
+on:
+    workflow_dispatch:
+    pull_request:
+        branches: [main]
+        paths:
+            - CHANGELOG.md
+            - docs/benchmark-results.json
+            - docs/benchmarks.md
+            - .github/assets/release-banners/new-release-banner.png
+            - .github/scripts/release/notes.ts
+            - .github/tests/release/notes.test.ts
+            - .github/workflows/release-notes.yml
+
+permissions:
+    contents: read
+    actions: read
+
+concurrency:
+    group: release-notes-${{ github.event.pull_request.number || github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    notes:
+        name: Prepare release notes and banner
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        steps:
+            - name: Checkout the event commit and release history
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  fetch-depth: 0
+                  persist-credentials: false
+
+            - name: Set up Bun
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+              with:
+                  bun-version: 1.4.5
+                  no-cache: true
+
+            - name: Test release note preparation
+              run: bun --no-env-file test ./.github/tests/release/notes.test.ts
+
+            - name: Render the release notes
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: bun --no-env-file .github/scripts/release/notes.ts "$RUNNER_TEMP/release-notes"
+
+            - name: Upload the release title, Markdown and banner
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: release-notes
+                  path: |
+                      ${{ runner.temp }}/release-notes/release-title.txt
+                      ${{ runner.temp }}/release-notes/release-notes.md
+                      ${{ runner.temp }}/release-notes/release-banner.png
+                  if-no-files-found: error
+                  retention-days: 30

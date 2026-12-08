@@ -19,7 +19,7 @@ The `benchmarks` job is not required. It builds RentnerPDF (pinned Rust toolchai
 
 The `Performance` workflow enforces the performance budgets documented in the [benchmark harness](../benchmarks/README.md#performance-budgets). Its `budgets <os>` jobs build RentnerPDF (and on Linux the WebAssembly engine), run `bun run bench:budgets` (three harness repeats on Node.js 24, medians against `benchmarks/budgets.json`), write the table to the job summary and upload the measurements as `budgets-<os>-attempt-<n>`. Budgets come in two tiers (`tier` in `budgets.json`): pull requests and main pushes that touch `core/`, `web/src/`, `scripts/`, `benchmarks/`, the manifests or the workflow run `budgets ubuntu-latest` with the `pull-request` budgets (binary sizes, the S2 invoice's peak RSS and render heap; about the wall time of the CI jobs it runs beside); the weekly run (Monday 03:41 UTC) and `workflow_dispatch` run every budget on `ubuntu-latest` and `windows-latest`. The concurrency group includes the event, so a main push never cancels the weekly run. A budget that fails, or that `budgets.json` loosens against the base branch (from the merge commit's first parent), fails the job unless a maintainer accepts it: the `performance-regression-accepted` label plus one `Performance-Regression-Accepted: <budget>: <justification>` line per budget in the PR body. `.github/scripts/ci/performance-acceptance.ts` reads label and body from the event payload as data; the workflow re-runs on `labeled`, `unlabeled` and `edited`, so adding the label or the line re-evaluates the check. Moving a budget out of the pull-request tier counts as loosening it. The check runs the pull request's own code, so changes to it or to `budgets.json` are reviewed like code. A maintainer can make `budgets ubuntu-latest` a required check in the repository settings.
 
-The `Benchmark report` workflow produces the published report. It runs weekly (Monday 03:17 UTC), on demand and on a pull request when a maintainer adds the `benchmark-report` label. Six `measure <group>` jobs on GitHub-hosted Linux runners (documents S1/S2/S3/S5, S4, S11, S12, the load scenarios S8/S9, and S13) build RentnerPDF and its WebAssembly engine, install qpdf for the gate, and run every library on Bun and Node.js 24 with full statistics; the libraries of one scenario always share a runner. Errors and crashes are results (S11 stability) and only fail a job when no result file is written. The `publish` job merges the result files with `bun run bench:publish` and uploads `docs/benchmarks.md` and `docs/benchmark-results.json` as the `benchmark-report` artifact (90 days). The token is read-only, so a maintainer commits the report: `gh run download <run-id> --name benchmark-report --dir docs`, then commit both files; to add a local run, download the `benchmark-results-*` artifacts instead and run `bun run bench:publish <results>... --local <local-results.json>`. The report labels hosted-runner results and lists the runner configuration.
+The `Benchmark report` workflow runs weekly (Monday 03:17 UTC), on demand and when a maintainer adds the `benchmark-report` label to a pull request. It selects the latest published stable version below the candidate version and resolves its tag to an exact commit. Separate jobs build the native and WebAssembly engines for each revision. The six `measure` jobs run each pair on one GitHub-hosted Linux runner with four vCPUs, using the candidate's harness, the same Node.js and Bun versions, and qpdf for the correctness checks. The four README workloads also measure pdfmake and React-PDF with the same Node.js version on the same runners. The `publish` job uploads `README.md`, `docs/benchmarks.md` and `docs/benchmark-results.json` as `benchmark-report`. Download them with `gh run download <run-id> --name benchmark-report --dir .` from the repository root, review the results and commit the files in the release pull request.
 
 The `Platforms` workflow builds the six native targets and WebAssembly. It verifies the SDK tarball, the six platform tarballs and the public export map, then runs `npm publish --dry-run` on each. The protected publish job checks registry versions and digests before writing. Consumers install `@rentnerkev/pdf` from the local registry with npm, pnpm, Yarn and Bun. The Linux and Windows x64 and ARM64 checks verify the matching native package and render PDFs. The Alpine jobs use Node.js and musl Bun. Linux x64 also checks Deno's native resolver condition, WebAssembly with optional dependencies omitted or only foreign platforms available, and an isolated pnpm consumer bundled with esbuild.
 
@@ -79,17 +79,26 @@ OpenSSF Scorecard runs on main pushes and weekly, publishes its security-practic
 
 ## GitHub release notes
 
-Use `RentnerPDF X.Y.Z` as the title. Start with the shared banner, the release channel and date, and a short summary of what users gain. Use the versioned changelog entry and the range from the previous release tag to the verified release commit as sources. [Changelog](../CHANGELOG.md) · [Example release](https://github.com/RentnerKev/RentnerPDF/releases/tag/v1.1.0)
+Run `Prepare GitHub release notes` from the intended release revision after committing the benchmark report, raw results and README table. The workflow checks the current version and its immediate published predecessor and writes the title, notes and banner to the `release-notes` Actions artifact. The notes use the highlights from the versioned changelog, the paired benchmark summary, install and update commands, the tagged README and the contributors verified from GitHub. [Changelog](../CHANGELOG.md) · [Release style example](https://github.com/RentnerKev/RentnerPDF/releases/tag/v1.1.0)
 
-Use these sections in order when they apply.
+Use `release-title.txt` and `release-notes.md` when creating the GitHub release. Attach `release-banner.png` before publishing. The GitHub release publication triggers the protected npm workflow.
 
-1. **Highlights** groups the main user-facing changes and links the relevant pull requests.
-2. **Performance** shows before-and-after values, the measured builds, the workload, and the runner setup. Identify whether the comparison used the same runner and link the raw results.
-3. **Install and upgrade** gives the exact package version, registry availability, and any installation or migration changes.
-4. **Fixes and compatibility** lists behavior changes and supported runtimes or platforms. Put any breaking change or required migration above the highlights.
-5. **Contributors** credits each verified contributor once. Use GitHub's generated release notes or the merged pull requests in the release range to verify the handles. Credit dependency automation separately. [Generated release notes](https://docs.github.com/en/repositories/releasing-projects-on-github/automatically-generated-release-notes)
-6. **Full changelog** links the GitHub compare range from the previous tag to the release tag.
+## Verify release signatures
 
-## Release banner
+The npm workflow uses Trusted Publishing with Sigstore provenance for all seven packages. After the npm consumer smoke tests, it verifies the seven bundles against the exact tested tarballs, release tag, source commit and publishing workflow. It attaches the bundles as `npm-provenance.intoto.jsonl` to the GitHub Release. OpenSSF Scorecard reads SLSA provenance files attached to releases. [npm provenance](https://docs.npmjs.com/trusted-publishers/#automatic-provenance-generation) · [OpenSSF Signed-Releases](https://github.com/ossf/scorecard/blob/main/docs/checks.md#signed-releases)
 
-Attach the shared banner to the draft as `release-banner.png` and reference it at the top of the notes with the release asset URL and descriptive alt text. [Banner](assets/release-banners/new-release-banner.png)
+To verify a published package, select its version and run these commands with npm and the GitHub CLI. Use the same version of an optional native package to verify that package.
+
+```sh
+version=1.2.0
+repo=RentnerKev/RentnerPDF
+gh release download "v$version" --repo "$repo" --pattern 'npm-provenance.intoto.jsonl'
+tarball=$(npm pack "@rentnerkev/pdf@$version" --ignore-scripts --silent)
+commit=$(gh api "repos/$repo/commits/v$version" --jq .sha)
+gh attestation verify "$tarball" \
+    --bundle npm-provenance.intoto.jsonl --digest-alg sha512 \
+    --repo "$repo" --signer-workflow "$repo/.github/workflows/npm-publish.yml" \
+    --source-ref "refs/tags/v$version" --source-digest "$commit" --deny-self-hosted-runners
+```
+
+GitHub also attests releases published with release immutability enabled. Use `gh release verify` to verify the tag, source commit and GitHub assets of an immutable release. [GitHub immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases)

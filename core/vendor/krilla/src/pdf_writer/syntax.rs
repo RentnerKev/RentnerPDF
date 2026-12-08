@@ -284,6 +284,47 @@ impl Primitive for Name<'_> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Str<'a>(pub &'a [u8]);
 
+/// An encoded glyph string in a PDF content stream.
+///
+/// Uses a compact 8-bit literal string (`(...)`, escaping only `\`, `(`, `)`,
+/// `\r`, and `\n` per PDF 32000-1 §7.3.4.2) inside compressed non-ASCII
+/// streams, and hexadecimal notation (`<...>`) when ASCII compatibility or
+/// readable uncompressed streams are requested.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GlyphStr<'a> {
+    pub bytes: &'a [u8],
+    pub binary: bool,
+}
+
+impl Primitive for GlyphStr<'_> {
+    fn write_to(&self, out: &mut Buf) {
+        out.limits.str_len = out.limits.str_len.max(self.bytes.len());
+        if self.binary {
+            out.bytes.reserve(self.bytes.len() + 4);
+            out.bytes.push(b'(');
+            for &byte in self.bytes {
+                match byte {
+                    b'(' | b')' | b'\\' => {
+                        out.bytes.push(b'\\');
+                        out.bytes.push(byte);
+                    }
+                    b'\n' => out.raw(br"\n"),
+                    b'\r' => out.raw(br"\r"),
+                    _ => out.bytes.push(byte),
+                }
+            }
+            out.bytes.push(b')');
+        } else {
+            out.bytes.reserve(self.bytes.len() * 2 + 2);
+            out.bytes.push(b'<');
+            for &byte in self.bytes {
+                out.hex_byte(byte);
+            }
+            out.bytes.push(b'>');
+        }
+    }
+}
+
 impl Primitive for Str<'_> {
     fn write_to(&self, out: &mut Buf) {
         out.limits.str_len = out.limits.str_len.max(self.0.len());
