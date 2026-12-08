@@ -2,9 +2,10 @@
 
 use crate::pdf::typed::object::macros::object;
 use crate::pdf::typed::object::r#ref::MaybeRef;
-use crate::pdf::typed::object::{FromBytes, Object, ObjectLike};
+use crate::pdf::typed::object::{FromBytes, Number, Object, ObjectLike};
 use crate::pdf::typed::reader::Reader;
 use crate::pdf::typed::reader::{Readable, ReaderContext, ReaderExt, Skippable};
+use crate::pdf::typed::trivia::is_regular_character;
 use core::fmt::{Debug, Display, Formatter};
 use core::marker::PhantomData;
 use smallvec::SmallVec;
@@ -117,7 +118,11 @@ impl<'a> Readable<'a> for Array<'a> {
         let bytes = if ctx.in_content_stream() {
             r.skip::<Array<'_>>(true)?
         } else {
-            let end = crate::pdf::syntax::object::array_extent(r.tail()?)?;
+            let end = crate::pdf::syntax::object::array_extent(r.tail()?, |data| match data {
+                // The document reader accepts a bare sign before any delimiter as zero.
+                [b'+' | b'-', next, ..] if !is_regular_character(*next) => Some(1),
+                _ => Reader::new(data).skip::<Number>(false).map(<[u8]>::len),
+            })?;
             r.read_bytes(end)?
         };
 
@@ -415,11 +420,31 @@ mod tests {
     #[test]
     fn malformed_ref_is_not_valid_array() {
         assert!(array_ref_impl(b"[8 0R]").is_none());
+        assert!(array_ref_impl(b"[[8 0R]]").is_none());
+    }
+
+    #[test]
+    fn reference_like_text_in_arrays() {
+        let values = array_ref_impl(b"[(0R) /0R <3052> % 0R\n8 0 R]").unwrap();
+        assert!(matches!(
+            values.as_slice(),
+            [
+                MaybeRef::NotRef(Object::String(_)),
+                MaybeRef::NotRef(Object::Name(_)),
+                MaybeRef::NotRef(Object::String(_)),
+                MaybeRef::Ref(ObjRef {
+                    obj_number: 8,
+                    gen_number: 0
+                }),
+            ]
+        ));
     }
 
     #[test]
     fn array_with_single_number_is_valid() {
-        assert!(array_ref_impl(b"[345345345]").is_some());
+        for data in [b"[345345345]".as_slice(), b"[-]", b"[+]"] {
+            assert!(array_ref_impl(data).is_some());
+        }
     }
 
     #[test]

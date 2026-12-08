@@ -154,7 +154,7 @@ impl<'a> Span<'a> {
     /// Also records the highest nesting level for subsequent reparsing by
     /// the page importer, which reads the nested containers again while copying them.
     pub(super) fn object_work(self, start: usize) -> Result<(Outcome, u64), Refusal> {
-        self.object_extent(start, false)
+        self.object_extent(start, false, |at| Ok(self.regular(at)?))
     }
 
     /// Checks the exact bytes of a parsed container before reading its raw
@@ -162,7 +162,9 @@ impl<'a> Span<'a> {
     pub(super) fn reject_direct_streams(self) -> Result<(), Refusal> {
         let mut position = self.trivia(0)?;
         while position < self.end {
-            let (Outcome::Done(end), _) = self.object_extent(position, true)? else {
+            let (Outcome::Done(end), _) =
+                self.object_extent(position, true, |at| Ok(self.regular(at)?))?
+            else {
                 return Err(Refusal::Structure("invalid value in copied PDF objects"));
             };
             position = self.trivia(end)?;
@@ -170,7 +172,12 @@ impl<'a> Span<'a> {
         Ok(())
     }
 
-    fn object_extent(self, start: usize, check_streams: bool) -> Result<(Outcome, u64), Refusal> {
+    pub(super) fn object_extent(
+        self,
+        start: usize,
+        check_streams: bool,
+        number_end: impl Fn(usize) -> Result<usize, Refusal>,
+    ) -> Result<(Outcome, u64), Refusal> {
         #[derive(Clone, Copy, PartialEq, Eq)]
         enum Open {
             Dict,
@@ -235,7 +242,8 @@ impl<'a> Span<'a> {
                     return Ok((Outcome::Failed(position), depth));
                 }
                 _ if is_white(byte) => return Ok((Outcome::Failed(position), depth)),
-                // Numbers, `true`, `false`, `null`, `R` and operators.
+                b'+' | b'-' | b'.' | b'0'..=b'9' => position = number_end(position)?,
+                // `true`, `false`, `null`, `R` and operators.
                 _ => position = self.regular(position)?,
             }
             if open_len == 0 {
