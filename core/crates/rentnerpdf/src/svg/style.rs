@@ -502,17 +502,17 @@ fn font_weight(value: &str, parent: u16) -> Option<u16> {
 /// attributes, sheet rules, `style`, then the important ones.
 pub(super) fn ordered<'a>(
     attributes: impl Iterator<Item = (&'a str, &'a str)>,
-    sheet: &[Declaration<'a>],
+    sheet: impl Iterator<Item = Declaration<'a>> + Clone,
     inline: &[Declaration<'a>],
 ) -> Vec<(&'a str, &'a str)> {
     let mut list: Vec<(&str, &str)> = attributes.collect();
-    let normal = |declaration: &&Declaration<'a>| !declaration.important;
-    let important = |declaration: &&Declaration<'a>| declaration.important;
-    let pair = |declaration: &Declaration<'a>| (declaration.name, declaration.value);
-    list.extend(sheet.iter().filter(normal).map(pair));
-    list.extend(inline.iter().filter(normal).map(pair));
-    list.extend(sheet.iter().filter(important).map(pair));
-    list.extend(inline.iter().filter(important).map(pair));
+    let normal = |declaration: &Declaration<'a>| !declaration.important;
+    let important = |declaration: &Declaration<'a>| declaration.important;
+    let pair = |declaration: Declaration<'a>| (declaration.name, declaration.value);
+    list.extend(sheet.clone().filter(normal).map(pair));
+    list.extend(inline.iter().copied().filter(normal).map(pair));
+    list.extend(sheet.filter(important).map(pair));
+    list.extend(inline.iter().copied().filter(important).map(pair));
     list
 }
 

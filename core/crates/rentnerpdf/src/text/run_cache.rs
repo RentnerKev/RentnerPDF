@@ -25,10 +25,9 @@
 //! cells and short lines repeat, whole paragraphs rarely do.
 
 use std::collections::{HashMap, hash_map::Entry as MapEntry};
-use std::hash::{BuildHasher, BuildHasherDefault, Hasher};
+use std::hash::{BuildHasher, BuildHasherDefault, Hasher, RandomState};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use foldhash::fast::RandomState;
 use harfrust::Language;
 
 use super::analysis::ScriptTag;

@@ -1,0 +1,16 @@
+[package]
+# The existing font and collection crates resolve these types through this name.
+name = "foldhash"
+version = "0.2.0"
+description = "Standard-library hashing for RentnerPDF's transitive consumers"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[features]
+default = ["std"]
+std = []
+
+[lints]
+workspace = true
