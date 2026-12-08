@@ -217,8 +217,9 @@ jobs:
                           echo "::warning::Some $GROUP $variant runs reported errors or gate failures; see the results."
                       fi
                   done
-                  test -s "$pair/baseline.json"
-                  test -s "$pair/candidate.json"
+                  jq -es --arg scenarios "$SCENARIOS" \
+                      'length == 2 and all(.[]; (.records | length) == ($scenarios | split(",") | length * 4))' \
+                      "$pair/baseline.json" "$pair/candidate.json" > /dev/null
 
             - name: Upload the raw benchmark pair
               if: ${{ !cancelled() }}
@@ -232,7 +233,6 @@ jobs:
     publish:
         name: Assemble benchmark report
         needs: [select, measure]
-        if: ${{ !cancelled() && needs.measure.result != 'skipped' }}
         runs-on: ubuntu-latest
         timeout-minutes: 15
         steps:

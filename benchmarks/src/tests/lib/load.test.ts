@@ -10,8 +10,6 @@ import {
     jobArgv,
     parseJob,
 } from '../../lib/jobs.ts'
-import { losses } from '../../lib/losses.ts'
-import { missingScenarios, publishedReport } from '../../lib/publish.ts'
 import { backendSection } from '../../lib/report-backends.ts'
 import {
     massSection,
@@ -21,7 +19,6 @@ import {
 } from '../../lib/report-load.ts'
 import { latencySummary } from '../../lib/stats.ts'
 import type {
-    BenchmarkResults,
     MassPoint,
     RunRecord,
     ServerResult,
@@ -195,7 +192,7 @@ const server = (pdfsPerSecond: number, p99Ms: number): ServerResult => {
     }
 }
 
-describe('published comparisons', () => {
+describe('backend comparisons', () => {
     const records: RunRecord[] = [
         {
             library: 'rentnerpdf',
@@ -219,25 +216,6 @@ describe('published comparisons', () => {
             gate: passed,
         },
     ]
-
-    test('list every loss of a RentnerPDF engine', () => {
-        expect(losses(records, [])).toEqual([
-            '- S13 (node): PDFs/s of pdfmake 300.0, rentnerpdf-wasm 200.0',
-        ])
-    })
-
-    test('includes jsPDF in the comparisons', () => {
-        const competitor: RunRecord = {
-            library: 'jspdf',
-            scenario: 's13',
-            runtime: 'node',
-            server: server(550, 110),
-            gate: passed,
-        }
-        expect(losses([...records, competitor], [])).toContain(
-            '- S13 (node): PDFs/s of jspdf 550.0, rentnerpdf 500.0',
-        )
-    })
 
     test('compare the native and WebAssembly engines', () => {
         const section = backendSection(records)
@@ -301,157 +279,5 @@ describe('child failures', () => {
             }),
         ).toBe('b c FATAL heap')
         expect(failure({ ...outcome, code: 134 })).toBe('exit code 134')
-    })
-})
-
-describe('published report', () => {
-    const results = {
-        environment: {
-            date: '2026-12-01T00:00:00.000Z',
-            commit: 'abcdef0123456789',
-            os: 'linux',
-            arch: 'x64',
-            cpu: 'test',
-            cores: 4,
-            memoryBytes: 1024 ** 3,
-            runtimes: { node: '24.0.0' },
-            quick: false,
-        },
-        libraries: [],
-        records: [
-            {
-                library: 'pdfmake',
-                scenario: 's13',
-                runtime: 'node',
-                server: server(300, 110),
-                gate: passed,
-            },
-        ],
-    } satisfies BenchmarkResults
-
-    test('names the scenarios that were not measured', () => {
-        expect(missingScenarios(results.records)).toEqual([
-            'S1',
-            'S2',
-            'S3',
-            'S4',
-            'S5',
-            'S6',
-            'S7',
-            'S8',
-            'S9',
-            'S11',
-            'S12',
-        ])
-    })
-
-    test('marks preliminary numbers only when asked', () => {
-        const options = {
-            rawData: 'benchmark-results.json',
-            repository: 'https://example.com/repo',
-        }
-        expect(publishedReport([results], options)).not.toContain(
-            'Preliminary numbers',
-        )
-        const report = publishedReport([results], {
-            ...options,
-            preliminary: true,
-        })
-        expect(report).toContain('**Preliminary numbers.**')
-        expect(report).toContain('Not measured in this run: S1, S2')
-        expect(report).toContain(
-            'https://example.com/repo/commit/abcdef0123456789',
-        )
-    })
-
-    test('says how to reproduce it and what the numbers do not say', () => {
-        const report = publishedReport([results], {
-            rawData: 'benchmark-results.json',
-            repository: 'https://example.com/repo',
-        })
-        expect(report).toContain('## How to reproduce')
-        expect(report).toContain('bun run bench:publish <results.json>...')
-        expect(report).toContain('## Caveats')
-        expect(report).toContain('**Machine measurements.**')
-        expect(report).not.toContain('## Local run')
-    })
-
-    test('shows notes about the run below the missing scenarios', () => {
-        const report = publishedReport([results], {
-            rawData: 'benchmark-results.json',
-            repository: 'https://example.com/repo',
-            notes: ['S11 was cancelled after 4 h.'],
-        })
-        expect(report.indexOf('S11 was cancelled after 4 h.')).toBeGreaterThan(
-            report.indexOf('Not measured in this run'),
-        )
-    })
-
-    test('shows a local run in a section of its own', () => {
-        const local = {
-            ...results,
-            environment: {
-                ...results.environment,
-                os: 'win32',
-                cpu: 'laptop',
-            },
-        } satisfies BenchmarkResults
-        const report = publishedReport([results], {
-            rawData: 'benchmark-results.json',
-            repository: 'https://example.com/repo',
-            local: [local],
-        })
-        const section = report.slice(report.indexOf('## Local run'))
-        expect(section).toContain('win32 (x64), laptop')
-        expect(section).toContain('| pdfmake | node | pass | 110.0 ms |')
-        expect(report.indexOf('## Local run')).toBeLessThan(
-            report.indexOf('## Caveats'),
-        )
-    })
-
-    test('does not pair a shared runner with a dedicated runner', () => {
-        const options = {
-            rawData: 'benchmark-results.json',
-            repository: 'https://example.com/repo',
-        }
-        const dedicated = {
-            ...results,
-            environment: {
-                ...results.environment,
-                ci: {
-                    provider: 'github-actions',
-                    runUrl: 'https://example.com/repo/actions/runs/2',
-                    runner: 'self-hosted',
-                    image: 'ubuntu26',
-                },
-            },
-            records: [
-                {
-                    library: 'jspdf',
-                    scenario: 's13',
-                    runtime: 'node',
-                    server: server(550, 110),
-                    gate: passed,
-                },
-            ],
-        } satisfies BenchmarkResults
-        const hosted = {
-            ...results,
-            environment: {
-                ...results.environment,
-                ci: {
-                    provider: 'github-actions',
-                    runUrl: 'https://example.com/repo/actions/runs/1',
-                    runner: 'github-hosted',
-                },
-            },
-        } satisfies BenchmarkResults
-        expect(() => publishedReport([hosted, dedicated], options)).toThrow(
-            'separate invocations for s13/node',
-        )
-        const report = publishedReport([dedicated], options)
-        expect(report).toContain('**Machine measurements.**')
-        expect(report).toContain('self-hosted · ubuntu26')
-        expect(report).toContain('| jspdf | node | pass | 110.0 ms |')
     })
 })

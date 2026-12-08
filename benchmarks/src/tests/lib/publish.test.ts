@@ -1,0 +1,438 @@
+import { describe, expect, test } from 'bun:test'
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { spawnSync } from 'node:child_process'
+import { publishedReport } from '../../lib/publish.ts'
+import {
+    performanceSection,
+    replacePerformance,
+} from '../../lib/publish-readme.ts'
+import {
+    compareReleases,
+    type Pair,
+    releaseEngines,
+    releaseRuntimes,
+} from '../../lib/release-comparison.ts'
+import { latencySummary, summarize } from '../../lib/stats.ts'
+import type { BenchmarkResults, RunRecord } from '../../measure/Types/result.ts'
+import type { ScenarioId } from '../../scenarios/Types/scenario.ts'
+
+const repository = 'https://github.com/RentnerKev/RentnerPDF'
+const options = {
+    repository,
+    rawData: 'results.json',
+    report: 'docs/benchmarks.md',
+}
+const gate = {
+    passed: true,
+    checks: [
+        {
+            name: 'header',
+            status: 'passed' as const,
+            required: true,
+            detail: 'PDF header',
+        },
+    ],
+}
+
+function measured(
+    scenario: ScenarioId,
+    library: RunRecord['library'],
+    runtime: RunRecord['runtime'],
+    time: number,
+): RunRecord {
+    const row = { scenario, library, runtime, gate }
+    const latency = latencySummary([time])
+    const rate = 1000 / time
+    const rss = time * 1024 ** 2
+    if (scenario === 's8')
+        return {
+            ...row,
+            mass: [1_000, 10_000].map((documents) => ({
+                workers: 4,
+                parallelism: library === 'rentnerpdf' ? 'async' : 'workers',
+                documents,
+                wallMs: time,
+                docsPerSecond: documents === 10_000 ? rate : 11,
+                cpuMsPerDocument: time,
+                maxRssBytes: rss,
+                readyRssBytes: rss,
+            })),
+        }
+    if (scenario === 's9')
+        return {
+            ...row,
+            concurrency: [1, 4].map((level) => ({
+                concurrency: level,
+                documents: 400,
+                wallMs: time,
+                docsPerSecond: rate,
+                latency,
+                maxRssBytes: rss,
+            })),
+        }
+    if (scenario === 's13')
+        return {
+            ...row,
+            server: {
+                server: runtime === 'bun' ? 'Bun.serve' : 'node:http',
+                drift: latency,
+                cpuMs: time,
+                maxRssBytes: rss,
+                concurrency: 8,
+                durationMs: 1000,
+                pdfs: rate,
+                pdfsPerSecond: rate,
+                invoiceLatency: latency,
+                health: latency,
+            },
+        }
+    return {
+        ...row,
+        warm: {
+            setupMs: time,
+            firstRenderMs: time,
+            warm: summarize([time]),
+            throughput: { documents: 100, docsPerSecond: rate },
+            memory: {
+                maxRssBytes: rss,
+                heapUsedBytes: 1,
+                externalBytes: 1,
+                arrayBuffersBytes: 1,
+            },
+            outputBytes: 1024,
+            gcBetweenSamples: true,
+        },
+    }
+}
+
+function input(scenarios: ScenarioId[], candidate: boolean): BenchmarkResults {
+    const time = candidate ? 4 : 5
+    const version = candidate ? '1.10.0' : '1.9.9'
+    return {
+        environment: {
+            date: '2026-12-10T00:00:00Z',
+            commit: (candidate ? 'b' : 'a').repeat(40),
+            os: 'linux',
+            arch: 'x64',
+            cpu: 'test',
+            cores: 4,
+            memoryBytes: 16 * 1024 ** 3,
+            runtimes: { bun: '1.4.5', node: '24.23.0' },
+            quick: false,
+            ci: {
+                provider: 'github-actions',
+                runUrl: `${repository}/actions/runs/123`,
+            },
+        },
+        libraries: [...releaseEngines, 'pdfkit' as const].map((id) => ({
+            id,
+            packageName: id === 'pdfkit' ? 'pdfkit' : '@rentnerkev/pdf',
+            version: `${version} (local build)`,
+            installBytes: 1024,
+            installPackages: 1,
+        })),
+        records: scenarios.flatMap((id) =>
+            releaseRuntimes.flatMap((runtime) =>
+                [...releaseEngines, 'pdfkit' as const].map((library) =>
+                    measured(id, library, runtime, time),
+                ),
+            ),
+        ),
+    }
+}
+
+const pair = (...ids: ScenarioId[]): Pair<BenchmarkResults> => ({
+    baseline: input(ids, false),
+    candidate: input(ids, true),
+})
+const onlyNode = (result: BenchmarkResults): BenchmarkResults => ({
+    ...result,
+    records: result.records.filter((row) => row.runtime === 'node'),
+})
+
+describe('release benchmark publication', () => {
+    test('pairs by workload and ref, includes load curves and keeps only the two measured engines', () => {
+        const first = pair('s3')
+        const loads = pair('s8', 's9', 's13')
+        const comparison = compareReleases([
+            loads,
+            {
+                ...first,
+                candidate: {
+                    ...first.candidate,
+                    records: first.candidate.records.toReversed(),
+                },
+            },
+        ])
+        expect(comparison.groups[0]?.baseline.records[0]?.scenario).toBe('s3')
+        expect(comparison.records).toHaveLength(16)
+        const report = publishedReport(comparison, options)
+        expect(report).toContain('# RentnerPDF v1.10.0 vs v1.9.9 benchmarks')
+        expect(report).toContain('| Node.js | Native | 5.00 ms → 4.00 ms')
+        expect(report).toContain(
+            '| Bun | WASM | 10,000 | 4 | Workers | 200.0 → 250.0',
+        )
+        expect(report).toContain('| Node.js | Native | 4 | 400 |')
+        expect(report).toContain(`${repository}/commit/${'a'.repeat(40)}`)
+        expect(report).toContain(`${repository}/commit/${'b'.repeat(40)}`)
+        expect(report).toContain('gh run download 123')
+        expect(report).not.toContain('pdfkit')
+        expect(JSON.stringify(comparison.groups)).not.toContain('pdfkit')
+    })
+
+    test('rejects duplicate or unmatched records, even across input groups', () => {
+        const group = pair('s3')
+        const candidate = group.candidate
+        expect(() => compareReleases([group, group])).toThrow(
+            'Duplicate benchmark record across groups',
+        )
+        expect(() =>
+            compareReleases([
+                {
+                    ...group,
+                    candidate: {
+                        ...candidate,
+                        records: [...candidate.records, ...candidate.records],
+                    },
+                },
+            ]),
+        ).toThrow('Duplicate benchmark record in candidate')
+        expect(() =>
+            compareReleases([
+                {
+                    ...group,
+                    candidate: {
+                        ...candidate,
+                        records: candidate.records.slice(1),
+                    },
+                },
+            ]),
+        ).toThrow('Missing candidate benchmark record')
+        expect(() =>
+            compareReleases([
+                {
+                    baseline: onlyNode(group.baseline),
+                    candidate: onlyNode(candidate),
+                },
+            ]),
+        ).toThrow('Missing release benchmark record')
+    })
+
+    test('rejects unmatched releases, machines, quick runs, and failed or skipped required checks', () => {
+        const group = pair('s3')
+        const other = pair('s12')
+        const candidate = group.candidate
+        const env = candidate.environment
+        expect(() =>
+            compareReleases([
+                { baseline: candidate, candidate: group.baseline },
+            ]),
+        ).toThrow('newer release')
+        expect(() =>
+            compareReleases([
+                {
+                    ...group,
+                    candidate: {
+                        ...candidate,
+                        environment: { ...env, quick: true },
+                    },
+                },
+            ]),
+        ).toThrow('full measurements')
+        expect(() =>
+            compareReleases([
+                {
+                    ...group,
+                    candidate: {
+                        ...candidate,
+                        environment: { ...env, cpu: 'other' },
+                    },
+                },
+            ]),
+        ).toThrow('same runner')
+        expect(() =>
+            compareReleases([
+                group,
+                {
+                    ...other,
+                    candidate: {
+                        ...other.candidate,
+                        environment: { ...env, commit: 'c'.repeat(40) },
+                    },
+                },
+            ]),
+        ).toThrow('same two releases')
+        expect(() =>
+            compareReleases([
+                {
+                    ...group,
+                    candidate: {
+                        ...candidate,
+                        libraries: candidate.libraries.map((lib) =>
+                            lib.id === 'rentnerpdf'
+                                ? { ...lib, version: '2.0.0' }
+                                : lib,
+                        ),
+                    },
+                },
+            ]),
+        ).toThrow('one RentnerPDF version')
+        for (const failed of [
+            undefined,
+            { ...gate, passed: false },
+            {
+                ...gate,
+                checks: [
+                    {
+                        name: 'qpdf',
+                        required: true,
+                        status: 'skipped' as const,
+                        detail: 'missing',
+                    },
+                ],
+            },
+        ]) {
+            const [row, ...remaining] = candidate.records
+            if (!row) throw new Error('Missing fixture')
+            expect(() =>
+                compareReleases([
+                    {
+                        ...group,
+                        candidate: {
+                            ...candidate,
+                            records: [{ ...row, gate: failed }, ...remaining],
+                        },
+                    },
+                ]),
+            ).toThrow('correctness checks')
+        }
+    })
+
+    test('rejects missing or duplicate batch dimensions', () => {
+        const group = pair('s8')
+        for (const modify of [
+            (r: RunRecord) => r.mass?.slice(0, 1),
+            (r: RunRecord) => [...(r.mass ?? []), ...(r.mass ?? [])],
+        ]) {
+            const candidate = {
+                ...group.candidate,
+                records: group.candidate.records.map((r) => ({
+                    ...r,
+                    mass: modify(r),
+                })),
+            }
+            expect(() =>
+                publishedReport(
+                    compareReleases([{ ...group, candidate }]),
+                    options,
+                ),
+            ).toThrow('workload in s8')
+        }
+    })
+
+    test('uses the four native Node.js workloads and the 10,000-invoice four-in-flight measurement', () => {
+        const comparison = compareReleases([pair('s8', 's12', 's3', 's13')])
+        const section = performanceSection(comparison, options)
+        expect(section).toContain(
+            '| 10,000 invoices, 4 concurrent renders | 200.0 docs/s, 5.0 MiB | 250.0 docs/s, 4.0 MiB | +25.0% |',
+        )
+        expect(section).toContain(
+            '5.00 ms at 200.0 PDFs/s | 4.00 ms at 250.0 PDFs/s | -20.0%',
+        )
+        expect(section).toContain(
+            '100-page text report | 5.00 ms, 5.0 MiB | 4.00 ms, 4.0 MiB',
+        )
+        expect(section).toContain(
+            '500-page statement, 24,000 rows with running totals',
+        )
+        expect(() =>
+            performanceSection(compareReleases([pair('s3')]), options),
+        ).toThrow('Missing README focus')
+    })
+
+    test('keeps fenced headings, surrounding bytes and the original README line endings', () => {
+        const prefix = '# Example\r\n\r\n```md\r\n## Performance\r\n```\r\n\r\n'
+        const suffix = '## Usage\r\n\r\n  custom spacing  \r\n'
+        const content =
+            prefix +
+            '## Performance\r\nold\r\n```md\r\n## Example\r\n```\r\n\r\n' +
+            suffix
+        expect(replacePerformance(content, '## Performance\n\nnew')).toBe(
+            prefix + '## Performance\r\n\r\nnew\r\n\r\n' + suffix,
+        )
+        expect(() => replacePerformance(prefix + suffix, '')).toThrow(
+            'exactly one',
+        )
+        expect(() =>
+            replacePerformance(content + '## Performance\n', ''),
+        ).toThrow('exactly one')
+    })
+
+    test('writes paired raw JSON, a Markdown report and only the README section through the public command', async () => {
+        const directory = await mkdtemp(
+            join(tmpdir(), 'rentnerpdf-release-bench-'),
+        )
+        try {
+            const group = pair('s3', 's8', 's12', 's13')
+            const inputDirectory = join(directory, 'release-pair')
+            await mkdir(inputDirectory)
+            const readme = join(directory, 'README.md')
+            const out = join(directory, 'release.md')
+            const raw = join(directory, 'release.json')
+            const prefix = '# Product\r\n\r\nKeep   this  spacing.\r\n\r\n'
+            const suffix = '## Usage\r\n\r\nKeep this end.  \r\n'
+            await Promise.all([
+                writeFile(
+                    join(inputDirectory, 'baseline.json'),
+                    JSON.stringify(group.baseline),
+                ),
+                writeFile(
+                    join(inputDirectory, 'candidate.json'),
+                    JSON.stringify(group.candidate),
+                ),
+                writeFile(
+                    readme,
+                    prefix + '## Performance\r\nold\r\n\r\n' + suffix,
+                ),
+            ])
+            const result = spawnSync(
+                process.execPath,
+                [
+                    '--no-env-file',
+                    'run',
+                    'bench:publish',
+                    inputDirectory,
+                    '--out',
+                    out,
+                    '--raw',
+                    raw,
+                    '--readme',
+                    readme,
+                ],
+                {
+                    cwd: fileURLToPath(
+                        new URL('../../../../', import.meta.url),
+                    ),
+                    encoding: 'utf8',
+                },
+            )
+            expect(result.stderr + result.stdout).toContain('Wrote ')
+            expect(result.status).toBe(0)
+            expect(await readFile(out, 'utf8')).toContain(
+                '[Raw results](release.json)',
+            )
+            const json = await readFile(raw, 'utf8')
+            expect(json).not.toContain('pdfkit')
+            expect(JSON.parse(json)).toEqual(compareReleases([group]).groups)
+            const updated = await readFile(readme, 'utf8')
+            expect(updated.startsWith(prefix)).toBe(true)
+            expect(updated.endsWith(suffix)).toBe(true)
+            expect(updated).toContain('](release.md)')
+        } finally {
+            await rm(directory, { recursive: true, force: true })
+        }
+    })
+})
