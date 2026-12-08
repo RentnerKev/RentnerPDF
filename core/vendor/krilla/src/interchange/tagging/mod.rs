@@ -125,15 +125,17 @@
 //! [`Surface`]: crate::surface::Surface
 //! [`Document`]: crate::Document
 
+use crate::pdf_writer;
+
 use std::cell::LazyCell;
 use std::cmp::PartialEq;
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, HashMap};
 use std::io::Write as _;
 
-use pdf_writer::types::{StructRole, StructRole2};
-use pdf_writer::writers::{PropertyList, StructElement};
-use pdf_writer::{Chunk, Finish, Name, Ref, Str, TextStr};
+use crate::pdf_writer::types::{StructRole, StructRole2};
+use crate::pdf_writer::writers::{PropertyList, StructElement};
+use crate::pdf_writer::{Chunk, Finish, Name, Ref, Str, TextStr};
 use smallvec::SmallVec;
 
 use crate::chunk_container::ChunkContainer;
@@ -259,9 +261,7 @@ impl ArtifactType {
         }
     }
 
-    pub(crate) fn to_pdf_artifact_subtype(
-        self,
-    ) -> Option<pdf_writer::types::ArtifactSubtype<'static>> {
+    pub(crate) fn to_pdf_artifact_subtype(self) -> Option<pdf_writer::types::ArtifactSubtype> {
         match self {
             ArtifactType::Header => Some(pdf_writer::types::ArtifactSubtype::Header),
             ArtifactType::Footer => Some(pdf_writer::types::ArtifactSubtype::Footer),

@@ -2,9 +2,9 @@ use std::hash::{Hash, Hasher};
 use std::ops::DerefMut;
 use std::sync::Arc;
 
+use crate::pdf_writer::types::{FunctionShadingType, PostScriptOp};
+use crate::pdf_writer::{Chunk, Finish, Name, Ref};
 use bumpalo::Bump;
-use pdf_writer::types::{FunctionShadingType, PostScriptOp};
-use pdf_writer::{Chunk, Finish, Name, Ref};
 use tiny_skia_path::Point;
 
 use crate::chunk_container::ChunkContainer;
@@ -448,7 +448,7 @@ fn serialize_sweep_postscript(
     bump: &Bump,
     use_opacities: bool,
 ) -> Ref {
-    use pdf_writer::types::PostScriptOp::*;
+    use crate::pdf_writer::types::PostScriptOp::*;
 
     let root_ref = sc.new_ref();
 
@@ -530,7 +530,7 @@ fn serialize_linear_postscript(
     sc: &mut SerializeContext,
     use_opacities: bool,
 ) -> Ref {
-    use pdf_writer::types::PostScriptOp::*;
+    use crate::pdf_writer::types::PostScriptOp::*;
 
     let bump = Bump::new();
     let root_ref = sc.new_ref();
@@ -582,7 +582,7 @@ fn encode_spread_method<'a>(
     bump: &'a Bump,
     spread_method: SpreadMethod,
 ) {
-    use pdf_writer::types::PostScriptOp::*;
+    use crate::pdf_writer::types::PostScriptOp::*;
 
     if spread_method == SpreadMethod::Pad {
         return;
@@ -709,7 +709,7 @@ fn encode_stops_impl<'a>(
     bump: &'a Bump,
     use_opacities: bool,
 ) {
-    use pdf_writer::types::PostScriptOp::*;
+    use crate::pdf_writer::types::PostScriptOp::*;
 
     let encode_two_stops =
         |c0: &[f32], c1: &[f32], min: f32, max: f32, code: &mut Vec<PostScriptOp>| {

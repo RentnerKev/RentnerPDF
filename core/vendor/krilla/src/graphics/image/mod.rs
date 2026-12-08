@@ -23,16 +23,17 @@ use std::hash::{Hash, Hasher};
 use std::ops::DerefMut;
 use std::sync::Arc;
 
-use pdf_writer::{Dict, Finish, Name, Ref, Str};
+use crate::pdf_writer::{Dict, Finish, Name, Ref, Str};
 
 use crate::chunk_container::ChunkContainer;
 use crate::configure::ValidationError;
+use crate::deflate::encode_zlib;
 use crate::error::KrillaError;
 use crate::graphics::color::DEVICE_GRAY;
 use crate::graphics::color::{cmyk, luma, rgb};
 use crate::graphics::icc::{GenericICCProfile, ICCBasedColorSpace, ICCProfile};
 use crate::serialize::{MaybeDeviceColorSpace, SerializeContext};
-use crate::stream::{deflate_encode, FilterStreamBuilder};
+use crate::stream::FilterStreamBuilder;
 use crate::util::{Deferred, NameExt, SipHashable};
 use crate::Data;
 
@@ -389,8 +390,8 @@ impl Image {
                 }
 
                 Ok(Repr::Sampled(SampledRepr {
-                    color_channel: deflate_encode(color_channel),
-                    alpha_channel: image.alpha_channel().map(deflate_encode),
+                    color_channel: encode_zlib(color_channel),
+                    alpha_channel: image.alpha_channel().map(encode_zlib),
                     bits_per_component: image.bits_per_component(),
                 }))
             }),
@@ -558,7 +559,7 @@ impl Image {
             // inserting the payloads. An append after a large stream could
             // otherwise double the allocation for this chunk.
             let stream_overhead = if mask_stream.is_some() { 512 } else { 256 };
-            let mut chunk = pdf_writer::Chunk::with_settings_and_capacity(
+            let mut chunk = crate::pdf_writer::Chunk::with_settings_and_capacity(
                 chunk_settings,
                 filter_stream
                     .encoded_data()
@@ -689,7 +690,7 @@ fn handle_image(
     bits_per_component: BitsPerComponent,
 ) -> (Vec<u8>, Option<Vec<u8>>, BitsPerComponent) {
     let (color, alpha) = match (cs, bits_per_component) {
-        (SampleSpace::Rgb | SampleSpace::Luma, _) => (deflate_encode(data), None),
+        (SampleSpace::Rgb | SampleSpace::Luma, _) => (encode_zlib(data), None),
         (SampleSpace::Rgba, BitsPerComponent::Eight) => deflate_image_channels::<3, 1>(data),
         (SampleSpace::Rgba, BitsPerComponent::Sixteen) => deflate_image_channels::<6, 2>(data),
         (SampleSpace::LumaAlpha, BitsPerComponent::Eight) => deflate_image_channels::<1, 1>(data),
@@ -700,14 +701,14 @@ fn handle_image(
 }
 
 struct ImageChannelEncoder {
-    encoder: rentnerpdf_deflate::ZlibEncoder,
+    encoder: crate::deflate::ZlibEncoder,
     buffer: Vec<u8>,
 }
 
 impl ImageChannelEncoder {
     fn new(capacity: usize) -> Self {
         Self {
-            encoder: rentnerpdf_deflate::ZlibEncoder::new(),
+            encoder: crate::deflate::ZlibEncoder::new(),
             buffer: Vec::with_capacity(capacity),
         }
     }

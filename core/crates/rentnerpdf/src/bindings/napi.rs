@@ -1,0 +1,355 @@
+//! Native Node-API binding for RentnerPDF.
+//!
+//! The JavaScript thread owns the addon objects and all JavaScript handles.
+//! Async jobs take owned input, assets, and the current font snapshot. The
+//! engine's render pool sends owned results back through the completion queue.
+
+#![deny(unsafe_code)]
+
+mod completion;
+#[allow(unsafe_code)]
+mod exports;
+#[allow(unsafe_code)]
+mod js;
+mod options;
+mod raw;
+
+use std::cell::RefCell;
+use std::ffi::CStr;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::rc::Rc;
+use std::sync::Arc;
+
+use crate::{
+    CancelToken, Engine, EngineOptions, ErrorCode, FontSet, InputFormat, Limits, RenderInput,
+    RenderOutput,
+};
+
+use completion::{Completions, Output, OutputKind};
+use js::{ByteView, Env, Field, Result, Value};
+
+type EngineResult<T> = std::result::Result<T, crate::Error>;
+
+fn js_error<'js>(env: &Env<'js>, error: &crate::Error) -> Result<Value<'js>> {
+    let object = env.error(&error.to_string())?;
+    let details = error
+        .details()
+        .map(|(name, value)| env.string_key(name, value))
+        .collect::<Result<Vec<_>>>()?;
+    let details = if details.is_empty() {
+        None
+    } else {
+        Some(Field::named(c"details", env.object_with(&details)?))
+    };
+    let fields = env.object_with_optional([
+        Some(Field::named(c"code", env.string(error.code().as_str())?)),
+        Some(Field::named(c"message", env.string(error.message())?)),
+        optional_field(env, c"path", error.path())?,
+        details,
+    ])?;
+    env.set(object, c"rentnerpdf", fields)?;
+    Ok(object)
+}
+
+fn optional_field<'js>(
+    env: &Env<'js>,
+    name: &'static CStr,
+    value: Option<&str>,
+) -> Result<Option<Field<'js>>> {
+    value
+        .map(|value| env.string(value).map(|value| Field::named(name, value)))
+        .transpose()
+}
+
+fn warnings<'js>(env: &Env<'js>, warnings: &[crate::Warning]) -> Result<Value<'js>> {
+    env.array(warnings.iter(), |warning| {
+        env.object_with_optional([
+            Some(Field::named(c"code", env.string(warning.code().as_str())?)),
+            Some(Field::named(c"message", env.string(warning.message())?)),
+            optional_field(env, c"path", warning.path())?,
+            optional_field(env, c"className", warning.class())?,
+            optional_field(env, c"suggestion", warning.suggestion())?,
+        ])
+    })
+}
+
+fn render_result<'js>(env: &Env<'js>, output: RenderOutput) -> Result<Value<'js>> {
+    let pdf = env.buffer(output.pdf)?;
+    let pages = u32::try_from(output.page_count).unwrap_or(u32::MAX);
+    let warnings = warnings(env, &output.warnings)?;
+    let diagnostics = env.array(output.diagnostics.iter(), |diagnostic| {
+        let page = u32::try_from(diagnostic.page_index()).unwrap_or(u32::MAX);
+        env.object_with(&[
+            Field::named(c"pageIndex", env.number(f64::from(page))?),
+            Field::named(c"path", env.string(diagnostic.path())?),
+            Field::named(c"reason", env.string(diagnostic.reason().as_str())?),
+            Field::named(c"message", env.string(diagnostic.message())?),
+        ])
+    })?;
+    let image_diagnostics = env.array(output.image_diagnostics.iter(), |image| {
+        let (dpi_x, dpi_y) = image.effective_dpi();
+        env.object_with(&[
+            Field::named(c"pageIndex", env.number(image.page_index as f64)?),
+            Field::named(c"path", env.string(&image.path)?),
+            Field::named(c"widthPx", env.number(f64::from(image.width_px))?),
+            Field::named(c"heightPx", env.number(f64::from(image.height_px))?),
+            Field::named(c"effectiveDpiX", env.number(dpi_x)?),
+            Field::named(c"effectiveDpiY", env.number(dpi_y)?),
+            Field::named(c"embeddedBytes", env.number(image.embedded_bytes as f64)?),
+            Field::named(c"embedding", env.string(image.embedding.as_str())?),
+        ])
+    })?;
+    env.object_with(&[
+        Field::named(c"pdf", pdf),
+        Field::named(c"pageCount", env.number(f64::from(pages))?),
+        Field::named(c"warnings", warnings),
+        Field::named(c"diagnostics", diagnostics),
+        Field::named(c"imageDiagnostics", image_diagnostics),
+    ])
+}
+
+fn closed() -> crate::Error {
+    crate::Error::new(
+        ErrorCode::EngineClosed,
+        "the engine is closed; create a new engine",
+    )
+}
+
+fn guarded<T>(operation: impl FnOnce() -> EngineResult<T>) -> EngineResult<T> {
+    catch_unwind(AssertUnwindSafe(operation)).unwrap_or_else(|payload| {
+        let message = payload
+            .downcast_ref::<&str>()
+            .map(|message| (*message).to_owned())
+            .or_else(|| payload.downcast_ref::<String>().cloned())
+            .unwrap_or_else(|| "unknown panic".to_owned());
+        Err(crate::Error::new(
+            ErrorCode::Internal,
+            format!("the engine panicked: {message}"),
+        ))
+    })
+}
+
+#[derive(Clone, Copy)]
+enum Format {
+    Json,
+    Markup(Option<crate::ir::DataChannel>),
+}
+
+impl Format {
+    fn kind(self) -> InputFormat {
+        match self {
+            Self::Json => InputFormat::Json,
+            Self::Markup(_) => InputFormat::Markup,
+        }
+    }
+
+    fn input<'a>(
+        self,
+        input: RenderInput<'a>,
+        assets: Vec<Vec<u8>>,
+        cancel: Option<CancelToken>,
+    ) -> RenderInput<'a> {
+        let mut input = input.with_assets(assets);
+        if let Self::Markup(Some(channel)) = self {
+            input = input.with_channel(channel);
+        }
+        match cancel {
+            Some(cancel) => input.with_cancel(cancel),
+            None => input,
+        }
+    }
+
+    fn channel(self) -> Option<crate::ir::DataChannel> {
+        match self {
+            Self::Json => None,
+            Self::Markup(channel) => channel,
+        }
+    }
+}
+
+/// Inspect byte views after reading arguments that could run JavaScript.
+/// Borrow their bytes only after all shared stores have been copied.
+struct Input<'js> {
+    data: ByteView<'js>,
+    assets: Vec<ByteView<'js>>,
+    format: Format,
+}
+
+struct Prepared<'a> {
+    data: &'a [u8],
+    assets: Vec<&'a [u8]>,
+    format: Format,
+}
+
+impl<'js> Input<'js> {
+    fn prepare<'a>(
+        mut self,
+        env: &'a mut Env<'js>,
+        limits: &Limits,
+    ) -> Result<EngineResult<Prepared<'a>>> {
+        if let Err(error) =
+            limits.check_input_sizes(self.data.len(), self.assets.iter().map(|asset| asset.len()))
+        {
+            return Ok(Err(error));
+        }
+        self.data = env.snapshot_shared(self.data)?;
+        for asset in &mut self.assets {
+            *asset = env.snapshot_shared(*asset)?;
+        }
+        let slices = env.bytes();
+        let data = slices.view(self.data)?;
+        let assets = self
+            .assets
+            .iter()
+            .map(|&asset| slices.view(asset))
+            .collect::<Result<Vec<_>>>()?;
+        Ok(limits
+            .check_input_sizes(data.len(), assets.iter().map(|asset| asset.len()))
+            .map(|()| Prepared {
+                data,
+                assets,
+                format: self.format,
+            }))
+    }
+}
+
+struct Job {
+    data: Vec<u8>,
+    assets: Vec<Vec<u8>>,
+    format: Format,
+    cancel: Option<CancelToken>,
+    fonts: FontSet,
+}
+
+impl Job {
+    fn render(self, engine: &Engine, kind: OutputKind) -> EngineResult<Output> {
+        guarded(|| {
+            let input = self
+                .format
+                .input(
+                    RenderInput::owned(self.data, self.format.kind()),
+                    self.assets,
+                    self.cancel,
+                )
+                .with_fonts(self.fonts);
+            match kind {
+                OutputKind::Pdf => engine.render(input).map(Output::Pdf),
+                OutputKind::Detailed => engine.render_detailed(input).map(Output::Detailed),
+            }
+        })
+    }
+}
+
+struct OpenEngine {
+    engine: Arc<Engine>,
+    completions: Completions,
+}
+
+/// A wrapped object may be reached again by an argument getter. Clone the
+/// current state and never hold a RefCell borrow while calling Node-API.
+struct NativeEngine(RefCell<Option<Rc<OpenEngine>>>);
+
+impl NativeEngine {
+    fn create<'js>(
+        env: &mut Env<'js>,
+        mut fonts: Vec<ByteView<'js>>,
+        mut default_fonts: Vec<ByteView<'js>>,
+        mut options: EngineOptions,
+    ) -> Result<Self> {
+        for (index, &font) in fonts.iter().chain(&default_fonts).enumerate() {
+            options.limits.check_font_size(font.len(), index)?;
+        }
+        for font in fonts.iter_mut().chain(&mut default_fonts) {
+            *font = env.snapshot_shared(*font)?;
+        }
+        let slices = env.bytes();
+        let mut index = 0;
+        let mut collect = |fonts: Vec<ByteView<'js>>| {
+            fonts
+                .into_iter()
+                .map(|font| {
+                    let font = slices.view(font)?;
+                    options.limits.check_font_size(font.len(), index)?;
+                    index += 1;
+                    Ok(font.to_vec())
+                })
+                .collect::<Result<_>>()
+        };
+        options.fonts = collect(fonts)?;
+        options.default_fonts = collect(default_fonts)?;
+        let engine = guarded(|| Engine::new(options))?;
+        Ok(Self(RefCell::new(Some(Rc::new(OpenEngine {
+            engine: Arc::new(engine),
+            completions: Completions::new(env)?,
+        })))))
+    }
+
+    fn close(&self) {
+        let open = self.0.borrow_mut().take();
+        drop(open);
+    }
+
+    fn closed(&self) -> bool {
+        self.0.borrow().is_none()
+    }
+
+    fn open(&self) -> EngineResult<Rc<OpenEngine>> {
+        self.0.borrow().as_ref().map(Rc::clone).ok_or_else(closed)
+    }
+
+    fn register_font<'js>(&self, env: &mut Env<'js>, font: Value<'js>) -> Result<()> {
+        let initial = self.open()?;
+        let font = env.inspect_bytes(font)?;
+        initial
+            .engine
+            .limits()
+            .check_font_size(font.len(), initial.engine.fonts().faces().len())?;
+        let font = env.snapshot_shared(font)?;
+        let open = self.open()?;
+        let bytes = env.bytes().view(font)?;
+        guarded(|| open.engine.register_font(bytes.to_vec()))?;
+        Ok(())
+    }
+
+    fn render_sync<'js>(&self, env: &mut Env<'js>, input: Input<'js>) -> Result<Value<'js>> {
+        let initial = self.open()?;
+        let input = input.prepare(env, initial.engine.limits())??;
+        let open = self.open()?;
+        let output = guarded(|| {
+            open.engine.render_borrowed_assets(
+                input.data,
+                input.format.kind(),
+                input.format.channel(),
+                &input.assets,
+            )
+        })?;
+        env.buffer(output)
+    }
+
+    fn render_async<'js>(
+        &self,
+        env: &mut Env<'js>,
+        input: Input<'js>,
+        cancel: Option<CancelToken>,
+        kind: OutputKind,
+    ) -> Result<Value<'js>> {
+        let initial = self.open()?;
+        let job = match cancel.as_ref().map(CancelToken::check).transpose() {
+            Err(error) => Err(error),
+            Ok(_) => input
+                .prepare(env, initial.engine.limits())?
+                .map(|input| Job {
+                    data: input.data.to_vec(),
+                    assets: input.assets.into_iter().map(<[u8]>::to_vec).collect(),
+                    format: input.format,
+                    cancel,
+                    fonts: initial.engine.fonts(),
+                }),
+        };
+        let open = self.open()?;
+        let (ticket, promise) = open.completions.register(env)?;
+        open.engine
+            .spawn(move |engine| ticket.complete(job.and_then(|job| job.render(engine, kind))));
+        Ok(promise)
+    }
+}

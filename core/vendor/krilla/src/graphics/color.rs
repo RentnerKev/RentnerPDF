@@ -494,11 +494,11 @@ pub mod separation {
     }
 
     impl SeparationColorant {
-        pub(crate) fn to_pdf<'a>(&'a self) -> pdf_writer::Name<'a> {
+        pub(crate) fn to_pdf<'a>(&'a self) -> crate::pdf_writer::Name<'a> {
             match self {
-                Self::AllColorants => pdf_writer::Name(b"All"),
-                Self::NoColorant => pdf_writer::Name(b"None"),
-                Self::Custom(s) => pdf_writer::Name(s.as_bytes()),
+                Self::AllColorants => crate::pdf_writer::Name(b"All"),
+                Self::NoColorant => crate::pdf_writer::Name(b"None"),
+                Self::Custom(s) => crate::pdf_writer::Name(s.as_bytes()),
             }
         }
     }

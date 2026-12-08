@@ -18,8 +18,8 @@
 //! [`Document`]: crate::Document
 //! [`Document::set_outline`]: crate::Document::set_outline
 
-use pdf_writer::writers::OutlineItem;
-use pdf_writer::{Chunk, Finish, Name, Ref, TextStr};
+use crate::pdf_writer::writers::OutlineItem;
+use crate::pdf_writer::{Chunk, Finish, Name, Ref, TextStr};
 
 use crate::chunk_container::ChunkContainer;
 use crate::interactive::destination::XyzDestination;
@@ -51,7 +51,7 @@ trait Outlineable {
     fn count(&mut self, count: i32) -> &mut Self;
 }
 
-impl Outlineable for pdf_writer::writers::Outline<'_> {
+impl Outlineable for crate::pdf_writer::writers::Outline<'_> {
     fn first(&mut self, item: Ref) -> &mut Self {
         self.first(item)
     }

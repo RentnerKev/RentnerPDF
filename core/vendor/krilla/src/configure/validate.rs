@@ -30,7 +30,7 @@ use std::collections::HashMap;
 use std::fmt::Debug;
 
 use crate::metadata::writer::{Namespace as XmpNamespace, XmpWriter};
-use pdf_writer::types::OutputIntentSubtype;
+use crate::pdf_writer::types::OutputIntentSubtype;
 
 use crate::color::separation::SeparationColorant;
 use crate::color::separation::SeparationSpace;
@@ -334,7 +334,7 @@ impl Validators {
         self.a.is_some_and(Archival::specifies_associated_files)
     }
 
-    pub(crate) fn output_intent(self) -> Option<OutputIntentSubtype<'static>> {
+    pub(crate) fn output_intent(self) -> Option<OutputIntentSubtype> {
         self.a.map(Archival::output_intent)
     }
 
@@ -1004,7 +1004,7 @@ impl Archival {
         }
     }
 
-    fn output_intent(self) -> OutputIntentSubtype<'static> {
+    fn output_intent(self) -> OutputIntentSubtype {
         match self {
             Self::A1_A
             | Self::A1_B

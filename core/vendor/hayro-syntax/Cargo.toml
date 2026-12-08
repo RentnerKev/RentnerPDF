@@ -45,8 +45,10 @@ unsafe = [
 name = "hayro_syntax"
 path = "src/lib.rs"
 
-[dependencies.rentnerpdf-syntax]
-path = "../../crates/rentnerpdf-syntax"
+[dependencies.krilla]
+path = "../krilla"
+default-features = false
+features = ["pdf"]
 
 [dependencies.hayro-ccitt]
 version = "0.5.0"

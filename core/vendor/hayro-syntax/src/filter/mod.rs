@@ -10,6 +10,8 @@ mod jbig2;
 #[cfg(feature = "images")]
 mod jpx;
 
+use krilla::pdf::syntax;
+
 use crate::object::Dict;
 use crate::object::Name;
 use crate::object::dict::keys::*;
@@ -71,20 +73,20 @@ impl Filter {
             | Self::LzwDecode
             | Self::FlateDecode => {
                 let filter = match self {
-                    Self::AsciiHexDecode => rentnerpdf_syntax::Filter::AsciiHex,
-                    Self::Ascii85Decode => rentnerpdf_syntax::Filter::Ascii85,
-                    Self::RunLengthDecode => rentnerpdf_syntax::Filter::RunLength,
-                    Self::LzwDecode => rentnerpdf_syntax::Filter::Lzw,
-                    _ => rentnerpdf_syntax::Filter::Flate,
+                    Self::AsciiHexDecode => syntax::Filter::AsciiHex,
+                    Self::Ascii85Decode => syntax::Filter::Ascii85,
+                    Self::RunLengthDecode => syntax::Filter::RunLength,
+                    Self::LzwDecode => syntax::Filter::Lzw,
+                    _ => syntax::Filter::Flate,
                 };
-                let params = rentnerpdf_syntax::FilterParams {
+                let params = syntax::FilterParams {
                     predictor: params.get(PREDICTOR).unwrap_or(1),
                     colors: params.get(COLORS).unwrap_or(1),
                     bits: params.get(BITS_PER_COMPONENT).unwrap_or(8),
                     columns: params.get(COLUMNS).unwrap_or(1),
                     early_change: params.get::<u8>(EARLY_CHANGE).is_none_or(|v| v != 0),
                 };
-                rentnerpdf_syntax::decode_filter(data, filter, params)
+                syntax::decode_filter(data, filter, params)
                     .map(FilterResult::from_data)
                     .ok_or(DecodeFailure::StreamDecode)
             }

@@ -5,40 +5,69 @@
 //! PDF bytes: decode and validate, read
 //! image headers, style (`className` with Tailwind semantics and typed
 //! `style`), lay out into a display list, write with krilla.
-//! Bindings for Node-API and WebAssembly live in their own crates and only
-//! adapt this API.
-#![forbid(unsafe_code)]
+//! The Node-API and WebAssembly bindings adapt this API.
+// The persistent native worker pool contains the audited scoped callback bridge.
+#![deny(unsafe_code)]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+#[forbid(unsafe_code)]
 mod assets;
+#[forbid(unsafe_code)]
 mod attachments;
+#[cfg(any(test, rentnerpdf_napi, rentnerpdf_wasm))]
+mod bindings;
+#[forbid(unsafe_code)]
 mod cancel;
+#[forbid(unsafe_code)]
 mod channel;
+#[forbid(unsafe_code)]
 mod decode;
+#[forbid(unsafe_code)]
 mod diagnostic;
+#[forbid(unsafe_code)]
 mod display;
+#[forbid(unsafe_code)]
 mod engine;
+#[forbid(unsafe_code)]
 mod error;
+#[forbid(unsafe_code)]
 pub mod ir;
+#[forbid(unsafe_code)]
 mod layout;
+#[forbid(unsafe_code)]
 mod limits;
+#[forbid(unsafe_code)]
 pub mod markup;
+#[forbid(unsafe_code)]
 mod math;
+#[forbid(unsafe_code)]
 mod metadata;
+#[forbid(unsafe_code)]
 mod navigation;
 mod parallel;
+#[forbid(unsafe_code)]
 mod pdf;
+#[forbid(unsafe_code)]
 mod standard;
+#[forbid(unsafe_code)]
 mod style;
+#[forbid(unsafe_code)]
 mod svg;
+#[forbid(unsafe_code)]
 mod table;
+#[forbid(unsafe_code)]
 mod tagging;
 #[cfg(test)]
+#[forbid(unsafe_code)]
 mod test_support;
+#[forbid(unsafe_code)]
 pub mod text;
+#[forbid(unsafe_code)]
 mod warning;
 #[cfg(not(target_arch = "wasm32"))]
+#[forbid(unsafe_code)]
 mod workers;
+#[forbid(unsafe_code)]
 mod xml_name;
 
 pub use cancel::CancelToken;

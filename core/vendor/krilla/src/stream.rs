@@ -27,9 +27,10 @@
 use std::borrow::Cow;
 use std::ops::DerefMut;
 
-use pdf_writer::{Array, Dict, Name};
+use crate::deflate::encode_zlib;
+use crate::pdf_writer::{Array, Dict, Name};
 #[cfg(feature = "raster-images")]
-use pdf_writer::{Finish, Null};
+use crate::pdf_writer::{Finish, Null};
 
 use crate::chunk_container::ChunkContainer;
 use crate::configure::ValidationError;
@@ -249,7 +250,7 @@ impl StreamFilter {
     #[track_caller]
     pub(crate) fn apply(&self, content: &[u8]) -> Vec<u8> {
         match self {
-            StreamFilter::Flate => deflate_encode(content),
+            StreamFilter::Flate => encode_zlib(content),
             StreamFilter::FlateMemoized => deflate_encode_memoized(content),
             StreamFilter::AsciiHex => hex_encode(content),
             // Note: We don't actually encode manually with DCT, because
@@ -464,10 +465,8 @@ impl FilterStream<'_> {
 
 #[cfg_attr(feature = "comemo", comemo::memoize)]
 fn deflate_encode_memoized(data: &[u8]) -> Vec<u8> {
-    deflate_encode(data)
+    encode_zlib(data)
 }
-
-pub(crate) use rentnerpdf_deflate::encode_zlib as deflate_encode;
 
 fn hex_encode(data: &[u8]) -> Vec<u8> {
     use std::fmt::Write;

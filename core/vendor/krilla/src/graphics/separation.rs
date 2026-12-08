@@ -1,5 +1,5 @@
-use pdf_writer::writers::ExponentialFunction;
-use pdf_writer::{Finish, Name, Ref, Writer};
+use crate::pdf_writer::writers::ExponentialFunction;
+use crate::pdf_writer::{Finish, Name, Ref, Writer};
 
 use crate::chunk_container::ChunkContainer;
 use crate::color::separation::SeparationSpace;

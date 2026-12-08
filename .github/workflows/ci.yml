@@ -74,11 +74,15 @@ jobs:
             - name: Lint
               working-directory: core
               # --all-features includes the `typescript` IR generator.
-              run: cargo clippy --locked --workspace --all-targets --all-features
+              run: |
+                  cargo clippy --locked --workspace --all-targets --all-features
+                  cargo clippy --locked -p krilla --lib --tests
 
             - name: Test
               working-directory: core
-              run: cargo test --locked --workspace
+              run: |
+                  cargo test --locked --workspace --features rentnerpdf/letterhead-redraw
+                  cargo test --locked -p krilla --lib
 
             - name: Compare optional Dutch hyphenation patterns
               working-directory: core

@@ -1,12 +1,14 @@
 //! Working with pages of a PDF document.
 
+use crate::pdf_writer;
+
 use std::cell::OnceCell;
 use std::num::NonZeroU32;
 use std::ops::DerefMut;
 
-use pdf_writer::types::TabOrder;
-use pdf_writer::writers::NumberTree;
-use pdf_writer::{Chunk, Finish, Ref, TextStr};
+use crate::pdf_writer::types::TabOrder;
+use crate::pdf_writer::writers::NumberTree;
+use crate::pdf_writer::{Chunk, Finish, Ref, TextStr};
 
 use crate::annotation::AnnotationType;
 use crate::chunk_container::ChunkContainer;

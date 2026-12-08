@@ -118,7 +118,7 @@ impl<'a> Readable<'a> for Array<'a> {
         let bytes = if ctx.in_content_stream() {
             r.skip::<Array<'_>>(true)?
         } else {
-            let end = rentnerpdf_syntax::object::array_extent(r.tail()?)?;
+            let end = krilla::pdf::syntax::object::array_extent(r.tail()?)?;
             r.read_bytes(end)?
         };
 

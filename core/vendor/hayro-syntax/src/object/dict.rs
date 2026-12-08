@@ -40,7 +40,7 @@ impl PartialEq for Dict<'_> {
 
 impl<'a> Dict<'a> {
     pub(crate) fn from_imported(
-        source: &'a rentnerpdf_syntax::object::Dict,
+        source: &'a krilla::pdf::syntax::object::Dict,
         ctx: &ReaderContext<'a>,
     ) -> Self {
         if source.data().is_empty() {
@@ -223,7 +223,7 @@ impl<'a> Readable<'a> for Dict<'a> {
             return read_inner(r, ctx, Some(b"<<"), b">>");
         }
         let mut offsets = FxHashMap::default();
-        let end = rentnerpdf_syntax::object::dictionary_fields(r.tail()?, |name, range| {
+        let end = krilla::pdf::syntax::object::dictionary_fields(r.tail()?, |name, range| {
             offsets.insert(Name::from_decoded(name), range.start);
         })?;
         let data = r.read_bytes(end)?;

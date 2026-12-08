@@ -166,13 +166,13 @@ dependencies = [
 name = "krilla"
 version = "0.8.2"
 dependencies = [
+ "bitflags",
  "bumpalo",
  "indexmap",
+ "itoa",
  "kurbo",
- "rentnerpdf-deflate",
- "rentnerpdf-pdf-writer",
- "rentnerpdf-syntax",
  "rustc-hash",
+ "ryu",
  "siphasher",
  "skrifa",
  "smallvec",
@@ -287,14 +287,7 @@ version = "1.1.0"
 dependencies = [
  "harfrust",
  "krilla",
- "rentnerpdf-deflate",
- "rentnerpdf-syntax",
- "rentnerpdf-work",
 ]
-
-[[package]]
-name = "rentnerpdf-deflate"
-version = "1.1.0"
 
 [[package]]
 name = "rentnerpdf-fuzz"
@@ -304,26 +297,6 @@ dependencies = [
  "rentnerpdf",
  "serde_json",
 ]
-
-[[package]]
-name = "rentnerpdf-pdf-writer"
-version = "1.1.0"
-dependencies = [
- "bitflags",
- "itoa",
- "ryu",
-]
-
-[[package]]
-name = "rentnerpdf-syntax"
-version = "1.1.0"
-dependencies = [
- "rentnerpdf-deflate",
-]
-
-[[package]]
-name = "rentnerpdf-work"
-version = "1.1.0"
 
 [[package]]
 name = "rustc-hash"

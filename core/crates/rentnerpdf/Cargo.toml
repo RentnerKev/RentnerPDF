@@ -31,13 +31,8 @@ letterhead-redraw = ["dep:hayro-interpret"]
 [dependencies]
 harfrust.workspace = true
 hayro-interpret = { workspace = true, optional = true }
-rentnerpdf-syntax.workspace = true
 krilla.workspace = true
-rentnerpdf-deflate.workspace = true
 ts-rs = { workspace = true, optional = true }
-
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-rentnerpdf-work = { path = "../rentnerpdf-work" }
 
 [dev-dependencies]
 # Typed PDF inspection and rasterization in integration tests.
@@ -81,6 +76,7 @@ required-features = ["letterhead-redraw"]
 # The library enforces the panic-related lints in src/lib.rs. Its separate
 # integration tests use assertions and checked fixture setup.
 [lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(rentnerpdf_napi)', 'cfg(rentnerpdf_wasm)'] }
 unsafe_op_in_unsafe_fn = "deny"
 unused_must_use = "deny"
 

@@ -5,6 +5,8 @@
 //! in the document via [`Document::set_metadata`].
 //!
 //! [`Document::set_metadata`]: crate::document::Document::set_metadata
+use crate::pdf_writer;
+
 mod custom;
 mod extension_schema;
 mod predefined;
@@ -13,8 +15,8 @@ pub(crate) mod writer;
 pub mod xmp;
 
 use self::writer::{Namespace as XmpNamespace, RdfCollectionType, XmpWriter};
-use pdf_writer::types::TrappingStatus;
-use pdf_writer::{Name, Pdf, Ref, TextStr};
+use crate::pdf_writer::types::TrappingStatus;
+use crate::pdf_writer::{Name, Pdf, Ref, TextStr};
 use std::borrow::Cow;
 use std::cell::LazyCell;
 use std::collections::BTreeMap;

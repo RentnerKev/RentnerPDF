@@ -1,6 +1,7 @@
 //! Including other PDF files.
 
 mod import;
+pub mod syntax;
 
 use std::collections::HashMap;
 use std::fmt::{self, Debug, Display, Formatter};
@@ -8,11 +9,10 @@ use std::hash::{Hash, Hasher};
 use std::ops::Deref;
 use std::sync::{Arc, OnceLock};
 
+use crate::pdf_writer::Ref;
 use import::{ImportPage, PageImporter};
-use pdf_writer::Ref;
 
-use rentnerpdf_syntax::Page;
-pub use rentnerpdf_syntax::{import_dict_key, import_resources, Pdf, IMPORT_MAX_NESTING};
+use self::syntax::{Page, Pdf};
 
 use crate::chunk_container::{ChunkContainer, EmbeddedPdfChunk};
 use crate::configure::{PdfVersion, ValidationError};

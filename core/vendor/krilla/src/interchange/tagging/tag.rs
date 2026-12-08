@@ -1,3 +1,5 @@
+use crate::pdf_writer;
+
 use std::marker::PhantomData;
 use std::num::{NonZeroU16, NonZeroU32};
 

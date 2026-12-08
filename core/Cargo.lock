@@ -397,8 +397,8 @@ dependencies = [
  "hayro-ccitt",
  "hayro-jbig2",
  "hayro-jpeg2000",
+ "krilla",
  "memchr",
- "rentnerpdf-syntax",
  "rustc-hash",
  "smallvec",
 ]
@@ -448,13 +448,13 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 name = "krilla"
 version = "0.8.2"
 dependencies = [
+ "bitflags",
  "bumpalo",
  "indexmap",
+ "itoa",
  "kurbo 0.13.1",
- "rentnerpdf-deflate",
- "rentnerpdf-pdf-writer",
- "rentnerpdf-syntax",
  "rustc-hash",
+ "ryu",
  "siphasher",
  "skrifa 0.44.0",
  "smallvec",
@@ -778,52 +778,11 @@ dependencies = [
  "kurbo 0.13.1 (git+https://github.com/linebender/kurbo?rev=838b69ef35f3381cefc007d86aa8364f5a6dc673)",
  "png",
  "proptest",
- "rentnerpdf-deflate",
- "rentnerpdf-syntax",
- "rentnerpdf-work",
  "serde",
  "serde_json",
  "ts-rs",
  "unicode-bidi",
 ]
-
-[[package]]
-name = "rentnerpdf-deflate"
-version = "1.1.0"
-
-[[package]]
-name = "rentnerpdf-napi"
-version = "1.1.0"
-dependencies = [
- "rentnerpdf",
-]
-
-[[package]]
-name = "rentnerpdf-pdf-writer"
-version = "1.1.0"
-dependencies = [
- "bitflags",
- "itoa",
- "ryu",
-]
-
-[[package]]
-name = "rentnerpdf-syntax"
-version = "1.1.0"
-dependencies = [
- "rentnerpdf-deflate",
-]
-
-[[package]]
-name = "rentnerpdf-wasm"
-version = "1.1.0"
-dependencies = [
- "rentnerpdf",
-]
-
-[[package]]
-name = "rentnerpdf-work"
-version = "1.1.0"
 
 [[package]]
 name = "rustc-hash"

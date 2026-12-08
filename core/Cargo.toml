@@ -2,14 +2,8 @@
 resolver = "3"
 members = [
     "crates/rentnerpdf",
-    "crates/rentnerpdf-deflate",
     "crates/rentnerpdf-geometry",
     "crates/rentnerpdf-hash",
-    "crates/rentnerpdf-napi",
-    "crates/rentnerpdf-pdf-writer",
-    "crates/rentnerpdf-wasm",
-    "crates/rentnerpdf-work",
-    "crates/rentnerpdf-syntax",
 ]
 exclude = ["vendor/krilla", "vendor/hayro-syntax"]
 
@@ -22,21 +16,18 @@ repository = "https://github.com/RentnerKev/RentnerPDF"
 authors = ["RentnerKev"]
 
 [workspace.dependencies]
-rentnerpdf = { path = "crates/rentnerpdf", version = "1.1.0" }
-rentnerpdf-deflate = { path = "crates/rentnerpdf-deflate" }
-rentnerpdf-syntax = { path = "crates/rentnerpdf-syntax" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.157"
 # Text stack (D-04): shaping, with read-fonts' font model re-exported by harfrust.
 harfrust = { version = "=0.16.2", default-features = false, features = ["std"] }
 # Property tests for pagination (dev-dependency); without fork/timeout/bit-set.
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
-# PDF writer (D-20): the local Krilla snapshot compresses generated streams
-# with rentnerpdf-deflate before computing PDF identifiers.
+# The local Krilla fork reads and writes PDFs and shares its DEFLATE codec
+# with the engine.
 # JPEGs and opaque PNGs still pass through without decoding.
 krilla = { path = "vendor/krilla", default-features = false, features = ["raster-images", "pdf"] }
 # Typed page operations, fonts and image codecs for the native interpreter and raster tests.
-# Its adapter shares rentnerpdf-syntax's checked object index, pages and content filters.
+# The adapter shares the local Krilla fork's checked object index, pages and content filters.
 hayro-syntax = { version = "0.9.0", default-features = false, features = ["std"] }
 # Letterheads in documents with a standard (PDF/A, PDF/UA): krilla does not
 # embed PDF pages there, so the engine interprets the page and draws it
@@ -99,7 +90,3 @@ strip = "none"
 [profile.wasm-release]
 inherits = "release"
 opt-level = 2
-
-# Optimize the PDF import crates used for letterheads for download size.
-[profile.wasm-release.package.rentnerpdf-syntax]
-opt-level = "z"

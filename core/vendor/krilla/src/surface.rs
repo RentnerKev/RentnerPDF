@@ -6,7 +6,7 @@
 
 use std::num::NonZeroU64;
 
-use pdf_writer::Name;
+use crate::pdf_writer::Name;
 
 use crate::chunk_container::ChunkContainer;
 use crate::color::rgb;

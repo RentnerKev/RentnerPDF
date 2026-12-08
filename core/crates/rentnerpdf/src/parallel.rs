@@ -5,9 +5,12 @@
 //! ordered results. Overlapping renders and WebAssembly map serially.
 
 #[cfg(not(target_arch = "wasm32"))]
-use rentnerpdf_work::Batch;
+mod pool;
+
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) use rentnerpdf_work::WorkPool;
+use pool::Batch;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use pool::WorkPool;
 
 #[cfg(not(target_arch = "wasm32"))]
 use crate::engine::Engine;

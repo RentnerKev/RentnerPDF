@@ -81,10 +81,10 @@ pub(super) fn decode(
     let mut rows = Rows::new(header, palette, transparency)?;
     // PNG permits unused trailing bytes in the last IDAT. Decode exactly
     // one zlib stream and require its output to fill exactly the given rows.
-    rentnerpdf_deflate::inflate_zlib(compressed, |bytes| rows.receive(bytes)).map_err(|error| {
+    crate::deflate::inflate_zlib(compressed, |bytes| rows.receive(bytes)).map_err(|error| {
         match error {
-            rentnerpdf_deflate::InflateError::Invalid => Invalid("invalid PNG compressed data"),
-            rentnerpdf_deflate::InflateError::Output(error) => error,
+            crate::deflate::InflateError::Invalid => Invalid("invalid PNG compressed data"),
+            crate::deflate::InflateError::Output(error) => error,
         }
     })?;
     if rows.active.is_some() {

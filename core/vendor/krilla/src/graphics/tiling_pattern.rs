@@ -3,8 +3,8 @@
 use std::hash::{Hash, Hasher};
 use std::ops::DerefMut;
 
-use pdf_writer::types::{PaintType, TilingType};
-use pdf_writer::{Finish, Ref};
+use crate::pdf_writer::types::{PaintType, TilingType};
+use crate::pdf_writer::{Finish, Ref};
 
 use crate::chunk_container::ChunkContainer;
 use crate::geom::Transform;
@@ -100,7 +100,7 @@ impl Cacheable for TilingPattern {
             &mut chunk_container.non_stream.resource_dictionaries,
         );
 
-        let final_bbox = pdf_writer::Rect::new(0.0, 0.0, self.width, self.height);
+        let final_bbox = crate::pdf_writer::Rect::new(0.0, 0.0, self.width, self.height);
 
         tiling_pattern
             .tiling_type(TilingType::ConstantSpacing)

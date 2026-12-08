@@ -1,5 +1,5 @@
 use crate::metadata::writer::{Namespace, XmpWriter};
-use pdf_writer::{Chunk, Finish, Name, Pdf, Ref, Str, TextStr};
+use crate::pdf_writer::{Chunk, Finish, Name, Pdf, Ref, Str, TextStr};
 use std::collections::HashMap;
 use std::sync::OnceLock;
 

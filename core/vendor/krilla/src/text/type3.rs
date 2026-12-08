@@ -1,10 +1,11 @@
+use crate::pdf_writer;
+
 use std::collections::HashSet;
 use std::hash::Hash;
 use std::ops::DerefMut;
 
-use pdf_writer::types::{FontFlags, UnicodeCmap};
-use pdf_writer::writers::WMode;
-use pdf_writer::{Finish, Name, Ref, Str};
+use crate::pdf_writer::types::{FontFlags, UnicodeCmap, WMode};
+use crate::pdf_writer::{Finish, Name, Ref, Str};
 use rustc_hash::FxHashMap;
 
 use super::{FontIdentifier, Type3Identifier};
@@ -492,11 +493,11 @@ mod tests {
     use crate::text::type3::{ColoredGlyph, Type3FontMapper};
     use crate::text::Font;
     use crate::text::GlyphId;
-    use crate::util::test_utils::NOTO_COLOR_EMOJI_COLR;
 
     #[test]
     fn type3_more_than_256_glyphs() {
-        let font = Font::new(NOTO_COLOR_EMOJI_COLR.clone(), 0).unwrap();
+        let data = include_bytes!("../../../../../fixtures/fonts/NotoColorEmoji-COLRv1-Subset.ttf");
+        let font = Font::new(data.as_slice().into(), 0).unwrap();
         let mut t3 = Type3FontMapper::new(font.clone());
 
         for i in 2..258 {

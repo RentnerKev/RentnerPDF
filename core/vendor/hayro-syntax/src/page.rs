@@ -1,5 +1,7 @@
 //! Reading the pages of a PDF document.
 
+use krilla::pdf::syntax;
+
 use crate::content::{TypedIter, UntypedIter};
 use crate::object::Dict;
 use crate::object::Name;
@@ -53,14 +55,14 @@ pub struct Page<'a> {
     media_box: Rect,
     crop_box: Rect,
     rotation: Rotation,
-    source: &'a rentnerpdf_syntax::Page,
+    source: &'a syntax::Page,
     resources: Resources<'a>,
     ctx: ReaderContext<'a>,
 }
 
 impl<'a> Page<'a> {
-    fn from_imported(source: &'a rentnerpdf_syntax::Page, ctx: &ReaderContext<'a>) -> Self {
-        let typed_dict = |source: &'a rentnerpdf_syntax::object::Dict| {
+    fn from_imported(source: &'a syntax::Page, ctx: &ReaderContext<'a>) -> Self {
+        let typed_dict = |source: &'a syntax::object::Dict| {
             let mut context = ctx.clone();
             if let Some(id) = source.owner() {
                 context.set_obj_number(crate::object::ObjectIdentifier::new(
@@ -70,7 +72,7 @@ impl<'a> Page<'a> {
             }
             Dict::from_imported(source, &context)
         };
-        let rect = |r: rentnerpdf_syntax::Rect| Rect::new(r.x0, r.y0, r.x1, r.y1);
+        let rect = |r: syntax::Rect| Rect::new(r.x0, r.y0, r.x1, r.y1);
         let [
             states,
             shadings,
