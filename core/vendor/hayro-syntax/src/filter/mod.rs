@@ -1,6 +1,5 @@
 //! Results from decoding filtered data streams.
 
-mod ascii_85;
 pub(crate) mod ascii_hex;
 #[cfg(feature = "images")]
 mod ccitt;
@@ -10,9 +9,6 @@ mod dct;
 mod jbig2;
 #[cfg(feature = "images")]
 mod jpx;
-mod lzw_flate;
-mod png;
-mod run_length;
 
 use crate::object::Dict;
 use crate::object::Name;
@@ -69,21 +65,29 @@ impl Filter {
         #[cfg_attr(not(feature = "images"), allow(unused))] image_params: &ImageDecodeParams,
     ) -> Result<FilterResult<'static>, DecodeFailure> {
         match self {
-            Self::AsciiHexDecode => ascii_hex::decode(data)
-                .map(FilterResult::from_data)
-                .ok_or(DecodeFailure::StreamDecode),
-            Self::Ascii85Decode => ascii_85::decode(data)
-                .map(FilterResult::from_data)
-                .ok_or(DecodeFailure::StreamDecode),
-            Self::RunLengthDecode => run_length::decode(data)
-                .map(FilterResult::from_data)
-                .ok_or(DecodeFailure::StreamDecode),
-            Self::LzwDecode => lzw_flate::lzw::decode(data, params)
-                .map(FilterResult::from_data)
-                .ok_or(DecodeFailure::StreamDecode),
-            Self::FlateDecode => lzw_flate::flate::decode(data, params)
-                .map(FilterResult::from_data)
-                .ok_or(DecodeFailure::StreamDecode),
+            Self::AsciiHexDecode
+            | Self::Ascii85Decode
+            | Self::RunLengthDecode
+            | Self::LzwDecode
+            | Self::FlateDecode => {
+                let filter = match self {
+                    Self::AsciiHexDecode => rentnerpdf_syntax::Filter::AsciiHex,
+                    Self::Ascii85Decode => rentnerpdf_syntax::Filter::Ascii85,
+                    Self::RunLengthDecode => rentnerpdf_syntax::Filter::RunLength,
+                    Self::LzwDecode => rentnerpdf_syntax::Filter::Lzw,
+                    _ => rentnerpdf_syntax::Filter::Flate,
+                };
+                let params = rentnerpdf_syntax::FilterParams {
+                    predictor: params.get(PREDICTOR).unwrap_or(1),
+                    colors: params.get(COLORS).unwrap_or(1),
+                    bits: params.get(BITS_PER_COMPONENT).unwrap_or(8),
+                    columns: params.get(COLUMNS).unwrap_or(1),
+                    early_change: params.get::<u8>(EARLY_CHANGE).is_none_or(|v| v != 0),
+                };
+                rentnerpdf_syntax::decode_filter(data, filter, params)
+                    .map(FilterResult::from_data)
+                    .ok_or(DecodeFailure::StreamDecode)
+            }
             #[cfg(feature = "images")]
             Self::DctDecode => {
                 dct::decode(data, params, image_params).ok_or(DecodeFailure::ImageDecode)

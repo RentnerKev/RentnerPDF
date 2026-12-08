@@ -8,17 +8,11 @@ use std::hash::{Hash, Hasher};
 use std::ops::Deref;
 use std::sync::{Arc, OnceLock};
 
-use hayro_syntax::object::dict::keys::{
-    AF, COLORSPACE, EXT_G_STATE, FONT, LAST_MODIFIED, METADATA, OC, OPI, PATTERN, PIECE_INFO,
-    PROPERTIES, PT_DATA, REF, SHADING, STRUCT_PARENT, STRUCT_PARENTS, XOBJECT,
-};
-use hayro_syntax::object::Dict;
-use hayro_syntax::page::{Page, Resources};
-use hayro_syntax::PdfVersion as HayroPdfVersion;
 use import::{ImportPage, PageImporter};
 use pdf_writer::Ref;
 
-pub use hayro_syntax::Pdf;
+use rentnerpdf_syntax::Page;
+pub use rentnerpdf_syntax::{IMPORT_MAX_NESTING, Pdf, import_dict_key, import_resources};
 
 use crate::chunk_container::{ChunkContainer, EmbeddedPdfChunk};
 use crate::configure::{PdfVersion, ValidationError};
@@ -26,44 +20,6 @@ use crate::error::{KrillaError, KrillaResult};
 use crate::serialize::SerializeContext;
 use crate::surface::Location;
 use crate::util::{Deferred, Prehashed};
-
-/// Maximum direct PDF container nesting accepted by the page importer.
-#[doc(hidden)]
-pub const IMPORT_MAX_NESTING: usize = 128;
-
-/// The resource dictionaries included with an imported page, in output order.
-#[doc(hidden)]
-pub fn import_resources<'r, 'pdf>(
-    resources: &'r Resources<'pdf>,
-) -> [(&'static [u8], &'r Dict<'pdf>); 7] {
-    [
-        (EXT_G_STATE, &resources.ext_g_states),
-        (SHADING, &resources.shadings),
-        (PATTERN, &resources.patterns),
-        (XOBJECT, &resources.x_objects),
-        (COLORSPACE, &resources.color_spaces),
-        (FONT, &resources.fonts),
-        (PROPERTIES, &resources.properties),
-    ]
-}
-
-/// Whether a key in a copied object describes content local to the page.
-#[doc(hidden)]
-pub fn import_dict_key(key: &[u8]) -> bool {
-    !matches!(
-        key,
-        METADATA
-            | STRUCT_PARENT
-            | OC
-            | AF
-            | PT_DATA
-            | REF
-            | LAST_MODIFIED
-            | PIECE_INFO
-            | STRUCT_PARENTS
-            | OPI
-    )
-}
 
 /// An error that can occur when embedding a PDF document.
 #[derive(Debug, PartialEq, Eq, Clone)]
@@ -106,7 +62,7 @@ impl Debug for PdfDocumentRepr {
 
 impl Hash for PdfDocumentRepr {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        self.0.data().as_ref().as_ref().hash(state);
+        self.0.data().as_slice().hash(state);
     }
 }
 
@@ -124,7 +80,7 @@ impl PdfDocument {
         &self.0.deref().0
     }
 
-    pub(crate) fn pages(&self) -> &[Page<'_>] {
+    pub(crate) fn pages(&self) -> &[Page] {
         self.0.deref().0.pages()
     }
 }
@@ -234,7 +190,13 @@ impl PdfSerializerContext {
             let deferred_chunk = Deferred::new(move || {
                 let first_location = info.requests.iter().find_map(|request| request.location);
                 let pdf = doc.pdf();
-                let pdf_version = convert_pdf_version(pdf.version());
+                let pdf_version = match pdf.version() {
+                    15 => PdfVersion::Pdf15,
+                    16 => PdfVersion::Pdf16,
+                    17 => PdfVersion::Pdf17,
+                    20 => PdfVersion::Pdf20,
+                    _ => PdfVersion::Pdf14,
+                };
                 if krilla_version < pdf_version {
                     return Err(KrillaError::Pdf(
                         doc.clone(),
@@ -268,24 +230,5 @@ impl PdfSerializerContext {
         }
 
         Ok(())
-    }
-}
-
-fn convert_pdf_version(version: HayroPdfVersion) -> PdfVersion {
-    match version {
-        // Those are obviously not right, but we don't support versions lower than 1.4 in krilla.
-        // Since we only need this conversion to detect version mismatches (in which case the
-        // version of the embedded PDF has to be higher than 1.4), this hack is sufficient for our
-        // purposes.
-        HayroPdfVersion::Pdf10 => PdfVersion::Pdf14,
-        HayroPdfVersion::Pdf11 => PdfVersion::Pdf14,
-        HayroPdfVersion::Pdf12 => PdfVersion::Pdf14,
-        HayroPdfVersion::Pdf13 => PdfVersion::Pdf14,
-
-        HayroPdfVersion::Pdf14 => PdfVersion::Pdf14,
-        HayroPdfVersion::Pdf15 => PdfVersion::Pdf15,
-        HayroPdfVersion::Pdf16 => PdfVersion::Pdf16,
-        HayroPdfVersion::Pdf17 => PdfVersion::Pdf17,
-        HayroPdfVersion::Pdf20 => PdfVersion::Pdf20,
     }
 }

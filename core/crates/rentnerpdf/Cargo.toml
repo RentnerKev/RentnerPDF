@@ -32,7 +32,7 @@ letterhead-redraw = ["dep:hayro-interpret"]
 foldhash = "0.2.0"
 harfrust.workspace = true
 hayro-interpret = { workspace = true, optional = true }
-hayro-syntax.workspace = true
+rentnerpdf-syntax.workspace = true
 krilla.workspace = true
 rentnerpdf-deflate.workspace = true
 self_cell = "1.3.0"
@@ -43,6 +43,8 @@ ts-rs = { workspace = true, optional = true }
 rentnerpdf-work = { path = "../rentnerpdf-work" }
 
 [dev-dependencies]
+# Typed PDF inspection and rasterization in integration tests.
+hayro-syntax.workspace = true
 # Derives fixture-only types in the style tests.
 serde.workspace = true
 # Parses fixtures and supplies the JSON reference in tests.

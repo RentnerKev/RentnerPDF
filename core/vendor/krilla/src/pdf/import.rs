@@ -1,14 +1,16 @@
 use std::collections::hash_map::Entry;
 
-use hayro_syntax::object::dict::keys::{DECODE_PARMS, DP, FILTER, GROUP, LENGTH};
-use hayro_syntax::object::{Array, Dict, MaybeRef, ObjRef, Object, Stream};
-use hayro_syntax::page::{Page, Rotation};
-use hayro_syntax::{Filter as ReadFilter, Pdf};
+use rentnerpdf_syntax::object::{Array, Dict, MaybeRef, ObjRef, Object, Stream};
+use rentnerpdf_syntax::{Page, Pdf};
+
+const FILTER: &[u8] = b"Filter";
+const DECODE_PARMS: &[u8] = b"DecodeParms";
+const DP: &[u8] = b"DP";
 use pdf_writer::{Chunk, Dict as WriteDict, Filter, Name, Null, Obj, Rect, Ref, Settings, Str};
 use rentnerpdf_deflate::encode_zlib;
 use rustc_hash::FxHashMap;
 
-use super::{import_dict_key, import_resources, PdfError, IMPORT_MAX_NESTING};
+use super::{IMPORT_MAX_NESTING, PdfError, import_dict_key, import_resources};
 
 #[derive(Clone, Copy, Debug)]
 pub(super) enum ImportPage {
@@ -62,7 +64,7 @@ impl<'pdf> PageImporter<'pdf> {
         Ok(target)
     }
 
-    fn add_page(&mut self, source: &Page<'_>, index: usize, target: Ref) -> Result<(), PdfError> {
+    fn add_page(&mut self, source: &Page, index: usize, target: Ref) -> Result<(), PdfError> {
         // Each page gets its own entry in the page tree. Copies share the
         // encoded content stream and any indirect resources.
         let contents = *self.contents.entry(index).or_insert_with(|| {
@@ -76,12 +78,7 @@ impl<'pdf> PageImporter<'pdf> {
         let mut page = self.chunk.page(target);
         page.media_box(rect(source.media_box()))
             .crop_box(rect(source.crop_box()))
-            .rotate(match source.rotation() {
-                Rotation::None => 0,
-                Rotation::Horizontal => 90,
-                Rotation::Flipped => 180,
-                Rotation::FlippedHorizontal => 270,
-            })
+            .rotate(source.rotation())
             .parent(self.parent)
             .contents(contents);
         self.references.group(source, &mut page)?;
@@ -89,17 +86,12 @@ impl<'pdf> PageImporter<'pdf> {
         Ok(())
     }
 
-    fn add_form(&mut self, source: &Page<'_>, target: Ref) -> Result<(), PdfError> {
+    fn add_form(&mut self, source: &Page, target: Ref) -> Result<(), PdfError> {
         let bytes = encode_zlib(source.page_stream().unwrap_or_default());
         let mut form = self.chunk.form_xobject(target, &bytes);
         form.filter(Filter::FlateDecode);
         form.bbox(rect(source.crop_box()));
-        form.matrix(
-            source
-                .initial_transform(false)
-                .as_coeffs()
-                .map(|value| value as f32),
-        );
+        form.matrix(source.form_matrix());
         self.references.resources(source, &mut form.resources())?;
         self.references.group(source, &mut form)
     }
@@ -117,13 +109,13 @@ impl<'pdf> PageImporter<'pdf> {
         Ok(self.chunk)
     }
 
-    fn copy_stream(&mut self, id: Ref, source: &Stream<'_>) -> Result<(), PdfError> {
+    fn copy_stream(&mut self, id: Ref, source: &Stream) -> Result<(), PdfError> {
         let data = source.raw_data();
         let mut output = self.chunk.stream(id, &data);
         let dict = source.dict();
-        let strip_crypt = source.filters().first() == Some(&ReadFilter::Crypt);
+        let strip_crypt = source.leading_crypt();
         self.references.write_entries(dict, &mut output, 1, |key| {
-            key != LENGTH
+            key != b"Length"
                 && import_dict_key(key)
                 && !(strip_crypt && matches!(key, FILTER | DECODE_PARMS | DP))
         })?;
@@ -132,10 +124,7 @@ impl<'pdf> PageImporter<'pdf> {
         if strip_crypt {
             for (key, candidates) in [(FILTER, &[FILTER][..]), (DECODE_PARMS, &[DECODE_PARMS, DP])]
             {
-                if let Some(array) = candidates
-                    .iter()
-                    .find_map(|name| dict.get::<Array<'_>>(name))
-                {
+                if let Some(array) = candidates.iter().find_map(|name| dict.get::<Array>(name)) {
                     let items = array.raw_iter().skip(1);
                     let mut items = items.peekable();
                     if items.peek().is_some() {
@@ -155,7 +144,7 @@ struct ImportReferences<'pdf> {
     pdf: &'pdf Pdf,
     next: Ref,
     resolved: FxHashMap<ObjRef, Option<Ref>>,
-    pending: Vec<(Ref, Object<'pdf>)>,
+    pending: Vec<(Ref, Object)>,
 }
 
 impl ImportReferences<'_> {
@@ -163,22 +152,18 @@ impl ImportReferences<'_> {
         match self.resolved.entry(reference) {
             Entry::Occupied(entry) => *entry.get(),
             Entry::Vacant(entry) => {
-                let target = self
-                    .pdf
-                    .xref()
-                    .get::<Object<'_>>(reference.into())
-                    .map(|object| {
-                        let target = self.next.bump();
-                        self.pending.push((target, object));
-                        target
-                    });
+                let target = self.pdf.xref().get::<Object>(reference).map(|object| {
+                    let target = self.next.bump();
+                    self.pending.push((target, object));
+                    target
+                });
                 *entry.insert(target)
             }
         }
     }
 
-    fn resources(&mut self, source: &Page<'_>, output: &mut WriteDict<'_>) -> Result<(), PdfError> {
-        for (key, dict) in import_resources(source.resources()) {
+    fn resources(&mut self, source: &Page, output: &mut WriteDict) -> Result<(), PdfError> {
+        for (key, dict) in import_resources(source) {
             if !dict.is_empty() {
                 self.write_entries(dict, &mut output.insert(Name(key)).dict(), 1, |_| true)?;
             }
@@ -186,17 +171,17 @@ impl ImportReferences<'_> {
         Ok(())
     }
 
-    fn group(&mut self, source: &Page<'_>, output: &mut WriteDict<'_>) -> Result<(), PdfError> {
-        if let Some(group) = source.raw().get_raw::<Object<'_>>(GROUP) {
-            self.write_value(group, output.insert(Name(GROUP)), 0)?;
+    fn group(&mut self, source: &Page, output: &mut WriteDict) -> Result<(), PdfError> {
+        if let Some(group) = source.raw().get_raw::<Object>(b"Group") {
+            self.write_value(group, output.insert(Name(b"Group")), 0)?;
         }
         Ok(())
     }
 
     fn write_entries(
         &mut self,
-        source: &Dict<'_>,
-        output: &mut WriteDict<'_>,
+        source: &Dict,
+        output: &mut WriteDict,
         nesting: usize,
         keep: impl Fn(&[u8]) -> bool,
     ) -> Result<(), PdfError> {
@@ -210,7 +195,7 @@ impl ImportReferences<'_> {
 
     fn write_value(
         &mut self,
-        value: MaybeRef<Object<'_>>,
+        value: MaybeRef<Object>,
         output: Obj<'_>,
         nesting: usize,
     ) -> Result<(), PdfError> {
@@ -229,21 +214,21 @@ impl ImportReferences<'_> {
 
     fn write_object(
         &mut self,
-        object: Object<'_>,
+        object: Object,
         output: Obj<'_>,
         nesting: usize,
     ) -> Result<(), PdfError> {
         match object {
-            Object::Null(_) => output.primitive(Null),
+            Object::Null => output.primitive(Null),
             Object::Boolean(value) => output.primitive(value),
             Object::Name(name) => output.primitive(Name(name.as_ref())),
             Object::String(string) => output.primitive(Str(string.as_ref())),
             Object::Number(number) => {
-                let value = number.as_f64();
+                let value = number;
                 if value.fract() == 0.0 {
                     output.primitive(value as i32);
-                } else if number.as_f32().is_finite() {
-                    output.primitive(number.as_f32());
+                } else if (number as f32).is_finite() {
+                    output.primitive(number as f32);
                 } else {
                     return Err(PdfError::InvalidResource);
                 }
@@ -267,7 +252,7 @@ impl ImportReferences<'_> {
     }
 }
 
-fn rect(source: hayro_syntax::object::Rect) -> Rect {
+fn rect(source: rentnerpdf_syntax::Rect) -> Rect {
     Rect::new(
         source.x0 as f32,
         source.y0 as f32,

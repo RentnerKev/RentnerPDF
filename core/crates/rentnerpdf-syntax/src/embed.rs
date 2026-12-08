@@ -2,11 +2,8 @@
 
 use std::collections::HashSet;
 
-use hayro_syntax::Pdf;
-use hayro_syntax::object::dict::keys::{GROUP, LENGTH};
-use hayro_syntax::object::{Dict, MaybeRef, ObjRef, Object};
-use hayro_syntax::page::Page;
-use krilla::pdf::{import_dict_key, import_resources};
+use crate::object::{Dict, MaybeRef, ObjRef, Object};
+use crate::{Page, Pdf, import_dict_key, import_resources};
 
 use super::decode::Refusal;
 use super::lexer::Span;
@@ -14,9 +11,9 @@ use super::meter::Meter;
 use super::model::ParseWork;
 
 #[inline(never)]
-pub(super) fn check_page<'a>(
-    pdf: &'a Pdf,
-    page: &Page<'a>,
+pub(super) fn check_page(
+    pdf: &Pdf,
+    page: &Page,
     parse: &ParseWork,
     meter: &mut Meter,
 ) -> Result<(), Refusal> {
@@ -27,13 +24,13 @@ pub(super) fn check_page<'a>(
         seen: HashSet::new(),
         pending: Vec::new(),
     };
-    for (_, dict) in import_resources(page.resources()) {
+    for (_, dict) in import_resources(page) {
         check.container(dict.data())?;
         check.dictionary(dict, |_| true)?;
     }
     let raw = page.raw();
     check.container(raw.data())?;
-    if let Some(group) = raw.get_raw::<Object<'_>>(GROUP) {
+    if let Some(group) = raw.get_raw::<Object>(b"Group") {
         check.direct(group)?;
     }
     while let Some(id) = check.pending.pop() {
@@ -50,7 +47,7 @@ struct CopyCheck<'a, 'work> {
     pending: Vec<ObjRef>,
 }
 
-impl<'a> CopyCheck<'a, '_> {
+impl CopyCheck<'_, '_> {
     fn container(&mut self, data: &[u8]) -> Result<(), Refusal> {
         self.meter.charge_bytes(data.len(), 1)?;
         Span::new(data, 0, u64::MAX).reject_direct_streams()
@@ -58,12 +55,12 @@ impl<'a> CopyCheck<'a, '_> {
 
     fn indirect(&mut self, reference: ObjRef) -> Result<(), Refusal> {
         self.meter.charge(self.parse.lookup(reference.obj_number))?;
-        if let Some(object) = self.pdf.xref().get::<Object<'_>>(reference.into()) {
+        if let Some(object) = self.pdf.xref().get::<Object>(reference) {
             match object {
                 Object::Stream(stream) => {
                     let dict = stream.dict();
                     self.container(dict.data())?;
-                    self.dictionary(dict, |key| key != LENGTH && import_dict_key(key))?;
+                    self.dictionary(dict, |key| key != b"Length" && import_dict_key(key))?;
                 }
                 object => {
                     match &object {
@@ -80,7 +77,7 @@ impl<'a> CopyCheck<'a, '_> {
 
     // The full container has already been checked by the bounded lexer.
     // Follow indirect references separately to avoid recursion across objects.
-    fn direct(&mut self, value: MaybeRef<Object<'a>>) -> Result<(), Refusal> {
+    fn direct(&mut self, value: MaybeRef<Object>) -> Result<(), Refusal> {
         self.meter.charge(32)?;
         match value {
             MaybeRef::Ref(reference) => {
@@ -104,11 +101,11 @@ impl<'a> CopyCheck<'a, '_> {
     }
 
     #[inline(never)]
-    fn dictionary(&mut self, dict: &Dict<'a>, copy_key: fn(&[u8]) -> bool) -> Result<(), Refusal> {
+    fn dictionary(&mut self, dict: &Dict, copy_key: fn(&[u8]) -> bool) -> Result<(), Refusal> {
         self.meter.charge_bytes(dict.data().len(), 1)?;
         for name in dict.keys() {
-            if copy_key(name.as_ref())
-                && let Some(value) = dict.get_raw::<Object<'_>>(name.as_ref())
+            if copy_key(name)
+                && let Some(value) = dict.get_raw::<Object>(name)
             {
                 self.direct(value)?;
             }

@@ -4,16 +4,16 @@ use crate::PdfData;
 use crate::object::Object;
 use crate::page::Pages;
 use crate::page::cached::CachedPages;
-use crate::reader::Reader;
 use crate::sync::Arc;
-use crate::xref::{XRef, XRefError, fallback, root_xref};
+use crate::xref::XRef;
+use rentnerpdf_syntax::Pdf as ImportedPdf;
 
 use crate::metadata::Metadata;
 
 /// A PDF file.
 pub struct Pdf {
     xref: Arc<XRef>,
-    header_version: PdfVersion,
+    version: PdfVersion,
     pages: CachedPages,
     data: PdfData,
 }
@@ -34,23 +34,33 @@ impl Pdf {
     /// Returns `Err` if it was unable to read it.
     pub fn new(data: impl Into<PdfData>) -> Result<Self, LoadPdfError> {
         let data = data.into();
-        let version = find_version(data.as_ref()).unwrap_or(PdfVersion::Pdf10);
-        let xref = match root_xref(data.clone()) {
-            Err(XRefError::Unknown) => fallback(data.clone()),
-            parsed => parsed,
-        }
-        .map_err(|error| match error {
-            XRefError::Unknown => LoadPdfError::Invalid,
-            XRefError::Encrypted => LoadPdfError::Encrypted,
+        let imported = ImportedPdf::new(data.as_ref().to_vec()).map_err(|error| match error {
+            rentnerpdf_syntax::LoadPdfError::Invalid => LoadPdfError::Invalid,
+            rentnerpdf_syntax::LoadPdfError::Encrypted => LoadPdfError::Encrypted,
         })?;
-        let xref = Arc::new(xref);
+        Self::from_imported(Arc::new(imported))
+    }
 
+    /// Construct typed interpreter views of the pages and index already read for import.
+    pub fn from_imported(imported: Arc<ImportedPdf>) -> Result<Self, LoadPdfError> {
+        let data = PdfData::from(imported.data().clone());
+        let version = match imported.version() {
+            11 => PdfVersion::Pdf11,
+            12 => PdfVersion::Pdf12,
+            13 => PdfVersion::Pdf13,
+            14 => PdfVersion::Pdf14,
+            15 => PdfVersion::Pdf15,
+            16 => PdfVersion::Pdf16,
+            17 => PdfVersion::Pdf17,
+            20 => PdfVersion::Pdf20,
+            _ => PdfVersion::Pdf10,
+        };
+        let xref = Arc::new(XRef::new(imported));
         let pages = CachedPages::new(xref.clone()).ok_or(LoadPdfError::Invalid)?;
-
         Ok(Self {
             xref,
-            header_version: version,
             pages,
+            version,
             data,
         })
     }
@@ -67,10 +77,7 @@ impl Pdf {
 
     /// Return the version of the PDF file.
     pub fn version(&self) -> PdfVersion {
-        self.xref
-            .trailer_data()
-            .version
-            .unwrap_or(self.header_version)
+        self.version
     }
 
     /// Return the underlying data of the PDF file.
@@ -94,17 +101,6 @@ impl Pdf {
     }
 }
 
-fn find_version(data: &[u8]) -> Option<PdfVersion> {
-    let data = &data[..data.len().min(2000)];
-    let mut r = Reader::new(data);
-
-    while r.forward_tag(b"%PDF-").is_none() {
-        r.read_byte()?;
-    }
-
-    PdfVersion::from_bytes(r.tail()?)
-}
-
 /// The version of a PDF document.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum PdfVersion {
@@ -126,23 +122,6 @@ pub enum PdfVersion {
     Pdf17,
     /// PDF 2.0.
     Pdf20,
-}
-
-impl PdfVersion {
-    pub(crate) fn from_bytes(bytes: &[u8]) -> Option<Self> {
-        match bytes.get(..3)? {
-            b"1.0" => Some(Self::Pdf10),
-            b"1.1" => Some(Self::Pdf11),
-            b"1.2" => Some(Self::Pdf12),
-            b"1.3" => Some(Self::Pdf13),
-            b"1.4" => Some(Self::Pdf14),
-            b"1.5" => Some(Self::Pdf15),
-            b"1.6" => Some(Self::Pdf16),
-            b"1.7" => Some(Self::Pdf17),
-            b"2.0" => Some(Self::Pdf20),
-            _ => None,
-        }
-    }
 }
 
 #[cfg(test)]

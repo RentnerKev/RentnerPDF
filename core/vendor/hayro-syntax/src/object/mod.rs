@@ -26,7 +26,6 @@ mod r#ref;
 mod string;
 mod tuple;
 
-pub(crate) mod indirect;
 pub(crate) mod name;
 
 pub mod array;

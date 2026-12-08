@@ -28,6 +28,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use hayro_interpret::encode::{EncodedShadingPattern, EncodedShadingType, texture_dimensions};
 use hayro_interpret::font::{Glyph, GlyphRun};
 use hayro_interpret::gradient::SvgGradient;
+use hayro_interpret::hayro_syntax::Pdf;
 use hayro_interpret::kurbo::{Affine, BezPath, Rect, Shape};
 use hayro_interpret::pattern::{Pattern, TilingPattern};
 use hayro_interpret::util::TransformExt;
@@ -36,7 +37,6 @@ use hayro_interpret::{
     InterpreterCache, InterpreterSettings, InterpreterWarning, Paint, RenderContent, SoftMask,
     interpret_page,
 };
-use hayro_syntax::Pdf;
 
 use crate::error::{Error, ErrorCode};
 
