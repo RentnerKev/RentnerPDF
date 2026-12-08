@@ -27,6 +27,8 @@ default = ["raster-images", "simple-text"]
 "raster-images" = []
 # Allow embedding pages from other PDF documents.
 "pdf" = []
+# Expose typed page operations and image codecs for native letterhead redraw.
+pdf-typed = ["pdf", "dep:hayro-ccitt", "dep:hayro-jbig2", "dep:hayro-jpeg2000", "dep:memchr"]
 
 [package.metadata.docs.rs]
 all-features = true
@@ -36,15 +38,17 @@ rustdoc-args = ["--cfg", "docsrs"]
 bitflags = "2"
 bumpalo = "3.16.0"
 comemo = { version = "0.5.0", optional = true }
+hayro-ccitt = { version = "0.5.0", default-features = false, optional = true }
+hayro-jbig2 = { version = "0.4.0", default-features = false, features = ["std", "simd"], optional = true }
+hayro-jpeg2000 = { version = "0.5.0", default-features = false, features = ["std", "simd"], optional = true }
 indexmap = "2.10.0"
 itoa = "1"
+memchr = { version = "2.8.0", default-features = false, features = ["alloc"], optional = true }
 ryu = "1"
 rayon = { version = "1.10.0", optional = true }
 rustc-hash = "2.1.1"
 harfrust = { version = "0.12.0", optional = true }
 siphasher = "1.0.1"
-kurbo = "0.13.1"
-write-fonts = "0.48.1"
 skrifa = "0.44.0"
 smallvec = { version = "1.15.1", features = ["union", "const_new", "write"] }
 tiny-skia-path = "0.12.0"

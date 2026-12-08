@@ -1,11 +1,7 @@
 [workspace]
 resolver = "3"
-members = [
-    "crates/rentnerpdf",
-    "crates/rentnerpdf-geometry",
-    "crates/rentnerpdf-hash",
-]
-exclude = ["vendor/krilla", "vendor/hayro-syntax"]
+members = ["crates/rentnerpdf"]
+exclude = ["vendor/krilla", "vendor/hayro-font", "vendor/hayro-interpret"]
 
 [workspace.package]
 version = "1.1.0"
@@ -18,39 +14,31 @@ authors = ["RentnerKev"]
 [workspace.dependencies]
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.157"
-# Text stack (D-04): shaping, with read-fonts' font model re-exported by harfrust.
-harfrust = { version = "=0.16.2", default-features = false, features = ["std"] }
+# The libm backend keeps read-fonts' std-only table closure cache out of the shaper.
+harfrust = { version = "=0.16.2", default-features = false, features = ["libm"] }
 # Property tests for pagination (dev-dependency); without fork/timeout/bit-set.
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 # The local Krilla fork reads and writes PDFs and shares its DEFLATE codec
 # with the engine.
 # JPEGs and opaque PNGs still pass through without decoding.
 krilla = { path = "vendor/krilla", default-features = false, features = ["raster-images", "pdf"] }
-# Typed page operations, fonts and image codecs for the native interpreter and raster tests.
-# The adapter shares the local Krilla fork's checked object index, pages and content filters.
-hayro-syntax = { version = "0.9.0", default-features = false, features = ["std"] }
 # Letterheads in documents with a standard (PDF/A, PDF/UA): krilla does not
 # embed PDF pages there, so the engine interprets the page and draws it
 # again with krilla's own drawing API, which krilla validates. Only the
 # native binding links it (rentnerpdf's `letterhead-redraw` feature): it
-# always enables hayro-syntax's `images` and `unsafe` features and moxcms,
-# which add about 3 MB. The same version as hayro-syntax and the visual
-# suite's hayro. Both default features stay off and the engine passes
+# uses Krilla's typed PDF views and native image codecs. The interpreter
+# matches the visual suite's upstream Hayro version. The engine passes
 # resolvers that find nothing: `embed-fonts` would substitute fonts the
 # letterhead does not embed, which changes its look and which PDF/A
 # forbids in the source, so such letterheads are refused instead;
 # `embed-cmaps` would add the predefined CJK CMaps (Identity-H and
 # Identity-V are built into hayro-font), so letterheads whose fonts use
 # another predefined CMap are refused like a font that is not embedded.
-hayro-interpret = { version = "0.9.0", default-features = false }
+hayro-interpret = { path = "vendor/hayro-interpret", default-features = false }
 # Generates the TypeScript IR types from the Rust types (D-06); `typescript` feature only.
 ts-rs = { version = "12.0.1", default-features = false }
 
 [patch.crates-io]
-# Redirect the font readers and test dependencies to the standard-library hasher.
-foldhash = { path = "crates/rentnerpdf-hash" }
-kurbo = { path = "crates/rentnerpdf-geometry" }
-hayro-syntax = { path = "vendor/hayro-syntax" }
 # Fontations #1965 handles padded empty glyphs in the 0.41 line used by Krilla.
 read-fonts = { git = "https://github.com/googlefonts/fontations", rev = "81cd26741b1e12d378849c1c744ec01754cc4ae3" }
 

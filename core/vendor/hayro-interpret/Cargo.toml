@@ -1,0 +1,27 @@
+# Runtime sources from https://github.com/LaurenzV/hayro at 3f3825c3e50bb41ed6ec6c3f4b6007978bd13def.
+# The native redraw shares Krilla's typed reader and geometry.
+[package]
+name = "hayro-interpret"
+version = "0.9.0"
+description = "PDF interpretation for native letterhead redraw."
+authors = ["Laurenz Stampfl <laurenz.stampfl@gmail.com>"]
+edition = "2024"
+rust-version = "1.100"
+repository = "https://github.com/LaurenzV/hayro"
+license = "Apache-2.0 OR MIT"
+publish = false
+
+[features]
+default = ["embed-fonts", "embed-cmaps"]
+embed-fonts = ["hayro-font/embed-fonts"]
+embed-cmaps = ["hayro-cmap/embed-cmaps"]
+
+[dependencies]
+bitflags = "2.10"
+hayro-cmap = { version = "0.1.1", default-features = false }
+hayro-font = { path = "../hayro-font", default-features = false }
+krilla = { path = "../krilla", default-features = false, features = ["pdf-typed"] }
+moxcms = { version = "0.8.1", features = ["in_place"] }
+rustc-hash = "2"
+siphasher = "1"
+smallvec = "1"

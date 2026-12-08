@@ -1,8 +1,8 @@
 //! Validate the samples and encoded streams produced by the raster codecs.
 mod common;
 
-use hayro_syntax::Pdf;
-use hayro_syntax::object::{Name, Object, Stream};
+use krilla::pdf::typed::Pdf;
+use krilla::pdf::typed::object::{Name, Object, Stream};
 use krilla::deflate::encode_zlib;
 use rentnerpdf::{ErrorCode, ImageEmbedding, RenderInput, RenderOutput};
 

@@ -2,6 +2,7 @@
 
 mod cff;
 mod glyf;
+mod sfnt;
 
 use std::borrow::Cow;
 use std::fmt;
@@ -10,7 +11,6 @@ use std::hash::{Hash, Hasher};
 use rustc_hash::FxHashMap;
 use skrifa::raw::TableProvider;
 use skrifa::Tag;
-use write_fonts::{types::Tag as OutputTag, FontBuilder};
 
 use super::font::Font;
 
@@ -95,11 +95,11 @@ pub(super) fn subset(font: &Font, glyphs: &GlyphRemapper) -> Result<Vec<u8>, Err
 
     let mut head = required(font, b"head", "head")?.to_vec();
     let mut hhea = required(font, b"hhea", "hhea")?.to_vec();
-    let mut builder = FontBuilder::new();
+    let mut builder = sfnt::FontTables::default();
 
     let (metrics, maxp) = if let Some(outlines) = source.data_for_tag(Tag::new(b"CFF ")) {
         let cff = cff::subset(outlines.as_bytes(), &glyphs.glyphs).ok_or(Error::Cff)?;
-        builder.add_raw(OutputTag::new(b"CFF "), cff);
+        builder.add(b"CFF ", cff);
         let mut maxp = required(font, b"maxp", "maxp")?.to_vec();
         set_u16(&mut maxp, 4, glyph_count(&glyphs)?).ok_or(Error::Table("maxp"))?;
         (copy_metrics(font, &glyphs)?, maxp)
@@ -109,7 +109,7 @@ pub(super) fn subset(font: &Font, glyphs: &GlyphRemapper) -> Result<Vec<u8>, Err
                 let outlines = glyf::copy(font, &mut glyphs)?;
                 for tag in [b"cvt ", b"fpgm", b"prep"] {
                     if let Some(table) = source.data_for_tag(Tag::new(tag)) {
-                        builder.add_raw(OutputTag::new(tag), table.as_bytes());
+                        builder.add(tag, table.as_bytes());
                     }
                 }
                 outlines
@@ -124,22 +124,19 @@ pub(super) fn subset(font: &Font, glyphs: &GlyphRemapper) -> Result<Vec<u8>, Err
 
         set_u16(&mut head, 50, u16::from(outlines.long_loca)).ok_or(Error::Table("head"))?;
         builder
-            .add_raw(OutputTag::new(b"glyf"), outlines.glyf)
-            .add_raw(OutputTag::new(b"loca"), outlines.loca);
+            .add(b"glyf", outlines.glyf)
+            .add(b"loca", outlines.loca);
         (outlines.metrics, outlines.maxp)
     };
 
     let (hmtx, long_metrics) = encode_metrics(&metrics)?;
     set_u16(&mut hhea, 34, long_metrics).ok_or(Error::Table("hhea"))?;
     builder
-        .add_raw(OutputTag::new(b"head"), head)
-        .add_raw(OutputTag::new(b"hhea"), hhea)
-        .add_raw(OutputTag::new(b"hmtx"), hmtx)
-        .add_raw(OutputTag::new(b"maxp"), maxp)
-        .add_raw(
-            OutputTag::new(b"name"),
-            name_table(required(font, b"name", "name")?)?,
-        );
+        .add(b"head", head)
+        .add(b"hhea", hhea)
+        .add(b"hmtx", hmtx)
+        .add(b"maxp", maxp)
+        .add(b"name", name_table(required(font, b"name", "name")?)?);
 
     if let Some(table) = source.data_for_tag(Tag::new(b"post")) {
         let mut post = table
@@ -148,9 +145,9 @@ pub(super) fn subset(font: &Font, glyphs: &GlyphRemapper) -> Result<Vec<u8>, Err
             .ok_or(Error::Table("post"))?
             .to_vec();
         post[..4].copy_from_slice(&0x0003_0000_u32.to_be_bytes());
-        builder.add_raw(OutputTag::new(b"post"), post);
+        builder.add(b"post", post);
     }
-    Ok(builder.build())
+    builder.finish()
 }
 
 fn required<'font>(

@@ -22,7 +22,6 @@ use std::sync::Arc;
 use hayro_interpret::color::Color;
 use hayro_interpret::font::{Glyph, GlyphRun};
 use hayro_interpret::gradient::{SvgGradient, SvgGradientKind};
-use hayro_interpret::kurbo::{self, Affine, BezPath, PathEl, Rect, Shape};
 use hayro_interpret::pattern::{Pattern, TilingPattern};
 use hayro_interpret::{
     BlendMode, CacheKey, ClipPath, Device, DrawMode, DrawProps, FillRule, Image, ImageData,
@@ -31,6 +30,7 @@ use hayro_interpret::{
 use krilla::blend::BlendMode as PdfBlendMode;
 use krilla::color::rgb;
 use krilla::geom::{Path, PathBuilder, Size, Transform};
+use krilla::geometry::{self, Affine, BezPath, PathEl, Rect, Shape};
 use krilla::graphic::Graphic;
 use krilla::image::{BitsPerComponent, CustomImage, Image as PdfImage, ImageColorspace};
 use krilla::mask::{Mask, MaskType as PdfMaskType};
@@ -873,8 +873,8 @@ fn stroke_outline(path: &BezPath, props: &StrokeProps, transform: Affine) -> Bez
     let scale = transform.determinant().abs().sqrt().max(1e-6);
     // A width of zero is the thinnest line a device can draw.
     let width = f64::from(props.line_width).max(0.25 / scale);
-    let mut style = kurbo::Stroke::new(width)
-        .with_caps(props.line_cap)
+    let mut style = geometry::Stroke::new(width)
+        .with_cap(props.line_cap)
         .with_join(props.line_join)
         .with_miter_limit(f64::from(props.miter_limit));
     if let Some(dash) = dash(props) {
@@ -883,17 +883,11 @@ fn stroke_outline(path: &BezPath, props: &StrokeProps, transform: Affine) -> Bez
             dash.array.iter().map(|&length| f64::from(length)),
         );
     }
-    transform
-        * kurbo::stroke(
-            path.iter(),
-            &style,
-            &kurbo::StrokeOpts::default(),
-            0.05 / scale,
-        )
+    transform * geometry::stroke(path.iter(), &style, 0.05 / scale)
 }
 
 fn pdf_path(path: &BezPath) -> Option<Path> {
-    let point = |point: kurbo::Point| (point.x as f32, point.y as f32);
+    let point = |point: geometry::Point| (point.x as f32, point.y as f32);
     let mut builder = PathBuilder::new();
     for element in path.elements() {
         match *element {
@@ -991,19 +985,19 @@ fn pdf_fill_rule(rule: FillRule) -> PdfFillRule {
     }
 }
 
-fn line_cap(cap: kurbo::Cap) -> LineCap {
+fn line_cap(cap: geometry::Cap) -> LineCap {
     match cap {
-        kurbo::Cap::Butt => LineCap::Butt,
-        kurbo::Cap::Round => LineCap::Round,
-        kurbo::Cap::Square => LineCap::Square,
+        geometry::Cap::Butt => LineCap::Butt,
+        geometry::Cap::Round => LineCap::Round,
+        geometry::Cap::Square => LineCap::Square,
     }
 }
 
-fn line_join(join: kurbo::Join) -> LineJoin {
+fn line_join(join: geometry::Join) -> LineJoin {
     match join {
-        kurbo::Join::Miter => LineJoin::Miter,
-        kurbo::Join::Round => LineJoin::Round,
-        kurbo::Join::Bevel => LineJoin::Bevel,
+        geometry::Join::Miter => LineJoin::Miter,
+        geometry::Join::Round => LineJoin::Round,
+        geometry::Join::Bevel => LineJoin::Bevel,
     }
 }
 

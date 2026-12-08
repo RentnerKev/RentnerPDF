@@ -7,8 +7,8 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, Ordering};
 
 use hayro_interpret::color::{AlphaColor, Color};
-use hayro_interpret::kurbo::{Affine, BezPath};
 use hayro_interpret::{BlendMode, ClipPath, Device, DrawMode, DrawProps, Paint};
+use krilla::geometry::{Affine, BezPath};
 
 const DISABLED: u8 = 0;
 const AVAILABLE: u8 = 1;

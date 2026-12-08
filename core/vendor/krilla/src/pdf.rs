@@ -2,6 +2,8 @@
 
 mod import;
 pub mod syntax;
+#[cfg(feature = "pdf-typed")]
+pub mod typed;
 
 use std::collections::HashMap;
 use std::fmt::{self, Debug, Display, Formatter};

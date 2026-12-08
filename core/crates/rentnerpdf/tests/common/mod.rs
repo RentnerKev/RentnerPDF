@@ -8,7 +8,7 @@ pub mod raster;
 
 use std::path::PathBuf;
 
-use hayro_syntax::object::{FromBytes, Stream};
+use krilla::pdf::typed::object::{FromBytes, Stream};
 use rentnerpdf::{
     CacheOptions, Engine, EngineOptions, Error, ErrorCode, FontFallbackRule, RenderInput,
     ThemeOptions, ThemeStylesheet, Threads,

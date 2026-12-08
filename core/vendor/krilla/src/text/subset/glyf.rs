@@ -1,14 +1,14 @@
-use kurbo::{BezPath, CubicBez, Point};
+mod simple;
+
 use skrifa::instance::Size;
 use skrifa::outline::{DrawSettings, OutlinePen};
 use skrifa::GlyphId;
-use write_fonts::dump_table;
-use write_fonts::tables::glyf::SimpleGlyph;
 
 use super::{
     copy_metrics, glyph_count, i16_at, required, set_u16, u16_at, u32_at, Error, GlyphRemapper,
     Metric,
 };
+use crate::geometry::{BezPath, CubicBez, PathEl, Point};
 use crate::text::font::Font;
 
 pub(super) struct Outlines {
@@ -132,34 +132,19 @@ pub(super) fn instantiate(font: &Font, glyphs: &GlyphRemapper) -> Result<Outline
             .glyph_metrics()
             .advance_width(glyph_id)
             .ok_or(Error::Glyph(id))?;
-        if path.path.is_empty() {
-            builder.add(&[], |_| Ok(()))?;
-            metrics.push((advance.round() as u16, 0));
-        } else {
-            let simple = SimpleGlyph::from_bezpath(&path.path).map_err(|_| Error::Glyph(id))?;
-            max_points = max_points.max(simple.contours.iter().map(|contour| contour.len()).sum());
-            max_contours = max_contours.max(simple.contours.len());
-            // The hmtx bearing is derived from the rounded outline. Renderers
-            // shift the glyph if its xMin and bearing disagree.
-            metrics.push((advance.round() as u16, simple.bbox.x_min));
-            let bytes = dump_table(&simple).map_err(|_| Error::Glyph(id))?;
-            builder.add(&bytes, |_| Ok(()))?;
-        }
+        let glyph = simple::encode(&path.path, id)?;
+        max_points = max_points.max(glyph.point_count);
+        max_contours = max_contours.max(glyph.contour_count);
+        // Keep the horizontal bearing aligned with the rounded outline.
+        metrics.push((advance.round() as u16, glyph.x_min));
+        builder.add(&glyph.bytes, |_| Ok(()))?;
     }
 
     let mut maxp = vec![0; 32];
     maxp[..4].copy_from_slice(&0x0001_0000_u32.to_be_bytes());
     maxp[4..6].copy_from_slice(&glyph_count(glyphs)?.to_be_bytes());
-    maxp[6..8].copy_from_slice(
-        &u16::try_from(max_points)
-            .map_err(|_| Error::Size)?
-            .to_be_bytes(),
-    );
-    maxp[8..10].copy_from_slice(
-        &u16::try_from(max_contours)
-            .map_err(|_| Error::Size)?
-            .to_be_bytes(),
-    );
+    maxp[6..8].copy_from_slice(&max_points.to_be_bytes());
+    maxp[8..10].copy_from_slice(&max_contours.to_be_bytes());
     maxp[14..16].copy_from_slice(&1_u16.to_be_bytes());
     builder.finish(metrics, maxp)
 }
