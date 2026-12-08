@@ -124,7 +124,7 @@ fn imported_pages_keep_the_order_and_share_reachable_objects() {
 
     use hayro_syntax::object::{MaybeRef, Object, Stream};
     use krilla::Document;
-    use krilla::pdf::{syntax::Pdf, PdfDocument};
+    use krilla::pdf::{PdfDocument, syntax::Pdf};
 
     let source = PdfDocument::new(Arc::new(
         Pdf::new(pages_with_shared_resources()).expect("source pages"),

@@ -291,7 +291,9 @@ impl Shared {
                     // SAFETY: The scope cannot clear this job or return
                     // until this helper decrements its pending count.
                     #[allow(unsafe_code)]
-                    unsafe { (job.call)(job.data) };
+                    unsafe {
+                        (job.call)(job.data)
+                    };
                 }
             }));
             state = self.lock();

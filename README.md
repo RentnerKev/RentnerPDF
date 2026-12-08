@@ -148,13 +148,13 @@ bun run verify
 
 The WebAssembly tests load the local build from `bun run build:wasm`.
 
-| Path             | Content                                                                                              |
-| ---------------- | ---------------------------------------------------------------------------------------------------- |
-| `web/src`        | TypeScript package source and tests                                                                  |
-| `web/playground` | Local playground app (React UI, examples): `bun run playground:dev`, `bun run playground:build`      |
-| `core/`          | `rentnerpdf` engine with Node-API and WebAssembly bindings |
-| `.github/`       | Workflows, automation scripts and their tests                                                        |
-| `docs`           | Usage guide, migration guides, recipes, Tailwind support matrix, benchmarks                          |
+| Path             | Content                                                                                         |
+| ---------------- | ----------------------------------------------------------------------------------------------- |
+| `web/src`        | TypeScript package source and tests                                                             |
+| `web/playground` | Local playground app (React UI, examples): `bun run playground:dev`, `bun run playground:build` |
+| `core/`          | `rentnerpdf` engine with Node-API and WebAssembly bindings                                      |
+| `.github/`       | Workflows, automation scripts and their tests                                                   |
+| `docs`           | Usage guide, migration guides, recipes, Tailwind support matrix, benchmarks                     |
 
 See [CONTRIBUTING](.github/CONTRIBUTING.md) for the full workflow.
 
