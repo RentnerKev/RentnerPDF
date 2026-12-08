@@ -13,8 +13,6 @@ use std::fmt;
 use std::hash::Hash;
 use std::num::NonZeroU16;
 
-use foldhash::fast::RandomState;
-
 pub(super) use document::{Document, Node, NodeId};
 
 use document::{AttributeData, Kind};
@@ -92,7 +90,7 @@ struct Builder<'input> {
     pending: Option<(Name<'input>, usize)>,
     attributes: Vec<Attribute<'input>>,
     declarations: Vec<(&'input str, Attribute<'input>)>,
-    attribute_names: HashSet<(Option<NonZeroU16>, &'input str), RandomState>,
+    attribute_names: HashSet<(Option<NonZeroU16>, &'input str)>,
     namespaces: Namespaces<'input>,
 }
 
@@ -382,7 +380,7 @@ impl<'input> Namespaces<'input> {
 /// sets to a hash table to keep lookup costs bounded as the document grows.
 enum CompactMap<K, V> {
     Flat(Vec<(K, V)>),
-    Hashed(HashMap<K, V, RandomState>),
+    Hashed(HashMap<K, V>),
 }
 
 impl<K: Eq + Hash, V> CompactMap<K, V> {
@@ -408,8 +406,7 @@ impl<K: Eq + Hash, V> CompactMap<K, V> {
                 if entries.len() < LINEAR_LIMIT {
                     entries.push((key, value));
                 } else {
-                    let mut hashed: HashMap<_, _, RandomState> =
-                        std::mem::take(entries).into_iter().collect();
+                    let mut hashed: HashMap<_, _> = std::mem::take(entries).into_iter().collect();
                     hashed.insert(key, value);
                     *self = Self::Hashed(hashed);
                 }
