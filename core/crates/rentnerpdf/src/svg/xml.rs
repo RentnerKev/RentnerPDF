@@ -22,7 +22,8 @@ use tokenizer::{Name, SpannedToken, SyntaxError, Token, Tokenizer, is_xml_space}
 use value::{RawValue, ValueKind, normalize};
 
 fn source_range(source: &str, text: &str, offset: usize) -> Result<std::ops::Range<usize>, Error> {
-    super::source_range(source, text).ok_or_else(|| Error::invalid(offset, "invalid XML source range"))
+    super::source_range(source, text)
+        .ok_or_else(|| Error::invalid(offset, "invalid XML source range"))
 }
 
 const XML_NS: &str = "http://www.w3.org/XML/1998/namespace";
@@ -152,11 +153,15 @@ impl<'input> Builder<'input> {
             }
             Token::Text(text) => {
                 let value = normalize(text, ValueKind::Text)?;
-                self.append(Kind::Text(Value::from_normalized(self.input, value, offset)?))?;
+                self.append(Kind::Text(Value::from_normalized(
+                    self.input, value, offset,
+                )?))?;
             }
             Token::Cdata(text) => {
                 let value = normalize(text, ValueKind::Cdata)?;
-                self.append(Kind::Text(Value::from_normalized(self.input, value, offset)?))?;
+                self.append(Kind::Text(Value::from_normalized(
+                    self.input, value, offset,
+                )?))?;
             }
             Token::Pi(target) => {
                 self.append(Kind::Pi(source_range(self.input, target, offset)?))?;
@@ -209,7 +214,8 @@ impl<'input> Builder<'input> {
                 !self.attribute_names.insert((namespace, local))
             } else {
                 self.document.attributes[first..].iter().any(|attribute| {
-                    attribute.namespace == namespace && &self.input[attribute.local.clone()] == local
+                    attribute.namespace == namespace
+                        && &self.input[attribute.local.clone()] == local
                 })
             };
             if duplicate {

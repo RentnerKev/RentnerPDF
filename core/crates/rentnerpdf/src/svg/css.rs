@@ -295,10 +295,7 @@ impl MatchedStyles {
         })
     }
 
-    pub(super) fn declarations(
-        &self,
-        id: NodeId,
-    ) -> impl Iterator<Item = Declaration<'_>> + Clone {
+    pub(super) fn declarations(&self, id: NodeId) -> impl Iterator<Item = Declaration<'_>> + Clone {
         self.matches
             .get(&id)
             .map_or(&[][..], Vec::as_slice)
@@ -307,13 +304,15 @@ impl MatchedStyles {
     }
 
     pub(super) fn cost(&self) -> usize {
-        self.matches.values().fold(self.source.capacity(), |bytes, decls| {
-            bytes.saturating_add(
-                decls
-                    .capacity()
-                    .saturating_mul(std::mem::size_of::<SheetDeclaration>()),
-            )
-        })
+        self.matches
+            .values()
+            .fold(self.source.capacity(), |bytes, decls| {
+                bytes.saturating_add(
+                    decls
+                        .capacity()
+                        .saturating_mul(std::mem::size_of::<SheetDeclaration>()),
+                )
+            })
     }
 }
 
@@ -396,7 +395,8 @@ impl StyleSheet {
                 }
             }
             if any {
-                self.rule_bytes.push(declaration_bytes(declarations.iter().copied()));
+                self.rule_bytes
+                    .push(declaration_bytes(declarations.iter().copied()));
                 self.rules.push(
                     declarations
                         .into_iter()
