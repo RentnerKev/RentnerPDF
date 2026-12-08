@@ -25,6 +25,12 @@ pub(super) fn is_white(byte: u8) -> bool {
     matches!(byte, 0x00 | 0x09 | 0x0A | 0x0C | 0x0D | 0x20)
 }
 
+/// Repair and its work model attempt one indirect-object header per digit run.
+pub(super) fn starts_object_number(data: &[u8], position: usize) -> bool {
+    data.get(position).is_some_and(u8::is_ascii_digit)
+        && (position == 0 || !data.get(position - 1).is_some_and(u8::is_ascii_digit))
+}
+
 fn is_delimiter(byte: u8) -> bool {
     matches!(
         byte,

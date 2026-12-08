@@ -29,7 +29,7 @@ use crate::object::{Array, Dict, MaybeRef, Object};
 
 use super::content;
 use super::decode::{self, Refusal};
-use super::lexer::{Entry, Item, Outcome, Span, Value};
+use super::lexer::{Entry, Item, Outcome, Span, Value, starts_object_number};
 use super::meter::{Exceeded, Meter};
 
 /// Memory of a `Page` in hayro-syntax's page list, with its resources.
@@ -230,13 +230,7 @@ impl Model<'_> {
                 }
                 let read = outcome.position() - position;
                 self.meter.charge_bytes(read, 2)?;
-            } else if byte.is_ascii_digit()
-                && (position == 0
-                    || !self
-                        .data(0)
-                        .get(position - 1)
-                        .is_some_and(u8::is_ascii_digit))
-            {
+            } else if starts_object_number(self.data(0), position) {
                 self.header(position)?;
             }
             position += 1;

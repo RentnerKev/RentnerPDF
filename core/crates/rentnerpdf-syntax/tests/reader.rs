@@ -114,6 +114,25 @@ fn repair_reads_page_content_without_a_cross_reference_table() -> Result<(), &'s
 }
 
 #[test]
+fn repair_only_probes_the_first_digit_of_an_object_number() -> Result<(), &'static str> {
+    let (mut data, start) = basic();
+    data.truncate(start);
+    // Its trailing digits spell the number of the existing page.
+    data.extend_from_slice(b"50000000003 0 obj\n<< /Type /Page /Rotate 180 >>\nendobj\n");
+
+    let work = rentnerpdf_syntax::parse_work(&data, 1 << 20).map_err(|_| "preflight")?;
+    assert!(matches!(
+        rentnerpdf_syntax::parse_work(&data, work.bytes - 1),
+        Err(rentnerpdf_syntax::Refusal::Budget)
+    ));
+    let doc = Pdf::new(data).map_err(|_| "repair")?;
+    let page = doc.pages().first().ok_or("original page")?;
+    assert_eq!(page.rotation(), 90);
+    assert_eq!(page.page_stream(), Some(&b"old"[..]));
+    Ok(())
+}
+
+#[test]
 fn hybrid_xref_replaces_free_placeholders_with_compressed_members() -> Result<(), &'static str> {
     let (mut data, prev) = basic();
     let member = b"3 0 << /Type /Page /Contents 4 0 R /Rotate 180 >>";

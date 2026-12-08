@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt;
 use std::sync::Arc;
 
-use crate::lexer::{Span, is_regular, is_white};
+use crate::lexer::{Span, is_regular, is_white, starts_object_number};
 use crate::object::{
     Array, Bytes, Context, Dict, FromObject, MaybeRef, ObjRef, Object, Stream, identifier, parse,
 };
@@ -439,7 +439,7 @@ fn repair(file: &Bytes) -> Result<Directory, LoadPdfError> {
             dir.root = dict.get_ref(b"Root").or(dir.root);
             dir.info = dict.get_ref(b"Info").or(dir.info);
         }
-        if byte.is_ascii_digit()
+        if starts_object_number(data, pos)
             && let Some((id, after)) = identifier(data, pos, b"obj")
         {
             dir.entries.insert(
