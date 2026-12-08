@@ -4,6 +4,7 @@ members = [
     "crates/rentnerpdf",
     "crates/rentnerpdf-deflate",
     "crates/rentnerpdf-geometry",
+    "crates/rentnerpdf-hash",
     "crates/rentnerpdf-napi",
     "crates/rentnerpdf-pdf-writer",
     "crates/rentnerpdf-wasm",
@@ -54,6 +55,8 @@ hayro-interpret = { version = "0.9.0", default-features = false }
 ts-rs = { version = "12.0.1", default-features = false }
 
 [patch.crates-io]
+# Redirect the font readers and test dependencies to the standard-library hasher.
+foldhash = { path = "crates/rentnerpdf-hash" }
 kurbo = { path = "crates/rentnerpdf-geometry" }
 hayro-syntax = { path = "vendor/hayro-syntax" }
 # Fontations #1965 handles padded empty glyphs in the 0.41 line used by Krilla.

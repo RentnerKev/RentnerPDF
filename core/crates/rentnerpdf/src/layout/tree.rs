@@ -743,10 +743,7 @@ impl Builder<'_> {
         let reuse = generated >= SHAPE_SHARE_MIN_JOBS;
         if reuse {
             order.reserve_exact(pending.len());
-            let mut scheduled = HashMap::with_capacity_and_hasher(
-                generated.min(SHAPE_SHARE_MAX_KEYS),
-                foldhash::fast::RandomState::default(),
-            );
+            let mut scheduled = HashMap::with_capacity(generated.min(SHAPE_SHARE_MAX_KEYS));
             for job in &pending {
                 let leaf = self.tree.node(job.id).text();
                 let text = job.text.as_ref();

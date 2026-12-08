@@ -29,13 +29,11 @@ hyphenation-dutch = []
 letterhead-redraw = ["dep:hayro-interpret"]
 
 [dependencies]
-foldhash = "0.2.0"
 harfrust.workspace = true
 hayro-interpret = { workspace = true, optional = true }
 hayro-syntax.workspace = true
 krilla.workspace = true
 rentnerpdf-deflate.workspace = true
-self_cell = "1.3.0"
 ts-rs = { workspace = true, optional = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
