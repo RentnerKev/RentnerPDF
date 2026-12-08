@@ -14,6 +14,8 @@ use common::{
 };
 use hayro::RenderCache;
 use hayro::hayro_syntax::Pdf;
+use hayro::hayro_syntax::object::Stream;
+use hayro::hayro_syntax::object::stream::{DecodeFailure, ImageData, ImageDecodeParams};
 use rentnerpdf::{ErrorCode, RenderInput};
 
 const META: &str =
@@ -77,6 +79,180 @@ fn letterhead_of(resources: &str, content: &str) -> Vec<u8> {
 /// Type 3 font (`bun scripts/generate-letterhead-features.ts`).
 fn feature_letterhead() -> Vec<u8> {
     fixture("pdf/letterhead-features.pdf")
+}
+
+fn jpeg_letterhead(
+    jpeg: &[u8],
+    (width, height): (u32, u32),
+    color_space: &str,
+    entries: &str,
+) -> Vec<u8> {
+    pdf_of(&[
+        b"<</Type/Catalog/Pages 2 0 R>>".to_vec(),
+        b"<</Type/Pages/Kids[3 0 R]/Count 1>>".to_vec(),
+        b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</Jpeg 5 0 R>>>>/Contents 4 0 R>>".to_vec(),
+        stream("", b"q 114 0 0 102 36 500 cm /Jpeg Do Q"),
+        stream(
+            &format!("/Type/XObject/Subtype/Image/Width {width}/Height {height}/ColorSpace/{color_space}/BitsPerComponent 8/Filter/DCTDecode {entries}"),
+            jpeg,
+        ),
+    ])
+}
+
+fn decoded_jpeg(
+    pdf: Vec<u8>,
+    (width, height): (u32, u32),
+    channels: u8,
+) -> Result<(Vec<u8>, ImageData), DecodeFailure> {
+    let pdf = Pdf::new(pdf).expect("JPEG letterhead parses");
+    let stream = pdf.pages()[0]
+        .resources()
+        .x_objects
+        .get::<Stream<'_>>(b"Jpeg")
+        .expect("JPEG stream");
+    let decoded = stream.decoded_image(&ImageDecodeParams {
+        width,
+        height,
+        num_components: Some(channels),
+        ..Default::default()
+    })?;
+    Ok((
+        decoded.data.into_owned(),
+        decoded.image_data.expect("image metadata"),
+    ))
+}
+
+#[test]
+fn jpeg_letterhead_filter_matches_reference_samples() {
+    // Samples read with libjpeg-turbo 3.1.4.1 at the first, center and last
+    // pixels. RGB progressive also carries restart markers in its scans.
+    for (name, size, channels, space, transform, reference) in [
+        (
+            "rgb-progressive",
+            (19, 17),
+            3,
+            "DeviceRGB",
+            "",
+            [[126, 131, 212, 0], [226, 222, 177, 0], [135, 71, 72, 0]],
+        ),
+        (
+            "raw-ycbcr",
+            (19, 17),
+            3,
+            "DeviceRGB",
+            "/DecodeParms<</ColorTransform 0>>",
+            [[139, 169, 119, 0], [218, 105, 134, 0], [90, 118, 160, 0]],
+        ),
+        (
+            "adobe-rgb",
+            (13, 9),
+            3,
+            "DeviceRGB",
+            "/DecodeParms<</ColorTransform 1>>",
+            [[128, 125, 227, 0], [213, 218, 212, 0], [217, 208, 177, 0]],
+        ),
+        (
+            "cmyk",
+            (9, 17),
+            4,
+            "DeviceCMYK",
+            "",
+            [[127, 130, 28, 251], [66, 32, 77, 235], [31, 80, 177, 215]],
+        ),
+        (
+            "ycck",
+            (13, 9),
+            4,
+            "DeviceCMYK",
+            "/DecodeParms<</ColorTransform 0>>",
+            [
+                [255, 203, 196, 25],
+                [255, 179, 215, 49],
+                [255, 156, 234, 60],
+            ],
+        ),
+        (
+            "gray",
+            (9, 17),
+            1,
+            "DeviceGray",
+            "",
+            [[128, 0, 0, 0], [189, 0, 0, 0], [224, 0, 0, 0]],
+        ),
+    ] {
+        let jpeg = fixture(&format!("images/jpeg-dct-{name}.jpg"));
+        let (pixels, metadata) = decoded_jpeg(
+            jpeg_letterhead(&jpeg, size, space, transform),
+            size,
+            channels,
+        )
+        .unwrap_or_else(|error| panic!("{name}: {error:?}"));
+        assert_eq!((metadata.width, metadata.height), size);
+        assert_eq!(metadata.bits_per_component, 8);
+        assert!(metadata.color_space.is_some() && metadata.alpha.is_none());
+        let (width, height) = (size.0 as usize, size.1 as usize);
+        let channels = usize::from(channels);
+        assert_eq!(pixels.len(), width * height * channels);
+        for (index, expected) in [0, (height / 2) * width + width / 2, width * height - 1]
+            .into_iter()
+            .zip(reference)
+        {
+            let pixel = &pixels[index * channels..][..channels];
+            assert!(
+                pixel
+                    .iter()
+                    .zip(expected)
+                    .all(|(&sample, expected)| sample.abs_diff(expected) <= 3),
+                "{name} at pixel {index}: {pixel:?} differs from {expected:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn jpeg_letterhead_uses_pdf_dimensions_for_an_oversized_extended_frame() {
+    let mut jpeg = fixture("images/jpeg-dct-gray.jpg");
+    let decode =
+        |jpeg: &[u8]| decoded_jpeg(jpeg_letterhead(jpeg, (9, 17), "DeviceGray", ""), (9, 17), 1);
+    let (original, _) = decode(&jpeg).expect("original JPEG");
+    let marker = jpeg
+        .windows(2)
+        .position(|pair| pair == [0xFF, 0xC0])
+        .expect("SOF0");
+    jpeg[marker + 1] = 0xC1;
+    jpeg[marker + 5..marker + 9].fill(0xFF);
+    let (repaired, metadata) = decode(&jpeg).expect("repaired JPEG");
+    assert_eq!(repaired, original);
+    assert_eq!((metadata.width, metadata.height), (9, 17));
+
+    assert!(jpeg.ends_with(&[0xFF, 0xD9]));
+    jpeg.truncate(jpeg.len() - 2);
+    assert_eq!(
+        decode(&jpeg).expect("complete scan without EOI").0,
+        original
+    );
+    let scan = jpeg
+        .windows(2)
+        .position(|pair| pair == [0xFF, 0xDA])
+        .expect("SOS");
+    assert!(matches!(
+        decode(&jpeg[..scan + 8]),
+        Err(DecodeFailure::ImageDecode)
+    ));
+}
+
+#[test]
+fn pdf_a_redraw_preserves_the_ycck_letterhead_and_decode_array() {
+    let jpeg = fixture("images/jpeg-dct-ycck.jpg");
+    let letterhead = jpeg_letterhead(&jpeg, (13, 9), "DeviceCMYK", "/Decode[1 0 1 0 1 0 1 0]");
+    let result = engine()
+        .render_detailed(
+            RenderInput::new(document(r#""pdf-a-3b""#, 1).as_bytes())
+                .with_assets(vec![letterhead.clone()]),
+        )
+        .expect("PDF/A redraw");
+    assert!(result.warnings.is_empty(), "{:?}", result.warnings);
+    assert!(difference(letterhead, r#""pdf-a-3b""#, 8) < 0.001);
 }
 
 #[test]
