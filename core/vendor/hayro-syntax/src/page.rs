@@ -1,42 +1,17 @@
 //! Reading the pages of a PDF document.
 
 use crate::content::{TypedIter, UntypedIter};
-use crate::object::Array;
 use crate::object::Dict;
 use crate::object::Name;
+use crate::object::Object;
 use crate::object::Rect;
 use crate::object::Stream;
-use crate::object::array::ArrayIter;
 use crate::object::dict::keys::*;
-use crate::object::{MaybeRef, Object};
 use crate::reader::ReaderContext;
-use crate::sync::{FxHashSet, OnceLock};
 use crate::transform::Transform;
-use crate::util::FloatExt;
 use crate::xref::XRef;
-use alloc::vec;
 use alloc::vec::Vec;
 use core::ops::Deref;
-
-/// Attributes that can be inherited.
-#[derive(Debug, Clone)]
-struct PagesContext<'a> {
-    media_box: Option<Rect>,
-    crop_box: Option<Rect>,
-    rotate: Option<i32>,
-    resources: Dict<'a>,
-}
-
-impl PagesContext<'_> {
-    fn new() -> Self {
-        Self {
-            media_box: None,
-            crop_box: None,
-            rotate: None,
-            resources: Dict::empty(),
-        }
-    }
-}
 
 /// A structure holding the pages of a PDF document.
 pub struct Pages<'a> {
@@ -45,41 +20,6 @@ pub struct Pages<'a> {
 }
 
 impl<'a> Pages<'a> {
-    /// Create a new `Pages` object.
-    pub(crate) fn new(
-        pages_dict: &Dict<'a>,
-        ctx: &ReaderContext<'a>,
-        xref: &'a XRef,
-    ) -> Option<Self> {
-        let mut pages = vec![];
-        let pages_ctx = PagesContext::new();
-        resolve_pages(pages_dict, &mut pages, pages_ctx, ctx)?;
-
-        Some(Self { pages, xref })
-    }
-
-    /// Create a new `Pages` object by bruteforce-searching.
-    ///
-    /// Of course this could result in the order of pages being messed up, but
-    /// this is still better than nothing.
-    pub(crate) fn new_brute_force(ctx: &ReaderContext<'a>, xref: &'a XRef) -> Option<Self> {
-        let mut pages = vec![];
-
-        for object in xref.objects() {
-            if let Some(dict) = object.into_dict()
-                && let Some(page) = Page::new(&dict, &PagesContext::new(), ctx, true)
-            {
-                pages.push(page);
-            }
-        }
-
-        if pages.is_empty() {
-            return None;
-        }
-
-        Some(Self { pages, xref })
-    }
-
     /// Return the xref table (of the document the pages belong to).
     pub fn xref(&self) -> &'a XRef {
         self.xref
@@ -92,84 +32,6 @@ impl<'a> Deref for Pages<'a> {
     fn deref(&self) -> &Self::Target {
         &self.pages
     }
-}
-
-struct PageTreeFrame<'a> {
-    kids: ArrayIter<'a>,
-    ctx: PagesContext<'a>,
-}
-
-impl<'a> PageTreeFrame<'a> {
-    fn new(dict: &Dict<'a>, mut ctx: PagesContext<'a>) -> Option<Self> {
-        ctx.media_box = dict.get::<Rect>(MEDIA_BOX).or(ctx.media_box);
-        ctx.crop_box = dict.get::<Rect>(CROP_BOX).or(ctx.crop_box);
-        ctx.rotate = dict.get::<i32>(ROTATE).or(ctx.rotate);
-        if let Some(resources) = dict.get::<Dict<'a>>(RESOURCES) {
-            ctx.resources = resources;
-        }
-
-        Some(Self {
-            kids: dict.get::<Array<'a>>(KIDS)?.raw_iter(),
-            ctx,
-        })
-    }
-}
-
-fn resolve_pages<'a>(
-    pages_dict: &Dict<'a>,
-    entries: &mut Vec<Page<'a>>,
-    ctx: PagesContext<'a>,
-    reader_ctx: &ReaderContext<'a>,
-) -> Option<()> {
-    let mut visited = FxHashSet::default();
-
-    if let Some(id) = pages_dict.obj_id() {
-        visited.insert(id);
-    }
-
-    let mut stack = vec![PageTreeFrame::new(pages_dict, ctx)?];
-
-    while let Some(frame) = stack.last_mut() {
-        let Some(kid) = frame.kids.next() else {
-            stack.pop();
-
-            continue;
-        };
-
-        let dict = match kid {
-            MaybeRef::Ref(id) => {
-                if !visited.insert(id.into()) {
-                    continue;
-                }
-
-                reader_ctx
-                    .xref()
-                    .get_with::<Dict<'a>>(id.into(), reader_ctx)
-            }
-            MaybeRef::NotRef(object) => object.into_dict(),
-        };
-
-        let Some(dict) = dict else {
-            continue;
-        };
-
-        match dict.get::<Name<'_>>(TYPE).as_deref() {
-            Some(PAGES) => {
-                if let Some(child) = PageTreeFrame::new(&dict, frame.ctx.clone()) {
-                    stack.push(child);
-                }
-            }
-            // Let's be lenient and assume it's a `Page` in case it's `None` or something else
-            // (see corpus test case 0083781).
-            _ => {
-                if let Some(page) = Page::new(&dict, &frame.ctx, reader_ctx, false) {
-                    entries.push(page);
-                }
-            }
-        }
-    }
-
-    Some(())
 }
 
 /// The rotation of the page.
@@ -191,58 +53,56 @@ pub struct Page<'a> {
     media_box: Rect,
     crop_box: Rect,
     rotation: Rotation,
-    page_streams: OnceLock<Option<Vec<u8>>>,
+    source: &'a rentnerpdf_syntax::Page,
     resources: Resources<'a>,
     ctx: ReaderContext<'a>,
 }
 
 impl<'a> Page<'a> {
-    fn new(
-        dict: &Dict<'a>,
-        ctx: &PagesContext<'a>,
-        reader_ctx: &ReaderContext<'a>,
-        brute_force: bool,
-    ) -> Option<Self> {
-        // In general, pages without content are allowed, but in case we are brute-forcing
-        // we ignore them.
-        if brute_force && !dict.contains_key(CONTENTS) {
-            return None;
-        }
-
-        let media_box = dict.get::<Rect>(MEDIA_BOX).or(ctx.media_box).unwrap_or(A4);
-
-        let crop_box = dict
-            .get::<Rect>(CROP_BOX)
-            .or(ctx.crop_box)
-            .unwrap_or(media_box);
-
-        let rotation = match dict
-            .get::<i32>(ROTATE)
-            .or(ctx.rotate)
-            .unwrap_or(0)
-            .rem_euclid(360)
-        {
-            0 => Rotation::None,
-            90 => Rotation::Horizontal,
-            180 => Rotation::Flipped,
-            270 => Rotation::FlippedHorizontal,
-            _ => Rotation::None,
+    fn from_imported(source: &'a rentnerpdf_syntax::Page, ctx: &ReaderContext<'a>) -> Self {
+        let typed_dict = |source: &'a rentnerpdf_syntax::object::Dict| {
+            let mut context = ctx.clone();
+            if let Some(id) = source.owner() {
+                context.set_obj_number(crate::object::ObjectIdentifier::new(
+                    id.obj_number,
+                    id.generation,
+                ));
+            }
+            Dict::from_imported(source, &context)
         };
-
-        let resources = Resources::new(
-            dict.get::<Dict<'a>>(RESOURCES)
-                .unwrap_or_else(|| ctx.resources.clone()),
-        );
-
-        Some(Self {
-            inner: dict.clone(),
-            media_box,
-            crop_box,
-            rotation,
-            page_streams: OnceLock::new(),
+        let rect = |r: rentnerpdf_syntax::Rect| Rect::new(r.x0, r.y0, r.x1, r.y1);
+        let [
+            states,
+            shadings,
+            patterns,
+            objects,
+            colors,
+            fonts,
+            properties,
+        ] = source.resources();
+        let resources = Resources {
+            ext_g_states: typed_dict(states),
+            shadings: typed_dict(shadings),
+            patterns: typed_dict(patterns),
+            x_objects: typed_dict(objects),
+            color_spaces: typed_dict(colors),
+            fonts: typed_dict(fonts),
+            properties: typed_dict(properties),
+        };
+        Self {
+            inner: typed_dict(source.raw()),
+            media_box: rect(source.media_box()),
+            crop_box: rect(source.crop_box()),
+            rotation: match source.rotation() {
+                90 => Rotation::Horizontal,
+                180 => Rotation::Flipped,
+                270 => Rotation::FlippedHorizontal,
+                _ => Rotation::None,
+            },
             resources,
-            ctx: reader_ctx.clone(),
-        })
+            source,
+            ctx: ctx.clone(),
+        }
     }
 
     fn operations_impl(&self) -> Option<UntypedIter<'_>> {
@@ -254,36 +114,7 @@ impl<'a> Page<'a> {
 
     /// Return the decoded content stream of the page.
     pub fn page_stream(&self) -> Option<&[u8]> {
-        let convert_single = |s: Stream<'_>| {
-            let data = s.decoded_data().ok()?;
-            Some(data.into_owned())
-        };
-
-        self.page_streams
-            .get_or_init(|| {
-                if let Some(stream) = self.inner.get::<Stream<'_>>(CONTENTS) {
-                    convert_single(stream)
-                } else if let Some(array) = self.inner.get::<Array<'_>>(CONTENTS) {
-                    let streams = array
-                        .raw_iter()
-                        .filter_map(|item| item.resolve(&self.ctx)?.into_stream())
-                        .flat_map(convert_single);
-
-                    let mut collected = vec![];
-
-                    for stream in streams {
-                        collected.extend(stream);
-                        // Streams must have at least one whitespace in-between.
-                        collected.push(b' ');
-                    }
-
-                    Some(collected)
-                } else {
-                    None
-                }
-            })
-            .as_ref()
-            .map(|d| d.as_slice())
+        self.source.page_stream()
     }
 
     /// Get the resources of the page.
@@ -314,17 +145,7 @@ impl<'a> Page<'a> {
     /// Return the base dimensions of the page (same as `intersected_crop_box`, but with special
     /// handling applied for zero-area pages).
     pub fn base_dimensions(&self) -> (f32, f32) {
-        let crop_box = self.intersected_crop_box();
-
-        if (crop_box.width() as f32).is_nearly_zero() || (crop_box.height() as f32).is_nearly_zero()
-        {
-            (A4.width() as f32, A4.height() as f32)
-        } else {
-            (
-                crop_box.width().max(1.0) as f32,
-                crop_box.height().max(1.0) as f32,
-            )
-        }
+        self.source.base_dimensions()
     }
 
     /// Return the with and height of the page that should be assumed when rendering the page.
@@ -332,16 +153,7 @@ impl<'a> Page<'a> {
     /// Depending on the document, it is either based on the media box or the crop box
     /// of the page. In addition to that, it also takes the rotation of the page into account.
     pub fn render_dimensions(&self) -> (f32, f32) {
-        let (mut base_width, mut base_height) = self.base_dimensions();
-
-        if matches!(
-            self.rotation(),
-            Rotation::Horizontal | Rotation::FlippedHorizontal
-        ) {
-            core::mem::swap(&mut base_width, &mut base_height);
-        }
-
-        (base_width, base_height)
+        self.source.render_dimensions()
     }
 
     /// Return an untyped iterator over the operators of the page's content stream.
@@ -529,9 +341,15 @@ pub(crate) mod cached {
 
             let ctx = ReaderContext::new(xref_reference, false);
             let pages = xref_reference
-                .get_with(xref.trailer_data().pages_ref, &ctx)
-                .and_then(|p| Pages::new(&p, &ctx, xref_reference))
-                .or_else(|| Pages::new_brute_force(&ctx, xref_reference))?;
+                .imported()?
+                .pages()
+                .iter()
+                .map(|page| super::Page::from_imported(page, &ctx))
+                .collect();
+            let pages = Pages {
+                pages,
+                xref: xref_reference,
+            };
 
             Some(Self { pages, _xref: xref })
         }

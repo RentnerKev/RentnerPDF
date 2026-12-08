@@ -1,26 +1,16 @@
-//! Bounded checks of the filters hayro-syntax 0.9 applies to PDF streams.
-//!
-//! hayro-syntax decodes a stream completely and without a size limit, one
-//! filter after another, so a few kilobytes of nested `FlateDecode` can
-//! expand far beyond the encoded size. [`measure`] checks each stage's
-//! expansion in small buffers and retains intermediate bytes directly when
-//! their decoder agrees with hayro-syntax. Predictors must be applied
-//! before reading cross-references, object offsets or the next filter.
-//!
-//! Predictors (`/DecodeParms`) allocate a row of `Columns × Colors ×
-//! BitsPerComponent / 8` bytes before they look at the data, with
-//! arithmetic that overflows: such parameters abort the process. They are
-//! refused beyond [`MAX_PREDICTOR_ROW`], with any limits.
+//! Meter the expansion of each PDF stream filter before downstream parsing or rendering.
+//! Predictor rows have an independent fixed cap. Chained filters and compressed
+//! object indexes consume the same bytes as the page importer and native redraw.
 
 use std::borrow::Cow;
 
-use hayro_syntax::object::{FromBytes, Stream};
+use crate::filters::stage as replay;
 use rentnerpdf_deflate::{InflateError, inflate_pdf};
 
 use super::meter::{Exceeded, Meter};
 
 /// Longest predictor row accepted (bytes), with any limits.
-pub(crate) const MAX_PREDICTOR_ROW: usize = 64 * 1024 * 1024;
+pub const MAX_PREDICTOR_ROW: usize = 64 * 1024 * 1024;
 
 /// Pieces a stage hands to the next one.
 const CHUNK: usize = 32 * 1024;
@@ -30,7 +20,7 @@ const MAX_STAGES: usize = 32;
 
 /// A stream filter hayro-syntax knows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Filter {
+pub enum Filter {
     AsciiHex,
     Ascii85,
     Lzw,
@@ -70,29 +60,17 @@ impl Filter {
             Self::Lzw => 4096,
         }
     }
-
-    fn name(self) -> &'static str {
-        match self {
-            Self::AsciiHex => "ASCIIHexDecode",
-            Self::Ascii85 => "ASCII85Decode",
-            Self::Lzw => "LZWDecode",
-            Self::Flate => "FlateDecode",
-            Self::RunLength => "RunLengthDecode",
-            Self::Crypt => "Crypt",
-            Self::Image => "DCTDecode",
-        }
-    }
 }
 
 /// `/DecodeParms` of a Flate or LZW filter, typed like hayro-syntax reads
 /// them: values that do not fit fall back to the defaults.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Params {
-    pub(super) predictor: u8,
-    pub(super) colors: u8,
-    pub(super) bits: u8,
-    pub(super) columns: usize,
-    pub(super) early_change: bool,
+pub struct Params {
+    pub predictor: u8,
+    pub colors: u8,
+    pub bits: u8,
+    pub columns: usize,
+    pub early_change: bool,
 }
 
 impl Default for Params {
@@ -125,7 +103,7 @@ impl Params {
 
 /// Why a stream cannot be decoded within the rules.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Refusal {
+pub enum Refusal {
     /// The budget is used up.
     Budget,
     /// Predictor parameters beyond [`MAX_PREDICTOR_ROW`] (a fixed bound).
@@ -263,26 +241,6 @@ fn packed_hex(raw: &[u8], remaining: u64) -> Option<Vec<u8>> {
         decoded.push(((high << 4) | low) as u8);
     }
     Some(decoded)
-}
-
-fn replay(raw: &[u8], filter: Filter, params: Params) -> Option<Vec<u8>> {
-    let mut data = format!(
-        "<< /Length {} /Filter /{} /DecodeParms << /Predictor {} /Colors {} /BitsPerComponent {} /Columns {} /EarlyChange {} >> >>\nstream\n",
-        raw.len(),
-        filter.name(),
-        params.predictor,
-        params.colors,
-        params.bits,
-        params.columns,
-        u8::from(params.early_change),
-    )
-    .into_bytes();
-    data.extend_from_slice(raw);
-    data.extend_from_slice(b"\nendstream");
-    Stream::from_bytes(&data)?
-        .decoded_data()
-        .ok()
-        .map(Cow::into_owned)
 }
 
 fn measure_flate(input: &[u8], emit: impl FnMut(&[u8]) -> Result<(), Stop>) -> Result<(), Stop> {
@@ -557,6 +515,14 @@ struct Lzw {
     bit_count: u32,
     done: bool,
     scratch: Vec<u8>,
+    output: Option<Vec<u8>>,
+}
+
+pub(super) fn lzw_bytes(input: &[u8], early_change: bool) -> Option<Vec<u8>> {
+    let mut reader = Lzw::new(early_change);
+    reader.output = Some(Vec::new());
+    reader.push(input, &mut |_| Ok(())).ok()?;
+    reader.output
 }
 
 const LZW_CLEAR: u16 = 256;
@@ -574,6 +540,7 @@ impl Lzw {
             bit_count: 0,
             done: false,
             scratch: Vec::new(),
+            output: None,
         }
     }
 
@@ -666,6 +633,12 @@ impl Lzw {
                 } else {
                     return Ok(false);
                 }
+                if let Some(output) = &mut self.output {
+                    output
+                        .try_reserve(self.scratch.len())
+                        .map_err(|_| Stop::Exceeded)?;
+                    output.extend_from_slice(&self.scratch);
+                }
                 self.previous = Some(code);
             }
         }
@@ -693,6 +666,9 @@ impl Stage for Lzw {
                 self.bit_count = shift;
                 self.bits &= (1 << shift) - 1;
                 if !self.code(code, &mut out, emit)? {
+                    if code != LZW_END {
+                        self.output = None;
+                    }
                     self.done = true;
                     break;
                 }

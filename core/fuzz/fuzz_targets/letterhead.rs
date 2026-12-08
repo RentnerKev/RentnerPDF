@@ -1,4 +1,4 @@
-//! Letterhead PDFs: hayro-syntax's parser and the page copy through
+//! Letterhead PDFs: the indexed reader and the page copy through
 //! the page importer must never panic or fail with an internal error (seeds:
 //! `fixtures/pdf`).
 #![no_main]

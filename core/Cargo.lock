@@ -398,7 +398,7 @@ dependencies = [
  "hayro-jbig2",
  "hayro-jpeg2000",
  "memchr",
- "rentnerpdf-deflate",
+ "rentnerpdf-syntax",
  "rustc-hash",
  "smallvec",
 ]
@@ -449,11 +449,11 @@ name = "krilla"
 version = "0.8.2"
 dependencies = [
  "bumpalo",
- "hayro-syntax",
  "indexmap",
  "kurbo 0.13.1",
  "rentnerpdf-deflate",
  "rentnerpdf-pdf-writer",
+ "rentnerpdf-syntax",
  "rustc-hash",
  "siphasher",
  "skrifa 0.44.0",
@@ -779,6 +779,7 @@ dependencies = [
  "png",
  "proptest",
  "rentnerpdf-deflate",
+ "rentnerpdf-syntax",
  "rentnerpdf-work",
  "serde",
  "serde_json",
@@ -804,6 +805,13 @@ dependencies = [
  "bitflags",
  "itoa",
  "ryu",
+]
+
+[[package]]
+name = "rentnerpdf-syntax"
+version = "1.1.0"
+dependencies = [
+ "rentnerpdf-deflate",
 ]
 
 [[package]]

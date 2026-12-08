@@ -1,4 +1,4 @@
-//! PDF syntax as far as the budget needs it: how far hayro-syntax 0.9 reads
+//! Bounded PDF syntax scans used by both the object reader and its budget: how far a reader advances
 //! from a position, and the few values the work model looks at.
 //!
 //! Extents are upper bounds of what hayro-syntax examines. Tokens follow its
@@ -16,13 +16,19 @@
 
 use std::borrow::Cow;
 
-use krilla::pdf::IMPORT_MAX_NESTING;
+use crate::IMPORT_MAX_NESTING;
 
 use super::decode::Refusal;
 use super::meter::{Exceeded, Meter};
 
 pub(super) fn is_white(byte: u8) -> bool {
     matches!(byte, 0x00 | 0x09 | 0x0A | 0x0C | 0x0D | 0x20)
+}
+
+/// Repair and its work model attempt one indirect-object header per digit run.
+pub(super) fn starts_object_number(data: &[u8], position: usize) -> bool {
+    data.get(position).is_some_and(u8::is_ascii_digit)
+        && (position == 0 || !data.get(position - 1).is_some_and(u8::is_ascii_digit))
 }
 
 fn is_delimiter(byte: u8) -> bool {
@@ -329,7 +335,7 @@ impl<'a> Span<'a> {
         Ok((position > start).then_some((value, position)))
     }
 
-    fn signed(self, start: usize) -> Result<Option<(i64, usize)>, Exceeded> {
+    pub(crate) fn signed(self, start: usize) -> Result<Option<(i64, usize)>, Exceeded> {
         let (negative, digits) = match self.byte(start)? {
             Some(b'-') => (true, start + 1),
             Some(b'+') => (false, start + 1),
@@ -343,7 +349,7 @@ impl<'a> Span<'a> {
 
     /// A name at `start` (at its `/`) with `#xx` escapes decoded, and the
     /// position after it.
-    fn name(self, start: usize) -> Result<(Cow<'a, [u8]>, usize), Exceeded> {
+    pub(crate) fn name(self, start: usize) -> Result<(Cow<'a, [u8]>, usize), Exceeded> {
         let end = self.regular(start + 1)?;
         let raw = self.data.get(start + 1..end).unwrap_or_default();
         let Some(first_escape) = raw.iter().position(|&byte| byte == b'#') else {

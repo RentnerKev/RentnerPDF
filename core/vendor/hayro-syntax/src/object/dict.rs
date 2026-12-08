@@ -39,6 +39,24 @@ impl PartialEq for Dict<'_> {
 }
 
 impl<'a> Dict<'a> {
+    pub(crate) fn from_imported(
+        source: &'a rentnerpdf_syntax::object::Dict,
+        ctx: &ReaderContext<'a>,
+    ) -> Self {
+        if source.data().is_empty() {
+            return Self::empty();
+        }
+        let offsets = source
+            .field_offsets()
+            .map(|(name, offset)| (Name::new_unescaped(name), offset))
+            .collect();
+        Self(Inner::Some(Arc::new(Repr {
+            data: source.data(),
+            offsets,
+            ctx: ctx.clone(),
+        })))
+    }
+
     /// Create a new empty dictionary.
     pub fn empty() -> Self {
         Self(Inner::Empty)
@@ -201,7 +219,19 @@ impl Skippable for Dict<'_> {
 
 impl<'a> Readable<'a> for Dict<'a> {
     fn read(r: &mut Reader<'a>, ctx: &ReaderContext<'a>) -> Option<Self> {
-        read_inner(r, ctx, Some(b"<<"), b">>")
+        if ctx.in_content_stream() {
+            return read_inner(r, ctx, Some(b"<<"), b">>");
+        }
+        let mut offsets = FxHashMap::default();
+        let end = rentnerpdf_syntax::object::dictionary_fields(r.tail()?, |name, range| {
+            offsets.insert(Name::from_decoded(name), range.start);
+        })?;
+        let data = r.read_bytes(end)?;
+        Some(Self(Inner::Some(Arc::new(Repr {
+            data,
+            offsets,
+            ctx: ctx.clone(),
+        }))))
     }
 }
 
@@ -237,48 +267,6 @@ fn read_inner<'a>(
         offsets,
         ctx: ctx.clone(),
     }))))
-}
-
-pub(crate) struct DictProbe<'a> {
-    pub(crate) data: &'a [u8],
-    pub(crate) has_root: bool,
-    pub(crate) has_type: bool,
-}
-
-// We use that method during fallback xref parsing, so that we can search for
-// the dictionaries we need without allocating the whole hash map.
-// If the above TODOs are ever resolved, we can probably remove this method.
-pub(crate) fn probe_dict<'a>(
-    r: &mut Reader<'a>,
-    ctx: &ReaderContext<'a>,
-    start_tag: Option<&[u8]>,
-    end_tag: &[u8],
-) -> Option<DictProbe<'a>> {
-    let mut has_root = false;
-    let mut has_type = false;
-
-    let data = parse_dict_with(
-        r,
-        ctx,
-        start_tag,
-        end_tag,
-        #[inline]
-        |name, _, _value_reader| {
-            if name.as_ref() == keys::ROOT {
-                has_root = true;
-            } else if name.as_ref() == keys::TYPE {
-                has_type = true;
-            }
-
-            Some(())
-        },
-    )?;
-
-    Some(DictProbe {
-        data,
-        has_root,
-        has_type,
-    })
 }
 
 fn parse_dict_with<'a, F>(

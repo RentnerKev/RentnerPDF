@@ -4,21 +4,15 @@
 //! resources are copied; its annotations and the source's structure,
 //! outline and metadata are not.
 //!
-//! hayro-syntax parses without limits, so the work a file can cost is
-//! measured first ([`model`]) and counted against
-//! `Limits::max_letterhead_parse_bytes`, together with the content of every
-//! page a render embeds ([`content`]). Documents with a standard draw the
-//! page again instead of embedding it (`flatten`, with the
-//! `letterhead-redraw` feature); what that writes is counted too.
+//! The reader measures parsing, stream expansion and resource copying against
+//! `Limits::max_letterhead_parse_bytes` before embedding a page.
+//! Native documents with a standard redraw the page through `flatten` and
+//! charge that work to the same budget.
 
-mod content;
-mod decode;
-mod embed;
 #[cfg(feature = "letterhead-redraw")]
 pub(crate) mod flatten;
-mod lexer;
-mod meter;
-mod model;
+
+use rentnerpdf_syntax::{self as syntax, ParseWork, Refusal};
 
 use std::sync::{Arc, OnceLock};
 
@@ -36,8 +30,12 @@ pub(crate) struct PdfAsset {
     pub(crate) cost: usize,
     /// The work parsing the file can cost (D-14), counted for every render
     /// that uses it, cached or not.
-    parse_work: model::ParseWork,
+    parse_work: ParseWork,
     pdf: Arc<Pdf>,
+    #[cfg(feature = "letterhead-redraw")]
+    typed: OnceLock<
+        Result<hayro_interpret::hayro_syntax::Pdf, hayro_interpret::hayro_syntax::LoadPdfError>,
+    >,
     /// Allocate the individual page slots only when a page is used.
     work: Box<[OnceLock<Box<PageWork>>]>,
     #[cfg(feature = "letterhead-redraw")]
@@ -79,7 +77,7 @@ impl PdfAsset {
             check_work(work, remaining, limit)?;
             return Ok(work);
         }
-        let work = content::content_work(
+        let work = syntax::content_work(
             &self.pdf,
             index,
             remaining,
@@ -114,7 +112,7 @@ impl PdfAsset {
             check_work(facts.work, remaining, limit)?;
             return Ok((facts, None));
         }
-        let (facts, pending) = flatten::survey(&self.pdf, index, remaining, &self.replay);
+        let (facts, pending) = flatten::survey(self.source()?, index, remaining, &self.replay);
         check_work(facts.work, remaining, limit)?;
         let _ = slot.set(facts);
         Ok((facts, pending))
@@ -127,8 +125,16 @@ impl PdfAsset {
 
     /// The parsed file, for redrawing its pages.
     #[cfg(feature = "letterhead-redraw")]
-    pub(crate) fn source(&self) -> &Pdf {
-        &self.pdf
+    pub(crate) fn source(&self) -> Result<&hayro_interpret::hayro_syntax::Pdf, Error> {
+        self.typed
+            .get_or_init(|| hayro_interpret::hayro_syntax::Pdf::from_imported(self.pdf.clone()))
+            .as_ref()
+            .map_err(|error| {
+                Error::new(
+                    ErrorCode::UnsupportedImage,
+                    format!("the letterhead PDF cannot be interpreted: {error:?}"),
+                )
+            })
     }
 }
 
@@ -148,7 +154,7 @@ pub(crate) fn read(source: Arc<Vec<u8>>, remaining: u64, limit: u64) -> Result<P
         ));
     }
     let parse_work =
-        model::parse_work(&source, remaining).map_err(|refusal| refused(refusal, limit))?;
+        syntax::parse_work(&source, remaining).map_err(|refusal| refused(refusal, limit))?;
     // Include a conservative estimate for retained decoded streams and page data.
     let cost = usize::try_from(parse_work.bytes).unwrap_or(usize::MAX);
     let pdf = Pdf::new(source)
@@ -178,6 +184,8 @@ pub(crate) fn read(source: Arc<Vec<u8>>, remaining: u64, limit: u64) -> Result<P
         cost,
         parse_work,
         pdf,
+        #[cfg(feature = "letterhead-redraw")]
+        typed: OnceLock::new(),
         work,
         #[cfg(feature = "letterhead-redraw")]
         replay,
@@ -186,33 +194,33 @@ pub(crate) fn read(source: Arc<Vec<u8>>, remaining: u64, limit: u64) -> Result<P
 
 pub(super) fn check_work(work: u64, remaining: u64, limit: u64) -> Result<(), Error> {
     if work > remaining {
-        return Err(refused(decode::Refusal::Budget, limit));
+        return Err(refused(Refusal::Budget, limit));
     }
     Ok(())
 }
 
-fn refused(refusal: decode::Refusal, limit: u64) -> Error {
+fn refused(refusal: Refusal, limit: u64) -> Error {
     let message = match refusal {
-        decode::Refusal::Encrypted => {
+        Refusal::Encrypted => {
             return Error::new(
                 ErrorCode::UnsupportedImage,
                 "the letterhead PDF is encrypted",
             );
         }
-        decode::Refusal::DirectStream => {
+        Refusal::DirectStream => {
             return Error::new(
                 ErrorCode::UnsupportedImage,
                 "the letterhead PDF contains a direct stream where an indirect object is required",
             );
         }
-        decode::Refusal::Budget => format!(
+        Refusal::Budget => format!(
             "the letterhead PDFs exceed the render's limit of {limit} bytes of parsing work (maxLetterheadParseBytes)"
         ),
-        decode::Refusal::Predictor => format!(
+        Refusal::Predictor => format!(
             "a stream of the letterhead PDF has invalid predictor dimensions or rows beyond {} bytes",
-            decode::MAX_PREDICTOR_ROW
+            syntax::MAX_PREDICTOR_ROW
         ),
-        decode::Refusal::Structure(reason) => {
+        Refusal::Structure(reason) => {
             format!("the letterhead PDF exceeds a structural limit: {reason}")
         }
     };
