@@ -12,7 +12,7 @@ use import::{ImportPage, PageImporter};
 use pdf_writer::Ref;
 
 use rentnerpdf_syntax::Page;
-pub use rentnerpdf_syntax::{IMPORT_MAX_NESTING, Pdf, import_dict_key, import_resources};
+pub use rentnerpdf_syntax::{import_dict_key, import_resources, Pdf, IMPORT_MAX_NESTING};
 
 use crate::chunk_container::{ChunkContainer, EmbeddedPdfChunk};
 use crate::configure::{PdfVersion, ValidationError};

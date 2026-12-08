@@ -10,7 +10,7 @@ use pdf_writer::{Chunk, Dict as WriteDict, Filter, Name, Null, Obj, Rect, Ref, S
 use rentnerpdf_deflate::encode_zlib;
 use rustc_hash::FxHashMap;
 
-use super::{IMPORT_MAX_NESTING, PdfError, import_dict_key, import_resources};
+use super::{import_dict_key, import_resources, PdfError, IMPORT_MAX_NESTING};
 
 #[derive(Clone, Copy, Debug)]
 pub(super) enum ImportPage {
