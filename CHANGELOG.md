@@ -18,7 +18,7 @@
 
 ### Performance measurements
 
-The [release benchmark report](docs/benchmarks.md) compares v1.2.0 with v1.1.0 on matching GitHub-hosted Linux runners and includes the raw results.
+The [release benchmark report](docs/benchmarks.md) compares v1.2.0 with v1.1.0 on matching GitHub-hosted Linux runners and includes the raw results. The README also shows how the native releases compare with pdfmake and React-PDF.
 
 ## v1.1.0
 

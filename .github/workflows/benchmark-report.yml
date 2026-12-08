@@ -146,6 +146,7 @@ jobs:
                 include:
                     - group: documents
                       scenarios: s1,s2,s3,s5
+                      comparison-scenario: s3
                     - group: typography-charts
                       scenarios: s6,s7
                     - group: s4
@@ -154,10 +155,13 @@ jobs:
                       scenarios: s11
                     - group: s12
                       scenarios: s12
+                      comparison-scenario: s12
                     - group: load
                       scenarios: s8,s9
+                      comparison-scenario: s8
                     - group: server
                       scenarios: s13
+                      comparison-scenario: s13
         defaults:
             run:
                 shell: bash
@@ -237,7 +241,34 @@ jobs:
                       'length == 2 and all(.[]; (.records | length) == ($scenarios | split(",") | length * 4))' \
                       "$pair/baseline.json" "$pair/candidate.json" > /dev/null
 
-            - name: Upload the raw benchmark pair
+            - name: Measure pdfmake and React-PDF for the headline scenario
+              if: matrix.comparison-scenario != ''
+              working-directory: candidate/benchmarks
+              env:
+                  COMPARISON_SCENARIO: ${{ matrix.comparison-scenario }}
+              run: |
+                  comparison="$RUNNER_TEMP/benchmark-pair/comparison.json"
+                  if ! bun run bench --scenario "$COMPARISON_SCENARIO" --runtime node \
+                      --library pdfmake,react-pdf --out "$comparison"; then
+                      echo "::error::Competitor benchmarks failed for $COMPARISON_SCENARIO. See the comparison artifact and benchmark logs."
+                      exit 1
+                  fi
+                  if ! jq -e --arg scenario "$COMPARISON_SCENARIO" '
+                      .environment.quick == false and
+                      ([.records[].library] | sort) == ["pdfmake", "react-pdf"] and
+                      all(.records[];
+                          .scenario == $scenario and .runtime == "node" and .error == null and
+                          (if $scenario == "s12" then
+                              (.unsupported | type == "string" and length > 0)
+                          else
+                              .unsupported == null and .gate.passed == true
+                          end))
+                  ' "$comparison" > /dev/null; then
+                      echo "::error::Expected valid Node.js records for pdfmake and React-PDF in $COMPARISON_SCENARIO."
+                      exit 1
+                  fi
+
+            - name: Upload the raw benchmark results
               if: ${{ !cancelled() }}
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
