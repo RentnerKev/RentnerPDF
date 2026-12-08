@@ -2,6 +2,8 @@ import { expect, test } from 'bun:test'
 import { performanceSection } from '../../../benchmarks/src/lib/publish-readme.ts'
 import { compareReleases } from '../../../benchmarks/src/lib/release-comparison.ts'
 import { isBenchmarkResults } from '../../../benchmarks/src/lib/results.ts'
+import type { BenchmarkResults } from '../../../benchmarks/src/measure/Types/result.ts'
+import benchmarkManifest from '../../../benchmarks/package.json' with { type: 'json' }
 import { command } from '../../scripts/lib/runtime.ts'
 import {
     contributors,
@@ -17,36 +19,80 @@ const measured = 'b'.repeat(40)
 const head = 'c'.repeat(40)
 const runUrl = `${repository}/actions/runs/123`
 
-function measurement(commit: string, version: string) {
-    const libraries = ['rentnerpdf', 'rentnerpdf-wasm'].map((id) => ({
-        id,
-        packageName: '@rentnerkev/pdf',
-        version: `${version} (local build)`,
-    }))
-    const records = ['s8', 's13', 's12', 's3'].flatMap((scenario) =>
+function measurement(
+    commit: string,
+    version?: string,
+    scenarios = ['s8', 's13', 's12', 's3'],
+): BenchmarkResults {
+    const libraries =
+        version === undefined
+            ? [
+                  {
+                      id: 'pdfmake',
+                      packageName: 'pdfmake',
+                      version: benchmarkManifest.dependencies.pdfmake,
+                  },
+                  {
+                      id: 'react-pdf',
+                      packageName: '@react-pdf/renderer',
+                      version:
+                          benchmarkManifest.dependencies['@react-pdf/renderer'],
+                  },
+              ]
+            : ['rentnerpdf', 'rentnerpdf-wasm'].map((id) => ({
+                  id,
+                  packageName: '@rentnerkev/pdf',
+                  version: `${version} (local build)`,
+              }))
+    const runtimes = version === undefined ? ['node'] : ['node', 'bun']
+    const records = scenarios.flatMap((scenario) =>
         libraries.flatMap(({ id: library }) =>
-            ['node', 'bun'].map((runtime) => ({
-                scenario,
-                library,
-                runtime,
-                gate: {
-                    passed: true,
-                    checks: [{ required: true, status: 'passed' }],
-                },
-                mass: [
-                    {
-                        documents: 10_000,
-                        workers: 4,
-                        docsPerSecond: 100,
-                        maxRssBytes: 1024,
+            runtimes.map((runtime) => {
+                if (version === undefined && scenario === 's12')
+                    return {
+                        scenario,
+                        library,
+                        runtime,
+                        unsupported: 'No equivalent running totals adapter',
+                    }
+                return {
+                    scenario,
+                    library,
+                    runtime,
+                    gate: {
+                        passed: true,
+                        checks: [{ required: true, status: 'passed' }],
                     },
-                ],
-                server: { drift: { p99Ms: 1 }, pdfsPerSecond: 10 },
-                warm: { warm: { medianMs: 2 }, memory: { maxRssBytes: 1024 } },
-            })),
+                    mass: [
+                        {
+                            documents: 10_000,
+                            workers: 4,
+                            parallelism:
+                                library === 'rentnerpdf' ? 'async' : 'workers',
+                            docsPerSecond:
+                                library === 'pdfmake'
+                                    ? 71
+                                    : library === 'react-pdf'
+                                      ? 42
+                                      : 100,
+                            maxRssBytes: 1024,
+                        },
+                    ],
+                    server: {
+                        server: runtime === 'node' ? 'node:http' : 'Bun.serve',
+                        concurrency: 8,
+                        drift: { p99Ms: 1 },
+                        pdfsPerSecond: 10,
+                    },
+                    warm: {
+                        warm: { medianMs: 2 },
+                        memory: { maxRssBytes: 1024 },
+                    },
+                }
+            }),
         ),
     )
-    return {
+    const result = {
         libraries,
         records,
         environment: {
@@ -62,14 +108,21 @@ function measurement(commit: string, version: string) {
             ci: { provider: 'github-actions', runUrl },
         },
     }
+    if (!isBenchmarkResults(result)) throw new Error('Invalid test fixture')
+    return result
 }
 
 function report() {
     const baseline = measurement(base, '1.1.0')
     const candidate = measurement(measured, '1.2.0')
-    if (!isBenchmarkResults(baseline) || !isBenchmarkResults(candidate))
-        throw new Error('Invalid test fixture')
-    const raw = [{ baseline, candidate }]
+    const comparison = measurement(measured)
+    const raw = [
+        { baseline, candidate, comparison },
+        {
+            baseline: measurement(base, '1.1.0', ['s1']),
+            candidate: measurement(measured, '1.2.0', ['s1']),
+        },
+    ]
     const performance = performanceSection(compareReleases(raw), {
         repository,
         report: 'docs/benchmarks.md',
@@ -82,6 +135,7 @@ function report() {
     return {
         baseline,
         candidate,
+        comparison,
         raw,
         readme: `# Example\n\n${formatted}\n\n## Next\n\nDetails.\n`,
     }
@@ -134,8 +188,18 @@ test('uses the committed README comparison and rewrites its report link for the 
     expect(result.measured).toBe(measured)
     expect(result.runId).toBe('123')
     expect(result.text).toContain('Focus area')
-    expect(result.text).toContain('v1.1.0')
-    expect(result.text).toContain('v1.2.0')
+    expect(result.text).toMatch(
+        /\|\s*Focus area\s*\|\s*RentnerPDF v1\.1\.0\s*\|\s*RentnerPDF v1\.2\.0\s*\|\s*Change\s*\|\s*pdfmake\s*\|\s*React-PDF\s*\|/,
+    )
+    const batch = result.text
+        .split('\n')
+        .find((line) => line.includes('10,000 invoices'))
+    expect(batch).toContain('71.0 docs/s')
+    expect(batch).toContain('42.0 docs/s')
+    const statement = result.text
+        .split('\n')
+        .find((line) => line.includes('500-page statement'))
+    expect(statement?.match(/not supported|unsupported/gi)).toHaveLength(2)
     expect(result.text).toContain(
         `${repository}/blob/v1.2.0/docs/benchmarks.md`,
     )
@@ -154,7 +218,7 @@ test('uses the committed README comparison and rewrites its report link for the 
 })
 
 test('rejects legacy results, stale tags, a mismatched baseline, an unrelated run and a different runner', () => {
-    const { baseline, candidate, raw, readme } = report()
+    const { baseline, candidate, comparison, raw, readme } = report()
     const check = (
         data: unknown,
         tag = 'v1.2.0',
@@ -168,11 +232,12 @@ test('rejects legacy results, stale tags, a mismatched baseline, an unrelated ru
     expect(() =>
         check([
             {
-                baseline,
-                candidate: {
-                    ...candidate,
-                    environment: { ...candidate.environment, cpu: 'different' },
+                baseline: {
+                    ...baseline,
+                    environment: { ...baseline.environment, cpu: 'different' },
                 },
+                candidate,
+                comparison,
             },
         ]),
     ).toThrow('same runner')
@@ -188,9 +253,55 @@ test('rejects legacy results, stale tags, a mismatched baseline, an unrelated ru
     })
     expect(() =>
         check([
-            { baseline: elsewhere(baseline), candidate: elsewhere(candidate) },
+            {
+                baseline: elsewhere(baseline),
+                candidate: elsewhere(candidate),
+                comparison: elsewhere(comparison),
+            },
         ]),
     ).toThrow('official')
+})
+
+test('requires Node comparison results for all four release measurements on the official run', () => {
+    const { baseline, candidate, comparison, readme } = report()
+    const check = (reference: unknown) =>
+        releaseBenchmarks(
+            [{ baseline, candidate, comparison: reference }],
+            readme,
+            repository,
+            'v1.2.0',
+            'v1.1.0',
+            base,
+        )
+    expect(() => check(null)).toThrow('comparison libraries')
+    expect(() => check(undefined)).toThrow()
+    for (const scenario of ['s3', 's8', 's12', 's13']) {
+        expect(() =>
+            check({
+                ...comparison,
+                records: comparison.records.filter(
+                    (row) =>
+                        row.scenario !== scenario || row.library !== 'pdfmake',
+                ),
+            }),
+        ).toThrow()
+    }
+    for (const environment of [
+        { ...comparison.environment, commit: head },
+        {
+            ...comparison.environment,
+            ci: {
+                ...comparison.environment.ci,
+                runUrl: `${repository}/actions/runs/321`,
+            },
+        },
+        {
+            ...comparison.environment,
+            ci: { ...comparison.environment.ci, provider: 'unverified' },
+        },
+    ]) {
+        expect(() => check({ ...comparison, environment })).toThrow()
+    }
 })
 
 test('binds benchmark provenance to the measured revision and the successful official workflow', () => {

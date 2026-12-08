@@ -83,7 +83,16 @@ export function releaseBenchmarks(
             throw new Error(
                 'Expected a baseline and candidate benchmark result in every group',
             )
-        return { baseline: group.baseline, candidate: group.candidate }
+        const reference = group.comparison
+        if (reference !== undefined && !isBenchmarkResults(reference))
+            throw new Error(
+                'Expected a valid benchmark result for the comparison libraries',
+            )
+        return {
+            baseline: group.baseline,
+            candidate: group.candidate,
+            comparison: reference,
+        }
     })
     const comparison = compareReleases(groups)
     if (
@@ -100,9 +109,10 @@ export function releaseBenchmarks(
         : ''
     if (
         !/^[1-9]\d*$/.test(runId) ||
-        groups.some(({ baseline, candidate }) =>
-            [baseline, candidate].some(
+        groups.some(({ baseline, candidate, comparison: reference }) =>
+            [baseline, candidate, reference].some(
                 (result) =>
+                    result !== undefined &&
                     result.environment.ci?.provider !== 'github-actions',
             ),
         )
