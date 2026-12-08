@@ -1,5 +1,25 @@
 # Changelog
 
+## v1.2.0
+
+[v1.1.0...v1.2.0](https://github.com/RentnerKev/RentnerPDF/compare/v1.1.0...v1.2.0)
+
+### Rendering
+
+- Inspect raster placements in `renderDetailed().imageDiagnostics` on the native, WebAssembly and browser worker engines. Entries report the output page, document path, pixel dimensions, effective resolution before clipping and encoded image bytes. [#208](https://github.com/RentnerKev/RentnerPDF/pull/208)
+- Use the in-tree block, flex and grid layout and read imported letterhead pages and resources with the in-tree PDF reader. [#235](https://github.com/RentnerKev/RentnerPDF/pull/235) · [#234](https://github.com/RentnerKev/RentnerPDF/pull/234) · [#221](https://github.com/RentnerKev/RentnerPDF/pull/221)
+- Use in-tree code for raster decoding, DEFLATE, PDF writing, metadata, font subsetting and SVG glyph preparation. Consolidate the supporting Rust modules into the engine. [#208](https://github.com/RentnerKev/RentnerPDF/pull/208) · [#227](https://github.com/RentnerKev/RentnerPDF/pull/227) · [#211](https://github.com/RentnerKev/RentnerPDF/pull/211) · [#223](https://github.com/RentnerKev/RentnerPDF/pull/223) · [#225](https://github.com/RentnerKev/RentnerPDF/pull/225) · [#233](https://github.com/RentnerKev/RentnerPDF/pull/233) · [#237](https://github.com/RentnerKev/RentnerPDF/pull/237)
+- Reuse font subsets and shaped text in repeated table renders. Skip line breaking for width-only measurements and improve DEFLATE match indexing in WebAssembly. [#191](https://github.com/RentnerKev/RentnerPDF/pull/191) · [#193](https://github.com/RentnerKev/RentnerPDF/pull/193) · [#199](https://github.com/RentnerKev/RentnerPDF/pull/199) · [#209](https://github.com/RentnerKev/RentnerPDF/pull/209)
+
+### Installation and runtime
+
+- Use the in-tree Node-API binding and WebAssembly interface with the existing TypeScript entry points. [#184](https://github.com/RentnerKev/RentnerPDF/pull/184) · [#187](https://github.com/RentnerKev/RentnerPDF/pull/187)
+- Update the optional signing peers to `@libpdf/core@0.5.4` and `pkijs@4.0.1`. [#196](https://github.com/RentnerKev/RentnerPDF/pull/196) · [#203](https://github.com/RentnerKev/RentnerPDF/pull/203)
+
+### Performance measurements
+
+The [release benchmark report](docs/benchmarks.md) compares v1.2.0 with v1.1.0 on matching GitHub-hosted Linux runners and includes the raw results.
+
 ## v1.1.0
 
 [v1.0.2...v1.1.0](https://github.com/RentnerKev/RentnerPDF/compare/v1.0.2...v1.1.0)
@@ -20,7 +40,6 @@
 ### Performance
 
 - Stream page output to lower peak memory. Reduce text shaping, layout, PDF writing and TypeScript-to-engine overhead. Shrink the WebAssembly download and improve its startup. [#154](https://github.com/RentnerKev/RentnerPDF/pull/154) · [#155](https://github.com/RentnerKev/RentnerPDF/pull/155) · [#156](https://github.com/RentnerKev/RentnerPDF/pull/156) · [#157](https://github.com/RentnerKev/RentnerPDF/pull/157) · [#158](https://github.com/RentnerKev/RentnerPDF/pull/158)
-- In paired GitHub-hosted tests of the native engine, the 10,000-invoice batch gained 34% throughput and the 500-page statement used 33% less peak memory against the December 3 baseline `cbe94c1`. The current build under test was `473b2ea`. [Benchmark run](https://github.com/RentnerKev/RentnerPDF/actions/runs/47594480591)
 
 ### Fixes
 
@@ -60,7 +79,6 @@
 
 - Consolidate the TypeScript distribution build, package WebAssembly in clean verification builds, and validate the package inventory. The package ships all engine variants in one `@rentnerkev/pdf` tarball. The benchmark measures each local engine footprint separately.
 - Pin CI build tools, validate workflow configuration against the trusted base, reject artifact digest mismatches, and check lockfile drift when crate manifests change.
-- Refresh the [hosted benchmark report](docs/benchmarks.md) and its README summary from the December 3, 2026 run.
 
 ## v1.0.1
 
@@ -99,9 +117,11 @@ The npm package ships the TypeScript API, all six native engines and WebAssembly
 This GitHub release introduced the Phase 7 TypeScript API and IR schema version 1. Raw IR documents accept explicit `null` only for page variant overrides.
 
 ### 💥 Breaking Changes
+
 - apply the Phase 7 API decisions ([37a8e2f](https://github.com/RentnerKev/RentnerPDF/commit/37a8e2f63c6f6a55f525ead521c9af9d15760375))
 
 ### 🌟 Features
+
 - enforce raster and letterhead render budgets ([b8ef1bd](https://github.com/RentnerKev/RentnerPDF/commit/b8ef1bd55d0500368f165cb36ac506fe478f4878))
 - **benchmarks:** cap S11 at 30 minutes per library and add report notes ([f15f38e](https://github.com/RentnerKev/RentnerPDF/commit/f15f38ea4c489b5b8f5d11a962e29554d8fcdc6a))
 - **benchmarks:** warm medians in the local section of the report page ([007c4ee](https://github.com/RentnerKev/RentnerPDF/commit/007c4ee0364fe9b27c2fb76a5dd317ab8b6bbe71))
@@ -163,6 +183,7 @@ This GitHub release introduced the Phase 7 TypeScript API and IR schema version 
 - add distribution proof for native and WASM packages ([919d043](https://github.com/RentnerKev/RentnerPDF/commit/919d043c066389b3ef60be8c3b575781d345c803))
 
 ### 🐛 Fixes
+
 - **text:** finish bidi and hyphenation verification ([05faddc](https://github.com/RentnerKev/RentnerPDF/commit/05faddc1e157ad5410549f309496f313b27a24bc))
 - keep columnar IR types internal ([0553eeb](https://github.com/RentnerKev/RentnerPDF/commit/0553eeb295c50100efe31b6e4d2b1aa190b5c888))
 - **fonts:** refuse fonts whose name table subsetter cannot subset ([f4e8884](https://github.com/RentnerKev/RentnerPDF/commit/f4e8884c55c8ec6e494614cffcf912502d512c8d))
@@ -201,12 +222,14 @@ This GitHub release introduced the Phase 7 TypeScript API and IR schema version 
 - align license, native loader and CI checks ([9e27b7b](https://github.com/RentnerKev/RentnerPDF/commit/9e27b7b469d7f26c9ef1fb31467d900319514fb1))
 
 ### ⚡ Performance
+
 - shrink layout boxes from 1,376 to 296 bytes ([3604501](https://github.com/RentnerKev/RentnerPDF/commit/3604501a8dfe3c45b2454063a63052af997035ce))
 - reserve the box arena and drop styles after the tree is built ([c51322c](https://github.com/RentnerKev/RentnerPDF/commit/c51322c719ef07ed543df57190daa0b3d40d49f6))
 - reserve shaped-text vectors per run ([c8561c8](https://github.com/RentnerKev/RentnerPDF/commit/c8561c8289f2d3494f15dbcc679c4cc6ae86e12c))
 - admit shaped runs on their second occurrence ([c2525e8](https://github.com/RentnerKev/RentnerPDF/commit/c2525e81e6c5f8971bbfab456ad1d34badad7774))
 
 ### ♻️ Refactoring
+
 - **text:** hyphenate with own Knuth–Liang tries instead of hypher ([e6aeb14](https://github.com/RentnerKev/RentnerPDF/commit/e6aeb14b6559ad99b71394038810e61b5cbffcc6))
 - **assets:** read image headers with own readers instead of imagesize ([8c357b1](https://github.com/RentnerKev/RentnerPDF/commit/8c357b19f9add3607af0dbb0409f9e10f2c29311))
 - complete the native SVG converter ([ff81166](https://github.com/RentnerKev/RentnerPDF/commit/ff81166f8f57ff06946eead1939bcca2d04884ba))
@@ -214,16 +237,19 @@ This GitHub release introduced the Phase 7 TypeScript API and IR schema version 
 - share engine option preparation and input evaluation ([b806654](https://github.com/RentnerKev/RentnerPDF/commit/b806654896ef08200641f556c479b39abe477184))
 
 ### 📦 Dependencies
+
 - Bump the routine-updates group across 1 directory with 2 updates ([34dff9b](https://github.com/RentnerKev/RentnerPDF/commit/34dff9b336c47c785e599f9fdb49576801de96eb))
 - Bump imagesize from 0.14.0 to 0.15.0 in /core (#55) ([dd1f068](https://github.com/RentnerKev/RentnerPDF/commit/dd1f068d0b67399af5ec715d0e2c430fc3d73717))
 - Bump @types/node in /benchmarks in the routine-updates group (#12) ([9bd07f4](https://github.com/RentnerKev/RentnerPDF/commit/9bd07f467444badc359d38fbac9249e7f22cd6ac))
 
 ### 📦 Build
+
 - add a profiling profile with symbols and line tables ([a4ce01a](https://github.com/RentnerKev/RentnerPDF/commit/a4ce01ab8cb0fa84239b1fb8b40daac3d7dcf1d9))
 - drop the name section from the release WebAssembly module ([94c30da](https://github.com/RentnerKev/RentnerPDF/commit/94c30da0f7986c199cbac50115f11419d86fbbc6))
 - use fat LTO and one codegen unit for release builds ([269f1cd](https://github.com/RentnerKev/RentnerPDF/commit/269f1cda1db4989ab3a0aa4801b9f44f0314b3e7))
 
 ### 🤖 CI
+
 - re-baseline the performance budgets on the finished engine ([21d8039](https://github.com/RentnerKev/RentnerPDF/commit/21d8039b1151faa966ea0d514f6e35ea7a485e72))
 - enforce the performance budgets in two tiers ([d61af3b](https://github.com/RentnerKev/RentnerPDF/commit/d61af3b5b05ea1f2196567917c18c1b41654aae5))
 - run S11 and S12 in separate report jobs ([8c29d5d](https://github.com/RentnerKev/RentnerPDF/commit/8c29d5d3b36bc8150e3e95c1eff5f3b7f569709a))
@@ -237,6 +263,7 @@ This GitHub release introduced the Phase 7 TypeScript API and IR schema version 
 - Bump the routine-updates group with 2 updates (#1) ([af9aaf3](https://github.com/RentnerKev/RentnerPDF/commit/af9aaf30ad5cf22b37e5765b080326b672b8ab8d))
 
 ### 📝 Docs
+
 - record the Phase 7 decisions and mark experimental parts ([c9c238c](https://github.com/RentnerKev/RentnerPDF/commit/c9c238cd39d4ca156c856ae02439081be8e22e28))
 - the subsetter name table overflow in the security review ([51b52ff](https://github.com/RentnerKev/RentnerPDF/commit/51b52ff1532a52d9f93c1e6855e1f58a571b31eb))
 - S11's time limit and its absence from the final hosted run ([f51638a](https://github.com/RentnerKev/RentnerPDF/commit/f51638a3f76ad065246005c217f6077dd1c0bb80))
@@ -290,6 +317,7 @@ This GitHub release introduced the Phase 7 TypeScript API and IR schema version 
 - add repository banners and clarify zizmor exceptions ([36e7e35](https://github.com/RentnerKev/RentnerPDF/commit/36e7e358c03ee5747426f41047ae2d5ee2c2429f))
 
 ### 🎨 Style
+
 - apply automatic formatting ([669c243](https://github.com/RentnerKev/RentnerPDF/commit/669c243c6ec71b33474f377333401ccdd39c16da))
 - apply automatic formatting ([c3a551b](https://github.com/RentnerKev/RentnerPDF/commit/c3a551bf37319252303676008f50304ef253ace1))
 - apply automatic formatting ([9b61e74](https://github.com/RentnerKev/RentnerPDF/commit/9b61e741d7c59ea44568a02fba5c8194627c60db))
@@ -301,6 +329,7 @@ This GitHub release introduced the Phase 7 TypeScript API and IR schema version 
 - apply automatic formatting ([2f7fbb3](https://github.com/RentnerKev/RentnerPDF/commit/2f7fbb3a72f90d5ccc2dc0aa2a7a27aa3e20d7ae))
 
 ### ✅ Tests
+
 - fuzz SVG, image, letterhead, font, theme, channel and fields ([8a73c00](https://github.com/RentnerKev/RentnerPDF/commit/8a73c00df65596aafe99499beb1cdc1acf329e26))
 - pass no document language explicitly in the TypeScript warning test ([1f26030](https://github.com/RentnerKev/RentnerPDF/commit/1f26030f33e9657b953694de9b8fc60fbccae2b8))
 - cover hyphenation, justification and total-fit breaking ([ad927ac](https://github.com/RentnerKev/RentnerPDF/commit/ad927acd4416c286f9ea83b23f2c83dfa00809fa))
@@ -322,6 +351,7 @@ This GitHub release introduced the Phase 7 TypeScript API and IR schema version 
 - add the Phase 1 output corpus with snapshot, visual and determinism suites ([5a6eb5d](https://github.com/RentnerKev/RentnerPDF/commit/5a6eb5d163a328ded2966920d0e3c95c277e297e))
 
 ### 🧹 Chores
+
 - reconcile SVG converter with main ([a3dd165](https://github.com/RentnerKev/RentnerPDF/commit/a3dd16591936f2fd69d617fbd34f5366c0364cc1))
 - sync security budgets with main ([1e7f327](https://github.com/RentnerKev/RentnerPDF/commit/1e7f32702da806f94c74c29a3ceca27aeeb4ce18))
 - **ci:** sync Dependabot Cargo lockfiles ([3b4b469](https://github.com/RentnerKev/RentnerPDF/commit/3b4b4698b6462517796951b6a6171d953447afe2))
@@ -342,6 +372,7 @@ This GitHub release introduced the Phase 7 TypeScript API and IR schema version 
 - bootstrap repository foundation ([4e30e3a](https://github.com/RentnerKev/RentnerPDF/commit/4e30e3adfe18263c62b62f67dcb0a61106dbdfd6))
 
 ### Other
+
 - pause before the weekly usage limit (own bidi, hyphenation and image headers) ([9c2d0c9](https://github.com/RentnerKev/RentnerPDF/commit/9c2d0c9d5b66b3d1500b86d4d526306d66477ed1))
 - pause before the weekly usage limit (security budgets) ([baf7615](https://github.com/RentnerKev/RentnerPDF/commit/baf7615707162bd7be776a4d9fe1297bc0740325))
 - pause before the weekly usage limit (own SVG converter) ([1e54052](https://github.com/RentnerKev/RentnerPDF/commit/1e540527ddd1a16924075c32f64fbf0c25f31202))

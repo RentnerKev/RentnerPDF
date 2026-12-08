@@ -140,7 +140,7 @@ const graphics = (
 | `subset: 'PDF/A-3b'`, `pdfVersion`                     | `standard="pdf-a-3b"` (PDF/A-1 to PDF/A-4, for example `2b` or `4f`), checked while writing: `STANDARD_VIOLATION` instead of a non-conforming file    |
 | `tagged`, `struct()`, `markContent()`, `displayTitle`  | `tagged` or `standard="pdf-ua-1"`: the structure tree comes from roles and `alt`; nothing is marked by hand ([accessibility](usage.md#accessibility)) |
 | `userPassword`, `ownerPassword`, `permissions`         | Not on the roadmap                                                                                                                                    |
-| AcroForm fields (`initForm()`, `formText()`)           | After 1.0                                                                                                                                             |
+| AcroForm fields (`initForm()`, `formText()`)           | `Document.formFields` adds fillable text inputs and checkboxes. [Forms and signatures](usage.md#forms-and-signatures)                                 |
 | Annotations (`note()`, `highlight()`, `underline()`)   | Not supported                                                                                                                                         |
 
 ## Side by side: a multi-page statement

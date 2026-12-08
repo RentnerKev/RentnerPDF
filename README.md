@@ -16,7 +16,7 @@
 RentnerPDF is a PDF engine for JavaScript and TypeScript with a Rust core. Describe documents with React-style components and Tailwind-style `className` utilities; the engine lays them out with real pagination and writes standards-ready PDFs – natively on Node.js and Bun, and via WebAssembly on macOS and in browsers.
 
 > [!IMPORTANT]
-> RentnerPDF 1.1.0 adds EN 16931 e-invoices, fillable form fields and optional external PAdES signing. The npm package bundles WebAssembly and installs the matching optional native addon. The documented TypeScript API and IR v1 follow SemVer. The worker APIs, React preview, Vite plugin and `renderToStream()` are experimental. [Release notes](CHANGELOG.md#v110) · [Install](docs/usage.md#install)
+> RentnerPDF 1.2.0 adds raster placement diagnostics and ships in-tree layout, letterhead reading, raster decoding and engine bindings. The npm package bundles WebAssembly and installs the matching optional native addon. The documented TypeScript API and IR v1 follow SemVer. The worker APIs, React preview, Vite plugin and `renderToStream()` are experimental. [Release notes](CHANGELOG.md#v120) · [Install](docs/usage.md#install)
 
 ## Features
 
@@ -31,16 +31,7 @@ RentnerPDF is a PDF engine for JavaScript and TypeScript with a Rust core. Descr
 
 ## Performance
 
-Measured on December 6, 2026 on GitHub-hosted Linux runners with 4 vCPUs and Node.js 24.22.3. The native RentnerPDF build at `473b2ea` ran against pdfmake 0.3.15 and React-PDF 4.9.2. Each row used the same runner for all libraries, and the measured outputs passed the same PDF correctness checks. [Benchmark run and raw results](https://github.com/RentnerKev/RentnerPDF/actions/runs/47594480591)
-
-| Focus area                                          | RentnerPDF              | pdfmake             | React-PDF           |
-| --------------------------------------------------- | ----------------------- | ------------------- | ------------------- |
-| Mass generation, 10,000 invoices on 4 workers       | 1,212 docs/s, 187 MiB   | 89 docs/s, 1.30 GiB | 74 docs/s, 7.37 GiB |
-| Event loop while serving invoices, timer drift p99  | 3.16 ms at 1,354 PDFs/s | 198 ms at 42 PDFs/s | 280 ms at 34 PDFs/s |
-| 500-page statement, 24,000 rows with running totals | 767 ms, 432 MiB         | Not supported       | Not supported       |
-| 100-page text report                                | 87.5 ms, 192 MiB        | 707 ms, 589 MiB     | 3.02 s, 1.85 GiB    |
-
-The [December 3 benchmark report](docs/benchmarks.md) covers more scenarios, WebAssembly and how to reproduce the measurements.
+See the [release benchmark report](docs/benchmarks.md) for the comparison with the previous release.
 
 ## Requirements
 
@@ -112,7 +103,7 @@ Run `bun invoice.tsx` to write `invoice.pdf`. For Node.js, compile the TSX first
 | Migrating from [React-PDF](docs/migrating-from-react-pdf.md), [pdfmake](docs/migrating-from-pdfmake.md), [PDFKit](docs/migrating-from-pdfkit.md) | Concept mappings, side-by-side examples, what has no equivalent                                                |
 | [Recipes](docs/recipes/README.md)                                                                                                                | Node.js, Bun, TanStack Start, Next.js, ZUGFeRD/Factur-X invoices                                               |
 | [Tailwind support matrix](docs/tailwind-support.md)                                                                                              | Every utility and what it does on paper                                                                        |
-| [Benchmarks](docs/benchmarks.md)                                                                                                                 | Full benchmark across libraries and engines, with reproduction steps                                           |
+| [Benchmarks](docs/benchmarks.md)                                                                                                                 | Paired release benchmarks across native and WebAssembly engines                                                |
 | [IR versioning](docs/usage.md#ir-versioning)                                                                                                     | IR compatibility, validation, and evolution                                                                    |
 | [Local documentation for tools](docs/usage.md#local-documentation-for-tools)                                                                     | `@rentnerkev/pdf/ai`: guides and declarations of the installed version for AI agents                           |
 
