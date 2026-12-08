@@ -41,6 +41,9 @@ mod xml;
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
+use std::ops::Range;
+
 use crate::cancel::CancelToken;
 use crate::display::{Drawing, VectorOp};
 use crate::error::{Error, ErrorCode};
@@ -214,48 +217,23 @@ pub(crate) fn convert(
         text: Some(text),
     };
     let budget = element_budget(context.limits, None);
-    let (document, symbols) = parse(source, context.limits, budget)?;
-    let analysis = analyze(&document, context.limits, budget, symbols)?;
-    let (matches, skipped) = match_styles(&document, &analysis)?;
+    let (document, symbols) = parse(Cow::Borrowed(source), context.limits, budget)?;
+    let (analysis, sheets) = analyze(&document, context.limits, budget, symbols)?;
+    let styles = css::MatchedStyles::new(sheets, &document, analysis.elements, analysis.depth)?;
     draw(
         &document,
         &analysis,
-        &matches,
-        skipped,
+        &styles,
         context,
         remaining_pixels,
         None,
     )
 }
 
-type Matches<'a> = std::collections::HashMap<NodeId, Vec<css::Declaration<'a>>>;
-
-self_cell::self_cell! {
-    struct GlyphXml {
-        owner: Vec<u8>,
-
-        #[covariant]
-        dependent: Document,
-    }
-}
-
-struct GlyphSource {
-    xml: GlyphXml,
+pub(crate) struct PreparedGlyph {
+    document: Document<'static>,
     analysis: Analysis,
-}
-
-self_cell::self_cell! {
-    pub(crate) struct PreparedGlyph {
-        owner: GlyphSource,
-
-        #[covariant]
-        dependent: GlyphStyles,
-    }
-}
-
-struct GlyphStyles<'a> {
-    matches: Matches<'a>,
-    skipped: bool,
+    styles: css::MatchedStyles,
 }
 
 impl PreparedGlyph {
@@ -266,39 +244,25 @@ impl PreparedGlyph {
         remaining: &GlyphBudget,
     ) -> Result<Self, Error> {
         let budget = element_budget(limits, Some(remaining));
-        let mut symbols = 0;
-        let xml = GlyphXml::try_new(source, |source| {
-            let (document, count) = parse(source, limits, budget)?;
-            symbols = count;
-            Ok::<_, Error>(document)
-        })?;
-        let analysis = analyze(xml.borrow_dependent(), limits, budget, symbols)?;
-        Self::try_new(GlyphSource { xml, analysis }, |source| {
-            let (matches, skipped) = match_styles(source.xml.borrow_dependent(), &source.analysis)?;
-            Ok(GlyphStyles { matches, skipped })
+        let (document, symbols) = parse(Cow::Owned(source), limits, budget)?;
+        let (analysis, sheets) = analyze(&document, limits, budget, symbols)?;
+        let styles = css::MatchedStyles::new(sheets, &document, analysis.elements, analysis.depth)?;
+        Ok(Self {
+            document,
+            analysis,
+            styles,
         })
     }
 
     pub(crate) fn len(&self) -> usize {
-        self.borrow_owner().xml.borrow_owner().len()
+        self.document.source_len()
     }
 
     /// Approximate retained capacity for admission to the bounded render cache.
     pub(crate) fn cost(&self) -> usize {
-        let analysis = &self.borrow_owner().analysis;
-        let sheets = analysis.sheets.iter().map(String::capacity).sum::<usize>();
-        let styles = self.borrow_dependent();
-        let matches = styles.matches.values().fold(0_usize, |bytes, decls| {
-            bytes.saturating_add(
-                decls
-                    .capacity()
-                    .saturating_mul(std::mem::size_of::<css::Declaration>()),
-            )
-        });
         self.len()
-            .saturating_add(sheets)
-            .saturating_add(analysis.nodes.saturating_mul(256))
-            .saturating_add(matches)
+            .saturating_add(self.analysis.nodes.saturating_mul(256))
+            .saturating_add(self.styles.cost())
     }
 
     pub(crate) fn convert(
@@ -308,24 +272,21 @@ impl PreparedGlyph {
         cancel: &CancelToken,
         remaining: &mut GlyphBudget,
     ) -> Result<Drawing, Error> {
-        let source = self.borrow_owner();
-        let analysis = &source.analysis;
+        let analysis = &self.analysis;
         let budget = element_budget(limits, Some(remaining));
         check_xml_symbols(analysis.symbols, budget)?;
         if analysis.nodes > (budget * 4) as usize || analysis.elements + analysis.rules > budget {
             return Err(too_complex(limits));
         }
-        let styles = self.borrow_dependent();
         let context = ConversionContext {
             limits,
             cancel,
             text: None,
         };
         Ok(draw(
-            source.xml.borrow_dependent(),
+            &self.document,
             analysis,
-            &styles.matches,
-            styles.skipped,
+            &self.styles,
             context,
             remaining.pixels,
             Some((glyph, remaining)),
@@ -366,8 +327,19 @@ fn check_xml_symbols(symbols: usize, budget: u64) -> Result<(), Error> {
     Ok(())
 }
 
+/// Returns the byte range of a parser-produced subslice in its source.
+fn source_range(source: &str, text: &str) -> Option<Range<usize>> {
+    if text.is_empty() {
+        return Some(0..0);
+    }
+    let start = text.as_ptr().addr().checked_sub(source.as_ptr().addr())?;
+    let range = start..start.checked_add(text.len())?;
+    source.get(range.clone())?;
+    Some(range)
+}
+
 fn parse<'a>(
-    source: &'a [u8],
+    source: Cow<'a, [u8]>,
     limits: &Limits,
     budget: u64,
 ) -> Result<(Document<'a>, usize), Error> {
@@ -376,13 +348,16 @@ fn parse<'a>(
             "the SVG is gzip-compressed (SVGZ); pass the uncompressed markup",
         ));
     }
-    let markup =
-        std::str::from_utf8(source).map_err(|_| unsupported("the SVG is not UTF-8 text"))?;
+    let markup = match source {
+        Cow::Borrowed(source) => std::str::from_utf8(source).map(Cow::Borrowed).ok(),
+        Cow::Owned(source) => String::from_utf8(source).map(Cow::Owned).ok(),
+    }
+    .ok_or_else(|| unsupported("the SVG is not UTF-8 text"))?;
     // Keep the markup budget for nodes and attributes, including literal
     // markers in comments and text, before allocating the XML tree.
-    let symbols = source
-        .iter()
-        .filter(|&&byte| matches!(byte, b'<' | b'='))
+    let symbols = markup
+        .bytes()
+        .filter(|&byte| matches!(byte, b'<' | b'='))
         .take(xml_symbol_limit(budget) + 1)
         .count();
     check_xml_symbols(symbols, budget)?;
@@ -421,7 +396,6 @@ struct Analysis {
     rules: u64,
     nodes: usize,
     symbols: usize,
-    sheets: Vec<String>,
     ids: std::collections::HashMap<Box<str>, NodeId>,
     warnings: Vec<&'static str>,
     glyph_text: bool,
@@ -433,7 +407,7 @@ fn analyze(
     limits: &Limits,
     budget: u64,
     symbols: usize,
-) -> Result<Analysis, Error> {
+) -> Result<(Analysis, Vec<String>), Error> {
     let nodes = document.descendants().len();
     let elements = document.element_count() as u64;
     let depth = document.max_depth() as u32;
@@ -503,17 +477,19 @@ fn analyze(
     if elements.saturating_add(rules) > budget {
         return Err(too_complex(limits));
     }
-    Ok(Analysis {
-        elements,
-        depth,
-        rules,
-        nodes,
-        symbols,
+    Ok((
+        Analysis {
+            elements,
+            depth,
+            rules,
+            nodes,
+            symbols,
+            ids,
+            warnings,
+            glyph_text,
+        },
         sheets,
-        ids,
-        warnings,
-        glyph_text,
-    })
+    ))
 }
 
 fn markup_warning(warnings: &mut Vec<&'static str>, warning: &'static str) {
@@ -523,23 +499,10 @@ fn markup_warning(warnings: &mut Vec<&'static str>, warning: &'static str) {
 }
 
 #[inline(never)]
-fn match_styles<'a>(
-    document: &Document<'_>,
-    analysis: &'a Analysis,
-) -> Result<(Matches<'a>, bool), Error> {
-    let mut sheet = css::StyleSheet::default();
-    for css in &analysis.sheets {
-        sheet.add(css, analysis.elements)?;
-    }
-    Ok((sheet.match_all(document, analysis.depth)?, sheet.skipped))
-}
-
-#[inline(never)]
 fn draw(
     document: &Document<'_>,
     analysis: &Analysis,
-    matches: &Matches<'_>,
-    skipped: bool,
+    styles: &css::MatchedStyles,
     context: ConversionContext<'_>,
     remaining_pixels: u64,
     mut glyph: Option<(Glyph, &mut GlyphBudget)>,
@@ -552,7 +515,7 @@ fn draw(
     let color = glyph.as_ref().map_or(color::Color::BLACK, |(glyph, _)| {
         color::Color::Rgba(glyph.color, 1.0)
     });
-    let tree = tree::Tree::new(document, &analysis.ids, matches, color);
+    let tree = tree::Tree::new(document, &analysis.ids, styles, color);
     let selected = glyph
         .as_ref()
         .map(|(glyph, _)| {
@@ -570,7 +533,7 @@ fn draw(
         remaining_pixels,
         selected,
     );
-    if skipped {
+    if styles.skipped {
         converter.warn("CSS beyond type, class, id and universal selectors with descendant and child combinators (at-rules, attribute selectors, pseudo-classes)");
     }
     if glyph.is_some() && analysis.glyph_text {

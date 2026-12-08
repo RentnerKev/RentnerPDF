@@ -15,9 +15,14 @@ use std::num::NonZeroU16;
 
 pub(super) use document::{Document, Node, NodeId};
 
-use document::{AttributeData, Kind};
+use document::{AttributeData, DocumentData, Kind, Value};
 use tokenizer::{Name, SpannedToken, SyntaxError, Token, Tokenizer, is_xml_space};
 use value::{RawValue, ValueKind, normalize};
+
+fn source_range(source: &str, text: &str, offset: usize) -> Result<std::ops::Range<usize>, Error> {
+    super::source_range(source, text)
+        .ok_or_else(|| Error::invalid(offset, "invalid XML source range"))
+}
 
 const XML_NS: &str = "http://www.w3.org/XML/1998/namespace";
 const XMLNS_NS: &str = "http://www.w3.org/2000/xmlns/";
@@ -62,13 +67,18 @@ impl fmt::Display for Error {
     }
 }
 
-pub(super) fn parse(input: &str, limits: Limits) -> Result<Document<'_>, Error> {
-    let mut tokenizer = Tokenizer::new(input);
-    let mut builder = Builder::new(limits);
+pub(super) fn parse<'input>(
+    input: impl Into<Cow<'input, str>>,
+    limits: Limits,
+) -> Result<Document<'input>, Error> {
+    let input = input.into();
+    let mut tokenizer = Tokenizer::new(&input);
+    let mut builder = Builder::new(&input, limits);
     while let Some(token) = tokenizer.next()? {
         builder.token(token)?;
     }
-    builder.finish(input.len())
+    let data = builder.finish()?;
+    Ok(Document::new(input, data))
 }
 
 struct Frame<'input> {
@@ -85,7 +95,8 @@ struct Attribute<'input> {
 
 struct Builder<'input> {
     limits: Limits,
-    document: Document<'input>,
+    input: &'input str,
+    document: DocumentData,
     open: Vec<Frame<'input>>,
     pending: Option<(Name<'input>, usize)>,
     attributes: Vec<Attribute<'input>>,
@@ -95,12 +106,11 @@ struct Builder<'input> {
 }
 
 impl<'input> Builder<'input> {
-    fn new(limits: Limits) -> Self {
-        let mut document = Document::new();
-        document.namespaces.push(Cow::Borrowed(XML_NS));
+    fn new(input: &'input str, limits: Limits) -> Self {
         Self {
             limits,
-            document,
+            input,
+            document: DocumentData::new(),
             open: Vec::new(),
             pending: None,
             attributes: Vec::new(),
@@ -140,13 +150,19 @@ impl<'input> Builder<'input> {
                 return Err(Error::invalid(offset, "text outside the XML root element"));
             }
             Token::Text(text) => {
-                self.append(Kind::Text(normalize(text, ValueKind::Text)?))?;
+                let value = normalize(text, ValueKind::Text)?;
+                self.append(Kind::Text(Value::from_normalized(
+                    self.input, value, offset,
+                )?))?;
             }
             Token::Cdata(text) => {
-                self.append(Kind::Text(normalize(text, ValueKind::Cdata)?))?;
+                let value = normalize(text, ValueKind::Cdata)?;
+                self.append(Kind::Text(Value::from_normalized(
+                    self.input, value, offset,
+                )?))?;
             }
             Token::Pi(target) => {
-                self.append(Kind::Pi(target))?;
+                self.append(Kind::Pi(source_range(self.input, target, offset)?))?;
             }
             Token::Comment => {
                 self.append(Kind::Comment)?;
@@ -155,10 +171,10 @@ impl<'input> Builder<'input> {
         Ok(())
     }
 
-    fn append(&mut self, kind: Kind<'input>) -> Result<NodeId, Error> {
+    fn append(&mut self, kind: Kind) -> Result<NodeId, Error> {
         let parent = self.open.last().map_or(NodeId::ROOT, |frame| frame.node);
         self.document
-            .append(parent, kind, self.limits.nodes)
+            .append(self.input, parent, kind, self.limits.nodes)
             .ok_or(Error::NodeLimit)
     }
 
@@ -174,6 +190,7 @@ impl<'input> Builder<'input> {
                 prefix,
                 attribute,
                 namespace_mark,
+                self.input,
                 &mut self.document.namespaces,
             )?;
         }
@@ -190,12 +207,14 @@ impl<'input> Builder<'input> {
                 prefix => self.namespaces.resolve(prefix, attribute.offset)?,
             };
             let local = attribute.name.local;
+            let range = source_range(self.input, local, attribute.offset)?;
             let duplicate = if many_attributes {
                 !self.attribute_names.insert((namespace, local))
             } else {
-                self.document.attributes[first..]
-                    .iter()
-                    .any(|attribute| attribute.namespace == namespace && attribute.local == local)
+                self.document.attributes[first..].iter().any(|attribute| {
+                    attribute.namespace == namespace
+                        && &self.input[attribute.local.clone()] == local
+                })
             };
             if duplicate {
                 return Err(Error::invalid(attribute.offset, "duplicate XML attribute"));
@@ -203,8 +222,8 @@ impl<'input> Builder<'input> {
             let value = normalize(attribute.value, ValueKind::Attribute)?;
             self.document.attributes.push(AttributeData {
                 namespace,
-                local,
-                value,
+                local: range,
+                value: Value::from_normalized(self.input, value, attribute.offset)?,
             });
         }
 
@@ -218,7 +237,7 @@ impl<'input> Builder<'input> {
         let first = u32::try_from(first).map_err(|_| Error::NodeLimit)?;
         let end = u32::try_from(self.document.attributes.len()).map_err(|_| Error::NodeLimit)?;
         let node = self.append(Kind::Element {
-            local: name.local,
+            local: source_range(self.input, name.local, start)?,
             namespace,
             attributes: first..end,
         })?;
@@ -249,7 +268,8 @@ impl<'input> Builder<'input> {
         Ok(())
     }
 
-    fn finish(mut self, end: usize) -> Result<Document<'input>, Error> {
+    fn finish(mut self) -> Result<DocumentData, Error> {
+        let end = self.input.len();
         if self.pending.is_some() || !self.open.is_empty() {
             return Err(Error::invalid(end, "unclosed XML element"));
         }
@@ -297,7 +317,8 @@ impl<'input> Namespaces<'input> {
         prefix: &'input str,
         attribute: Attribute<'input>,
         scope: usize,
-        uris: &mut Vec<Cow<'input, str>>,
+        input: &'input str,
+        uris: &mut Vec<Value>,
     ) -> Result<(), Error> {
         let offset = attribute.offset;
         if self
@@ -327,12 +348,12 @@ impl<'input> Namespaces<'input> {
             // Aliases share the same URI ID, including escaped declarations.
             let index = u16::try_from(uris.len())
                 .ok()
-                .and_then(|index| index.checked_add(1))
+                .and_then(|index| index.checked_add(2))
                 .and_then(NonZeroU16::new)
                 .ok_or_else(|| {
                     Error::invalid(offset, "too many distinct XML namespace bindings")
                 })?;
-            uris.push(uri.clone());
+            uris.push(Value::from_normalized(input, uri.clone(), offset)?);
             self.uri_indices.insert(uri, index);
             Some(index)
         };

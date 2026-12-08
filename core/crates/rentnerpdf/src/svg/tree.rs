@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use super::color::Color;
-use super::css::{self, Declaration};
+use super::css::{self, MatchedStyles};
 use super::style::{self, Style};
 use super::xml::{Document, Node, NodeId};
 use crate::error::Error;
@@ -20,7 +20,7 @@ pub(super) struct Tree<'a, 'input> {
     /// Elements by `id`; the first in document order wins.
     ids: &'a HashMap<Box<str>, NodeId>,
     /// Sheet declarations per element, in cascade order.
-    matches: &'a HashMap<NodeId, Vec<Declaration<'a>>>,
+    styles: &'a MatchedStyles,
     /// Styles of elements where they are defined (referenced content).
     defined: RefCell<HashMap<NodeId, Rc<Style>>>,
     /// Bounds applying declarations again when instances share the same source.
@@ -32,13 +32,13 @@ impl<'a, 'input> Tree<'a, 'input> {
     pub(super) fn new(
         document: &'a Document<'input>,
         ids: &'a HashMap<Box<str>, NodeId>,
-        matches: &'a HashMap<NodeId, Vec<Declaration<'a>>>,
+        styles: &'a MatchedStyles,
         initial_color: Color,
     ) -> Self {
         Self {
             document,
             ids,
-            matches,
+            styles,
             defined: RefCell::new(HashMap::new()),
             cascade_bytes: Cell::new(css::MAX_CASCADE_BYTES),
             initial_color,
@@ -67,8 +67,8 @@ impl<'a, 'input> Tree<'a, 'input> {
                     && style::is_presentation_attribute(attribute.name())
             })
             .map(|attribute| (attribute.name(), attribute.value()));
-        let sheet = self.matches.get(&node.id()).map_or(&[][..], Vec::as_slice);
-        self.charge_cascade(css::declaration_bytes(sheet))?;
+        let sheet = self.styles.declarations(node.id());
+        self.charge_cascade(css::declaration_bytes(sheet.clone()))?;
         let mut style = parent.child();
         for (name, value) in style::ordered(attributes, sheet, &inline) {
             self.charge_cascade(value.len())?;

@@ -34,7 +34,6 @@ hayro-interpret = { workspace = true, optional = true }
 hayro-syntax.workspace = true
 krilla.workspace = true
 rentnerpdf-deflate.workspace = true
-self_cell = "1.3.0"
 taffy.workspace = true
 ts-rs = { workspace = true, optional = true }
 
