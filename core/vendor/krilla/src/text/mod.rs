@@ -24,6 +24,7 @@ pub(crate) mod glyph;
 pub(crate) mod group;
 #[cfg(feature = "simple-text")]
 pub(crate) mod shape;
+mod subset;
 pub(crate) mod type3;
 
 pub use font::*;

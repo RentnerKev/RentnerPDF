@@ -3,6 +3,7 @@ use std::hash::{Hash, Hasher};
 use std::ops::Deref;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use super::subset::GlyphRemapper;
 #[cfg(feature = "simple-text")]
 use harfrust::{Shaper, ShaperData, ShaperInstance};
 #[cfg(feature = "raster-images")]
@@ -12,7 +13,6 @@ use skrifa::metrics::GlyphMetrics;
 use skrifa::raw::types::NameId;
 use skrifa::raw::TableProvider;
 use skrifa::{FontRef, MetadataProvider, OutlineGlyphCollection};
-use subsetter::GlyphRemapper;
 use tiny_skia_path::FiniteF32;
 use yoke::{Yoke, Yokeable};
 
@@ -196,7 +196,7 @@ impl Font {
         }))))
     }
 
-    pub(crate) fn subset(
+    pub(super) fn subset(
         &self,
         glyphs: &GlyphRemapper,
         build: fn(&Font, &GlyphRemapper) -> KrillaResult<FontSubset>,
@@ -242,10 +242,6 @@ impl Font {
 
     pub(crate) fn font_info(&self) -> Arc<FontInfo> {
         self.0.font_info.clone()
-    }
-
-    pub(crate) fn variation_coordinates(&self) -> &[(Tag, FiniteF32)] {
-        &self.0.font_info.var_coords
     }
 
     pub(crate) fn cap_height(&self) -> Option<f32> {
