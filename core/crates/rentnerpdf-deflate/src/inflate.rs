@@ -34,13 +34,6 @@ pub fn raw<E>(
     input: &[u8],
     emit: impl FnMut(&[u8]) -> Result<(), E>,
 ) -> Result<&[u8], InflateError<E>> {
-    decode(input, emit).map(|result| result.remaining)
-}
-
-fn decode<E>(
-    input: &[u8],
-    emit: impl FnMut(&[u8]) -> Result<(), E>,
-) -> Result<PdfInflate<'_>, InflateError<E>> {
     let mut bits = Bits::new(input);
     let mut output = Output::new(emit);
     let result = blocks(&mut bits, &mut output);
@@ -49,43 +42,38 @@ fn decode<E>(
     }
     // Charge the decoded prefix even when corruption stops a block early.
     output.flush().map_err(InflateError::Output)?;
-    Ok(PdfInflate {
-        remaining: bits.remaining(),
-        requires_replay: result?,
-    })
+    result?;
+    Ok(bits.remaining())
 }
 
 /// Decodes a PDF Flate stream and returns its unconsumed suffix.
 ///
-/// Matches hayro-syntax's zlib header detection and raw DEFLATE fallback.
+/// The checked path validates the zlib trailer when one is expected.
 /// The callback follows the same contract as the raw decoder.
 pub fn pdf<E>(
     input: &[u8],
     emit: impl FnMut(&[u8]) -> Result<(), E>,
 ) -> Result<&[u8], InflateError<E>> {
-    pdf_with_layout(input, emit).map(|result| result.remaining)
+    match zlib_payload(input) {
+        Some((cmf, payload)) => decode_zlib(cmf, payload, emit),
+        None => raw(input, emit),
+    }
 }
 
-/// A checked PDF Flate stream and its compatibility with the lenient decoder.
-#[derive(Debug, PartialEq, Eq)]
-pub struct PdfInflate<'a> {
-    /// The unconsumed suffix after the zlib trailer or raw DEFLATE data.
-    pub remaining: &'a [u8],
-    /// Whether hayro-syntax 0.9 may decode a different prefix because of lookahead.
-    pub requires_replay: bool,
-}
-
-/// Decodes a PDF Flate stream and also reports whether it needs lenient replay.
+/// Decodes a PDF Flate stream using the importer's compatibility rules.
 ///
-/// The callback follows the same contract as [`pdf`].
-pub fn pdf_with_layout<E>(
+/// Existing PDF producers sometimes omit the zlib trailer or write a stale
+/// checksum. The DEFLATE payload still has to decode as a complete stream.
+pub fn pdf_compat<E>(
     input: &[u8],
     emit: impl FnMut(&[u8]) -> Result<(), E>,
-) -> Result<PdfInflate<'_>, InflateError<E>> {
-    if let Some((cmf, payload)) = zlib_payload(input) {
-        decode_zlib(cmf, payload, emit)
-    } else {
-        decode(input, emit)
+) -> Result<&[u8], InflateError<E>> {
+    match zlib_payload(input) {
+        Some((cmf, payload)) if cmf >> 4 <= 7 => {
+            Ok(raw(payload, emit)?.get(4..).unwrap_or_default())
+        }
+        Some(_) => Err(InflateError::Invalid),
+        None => raw(input, emit),
     }
 }
 
@@ -97,7 +85,27 @@ pub fn zlib<E>(
     emit: impl FnMut(&[u8]) -> Result<(), E>,
 ) -> Result<&[u8], InflateError<E>> {
     let (cmf, payload) = zlib_payload(input).ok_or(Invalid)?;
-    decode_zlib(cmf, payload, emit).map(|result| result.remaining)
+    decode_zlib(cmf, payload, emit)
+}
+
+fn decode_zlib<E>(
+    cmf: u8,
+    payload: &[u8],
+    mut emit: impl FnMut(&[u8]) -> Result<(), E>,
+) -> Result<&[u8], InflateError<E>> {
+    if cmf >> 4 > 7 {
+        return Err(InflateError::Invalid);
+    }
+    let mut adler = Adler32::new();
+    let remaining = raw(payload, |bytes| {
+        adler.update(bytes);
+        emit(bytes)
+    })?;
+    let (trailer, rest) = remaining.split_first_chunk::<4>().ok_or(Invalid)?;
+    if u32::from_be_bytes(*trailer) != adler.checksum() {
+        return Err(InflateError::Invalid);
+    }
+    Ok(rest)
 }
 
 fn zlib_payload(input: &[u8]) -> Option<(u8, &[u8])> {
@@ -113,46 +121,16 @@ fn zlib_payload(input: &[u8]) -> Option<(u8, &[u8])> {
     }
 }
 
-fn decode_zlib<E>(
-    cmf: u8,
-    payload: &[u8],
-    mut emit: impl FnMut(&[u8]) -> Result<(), E>,
-) -> Result<PdfInflate<'_>, InflateError<E>> {
-    if cmf >> 4 > 7 {
-        return Err(InflateError::Invalid);
-    }
-    let mut adler = Adler32::new();
-    let decoded = decode(payload, |bytes| {
-        adler.update(bytes);
-        emit(bytes)
-    })?;
-    let (trailer, rest) = decoded.remaining.split_first_chunk::<4>().ok_or(Invalid)?;
-    if u32::from_be_bytes(*trailer) != adler.checksum() {
-        return Err(InflateError::Invalid);
-    }
-    Ok(PdfInflate {
-        remaining: rest,
-        requires_replay: decoded.requires_replay,
-    })
-}
-
 fn blocks<E, F: FnMut(&[u8]) -> Result<(), E>>(
     bits: &mut Bits<'_>,
     output: &mut Output<F>,
-) -> Result<bool, InflateError<E>> {
-    let mut previous_coded = false;
-    let mut requires_replay = false;
+) -> Result<(), InflateError<E>> {
     loop {
         output.start_block().map_err(InflateError::Output)?;
         let last = bits.read(1)? != 0;
         let kind = bits.read(2)?;
         match kind {
-            0 => {
-                // Hayro's stored block reader drops any whole bytes already
-                // buffered while looking up a code in the preceding block.
-                requires_replay |= previous_coded;
-                stored_block(bits, output)?;
-            }
+            0 => stored_block(bits, output)?,
             1 => coded_block(bits, Tables::fixed()?, output)?,
             2 => {
                 let tables = Tables::dynamic(bits)?;
@@ -161,13 +139,7 @@ fn blocks<E, F: FnMut(&[u8]) -> Result<(), E>>(
             _ => return Err(InflateError::Invalid),
         }
         if last {
-            return Ok(requires_replay);
-        }
-        previous_coded = kind != 0;
-        if previous_coded && bits.remaining().len() <= 2 {
-            // A 15-bit Huffman lookup can prefetch up to two bytes past the
-            // consumed bits. Hayro stops starting blocks once it reaches EOF.
-            requires_replay = true;
+            return Ok(());
         }
     }
 }

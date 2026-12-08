@@ -29,8 +29,8 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fmt::Debug;
 
+use crate::metadata::writer::{Namespace as XmpNamespace, XmpWriter};
 use pdf_writer::types::OutputIntentSubtype;
-use xmp_writer::{Namespace as XmpNamespace, XmpWriter};
 
 use crate::color::separation::SeparationColorant;
 use crate::color::separation::SeparationSpace;
@@ -362,11 +362,7 @@ impl Validators {
 
     pub(crate) fn write_xmp(self, xmp: &mut XmpWriter, user_schemas: Vec<Cow<Schema>>) {
         if self.requires_xmp_metadata_extension_schema() {
-            write_extension_schemas(
-                &mut xmp.extension_schemas(),
-                self.extension_schemas(),
-                user_schemas,
-            );
+            write_extension_schemas(xmp, self.extension_schemas(), user_schemas);
         }
 
         if let Some(a) = self.a {
@@ -1027,50 +1023,60 @@ impl Archival {
     fn write_xmp(self, xmp: &mut XmpWriter) {
         match self {
             Self::A1_A => {
-                xmp.pdfa_part(1);
-                xmp.pdfa_conformance("A");
+                xmp.element("part", XmpNamespace::PDF_A_ID).value(1);
+                xmp.element("conformance", XmpNamespace::PDF_A_ID)
+                    .value("A");
             }
             Self::A1_B => {
-                xmp.pdfa_part(1);
-                xmp.pdfa_conformance("B");
+                xmp.element("part", XmpNamespace::PDF_A_ID).value(1);
+                xmp.element("conformance", XmpNamespace::PDF_A_ID)
+                    .value("B");
             }
             Self::A2_A => {
-                xmp.pdfa_part(2);
-                xmp.pdfa_conformance("A");
+                xmp.element("part", XmpNamespace::PDF_A_ID).value(2);
+                xmp.element("conformance", XmpNamespace::PDF_A_ID)
+                    .value("A");
             }
             Self::A2_B => {
-                xmp.pdfa_part(2);
-                xmp.pdfa_conformance("B");
+                xmp.element("part", XmpNamespace::PDF_A_ID).value(2);
+                xmp.element("conformance", XmpNamespace::PDF_A_ID)
+                    .value("B");
             }
             Self::A2_U => {
-                xmp.pdfa_part(2);
-                xmp.pdfa_conformance("U");
+                xmp.element("part", XmpNamespace::PDF_A_ID).value(2);
+                xmp.element("conformance", XmpNamespace::PDF_A_ID)
+                    .value("U");
             }
             Self::A3_A => {
-                xmp.pdfa_part(3);
-                xmp.pdfa_conformance("A");
+                xmp.element("part", XmpNamespace::PDF_A_ID).value(3);
+                xmp.element("conformance", XmpNamespace::PDF_A_ID)
+                    .value("A");
             }
             Self::A3_B => {
-                xmp.pdfa_part(3);
-                xmp.pdfa_conformance("B");
+                xmp.element("part", XmpNamespace::PDF_A_ID).value(3);
+                xmp.element("conformance", XmpNamespace::PDF_A_ID)
+                    .value("B");
             }
             Self::A3_U => {
-                xmp.pdfa_part(3);
-                xmp.pdfa_conformance("U");
+                xmp.element("part", XmpNamespace::PDF_A_ID).value(3);
+                xmp.element("conformance", XmpNamespace::PDF_A_ID)
+                    .value("U");
             }
             Self::A4 => {
-                xmp.pdfa_part(4);
-                xmp.pdfa_rev(2020);
+                xmp.element("part", XmpNamespace::PDF_A_ID).value(4);
+                xmp.element("rev", XmpNamespace::PDF_A_ID).value(2020);
             }
             Self::A4F => {
-                xmp.pdfa_part(4);
-                xmp.pdfa_rev(2020);
-                xmp.pdfa_conformance("F");
+                xmp.element("part", XmpNamespace::PDF_A_ID).value(4);
+                xmp.element("rev", XmpNamespace::PDF_A_ID).value(2020);
+                xmp.element("conformance", XmpNamespace::PDF_A_ID)
+                    .value("F");
             }
             Self::A4E => {
-                xmp.pdfa_part(4);
-                xmp.pdfa_rev(2020);
-                xmp.pdfa_conformance("E");
+                xmp.element("part", XmpNamespace::PDF_A_ID).value(4);
+                xmp.element("rev", XmpNamespace::PDF_A_ID).value(2020);
+                xmp.element("conformance", XmpNamespace::PDF_A_ID)
+                    .value("E");
             }
         }
     }
@@ -1081,7 +1087,7 @@ impl Archival {
         }
 
         vec![
-            builtin_schema(XmpNamespace::XmpMedia).property(
+            builtin_schema(XmpNamespace::XMP_MEDIA).property(
                 PropertyDescription::new(
                     "InstanceID",
                     SimpleType::Text,
@@ -1089,7 +1095,7 @@ impl Archival {
                 )
                 .internal(),
             ),
-            builtin_schema(XmpNamespace::AdobePdf)
+            builtin_schema(XmpNamespace::ADOBE_PDF)
                 .property(PropertyDescription::new(
                     "Keywords",
                     SimpleType::Text,
@@ -1319,14 +1325,14 @@ impl Accessibility {
     fn write_xmp(self, xmp: &mut XmpWriter) {
         match self {
             Self::UA1 => {
-                xmp.pdfua_part(1);
+                xmp.element("part", XmpNamespace::PDF_UA_ID).value(1);
             }
         }
     }
 
     fn extension_schemas(self) -> Vec<Schema> {
         // Needs to be updated if [`Self::write_xmp`] gains more properties.
-        vec![builtin_schema(XmpNamespace::PdfUAId).property(
+        vec![builtin_schema(XmpNamespace::PDF_UA_ID).property(
             PropertyDescription::new(
                 "part",
                 SimpleType::Integer,

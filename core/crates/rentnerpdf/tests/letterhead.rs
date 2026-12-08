@@ -95,6 +95,139 @@ fn hand_built_pdf(resources: &str, kids: &str) -> Vec<u8> {
     pdf_of(&objects)
 }
 
+fn pages_with_shared_resources() -> Vec<u8> {
+    use common::pdf::stream;
+
+    let inherited = "<</XObject<</Mark 7 0 R/Alias 7 0 R/Absent 99 0 R>>>>";
+    let tree = format!(
+        "<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2/MediaBox[0 0 200 200]/Resources{inherited}>>"
+    );
+    let mark = rentnerpdf_deflate::encode_zlib(b"1 0 0 rg 0 0 10 10 re f");
+    pdf_of(&[
+        b"<</Type/Catalog/Pages 2 0 R>>".to_vec(),
+        tree.into_bytes(),
+        b"<</Type/Page/Parent 2 0 R/CropBox[10 20 110 70]/Rotate 90/Group 8 0 R/Contents 5 0 R>>".to_vec(),
+        b"<</Type/Page/Parent 2 0 R/CropBox[30 20 170 100]/Rotate 270/Group 8 0 R/Contents[5 0 R 6 0 R]>>".to_vec(),
+        stream("", b"q 1 0 0 1 40 30 cm /Mark Do Q"),
+        stream("", b"q 1 0 0 1 55 35 cm /Alias Do Q"),
+        stream(
+            "/Type/XObject/Subtype/Form/BBox[0 0 10 10]/Resources<<>>/Filter[/Crypt/FlateDecode]/DecodeParms[<</Name/Identity>> null]",
+            &mark,
+        ),
+        b"<</S/Transparency/CS/DeviceRGB/I true/K false>>".to_vec(),
+    ])
+}
+
+#[test]
+fn imported_pages_keep_the_order_and_share_reachable_objects() {
+    use std::sync::Arc;
+
+    use hayro_syntax::object::{MaybeRef, Object, Stream};
+    use krilla::Document;
+    use krilla::pdf::{Pdf, PdfDocument};
+
+    let source = PdfDocument::new(Arc::new(
+        Pdf::new(pages_with_shared_resources()).expect("source pages"),
+    ));
+    let mut document = Document::new();
+    document.embed_pdf_pages(&source, &[1, 0, 1]);
+    let imported = Pdf::new(document.finish().expect("import pages")).expect("imported PDF");
+    let pages = imported.pages();
+    assert_eq!(pages.len(), 3);
+    let (first, middle, last) = (&pages[0], &pages[1], &pages[2]);
+
+    assert_eq!(first.render_dimensions(), (80.0, 140.0));
+    assert_eq!(middle.render_dimensions(), (50.0, 100.0));
+    assert_eq!(last.render_dimensions(), first.render_dimensions());
+    assert_ne!(first.raw().obj_id(), last.raw().obj_id());
+    assert_eq!(
+        first.raw().get_ref(b"Contents"),
+        last.raw().get_ref(b"Contents")
+    );
+    let group = first.raw().get_ref(b"Group").expect("transparency group");
+    assert_eq!(middle.raw().get_ref(b"Group"), Some(group));
+    assert_eq!(last.raw().get_ref(b"Group"), Some(group));
+
+    let mark = first.resources().x_objects.get_ref(b"Mark").expect("form");
+    for page in [first, middle, last] {
+        let objects = &page.resources().x_objects;
+        assert_eq!(objects.get_ref(b"Mark"), Some(mark));
+        assert_eq!(objects.get_ref(b"Alias"), Some(mark));
+        assert!(matches!(
+            objects.get_raw::<Object<'_>>(b"Absent"),
+            Some(MaybeRef::NotRef(Object::Null(_)))
+        ));
+    }
+    let stream = imported
+        .xref()
+        .get::<Stream<'_>>(mark.into())
+        .expect("imported form");
+    assert_eq!(
+        stream.filters().as_slice(),
+        [hayro_syntax::Filter::FlateDecode]
+    );
+    assert_eq!(
+        stream.decoded().expect("form content").as_ref(),
+        b"1 0 0 rg 0 0 10 10 re f"
+    );
+}
+
+#[test]
+fn the_letterhead_form_keeps_the_selected_pages_crop_and_resources() {
+    use hayro_syntax::Pdf;
+    use hayro_syntax::object::{Dict, Rect, Stream};
+
+    let bytes = render(
+        &document(r#"{"asset":0,"page":1}"#, 1),
+        vec![pages_with_shared_resources()],
+    )
+    .expect("render with second page as letterhead");
+    let pdf = Pdf::new(bytes).expect("rendered PDF");
+    let objects = &pdf.pages()[0].resources().x_objects;
+    let (form, resources) = objects
+        .keys()
+        .filter_map(|name| objects.get::<Stream<'_>>(&name))
+        .find_map(|form| {
+            let resources = form.dict().get::<Dict<'_>>(b"Resources")?;
+            let objects = resources.get::<Dict<'_>>(b"XObject")?;
+            objects.get_ref(b"Mark")?;
+            Some((form, objects))
+        })
+        .expect("letterhead form with the inherited resources");
+    let crop = form.dict().get::<Rect>(b"BBox").expect("crop box");
+    assert_eq!(
+        [crop.x0, crop.y0, crop.x1, crop.y1],
+        [30.0, 20.0, 170.0, 100.0]
+    );
+    assert_eq!(resources.get_ref(b"Mark"), resources.get_ref(b"Alias"));
+    assert!(form.dict().get_ref(b"Group").is_some());
+    let data = form.decoded().expect("letterhead content");
+    assert!(
+        data.windows(b"/Alias Do".len())
+            .any(|bytes| bytes == b"/Alias Do")
+    );
+}
+
+#[test]
+fn encrypted_letterheads_are_refused_by_the_engine_and_pdf_reader() {
+    let mut encrypted = hand_built_pdf("<<>>", "[3 0 R]");
+    let trailer_end = b">>\nstartxref";
+    let at = encrypted
+        .windows(trailer_end.len())
+        .rposition(|window| window == trailer_end)
+        .expect("trailer dictionary");
+    encrypted.splice(at..at, b"/Encrypt<</Filter/Standard>>".iter().copied());
+
+    assert!(matches!(
+        hayro_syntax::Pdf::new(encrypted.clone()),
+        Err(hayro_syntax::LoadPdfError::Encrypted)
+    ));
+    let error =
+        render(&document(r#"{"asset":0}"#, 1), vec![encrypted]).expect_err("encrypted letterhead");
+    assert_error(&error, ErrorCode::UnsupportedImage, "pages[0].letterhead");
+    assert!(error.message().contains("encrypted"), "{error}");
+}
+
 fn budget_engine(limits: Limits) -> Engine {
     Engine::new(EngineOptions {
         limits,
@@ -252,7 +385,7 @@ fn malformed_letterheads_found_by_fuzzing_do_not_panic() {
     // Found by the `letterhead` fuzz target: hayro-syntax 0.7 (krilla's
     // pinned hayro revision) accepted dictionary entries and array items
     // while skipping that it could not read later, and unwrapped them
-    // while hayro-write copied the page.
+    // while copying the page.
     for name in ["fuzz-dictionary-entry", "fuzz-array-item"] {
         assert_handled(name, fixture(&format!("pdf/malformed/{name}.pdf")));
     }

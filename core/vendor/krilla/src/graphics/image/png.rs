@@ -337,11 +337,56 @@ impl<'a> Chunk<'a> {
     }
 
     fn valid_crc(&self) -> bool {
-        let mut hasher = crc32fast::Hasher::new();
-        hasher.update(&self.name);
-        hasher.update(self.data);
-        hasher.finalize() == self.crc
+        let state = update_crc32(u32::MAX, &self.name);
+        !update_crc32(state, self.data) == self.crc
     }
+}
+
+// PNG uses the reflected IEEE CRC-32 polynomial. Each subsequent table
+// advances a remainder by one zero byte for the eight-byte update below.
+const CRC32: [[u32; 256]; 8] = {
+    let mut tables = [[0; 256]; 8];
+    let mut byte = 0;
+    while byte < 256 {
+        let mut remainder = byte as u32;
+        let mut bit = 0;
+        while bit < 8 {
+            remainder = (remainder >> 1) ^ (0xedb8_8320 * (remainder & 1));
+            bit += 1;
+        }
+        tables[0][byte] = remainder;
+        byte += 1;
+    }
+    let mut position = 1;
+    while position < tables.len() {
+        let mut byte = 0;
+        while byte < 256 {
+            let previous = tables[position - 1][byte];
+            tables[position][byte] = tables[0][previous as u8 as usize] ^ (previous >> 8);
+            byte += 1;
+        }
+        position += 1;
+    }
+    tables
+};
+
+fn update_crc32(mut state: u32, bytes: &[u8]) -> u32 {
+    let (blocks, tail) = bytes.as_chunks::<8>();
+    for &[a, b, c, d, e, f, g, h] in blocks {
+        let [a, b, c, d] = (state ^ u32::from_le_bytes([a, b, c, d])).to_le_bytes();
+        state = CRC32[7][a as usize]
+            ^ CRC32[6][b as usize]
+            ^ CRC32[5][c as usize]
+            ^ CRC32[4][d as usize]
+            ^ CRC32[3][e as usize]
+            ^ CRC32[2][f as usize]
+            ^ CRC32[1][g as usize]
+            ^ CRC32[0][h as usize];
+    }
+    for &byte in tail {
+        state = CRC32[0][(state as u8 ^ byte) as usize] ^ (state >> 8);
+    }
+    state
 }
 
 fn read_icc(data: &[u8], color_space: ImageColorspace) -> Option<GenericICCProfile> {

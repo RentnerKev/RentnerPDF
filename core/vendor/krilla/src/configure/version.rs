@@ -1,6 +1,6 @@
+use crate::metadata::writer::{Namespace, XmpWriter};
 use pdf_writer::Pdf;
 use std::sync::LazyLock;
-use xmp_writer::XmpWriter;
 
 #[cfg(feature = "raster-images")]
 use crate::graphics::icc::ICCMetadata;
@@ -31,13 +31,15 @@ impl PdfVersion {
     pub const MAX: Self = Self::Pdf20;
 
     pub(crate) fn write_xmp(&self, xmp: &mut XmpWriter) {
-        match self {
-            PdfVersion::Pdf14 => xmp.pdf_version("1.4"),
-            PdfVersion::Pdf15 => xmp.pdf_version("1.5"),
-            PdfVersion::Pdf16 => xmp.pdf_version("1.6"),
-            PdfVersion::Pdf17 => xmp.pdf_version("1.7"),
-            PdfVersion::Pdf20 => xmp.pdf_version("2.0"),
+        let version = match self {
+            PdfVersion::Pdf14 => "1.4",
+            PdfVersion::Pdf15 => "1.5",
+            PdfVersion::Pdf16 => "1.6",
+            PdfVersion::Pdf17 => "1.7",
+            PdfVersion::Pdf20 => "2.0",
         };
+        xmp.element("PDFVersion", Namespace::ADOBE_PDF)
+            .value(version);
     }
 
     /// Get a string representation of the PDF version.

@@ -1,7 +1,7 @@
+use crate::metadata::writer::{Namespace, XmpWriter};
 use pdf_writer::{Chunk, Finish, Name, Pdf, Ref, Str, TextStr};
 use std::collections::HashMap;
 use std::sync::OnceLock;
-use xmp_writer::{RenditionClass, Settings, XmpWriter};
 
 use crate::configure::{PdfVersion, ValidationError};
 use crate::error::{KrillaError, KrillaResult};
@@ -180,9 +180,7 @@ impl ChunkContainer {
             instance_id.clone()
         };
 
-        let mut xmp = XmpWriter::with_settings(Settings {
-            pretty: sc.serialize_settings().pretty,
-        });
+        let mut xmp = XmpWriter::new(sc.serialize_settings().pretty);
         if let Some(metadata) = &self.metadata {
             metadata
                 .serialize_xmp_metadata(&mut xmp, sc, &instance_id)
@@ -325,7 +323,7 @@ impl ChunkContainer {
         }
 
         if !embedded_files.is_empty() && settings.supports_associated_files() {
-            let mut associated_files = catalog.insert(Name(b"AF")).array().typed();
+            let mut associated_files = catalog.insert(Name(b"AF")).array();
             for _ref in embedded_files.values() {
                 associated_files.item(remapper[_ref]).finish();
             }
@@ -345,14 +343,19 @@ impl ChunkContainer {
                 .unwrap_or_default();
             validators.write_xmp(&mut xmp, extension_schemas);
 
-            xmp.num_pages(sc.page_infos().len() as u32);
-            xmp.format("application/pdf");
-            xmp.instance_id(&instance_id);
-            xmp.document_id(&document_id);
-            xmp.rendition_class(RenditionClass::Proof);
+            xmp.element("NPages", Namespace::XMP_PAGED)
+                .value(sc.page_infos().len());
+            xmp.element("format", Namespace::DUBLIN_CORE)
+                .value("application/pdf");
+            xmp.element("InstanceID", Namespace::XMP_MEDIA)
+                .value(&instance_id);
+            xmp.element("DocumentID", Namespace::XMP_MEDIA)
+                .value(&document_id);
+            xmp.element("RenditionClass", Namespace::XMP_MEDIA)
+                .value("proof");
             sc.serialize_settings().pdf_version().write_xmp(&mut xmp);
 
-            let xmp_buf = xmp.finish(None);
+            let xmp_buf = xmp.finish();
             let mut stream = pdf.stream(meta_ref, xmp_buf.as_bytes());
             stream
                 .pair(Name(b"Type"), Name(b"Metadata"))
@@ -386,8 +389,8 @@ impl Visit for EmbeddedPdfChunk {
         // Now, we have a chunk that contains everything we need to fully embed the PDF, including
         // the pages we wanted to extract into, as well as all their dependencies. The
         // problem is: during the document creation, we already assigned references to the
-        // pages (stored in `SerializerContex::page_infos`), but `hayro_write` created new references
-        // for those (stored in `result.root_refs`).
+        // pages in `SerializeContext::page_infos`. The deferred import assigns
+        // its own references within the chunk.
 
         // Because of this, embedded PDF chunks will be renumbered twice: First, we preprocess the
         // chunk such that page/XObjects are reassigned their original references from the serialize

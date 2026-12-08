@@ -9,14 +9,15 @@ mod custom;
 mod extension_schema;
 mod predefined;
 mod relax_ng;
+pub(crate) mod writer;
 pub mod xmp;
 
+use self::writer::{Namespace as XmpNamespace, RdfCollectionType, XmpWriter};
 use pdf_writer::types::TrappingStatus;
-use pdf_writer::{Finish, Name, Pdf, Ref, TextStr};
+use pdf_writer::{Name, Pdf, Ref, TextStr};
 use std::borrow::Cow;
 use std::cell::LazyCell;
 use std::collections::BTreeMap;
-use xmp_writer::{LangId, Timezone, XmpWriter};
 
 use crate::configure::{Archival, Configuration, PdfVersion, ValidationError, Validators};
 use crate::serialize::SerializeContext;
@@ -212,30 +213,38 @@ impl Metadata {
             || !self.custom_fields.is_empty()
     }
 
-    pub(crate) fn serialize_xmp_metadata<'n>(
-        &'n self,
-        xmp: &mut XmpWriter<'n>,
+    pub(crate) fn serialize_xmp_metadata(
+        &self,
+        xmp: &mut XmpWriter,
         sc: &mut SerializeContext,
         instance_id: &str,
     ) -> Result<(), XmpError> {
         if let Some(title) = &self.title {
-            xmp.title([(None, title.as_str())]);
+            xmp.element("title", XmpNamespace::DUBLIN_CORE)
+                .language_alternative([(None, title.as_str())]);
         }
 
         if let Some(description) = &self.description {
-            xmp.description([(None, description.as_str())]);
+            xmp.element("description", XmpNamespace::DUBLIN_CORE)
+                .language_alternative([(None, description.as_str())]);
         }
 
         if let Some(keywords) = &self.keywords {
             let joined = keywords.join(", ");
-            xmp.pdf_keywords(joined.as_str());
+            xmp.element("Keywords", XmpNamespace::ADOBE_PDF)
+                .value(joined);
         }
 
         match &self.authors {
             Some(authors) if sc.serialize_settings().pdf_version() >= PdfVersion::Pdf20 => {
                 // PDF 2.0+ deprecates the document information dictionary, so
                 // we can use the array here.
-                xmp.creator(authors.iter().map(String::as_str));
+                let mut sequence = xmp
+                    .element("creator", XmpNamespace::DUBLIN_CORE)
+                    .array(RdfCollectionType::Seq);
+                for author in authors {
+                    sequence.element().value(author);
+                }
             }
             Some(authors) => {
                 // Turns out that if the authors are given in both the document
@@ -258,73 +267,75 @@ impl Metadata {
                 // it makes Acrobat show the author list in quotes), but there's
                 // not much we can do about that.
                 let joined = authors.join(", ");
-                xmp.creator([joined.as_str()]);
+                xmp.element("creator", XmpNamespace::DUBLIN_CORE)
+                    .array(RdfCollectionType::Seq)
+                    .element()
+                    .value(joined);
             }
             None => {}
         }
 
         if let Some(creator) = &self.creator {
-            xmp.creator_tool(creator);
+            xmp.element("CreatorTool", XmpNamespace::XMP).value(creator);
         }
 
         if let Some(producer) = &self.producer {
-            xmp.producer(producer);
+            xmp.element("Producer", XmpNamespace::ADOBE_PDF)
+                .value(producer);
         }
 
         if let Some(version_id) = &self.version_id {
-            xmp.version_id(version_id);
+            xmp.element("VersionID", XmpNamespace::XMP_MEDIA)
+                .value(version_id);
         }
 
         if let Some(lang) = &self.language {
-            xmp.language([LangId(lang)]);
+            xmp.element("language", XmpNamespace::DUBLIN_CORE)
+                .array(RdfCollectionType::Bag)
+                .element()
+                .value(lang);
         }
 
         if let Some(trapped) = self.trapped {
-            xmp.trapped(trapped);
+            xmp.element("Trapped", XmpNamespace::ADOBE_PDF)
+                .value(if trapped { "True" } else { "False" });
         }
 
         if let Some(date) = self.creation_date.map(xmp_date) {
-            xmp.modify_date(date);
-            xmp.create_date(date);
+            xmp.element("ModifyDate", XmpNamespace::XMP).value(&date);
+            xmp.element("CreateDate", XmpNamespace::XMP).value(&date);
 
             if sc
                 .serialize_settings()
                 .validators()
                 .requires_file_provenance_information()
             {
-                let mut history = xmp.history();
-                let mut saved = history.add_event();
-
-                saved
-                    .action(xmp_writer::ResourceEventAction::Saved)
-                    .when(date);
-
-                if !sc
+                let mut history = xmp
+                    .element("History", XmpNamespace::XMP_MEDIA)
+                    .array(RdfCollectionType::Seq);
+                let use_instance_id = !sc
                     .serialize_settings()
                     .validators()
-                    .prohibits_instance_id_in_xmp_metadata()
-                {
-                    saved.instance_id(&format!("{instance_id}_source"));
-                }
+                    .prohibits_instance_id_in_xmp_metadata();
 
-                saved.finish();
-
-                let mut converted = history.add_event();
-
-                converted
-                    .action(xmp_writer::ResourceEventAction::Converted)
-                    .when(date);
-
-                if let Some(creator) = &self.creator {
-                    converted.software_agent(creator);
-                }
-
-                if !sc
-                    .serialize_settings()
-                    .validators()
-                    .prohibits_instance_id_in_xmp_metadata()
-                {
-                    converted.instance_id(&format!("{instance_id}_source"));
+                for action in ["saved", "converted"] {
+                    let mut event = history.element().obj();
+                    event
+                        .element("action", XmpNamespace::RESOURCE_EVENT)
+                        .value(action);
+                    event
+                        .element("when", XmpNamespace::RESOURCE_EVENT)
+                        .value(&date);
+                    if let ("converted", Some(creator)) = (action, &self.creator) {
+                        event
+                            .element("softwareAgent", XmpNamespace::RESOURCE_EVENT)
+                            .value(creator);
+                    }
+                    if use_instance_id {
+                        event
+                            .element("instanceID", XmpNamespace::RESOURCE_EVENT)
+                            .value(format!("{instance_id}_source"));
+                    }
                 }
             }
         } else {
@@ -577,27 +588,27 @@ pub(crate) fn pdf_date(date_time: DateTime) -> pdf_writer::Date {
         .utc_offset_minute(date_time.utc_offset_minute)
 }
 
-/// Converts a datetime to an xmp-writer datetime.
-fn xmp_date(datetime: DateTime) -> xmp_writer::DateTime {
-    let timezone = match (datetime.utc_offset_hour, datetime.utc_offset_minute) {
-        (Some(h), m) => Some(Timezone::Local {
-            hour: h,
-            minute: m as i8,
-        }),
-        _ => Some(Timezone::Utc),
+/// Formats the full timestamp expected by PDF/A metadata.
+fn xmp_date(datetime: DateTime) -> String {
+    let timezone = if let Some(hour) = datetime.utc_offset_hour {
+        let sign = if hour < 0 { '-' } else { '+' };
+        format!(
+            "{sign}{:02}:{:02}",
+            hour.unsigned_abs(),
+            datetime.utc_offset_minute
+        )
+    } else {
+        "Z".to_owned()
     };
-
-    // We always assume a full date with all fields because for some reason
-    // Acrobat doesn't like PDF/A-1 files without everything set.
-    xmp_writer::DateTime {
-        year: datetime.year,
-        month: Some(datetime.month.unwrap_or(1)),
-        day: Some(datetime.day.unwrap_or(1)),
-        hour: Some(datetime.hour.unwrap_or(0)),
-        minute: Some(datetime.minute.unwrap_or(0)),
-        second: Some(datetime.second.unwrap_or(0)),
-        timezone,
-    }
+    format!(
+        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}{timezone}",
+        datetime.year,
+        datetime.month.unwrap_or(1),
+        datetime.day.unwrap_or(1),
+        datetime.hour.unwrap_or(0),
+        datetime.minute.unwrap_or(0),
+        datetime.second.unwrap_or(0),
+    )
 }
 
 /// The main text direction of the document.

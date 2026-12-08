@@ -16,11 +16,10 @@
 
 use std::borrow::Cow;
 
+use krilla::pdf::IMPORT_MAX_NESTING;
+
 use super::decode::Refusal;
 use super::meter::{Exceeded, Meter};
-
-/// Bound the stack required when nested values are copied into the output PDF.
-const MAX_NESTING: usize = 128;
 
 pub(super) fn is_white(byte: u8) -> bool {
     matches!(byte, 0x00 | 0x09 | 0x0A | 0x0C | 0x0D | 0x20)
@@ -147,7 +146,7 @@ impl<'a> Span<'a> {
     }
 
     /// Also records the highest nesting level for subsequent reparsing by
-    /// hayro-write, which reads each nested container again as it copies it.
+    /// the page importer, which reads the nested containers again while copying them.
     pub(super) fn object_work(self, start: usize) -> Result<(Outcome, u64), Refusal> {
         self.object_extent(start, false)
     }
@@ -171,7 +170,7 @@ impl<'a> Span<'a> {
             Dict,
             Array,
         }
-        let mut open = [Open::Dict; MAX_NESTING];
+        let mut open = [Open::Dict; IMPORT_MAX_NESTING];
         let mut open_len = 0;
         let mut depth = 1_u64;
         let mut position = start;
@@ -185,7 +184,7 @@ impl<'a> Span<'a> {
             let next = self.byte(position + 1)?;
             match byte {
                 b'<' if next == Some(b'<') => {
-                    if open_len >= MAX_NESTING {
+                    if open_len >= IMPORT_MAX_NESTING {
                         return Err(Refusal::Structure("more than 128 levels of object nesting"));
                     }
                     open[open_len] = Open::Dict;
@@ -202,7 +201,7 @@ impl<'a> Span<'a> {
                     }
                 }
                 b'[' => {
-                    if open_len >= MAX_NESTING {
+                    if open_len >= IMPORT_MAX_NESTING {
                         return Err(Refusal::Structure("more than 128 levels of object nesting"));
                     }
                     open[open_len] = Open::Array;

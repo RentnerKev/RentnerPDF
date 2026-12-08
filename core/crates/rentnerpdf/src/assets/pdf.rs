@@ -1,6 +1,6 @@
 //! PDF assets: existing documents whose pages serve as letterheads
 //! (stationery) behind page content, embedded as form XObjects through
-//! krilla's `pdf` feature (hayro-write). Only the page's own content and
+//! Krilla's page importer. Only the page's own content and
 //! resources are copied; its annotations and the source's structure,
 //! outline and metadata are not.
 //!

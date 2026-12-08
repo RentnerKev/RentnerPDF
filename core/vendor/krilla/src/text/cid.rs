@@ -1,3 +1,4 @@
+use super::subset::GlyphRemapper;
 use pdf_writer::types::{CidFontType, FontFlags, SystemInfo, UnicodeCmap};
 use pdf_writer::writers::WMode;
 use pdf_writer::{Finish, Name, Ref, Str};
@@ -10,7 +11,6 @@ use skrifa::raw::{TableProvider, TopLevelTable};
 use std::hash::Hash;
 use std::ops::DerefMut;
 use std::sync::Arc;
-use subsetter::GlyphRemapper;
 
 use super::{CIDIdentifier, FontIdentifier, PDF_UNITS_PER_EM};
 use crate::chunk_container::ChunkContainer;
@@ -424,28 +424,18 @@ pub(crate) fn base_font_name<T: Hash>(font: &Font, data: &T) -> String {
 fn subset_font(font: &Font, glyph_remapper: &GlyphRemapper) -> KrillaResult<FontSubset> {
     let mut bbox: Option<Rect> = None;
 
-    let variation_coordinates = font
-        .variation_coordinates()
-        .iter()
-        .map(|v| (subsetter::Tag::new(v.0.get()), v.1.get()))
-        .collect::<Vec<_>>();
-    let font = subsetter::subset_with_variations(
-        font.font_data().as_ref(),
-        font.index(),
-        &variation_coordinates,
-        glyph_remapper,
-    )
-    .map_err(|e| KrillaError::Font(font.clone(), format!("failed to subset font: {e}")))
-    .and_then(|data| {
-        Font::new(Arc::new(data).into(), 0).ok_or(KrillaError::Font(
-            font.clone(),
-            "failed to subset font".to_string(),
-        ))
-    })?;
+    let font = super::subset::subset(font, glyph_remapper)
+        .map_err(|e| KrillaError::Font(font.clone(), format!("failed to subset font: {e}")))
+        .and_then(|data| {
+            Font::new(Arc::new(data).into(), 0).ok_or(KrillaError::Font(
+                font.clone(),
+                "failed to subset font".to_string(),
+            ))
+        })?;
     let global_bbox = font.bbox();
 
     for g in 0..font.num_glyphs() {
-        if let Some(path_bbox) = compute_bbox(&font, skrifa::GlyphId::new(g)) {
+        if let Some(path_bbox) = compute_bbox(&font, skrifa::GlyphId::new(g))? {
             bbox = bbox
                 .map(|mut r| {
                     r.expand(&path_bbox);
@@ -469,17 +459,27 @@ fn subset_font(font: &Font, glyph_remapper: &GlyphRemapper) -> KrillaResult<Font
 }
 
 #[cfg_attr(feature = "comemo", comemo::memoize)]
-fn compute_bbox(font: &Font, glyph: skrifa::GlyphId) -> Option<Rect> {
+fn compute_bbox(font: &Font, glyph: skrifa::GlyphId) -> KrillaResult<Option<Rect>> {
     let outline_glyphs = font.outline_glyphs();
 
     if let Some(outline_glyph) = outline_glyphs.get(glyph) {
         let mut glyph_builder = OutlineBuilder::new();
-        let _ = outline_glyph.draw(
+        let drawn = outline_glyph.draw(
             DrawSettings::unhinted(Size::unscaled(), LocationRef::default()),
             &mut glyph_builder,
         );
-        glyph_builder.finish().map(|p| Rect::from_tsp(p.bounds()))
+        if let Err(error) = drawn {
+            // CFF subsets keep the original subroutines, so check that the
+            // selected charstrings still resolve under the emitted font dict.
+            if font.font_ref().cff().is_ok() {
+                return Err(KrillaError::Font(
+                    font.clone(),
+                    format!("failed to draw a subset CFF glyph: {error}"),
+                ));
+            }
+        }
+        Ok(glyph_builder.finish().map(|p| Rect::from_tsp(p.bounds())))
     } else {
-        None
+        Ok(None)
     }
 }

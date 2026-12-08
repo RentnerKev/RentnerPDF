@@ -1,11 +1,10 @@
 use std::borrow::Cow;
 
-use xmp_writer::Namespace as XmpNamespace;
-
 use crate::configure::ValidationError;
 use crate::serialize::SerializeContext;
 
 use super::custom::{build_xmp_namespace, merge_schemas, struct_types};
+use super::writer::{Array, Namespace as XmpNamespace, RdfCollectionType, XmpWriter};
 use super::xmp::{Category, Namespace, PropertyDescription, Schema, ValueType};
 
 /// Registers a validation error for each property and structure field in
@@ -67,45 +66,57 @@ fn pdfa_value_type(value_type: &ValueType) -> Cow<'_, str> {
 /// Writes the PDF/A extension schemas for krilla's own `builtin` schemas and
 /// the `user` schemas, merging schemas of the same namespace.
 pub(crate) fn write_extension_schemas(
-    writer: &mut xmp_writer::pdfa::PdfAExtSchemasWriter,
+    writer: &mut XmpWriter,
     builtin: Vec<Schema>,
     user: Vec<Cow<Schema>>,
 ) {
+    let mut schemas = writer
+        .element("schemas", XmpNamespace::PDF_A_EXTENSION)
+        .array(RdfCollectionType::Bag);
     for schema in merge_schemas(builtin.into_iter().map(Cow::Owned), user) {
-        write_extension_schema(writer, &schema);
+        write_extension_schema(&mut schemas, &schema);
     }
 }
 
-fn write_extension_schema(writer: &mut xmp_writer::pdfa::PdfAExtSchemasWriter, schema: &Schema) {
-    let xmp_namespace = build_xmp_namespace(&schema.namespace);
-    // A namespace xmp-writer knows natively is serialized under its canonical
-    // prefix, not the user-supplied one.
-    let prefix = xmp_namespace.prefix();
-
-    let mut schema_writer = writer.add_schema();
+fn write_extension_schema(writer: &mut Array<'_>, schema: &Schema) {
+    let prefix = build_xmp_namespace(&schema.namespace).prefix();
+    let mut structure = writer.element().obj();
     let schema_name = schema
         .name
         .clone()
         .unwrap_or_else(|| format!("{prefix} schema"));
-    schema_writer
-        .element("schema", XmpNamespace::PdfASchema)
-        .value(schema_name.as_str());
-    schema_writer
-        .element("namespaceURI", XmpNamespace::PdfASchema)
+    structure
+        .element("schema", XmpNamespace::PDF_A_SCHEMA)
+        .value(schema_name);
+    structure
+        .element("namespaceURI", XmpNamespace::PDF_A_SCHEMA)
         .value(schema.namespace.uri());
-    schema_writer
-        .element("prefix", XmpNamespace::PdfASchema)
+    structure
+        .element("prefix", XmpNamespace::PDF_A_SCHEMA)
         .value(prefix);
 
     if !schema.properties.is_empty() {
-        let mut properties = schema_writer.properties();
+        let mut properties = structure
+            .element("property", XmpNamespace::PDF_A_SCHEMA)
+            .array(RdfCollectionType::Seq);
         for desc in &schema.properties {
-            properties
-                .add_property()
-                .category(desc.category == Category::Internal)
-                .description(desc.description.as_str())
-                .name(desc.name.as_str())
-                .value_type(&pdfa_value_type(&desc.value_type));
+            let category = match desc.category {
+                Category::Internal => "internal",
+                Category::External => "external",
+            };
+            let mut property = properties.element().obj();
+            property
+                .element("category", XmpNamespace::PDF_A_PROPERTY)
+                .value(category);
+            property
+                .element("description", XmpNamespace::PDF_A_PROPERTY)
+                .value(&desc.description);
+            property
+                .element("name", XmpNamespace::PDF_A_PROPERTY)
+                .value(&desc.name);
+            property
+                .element("valueType", XmpNamespace::PDF_A_PROPERTY)
+                .value(pdfa_value_type(&desc.value_type));
         }
     }
 
@@ -119,30 +130,40 @@ fn write_extension_schema(writer: &mut xmp_writer::pdfa::PdfAExtSchemasWriter, s
     }
 
     if !types.is_empty() {
-        let mut value_types = schema_writer.value_types();
+        let mut value_types = structure
+            .element("valueType", XmpNamespace::PDF_A_SCHEMA)
+            .array(RdfCollectionType::Seq);
         for ty in types {
-            let mut type_writer = value_types.add_value_type();
-            type_writer
-                .name(ty.name.as_str())
-                .namespace_uri(ty.namespace.uri())
-                .prefix(build_xmp_namespace(&ty.namespace).prefix())
-                .description(ty.description.as_str());
-            write_fields(&mut type_writer, &ty.fields);
-        }
-    }
-}
+            let mut value = value_types.element().obj();
+            value
+                .element("type", XmpNamespace::PDF_A_TYPE)
+                .value(&ty.name);
+            value
+                .element("namespaceURI", XmpNamespace::PDF_A_TYPE)
+                .value(ty.namespace.uri());
+            value
+                .element("prefix", XmpNamespace::PDF_A_TYPE)
+                .value(build_xmp_namespace(&ty.namespace).prefix());
+            value
+                .element("description", XmpNamespace::PDF_A_TYPE)
+                .value(&ty.description);
 
-fn write_fields(
-    type_writer: &mut xmp_writer::pdfa::PdfAExtTypeWriter,
-    fields: &[PropertyDescription],
-) {
-    let mut fields_writer = type_writer.fields();
-    for field in fields {
-        fields_writer
-            .add_field()
-            .name(field.name.as_str())
-            .value_type(&pdfa_value_type(&field.value_type))
-            .description(field.description.as_str());
+            let mut fields = value
+                .element("field", XmpNamespace::PDF_A_TYPE)
+                .array(RdfCollectionType::Seq);
+            for field in &ty.fields {
+                let mut field_entry = fields.element().obj();
+                field_entry
+                    .element("name", XmpNamespace::PDF_A_FIELD)
+                    .value(&field.name);
+                field_entry
+                    .element("valueType", XmpNamespace::PDF_A_FIELD)
+                    .value(pdfa_value_type(&field.value_type));
+                field_entry
+                    .element("description", XmpNamespace::PDF_A_FIELD)
+                    .value(&field.description);
+            }
+        }
     }
 }
 
@@ -150,7 +171,7 @@ fn write_fields(
 mod tests {
     use std::borrow::Cow;
 
-    use xmp_writer::XmpWriter;
+    use super::XmpWriter;
 
     use super::write_extension_schemas;
     use crate::metadata::xmp::{Namespace, PropertyDescription, Schema, SimpleType};
@@ -175,13 +196,9 @@ mod tests {
                 "Custom",
             ));
 
-        let mut xmp = XmpWriter::new();
-        write_extension_schemas(
-            &mut xmp.extension_schemas(),
-            vec![builtin],
-            vec![Cow::Borrowed(&user)],
-        );
-        let xmp = xmp.finish(None);
+        let mut xmp = XmpWriter::new(false);
+        write_extension_schemas(&mut xmp, vec![builtin], vec![Cow::Borrowed(&user)]);
+        let xmp = xmp.finish();
 
         assert_eq!(xmp.matches("<pdfaSchema:namespaceURI>").count(), 1);
         assert_eq!(xmp.matches("<pdfaProperty:name>part<").count(), 1);

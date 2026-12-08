@@ -24,9 +24,9 @@ default = ["raster-images", "simple-text"]
 # Allow for rendering simple text without having to shape it yourself.
 "simple-text" = ["dep:harfrust"]
 # Allow for adding raster images to your document.
-"raster-images" = ["dep:crc32fast"]
+"raster-images" = []
 # Allow embedding pages from other PDF documents.
-"pdf" = ["dep:hayro-write"]
+"pdf" = ["dep:hayro-syntax"]
 
 [package.metadata.docs.rs]
 all-features = true
@@ -35,21 +35,20 @@ rustdoc-args = ["--cfg", "docsrs"]
 [dependencies]
 bumpalo = "3.16.0"
 comemo = { version = "0.5.0", optional = true }
-crc32fast = { version = "1.4.2", optional = true }
 rentnerpdf-deflate = { path = "../../crates/rentnerpdf-deflate" }
-hayro-write = { path = "../hayro-write", version = "0.9.0", optional = true }
+hayro-syntax = { version = "0.9.0", default-features = false, features = ["std"], optional = true }
 indexmap = "2.10.0"
-pdf-writer = { git = "https://github.com/typst/pdf-writer", rev = "fdf090125f1e7209fa630c4ca1f5f29910c87c93" }
+pdf-writer = { package = "rentnerpdf-pdf-writer", path = "../../crates/rentnerpdf-pdf-writer" }
 rayon = { version = "1.10.0", optional = true }
 rustc-hash = "2.1.1"
 harfrust = { version = "0.12.0", optional = true }
 siphasher = "1.0.1"
-subsetter = { version = "0.2.6", features = ["variable-fonts"] }
+kurbo = "0.13.1"
+write-fonts = "0.48.1"
 skrifa = "0.44.0"
 smallvec = { version = "1.15.1", features = ["union", "const_new", "write"] }
 tiny-skia-path = "0.12.0"
 xmlwriter = "0.1.0"
-xmp-writer = { git = "https://github.com/LaurenzV/xmp-writer", rev = "a7be4a596d1c43f032b27ca1ded958b33c8cc038" }
 yoke = { version = "0.8.0", features = ["derive"] }
 
 [dev-dependencies]
