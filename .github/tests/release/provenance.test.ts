@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from 'bun:test'
-import { matchesReleaseProvenance } from '../../scripts/release/provenance.ts'
+import { releaseProvenanceBundle } from '../../scripts/release/provenance.ts'
 import {
     publicProvenanceAvailable,
     readPublication,
@@ -60,7 +60,10 @@ function envelope(
 }
 
 test('matches npm-hosted SLSA provenance against the release source, subject and digest', () => {
-    expect(matchesReleaseProvenance(envelope(), artifact, commit)).toBe(true)
+    const response = envelope()
+    expect(releaseProvenanceBundle(response, artifact, commit)).toBe(
+        response.attestations[0]!.bundle,
+    )
     for (const mismatch of [
         envelope([{ ...subject[0]!, name: 'pkg:npm/other@1.2.3' }]),
         envelope([{ ...subject[0]!, digest: { sha512: 'af'.repeat(64) } }]),
@@ -81,11 +84,11 @@ test('matches npm-hosted SLSA provenance against the release source, subject and
         ]),
     ])
         expect(() =>
-            matchesReleaseProvenance(mismatch, artifact, commit),
+            releaseProvenanceBundle(mismatch, artifact, commit),
         ).toThrow('differs from the verified release')
     expect(
-        matchesReleaseProvenance({ attestations: [] }, artifact, commit),
-    ).toBe(false)
+        releaseProvenanceBundle({ attestations: [] }, artifact, commit),
+    ).toBeUndefined()
 })
 
 test('treats a pending attestation as unavailable and rejects oversized responses', async () => {

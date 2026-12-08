@@ -7,7 +7,7 @@ import type {
 import { isRecord } from '../lib/runtime.ts'
 import { stableVersion } from './identity.ts'
 import { maxTarballBytes, releasePackageNames } from './packages.ts'
-import { matchesReleaseProvenance } from './provenance.ts'
+import { releaseProvenanceBundle } from './provenance.ts'
 
 async function registryResponse(
     url: string,
@@ -89,16 +89,23 @@ export async function publicProvenanceAvailable(
     expected: ExpectedArtifact,
     commit: string,
 ): Promise<boolean> {
+    return !!(await readPublicProvenance(expected, commit))
+}
+
+export async function readPublicProvenance(
+    expected: ExpectedArtifact,
+    commit: string,
+): Promise<Record<string, unknown> | undefined> {
     const response = await registryResponse(
         `https://registry.npmjs.org/-/npm/v1/attestations/${registryPackagePath(expected.name)}@${registryVersion(expected.version)}`,
     )
-    if (response.status === 404) return false
+    if (response.status === 404) return undefined
     if (!response.ok || !response.body)
         throw new Error('Public npm provenance download failed')
     const chunks: Uint8Array[] = []
     await consumeBody(response.body, 1024 * 1024, (chunk) => chunks.push(chunk))
     const document: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'))
-    return matchesReleaseProvenance(document, expected, commit)
+    return releaseProvenanceBundle(document, expected, commit)
 }
 
 export async function lookupPackage(

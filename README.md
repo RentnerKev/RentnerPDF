@@ -143,6 +143,7 @@ See [CONTRIBUTING](.github/CONTRIBUTING.md) for the full workflow.
 
 - [Security policy](SECURITY.md) – report vulnerabilities privately.
 - [Support](.github/SUPPORT.md) and [Code of Conduct](.github/CODE_OF_CONDUCT.md).
+- [Verify release signatures](.github/AUTOMATION.md#verify-release-signatures).
 
 ## License
 

@@ -4,25 +4,26 @@ import type { ExpectedArtifact } from './Types/registry.types.ts'
 const slsaV1 = 'https://slsa.dev/provenance/v1'
 const repository = 'https://github.com/RentnerKev/RentnerPDF'
 
-// Compare npm-hosted provenance metadata with the tested package and release.
-// npm audit signatures performs the independent signature verification.
-export function matchesReleaseProvenance(
+// Select npm-hosted SLSA provenance for the tested package and release.
+// Callers must verify the bundle's signature independently.
+export function releaseProvenanceBundle(
     document: unknown,
     artifact: ExpectedArtifact,
     commit: string,
-): boolean {
+): Record<string, unknown> | undefined {
     if (!isRecord(document) || !Array.isArray(document.attestations))
         throw new Error('Invalid npm attestations response')
     const statements = document.attestations.filter(
         (attestation: unknown) =>
             isRecord(attestation) && attestation.predicateType === slsaV1,
     )
-    if (!statements.length) return false
+    if (!statements.length) return undefined
     const [attestation] = statements
-    const envelope =
+    const bundle =
         isRecord(attestation) && isRecord(attestation.bundle)
-            ? attestation.bundle.dsseEnvelope
+            ? attestation.bundle
             : undefined
+    const envelope = bundle?.dsseEnvelope
     if (
         statements.length !== 1 ||
         !isRecord(envelope) ||
@@ -83,5 +84,5 @@ export function matchesReleaseProvenance(
         throw new Error(
             `npm provenance differs from the verified release of ${artifact.name}@${artifact.version}`,
         )
-    return true
+    return bundle
 }

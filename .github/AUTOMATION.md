@@ -79,17 +79,26 @@ OpenSSF Scorecard runs on main pushes and weekly, publishes its security-practic
 
 ## GitHub release notes
 
-Use `RentnerPDF X.Y.Z` as the title. Start with the shared banner, the release channel and date, and a short summary of what users gain. Use the versioned changelog entry and the range from the previous release tag to the verified release commit as sources. [Changelog](../CHANGELOG.md) · [Example release](https://github.com/RentnerKev/RentnerPDF/releases/tag/v1.1.0)
+Run `Prepare GitHub release notes` from the intended release revision after committing the benchmark report, raw results and README table. The workflow checks the current version and its immediate published predecessor and writes the title, notes and banner to its Actions artifact. The notes use the highlights from the versioned changelog, the paired benchmark summary, install and update commands, the tagged README and the contributors verified from GitHub. [Changelog](../CHANGELOG.md) · [Release style example](https://github.com/RentnerKev/RentnerPDF/releases/tag/v1.1.0)
 
-Use these sections in order when they apply.
+Use `release-title.txt` and `release-notes.md` when creating the GitHub release. Attach `release-banner.png` before publishing. The GitHub release publication triggers the protected npm workflow.
 
-1. **Highlights** groups the main user-facing changes and links the relevant pull requests.
-2. **Performance** shows before-and-after values, the measured builds, the workload, and the runner setup. Identify whether the comparison used the same runner and link the raw results.
-3. **Install and upgrade** gives the exact package version, registry availability, and any installation or migration changes.
-4. **Fixes and compatibility** lists behavior changes and supported runtimes or platforms. Put any breaking change or required migration above the highlights.
-5. **Contributors** credits each verified contributor once. Use GitHub's generated release notes or the merged pull requests in the release range to verify the handles. Credit dependency automation separately. [Generated release notes](https://docs.github.com/en/repositories/releasing-projects-on-github/automatically-generated-release-notes)
-6. **Full changelog** links the GitHub compare range from the previous tag to the release tag.
+## Verify release signatures
 
-## Release banner
+The npm workflow uses Trusted Publishing with Sigstore provenance for all seven packages. After the npm consumer smoke tests, it verifies the seven bundles against the exact tested tarballs, release tag, source commit and publishing workflow. It attaches the bundles as `npm-provenance.intoto.jsonl` to the GitHub Release. OpenSSF Scorecard reads SLSA provenance files attached to releases. [npm provenance](https://docs.npmjs.com/trusted-publishers/#automatic-provenance-generation) · [OpenSSF Signed-Releases](https://github.com/ossf/scorecard/blob/main/docs/checks.md#signed-releases)
 
-Attach the shared banner to the draft as `release-banner.png` and reference it at the top of the notes with the release asset URL and descriptive alt text. [Banner](assets/release-banners/new-release-banner.png)
+To verify a published package, select its version and run these commands with npm and the GitHub CLI. Use the same version of an optional native package to verify that package.
+
+```sh
+version=1.2.0
+repo=RentnerKev/RentnerPDF
+gh release download "v$version" --repo "$repo" --pattern 'npm-provenance.intoto.jsonl'
+tarball=$(npm pack "@rentnerkev/pdf@$version" --ignore-scripts --silent)
+commit=$(gh api "repos/$repo/commits/v$version" --jq .sha)
+gh attestation verify "$tarball" \
+    --bundle npm-provenance.intoto.jsonl --digest-alg sha512 \
+    --repo "$repo" --signer-workflow "$repo/.github/workflows/npm-publish.yml" \
+    --source-ref "refs/tags/v$version" --source-digest "$commit" --deny-self-hosted-runners
+```
+
+GitHub also attests releases published with release immutability enabled. Use `gh release verify` to verify the tag, source commit and GitHub assets of an immutable release. [GitHub immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases)
