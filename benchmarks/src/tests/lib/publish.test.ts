@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
+import manifest from '../../../package.json' with { type: 'json' }
+import { referenceIds } from '../../lib/publish-focus.ts'
 import { publishedReport } from '../../lib/publish.ts'
 import {
     performanceSection,
@@ -148,6 +150,41 @@ const pair = (...ids: ScenarioId[]): Pair<BenchmarkResults> => ({
     baseline: input(ids, false),
     candidate: input(ids, true),
 })
+const withReferences = (...ids: ScenarioId[]) => {
+    const group = pair(...ids)
+    const comparison: BenchmarkResults = {
+        environment: group.candidate.environment,
+        libraries: referenceIds.map((id) => {
+            const packageName =
+                id === 'pdfmake' ? 'pdfmake' : '@react-pdf/renderer'
+            return {
+                id,
+                packageName,
+                version: manifest.dependencies[packageName],
+                installBytes: 512,
+                installPackages: 3,
+            }
+        }),
+        records: ids.flatMap((scenario) =>
+            referenceIds.map((library): RunRecord =>
+                scenario === 's12'
+                    ? {
+                          scenario,
+                          library,
+                          runtime: 'node',
+                          unsupported: 'No running totals',
+                      }
+                    : measured(
+                          scenario,
+                          library,
+                          'node',
+                          library === 'pdfmake' ? 10 : 20,
+                      ),
+            ),
+        ),
+    }
+    return { ...group, comparison }
+}
 const onlyNode = (result: BenchmarkResults): BenchmarkResults => ({
     ...result,
     records: result.records.filter((row) => row.runtime === 'node'),
@@ -334,23 +371,102 @@ describe('release benchmark publication', () => {
     })
 
     test('uses the four native Node.js workloads and the 10,000-invoice four-in-flight measurement', () => {
-        const comparison = compareReleases([pair('s8', 's12', 's3', 's13')])
+        const comparison = compareReleases([
+            withReferences('s8', 's12', 's3', 's13'),
+        ])
         const section = performanceSection(comparison, options)
         expect(section).toContain(
-            '| 10,000 invoices, 4 concurrent renders | 200.0 docs/s, 5.0 MiB | 250.0 docs/s, 4.0 MiB | +25.0% |',
+            '| Focus area | RentnerPDF v1.9.9 | RentnerPDF v1.10.0 | Change | pdfmake | React-PDF |',
         )
         expect(section).toContain(
-            '5.00 ms at 200.0 PDFs/s | 4.00 ms at 250.0 PDFs/s | -20.0%',
+            `pdfmake ${manifest.dependencies.pdfmake} and React-PDF ${manifest.dependencies['@react-pdf/renderer']}`,
         )
         expect(section).toContain(
-            '100-page text report | 5.00 ms, 5.0 MiB | 4.00 ms, 4.0 MiB',
+            '| 10,000 invoices, 4 concurrent renders | 200.0 docs/s, 5.0 MiB | 250.0 docs/s, 4.0 MiB | +25.0% | 100.0 docs/s, 10.0 MiB | 50.0 docs/s, 20.0 MiB |',
         )
         expect(section).toContain(
-            '500-page statement, 24,000 rows with running totals',
+            '5.00 ms at 200.0 PDFs/s | 4.00 ms at 250.0 PDFs/s | -20.0% | 10.0 ms at 100.0 PDFs/s | 20.0 ms at 50.0 PDFs/s',
+        )
+        expect(section).toContain(
+            '100-page text report | 5.00 ms, 5.0 MiB | 4.00 ms, 4.0 MiB | -20.0% | 10.0 ms, 10.0 MiB | 20.0 ms, 20.0 MiB',
+        )
+        expect(section).toContain(
+            '500-page statement, 24,000 rows with running totals | 5.00 ms, 5.0 MiB | 4.00 ms, 4.0 MiB | -20.0% | Not supported | Not supported',
         )
         expect(() =>
             performanceSection(compareReleases([pair('s3')]), options),
         ).toThrow('Missing README focus')
+    })
+
+    test('requires reference versions, runner, candidate commit, complete Node.js rows and valid gates', () => {
+        const group = withReferences('s3', 's12')
+        const refs = group.comparison
+        const [row, ...others] = refs.records
+        const [library, ...libraries] = refs.libraries
+        if (!row || !library) throw new Error('Missing reference fixture')
+        const rejected = (comparison: BenchmarkResults, message: string) =>
+            expect(() => compareReleases([{ ...group, comparison }])).toThrow(
+                message,
+            )
+        rejected(
+            {
+                ...refs,
+                environment: { ...refs.environment, commit: 'c'.repeat(40) },
+            },
+            'candidate commit',
+        )
+        rejected(
+            {
+                ...refs,
+                environment: { ...refs.environment, cpu: 'another runner' },
+            },
+            'runner',
+        )
+        rejected(
+            {
+                ...refs,
+                libraries: [{ ...library, version: '0.0.1' }, ...libraries],
+            },
+            'benchmark manifest version',
+        )
+        rejected({ ...refs, records: others }, 'Missing reference record')
+        rejected(
+            { ...refs, records: [...refs.records, row] },
+            'duplicate reference record',
+        )
+        rejected(
+            { ...refs, records: [{ ...row, runtime: 'bun' }, ...others] },
+            'Unexpected',
+        )
+        rejected(
+            {
+                ...refs,
+                records: [{ ...row, unsupported: 'failed' }, ...others],
+            },
+            'correctness checks',
+        )
+        const invalid = { ...row, gate: { ...gate, passed: false } }
+        rejected(
+            { ...refs, records: [invalid, ...others] },
+            'correctness checks',
+        )
+        rejected(
+            {
+                ...refs,
+                records: refs.records.map((r) =>
+                    r.scenario === 's12'
+                        ? Object.assign({}, r, { error: 'failed' })
+                        : r,
+                ),
+            },
+            'correctness checks',
+        )
+        expect(() =>
+            performanceSection(
+                compareReleases([pair('s8', 's12', 's3', 's13')]),
+                options,
+            ),
+        ).toThrow('Missing README reference')
     })
 
     test('keeps fenced headings, surrounding bytes and the original README line endings', () => {
@@ -376,7 +492,7 @@ describe('release benchmark publication', () => {
             join(tmpdir(), 'rentnerpdf-release-bench-'),
         )
         try {
-            const group = pair('s3', 's8', 's12', 's13')
+            const group = withReferences('s3', 's8', 's12', 's13')
             const inputDirectory = join(directory, 'release-pair')
             await mkdir(inputDirectory)
             const readme = join(directory, 'README.md')
@@ -392,6 +508,10 @@ describe('release benchmark publication', () => {
                 writeFile(
                     join(inputDirectory, 'candidate.json'),
                     JSON.stringify(group.candidate),
+                ),
+                writeFile(
+                    join(inputDirectory, 'comparison.json'),
+                    JSON.stringify(group.comparison),
                 ),
                 writeFile(
                     readme,

@@ -4,10 +4,16 @@ import type {
     RunRecord,
 } from '../measure/Types/result.ts'
 import { isScenarioId, scenarioIds } from '../scenarios/index.ts'
+import manifest from '../../package.json' with { type: 'json' }
+import { focusAreas, focusValue, referenceIds } from './publish-focus.ts'
 
 export interface Pair<T> {
     readonly baseline: T
     readonly candidate: T
+}
+
+export interface ReleaseBenchmarkGroup extends Pair<BenchmarkResults> {
+    readonly comparison?: BenchmarkResults
 }
 
 export const releaseEngines = ['rentnerpdf', 'rentnerpdf-wasm'] as const
@@ -67,6 +73,22 @@ const rank = (record: RunRecord): number =>
     (record.runtime === 'bun' ? 2 : 0) +
     (record.library === 'rentnerpdf-wasm' ? 1 : 0)
 
+const requireGate = (record: RunRecord): void => {
+    const gate = record.gate
+    if (
+        record.error ||
+        record.unsupported ||
+        gate?.passed !== true ||
+        !Array.isArray(gate.checks) ||
+        !gate.checks.some((check) => check.required) ||
+        gate.checks.some((check) => check.required && check.status !== 'passed')
+    ) {
+        throw new Error(
+            `Incomplete measurement or correctness checks for ${recordKey(record)}: ${record.error ?? record.unsupported ?? 'gate did not pass'}`,
+        )
+    }
+}
+
 const releaseResults = (result: BenchmarkResults): BenchmarkResults => {
     const records = result.records
         .filter(({ library }) => releaseEngine(library))
@@ -91,7 +113,7 @@ const releaseResults = (result: BenchmarkResults): BenchmarkResults => {
         throw new Error('Expected one RentnerPDF version per result')
     }
     for (const record of records) {
-        const { scenario, runtime, library, gate } = record
+        const { scenario, runtime, library } = record
         const context = recordKey(record)
         if (
             !isScenarioId(scenario) ||
@@ -101,20 +123,7 @@ const releaseResults = (result: BenchmarkResults): BenchmarkResults => {
         ) {
             throw new Error(`Missing or invalid workload metadata: ${context}`)
         }
-        if (
-            record.error ||
-            record.unsupported ||
-            gate?.passed !== true ||
-            !Array.isArray(gate.checks) ||
-            !gate.checks.some((check) => check.required) ||
-            gate.checks.some(
-                (check) => check.required && check.status !== 'passed',
-            )
-        ) {
-            throw new Error(
-                `Incomplete measurement or correctness checks for ${context}: ${record.error ?? record.unsupported ?? 'gate did not pass'}`,
-            )
-        }
+        requireGate(record)
     }
     return { environment: env, libraries, records }
 }
@@ -143,12 +152,107 @@ const releaseIdentity = (result: BenchmarkResults) => {
     return { version: stableVersion(library), commit }
 }
 
-export function compareReleases(inputs: readonly Pair<BenchmarkResults>[]) {
+const referenceResults = (
+    result: BenchmarkResults,
+    candidate: BenchmarkResults,
+): BenchmarkResults => {
+    if (
+        result.environment.quick !== candidate.environment.quick ||
+        result.environment.commit !== candidate.environment.commit ||
+        JSON.stringify(runnerSettings(result)) !==
+            JSON.stringify(runnerSettings(candidate))
+    ) {
+        throw new Error(
+            'Reference benchmarks must use the candidate commit, runner and runtime versions',
+        )
+    }
+    if (result.libraries.length !== referenceIds.length)
+        throw new Error(
+            'Expected only pdfmake and React-PDF reference metadata',
+        )
+    const libraries = referenceIds.map((id) => {
+        const entry = result.libraries.find((lib) => lib.id === id)
+        const packageName = id === 'pdfmake' ? 'pdfmake' : '@react-pdf/renderer'
+        if (
+            entry?.packageName !== packageName ||
+            entry.version !== manifest.dependencies[packageName]
+        ) {
+            throw new Error(
+                `Expected the benchmark manifest version for ${packageName}`,
+            )
+        }
+        return entry
+    })
+    const supported = candidate.records.filter(
+        (row) =>
+            row.library === 'rentnerpdf' &&
+            row.runtime === 'node' &&
+            focusAreas.some(([id]) => id === row.scenario),
+    )
+    const expected = new Set(
+        supported.flatMap(({ scenario }) =>
+            referenceIds.map((id) => `${scenario}/node/${id}`),
+        ),
+    )
+    if (!expected.size)
+        throw new Error(
+            'Reference files belong to a group with headline measurements',
+        )
+    for (const row of result.records) {
+        const key = recordKey(row)
+        if (!expected.delete(key))
+            throw new Error(`Unexpected or duplicate reference record: ${key}`)
+        if (
+            row.scenario === 's12' &&
+            row.unsupported &&
+            !row.error &&
+            !row.gate &&
+            !row.warm &&
+            !row.cold &&
+            !row.mass &&
+            !row.concurrency &&
+            !row.server
+        )
+            continue
+        requireGate(row)
+        focusValue(row)
+        if (
+            row.scenario === 's8' &&
+            row.mass?.some((point) => point.parallelism !== 'workers')
+        ) {
+            throw new Error(`Expected a worker pool for ${key}`)
+        }
+        if (
+            row.scenario === 's13' &&
+            (row.server?.server !== 'node:http' ||
+                row.server.concurrency !==
+                    supported.find(({ scenario }) => scenario === 's13')?.server
+                        ?.concurrency)
+        ) {
+            throw new Error(`Expected the same HTTP server workload for ${key}`)
+        }
+    }
+    if (expected.size)
+        throw new Error(`Missing reference record: ${[...expected].join(', ')}`)
+    return {
+        environment: result.environment,
+        libraries,
+        records: result.records,
+    }
+}
+
+export function compareReleases(inputs: readonly ReleaseBenchmarkGroup[]) {
     const groups = inputs
-        .map(({ baseline, candidate }) => ({
-            baseline: releaseResults(baseline),
-            candidate: releaseResults(candidate),
-        }))
+        .map(({ baseline, candidate, comparison }): ReleaseBenchmarkGroup => {
+            const current = releaseResults(candidate)
+            return {
+                baseline: releaseResults(baseline),
+                candidate: current,
+                ...(comparison
+                    ? { comparison: referenceResults(comparison, current) }
+                    : {}),
+            }
+        })
         .toSorted(
             (a, b) =>
                 rank(a.baseline.records[0]!) - rank(b.baseline.records[0]!),
@@ -223,7 +327,9 @@ export function compareReleases(inputs: readonly Pair<BenchmarkResults>[]) {
             }
         }
     }
-    return { baseline, candidate, runUrl, records, groups }
+    const referenceLibraries =
+        groups.find((group) => group.comparison)?.comparison?.libraries ?? []
+    return { baseline, candidate, runUrl, records, groups, referenceLibraries }
 }
 
 export type ReleaseComparison = ReturnType<typeof compareReleases>

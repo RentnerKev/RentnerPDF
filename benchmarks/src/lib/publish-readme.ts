@@ -1,58 +1,20 @@
-import type { RunRecord } from '../measure/Types/result.ts'
-import { formatBytes, formatMs, formatRate, known, table } from './format.ts'
+import { table } from './format.ts'
+import {
+    focusAreas,
+    focusValue,
+    referenceIds,
+    referenceVersions,
+} from './publish-focus.ts'
 import { releaseLinks } from './publish.ts'
 import type { ReleaseComparison } from './release-comparison.ts'
-
-const focusAreas = [
-    ['s8', '10,000 invoices, 4 concurrent renders'],
-    ['s13', 'HTTP invoice server, timer drift p99'],
-    ['s12', '500-page statement, 24,000 rows with running totals'],
-    ['s3', '100-page text report'],
-] as const
-
-const focusValue = (record: RunRecord) => {
-    if (record.scenario === 's8') {
-        const batch = record.mass?.find(
-            ({ documents, workers }) => documents === 10_000 && workers === 4,
-        )
-        if (batch && known(batch.docsPerSecond) && known(batch.maxRssBytes)) {
-            return {
-                primary: batch.docsPerSecond,
-                text: `${formatRate(batch.docsPerSecond)} docs/s, ${formatBytes(batch.maxRssBytes)}`,
-            }
-        }
-    } else if (record.scenario === 's13') {
-        const server = record.server
-        if (
-            server &&
-            known(server.drift.p99Ms) &&
-            known(server.pdfsPerSecond)
-        ) {
-            return {
-                primary: server.drift.p99Ms,
-                text: `${formatMs(server.drift.p99Ms)} at ${formatRate(server.pdfsPerSecond)} PDFs/s`,
-            }
-        }
-    } else {
-        const warm = record.warm
-        if (
-            warm &&
-            known(warm.warm.medianMs) &&
-            known(warm.memory.maxRssBytes)
-        ) {
-            return {
-                primary: warm.warm.medianMs,
-                text: `${formatMs(warm.warm.medianMs)}, ${formatBytes(warm.memory.maxRssBytes)}`,
-            }
-        }
-    }
-    throw new Error(`Missing README focus measurement for ${record.scenario}`)
-}
 
 export const performanceSection = (
     comparison: ReleaseComparison,
     options: { repository: string; report: string },
 ): string => {
+    const references = comparison.groups.flatMap(
+        (group) => group.comparison?.records ?? [],
+    )
     const rows = focusAreas.map(([id, name]) => {
         const pair = comparison.records.find(
             ({ baseline }) =>
@@ -67,6 +29,17 @@ export const performanceSection = (
             before.primary === 0
                 ? undefined
                 : (after.primary / before.primary - 1) * 100
+        const values = referenceIds.map((library) => {
+            const row = references.find(
+                (record) =>
+                    record.scenario === id && record.library === library,
+            )
+            if (!row)
+                throw new Error(
+                    `Missing README reference measurement for ${id}/${library}`,
+                )
+            return row.unsupported ? 'Not supported' : focusValue(row).text
+        })
         return [
             name,
             before.text,
@@ -74,19 +47,21 @@ export const performanceSection = (
             change === undefined
                 ? '–'
                 : `${change > 0 ? '+' : ''}${change.toFixed(1)}%`,
-        ]
+        ].concat(values)
     })
     return [
         '## Performance',
         '',
-        `The native engine ran under Node.js on the same runner for each release pair. The change column compares invoice throughput, timer drift p99, and the warm median for the two documents. Memory figures show peak RSS. ${releaseLinks(comparison, options.repository)}`,
+        `The native RentnerPDF results and the measurements for ${referenceVersions(comparison.referenceLibraries)} use the same runner and Node.js version for each focus area. Change compares the RentnerPDF releases on invoice throughput, timer drift p99 and the warm median for the two documents. Memory figures show peak RSS. ${releaseLinks(comparison, options.repository)}`,
         '',
         table(
             [
                 'Focus area',
-                `v${comparison.baseline.version}`,
-                `v${comparison.candidate.version}`,
+                `RentnerPDF v${comparison.baseline.version}`,
+                `RentnerPDF v${comparison.candidate.version}`,
                 'Change',
+                'pdfmake',
+                'React-PDF',
             ],
             rows,
         ),

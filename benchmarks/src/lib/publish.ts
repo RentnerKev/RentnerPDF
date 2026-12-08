@@ -7,6 +7,7 @@ import {
 import { loadScenarios } from '../scenarios/load.ts'
 import type { ScenarioId } from '../scenarios/Types/scenario.ts'
 import { formatBytes, formatMs, formatRate, known, table } from './format.ts'
+import { referenceVersions } from './publish-focus.ts'
 import {
     pairByKey,
     type Pair,
@@ -205,7 +206,7 @@ export const releaseLinks = (
 
 export const publishedReport = (
     comparison: ReleaseComparison,
-    options: { repository: string; rawData: string },
+    options: { repository: string; rawData: string; readme?: string },
 ): string => {
     const { baseline, candidate, records, groups } = comparison
     const sources = releaseLinks(comparison, options.repository)
@@ -251,6 +252,12 @@ export const publishedReport = (
         '',
         `Each measurement reads **v${baseline.version} → v${candidate.version}**. Both versions ran the same workload on the same machine within each group. All required PDF correctness checks passed for the ${records.length} paired measurements. ${sources} · [Raw results](${options.rawData})`,
         '',
+        ...(comparison.referenceLibraries.length
+            ? [
+                  `The [README performance table](${options.readme ?? '../README.md'}#performance) includes ${referenceVersions(comparison.referenceLibraries)} for the four focus areas. Each reference used the same runner and Node.js version as the RentnerPDF releases for its scenario. The [raw results](${options.rawData}) include their measurements and unsupported workloads.`,
+                  '',
+              ]
+            : []),
         'Warm timings measure repeated renders in one process. When a scenario has no throughput batch, its rate is calculated from the warm median. Cold timings include starting a fresh process, loading the engine and rendering once. Peak RSS is the highest resident memory reported by the process. Timings on shared runners can vary between runs.',
         '',
         ...sections,

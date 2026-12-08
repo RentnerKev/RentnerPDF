@@ -13,6 +13,7 @@ import { readBenchmarkResults } from './lib/results.ts'
 const usage = `Usage: bun run bench:publish <pair-directories...> [--out <file>] [--raw <file>] [--readme <file>]
 
 Each directory contains baseline.json and candidate.json from the same runner.
+Groups with README focus areas also contain comparison.json for pdfmake and React-PDF.
 Paths are relative to the repository root. The default outputs are
 docs/benchmarks.md and docs/benchmark-results.json. --readme replaces the
 Performance section in an existing README.
@@ -22,6 +23,15 @@ const linkFrom = (file: string, target: string): string =>
     relative(dirname(file), target).replaceAll('\\', '/')
 const pathKey = (file: string): string =>
     process.platform === 'win32' ? file.toLowerCase() : file
+
+const readReferences = async (file: string) => {
+    try {
+        return await readBenchmarkResults(file)
+    } catch (error) {
+        if (isRecord(error) && error.code === 'ENOENT') return undefined
+        throw error
+    }
+}
 
 const formatted = (file: string, content: string): string => {
     const result = spawnSync(
@@ -70,17 +80,19 @@ const main = async (): Promise<void> => {
         positionals.map(async (directory) => {
             const baselinePath = resolve(root, directory, 'baseline.json')
             const candidatePath = resolve(root, directory, 'candidate.json')
+            const comparisonPath = resolve(root, directory, 'comparison.json')
             if (
-                [baselinePath, candidatePath].some((file) =>
+                [baselinePath, candidatePath, comparisonPath].some((file) =>
                     destinations.has(pathKey(file)),
                 )
             )
                 throw new Error('An output path would overwrite a measurement')
-            const [baseline, candidate] = await Promise.all([
+            const [baseline, candidate, comparison] = await Promise.all([
                 readBenchmarkResults(baselinePath),
                 readBenchmarkResults(candidatePath),
+                readReferences(comparisonPath),
             ])
-            return { baseline, candidate }
+            return { baseline, candidate, comparison }
         }),
     )
     const comparison = compareReleases(inputs)
@@ -98,6 +110,7 @@ const main = async (): Promise<void> => {
                 publishedReport(comparison, {
                     repository,
                     rawData: linkFrom(out, raw),
+                    readme: linkFrom(out, readme ?? join(root, 'README.md')),
                 }),
             ),
         },
