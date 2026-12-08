@@ -88,7 +88,11 @@ const build = spawnSync(
             ? `${target.triple}.2.17`
             : target.triple,
         ...(debug || hasProfile ? [] : ['--release']),
-        ...args,
+        // The former binding package had no features of its own.
+        ...args.filter(
+            (arg) =>
+                arg !== '--all-features' && arg !== '--no-default-features',
+        ),
         '--locked',
         cargoMessages,
         '--',
