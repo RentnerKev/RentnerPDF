@@ -83,7 +83,7 @@ export const performanceSection = (
         '',
         table(
             [
-                'Workload',
+                'Focus area',
                 `v${comparison.baseline.version}`,
                 `v${comparison.candidate.version}`,
                 'Change',

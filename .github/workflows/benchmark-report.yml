@@ -32,18 +32,18 @@ jobs:
         timeout-minutes: 10
         outputs:
             baseline-sha: ${{ steps.revisions.outputs.baseline-sha }}
-            candidate-sha: ${{ steps.revisions.outputs.candidate-sha }}
         steps:
             - name: Checkout candidate
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  ref: ${{ github.event.pull_request.head.sha || github.sha }}
+                  fetch-depth: 0
                   persist-credentials: false
 
             - name: Set up Bun
               uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
               with:
                   bun-version: ${{ env.BUN_VERSION }}
+                  no-cache: true
 
             - name: Read published releases
               env:
@@ -56,15 +56,18 @@ jobs:
               run: |
                   baseline_tag=$(bun --no-env-file .github/scripts/ci/benchmark-baseline.ts package.json "$RUNNER_TEMP/benchmark-releases.json")
                   [[ "$baseline_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-                  git fetch --no-tags --depth=1 origin "refs/tags/$baseline_tag"
-                  baseline_sha=$(git rev-parse --verify 'FETCH_HEAD^{commit}')
+                  git fetch --no-tags origin \
+                      'refs/heads/main:refs/remotes/origin/main' \
+                      "refs/tags/$baseline_tag:refs/tags/$baseline_tag"
+                  baseline_sha=$(git rev-parse --verify "refs/tags/$baseline_tag^{commit}")
                   candidate_sha=$(git rev-parse --verify 'HEAD^{commit}')
-                  [[ "$baseline_sha" =~ ^[a-f0-9]{40}$ && "$candidate_sha" =~ ^[a-f0-9]{40}$ ]]
+                  [[ "$baseline_sha" =~ ^[a-f0-9]{40}$ && "$candidate_sha" == "$GITHUB_SHA" ]]
                   [[ "$baseline_sha" != "$candidate_sha" ]]
-                  baseline_version=$(git show "$baseline_sha:package.json" | jq -er '.version | strings')
+                  git merge-base --is-ancestor "$baseline_sha" refs/remotes/origin/main
+                  baseline_version=$(git show "$baseline_sha:package.json" | jq -er 'select(.name == "@rentnerkev/pdf") | .version | strings')
                   [[ "v$baseline_version" == "$baseline_tag" ]]
                   printf 'Baseline %s at %s\nCandidate at %s\n' "$baseline_tag" "$baseline_sha" "$candidate_sha"
-                  printf 'baseline-sha=%s\ncandidate-sha=%s\n' "$baseline_sha" "$candidate_sha" >> "$GITHUB_OUTPUT"
+                  printf 'baseline-sha=%s\n' "$baseline_sha" >> "$GITHUB_OUTPUT"
 
     build:
         name: Build ${{ matrix.variant }} benchmark engines
@@ -76,32 +79,37 @@ jobs:
             matrix:
                 variant: [baseline, candidate]
         steps:
-            - name: Checkout benchmark revision
+            - name: Checkout candidate
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  ref: ${{ matrix.variant == 'baseline' && needs.select.outputs.baseline-sha || needs.select.outputs.candidate-sha }}
                   persist-credentials: false
+
+            - name: Switch to the verified baseline commit
+              if: matrix.variant == 'baseline'
+              shell: bash
+              env:
+                  BASELINE_SHA: ${{ needs.select.outputs.baseline-sha }}
+              run: |
+                  [[ "$BASELINE_SHA" =~ ^[a-f0-9]{40}$ ]]
+                  git fetch --no-tags --depth=1 origin "$BASELINE_SHA"
+                  [[ "$(git rev-parse --verify 'FETCH_HEAD^{commit}')" == "$BASELINE_SHA" ]]
+                  git checkout --detach "$BASELINE_SHA"
 
             - name: Set up Node.js
               uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:
                   node-version: ${{ env.NODE_VERSION }}
+                  package-manager-cache: false
 
             - name: Set up Bun
               uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
               with:
                   bun-version: ${{ env.BUN_VERSION }}
+                  no-cache: true
 
             - name: Install this revision's Rust toolchain
               working-directory: core
               run: rustup toolchain install
-
-            - name: Cache Cargo dependencies and build outputs
-              uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-              with:
-                  workspaces: core
-                  key: benchmark-${{ matrix.variant }}
-                  cache-bin: false
 
             - name: Install package dependencies
               run: bun install --frozen-lockfile --ignore-scripts
@@ -109,6 +117,11 @@ jobs:
             - name: Build RentnerPDF
               run: |
                   bun run build
+                  # Older releases contain a checksum-verified installer for their WASM bindings.
+                  if [[ -f .github/scripts/ci/install-wasm-bindgen.sh ]]; then
+                      bash .github/scripts/ci/install-wasm-bindgen.sh
+                      export WASM_BINDGEN="$RUNNER_TEMP/wasm-bindgen"
+                  fi
                   bun run build:wasm
 
             - name: Archive the Linux release builds
@@ -152,26 +165,29 @@ jobs:
             - name: Checkout candidate
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  ref: ${{ needs.select.outputs.candidate-sha }}
                   path: candidate
                   persist-credentials: false
 
-            - name: Checkout baseline
-              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  ref: ${{ needs.select.outputs.baseline-sha }}
-                  path: baseline
-                  persist-credentials: false
+            - name: Add a worktree for the verified baseline commit
+              env:
+                  BASELINE_SHA: ${{ needs.select.outputs.baseline-sha }}
+              run: |
+                  [[ "$BASELINE_SHA" =~ ^[a-f0-9]{40}$ ]]
+                  git -C candidate fetch --no-tags --depth=1 origin "$BASELINE_SHA"
+                  [[ "$(git -C candidate rev-parse --verify 'FETCH_HEAD^{commit}')" == "$BASELINE_SHA" ]]
+                  git -C candidate worktree add --detach "$GITHUB_WORKSPACE/baseline" "$BASELINE_SHA"
 
             - name: Set up Node.js
               uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:
                   node-version: ${{ env.NODE_VERSION }}
+                  package-manager-cache: false
 
             - name: Set up Bun
               uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
               with:
                   bun-version: ${{ env.BUN_VERSION }}
+                  no-cache: true
 
             - name: Install qpdf on the four-vCPU measurement runner
               run: |
@@ -239,13 +255,13 @@ jobs:
             - name: Checkout candidate
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  ref: ${{ needs.select.outputs.candidate-sha }}
                   persist-credentials: false
 
             - name: Set up Bun
               uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
               with:
                   bun-version: ${{ env.BUN_VERSION }}
+                  no-cache: true
 
             - name: Install harness dependencies
               working-directory: benchmarks

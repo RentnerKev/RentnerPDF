@@ -4,17 +4,17 @@
 
 [v1.1.0...v1.2.0](https://github.com/RentnerKev/RentnerPDF/compare/v1.1.0...v1.2.0)
 
-### Rendering
+### Highlights
 
-- Inspect raster placements in `renderDetailed().imageDiagnostics` on the native, WebAssembly and browser worker engines. Entries report the output page, document path, pixel dimensions, effective resolution before clipping and encoded image bytes. [#208](https://github.com/RentnerKev/RentnerPDF/pull/208)
-- Use the in-tree block, flex and grid layout and read imported letterhead pages and resources with the in-tree PDF reader. [#235](https://github.com/RentnerKev/RentnerPDF/pull/235) · [#234](https://github.com/RentnerKev/RentnerPDF/pull/234) · [#221](https://github.com/RentnerKev/RentnerPDF/pull/221)
-- Use in-tree code for raster decoding, DEFLATE, PDF writing, metadata, font subsetting and SVG glyph preparation. Consolidate the supporting Rust modules into the engine. [#208](https://github.com/RentnerKev/RentnerPDF/pull/208) · [#227](https://github.com/RentnerKev/RentnerPDF/pull/227) · [#211](https://github.com/RentnerKev/RentnerPDF/pull/211) · [#223](https://github.com/RentnerKev/RentnerPDF/pull/223) · [#225](https://github.com/RentnerKev/RentnerPDF/pull/225) · [#233](https://github.com/RentnerKev/RentnerPDF/pull/233) · [#237](https://github.com/RentnerKev/RentnerPDF/pull/237)
+- **Raster image diagnostics** report effective resolution, dimensions and embedded bytes for each placement in `renderDetailed().imageDiagnostics`. [#208](https://github.com/RentnerKev/RentnerPDF/pull/208)
+- **In-tree layout and letterhead import** handle block, flex and grid layouts and read existing PDF pages and resources. [#235](https://github.com/RentnerKev/RentnerPDF/pull/235) · [#234](https://github.com/RentnerKev/RentnerPDF/pull/234) · [#221](https://github.com/RentnerKev/RentnerPDF/pull/221)
+- **Native and WebAssembly bindings** use first-party implementations with the same TypeScript entry points. [#184](https://github.com/RentnerKev/RentnerPDF/pull/184) · [#187](https://github.com/RentnerKev/RentnerPDF/pull/187)
+- **In-tree PDF and raster processing** covers image decoding, DEFLATE, PDF writing, metadata, font subsetting and SVG glyph preparation. [#208](https://github.com/RentnerKev/RentnerPDF/pull/208) · [#223](https://github.com/RentnerKev/RentnerPDF/pull/223) · [#225](https://github.com/RentnerKev/RentnerPDF/pull/225) · [#237](https://github.com/RentnerKev/RentnerPDF/pull/237)
+
+### Rendering and compatibility
+
 - Reuse font subsets and shaped text in repeated table renders. Skip line breaking for width-only measurements and improve DEFLATE match indexing in WebAssembly. [#191](https://github.com/RentnerKev/RentnerPDF/pull/191) · [#193](https://github.com/RentnerKev/RentnerPDF/pull/193) · [#199](https://github.com/RentnerKev/RentnerPDF/pull/199) · [#209](https://github.com/RentnerKev/RentnerPDF/pull/209)
-
-### Installation and runtime
-
-- Use the in-tree Node-API binding and WebAssembly interface with the existing TypeScript entry points. [#184](https://github.com/RentnerKev/RentnerPDF/pull/184) · [#187](https://github.com/RentnerKev/RentnerPDF/pull/187)
-- Update the optional signing peers to `@libpdf/core@0.5.4` and `pkijs@4.0.1`. [#196](https://github.com/RentnerKev/RentnerPDF/pull/196) · [#203](https://github.com/RentnerKev/RentnerPDF/pull/203)
+- Update the optional PDF signing peers to `@libpdf/core@0.5.4` and `pkijs@4.0.1`. [#196](https://github.com/RentnerKev/RentnerPDF/pull/196) · [#203](https://github.com/RentnerKev/RentnerPDF/pull/203)
 
 ### Performance measurements
 

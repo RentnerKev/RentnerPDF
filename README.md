@@ -1,10 +1,6 @@
-# RentnerPDF
-
-<p align="center">
+<h1 align="center">
     <img src="assets/readme/banner.svg" alt="RentnerPDF, PDF engine for JavaScript and TypeScript" width="100%">
-</p>
-
-> Native speed. TypeScript simplicity.
+</h1>
 
 <p>
     <a href="https://github.com/RentnerKev/RentnerPDF/actions/workflows/ci.yml"><img src="https://github.com/RentnerKev/RentnerPDF/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
@@ -13,34 +9,15 @@
     <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
 </p>
 
-RentnerPDF is a PDF engine for JavaScript and TypeScript with a Rust core. Describe documents with React-style components and Tailwind-style `className` utilities; the engine lays them out with real pagination and writes standards-ready PDFs – natively on Node.js and Bun, and via WebAssembly on macOS and in browsers.
-
-> [!IMPORTANT]
-> RentnerPDF 1.2.0 adds raster placement diagnostics and ships in-tree layout, letterhead reading, raster decoding and engine bindings. The npm package bundles WebAssembly and installs the matching optional native addon. The documented TypeScript API and IR v1 follow SemVer. The worker APIs, React preview, Vite plugin and `renderToStream()` are experimental. [Release notes](CHANGELOG.md#v120) · [Install](docs/usage.md#install)
-
-## Features
-
-- **Three ways to write documents:** an own zero-dependency JSX runtime, React 19 components (`@rentnerkev/pdf/react` with hooks, context, `use()` and Suspense) or plain factory functions; all render byte-identical PDFs.
-- **Tailwind styling:** `className` with Tailwind CSS v4 semantics and print units, your app's design tokens, IntelliSense, `clsx` and `tailwind-merge`.
-- **Layout for business documents** with block, flex and grid, page templates, letterheads, tables of contents and page references. Keep rules and page-break diagnostics give you control over pagination.
-- **Tables** for 10,000+ rows with custom cells, split rows, repeated headers, running totals and number formats for amounts in cents.
-- **Typography and languages:** bundled Noto Sans, font fallback, color emoji, variable fonts, right-to-left and complex scripts, hyphenation, justification and optimal line breaking.
-- **Standards** include PDF/A-1 through PDF/A-4, tagged PDF/UA-1, Factur-X and XRechnung CII or UBL. CI validates output with veraPDF, Mustang and KoSIT.
-- **Engine:** a native addon that renders off the event loop on its own threads, batches with bounded memory, streams, cancellation, fonts added at run time and resource limits for untrusted input; a WebAssembly engine with the same output and a Web Worker preview for browsers.
-- **Packaging** uses first-party native addons and bundles WebAssembly. Rendering requires no third-party runtime dependencies or install scripts.
+RentnerPDF is a PDF engine for JavaScript and TypeScript with a Rust core. Build paginated PDFs with React-style components and Tailwind-style `className` utilities. Render natively on Windows and Linux with Node.js or Bun, or use WebAssembly on macOS and in the browser.
 
 ## Performance
 
 See the [release benchmark report](docs/benchmarks.md) for the comparison with the previous release.
 
-## Requirements
-
-- Node.js 22.14+ or Bun 1.4+; React 19 only for `@rentnerkev/pdf/react`.
-- Native engines for Windows and Linux (x64 and arm64; glibc and musl). macOS and browsers use the WebAssembly engine.
-
-What CI checks on which runtime, platform and framework: [compatibility](docs/usage.md#compatibility).
-
 ## Quick start
+
+Use Node.js 22.14+ or Bun 1.4+. The `@rentnerkev/pdf/react` entry requires React 19. [Compatibility](docs/usage.md#compatibility)
 
 Install the package and configure RentnerPDF's JSX runtime in your project.
 
@@ -93,23 +70,19 @@ Run `bun invoice.tsx` to write `invoice.pdf`. For Node.js, compile the TSX first
 - **Plain TypeScript** can build the same documents with the [factory functions](docs/usage.md#factories).
 - **Your fonts, theme and limits:** create one engine per process with `createEngine({ fonts, theme })` and call `engine.render()`.
 
-## Documentation
+## Features
 
-| Guide                                                                                                                                            | Content                                                                                                        |
-| ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| [Usage guide](docs/usage.md)                                                                                                                     | Install, engine, components, styling, tables, templates, typography, standards, accessibility, browser preview |
-| [Compatibility](docs/usage.md#compatibility)                                                                                                     | Runtimes, platforms, frameworks and what CI verifies for each                                                  |
-| [Limits](docs/usage.md#limits)                                                                                                                   | Resource limits for untrusted input and what is not supported yet                                              |
-| Migrating from [React-PDF](docs/migrating-from-react-pdf.md), [pdfmake](docs/migrating-from-pdfmake.md), [PDFKit](docs/migrating-from-pdfkit.md) | Concept mappings, side-by-side examples, what has no equivalent                                                |
-| [Recipes](docs/recipes/README.md)                                                                                                                | Node.js, Bun, TanStack Start, Next.js, ZUGFeRD/Factur-X invoices                                               |
-| [Tailwind support matrix](docs/tailwind-support.md)                                                                                              | Every utility and what it does on paper                                                                        |
-| [Benchmarks](docs/benchmarks.md)                                                                                                                 | Paired release benchmarks across native and WebAssembly engines                                                |
-| [IR versioning](docs/usage.md#ir-versioning)                                                                                                     | IR compatibility, validation, and evolution                                                                    |
-| [Local documentation for tools](docs/usage.md#local-documentation-for-tools)                                                                     | `@rentnerkev/pdf/ai`: guides and declarations of the installed version for AI agents                           |
+- **Three ways to write documents:** an own zero-dependency JSX runtime, React 19 components (`@rentnerkev/pdf/react` with hooks, context, `use()` and Suspense) or plain factory functions; all render byte-identical PDFs.
+- **Tailwind styling:** `className` with Tailwind CSS v4 semantics and print units, your app's design tokens, IntelliSense, `clsx` and `tailwind-merge`.
+- **Layout for business documents** with block, flex and grid, page templates, letterheads, tables of contents and page references. Keep rules and page-break diagnostics give you control over pagination.
+- **Tables** for 10,000+ rows with custom cells, split rows, repeated headers, running totals and number formats for amounts in cents.
+- **Typography and languages:** bundled Noto Sans, font fallback, color emoji, variable fonts, right-to-left and complex scripts, hyphenation, justification and optimal line breaking.
+- **Standards** include PDF/A-1 through PDF/A-4, tagged PDF/UA-1, Factur-X and XRechnung CII or UBL. CI validates output with veraPDF, Mustang and KoSIT.
+- **Image diagnostics** report pixel dimensions, effective resolution and embedded bytes for each raster placement in `renderDetailed()`.
+- **Engine:** a native addon that renders off the event loop on its own threads, batches with bounded memory, streams, cancellation, fonts added at run time and resource limits for untrusted input; a WebAssembly engine with the same output and a Web Worker preview for browsers.
+- **Packaging** uses first-party native addons and bundles WebAssembly. Rendering requires no third-party runtime dependencies or install scripts.
 
-The [playground](docs/usage.md#playground) is a local JSX editor with a live PDF preview: `bun run build:wasm`, then `bun run playground:dev`.
-
-## AI and MCP access
+## AI & MCP
 
 AI agents and local tools read the installed version through `@rentnerkev/pdf/ai`: the README, the usage guide, package metadata and the public TypeScript declarations, without loading an engine or React and without network access. [Local documentation for tools](docs/usage.md#local-documentation-for-tools) shows the five read-only helpers. Keep the entry in Node.js or Bun tooling.
 
@@ -124,6 +97,23 @@ The [RentnerPackages website](https://packages.rentner.dev/docs/pdf) also serves
     }
 }
 ```
+
+## Documentation
+
+| Guide                                                                                                                                            | Content                                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| [Usage guide](docs/usage.md)                                                                                                                     | Install, engine, components, styling, tables, templates, typography, standards, accessibility, browser preview |
+| [Compatibility](docs/usage.md#compatibility)                                                                                                     | Runtimes, platforms, frameworks and what CI verifies for each                                                  |
+| [Limits](docs/usage.md#limits)                                                                                                                   | Resource limits for untrusted input and what is not supported yet                                              |
+| Migrating from [React-PDF](docs/migrating-from-react-pdf.md), [pdfmake](docs/migrating-from-pdfmake.md), [PDFKit](docs/migrating-from-pdfkit.md) | Concept mappings, side-by-side examples, what has no equivalent                                                |
+| [Recipes](docs/recipes/README.md)                                                                                                                | Node.js, Bun, TanStack Start, Next.js, ZUGFeRD/Factur-X invoices                                               |
+| [Tailwind support matrix](docs/tailwind-support.md)                                                                                              | Every utility and what it does on paper                                                                        |
+| [Release notes](CHANGELOG.md)                                                                                                                    | Features, performance changes and fixes by version                                                             |
+| [Benchmarks](docs/benchmarks.md)                                                                                                                 | Paired release benchmarks across native and WebAssembly engines                                                |
+| [IR versioning](docs/usage.md#ir-versioning)                                                                                                     | IR compatibility, validation, and evolution                                                                    |
+| [Local documentation for tools](docs/usage.md#local-documentation-for-tools)                                                                     | `@rentnerkev/pdf/ai`: guides and declarations of the installed version for AI agents                           |
+
+The [playground](docs/usage.md#playground) is a local JSX editor with a live PDF preview: `bun run build:wasm`, then `bun run playground:dev`.
 
 ## Development
 
@@ -149,7 +139,7 @@ The WebAssembly tests load the local build from `bun run build:wasm`.
 
 See [CONTRIBUTING](.github/CONTRIBUTING.md) for the full workflow.
 
-## Security and support
+## Security & Support
 
 - [Security policy](SECURITY.md) – report vulnerabilities privately.
 - [Support](.github/SUPPORT.md) and [Code of Conduct](.github/CODE_OF_CONDUCT.md).
