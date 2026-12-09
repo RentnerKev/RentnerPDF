@@ -184,6 +184,22 @@ describe('createWorkerEngine', () => {
         ])
     })
 
+    test('sends only the bytes of a view into a larger buffer', async () => {
+        const worker = serve()
+        await using engine = await createWorkerEngine({ worker: worker.port })
+        // Like a pooled Node.js Buffer: a small view into a large buffer.
+        const pool = new Uint8Array(64 * 1024)
+        const logo = pool.subarray(8, 12)
+        logo.set([137, 80, 78, 71])
+        await engine.render(document({}, [page({}, [image({ src: logo })])]))
+        const [received] = worker.log.documents[0]?.assets ?? []
+        expect(Array.from(received ?? [])).toEqual([137, 80, 78, 71])
+        // Not a clone of the whole pool.
+        expect(received?.buffer.byteLength).toBe(4)
+        expect(pool.byteLength).toBe(64 * 1024)
+        expect(Array.from(logo)).toEqual([137, 80, 78, 71])
+    })
+
     test('transfers exactly the IR and assets created by the encoder', async () => {
         const worker = serve()
         const post = spyOn(worker.port, 'postMessage')
@@ -228,14 +244,15 @@ describe('createWorkerEngine', () => {
                 throw new Error('Expected a render and its transfer list')
             }
             const { ir, assets } = sent.document
-            expect(transfer).toHaveLength(6)
+            expect(transfer).toHaveLength(7)
             expect(transfer.includes(ir.buffer)).toBe(true)
+            // The logo is a view into a larger buffer: a copy of its bytes.
             expect(
                 assets.map((asset) => transfer.includes(asset.buffer)),
-            ).toEqual([false, true, false, true, true, true, true, false])
+            ).toEqual([true, true, false, true, true, true, true, false])
             expect(ir.byteLength).toBe(0)
             expect(assets.map((asset) => asset.byteLength === 0)).toEqual([
-                false,
+                true,
                 true,
                 false,
                 true,

@@ -64,11 +64,22 @@ export class Assets {
         if (typeof source === 'string') {
             return this.pushOwned(utf8Encoder().encode(source))
         }
+        const bytes =
+            source instanceof Uint8Array ? source : new Uint8Array(source)
+        // A worker would get a clone of the whole buffer behind a view into
+        // a larger one (a pooled Node.js `Buffer`, say): it gets a copy of
+        // the view's bytes instead, which the encoder owns.
+        const { buffer } = bytes
+        if (
+            this.#transfer !== undefined &&
+            buffer instanceof ArrayBuffer &&
+            (bytes.byteOffset !== 0 || bytes.byteLength !== buffer.byteLength)
+        ) {
+            return this.pushOwned(new Uint8Array(bytes))
+        }
         // Keep caller-owned bytes out of the transfer list, including views
         // that cover the entire buffer.
-        this.buffers.push(
-            source instanceof Uint8Array ? source : new Uint8Array(source),
-        )
+        this.buffers.push(bytes)
         return this.buffers.length - 1
     }
 
