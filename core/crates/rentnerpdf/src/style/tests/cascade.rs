@@ -284,6 +284,35 @@ fn typed_line_height_does_not_act_like_a_leading_class() {
 }
 
 #[test]
+fn important_font_sizes_keep_typed_values_they_have_no_pair_for() {
+    // Tailwind emits `text-sm` without letter spacing or weight and
+    // `text-[12pt]` without any paired property, so typed values stay.
+    let system = system();
+    let inline = [
+        Decl::FontWeight(700),
+        Decl::LetterSpacing(Length::pt(1.0)),
+        Decl::LineHeight(LineHeight::Multiplier(3.0)),
+    ];
+    let context = NodeContext::default();
+    let small = system.class_list("text-sm!").compute(&context, &inline);
+    assert_eq!(small.font_weight, Some(700));
+    assert_eq!(small.letter_spacing, Some(Length::pt(1.0)));
+    assert_ne!(small.line_height, Some(LineHeight::Multiplier(3.0)));
+    let arbitrary = system
+        .class_list("leading-6 text-[12pt]!")
+        .compute(&context, &inline);
+    assert_eq!(arbitrary.font_weight, Some(700));
+    assert_eq!(arbitrary.letter_spacing, Some(Length::pt(1.0)));
+    assert_eq!(arbitrary.line_height, Some(LineHeight::Multiplier(3.0)));
+    // A later font size still replaces the pair of an earlier one.
+    assert_eq!(style(&system, "text-sm text-[12pt]").line_height, None);
+    assert_eq!(
+        style(&system, "leading-6 text-sm text-[12pt]").line_height,
+        Some(LineHeight::Length(Length::pt(18.0)))
+    );
+}
+
+#[test]
 fn class_lists_are_cached_and_styles_shared_per_context() {
     let system = system();
     let classes = "px-2 py-1 text-sm odd:bg-gray-50 border-b border-gray-200";
