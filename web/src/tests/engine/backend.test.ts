@@ -133,3 +133,37 @@ test('native renders share a close token and use separate caller tokens', async 
         backend.close()
     }
 })
+
+describe('both bindings', () => {
+    const loaders = { native: nativeBinding, wasm: loadWasmBinding }
+    const backends = ['native', 'wasm'] as const
+
+    test('markup debug paths reach as deep as the engine renders', async () => {
+        // Deeper than the default limits allow, within the engine's maxDepth.
+        const depth = 70
+        const views = Array.from(
+            { length: depth },
+            (_, index) => `<rpdf-view debug="${index + 1}">`,
+        )
+        const markup = new TextEncoder().encode(
+            `<rpdf-document><rpdf-page debug="0">${views.join('')}${'</rpdf-view>'.repeat(depth)}</rpdf-page></rpdf-document>`,
+        )
+        for (const choice of backends) {
+            // oxlint-disable-next-line no-await-in-loop -- one backend at a time
+            const backend = (await loadBackend(choice, undefined, loaders))({
+                ...options,
+                limits: { maxDepth: 200 },
+            })
+            try {
+                const paths = backend.markupDebugPaths(markup)
+                expect(paths).toHaveLength(depth + 1)
+                expect(paths.at(-1)).toEqual({
+                    path: `pages[0]${'.children[0]'.repeat(depth)}`,
+                    debug: String(depth),
+                })
+            } finally {
+                backend.close()
+            }
+        }
+    })
+})
