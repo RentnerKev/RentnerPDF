@@ -1,11 +1,38 @@
 // The playground's render engine: one worker, reused for every render and
-// replaced once it has failed.
+// replaced once it has failed. A render ends with its edit or its preview.
 import { expect, test } from 'bun:test'
-import { playgroundRenderer } from '../../../playground/src/lib/document/engine.ts'
+import {
+    bindSource,
+    playgroundRenderer,
+} from '../../../playground/src/lib/document/engine.ts'
 import type { RenderInput } from '../../index.ts'
 import { type ServedWorker, servedWorker } from '../worker/fakes.ts'
 
 const input: RenderInput = { pages: [{ children: [] }] }
+
+test('the edit and the preview cancel a render without AbortSignal.any', async () => {
+    const any = Object.getOwnPropertyDescriptor(AbortSignal, 'any')
+    Reflect.deleteProperty(AbortSignal, 'any')
+    try {
+        expect('any' in AbortSignal).toBe(false)
+        const render = (edit: AbortController, preview: AbortController) =>
+            playgroundRenderer.renderDetailed(bindSource(input, edit.signal), {
+                signal: preview.signal,
+            })
+        const edited = new AbortController()
+        edited.abort(new Error('edited'))
+        await expect(render(edited, new AbortController())).rejects.toThrow(
+            'edited',
+        )
+        const replaced = new AbortController()
+        replaced.abort(new Error('replaced'))
+        await expect(render(new AbortController(), replaced)).rejects.toThrow(
+            'replaced',
+        )
+    } finally {
+        if (any !== undefined) Object.defineProperty(AbortSignal, 'any', any)
+    }
+})
 
 test('a render worker that fails after it is ready is replaced', async () => {
     const workers: ServedWorker[] = []

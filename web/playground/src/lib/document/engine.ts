@@ -49,6 +49,25 @@ export function bindSource(
     return { ...input, [sourceSignal]: signal } as SourceInput
 }
 
+/**
+ * A signal that aborts with the first of `signals`: `AbortSignal.any`,
+ * which Safari before 17.4 and Firefox before 124 lack.
+ */
+function anySignal(signals: AbortSignal[]): AbortSignal {
+    if ('any' in AbortSignal) return AbortSignal.any(signals)
+    const controller = new AbortController()
+    for (const signal of signals) {
+        if (signal.aborted) {
+            controller.abort(signal.reason)
+            break
+        }
+        signal.addEventListener('abort', () => controller.abort(signal.reason), {
+            once: true,
+        })
+    }
+    return controller.signal
+}
+
 /** What `usePdf` renders the editor's documents with: the worker engine, timed. */
 export const playgroundRenderer: PdfRenderer = {
     renderDetailed: async (input, options) => {
@@ -57,7 +76,7 @@ export const playgroundRenderer: PdfRenderer = {
         const signal =
             edit === undefined || preview === undefined
                 ? (edit ?? preview)
-                : AbortSignal.any([edit, preview])
+                : anySignal([edit, preview])
         signal?.throwIfAborted()
         try {
             const worker = await playgroundEngine()
