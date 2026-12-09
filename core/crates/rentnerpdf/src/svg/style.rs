@@ -381,10 +381,16 @@ impl Style {
                 self.letter_spacing = parent.letter_spacing;
                 self.declared_letter_spacing = None;
             }
+            "marker" | "marker-start" | "marker-mid" | "marker-end" => {
+                self.markers = parent.markers;
+            }
+            "white-space" => self.preserve_space = parent.preserve_space,
             "writing-mode" => self.vertical_text = parent.vertical_text,
             "opacity" => self.opacity = parent.opacity,
             "display" => self.displayed = parent.displayed,
             "clip-path" => self.clip_path.clone_from(&parent.clip_path),
+            "mask" => self.mask = parent.mask,
+            "filter" => self.filter = parent.filter,
             "stop-color" => self.stop_color = parent.stop_color,
             "stop-opacity" => self.stop_opacity = parent.stop_opacity,
             "overflow" => self.overflow_visible = parent.overflow_visible,

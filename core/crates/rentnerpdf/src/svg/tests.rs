@@ -845,6 +845,23 @@ fn letter_spacing_in_em_uses_the_elements_own_font_size() {
 }
 
 #[test]
+fn inherit_replaces_earlier_declarations_of_every_property() {
+    let converted = draw(
+        r##"<text x="0" y="20" white-space="pre" style="white-space: inherit">a   b</text>
+        <path d="M0 0 L10 10" stroke="black" marker-end="url(#m)" style="marker-end: inherit"/>
+        <rect width="1" height="1" mask="url(#k)" style="mask: inherit"/>
+        <rect width="1" height="1" filter="url(#f)" style="filter: inherit"/>"##,
+    );
+    let text: String = texts(&converted)
+        .iter()
+        .map(|item| item.text.as_str())
+        .collect();
+    assert_eq!(text, "a b");
+    assert_eq!(paths(&converted).len(), 3);
+    assert!(converted.warnings.is_empty(), "{:?}", converted.warnings);
+}
+
+#[test]
 fn span_opacity_groups_follow_the_text_tree() {
     let converted = draw(
         r#"<text x="10" y="20">A<tspan opacity=".5">B<tspan opacity=".25">C</tspan>D</tspan><tspan x="90"/>E</text>"#,
