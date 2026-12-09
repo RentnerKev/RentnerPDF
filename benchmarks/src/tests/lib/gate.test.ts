@@ -5,6 +5,7 @@ import {
     fontInfo,
     gateResult,
     missingStrings,
+    missingStringsInOrder,
     qpdfResult,
     runGate,
 } from '../../lib/gate.ts'
@@ -33,6 +34,30 @@ describe('missingStrings', () => {
     test('reports strings that are not present', () => {
         expect(missingStrings('Invoice', ['Invoice', 'Total'])).toEqual([
             'Total',
+        ])
+    })
+
+    test('does not find a number inside a longer number', () => {
+        // S11: chapter 1's title is missing, chapters 11 and 101 share its topic.
+        const text =
+            'Last paragraph.\n11 Finance report, part 11\nIntro.\n101 Finance report, part 101\n'
+        const title = '1 Finance report, part 1'
+        expect(missingStrings(text, [title])).toEqual([title])
+        expect(missingStringsInOrder(text, [title])).toEqual([title])
+        expect(
+            checkReportText(text, [title, 'Page 1 of 5'], [], true).missing,
+        ).toEqual([title, 'Page 1 of 5'])
+        expect(missingStrings(`${title}\n${text}`, [title])).toEqual([])
+        expect(missingStringsInOrder(`${text}${title}\n`, [title])).toEqual([])
+    })
+
+    test('finds numbers next to other numbers across whitespace', () => {
+        const row = '01.01.2026BU-000001 Porto und Versand 4660 527,04 €'
+        expect(missingStrings(row, ['527,04 €', '4660', 'BU-000001'])).toEqual(
+            [],
+        )
+        expect(missingStrings('46601.527,04 €', ['1.527,04 €'])).toEqual([
+            '1.527,04 €',
         ])
     })
 

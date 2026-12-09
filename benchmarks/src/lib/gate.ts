@@ -27,16 +27,82 @@ export const fontInfo = (bytes: Uint8Array): FontInfo => {
 
 // Text extraction can interleave control codes for shaped glyphs and
 // discretionary hyphens at line breaks. Neither is part of the wording.
-const compact = (value: string): string =>
-    value.replace(/[\s\p{Cc}\u00ad]+/gu, '')
+const ignored = /[\s\p{Cc}\u00ad]+/gu
 
-/** Strings from `expected` that the extracted text does not contain, ignoring whitespace. */
+const compact = (value: string): string => value.replace(ignored, '')
+
+/** Extracted text without whitespace, and where whitespace separated it. */
+interface Haystack {
+    readonly text: string
+    /** 1 where ignored characters stood before `text[index]`. */
+    readonly separated: Uint8Array
+}
+
+const haystackOf = (value: string): Haystack => {
+    const parts: string[] = []
+    const breaks: number[] = []
+    let length = 0
+    let last = 0
+    for (const match of value.matchAll(ignored)) {
+        const part = value.slice(last, match.index)
+        parts.push(part)
+        length += part.length
+        breaks.push(length)
+        last = match.index + match[0].length
+    }
+    const tail = value.slice(last)
+    parts.push(tail)
+    const separated = new Uint8Array(length + tail.length + 1)
+    for (const index of breaks) separated[index] = 1
+    return { text: parts.join(''), separated }
+}
+
+const digit = /\p{Nd}/u
+
+/**
+ * Whether a number at an end of `needle` ends at `index` of the haystack
+ * too: "1 Finance report, part 1" must not match inside "11 Finance report,
+ * part 11". Only digits need the boundary; a string may start or end inside
+ * a word.
+ */
+const boundary = (
+    { separated }: Haystack,
+    index: number,
+    edge: string | undefined,
+    neighbour: string | undefined,
+): boolean =>
+    separated[index] === 1 ||
+    !digit.test(edge ?? '') ||
+    !digit.test(neighbour ?? '')
+
+/** The first match of `needle` from `from` on, ignoring whitespace. */
+const find = (haystack: Haystack, needle: string, from = 0): number => {
+    const { text } = haystack
+    for (
+        let index = text.indexOf(needle, from);
+        index >= 0;
+        index = text.indexOf(needle, index + 1)
+    ) {
+        const end = index + needle.length
+        if (
+            boundary(haystack, index, needle[0], text[index - 1]) &&
+            boundary(haystack, end, needle.at(-1), text[end])
+        )
+            return index
+    }
+    return -1
+}
+
+/**
+ * Strings from `expected` that the extracted text does not contain, ignoring
+ * whitespace; a number at either end must not continue a longer number.
+ */
 export const missingStrings = (
     text: string,
     expected: readonly string[],
 ): string[] => {
-    const haystack = compact(text)
-    return expected.filter((value) => !haystack.includes(compact(value)))
+    const haystack = haystackOf(text)
+    return expected.filter((value) => find(haystack, compact(value)) < 0)
 }
 
 /**
@@ -48,12 +114,12 @@ export const missingStringsInOrder = (
     text: string,
     expected: readonly string[],
 ): string[] => {
-    const haystack = compact(text)
+    const haystack = haystackOf(text)
     const missing: string[] = []
     let cursor = 0
     for (const value of expected) {
         const needle = compact(value)
-        const index = haystack.indexOf(needle, cursor)
+        const index = find(haystack, needle, cursor)
         if (index < 0) missing.push(value)
         else cursor = index + needle.length
     }
