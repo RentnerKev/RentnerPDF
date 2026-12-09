@@ -442,6 +442,23 @@ fn var_and_theme_fallbacks_resolve() {
 }
 
 #[test]
+fn a_unitless_zero_pairs_letter_spacing_like_a_length() {
+    let system = from_css(&["@theme {
+            --text-title: 1.25rem;
+            --text-title--letter-spacing: 0;
+        }"]);
+    assert_eq!(
+        style(&system, "text-title").letter_spacing,
+        Some(Length::ZERO)
+    );
+    // An explicit `tracking-*` still beats the pair.
+    assert_eq!(
+        style(&system, "text-title tracking-wide").letter_spacing,
+        Some(Length::em(0.025))
+    );
+}
+
+#[test]
 fn problems_name_their_stylesheet() {
     let options = ThemeOptions {
         stylesheets: vec![

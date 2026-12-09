@@ -363,11 +363,9 @@ impl Theme {
             let property = |suffix: &str| self.vars.get(format!("--text-{key}--{suffix}").as_str());
             token.line_height =
                 property("line-height").and_then(|value| parse_line_height(value, &units));
+            // Like `--tracking-*`: a unitless zero is a length.
             token.letter_spacing =
-                property("letter-spacing").and_then(|value| match eval_quantity(value, &units) {
-                    Some(Quantity::Length(length)) => Some(length),
-                    _ => None,
-                });
+                property("letter-spacing").and_then(|value| Self::length(value, &units));
             token.font_weight = property("font-weight").and_then(|value| parse_font_weight(value));
         }
     }
