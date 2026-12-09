@@ -301,6 +301,15 @@ impl Shaper<'_> {
         let TextContext { fonts, runs, .. } = sources;
         let ShapingState { scratch, analysis } = &mut *self.state;
         analysis.analyze(&text, style.direction);
+        if mode == ShapingMode::Vertical {
+            // Upright text is strong left-to-right for bidi (CSS Writing
+            // Modes 4, §5.1): runs are shaped, ordered and painted top to
+            // bottom in logical order, right-to-left scripts included.
+            analysis.levels.fill(0);
+            for paragraph in &mut analysis.paragraphs {
+                paragraph.level = 0;
+            }
+        }
         analysis.apply_word_break(style.word_break);
         analysis.apply_text_wrap(style, inline_runs);
         let primary = chain

@@ -993,4 +993,42 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    #[allow(clippy::unwrap_used, reason = "the bundled font is valid")]
+    fn upright_vertical_right_to_left_letters_paint_in_logical_order() -> Result<(), crate::Error>
+    {
+        // Meroitic hieroglyphs are upright (UAX #50) and right-to-left;
+        // upright text is strong left-to-right for bidi (CSS Writing Modes
+        // 4, §5.1). The font has none of them, so each draws .notdef.
+        let mut fonts = FontRegistry::default();
+        fonts
+            .register(
+                include_bytes!("../../../../../web/src/fonts/NotoSans-Regular.ttf").to_vec(),
+                FontOrigin::User,
+            )
+            .unwrap();
+        let render = Render::new();
+        let mut typesetter = render.typesetter(&fonts);
+        let style = ParagraphStyle {
+            direction: crate::text::TextDirection::Ltr,
+            ..ParagraphStyle::default()
+        };
+        let text = "\u{10980}\u{10981} \u{10982}\u{10983}";
+        let (shaped, line) = typesetter.shape_vertical_line(text, &style)?;
+        // Glyphs along the line, which SVG text turns downwards.
+        let mut painted = Vec::new();
+        for run in shaped.paragraph.glyph_runs(&line, 0.0, 0.0, BLACK)? {
+            let mut pen = run.x;
+            for glyph in &run.glyphs {
+                painted.push((pen, run.text[glyph.text()].to_owned()));
+                pen += glyph.advance * run.size;
+            }
+        }
+        painted.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let order: String = painted.into_iter().map(|(_, text)| text).collect();
+        assert_eq!(order, text);
+        assert!(shaped.paragraph.runs.iter().all(|run| !run.is_rtl()));
+        Ok(())
+    }
 }
