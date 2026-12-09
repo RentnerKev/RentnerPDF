@@ -46,13 +46,14 @@ export const largeReportScenario: ReportScenario = {
     },
     textInOrder: true,
     note: 'Stability: a library that crashes or runs out of memory is reported as an error with its message. Page labels other than the first and last are not part of the text check.',
-    // One warm sample: a 5,000-page render takes minutes in the slowest
-    // library and engine; the first render is measured too.
+    // One warm sample: a 5,000-page render takes tens of seconds in the
+    // engines that finish (the WebAssembly engine on Node.js: about 25 to
+    // 40 seconds on CI) and far longer in React-PDF; the first render is
+    // measured too.
     sampling: { minSamples: 1, batch: 0, coldRuns: 0 },
     // 30 minutes per library and runtime, so the weekly report ends: on a
     // hosted runner React-PDF did not finish one render in 120 minutes
-    // (02.12.2026), while the slowest engine that finishes, the
-    // WebAssembly engine on Node.js, took about 9 minutes per render on
-    // the development laptop.
+    // (02.12.2026). The WebAssembly engine on Node.js takes about 25 to 40
+    // seconds per render on CI, well within the limit.
     timeLimitMs: 30 * 60_000,
 }
