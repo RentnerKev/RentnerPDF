@@ -122,12 +122,15 @@ function exportOption(name: string, autoImport: boolean): Completion {
         to: number,
     ) => {
         const imported = addImport(view.state, name)
+        const changes = view.state.changes([
+            { from, to, insert: name },
+            ...(imported === undefined ? [] : [imported]),
+        ])
         view.dispatch({
-            changes: [
-                { from, to, insert: name },
-                ...(imported === undefined ? [] : [imported]),
-            ],
-            selection: { anchor: from + name.length },
+            changes,
+            // The selection refers to the new document, in which an import
+            // above the cursor has moved the name.
+            selection: { anchor: changes.mapPos(to, 1) },
             scrollIntoView: true,
             userEvent: 'input.complete',
         })

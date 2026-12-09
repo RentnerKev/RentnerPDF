@@ -3,7 +3,8 @@ import { describe, expect, test } from 'bun:test'
 import { CompletionContext } from '@codemirror/autocomplete'
 import { javascript } from '@codemirror/lang-javascript'
 import { ensureSyntaxTree } from '@codemirror/language'
-import { EditorState } from '@codemirror/state'
+import { EditorState, type TransactionSpec } from '@codemirror/state'
+import type { EditorView } from '@codemirror/view'
 import {
     addImport,
     packageCompletions,
@@ -34,6 +35,30 @@ const complete = (doc: string, explicit = false) => {
         throw new Error('Mark the cursor with exactly one |')
     const state = stateOf(doc.slice(0, pos) + doc.slice(pos + 1))
     return packageCompletions(new CompletionContext(state, pos, explicit))
+}
+
+/** Picks `name` at the `|` in `doc`; `|` marks the cursor afterwards. */
+const pick = (doc: string, name: string): string => {
+    const pos = doc.indexOf('|')
+    const result = complete(doc)
+    const option = result?.options.find(({ label }) => label === name)
+    const apply = option?.apply
+    if (result == null || option === undefined || typeof apply !== 'function')
+        throw new Error(`No completion applies ${name}`)
+    let state = stateOf(doc.slice(0, pos) + doc.slice(pos + 1))
+    // apply() only reads the state and dispatches, so it needs no DOM.
+    const view = {
+        get state() {
+            return state
+        },
+        dispatch: (spec: TransactionSpec) => {
+            state = state.update(spec).state
+        },
+    }
+    apply(view as unknown as EditorView, option, result.from, pos)
+    const text = state.doc.toString()
+    const head = state.selection.main.head
+    return `${text.slice(0, head)}|${text.slice(head)}`
 }
 
 describe('packageExports', () => {
@@ -111,5 +136,27 @@ describe('packageCompletions', () => {
         const text = result?.options.find((option) => option.label === 'Text')
         expect(text).toBeDefined()
         expect(text?.apply).toBeUndefined()
+    })
+
+    test('leaves the cursor after the picked name when importing it above', () => {
+        expect(
+            pick(
+                "import { Document } from '@rentnerkev/pdf'\nexport default <Tex|",
+                'Text',
+            ),
+        ).toBe(
+            "import { Document, Text } from '@rentnerkev/pdf'\nexport default <Text|",
+        )
+        expect(pick('export default <Tex|', 'Text')).toBe(
+            "import { Text } from '@rentnerkev/pdf'\nexport default <Text|",
+        )
+        expect(
+            pick(
+                "import { Text } from '@rentnerkev/pdf'\nconst a = Pa|",
+                'Page',
+            ),
+        ).toBe(
+            "import { Text, Page } from '@rentnerkev/pdf'\nconst a = Page|",
+        )
     })
 })
