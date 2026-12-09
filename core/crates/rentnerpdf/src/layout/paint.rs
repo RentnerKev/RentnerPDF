@@ -808,24 +808,30 @@ impl Painter<'_, '_> {
     ) -> Result<(), Error> {
         let baseline = top + line.baseline;
         let left = |fragment: &LineFragment| content_x + line.x + fragment.x;
-        let part = |fragment: &LineFragment| {
-            paragraph.runs[fragment.run]
-                .inline
-                .and_then(|index| inline.parts.get(index as usize))
-                .ok_or_else(|| Error::new(ErrorCode::Internal, "missing inline paint style"))
-        };
+        // Each fragment with its run and inline part, in visual order.
+        let mut fragments = Vec::with_capacity(line.fragments.len());
+        for fragment in &line.fragments {
+            let run = paragraph.runs.get(fragment.run);
+            let part = run
+                .and_then(|run| run.inline)
+                .and_then(|index| inline.parts.get(index as usize));
+            let (Some(run), Some(&part)) = (run, part) else {
+                return Err(Error::new(
+                    ErrorCode::Internal,
+                    "missing inline paint style",
+                ));
+            };
+            fragments.push((fragment, run, part));
+        }
         let artifact = Mark::Artifact(self.artifact.unwrap_or(ArtifactKind::Layout));
         self.mark(artifact);
         let mut link_fragment: Option<(u32, Bounds)> = None;
-        // Fragments are in visual order. Merge only adjacent areas belonging
-        // to the same link on this line.
-        for fragment in &line.fragments {
+        // Merge only adjacent areas belonging to the same link on this line.
+        for &(fragment, run, part) in &fragments {
             if fragment.width <= 0.0 {
                 continue;
             }
-            let part = part(fragment)?;
             let x = left(fragment);
-            let run = &paragraph.runs[fragment.run];
             let height = run.line_height.unwrap_or(line.height);
             let leading = (height - run.ascent - run.descent) * 0.5;
             for &background in inline.styles[part.style].backgrounds.iter() {
@@ -867,13 +873,13 @@ impl Painter<'_, '_> {
         }
 
         // Emit glyphs in source order while keeping their visual positions.
-        let mut fragments: Vec<_> = line.fragments.iter().collect();
-        fragments.sort_by_key(|fragment| fragment.clusters.start);
-        let visible_end = fragments.last().map_or(0, |fragment| fragment.clusters.end);
+        fragments.sort_by_key(|(fragment, ..)| fragment.clusters.start);
+        let visible_end = fragments
+            .last()
+            .map_or(0, |(fragment, ..)| fragment.clusters.end);
         let mark = self.content_mark(id);
         let mut runs = Vec::new();
-        for &fragment in &fragments {
-            let part = part(fragment)?;
+        for &(fragment, _, part) in &fragments {
             let style = &inline.styles[part.style];
             self.mark(match mark {
                 Mark::Content(_) => Mark::Content(inline_key(id, part.tag)),
@@ -892,8 +898,8 @@ impl Painter<'_, '_> {
             }
         }
         self.mark(artifact);
-        for fragment in fragments {
-            let style = &inline.styles[part(fragment)?.style];
+        for (fragment, _, part) in fragments {
+            let style = &inline.styles[part.style];
             for decoration in style.decorations.as_deref().unwrap_or(&[]) {
                 self.rect(
                     left(fragment),

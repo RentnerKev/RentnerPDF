@@ -176,11 +176,23 @@ impl TextLeaf {
         typesetter: &mut Typesetter<'_>,
         text: &ResolvedText,
     ) -> Result<Shaped, Error> {
-        if let Some(inline) = &self.inline {
-            let shaped = inline.shape(typesetter, &self.paragraph, text)?;
-            Ok(self.sizes(shaped))
-        } else {
-            self.shape(typesetter, &text.text)
+        self.shape_parts(typesetter, &text.text, text.ends.as_deref())
+    }
+
+    /// Shapes `text`; an inline paragraph also needs the end offset of each
+    /// of its parts.
+    pub(super) fn shape_parts(
+        &self,
+        typesetter: &mut Typesetter<'_>,
+        text: &str,
+        ends: Option<&[usize]>,
+    ) -> Result<Shaped, Error> {
+        match &self.inline {
+            Some(inline) => {
+                let shaped = inline.shape(typesetter, &self.paragraph, text, ends)?;
+                Ok(self.sizes(shaped))
+            }
+            None => self.shape(typesetter, text),
         }
     }
 

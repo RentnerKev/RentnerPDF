@@ -472,6 +472,8 @@ struct StyleKey {
 struct PendingText<'a> {
     id: BoxId,
     text: Cow<'a, str>,
+    /// Inline paragraphs: the end offset of each part in `text`.
+    ends: Option<Vec<usize>>,
     reuse: ShapeReuse,
     /// Where an error of the text points.
     at: PendingPath,
@@ -854,20 +856,22 @@ impl Builder<'_> {
                     }
                 }
                 order.push(jobs.len());
-                jobs.push((leaf, text));
+                jobs.push((leaf, text, job.ends.as_deref()));
             }
         } else {
-            jobs.extend(
-                pending
-                    .iter()
-                    .map(|job| (self.tree.node(job.id).text(), job.text.as_ref())),
-            );
+            jobs.extend(pending.iter().map(|job| {
+                (
+                    self.tree.node(job.id).text(),
+                    job.text.as_ref(),
+                    job.ends.as_deref(),
+                )
+            }));
         }
         let results = parallel.map(
             &jobs,
             || Typesetter::new(text),
-            |typesetter, (leaf, text)| match leaf {
-                Some(leaf) => leaf.shape(typesetter, text),
+            |typesetter, &(leaf, text, ends)| match leaf {
+                Some(leaf) => leaf.shape_parts(typesetter, text, ends),
                 None => Err(Error::new(
                     ErrorCode::Internal,
                     "a pending text is not a text box",
@@ -987,8 +991,9 @@ impl Builder<'_> {
                             .iter()
                             .any(|segment| matches!(segment, Segment::PageReference(..)))
                     });
-                    let mut initial = None;
-                    if has_fields {
+                    // Texts with placeholders are shaped with estimates once
+                    // the tree is built; all others with the pending texts.
+                    let initial = if has_fields {
                         leaf.fields = segments.map(|segments| {
                             Box::new(FieldText {
                                 segments,
@@ -997,17 +1002,18 @@ impl Builder<'_> {
                                 current: ResolvedText::default(),
                             })
                         });
+                        None
                     } else if let Some(segments) = segments {
-                        let shaped =
+                        Some(
                             ResolvedText::inline_literals(&segments, self.tree.max_text_bytes)
-                                .and_then(|resolved| {
-                                    leaf.shape_resolved(&mut self.typesetter, &resolved)
-                                })
-                                .map_err(|error| error.at(self.tree.child_path(parent, index)))?;
-                        leaf.apply(shaped);
+                                .map_err(|error| error.at(self.tree.child_path(parent, index)))?,
+                        )
                     } else {
-                        initial = Some(text.text.literal());
-                    }
+                        Some(ResolvedText {
+                            text: text.text.literal(),
+                            ends: None,
+                        })
+                    };
                     let id = self.push(
                         style,
                         NodeRole::Text,
@@ -1019,7 +1025,8 @@ impl Builder<'_> {
                     if let Some(initial) = initial {
                         self.pending.push(PendingText {
                             id,
-                            text: Cow::Owned(initial),
+                            text: Cow::Owned(initial.text),
+                            ends: initial.ends,
                             reuse: ShapeReuse::Independent,
                             at: PendingPath::Child { parent, index },
                         });

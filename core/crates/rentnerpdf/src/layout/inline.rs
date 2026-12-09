@@ -3,7 +3,6 @@
 
 use std::{str::Chars, sync::Arc};
 
-use super::fields::ResolvedText;
 use super::paint_style::fill;
 use super::text::{
     DecorationLine, PreparedParagraph, TextLeaf, decoration_lines, starts_word, transform,
@@ -182,26 +181,27 @@ impl InlineContent {
         Ok(())
     }
 
+    /// Shapes `source`, whose part `i` ends at byte `ends[i]`, with the
+    /// styles of its parts.
     pub(super) fn shape(
         &self,
         typesetter: &mut Typesetter<'_>,
         root: &PreparedParagraph,
-        resolved: &ResolvedText,
+        source: &str,
+        ends: Option<&[usize]>,
     ) -> Result<ShapedText, Error> {
-        let ends = resolved
-            .ends
-            .as_deref()
+        let ends = ends
             .filter(|ends| ends.len() == self.parts.len())
             .ok_or_else(|| {
                 Error::new(ErrorCode::Internal, "inline text offsets are out of step")
             })?;
-        let mut text = String::with_capacity(resolved.text.len());
+        let mut text = String::with_capacity(source.len());
         let mut runs: Vec<StyledTextRun<'_>> = Vec::new();
         let lowered = self
             .styles
             .iter()
             .any(|style| style.paragraph.transform == TextTransform::Lowercase)
-            .then(|| resolved.text.to_lowercase());
+            .then(|| source.to_lowercase());
         let mut casing = InlineCasing {
             lowered: lowered.as_deref().map(str::chars),
             capitalize: self
@@ -212,14 +212,16 @@ impl InlineContent {
         };
         let mut start = 0;
         for (index, (&end, part)) in ends.iter().zip(&self.parts).enumerate() {
-            let source = &resolved.text[start..end];
+            let literal = source.get(start..end).ok_or_else(|| {
+                Error::new(ErrorCode::Internal, "inline text offsets are out of step")
+            })?;
             start = end;
-            let paragraph = &self.styles[part.style].paragraph;
-            if source.is_empty() {
+            if literal.is_empty() {
                 continue;
             }
+            let paragraph = &self.styles[part.style].paragraph;
             let before = text.len();
-            casing.append(source, paragraph.transform, &mut text);
+            casing.append(literal, paragraph.transform, &mut text);
             if paragraph.style.font_size == 0.0 {
                 text.truncate(before);
                 continue;

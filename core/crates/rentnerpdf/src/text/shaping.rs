@@ -304,10 +304,13 @@ impl Shaper<'_> {
         let primary = chain
             .primary()
             .ok_or_else(|| Error::new(ErrorCode::Internal, "empty font chain"))?;
-        // Reuse the fallback order for each script while the style is active.
+        // The fallback order of each script, per font chain and language: a
+        // paragraph's inline runs can alternate between styles.
         let mut script_chains = fonts.has_fallback_rules().then(HashMap::new);
         let root = RunContext::new(fonts, runs, analysis, &text, style, style.font_size, mode);
         let mut inline_index = 0;
+        // The context of the inline run at `inline_index`, built once per run.
+        let mut span_context: Option<(usize, RunContext<'_>)> = None;
         let mut paragraph = ShapedParagraph {
             paragraphs: analysis.paragraphs.clone(),
             ..ShapedParagraph::default()
@@ -317,23 +320,21 @@ impl Shaper<'_> {
         let mut input_line = 0..line_end(&text, 0);
         let mut start = 0;
         while start < count {
-            let byte = analysis.offsets[start];
             if analysis.grapheme_start[start] {
-                let previous = inline_index;
+                let byte = analysis.offsets[start];
                 while inline_runs
                     .get(inline_index)
                     .is_some_and(|run| run.end <= byte)
                 {
                     inline_index += 1;
                 }
-                if previous != inline_index
-                    && let Some(chains) = &mut script_chains
-                {
-                    chains.clear();
-                }
             }
             let inline = inline_runs.get(inline_index);
-            let span_context = inline.map(|span| {
+            if let Some(span) = inline
+                && span_context
+                    .as_ref()
+                    .is_none_or(|&(index, _)| index != inline_index)
+            {
                 let mut context = RunContext::new(
                     fonts,
                     runs,
@@ -346,10 +347,17 @@ impl Shaper<'_> {
                 context.emergency_wrap = root.emergency_wrap;
                 context.ligatures &= style.word_break != crate::ir::WordBreak::BreakAll;
                 context.inline = Some(span.index);
-                context
-            });
-            let context = span_context.as_ref().unwrap_or(&root);
+                span_context = Some((inline_index, context));
+            }
+            let context = match (inline, &span_context) {
+                (Some(_), Some((_, context))) => context,
+                _ => &root,
+            };
             let active_chain = inline.map_or(chain, |span| span.chain);
+            let active_language = inline
+                .map_or(style, |span| span.style)
+                .language
+                .as_deref();
             if analysis.chars[start] == '\n' {
                 push_hard_break(
                     context,
@@ -383,13 +391,9 @@ impl Shaper<'_> {
                 .as_mut()
                 .and_then(|chains| {
                     chains
-                        .entry(script)
+                        .entry((script, std::ptr::from_ref(active_chain), active_language))
                         .or_insert_with(|| {
-                            fonts.script_chain(
-                                active_chain,
-                                script,
-                                context.style.language.as_deref(),
-                            )
+                            fonts.script_chain(active_chain, script, active_language)
                         })
                         .as_deref()
                 })
