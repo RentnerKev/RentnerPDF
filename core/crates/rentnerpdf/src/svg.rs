@@ -16,8 +16,8 @@
 //!   shaped by the engine's own text pipeline with its registered fonts.
 //! - **Unsupported** (skipped with an `UNSUPPORTED_SVG_FEATURE` warning):
 //!   filters, masks, markers, patterns, `foreignObject`, animation,
-//!   text on a path, per-character positions, external references and CSS
-//!   beyond the subset.
+//!   text on a path, per-character positions, external references, the
+//!   `font` shorthand and CSS beyond the subset.
 //! - **Limits (D-14):** every element instance (`<use>` copies included),
 //!   every [`SEGMENTS_PER_ELEMENT`] path segments and every
 //!   [`STOPS_PER_ELEMENT`] gradient stops per painted element count

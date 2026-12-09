@@ -346,6 +346,9 @@ impl Style {
                 _ => self.unsupported.push("vertical text"),
             },
             "text-decoration" if value != "none" => self.unsupported.push("text-decoration"),
+            // Beyond the presentation properties: the text keeps the
+            // inherited font, so the shorthand must not be dropped silently.
+            "font" => self.unsupported.push("the font shorthand"),
             _ => {}
         }
     }
@@ -516,8 +519,14 @@ pub(super) fn ordered<'a>(
     list
 }
 
-/// Presentation attributes: the properties SVG lets attributes set, which
-/// are also the properties sheets and `style` attributes may set.
+/// The properties sheets and `style` attributes may set: the presentation
+/// attributes and the `font` shorthand, which has no attribute and is
+/// reported as unsupported.
+pub(super) fn is_style_property(name: &str) -> bool {
+    name == "font" || is_presentation_attribute(name)
+}
+
+/// Presentation attributes: the properties SVG lets attributes set.
 pub(super) fn is_presentation_attribute(name: &str) -> bool {
     matches!(
         name,

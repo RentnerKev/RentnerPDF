@@ -419,6 +419,30 @@ fn declarations_preserve_svg_delimiters() {
 }
 
 #[test]
+fn the_font_shorthand_is_reported_instead_of_dropped() {
+    for body in [
+        r#"<text style="font: 10px 'DejaVu Sans'; text-anchor: middle">Ab</text>"#,
+        r#"<style>.label { font: bold 10px sans-serif }</style><text class="label">Ab</text>"#,
+        r#"<g style="font: italic 10px serif"><text>Ab</text></g>"#,
+    ] {
+        let converted = draw(body);
+        assert!(!texts(&converted).is_empty(), "{body}");
+        assert_eq!(converted.warnings.len(), 1, "{body}: {:?}", converted.warnings);
+        assert!(
+            converted.warnings[0].contains("font shorthand"),
+            "{body}: {:?}",
+            converted.warnings
+        );
+    }
+    // The longhands apply without a warning; `font` is no presentation
+    // attribute, so the attribute has no effect to report.
+    let longhands = draw(
+        r#"<text style="font-size: 10px; font-family: sans-serif" font="10px serif">Ab</text>"#,
+    );
+    assert!(longhands.warnings.is_empty(), "{:?}", longhands.warnings);
+}
+
+#[test]
 fn inheritance_and_relative_units() {
     let converted = draw(
         r#"<g fill="none" stroke="blue" stroke-width="2" font-size="20">
