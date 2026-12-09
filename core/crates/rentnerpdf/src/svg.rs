@@ -22,7 +22,9 @@
 //!   every [`SEGMENTS_PER_ELEMENT`] path segments and every
 //!   [`STOPS_PER_ELEMENT`] gradient stops per painted element count
 //!   against `max_svg_elements`; the text of one SVG against
-//!   `max_text_bytes`. Instances nest at most [`MAX_DEPTH`] levels and
+//!   `max_text_bytes`. Measuring the content of containers for
+//!   `objectBoundingBox` clip paths has separate budgets of the same size.
+//!   Instances nest at most [`MAX_DEPTH`] levels and
 //!   clip paths [`MAX_CLIP_DEPTH`]; reference cycles are refused. Element
 //!   instances and path segments have fixed ceilings as well. The element
 //!   and text traversals use explicit stacks, including on WebAssembly.
@@ -558,8 +560,11 @@ fn draw(
     let is_glyph = glyph.is_some();
     if let Some((_, remaining)) = glyph {
         // The XML elements and stylesheet rules already counted. Charge any
-        // extra work from instantiated references and expanded geometry.
-        remaining.elements -= instances.saturating_sub(analysis.elements as usize);
+        // extra work from instantiated references, expanded geometry and
+        // measuring, which has a budget of its own and can exceed the rest.
+        remaining.elements = remaining
+            .elements
+            .saturating_sub(instances.saturating_sub(analysis.elements as usize));
         remaining.pixels = pixels_left;
     }
     let drawing = drawing?;

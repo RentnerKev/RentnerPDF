@@ -1151,6 +1151,61 @@ fn limits_bound_segments_text_and_sizes() {
 }
 
 #[test]
+fn measuring_clipped_groups_does_not_charge_the_drawing_budgets() {
+    let markup = |units: &str, depth: usize| {
+        svg(&format!(
+            r##"<defs><clipPath id="box" clipPathUnits="{units}"><rect width="1" height="1"/></clipPath></defs>
+            {}{}<text>1234567</text>{}"##,
+            r##"<g clip-path="url(#box)">"##.repeat(depth),
+            r#"<rect width="10" height="10"/>"#.repeat(6),
+            "</g>".repeat(depth),
+        ))
+    };
+    let limits = |max_svg_elements| Limits {
+        max_svg_elements,
+        max_text_bytes: 7,
+        ..Limits::default()
+    };
+    // The smallest element budget that draws the content in user space.
+    let fits = (1..200)
+        .find(|&elements| convert_with(&markup("userSpaceOnUse", 1), &limits(elements)).is_ok())
+        .expect("a budget that fits");
+    convert_with(&markup("objectBoundingBox", 1), &limits(fits))
+        .expect("measuring has budgets of its own");
+    // Those budgets still bound the work of measuring nested groups again.
+    let error = convert_with(&markup("objectBoundingBox", 2), &limits(fits + 10))
+        .expect_err("text measured twice");
+    assert_eq!(error.code(), ErrorCode::LimitExceeded);
+    assert!(
+        error.message().contains("bytes of text"),
+        "{}",
+        error.message()
+    );
+    // An OpenType SVG glyph still charges measuring to the font's budget.
+    let used = |units: &str| {
+        let markup = svg(&format!(
+            r##"<defs><clipPath id="box" clipPathUnits="{units}"><rect width="1" height="1"/></clipPath></defs>
+            <g id="glyph2"><g clip-path="url(#box)">{}</g></g>"##,
+            r#"<rect width="10" height="10"/>"#.repeat(6),
+        ));
+        let mut budget = GlyphBudget {
+            elements: 100,
+            pixels: 0,
+        };
+        convert_glyph(
+            markup.as_bytes(),
+            glyph_request(),
+            &Limits::default(),
+            &CancelToken::new(),
+            &mut budget,
+        )
+        .expect("glyph");
+        100 - budget.elements
+    };
+    assert!(used("objectBoundingBox") >= used("userSpaceOnUse") + 6);
+}
+
+#[test]
 fn fixed_path_budget_also_charges_reused_geometry() {
     let path = " L1 1".repeat(1024);
     let copies = r##"<use href="#path"/>"##.repeat(super::MAX_PATH_SEGMENTS / 1024 + 1);

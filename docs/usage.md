@@ -1750,7 +1750,7 @@ Document content, images, fonts, SVGs and letterheads may come from untrusted us
 | UTF-8 bytes of one paragraph, table cell, or marker value                     | `maxTextBytes`            | 4 MiB         | Shaping memory, including resolved placeholders         |
 | Bytes of one font file, checked when the engine registers it                  | `maxFontBytes`            | 64 MiB        | Font memory; `createEngine()` or `registerFont()` fails |
 
-¹ The converter counts each expanded element instance, including `<use>` copies and referenced clip geometry. It also charges each style rule, each group of up to 32 path segments or dash entries and each group of up to 32 gradient stops per painted element. All text processed for one SVG shares `maxTextBytes`.
+¹ The converter counts each expanded element instance, including `<use>` copies and referenced clip geometry. It also charges each style rule, each group of up to 32 path segments or dash entries and each group of up to 32 gradient stops per painted element. All text processed for one SVG shares `maxTextBytes`. Measuring the content of groups for `objectBoundingBox` clip paths has separate budgets of the same sizes, so clipped content is not counted twice.
 
 The total pixel budget counts each referenced asset buffer once, including raster images within SVGs. Repeated uses of the same SVG image node share its decoder and pixel charge. For GIFs and extended WebP images, the engine counts the largest pixel area it reads from the canvas and frame headers. The letterhead budget counts each referenced PDF buffer and the work of embedding each selected page. Cached assets use the same budgets as newly loaded assets. These options work in the native, WebAssembly and worker engines.
 

@@ -112,6 +112,10 @@ pub(super) struct Converter<'t, 'a, 'input> {
     segments_left: usize,
     /// UTF-8 bytes of text still allowed.
     pub(super) text_bytes: usize,
+    /// Elements, path segments and text bytes still allowed for measuring
+    /// containers, which [`Self::swap_budgets`] exchanges with the drawing
+    /// budgets above.
+    measuring: (u64, usize, usize),
     warnings: Vec<String>,
     /// Containers on the current instance path, by node index.
     active: Vec<bool>,
@@ -144,6 +148,7 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
             initial: budget,
             segments_left: MAX_PATH_SEGMENTS,
             text_bytes: context.limits.max_text_bytes,
+            measuring: (budget, MAX_PATH_SEGMENTS, context.limits.max_text_bytes),
             warnings: Vec::new(),
             active: vec![false; tree.document.descendants().len()],
             paths: HashMap::new(),
@@ -161,9 +166,11 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
         }
     }
 
-    /// Warnings, decoded bytes, remaining raster pixels and charged instances.
+    /// Warnings, decoded bytes, remaining raster pixels and charged
+    /// instances, those charged for measuring included.
     pub(super) fn finish(self) -> (Vec<String>, usize, u64, usize) {
         let instances = (self.initial - self.budget) as usize;
+        let measured = (self.initial - self.measuring.0) as usize;
         let segments = MAX_PATH_SEGMENTS - self.segments_left;
         let text_bytes = self.limits.max_text_bytes - self.text_bytes;
         let bytes = self
@@ -175,7 +182,12 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
             .saturating_add(instances.saturating_mul(64))
             .saturating_add(segments.saturating_mul(std::mem::size_of::<Segment>()))
             .saturating_add(text_bytes.saturating_mul(20));
-        (self.warnings, bytes, self.remaining_pixels, instances)
+        (
+            self.warnings,
+            bytes,
+            self.remaining_pixels,
+            instances.saturating_add(measured),
+        )
     }
 
     /// Charges `count` elements to the budget.
@@ -192,6 +204,13 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
         let configured =
             usize::try_from(self.budget.saturating_mul(SEGMENTS_PER_ELEMENT)).unwrap_or(usize::MAX);
         configured.min(self.segments_left)
+    }
+
+    /// Exchanges the drawing budgets with the budgets for measuring.
+    pub(super) fn swap_budgets(&mut self) {
+        let drawing = (self.budget, self.segments_left, self.text_bytes);
+        (self.budget, self.segments_left, self.text_bytes) = self.measuring;
+        self.measuring = drawing;
     }
 
     fn charge_segments(&mut self, segments: usize) -> Result<(), Error> {
