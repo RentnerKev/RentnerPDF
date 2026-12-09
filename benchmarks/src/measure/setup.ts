@@ -8,6 +8,23 @@ export const forceGc = (): (() => void) | undefined => {
     return globalThis.gc
 }
 
+/**
+ * mitata options for the warm samples of a document scenario. `gc` alone
+ * collects once, before the first sample; `inner_gc` also collects around
+ * every sample, outside its time, so garbage from earlier renders is never
+ * collected inside a later one. mitata doubles `min_cpu_time` for it.
+ */
+export const samplingOptions = (
+    gc: (() => void) | undefined,
+    quick: boolean,
+    minSamples?: number,
+) => ({
+    gc: gc ?? false,
+    inner_gc: gc !== undefined,
+    min_cpu_time: quick ? 250e6 : 2e9,
+    ...(minSamples === undefined ? {} : { min_samples: minSamples }),
+})
+
 /** `process.resourceUsage().maxRSS` in bytes: the peak of the whole process. */
 export const maxRssBytes = (): number =>
     typeof process.resourceUsage === 'function'
