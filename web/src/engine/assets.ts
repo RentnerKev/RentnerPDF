@@ -66,19 +66,16 @@ export class Assets {
         }
         const bytes =
             source instanceof Uint8Array ? source : new Uint8Array(source)
-        // A worker would get a clone of the whole buffer behind a view into
-        // a larger one (a pooled Node.js `Buffer`, say): it gets a copy of
-        // the view's bytes instead, which the encoder owns.
-        const { buffer } = bytes
-        if (
-            this.#transfer !== undefined &&
-            buffer instanceof ArrayBuffer &&
-            (bytes.byteOffset !== 0 || bytes.byteLength !== buffer.byteLength)
-        ) {
+        // A worker gets a copy made now, when the document is encoded: a
+        // render that waits for the worker sends the bytes as they were,
+        // even if the caller reuses or transfers its buffer. The copy holds
+        // only the view's bytes (a clone would take the whole buffer behind
+        // a view into a larger one, such as a pooled Node.js `Buffer`), and
+        // the encoder owns it, so it is transferred.
+        if (this.#transfer !== undefined) {
             return this.pushOwned(new Uint8Array(bytes))
         }
-        // Keep caller-owned bytes out of the transfer list, including views
-        // that cover the entire buffer.
+        // The engines on this thread read the caller's bytes as they are.
         this.buffers.push(bytes)
         return this.buffers.length - 1
     }

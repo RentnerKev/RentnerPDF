@@ -165,9 +165,14 @@ export async function createWorkerEngine({
         registerFont: (font) =>
             lifecycle.run(undefined, async (signal) => {
                 try {
-                    const bytes = fontBytes(font, 'font')
+                    // Copied at the call, so the request sends the font as
+                    // it was even if it waits; the copy is transferred.
+                    const bytes = new Uint8Array(fontBytes(font, 'font'))
                     const reply = await connected.request(
-                        () => [{ type: 'registerFont', font: bytes }, []],
+                        () => [
+                            { type: 'registerFont', font: bytes },
+                            [bytes.buffer],
+                        ],
                         signal,
                     )
                     if (reply.type !== 'fontRegistered') throw unexpected(reply)

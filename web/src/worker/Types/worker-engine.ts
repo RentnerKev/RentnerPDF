@@ -87,7 +87,10 @@ export interface WorkerEngine {
      * Renders run one at a time in call order. `signal` rejects at once
      * with `ABORTED`; a render that has not reached the worker yet never
      * starts, and a running one finishes in the worker with its result
-     * dropped (the WebAssembly engine cannot be interrupted).
+     * dropped (the WebAssembly engine cannot be interrupted). The bytes of
+     * images, SVGs, letterheads and attachments are copied once the
+     * components are evaluated, so later changes to the caller's buffers do
+     * not reach a render that waits for the worker.
      */
     render(input: RenderInput, options?: RenderOptions): Promise<PdfBytes>
     /** Renders like `render` and also returns the page count and warnings. */
@@ -99,7 +102,7 @@ export interface WorkerEngine {
      * Registers another font file in the worker, like
      * `Engine.registerFont`. It takes its turn with the renders: renders
      * that reach the worker after the call use it, earlier ones do not.
-     * The caller's bytes are copied.
+     * The caller's bytes are copied at the call.
      */
     registerFont(font: FontSource): Promise<void>
     /**
