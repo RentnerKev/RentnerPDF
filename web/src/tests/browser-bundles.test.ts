@@ -42,7 +42,9 @@ const selections = [
         {
             entry,
             symbol: 'serveRenderWorker',
-            budget: 8.5 * 1024,
+            // 1.2.1: the loader reads file: URLs and keeps the asset query,
+            // and the WebAssembly engine keeps copies of the fonts.
+            budget: 9 * 1024 + 128,
             excluded: [
                 'jsx/evaluate',
                 'engine/encode',
@@ -64,7 +66,9 @@ const selections = [
         // element rows and custom cells.
         // Document hyphenation adds a copy of the options and exceptions.
         // Inline text adds nested runs and link aliases to JSX evaluation.
-        budget: 44 * 1024 + 128,
+        // 1.2.1: the encoder checks numbers, data rows and text parts, with
+        // the loader and WebAssembly engine changes of serveRenderWorker.
+        budget: 45 * 1024 + 512,
         excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
     },
 ]
