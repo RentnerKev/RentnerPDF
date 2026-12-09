@@ -436,6 +436,37 @@ fn declarations_preserve_svg_delimiters() {
 }
 
 #[test]
+fn comments_do_not_start_inside_css_strings() {
+    use super::css::strip_comments;
+    assert_eq!(
+        strip_comments(r#"text { font-family: "a/*b" } rect { fill: red } /* x */"#),
+        r#"text { font-family: "a/*b" } rect { fill: red }  "#,
+    );
+    assert_eq!(
+        strip_comments(r"a { b: 'x\'/*' } /* c */ d"),
+        r"a { b: 'x\'/*' }   d",
+    );
+    // An unterminated string ends with its line.
+    assert_eq!(strip_comments("a { b: \"x\n/* c */ }"), "a { b: \"x\n  }");
+    let converted = draw(
+        r#"<style>text { font-family: "a/*b" } rect { fill: red } /* x */</style>
+        <rect width="1" height="1"/>
+        <rect width="1" height="1" style='font-family: "a/*b"; fill: blue'/>"#,
+    );
+    let fills: Vec<_> = paths(&converted)
+        .iter()
+        .map(|item| item.fill.as_ref().map(|fill| fill.paint.clone()))
+        .collect();
+    assert_eq!(
+        fills,
+        [
+            Some(Paint::Color([1.0, 0.0, 0.0])),
+            Some(Paint::Color([0.0, 0.0, 1.0])),
+        ]
+    );
+}
+
+#[test]
 fn the_font_shorthand_is_reported_instead_of_dropped() {
     for body in [
         r#"<text style="font: 10px 'DejaVu Sans'; text-anchor: middle">Ab</text>"#,

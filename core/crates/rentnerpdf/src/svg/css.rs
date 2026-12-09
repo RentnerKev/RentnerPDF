@@ -79,21 +79,37 @@ pub(super) fn declarations(text: &str) -> Vec<Declaration<'_>> {
 }
 
 /// Removes `/* comments */`; an unterminated comment runs to the end.
+/// `/*` inside a quoted string is text. A string ends at its unescaped
+/// closing quote or, unterminated, at the end of its line.
 pub(super) fn strip_comments(text: &str) -> String {
+    let bytes = text.as_bytes();
     let mut output = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(start) = rest.find("/*") {
-        output.push_str(rest.get(..start).unwrap_or_default());
-        output.push(' ');
-        rest = match rest
-            .get(start + 2..)
-            .and_then(|after| after.find("*/").map(|end| (after, end)))
-        {
-            Some((after, end)) => after.get(end + 2..).unwrap_or_default(),
-            None => "",
-        };
+    // Text from `copied` on is not in `output` yet.
+    let mut copied = 0;
+    let mut index = 0;
+    let mut quote = None;
+    while let Some(&byte) = bytes.get(index) {
+        match (quote, byte) {
+            (Some(_), b'\\') => index += 1,
+            (Some(_), b'\n' | b'\r' | b'\x0c') => quote = None,
+            (Some(open), _) if byte == open => quote = None,
+            (Some(_), _) => {}
+            (None, b'"' | b'\'') => quote = Some(byte),
+            (None, b'/') if bytes.get(index + 1) == Some(&b'*') => {
+                output.push_str(text.get(copied..index).unwrap_or_default());
+                output.push(' ');
+                index = text
+                    .get(index + 2..)
+                    .and_then(|after| after.find("*/"))
+                    .map_or(bytes.len(), |end| index + 2 + end + 2);
+                copied = index;
+                continue;
+            }
+            (None, _) => {}
+        }
+        index += 1;
     }
-    output.push_str(rest);
+    output.push_str(text.get(copied..).unwrap_or_default());
     output
 }
 
