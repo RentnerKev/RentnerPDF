@@ -650,7 +650,8 @@ impl LinkAnnotations {
         let target = || {
             let target = match &link.target {
                 LinkTarget::Uri(uri) => {
-                    Target::Action(Action::Link(LinkAction::from_shared_uri(Arc::clone(uri))))
+                    let uri = crate::navigation::ascii_uri(uri);
+                    Target::Action(Action::Link(LinkAction::from_shared_uri(uri)))
                 }
                 LinkTarget::Anchor(name) => {
                     let anchor = anchors.get(name.as_ref())?;

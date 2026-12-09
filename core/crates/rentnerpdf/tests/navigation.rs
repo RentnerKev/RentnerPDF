@@ -65,6 +65,21 @@ fn a_link_box_opens_its_uri() {
 }
 
 #[test]
+fn link_uris_are_written_in_ascii() {
+    // ISO 32000-1 (12.6.4.7) wants the URI of a URI action in 7-bit ASCII:
+    // UTF-8 bytes beyond it, spaces and control characters are
+    // percent-encoded; existing escapes stay as they are.
+    let pdf = render(&document(&[page(
+        r#"{"t":"view","href":"https://example.com/straße?q=a b%20c","className":"w-[100pt] h-[20pt]"},
+           {"t":"text","text":["Mail ",{"t":"span","href":"mailto:jürgen@example.de","text":"Jürgen"}]}"#,
+    )]))
+    .expect("render");
+    let pdf_text = text(&pdf);
+    assert!(pdf_text.contains("/URI(https://example.com/stra%C3%9Fe?q=a%20b%20c)"));
+    assert!(pdf_text.contains("/URI(mailto:j%C3%BCrgen@example.de)"));
+}
+
+#[test]
 fn inline_link_rectangles_follow_their_text_across_lines() {
     let pdf = render(&document(&[page(
         r#"{"t":"text","text":["Before ",{"t":"span","href":"https://example.com/inline",
