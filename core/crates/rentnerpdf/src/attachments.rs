@@ -102,13 +102,22 @@ pub(crate) fn validate(attachments: &[Attachment]) -> Result<(), Error> {
 
 /// krilla's embedded file for a validated attachment; `date` stands in for
 /// a missing modification date (the document's creation date in PDF/A-3).
+/// The invoice XML of a Factur-X / ZUGFeRD document (`invoice`) is an
+/// alternative representation of the document unless it names another
+/// relationship; Factur-X does not allow `Unspecified`.
 pub(crate) fn embedded_file(
     attachment: &Attachment,
     data: Arc<Vec<u8>>,
     date: Option<&str>,
+    invoice: bool,
     location: Option<Location>,
 ) -> EmbeddedFile {
-    let association_kind = match attachment.relationship.unwrap_or_default() {
+    let default = if invoice {
+        Relationship::Alternative
+    } else {
+        Relationship::default()
+    };
+    let association_kind = match attachment.relationship.unwrap_or(default) {
         Relationship::Source => AssociationKind::Source,
         Relationship::Data => AssociationKind::Data,
         Relationship::Alternative => AssociationKind::Alternative,

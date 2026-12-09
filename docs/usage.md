@@ -1368,7 +1368,7 @@ const archived = (
 )
 ```
 
-`relationship` (`Source`, `Data`, `Alternative`, `Supplement`, `Unspecified`) is written in PDF/A-3 and PDF/A-4. `modificationDate` is optional and defaults to `creationDate`. Attachments are embedded as opaque bytes. Their names have at most 255 bytes and no slashes. `facturX` adds the Factur-X / ZUGFeRD descriptor for attachments supplied by the caller in PDF/A-3. The same props work with React and the `document()` factory.
+`relationship` (`Source`, `Data`, `Alternative`, `Supplement`, `Unspecified`) is written in PDF/A-3 and PDF/A-4. `modificationDate` is optional and defaults to `creationDate`. Attachments are embedded as opaque bytes. Their names have at most 255 bytes and no slashes. `facturX` adds the Factur-X / ZUGFeRD descriptor for attachments supplied by the caller in PDF/A-3. Its invoice attachment needs the MIME type `text/xml` (or `application/xml`) and the relationship `Alternative` (the default for it), `Data` or `Source`; other values fail with `INVALID_DOCUMENT`. The same props work with React and the `document()` factory.
 
 Use the experimental `createInvoice()` and `Document.eInvoice` APIs to generate invoice XML and visible amounts from one model. [ZUGFeRD recipe](recipes/zugferd.md)
 

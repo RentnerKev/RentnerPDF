@@ -34,7 +34,7 @@ use krilla::embed::EmbedError;
 use krilla::surface::Location;
 
 use crate::error::{Error, ErrorCode};
-use crate::ir::{Document, Standard};
+use crate::ir::{Attachment, Document, Relationship, Standard};
 
 /// Checks what the document's standards require before it is rendered;
 /// the attachments' own fields are checked before this.
@@ -43,7 +43,8 @@ use crate::ir::{Document, Standard};
 ///
 /// [`ErrorCode::InvalidDocument`] for two standards of one family, a
 /// standard selected twice, PDF/UA-1 with PDF/A-1 or PDF/A-4, or a
-/// Factur-X descriptor without its attachment or a PDF/A-3 standard, and
+/// Factur-X descriptor without its attachment or a PDF/A-3 standard or
+/// whose attachment has a relationship or MIME type Factur-X forbids, and
 /// [`ErrorCode::StandardViolation`] for content the standard forbids.
 pub(crate) fn validate(document: &Document) -> Result<(), Error> {
     if let Some(standard) = document.standards.first()
@@ -116,11 +117,12 @@ pub(crate) fn validate(document: &Document) -> Result<(), Error> {
             .at("facturX"));
         }
         let name = factur_x.file_name();
-        if !document
+        let Some((index, invoice)) = document
             .attachments
             .iter()
-            .any(|attachment| attachment.name == name)
-        {
+            .enumerate()
+            .find(|(_, attachment)| attachment.name == name)
+        else {
             return Err(Error::new(
                 ErrorCode::InvalidDocument,
                 format!(
@@ -128,7 +130,8 @@ pub(crate) fn validate(document: &Document) -> Result<(), Error> {
                 ),
             )
             .at("facturX.documentFileName"));
-        }
+        };
+        check_invoice_attachment(invoice, index)?;
     }
     let Some(standard) = pdfa else {
         return Ok(());
@@ -182,6 +185,37 @@ pub(crate) fn validate(document: &Document) -> Result<(), Error> {
                 format!("{path}.description"),
             ));
         }
+    }
+    Ok(())
+}
+
+/// Factur-X and ZUGFeRD allow only the relationships `Alternative`, `Data`
+/// and `Source` for the invoice XML, which `embedded_file` writes as
+/// `Alternative` when none is given, and an XML MIME type.
+fn check_invoice_attachment(invoice: &Attachment, index: usize) -> Result<(), Error> {
+    let path = format!("attachments[{index}]");
+    if matches!(
+        invoice.relationship,
+        Some(Relationship::Supplement | Relationship::Unspecified)
+    ) {
+        return Err(Error::new(
+            ErrorCode::InvalidDocument,
+            "the Factur-X / ZUGFeRD invoice needs the relationship Alternative, Data or Source",
+        )
+        .at(format!("{path}.relationship")));
+    }
+    if let Some(mime_type) = invoice.mime_type.as_deref()
+        && !["text/xml", "application/xml"]
+            .iter()
+            .any(|xml| mime_type.eq_ignore_ascii_case(xml))
+    {
+        return Err(Error::new(
+            ErrorCode::InvalidDocument,
+            format!(
+                "the Factur-X / ZUGFeRD invoice is XML: its MIME type must be text/xml, not \"{mime_type}\""
+            ),
+        )
+        .at(format!("{path}.mimeType")));
     }
     Ok(())
 }
