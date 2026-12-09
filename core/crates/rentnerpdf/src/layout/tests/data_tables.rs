@@ -6,7 +6,7 @@
 use proptest::prelude::*;
 use serde_json::{Value, json};
 
-use super::super::paginate::Fragment;
+use super::super::paginate::{Fragment, FragmentKind};
 use super::super::tree::BoxId;
 use super::{Laid, invariants, text_node, try_lay_out_with_assets};
 use crate::limits::Limits;
@@ -653,6 +653,69 @@ fn element_rows_mix_into_the_data_rows_like_an_element_table() {
     let row_29 = data.node(&format!("{table}.rows[29]"));
     assert!(vortrag < row_0 && row_0 < row_29);
     data.node(&format!("{table}.rows[3].children[1].children[0]"));
+}
+
+#[test]
+fn hidden_rows_add_nothing_to_the_totals() {
+    // Every other body row is hidden, and so is an element row with a
+    // large amount.
+    let mut spec = ledger(30);
+    spec.row_class = Some("even:hidden");
+    let (mut table, buffers) = spec.data();
+    table["children"] = json!([{ "t": "row", "before": 5, "className": "hidden", "children": [
+        { "t": "cell", "colSpan": 2, "children": [text_node("Storno")] },
+        { "t": "cell", "value": 1_000_000_000_i64 },
+    ] }]);
+    let laid = try_lay_out_with_assets(&document(260, 1, table, true), buffers, &Limits::default())
+        .unwrap_or_else(|error| panic!("data table: {error}"));
+    let table = "pages[0].children[1]";
+    let row = |index: usize| laid.node(&format!("{table}.rows[{index}]"));
+    let visible: Vec<usize> = (0..30)
+        .filter(|&index| !laid.tree.node(row(index)).is_hidden())
+        .collect();
+    assert!(!visible.is_empty() && visible.len() < 30, "{visible:?}");
+    let amount = |index: usize| match spec.rows[index][2] {
+        Datum::Number(value) => i128::from(value.unwrap_or(0)),
+        Datum::Text(_) => 0,
+    };
+    // The totals row shows the grand total of the visible rows.
+    let total = visible.iter().map(|&index| amount(index)).sum::<i128>();
+    let format = crate::ir::NumberFormat {
+        minor_units: Some(2),
+        decimal: Some(",".into()),
+        group: Some(".".into()),
+        prefix: None,
+        suffix: Some(" €".into()),
+    };
+    let totals = laid.tree.node(laid.node(&format!("{table}.totals")));
+    let sum = laid.tree.node(laid.tree.node(totals.children[1]).children[0]);
+    assert_eq!(
+        sum.text().map(|leaf| leaf.shaped().paragraph.text.as_str()),
+        Some(crate::table::format_value(total, Some(&format)).as_str())
+    );
+    // The carried-forward rows show the visible rows placed so far.
+    let carried: Vec<(usize, i128)> = laid
+        .pagination
+        .pages
+        .iter()
+        .enumerate()
+        .filter_map(|(page, fragments)| {
+            fragments.fragments.iter().rev().find_map(|fragment| match &fragment.kind {
+                FragmentKind::Totals { sums, .. } => Some((page, sums[2])),
+                _ => None,
+            })
+        })
+        .filter(|&(page, _)| page + 1 < laid.page_count())
+        .collect();
+    assert!(!carried.is_empty());
+    for (page, sum) in carried {
+        let expected = visible
+            .iter()
+            .filter(|&&index| laid.pages_with(row(index)).first().is_some_and(|&first| first <= page))
+            .map(|&index| amount(index))
+            .sum::<i128>();
+        assert_eq!(sum, expected, "page {page}");
+    }
 }
 
 #[test]

@@ -5,7 +5,6 @@
 //! Styling and layout both walk a table with these helpers, so the styles
 //! they pair with boxes (in document pre-order) stay in step.
 
-use crate::channel::Channel;
 use crate::ir::{CellNode, NumberFormat, RowChild, RowNode, TableChild, TableNode};
 
 /// The largest magnitude of a cell `value`: JavaScript's
@@ -469,27 +468,6 @@ pub(crate) fn totals_cells(table: &TableNode, columns: usize) -> Vec<TotalsCell>
     cells
 }
 
-/// The widest text a running sum of each `sum` column can show, for sizing
-/// the generated rows before pagination: the largest magnitude any running
-/// sum reaches, with a sign if any running sum is negative. Indexed by
-/// column; `None` for columns that are not summed.
-pub(crate) fn widest_sums(table: &TableNode, grid: &TableGrid) -> Vec<Option<String>> {
-    let mut sums = RunningSums::new(grid.columns);
-    for row in &grid.rows {
-        if row.section != Section::Body {
-            continue;
-        }
-        let TableChild::Row(row_node) = &table.children[row.child];
-        for (cell, place) in row_cells(row_node).zip(&grid.cells[row.child]) {
-            let Some(value) = cell.value else {
-                continue;
-            };
-            sums.add(place.col, value);
-        }
-    }
-    sums.widest(table)
-}
-
 /// Running sums per column, with the largest magnitude each one reaches and
 /// whether any of them turns negative.
 struct RunningSums {
@@ -538,64 +516,38 @@ impl RunningSums {
     }
 }
 
-/// The sums of a data table's `sum` columns, indexed by column.
+/// The sums of a table's `sum` columns, indexed by column.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct DataSums {
-    /// The sum over all body rows: the footer's totals.
+pub(crate) struct Sums {
+    /// The sum over all body rows: a data table's totals row.
     pub(crate) totals: Vec<i128>,
-    /// The widest text a running sum shows, like [`widest_sums`]; `None`
-    /// for columns that are not summed.
+    /// The widest text a running sum shows, for sizing the generated rows
+    /// before pagination: the largest magnitude any running sum reaches,
+    /// with a sign if any running sum is negative; `None` for columns
+    /// that are not summed.
     pub(crate) widest: Vec<Option<String>>,
 }
 
-/// Sums the number cells of a data table's `sum` columns: the data rows'
-/// and the `value`s of element body rows, in the order of `plan`.
-pub(crate) fn data_sums(table: &TableNode, plan: &DataRows, channel: &Channel) -> DataSums {
-    let count = table.columns.len();
-    let summed: Vec<usize> = (0..count)
-        .filter(|&col| table.columns[col].sum == Some(true))
-        .collect();
-    let mut sums = RunningSums::new(count);
-    if plan.body.is_empty() {
-        // Column by column: the common case reads each buffer in order.
-        for &col in &summed {
-            if let Some(range) = table.columns[col].values {
-                for row in 0..plan.rows {
-                    if let Some(value) = channel.value(range, row) {
-                        sums.add(col, value);
-                    }
-                }
-            }
-        }
-    } else {
-        for place in plan.iter().filter(|place| place.section == Section::Body) {
-            match place.row {
-                DataRow::Data(row) => {
-                    for &col in &summed {
-                        if let Some(value) = table.columns[col]
-                            .values
-                            .and_then(|range| channel.value(range, row))
-                        {
-                            sums.add(col, value);
-                        }
-                    }
-                }
-                DataRow::Element(child) => {
-                    let TableChild::Row(row) = &table.children[child];
-                    for (cell, place) in row_cells(row).zip(data_row_places(row, 0)) {
-                        if let Some(value) = cell.value
-                            && summed.contains(&place.col)
-                        {
-                            sums.add(place.col, value);
-                        }
-                    }
-                }
-                DataRow::Header | DataRow::Totals => {}
-            }
+/// Sums the `sum` columns of a table with `columns` grid columns over
+/// `values`: the column and `value` of each shown body cell, in visual
+/// order.
+pub(crate) fn sum_columns(
+    table: &TableNode,
+    columns: usize,
+    values: impl IntoIterator<Item = (usize, i64)>,
+) -> Sums {
+    let mut sums = RunningSums::new(columns);
+    for (col, value) in values {
+        if table
+            .columns
+            .get(col)
+            .is_some_and(|column| column.sum == Some(true))
+        {
+            sums.add(col, value);
         }
     }
     let widest = sums.widest(table);
-    DataSums {
+    Sums {
         totals: sums.running,
         widest,
     }

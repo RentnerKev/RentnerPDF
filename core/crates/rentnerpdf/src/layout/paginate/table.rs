@@ -32,7 +32,7 @@
 use super::{Checkpoint, Cont, Fragment, FragmentKind, Paginator, Step, WrapReason};
 use crate::layout::flow::{EPSILON, Mode};
 use crate::layout::table::{RowBlock, TableBox, TableFlow};
-use crate::layout::tree::{BoxId, Break};
+use crate::layout::tree::{BoxId, BoxTree, Break};
 
 /// Where a cell of a row split across pages continues.
 #[derive(Debug, Clone, PartialEq)]
@@ -226,7 +226,7 @@ impl Paginator<'_> {
                             sums: snapshot_sums.then(|| sums.clone()),
                         });
                         if !continued && !sums.is_empty() {
-                            add_sums(structure, block, &mut sums);
+                            add_sums(self.tree, structure, block, &mut sums);
                         }
                         if let RowStep::Split(cells) = step {
                             break Some((index, Some(cells)));
@@ -263,7 +263,7 @@ impl Paginator<'_> {
             self.y += gap_before;
             self.place_rows(structure, block, x, !fits);
             if !sums.is_empty() {
-                add_sums(structure, block, &mut sums);
+                add_sums(self.tree, structure, block, &mut sums);
             }
             self.placed += 1;
             index += 1;
@@ -586,14 +586,19 @@ fn block_row(structure: &TableBox, block: &RowBlock, fallback: BoxId) -> BoxId {
         .map_or(fallback, |row| row.id)
 }
 
-/// Adds the values of `block`'s cells in summed columns to `sums`.
-fn add_sums(structure: &TableBox, block: &RowBlock, sums: &mut [i128]) {
+/// Adds the values of `block`'s cells in summed columns to `sums`; hidden
+/// rows and cells show none.
+fn add_sums(tree: &BoxTree, structure: &TableBox, block: &RowBlock, sums: &mut [i128]) {
     let Some(totals) = &structure.totals else {
         return;
     };
     for row in structure.rows.get(block.rows.clone()).unwrap_or(&[]) {
+        if tree.node(row.id).is_hidden() {
+            continue;
+        }
         for cell in structure.row_cells(row) {
-            if let (Some(value), Some(true)) = (cell.value, totals.sum.get(cell.place.col))
+            if !tree.node(cell.id).is_hidden()
+                && let (Some(value), Some(true)) = (cell.value, totals.sum.get(cell.place.col))
                 && let Some(sum) = sums.get_mut(cell.place.col)
             {
                 *sum += i128::from(value);

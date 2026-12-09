@@ -437,6 +437,43 @@ fn running_totals_restore_sums_before_a_keep_with_next_chain() {
 }
 
 #[test]
+fn running_totals_leave_out_hidden_rows_and_cells() {
+    let source = long_table(
+        20,
+        json!({ "runningTotals": { "carryForwardLabel": "Carry", "broughtForwardLabel": "Brought" } }),
+    );
+    let mut ir: Value = serde_json::from_str(&source).expect("document");
+    let rows = ir["pages"][0]["children"][0]["children"]
+        .as_array_mut()
+        .expect("rows");
+    // Body row 2 is hidden with a large amount, body row 4 shows no amount.
+    rows[2]["className"] = json!("hidden");
+    rows[2]["children"][1]["value"] = json!(1_000_000_000_000_i64);
+    rows[4]["children"][1]["className"] = json!("print:hidden");
+    let laid = lay_out(&ir.to_string());
+    assert!(laid.page_count() >= 2);
+    let amount = |row: usize| if row == 2 || row == 4 { 0 } else { 100 * row as i128 };
+    let totals = laid.totals();
+    for page in 0..laid.page_count() - 1 {
+        let expected = (1..=20)
+            .filter(|&row| {
+                let id = laid.node(&format!("pages[0].children[0].children[{row}]"));
+                laid.fragment_pages(id).first().is_some_and(|&first| first <= page)
+            })
+            .map(amount)
+            .sum::<i128>();
+        let carried = totals.iter().rev().find(|(index, _, _)| *index == page);
+        let brought = totals.iter().find(|(index, _, _)| *index == page + 1);
+        assert_eq!(carried.map(|(_, _, sums)| sums[1]), Some(expected), "page {page}");
+        assert_eq!(brought.map(|(_, _, sums)| sums[1]), Some(expected), "page {page}");
+    }
+    // The generated sum cells are as wide as the visible amounts need.
+    let sum_cell = laid.tree.node(totals[0].1).children[1];
+    let sum_text = laid.tree.node(sum_cell).children[0];
+    assert_eq!(text_of(&laid, sum_text), "204,00 €");
+}
+
+#[test]
 fn rows_taller_than_a_page_are_forced() {
     let tall = "word ".repeat(200);
     let json = document(
