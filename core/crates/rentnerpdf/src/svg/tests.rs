@@ -724,6 +724,39 @@ fn text_is_shaped_and_anchored() {
 }
 
 #[test]
+fn anchors_include_the_dx_that_starts_a_chunk() {
+    // SVG 2 applies `dx` before anchoring, so the anchor point is x + dx.
+    // A `dx` later in the chunk widens it.
+    let converted = draw(
+        r#"<text x="50" dx="10" y="20" text-anchor="end">Ab cd</text>
+        <text x="50" dx="10" y="40" text-anchor="middle">Ab cd</text>
+        <text x="50" dx="10" y="60">Ab cd</text>
+        <text y="80" text-anchor="end"><tspan x="50" dx="10">Ab</tspan><tspan dx="5"> cd</tspan></text>"#,
+    );
+    let items = texts(&converted);
+    let line = |baseline: f32| -> Vec<&TextItem> {
+        items
+            .iter()
+            .copied()
+            .filter(|item| item.baseline == baseline)
+            .collect()
+    };
+    let end = |runs: &[&TextItem]| {
+        let last = runs.last().expect("runs");
+        last.x + last.glyphs.iter().map(|glyph| glyph.advance).sum::<f32>() * last.size
+    };
+    let anchored = line(20.0);
+    assert!(close(end(&anchored), 60.0), "ends at {}", end(&anchored));
+    let middle = line(40.0);
+    let center = (middle[0].x + end(&middle)) / 2.0;
+    assert!(close(center, 60.0), "centered at {center}");
+    assert!(close(line(60.0)[0].x, 60.0));
+    let spans = line(80.0);
+    assert!(close(end(&spans), 60.0), "ends at {}", end(&spans));
+    assert!(spans[1].x > end(&spans[..1]) + 4.0, "the inner dx stays");
+}
+
+#[test]
 fn letter_spacing_in_em_uses_the_elements_own_font_size() {
     // Each line should be 20 units of spacing per letter at size 40.
     let converted = draw(
