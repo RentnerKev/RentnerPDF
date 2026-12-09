@@ -486,9 +486,8 @@ impl BoxTree {
             let natural = extent(AvailableSpace::MaxContent)
                 .min(space)
                 .max(extent(AvailableSpace::MinContent));
-            available = AvailableSpace::Definite(
-                frame.width(natural) - frame.inset.horizontal_axis_sum(),
-            );
+            available =
+                AvailableSpace::Definite(frame.width(natural) - frame.inset.horizontal_axis_sum());
         }
         columns.resolve(available, style.justify_content);
         let width = frame.width(columns.extent);

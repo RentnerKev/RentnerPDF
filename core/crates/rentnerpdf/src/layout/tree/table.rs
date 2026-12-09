@@ -498,9 +498,7 @@ impl<'a> Builder<'a> {
             Some(totals) => {
                 // One entry per column of the grid, which element rows may widen.
                 let widest = sums
-                    .unwrap_or_else(|| {
-                        sum_columns(table, plan.columns(), built.values(&self.tree))
-                    })
+                    .unwrap_or_else(|| sum_columns(table, plan.columns(), built.values(&self.tree)))
                     .widest;
                 Some(Box::new(self.totals(
                     id,

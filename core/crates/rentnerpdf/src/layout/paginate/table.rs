@@ -125,7 +125,11 @@ impl Paginator<'_> {
         // when the block is its first, else repeats its header and the
         // brought-forward row above it.
         let page = self.bottom - self.top;
-        let started = flow.head + table.header.as_ref().map_or(0.0, |header| header.height() + gap);
+        let started = flow.head
+            + table
+                .header
+                .as_ref()
+                .map_or(0.0, |header| header.height() + gap);
         let repeated = [
             table
                 .header
@@ -138,9 +142,8 @@ impl Paginator<'_> {
         .flatten()
         .map(|height| height + gap)
         .sum::<f32>();
-        let room = |index: usize, after: f32| {
-            page - if index == 0 { started } else { repeated } - after
-        };
+        let room =
+            |index: usize, after: f32| page - if index == 0 { started } else { repeated } - after;
 
         // Tables without body rows are atomic (`flow`).
         let Some(first) = table.body.get(start) else {

@@ -401,8 +401,16 @@ fn font_sizes_and_line_heights_text_cannot_render_warn_instead_of_failing() {
     // Each value is an `INVALID_VALUE` warning; the text keeps the inherited
     // 12 pt font size and 18 pt line height.
     for (text, path, class) in [
-        (r#","className":"text-[20000pt]""#, "pages[0].children[0]", None),
-        (r#","style":{"fontSize":20000}"#, "pages[0].children[0]", None),
+        (
+            r#","className":"text-[20000pt]""#,
+            "pages[0].children[0]",
+            None,
+        ),
+        (
+            r#","style":{"fontSize":20000}"#,
+            "pages[0].children[0]",
+            None,
+        ),
         (
             r#","className":"leading-[1e38]""#,
             "pages[0].children[0]",
@@ -413,7 +421,11 @@ fn font_sizes_and_line_heights_text_cannot_render_warn_instead_of_failing() {
             "pages[0].children[0].style.lineHeight",
             None,
         ),
-        (r#","className":"leading-[1e38em]""#, "pages[0].children[0]", None),
+        (
+            r#","className":"leading-[1e38em]""#,
+            "pages[0].children[0]",
+            None,
+        ),
     ] {
         let input = page_with_text("", text);
         let output = render(&input);
@@ -422,7 +434,11 @@ fn font_sizes_and_line_heights_text_cannot_render_warn_instead_of_failing() {
             .iter()
             .map(|warning| (warning.code(), warning.path(), warning.class()))
             .collect();
-        assert_eq!(summary, [(WarningCode::InvalidValue, Some(path), class)], "{text}");
+        assert_eq!(
+            summary,
+            [(WarningCode::InvalidValue, Some(path), class)],
+            "{text}"
+        );
         assert_eq!(font_sizes(&output), [12.0, 12.0], "{text}");
         let lines = lines(&output);
         assert_close(lines[1].1 - lines[0].1, 18.0);

@@ -522,8 +522,7 @@ impl BoxTree {
                     (None, None) => origin.x - layout.border.left,
                     _ => left.unwrap_or(0.0),
                 };
-                let available =
-                    width - start - right.unwrap_or(0.0) - margin.horizontal_axis_sum();
+                let available = width - start - right.unwrap_or(0.0) - margin.horizontal_axis_sum();
                 input.available_space.width = AvailableSpace::Definite(available.max(0.0));
             }
             let size = self.compute_child_layout(id, input).size;

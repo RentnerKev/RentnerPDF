@@ -372,7 +372,13 @@ impl Borders {
                 }));
             }
         };
-        rect(x + top_start, y, width - top_start - top_end, top, self.colors[0]);
+        rect(
+            x + top_start,
+            y,
+            width - top_start - top_end,
+            top,
+            self.colors[0],
+        );
         rect(
             x + bottom_start,
             y + height - bottom,

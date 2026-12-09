@@ -212,7 +212,11 @@ fn hyperlinks_in_svgs_pass_strict_mode() {
     let pdf = strict
         .render(RenderInput::new(json.as_bytes()).with_assets(vec![markup.as_bytes().to_vec()]))
         .expect("the link's content draws");
-    assert!(streams(&pdf).join("\n").contains("0 0 m 10 0 l 10 10 l 0 10 l"));
+    assert!(
+        streams(&pdf)
+            .join("\n")
+            .contains("0 0 m 10 0 l 10 10 l 0 10 l")
+    );
 }
 
 #[test]

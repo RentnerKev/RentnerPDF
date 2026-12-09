@@ -427,7 +427,12 @@ fn the_font_shorthand_is_reported_instead_of_dropped() {
     ] {
         let converted = draw(body);
         assert!(!texts(&converted).is_empty(), "{body}");
-        assert_eq!(converted.warnings.len(), 1, "{body}: {:?}", converted.warnings);
+        assert_eq!(
+            converted.warnings.len(),
+            1,
+            "{body}: {:?}",
+            converted.warnings
+        );
         assert!(
             converted.warnings[0].contains("font shorthand"),
             "{body}: {:?}",

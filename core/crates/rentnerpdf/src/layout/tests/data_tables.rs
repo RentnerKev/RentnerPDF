@@ -688,7 +688,9 @@ fn hidden_rows_add_nothing_to_the_totals() {
         suffix: Some(" €".into()),
     };
     let totals = laid.tree.node(laid.node(&format!("{table}.totals")));
-    let sum = laid.tree.node(laid.tree.node(totals.children[1]).children[0]);
+    let sum = laid
+        .tree
+        .node(laid.tree.node(totals.children[1]).children[0]);
     assert_eq!(
         sum.text().map(|leaf| leaf.shaped().paragraph.text.as_str()),
         Some(crate::table::format_value(total, Some(&format)).as_str())
@@ -700,10 +702,14 @@ fn hidden_rows_add_nothing_to_the_totals() {
         .iter()
         .enumerate()
         .filter_map(|(page, fragments)| {
-            fragments.fragments.iter().rev().find_map(|fragment| match &fragment.kind {
-                FragmentKind::Totals { sums, .. } => Some((page, sums[2])),
-                _ => None,
-            })
+            fragments
+                .fragments
+                .iter()
+                .rev()
+                .find_map(|fragment| match &fragment.kind {
+                    FragmentKind::Totals { sums, .. } => Some((page, sums[2])),
+                    _ => None,
+                })
         })
         .filter(|&(page, _)| page + 1 < laid.page_count())
         .collect();
@@ -711,7 +717,11 @@ fn hidden_rows_add_nothing_to_the_totals() {
     for (page, sum) in carried {
         let expected = visible
             .iter()
-            .filter(|&&index| laid.pages_with(row(index)).first().is_some_and(|&first| first <= page))
+            .filter(|&&index| {
+                laid.pages_with(row(index))
+                    .first()
+                    .is_some_and(|&first| first <= page)
+            })
             .map(|&index| amount(index))
             .sum::<i128>();
         assert_eq!(sum, expected, "page {page}");

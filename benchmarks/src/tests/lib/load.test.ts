@@ -344,7 +344,13 @@ describe('child failures', () => {
                     script,
                     `process.stdout.write(${JSON.stringify(stdout)})\n`,
                 )
-                return runJobPoint('bun', script, job, 'N=1', isConcurrencyPoint)
+                return runJobPoint(
+                    'bun',
+                    script,
+                    job,
+                    'N=1',
+                    isConcurrencyPoint,
+                )
             }
             const [silent, truncated] = await Promise.all([
                 run('silent.ts', 'library output\n'),

@@ -155,8 +155,6 @@ describe('packageCompletions', () => {
                 "import { Text } from '@rentnerkev/pdf'\nconst a = Pa|",
                 'Page',
             ),
-        ).toBe(
-            "import { Text, Page } from '@rentnerkev/pdf'\nconst a = Page|",
-        )
+        ).toBe("import { Text, Page } from '@rentnerkev/pdf'\nconst a = Page|")
     })
 })

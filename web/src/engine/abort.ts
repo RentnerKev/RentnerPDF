@@ -86,18 +86,21 @@ export function deadline(
     // delay after 1 ms, browsers wrap it around. So longer timeouts wait in
     // steps.
     const wait = (remainingMs: number): void => {
-        timer = setTimeout(() => {
-            if (remainingMs > maxDelayMs) {
-                wait(remainingMs - maxDelayMs)
-                return
-            }
-            abort(
-                new RentnerPdfError(
-                    'ABORTED',
-                    `${subject} did not finish within ${timeoutMs} ms (timeoutMs)`,
-                ),
-            )
-        }, Math.min(remainingMs, maxDelayMs))
+        timer = setTimeout(
+            () => {
+                if (remainingMs > maxDelayMs) {
+                    wait(remainingMs - maxDelayMs)
+                    return
+                }
+                abort(
+                    new RentnerPdfError(
+                        'ABORTED',
+                        `${subject} did not finish within ${timeoutMs} ms (timeoutMs)`,
+                    ),
+                )
+            },
+            Math.min(remainingMs, maxDelayMs),
+        )
     }
     if (timeoutMs !== undefined) wait(timeoutMs)
     return {

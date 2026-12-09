@@ -270,7 +270,11 @@ impl Layout {
         // Between two visible rows: the first's bottom edges, the gap and
         // the second's top edges.
         let between = |row: usize| {
-            let gap = if row_hidden(row + 1) { 0.0 } else { self.row_gap };
+            let gap = if row_hidden(row + 1) {
+                0.0
+            } else {
+                self.row_gap
+            };
             row_bottom_inset[row] + gap + row_top_inset[row + 1]
         };
         let mut natural = vec![0.0_f32; table.cells.len()];

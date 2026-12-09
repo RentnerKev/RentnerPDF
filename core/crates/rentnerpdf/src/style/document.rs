@@ -934,8 +934,7 @@ impl Styler<'_> {
     ) -> Result<(), Error> {
         let computed = self.styles.pools.computed(style);
         let font_size = parent.child_font_size(computed);
-        let line_height =
-            parent.child_line_height(computed, font_size.unwrap_or(parent.font_size));
+        let line_height = parent.child_line_height(computed, font_size.unwrap_or(parent.font_size));
         if let Err(points) = font_size {
             let message = format!(
                 "font size {points} pt is outside 0 to {MAX_FONT_SIZE} pt; the inherited {} pt applies",

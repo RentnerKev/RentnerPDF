@@ -117,7 +117,10 @@ pub(crate) fn prepare(
     {
         let mut run = 0;
         let language_at = |offset: usize| {
-            while inline_runs.get(run).is_some_and(|inline| inline.end <= offset) {
+            while inline_runs
+                .get(run)
+                .is_some_and(|inline| inline.end <= offset)
+            {
                 run += 1;
             }
             language(inline_runs.get(run).map_or(style, |inline| inline.style))

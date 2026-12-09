@@ -754,9 +754,7 @@ fn table_column_widths_take_calc_lengths_with_negative_parts() {
     // A width below zero for every table and font size stays invalid.
     for width in ["-10pt", "calc(-50% - 1em)"] {
         let output = engine()
-            .render_detailed(
-                table(&format!(r#"{{"width":"{width}"}},{{}},{{}}"#)).as_bytes(),
-            )
+            .render_detailed(table(&format!(r#"{{"width":"{width}"}},{{}},{{}}"#)).as_bytes())
             .expect("render");
         let codes: Vec<WarningCode> = output.warnings.iter().map(Warning::code).collect();
         assert_eq!(codes, [WarningCode::InvalidValue], "{width}");
