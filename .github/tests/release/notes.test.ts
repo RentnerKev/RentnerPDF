@@ -450,12 +450,18 @@ test('renders notes on a pull request only when it prepares an unreleased versio
     ) as {
         jobs: {
             notes: {
-                steps: { id?: string; name?: string; if?: string; run?: string }[]
+                steps: {
+                    id?: string
+                    name?: string
+                    if?: string
+                    run?: string
+                }[]
             }
         }
     }
     const steps = workflow.jobs.notes.steps
-    const index = (name: string) => steps.findIndex((step) => step.name === name)
+    const index = (name: string) =>
+        steps.findIndex((step) => step.name === name)
     const check = steps.findIndex((step) => step.id === 'release')
     expect(check).toBeGreaterThan(index('Test release note preparation'))
     expect(steps[check]?.run).toContain('refs/tags/v$version^{commit}')
