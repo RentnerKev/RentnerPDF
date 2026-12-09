@@ -155,13 +155,16 @@ const ledger = `
     table.cell(fill: none, text(weight: "bold", total)),
   )
 }
-#let ledger-table(rows, brought: none, carried: none) = table(
+// Like the other adapters, stripe the 1st, 3rd, ... booking of the whole
+// ledger: offset is the ledger index of the first booking in rows, and the
+// header and any brought-forward row sit above that booking.
+#let ledger-table(rows, brought: none, carried: none, offset: 0) = table(
   columns: layout.columns.map(column => if column.width == none { 1fr } else { column.width * 1pt }),
   rows: layout.rowHeight * 1pt,
   inset: (x: layout.cellPaddingX * 1pt, y: 0pt),
   align: (x, y) => (if layout.columns.at(x).align == "right" { right } else { left }) + horizon,
   stroke: none,
-  fill: (x, y) => if y == 0 { rgb(layout.headerFill) } else if calc.even(y) { rgb(layout.zebraFill) },
+  fill: (x, y) => if y == 0 { rgb(layout.headerFill) } else if calc.even(offset + y - (if brought == none { 1 } else { 2 })) { rgb(layout.zebraFill) },
   table.header(..layout.columns.map(column => text(weight: "medium", column.header))),
   ..carry-row(layout.broughtForwardLabel, brought),
   ..rows.flatten().map(text),
@@ -174,9 +177,11 @@ const table = `${ledger}
 `
 
 const statement = `${ledger}
+#let offset = 0
 #for (index, page) in data.pages.enumerate() {
   if index > 0 { pagebreak() }
-  ledger-table(page.rows, brought: page.broughtForward, carried: page.carryForward)
+  ledger-table(page.rows, brought: page.broughtForward, carried: page.carryForward, offset: offset)
+  offset += page.rows.len()
 }
 `
 
