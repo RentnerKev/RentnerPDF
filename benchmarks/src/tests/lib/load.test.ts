@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { type AddressInfo, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -13,6 +14,7 @@ import {
     jobArgv,
     parseJob,
 } from '../../lib/jobs.ts'
+import { probedLoad } from '../../lib/load-client.ts'
 import { backendSection } from '../../lib/report-backends.ts'
 import { isConcurrencyPoint } from '../../lib/results.ts'
 import {
@@ -230,6 +232,46 @@ describe('backend comparisons', () => {
         expect(section).toContain(
             '| S13 | node | pass / pass | timer drift p99 |',
         )
+    })
+})
+
+describe('S13 load client', () => {
+    test('reports a failed /health probe after the load instead of leaving it unhandled', async () => {
+        // Drops every /health connection, as a crashed server child or a
+        // reset under load does, while /invoice requests keep completing.
+        const target = createServer((socket) => {
+            socket.once('data', (request) => {
+                if (request.toString('latin1').startsWith('GET /health ')) {
+                    socket.destroy()
+                    return
+                }
+                socket.end(
+                    'HTTP/1.1 200 OK\r\ncontent-length: 2\r\nconnection: close\r\n\r\nok',
+                )
+            })
+        })
+        await new Promise<void>((resolve) => {
+            target.listen(0, '127.0.0.1', resolve)
+        })
+        try {
+            const { port } = target.address() as AddressInfo
+            const start = performance.now()
+            const outcome = await probedLoad(
+                `http://127.0.0.1:${port}`,
+                1,
+                300,
+                5,
+            ).then(
+                () => undefined,
+                (error: unknown) => error,
+            )
+            expect(outcome).toBeInstanceOf(Error)
+            // The load still ran to its deadline, so no request outlives the
+            // measurement.
+            expect(performance.now() - start).toBeGreaterThanOrEqual(300)
+        } finally {
+            target.close()
+        }
     })
 })
 
