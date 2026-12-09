@@ -263,8 +263,9 @@ fn spacing(request: &Request<'_, '_>) -> Result<Length, UtilityError> {
             let Some(multiplier) = spacing_multiplier(name) else {
                 return invalid(format!("`{name}` is not a spacing value"));
             };
-            match request.theme.spacing() {
-                Some(base) => Ok(base.scale(multiplier)),
+            match request.theme.spacing().map(|base| base.scale(multiplier)) {
+                Some(length) if length.is_finite() => Ok(length),
+                Some(_) => invalid(format!("`{name}` is not a spacing value")),
                 None => invalid("the theme has no --spacing"),
             }
         }
@@ -279,8 +280,30 @@ fn spacing_multiplier(name: &str) -> Option<f32> {
     (dimension.unit == Unit::Number
         && value >= 0.0
         && (value * 4.0).fract() == 0.0
-        && !name.starts_with('+'))
+        && is_bare_number(name))
     .then_some(value)
+}
+
+/// Whether a bare value is a number as Tailwind v4 takes it: spelled the
+/// way `String(Number(value))` prints it, so `1.5` but not `+1.5`, `1e2`,
+/// `.5`, `01` or `1.50`. Arbitrary values keep CSS syntax.
+fn is_bare_number(text: &str) -> bool {
+    let (integer, fraction) = match text.split_once('.') {
+        Some((integer, fraction)) => (integer, Some(fraction)),
+        None => (text, None),
+    };
+    let digits = |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+    digits(integer)
+        && (integer == "0" || !integer.starts_with('0'))
+        && fraction.is_none_or(|fraction| digits(fraction) && !fraction.ends_with('0'))
+}
+
+/// [`is_bare_number`] for a named value; arbitrary values and variables pass.
+fn is_bare_number_if_named(request: &Request<'_, '_>) -> bool {
+    match request.value {
+        ValueSpec::Named(name) => is_bare_number(name),
+        _ => true,
+    }
 }
 
 /// `w-1/2`: a fraction split by the modifier.
@@ -290,6 +313,9 @@ fn fraction(request: &Request<'_, '_>) -> Option<Length> {
     else {
         return None;
     };
+    if !is_bare_number(numerator) || !is_bare_number(denominator) {
+        return None;
+    }
     let numerator: u32 = numerator.parse().ok()?;
     let denominator: u32 = denominator.parse().ok()?;
     (denominator > 0).then(|| Length::percent(numerator as f32 / denominator as f32 * 100.0))
@@ -407,11 +433,12 @@ fn alpha_modifier(request: &Request<'_, '_>) -> Result<Option<f32>, UtilityError
     };
     let factor = match request.modifier {
         Modifier::None => return Ok(None),
-        Modifier::Named(name) => name
+        Modifier::Named(name) if is_bare_number(name) => name
             .parse::<f32>()
             .ok()
             .filter(|value| (0.0..=100.0).contains(value))
             .map(|value| value / 100.0),
+        Modifier::Named(_) => None,
         Modifier::Arbitrary(text) => parse_fraction(text),
         Modifier::Variable(name) => variable(request.theme, name)
             .ok()
@@ -491,7 +518,7 @@ fn border(request: &Request<'_, '_>, sides: &'static [Side]) -> Resolved {
     let width = match request.value {
         _ if !matches!(request.modifier, Modifier::None) => None,
         ValueSpec::None => Some(Length::pt(PT_PER_PX)),
-        ValueSpec::Named(name) => name
+        ValueSpec::Named(name) if is_bare_number(name) => name
             .parse::<u16>()
             .ok()
             .map(|pixels| Length::pt(f32::from(pixels) * PT_PER_PX)),
@@ -617,8 +644,9 @@ fn grid_template(request: &Request<'_, '_>) -> Result<GridTemplate, UtilityError
             Err(UtilityError::Unsupported("subgrid is not supported".into()))
         }
         ValueSpec::Named(count) => {
-            let Some(count) =
-                positive_integer(count).filter(|count| (*count as usize) <= MAX_GRID_TRACKS)
+            let Some(count) = positive_integer(count)
+                .filter(|count| (*count as usize) <= MAX_GRID_TRACKS)
+                .filter(|_| is_bare_number(count))
             else {
                 return invalid(format!("`{count}` is not a track count"));
             };
@@ -736,7 +764,9 @@ fn integer(request: &Request<'_, '_>) -> Result<i32, UtilityError> {
     let text = numeric_text(request)?;
     text.trim()
         .parse::<i32>()
-        .map_or_else(|_| invalid(format!("`{text}` is not an integer")), Ok)
+        .ok()
+        .filter(|_| is_bare_number_if_named(request))
+        .map_or_else(|| invalid(format!("`{text}` is not an integer")), Ok)
 }
 
 /// An integer negated by a `-` prefix; `-order-[-2147483648]` has no `i32`.
@@ -753,7 +783,11 @@ fn signed_integer(request: &Request<'_, '_>, what: &str) -> Result<i32, UtilityE
 fn number(request: &Request<'_, '_>) -> Result<f32, UtilityError> {
     let text = numeric_text(request)?;
     match parse_dimension(&text) {
-        Some(dimension) if dimension.unit == Unit::Number && dimension.value >= 0.0 => {
+        Some(dimension)
+            if dimension.unit == Unit::Number
+                && dimension.value >= 0.0
+                && is_bare_number_if_named(request) =>
+        {
             Ok(dimension.value)
         }
         _ => invalid(format!("`{text}` is not a non-negative number")),
@@ -770,7 +804,7 @@ fn number_or_one(request: &Request<'_, '_>) -> Result<f32, UtilityError> {
 /// `opacity-50` = 0.5; arbitrary `[0.35]` or `[35%]`.
 fn percentage_fraction(request: &Request<'_, '_>) -> Result<f32, UtilityError> {
     let text = numeric_text(request)?;
-    let dimension = parse_dimension(&text);
+    let dimension = parse_dimension(&text).filter(|_| is_bare_number_if_named(request));
     let named = matches!(request.value, ValueSpec::Named(_));
     let value = match dimension {
         Some(dimension) if dimension.unit == Unit::Number && named => dimension.value / 100.0,
@@ -789,7 +823,7 @@ fn line_count(request: &Request<'_, '_>) -> Result<u16, UtilityError> {
     text.trim()
         .parse::<u16>()
         .ok()
-        .filter(|count| (1..=1000).contains(count))
+        .filter(|count| (1..=1000).contains(count) && is_bare_number_if_named(request))
         .map_or_else(
             || invalid(format!("`{text}` is not a positive line count")),
             Ok,

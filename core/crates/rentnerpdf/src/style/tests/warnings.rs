@@ -120,6 +120,60 @@ fn negating_the_smallest_integer_is_an_invalid_value() {
 }
 
 #[test]
+fn bare_numbers_must_be_spelled_like_tailwind_prints_them() {
+    // Tailwind v4 takes a bare value only if `String(Number(value))` gives
+    // it back: no sign, exponent, leading `.` or redundant zeros.
+    let system = system();
+    for class in [
+        "p-1e2",
+        "p-.5",
+        "p-01",
+        "p-1.50",
+        "p-+2",
+        "p-2e38",
+        "p-200000000000000000000000000000000000000",
+        "leading-1e1",
+        "text-sm/06",
+        "border-+2",
+        "order-+3",
+        "col-span-+2",
+        "col-start-01",
+        "grid-cols-+2",
+        "w-+1/2",
+        "w-1/02",
+        "bg-red-500/+50",
+        "bg-red-500/.5",
+        "bg-red-500/5e1",
+        "opacity-+50",
+        "grow-+2",
+        "widows-02",
+    ] {
+        assert_eq!(
+            issue(&system, class).code,
+            WarningCode::InvalidValue,
+            "{class}"
+        );
+    }
+    // Canonical spellings and arbitrary CSS values still apply.
+    for class in [
+        "p-0.5",
+        "p-10",
+        "border-2",
+        "order-3",
+        "order-[+3]",
+        "grid-cols-12",
+        "w-1/2",
+        "bg-red-500/12.5",
+        "opacity-0",
+        "grow-[1.5]",
+        "widows-2",
+        "grid-cols-[repeat(+2,1fr)]",
+    ] {
+        assert!(issues(&system, class).is_empty(), "{class}");
+    }
+}
+
+#[test]
 fn malformed_and_oversized_tokens_never_panic() {
     let system = system();
     for class in [
