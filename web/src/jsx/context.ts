@@ -44,6 +44,11 @@ export function useContext<T>(context: Context<T>): T {
     return context.defaultValue
 }
 
+/** Whether a component of the own JSX runtime is rendering right now. */
+export function isRendering(): boolean {
+    return current !== undefined
+}
+
 /** Runs a component with `scope` as the provided context values. */
 export function runInScope<R>(scope: Scope | null, run: () => R): R {
     const previous = current

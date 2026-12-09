@@ -527,7 +527,9 @@ export const PageReference = /*#__PURE__*/ component<PageReferenceProps>(
 )
 
 /** A clickable contents row with the destination's page number. */
-export function TocEntry(props: TocEntryProps): ReactElement {
+export const TocEntry = /*#__PURE__*/ markReactComponent(function TocEntry(
+    props: TocEntryProps,
+): ReactElement {
     const { link: linkProps, label, number, reference } = tocEntryParts(props)
     return React.createElement(
         Link,
@@ -539,7 +541,7 @@ export function TocEntry(props: TocEntryProps): ReactElement {
             React.createElement(PageReference, reference),
         ),
     )
-}
+}, 'TocEntry')
 
 /** The number of pages of the document (or of the page template with `scope="section"`). */
 export const TotalPages = /*#__PURE__*/ component<TotalPagesProps>(
