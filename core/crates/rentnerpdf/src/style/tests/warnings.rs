@@ -245,6 +245,25 @@ fn arbitrary_colors_explain_why_they_fail() {
 }
 
 #[test]
+fn arbitrary_border_widths_reject_a_modifier_like_bare_ones() {
+    let system = system();
+    for class in [
+        "border-2/50",
+        "border-[3px]/50",
+        "border-(length:--spacing)/50",
+    ] {
+        assert_eq!(
+            issue(&system, class).code,
+            WarningCode::InvalidValue,
+            "{class}"
+        );
+    }
+    for class in ["border-[3px]", "border-red-500/50", "border-[#f00]/50"] {
+        assert!(issues(&system, class).is_empty(), "{class}");
+    }
+}
+
+#[test]
 fn malformed_and_oversized_tokens_never_panic() {
     let system = system();
     for class in [

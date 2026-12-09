@@ -563,6 +563,10 @@ fn border(request: &Request<'_, '_>, sides: &'static [Side]) -> Resolved {
     {
         let raw = request.raw()?.unwrap_or_default();
         if let Some(width) = parse_length(&raw, request.theme.units()) {
+            // Like `border-2/50`: only a color takes a `/` modifier.
+            if !matches!(request.modifier, Modifier::None) {
+                return invalid("a border width does not take a `/` modifier");
+            }
             return Ok(each_side(sides, |side| Decl::BorderWidth(side, width)));
         }
     }
