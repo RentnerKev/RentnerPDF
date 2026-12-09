@@ -354,10 +354,7 @@ impl Shaper<'_> {
                 _ => &root,
             };
             let active_chain = inline.map_or(chain, |span| span.chain);
-            let active_language = inline
-                .map_or(style, |span| span.style)
-                .language
-                .as_deref();
+            let active_language = inline.map_or(style, |span| span.style).language.as_deref();
             if analysis.chars[start] == '\n' {
                 push_hard_break(
                     context,

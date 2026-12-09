@@ -4,14 +4,7 @@
 // language, size, case and letter spacing, a struck-through run, a page
 // number inside a run, a justified paragraph, a Hebrew phrase inside a link
 // and the tagged Strong, Em, Code and Link elements of every paragraph.
-import {
-    Document,
-    Link,
-    Page,
-    PageNumber,
-    Text,
-    View,
-} from '../../../index.ts'
+import { Document, Link, Page, PageNumber, Text, View } from '../../../index.ts'
 import type { PdfElement, PdfNode } from '../../../jsx/Types/element.ts'
 
 const code = 'bg-slate-100 text-[8pt] text-rose-800'
@@ -124,8 +117,8 @@ export function InlineText(): PdfElement {
                         the history of its changes and the contact details of
                         the data protection officer in every country
                     </Link>
-                    , linked over several lines and a page break. Older
-                    versions stay available on request.
+                    , linked over several lines and a page break. Older versions
+                    stay available on request.
                 </Text>
                 <Text role="h2" id="rights" className="mt-3 text-sm font-bold">
                     Your rights
