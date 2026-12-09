@@ -142,7 +142,8 @@ export const startServerChild = (
         }, readyTimeoutMs)
         child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
             stdout += chunk
-            const match = /^READY (\d+)$/m.exec(stdout)
+            // Only a complete line: a chunk may end inside the port.
+            const match = /^READY (\d+)\r?\n/m.exec(stdout)
             if (match?.[1] !== undefined) {
                 clearTimeout(timer)
                 resolve(Number(match[1]))
