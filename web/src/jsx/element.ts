@@ -5,6 +5,7 @@ import { prepareInvoiceDocument } from '../invoice/document.ts'
 import { sourceOf } from './source.ts'
 import type {
     Component,
+    Key,
     PdfElement,
     PdfNode,
     SourceLocation,
@@ -27,6 +28,38 @@ export function createElement<P extends object>(
         hostName(type) === 'Document'
         ? withInvoice(element)
         : element
+}
+
+/** The props a JSX transform passes to the classic `createElement`. */
+interface ClassicProps {
+    readonly key?: unknown
+    readonly __self?: unknown
+    readonly __source?: SourceLocation
+}
+
+/**
+ * React's classic `createElement(type, props, ...children)`, exported as
+ * `createElement` from `@rentnerkev/pdf`. The automatic JSX transforms call
+ * it instead of the runtime when a `key` follows a props spread
+ * (`<Row {...row} key={row.id} />`). Like the runtime, it ignores the key;
+ * children passed as arguments become `props.children`.
+ */
+export function createClassicElement<P extends object>(
+    type: Component<P>,
+    props: NoInfer<P> & { readonly key?: Key | null },
+    ...children: PdfNode[]
+): PdfElement {
+    // Development transforms (Babel, Sucrase) add `__self` and `__source`.
+    const {
+        key: _key,
+        __self: _self,
+        __source: source,
+        ...rest
+    } = props as ClassicProps & Record<string, unknown>
+    if (children.length > 0) {
+        rest.children = children.length === 1 ? children[0] : children
+    }
+    return createElement(type, rest as P, source)
 }
 
 // Every invoice document has the type `InvoiceDocument`: a new function per

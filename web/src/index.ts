@@ -223,7 +223,11 @@ export type {
 } from './ir/Types/input.ts'
 export { IR_VERSION } from './ir/version.ts'
 export { createContext, useContext } from './jsx/context.ts'
-export { Fragment, isElement } from './jsx/element.ts'
+export {
+    createClassicElement as createElement,
+    Fragment,
+    isElement,
+} from './jsx/element.ts'
 export { renderToIr, renderToIrSync } from './jsx/evaluate.ts'
 export type { Context, Provider, ProviderProps } from './jsx/Types/context.ts'
 // The tailwind-merge config, also at `@rentnerkev/pdf/tailwind-merge`.

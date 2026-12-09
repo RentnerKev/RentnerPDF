@@ -1,7 +1,9 @@
-// Loading the transpiler can fail, e.g. offline or after a redeploy.
+// The editor's TSX becomes a module that imports the package. Loading the
+// transpiler can fail, e.g. offline or after a redeploy.
 import { afterAll, expect, mock, test } from 'bun:test'
 import { createRequire } from 'node:module'
 import { compileSource } from '../src/lib/document/compile.ts'
+import { packageExports } from '../src/lib/editor/completions.ts'
 import { transpileDocument } from '../src/lib/transpile/transpile.ts'
 
 // Sucrase's ES module build: Bun resolves 'sucrase' to the CommonJS one, so
@@ -38,4 +40,19 @@ test('a failed load of the transpiler is a problem and is retried', async () => 
         ok: true,
         code: expect.stringContaining('jsxDEV'),
     })
+})
+
+test('the package exports what a key after a props spread imports', async () => {
+    const result = await transpileDocument(
+        'export default <Text {...props} key="a">x</Text>',
+        'document.tsx',
+    )
+    if (!result.ok) throw new Error('The document did not transpile')
+    const imported = [
+        ...result.code.matchAll(/import \{([^}]*)\} from "@rentnerkev\/pdf"/g),
+    ].flatMap(([, list = '']) =>
+        list.split(',').map((name) => name.trim().split(' ')[0]),
+    )
+    expect(imported).toEqual(['createElement'])
+    expect(packageExports).toEqual(expect.arrayContaining(imported))
 })
