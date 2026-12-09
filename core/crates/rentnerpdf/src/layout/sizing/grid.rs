@@ -613,13 +613,20 @@ impl BoxTree {
                 &mut output.oof_candidates,
             );
         }
+        // Right to left, the static position is at the right content edge.
+        let end = style.direction == Direction::Rtl;
         for id in absolute {
             output.oof_candidates.push(Candidate {
                 id,
                 origin: Point {
-                    x: frame.inset.left,
+                    x: if end {
+                        width - frame.inset.right
+                    } else {
+                        frame.inset.left
+                    },
                     y: frame.inset.top,
                 },
+                end,
             });
         }
         output

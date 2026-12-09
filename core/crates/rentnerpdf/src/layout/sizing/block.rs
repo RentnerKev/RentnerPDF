@@ -76,12 +76,16 @@ impl BoxTree {
             }
             if item.is_out_of_flow() {
                 if input.place() {
+                    // Right to left, the static position is at the right
+                    // content edge (CSS 2.1 §10.3.7).
+                    let end = frame.style.direction == Direction::Rtl;
                     candidates.push(Candidate {
                         id: child,
                         origin: Point {
-                            x: inset.left,
+                            x: if end { width - inset.right } else { inset.left },
                             y: y + previous.value(),
                         },
+                        end,
                     });
                 }
                 continue;

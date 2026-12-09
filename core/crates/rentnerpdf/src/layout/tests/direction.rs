@@ -3,7 +3,7 @@
 
 use std::sync::LazyLock;
 
-use crate::display::{DisplayList, GlyphRunRef};
+use crate::display::{DisplayItem, DisplayList, GlyphRunRef};
 use crate::engine::FontSet;
 use crate::layout::layout;
 use crate::limits::Limits;
@@ -264,6 +264,50 @@ fn relative_offsets_with_both_sides_follow_the_containing_direction() {
         x("rtl", "left-[10pt] right-[20pt]"),
         x("rtl", "right-[20pt]"),
     );
+}
+
+/// Left edge of the first rectangle filled with red.
+fn red_x(list: &DisplayList) -> f32 {
+    list.pages[0]
+        .items
+        .iter()
+        .find_map(|item| match item {
+            DisplayItem::Rect(rect) if (rect.fill.r, rect.fill.g, rect.fill.b) == (1.0, 0.0, 0.0) => {
+                Some(rect.x)
+            }
+            _ => None,
+        })
+        .expect("a red rectangle")
+}
+
+#[test]
+fn absolute_boxes_without_horizontal_insets_start_at_the_right_in_rtl() {
+    // The page's content box starts at 30 pt.
+    let badge = r#"{"t":"view","className":"absolute top-[2pt] w-[20pt] h-[10pt] bg-[#ff0000]"}"#;
+    let container = |dir: &str, class: &str| {
+        format!(
+            r#"{{"t":"view","dir":"{dir}","className":"relative w-[200pt] h-[40pt] {class}","children":[{badge}]}}"#
+        )
+    };
+    let x = |children: &str| red_x(&display("", children));
+    super::assert_close(x(&container("ltr", "")), 30.0);
+    super::assert_close(x(&container("rtl", "")), 210.0);
+    super::assert_close(x(&container("rtl", "px-[5pt] border-[1pt]")), 204.0);
+    super::assert_close(x(&container("rtl", "grid grid-cols-2")), 210.0);
+    // The static position is in the box's right-to-left parent, here the
+    // left half of a left-to-right containing block.
+    let nested = format!(
+        r#"{{"t":"view","className":"relative w-[200pt] h-[40pt]","children":[{{"t":"view","dir":"rtl","className":"w-[100pt]","children":[{badge}]}}]}}"#
+    );
+    super::assert_close(x(&nested), 110.0);
+    // A shrink-to-fit box ends at the right edge too.
+    let text = r#"{"t":"view","dir":"rtl","className":"relative w-[200pt] h-[40pt]","children":[{"t":"text","className":"absolute top-[2pt]","text":"Badge"}]}"#;
+    let list = display("", text);
+    let run = runs(&list)
+        .into_iter()
+        .find(|run| run.text == "Badge")
+        .expect("Badge");
+    assert!((right_of(run) - 230.0).abs() < 0.5, "{}", right_of(run));
 }
 
 /// Right edge of a glyph run, in points.
