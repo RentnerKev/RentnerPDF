@@ -56,7 +56,7 @@ unicode-bidi = { version = "0.3.18", default-features = false, features = ["std"
 fearless_simd = { version = "0.7.0", features = ["force_support_fallback"] }
 # Independent upstream PDF rasterizer for the visual suite (D-15).
 # Its pinned version and geometry determine the pixel baselines.
-hayro = "=0.9.0"
+hayro = "=0.10.0"
 kurbo = "=0.13.1"
 # Reads and writes the visual baselines; already in the tree through hayro.
 png = "0.18.1"
