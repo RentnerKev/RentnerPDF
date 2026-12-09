@@ -68,9 +68,17 @@ export async function compileAppFile(
     try {
         const build = await fetchAppFileBuild(id, signal)
         if (signal.aborted) return undefined
+        const { files } = build
         const origin = { file: build.file }
-        if (build.ok) return await importCompiled(build.module, origin, signal)
-        return { problems: buildProblems(build.errors, build.file), origin }
+        if (!build.ok) {
+            return {
+                problems: buildProblems(build.errors, build.file),
+                origin,
+                files,
+            }
+        }
+        const compiled = await importCompiled(build.module, origin, signal)
+        return compiled === undefined ? undefined : { ...compiled, files }
     } catch (error) {
         return signal.aborted
             ? undefined

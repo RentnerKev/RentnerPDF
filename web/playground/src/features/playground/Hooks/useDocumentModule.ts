@@ -49,16 +49,18 @@ export function useDocumentModule(): {
                 setModule((previous) => ({ ...previous, status: 'loading' }))
                 const compiled = await compile(next, signal)
                 if (compiled === undefined || signal.aborted) return
-                const { document, problems, origin } = compiled
+                const { document, problems, origin, files } = compiled
+                const built = files === undefined ? {} : { files }
                 setModule((previous) =>
                     document === undefined
-                        ? { ...previous, status: 'failed', problems }
+                        ? { ...previous, status: 'failed', problems, ...built }
                         : {
                               status: 'ready',
                               document: bindSource(document, signal),
                               problems,
                               signal,
                               origin,
+                              ...built,
                           },
                 )
             }

@@ -98,6 +98,8 @@ describe('createAppFiles', () => {
             const build = await files.build('src-broken-tsx')
             expect(build).toMatchObject({
                 ok: false,
+                // The files it read, which the page can show.
+                files: ['src/broken.tsx'],
                 errors: [
                     {
                         file: 'src/broken.tsx',

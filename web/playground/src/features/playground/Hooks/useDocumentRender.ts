@@ -67,6 +67,7 @@ export function useDocumentRender(): {
         state: {
             status: statusOf(module.status, pdfStatus),
             problems: module.status === 'failed' ? module.problems : problems,
+            ...(module.files === undefined ? {} : { files: module.files }),
             ...(pdf.pdf === undefined
                 ? {}
                 : {

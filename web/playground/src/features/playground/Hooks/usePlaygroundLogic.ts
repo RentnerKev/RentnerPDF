@@ -281,10 +281,15 @@ export function usePlaygroundLogic(): PlaygroundLogicResult {
         handleSchedule({ kind: 'source', source: exampleSource, file })
     }
 
+    // An app file's other sources load from the server, which reads only
+    // the files of its bundle: not node_modules or JSON, for example.
+    const { files: appSources } = render
     const canReveal = useCallback(
         (location: LabeledLocation) =>
-            location.file === file || selection.kind === 'app',
-        [file, selection.kind],
+            location.file === file ||
+            (selection.kind === 'app' &&
+                appSources?.includes(location.file) === true),
+        [appSources, file, selection.kind],
     )
 
     const handleReveal = (location: LabeledLocation) => {
@@ -297,7 +302,7 @@ export function usePlaygroundLogic(): PlaygroundLogicResult {
                     : { column: location.column }),
                 key: revealCount.current,
             })
-        } else if (selection.kind === 'app') {
+        } else if (selection.kind === 'app' && canReveal(location)) {
             showAppSource(selection.id, location.file, location.line)
         }
     }

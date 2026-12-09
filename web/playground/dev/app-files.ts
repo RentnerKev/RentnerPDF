@@ -175,12 +175,14 @@ async function bundle(entry: Entry): Promise<Built> {
         throw: false,
     })
     const { id, file, version } = summary
+    const files = [...sources.keys()].toSorted()
     if (!result.success) {
         return {
             build: {
                 id,
                 file,
                 version,
+                files,
                 ok: false,
                 errors:
                     errors.length > 0 ? errors : buildErrors(root, result.logs),
@@ -200,9 +202,9 @@ async function bundle(entry: Entry): Promise<Built> {
             id,
             file,
             version,
+            files,
             ok: true,
             module: `${base}module.js`,
-            files: [...sources.keys()].toSorted(),
         },
         artifacts,
         sources,
