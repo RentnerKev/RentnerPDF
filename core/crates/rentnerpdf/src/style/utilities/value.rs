@@ -214,14 +214,7 @@ pub(crate) fn resolve(request: &Request<'_, '_>) -> Resolved {
         }
         Emit::Grow => Ok(vec![Decl::FlexGrow(number_or_one(request)?)]),
         Emit::Shrink => Ok(vec![Decl::FlexShrink(number_or_one(request)?)]),
-        Emit::Order => {
-            let order = integer(request)?;
-            Ok(vec![Decl::Order(if request.negative {
-                -order
-            } else {
-                order
-            })])
-        }
+        Emit::Order => Ok(vec![Decl::Order(signed_integer(request, "order")?)]),
         Emit::Opacity => Ok(vec![Decl::Opacity(percentage_fraction(request)?)]),
         Emit::Widows => Ok(vec![Decl::Widows(line_count(request)?)]),
         Emit::Orphans => Ok(vec![Decl::Orphans(line_count(request)?)]),
@@ -721,8 +714,7 @@ fn grid_line(request: &Request<'_, '_>) -> Result<GridLine, UtilityError> {
     if *request.value == ValueSpec::Named("auto") {
         return Ok(GridLine::Auto);
     }
-    let line = integer(request)?;
-    let line = if request.negative { -line } else { line };
+    let line = signed_integer(request, "grid line")?;
     i16::try_from(line)
         .ok()
         .filter(|line| *line != 0)
@@ -745,6 +737,17 @@ fn integer(request: &Request<'_, '_>) -> Result<i32, UtilityError> {
     text.trim()
         .parse::<i32>()
         .map_or_else(|_| invalid(format!("`{text}` is not an integer")), Ok)
+}
+
+/// An integer negated by a `-` prefix; `-order-[-2147483648]` has no `i32`.
+fn signed_integer(request: &Request<'_, '_>, what: &str) -> Result<i32, UtilityError> {
+    let value = integer(request)?;
+    if !request.negative {
+        return Ok(value);
+    }
+    value
+        .checked_neg()
+        .map_or_else(|| invalid(format!("{what} out of range")), Ok)
 }
 
 fn number(request: &Request<'_, '_>) -> Result<f32, UtilityError> {

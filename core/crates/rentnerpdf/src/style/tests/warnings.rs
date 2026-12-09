@@ -1,6 +1,6 @@
 //! Class problems: codes, "did you mean" suggestions and advice.
 
-use super::{app_system, issue, issues, system};
+use super::{app_system, issue, issues, style, system};
 use crate::warning::WarningCode;
 
 #[test]
@@ -100,6 +100,23 @@ fn invalid_values() {
         issue(&system, "bg-[url(x.png)]").code,
         WarningCode::UnsupportedClass
     );
+}
+
+#[test]
+fn negating_the_smallest_integer_is_an_invalid_value() {
+    let system = system();
+    for class in [
+        "-order-[-2147483648]",
+        "-col-start-[-2147483648]",
+        "-row-end-[-2147483648]",
+    ] {
+        assert_eq!(
+            issue(&system, class).code,
+            WarningCode::InvalidValue,
+            "{class}"
+        );
+    }
+    assert_eq!(style(&system, "-order-[-2147483647]").order, Some(i32::MAX));
 }
 
 #[test]
