@@ -322,6 +322,16 @@ describe('failures', () => {
         expect(performance.now() - started).toBeLessThan(5000)
     })
 
+    test('a timeoutMs beyond the range of setTimeout lets the render finish', async () => {
+        const pdf = await renderToPdf(
+            <OnePage>
+                <Customer name={later('ACME GmbH')} />
+            </OnePage>,
+            { engine, timeoutMs: 3_000_000_000 },
+        )
+        expect(same(pdf, await textsPdf('ACME GmbH'))).toBe(true)
+    })
+
     test('an aborted signal rejects with ABORTED and the reason as cause', async () => {
         const never = new Promise<string>(() => undefined)
         function Waiting() {
