@@ -119,6 +119,22 @@ function isDefined(state: EditorState, name: string): boolean {
         .some((node) => state.sliceDoc(node.from, node.to) === name)
 }
 
+// A comment at the end of an import's names: `// main` or `/* main */`.
+const trailingComment = /(?:\/\/[^\n]*|\/\*(?:(?!\*\/)[\s\S])*\*\/)$/
+
+/** `names` up to its last name or comma: without the comments after it. */
+function withoutTrailingComments(names: string): string {
+    let code = names.trimEnd()
+    for (
+        let comment = trailingComment.exec(code);
+        comment !== null;
+        comment = trailingComment.exec(code)
+    ) {
+        code = code.slice(0, comment.index).trimEnd()
+    }
+    return code
+}
+
 /**
  * The change that imports `name` from '@rentnerkev/pdf': added to the
  * first value import of the package, or a new import after the last one.
@@ -135,15 +151,21 @@ export function addImport(
         const listStart = match.index + statement.indexOf('{') + 1
         const content = list.trimEnd()
         const end = listStart + content.length
-        const trailingComma = content.endsWith(',')
+        const names = withoutTrailingComments(content)
+        const trailingComma = names.endsWith(',')
         if (list.includes('\n')) {
             const indent = /\n([^\S\n]*)\S/.exec(list)?.[1] ?? '    '
-            return {
-                from: end,
-                insert: trailingComma
-                    ? `\n${indent}${name},`
-                    : `,\n${indent}${name}`,
-            }
+            const line = `\n${indent}${name}`
+            if (names === '') return { from: end, insert: line }
+            if (trailingComma) return { from: end, insert: `${line},` }
+            // The comma follows the last name, not a comment after it.
+            const last = listStart + names.length
+            return last === end
+                ? { from: end, insert: `,${line}` }
+                : [
+                      { from: last, insert: ',' },
+                      { from: end, insert: line },
+                  ]
         }
         if (content.trim() === '') {
             return {
