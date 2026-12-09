@@ -606,6 +606,9 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
                 Some((items, bbox)) => (items, Some(bbox)),
                 None => return Ok(()),
             },
+            // Hidden images are not decoded to draw; they only add to the
+            // bounds of a clipped container.
+            _ if !style.visible => return Ok(()),
             _ => match self.image(node, style, viewport)? {
                 Some((items, bbox)) => (items, Some(bbox)),
                 None => return Ok(()),
@@ -943,16 +946,14 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
         }))
     }
 
-    /// An `<image>`: its operations and its rectangle.
+    /// An `<image>`: its operations and its rectangle, whatever its
+    /// `visibility`, as the bounds of a container include hidden images.
     fn image(
         &mut self,
         node: Node<'a, 'input>,
         style: &Style,
         viewport: Viewport,
     ) -> Result<Option<(Vec<VectorOp>, Rect)>, Error> {
-        if !style.visible {
-            return Ok(None);
-        }
         let image = match self.images.get(&node.id()) {
             Some(image) => image.clone(),
             None => {

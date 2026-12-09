@@ -762,6 +762,48 @@ fn clip_regions_union_the_silhouettes_and_use_the_instanced_bounds() {
     assert_eq!(paths(&converted).len(), 3);
 }
 
+/// `fixtures/images/<name>` as a percent-encoded `data:` URL.
+fn png_data_url(name: &str) -> String {
+    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../fixtures/images")
+        .join(name);
+    let bytes = std::fs::read(path).expect("fixture image");
+    let encoded: String = bytes.iter().map(|byte| format!("%{byte:02X}")).collect();
+    format!("data:image/png,{encoded}")
+}
+
+#[test]
+fn hidden_images_count_toward_the_bounds_of_a_clipped_group() {
+    let converted = draw(&format!(
+        r##"<defs><clipPath id="half" clipPathUnits="objectBoundingBox"><rect width="0.5" height="1"/></clipPath></defs>
+        <g clip-path="url(#half)">
+            <image visibility="hidden" width="40" height="40" href="{}"/>
+            <rect x="40" width="40" height="40"/>
+        </g>"##,
+        png_data_url("rgb.png")
+    ));
+    let clip = converted
+        .drawing
+        .ops
+        .iter()
+        .find_map(|op| match op {
+            VectorOp::PushClip(VectorClip::Path(path, _)) => Some(path),
+            _ => None,
+        })
+        .expect("a clip rectangle");
+    assert_eq!(clip.segments[0], Segment::MoveTo(0.0, 0.0));
+    assert_eq!(clip.segments[1], Segment::LineTo(40.0, 0.0));
+    // The image itself stays hidden.
+    assert!(
+        !converted
+            .drawing
+            .ops
+            .iter()
+            .any(|op| matches!(op, VectorOp::Image(_)))
+    );
+    assert_eq!(paths(&converted).len(), 1);
+}
+
 #[test]
 fn text_is_shaped_and_anchored() {
     let converted = draw(
