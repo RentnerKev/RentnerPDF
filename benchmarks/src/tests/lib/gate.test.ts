@@ -4,7 +4,9 @@ import {
     fontInfo,
     gateResult,
     missingStrings,
+    runGate,
 } from '../../lib/gate.ts'
+import { invoiceScenario } from '../../scenarios/invoice.ts'
 
 const pdf = (body: string): Uint8Array => new TextEncoder().encode(body)
 
@@ -80,5 +82,26 @@ describe('gateResult', () => {
             { name: 'fonts', status: 'failed', required: true, detail: '' },
         ])
         expect(result.passed).toBe(false)
+    })
+})
+
+const failed = (name: string) =>
+    expect.objectContaining({ name, status: 'failed', required: true })
+
+describe('runGate', () => {
+    test('fails, instead of throwing, on a file pdf.js cannot read', async () => {
+        const [empty, broken] = await Promise.all(
+            [new Uint8Array(), pdf('%PDF-1.7\nno objects\n%%EOF\n')].map(
+                async (bytes) => runGate(bytes, '', invoiceScenario),
+            ),
+        )
+        expect(empty?.passed).toBe(false)
+        expect(empty?.checks).toContainEqual(failed('header'))
+        expect(empty?.checks).toContainEqual(failed('parse'))
+        expect(broken?.passed).toBe(false)
+        expect(broken?.checks).toContainEqual(
+            expect.objectContaining({ name: 'header', status: 'passed' }),
+        )
+        expect(broken?.checks).toContainEqual(failed('parse'))
     })
 })

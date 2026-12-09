@@ -182,7 +182,14 @@ export const qpdfCheck = (path: string): GateCheck => {
     )
 }
 
-export const runGate = async (
+const headerCheck = (bytes: Uint8Array): GateCheck =>
+    check(
+        'header',
+        new TextDecoder('latin1').decode(bytes.subarray(0, 5)) === '%PDF-',
+        'file starts with %PDF-',
+    )
+
+const readGate = async (
     bytes: Uint8Array,
     path: string,
     scenario: Scenario,
@@ -233,11 +240,7 @@ export const runGate = async (
         : findings
     const fonts = fontInfo(bytes)
     return gateResult([
-        check(
-            'header',
-            new TextDecoder('latin1').decode(bytes.subarray(0, 5)) === '%PDF-',
-            'file starts with %PDF-',
-        ),
+        headerCheck(bytes),
         check(
             'pages',
             totalPages === scenario.pages,
@@ -269,4 +272,28 @@ export const runGate = async (
         ),
         qpdfCheck(path),
     ])
+}
+
+export const runGate = async (
+    bytes: Uint8Array,
+    path: string,
+    scenario: Scenario,
+    library?: LibraryId,
+): Promise<GateResult> => {
+    try {
+        return await readGate(bytes, path, scenario, library)
+    } catch (error) {
+        // A library can write a file that pdf.js cannot read (empty, no
+        // valid structure) and still exit with code 0. That fails its gate;
+        // it must not end the run for every library measured after it.
+        return gateResult([
+            headerCheck(bytes),
+            check(
+                'parse',
+                false,
+                `pdf.js cannot read the file: ${error instanceof Error ? error.message : String(error)}`,
+            ),
+            qpdfCheck(path),
+        ])
+    }
 }

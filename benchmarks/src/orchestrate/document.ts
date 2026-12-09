@@ -4,7 +4,7 @@ import type { LibraryId } from '../adapters/Types/adapter.ts'
 import { childArgv } from '../lib/child-args.ts'
 import { runChild } from '../lib/child-process.ts'
 import { runGate } from '../lib/gate.ts'
-import { isWarmResult, resultLine } from '../lib/results.ts'
+import { childResult, isWarmResult } from '../lib/results.ts'
 import type { RunArgs } from '../lib/run-args.ts'
 import { summarize } from '../lib/stats.ts'
 import type {
@@ -69,7 +69,9 @@ export const measureDocument = async (
     if (warmOutcome.code !== 0) {
         return { ...base, error: failure(warmOutcome, timeoutMs) }
     }
-    const warm = resultLine(warmOutcome.stdout)
+    const result = childResult(warmOutcome.stdout)
+    if ('error' in result) return { ...base, error: result.error }
+    const warm = result.value
     if (!isWarmResult(warm)) return { ...base, error: 'malformed child result' }
     const gate = await runGate(
         new Uint8Array(await readFile(out)),

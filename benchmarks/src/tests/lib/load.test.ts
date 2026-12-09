@@ -1,4 +1,7 @@
 import { describe, expect, test } from 'bun:test'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import {
     batchInvoice,
     batchScenario,
@@ -11,6 +14,7 @@ import {
     parseJob,
 } from '../../lib/jobs.ts'
 import { backendSection } from '../../lib/report-backends.ts'
+import { isConcurrencyPoint } from '../../lib/results.ts'
 import {
     massSection,
     referenceBatchComparison,
@@ -23,6 +27,7 @@ import type {
     RunRecord,
     ServerResult,
 } from '../../measure/Types/result.ts'
+import { runJobPoint } from '../../orchestrate/job-point.ts'
 import { massRuns } from '../../orchestrate/mass.ts'
 import { failure } from '../../orchestrate/paths.ts'
 import { residentBytes } from '../../lib/child-process.ts'
@@ -279,5 +284,38 @@ describe('child failures', () => {
             }),
         ).toBe('b c FATAL heap')
         expect(failure({ ...outcome, code: 134 })).toBe('exit code 134')
+    })
+
+    test('record a child that exits with 0 but prints no valid RESULT line as its error', async () => {
+        const directory = await mkdtemp(join(tmpdir(), 'rentnerpdf-job-point-'))
+        try {
+            const job = {
+                library: 'pdfmake' as const,
+                concurrency: 1,
+                renders: 1,
+                warmup: 0,
+                out: join(directory, 'out.pdf'),
+            }
+            const run = async (name: string, stdout: string) => {
+                const script = join(directory, name)
+                await writeFile(
+                    script,
+                    `process.stdout.write(${JSON.stringify(stdout)})\n`,
+                )
+                return runJobPoint('bun', script, job, 'N=1', isConcurrencyPoint)
+            }
+            const [silent, truncated] = await Promise.all([
+                run('silent.ts', 'library output\n'),
+                run('truncated.ts', 'RESULT {"concurrency":\n'),
+            ])
+            expect(silent).toEqual({
+                error: 'N=1: child printed no RESULT line',
+            })
+            expect(truncated).toEqual({
+                error: expect.stringMatching(/^N=1: /),
+            })
+        } finally {
+            await rm(directory, { recursive: true, force: true })
+        }
     })
 })

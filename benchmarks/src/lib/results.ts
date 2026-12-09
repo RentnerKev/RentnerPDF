@@ -22,6 +22,21 @@ export const resultLine = (stdout: string): unknown => {
     return JSON.parse(line.slice('RESULT '.length))
 }
 
+/**
+ * `resultLine` of a child that exited with code 0, or why it has none.
+ * Library code can end the child early (`process.exit(0)`); that is the
+ * library's failure, not the end of the whole run.
+ */
+export const childResult = (
+    stdout: string,
+): { readonly value: unknown } | { readonly error: string } => {
+    try {
+        return { value: resultLine(stdout) }
+    } catch (error) {
+        return { error: error instanceof Error ? error.message : String(error) }
+    }
+}
+
 export const isWarmResult = (value: unknown): value is WarmResult =>
     isRecord(value) &&
     isNumber(value.setupMs) &&

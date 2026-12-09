@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { childArgv, parseChildArgs } from '../../lib/child-args.ts'
-import { isWarmResult, resultLine } from '../../lib/results.ts'
+import { childResult, isWarmResult, resultLine } from '../../lib/results.ts'
 import { parseRunArgs } from '../../lib/run-args.ts'
 
 describe('parseRunArgs', () => {
@@ -106,6 +106,16 @@ describe('resultLine', () => {
 
     test('fails without a RESULT line', () => {
         expect(() => resultLine('nothing')).toThrow('no RESULT line')
+    })
+
+    test('childResult reports a missing or broken RESULT line instead of throwing', () => {
+        expect(childResult('RESULT {"a":1}\n')).toEqual({ value: { a: 1 } })
+        expect(childResult('nothing')).toEqual({
+            error: 'child printed no RESULT line',
+        })
+        expect(childResult('RESULT {"a":')).toEqual({
+            error: expect.any(String),
+        })
     })
 
     test('isWarmResult rejects incomplete objects', () => {
