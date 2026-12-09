@@ -27,7 +27,7 @@ pub use style::{
     AlignItems, AlignSelf, BorderStyle, BreakBetween, BreakInside, Display, FlexDirection,
     FlexWrap, FontStretch, FontStyle, FontSynthesis, Hyphens, JustifyContent, LineHeight,
     ObjectFit, ObjectPosition, OverflowWrap, Style, StyleLength, TextAlign, TextDecoration,
-    TextTransform, TextWrapStyle, VerticalAlign, WordBreak,
+    TextTransform, TextWrapStyle, VerticalAlign, WhiteSpace, WordBreak,
 };
 pub use table::{
     CellNode, ChannelRange, HeaderScope, NumberFormat, RowChild, RowNode, RunningTotals,

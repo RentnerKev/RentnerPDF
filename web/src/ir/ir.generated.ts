@@ -835,6 +835,10 @@ fontStretch?: FontStretch,
  */
 fontVariationSettings?: string, lineHeight?: LineHeight, letterSpacing?: StyleLength, textAlign?: TextAlign, textDecoration?: TextDecoration, textTransform?: TextTransform, 
 /**
+ * How spaces, tabs and line feeds collapse and whether lines wrap.
+ */
+whiteSpace?: WhiteSpace, 
+/**
  * Where lines may break within words.
  */
 wordBreak?: WordBreak, 
@@ -897,6 +901,8 @@ export type TextDecoration = "none" | "underline" | "overline" | "line-through";
 export type TextTransform = "none" | "uppercase" | "lowercase" | "capitalize";
 
 export type Hyphens = "none" | "manual" | "auto";
+
+export type WhiteSpace = "normal" | "nowrap" | "pre" | "pre-line" | "pre-wrap" | "break-spaces";
 
 export type WordBreak = "normal" | "break-all" | "keep-all";
 

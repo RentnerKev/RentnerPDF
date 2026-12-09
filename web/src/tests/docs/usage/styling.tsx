@@ -57,6 +57,24 @@ const contact = (
 )
 // #endregion word-breaking
 
+// #region white-space
+const releaseNote = (
+    <View className="flex w-[140pt] flex-col gap-1">
+        <Text>{'Muster GmbH\nMusterstraße 1\n12345 Musterstadt'}</Text>
+        <Text>
+            Run{' '}
+            <Text role="code" className="bg-slate-100 whitespace-pre-wrap">
+                {'git  push  --tags'}
+            </Text>{' '}
+            before <Text className="whitespace-nowrap">v1.2.1 ships</Text>.
+        </Text>
+        <Text className="text-xs whitespace-pre">
+            {'release:\n  tag: v1.2.1\n\t- white space modes'}
+        </Text>
+    </View>
+)
+// #endregion white-space
+
 // #region line-breaking
 const terms = (
     <View lang="de-DE" className="flex flex-col gap-2 text-sm">
@@ -121,6 +139,7 @@ const result = await engine.renderDetailed(
             {box}
             {rows}
             {contact}
+            {releaseNote}
             {terms}
         </Page>
     </Document>,

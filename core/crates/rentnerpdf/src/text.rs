@@ -3,8 +3,8 @@
 //!
 //! A paragraph passes these stages, each in its own child module:
 //!
-//! 1. `white_space`: CSS `white-space: pre-line` (collapsible spaces, `\n`
-//!    as forced break).
+//! 1. `white_space`: CSS `white-space-collapse` per paragraph or inline run
+//!    (`pre-line` by default: collapsible spaces, `\n` as forced break).
 //! 2. `analysis`: grapheme clusters and line break opportunities
 //!    (`segmentation`), scripts (Unicode property tables) and bidi levels
 //!    (`bidi`).
@@ -49,7 +49,8 @@ pub use fonts::{FaceInfo, FontFallbackRule, FontId};
 pub use model::{Cluster, Glyph, Line, LineFragment, Paragraph, Run};
 pub use style::{
     FontStyle, FontVariation, Hyphens, LineHeight, NumericFigures, NumericFractions,
-    NumericSpacing, NumericVariants, ParagraphStyle, TextAlign, TextDirection, TextWrapStyle,
+    NumericSpacing, NumericVariants, ParagraphStyle, TextAlign, TextDirection, TextWrapMode,
+    TextWrapStyle, WhiteSpaceCollapse,
 };
 
 pub(crate) use hyphenation::{
@@ -97,6 +98,10 @@ pub(crate) struct StyledTextRun<'a> {
     pub(crate) index: u32,
     pub(crate) style: &'a ParagraphStyle,
     pub(crate) chain: &'a FontChain,
+    /// Whether a soft wrap may occur where the run starts: the
+    /// `text-wrap-mode` of the nearest common ancestor of the run and its
+    /// predecessor decides (CSS Text 3, §5).
+    pub(crate) wraps_at_start: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -137,7 +142,7 @@ impl<'a> Typesetter<'a> {
     ) -> Result<Paragraph, Error> {
         let shaped = self.shape_with(
             text,
-            white_space::collapse,
+            |text| white_space::collapse(text, style.white_space_collapse),
             style,
             None,
             if style.max_width.is_finite() {
@@ -158,7 +163,13 @@ impl<'a> Typesetter<'a> {
         style: &ParagraphStyle,
         chain: Option<&FontChain>,
     ) -> Result<ShapedText, Error> {
-        self.shape_with(text, white_space::collapse, style, chain, ShapingMode::Wrap)
+        self.shape_with(
+            text,
+            |text| white_space::collapse(text, style.white_space_collapse),
+            style,
+            chain,
+            ShapingMode::Wrap,
+        )
     }
 
     pub(crate) fn shape_inline(
@@ -176,7 +187,7 @@ impl<'a> Typesetter<'a> {
         for run in runs {
             run.style.validate()?;
         }
-        let (text, runs) = white_space::collapse_runs(text, runs);
+        let (text, runs) = white_space::collapse_runs(text, style.white_space_collapse, runs);
         self.shape_processed(text, style, Some(chain), ShapingMode::Wrap, &runs)
     }
 

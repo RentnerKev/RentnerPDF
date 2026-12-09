@@ -1,0 +1,57 @@
+white-space: 1 page
+
+page 1: 298.00 x 420.00
+  text 28.35 42.00 w=82.97 noto sans 700 normal 12.00pt #000000 "Release notes"
+  text 28.35 62.03 w=59.59 noto sans 400 normal 9.00pt #000000 "Muster GmbH"
+  text 28.35 74.40 w=64.47 noto sans 400 normal 9.00pt #000000 "Musterstraße 1"
+  text 28.35 86.78 w=79.55 noto sans 400 normal 9.00pt #000000 "12345 Musterstadt"
+  text 119.90 62.03 w=123.72 noto sans 400 normal 9.00pt #62748e "These line feeds collapse into"
+  text 119.90 74.40 w=82.24 noto sans 400 normal 9.00pt #62748e "spaces, as in HTML."
+  rect 93.59 96.55 26.33x11.00 #f1f5f9
+  text 28.35 105.15 w=65.24 noto sans 400 normal 9.00pt #000000 "To publish, run "
+  text 93.59 105.15 w=26.33 noto sans 400 normal 8.00pt #a50036 "git  tag"
+  rect 28.35 108.92 32.65x11.00 #f1f5f9
+  rect 81.82 108.92 32.67x11.00 #f1f5f9
+  text 28.35 117.53 w=32.65 noto sans 400 normal 8.00pt #a50036 "-s  v1.2.1"
+  text 60.99 117.53 w=20.83 noto sans 400 normal 9.00pt #000000 " and "
+  text 81.82 117.53 w=32.67 noto sans 400 normal 8.00pt #a50036 "git  push"
+  rect 28.35 121.30 21.28x11.00 #f1f5f9
+  text 28.35 129.90 w=21.28 noto sans 400 normal 8.00pt #a50036 "--tags"
+  text 49.63 129.90 w=42.24 noto sans 400 normal 9.00pt #000000 ". Read the"
+  text 28.35 142.28 w=91.94 noto sans 400 normal 9.00pt #1447e6 "release tagging guide"
+  rect 28.35 143.18 91.94x0.45 #1447e6
+  text 28.35 154.65 w=93.90 noto sans 400 normal 9.00pt #1447e6 "for maintainers of this"
+  rect 28.35 155.55 93.90x0.45 #1447e6
+  text 28.35 167.03 w=29.48 noto sans 400 normal 9.00pt #1447e6 "project"
+  text 57.83 167.03 w=30.11 noto sans 400 normal 9.00pt #000000 " before"
+  rect 28.35 167.93 29.48x0.45 #1447e6
+  text 28.35 179.40 w=49.22 noto sans 400 normal 9.00pt #000000 "v1.2.1 ships"
+  text 77.57 179.40 w=2.41 noto sans 400 normal 9.00pt #000000 "."
+  rect 132.72 95.47 0.75x105.00 #cad5e2
+  text 142.47 105.15 w=59.84 noto sans 700 normal 9.00pt #000000 "Release date:"
+  text 205.31 105.15 w=51.27 noto sans 400 normal 9.00pt #000000 "9 December"
+  text 205.31 117.53 w=20.59 noto sans 400 normal 9.00pt #000000 "2026"
+  text 142.47 132.90 w=61.59 noto sans 700 normal 9.00pt #000000 "Support until:"
+  text 207.06 132.90 w=62.50 noto sans 400 normal 9.00pt #000000 "the next minor"
+  text 207.06 145.28 w=30.45 noto sans 400 normal 9.00pt #000000 "release"
+  text 142.47 160.65 w=93.74 noto sans 700 normal 9.00pt #000000 "Checksum (SHA-256):"
+  text 239.21 160.65 w=14.46 noto sans 400 normal 9.00pt #000000 "see"
+  text 239.21 173.03 w=13.89 noto sans 400 normal 9.00pt #000000 "the"
+  text 239.21 185.40 w=30.45 noto sans 400 normal 9.00pt #000000 "release"
+  text 239.21 197.78 w=21.19 noto sans 400 normal 9.00pt #000000 "page"
+  rect 28.35 206.47 241.31x61.00 #f1f5f9
+  text 31.35 218.08 w=29.21 noto sans 400 normal 8.00pt #000000 "release:"
+  text 31.35 229.08 w=42.76 noto sans 400 normal 8.00pt #000000 "  tag: v1.2.1"
+  text 31.35 240.08 w=27.32 noto sans 400 normal 8.00pt #000000 "  notes:"
+  text 31.35 251.08 w=60.99 noto sans 400 normal 8.00pt #000000 "        - inline runs"
+  text 31.35 262.08 w=93.33 noto sans 400 normal 8.00pt #000000 "        - white space modes"
+  text 28.35 283.15 w=124.86 noto sans 400 normal 9.00pt #000000 "  Indented by two spaces, this"
+  text 28.35 295.53 w=138.97 noto sans 400 normal 9.00pt #000000 "paragraph keeps  double  spaces"
+  text 28.35 307.90 w=134.39 noto sans 400 normal 9.00pt #000000 "and still wraps at the edge of its"
+  text 28.35 320.28 w=17.97 noto sans 400 normal 9.00pt #000000 "box."
+  link 28.35 132.60 91.94x12.38 -> https://example.com/docs/release-tagging
+  link 28.35 144.97 93.90x12.38 -> https://example.com/docs/release-tagging
+  link 28.35 157.35 29.48x12.38 -> https://example.com/docs/release-tagging
+
+outline
+  "Release notes" page 1 28.35 28.35

@@ -369,6 +369,34 @@ fn only_anywhere_and_break_all_reduce_the_min_content_track_width() {
 }
 
 #[test]
+fn nowrap_text_keeps_its_whole_width_as_min_content() {
+    use rentnerpdf::text::ParagraphStyle;
+
+    let engine = engine();
+    let measure = |text| {
+        engine
+            .layout_paragraph(text, &ParagraphStyle::default())
+            .expect("measure")
+            .width()
+    };
+    let text = "net 30 days";
+    for (class, width) in [
+        ("", measure("days")),
+        ("whitespace-nowrap", measure(text)),
+        ("text-nowrap", measure(text)),
+    ] {
+        let children = format!(
+            r##"{{"t":"view","className":"grid grid-cols-[min-content_1fr]","children":[
+                {{"t":"text","className":"{class}","text":"{text}"}},
+                {{"t":"view","className":"bg-[#ff0000] h-[10pt]"}}
+            ]}}"##,
+        );
+        let pages = render_with(&engine, &page(200.0, 200.0, "", &children));
+        assert_close(pages[0].rect(RED).x, width);
+    }
+}
+
+#[test]
 fn flex_items_can_shrink_below_their_preferred_width_to_their_content_minimum() {
     let pages = render(&page(
         200.0,

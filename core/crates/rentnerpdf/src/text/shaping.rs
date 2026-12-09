@@ -242,6 +242,7 @@ impl Shaper<'_> {
             .offsets
             .partition_point(|&offset| offset < word.end);
         analysis.grapheme_start[split]
+            && analysis.wraps_before(split)
             && analysis.break_before[split] == manual
             && analysis.break_before[first + 1..end]
                 .iter()
@@ -301,6 +302,7 @@ impl Shaper<'_> {
         let ShapingState { scratch, analysis } = &mut *self.state;
         analysis.analyze(&text, style.direction);
         analysis.apply_word_break(style.word_break);
+        analysis.apply_text_wrap(style, inline_runs);
         let primary = chain
             .primary()
             .ok_or_else(|| Error::new(ErrorCode::Internal, "empty font chain"))?;
@@ -499,7 +501,10 @@ fn push_hard_break(
     let glyph = paragraph.glyphs.len();
     let flags = ClusterFlags::HARD_BREAK
         .with(ClusterFlags::HANGING, true)
-        .with(ClusterFlags::BREAK_BEFORE, analysis.break_before[index]);
+        .with(
+            ClusterFlags::BREAK_BEFORE,
+            analysis.break_before[index] && analysis.wraps_before(index),
+        );
     paragraph.clusters.push(Cluster::new(
         analysis.offsets[index]..analysis.offsets[index + 1],
         glyph..glyph,
@@ -637,20 +642,23 @@ fn shape_run(
                 && !previous.glyphs().is_empty()
                 && analysis.expansion_gap_before(char_index, previous_text.start)
         });
-        let hanging = if analysis.ascii {
-            text.as_bytes()[start..end].iter().all(|&byte| byte == b' ')
-        } else {
-            text[start..end].chars().all(is_hanging_space)
-        };
+        let hanging = context.style.spaces_hang()
+            && if analysis.ascii {
+                text.as_bytes()[start..end].iter().all(|&byte| byte == b' ')
+            } else {
+                text[start..end].chars().all(is_hanging_space)
+            };
+        let wraps = analysis.wraps_before(char_index);
         let flags = ClusterFlags::default()
             .with(
                 ClusterFlags::BREAK_BEFORE,
-                analysis.break_before[char_index],
+                analysis.break_before[char_index] && wraps,
             )
             .with(ClusterFlags::GAP_BEFORE, gap_before)
             .with(
                 ClusterFlags::EMERGENCY_BEFORE,
                 context.emergency_wrap
+                    && wraps
                     && char_index > 0
                     && !hanging
                     && analysis.grapheme_start[char_index]
@@ -806,8 +814,8 @@ fn shape_with_harfrust(
     Ok(())
 }
 
-/// Spaces that hang at a line end under `white-space: normal`/`pre-line`:
-/// the space (tabs are collapsed into it) and the other breaking space
+/// Spaces that hang at a line end, unless preserved in text that does not
+/// wrap: the space (tabs become spaces) and the other breaking space
 /// separators. No-break spaces never end a line, so they are not listed.
 fn is_hanging_space(c: char) -> bool {
     matches!(

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use super::color::Color;
 use super::units::Length;
 use crate::ir::{self, FontSynthesis, OverflowWrap, WordBreak};
-use crate::text::FontVariation;
+use crate::text::{FontVariation, TextWrapMode, WhiteSpaceCollapse};
 
 /// Inline base direction of a node (`rtl:`/`ltr:` variants, logical sides).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
@@ -269,16 +269,6 @@ pub(crate) enum TextTransform {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum WhiteSpace {
-    Normal,
-    NoWrap,
-    Pre,
-    PreLine,
-    PreWrap,
-    BreakSpaces,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Hyphens {
     None,
     Manual,
@@ -467,7 +457,10 @@ pub(crate) enum Decl {
     TextDecorationLine(TextDecorationLine),
     TextDecorationColor(Color),
     TextTransform(TextTransform),
-    WhiteSpace(WhiteSpace),
+    /// `white-space` sets this and [`TextWrapMode`](Self::TextWrapMode).
+    WhiteSpaceCollapse(WhiteSpaceCollapse),
+    /// `text-wrap: wrap | nowrap` and `white-space`.
+    TextWrapMode(TextWrapMode),
     OverflowWrap(OverflowWrap),
     WordBreak(WordBreak),
     Hyphens(Hyphens),
@@ -497,7 +490,8 @@ impl Decl {
         const CONTENT_SIZES: [Size; 3] = [Size::MinContent, Size::MaxContent, Size::FitContent];
         match self {
             Self::Opacity(_)
-            | Self::WhiteSpace(_)
+            // Lays out as `pre-wrap`: preserved spaces still hang.
+            | Self::WhiteSpaceCollapse(WhiteSpaceCollapse::BreakSpaces)
             | Self::TextOverflow(_)
             // Inline-level boxes are laid out at block level.
             | Self::Display(

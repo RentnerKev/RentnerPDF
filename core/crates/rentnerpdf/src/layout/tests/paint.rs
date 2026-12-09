@@ -183,6 +183,37 @@ fn a_clipped_box_split_across_pages_clips_each_part() {
 }
 
 #[test]
+fn truncated_text_stays_on_one_line_clipped_to_its_box() {
+    let list = paint(
+        200.0,
+        &[text("Invoice for the long project name", "truncate w-[60pt]")],
+    );
+    let texts = clipped_texts(&list, 0);
+    assert_eq!(
+        texts,
+        [("Invoice for the long project name".to_owned(), 1)],
+        "one line inside the text's own clip"
+    );
+    let clip = list.pages[0]
+        .items
+        .iter()
+        .find_map(|item| match item {
+            DisplayItem::PushClip(path) => Some(path),
+            _ => None,
+        })
+        .expect("a clip");
+    let right = clip
+        .segments
+        .iter()
+        .filter_map(|segment| match *segment {
+            Segment::MoveTo(x, _) | Segment::LineTo(x, _) => Some(x),
+            _ => None,
+        })
+        .fold(f32::MIN, f32::max);
+    assert_eq!(right, 60.0);
+}
+
+#[test]
 fn decorations_reach_in_flow_descendants_with_the_decorating_color() {
     let list = paint(
         200.0,

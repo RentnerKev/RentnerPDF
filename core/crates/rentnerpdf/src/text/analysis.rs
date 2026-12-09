@@ -8,9 +8,10 @@
 
 use std::ops::Range;
 
+use super::StyledTextRun;
 use super::bidi::{is_ascii_paragraph_separator, resolve_levels};
 use super::segmentation::{WordCharacter, grapheme_boundaries, line_boundaries, word_character};
-use super::style::TextDirection;
+use super::style::{ParagraphStyle, TextDirection, TextWrapMode};
 use super::unicode::{self, Category};
 use crate::ir::WordBreak;
 
@@ -46,6 +47,9 @@ pub(crate) struct Analysis {
     /// UAX #14 soft wrap opportunity before the character; the mandatory
     /// break after a forced break is not one.
     pub(crate) break_before: Vec<bool>,
+    /// Whether `text-wrap-mode: nowrap` suppresses every soft wrap before
+    /// the character; empty when the text may wrap everywhere.
+    no_wrap_before: Vec<bool>,
     pub(crate) paragraphs: Vec<BidiParagraph>,
 }
 
@@ -54,6 +58,7 @@ impl Analysis {
         self.ascii = text.is_ascii();
         self.chars.clear();
         self.offsets.clear();
+        self.no_wrap_before.clear();
         if self.ascii {
             let bytes = text.as_bytes();
             self.chars.extend(bytes.iter().copied().map(char::from));
@@ -101,6 +106,51 @@ impl Analysis {
             }
             left = right;
         }
+    }
+
+    /// Records where `text-wrap-mode: nowrap` suppresses soft wraps: within
+    /// a run that does not wrap and at the start of a run whose nearest
+    /// common ancestor with its predecessor does not wrap. Without inline
+    /// runs, `style` applies to the whole text.
+    pub(super) fn apply_text_wrap(&mut self, style: &ParagraphStyle, runs: &[StyledTextRun<'_>]) {
+        let wraps = |style: &ParagraphStyle| style.text_wrap_mode == TextWrapMode::Wrap;
+        if wraps(style) && runs.iter().all(|run| wraps(run.style)) {
+            return;
+        }
+        let count = self.chars.len();
+        if runs.is_empty() {
+            self.no_wrap_before.resize(count, true);
+            return;
+        }
+        self.no_wrap_before.reserve(count);
+        let (mut run, mut run_start) = (0, 0);
+        for &offset in &self.offsets[..count] {
+            while run < runs.len() && runs[run].end <= offset {
+                run_start = runs[run].end;
+                run += 1;
+            }
+            let wraps = runs.get(run).map_or(wraps(style), |current| {
+                if offset == run_start && offset > 0 {
+                    current.wraps_at_start
+                } else {
+                    wraps(current.style)
+                }
+            });
+            self.no_wrap_before.push(!wraps);
+        }
+    }
+
+    /// Whether white space allows a soft wrap before character `index`.
+    pub(super) fn wraps_before(&self, index: usize) -> bool {
+        !self.no_wrap_before.get(index).copied().unwrap_or(false)
+    }
+
+    /// Whether white space allows a soft wrap at byte `offset`.
+    pub(super) fn wraps_at(&self, offset: usize) -> bool {
+        self.no_wrap_before.is_empty()
+            || self
+                .char_at(offset)
+                .is_none_or(|index| self.wraps_before(index))
     }
 
     fn analyze_ascii(&mut self, bytes: &[u8], direction: TextDirection) {

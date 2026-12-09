@@ -23,6 +23,7 @@ import { LineBreaking } from './documents/s6-line-breaking.tsx'
 import { Tables } from './documents/tables.tsx'
 import { Themes } from './documents/themes.tsx'
 import { Typography } from './documents/typography.tsx'
+import { WhiteSpace } from './documents/white-space.tsx'
 import type { CorpusDocument } from './Types/corpus.ts'
 
 export const corpusDocuments: readonly CorpusDocument[] = [
@@ -85,6 +86,11 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 'inline-text',
         covers: 'tagged inline runs in wrapping paragraphs: bold, italic and code runs with a background, underlined links over a line and a page break, an internal link, nested runs with their own language, size, case and letter spacing, a page number in a run, a justified paragraph, a Hebrew phrase inside a link',
         element: <InlineText />,
+    },
+    {
+        name: 'white-space',
+        covers: 'white space in plain and inline text: line feeds as line breaks by default and collapsed with whitespace-normal, a whitespace-pre block with indentation and a tab, a wrapping whitespace-pre-wrap paragraph, whitespace-nowrap labels in a narrow column, pre-wrap inline code with double spaces beside a long wrapping link',
+        element: <WhiteSpace />,
     },
     // S6 typography corpus (06 – Performance): the Rust round trip test
     // extracts the text of every `s6-*` document and compares it with the

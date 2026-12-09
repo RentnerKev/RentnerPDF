@@ -5,8 +5,9 @@ use crate::style::decl::{
     Align, BorderStyle, BreakBetween, BreakInside, Corner, Decl, Display, Distribute,
     FlexDirection, FlexWrap, FontStyle, GridLine, Hyphens, NumericVariant, ObjectFit,
     ObjectPosition, Overflow, Position, Side, Size, TextAlign, TextDecorationLine, TextOverflow,
-    TextTransform, TextWrapStyle, VerticalAlign, WhiteSpace,
+    TextTransform, TextWrapStyle, VerticalAlign,
 };
+use crate::text::{TextWrapMode, WhiteSpaceCollapse};
 
 /// How a functional utility turns its value into declarations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -387,18 +388,18 @@ pub(crate) const STATIC: &[Static] = &[
     utility("normal-case", &[Decl::TextTransform(TextTransform::None)]),
     // `text-wrap: wrap | nowrap` is a shorthand that also resets
     // `text-wrap-style`, so the last of the four classes wins, as in
-    // tailwind-merge.
+    // tailwind-merge. It leaves white space collapsing alone.
     utility(
         "text-wrap",
         &[
-            Decl::WhiteSpace(WhiteSpace::Normal),
+            Decl::TextWrapMode(TextWrapMode::Wrap),
             Decl::TextWrapStyle(TextWrapStyle::Auto),
         ],
     ),
     utility(
         "text-nowrap",
         &[
-            Decl::WhiteSpace(WhiteSpace::NoWrap),
+            Decl::TextWrapMode(TextWrapMode::NoWrap),
             Decl::TextWrapStyle(TextWrapStyle::Auto),
         ],
     ),
@@ -407,20 +408,49 @@ pub(crate) const STATIC: &[Static] = &[
         &[Decl::TextWrapStyle(TextWrapStyle::Balance)],
     ),
     utility("text-pretty", &[Decl::TextWrapStyle(TextWrapStyle::Pretty)]),
-    utility("whitespace-normal", &[Decl::WhiteSpace(WhiteSpace::Normal)]),
-    utility("whitespace-nowrap", &[Decl::WhiteSpace(WhiteSpace::NoWrap)]),
-    utility("whitespace-pre", &[Decl::WhiteSpace(WhiteSpace::Pre)]),
+    // `white-space` is a shorthand for `white-space-collapse` and
+    // `text-wrap-mode`.
+    utility(
+        "whitespace-normal",
+        &[
+            Decl::WhiteSpaceCollapse(WhiteSpaceCollapse::Collapse),
+            Decl::TextWrapMode(TextWrapMode::Wrap),
+        ],
+    ),
+    utility(
+        "whitespace-nowrap",
+        &[
+            Decl::WhiteSpaceCollapse(WhiteSpaceCollapse::Collapse),
+            Decl::TextWrapMode(TextWrapMode::NoWrap),
+        ],
+    ),
+    utility(
+        "whitespace-pre",
+        &[
+            Decl::WhiteSpaceCollapse(WhiteSpaceCollapse::Preserve),
+            Decl::TextWrapMode(TextWrapMode::NoWrap),
+        ],
+    ),
     utility(
         "whitespace-pre-line",
-        &[Decl::WhiteSpace(WhiteSpace::PreLine)],
+        &[
+            Decl::WhiteSpaceCollapse(WhiteSpaceCollapse::PreserveBreaks),
+            Decl::TextWrapMode(TextWrapMode::Wrap),
+        ],
     ),
     utility(
         "whitespace-pre-wrap",
-        &[Decl::WhiteSpace(WhiteSpace::PreWrap)],
+        &[
+            Decl::WhiteSpaceCollapse(WhiteSpaceCollapse::Preserve),
+            Decl::TextWrapMode(TextWrapMode::Wrap),
+        ],
     ),
     utility(
         "whitespace-break-spaces",
-        &[Decl::WhiteSpace(WhiteSpace::BreakSpaces)],
+        &[
+            Decl::WhiteSpaceCollapse(WhiteSpaceCollapse::BreakSpaces),
+            Decl::TextWrapMode(TextWrapMode::Wrap),
+        ],
     ),
     utility("wrap-normal", &[Decl::OverflowWrap(OverflowWrap::Normal)]),
     utility(
@@ -449,7 +479,8 @@ pub(crate) const STATIC: &[Static] = &[
         &[
             Decl::Overflow(Overflow::Hidden),
             Decl::TextOverflow(TextOverflow::Ellipsis),
-            Decl::WhiteSpace(WhiteSpace::NoWrap),
+            Decl::WhiteSpaceCollapse(WhiteSpaceCollapse::Collapse),
+            Decl::TextWrapMode(TextWrapMode::NoWrap),
         ],
     ),
     utility(

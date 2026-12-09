@@ -112,6 +112,46 @@ fn inline_link_rectangles_follow_their_text_across_lines() {
 }
 
 #[test]
+fn a_markdown_paragraph_keeps_code_spaces_and_one_destination_per_link() {
+    let pdf = render(&document(&[page(
+        r#"{"t":"view","className":"w-[90pt]","children":[{"t":"text","text":[
+            "Run ",
+            {"t":"span","role":"code","className":"whitespace-pre-wrap bg-slate-100","text":"git  push  --tags"},
+            " and follow the ",
+            {"t":"span","href":"https://example.com/docs/release-tagging","className":"underline","text":"release tagging guide for maintainers of this project"},
+            " before ",
+            {"t":"span","className":"whitespace-nowrap","text":"v1.2.1 ships"},
+            "."
+        ]}]}"#,
+    )]))
+    .expect("render");
+    let lines = common::extract::lines(&pdf);
+    assert!(lines.len() > 3, "{lines:?}");
+    assert!(lines.iter().any(|line| line.contains("git  push")), "{lines:?}");
+    assert!(lines.iter().any(|line| line.contains("v1.2.1 ships")), "{lines:?}");
+
+    let pdf_text = text(&pdf);
+    let fragments = pdf_text.matches("/Subtype/Link").count();
+    assert!(fragments > 1, "the link wraps over {fragments} lines");
+    assert_eq!(
+        pdf_text
+            .matches("/URI(https://example.com/docs/release-tagging)")
+            .count(),
+        1
+    );
+    let actions: Vec<_> = pdf_text
+        .split("/Subtype/Link")
+        .skip(1)
+        .map(|annotation| {
+            let (_, action) = annotation.split_once("/A ").expect("indirect URI action");
+            action.split_once(" 0 R").expect("action reference").0
+        })
+        .collect();
+    assert!(actions.iter().all(|action| *action == actions[0]), "{actions:?}");
+    assert!(rects(&pdf).iter().all(|area| area[2] <= 90.01), "inside the column");
+}
+
+#[test]
 fn inline_internal_link_respects_overflow_clipping() {
     let pdf = render(&document(&[page(
         r##"{"t":"view","className":"overflow-hidden w-[40pt]","children":[

@@ -1,0 +1,144 @@
+{
+    "v": 1,
+    "meta": {
+        "title": "Release notes",
+        "author": "Muster GmbH",
+        "lang": "en",
+        "creator": "RentnerPDF corpus",
+        "creationDate": "2026-12-01T09:00:00+01:00"
+    },
+    "pages": [
+        {
+            "size": {
+                "width": 298,
+                "height": 420
+            },
+            "className": "p-[10mm] text-[9pt] leading-snug",
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Release notes",
+                    "className": "text-base font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "view",
+                    "className": "mt-2 flex flex-row gap-4",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Muster GmbH\nMusterstraße 1\n12345 Musterstadt"
+                        },
+                        {
+                            "t": "text",
+                            "text": "These line feeds\ncollapse into spaces,\nas in HTML.",
+                            "className": "flex-1 whitespace-normal text-slate-500"
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-2 flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": [
+                                "To publish, run ",
+                                {
+                                    "t": "span",
+                                    "text": "git  tag  -s  v1.2.1",
+                                    "className": "whitespace-pre-wrap bg-slate-100 text-[8pt] text-rose-800",
+                                    "role": "code"
+                                },
+                                " and ",
+                                {
+                                    "t": "span",
+                                    "text": "git  push  --tags",
+                                    "className": "whitespace-pre-wrap bg-slate-100 text-[8pt] text-rose-800",
+                                    "role": "code"
+                                },
+                                ". Read the ",
+                                {
+                                    "t": "span",
+                                    "text": "release tagging guide for maintainers of this project",
+                                    "className": "text-blue-700 underline",
+                                    "href": "https://example.com/docs/release-tagging"
+                                },
+                                " before ",
+                                {
+                                    "t": "span",
+                                    "text": "v1.2.1 ships",
+                                    "className": "whitespace-nowrap"
+                                },
+                                "."
+                            ],
+                            "className": "w-[36mm]"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1 flex flex-col gap-1 border-l border-slate-300 pl-3",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-row gap-1",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Release date:",
+                                            "className": "font-bold whitespace-nowrap"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "9 December 2026"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-row gap-1",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Support until:",
+                                            "className": "font-bold whitespace-nowrap"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "the next minor release"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-row gap-1",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Checksum (SHA-256):",
+                                            "className": "font-bold whitespace-nowrap"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "see the release page"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "release:\n  tag: v1.2.1\n  notes:\n\t- inline runs\n\t- white space modes",
+                    "className": "mt-2 bg-slate-100 p-1 text-[8pt] whitespace-pre"
+                },
+                {
+                    "t": "text",
+                    "text": "  Indented by two spaces, this paragraph keeps  double  spaces and still wraps at the edge of its box.",
+                    "className": "mt-2 w-[50mm] whitespace-pre-wrap"
+                }
+            ]
+        }
+    ],
+    "tagged": true
+}

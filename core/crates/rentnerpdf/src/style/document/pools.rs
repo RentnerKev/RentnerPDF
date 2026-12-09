@@ -11,7 +11,7 @@ use super::{
 };
 use crate::error::{Error, ErrorCode};
 use crate::ir::{OverflowWrap, WordBreak};
-use crate::text::{FontVariation, NumericVariants};
+use crate::text::{FontVariation, NumericVariants, TextWrapMode, WhiteSpaceCollapse};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct ComputedId(u32);
@@ -97,6 +97,8 @@ struct TextKey {
     direction: Option<Direction>,
     text_align: Option<u8>,
     transform: u8,
+    white_space_collapse: WhiteSpaceCollapse,
+    text_wrap_mode: TextWrapMode,
     word_break: WordBreak,
     overflow_wrap: OverflowWrap,
     hyphens: u8,
@@ -134,6 +136,8 @@ impl TextKey {
             },
             text_align: style.text_align.map(|align| align as u8),
             transform: style.text_transform as u8,
+            white_space_collapse: style.white_space_collapse,
+            text_wrap_mode: style.text_wrap_mode,
             word_break: style.word_break,
             overflow_wrap: style.overflow_wrap,
             hyphens: style.hyphens as u8,

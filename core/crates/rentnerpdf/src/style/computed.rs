@@ -8,12 +8,13 @@ use super::decl::{
     Align, BorderStyle, BreakBetween, BreakInside, Corner, Decl, Direction, Display, Distribute,
     FlexDirection, FlexWrap, FontStyle, GridLine, GridTemplate, Hyphens, LengthOrAuto, LineHeight,
     NumericVariant, ObjectFit, ObjectPosition, Overflow, Position, Side, Size, TextAlign,
-    TextDecorationLine, TextOverflow, TextTransform, TextWrapStyle, VerticalAlign, WhiteSpace,
+    TextDecorationLine, TextOverflow, TextTransform, TextWrapStyle, VerticalAlign,
 };
 use super::units::Length;
 use crate::ir::{FontSynthesis, OverflowWrap, WordBreak};
 use crate::text::{
     FontVariation, NumericFigures, NumericFractions, NumericSpacing, NumericVariants,
+    TextWrapMode, WhiteSpaceCollapse,
 };
 
 /// Per-side values.
@@ -133,7 +134,8 @@ pub(crate) struct ComputedStyle {
     pub(crate) text_decoration_line: Option<TextDecorationLine>,
     pub(crate) text_decoration_color: Option<Color>,
     pub(crate) text_transform: Option<TextTransform>,
-    pub(crate) white_space: Option<WhiteSpace>,
+    pub(crate) white_space_collapse: Option<WhiteSpaceCollapse>,
+    pub(crate) text_wrap_mode: Option<TextWrapMode>,
     pub(crate) overflow_wrap: Option<OverflowWrap>,
     pub(crate) word_break: Option<WordBreak>,
     pub(crate) hyphens: Option<Hyphens>,
@@ -210,7 +212,8 @@ impl ComputedStyle {
             Decl::TextDecorationLine(value) => self.text_decoration_line = Some(*value),
             Decl::TextDecorationColor(value) => self.text_decoration_color = Some(*value),
             Decl::TextTransform(value) => self.text_transform = Some(*value),
-            Decl::WhiteSpace(value) => self.white_space = Some(*value),
+            Decl::WhiteSpaceCollapse(value) => self.white_space_collapse = Some(*value),
+            Decl::TextWrapMode(value) => self.text_wrap_mode = Some(*value),
             Decl::OverflowWrap(value) => self.overflow_wrap = Some(*value),
             Decl::WordBreak(value) => self.word_break = Some(*value),
             Decl::Hyphens(value) => self.hyphens = Some(*value),
@@ -323,6 +326,8 @@ impl Cascade {
             || style.text_align.is_some()
             || style.text_decoration_line.is_some()
             || style.text_transform.is_some()
+            || style.white_space_collapse.is_some()
+            || style.text_wrap_mode.is_some()
             || style.word_break.is_some()
             || style.overflow_wrap.is_some()
             || style.hyphens.is_some()
