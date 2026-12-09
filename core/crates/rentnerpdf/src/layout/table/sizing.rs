@@ -21,7 +21,8 @@
 //! adds what it needs beyond them to its last row. A row's vertical padding
 //! and borders add to its height; `gap-y` separates rows and `gap-x`
 //! columns. Cells are stretched to their rows, and their content sits at
-//! the top, middle (default) or bottom of the free space.
+//! the top, middle (default) or bottom of the free space. Hidden rows take
+//! no space, and spans across them end with the last visible row.
 
 mod simple_cell;
 
@@ -37,6 +38,7 @@ use simple_cell::SimpleCell;
 use super::TableBox;
 use crate::layout::tree::{BoxId, BoxKind, BoxTree};
 use crate::style::ColumnWidth;
+use crate::table::CellPlace;
 
 /// Measures or places a table on the box tree.
 pub(in crate::layout) fn compute_table_layout(
@@ -128,7 +130,15 @@ impl Layout {
     fn run(&self, tree: &mut BoxTree, table: &mut TableBox, inputs: LayoutInput) -> LayoutOutput {
         let insets = self.insets();
         let horizontal = insets.left + insets.right;
-        let items = items(table);
+        // Hidden rows take no height, gap or column width, like other
+        // hidden boxes; their cells are not laid out.
+        let hidden: Vec<bool> = table
+            .rows
+            .iter()
+            .map(|row| tree.node(row.id).is_hidden())
+            .collect();
+        let row_hidden = |row: usize| hidden.get(row).copied().unwrap_or(false);
+        let items = items(table, row_hidden);
         let columns = table.columns.len();
         let gaps = |span: usize| self.column_gap * span.saturating_sub(1) as f32;
         let outer_width = inputs.known_dimensions.width.or(self.size.width);
@@ -242,14 +252,33 @@ impl Layout {
         let mut row_bottom_inset = vec![0.0; row_count];
         let mut row_inner = vec![0.0_f32; row_count];
         for (index, row) in table.rows.iter().enumerate() {
+            if row_hidden(index) {
+                continue;
+            }
             let (top, bottom, minimum) = row_box(tree, row.id, content_width);
             row_top_inset[index] = top;
             row_bottom_inset[index] = bottom;
             row_inner[index] = (minimum - top - bottom).max(0.0);
         }
+        // The last row a cell spans, without hidden rows at the end.
+        let last_row = |place: CellPlace| {
+            let end = (place.row + place.row_span).min(row_count);
+            (place.row..end)
+                .rfind(|&row| !row_hidden(row))
+                .unwrap_or(end.saturating_sub(1))
+        };
+        // Between two visible rows: the first's bottom edges, the gap and
+        // the second's top edges.
+        let between = |row: usize| {
+            let gap = if row_hidden(row + 1) { 0.0 } else { self.row_gap };
+            row_bottom_inset[row] + gap + row_top_inset[row + 1]
+        };
         let mut natural = vec![0.0_f32; table.cells.len()];
         let mut spanning = Vec::new();
         for (index, cell) in table.cells.iter().enumerate() {
+            if row_hidden(cell.place.row) {
+                continue;
+            }
             let width = span_width(cell.place.col, cell.place.col_span);
             let height = measure_height(tree, cell.id, width, parent_size);
             natural[index] = height;
@@ -264,22 +293,23 @@ impl Layout {
         spanning.sort_by_key(|&index| table.cells[index].place.row_span);
         for index in spanning {
             let place = table.cells[index].place;
-            let last = (place.row + place.row_span)
-                .min(row_count)
-                .saturating_sub(1);
+            let last = last_row(place);
             let spanned: f32 = (place.row..=last).map(|row| row_inner[row]).sum::<f32>()
-                + (place.row..last)
-                    .map(|row| row_bottom_inset[row] + self.row_gap + row_top_inset[row + 1])
-                    .sum::<f32>();
+                + (place.row..last).map(between).sum::<f32>();
             if let Some(inner) = row_inner.get_mut(last) {
                 *inner += (natural[index] - spanned).max(0.0);
             }
         }
         let mut row_tops = Vec::with_capacity(row_count);
         let mut y = insets.top;
+        let mut shown = false;
         for index in 0..row_count {
-            if index > 0 {
-                y += self.row_gap;
+            // A hidden row sits where the row above it ends.
+            if !row_hidden(index) {
+                if shown {
+                    y += self.row_gap;
+                }
+                shown = true;
             }
             row_tops.push(y);
             y += row_top_inset[index] + row_inner[index] + row_bottom_inset[index];
@@ -321,9 +351,10 @@ impl Layout {
         }
         for (index, cell) in table.cells.iter().enumerate() {
             let place = cell.place;
-            let last = (place.row + place.row_span)
-                .min(row_count)
-                .saturating_sub(1);
+            if row_hidden(place.row) {
+                continue;
+            }
+            let last = last_row(place);
             let (Some(&first_top), Some(&last_top)) = (row_tops.get(place.row), row_tops.get(last))
             else {
                 continue;
@@ -414,11 +445,13 @@ impl Layout {
     }
 }
 
-/// Every cell to size, including the generated running-total cells.
-fn items(table: &TableBox) -> Vec<Item> {
+/// Every cell to size, including the generated running-total cells; not
+/// those of rows `hidden` leaves out.
+fn items(table: &TableBox, hidden: impl Fn(usize) -> bool) -> Vec<Item> {
     let mut items: Vec<Item> = table
         .cells
         .iter()
+        .filter(|cell| !hidden(cell.place.row))
         .map(|cell| Item {
             id: cell.id,
             col: cell.place.col,

@@ -213,6 +213,61 @@ fn spans_cover_columns_and_rows() {
 }
 
 #[test]
+fn hidden_rows_take_no_height_gap_or_width() {
+    let hidden = |cells: Vec<Value>| json!({ "t": "row", "className": "print:hidden py-[5pt]", "children": cells });
+    let json = document(
+        400.0,
+        300.0,
+        vec![
+            json!({
+                "t": "table",
+                "className": "gap-y-[4pt]",
+                "columns": [{ "width": "auto" }, { "width": "1fr" }],
+                "children": [
+                    row(vec![text_cell("a"), text_cell("b")]),
+                    hidden(vec![text_cell("Donaudampfschifffahrtsgesellschaft"), text_cell("one\ntwo\nthree")]),
+                    row(vec![text_cell("c"), text_cell("d")]),
+                    hidden(vec![text_cell("e"), text_cell("f")]),
+                ],
+            }),
+            json!({
+                "t": "table",
+                "children": [
+                    row(vec![
+                        json!({ "t": "cell", "rowSpan": 2, "children": [{ "t": "text", "text": "span" }] }),
+                        text_cell("g"),
+                    ]),
+                    hidden(vec![text_cell("one\ntwo\nthree")]),
+                    row(vec![text_cell("h"), text_cell("i")]),
+                ],
+            }),
+        ],
+    );
+    let laid = lay_out(&json);
+    // Two visible rows of 12 pt and the gap between them.
+    assert_close(laid.height(laid.node("pages[0].children[0]")), 28.0);
+    let third = laid.node("pages[0].children[0].children[2]");
+    assert_close(laid.tree.node(third).layout.location.y, 16.0);
+    // The first column is as wide as "a" and "c", not the hidden word.
+    let first = laid.width(laid.node("pages[0].children[0].children[0].children[0]"));
+    assert!(first < 20.0, "first column is {first} wide");
+    // A span across a hidden row ends with the last visible row it spans.
+    assert_close(laid.height(laid.node("pages[0].children[1]")), 24.0);
+    assert_close(
+        laid.height(laid.node("pages[0].children[1].children[0].children[0]")),
+        12.0,
+    );
+    // The next table starts right below the first.
+    let second = laid.node("pages[0].children[1]");
+    let y = laid.pagination.pages[0]
+        .fragments
+        .iter()
+        .find(|fragment| fragment.node == second)
+        .map(|fragment| fragment.y);
+    assert_eq!(y, Some(28.0));
+}
+
+#[test]
 fn cells_align_their_content_vertically() {
     let cell = |class: &str, text: &str| json!({ "t": "cell", "className": class, "children": [{ "t": "text", "text": text }] });
     let json = document(
