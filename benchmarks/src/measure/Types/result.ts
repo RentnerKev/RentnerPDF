@@ -10,7 +10,7 @@ export interface TimeSummary {
     readonly meanMs: number
     readonly minMs: number
     readonly maxMs: number
-    /** Half-width of the 95 % confidence interval of the mean. */
+    /** Half-width of the 95 % confidence interval of the mean (Student's t). */
     readonly ci95Ms: number
 }
 
