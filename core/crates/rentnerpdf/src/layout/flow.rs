@@ -129,13 +129,21 @@ impl BoxTree {
         let content_end = match &node.kind {
             BoxKind::Image(_) => return flow,
             BoxKind::Table(_) => {
-                // Without body rows, nothing breaks: the table is atomic.
-                let Some(table) = self
-                    .table_flow(BoxId::from_index(index))
-                    .filter(|table| !table.body.is_empty())
-                else {
+                let Some(table) = self.table_flow(BoxId::from_index(index)) else {
                     return flow;
                 };
+                // Breaks before the first and after the last row are
+                // breaks of the table, like those of a block's children.
+                if let Some(first) = table.header.as_ref().or(table.body.first()) {
+                    flow.break_before = flow.break_before.max(first.break_before);
+                }
+                if let Some(last) = table.footer.as_ref().or(table.body.last()) {
+                    flow.break_after = flow.break_after.max(last.break_after);
+                }
+                // Without body rows, nothing breaks: the table is atomic.
+                if table.body.is_empty() {
+                    return flow;
+                }
                 let end = table
                     .footer
                     .as_ref()
