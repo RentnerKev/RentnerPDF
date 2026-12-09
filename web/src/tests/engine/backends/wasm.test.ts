@@ -264,6 +264,30 @@ describe('WebAssembly backend: trap recovery', () => {
         ])
     })
 
+    test('the new instance gets the font bytes as they were registered', async () => {
+        const { binding, log, state } = fakeBinding()
+        const font = Uint8Array.of(1)
+        const later = Uint8Array.of(3)
+        const backend = createWasmBackend(binding, options({ fonts: [font] }))
+        backend.registerFont(later)
+        // The caller reuses one buffer and hands the other to a worker.
+        font[0] = 7
+        structuredClone(later.buffer, { transfer: [later.buffer] })
+        expect(later.byteLength).toBe(0)
+        state.failOn = 'render'
+        await expect(backend.render(document(7))).rejects.toThrow('INTERNAL')
+        log.length = 0
+
+        await backend.render(document(8))
+        expect(log).toEqual([
+            'e2.new(--color-brand=#0f766e)',
+            'e2.registerFont(1)',
+            'e2.registerDefaultFont(2)',
+            'e2.registerFont(3)',
+            'e2.render(8)',
+        ])
+    })
+
     test('stack overflows trap, engine errors do not', async () => {
         const { binding, log, state } = fakeBinding()
         const backend = createWasmBackend(binding, options())

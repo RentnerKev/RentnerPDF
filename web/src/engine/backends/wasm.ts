@@ -167,8 +167,7 @@ export function createWasmBackend(
         engineError,
         withEngineErrorData,
     })
-    // Every font in registration order; the same buffers are registered
-    // again after a reset.
+    // Every font in registration order, registered again after a reset.
     const fonts: RegisteredFont[] = [
         ...options.fonts.map((font) => [font, false] as const),
         ...options.defaultFonts.map((font) => [font, true] as const),
@@ -187,6 +186,12 @@ export function createWasmBackend(
         if (!isWasmTrap(error)) throw error
         resetModule(binding, error)
         throw stoppedError(error)
+    }
+    // A reset registers copies of the caller's fonts as the engine read
+    // them: the caller may change or transfer its buffers later. The
+    // default fonts belong to the package.
+    for (const [index, font] of options.fonts.entries()) {
+        fonts[index] = [new Uint8Array(font), false]
     }
     let generation = restartsOf(binding)
     // Engines created again get the same options, so the same limits.
@@ -288,7 +293,7 @@ export function createWasmBackend(
             if (values === undefined)
                 checkSize(font.byteLength, maxFontBytes, 'font has')
             guard((target) => target.registerFont(font))
-            fonts.push([font, false])
+            fonts.push([new Uint8Array(font), false])
         },
         close: () => {
             // An engine of an earlier or trapped instance is left to the
