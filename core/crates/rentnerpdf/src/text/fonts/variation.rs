@@ -2,7 +2,8 @@
 //! paragraph style selects from it (CSS Fonts 4, §5.2 and §6.2).
 //!
 //! `font-weight` sets `wght`, `font-stretch` sets `wdth`, `font-style`
-//! sets `ital` (italic) or `slnt` (oblique, −14°), the font size sets
+//! sets `ital` (italic) or `slnt` (oblique, −14°) and upright text sets
+//! both to 0, the font size sets
 //! `opsz` (`font-optical-sizing: auto`, in CSS pixels) and
 //! `font-variation-settings` overrides any axis last. Values are clamped
 //! to each axis's range; axes at their default value are dropped, so the
@@ -123,7 +124,11 @@ impl Variation {
         set(WEIGHT, f32::from(style.font_weight));
         set(WIDTH, style.font_stretch);
         match (style.font_style, slant) {
-            (FontStyle::Normal, _) | (_, FontStyle::Normal) => {}
+            // A default instance can be italic or slanted itself.
+            (FontStyle::Normal, _) | (_, FontStyle::Normal) => {
+                set(ITALIC, 0.0);
+                set(SLANT, 0.0);
+            }
             (FontStyle::Italic, _) => {
                 if !set(ITALIC, 1.0) {
                     set(SLANT, DEFAULT_OBLIQUE_SLANT);
@@ -187,7 +192,7 @@ impl Capabilities {
         };
         let italic_axis = axes.iter().find(|axis| axis.tag == ITALIC);
         let slant_axis = axes.iter().find(|axis| axis.tag == SLANT);
-        let upright = |axis: Option<&Axis>| axis.is_some_and(|axis| axis.min <= 0.0);
+        let upright = |axis: Option<&Axis>| axis.is_some_and(|axis| axis.min <= 0.0 && 0.0 <= axis.max);
         Self {
             weight: range(WEIGHT, weight),
             stretch: range(WIDTH, stretch),
@@ -203,5 +208,58 @@ impl Capabilities {
             FontStyle::Italic => self.italic,
             FontStyle::Oblique => self.oblique,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Axis, AxisValue, Capabilities, ITALIC, SLANT, Variation};
+    use crate::text::style::{FontStyle, ParagraphStyle};
+
+    fn axis(tag: [u8; 4], min: f32, default: f32, max: f32) -> Axis {
+        Axis {
+            tag,
+            min,
+            default,
+            max,
+        }
+    }
+
+    #[test]
+    fn upright_text_resets_a_slanted_default_instance() {
+        let style = ParagraphStyle::default();
+        for (axis, slant) in [
+            (axis(SLANT, -12.0, -12.0, 0.0), FontStyle::Normal),
+            (axis(ITALIC, 0.0, 1.0, 1.0), FontStyle::Normal),
+            // Italic text on a face matching chose as upright.
+            (axis(SLANT, -12.0, -12.0, 0.0), FontStyle::Oblique),
+        ] {
+            let style = ParagraphStyle {
+                font_style: slant,
+                ..style.clone()
+            };
+            let variation = Variation::for_style(&[axis], &style, FontStyle::Normal);
+            assert_eq!(
+                variation.values(),
+                [AxisValue {
+                    tag: axis.tag,
+                    value: 0.0
+                }],
+                "{axis:?}"
+            );
+        }
+        // An upright default instance stays the font itself.
+        let upright = axis(SLANT, -12.0, 0.0, 0.0);
+        assert!(Variation::for_style(&[upright], &style, FontStyle::Normal).is_default());
+    }
+
+    #[test]
+    fn only_axes_that_reach_zero_make_a_face_upright() {
+        let normal = |axes: &[Axis]| Capabilities::new(400.0, 100.0, FontStyle::Oblique, axes).normal;
+        assert!(normal(&[axis(SLANT, -20.0, -5.0, 0.0)]));
+        assert!(normal(&[axis(ITALIC, 0.0, 1.0, 1.0)]));
+        assert!(!normal(&[axis(SLANT, -20.0, -5.0, -5.0)]));
+        assert!(!normal(&[axis(ITALIC, 1.0, 1.0, 1.0)]));
+        assert!(!normal(&[]));
     }
 }
