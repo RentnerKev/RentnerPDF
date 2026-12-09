@@ -50,10 +50,7 @@ impl Request<'_, '_> {
     fn raw(&self) -> Result<Option<Cow<'_, str>>, UtilityError> {
         let text = match self.value {
             ValueSpec::Arbitrary { value, .. } => value.as_ref(),
-            ValueSpec::Variable { name, .. } => match self.theme.var(name) {
-                Some(value) => value,
-                None => return invalid(format!("`{name}` is not defined in the theme")),
-            },
+            ValueSpec::Variable { name, .. } => return variable(self.theme, name).map(Some),
             ValueSpec::None | ValueSpec::Named(_) => return Ok(None),
         };
         match self.theme.substitute(text) {
@@ -79,6 +76,20 @@ impl Request<'_, '_> {
         } else {
             length
         }
+    }
+}
+
+/// The value of a variable shorthand `(--x)` or `(--x,fallback)`, which
+/// Tailwind v4 reads as `var(--x,fallback)`.
+fn variable(theme: &Theme, name: &str) -> Result<Cow<'static, str>, UtilityError> {
+    let call = format!("var({name})");
+    if let Some(value) = theme.substitute(&call) {
+        return Ok(Cow::Owned(value.into_owned()));
+    }
+    let variable = name.split_once(',').map_or(name, |(variable, _)| variable);
+    match theme.var(variable.trim()) {
+        None => invalid(format!("`{}` is not defined in the theme", variable.trim())),
+        Some(_) => invalid(format!("cannot resolve variables in `{call}`")),
     }
 }
 
@@ -409,7 +420,9 @@ fn alpha_modifier(request: &Request<'_, '_>) -> Result<Option<f32>, UtilityError
             .filter(|value| (0.0..=100.0).contains(value))
             .map(|value| value / 100.0),
         Modifier::Arbitrary(text) => parse_fraction(text),
-        Modifier::Variable(name) => request.theme.var(name).and_then(parse_fraction),
+        Modifier::Variable(name) => variable(request.theme, name)
+            .ok()
+            .and_then(|value| parse_fraction(&value)),
     };
     factor.map_or_else(
         || invalid("bad opacity modifier"),
@@ -471,10 +484,9 @@ fn line_height_modifier(request: &Request<'_, '_>) -> Result<Option<LineHeight>,
                 .map(|base| LineHeight::Length(base.scale(multiplier)))
         }),
         Modifier::Arbitrary(text) => parse_line_height(text, units),
-        Modifier::Variable(name) => request
-            .theme
-            .var(name)
-            .and_then(|value| parse_line_height(value, units)),
+        Modifier::Variable(name) => variable(request.theme, name)
+            .ok()
+            .and_then(|value| parse_line_height(&value, units)),
     };
     parsed.map_or_else(
         || invalid("bad line-height modifier"),

@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use super::{hex, issue, style, system};
 use crate::style::StyleSystem;
+use crate::style::color::Color;
 use crate::style::decl::{LineHeight, Size};
 use crate::style::theme::css::{CssIssue, MAX_NESTING, ThemeOp, read_theme_css};
 use crate::style::theme::{Theme, ThemeIssue, ThemeOptions, ThemeStylesheet};
@@ -439,6 +440,34 @@ fn var_and_theme_fallbacks_resolve() {
     assert_eq!(background(&system, "bg-a"), "#010101");
     assert_eq!(background(&system, "bg-b"), "#010101");
     assert_eq!(background(&system, "bg-c"), "#030303");
+}
+
+#[test]
+fn variable_shorthands_take_a_fallback_like_var() {
+    // Tailwind v4 reads `bg-(--x,red)` as `var(--x,red)`.
+    let system = system();
+    assert_eq!(
+        background(&system, "bg-(--color-red-500,#000)"),
+        background(&system, "bg-red-500")
+    );
+    assert_eq!(background(&system, "bg-(--missing,#010203)"), "#010203");
+    assert_eq!(
+        background(&system, "bg-(color:--missing,var(--color-red-500))"),
+        background(&system, "bg-red-500")
+    );
+    let Some(Color::Rgba(faded)) = style(&system, "bg-black/(--missing,50%)").background_color
+    else {
+        panic!("an sRGB color");
+    };
+    assert!((faded.a - 0.5).abs() < 1e-6, "{faded:?}");
+    assert_eq!(
+        style(&system, "text-sm/(--missing,2)").line_height,
+        Some(LineHeight::Multiplier(2.0))
+    );
+    assert_eq!(
+        issue(&system, "bg-(--missing)").code,
+        WarningCode::InvalidValue
+    );
 }
 
 #[test]
