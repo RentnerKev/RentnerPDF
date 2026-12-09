@@ -91,8 +91,23 @@ pub(super) struct InlinePaint {
     pub(super) depth: u32,
     pub(super) paragraph: Arc<PreparedParagraph>,
     pub(super) fill: Fill,
-    pub(super) backgrounds: Arc<[Fill]>,
+    /// The backgrounds of this span and the spans around it, outermost
+    /// first.
+    pub(super) backgrounds: Arc<[InlineBackground]>,
     pub(super) decorations: Option<Box<[DecorationLine]>>,
+}
+
+/// A span's background and the band it fills on each line: the span's line
+/// height around its primary font's ascent and descent, in points. Nested
+/// spans in other sizes paint it with the same band.
+#[derive(Clone, Copy)]
+pub(super) struct InlineBackground {
+    pub(super) fill: Fill,
+    /// The span's style, an index into [`InlineContent::styles`].
+    pub(super) owner: usize,
+    pub(super) line_height: f32,
+    pub(super) ascent: f32,
+    pub(super) descent: f32,
 }
 
 impl InlinePaint {
@@ -108,12 +123,21 @@ impl InlinePaint {
         let backgrounds = background.map_or_else(
             || Arc::clone(&parent.backgrounds),
             |color| {
-                parent
-                    .backgrounds
-                    .iter()
-                    .copied()
-                    .chain([fill(color)])
-                    .collect()
+                let size = paragraph.style.font_size;
+                let face = paragraph
+                    .chain
+                    .primary()
+                    .and_then(|primary| fonts.face(primary.id));
+                let (ascent, descent) = face.map_or((0.8, 0.2), |face| (face.ascent, face.descent));
+                let own = InlineBackground {
+                    fill: fill(color),
+                    // This span's style comes next.
+                    owner: styles.len(),
+                    line_height: paragraph.style.line_height.resolve(size),
+                    ascent: ascent * size,
+                    descent: descent * size,
+                };
+                parent.backgrounds.iter().copied().chain([own]).collect()
             },
         );
         let decorations = decoration_lines(

@@ -323,6 +323,34 @@ fn kinds_of(item: &DisplayItem) -> &'static str {
 }
 
 #[test]
+fn span_backgrounds_keep_their_own_band_behind_nested_spans() {
+    let list = paint(
+        200.0,
+        &[
+            r#"{"t":"text","text":["Price ",{"t":"span","className":"bg-[#ffff00]","text":["is ",{"t":"span","className":"text-[30pt]","text":"42"}," EUR"]}]}"#
+                .to_owned(),
+        ],
+    );
+    let bands: Vec<(f32, f32)> = list.pages[0]
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            DisplayItem::Rect(rect) if (rect.fill.r, rect.fill.g, rect.fill.b) == (1.0, 1.0, 0.0) => {
+                Some((rect.y, rect.height))
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(bands.len(), 3, "{bands:?}");
+    for band in &bands {
+        assert!(
+            (band.0 - bands[0].0).abs() < 1e-3 && (band.1 - bands[0].1).abs() < 1e-3,
+            "one band behind the whole span: {bands:?}"
+        );
+    }
+}
+
+#[test]
 fn numeric_variants_combine_per_element_and_replace_inherited_ones() {
     // Noto Sans has tabular figures by default and proportional ones with
     // `pnum`.

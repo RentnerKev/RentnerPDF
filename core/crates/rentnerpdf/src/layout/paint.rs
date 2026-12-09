@@ -850,15 +850,21 @@ impl Painter<'_, '_> {
                 continue;
             }
             let x = left(fragment);
-            let height = run.line_height.unwrap_or(line.height);
-            let leading = (height - run.ascent - run.descent) * 0.5;
-            for &background in inline.styles[part.style].backgrounds.iter() {
+            for background in inline.styles[part.style].backgrounds.iter() {
+                // A span's own runs fill the band of their font; behind a
+                // nested span, an enclosing span keeps its own band.
+                let (height, ascent, descent) = if background.owner == part.style {
+                    (run.line_height.unwrap_or(line.height), run.ascent, run.descent)
+                } else {
+                    (background.line_height, background.ascent, background.descent)
+                };
+                let leading = (height - ascent - descent) * 0.5;
                 self.rect(
                     x,
-                    baseline - run.ascent - leading,
+                    baseline - ascent - leading,
                     fragment.width,
                     height,
-                    background,
+                    background.fill,
                 );
             }
             match (link_fragment.take(), part.link) {
