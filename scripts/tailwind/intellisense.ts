@@ -11,6 +11,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { parseIntellisenseArgs } from './intellisense/args.ts'
 import {
     createBunServiceProject,
     createPdfPackage,
@@ -24,17 +25,17 @@ import type {
     ScenarioReport,
 } from './intellisense/Types/intellisense.ts'
 
-const args = process.argv.slice(2)
-const which = args.find((arg) => !arg.startsWith('--')) ?? 'all'
-const keep = args.includes('--keep')
-const sourceIndex = args.indexOf('--tanstack-source')
 const fixture = fileURLToPath(
     new URL('../../.github/fixtures/tanstack-start/', import.meta.url),
 )
-const tanstackSource =
-    sourceIndex >= 0
-        ? (args[sourceIndex + 1] ?? '')
-        : (process.env.TANSTACK_DUMMY ?? fixture)
+const {
+    mode: which,
+    keep,
+    tanstackSource,
+} = parseIntellisenseArgs(
+    process.argv.slice(2),
+    process.env.TANSTACK_DUMMY ?? fixture,
+)
 
 const tempRoot = await mkdtemp(join(tmpdir(), 'rentnerpdf-intellisense-'))
 const reports: ScenarioReport[] = []
@@ -71,4 +72,6 @@ console.log(
         4,
     ),
 )
-if (reports.some((report) => !report.ok)) process.exitCode = 1
+// A run that checked nothing is no pass.
+if (reports.length === 0 || reports.some((report) => !report.ok))
+    process.exitCode = 1
