@@ -132,7 +132,7 @@ pub(super) fn prepare(
         {
             continue;
         }
-        let Some((hyphen, glyph)) = hyphen_character(context.fonts, run.font) else {
+        let Some((hyphen, glyph)) = hyphen_character(context.fonts, &run.instance()) else {
             continue;
         };
         let run_style = inline_runs

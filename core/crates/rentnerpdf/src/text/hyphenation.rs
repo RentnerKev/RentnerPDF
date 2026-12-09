@@ -19,6 +19,7 @@ mod patterns;
 
 use std::ops::Range;
 
+use harfrust::ShaperFont;
 pub(crate) use options::HyphenationRules;
 use options::{CharacterLimits, is_word_mark};
 use patterns::Language;
@@ -26,7 +27,7 @@ use patterns::Language;
 use super::StyledTextRun;
 use super::analysis::Analysis;
 
-use super::fonts::{FontId, FontRegistry};
+use super::fonts::{FontInstance, FontRegistry};
 use super::model::{Cluster, ClusterFlags, Glyph, ShapedParagraph};
 use super::style::{Hyphens, ParagraphStyle};
 
@@ -131,14 +132,18 @@ pub(crate) fn prepare(
         return interior;
     }
 
-    let mut glyphs: Vec<(FontId, Option<Glyph>)> = Vec::new();
+    let mut glyphs: Vec<(FontInstance, Option<Glyph>)> = Vec::new();
     hyphens.clear();
     hyphens.extend(runs.iter().map(|run| {
-        if let Some(&(_, glyph)) = glyphs.iter().find(|(font, _)| *font == run.font) {
+        if let Some(&(_, glyph)) = glyphs
+            .iter()
+            .find(|(font, _)| font.id == run.font && font.variation == run.variation)
+        {
             return glyph;
         }
-        let glyph = hyphen_character(fonts, run.font).map(|(_, glyph)| glyph);
-        glyphs.push((run.font, glyph));
+        let font = run.instance();
+        let glyph = hyphen_character(fonts, &font).map(|(_, glyph)| glyph);
+        glyphs.push((font, glyph));
         glyph
     }));
     // Automatic points in right-to-left runs are unsupported. Without a
@@ -182,11 +187,15 @@ pub(super) fn is_soft_hyphen(text: &str, cluster: &Cluster) -> bool {
         .is_some_and(str::is_empty)
 }
 
-/// The hyphen glyph of a font, with its advance per em. A malformed cmap
-/// (format 12 or 13) can map to a glyph id beyond 16 bits, which the PDF
-/// writer cannot draw; such a font has no hyphen glyph.
-pub(super) fn hyphen_character(fonts: &FontRegistry, font: FontId) -> Option<(char, Glyph)> {
-    let face = fonts.face(font)?;
+/// The hyphen glyph of a font instance, with its advance per em at that
+/// instance. A malformed cmap (format 12 or 13) can map to a glyph id
+/// beyond 16 bits, which the PDF writer cannot draw; such a font has no
+/// hyphen glyph.
+pub(super) fn hyphen_character(
+    fonts: &FontRegistry,
+    font: &FontInstance,
+) -> Option<(char, Glyph)> {
+    let face = fonts.face(font.id)?;
     let charmap = face.shaper.charmap();
     let (character, id) = HYPHENS.iter().find_map(|&c| {
         charmap
@@ -194,11 +203,18 @@ pub(super) fn hyphen_character(fonts: &FontRegistry, font: FontId) -> Option<(ch
             .filter(|id| id.to_u32() <= u32::from(u16::MAX))
             .map(|id| (c, id))
     })?;
+    let advance = if font.variation.is_default() {
+        face.shaper.glyph_metrics().h_advance(id)
+    } else {
+        // In whole font units, as shaping the instance measures it.
+        let instance = font.variation.instance(&face.shaper);
+        ShaperFont::new(&instance).glyph_h_advance(id) as f32
+    };
     Some((
         character,
         Glyph {
             id: id.to_u32(),
-            advance: face.shaper.glyph_metrics().h_advance(id) / face.units_per_em,
+            advance: advance / face.units_per_em,
             x_offset: 0.0,
             y_offset: 0.0,
         },
