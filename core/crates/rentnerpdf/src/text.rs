@@ -56,6 +56,7 @@ pub use style::{
 pub(crate) use hyphenation::{
     HyphenationRules, LANGUAGES as HYPHENATION_LANGUAGES, patterns as hyphenation_patterns,
 };
+pub(crate) use style::MAX_FONT_SIZE;
 
 pub(crate) use bidi::first_strong_direction;
 pub(crate) use fonts::{FontChain, FontInstance, FontOrigin, FontRegistry};

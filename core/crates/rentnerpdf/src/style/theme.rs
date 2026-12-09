@@ -19,6 +19,7 @@ use super::values::{
     CssValueSyntax, MAX_VALUE_BYTES, Quantity, VarCache, VarError, eval_quantity, font_families,
     split_top_level_with, substitute_vars,
 };
+use crate::text::MAX_FONT_SIZE;
 use css::read_theme_css;
 pub(crate) use issue::ThemeIssue;
 pub use options::{DEFAULT_THEME_SCOPE, ThemeOptions, ThemeStylesheet};
@@ -479,12 +480,19 @@ pub(crate) fn parse_line_height(value: &str, units: &UnitContext) -> Option<Line
         return Some(LineHeight::Normal);
     }
     match eval_quantity(value, units)? {
-        Quantity::Number(multiplier) if multiplier.is_finite() && multiplier >= 0.0 => {
+        Quantity::Number(multiplier) if is_line_height_multiplier(multiplier) => {
             Some(LineHeight::Multiplier(multiplier))
         }
         Quantity::Length(length) if length.is_finite() => Some(LineHeight::Length(length)),
         _ => None,
     }
+}
+
+/// Whether `multiplier` is a unitless `line-height`: not negative, and
+/// finite in points at every font size text accepts, so an inherited
+/// multiplier never overflows below a larger font.
+pub(crate) fn is_line_height_multiplier(multiplier: f32) -> bool {
+    multiplier >= 0.0 && (multiplier * MAX_FONT_SIZE).is_finite()
 }
 
 pub(crate) fn parse_font_family(value: &str) -> Arc<[Box<str>]> {

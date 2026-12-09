@@ -397,6 +397,57 @@ fn text_size_and_line_height_from_classes() {
 }
 
 #[test]
+fn font_sizes_and_line_heights_text_cannot_render_warn_instead_of_failing() {
+    // Each value is an `INVALID_VALUE` warning; the text keeps the inherited
+    // 12 pt font size and 18 pt line height.
+    for (text, path, class) in [
+        (r#","className":"text-[20000pt]""#, "pages[0].children[0]", None),
+        (r#","style":{"fontSize":20000}"#, "pages[0].children[0]", None),
+        (
+            r#","className":"leading-[1e38]""#,
+            "pages[0].children[0]",
+            Some("leading-[1e38]"),
+        ),
+        (
+            r#","style":{"lineHeight":1e38}"#,
+            "pages[0].children[0].style.lineHeight",
+            None,
+        ),
+        (r#","className":"leading-[1e38em]""#, "pages[0].children[0]", None),
+    ] {
+        let input = page_with_text("", text);
+        let output = render(&input);
+        let summary: Vec<(WarningCode, Option<&str>, Option<&str>)> = output
+            .warnings
+            .iter()
+            .map(|warning| (warning.code(), warning.path(), warning.class()))
+            .collect();
+        assert_eq!(summary, [(WarningCode::InvalidValue, Some(path), class)], "{text}");
+        assert_eq!(font_sizes(&output), [12.0, 12.0], "{text}");
+        let lines = lines(&output);
+        assert_close(lines[1].1 - lines[0].1, 18.0);
+        let error = strict_engine()
+            .render(input.as_bytes())
+            .expect_err("strict error");
+        assert_error(&error, ErrorCode::UnsupportedClass, path);
+        assert_eq!(error.warning(), Some(WarningCode::InvalidValue), "{error}");
+    }
+    // A relative size that grows past the limit keeps its parent's size.
+    let output = render(&page_with_text(
+        r#""className":"text-[10em]","#,
+        r#","className":"text-[200em]""#,
+    ));
+    assert_eq!(font_sizes(&output), [120.0, 120.0]);
+    assert_eq!(output.warnings.len(), 1, "{:?}", output.warnings);
+    assert_eq!(output.warnings[0].path(), Some("pages[0].children[0]"));
+    assert!(
+        output.warnings[0].message().contains("24000 pt"),
+        "{}",
+        output.warnings[0]
+    );
+}
+
+#[test]
 fn inline_font_size_changes_only_its_span_and_spaces_collapse_across_boundaries() {
     let output = render(
         r#"{"v":1,"pages":[{"children":[{"t":"text","style":{"fontSize":"10pt"},"text":[
