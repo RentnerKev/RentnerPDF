@@ -341,6 +341,15 @@ fn size(request: &Request<'_, '_>, kind: SizeKind) -> Result<Size, UtilityError>
     if let Some(length) = fraction(request) {
         return Ok(Size::Length(length));
     }
+    // `max-width: auto` is invalid CSS, and Tailwind has no `max-w-auto`.
+    let auto = match request.value {
+        ValueSpec::Named(value) => *value == "auto",
+        ValueSpec::Arbitrary { value, .. } => value.as_ref() == "auto",
+        ValueSpec::None | ValueSpec::Variable { .. } => false,
+    };
+    if auto && kind == SizeKind::Max {
+        return invalid("`auto` is not a maximum size; use `none`");
+    }
     if let ValueSpec::Named(name) = request.value {
         let keyword = match *name {
             "auto" => Some(Size::Auto),

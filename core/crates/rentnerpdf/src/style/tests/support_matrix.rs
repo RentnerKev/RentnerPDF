@@ -91,7 +91,10 @@ fn describe(emit: Emit) -> (&'static str, Rendering) {
             Except("`min`, `max`, `fit`"),
         ),
         Emit::MaxWidth | Emit::MaxHeight => {
-            ("like `w-*`, plus `none`", Except("`min`, `max`, `fit`"))
+            (
+                "like `w-*` without `auto`, plus `none`",
+                Except("`min`, `max`, `fit`"),
+            )
         }
         Emit::Background => (
             "theme colors, `transparent`, `current`, arbitrary colors, `/opacity`",

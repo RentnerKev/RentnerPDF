@@ -259,14 +259,14 @@ Families are the first part of the class name (`bg-red-500` → `bg`).
 | `size-*`         |          | spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths | rendered                                                |
 | `min-w-*`        |          | spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths | rendered; `min`, `max`, `fit` parsed, rendering planned |
 | `min-h-*`        |          | spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths | rendered; `min`, `max`, `fit` parsed, rendering planned |
-| `max-w-*`        |          | like `w-*`, plus `none`                                                                           | rendered; `min`, `max`, `fit` parsed, rendering planned |
-| `max-h-*`        |          | like `w-*`, plus `none`                                                                           | rendered; `min`, `max`, `fit` parsed, rendering planned |
+| `max-w-*`        |          | like `w-*` without `auto`, plus `none`                                                            | rendered; `min`, `max`, `fit` parsed, rendering planned |
+| `max-h-*`        |          | like `w-*` without `auto`, plus `none`                                                            | rendered; `min`, `max`, `fit` parsed, rendering planned |
 | `inline-*`       |          | spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths | rendered                                                |
 | `block-*`        |          | spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths | rendered                                                |
 | `min-inline-*`   |          | spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths | rendered; `min`, `max`, `fit` parsed, rendering planned |
 | `min-block-*`    |          | spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths | rendered; `min`, `max`, `fit` parsed, rendering planned |
-| `max-inline-*`   |          | like `w-*`, plus `none`                                                                           | rendered; `min`, `max`, `fit` parsed, rendering planned |
-| `max-block-*`    |          | like `w-*`, plus `none`                                                                           | rendered; `min`, `max`, `fit` parsed, rendering planned |
+| `max-inline-*`   |          | like `w-*` without `auto`, plus `none`                                                            | rendered; `min`, `max`, `fit` parsed, rendering planned |
+| `max-block-*`    |          | like `w-*` without `auto`, plus `none`                                                            | rendered; `min`, `max`, `fit` parsed, rendering planned |
 | `basis-*`        |          | spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths | rendered                                                |
 | `bg-*`           |          | theme colors, `transparent`, `current`, arbitrary colors, `/opacity`                              | rendered                                                |
 | `text-*`         |          | `--text-*` sizes (with `/line-height`) or colors (with `/opacity`), arbitrary values              | rendered                                                |

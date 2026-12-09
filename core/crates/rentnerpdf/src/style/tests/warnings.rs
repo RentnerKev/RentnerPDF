@@ -174,6 +174,22 @@ fn bare_numbers_must_be_spelled_like_tailwind_prints_them() {
 }
 
 #[test]
+fn max_sizes_reject_auto_like_typed_styles() {
+    // `max-width: auto` is invalid CSS and Tailwind has no `max-w-auto`.
+    let system = system();
+    for class in ["max-w-auto", "max-h-auto", "max-w-[auto]", "max-h-[auto]"] {
+        assert_eq!(
+            issue(&system, class).code,
+            WarningCode::InvalidValue,
+            "{class}"
+        );
+    }
+    for class in ["w-auto", "h-[auto]", "min-w-auto", "max-w-none"] {
+        assert!(issues(&system, class).is_empty(), "{class}");
+    }
+}
+
+#[test]
 fn malformed_and_oversized_tokens_never_panic() {
     let system = system();
     for class in [
