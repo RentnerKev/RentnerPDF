@@ -552,9 +552,10 @@ impl<'a> ExpressionParser<'_, 'a> {
             ("calc", [value]) => Some(*value),
             ("min", values) if !values.is_empty() => fold_absolute(values, f32::min),
             ("max", values) if !values.is_empty() => fold_absolute(values, f32::max),
+            // `max(MIN, min(VAL, MAX))`: MIN wins over a smaller MAX.
             ("clamp", [low, value, high]) => {
-                let value = fold_absolute(&[*low, *value], f32::max)?;
-                fold_absolute(&[value, *high], f32::min)
+                let value = fold_absolute(&[*value, *high], f32::min)?;
+                fold_absolute(&[*low, value], f32::max)
             }
             _ => None,
         }

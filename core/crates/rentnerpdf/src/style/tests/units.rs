@@ -172,6 +172,29 @@ fn negative_font_sizes_are_invalid_like_negative_line_heights() {
 }
 
 #[test]
+fn clamp_lets_the_minimum_win_over_the_maximum() {
+    // CSS Values 4: `clamp(MIN, VAL, MAX)` is `max(MIN, min(VAL, MAX))`.
+    let system = system();
+    let width = |class| style(&system, class).width;
+    assert_eq!(
+        width("w-[clamp(20pt,10pt,5pt)]"),
+        Some(Size::Length(Length::pt(20.0)))
+    );
+    assert_eq!(
+        width("w-[clamp(5pt,10pt,20pt)]"),
+        Some(Size::Length(Length::pt(10.0)))
+    );
+    assert_eq!(
+        width("w-[clamp(5pt,30pt,20pt)]"),
+        Some(Size::Length(Length::pt(20.0)))
+    );
+    assert_eq!(
+        width("w-[clamp(5pt,1pt,20pt)]"),
+        Some(Size::Length(Length::pt(5.0)))
+    );
+}
+
+#[test]
 fn grid_templates_expand_repeat() {
     let system = system();
     let Some(GridTemplate::Tracks(tracks)) =
