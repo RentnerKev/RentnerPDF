@@ -31,6 +31,20 @@ export function resolveAssetBaseUrl(
 }
 
 /**
+ * A URL string resolved against `location`, as fetch resolves it in this
+ * realm; unchanged without a location or when it is no URL.
+ */
+export function resolveLocationUrl(url: string): string {
+    const base = currentLocation()
+    if (base === undefined) return url
+    try {
+        return new URL(url, base).href
+    } catch {
+        return url
+    }
+}
+
+/**
  * The file at `path` under a resolved `assetBaseUrl`, with the base's
  * query (the token of a signed URL, say), which a relative URL drops.
  */

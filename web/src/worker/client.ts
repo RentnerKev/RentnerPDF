@@ -6,6 +6,7 @@
 // here, where the source locator of the evaluation lives.
 import { RentnerPdfError, toRentnerPdfError } from '../engine/errors.ts'
 import { throwIfAborted } from '../engine/abort.ts'
+import { resolveLocationUrl } from '../engine/asset-base.ts'
 import { prepareDocumentEncoding } from '../engine/encode.ts'
 import { fontBytes } from '../engine/fonts.ts'
 import { ASYNC_DISPOSE, DISPOSE, EngineLifecycle } from '../engine/lifecycle.ts'
@@ -112,13 +113,17 @@ export async function createWorkerEngine({
                     ...(prepared.assetBaseUrl === undefined
                         ? {}
                         : { assetBaseUrl: prepared.assetBaseUrl }),
+                    // A relative URL resolves against the page, as it
+                    // does for `createEngine`, not against the worker.
                     ...(wasmModule === undefined
                         ? {}
                         : {
                               wasmModule:
                                   wasmModule instanceof URL
                                       ? wasmModule.href
-                                      : wasmModule,
+                                      : typeof wasmModule === 'string'
+                                        ? resolveLocationUrl(wasmModule)
+                                        : wasmModule,
                           }),
                 },
             },

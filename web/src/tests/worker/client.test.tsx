@@ -73,6 +73,34 @@ describe('createWorkerEngine', () => {
         expect(font.byteLength).toBe(3)
     })
 
+    test('resolves a relative wasmModule URL against the page, not the worker', async () => {
+        const scope = globalThis as { location?: { href: string } }
+        const previous = scope.location
+        scope.location = { href: 'https://app.example.test/app/index.html' }
+        try {
+            const worker = serve()
+            await createWorkerEngine({
+                worker: worker.port,
+                wasmModule: 'static/rentnerpdf_wasm_bg.wasm',
+            })
+            expect(worker.log.inits[0]?.wasmModule).toBe(
+                'https://app.example.test/app/static/rentnerpdf_wasm_bg.wasm',
+            )
+        } finally {
+            if (previous === undefined) delete scope.location
+            else scope.location = previous
+        }
+        // Without a page (a MessagePort in Node.js), the string stays.
+        const worker = serve()
+        await createWorkerEngine({
+            worker: worker.port,
+            wasmModule: 'static/rentnerpdf_wasm_bg.wasm',
+        })
+        expect(worker.log.inits[0]?.wasmModule).toBe(
+            'static/rentnerpdf_wasm_bg.wasm',
+        )
+    })
+
     test('validates the options before the worker is asked', async () => {
         const worker = serve()
         const error = await settle(
