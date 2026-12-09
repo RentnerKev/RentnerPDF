@@ -352,7 +352,12 @@ impl BoxTree {
         let mut start = 0;
         let mut line_length = 0.0;
         for (index, item) in items.iter().enumerate() {
-            if index > start && wrap && line_length + main_gap + item.outer_main() > main {
+            // Within `EPSILON`, an item still fits: three `w-1/3` items sum
+            // to a hair over the line in `f32`.
+            if index > start
+                && wrap
+                && line_length + main_gap + item.outer_main() > main + super::super::flow::EPSILON
+            {
                 lines.push(FlexLine {
                     range: start..index,
                     cross: 0.0,

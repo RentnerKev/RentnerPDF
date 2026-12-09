@@ -1,3 +1,4 @@
+import type { DocumentAttributes } from '../components/Types/props.ts'
 import { decimalAmount, readDecimal, roundDecimal } from './decimal.ts'
 import { invoiceDocumentAttributes } from './document-attributes.ts'
 import { invoiceDocument } from './document-symbol.ts'
@@ -18,10 +19,24 @@ import type {
     InvoiceInput,
     InvoiceLine,
     InvoiceLineInput,
+    InvoiceProfile,
     InvoiceTax,
     InvoiceTaxSubtotal,
 } from './Types/invoice.ts'
+import type { PreparedInvoiceDocument } from './Types/presentation.ts'
 import { invoiceError } from './validation.ts'
+
+/**
+ * The document method of every invoice. One shared function keeps equal
+ * invoices equal for `sameDocument`, so `usePdf` does not render them again.
+ */
+function documentAttributes(
+    this: Invoice,
+    attributes: DocumentAttributes,
+    profile: InvoiceProfile,
+): PreparedInvoiceDocument {
+    return invoiceDocumentAttributes(this, attributes, profile)
+}
 
 interface TaxGroup {
     tax: InvoiceTax
@@ -271,9 +286,7 @@ export function createInvoice(source: InvoiceInput): Invoice {
     const taxExclusive = lineNetAmount - allowanceTotal
     const taxInclusive = decimalAmount(taxExclusive + taxTotal)
     const invoice: Invoice = {
-        [invoiceDocument](attributes, profile) {
-            return invoiceDocumentAttributes(invoice, attributes, profile)
-        },
+        [invoiceDocument]: documentAttributes,
         number,
         issueDate,
         dueDate,

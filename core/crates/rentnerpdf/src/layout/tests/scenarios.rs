@@ -393,6 +393,27 @@ fn flex_lines_and_grid_rows_are_atomic_bands() {
 }
 
 #[test]
+fn flex_wrap_fits_items_whose_fractions_fill_the_line() {
+    // `1/3` rounds up in `f32`, so three thirds sum to a hair over the
+    // line; they still share one line.
+    for class in ["w-1/3", "basis-1/3"] {
+        let laid = document(
+            90.0,
+            "",
+            &[view(
+                "flex flex-wrap",
+                &[text(1, class), text(1, class), text(1, class)],
+            )],
+        );
+        assert_eq!(
+            band_items(&laid, "pages[0].children[0]"),
+            [vec![0, 1, 2]],
+            "{class}"
+        );
+    }
+}
+
+#[test]
 fn bands_keep_document_order_when_margins_or_empty_items_offset_them() {
     // One flex line: the first item's margin puts its empty box at the
     // bottom of the line, where the stretched second item ends.

@@ -534,10 +534,13 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
                 emit(visit(element, instance));
             }
             Kind::Switch => {
-                // The first child that draws; conditions are not evaluated.
+                // The first child whose conditions pass and that draws:
+                // Illustrator puts a `foreignObject` that requires an
+                // extension before the artwork.
                 if let Some(child) = node.children().find(|child| {
                     is_svg(*child)
-                        && !matches!(child.tag_name().name(), "title" | "desc" | "metadata")
+                        && conditions_pass(*child)
+                        && Self::kind(*child, Instance::Child).is_some()
                 }) {
                     emit(visit(child, Instance::Child));
                 }
@@ -1045,6 +1048,17 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
         }
         Ok(Some((ops, rect)))
     }
+}
+
+/// Whether the conditional processing attributes of `node` pass, as a
+/// `<switch>` evaluates them: no extension is supported, and an empty
+/// `systemLanguage` matches no language. Listed languages are not matched
+/// against a reader's language.
+pub(super) fn conditions_pass(node: Node<'_, '_>) -> bool {
+    node.attribute("requiredExtensions").is_none()
+        && node
+            .attribute("systemLanguage")
+            .is_none_or(|languages| !languages.trim().is_empty())
 }
 
 /// Pushes `transform` unless it is the identity; the number of pushes.
