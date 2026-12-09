@@ -4,7 +4,7 @@ Verified with Wrangler 4.171.0 and its workerd: in CI on Linux with the fixture 
 
 ## How it works
 
-Wrangler resolves `@rentnerkev/pdf` through the `workerd` export condition. That entry has the same API as the root entry, but its `createEngine()` uses the WebAssembly engine bundled into the Worker: the glue as code, the `.wasm` file as a compiled module. A Worker has no file system, so it cannot read the bundled Noto Sans files. Import the fonts you need as Data modules and pass them with `defaultFont: false`.
+Wrangler resolves `@rentnerkev/pdf` through the `workerd` export condition. That entry has the same API as the root entry, but its `createEngine()` uses the WebAssembly engine bundled into the Worker: the glue as code, the `.wasm` file as a compiled module. A Worker has no file system, so it cannot read the bundled Noto Sans files. Import the fonts you need as Data modules and pass them with `defaultFont: false`. For the same reason the root `render()`, which renders with a default engine and the bundled fonts, rejects with a `TypeError` in a Worker: create an engine as below and call `engine.render()`.
 
 ## Install and configuration
 
