@@ -62,7 +62,7 @@ bun run bench:publish <pair-directories>... --readme README.md
 
 Benchmark runs resolve `--out` and other relative paths from `benchmarks/`. `bench:publish` resolves paths from the repository root.
 
-Results land in `benchmarks/results/` (git-ignored): a JSON file per run, `latest.json`, `report.md` and the PDFs that passed through the correctness gate in `out/`.
+Results land in `benchmarks/results/` (git-ignored): a JSON file per run, `latest.json`, `report.md` and the PDFs that passed through the correctness gate in `out/`. A run with `--out`, such as each budget run, writes only its own file and leaves `latest.json` and `report.md` unchanged.
 
 ## Method
 
