@@ -25,7 +25,9 @@
 //! and the row continues on the next page below the header and the
 //! brought-forward row. Every part of the row ends where its tallest cell
 //! does, at the page's limit where the row continues, and stretches its
-//! cells to that height; vertical alignment applies only to whole rows.
+//! cells to that height; the row's top padding and border open its first
+//! part, its bottom ones close its last. Vertical alignment applies only
+//! to whole rows.
 
 use super::{Checkpoint, Cont, Fragment, FragmentKind, Paginator, Step, WrapReason};
 use crate::layout::flow::{EPSILON, Mode};
@@ -355,7 +357,8 @@ impl Paginator<'_> {
     /// Places body block `block`, a single row, or its rest (`cells`) at
     /// the current position: its cells side by side, each breaking like a
     /// block above `limit`. This part of the row ends below the tallest
-    /// cell if every cell ends, else at `limit`; its cells stretch to it.
+    /// cell and the row's bottom edges if every cell ends, else at
+    /// `limit`; its cells stretch to its content.
     fn place_split_row(
         &mut self,
         structure: &TableBox,
@@ -374,7 +377,11 @@ impl Paginator<'_> {
             || vec![CellState::Fresh; row_cells.len()],
             <[CellState]>::into_vec,
         );
-        let row_x = x + tree.node(row.id).layout.location.x;
+        let row_layout = &tree.node(row.id).layout;
+        let row_x = x + row_layout.location.x;
+        // The row's top padding and border belong to its first part, the
+        // bottom ones to its last: a cell that ends leaves room for them.
+        let bottom_inset = row_layout.padding.bottom + row_layout.border.bottom;
         let top = self.y;
         let row_fragment = self.fragments.len();
         self.fragments.push(Fragment {
@@ -400,7 +407,8 @@ impl Paginator<'_> {
             }
             let (dx, dy) = node.flow.offset;
             let cell_x = row_x + node.layout.location.x;
-            let cell_top = top + node.layout.location.y;
+            // Cells sit below the row's top edges (their offset in it).
+            let cell_top = top + if first { node.layout.location.y } else { 0.0 };
             let edges = |first: bool, shift: f32| Fragment {
                 node: cell.id,
                 x: cell_x + dx,
@@ -422,7 +430,7 @@ impl Paginator<'_> {
                 CellState::Fresh => None,
                 CellState::Open(cont) => Some(cont),
             };
-            match self.place(cell.id, cell_x, cont, 0.0) {
+            match self.place(cell.id, cell_x, cont, bottom_inset) {
                 Step::Done => {}
                 Step::Split(rest) => {
                     *state = CellState::Open(rest);
@@ -471,15 +479,20 @@ impl Paginator<'_> {
         if continues {
             end = end.max(limit);
         }
-        for (index, from) in std::iter::once((row_fragment, top)).chain(boxes) {
+        // The cells end with the row's content; where the row ends, its
+        // bottom edges follow.
+        let row_end = if continues { end } else { end + bottom_inset };
+        let parts = std::iter::once((row_fragment, top, row_end))
+            .chain(boxes.into_iter().map(|(index, from)| (index, from, end)));
+        for (index, from, to) in parts {
             if let Some(fragment) = self.fragments.get_mut(index) {
-                fragment.height = (end - from).max(0.0);
+                fragment.height = (to - from).max(0.0);
                 if let FragmentKind::Box { last, .. } = &mut fragment.kind {
                     *last = !continues;
                 }
             }
         }
-        self.y = end;
+        self.y = row_end;
         if continues {
             RowStep::Split(states.into_boxed_slice())
         } else {

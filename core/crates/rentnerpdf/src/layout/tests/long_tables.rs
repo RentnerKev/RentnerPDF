@@ -296,6 +296,38 @@ fn rows_that_avoid_breaks_inside_split_when_no_page_fits_them_below_the_header()
 }
 
 #[test]
+fn split_rows_keep_their_top_inset_on_the_first_part_and_their_bottom_inset_on_the_last() {
+    let mut table = split_table(true, 12, json!({}));
+    table["children"][2]["className"] = json!("pt-[4pt] pb-[6pt]");
+    let mut laid = lay_out(&document(200.0, 120.0, vec![table]));
+    invariants::check(&laid).unwrap();
+    let tall = "pages[0].children[0].children[2]";
+    let boxes = laid.boxes(tall);
+    assert_eq!(boxes.len(), 2, "{boxes:?}");
+    // Page 1: the cells start below the top padding, seven lines fit.
+    assert_box(boxes[0], (0, 24.0, 96.0, true, false));
+    // Page 2: five lines right below the repeated header, then the bottom
+    // padding.
+    assert_box(boxes[1], (1, 12.0, 66.0, false, true));
+    // The cells stretch to the row's content box.
+    let short = laid.boxes(&format!("{tall}.children[1]"));
+    assert_eq!(short.len(), 2, "{short:?}");
+    assert_box(short[0], (0, 28.0, 92.0, true, false));
+    assert_box(short[1], (1, 12.0, 60.0, false, true));
+    let list = laid.display();
+    let page_of = |text: &str| {
+        let found = glyphs(&list, text);
+        assert_eq!(found.len(), 1, "{text}: {found:?}");
+        found[0]
+    };
+    let a8 = page_of("A8");
+    assert_eq!(a8.0, 1);
+    assert!(a8.2 > 12.0 && a8.2 < 24.0, "{a8:?}");
+    // Row 2 starts below the bottom padding.
+    assert_close(page_of("Row 2").2 - page_of("A12").2, 18.0);
+}
+
+#[test]
 fn hidden_rows_of_split_tables_are_never_placed() {
     // The hidden row is too tall for the rest of the first page, where a
     // visible row would split.
