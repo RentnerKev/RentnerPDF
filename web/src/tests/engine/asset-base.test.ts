@@ -8,7 +8,7 @@ import { appendFileSync, cpSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { resolveAssetBaseUrl } from '../../engine/asset-base.ts'
+import { assetUrl, resolveAssetBaseUrl } from '../../engine/asset-base.ts'
 import { createEngine, type DocumentInput } from '../../index.ts'
 import { notoSans } from '../fixtures.ts'
 
@@ -24,13 +24,20 @@ afterAll(() => {
     for (const path of temporary) rmSync(path, { recursive: true, force: true })
 })
 
-/** Serves `fonts/` of the package under `/assets/`; other paths are 404. */
-function serveFonts() {
+/**
+ * Serves `fonts/` of the package under `/assets/`; other paths are 404.
+ * With `query`, requests without exactly that query are 403, like a
+ * signed URL.
+ */
+function serveFonts(query?: string) {
     return Bun.serve({
         port: 0,
         hostname: '127.0.0.1',
         fetch(request) {
-            const { pathname } = new URL(request.url)
+            const { pathname, search } = new URL(request.url)
+            if (query !== undefined && search !== query) {
+                return new Response('Forbidden', { status: 403 })
+            }
             const name = /^\/assets\/fonts\/([\w-]+\.ttf)$/.exec(pathname)?.[1]
             return name === undefined
                 ? new Response('Not Found', { status: 404 })
@@ -67,6 +74,21 @@ describe('assetBaseUrl', () => {
         }
     })
 
+    test('keeps its query for the files under it', () => {
+        const base = resolveAssetBaseUrl('https://cdn.example.test/pdf?sig=a')
+        expect(base).toBe('https://cdn.example.test/pdf/?sig=a')
+        expect(assetUrl('wasm/pkg/rentnerpdf_wasm.js', base as string).href).toBe(
+            'https://cdn.example.test/pdf/wasm/pkg/rentnerpdf_wasm.js?sig=a',
+        )
+        expect(assetUrl('fonts/NotoSans-Bold.ttf', base as string).href).toBe(
+            'https://cdn.example.test/pdf/fonts/NotoSans-Bold.ttf?sig=a',
+        )
+        expect(
+            assetUrl('fonts/NotoSans-Bold.ttf', 'https://cdn.example.test/pdf/')
+                .href,
+        ).toBe('https://cdn.example.test/pdf/fonts/NotoSans-Bold.ttf')
+    })
+
     test('rejects a relative URL without a location', async () => {
         expect(() => resolveAssetBaseUrl('/rentnerpdf/')).toThrow(TypeError)
         await expect(
@@ -84,6 +106,27 @@ describe('assetBaseUrl', () => {
             Array.from(await bundled.render(hello)),
         )
         await Promise.all([fromBase.close(), bundled.close()])
+    })
+
+    test('loads the default fonts with the query of a signed URL', async () => {
+        await using server = serveFonts('?sig=abc')
+        const fromBase = await createEngine({
+            assetBaseUrl: new URL('/assets?sig=abc', server.url),
+        })
+        const bundled = await createEngine()
+        expect(Array.from(await fromBase.render(hello))).toEqual(
+            Array.from(await bundled.render(hello)),
+        )
+        await Promise.all([fromBase.close(), bundled.close()])
+
+        const error = await createEngine({
+            assetBaseUrl: new URL('/missing/?sig=abc', server.url),
+        }).catch((reason: unknown) => reason)
+        expect(error).toMatchObject({
+            message: expect.stringContaining(
+                `Cannot read the default fonts from ${new URL('/missing/fonts/', server.url).href}. Copy`,
+            ),
+        })
     })
 
     test('names the directory it could not read', async () => {

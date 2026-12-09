@@ -29,3 +29,13 @@ export function resolveAssetBaseUrl(
     if (!url.pathname.endsWith('/')) url.pathname = `${url.pathname}/`
     return url.href
 }
+
+/**
+ * The file at `path` under a resolved `assetBaseUrl`, with the base's
+ * query (the token of a signed URL, say), which a relative URL drops.
+ */
+export function assetUrl(path: string, base: string): URL {
+    const url = new URL(path, base)
+    url.search = new URL(base).search
+    return url
+}

@@ -1,3 +1,5 @@
+import { assetUrl } from './asset-base.ts'
+
 /**
  * The Noto Sans family bundled with the package (D-21), registered as default
  * fonts. The files ship next to the compiled code in `dist/fonts`, with their
@@ -50,7 +52,7 @@ const bundledFontUrls = (): URL[] => {
 const fontUrls = (assetBaseUrl: string | undefined): URL[] =>
     assetBaseUrl === undefined
         ? bundledFontUrls()
-        : defaultFontFiles.map((name) => new URL(`fonts/${name}`, assetBaseUrl))
+        : defaultFontFiles.map((name) => assetUrl(`fonts/${name}`, assetBaseUrl))
 
 const readFonts = async (
     assetBaseUrl: string | undefined,
@@ -82,7 +84,7 @@ const readFonts = async (
 const fontSource = (assetBaseUrl: string | undefined): string =>
     assetBaseUrl === undefined
         ? 'bundled with @rentnerkev/pdf. Reinstall the package'
-        : `from ${assetBaseUrl}fonts/. Copy dist/fonts of @rentnerkev/pdf there`
+        : `from ${new URL('fonts/', assetBaseUrl).href}. Copy dist/fonts of @rentnerkev/pdf there`
 
 /**
  * Reads the default fonts once per process and asset base URL (from

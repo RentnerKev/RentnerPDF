@@ -2,6 +2,7 @@
 // Glue sources in order: RENTNERPDF_WASM_PATH, then `wasm/pkg/` under
 // `EngineOptions.assetBaseUrl` or the adjacent pkg directory from the local
 // build or the published package.
+import { assetUrl } from '../engine/asset-base.ts'
 
 /** Values supplied by either the current glue or a same-IR override. */
 export type RawWasmBinding = Omit<
@@ -56,7 +57,14 @@ const glueUrl = (assetBaseUrl?: string): string =>
               /* @vite-ignore */ './pkg/rentnerpdf_wasm.js',
               import.meta.url,
           ).href
-        : new URL('wasm/pkg/rentnerpdf_wasm.js', assetBaseUrl).href
+        : assetUrl('wasm/pkg/rentnerpdf_wasm.js', assetBaseUrl).href
+
+/**
+ * The module next to glue loaded with the query of `assetBaseUrl`, with
+ * that query, which the glue drops when it finds its sibling itself.
+ */
+const siblingWithQuery = (glue: string): string | undefined =>
+    new URL(glue).search === '' ? undefined : assetUrl(moduleFile, glue).href
 
 async function candidates(assetBaseUrl: string | undefined): Promise<string[]> {
     const path = environmentPath()
@@ -143,7 +151,7 @@ async function instantiate(
         const fileUrl = module === undefined ? undefined : fileUrlOf(module)
         const source =
             module === undefined
-                ? await bytes
+                ? ((await bytes) ?? siblingWithQuery(url))
                 : fileUrl === undefined
                   ? module
                   : await readFileModule(fileUrl)
