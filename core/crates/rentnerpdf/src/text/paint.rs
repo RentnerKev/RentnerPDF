@@ -102,7 +102,6 @@ impl ShapedParagraph {
         baseline: f32,
         fill: Fill,
     ) -> Result<Vec<GlyphRun>, Error> {
-        let shaped = self;
         let mut sorted: Vec<&LineFragment>;
         let single;
         let fragments = match line.fragments.as_slice() {
@@ -120,37 +119,50 @@ impl ShapedParagraph {
         let visible_end = fragments.last().map_or(0, |fragment| fragment.clusters.end);
         let mut runs = Vec::with_capacity(fragments.len());
         for &fragment in fragments {
-            let Some(run) = shaped.runs.get(fragment.run) else {
-                continue;
-            };
-            let hyphen = (line.hyphenated && fragment.clusters.end == line.clusters.end)
-                .then(|| shaped.hyphen_after(fragment.clusters.end - 1))
-                .flatten();
-            let paint = Paint {
-                shaped,
-                run,
-                baseline,
-                fill,
-                spacing: line.spacing,
-                visible_end,
-            };
-            let left = x + line.x + fragment.x;
-            if !run.is_rtl() {
-                runs.extend(paint.run(fragment.clusters.clone(), left, hyphen)?);
-                continue;
-            }
-            // Visually, the words after a word are left of it; the hyphen
-            // ends the logically last word, at its left.
-            let words = rtl_words(shaped, fragment.clusters.clone());
-            let last = words.len().saturating_sub(1);
-            let mut right = left + fragment.width;
-            for (index, word) in words.into_iter().enumerate() {
-                let hyphen = hyphen.filter(|_| index == last);
-                right -= paint.width(word.clone(), hyphen);
-                runs.extend(paint.run(word, right, hyphen)?);
-            }
+            self.fragment_glyph_runs(line, fragment, (x, baseline), fill, visible_end, &mut runs)?;
         }
         Ok(runs)
+    }
+
+    pub(crate) fn fragment_glyph_runs(
+        &self,
+        line: &Line,
+        fragment: &LineFragment,
+        (x, baseline): (f32, f32),
+        fill: Fill,
+        visible_end: usize,
+        runs: &mut Vec<GlyphRun>,
+    ) -> Result<(), Error> {
+        let Some(run) = self.runs.get(fragment.run) else {
+            return Ok(());
+        };
+        let hyphen = (line.hyphenated && fragment.clusters.end == line.clusters.end)
+            .then(|| self.hyphen_after(fragment.clusters.end - 1))
+            .flatten();
+        let paint = Paint {
+            shaped: self,
+            run,
+            baseline,
+            fill,
+            spacing: line.spacing,
+            visible_end,
+        };
+        let left = x + line.x + fragment.x;
+        if !run.is_rtl() {
+            runs.extend(paint.run(fragment.clusters.clone(), left, hyphen)?);
+            return Ok(());
+        }
+        // The words after a word appear to its left; the hyphen ends the
+        // logically last word at its left edge.
+        let words = rtl_words(self, fragment.clusters.clone());
+        let last = words.len().saturating_sub(1);
+        let mut right = left + fragment.width;
+        for (index, word) in words.into_iter().enumerate() {
+            let hyphen = hyphen.filter(|_| index == last);
+            right -= paint.width(word.clone(), hyphen);
+            runs.extend(paint.run(word, right, hyphen)?);
+        }
+        Ok(())
     }
 }
 

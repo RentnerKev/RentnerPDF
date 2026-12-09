@@ -1,5 +1,5 @@
 import type { SourceLocator } from '../../engine/Types/errors.ts'
-import type { Placeholder } from '../../ir/ir.generated.ts'
+import type { Placeholder, TextPart } from '../../ir/ir.generated.ts'
 import type {
     CellNodeInput,
     DocumentInput,
@@ -39,6 +39,11 @@ export type Item =
     | {
           readonly kind: 'field'
           readonly value: Placeholder
+          readonly element: PdfElement
+      }
+    | {
+          readonly kind: 'inline'
+          readonly value: Extract<TextPart, { t: 'span' }>
           readonly element: PdfElement
       }
     | { readonly kind: 'text'; readonly value: string }

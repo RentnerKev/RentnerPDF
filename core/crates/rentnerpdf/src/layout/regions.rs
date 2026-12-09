@@ -185,7 +185,7 @@ impl BoxTree {
                     }
                     _ => None,
                 };
-                leaf.set_text(typesetter, &text)
+                leaf.set_resolved(typesetter, text)
                     .map_err(|error| error.at(self.path(id)))?;
                 let entry = self.node_mut(id);
                 if let (Some((height, baseline)), BoxKind::Text(leaf)) =

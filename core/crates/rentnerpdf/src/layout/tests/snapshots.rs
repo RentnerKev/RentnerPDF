@@ -245,7 +245,7 @@ fn dump(name: &str, list: &DisplayList, fonts: &FontRegistry) -> String {
         }
         for link in &page.links {
             let target = match &link.target {
-                LinkTarget::Uri(uri) => uri.clone(),
+                LinkTarget::Uri(uri) => uri.to_string(),
                 LinkTarget::Anchor(name) => format!("#{name}"),
             };
             let _ = writeln!(

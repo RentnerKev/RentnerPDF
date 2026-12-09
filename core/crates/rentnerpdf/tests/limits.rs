@@ -227,6 +227,45 @@ fn text_parts_and_marker_assignments_count_toward_max_nodes() {
 }
 
 #[test]
+fn nested_inline_spans_share_the_paragraph_limits() {
+    let json = r#"{"v":1,"pages":[{"children":[{"t":"text","text":["a",
+        {"t":"span","text":["β",{"t":"span","text":"cd"}]}]}]}]}"#;
+    let cases = [
+        (
+            Limits {
+                max_depth: 2,
+                ..Limits::default()
+            },
+            "text[1].text[1]",
+        ),
+        (
+            Limits {
+                max_nodes: 4,
+                ..Limits::default()
+            },
+            "text[1]",
+        ),
+        (
+            Limits {
+                max_text_bytes: 4,
+                ..Limits::default()
+            },
+            "text[1].text[1]",
+        ),
+    ];
+    for (limits, suffix) in cases {
+        let error = limited(limits)
+            .render(json)
+            .expect_err("over configured limit");
+        assert_eq!(error.code(), ErrorCode::LimitExceeded);
+        assert!(
+            error.path().is_some_and(|path| path.ends_with(suffix)),
+            "{error}"
+        );
+    }
+}
+
+#[test]
 fn repeated_marker_fields_are_checked_on_estimate_and_resolution() {
     let engine = limited(Limits {
         max_text_bytes: 5,

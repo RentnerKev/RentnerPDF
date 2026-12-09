@@ -43,8 +43,8 @@ use krilla::text::{Font, GlyphId};
 use crate::assets::Assets;
 use crate::diagnostic::ImageDiagnostic;
 use crate::display::{
-    DisplayItem, DisplayPage, Fill, FilledRect, GlyphRunRef, ImageItem, LinkArea, LinkTarget,
-    OutlineEntry, PageLabel, PdfPageItem, Position, StrokedPath,
+    ContentKey, DisplayItem, DisplayPage, Fill, FilledRect, GlyphRunRef, ImageItem, LinkArea,
+    LinkTarget, OutlineEntry, PageLabel, PdfPageItem, Position, StrokedPath,
 };
 use crate::error::{Error, ErrorCode};
 use crate::ir::{Attachment, Document, FacturX, FormField, Meta, PageNumberFormat, Standard};
@@ -156,13 +156,17 @@ pub(crate) fn write(
     let mut leaves = tags::Leaves::default();
     // Every anchor is a named destination, so `file.pdf#id` links from
     // other documents reach it too.
-    let mut anchors = HashMap::with_capacity(list.anchors.len());
+    let mut links = LinkAnnotations::default();
+    links.anchors.reserve(list.anchors.len());
     for anchor in std::mem::take(&mut list.anchors) {
-        let destination = NamedDestination::new(anchor.name.clone(), xyz(anchor.position));
+        let explicit = xyz(anchor.position);
+        let named = NamedDestination::new(anchor.name.clone(), explicit.clone());
         document
-            .register_named_destination(destination.clone())
+            .register_named_destination(named.clone())
             .ok_or_else(|| Error::new(ErrorCode::Internal, "duplicate anchor at write time"))?;
-        anchors.insert(anchor.name, destination);
+        links
+            .anchors
+            .insert(anchor.name, AnchorTarget { named, explicit });
     }
     // PDF/UA needs an outline, even an empty one.
     if !list.outline.is_empty() || source.standards.contains(&Standard::PdfUa1) {
@@ -322,7 +326,7 @@ pub(crate) fn write(
         }
         surface.finish();
         for link in &page.links {
-            if let Some(annotation) = link_annotation(link, &anchors) {
+            if let Some(annotation) = links.annotation(link) {
                 if tagged {
                     let id = pdf_page.add_tagged_annotation(annotation);
                     leaves.annotation(link.key, id);
@@ -624,23 +628,55 @@ fn xyz(position: Position) -> XyzDestination {
     XyzDestination::new(position.page, Point::from_xy(position.x, position.y))
 }
 
-/// A link annotation over `link`; `None` for an area too small to click and
-/// for a link to a node that is not drawn (`display: none`).
-fn link_annotation(
-    link: &LinkArea,
-    anchors: &HashMap<String, NamedDestination>,
-) -> Option<Annotation> {
-    let rect = Rect::from_xywh(link.x, link.y, link.width, link.height)?;
-    let target = match &link.target {
-        LinkTarget::Uri(uri) => Target::Action(Action::Link(LinkAction::new(uri.clone()))),
-        LinkTarget::Anchor(name) => {
-            Target::Destination(Destination::Named(anchors.get(name.as_str())?.clone()))
+struct AnchorTarget {
+    named: NamedDestination,
+    explicit: XyzDestination,
+}
+
+#[derive(Default)]
+struct LinkAnnotations {
+    anchors: HashMap<String, AnchorTarget>,
+    /// Resolve or hash the target only once per logical inline link.
+    inline: HashMap<ContentKey, Option<Target>>,
+}
+
+impl LinkAnnotations {
+    /// A link annotation over `link`; `None` for an area too small to click
+    /// or a link to a node that is not drawn (`display: none`).
+    fn annotation(&mut self, link: &LinkArea) -> Option<Annotation> {
+        let rect = Rect::from_xywh(link.x, link.y, link.width, link.height)?;
+        let inline = matches!(link.key, ContentKey::Inline { .. });
+        let anchors = &self.anchors;
+        let target = || {
+            let target = match &link.target {
+                LinkTarget::Uri(uri) => {
+                    Target::Action(Action::Link(LinkAction::from_shared_uri(Arc::clone(uri))))
+                }
+                LinkTarget::Anchor(name) => {
+                    let anchor = anchors.get(name.as_ref())?;
+                    // krilla interns explicit destinations. The named anchor
+                    // also stays registered for links from other documents.
+                    let destination = if inline {
+                        Destination::Xyz(anchor.explicit.clone())
+                    } else {
+                        Destination::Named(anchor.named.clone())
+                    };
+                    Target::Destination(destination)
+                }
+            };
+            Some(target)
+        };
+        let target = if inline {
+            self.inline.entry(link.key).or_insert_with(target).clone()
+        } else {
+            target()
+        }?;
+        let mut annotation = LinkAnnotation::new(rect, target);
+        if inline {
+            annotation = annotation.with_shared_uri_action();
         }
-    };
-    Some(Annotation::new_link(
-        LinkAnnotation::new(rect, target),
-        link.alt.clone(),
-    ))
+        Some(Annotation::new_link(annotation, link.alt.clone()))
+    }
 }
 
 /// Nests the flat outline: an entry is a child of the closest earlier entry

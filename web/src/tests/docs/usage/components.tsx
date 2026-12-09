@@ -2,6 +2,7 @@
 import {
     Document,
     Keep,
+    Link,
     Page,
     PageBreak,
     render,
@@ -41,6 +42,33 @@ const layout = (
 )
 // #endregion view-text
 
+// #region inline-text
+const paymentNote = (
+    <Text className="w-[180pt] text-sm">
+        Your payment is due in{' '}
+        <Text
+            role="strong"
+            className="bg-yellow-100"
+            style={{ fontWeight: 700 }}
+        >
+            14 days
+        </Text>
+        . Include the reference{' '}
+        <Text role="code" style={{ color: '#334155', fontSize: 10 }}>
+            INV-2026-001
+        </Text>
+        {' with your transfer. For details, read the '}
+        <Link
+            src="https://example.com/payment-terms"
+            className="text-blue-700 underline"
+        >
+            payment terms for international bank transfers
+        </Link>
+        .
+    </Text>
+)
+// #endregion inline-text
+
 // #region flow
 const flow = (
     <>
@@ -76,6 +104,7 @@ const pdf = await render(
         <Page size="A4" className="p-page">
             {layout}
             {flow}
+            {paymentNote}
         </Page>
     </Document>,
 )

@@ -59,7 +59,7 @@ pub(crate) use hyphenation::{
 pub(crate) use bidi::first_strong_direction;
 pub(crate) use fonts::{FontChain, FontInstance, FontOrigin, FontRegistry};
 pub(crate) use lines::MeasuredLines;
-pub(crate) use model::{LineLayout, ShapedText};
+pub(crate) use model::{LineLayout, ShapedParagraph, ShapedText};
 pub(crate) use paint::ShapedGlyph;
 pub(crate) use run_cache::{DEFAULT_MAX_RUNS, RunCache};
 
@@ -87,6 +87,16 @@ pub(crate) struct TextContext<'a> {
 pub(crate) struct Typesetter<'a> {
     context: TextContext<'a>,
     font_instances: FontInstances,
+}
+
+/// One range of a paragraph with its shaping style and the originating inline run.
+/// Ranges start where their predecessor ends.
+#[derive(Clone, Copy)]
+pub(crate) struct StyledTextRun<'a> {
+    pub(crate) end: usize,
+    pub(crate) index: u32,
+    pub(crate) style: &'a ParagraphStyle,
+    pub(crate) chain: &'a FontChain,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -151,6 +161,25 @@ impl<'a> Typesetter<'a> {
         self.shape_with(text, white_space::collapse, style, chain, ShapingMode::Wrap)
     }
 
+    pub(crate) fn shape_inline(
+        &mut self,
+        text: &str,
+        style: &ParagraphStyle,
+        chain: &FontChain,
+        runs: &[StyledTextRun<'_>],
+    ) -> Result<ShapedText, Error> {
+        self.context.cancel.check()?;
+        check_text_bytes(text.len(), self.context.limits.max_text_bytes)?;
+        if style.font_size != 0.0 {
+            style.validate()?;
+        }
+        for run in runs {
+            run.style.validate()?;
+        }
+        let (text, runs) = white_space::collapse_runs(text, runs);
+        self.shape_processed(text, style, Some(chain), ShapingMode::Wrap, &runs)
+    }
+
     /// Shapes `text` as it is, without white space processing, and lays it
     /// out as one line with its spaces (SVG text, whose white space the SVG
     /// rules already processed). Line breaks in `text` become spaces.
@@ -207,7 +236,17 @@ impl<'a> Typesetter<'a> {
         self.context.cancel.check()?;
         check_text_bytes(text.len(), self.context.limits.max_text_bytes)?;
         style.validate()?;
-        let text = white_space(text);
+        self.shape_processed(white_space(text), style, chain, mode, &[])
+    }
+
+    fn shape_processed(
+        &mut self,
+        text: Cow<'_, str>,
+        style: &ParagraphStyle,
+        chain: Option<&FontChain>,
+        mode: ShapingMode,
+        runs: &[StyledTextRun<'_>],
+    ) -> Result<ShapedText, Error> {
         let fonts = self.context.fonts;
         let cached;
         let chain = if let Some(chain) = chain {
@@ -233,7 +272,7 @@ impl<'a> Typesetter<'a> {
             style.language.as_deref(),
             &mut self.font_instances,
             |shaper| {
-                let mut paragraph = shaper.shape(fonts, context.runs, text, chain, style, mode)?;
+                let mut paragraph = shaper.shape(context, text, chain, style, mode, runs)?;
                 let discretionary = if vertical {
                     None
                 } else {
@@ -245,24 +284,32 @@ impl<'a> Typesetter<'a> {
                         context.hyphenation,
                     );
                     if mode == ShapingMode::Wrap {
-                        discretionary::prepare(context, &mut paragraph, shaper, style, points)?
+                        discretionary::prepare(
+                            context,
+                            &mut paragraph,
+                            shaper,
+                            style,
+                            points,
+                            runs,
+                        )?
                     } else {
                         None
                     }
                 };
                 let overflow = if mode == ShapingMode::Wrap
                     && style.overflow_wrap != OverflowWrap::Normal
-                    && mode.optional_ligatures(style)
+                    && (mode.optional_ligatures(style)
+                        || runs.iter().any(|run| mode.optional_ligatures(run.style)))
                     && shaper.has_cluster_with_multiple_graphemes(&paragraph)
                 {
                     context.cancel.check()?;
                     let mut alternative = shaper.shape(
-                        fonts,
-                        context.runs,
+                        context,
                         Cow::Borrowed(&paragraph.text),
                         chain,
                         style,
                         ShapingMode::Emergency,
+                        runs,
                     )?;
                     hyphenation::prepare(
                         &mut alternative,

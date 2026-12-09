@@ -54,6 +54,9 @@ pub struct Run {
     pub(crate) variation: Variation,
     pub(crate) synthesis: FontSynthesis,
     pub(crate) size: f32,
+    /// Originating inline part and its own line height, if present.
+    pub(crate) inline: Option<u32>,
+    pub(crate) line_height: Option<f32>,
     pub(crate) level: u8,
     pub(crate) script: ScriptTag,
     /// Clusters of this run, in logical order.

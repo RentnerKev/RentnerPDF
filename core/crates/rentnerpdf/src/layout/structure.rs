@@ -4,11 +4,10 @@
 //! flex and grid `order`, absolute positioning and the visual order of table
 //! sections do not change the reading order, except that a table's header
 //! rows come before its body and its footer rows after it. Elements point at
-//! their content by [`ContentKey`] (the box): every fragment the painter draws
-//! for a box joins the same leaf, so a paragraph split over pages stays one
-//! element. Decorative subtrees, headers, footers, repeated table rows,
-//! running totals and box decoration are artifacts; the painter marks them
-//! with the flags computed here.
+//! their content by [`ContentKey`]: each leaf and link keeps its key as a
+//! paragraph wraps and splits across pages. Decorative subtrees, headers,
+//! footers, repeated table rows, running totals and box decoration are
+//! artifacts; the painter marks them with the flags computed here.
 
 mod list;
 mod table;
@@ -18,6 +17,8 @@ use std::collections::{BTreeMap, HashMap};
 
 use krilla::tagging::ListNumbering;
 
+use super::inline::InlineTagKind;
+use super::text::TextLeaf;
 use super::tree::{BoxId, BoxKind, BoxNode, BoxTree};
 use crate::display::{ContentKey, Element, ElementKind, FigureBounds, Kid, LinkTarget, Structure};
 use crate::ir::{CellNode, HeaderScope, Node};
@@ -98,6 +99,11 @@ impl Tagging {
             }
         }
         // Repeated region links use their first painted label, in box order.
+        let mut region_links: Vec<_> = region_links.into_iter().collect();
+        region_links.sort_unstable_by_key(|(key, _)| match *key {
+            ContentKey::Box(index) => (index, None),
+            ContentKey::Inline { paragraph, index } => (paragraph, Some(index)),
+        });
         for (key, alt) in region_links {
             self.structure
                 .roots
@@ -115,18 +121,29 @@ impl Tagging {
 
 /// The content key of box `id`.
 pub(super) fn key(id: BoxId) -> ContentKey {
-    ContentKey(u32::try_from(id.index()).unwrap_or(u32::MAX))
+    ContentKey::Box(u32::try_from(id.index()).unwrap_or(u32::MAX))
+}
+
+/// A paragraph's stable key for an inline text leaf or link owner.
+pub(super) fn inline_key(id: BoxId, index: u32) -> ContentKey {
+    ContentKey::Inline {
+        paragraph: u32::try_from(id.index()).unwrap_or(u32::MAX),
+        index,
+    }
 }
 
 /// Builds the structure tree with the text and region links of the final pass.
 pub(super) fn build(
     tree: &BoxTree,
     lang: Option<&str>,
-    final_fields: Vec<(BoxId, String)>,
+    final_fields: Vec<(BoxId, super::fields::ResolvedText)>,
 ) -> Tagging {
     let mut builder = Builder {
         tree,
-        final_fields: final_fields.into_iter().collect(),
+        final_fields: final_fields
+            .into_iter()
+            .map(|(id, field)| (id, field.text))
+            .collect(),
         elements: Vec::new(),
         artifact: vec![false; tree.nodes.len()],
         links: HashMap::new(),
@@ -330,10 +347,10 @@ impl<'t> Builder<'t> {
     ) {
         let alt = node.tag().and_then(|tag| tag.alt.clone());
         match &node.kind {
-            BoxKind::Text(_) => self.text(id, role, alt, scope, out),
+            BoxKind::Text(leaf) => self.text(id, leaf, role, alt, scope, out),
             BoxKind::Image(_) => {
                 if scope.graphic.is_some() {
-                    self.content(id, None, scope, out);
+                    self.content(id, None, scope, [Kid::Content(key(id))], out);
                 } else {
                     let figure = self.push(ElementKind::Figure(None), scope.element_lang(), alt);
                     self.figures.insert(id, figure);
@@ -361,6 +378,7 @@ impl<'t> Builder<'t> {
     fn text(
         &mut self,
         id: BoxId,
+        leaf: &TextLeaf,
         role: Role,
         alt: Option<String>,
         scope: Scope<'t>,
@@ -381,31 +399,89 @@ impl<'t> Builder<'t> {
             Role::Label if scope.list_item => Some(self.label(id)),
             _ => Some(ElementKind::Paragraph),
         };
-        match kind {
-            Some(kind) => {
-                let content = vec![Kid::Content(key(id))];
+        let content = (!leaf.inline_tags().is_empty()).then(|| {
+            let mut next = 0;
+            self.inline_siblings(id, leaf, &mut next, None, scope.lang)
+        });
+        match (kind, content) {
+            (Some(kind), content) => {
+                let content = content.unwrap_or_else(|| vec![Kid::Content(key(id))]);
                 out.push(self.element(kind, scope.element_lang(), alt, content));
             }
-            None => self.content(id, alt, scope, out),
+            (None, None) => {
+                self.content(id, alt, scope, [Kid::Content(key(id))], out);
+            }
+            (None, Some(content)) => {
+                self.content(id, alt, scope, content, out);
+            }
         }
     }
 
-    /// Box `id`'s content as a leaf of the enclosing element; in a span
-    /// when it has its own language or alt text.
-    fn content(&mut self, id: BoxId, alt: Option<String>, scope: Scope<'t>, out: &mut Vec<Kid>) {
+    /// Reads the inline tag nodes in source preorder. The layout assigns
+    /// the same indices to all marked fragments of a leaf or link.
+    fn inline_siblings(
+        &mut self,
+        id: BoxId,
+        leaf: &TextLeaf,
+        next: &mut usize,
+        parent: Option<u32>,
+        inherited_lang: Option<&str>,
+    ) -> Vec<Kid> {
+        let mut out = Vec::new();
+        let tags = leaf.inline_tags();
+        while let Some(tag) = tags.get(*next).filter(|tag| tag.parent == parent) {
+            let Ok(index) = u32::try_from(*next) else {
+                break;
+            };
+            *next += 1;
+            let key = inline_key(id, index);
+            let kind = match tag.kind {
+                InlineTagKind::Text => {
+                    out.push(Kid::Content(key));
+                    continue;
+                }
+                InlineTagKind::Span => ElementKind::Standard(StandardRole::Span),
+                InlineTagKind::Strong => ElementKind::Standard(StandardRole::Strong),
+                InlineTagKind::Em => ElementKind::Standard(StandardRole::Em),
+                InlineTagKind::Code => ElementKind::Code,
+                InlineTagKind::Link => ElementKind::Link,
+            };
+            let lang = tag.lang.as_deref().or(inherited_lang);
+            let mut kids = self.inline_siblings(id, leaf, next, Some(index), lang);
+            let alt = if matches!(kind, ElementKind::Link) {
+                kids.push(Kid::Annotations(key));
+                leaf.inline_link_alt(index)
+            } else {
+                None
+            };
+            let lang = lang.filter(|lang| Some(*lang) != inherited_lang);
+            out.push(self.element(kind, lang.map(str::to_owned), alt, kids));
+        }
+        out
+    }
+
+    /// Box `id`'s content in the enclosing element, wrapped in a span
+    /// when the box has its own language or alt text.
+    fn content(
+        &mut self,
+        id: BoxId,
+        alt: Option<String>,
+        scope: Scope<'t>,
+        kids: impl IntoIterator<Item = Kid>,
+        out: &mut Vec<Kid>,
+    ) {
         if let Some(Graphic::Figure(figure)) = scope.graphic {
             self.figures.insert(id, figure);
         }
         let lang = scope.element_lang();
         if lang.is_none() && alt.is_none() {
-            out.push(Kid::Content(key(id)));
+            out.extend(kids);
         } else {
-            let content = vec![Kid::Content(key(id))];
             out.push(self.element(
                 ElementKind::Standard(StandardRole::Span),
                 lang,
                 alt,
-                content,
+                kids.into_iter().collect(),
             ));
         }
     }
@@ -578,6 +654,17 @@ impl<'t> Builder<'t> {
                 let annotations = vec![Kid::Annotations(key(current))];
                 out.push(self.element(ElementKind::Link, None, Some(alt), annotations));
             }
+            if let Some(leaf) = node.text() {
+                for (index, tag) in leaf.inline_tags().iter().enumerate() {
+                    if matches!(tag.kind, InlineTagKind::Link)
+                        && let Ok(index) = u32::try_from(index)
+                    {
+                        let annotations = vec![Kid::Annotations(inline_key(current, index))];
+                        let alt = leaf.inline_link_alt(index);
+                        out.push(self.element(ElementKind::Link, None, alt, annotations));
+                    }
+                }
+            }
             // Reversed, so the stack visits children in document order.
             stack.extend(self.children(current).iter().rev());
         }
@@ -608,7 +695,7 @@ pub(super) fn link_alt(
         return alts.join(" ");
     }
     match target {
-        LinkTarget::Uri(uri) => uri.clone(),
+        LinkTarget::Uri(uri) => uri.to_string(),
         LinkTarget::Anchor(anchor) => format!("#{anchor}"),
     }
 }

@@ -525,6 +525,64 @@ fn links_are_link_elements_with_their_annotations() {
 }
 
 #[test]
+fn pdf_ua_inline_structure_follows_logical_order_across_pages() {
+    let json = r#"{"v":1,"meta":{"title":"Report","lang":"en"},"standards":["pdf-ua-1"],
+        "pages":[{"size":{"width":250,"height":55},"children":[
+            {"t":"text","className":"leading-[20pt]","text":[
+                "A ",{"t":"span","text":"span","lang":"de"}," ",
+                {"t":"span","role":"strong","className":"underline","text":"strong"}," ",
+                {"t":"span","role":"em","text":"em"}," ",
+                {"t":"span","role":"code","text":"code"}," ",
+                {"t":"span","href":"https://example.com/details","text":"First\nSecond\nThird\nFourth"},
+                " end"
+            ]}
+        ]}]}"#;
+    let pdf = render(json);
+    let tree = outline(&pdf);
+    assert!(
+        tree.starts_with(
+            "Document{Lang=en}(P(mc Span{Lang=de}(mc) mc Strong(mc) mc Em(mc) mc Code(mc) mc Link"
+        ),
+        "{tree}"
+    );
+    assert!(tree.ends_with(" mc))"), "{tree}");
+
+    let links = all(&pdf, "Link");
+    assert_eq!(links.len(), 1, "one logical Link: {tree}");
+    assert_eq!(links[0].matches("annot").count(), 4, "{tree}");
+    assert!(links[0].matches("mc").count() >= 2, "{tree}");
+    assert!(common::page_count(&pdf) > 1);
+
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(text.contains("/Strong/Span"));
+    assert!(text.contains("/Em/Span"));
+    assert_eq!(text.matches("/Subtype/Link").count(), 4);
+    assert_eq!(text.matches("/StructParent ").count(), 4);
+    assert!(text.contains("/Contents(First Second Third Fourth)"));
+    assert!(tagged_page_contents(&pdf)[0].contains("/Type/Layout"));
+}
+
+#[test]
+fn inline_artifact_and_region_links_still_own_their_annotations() {
+    let pdf = render(&tagged(&[
+        r#"{"size":{"width":300,"height":200},"header":{"t":"view","children":[
+                {"t":"text","text":[{"t":"span","href":"https://example.com/inline","text":"Inline header"}]},
+                {"t":"view","href":"https://example.com/block","children":[{"t":"text","text":"Block header"}]}
+            ]},"children":[
+                {"t":"text","role":"artifact","text":[{"t":"span","href":"https://example.com/artifact","text":"Artifact link"}]},
+                {"t":"text","text":"Body"}
+            ]}"#,
+    ]));
+    assert_eq!(
+        outline(&pdf),
+        "Document{Lang=en}(Link{Alt=Artifact link}(annot) P(mc) \
+         Link{Alt=Inline header}(annot) Link{Alt=Block header}(annot))"
+    );
+    let text = String::from_utf8_lossy(&pdf);
+    assert_eq!(text.matches("/StructParent ").count(), 3);
+}
+
+#[test]
 fn text_in_another_language_gets_a_span_in_a_cell() {
     let pdf = render(&tagged(&[&page(
         r#"{"t":"table","children":[{"t":"row","children":[{"t":"cell","children":[{"t":"text","text":"Danke","lang":"de"}]}]}]}"#,

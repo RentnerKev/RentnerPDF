@@ -5,7 +5,6 @@
 
 use std::ops::Range;
 
-use super::TextContext;
 use super::analysis::Analysis;
 use super::breaking::LineBreak;
 use super::hyphenation::{SOFT_HYPHEN, hyphen_character};
@@ -13,6 +12,7 @@ use super::model::{Cluster, ClusterFlags, Glyph, ShapedParagraph};
 use super::run_cache::MAX_CACHED_RUN_BYTES;
 use super::shaping::Shaper;
 use super::style::{Hyphens, ParagraphStyle};
+use super::{StyledTextRun, TextContext};
 use crate::error::Error;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -65,6 +65,7 @@ pub(super) fn prepare(
     shaper: &mut Shaper<'_>,
     style: &ParagraphStyle,
     mut points: Vec<(Range<usize>, usize)>,
+    inline_runs: &[StyledTextRun<'_>],
 ) -> Result<Option<Box<Discretionary>>, Error> {
     if style.wrapping_hyphens() == Hyphens::None {
         return Ok(None);
@@ -134,9 +135,19 @@ pub(super) fn prepare(
         let Some((hyphen, glyph)) = hyphen_character(context.fonts, run.font) else {
             continue;
         };
+        let run_style = inline_runs
+            .get(inline_runs.partition_point(|span| span.end <= word.start))
+            .map_or(style, |span| span.style);
         let mut shape = |text| {
             context.cancel.check()?;
-            shaper.discretionary_run(context.fonts, context.runs, &mut analysis, text, style, run)
+            shaper.discretionary_run(
+                context.fonts,
+                context.runs,
+                &mut analysis,
+                text,
+                run_style,
+                run,
+            )
         };
         // A standalone word is a valid substitution only if it preserves
         // the clusters, glyphs and positioning from the original run.

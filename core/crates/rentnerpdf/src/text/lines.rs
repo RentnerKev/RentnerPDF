@@ -477,7 +477,11 @@ fn half_leading_box(ascent: f32, descent: f32, line_height: f32) -> (f32, f32) {
 }
 
 fn extend_line_box((above, below): (f32, f32), run: &Run, line_height: f32) -> (f32, f32) {
-    let (run_above, run_below) = half_leading_box(run.ascent, run.descent, line_height);
+    let (run_above, run_below) = half_leading_box(
+        run.ascent,
+        run.descent,
+        run.line_height.unwrap_or(line_height),
+    );
     (above.max(run_above), below.max(run_below))
 }
 

@@ -28,19 +28,20 @@ use shapes::{Borders, Bounds, Radii};
 use super::fields::Facts;
 use super::geometry::Layout;
 use super::image::ImageLeaf;
+use super::inline::InlineContent;
 use super::paginate::{Fragment, FragmentKind, Pagination};
 use super::placements::painted_children;
 use super::regions::RegionCache;
-use super::structure::{Tagging, key, link_alt};
+use super::structure::{Tagging, inline_key, key, link_alt};
 use super::text::TextLeaf;
 use super::tree::{BoxId, BoxKind, BoxTree};
 use crate::display::{
     ArtifactKind, Clip, DisplayItem, DisplayPage, FigureBounds, Fill, FilledRect, ImageItem,
     LinkArea, Mark, MarkSpan, PageGlyphs, PageLabel, PdfPageItem, Position, Structure, VectorPath,
 };
-use crate::error::Error;
+use crate::error::{Error, ErrorCode};
 use crate::table::TotalsContent;
-use crate::text::{TextContext, Typesetter};
+use crate::text::{Line, LineFragment, ShapedParagraph, TextContext, Typesetter};
 
 /// Count up to two emitted placements per candidate without materializing
 /// the display pages. Candidates are sorted by asset slot. Regions whose
@@ -197,7 +198,8 @@ impl FieldPaint<'_> {
             return Ok(None);
         };
         let width = tree.node(id).layout.content_box_width();
-        leaf.with_text(&mut self.typesetter, &text, width).map(Some)
+        leaf.with_resolved_text(&mut self.typesetter, &text, width)
+            .map(Some)
     }
 }
 
@@ -762,14 +764,19 @@ impl Painter<'_, '_> {
                     [left, line_top, left + line.width, line_top + line.height],
                 );
             }
-            let runs = paragraph
-                .glyph_runs(line, content_x, baseline, leaf.fill)
-                .and_then(|runs| {
-                    for run in runs {
-                        self.items.push(DisplayItem::Glyphs(self.glyphs.push(run)?));
-                    }
-                    Ok(())
-                });
+            let runs = match leaf.inline.as_deref() {
+                Some(inline) => {
+                    self.inline_line(id, inline, paragraph, line, (content_x, line_top))
+                }
+                None => paragraph
+                    .glyph_runs(line, content_x, baseline, leaf.fill)
+                    .and_then(|runs| {
+                        for run in runs {
+                            self.items.push(DisplayItem::Glyphs(self.glyphs.push(run)?));
+                        }
+                        Ok(())
+                    }),
+            };
             if let Err(error) = runs {
                 self.error
                     .get_or_insert_with(|| error.at(self.tree.path(id)));
@@ -777,15 +784,153 @@ impl Painter<'_, '_> {
             }
             // Decorations span the line's content without hanging spaces,
             // over the glyphs, as browsers paint them.
-            for decoration in leaf.decorations.as_deref().unwrap_or(&[]) {
+            if leaf.inline.is_none() {
+                for decoration in leaf.decorations.as_deref().unwrap_or(&[]) {
+                    self.rect(
+                        content_x + line.x,
+                        baseline + decoration.offset,
+                        line.width,
+                        decoration.thickness,
+                        decoration.fill,
+                    );
+                }
+            }
+        }
+    }
+
+    fn inline_line(
+        &mut self,
+        id: BoxId,
+        inline: &InlineContent,
+        paragraph: &ShapedParagraph,
+        line: &Line,
+        (content_x, top): (f32, f32),
+    ) -> Result<(), Error> {
+        let baseline = top + line.baseline;
+        let left = |fragment: &LineFragment| content_x + line.x + fragment.x;
+        let part = |fragment: &LineFragment| {
+            paragraph.runs[fragment.run]
+                .inline
+                .and_then(|index| inline.parts.get(index as usize))
+                .ok_or_else(|| Error::new(ErrorCode::Internal, "missing inline paint style"))
+        };
+        let artifact = Mark::Artifact(self.artifact.unwrap_or(ArtifactKind::Layout));
+        self.mark(artifact);
+        let mut link_fragment: Option<(u32, Bounds)> = None;
+        // Fragments are in visual order. Merge only adjacent areas belonging
+        // to the same link on this line.
+        for fragment in &line.fragments {
+            if fragment.width <= 0.0 {
+                continue;
+            }
+            let part = part(fragment)?;
+            let x = left(fragment);
+            let run = &paragraph.runs[fragment.run];
+            let height = run.line_height.unwrap_or(line.height);
+            let leading = (height - run.ascent - run.descent) * 0.5;
+            for &background in inline.styles[part.style].backgrounds.iter() {
                 self.rect(
-                    content_x + line.x,
+                    x,
+                    baseline - run.ascent - leading,
+                    fragment.width,
+                    height,
+                    background,
+                );
+            }
+            match (link_fragment.take(), part.link) {
+                (Some((owner, mut bounds)), Some(next))
+                    if owner == next && x <= bounds.x + bounds.width + 1e-3 =>
+                {
+                    bounds.width = bounds.width.max(x + fragment.width - bounds.x);
+                    link_fragment = Some((owner, bounds));
+                }
+                (previous, next) => {
+                    if let Some((owner, bounds)) = previous {
+                        self.inline_link(id, inline, owner, bounds);
+                    }
+                    link_fragment = next.map(|owner| {
+                        (
+                            owner,
+                            Bounds {
+                                x,
+                                y: top,
+                                width: fragment.width,
+                                height: line.height,
+                            },
+                        )
+                    });
+                }
+            }
+        }
+        if let Some((owner, bounds)) = link_fragment {
+            self.inline_link(id, inline, owner, bounds);
+        }
+
+        // Emit glyphs in source order while keeping their visual positions.
+        let mut fragments: Vec<_> = line.fragments.iter().collect();
+        fragments.sort_by_key(|fragment| fragment.clusters.start);
+        let visible_end = fragments.last().map_or(0, |fragment| fragment.clusters.end);
+        let mark = self.content_mark(id);
+        let mut runs = Vec::new();
+        for &fragment in &fragments {
+            let part = part(fragment)?;
+            let style = &inline.styles[part.style];
+            self.mark(match mark {
+                Mark::Content(_) => Mark::Content(inline_key(id, part.tag)),
+                artifact => artifact,
+            });
+            paragraph.fragment_glyph_runs(
+                line,
+                fragment,
+                (content_x, baseline),
+                style.fill,
+                visible_end,
+                &mut runs,
+            )?;
+            for run in runs.drain(..) {
+                self.items.push(DisplayItem::Glyphs(self.glyphs.push(run)?));
+            }
+        }
+        self.mark(artifact);
+        for fragment in fragments {
+            let style = &inline.styles[part(fragment)?.style];
+            for decoration in style.decorations.as_deref().unwrap_or(&[]) {
+                self.rect(
+                    left(fragment),
                     baseline + decoration.offset,
-                    line.width,
+                    fragment.width,
                     decoration.thickness,
                     decoration.fill,
                 );
             }
+        }
+        Ok(())
+    }
+
+    fn inline_link(
+        &mut self,
+        paragraph: BoxId,
+        inline: &InlineContent,
+        owner: u32,
+        bounds: Bounds,
+    ) {
+        let Some(link) = inline
+            .tags
+            .get(owner as usize)
+            .and_then(|node| node.link.as_ref())
+        else {
+            return;
+        };
+        if let Some(bounds) = self.visible_link_area(bounds) {
+            self.links.push(LinkArea {
+                x: bounds.x,
+                y: bounds.y,
+                width: bounds.width,
+                height: bounds.height,
+                target: link.target.clone(),
+                key: inline_key(paragraph, owner),
+                alt: self.tagged.then(|| link.label.clone()),
+            });
         }
     }
 

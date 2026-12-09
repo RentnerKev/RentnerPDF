@@ -65,6 +65,75 @@ fn a_link_box_opens_its_uri() {
 }
 
 #[test]
+fn inline_link_rectangles_follow_their_text_across_lines() {
+    let pdf = render(&document(&[page(
+        r#"{"t":"text","text":["Before ",{"t":"span","href":"https://example.com/inline",
+            "text":["first ",{"t":"span","role":"strong","className":"font-bold","text":"part"},"\nsecond"]}," after"]}"#,
+    )]))
+    .expect("render");
+    let pdf_text = text(&pdf);
+    assert_eq!(pdf_text.matches("/Subtype/Link").count(), 2);
+    assert_eq!(
+        pdf_text.matches("/URI(https://example.com/inline)").count(),
+        1
+    );
+    let actions: Vec<_> = pdf_text
+        .split("/Subtype/Link")
+        .skip(1)
+        .map(|annotation| {
+            let (_, action) = annotation.split_once("/A ").expect("indirect URI action");
+            action.split_once(" 0 R").expect("action reference").0
+        })
+        .collect();
+    assert_eq!(actions[0], actions[1]);
+
+    let mut areas = rects(&pdf);
+    areas.sort_by(|a, b| b[1].total_cmp(&a[1]));
+    let [first, second] = areas.as_slice() else {
+        panic!("expected one clickable rectangle per line, got {areas:?}");
+    };
+    assert!(
+        first[0] > second[0],
+        "the first line starts after the prefix"
+    );
+    assert!(first[1] >= second[3] - 0.01, "the two lines do not overlap");
+    assert!(first[2] < 200.0, "the first area ends at the text edge");
+
+    let control = render(&document(&[page(
+        r#"{"t":"text","text":[{"t":"span","href":"https://example.com/inline","text":"second"}]}"#,
+    )]))
+    .expect("render without the suffix");
+    let control = rects(&control);
+    assert_eq!(control.len(), 1);
+    assert!(
+        (second[2] - control[0][2]).abs() < 0.01,
+        "the second line ends before the suffix"
+    );
+}
+
+#[test]
+fn inline_internal_link_respects_overflow_clipping() {
+    let pdf = render(&document(&[page(
+        r##"{"t":"view","className":"overflow-hidden w-[40pt]","children":[
+            {"t":"text","className":"w-[140pt]","text":[
+                {"t":"span","href":"#dest","text":"Clickable content"}
+            ]}
+        ]},{"t":"text","id":"dest","text":"Destination"}"##,
+    )]))
+    .expect("render");
+    let pdf_text = text(&pdf);
+    let (_, destination) = pdf_text.split_once("/Dest ").expect("link destination");
+    let (destination_ref, _) = destination
+        .split_once(" 0 R")
+        .expect("destination reference");
+    assert!(pdf_text.contains(&format!("/Dests<</Names[(dest) {destination_ref} 0 R")));
+    let areas = rects(&pdf);
+    assert_eq!(areas.len(), 1);
+    assert!(areas[0][0].abs() < 0.01);
+    assert!((areas[0][2] - 40.0).abs() < 0.01, "{areas:?}");
+}
+
+#[test]
 fn internal_links_jump_to_named_destinations() {
     let pdf = render(&document(&[
         page(

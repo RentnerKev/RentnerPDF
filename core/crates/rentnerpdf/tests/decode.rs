@@ -1,6 +1,7 @@
 mod common;
 
 use common::{assert_error, engine, engine_options, fixture, render_error};
+use rentnerpdf::ir::{Document, Node, TextContent, TextPart};
 use rentnerpdf::{Engine, EngineOptions, Error, ErrorCode, Limits};
 
 fn limited(limits: Limits) -> Engine {
@@ -44,6 +45,65 @@ fn unknown_fields_and_node_kinds_are_rejected() {
     let unknown_node = render_error(r#"{"v":1,"pages":[{"children":[{"t":"chart"}]}]}"#);
     assert_eq!(unknown_node.code(), ErrorCode::InvalidDocument);
     assert!(unknown_node.message().contains("chart"), "{unknown_node}");
+}
+
+#[test]
+fn inline_spans_decode_with_early_and_late_tags_and_nested_fields() {
+    let document = Document::from_json(
+        br#"{"v":1,"pages":[{"children":[{"t":"text","text":["See ",
+        {"t":"span","className":"font-bold","text":["page ",
+        {"text":[{"t":"pageNumber"}],"lang":"en","t":"span"}]},"."]}]}]}"#,
+    )
+    .expect("document with mixed text and spans");
+    let Node::Text(text) = &document.pages[0].children[0] else {
+        panic!("expected text node");
+    };
+    assert_eq!(text.text.literal(), "See page .");
+    assert!(text.text.has_fields());
+    let TextContent::Parts(parts) = &text.text else {
+        panic!("expected text parts");
+    };
+    let TextPart::Span(span) = &parts[1] else {
+        panic!("expected inline span");
+    };
+    assert_eq!(span.class_name.as_deref(), Some("font-bold"));
+    let TextContent::Parts(parts) = &span.text else {
+        panic!("expected span parts");
+    };
+    let TextPart::Span(span) = &parts[1] else {
+        panic!("expected nested span");
+    };
+    assert_eq!(span.lang.as_deref(), Some("en"));
+}
+
+#[test]
+fn inline_links_and_page_references_are_validated_at_nested_paths() {
+    let cases = [
+        (
+            r#"{"t":"text","text":[{"t":"span","text":"link","href":"javascript:alert(1)"}]}"#,
+            "pages[0].children[0].text[0].href",
+        ),
+        (
+            r##"{"t":"text","text":[{"t":"span","text":"link","href":"#missing"}]}"##,
+            "pages[0].children[0].text[0].href",
+        ),
+        (
+            r#"{"t":"text","text":[{"t":"span","text":[{"t":"pageReference","target":"missing"}]}]}"#,
+            "pages[0].children[0].text[0].text[0].target",
+        ),
+        (
+            r#"{"t":"text","text":[{"t":"span","href":"https://example.com","text":[{"t":"span","href":"https://example.org","text":"nested"}]}]}"#,
+            "pages[0].children[0].text[0].text[0].href",
+        ),
+        (
+            r#"{"t":"view","href":"https://example.com","children":[{"t":"text","text":[{"t":"span","href":"https://example.org","text":"nested"}]}]}"#,
+            "pages[0].children[0].children[0].text[0].href",
+        ),
+    ];
+    for (node, path) in cases {
+        let error = render_error(&format!(r#"{{"v":1,"pages":[{{"children":[{node}]}}]}}"#));
+        assert_error(&error, ErrorCode::InvalidDocument, path);
+    }
 }
 
 /// A document with one table whose JSON fields are `table`.

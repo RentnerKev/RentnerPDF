@@ -17,8 +17,8 @@ mod xmp;
 use crate::decode::wire::{ReadError, ReadJson, Reader, wire_keyword, wire_struct};
 
 pub use fields::{
-    MarkerField, MarkerSelect, MarkerSet, PageNumberField, PageNumberFormat, PageReferenceField,
-    PageScope, Placeholder, TextContent, TextPart, TotalPagesField,
+    InlineRun, MarkerField, MarkerSelect, MarkerSet, PageNumberField, PageNumberFormat,
+    PageReferenceField, PageScope, Placeholder, TextContent, TextPart, TotalPagesField,
 };
 pub use form::{FormField, FormRect};
 pub use hyphenation::Hyphenation;
@@ -579,8 +579,8 @@ wire_struct!(ViewNode {
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
 pub struct TextNode {
-    /// The text, or strings and placeholders (`pageNumber`, `totalPages`,
-    /// `marker`) that the engine fills per page.
+    /// The text, or strings, inline spans and placeholders (`pageNumber`,
+    /// `totalPages`, `marker`) that the engine fills per page.
     pub text: TextContent,
     /// Tailwind CSS v4 utility classes, for example `text-sm text-gray-600`.
     #[cfg_attr(feature = "typescript", ts(rename = "className"))]

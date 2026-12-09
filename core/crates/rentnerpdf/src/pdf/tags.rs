@@ -48,16 +48,20 @@ impl Leaves {
     }
 
     fn slot(&mut self, key: ContentKey) -> &mut LeafSlot {
-        let index = key.0 as usize;
-        // Content keys are layout box indices. Skipped boxes and outliers
-        // must not make the vector grow without proportional painted content.
+        let ContentKey::Box(index) = key else {
+            return self.sparse.entry(key).or_default();
+        };
+        let index = index as usize;
+        // Only box indices use dense storage. Skipped boxes and outliers must
+        // not make the vector grow without proportional painted box content.
         if index >= self.dense.len() && index < self.populated.saturating_mul(4).max(32) {
             self.dense.resize_with(index + 1, LeafSlot::default);
             while let Some(entry) = self.sparse.first_entry()
-                && (entry.key().0 as usize) < self.dense.len()
+                && let ContentKey::Box(index) = *entry.key()
+                && (index as usize) < self.dense.len()
             {
-                let (key, slot) = entry.remove_entry();
-                self.dense[key.0 as usize] = slot;
+                let (_, slot) = entry.remove_entry();
+                self.dense[index as usize] = slot;
             }
         }
         let slot = match self.dense.get_mut(index) {
@@ -71,10 +75,11 @@ impl Leaves {
     }
 
     fn take(&mut self, key: ContentKey, annotations: bool) -> Vec<Identifier> {
-        let slot = self
-            .dense
-            .get_mut(key.0 as usize)
-            .or_else(|| self.sparse.get_mut(&key));
+        let slot = match key {
+            ContentKey::Box(index) => self.dense.get_mut(index as usize),
+            ContentKey::Inline { .. } => None,
+        }
+        .or_else(|| self.sparse.get_mut(&key));
         match slot {
             Some(slot) if annotations => mem::take(&mut slot.annotations),
             Some(slot) => mem::take(&mut slot.content),
@@ -369,8 +374,8 @@ mod tests {
             surface.end_tagged();
             id
         };
-        let far = ContentKey(u32::MAX);
-        let moved = ContentKey(40);
+        let far = ContentKey::Box(u32::MAX);
+        let moved = ContentKey::Box(40);
         let mut leaves = Leaves::default();
         let moved_content = next();
         let moved_annotation = next();
@@ -385,14 +390,14 @@ mod tests {
         let filler: Vec<_> = (0..11)
             .map(|index| {
                 let id = next();
-                leaves.content(ContentKey(index), id);
+                leaves.content(ContentKey::Box(index), id);
                 id
             })
             .collect();
         let later_content = next();
         let later_annotation = next();
-        leaves.content(ContentKey(42), later_content);
-        leaves.annotation(ContentKey(42), later_annotation);
+        leaves.content(ContentKey::Box(42), later_content);
+        leaves.annotation(ContentKey::Box(42), later_annotation);
         assert!(!leaves.sparse.contains_key(&moved));
         assert!(leaves.sparse.contains_key(&far));
 

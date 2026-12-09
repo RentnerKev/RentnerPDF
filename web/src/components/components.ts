@@ -38,10 +38,7 @@ export const Page = /*#__PURE__*/ host<PageProps<PdfNode>>('Page')
 /** A generic box: block, flex or grid container. */
 export const View = /*#__PURE__*/ host<ViewProps<PdfNode>>('View')
 
-/**
- * A paragraph of text. The engine joins string and number children and
- * resolves `PageNumber`, `PageReference`, `TotalPages` and `Marker` per page.
- */
+/** A paragraph of text, or an inline run inside a paragraph. */
 export const Text = /*#__PURE__*/ host<TextProps<PdfNode>>('Text')
 
 /**
@@ -61,9 +58,8 @@ export const Image = /*#__PURE__*/ host<ImageProps>('Image')
 export const Svg = /*#__PURE__*/ host<SvgProps>('Svg')
 
 /**
- * A clickable box around its children (a `View` with `href`): `#id` jumps
- * to the node with that `id`, `https:`, `http:`, `mailto:` and `tel:` URIs
- * open in the viewer's application. Every page fragment is clickable.
+ * A clickable box, or a link that runs inline inside a paragraph. A
+ * destination can be a `#id` or an HTTP, HTTPS, mailto or tel URI.
  */
 export const Link = /*#__PURE__*/ host<LinkProps<PdfNode>>('Link')
 

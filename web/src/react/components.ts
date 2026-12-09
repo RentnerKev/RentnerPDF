@@ -5,6 +5,7 @@
 // the render's registry; the markup holds their indices.
 import * as React from 'react'
 import type { ReactElement, ReactNode } from 'react'
+import { inlineTextFields, linkDestination } from '../components/inline-text.ts'
 import { markReactComponent } from '../components/react-component.ts'
 import { tocEntryParts } from '../components/toc-entry.ts'
 import type { HostName } from '../components/Types/host.ts'
@@ -129,24 +130,30 @@ const noChildren = (name: HostName, props: object): void => {
     }
 }
 
-/**
- * Creates a component that renders markup with the render's registry.
- */
+function useRenderRegistry(name: HostName): RenderRegistry {
+    const registry = React.useContext(RegistryContext)
+    if (registry === null) {
+        throw invalid(
+            `<${name}> from @rentnerkev/pdf/react renders only inside renderToPdf()`,
+        )
+    }
+    return registry
+}
+
+/** Creates a component that renders markup with the render's registry. */
 function component<P extends object>(
     name: HostName,
     render: (props: P, registry: RenderRegistry) => ReactElement,
 ): (props: P) => ReactElement {
     function Host(props: P): ReactElement {
-        const registry = React.useContext(RegistryContext)
-        if (registry === null) {
-            throw invalid(
-                `<${name}> from @rentnerkev/pdf/react renders only inside renderToPdf()`,
-            )
-        }
+        const registry = useRenderRegistry(name)
         return render(props, registry)
     }
     return markReactComponent(Host, name)
 }
+
+/** The descendants of a paragraph also include elements rendered by components. */
+const InlineTextContext = /*#__PURE__*/ React.createContext(false)
 
 const letterheadFields = (
     registry: RenderRegistry,
@@ -298,15 +305,31 @@ export const View = /*#__PURE__*/ component<ViewProps<ReactNode>>(
         element(registry, 'rpdf-view', view(props), props.children),
 )
 
-/**
- * A paragraph of text. The engine joins string and number children and
- * resolves `PageNumber`, `PageReference`, `TotalPages` and `Marker` per page.
- */
-export const Text = /*#__PURE__*/ component<TextProps<ReactNode>>(
-    'Text',
-    (props, registry) =>
-        element(registry, 'rpdf-text', text(props), props.children),
-)
+/** A paragraph of text, or an inline run inside a paragraph. */
+export const Text = /*#__PURE__*/ markReactComponent(function Text(
+    props: TextProps<ReactNode>,
+): ReactElement {
+    const registry = useRenderRegistry('Text')
+    const inText = React.useContext(InlineTextContext)
+    if (inText) {
+        return element(
+            registry,
+            'rpdf-span',
+            inlineTextFields(props, 'Text'),
+            props.children,
+        )
+    }
+    return element(
+        registry,
+        'rpdf-text',
+        text(props),
+        React.createElement(
+            InlineTextContext.Provider,
+            { value: true },
+            props.children,
+        ),
+    )
+}, 'Text')
 
 /**
  * A raster image from bytes (PNG, JPEG, GIF, WebP), sized like an HTML
@@ -339,16 +362,21 @@ export const Svg = /*#__PURE__*/ component<SvgProps>(
     },
 )
 
-/**
- * A clickable box around its children (a `View` with `href`): `#id` jumps
- * to the node with that `id`; `https:`, `http:`, `mailto:` and `tel:` URIs
- * open in the viewer's application.
- */
-export const Link = /*#__PURE__*/ component<LinkProps<ReactNode>>(
-    'Link',
-    (props, registry) =>
-        element(registry, 'rpdf-view', link(props), props.children),
-)
+/** A clickable box, or a link that runs inline inside a paragraph. */
+export const Link = /*#__PURE__*/ markReactComponent(function Link(
+    props: LinkProps<ReactNode>,
+): ReactElement {
+    const registry = useRenderRegistry('Link')
+    const inText = React.useContext(InlineTextContext)
+    if (inText) {
+        const fields = {
+            ...inlineTextFields(props, 'Link'),
+            href: linkDestination(props),
+        }
+        return element(registry, 'rpdf-span', fields, props.children)
+    }
+    return element(registry, 'rpdf-view', link(props), props.children)
+}, 'Link')
 
 /** An invisible link target: `<Anchor id="terms" />` is where `<Link href="#terms">` jumps. */
 export const Anchor = /*#__PURE__*/ component<AnchorProps>(

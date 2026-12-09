@@ -343,8 +343,8 @@ markers?: ReadonlyArray<MarkerSet>, };
 
 export type TextNode = { 
 /**
- * The text, or strings and placeholders (`pageNumber`, `totalPages`,
- * `marker`) that the engine fills per page.
+ * The text, or strings, inline spans and placeholders (`pageNumber`,
+ * `totalPages`, `marker`) that the engine fills per page.
  */
 text: TextContent, 
 /**
@@ -387,7 +387,29 @@ markers?: ReadonlyArray<MarkerSet>, };
 
 export type TextContent = string | ReadonlyArray<TextPart>;
 
-export type TextPart = string | Placeholder;
+export type TextPart = string | Placeholder | { "t": "span" } & InlineRun;
+
+export type InlineRun = { text: TextContent, 
+/**
+ * Tailwind CSS v4 utility classes for text and inline backgrounds.
+ */
+className?: string, 
+/**
+ * Typed inline style properties take precedence over `className`.
+ */
+style?: Style, 
+/**
+ * Structure role for tagged PDF: `span`, `strong`, `em` or `code`.
+ */
+role?: string, 
+/**
+ * A link target: `#id`, or an `http`, `https`, `mailto` or `tel` URI.
+ */
+href?: string, 
+/**
+ * Language of the span as a BCP 47 tag.
+ */
+lang?: string, };
 
 export type Placeholder = { "t": "pageNumber" } & PageNumberField | { "t": "pageReference" } & PageReferenceField | { "t": "totalPages" } & TotalPagesField | { "t": "marker" } & MarkerField;
 

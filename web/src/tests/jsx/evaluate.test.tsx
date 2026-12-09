@@ -4,8 +4,10 @@ import {
     Document,
     document,
     Fragment,
+    Link,
     Page,
     page,
+    PageNumber,
     type PdfNode,
     RentnerPdfError,
     renderToIr,
@@ -15,6 +17,7 @@ import {
     View,
     view,
 } from '../../index.ts'
+import { evaluateSync } from '../../jsx/evaluate.ts'
 
 const testLines = readFileSync(import.meta.path, 'utf8').split(/\r?\n/)
 
@@ -103,6 +106,17 @@ async function Late(): Promise<never> {
     throw new Error('late failure')
 }
 
+async function Reference() {
+    await delay(undefined)
+    return (
+        <Link src="#terms" className="underline">
+            <Text role="em" style={{ color: '#155' }}>
+                the terms
+            </Text>
+        </Link>
+    )
+}
+
 describe('renderToIr', () => {
     test('evaluates JSX to the same IR as the factories', () => {
         const items = ['Coffee', 'Tea']
@@ -129,6 +143,85 @@ describe('renderToIr', () => {
                 ]),
             ]),
         )
+    })
+
+    test('preserves nested inline runs and fields through async components', async () => {
+        const ir = await renderToIr(
+            <Document>
+                <Page>
+                    <Text>
+                        {'See '}
+                        <Fragment>
+                            <Text role="strong" lang="de" className="font-bold">
+                                <Reference />
+                                {' on page '}
+                                <PageNumber />
+                            </Text>
+                        </Fragment>
+                        .
+                    </Text>
+                    <Link href="#terms" src="#other">
+                        <Text>Block link</Text>
+                    </Link>
+                </Page>
+            </Document>,
+        )
+        expect(ir.pages[0]?.children).toEqual([
+            {
+                t: 'text',
+                text: [
+                    'See ',
+                    {
+                        t: 'span',
+                        role: 'strong',
+                        lang: 'de',
+                        className: 'font-bold',
+                        text: [
+                            {
+                                t: 'span',
+                                href: '#terms',
+                                className: 'underline',
+                                text: [
+                                    {
+                                        t: 'span',
+                                        role: 'em',
+                                        style: { color: '#155' },
+                                        text: 'the terms',
+                                    },
+                                ],
+                            },
+                            ' on page ',
+                            { t: 'pageNumber' },
+                        ],
+                    },
+                    '.',
+                ],
+            },
+            { t: 'view', href: '#terms', children: [text('Block link')] },
+        ])
+    })
+
+    test('an inline run keeps its source at its nested IR path', () => {
+        const { locate } = evaluateSync(
+            <Document>
+                <Page>
+                    <Text>
+                        {'Look '}
+                        <Text role="em">
+                            <Link href="#read" className="source-marker">
+                                here
+                            </Link>
+                        </Text>
+                    </Text>
+                </Page>
+            </Document>,
+        )
+        expect(
+            locate?.('pages[0].children[0].text[1].text[0].href'),
+        ).toMatchObject({
+            fileName: import.meta.path,
+            lineNumber: lineOf('className="source-marker"'),
+        })
     })
 
     test('flattens fragments, arrays and function components', () => {
@@ -410,7 +503,7 @@ describe('invalid trees', () => {
         })
     })
 
-    test('nested elements in <Text> are not supported yet', () => {
+    test('a block inside <Text> is invalid', () => {
         expect(() =>
             renderToIrSync(
                 <Document>
@@ -422,8 +515,32 @@ describe('invalid trees', () => {
                 </Document>,
             ),
         ).toThrow(
-            '<Text> accepts strings, numbers and placeholders. Found <View>.',
+            '<Text> accepts strings, numbers, placeholders and inline <Text> or <Link> elements. Found <View>.',
         )
+    })
+
+    test('an inline run rejects a block destination and locates the run', () => {
+        const error = caught(() =>
+            renderToIrSync(
+                <Document>
+                    <Page>
+                        <Text>
+                            <Text id="inline-destination">Text</Text>
+                        </Text>
+                    </Page>
+                </Document>,
+            ),
+        )
+        expect(error).toMatchObject({
+            code: 'INVALID_DOCUMENT',
+            message: expect.stringContaining(
+                '<Text> does not accept `id` inside <Text>',
+            ),
+            source: {
+                fileName: import.meta.path,
+                lineNumber: lineOf('id="inline-destination"'),
+            },
+        })
     })
 
     test.each([

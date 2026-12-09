@@ -12,6 +12,8 @@
 
 use std::borrow::Cow;
 
+use super::StyledTextRun;
+
 fn needs_collapse(text: &str) -> bool {
     let bytes = text.as_bytes();
     let mut previous = b'\n';
@@ -45,36 +47,67 @@ pub(crate) fn collapse(text: &str) -> Cow<'_, str> {
         return Cow::Borrowed(text);
     }
     let mut output = String::with_capacity(text.len());
-    let mut pending_space = false;
+    normalize(text, |_, c| output.push(c));
+    Cow::Owned(output)
+}
+
+/// Applies the same policy across inline boundaries and maps the surviving
+/// text back to its styles. A collapsed space keeps its first source style.
+pub(super) fn collapse_runs<'a, 's>(
+    text: &'a str,
+    runs: &'a [StyledTextRun<'s>],
+) -> (Cow<'a, str>, Cow<'a, [StyledTextRun<'s>]>) {
+    if !needs_collapse(text) {
+        return (Cow::Borrowed(text), Cow::Borrowed(runs));
+    }
+    let mut output = String::with_capacity(text.len());
+    let mut mapped = runs.to_vec();
+    let mut run = 0;
+    normalize(text, |offset, c| {
+        while run < runs.len() && runs[run].end <= offset {
+            mapped[run].end = output.len();
+            run += 1;
+        }
+        output.push(c);
+    });
+    for remaining in &mut mapped[run..] {
+        remaining.end = output.len();
+    }
+    let mut start = 0;
+    mapped.retain(|run| {
+        let visible = run.end > start;
+        start = run.end;
+        visible
+    });
+    (Cow::Owned(output), Cow::Owned(mapped))
+}
+
+fn normalize(text: &str, mut emit: impl FnMut(usize, char)) {
+    let mut pending_space = None;
     let mut line_start = true;
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
+    let mut chars = text.char_indices().peekable();
+    while let Some((offset, c)) = chars.next() {
         match c {
-            '\r' => {
-                if chars.peek() == Some(&'\n') {
+            '\r' | '\n' | '\u{0B}' | '\u{0C}' | '\u{85}' | '\u{2028}' | '\u{2029}' => {
+                if c == '\r' && chars.peek().is_some_and(|&(_, next)| next == '\n') {
                     chars.next();
                 }
-                push_break(&mut output, &mut pending_space, &mut line_start);
+                emit(offset, '\n');
+                pending_space = None;
+                line_start = true;
             }
-            '\n' | '\u{0B}' | '\u{0C}' | '\u{85}' | '\u{2028}' | '\u{2029}' => {
-                push_break(&mut output, &mut pending_space, &mut line_start);
-            }
-            ' ' | '\t' => pending_space = !line_start,
-            _ => {
-                if pending_space {
-                    output.push(' ');
-                    pending_space = false;
+            ' ' | '\t' => {
+                if !line_start {
+                    pending_space.get_or_insert(offset);
                 }
-                output.push(c);
+            }
+            _ => {
+                if let Some(space) = pending_space.take() {
+                    emit(space, ' ');
+                }
+                emit(offset, c);
                 line_start = false;
             }
         }
     }
-    Cow::Owned(output)
-}
-
-fn push_break(output: &mut String, pending_space: &mut bool, line_start: &mut bool) {
-    output.push('\n');
-    *pending_space = false;
-    *line_start = true;
 }

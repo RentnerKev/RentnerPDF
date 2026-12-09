@@ -15,7 +15,7 @@
 //! elements, restricted to a fixed vocabulary:
 //!
 //! - Elements `rpdf-document`, `rpdf-page`, `rpdf-slot` (a page's `header`,
-//!   `footer`, `first.header` … `last.footer`), `rpdf-view`, `rpdf-text`,
+//!   `footer`, `first.header` … `last.footer`), `rpdf-view`, `rpdf-text`, `rpdf-span`,
 //!   `rpdf-image`, `rpdf-svg`, `rpdf-table`, `rpdf-row`, `rpdf-cell` and the
 //!   placeholders `rpdf-page-number`, `rpdf-page-reference`, `rpdf-total-pages`
 //!   and `rpdf-marker`. Any other element is an error. Attributes are the IR

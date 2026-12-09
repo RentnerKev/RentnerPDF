@@ -37,7 +37,7 @@ pub(crate) use decl::{
 };
 pub(crate) use document::{
     ColumnWidth, ComputedId, DocumentStyles, LineHeight, NodeStyle, PageStyle, StylePools,
-    TableStyle, TextDecorations, TextStyle, TextStyleId, style_document,
+    StyledInline, TableStyle, TextDecorations, TextStyle, TextStyleId, style_document,
 };
 pub use theme::{DEFAULT_THEME_SCOPE, ThemeOptions, ThemeStylesheet};
 pub(crate) use units::Length;

@@ -1,0 +1,285 @@
+//! Logical inline content and its prepared styles. Each paragraph keeps one
+//! text flow while retaining the source order needed for tagged PDF.
+
+use std::{str::Chars, sync::Arc};
+
+use super::fields::ResolvedText;
+use super::paint_style::fill;
+use super::text::{
+    DecorationLine, PreparedParagraph, TextLeaf, decoration_lines, starts_word, transform,
+};
+use crate::display::{Fill, LinkTarget};
+use crate::error::{Error, ErrorCode};
+use crate::ir::InlineRun;
+use crate::navigation::link_target;
+use crate::style::{Rgba, TextStyle, TextTransform};
+use crate::text::{FontRegistry, ShapedText, StyledTextRun, Typesetter};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum InlineTagKind {
+    Text,
+    Span,
+    Strong,
+    Em,
+    Code,
+    Link,
+}
+
+impl InlineTagKind {
+    pub(super) fn from_role(role: Option<&str>) -> Self {
+        match role {
+            Some("strong") => Self::Strong,
+            Some("em") => Self::Em,
+            Some("code") => Self::Code,
+            _ => Self::Span,
+        }
+    }
+}
+
+pub(super) struct InlineTagNode {
+    pub(super) parent: Option<u32>,
+    pub(super) kind: InlineTagKind,
+    pub(super) lang: Option<Arc<str>>,
+    pub(super) link: Option<InlineLink>,
+}
+
+pub(super) struct InlineLink {
+    pub(super) target: LinkTarget,
+    pub(super) label: String,
+}
+
+/// Bound the description repeated in each annotation of a wrapped link.
+const MAX_LINK_LABEL_CHARS: usize = 1024;
+
+impl InlineTagNode {
+    pub(super) fn span(span: &InlineRun, parent: Option<u32>) -> Self {
+        let link = span.href.as_deref().and_then(|href| {
+            let target = link_target(href)?;
+            let text = span.text.literal();
+            let label = text.trim();
+            let label = if label.is_empty() { href } else { label };
+            let mut chars = label
+                .split_whitespace()
+                .enumerate()
+                .flat_map(|(index, word)| {
+                    (index > 0).then_some(' ').into_iter().chain(word.chars())
+                });
+            let mut label: String = chars.by_ref().take(MAX_LINK_LABEL_CHARS).collect();
+            if chars.next().is_some() {
+                label.push('…');
+            }
+            Some(InlineLink { target, label })
+        });
+        let kind = if link.is_some() {
+            InlineTagKind::Link
+        } else {
+            InlineTagKind::from_role(span.role.as_deref())
+        };
+        Self {
+            parent,
+            kind,
+            lang: span.lang.as_deref().map(Arc::from),
+            link,
+        }
+    }
+}
+
+pub(super) struct InlinePaint {
+    pub(super) paragraph: Arc<PreparedParagraph>,
+    pub(super) fill: Fill,
+    pub(super) backgrounds: Arc<[Fill]>,
+    pub(super) decorations: Option<Box<[DecorationLine]>>,
+}
+
+impl InlinePaint {
+    pub(super) fn span(
+        fonts: &FontRegistry,
+        style: &TextStyle,
+        paragraph: Arc<PreparedParagraph>,
+        parent: &Self,
+        background: Option<Rgba>,
+    ) -> Self {
+        let backgrounds = background.map_or_else(
+            || Arc::clone(&parent.backgrounds),
+            |color| {
+                parent
+                    .backgrounds
+                    .iter()
+                    .copied()
+                    .chain([fill(color)])
+                    .collect()
+            },
+        );
+        let decorations = decoration_lines(
+            &style.decorations,
+            &paragraph.style,
+            fonts,
+            &paragraph.chain,
+        );
+        Self {
+            paragraph,
+            fill: fill(style.color),
+            backgrounds,
+            decorations,
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) struct InlinePart {
+    pub(super) tag: u32,
+    pub(super) style: usize,
+    pub(super) link: Option<u32>,
+}
+
+pub(super) struct InlineContent {
+    pub(super) tags: Vec<InlineTagNode>,
+    pub(super) styles: Vec<InlinePaint>,
+    pub(super) parts: Vec<InlinePart>,
+}
+
+impl InlineContent {
+    pub(super) fn new(root: &TextLeaf) -> Self {
+        Self {
+            tags: Vec::new(),
+            styles: vec![InlinePaint {
+                paragraph: Arc::clone(&root.paragraph),
+                fill: root.fill,
+                decorations: root.decorations.clone(),
+                backgrounds: Arc::from([]),
+            }],
+            parts: Vec::new(),
+        }
+    }
+
+    pub(super) fn add_tag(&mut self, node: InlineTagNode) -> Result<u32, Error> {
+        let index = inline_index(self.tags.len())?;
+        self.tags.push(node);
+        Ok(index)
+    }
+
+    pub(super) fn add_text(
+        &mut self,
+        parent: Option<u32>,
+        style: usize,
+        link: Option<u32>,
+    ) -> Result<(), Error> {
+        let tag = if self
+            .tags
+            .last()
+            .is_some_and(|tag| tag.kind == InlineTagKind::Text && tag.parent == parent)
+        {
+            inline_index(self.tags.len() - 1)?
+        } else {
+            self.add_tag(InlineTagNode {
+                parent,
+                kind: InlineTagKind::Text,
+                lang: None,
+                link: None,
+            })?
+        };
+        self.parts.push(InlinePart { tag, style, link });
+        Ok(())
+    }
+
+    pub(super) fn shape(
+        &self,
+        typesetter: &mut Typesetter<'_>,
+        root: &PreparedParagraph,
+        resolved: &ResolvedText,
+    ) -> Result<ShapedText, Error> {
+        let ends = resolved
+            .ends
+            .as_deref()
+            .filter(|ends| ends.len() == self.parts.len())
+            .ok_or_else(|| {
+                Error::new(ErrorCode::Internal, "inline text offsets are out of step")
+            })?;
+        let mut text = String::with_capacity(resolved.text.len());
+        let mut runs: Vec<StyledTextRun<'_>> = Vec::new();
+        let lowered = self
+            .styles
+            .iter()
+            .any(|style| style.paragraph.transform == TextTransform::Lowercase)
+            .then(|| resolved.text.to_lowercase());
+        let mut casing = InlineCasing {
+            lowered: lowered.as_deref().map(str::chars),
+            capitalize: self
+                .styles
+                .iter()
+                .any(|style| style.paragraph.transform == TextTransform::Capitalize),
+            word_start: true,
+        };
+        let mut start = 0;
+        for (index, (&end, part)) in ends.iter().zip(&self.parts).enumerate() {
+            let source = &resolved.text[start..end];
+            start = end;
+            let paragraph = &self.styles[part.style].paragraph;
+            if source.is_empty() {
+                continue;
+            }
+            let before = text.len();
+            casing.append(source, paragraph.transform, &mut text);
+            if paragraph.style.font_size == 0.0 {
+                text.truncate(before);
+                continue;
+            }
+            if let Some(last) = runs.last_mut()
+                && self.parts[last.index as usize] == *part
+            {
+                last.end = text.len();
+            } else {
+                runs.push(StyledTextRun {
+                    end: text.len(),
+                    index: inline_index(index)?,
+                    style: &paragraph.style,
+                    chain: &paragraph.chain,
+                });
+            }
+        }
+        if runs.is_empty() {
+            return Ok(ShapedText::default());
+        }
+        typesetter.shape_inline(&text, &root.style, &root.chain, &runs)
+    }
+}
+
+/// Case conversion keeps the word context across styles and field segments.
+struct InlineCasing<'a> {
+    lowered: Option<Chars<'a>>,
+    capitalize: bool,
+    word_start: bool,
+}
+
+impl InlineCasing<'_> {
+    fn append(&mut self, source: &str, mode: TextTransform, text: &mut String) {
+        if self.lowered.is_none() && !self.capitalize {
+            let transformed = transform(source, mode);
+            text.push_str(transformed.as_deref().unwrap_or(source));
+            return;
+        }
+        for character in source.chars() {
+            let first = starts_word(&mut self.word_start, character);
+            if let Some(lowered) = &mut self.lowered {
+                // The final form of Greek sigma changes with context, but
+                // occupies the same number of scalars as the isolated mapping.
+                let mapped = lowered.take(character.to_lowercase().count());
+                if mode == TextTransform::Lowercase {
+                    text.extend(mapped);
+                    continue;
+                }
+                mapped.for_each(drop);
+            }
+            if mode == TextTransform::Uppercase || (mode == TextTransform::Capitalize && first) {
+                text.extend(character.to_uppercase());
+            } else {
+                text.push(character);
+            }
+        }
+    }
+}
+
+fn inline_index(index: usize) -> Result<u32, Error> {
+    u32::try_from(index)
+        .map_err(|_| Error::new(ErrorCode::LimitExceeded, "too many inline text parts"))
+}

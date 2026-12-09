@@ -79,6 +79,8 @@ fn paragraph(words: &[Word], space: f32) -> ShapedParagraph {
             variation: Variation::default(),
             synthesis: crate::ir::FontSynthesis::None,
             size: 1.0,
+            inline: None,
+            line_height: None,
             level: 0,
             script: *b"Latn",
             clusters: 0..count,

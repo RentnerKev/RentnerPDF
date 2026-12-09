@@ -23,10 +23,10 @@ React projects keep React: import the components from `@rentnerkev/pdf/react` an
 | `Document` (`title`, `author`, `subject`, `keywords: string`, `creator`, `language`, `creationDate`) | `Document` (`keywords: string[]`, `lang` instead of `language`); the producer is always RentnerPDF |
 | `Page` (`size`, `orientation`, `style`, `wrap`)                                                      | `Page` (`size`, `orientation`, `className`/`style`); pages always wrap                             |
 | `View`, `Text`                                                                                       | `View`, `Text`                                                                                     |
-| Nested `<Text>` for inline styles or links                                                           | Not supported yet: one style per `Text`; split into several `Text`s in a `flex` row                |
+| Nested `<Text>` for inline styles or links                                                           | Nest styled `Text` or `Link` in a `Text` paragraph ([inline text](usage.md#inline-text))           |
 | `Image` (`src`: URL, path, `{ data, format }`, function)                                             | `Image` with `src` bytes (PNG, JPEG, GIF, WebP)                                                    |
 | `Svg` with `Path`, `Rect`, `Circle`, `G`, …                                                          | `Svg` with `src` markup (a string or `.svg` bytes)                                                 |
-| `Link` (`src`/`href`, `#id`)                                                                         | `Link` (`href`, `#id`) around boxes; `id` or `Anchor` as targets                                   |
+| `Link` (`src`/`href`, `#id`)                                                                         | `Link` accepts `src` or `href` and wraps boxes or flows inline. Use `id` or `Anchor` as targets.   |
 | `bookmark` prop                                                                                      | `Text role="h1"` … `"h6"` are bookmarks automatically; `bookmark` adds, renames or removes         |
 | Tables built from `View` rows                                                                        | `Table`/`Row`/`Cell` or `<Table data columns>` with repeated headers and running totals            |
 | `Page layout` (experimental page chrome)                                                             | `Page header`/`footer` and `first`/`odd`/`even`/`last`                                             |
@@ -266,15 +266,14 @@ Use `Document.formFields` for fillable text inputs and checkboxes. [Forms and si
 
 ## No equivalent yet
 
-| React-PDF                                             | Status                                                                  |
-| ----------------------------------------------------- | ----------------------------------------------------------------------- |
-| Nested `Text` (inline runs), links inside a paragraph | Planned (`Span`)                                                        |
-| `Canvas` (`paint` callback)                           | Planned (`canvas` node with recorded drawing commands); `Svg` meanwhile |
-| `Note` annotations                                    | Not on the roadmap                                                      |
-| `ImageBackground`                                     | Not supported; `Page letterhead` draws a PDF page behind whole pages    |
-| `ownerPassword`, `userPassword`, `permissions`        | Not on the roadmap                                                      |
-| `pageMode`, `pageLayout`, `modificationDate`          | Not supported                                                           |
-| A custom `hyphenationCallback`                        | No equivalent: `hyphens-auto` uses embedded patterns per language       |
+| React-PDF                                      | Status                                                                  |
+| ---------------------------------------------- | ----------------------------------------------------------------------- |
+| `Canvas` (`paint` callback)                    | Planned (`canvas` node with recorded drawing commands); `Svg` meanwhile |
+| `Note` annotations                             | Not on the roadmap                                                      |
+| `ImageBackground`                              | Not supported; `Page letterhead` draws a PDF page behind whole pages    |
+| `ownerPassword`, `userPassword`, `permissions` | Not on the roadmap                                                      |
+| `pageMode`, `pageLayout`, `modificationDate`   | Not supported                                                           |
+| A custom `hyphenationCallback`                 | No equivalent: `hyphens-auto` uses embedded patterns per language       |
 
 ## Side by side: the S2 invoice
 

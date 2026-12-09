@@ -17,13 +17,13 @@ use std::str::FromStr;
 
 use harfrust::{Buffer, Direction, Feature, Language, ShapeOptions, ShapePlan, ShaperFont, Tag};
 
-use super::ShapingMode;
 use super::analysis::{Analysis, COMMON, ScriptTag};
 use super::fallback::Fallback;
 use super::fonts::{Face, FontChain, FontInstance, FontRegistry, FontSnapshot};
 use super::model::{Cluster, ClusterFlags, Glyph, Run, ShapedParagraph};
 use super::run_cache::{Lookup, RawGlyph, RunCache, RunKey, context_after, context_before};
 use super::style::{NumericVariants, ParagraphStyle};
+use super::{ShapingMode, StyledTextRun, TextContext};
 use crate::error::{Error, ErrorCode};
 use crate::ir::{FontSynthesis, OverflowWrap};
 
@@ -124,6 +124,8 @@ struct RunContext<'a> {
     language: Option<Language>,
     vertical: bool,
     ligatures: bool,
+    emergency_wrap: bool,
+    inline: Option<u32>,
 }
 
 impl<'a> RunContext<'a> {
@@ -149,7 +151,14 @@ impl<'a> RunContext<'a> {
                 .and_then(|language| Language::from_str(language).ok()),
             vertical: mode == ShapingMode::Vertical,
             ligatures: mode.optional_ligatures(style),
+            emergency_wrap: style.overflow_wrap != OverflowWrap::Normal,
+            inline: None,
         }
+    }
+
+    fn line_height(&self) -> Option<f32> {
+        self.inline
+            .map(|_| self.style.line_height.resolve(self.size))
     }
 }
 
@@ -281,23 +290,24 @@ impl Shaper<'_> {
     /// chain; `chain` must not be empty.
     pub(super) fn shape(
         &mut self,
-        fonts: &FontRegistry,
-        runs: &RunCache,
+        sources: TextContext<'_>,
         text: Cow<'_, str>,
         chain: &FontChain,
         style: &ParagraphStyle,
         mode: ShapingMode,
+        inline_runs: &[StyledTextRun<'_>],
     ) -> Result<ShapedParagraph, Error> {
+        let TextContext { fonts, runs, .. } = sources;
         let ShapingState { scratch, analysis } = &mut *self.state;
         analysis.analyze(&text, style.direction);
         analysis.apply_word_break(style.word_break);
         let primary = chain
             .primary()
             .ok_or_else(|| Error::new(ErrorCode::Internal, "empty font chain"))?;
-        // A paragraph has one language. Reuse its candidate order for every
-        // bidi segment of a script, including segments on later lines.
+        // Reuse the fallback order for each script while the style is active.
         let mut script_chains = fonts.has_fallback_rules().then(HashMap::new);
-        let context = RunContext::new(fonts, runs, analysis, &text, style, style.font_size, mode);
+        let root = RunContext::new(fonts, runs, analysis, &text, style, style.font_size, mode);
+        let mut inline_index = 0;
         let mut paragraph = ShapedParagraph {
             paragraphs: analysis.paragraphs.clone(),
             ..ShapedParagraph::default()
@@ -307,8 +317,46 @@ impl Shaper<'_> {
         let mut input_line = 0..line_end(&text, 0);
         let mut start = 0;
         while start < count {
+            let byte = analysis.offsets[start];
+            if analysis.grapheme_start[start] {
+                let previous = inline_index;
+                while inline_runs
+                    .get(inline_index)
+                    .is_some_and(|run| run.end <= byte)
+                {
+                    inline_index += 1;
+                }
+                if previous != inline_index
+                    && let Some(chains) = &mut script_chains
+                {
+                    chains.clear();
+                }
+            }
+            let inline = inline_runs.get(inline_index);
+            let span_context = inline.map(|span| {
+                let mut context = RunContext::new(
+                    fonts,
+                    runs,
+                    analysis,
+                    &text,
+                    span.style,
+                    span.style.font_size,
+                    mode,
+                );
+                context.emergency_wrap = root.emergency_wrap;
+                context.ligatures &= style.word_break != crate::ir::WordBreak::BreakAll;
+                context.inline = Some(span.index);
+                context
+            });
+            let context = span_context.as_ref().unwrap_or(&root);
+            let active_chain = inline.map_or(chain, |span| span.chain);
             if analysis.chars[start] == '\n' {
-                push_hard_break(&context, &mut paragraph, start, primary)?;
+                push_hard_break(
+                    context,
+                    &mut paragraph,
+                    start,
+                    active_chain.primary().unwrap_or(primary),
+                )?;
                 start += 1;
                 let next = analysis.offsets[start];
                 input_line = next..line_end(&text, next);
@@ -316,11 +364,13 @@ impl Shaper<'_> {
             }
             let level = analysis.levels[start];
             let script = analysis.scripts[start];
+            let inline_end = inline.map_or(text.len(), |span| span.end);
             let mut end = start + 1;
             while end < count
                 && analysis.chars[end] != '\n'
                 && analysis.levels[end] == level
                 && analysis.scripts[end] == script
+                && (analysis.offsets[end] < inline_end || !analysis.grapheme_start[end])
             {
                 end += 1;
             }
@@ -335,15 +385,19 @@ impl Shaper<'_> {
                     chains
                         .entry(script)
                         .or_insert_with(|| {
-                            fonts.script_chain(chain, script, style.language.as_deref())
+                            fonts.script_chain(
+                                active_chain,
+                                script,
+                                context.style.language.as_deref(),
+                            )
                         })
                         .as_deref()
                 })
-                .unwrap_or(&chain.faces);
+                .unwrap_or(&active_chain.faces);
             let fallback = Fallback::new(fonts, candidates);
             if let Some(font) = fallback.primary_for_segment(&analysis.chars[start..end]) {
                 shape_run(
-                    &context,
+                    context,
                     scratch,
                     self.fonts,
                     &mut paragraph,
@@ -373,7 +427,7 @@ impl Shaper<'_> {
                 {
                     let run = run_start..grapheme;
                     shape_run(
-                        &context,
+                        context,
                         scratch,
                         self.fonts,
                         &mut paragraph,
@@ -389,7 +443,7 @@ impl Shaper<'_> {
             if let Some(font) = run_font {
                 let run = run_start..end;
                 shape_run(
-                    &context,
+                    context,
                     scratch,
                     self.fonts,
                     &mut paragraph,
@@ -457,6 +511,8 @@ fn push_hard_break(
         variation: font.variation.clone(),
         synthesis: FontSynthesis::None,
         size: context.size,
+        inline: context.inline,
+        line_height: context.line_height(),
         level: analysis.levels[index],
         script: COMMON,
         clusters: cluster..cluster + 1,
@@ -484,7 +540,6 @@ fn shape_run(
     let rtl = !context.vertical && segment.level % 2 == 1;
     // harfrust keeps five characters of context on each side; the key holds
     // the same, so a cached run is exactly what shaping would return.
-    let emergency_wrap = context.style.overflow_wrap != OverflowWrap::Normal;
     let key = RunKey {
         font: font.id,
         variation: &font.variation,
@@ -594,7 +649,7 @@ fn shape_run(
             .with(ClusterFlags::GAP_BEFORE, gap_before)
             .with(
                 ClusterFlags::EMERGENCY_BEFORE,
-                emergency_wrap
+                context.emergency_wrap
                     && char_index > 0
                     && !hanging
                     && analysis.grapheme_start[char_index]
@@ -614,6 +669,8 @@ fn shape_run(
         variation: font.variation.clone(),
         synthesis: face.synthesis(context.style),
         size: context.size,
+        inline: context.inline,
+        line_height: context.line_height(),
         level: segment.level,
         script: segment.script,
         clusters: first_cluster..paragraph.clusters.len(),

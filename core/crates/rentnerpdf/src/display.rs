@@ -4,6 +4,8 @@
 mod glyphs;
 mod vector;
 
+use std::sync::Arc;
+
 pub(crate) use glyphs::{GlyphRunRef, PackedGlyphRun, PageGlyphs};
 use krilla::tagging::ListNumbering;
 
@@ -60,10 +62,13 @@ impl DisplayPage {
     }
 }
 
-/// The leaf of the structure tree a box's painted content belongs to: the
-/// box's index in the layout tree. A box split over pages has one key.
+/// A structure-tree leaf or annotation owner. Each key is stable across
+/// pages, including when a paragraph or inline link wraps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct ContentKey(pub(crate) u32);
+pub(crate) enum ContentKey {
+    Box(u32),
+    Inline { paragraph: u32, index: u32 },
+}
 
 /// What the items of a [`MarkSpan`] are in a tagged document.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -123,9 +128,9 @@ pub(crate) struct Element {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Kid {
     Element(usize),
-    /// The marked content of a box, in paint order.
+    /// The marked content of a box or inline text, in paint order.
     Content(ContentKey),
-    /// The link annotations of a link box, in page order.
+    /// The annotations of one logical link, in page order.
     Annotations(ContentKey),
 }
 
@@ -189,12 +194,12 @@ pub(crate) struct PageLabel {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum LinkTarget {
     /// A URI opened by the viewer's application.
-    Uri(String),
+    Uri(Arc<str>),
     /// The anchor of the node with this `id`.
-    Anchor(String),
+    Anchor(Arc<str>),
 }
 
-/// A clickable rectangle of one page fragment of a link box.
+/// A clickable rectangle of one visual fragment of a link.
 #[derive(Clone)]
 pub(crate) struct LinkArea {
     pub(crate) x: f32,
@@ -202,7 +207,7 @@ pub(crate) struct LinkArea {
     pub(crate) width: f32,
     pub(crate) height: f32,
     pub(crate) target: LinkTarget,
-    /// The link box, whose structure element takes the annotation.
+    /// The logical link, whose structure element takes the annotation.
     pub(crate) key: ContentKey,
     /// Tagged documents: what the link says, for assistive technology.
     pub(crate) alt: Option<String>,
