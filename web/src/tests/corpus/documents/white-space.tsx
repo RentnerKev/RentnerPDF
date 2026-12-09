@@ -43,7 +43,9 @@ export function WhiteSpace(): PdfElement {
                     Release notes
                 </Text>
                 <View className="mt-2 flex flex-row gap-4">
-                    <Text>{'Muster GmbH\nMusterstraße 1\n12345 Musterstadt'}</Text>
+                    <Text>
+                        {'Muster GmbH\nMusterstraße 1\n12345 Musterstadt'}
+                    </Text>
                     <Text className="flex-1 whitespace-normal text-slate-500">
                         {'These line feeds\ncollapse into spaces,\nas in HTML.'}
                     </Text>
@@ -75,14 +77,21 @@ export function WhiteSpace(): PdfElement {
                             label="Support until:"
                             value="the next minor release"
                         />
-                        <Detail label="Checksum (SHA-256):" value="see the release page" />
+                        <Detail
+                            label="Checksum (SHA-256):"
+                            value="see the release page"
+                        />
                     </View>
                 </View>
                 <Text className="mt-2 bg-slate-100 p-1 text-[8pt] whitespace-pre">
-                    {'release:\n  tag: v1.2.1\n  notes:\n\t- inline runs\n\t- white space modes'}
+                    {
+                        'release:\n  tag: v1.2.1\n  notes:\n\t- inline runs\n\t- white space modes'
+                    }
                 </Text>
                 <Text className="mt-2 w-[50mm] whitespace-pre-wrap">
-                    {'  Indented by two spaces, this paragraph keeps  double  spaces and still wraps at the edge of its box.'}
+                    {
+                        '  Indented by two spaces, this paragraph keeps  double  spaces and still wraps at the edge of its box.'
+                    }
                 </Text>
             </Page>
         </Document>

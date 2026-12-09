@@ -215,8 +215,16 @@ fn white_space_classes_collapse_and_preserve_as_css() {
         // Preserved spaces at a line end hang when the text wraps.
         ("whitespace-pre", json!({}), &["a  b", "  c     d "]),
         ("whitespace-pre-wrap", json!({}), &["a  b", "  c     d"]),
-        ("", json!({ "whiteSpace": "pre-wrap" }), &["a  b", "  c     d"]),
-        ("whitespace-pre", json!({ "whiteSpace": "normal" }), &["a b c d"]),
+        (
+            "",
+            json!({ "whiteSpace": "pre-wrap" }),
+            &["a  b", "  c     d"],
+        ),
+        (
+            "whitespace-pre",
+            json!({ "whiteSpace": "normal" }),
+            &["a b c d"],
+        ),
     ] {
         let lines = text_lines(&engine, 200, text.clone(), class, style.clone());
         assert_eq!(lines, expected, "{class} {style}");
@@ -234,10 +242,19 @@ fn nowrap_suppresses_soft_wraps_hyphens_and_emergency_breaks() {
         "Internationalization",
         "Kontoauszugs\u{AD}nummer",
     ] {
-        let wrapped = text_lines(&engine, 48, json!(text), "break-all hyphens-auto", json!({}));
+        let wrapped = text_lines(
+            &engine,
+            48,
+            json!(text),
+            "break-all hyphens-auto",
+            json!({}),
+        );
         assert!(wrapped.len() > 1, "{text}: {wrapped:?}");
         for (class, style) in [
-            ("whitespace-nowrap break-all wrap-anywhere hyphens-auto", json!({})),
+            (
+                "whitespace-nowrap break-all wrap-anywhere hyphens-auto",
+                json!({}),
+            ),
             ("whitespace-pre wrap-anywhere hyphens-auto", json!({})),
             ("text-nowrap wrap-break-word", json!({})),
             ("wrap-anywhere", json!({ "whiteSpace": "nowrap" })),
@@ -263,7 +280,10 @@ fn pre_wrap_wraps_between_preserved_spaces() {
     assert!(lines.len() > 1, "{lines:?}");
     assert!(lines[0].starts_with("  one"), "{lines:?}");
     // Spaces hang at each wrap and the next line starts with a word.
-    assert!(lines[1..].iter().all(|line| !line.starts_with(' ')), "{lines:?}");
+    assert!(
+        lines[1..].iter().all(|line| !line.starts_with(' ')),
+        "{lines:?}"
+    );
     assert_eq!(lines.join("  "), "  one  two  three  four");
 }
 
@@ -281,7 +301,10 @@ fn inline_runs_set_their_own_white_space() {
         json!({}),
     );
     assert!(lines.len() > 2, "{lines:?}");
-    assert!(lines.iter().any(|line| line.contains("net 30 days")), "{lines:?}");
+    assert!(
+        lines.iter().any(|line| line.contains("net 30 days")),
+        "{lines:?}"
+    );
 
     let code = json!({"t": "span", "role": "code", "style": {"whiteSpace": "pre-wrap"}, "text": "git  push\t--tags"});
     let lines = text_lines(&engine, 300, json!(["Run  ", code, "  now"]), "", json!({}));

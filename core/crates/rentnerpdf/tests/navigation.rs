@@ -127,8 +127,14 @@ fn a_markdown_paragraph_keeps_code_spaces_and_one_destination_per_link() {
     .expect("render");
     let lines = common::extract::lines(&pdf);
     assert!(lines.len() > 3, "{lines:?}");
-    assert!(lines.iter().any(|line| line.contains("git  push")), "{lines:?}");
-    assert!(lines.iter().any(|line| line.contains("v1.2.1 ships")), "{lines:?}");
+    assert!(
+        lines.iter().any(|line| line.contains("git  push")),
+        "{lines:?}"
+    );
+    assert!(
+        lines.iter().any(|line| line.contains("v1.2.1 ships")),
+        "{lines:?}"
+    );
 
     let pdf_text = text(&pdf);
     let fragments = pdf_text.matches("/Subtype/Link").count();
@@ -147,8 +153,14 @@ fn a_markdown_paragraph_keeps_code_spaces_and_one_destination_per_link() {
             action.split_once(" 0 R").expect("action reference").0
         })
         .collect();
-    assert!(actions.iter().all(|action| *action == actions[0]), "{actions:?}");
-    assert!(rects(&pdf).iter().all(|area| area[2] <= 90.01), "inside the column");
+    assert!(
+        actions.iter().all(|action| *action == actions[0]),
+        "{actions:?}"
+    );
+    assert!(
+        rects(&pdf).iter().all(|area| area[2] <= 90.01),
+        "inside the column"
+    );
 }
 
 #[test]

@@ -186,7 +186,10 @@ mod tests {
             (WhiteSpaceCollapse::Collapse, "a b c d"),
             (WhiteSpaceCollapse::PreserveBreaks, "a b\nc d\n"),
             (WhiteSpaceCollapse::Preserve, "        a  b \n c      d \n"),
-            (WhiteSpaceCollapse::BreakSpaces, "        a  b \n c      d \n"),
+            (
+                WhiteSpaceCollapse::BreakSpaces,
+                "        a  b \n c      d \n",
+            ),
         ] {
             assert_eq!(collapse(text, mode), expected, "{mode:?}");
         }
@@ -199,7 +202,10 @@ mod tests {
             ("  a  b \n", WhiteSpaceCollapse::Preserve),
             ("a b", WhiteSpaceCollapse::Collapse),
         ] {
-            assert!(matches!(collapse(text, mode), std::borrow::Cow::Borrowed(_)));
+            assert!(matches!(
+                collapse(text, mode),
+                std::borrow::Cow::Borrowed(_)
+            ));
         }
         assert_eq!(
             collapse("a\u{2028}b\u{0C}c", WhiteSpaceCollapse::Collapse),

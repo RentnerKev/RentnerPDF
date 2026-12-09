@@ -13,8 +13,8 @@ use super::decl::{
 use super::units::Length;
 use crate::ir::{FontSynthesis, OverflowWrap, WordBreak};
 use crate::text::{
-    FontVariation, NumericFigures, NumericFractions, NumericSpacing, NumericVariants,
-    TextWrapMode, WhiteSpaceCollapse,
+    FontVariation, NumericFigures, NumericFractions, NumericSpacing, NumericVariants, TextWrapMode,
+    WhiteSpaceCollapse,
 };
 
 /// Per-side values.

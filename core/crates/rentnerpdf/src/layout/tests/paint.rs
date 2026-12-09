@@ -186,7 +186,10 @@ fn a_clipped_box_split_across_pages_clips_each_part() {
 fn truncated_text_stays_on_one_line_clipped_to_its_box() {
     let list = paint(
         200.0,
-        &[text("Invoice for the long project name", "truncate w-[60pt]")],
+        &[text(
+            "Invoice for the long project name",
+            "truncate w-[60pt]",
+        )],
     );
     let texts = clipped_texts(&list, 0);
     assert_eq!(
