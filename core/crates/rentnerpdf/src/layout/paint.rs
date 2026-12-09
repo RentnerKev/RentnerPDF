@@ -544,10 +544,19 @@ impl Painter<'_, '_> {
                         .and_then(|fields| fields.facts.first_pages.get(&fragment.node))
                         .copied()
                         .unwrap_or(self.page);
+                    let laid_out = leaf.lines.lines.len();
                     let filled = self.field_text(fragment.node, leaf, page);
                     let leaf = filled.as_ref().unwrap_or(leaf);
                     let count = leaf.lines.lines.len();
-                    let range = lines.start.min(count)..lines.end.min(count);
+                    // Values that still changed in the last pass can wrap
+                    // to more lines than were paginated: the last fragment
+                    // paints the rest below its own lines.
+                    let end = if lines.end >= laid_out {
+                        count
+                    } else {
+                        lines.end.min(count)
+                    };
+                    let range = lines.start.min(count)..end;
                     self.lines(fragment.node, leaf, fragment.x, fragment.y, range);
                 }
             }

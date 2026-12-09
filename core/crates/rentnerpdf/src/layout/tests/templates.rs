@@ -455,6 +455,30 @@ fn placeholders_in_the_content_get_the_values_of_their_page() {
 }
 
 #[test]
+fn text_reshaped_after_the_pass_limit_keeps_every_line() {
+    // "Total VIII" wraps in its 37 pt box and pushes the last of 31 boxes
+    // (four per page) onto a ninth page; "Total IX" fits on one line and
+    // leaves eight pages. The page count oscillates, so the last pass lays
+    // out "IX" and paints "VIII" on two lines.
+    let document = |total: &str| {
+        let boxes = vec![r#"{"t":"view","className":"h-[10pt]"}"#; 31].join(",");
+        format!(
+            r#"{{"v":1,"pages":[{{"size":{{"width":120,"height":46}},"className":"text-[10pt] leading-[10pt]","children":[{{"t":"text","className":"w-[37pt]","text":{total}}},{boxes}]}}]}}"#
+        )
+    };
+    let mut wrapped = lay_out(&document(r#""Total VIII""#));
+    assert_eq!(wrapped.page_count(), 9);
+    assert_eq!(page_texts(&mut wrapped)[0], "Total|VIII");
+    assert_eq!(lay_out(&document(r#""Total IX""#)).page_count(), 8);
+
+    let mut laid = lay_out(&document(
+        r#"["Total ",{"t":"totalPages","format":"upper-roman"}]"#,
+    ));
+    assert_eq!(laid.page_count(), 8);
+    assert_eq!(page_texts(&mut laid)[0], "Total|VIII");
+}
+
+#[test]
 fn repeated_table_headers_show_the_page_of_each_repetition() {
     let rows: Vec<String> = (0..12)
         .map(|index| format!(r#"{{"t":"row","children":[{{"t":"cell","children":[{{"t":"text","text":"Row {index}"}}]}}]}}"#))
