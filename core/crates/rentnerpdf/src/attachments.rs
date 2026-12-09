@@ -27,8 +27,18 @@ fn is_safe_file_name(name: &str) -> bool {
         && !name.chars().any(|character| {
             matches!(character, '/' | '\\' | ':')
                 || character.is_control()
-                || matches!(character, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+                || is_bidi_control(character)
         })
+}
+
+/// Unicode's `Bidi_Control` set: the marks ALM, LRM and RLM besides the
+/// embeddings, overrides and isolates. The marks are format characters
+/// (`Cf`), so [`char::is_control`] does not see them.
+fn is_bidi_control(character: char) -> bool {
+    matches!(
+        character,
+        '\u{061C}' | '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}'
+    )
 }
 
 /// Checks the attachments' names, MIME types and dates; their assets are

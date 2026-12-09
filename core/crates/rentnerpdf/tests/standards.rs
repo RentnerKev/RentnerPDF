@@ -367,6 +367,20 @@ fn attachment_fields_are_validated() {
             r#""attachments":[{"asset":0,"name":"invoice\u202elmx.exe"}],"#.to_owned(),
             "attachments[0].name",
         ),
+        // The bidirectional marks ALM, LRM and RLM are format characters,
+        // not control characters, but belong to the same Bidi_Control set.
+        (
+            r#""attachments":[{"asset":0,"name":"invoice\u061c.xml"}],"#.to_owned(),
+            "attachments[0].name",
+        ),
+        (
+            r#""attachments":[{"asset":0,"name":"invoice\u200e.xml"}],"#.to_owned(),
+            "attachments[0].name",
+        ),
+        (
+            r#""attachments":[{"asset":0,"name":"invoice\u200f.xml"}],"#.to_owned(),
+            "attachments[0].name",
+        ),
         (
             r#""attachments":[{"asset":0,"name":"a.xml","description":"a\u0001b"}],"#.to_owned(),
             "attachments[0].description",
