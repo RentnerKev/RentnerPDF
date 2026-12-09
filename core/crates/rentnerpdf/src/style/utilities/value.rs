@@ -497,6 +497,11 @@ fn text(request: &Request<'_, '_>) -> Resolved {
     if matches!(request.value, ValueSpec::Arbitrary { .. }) || is_length_hint {
         let raw = request.raw()?.unwrap_or_default();
         if let Some(length) = parse_length(&raw, request.theme.units()) {
+            // CSS rejects a negative font size. A `calc()` that only resolves
+            // below zero at some parent sizes stays, and the cascade clamps it.
+            if length.is_negative() {
+                return invalid("a font size cannot be negative");
+            }
             let modifier_line_height = line_height_modifier(request)?;
             return Ok(vec![
                 Decl::FontSize(length),

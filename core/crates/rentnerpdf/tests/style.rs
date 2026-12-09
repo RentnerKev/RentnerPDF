@@ -464,6 +464,42 @@ fn font_sizes_and_line_heights_text_cannot_render_warn_instead_of_failing() {
 }
 
 #[test]
+fn negative_font_sizes_warn_and_keep_the_inherited_size() {
+    // CSS rejects a negative font size: the declaration is dropped with an
+    // `INVALID_VALUE` warning instead of hiding the text at size zero.
+    for (text, path, class) in [
+        (
+            r#","className":"text-[-12px]""#,
+            "pages[0].children[0]",
+            Some("text-[-12px]"),
+        ),
+        (
+            r#","style":{"fontSize":-5}"#,
+            "pages[0].children[0].style.fontSize",
+            None,
+        ),
+        (
+            r#","style":{"fontSize":"-1rem"}"#,
+            "pages[0].children[0].style.fontSize",
+            None,
+        ),
+    ] {
+        let output = render(&page_with_text("", text));
+        let summary: Vec<(WarningCode, Option<&str>, Option<&str>)> = output
+            .warnings
+            .iter()
+            .map(|warning| (warning.code(), warning.path(), warning.class()))
+            .collect();
+        assert_eq!(
+            summary,
+            [(WarningCode::InvalidValue, Some(path), class)],
+            "{text}"
+        );
+        assert_eq!(font_sizes(&output), [12.0, 12.0], "{text}");
+    }
+}
+
+#[test]
 fn inline_font_size_changes_only_its_span_and_spaces_collapse_across_boundaries() {
     let output = render(
         r#"{"v":1,"pages":[{"children":[{"t":"text","style":{"fontSize":"10pt"},"text":[

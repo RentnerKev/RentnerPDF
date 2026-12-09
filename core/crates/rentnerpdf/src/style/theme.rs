@@ -335,12 +335,15 @@ impl Theme {
             return insert_length(&mut self.containers, token);
         }
         if let Some(token) = key.strip_prefix("text-") {
-            let size = Self::length(value, &units).map(|size| FontSizeToken {
-                size,
-                line_height: None,
-                letter_spacing: None,
-                font_weight: None,
-            });
+            // CSS rejects a negative font size, as for `--leading-*`.
+            let size = Self::length(value, &units)
+                .filter(|size| !size.is_negative())
+                .map(|size| FontSizeToken {
+                    size,
+                    line_height: None,
+                    letter_spacing: None,
+                    font_weight: None,
+                });
             return insert_token(&mut self.text, token, size);
         }
         if let Some(token) = key.strip_prefix("font-weight-") {

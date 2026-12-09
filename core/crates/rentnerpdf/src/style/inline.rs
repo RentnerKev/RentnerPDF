@@ -369,7 +369,12 @@ impl Builder<'_> {
             },
         );
         self.single_property("fontSize", style.font_size.as_ref(), |parser, size| {
-            Ok(Decl::FontSize(parser.length(size)?))
+            let size = parser.length(size)?;
+            // CSS rejects a negative font size, as for classes.
+            if size.is_negative() {
+                return Err("a font size cannot be negative".into());
+            }
+            Ok(Decl::FontSize(size))
         });
         self.single_property("fontWeight", style.font_weight, |_, weight| {
             if (1..=1000).contains(&weight) {

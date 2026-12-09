@@ -139,6 +139,39 @@ fn negative_line_height_lengths_are_invalid_like_negative_numbers() {
 }
 
 #[test]
+fn negative_font_sizes_are_invalid_like_negative_line_heights() {
+    let system = system();
+    for class in [
+        "text-[-12px]",
+        "text-[-50%]",
+        "text-[length:-1rem]",
+        "text-[calc(-1em-2pt)]",
+    ] {
+        assert_eq!(
+            issue(&system, class).code,
+            WarningCode::InvalidValue,
+            "{class}"
+        );
+    }
+    // A `calc()` that is positive at large enough parent sizes stays valid;
+    // the cascade clamps it to zero where it resolves below.
+    assert_eq!(
+        style(&system, "text-[calc(2em-4pt)]").font_size,
+        Some(Length {
+            pt: -4.0,
+            percent: 0.0,
+            em: 2.0
+        })
+    );
+    let (_, problems) =
+        Theme::from_sources(UnitContext::default(), &["@theme { --text-x: -4px; }"]);
+    let [ThemeIssue::InvalidToken { name, .. }] = problems.as_slice() else {
+        panic!("one invalid token: {problems:?}");
+    };
+    assert_eq!(name, "--text-x");
+}
+
+#[test]
 fn grid_templates_expand_repeat() {
     let system = system();
     let Some(GridTemplate::Tracks(tracks)) =
