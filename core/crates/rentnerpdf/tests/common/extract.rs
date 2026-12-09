@@ -121,7 +121,14 @@ impl<'a> Device<'a> for Extractor {
 
     fn push_clip_path(&mut self, _: &ClipPath) {}
 
-    fn push_transparency_group(&mut self, _: f32, _: Option<SoftMask<'a>>, _: BlendMode) {
+    fn push_transparency_group(
+        &mut self,
+        _: f32,
+        _: Option<SoftMask<'a>>,
+        _: BlendMode,
+        _isolated: bool,
+        _knockout: bool,
+    ) {
         self.last_fill.clear();
     }
 
