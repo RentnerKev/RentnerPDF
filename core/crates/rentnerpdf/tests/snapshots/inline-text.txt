@@ -1,0 +1,98 @@
+inline-text: 2 pages
+
+page 1: 298.00 x 420.00
+  text 28.35 42.00 w=81.90 noto sans 700 normal 12.00pt #000000 "Privacy policy"
+  text 28.35 62.03 w=76.32 noto sans 400 normal 9.00pt #000000 "Please review our "
+  text 104.67 62.03 w=61.33 noto sans 700 normal 9.00pt #000000 "Privacy Policy"
+  text 165.99 62.03 w=45.04 noto sans 400 normal 9.00pt #000000 " or contact"
+  rect 181.79 65.80 29.69x11.00 #f1f5f9
+  text 28.35 74.40 w=94.84 noto sans 400 normal 9.00pt #1447e6 "privacy@example.com"
+  text 123.19 74.40 w=58.60 noto sans 400 normal 9.00pt #000000 " and pass the "
+  text 181.79 74.40 w=29.69 noto sans 400 normal 8.00pt #a50036 "--export"
+  text 211.48 74.40 w=20.75 noto sans 400 normal 9.00pt #000000 " flag."
+  rect 28.35 75.30 94.84x0.45 #1447e6
+  text 28.35 92.78 w=86.35 noto sans 400 normal 9.00pt #000000 "We keep your data "
+  text 114.69 92.78 w=96.11 noto sans 400 italic 9.00pt #000000 "only as long as needed"
+  text 210.81 92.78 w=58.85 noto sans 400 normal 9.00pt #000000 " and delete it"
+  text 28.35 109.45 w=25.63 noto sans 400 normal 9.00pt #000000 "after "
+  text 53.97 109.45 w=51.30 noto sans 700 normal 13.00pt #005f5a "30 days"
+  text 105.27 109.45 w=164.38 noto sans 400 normal 9.00pt #000000 ". Requests in German are welcome:"
+  text 28.35 123.03 w=120.50 noto sans 400 italic 9.00pt #000000 "Auskunft nach Art. 15 DSGVO"
+  text 148.84 123.03 w=78.61 noto sans 400 normal 9.00pt #000000 ". This sentence is "
+  text 227.46 123.03 w=42.20 noto sans 400 normal 9.00pt #62748e "no longer"
+  rect 227.46 120.13 42.20x0.45 #62748e
+  text 28.35 135.40 w=94.41 noto sans 400 normal 9.00pt #000000 "part of the policy, and "
+  text 122.76 135.40 w=71.68 noto sans 400 normal 9.00pt #000000 "DEFINED TERMS"
+  text 194.44 135.40 w=45.05 noto sans 400 normal 9.00pt #000000 " stand out."
+  text 28.35 153.78 w=3.38 noto sans 400 normal 9.00pt #000000 "•"
+  text 37.73 153.78 w=32.45 noto sans 700 normal 9.00pt #000000 "Access:"
+  text 70.18 153.78 w=40.10 noto sans 400 normal 9.00pt #000000 " read the "
+  text 110.29 153.78 w=67.63 noto sans 400 normal 9.00pt #1447e6 "section on your "
+  text 177.91 153.78 w=23.20 noto sans 400 italic 9.00pt #1447e6 "rights"
+  text 201.12 153.78 w=2.41 noto sans 400 normal 9.00pt #000000 "."
+  rect 110.29 154.68 67.63x0.45 #1447e6
+  rect 177.91 154.68 23.20x0.45 #1447e6
+  text 28.35 169.15 w=3.38 noto sans 400 normal 9.00pt #000000 "•"
+  text 37.73 169.15 w=37.22 noto sans 700 normal 9.00pt #000000 "Hebrew:"
+  text 74.95 169.15 w=2.34 noto sans 400 normal 9.00pt #000000 " "
+  text 77.29 169.15 w=58.63 noto sans 400 normal 9.00pt #1447e6 "the summary "
+  text 159.77 169.15 w=27.17 noto sans hebrew 400 normal 9.00pt #1447e6 "פרטיות"
+  text 157.43 169.15 w=2.34 noto sans 400 normal 9.00pt #1447e6 " "
+  text 135.91 169.15 w=21.52 noto sans hebrew 400 normal 9.00pt #1447e6 "ומידע"
+  text 186.94 169.15 w=2.34 noto sans 400 normal 9.00pt #1447e6 " "
+  text 189.28 169.15 w=43.01 noto sans 400 normal 9.00pt #1447e6 "in Hebrew"
+  text 232.29 169.15 w=2.41 noto sans 400 normal 9.00pt #000000 "."
+  rect 77.29 170.05 58.63x0.45 #1447e6
+  rect 159.77 170.05 27.17x0.45 #1447e6
+  rect 157.43 170.05 2.34x0.45 #1447e6
+  rect 135.91 170.05 21.52x0.45 #1447e6
+  rect 186.94 170.05 2.34x0.45 #1447e6
+  rect 189.28 170.05 43.01x0.45 #1447e6
+  text 28.35 187.53 w=233.97 noto sans 400 normal 9.00pt #000000 "Clause 1. This placeholder text stands in for the body of"
+  text 28.35 199.90 w=201.61 noto sans 400 normal 9.00pt #000000 "a privacy policy; it only fills the page, so that the"
+  text 28.35 212.28 w=216.00 noto sans 400 normal 9.00pt #000000 "paragraph with the long link starts near its bottom."
+  text 28.35 230.65 w=233.97 noto sans 400 normal 9.00pt #000000 "Clause 2. This placeholder text stands in for the body of"
+  text 28.35 243.03 w=201.61 noto sans 400 normal 9.00pt #000000 "a privacy policy; it only fills the page, so that the"
+  text 28.35 255.40 w=216.00 noto sans 400 normal 9.00pt #000000 "paragraph with the long link starts near its bottom."
+  text 28.35 273.78 w=233.97 noto sans 400 normal 9.00pt #000000 "Clause 3. This placeholder text stands in for the body of"
+  text 28.35 286.15 w=201.61 noto sans 400 normal 9.00pt #000000 "a privacy policy; it only fills the page, so that the"
+  text 28.35 298.53 w=216.00 noto sans 400 normal 9.00pt #000000 "paragraph with the long link starts near its bottom."
+  text 28.35 316.90 w=233.97 noto sans 400 normal 9.00pt #000000 "Clause 4. This placeholder text stands in for the body of"
+  text 28.35 329.28 w=201.61 noto sans 400 normal 9.00pt #000000 "a privacy policy; it only fills the page, so that the"
+  text 28.35 341.65 w=216.00 noto sans 400 normal 9.00pt #000000 "paragraph with the long link starts near its bottom."
+  text 28.35 360.03 w=112.43 noto sans 400 normal 9.00pt #000000 "The full text is available as "
+  text 140.77 360.03 w=115.00 noto sans 400 normal 9.00pt #1447e6 "the archived full text of this"
+  rect 140.77 360.93 115.00x0.45 #1447e6
+  text 28.35 372.40 w=240.24 noto sans 400 normal 9.00pt #1447e6 "policy with all annexes, the history of its changes and the"
+  rect 28.35 373.30 240.24x0.45 #1447e6
+  text 28.35 384.78 w=220.63 noto sans 400 normal 9.00pt #1447e6 "contact details of the data protection officer in every"
+  rect 28.35 385.68 220.64x0.45 #1447e6
+  link 28.35 64.72 94.84x12.38 -> mailto:privacy@example.com
+  link 110.29 144.10 90.83x12.38 -> #rights
+  link 77.29 159.47 155.01x12.38 -> https://example.com/he
+  link 140.77 350.35 115.00x12.38 -> https://example.com/privacy/full-text
+  link 28.35 362.72 240.24x12.38 -> https://example.com/privacy/full-text
+  link 28.35 375.10 220.64x12.38 -> https://example.com/privacy/full-text
+
+page 2: 298.00 x 420.00
+  text 28.35 38.03 w=32.45 noto sans 400 normal 9.00pt #1447e6 "country"
+  text 60.79 38.03 w=183.55 noto sans 400 normal 9.00pt #000000 ", linked over several lines and a page break."
+  rect 28.35 38.93 32.45x0.45 #1447e6
+  text 28.35 50.40 w=170.96 noto sans 400 normal 9.00pt #000000 "Older versions stay available on request."
+  text 28.35 73.67 w=57.98 noto sans 700 normal 10.50pt #000000 "Your rights"
+  text 28.35 89.78 w=94.19 noto sans 400 normal 9.00pt #000000 "You read this on page "
+  text 122.54 89.78 w=5.15 noto sans 700 normal 9.00pt #000000 "2"
+  text 127.69 89.78 w=22.47 noto sans 400 normal 9.00pt #000000 ". Call "
+  text 150.16 89.78 w=66.46 noto sans 400 normal 9.00pt #1447e6 "+49 000 000000"
+  text 216.62 89.78 w=14.60 noto sans 400 normal 9.00pt #000000 " for"
+  rect 150.16 90.68 66.46x0.45 #1447e6
+  text 28.35 102.15 w=58.97 noto sans 400 normal 9.00pt #000000 "anything else."
+  link 28.35 28.35 32.45x12.38 -> https://example.com/privacy/full-text
+  link 150.16 80.10 66.46x12.38 -> tel:+49000000000
+
+anchors
+  #rights page 2 28.35 62.10
+
+outline
+  "Privacy policy" page 1 28.35 28.35
+    "Your rights" page 2 28.35 62.10

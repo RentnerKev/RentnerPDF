@@ -102,7 +102,6 @@ fn malformed_tags_are_rejected() {
 fn elements_outside_the_vocabulary_are_rejected() {
     for markup in [
         page("<div></div>"),
-        page("<rpdf-span></rpdf-span>"),
         page("<template></template>"),
         page("<script></script>"),
     ] {

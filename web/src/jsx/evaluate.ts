@@ -5,6 +5,7 @@
 // stops the traversal before the next component runs, and the evaluation
 // rejects with `ABORTED` at once instead of waiting for pending components.
 import { hostName } from '../components/host.ts'
+import { inlineTextFields, linkDestination } from '../components/inline-text.ts'
 import { REACT_COMPONENT } from '../components/react-component.ts'
 import type { HostName } from '../components/Types/host.ts'
 import type {
@@ -41,11 +42,12 @@ import {
     row,
     table,
     text,
+    textContent,
     type TextInput,
     totalPages,
     view,
 } from '../ir/factories.ts'
-import type { Placeholder } from '../ir/ir.generated.ts'
+import type { Placeholder, TextPart } from '../ir/ir.generated.ts'
 import { pageVariantNames } from '../ir/page-variants.ts'
 import type { DocumentInput, NodeInput } from '../ir/Types/input.ts'
 import { isContext, runInScope } from './context.ts'
@@ -199,10 +201,11 @@ function evaluateNode(
     node: unknown,
     scope: Scope | null,
     evaluation: Evaluation,
+    inText = false,
 ): Items {
-    if (!isList(node)) return evaluateSingle(node, scope, evaluation)
+    if (!isList(node)) return evaluateSingle(node, scope, evaluation, inText)
     const items: Item[] = []
-    const parts = collect(node, scope, evaluation, items)
+    const parts = collect(node, scope, evaluation, inText, items)
     return parts === undefined ? items : settleParts(parts, items)
 }
 
@@ -210,13 +213,14 @@ function collect(
     node: unknown,
     scope: Scope | null,
     evaluation: Evaluation,
+    inText: boolean,
     out: Item[],
     parts?: Items[],
 ): Items[] | undefined {
     if (isList(node)) {
         try {
             for (const child of node) {
-                parts = collect(child, scope, evaluation, out, parts)
+                parts = collect(child, scope, evaluation, inText, out, parts)
             }
             return parts
         } catch (error) {
@@ -224,7 +228,7 @@ function collect(
             throw error
         }
     }
-    const items = evaluateSingle(node, scope, evaluation, out)
+    const items = evaluateSingle(node, scope, evaluation, inText, out)
     if (items instanceof Promise) {
         parts ??= []
         parts.push(out.splice(0), items)
@@ -238,6 +242,7 @@ function evaluateSingle(
     node: unknown,
     scope: Scope | null,
     evaluation: Evaluation,
+    inText: boolean,
     out?: Item[],
 ): Items {
     if (isEmpty(node)) return noItems
@@ -255,10 +260,11 @@ function evaluateSingle(
             )
         }
         return node.then((value: unknown) =>
-            evaluateNode(value, scope, evaluation),
+            evaluateNode(value, scope, evaluation, inText),
         )
     }
-    if (isElement(node)) return evaluateElement(node, scope, evaluation, out)
+    if (isElement(node))
+        return evaluateElement(node, scope, evaluation, inText, out)
     throw invalid(
         typeof node === 'function'
             ? `Functions are not valid children; render ${describe(node)} as an element instead`
@@ -271,6 +277,7 @@ function evaluateElement(
     element: PdfElement,
     scope: Scope | null,
     evaluation: Evaluation,
+    inText: boolean,
     out?: Item[],
 ): Items {
     const { type } = element
@@ -285,14 +292,15 @@ function evaluateElement(
                       parent: scope,
                   }
         const children = childrenOf(element)
-        if (out === undefined) return evaluateNode(children, inner, evaluation)
-        const parts = collect(children, inner, evaluation, out)
+        if (out === undefined)
+            return evaluateNode(children, inner, evaluation, inText)
+        const parts = collect(children, inner, evaluation, inText, out)
         return parts === undefined ? noItems : settleParts(parts, out.splice(0))
     }
     try {
         const name = hostName(type)
         if (name !== undefined) {
-            const item = buildHost(name, element, scope, evaluation)
+            const item = buildHost(name, element, scope, evaluation, inText)
             return item instanceof Promise
                 ? withFrameAsync(
                       item.then((built) => [built]),
@@ -328,12 +336,12 @@ function evaluateElement(
             }
             return withFrameAsync(
                 result.then((value: unknown) =>
-                    evaluateNode(value, scope, evaluation),
+                    evaluateNode(value, scope, evaluation, inText),
                 ),
                 element,
             )
         }
-        const items = evaluateNode(result, scope, evaluation)
+        const items = evaluateNode(result, scope, evaluation, inText)
         return items instanceof Promise ? withFrameAsync(items, element) : items
     } catch (error) {
         throw withFrame(error, element)
@@ -354,9 +362,11 @@ function buildHost(
     element: PdfElement,
     scope: Scope | null,
     evaluation: Evaluation,
+    inText: boolean,
 ): Item | Promise<Item> {
     const raw = childrenOf(element)
-    if (name === 'Text' || name === 'Cell') {
+    const inline = inText && (name === 'Text' || name === 'Link')
+    if (!inline && (name === 'Text' || name === 'Cell')) {
         const primitive = leafText(raw)
         if (primitive !== undefined) {
             const value =
@@ -376,7 +386,14 @@ function buildHost(
     }
     const children = isEmpty(raw)
         ? noItems
-        : evaluateNode(raw, scope, evaluation)
+        : evaluateNode(raw, scope, evaluation, name === 'Text' || inline)
+    if (inline) {
+        return children instanceof Promise
+            ? children.then((items) =>
+                  buildInline(name, element, items, evaluation),
+              )
+            : buildInline(name, element, children, evaluation)
+    }
     let regions: RegionItems | Promise<RegionItems> | undefined
     let cells: CustomCellItems | Promise<CustomCellItems> | undefined
     try {
@@ -623,6 +640,23 @@ const pageRegions = (
     return attributes
 }
 
+function buildInline(
+    name: 'Text' | 'Link',
+    element: PdfElement,
+    items: readonly Item[],
+    evaluation: Evaluation,
+): Item {
+    const props = element.props as TextAttributes | LinkAttributes
+    const value: Extract<TextPart, { t: 'span' }> = {
+        t: 'span',
+        text: textContent(textOf(items, element)),
+        ...inlineTextFields(props, name, sourceOf(element)),
+    }
+    if (name === 'Link') value.href = linkDestination(props as LinkAttributes)
+    recordSource(element, value, evaluation)
+    return { kind: 'text-part', value, element }
+}
+
 function build(
     name: HostName,
     element: PdfElement,
@@ -706,7 +740,7 @@ function build(
         case 'TotalPages':
         case 'Marker':
             noChildren(items, element)
-            kind = 'field'
+            kind = 'text-part'
             value = pageFields[name](props)
             break
         default: {
@@ -757,7 +791,7 @@ const misplaced = (item: Item, parent: PdfElement): RentnerPdfError => {
                 `<Cell> must be a direct child of <Row>; found it inside <${parentName}>`,
                 source,
             )
-        case 'field':
+        case 'text-part':
             return invalid(
                 `${describeItem(item)} must be inside <Text>; found it in <${parentName}>`,
                 source,
@@ -801,7 +835,7 @@ const cellContentOf = (
     let hasContent = false
     for (const item of items) {
         if (!isContent(item)) continue
-        if (item.kind !== 'text' && item.kind !== 'field') {
+        if (item.kind !== 'text' && item.kind !== 'text-part') {
             return collectChildren('node', items, parent)
         }
         hasContent = true
@@ -822,23 +856,18 @@ const noChildren = (items: readonly Item[], parent: PdfElement): void => {
 }
 
 const textOf = (items: readonly Item[], parent: PdfElement): TextInput => {
-    const parts: (string | Placeholder)[] = []
+    const parts: TextPart[] = []
     for (const item of items) {
-        if (item.kind === 'field') {
+        if (item.kind === 'text' || item.kind === 'text-part') {
             parts.push(item.value)
-            continue
-        }
-        if (item.kind !== 'text') {
+        } else {
             throw invalid(
-                `<Text> accepts strings, numbers and placeholders. Found ${describeItem(item)}.`,
+                `<${componentName(parent.type)}> accepts strings, numbers, placeholders and inline <Text> or <Link> elements. Found ${describeItem(item)}.`,
                 sourceOf(item.element) ?? sourceOf(parent),
             )
         }
-        parts.push(item.value)
     }
-    return parts.every((part) => typeof part === 'string')
-        ? parts.join('')
-        : parts
+    return parts
 }
 
 const pathSegment = /[^.[\]]+/g

@@ -51,7 +51,7 @@ fn a_reference_converges_after_its_target_moves() {
     assert_eq!(display.outline[0].position, anchor.position);
     assert_eq!(
         display.pages[0].links[0].target,
-        LinkTarget::Anchor(anchor.name.clone())
+        LinkTarget::Anchor(anchor.name.as_str().into())
     );
 }
 

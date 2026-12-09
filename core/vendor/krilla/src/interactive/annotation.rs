@@ -145,6 +145,7 @@ impl AnnotationType {
 }
 
 /// An annotation target.
+#[derive(Clone)]
 pub enum Target {
     /// A destination within the document.
     Destination(Destination),
@@ -174,6 +175,7 @@ pub struct LinkAnnotation {
     pub(crate) quad_points: Option<Vec<Quadrilateral>>,
     pub(crate) target: Target,
     pub(crate) border: Option<LinkBorder>,
+    share_uri_action: bool,
 }
 
 impl LinkAnnotation {
@@ -187,6 +189,7 @@ impl LinkAnnotation {
             quad_points: None,
             target,
             border: None,
+            share_uri_action: false,
         }
     }
 
@@ -228,6 +231,7 @@ impl LinkAnnotation {
             quad_points: Some(quad_points),
             target,
             border: None,
+            share_uri_action: false,
         }
     }
 
@@ -240,6 +244,13 @@ impl LinkAnnotation {
         }
     }
 
+    /// Store the annotation's URI action as an indirect object shared by
+    /// annotations using the same URI and this option.
+    pub fn with_shared_uri_action(mut self) -> Self {
+        self.share_uri_action = true;
+        self
+    }
+
     fn serialize_type<'a>(
         self,
         sc: &mut SerializeContext,
@@ -248,6 +259,12 @@ impl LinkAnnotation {
         page_height: f32,
         location: Option<Location>,
     ) -> KrillaResult<pdf_writer::writers::Annotation<'a>> {
+        let uri_action = match &self.target {
+            Target::Action(Action::Link(action)) if self.share_uri_action => {
+                Some(sc.register_cacheable(chunk_container, action.clone()))
+            }
+            _ => None,
+        };
         let chunk = &mut chunk_container.non_stream.annotations;
         let mut annotation = chunk
             .indirect(root_ref)
@@ -297,7 +314,12 @@ impl LinkAnnotation {
             Target::Destination(destination) => {
                 destination.serialize(sc, annotation.insert(Name(b"Dest")))?
             }
-            Target::Action(action) => action.serialize(sc, annotation.action(), location)?,
+            Target::Action(action) => match uri_action {
+                Some(action_ref) => {
+                    annotation.pair(Name(b"A"), action_ref);
+                }
+                None => action.serialize(sc, annotation.action(), location)?,
+            },
         }
 
         // Only set the print flag when really necessary (only PDF/A). Don't

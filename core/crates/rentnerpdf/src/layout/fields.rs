@@ -25,7 +25,7 @@ pub(super) enum Segment {
     Text(String),
     /// The page's number; `None` takes its template's numbering format.
     PageNumber(Option<PageNumberFormat>),
-    PageReference(String, Option<PageNumberFormat>),
+    PageReference(String, Option<PageNumberFormat>, Option<String>),
     TotalPages(PageScope, PageNumberFormat),
     Marker(usize, MarkerSelect),
 }
@@ -36,7 +36,36 @@ pub(super) struct FieldText {
     pub(super) segments: Box<[Segment]>,
     /// The page template of the text, for its numbering and section count.
     pub(super) template: usize,
-    pub(super) current: String,
+    pub(super) inline: bool,
+    pub(super) current: ResolvedText,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(super) struct ResolvedText {
+    pub(super) text: String,
+    /// Byte offsets after each segment, recorded for inline paragraphs.
+    pub(super) ends: Option<Vec<usize>>,
+}
+
+impl ResolvedText {
+    pub(super) fn inline_literals(segments: &[Segment], limit: usize) -> Result<Self, Error> {
+        let mut text = String::new();
+        let mut ends = Vec::with_capacity(segments.len());
+        for segment in segments {
+            let Segment::Text(literal) = segment else {
+                return Err(Error::new(
+                    ErrorCode::Internal,
+                    "expected literal inline text",
+                ));
+            };
+            push_field(&mut text, literal, limit)?;
+            ends.push(text.len());
+        }
+        Ok(Self {
+            text,
+            ends: Some(ends),
+        })
+    }
 }
 
 /// What placeholders show on one page.
@@ -91,18 +120,18 @@ impl Facts {
         self.pages.len()
     }
 
-    /// The text of `segments` on page `page`.
-    pub(super) fn resolve(
+    /// The text of `fields` on page `page`.
+    fn resolve(
         &self,
-        segments: &[Segment],
+        fields: &FieldText,
         page: usize,
         limit: usize,
-    ) -> Result<String, Error> {
+    ) -> Result<ResolvedText, Error> {
         let Some(facts) = self.pages.get(page) else {
-            return Ok(String::new());
+            return Ok(ResolvedText::default());
         };
         fill_text(
-            segments,
+            fields,
             limit,
             facts.number,
             facts.format,
@@ -131,8 +160,8 @@ impl Facts {
         fields: &FieldText,
         page: usize,
         limit: usize,
-    ) -> Result<Option<String>, Error> {
-        let text = self.resolve(&fields.segments, page, limit)?;
+    ) -> Result<Option<ResolvedText>, Error> {
+        let text = self.resolve(fields, page, limit)?;
         Ok((text != fields.current).then_some(text))
     }
 
@@ -147,14 +176,17 @@ impl Facts {
                 continue;
             };
             for (index, segment) in fields.segments.iter().enumerate() {
-                if let Segment::PageReference(target, _) = segment
+                if let Segment::PageReference(target, _, path) = segment
                     && !self.anchor_pages.contains_key(target)
                 {
                     return Err(Error::new(
                         ErrorCode::InvalidDocument,
                         format!("the page reference target #{target} has no placed destination"),
                     )
-                    .at(format!("{}.text[{index}].target", tree.path(id))));
+                    .at(match path {
+                        Some(path) => format!("{}{path}.target", tree.path(id)),
+                        None => format!("{}.text[{index}].target", tree.path(id)),
+                    }));
                 }
             }
         }
@@ -163,7 +195,7 @@ impl Facts {
 }
 
 /// Estimated values for shaping text before pagination.
-pub(super) fn estimate(tree: &BoxTree, field: &FieldText) -> Result<String, Error> {
+pub(super) fn estimate(tree: &BoxTree, field: &FieldText) -> Result<ResolvedText, Error> {
     let numbering = tree
         .templates
         .get(field.template)
@@ -171,7 +203,7 @@ pub(super) fn estimate(tree: &BoxTree, field: &FieldText) -> Result<String, Erro
     let number = numbering.and_then(|numbering| numbering.start).unwrap_or(1);
     let format = numbering.map_or(PageNumberFormat::Decimal, |numbering| numbering.format);
     fill_text(
-        &field.segments,
+        field,
         tree.max_text_bytes,
         u64::from(number),
         format,
@@ -187,16 +219,19 @@ pub(super) fn estimate(tree: &BoxTree, field: &FieldText) -> Result<String, Erro
 }
 
 fn fill_text<'a>(
-    segments: &[Segment],
+    fields: &FieldText,
     limit: usize,
     number: u64,
     format: PageNumberFormat,
     count: impl Fn(PageScope) -> usize,
     marker: impl Fn(usize, MarkerSelect) -> &'a str,
     reference: impl Fn(&str) -> Option<(u64, PageNumberFormat)>,
-) -> Result<String, Error> {
+) -> Result<ResolvedText, Error> {
     let mut text = String::new();
-    for segment in segments {
+    let mut ends = fields
+        .inline
+        .then(|| Vec::with_capacity(fields.segments.len()));
+    for segment in &fields.segments {
         let mut push_number = |value, style| -> Result<(), Error> {
             if matches!(
                 style,
@@ -208,7 +243,7 @@ fn fill_text<'a>(
         };
         match segment {
             Segment::PageNumber(own) => push_number(number, own.unwrap_or(format))?,
-            Segment::PageReference(target, own) => match reference(target) {
+            Segment::PageReference(target, own, _) => match reference(target) {
                 Some((number, format)) => push_number(number, own.unwrap_or(format))?,
                 // A provisional value for measuring unresolved references.
                 None => push_field(&mut text, "?", limit)?,
@@ -217,8 +252,11 @@ fn fill_text<'a>(
             Segment::Text(literal) => push_field(&mut text, literal, limit)?,
             Segment::Marker(name, select) => push_field(&mut text, marker(*name, *select), limit)?,
         }
+        if let Some(ends) = &mut ends {
+            ends.push(text.len());
+        }
     }
-    Ok(text)
+    Ok(ResolvedText { text, ends })
 }
 
 fn push_field(text: &mut String, part: &str, limit: usize) -> Result<(), Error> {
@@ -447,7 +485,10 @@ impl<'t> Walker<'t, '_> {
 impl BoxTree {
     /// Texts with placeholders in the content whose values on the page they
     /// start on differ from those they were laid out with.
-    pub(super) fn pending_body_fields(&self, facts: &Facts) -> Result<Vec<(BoxId, String)>, Error> {
+    pub(super) fn pending_body_fields(
+        &self,
+        facts: &Facts,
+    ) -> Result<Vec<(BoxId, ResolvedText)>, Error> {
         let mut pending = Vec::new();
         for &id in &self.body_fields {
             let Some(&page) = facts.first_pages.get(&id) else {
@@ -468,12 +509,12 @@ impl BoxTree {
     /// Shapes the pending texts for the next layout pass.
     pub(super) fn apply_body_fields(
         &mut self,
-        pending: Vec<(BoxId, String)>,
+        pending: Vec<(BoxId, ResolvedText)>,
         typesetter: &mut crate::text::Typesetter<'_>,
     ) -> Result<(), crate::error::Error> {
         for (id, text) in pending {
             if let BoxKind::Text(leaf) = &mut self.node_mut(id).kind {
-                leaf.set_text(typesetter, &text)
+                leaf.set_resolved(typesetter, text)
                     .map_err(|error| error.at(self.path(id)))?;
             }
         }

@@ -109,11 +109,15 @@ fn elements_must_be_where_the_components_allow_them() {
         ),
         (
             page("<rpdf-text><rpdf-view></rpdf-view></rpdf-text>"),
-            "<Text> accepts strings, numbers and placeholders. Found <View>.",
+            "<Text> accepts strings, numbers, placeholders and inline <Text> or <Link> elements. Found <View>.",
         ),
         (
             page("<rpdf-text><rpdf-text></rpdf-text></rpdf-text>"),
-            "<Text> accepts strings, numbers and placeholders. Found <Text>.",
+            "<Text> accepts strings, numbers, placeholders and inline <Text> or <Link> elements. Found <Text>.",
+        ),
+        (
+            page("<rpdf-span></rpdf-span>"),
+            "<rpdf-span> must be inside <Text>; found it in <Page>",
         ),
         (
             page("<rpdf-page-number></rpdf-page-number>"),
@@ -170,6 +174,34 @@ fn text_runs_and_placeholders_build_paragraphs() {
             r#"{"t":"text","text":"  "}"#,
             "]}]}",
         ))
+    );
+}
+
+#[test]
+fn nested_spans_and_fields_keep_their_order_and_attributes() {
+    let markup = page(concat!(
+        r#"<rpdf-text>See <rpdf-span debug="1" lang="de" role="strong" class="font-bold">"#,
+        r##"<rpdf-span debug="2" href="#terms" style-json="{&quot;textDecoration&quot;:&quot;underline&quot;}">Bedingungen</rpdf-span>"##,
+        r#"<rpdf-page-number></rpdf-page-number></rpdf-span>."#,
+        r#"</rpdf-text><rpdf-view id="terms"></rpdf-view>"#,
+    ));
+    assert_eq!(
+        decode(&markup).expect("valid markup"),
+        json(concat!(
+            r#"{"v":1,"pages":[{"children":[{"t":"text","text":["See ","#,
+            r#"{"t":"span","lang":"de","role":"strong","className":"font-bold","text":["#,
+            r##"{"t":"span","href":"#terms","style":{"textDecoration":"underline"},"text":"Bedingungen"},"##,
+            r#"{"t":"pageNumber"}]},"."]},{"t":"view","id":"terms"}]}]}"#,
+        )),
+    );
+    let paths = rentnerpdf::markup::debug_paths(markup.as_bytes(), &Default::default());
+    let paths: Vec<_> = paths.iter().map(|entry| entry.path.as_str()).collect();
+    assert_eq!(
+        paths,
+        [
+            "pages[0].children[0].text[1]",
+            "pages[0].children[0].text[1].text[0]",
+        ],
     );
 }
 

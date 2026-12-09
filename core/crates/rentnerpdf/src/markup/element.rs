@@ -8,9 +8,10 @@ use crate::decode::wire::wire_struct;
 use super::values::{self, ValueError};
 use crate::error::{Error, ErrorCode};
 use crate::ir::{
-    CellNode, CustomPageSize, Document, IR_VERSION, ImageNode, Letterhead, MarkerField, Meta,
-    NamedPageSize, Override, Page, PageNumberField, PageReferenceField, PageSize, PageVariant,
-    Placeholder, RowNode, SvgNode, TableNode, TextContent, TextNode, TotalPagesField, ViewNode,
+    CellNode, CustomPageSize, Document, IR_VERSION, ImageNode, InlineRun, Letterhead, MarkerField,
+    Meta, NamedPageSize, Override, Page, PageNumberField, PageReferenceField, PageSize,
+    PageVariant, Placeholder, RowNode, SvgNode, TableNode, TextContent, TextNode, TotalPagesField,
+    ViewNode,
 };
 use crate::ir::{RegionKind, RegionSlot, VariantKind};
 
@@ -22,6 +23,7 @@ pub(super) enum Kind {
     Slot,
     View,
     Text,
+    Span,
     Image,
     Svg,
     Table,
@@ -41,6 +43,7 @@ impl Kind {
             "rpdf-slot" => Self::Slot,
             "rpdf-view" => Self::View,
             "rpdf-text" => Self::Text,
+            "rpdf-span" => Self::Span,
             "rpdf-image" => Self::Image,
             "rpdf-svg" => Self::Svg,
             "rpdf-table" => Self::Table,
@@ -61,6 +64,7 @@ impl Kind {
             Self::Slot => "rpdf-slot",
             Self::View => "rpdf-view",
             Self::Text => "rpdf-text",
+            Self::Span => "rpdf-span",
             Self::Image => "rpdf-image",
             Self::Svg => "rpdf-svg",
             Self::Table => "rpdf-table",
@@ -82,6 +86,7 @@ impl Kind {
             Self::Slot => "a <Page> header or footer",
             Self::View => "<View>",
             Self::Text => "<Text>",
+            Self::Span => "an inline <Text> or <Link>",
             Self::Image => "<Image>",
             Self::Svg => "<Svg>",
             Self::Table => "<Table>",
@@ -374,6 +379,21 @@ pub(super) fn text<'a>(attributes: Attributes<'a, '_>) -> Result<(TextNode, Debu
         })
     })?;
     Ok((text, debug))
+}
+
+pub(super) fn span<'a>(attributes: Attributes<'a, '_>) -> Result<(InlineRun, Debug<'a>), Error> {
+    let mut span = InlineRun::default();
+    let debug = read(Kind::Span, attributes, &mut |name, value| {
+        Some(match name {
+            "class" => set(&mut span.class_name, values::string(value)),
+            "style-json" => set(&mut span.style, values::json(value)),
+            "role" => set(&mut span.role, values::string(value)),
+            "href" => set(&mut span.href, values::string(value)),
+            "lang" => set(&mut span.lang, values::string(value)),
+            _ => return None,
+        })
+    })?;
+    Ok((span, debug))
 }
 
 /// The fields image and SVG nodes share.

@@ -5,7 +5,8 @@ use std::sync::{Arc, LazyLock};
 
 use super::geometry::{AvailableSpace, Size};
 
-use super::fields::FieldText;
+use super::fields::{FieldText, ResolvedText};
+use super::inline::{InlineContent, InlineTagNode};
 use super::paint_style::fill;
 use crate::display::Fill;
 use crate::error::Error;
@@ -32,7 +33,7 @@ pub(super) struct DecorationLine {
 /// The decoration lines of a text in paint order (underline, overline,
 /// line-through), placed with the metrics of the paragraph's primary
 /// font, as browsers do; `None` without decorations.
-fn decoration_lines(
+pub(super) fn decoration_lines(
     decorations: &TextDecorations,
     style: &ParagraphStyle,
     fonts: &FontRegistry,
@@ -74,14 +75,14 @@ fn decoration_lines(
 const WIDTH_TOLERANCE: f32 = 1e-3;
 
 pub(super) struct PreparedParagraph {
-    style: ParagraphStyle,
-    chain: Arc<FontChain>,
-    transform: TextTransform,
+    pub(super) style: ParagraphStyle,
+    pub(super) chain: Arc<FontChain>,
+    pub(super) transform: TextTransform,
 }
 
 pub(crate) struct TextLeaf {
     shaped: Option<Arc<ShapedText>>,
-    paragraph: Arc<PreparedParagraph>,
+    pub(super) paragraph: Arc<PreparedParagraph>,
     pub(super) fill: Fill,
     /// Underline, overline and line-through, if the text has any.
     pub(super) decorations: Option<Box<[DecorationLine]>>,
@@ -94,6 +95,7 @@ pub(crate) struct TextLeaf {
     measured_lines: Option<MeasuredLines>,
     /// Placeholders of the text and the text it is shaped with.
     pub(super) fields: Option<Box<FieldText>>,
+    pub(super) inline: Option<Arc<InlineContent>>,
 }
 
 /// A text shaped with a leaf's style and the sizes measured from it; it
@@ -144,6 +146,7 @@ impl TextLeaf {
             line_width: None,
             measured_lines: None,
             fields: None,
+            inline: None,
         }
     }
 
@@ -165,14 +168,43 @@ impl TextLeaf {
         } else {
             ShapedText::default()
         };
+        Ok(self.sizes(shaped))
+    }
+
+    pub(super) fn shape_resolved(
+        &self,
+        typesetter: &mut Typesetter<'_>,
+        text: &ResolvedText,
+    ) -> Result<Shaped, Error> {
+        self.shape_parts(typesetter, &text.text, text.ends.as_deref())
+    }
+
+    /// Shapes `text`; an inline paragraph also needs the end offset of each
+    /// of its parts.
+    pub(super) fn shape_parts(
+        &self,
+        typesetter: &mut Typesetter<'_>,
+        text: &str,
+        ends: Option<&[usize]>,
+    ) -> Result<Shaped, Error> {
+        match &self.inline {
+            Some(inline) => {
+                let shaped = inline.shape(typesetter, &self.paragraph, text, ends)?;
+                Ok(self.sizes(shaped))
+            }
+            None => self.shape(typesetter, text),
+        }
+    }
+
+    fn sizes(&self, shaped: ShapedText) -> Shaped {
         let (min_content, max_content, max_content_height) =
             shaped.intrinsic_sizes(&self.paragraph.style);
-        Ok(Shaped {
+        Shaped {
             min_content,
             max_content,
             max_content_height,
             text: Arc::new(shaped),
-        })
+        }
     }
 
     /// Makes a shaped text the leaf's text; lines are broken again by the
@@ -189,15 +221,15 @@ impl TextLeaf {
 
     /// Shapes `text` in place of the current text, with the same style;
     /// placeholders stay. Lines are broken again by the next sizing.
-    pub(super) fn set_text(
+    pub(super) fn set_resolved(
         &mut self,
         typesetter: &mut Typesetter<'_>,
-        text: &str,
+        text: ResolvedText,
     ) -> Result<(), Error> {
-        let shaped = self.shape(typesetter, text)?;
+        let shaped = self.shape_resolved(typesetter, &text)?;
         self.apply(shaped);
         if let Some(fields) = &mut self.fields {
-            text.clone_into(&mut fields.current);
+            fields.current = text;
         }
         Ok(())
     }
@@ -211,14 +243,46 @@ impl TextLeaf {
         width: f32,
     ) -> Result<Self, Error> {
         let shaped = self.shape(typesetter, text)?;
+        Ok(self.with_shape(shaped, width))
+    }
+
+    pub(super) fn with_resolved_text(
+        &self,
+        typesetter: &mut Typesetter<'_>,
+        text: &ResolvedText,
+        width: f32,
+    ) -> Result<Self, Error> {
+        let shaped = self.shape_resolved(typesetter, text)?;
+        Ok(self.with_shape(shaped, width))
+    }
+
+    fn with_shape(&self, shaped: Shaped, width: f32) -> Self {
         let mut leaf = Self::empty(
             Arc::clone(&self.paragraph),
             self.fill,
             self.decorations.clone(),
         );
+        leaf.inline.clone_from(&self.inline);
         leaf.apply(shaped);
         leaf.set_width(width);
-        Ok(leaf)
+        leaf
+    }
+
+    pub(super) fn inline_tags(&self) -> &[InlineTagNode] {
+        self.inline
+            .as_ref()
+            .map_or(&[], |inline| inline.tags.as_slice())
+    }
+
+    pub(super) fn inline_link_alt(&self, index: u32) -> Option<String> {
+        Some(
+            self.inline_tags()
+                .get(index as usize)?
+                .link
+                .as_ref()?
+                .label
+                .clone(),
+        )
     }
 
     pub(super) fn shaped(&self) -> &ShapedText {
@@ -302,7 +366,7 @@ impl TextLeaf {
 /// language-specific mappings such as the Turkish dotted `i` are not
 /// applied yet. `capitalize` uppercases the first letter or digit of every
 /// word, a word starting after white space. `None` keeps the text.
-fn transform(text: &str, transform: TextTransform) -> Option<String> {
+pub(super) fn transform(text: &str, transform: TextTransform) -> Option<String> {
     match transform {
         TextTransform::None => None,
         TextTransform::Uppercase => Some(text.to_uppercase()),
@@ -311,22 +375,24 @@ fn transform(text: &str, transform: TextTransform) -> Option<String> {
             let mut out = String::with_capacity(text.len());
             let mut word_start = true;
             for character in text.chars() {
-                if character.is_whitespace() {
-                    word_start = true;
-                    out.push(character);
-                } else if word_start && character.is_alphanumeric() {
-                    word_start = false;
+                if starts_word(&mut word_start, character) {
                     out.extend(character.to_uppercase());
                 } else {
-                    if character.is_alphanumeric() {
-                        word_start = false;
-                    }
                     out.push(character);
                 }
             }
             Some(out)
         }
     }
+}
+
+pub(super) fn starts_word(word_start: &mut bool, character: char) -> bool {
+    if character.is_whitespace() {
+        *word_start = true;
+    } else if character.is_alphanumeric() {
+        return std::mem::replace(word_start, false);
+    }
+    false
 }
 
 /// The text pipeline's style for a text node: its class and typed styles plus

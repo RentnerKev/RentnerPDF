@@ -378,6 +378,10 @@ fn count_node(
         )
         .at(path.to_string()));
     }
+    check_depth(path, depth, limits)
+}
+
+fn check_depth(path: &dyn Display, depth: usize, limits: &Limits) -> Result<(), Error> {
     if depth > limits.max_depth {
         return Err(Error::new(
             ErrorCode::LimitExceeded,
@@ -423,7 +427,12 @@ fn check_node(
             check_class_name(text.class_name.as_deref(), path, limits)?;
             check_style(text.style.as_deref(), path, limits)?;
             check_markers(&text.markers, true, path, bounds, nodes)?;
-            check_placeholders(&text.text, path, limits, nodes)?;
+            TextBounds {
+                limits,
+                nodes,
+                bytes: 0,
+            }
+            .check(&text.text, path, depth)?;
         }
         Node::Image(image) => {
             check_class_name(image.class_name.as_deref(), path, limits)?;
@@ -496,47 +505,59 @@ fn check_markers(
     Ok(())
 }
 
-/// `marker` placeholders need a name.
-fn check_placeholders(
-    text: &TextContent,
-    path: &dyn Display,
-    limits: &Limits,
-    nodes: &mut usize,
-) -> Result<(), Error> {
-    let parts = match text {
-        TextContent::Plain(text) => {
-            crate::text::check_text_bytes(text.len(), limits.max_text_bytes)
-                .map_err(|error| error.at(path.to_string()))?;
-            return Ok(());
-        }
-        TextContent::Parts(parts) => parts,
-    };
-    count_parts(parts.len(), nodes, path, limits)?;
-    let mut bytes = 0_usize;
-    for (index, part) in parts.iter().enumerate() {
-        match part {
-            TextPart::Text(text) => {
-                bytes = bytes.saturating_add(text.len());
-                crate::text::check_text_bytes(bytes, limits.max_text_bytes)
-                    .map_err(|error| error.at(path.to_string()))?;
-            }
-            TextPart::Field(Placeholder::Marker(marker)) => {
-                if marker.name.len() > limits.max_class_name_bytes {
-                    return Err(Error::new(
-                        ErrorCode::LimitExceeded,
-                        "marker name exceeds the name byte limit",
-                    )
-                    .at(format!("{path}.text[{index}].name")));
+/// A paragraph shares one byte budget across all its inline spans.
+struct TextBounds<'a> {
+    limits: &'a Limits,
+    nodes: &'a mut usize,
+    bytes: usize,
+}
+
+impl TextBounds<'_> {
+    fn check(&mut self, text: &TextContent, path: &dyn Display, depth: usize) -> Result<(), Error> {
+        let parts = match text {
+            TextContent::Plain(text) => return self.literal(text, path),
+            TextContent::Parts(parts) => parts,
+        };
+        count_parts(parts.len(), self.nodes, path, self.limits)?;
+        for (index, part) in parts.iter().enumerate() {
+            let part_path = &format_args!("{path}.text[{index}]");
+            match part {
+                TextPart::Text(text) => self.literal(text, path)?,
+                TextPart::Field(Placeholder::Marker(marker)) => {
+                    check_marker_field(&marker.name, part_path, self.limits)?;
                 }
-                if marker.name.is_empty() {
-                    return Err(invalid(
-                        "a marker placeholder needs the name of a marker",
-                        format!("{path}.text[{index}].name"),
-                    ));
+                TextPart::Field(_) => {}
+                TextPart::Span(span) => {
+                    check_depth(part_path, depth + 1, self.limits)?;
+                    check_class_name(span.class_name.as_deref(), part_path, self.limits)?;
+                    check_style(span.style.as_deref(), part_path, self.limits)?;
+                    self.check(&span.text, part_path, depth + 1)?;
                 }
             }
-            TextPart::Field(_) => {}
         }
+        Ok(())
+    }
+
+    fn literal(&mut self, text: &str, path: &dyn Display) -> Result<(), Error> {
+        self.bytes = self.bytes.saturating_add(text.len());
+        crate::text::check_text_bytes(self.bytes, self.limits.max_text_bytes)
+            .map_err(|error| error.at(path.to_string()))
+    }
+}
+
+fn check_marker_field(name: &str, path: &dyn Display, limits: &Limits) -> Result<(), Error> {
+    if name.len() > limits.max_class_name_bytes {
+        return Err(Error::new(
+            ErrorCode::LimitExceeded,
+            "marker name exceeds the name byte limit",
+        )
+        .at(format!("{path}.name")));
+    }
+    if name.is_empty() {
+        return Err(invalid(
+            "a marker placeholder needs the name of a marker",
+            format!("{path}.name"),
+        ));
     }
     Ok(())
 }

@@ -328,13 +328,23 @@ export interface ViewAttributes extends BoxAttributes, NavigationAttributes {
     readonly marker?: MarkerAssignment | readonly MarkerAssignment[]
 }
 
-export interface LinkAttributes extends ViewAttributes {
-    /**
-     * `#id` jumps to the node with that `id`; an `http`, `https`, `mailto`
-     * or `tel` URI opens in the viewer's application.
-     */
-    readonly href: string
-}
+type LinkDestination =
+    | {
+          /**
+           * `#id` jumps to the node with that `id`; an `http`, `https`,
+           * `mailto` or `tel` URI opens in the viewer's application.
+           * Takes precedence over `src` when both are supplied.
+           */
+          readonly href: string
+          readonly src?: string
+      }
+    | {
+          readonly href?: undefined
+          /** Alias for `href`. */
+          readonly src: string
+      }
+
+export type LinkAttributes = ViewAttributes & LinkDestination
 
 export interface AnchorAttributes {
     /** The anchor name that `Link href="#id"` jumps to. */
@@ -383,8 +393,7 @@ export interface PageReferenceProps {
 }
 
 /** A linked row for a table of contents. */
-export interface TocEntryProps
-    extends Omit<LinkAttributes, 'href'>, PageReferenceProps {
+export interface TocEntryProps extends ViewAttributes, PageReferenceProps {
     readonly label: string
 }
 
@@ -753,8 +762,8 @@ export type SvgProps = SvgAttributes
 /** A page break takes no props. */
 export type PageBreakProps = Record<never, never>
 
-export interface LinkProps<TNode> extends LinkAttributes {
-    /** The clickable content: `View`, `Text`, `Image`, `Svg` and so on. */
+export type LinkProps<TNode> = LinkAttributes & {
+    /** Clickable boxes, or text and nested `Text` runs inside a paragraph. */
     readonly children?: TNode
 }
 
@@ -768,10 +777,10 @@ export interface KeepProps<TNode> extends KeepAttributes {
 
 export interface TextProps<TNode> extends TextAttributes {
     /**
-     * Strings and numbers, concatenated, and the placeholders `PageNumber`,
-     * `PageReference`, `TotalPages` and `Marker`; components inside `Text` may return them
-     * too. Nested elements such as `View` or a nested `Text` are not part of
-     * the IR and fail with `INVALID_DOCUMENT`.
+     * Strings, numbers, nested `Text` and `Link` runs, and the placeholders
+     * `PageNumber`, `PageReference`, `TotalPages` and `Marker`. Inline runs
+     * use text styles, `lang`, and the roles `span`, `strong`, `em`, and
+     * `code`. Paragraph properties belong on the outer `Text`.
      */
     readonly children?: TNode
 }

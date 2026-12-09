@@ -12,8 +12,9 @@ use super::lexer::{Lexer, Token};
 use super::values;
 use crate::error::{Error, ErrorCode};
 use crate::ir::{
-    CellNode, Document, Node, Override, Page, Placeholder, RegionKind, RegionSlot, RowChild,
-    RowNode, TableChild, TableNode, TextContent, TextNode, TextPart, VariantKind, ViewNode,
+    CellNode, Document, InlineRun, Node, Override, Page, Placeholder, RegionKind, RegionSlot,
+    RowChild, RowNode, TableChild, TableNode, TextContent, TextNode, TextPart, VariantKind,
+    ViewNode,
 };
 use crate::limits::Limits;
 
@@ -32,13 +33,12 @@ pub struct DebugPath {
     pub debug: String,
 }
 
-/// Strings, numbers and placeholders of a paragraph, merged like the own
-/// runtime's `text()` factory: adjacent strings join, empty strings drop.
+/// Text runs and placeholders, merged like the own runtime's `text()`
+/// factory: adjacent strings join, empty strings drop.
 #[derive(Default)]
 struct TextParts {
     run: String,
     parts: Vec<TextPart>,
-    fields: bool,
 }
 
 impl TextParts {
@@ -49,17 +49,16 @@ impl TextParts {
         Ok(start)
     }
 
-    /// The part index the next placeholder gets.
+    /// The part index the next span or placeholder gets.
     fn next_index(&self) -> usize {
         self.parts.len() + usize::from(!self.run.is_empty())
     }
 
-    fn push_field(&mut self, field: Placeholder) {
+    fn push_part(&mut self, part: TextPart) {
         if !self.run.is_empty() {
             self.parts.push(TextPart::Text(mem::take(&mut self.run)));
         }
-        self.parts.push(TextPart::Field(field));
-        self.fields = true;
+        self.parts.push(part);
     }
 
     fn text_at(&self, part: usize, range: Range<usize>) -> Option<&str> {
@@ -72,7 +71,7 @@ impl TextParts {
     }
 
     fn finish(mut self) -> TextContent {
-        if !self.fields {
+        if self.parts.is_empty() {
             return TextContent::Plain(self.run);
         }
         if !self.run.is_empty() {
@@ -120,6 +119,7 @@ enum State {
     },
     View(ViewNode),
     Text(TextNode, TextParts),
+    Span(InlineRun, TextParts),
     Image(crate::ir::ImageNode),
     Svg(crate::ir::SvgNode),
     Table(Box<TableNode>),
@@ -135,7 +135,7 @@ enum Segment {
     Page(usize),
     Child(usize),
     Slot(RegionSlot),
-    /// A placeholder in a paragraph: `.text[k]`.
+    /// A span or placeholder in a paragraph or span: `.text[k]`.
     TextPart(usize),
     /// A placeholder in a text-only cell: `.children[0].text[k]`.
     CellTextPart(usize),
@@ -364,6 +364,10 @@ impl<'a> Builder<'a> {
                 let (text, debug) = element::text(attributes).map_err(at)?;
                 (State::Text(text, TextParts::default()), debug)
             }
+            Kind::Span => {
+                let (span, debug) = element::span(attributes).map_err(at)?;
+                (State::Span(span, TextParts::default()), debug)
+            }
             Kind::Image => {
                 let (image, debug) = element::image(attributes).map_err(at)?;
                 (State::Image(image), debug)
@@ -490,12 +494,18 @@ impl<'a> Builder<'a> {
                 "<Row> children are <Cell> elements; found {}",
                 kind.component()
             )),
-            (State::Text(_, parts), _) if kind.is_placeholder() => {
+            (State::Text(_, parts) | State::Span(_, parts), _)
+                if kind.is_placeholder() || kind == Kind::Span =>
+            {
                 placed(Segment::TextPart(parts.next_index()))
             }
-            (State::Text(..), _) => misplaced(format!(
-                "<Text> accepts strings, numbers and placeholders. Found {}.",
+            (State::Text(..) | State::Span(..), _) => misplaced(format!(
+                "<Text> accepts strings, numbers, placeholders and inline <Text> or <Link> elements. Found {}.",
                 kind.component()
+            )),
+            (_, Kind::Span) => misplaced(format!(
+                "<rpdf-span> must be inside <Text>; found it in {}",
+                parent.kind.component()
             )),
             (State::Cell(_, content), _) if kind.is_placeholder() => {
                 placed(Segment::CellTextPart(content.text.next_index()))
@@ -527,7 +537,7 @@ impl<'a> Builder<'a> {
         };
         let kind = frame.kind;
         let pushed = match &mut frame.state {
-            State::Text(_, parts) => parts.push_text(raw).map(|_| ()),
+            State::Text(_, parts) | State::Span(_, parts) => parts.push_text(raw).map(|_| ()),
             State::Cell(_, content) => content.push_text(raw),
             _ if kind.is_empty() => {
                 return self.blank_or(raw, |text| {
@@ -600,6 +610,15 @@ impl<'a> Builder<'a> {
                 text.text = parts.finish();
                 self.attach_node(Node::Text(text))?;
             }
+            State::Span(mut span, parts) => {
+                span.text = parts.finish();
+                match self.parent()? {
+                    State::Text(_, parts) | State::Span(_, parts) => {
+                        parts.push_part(TextPart::Span(span))
+                    }
+                    _ => return Err(misfit()),
+                }
+            }
             State::Image(image) => self.attach_node(Node::Image(image))?,
             State::Svg(svg) => self.attach_node(Node::Svg(svg))?,
             State::Table(table) => self.attach_node(Node::Table(table))?,
@@ -625,10 +644,12 @@ impl<'a> Builder<'a> {
                 }
             }
             State::Field(field) => match self.parent()? {
-                State::Text(_, parts) => parts.push_field(field),
+                State::Text(_, parts) | State::Span(_, parts) => {
+                    parts.push_part(TextPart::Field(field));
+                }
                 State::Cell(_, content) => {
                     content.first_field.get_or_insert(frame.kind);
-                    content.text.push_field(field);
+                    content.text.push_part(TextPart::Field(field));
                 }
                 _ => return Err(misfit()),
             },

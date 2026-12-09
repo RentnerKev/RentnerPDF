@@ -6,17 +6,21 @@
 //! the only available action is the link action, which allows you to specify a link that
 //! should be opened, when activating the action.
 
+use std::hash::{Hash, Hasher};
+use std::sync::Arc;
+
 use crate::pdf_writer;
 
 use crate::pdf_writer::types::{ActionType, FormActionFlags};
 use crate::pdf_writer::{Finish, Name, Str, TextStr};
 
+use crate::chunk_container::ChunkContainer;
 use crate::configure::ValidationError;
 use crate::error::KrillaResult;
 use crate::interactive::destination::Destination;
-use crate::serialize::SerializeContext;
+use crate::serialize::{Cacheable, SerializeContext};
 use crate::surface::Location;
-use crate::util::NameExt;
+use crate::util::{stable_hash128, NameExt};
 
 /// A type of action.
 #[derive(Debug, Clone, Hash, Eq, PartialEq)]
@@ -65,9 +69,16 @@ impl Action {
 }
 
 /// A link action. Will open a link when clicked.
-#[derive(Debug, Clone, Hash, Eq, PartialEq)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct LinkAction {
-    uri: String,
+    uri: Arc<str>,
+    uri_hash: u128,
+}
+
+impl Hash for LinkAction {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.uri_hash.hash(state);
+    }
 }
 
 impl From<LinkAction> for Action {
@@ -79,7 +90,29 @@ impl From<LinkAction> for Action {
 impl LinkAction {
     /// Create a new link action that will open a URI when clicked.
     pub fn new(uri: String) -> Self {
-        Self { uri }
+        Self::from_shared_uri(uri.into())
+    }
+
+    /// Create a link action from a URI shared with another owner.
+    pub fn from_shared_uri(uri: Arc<str>) -> Self {
+        let uri_hash = stable_hash128(uri.as_ref());
+        Self { uri, uri_hash }
+    }
+}
+
+impl Cacheable for LinkAction {
+    fn serialize(
+        self,
+        _: &mut SerializeContext,
+        chunk_container: &mut ChunkContainer,
+        root_ref: pdf_writer::Ref,
+    ) {
+        let action = chunk_container
+            .non_stream
+            .annotations
+            .indirect(root_ref)
+            .start::<pdf_writer::writers::Action>();
+        LinkAction::serialize(&self, action);
     }
 }
 

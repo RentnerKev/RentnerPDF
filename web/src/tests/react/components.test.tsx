@@ -48,6 +48,16 @@ const pageMarkup = async (content: React.ReactNode): Promise<string> => {
     )
 }
 
+function InlineLink() {
+    return (
+        <Link src="#terms" style={{ textDecoration: 'underline' }}>
+            <Text role="em" lang="de">
+                Bedingungen
+            </Text>
+        </Link>
+    )
+}
+
 describe('React components', () => {
     test('document metadata becomes attributes, dates in UTC', async () => {
         expect(
@@ -134,6 +144,36 @@ describe('React components', () => {
         ).toBe(
             '<rpdf-text role="h1" bookmark="false" markers="[{&quot;name&quot;:&quot;chapter&quot;}]">No. <!-- -->42<!-- --> <!-- -->a &amp; &lt;b&gt; &quot;c&quot;<!-- --> <rpdf-page-number format="lower-roman"></rpdf-page-number> <rpdf-total-pages scope="section"></rpdf-total-pages><rpdf-marker name="chapter" select="last"></rpdf-marker></rpdf-text>',
         )
+    })
+
+    test('nested React Text and Link render as inline runs', async () => {
+        expect(
+            await pageMarkup(
+                <Text>
+                    {'Read '}
+                    <Text role="strong" className="font-bold">
+                        <InlineLink />
+                        {' on page '}
+                        <PageNumber />
+                    </Text>
+                    .
+                </Text>,
+            ),
+        ).toBe(
+            '<rpdf-text>Read <rpdf-span class="font-bold" role="strong"><rpdf-span style-json="{&quot;textDecoration&quot;:&quot;underline&quot;}" href="#terms"><rpdf-span role="em" lang="de">Bedingungen</rpdf-span></rpdf-span> on page <rpdf-page-number></rpdf-page-number></rpdf-span>.</rpdf-text>',
+        )
+    })
+
+    test('a React inline link rejects block-only properties', async () => {
+        await expect(
+            pageMarkup(
+                <Text>
+                    <Link src="#terms" id="inline">
+                        Read
+                    </Link>
+                </Text>,
+            ),
+        ).rejects.toThrow('<Link> does not accept `id` inside <Text>')
     })
 
     test('links, anchors, page breaks and keep groups are views', async () => {

@@ -31,6 +31,7 @@ mod fields;
 mod flow;
 mod geometry;
 mod image;
+mod inline;
 mod paginate;
 mod paint;
 mod paint_style;
@@ -242,7 +243,7 @@ struct Run {
     facts: Facts,
     regions: RegionMeasurements,
     /// Values painted on the last layout when the legacy pass limit is reached.
-    final_fields: Vec<(tree::BoxId, String)>,
+    final_fields: Vec<(tree::BoxId, fields::ResolvedText)>,
 }
 
 /// Builds, sizes and paginates `document`, again while headers, footers or

@@ -1,5 +1,5 @@
 import type { SourceLocator } from '../../engine/Types/errors.ts'
-import type { Placeholder } from '../../ir/ir.generated.ts'
+import type { TextPart } from '../../ir/ir.generated.ts'
 import type {
     CellNodeInput,
     DocumentInput,
@@ -37,8 +37,8 @@ export type Item =
           readonly element: PdfElement
       }
     | {
-          readonly kind: 'field'
-          readonly value: Placeholder
+          readonly kind: 'text-part'
+          readonly value: Exclude<TextPart, string>
           readonly element: PdfElement
       }
     | { readonly kind: 'text'; readonly value: string }

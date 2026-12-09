@@ -9,10 +9,11 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use super::box_style::{BoxStyle, Display, NodeRole, StyleInput, convert};
-use super::fields::{FieldText, Segment, estimate};
+use super::fields::{FieldText, ResolvedText, Segment, estimate};
 use super::flow::Flow;
 use super::geometry::Layout;
 use super::image::{ImageLeaf, Natural};
+use super::inline::{InlineContent, InlinePaint, InlineTagKind, InlineTagNode};
 use super::paint_style::{Decoration, fill};
 use super::sizing::LayoutCaches;
 use super::structure::BoxTag;
@@ -30,7 +31,8 @@ use crate::navigation::{self, Navigation};
 use crate::parallel::Parallel;
 use crate::style::{
     BreakBetween, BreakInside, ComputedId, ComputedStyle, Direction, DocumentStyles, LengthOrAuto,
-    NodeStyle, ObjectFit, ObjectPosition, PageStyle, Position, StylePools, TextStyleId,
+    NodeStyle, ObjectFit, ObjectPosition, PageStyle, Position, StylePools, StyledInline,
+    TextStyleId,
 };
 use crate::text::{FontRegistry, TextContext, Typesetter};
 
@@ -421,6 +423,15 @@ enum PathStep {
 
 mod table;
 
+#[derive(Clone, Copy)]
+struct InlineParent<'a> {
+    tag: Option<u32>,
+    paint: usize,
+    link: Option<u32>,
+    lang: Option<&'a str>,
+    path: &'a str,
+}
+
 struct Builder<'a> {
     pools: &'a StylePools,
     tree: BoxTree,
@@ -461,6 +472,8 @@ struct StyleKey {
 struct PendingText<'a> {
     id: BoxId,
     text: Cow<'a, str>,
+    /// Inline paragraphs: the end offset of each part in `text`.
+    ends: Option<Vec<usize>>,
     reuse: ShapeReuse,
     /// Where an error of the text points.
     at: PendingPath,
@@ -708,23 +721,101 @@ impl Builder<'_> {
         for part in parts {
             segments.push(match part {
                 TextPart::Text(literal) => Segment::Text(literal.clone()),
-                TextPart::Field(Placeholder::PageNumber(field)) => {
-                    Segment::PageNumber(field.format)
-                }
-                TextPart::Field(Placeholder::PageReference(field)) => {
-                    Segment::PageReference(field.target.clone(), field.format)
-                }
-                TextPart::Field(Placeholder::TotalPages(field)) => Segment::TotalPages(
-                    field.scope.unwrap_or_default(),
-                    field.format.unwrap_or_default(),
-                ),
-                TextPart::Field(Placeholder::Marker(field)) => Segment::Marker(
-                    self.marker_name(&field.name),
-                    field.select.unwrap_or_default(),
-                ),
+                TextPart::Field(field) => self.field_segment(field),
+                TextPart::Span(_) => return None,
             });
         }
         Some(segments.into_boxed_slice())
+    }
+
+    fn field_segment(&mut self, field: &Placeholder) -> Segment {
+        match field {
+            Placeholder::PageNumber(field) => Segment::PageNumber(field.format),
+            Placeholder::PageReference(field) => {
+                Segment::PageReference(field.target.clone(), field.format, None)
+            }
+            Placeholder::TotalPages(field) => Segment::TotalPages(
+                field.scope.unwrap_or_default(),
+                field.format.unwrap_or_default(),
+            ),
+            Placeholder::Marker(field) => Segment::Marker(
+                self.marker_name(&field.name),
+                field.select.unwrap_or_default(),
+            ),
+        }
+    }
+
+    fn inline_parts<'s>(
+        &mut self,
+        content: &TextContent,
+        output: &mut InlineContent,
+        styles: &mut impl Iterator<Item = &'s StyledInline>,
+        segments: &mut Vec<Segment>,
+        parent: InlineParent<'_>,
+    ) -> Result<(), Error> {
+        let TextContent::Parts(parts) = content else {
+            output.add_text(parent.tag, parent.paint, parent.link)?;
+            segments.push(Segment::Text(content.literal()));
+            return Ok(());
+        };
+        for (index, part) in parts.iter().enumerate() {
+            let segment = match part {
+                TextPart::Text(text) => Segment::Text(text.clone()),
+                TextPart::Field(Placeholder::PageReference(field)) => Segment::PageReference(
+                    field.target.clone(),
+                    field.format,
+                    Some(format!("{}[{index}]", parent.path)),
+                ),
+                TextPart::Field(field) => self.field_segment(field),
+                TextPart::Span(span) => {
+                    let style = styles.next().ok_or_else(|| {
+                        Error::new(ErrorCode::Internal, "inline styles are out of step")
+                    })?;
+                    let node = InlineTagNode::span(span, parent.tag);
+                    let is_link = node.kind == InlineTagKind::Link;
+                    let tag = output.add_tag(node)?;
+                    let role = InlineTagKind::from_role(span.role.as_deref());
+                    let child_tag = if is_link && role != InlineTagKind::Span {
+                        output.add_tag(InlineTagNode {
+                            parent: Some(tag),
+                            kind: role,
+                            lang: None,
+                            link: None,
+                        })?
+                    } else {
+                        tag
+                    };
+                    let lang = span.lang.as_deref().or(parent.lang);
+                    let paragraph = self.prepared_paragraph(style.text, lang);
+                    let paint = output.styles.len();
+                    output.styles.push(InlinePaint::span(
+                        self.fonts,
+                        self.pools.text(style.text),
+                        paragraph,
+                        &output.styles[parent.paint],
+                        style.background,
+                    ));
+                    let path = format!("{}[{index}].text", parent.path);
+                    self.inline_parts(
+                        &span.text,
+                        output,
+                        styles,
+                        segments,
+                        InlineParent {
+                            tag: Some(child_tag),
+                            paint,
+                            link: if is_link { Some(tag) } else { parent.link },
+                            lang,
+                            path: &path,
+                        },
+                    )?;
+                    continue;
+                }
+            };
+            output.add_text(parent.tag, parent.paint, parent.link)?;
+            segments.push(segment);
+        }
+        Ok(())
     }
 
     /// Shapes the text of every pending leaf, in parallel, and sets the
@@ -765,20 +856,22 @@ impl Builder<'_> {
                     }
                 }
                 order.push(jobs.len());
-                jobs.push((leaf, text));
+                jobs.push((leaf, text, job.ends.as_deref()));
             }
         } else {
-            jobs.extend(
-                pending
-                    .iter()
-                    .map(|job| (self.tree.node(job.id).text(), job.text.as_ref())),
-            );
+            jobs.extend(pending.iter().map(|job| {
+                (
+                    self.tree.node(job.id).text(),
+                    job.text.as_ref(),
+                    job.ends.as_deref(),
+                )
+            }));
         }
         let results = parallel.map(
             &jobs,
             || Typesetter::new(text),
-            |typesetter, (leaf, text)| match leaf {
-                Some(leaf) => leaf.shape(typesetter, text),
+            |typesetter, &(leaf, text, ends)| match leaf {
+                Some(leaf) => leaf.shape_parts(typesetter, text, ends),
                 None => Err(Error::new(
                     ErrorCode::Internal,
                     "a pending text is not a text box",
@@ -827,7 +920,7 @@ impl Builder<'_> {
                 BoxKind::Container | BoxKind::Image(_) | BoxKind::Table(_) => continue,
             };
             if let BoxKind::Text(leaf) = &mut self.tree.node_mut(id).kind {
-                leaf.set_text(&mut self.typesetter, &text)
+                leaf.set_resolved(&mut self.typesetter, text)
                     .map_err(|error| error.at(self.tree.path(id)))?;
             }
         }
@@ -861,14 +954,6 @@ impl Builder<'_> {
                     id
                 }
                 Node::Text(text) => {
-                    let segments = self.segments(&text.text);
-                    // Texts with placeholders are shaped with estimates once
-                    // the tree is built.
-                    let initial = match (&segments, &text.text) {
-                        (Some(_), _) => String::new(),
-                        (None, TextContent::Plain(plain)) => plain.clone(),
-                        (None, content) => content.literal(),
-                    };
                     let Some(text_style) = style.text else {
                         return Err(Error::new(
                             ErrorCode::Internal,
@@ -876,20 +961,59 @@ impl Builder<'_> {
                         )
                         .at(self.tree.child_path(parent, index)));
                     };
-                    let mut leaf = self.text_leaf(text_style, text.lang.as_deref().or(lang));
-                    let has_fields = segments.is_some();
+                    let lang = text.lang.as_deref().or(lang);
+                    let mut leaf = self.text_leaf(text_style, lang);
+                    let has_fields = text.text.has_fields();
+                    let segments = if let Some(inline) = style.inline {
+                        let mut content = InlineContent::new(&leaf);
+                        let mut segments = Vec::new();
+                        self.inline_parts(
+                            &text.text,
+                            &mut content,
+                            &mut self.pools.inline(inline).iter(),
+                            &mut segments,
+                            InlineParent {
+                                tag: None,
+                                paint: 0,
+                                link: None,
+                                lang,
+                                path: ".text",
+                            },
+                        )
+                        .map_err(|error| error.at(self.tree.child_path(parent, index)))?;
+                        leaf.inline = Some(Arc::new(content));
+                        Some(segments.into_boxed_slice())
+                    } else {
+                        self.segments(&text.text)
+                    };
                     let has_references = segments.as_ref().is_some_and(|segments| {
                         segments
                             .iter()
                             .any(|segment| matches!(segment, Segment::PageReference(..)))
                     });
-                    leaf.fields = segments.map(|segments| {
-                        Box::new(FieldText {
-                            segments,
-                            template: self.template,
-                            current: String::new(),
+                    // Texts with placeholders are shaped with estimates once
+                    // the tree is built; all others with the pending texts.
+                    let initial = if has_fields {
+                        leaf.fields = segments.map(|segments| {
+                            Box::new(FieldText {
+                                segments,
+                                template: self.template,
+                                inline: leaf.inline.is_some(),
+                                current: ResolvedText::default(),
+                            })
+                        });
+                        None
+                    } else if let Some(segments) = segments {
+                        Some(
+                            ResolvedText::inline_literals(&segments, self.tree.max_text_bytes)
+                                .map_err(|error| error.at(self.tree.child_path(parent, index)))?,
+                        )
+                    } else {
+                        Some(ResolvedText {
+                            text: text.text.literal(),
+                            ends: None,
                         })
-                    });
+                    };
                     let id = self.push(
                         style,
                         NodeRole::Text,
@@ -898,12 +1022,15 @@ impl Builder<'_> {
                         BoxKind::Text(Box::new(leaf)),
                     )?;
                     // The path of an error needs the node's place in the tree.
-                    self.pending.push(PendingText {
-                        id,
-                        text: Cow::Owned(initial),
-                        reuse: ShapeReuse::Independent,
-                        at: PendingPath::Child { parent, index },
-                    });
+                    if let Some(initial) = initial {
+                        self.pending.push(PendingText {
+                            id,
+                            text: Cow::Owned(initial.text),
+                            ends: initial.ends,
+                            reuse: ShapeReuse::Independent,
+                            at: PendingPath::Child { parent, index },
+                        });
+                    }
                     if has_fields {
                         self.fields.push(id);
                         match self.region {
@@ -994,6 +1121,15 @@ impl Builder<'_> {
     }
 
     fn text_leaf(&mut self, id: TextStyleId, lang: Option<&str>) -> TextLeaf {
+        let paragraph = self.prepared_paragraph(id, lang);
+        TextLeaf::unshaped_with_prepared(self.fonts, self.pools.text(id), paragraph)
+    }
+
+    fn prepared_paragraph(
+        &mut self,
+        id: TextStyleId,
+        lang: Option<&str>,
+    ) -> Arc<PreparedParagraph> {
         let language = match lang {
             None => 0,
             Some(lang) => match self.languages.get(lang) {
@@ -1010,7 +1146,7 @@ impl Builder<'_> {
             .paragraphs
             .entry((id, language))
             .or_insert_with(|| prepare_paragraph(text_style, lang, self.fonts));
-        TextLeaf::unshaped_with_prepared(self.fonts, text_style, Arc::clone(paragraph))
+        Arc::clone(paragraph)
     }
 
     fn push(

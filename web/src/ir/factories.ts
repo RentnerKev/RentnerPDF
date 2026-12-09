@@ -1,5 +1,6 @@
 // Factories: the canonical IR builders. JSX elements are evaluated into
 // these calls, and code without JSX can use them directly.
+import { linkDestination } from '../components/inline-text.ts'
 import { tocEntryParts } from '../components/toc-entry.ts'
 import type {
     AnchorAttributes,
@@ -35,6 +36,7 @@ import type {
     MarkerSet,
     Meta,
     Placeholder,
+    TextContent,
     TextNode,
     TextPart,
     TotalPagesField,
@@ -141,23 +143,26 @@ const navigation = (
     if (markers !== undefined) target.markers = markers
 }
 
-/** A text's content: one string, or strings and placeholders. */
-export type TextInput =
-    TextValue | Placeholder | readonly (TextValue | Placeholder)[]
+type TextObject = Exclude<TextPart, string>
+type TextInputPart = TextValue | TextObject
 
-const placeholderKinds: ReadonlySet<unknown> = new Set([
+/** A text's content: literals, placeholders, and inline runs. */
+export type TextInput = TextInputPart | readonly TextInputPart[]
+
+const textObjectKinds: ReadonlySet<unknown> = new Set([
     'pageNumber',
     'pageReference',
     'totalPages',
     'marker',
+    'span',
 ])
 
-const isPlaceholder = (value: unknown): value is Placeholder =>
+const isTextObject = (value: unknown): value is TextObject =>
     typeof value === 'object' &&
     value !== null &&
-    placeholderKinds.has((value as { t?: unknown }).t)
+    textObjectKinds.has((value as { t?: unknown }).t)
 
-/** Whether a cell's content is text (strings, numbers, placeholders). */
+/** Whether a cell's content is text (literals, placeholders and inline runs). */
 const isTextInput = (
     content: readonly NodeInput[] | TextInput,
 ): content is TextInput =>
@@ -165,23 +170,22 @@ const isTextInput = (
         ? true
         : content.length > 0 &&
           content.every(
-              (part: unknown) =>
-                  typeof part !== 'object' || isPlaceholder(part),
+              (part: unknown) => typeof part !== 'object' || isTextObject(part),
           )
 
 /** Joins adjacent strings; plain text stays a string. */
-const textContent = (input: TextInput): string | TextPart[] => {
+export const textContent = (input: TextInput): TextContent => {
     if (typeof input === 'string') return input
-    const list: readonly (TextValue | Placeholder)[] = Array.isArray(input)
+    const list: readonly TextInputPart[] = Array.isArray(input)
         ? input
-        : [input as TextValue | Placeholder]
+        : [input as TextInputPart]
     let text = ''
     let parts: TextPart[] | undefined
     for (const part of list) {
-        if (isPlaceholder(part)) {
+        if (isTextObject(part)) {
             parts ??= []
             if (text !== '') parts.push(text)
-            parts.push({ ...part })
+            parts.push(part.t === 'span' ? part : { ...part })
             text = ''
         } else {
             text += String(part)
@@ -315,8 +319,8 @@ export function view(
 
 /**
  * Builds a text node: `text('Hello')`, `text({ className: 'text-sm' },
- * 'Hello')` or with placeholders `text(['Page ', pageNumber(), ' of ',
- * totalPages()])`.
+ * 'Hello')` or with placeholders and inline runs, for example
+ * `text(['Page ', { t: 'span', role: 'strong', text: [pageNumber()] }])`.
  */
 export function text(content: TextInput): { t: 'text' } & TextNode
 export function text(
@@ -330,7 +334,7 @@ export function text(
     if (
         typeof first !== 'object' ||
         Array.isArray(first) ||
-        isPlaceholder(first)
+        isTextObject(first)
     ) {
         return { t: 'text', text: textContent(first as TextInput) }
     }
@@ -431,10 +435,10 @@ export function svg(attributes: SvgAttributes): {
  * `link({ href: '#terms' }, …)`.
  */
 export function link(
-    { href, ...attributes }: LinkAttributes,
+    attributes: LinkAttributes,
     children: readonly NodeInput[] = [],
 ): { t: 'view' } & ViewNodeInput {
-    return { ...view(attributes, children), href }
+    return { ...view(attributes, children), href: linkDestination(attributes) }
 }
 
 /** A clickable contents row for a node with the given id. */

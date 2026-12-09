@@ -213,6 +213,34 @@ fn text_size_and_line_height_from_classes() {
 }
 
 #[test]
+fn inline_font_size_changes_only_its_span_and_spaces_collapse_across_boundaries() {
+    let output = render(
+        r#"{"v":1,"pages":[{"children":[{"t":"text","style":{"fontSize":"10pt"},"text":[
+            "Alpha  \t", {"t":"span","text":"  Bravo  ","style":{"fontSize":"26pt"}}, "  Charlie"
+        ]}]}]}"#,
+    );
+    assert_eq!(font_sizes(&output), [10.0, 26.0, 10.0]);
+    assert_eq!(common::extract::lines(&output.pdf), ["Alpha Bravo Charlie"]);
+}
+
+#[test]
+fn nested_inline_page_numbers_resolve_after_pagination() {
+    let output = render(
+        r#"{"v":1,"pages":[{"numbering":{"start":9},"children":[
+            {"t":"text","text":"First"},
+            {"t":"text","className":"break-before-page","text":["Page ",
+                {"t":"span","text":[{"t":"span","className":"font-bold","text":[{"t":"pageNumber"}]}]},
+                " of ",{"t":"totalPages"}]}
+        ]}]}"#,
+    );
+    assert_eq!(output.page_count, 2);
+    assert_eq!(
+        common::extract::lines(&output.pdf),
+        ["First", "Page 10 of 2"]
+    );
+}
+
+#[test]
 fn text_properties_inherit_from_page_and_views() {
     let input = r##"{"v":1,"pages":[{"className":"text-[#336699] text-[20pt]/[1.2]","children":[
         {"t":"view","className":"text-[#ff0000]","children":[{"t":"text","text":"Red"}]},

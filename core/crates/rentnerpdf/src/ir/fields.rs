@@ -6,8 +6,10 @@ use std::borrow::Cow;
 
 use crate::decode::wire::{ReadError, ReadJson, Reader, wire_keyword, wire_struct};
 
-/// The text of a text node: a string, or strings and placeholders that the
-/// engine fills per page (`["Page ", { t: "pageNumber" }, " of ",
+use super::Style;
+
+/// The text of a text node: a string, or strings, inline spans and placeholders
+/// that the engine fills per page (`["Page ", { t: "pageNumber" }, " of ",
 /// { t: "totalPages" }]`).
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(untagged))]
@@ -28,7 +30,11 @@ impl TextContent {
     pub fn has_fields(&self) -> bool {
         match self {
             Self::Plain(_) => false,
-            Self::Parts(parts) => parts.iter().any(|part| matches!(part, TextPart::Field(_))),
+            Self::Parts(parts) => parts.iter().any(|part| match part {
+                TextPart::Text(_) => false,
+                TextPart::Field(_) => true,
+                TextPart::Span(span) => span.text.has_fields(),
+            }),
         }
     }
 
@@ -42,15 +48,26 @@ impl TextContent {
     pub(crate) fn literal_text(&self) -> Cow<'_, str> {
         match self {
             Self::Plain(text) => Cow::Borrowed(text),
-            Self::Parts(parts) => Cow::Owned(
-                parts
-                    .iter()
-                    .filter_map(|part| match part {
-                        TextPart::Text(text) => Some(text.as_str()),
-                        TextPart::Field(_) => None,
-                    })
-                    .collect(),
-            ),
+            Self::Parts(_) => {
+                let mut literal = String::new();
+                self.append_literal(&mut literal);
+                Cow::Owned(literal)
+            }
+        }
+    }
+
+    fn append_literal(&self, output: &mut String) {
+        match self {
+            Self::Plain(text) => output.push_str(text),
+            Self::Parts(parts) => {
+                for part in parts {
+                    match part {
+                        TextPart::Text(text) => output.push_str(text),
+                        TextPart::Field(_) => {}
+                        TextPart::Span(span) => span.text.append_literal(output),
+                    }
+                }
+            }
         }
     }
 }
@@ -67,12 +84,37 @@ impl From<String> for TextContent {
     }
 }
 
-/// A piece of a text node's text: literal text or a placeholder.
+/// A piece of a text node's text: literal text, a placeholder or an inline span.
 #[derive(Debug, Clone, PartialEq)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(untagged))]
+#[cfg_attr(
+    feature = "typescript",
+    derive(ts_rs::TS),
+    ts(tag = "t", rename_all = "lowercase")
+)]
 pub enum TextPart {
+    #[cfg_attr(feature = "typescript", ts(untagged))]
     Text(String),
+    #[cfg_attr(feature = "typescript", ts(untagged))]
     Field(Placeholder),
+    Span(InlineRun),
+}
+
+/// Styled or linked text within the same paragraph as its surrounding text.
+#[derive(Debug, Clone, Default, PartialEq)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
+pub struct InlineRun {
+    pub text: TextContent,
+    /// Tailwind CSS v4 utility classes for text and inline backgrounds.
+    #[cfg_attr(feature = "typescript", ts(rename = "className"))]
+    pub class_name: Option<String>,
+    /// Typed inline style properties take precedence over `className`.
+    pub style: Option<Box<Style>>,
+    /// Structure role for tagged PDF: `span`, `strong`, `em` or `code`.
+    pub role: Option<String>,
+    /// A link target: `#id`, or an `http`, `https`, `mailto` or `tel` URI.
+    pub href: Option<String>,
+    /// Language of the span as a BCP 47 tag.
+    pub lang: Option<String>,
 }
 
 /// A value the engine writes into text once the pages are known.
@@ -207,7 +249,9 @@ impl ReadJson for TextContent {
         match reader.peek() {
             Some(b'"') => reader.read().map(Self::Plain),
             Some(b'[') => reader.read().map(Self::Parts),
-            _ => Err(reader.expected("a string or a list of strings and placeholders")),
+            _ => {
+                Err(reader.expected("a string or a list of strings, placeholders and inline spans"))
+            }
         }
     }
 }
@@ -216,36 +260,67 @@ impl ReadJson for TextPart {
     fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
         match reader.peek() {
             Some(b'"') => reader.read().map(Self::Text),
-            Some(b'{') => reader.read().map(Self::Field),
-            _ => Err(reader.expected(r#"a string or a placeholder such as {"t":"pageNumber"}"#)),
+            Some(b'{') => Self::read_object(reader),
+            _ => Err(reader.expected(
+                r#"a string, an inline span or a placeholder such as {"t":"pageNumber"}"#,
+            )),
         }
     }
 }
 
-enum PlaceholderKind {
+enum TextPartKind {
     PageNumber,
     PageReference,
     TotalPages,
     Marker,
+    Span,
 }
 
-wire_keyword!(PlaceholderKind {
+wire_keyword!(TextPartKind {
     "pageNumber" => PageNumber,
     "pageReference" => PageReference,
     "totalPages" => TotalPages,
     "marker" => Marker,
+    "span" => Span,
 });
 
-impl ReadJson for Placeholder {
-    fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
+impl TextPart {
+    fn read_object(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
+        // A leading span tag lets us read the payload without scanning its entire subtree first.
+        let mut probe = reader.open_object()?;
+        if probe
+            .next_field()
+            .is_ok_and(|field| field.as_deref() == Some("t"))
+            && probe.string().is_ok_and(|tag| tag == "span")
+        {
+            return reader.continue_object(probe, |payload| payload.read().map(Self::Span));
+        }
+
         super::tagged::read_buffered(reader, "t", |kind, payload| match kind {
-            PlaceholderKind::PageNumber => payload.read().map(Self::PageNumber),
-            PlaceholderKind::PageReference => payload.read().map(Self::PageReference),
-            PlaceholderKind::TotalPages => payload.read().map(Self::TotalPages),
-            PlaceholderKind::Marker => payload.read().map(Self::Marker),
+            TextPartKind::PageNumber => {
+                payload.read().map(Placeholder::PageNumber).map(Self::Field)
+            }
+            TextPartKind::PageReference => payload
+                .read()
+                .map(Placeholder::PageReference)
+                .map(Self::Field),
+            TextPartKind::TotalPages => {
+                payload.read().map(Placeholder::TotalPages).map(Self::Field)
+            }
+            TextPartKind::Marker => payload.read().map(Placeholder::Marker).map(Self::Field),
+            TextPartKind::Span => payload.read().map(Self::Span),
         })
     }
 }
+
+wire_struct!(InlineRun {
+    text: "text" => required,
+    class_name: "className" => optional,
+    style: "style" => optional,
+    role: "role" => optional,
+    href: "href" => optional,
+    lang: "lang" => optional,
+});
 
 wire_struct!(PageNumberField {
     format: "format" => optional,

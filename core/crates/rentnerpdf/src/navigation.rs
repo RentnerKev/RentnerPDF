@@ -5,7 +5,7 @@
 //! - `id` names a node's first fragment as a PDF named destination, so
 //!   `#id` links inside the document and `file.pdf#id` links from outside
 //!   reach it. Ids are unique.
-//! - `href` makes a view a link: `#id` must name a node; other targets must
+//! - `href` makes a view or inline span a link: `#id` must name a node; other targets must
 //!   be `http`, `https`, `mailto` or `tel` URIs (no `javascript:`, `file:` or
 //!   relative paths).
 //! - Text nodes with a heading role (`h1`–`h6`) are outline entries
@@ -136,15 +136,15 @@ fn outline_mark(fields: &Fields<'_>) -> Option<OutlineMark> {
         .map(|title| OutlineMark { title, level })
 }
 
-fn link_target(href: &str) -> Option<LinkTarget> {
+pub(crate) fn link_target(href: &str) -> Option<LinkTarget> {
     if let Some(name) = href.strip_prefix('#') {
-        return Some(LinkTarget::Anchor(name.to_owned()));
+        return Some(LinkTarget::Anchor(name.into()));
     }
     let (scheme, rest) = href.split_once(':')?;
     let known = SCHEMES
         .iter()
         .any(|known| scheme.eq_ignore_ascii_case(known));
-    (known && !rest.is_empty()).then(|| LinkTarget::Uri(href.to_owned()))
+    (known && !rest.is_empty()).then(|| LinkTarget::Uri(href.into()))
 }
 
 /// What layout keeps of a node's navigation fields; `None` for most nodes.
@@ -171,14 +171,14 @@ pub(crate) fn of(node: &Node) -> Option<Box<Navigation>> {
 pub(crate) fn validate(document: &Document) -> Result<(), Error> {
     let mut checker = Checker::default();
     for (index, page) in document.pages.iter().enumerate() {
-        checker.children(&page.children, &format_args!("pages[{index}]"))?;
+        checker.children(&page.children, &format_args!("pages[{index}]"), false)?;
         for (slot, node) in page.regions() {
-            checker.node(node, &slot.display_path(index))?;
+            checker.node(node, &slot.display_path(index), false)?;
         }
     }
     for (path, href) in &checker.links {
         let message = match link_target(href) {
-            Some(LinkTarget::Anchor(name)) if !checker.ids.contains_key(name.as_str()) => format!(
+            Some(LinkTarget::Anchor(name)) if !checker.ids.contains_key(name.as_ref()) => format!(
                 "the link target #{name} does not exist; give the target node id \"{name}\""
             ),
             Some(_) => continue,
@@ -204,21 +204,30 @@ pub(crate) fn validate(document: &Document) -> Result<(), Error> {
 struct Checker<'a> {
     /// Ids and the path of the node that has each.
     ids: HashMap<&'a str, String>,
-    /// Paths and `href` values of link views, checked once every id is known.
+    /// Paths and `href` values of links, checked once every id is known.
     links: Vec<(String, &'a str)>,
     /// Field paths and target ids, checked once every id is known.
     references: Vec<(String, &'a str)>,
 }
 
 impl<'a> Checker<'a> {
-    fn children(&mut self, children: &'a [Node], parent: &dyn Display) -> Result<(), Error> {
+    fn children(
+        &mut self,
+        children: &'a [Node],
+        parent: &dyn Display,
+        inside_link: bool,
+    ) -> Result<(), Error> {
         for (index, node) in children.iter().enumerate() {
-            self.node(node, &format_args!("{parent}.children[{index}]"))?;
+            self.node(
+                node,
+                &format_args!("{parent}.children[{index}]"),
+                inside_link,
+            )?;
         }
         Ok(())
     }
 
-    fn node(&mut self, node: &'a Node, path: &dyn Display) -> Result<(), Error> {
+    fn node(&mut self, node: &'a Node, path: &dyn Display, inside_link: bool) -> Result<(), Error> {
         let fields = fields(node);
         if let Some(id) = fields.id {
             if id.is_empty() {
@@ -235,29 +244,67 @@ impl<'a> Checker<'a> {
         if let Some(href) = fields.href {
             self.links.push((path.to_string(), href));
         }
-        if let Some(TextContent::Parts(parts)) = fields.text {
-            for (index, part) in parts.iter().enumerate() {
-                if let TextPart::Field(Placeholder::PageReference(reference)) = part {
-                    self.references
-                        .push((format!("{path}.text[{index}].target"), &reference.target));
-                }
-            }
+        let inside_link = inside_link || fields.href.is_some();
+        if let Some(text) = fields.text {
+            self.text(text, path, inside_link)?;
         }
         if let Err((field, message)) = check_bookmark(&fields) {
             return Err(invalid(message, format!("{path}.bookmark.{field}")));
         }
         match node {
-            Node::View(view) => self.children(&view.children, path)?,
+            Node::View(view) => self.children(&view.children, path, inside_link)?,
             Node::Table(table) => {
                 for (row_index, TableChild::Row(row)) in table.children.iter().enumerate() {
                     let row_path = &format_args!("{path}.children[{row_index}]");
                     for (cell_index, cell) in row_cells(row).enumerate() {
                         let cell_path = &format_args!("{row_path}.children[{cell_index}]");
-                        self.children(&cell.children, cell_path)?;
+                        self.children(&cell.children, cell_path, inside_link)?;
                     }
                 }
             }
             Node::Text(_) | Node::Image(_) | Node::Svg(_) => {}
+        }
+        Ok(())
+    }
+
+    fn text(
+        &mut self,
+        text: &'a TextContent,
+        path: &dyn Display,
+        inside_link: bool,
+    ) -> Result<(), Error> {
+        let TextContent::Parts(parts) = text else {
+            return Ok(());
+        };
+        for (index, part) in parts.iter().enumerate() {
+            let part_path = &format_args!("{path}.text[{index}]");
+            match part {
+                TextPart::Field(Placeholder::PageReference(reference)) => {
+                    self.references
+                        .push((format!("{part_path}.target"), &reference.target));
+                }
+                TextPart::Span(span) => {
+                    if let Some(role) = span.role.as_deref()
+                        && !matches!(role, "span" | "strong" | "em" | "code")
+                    {
+                        return Err(invalid(
+                            format!("inline role \"{role}\" must be span, strong, em or code"),
+                            format!("{part_path}.role"),
+                        ));
+                    }
+                    if let Some(href) = span.href.as_deref() {
+                        if inside_link {
+                            return Err(invalid(
+                                "an inline link cannot be nested inside another link",
+                                format!("{part_path}.href"),
+                            ));
+                        }
+                        self.links.push((part_path.to_string(), href));
+                    }
+                    self.text(&span.text, part_path, inside_link || span.href.is_some())?;
+                }
+                TextPart::Text(_) | TextPart::Field(_) => {}
+            }
         }
         Ok(())
     }

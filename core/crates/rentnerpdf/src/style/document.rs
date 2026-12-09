@@ -28,7 +28,7 @@ use super::{ClassList, StyleSystem};
 use crate::error::Error;
 use crate::ir::{
     Dir, Document, FontSynthesis, ImageNode, Node, OverflowWrap, RowChild, Style, SvgNode,
-    TableChild, WordBreak,
+    TableChild, TextContent, TextPart, WordBreak,
 };
 use crate::text::{
     FontStyle, FontVariation, HYPHENATION_LANGUAGES, Hyphens, NumericVariants, ParagraphStyle,
@@ -111,6 +111,13 @@ pub(crate) struct TextStyle {
     pub(crate) color: Rgba,
     pub(crate) text_transform: TextTransform,
     pub(crate) decorations: TextDecorations,
+}
+
+/// A span's resolved style, in the preorder of the text node's inline spans.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct StyledInline {
+    pub(crate) text: TextStyleId,
+    pub(crate) background: Option<Rgba>,
 }
 
 /// The text decoration lines a text draws and their colors: its own and
@@ -230,6 +237,27 @@ impl Inherited {
         lang: Option<&str>,
         column_align: Option<SpecifiedTextAlign>,
     ) -> Cow<'_, Self> {
+        self.compute_child(
+            style,
+            direction,
+            lang,
+            column_align,
+            style.position == Some(Position::Absolute),
+        )
+    }
+
+    fn span(&self, style: &ComputedStyle, lang: Option<&str>) -> Cow<'_, Self> {
+        self.compute_child(style, Some(self.dir), lang, None, false)
+    }
+
+    fn compute_child(
+        &self,
+        style: &ComputedStyle,
+        direction: Option<NodeDirection>,
+        lang: Option<&str>,
+        column_align: Option<SpecifiedTextAlign>,
+        reset_decorations: bool,
+    ) -> Cow<'_, Self> {
         let direction = direction.unwrap_or(NodeDirection {
             auto: false,
             ..self.dir
@@ -266,7 +294,7 @@ impl Inherited {
         let color = style
             .color
             .map_or(self.color, |color| color.resolve(self.color));
-        let mut decorations = if style.position == Some(Position::Absolute) {
+        let mut decorations = if reset_decorations {
             TextDecorations::default()
         } else {
             self.decorations
@@ -656,7 +684,13 @@ impl Styler<'_> {
                 if inherited.hyphens == SpecifiedHyphens::Auto {
                     self.check_hyphenation(inherited.lang.as_deref(), path)?;
                 }
-                nodes.push(self.styles.node(&inherited, style, true)?);
+                let mut node = self.styles.node(&inherited, style, true)?;
+                let mut inline = Vec::new();
+                self.inline_styles(&text.text, path, &inherited, &mut inline)?;
+                if !inline.is_empty() {
+                    node.inline = Some(self.styles.add_inline(inline.into_boxed_slice())?);
+                }
+                nodes.push(node);
             }
             Node::Image(ImageNode {
                 class_name, style, ..
@@ -694,6 +728,51 @@ impl Styler<'_> {
                     node.table = Some(self.styles.add_table(table_style)?);
                 }
             }
+        }
+        Ok(())
+    }
+
+    fn inline_styles(
+        &mut self,
+        text: &TextContent,
+        path: &dyn Display,
+        parent: &Inherited,
+        output: &mut Vec<StyledInline>,
+    ) -> Result<(), Error> {
+        let TextContent::Parts(parts) = text else {
+            return Ok(());
+        };
+        let spans = parts
+            .iter()
+            .enumerate()
+            .filter_map(|(index, part)| match part {
+                TextPart::Span(span) => Some((index, span)),
+                TextPart::Text(_) | TextPart::Field(_) => None,
+            });
+        let count = spans.clone().count();
+        for (index, (part_index, span)) in spans.enumerate() {
+            let path = &format_args!("{path}.text[{part_index}]");
+            let context = NodeContext::new(index, count, parent.layout_direction());
+            let style = self.node(
+                span.class_name.as_deref(),
+                span.style.as_deref(),
+                &context,
+                path,
+            )?;
+            let computed = self.styles.pools.computed(style);
+            let inherited = parent.span(computed, span.lang.as_deref());
+            let background = computed
+                .background_color
+                .map(|color| color.resolve(inherited.color))
+                .filter(|color| color.a > 0.0);
+            if inherited.hyphens == SpecifiedHyphens::Auto {
+                self.check_hyphenation(inherited.lang.as_deref(), path)?;
+            }
+            output.push(StyledInline {
+                text: self.styles.text(&inherited)?,
+                background,
+            });
+            self.inline_styles(&span.text, path, &inherited, output)?;
         }
         Ok(())
     }

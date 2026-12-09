@@ -5,6 +5,7 @@ import {
     image,
     IR_VERSION,
     keep,
+    link,
     page,
     pageBreak,
     row,
@@ -107,6 +108,17 @@ describe('factories', () => {
             text: '',
             className: 'italic',
         })
+    })
+
+    test('text and links accept inline runs and a source alias', () => {
+        const run = { t: 'span', role: 'strong', text: 'fresh' } as const
+        expect(text(['Roasted ', run, 2n, ' days ago'])).toEqual({
+            t: 'text',
+            text: ['Roasted ', run, '2 days ago'],
+        })
+        expect(text(run).text).toEqual([run])
+        expect(link({ src: '#terms' }).href).toBe('#terms')
+        expect(link({ href: '#terms', src: '#other' }).href).toBe('#terms')
     })
 
     test('image keeps its bytes and copies its attributes', () => {

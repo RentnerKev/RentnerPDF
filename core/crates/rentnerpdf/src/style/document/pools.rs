@@ -6,7 +6,8 @@ use std::num::NonZeroU32;
 use std::sync::{Arc, LazyLock};
 
 use super::{
-    ComputedStyle, Direction, Inherited, InheritedLineHeight, Rgba, TableStyle, TextStyle,
+    ComputedStyle, Direction, Inherited, InheritedLineHeight, Rgba, StyledInline, TableStyle,
+    TextStyle,
 };
 use crate::error::{Error, ErrorCode};
 use crate::ir::{OverflowWrap, WordBreak};
@@ -17,6 +18,9 @@ pub(crate) struct ComputedId(u32);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct TextStyleId(NonZeroU32);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct InlineStyleId(NonZeroU32);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct TableStyleId(NonZeroU32);
@@ -39,12 +43,14 @@ pub(crate) struct NodeStyle {
     pub(crate) orphans: u16,
     pub(crate) direction: Direction,
     pub(crate) text: Option<TextStyleId>,
+    pub(crate) inline: Option<InlineStyleId>,
     pub(crate) table: Option<TableStyleId>,
 }
 
 pub(crate) struct StylePools {
     computed: Vec<Arc<ComputedStyle>>,
     text: Vec<TextStyle>,
+    inline: Vec<Box<[StyledInline]>>,
     tables: Vec<TableStyle>,
     colors: Vec<Rgba>,
 }
@@ -56,6 +62,10 @@ impl StylePools {
 
     pub(crate) fn text(&self, id: TextStyleId) -> &TextStyle {
         &self.text[id.0.get() as usize - 1]
+    }
+
+    pub(crate) fn inline(&self, id: InlineStyleId) -> &[StyledInline] {
+        &self.inline[id.0.get() as usize - 1]
     }
 
     pub(crate) fn table(&self, id: TableStyleId) -> &TableStyle {
@@ -166,6 +176,7 @@ impl StyleBuilder {
             pools: StylePools {
                 computed: vec![Arc::clone(&DEFAULT_STYLE)],
                 text: Vec::new(),
+                inline: Vec::new(),
                 tables: Vec::new(),
                 colors: Vec::new(),
             },
@@ -186,6 +197,15 @@ impl StyleBuilder {
     pub(super) fn add_table(&mut self, table: TableStyle) -> Result<TableStyleId, Error> {
         let id = TableStyleId(next_nonzero_index(self.pools.tables.len())?);
         self.pools.tables.push(table);
+        Ok(id)
+    }
+
+    pub(super) fn add_inline(
+        &mut self,
+        spans: Box<[StyledInline]>,
+    ) -> Result<InlineStyleId, Error> {
+        let id = InlineStyleId(next_nonzero_index(self.pools.inline.len())?);
+        self.pools.inline.push(spans);
         Ok(id)
     }
 
@@ -212,11 +232,12 @@ impl StyleBuilder {
             orphans: inherited.orphans,
             direction: inherited.layout_direction(),
             text: text.then(|| self.text(inherited)).transpose()?,
+            inline: None,
             table: None,
         })
     }
 
-    fn text(&mut self, inherited: &Inherited) -> Result<TextStyleId, Error> {
+    pub(super) fn text(&mut self, inherited: &Inherited) -> Result<TextStyleId, Error> {
         if let Some(id) = inherited.cached_text_style.get() {
             return Ok(id);
         }

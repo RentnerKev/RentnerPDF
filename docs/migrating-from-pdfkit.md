@@ -81,7 +81,7 @@ The fonts come from the engine: `createEngine({ fonts })` registers them once pe
 | `registerFont(name, file)`, `font(name)`                                     | `createEngine({ fonts: [bytes, …] })` once, `engine.registerFont(bytes)` later; `font-bold`, `italic`, `font-['Brand_Serif']` pick a face |
 | `fontSize()`, `fillColor()`                                                  | `text-[10pt]`, `text-gray-700`                                                                                                            |
 | `text(s, { align, lineGap, paragraphGap, characterSpacing })`                | `text-right`, `text-justify`, `leading-*`, `mb-*`, `tracking-*`; `hyphens-auto` hyphenates with the text's `lang`                         |
-| `text(s, { continued: true })`, `link` or `underline` on part of a paragraph | Not supported yet: one style per `Text`; split into several `Text`s in a `flex` row                                                       |
+| `text(s, { continued: true })`, `link` or `underline` on part of a paragraph | Use nested `Text` and `Link` inside one paragraph ([inline text](usage.md#inline-text))                                                   |
 | `text(s, { columns, columnGap })`                                            | No equivalent (multi-column text flow is not supported yet); `grid grid-cols-2 gap-4` places boxes side by side                           |
 | `text(s, { height, ellipsis })`                                              | No equivalent yet: `truncate` is parsed, rendering is planned                                                                             |
 

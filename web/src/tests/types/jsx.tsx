@@ -174,8 +174,13 @@ export const navigation = (
             <Svg src="<svg/>" className="w-32" bookmark="Chart" />
             <Svg src={logo} bookmark={{ title: 'Logo', level: 2 }} />
             <Link href="#top" className="underline">
-                <Text>Back to top</Text>
+                <Text>
+                    Back to <Text role="strong">top</Text>
+                </Text>
             </Link>
+            <Text>
+                <Link src="#end">Skip to the end</Link>
+            </Text>
             <Anchor id="end" />
         </Page>
     </Document>

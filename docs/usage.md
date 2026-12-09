@@ -540,22 +540,22 @@ let closedCode = ''
 
 The same components exist in `@rentnerkev/pdf` (own runtime) and `@rentnerkev/pdf/react`. `Page`, `View`, `Text`, `Image`, `Svg`, `Table`, `Row`, `Cell`, `Link` and `Keep` take `className` and `style`.
 
-| Component                            | Props (besides `className`, `style`)                                                                                                                                                             | Children                                               |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
-| `Document`                           | `title`, `author`, `subject`, `keywords`, `lang`, `dir`, `creator`, `creationDate`, `standard`, `tagged`, `attachments`, `facturX`                                                               | `Page`s                                                |
-| `Page`                               | `size` (`'A3'`, `'A4'`, `'A5'`, `'Letter'`, `'Legal'`, `{ width, height }` in pt), `orientation`, `header`, `footer`, `first`, `odd`, `even`, `last`, `numbering`, `letterhead`, `mirrorMargins` | content                                                |
-| `View`                               | `id`, `bookmark`, `marker`, `role`, `alt`, `lang`, `dir`                                                                                                                                         | content                                                |
-| `Text`                               | `id`, `bookmark`, `marker`, `role` (`'h1'` … `'h6'` become bookmarks), `lang`, `dir`, `alt`                                                                                                      | strings, numbers, `PageNumber`, `TotalPages`, `Marker` |
-| `Image`                              | `src` (bytes), `alt`, `role`, `id`, `bookmark`, `marker`                                                                                                                                         | –                                                      |
-| `Svg`                                | `src` (markup or bytes), `alt`, `role`, `id`, `bookmark`, `marker`                                                                                                                               | –                                                      |
-| `Table`, `Row`, `Cell`               | see [Tables](#tables)                                                                                                                                                                            | `Row`s, `Cell`s, content                               |
-| `Link`                               | `href` (`#id`, `https:`, `http:`, `mailto:`, `tel:`) and the `View` props                                                                                                                        | content                                                |
-| `Anchor`                             | `id`, `bookmark`                                                                                                                                                                                 | –                                                      |
-| `PageBreak`                          | –                                                                                                                                                                                                | –                                                      |
-| `Keep`                               | `withNext` and the `View` props                                                                                                                                                                  | content                                                |
-| `PageNumber`, `TotalPages`, `Marker` | `format`; `scope` (`'document'`, `'section'`); `name`, `select`                                                                                                                                  | –                                                      |
+| Component                            | Props (besides `className`, `style`)                                                                                                                                                             | Children                                                 |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| `Document`                           | `title`, `author`, `subject`, `keywords`, `lang`, `dir`, `creator`, `creationDate`, `standard`, `tagged`, `attachments`, `facturX`                                                               | `Page`s                                                  |
+| `Page`                               | `size` (`'A3'`, `'A4'`, `'A5'`, `'Letter'`, `'Legal'`, `{ width, height }` in pt), `orientation`, `header`, `footer`, `first`, `odd`, `even`, `last`, `numbering`, `letterhead`, `mirrorMargins` | content                                                  |
+| `View`                               | `id`, `bookmark`, `marker`, `role`, `alt`, `lang`, `dir`                                                                                                                                         | content                                                  |
+| `Text`                               | `id`, `bookmark`, `marker`, `role` (`'h1'` … `'h6'` become bookmarks), `lang`, `dir`, `alt`                                                                                                      | strings, numbers, inline `Text` and `Link`, placeholders |
+| `Image`                              | `src` (bytes), `alt`, `role`, `id`, `bookmark`, `marker`                                                                                                                                         | –                                                        |
+| `Svg`                                | `src` (markup or bytes), `alt`, `role`, `id`, `bookmark`, `marker`                                                                                                                               | –                                                        |
+| `Table`, `Row`, `Cell`               | see [Tables](#tables)                                                                                                                                                                            | `Row`s, `Cell`s, content                                 |
+| `Link`                               | `href` or `src`; `View` props for block links                                                                                                                                                    | content or inline text                                   |
+| `Anchor`                             | `id`, `bookmark`                                                                                                                                                                                 | –                                                        |
+| `PageBreak`                          | –                                                                                                                                                                                                | –                                                        |
+| `Keep`                               | `withNext` and the `View` props                                                                                                                                                                  | content                                                  |
+| `PageNumber`, `TotalPages`, `Marker` | `format`; `scope` (`'document'`, `'section'`); `name`, `select`                                                                                                                                  | –                                                        |
 
-"Content" is `View`, `Text`, `Image`, `Svg`, `Table`, `Link`, `Anchor`, `PageBreak` and `Keep`. Text belongs inside `Text` (or a `Cell`); white space between boxes is ignored. Nested elements inside `Text` (inline bold, inline links) are not supported yet.
+"Content" is `View`, `Text`, `Image`, `Svg`, `Table`, `Link`, `Anchor`, `PageBreak` and `Keep`. Text belongs inside `Text` (or a `Cell`); white space between boxes is ignored.
 
 `@rentnerkev/pdf` and `@rentnerkev/pdf/react` export the types used by the props, including `Style`, `StyleLength`, `PageSize`, `Orientation`, `PageNumbering`, `PageNumberFormat`, `NumberFormat`, `RunningTotals`, `TableTotals`, `Standard`, `FacturX`, `Relationship`, `Dir` and `TextAlign`. The main entry exports the factories' input types (`DocumentInput`, `PageInput`, `NodeInput`, …) and the generated document and node types under `ir`. Input lists are readonly, so a `readonly NodeInput[]` can be passed as `children`. The package writes the columnar wire fields internally (`Document.channel`, `TableNode.rows`, `TableColumn.text` and `TableColumn.values`).
 
@@ -578,6 +578,7 @@ const pdf = await render(
         <Page size="A4" className="p-page">
             {layout}
             {flow}
+            {paymentNote}
         </Page>
     </Document>,
 )
@@ -626,6 +627,43 @@ const layout = (
     </View>
 )
 ```
+
+### Inline text
+
+Nest `Text` or `Link` inside a `Text` paragraph. Each run can set its font family, size, weight and style, text color, letter spacing, background color and decoration through `className` or typed `style`. The enclosing paragraph controls its width, alignment, wrapping and pagination. A link can wrap across lines with the rest of the paragraph.
+
+Inline `Text` supports `role="span"` (the default), `"strong"`, `"em"` and `"code"` for tagged PDFs. Set the visual styles separately and use `lang` to mark a change in language. Keep block attributes such as `id`, `bookmark` and `dir` on the enclosing node. Import `Text` and `Link` from the same package entry.
+
+<!-- snippet: web/src/tests/docs/usage/components.tsx#inline-text -->
+
+```tsx
+const paymentNote = (
+    <Text className="w-[180pt] text-sm">
+        Your payment is due in{' '}
+        <Text
+            role="strong"
+            className="bg-yellow-100"
+            style={{ fontWeight: 700 }}
+        >
+            14 days
+        </Text>
+        . Include the reference{' '}
+        <Text role="code" style={{ color: '#334155', fontSize: 10 }}>
+            INV-2026-001
+        </Text>
+        {' with your transfer. For details, read the '}
+        <Link
+            src="https://example.com/payment-terms"
+            className="text-blue-700 underline"
+        >
+            payment terms for international bank transfers
+        </Link>
+        .
+    </Text>
+)
+```
+
+See [links and bookmarks](#images-svg-links-and-bookmarks) for destinations.
 
 ### Page flow
 
@@ -1109,7 +1147,7 @@ const navigation = (
 )
 ```
 
-- `Link` wraps boxes (inline links in a paragraph need inline text runs, which are not supported yet). `#id` jumps to a node with that `id` or an `Anchor`; ids also work from other documents (`contract.pdf#terms`).
+- `Link` wraps boxes or flows inline inside `Text`. Use `href` or `src` for the destination. If both are supplied, `href` wins. A `#id` destination jumps to a node with that `id` or to an `Anchor`. IDs also work from other documents (`contract.pdf#terms`). The viewer opens `https:`, `http:`, `mailto:` and `tel:` URIs.
 - `Text` with `role="h1"` … `"h6"` becomes a bookmark at its level. `bookmark="Title"` or `{ title, level }` adds or renames one; `false` removes it.
 
 ## Languages, scripts and typography
@@ -1398,7 +1436,7 @@ const report = (
 ```
 
 - **Reading order** is the order of your elements, not where they end up on the page (`order-*`, absolute positioning). A paragraph or table that continues on the next page stays one element.
-- **Roles:** a `Text` is a paragraph unless its `role` says `h1`–`h6`, `caption`, `blockquote`, `code` or `label`; a `View` has no element of its own unless its `role` is `section`, `article`, `part`, `div`, `blockquote`, `figure` (with `alt`), `list`, `listitem` or a text role. Unknown roles are `UNKNOWN_ROLE` warnings.
+- **Roles:** an outer `Text` is a paragraph unless its `role` says `h1`–`h6`, `caption`, `blockquote`, `code` or `label`; a `View` has no element of its own unless its `role` is `section`, `article`, `part`, `div`, `blockquote`, `figure` (with `alt`), `list`, `listitem` or a text role. Unknown roles are `UNKNOWN_ROLE` warnings.
 - **Images and SVGs** are figures and need `alt`. `alt=""` or `role="artifact"` marks decoration. A missing `alt` is a `MISSING_ALT_TEXT` warning, an `INVALID_DOCUMENT` error in strict mode and a `STANDARD_VIOLATION` in PDF/UA-1. A `View role="figure" alt="…"` describes a chart built from several elements.
 - **Tables:** header rows hold column headers; `<Cell role="th">` in a body row is a row header. `scope="col" | "row" | "both"` overrides that. `role="presentation"` on a `Table` that only arranges content leaves the table structure out.
 - **Artifacts:** headers, footers and their page numbers, page backgrounds, borders and backgrounds of boxes, header rows repeated on later pages and running totals are left out of the structure, as is anything with `role="artifact"`.
@@ -1705,7 +1743,7 @@ The engine never performs network or file I/O: images, fonts, SVGs and PDFs arri
 
 | Area          | Not supported in this release                                                                                                                                                                                                                                                                         |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Text          | Inline runs inside a paragraph (mixed styles, inline links, `Span`); vertical text; multi-column text flow; text indent; line clamping; truncation, white space and word breaking (parsed, rendering planned); decoration styles, thickness and offset                                                |
+| Text          | Vertical text; multi-column text flow; text indent; line clamping; truncation, white space and word breaking (parsed, rendering planned); decoration styles, thickness and offset                                                                                                                     |
 | Typography    | System fonts, hyphenation of right-to-left text and inside ligatures or cursive and Indic scripts, language-specific CJK font selection, and Dutch hyphenation in the npm builds (an optional Rust feature)                                                                                           |
 | Emoji         | sbix color fonts are untested                                                                                                                                                                                                                                                                         |
 | Layout        | Inline-level boxes (`inline`, `inline-block` lay out as blocks); content-based minimum and maximum sizes (`min-w-fit`, `max-h-max`); baseline alignment in table cells                                                                                                                                |

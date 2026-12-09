@@ -325,6 +325,7 @@ impl<'a> Builder<'a> {
         self.pending.push(PendingText {
             id,
             text,
+            ends: None,
             reuse,
             at: PendingPath::Parent(parent),
         });
