@@ -253,16 +253,28 @@ impl<'a, 'input> Node<'a, 'input> {
         name: impl Into<ExpandedName<'ns, 'local>>,
     ) -> Option<&'a str> {
         let name = name.into();
-        // A bare SVG lookup uses the first matching local name. A qualified
-        // lookup also compares the namespace URI.
-        self.attributes()
-            .find(|attribute| {
-                attribute.name() == name.local
-                    && name
-                        .namespace
-                        .is_none_or(|uri| attribute.namespace() == Some(uri))
-            })
-            .map(|attribute| attribute.value())
+        let mut matching = self
+            .attributes()
+            .filter(|attribute| attribute.name() == name.local);
+        if let Some(uri) = name.namespace {
+            // A qualified lookup also compares the namespace URI.
+            return matching
+                .find(|attribute| attribute.namespace() == Some(uri))
+                .map(|attribute| attribute.value());
+        }
+        // A bare lookup prefers the attribute without a namespace, as SVG
+        // attributes are; without one, the first prefixed attribute with
+        // that local name applies.
+        let mut prefixed = None;
+        for attribute in matching {
+            if attribute.namespace().is_none() {
+                return Some(attribute.value());
+            }
+            if prefixed.is_none() {
+                prefixed = Some(attribute);
+            }
+        }
+        prefixed.map(|attribute| attribute.value())
     }
 
     pub(in crate::svg) fn attributes(self) -> impl Iterator<Item = Attribute<'a, 'input>> {

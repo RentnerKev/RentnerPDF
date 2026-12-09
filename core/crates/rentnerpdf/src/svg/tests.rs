@@ -575,6 +575,27 @@ fn use_and_symbol_establish_viewports() {
 }
 
 #[test]
+fn bare_attributes_win_over_namespaced_ones_with_the_same_name() {
+    let converted = draw(
+        r##"<defs>
+            <rect id="old" width="1" height="1" fill="red"/>
+            <rect id="new" width="1" height="1" fill="blue"/>
+        </defs>
+        <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#old" href="#new"/>
+        <rect xmlns:foo="urn:foo" foo:width="5" width="100" height="10"/>
+        <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#new"/>"##,
+    );
+    let items = paths(&converted);
+    let blue = Some(Paint::Color([0.0, 0.0, 1.0]));
+    let fill = |item: &PathItem| item.fill.as_ref().map(|fill| fill.paint.clone());
+    assert_eq!(fill(items[0]), blue);
+    let Rect { width, .. } = bounds(&items[1].path).expect("a rectangle");
+    assert!((width - 100.0).abs() < 1e-6, "drew a {width} wide rectangle");
+    // `xlink:href` alone still references.
+    assert_eq!(fill(items[2]), blue);
+}
+
+#[test]
 fn dash_arrays_repeat_and_negative_offsets_wrap_into_the_cycle() {
     let converted = draw(
         r#"<path d="M1 1L12 12" stroke="black" stroke-dasharray="2 3 4" stroke-dashoffset="-2"/>"#,
