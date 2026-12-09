@@ -435,3 +435,17 @@ fn creator_and_creation_date_are_opt_in_metadata() {
     .expect_err("German date format");
     assert_error(&error, ErrorCode::InvalidDocument, "meta.creationDate");
 }
+
+#[test]
+fn offsets_under_an_hour_behind_utc_keep_their_instant() {
+    // A PDF date carries the offset's sign on its hours, so -00:30 cannot
+    // be written as such; the date is written in UTC instead of +00:30.
+    let pdf = render(&format!(
+        r#"{{"v":1,"meta":{{"title":"Invoice","creationDate":"2026-12-01T09:30:00-00:30"}},"pages":[{}]}}"#,
+        page("")
+    ))
+    .expect("render");
+    let pdf_text = text(&pdf);
+    assert!(pdf_text.contains("/CreationDate(D:20261201100000Z)"));
+    assert!(pdf_text.contains("<xmp:CreateDate>2026-12-01T10:00:00+00:00</xmp:CreateDate>"));
+}
