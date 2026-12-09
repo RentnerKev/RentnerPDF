@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use super::table::Emit;
 use crate::style::candidate::{Modifier, ValueSpec};
-use crate::style::color::{Color, Rgba, parse_color};
+use crate::style::color::{Color, ColorError, Rgba, parse_color};
 use crate::style::decl::{
     Corner, Decl, FontSizePairs, GridLine, GridTemplate, LengthOrAuto, LineHeight, Side, Size,
     Track, TrackBreadth, parse_font_stretch,
@@ -412,10 +412,24 @@ fn color(request: &Request<'_, '_>) -> Result<Option<Color>, UtilityError> {
                 return Ok(None);
             }
             let raw = request.raw()?.unwrap_or_default();
+            let is_url = raw
+                .trim_start()
+                .get(..4)
+                .is_some_and(|start| start.eq_ignore_ascii_case("url("));
             match parse_color(&raw) {
                 Ok(color) => color,
-                // `text-(--x)` and `bg-(--x)` mean colors in Tailwind v4.
-                Err(_) if request.is_variable() || request.hint() == Some("color") => {
+                // A CSS color PDF output does not support (`lab()`, `color()`,
+                // …) says so; `url()` is a background image, not a color.
+                Err(ColorError::Unsupported(message)) if !is_url => {
+                    return Err(UtilityError::Unsupported(message));
+                }
+                // `text-(--x)` and `bg-(--x)` mean colors in Tailwind v4, and
+                // `#…` is always one.
+                Err(_)
+                    if request.is_variable()
+                        || request.hint() == Some("color")
+                        || raw.trim_start().starts_with('#') =>
+                {
                     return invalid(format!("`{raw}` is not a color"));
                 }
                 Err(_) => return Ok(None),

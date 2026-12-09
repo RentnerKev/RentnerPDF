@@ -190,6 +190,61 @@ fn max_sizes_reject_auto_like_typed_styles() {
 }
 
 #[test]
+fn arbitrary_colors_explain_why_they_fail() {
+    let system = system();
+    for (class, code, message) in [
+        (
+            "bg-[color(display-p3_1_0_0)]",
+            WarningCode::UnsupportedClass,
+            "color() is not supported in PDF colors",
+        ),
+        (
+            "bg-[lab(50%_40_30)]",
+            WarningCode::UnsupportedClass,
+            "lab() is not supported in PDF colors",
+        ),
+        (
+            "text-[lab(50%_40_30)]",
+            WarningCode::UnsupportedClass,
+            "lab() is not supported in PDF colors",
+        ),
+        (
+            "border-[hwb(0_0%_0%)]",
+            WarningCode::UnsupportedClass,
+            "hwb() is not supported in PDF colors",
+        ),
+        (
+            "bg-[color:lab(50%_40_30)]",
+            WarningCode::UnsupportedClass,
+            "lab() is not supported in PDF colors",
+        ),
+        (
+            "bg-[#12345]",
+            WarningCode::InvalidValue,
+            "`#12345` is not a color",
+        ),
+        (
+            "text-[#12345]",
+            WarningCode::InvalidValue,
+            "`#12345` is not a color",
+        ),
+        (
+            "bg-[url(x.png)]",
+            WarningCode::UnsupportedClass,
+            "background images and gradients are not supported",
+        ),
+        (
+            "bg-[linear-gradient(red,blue)]",
+            WarningCode::UnsupportedClass,
+            "background images and gradients are not supported",
+        ),
+    ] {
+        let issue = issue(&system, class);
+        assert_eq!((issue.code, issue.message.as_str()), (code, message), "{class}");
+    }
+}
+
+#[test]
 fn malformed_and_oversized_tokens_never_panic() {
     let system = system();
     for class in [
