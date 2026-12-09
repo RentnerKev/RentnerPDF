@@ -122,9 +122,16 @@ export async function startLocalRegistry(
     const downloads: string[] = []
     let baseUrl = ''
     const server = createServer((request, response) => {
-        const path = decodeURIComponent(
-            new URL(request.url ?? '/', 'http://localhost').pathname,
-        )
+        let path: string
+        try {
+            path = decodeURIComponent(
+                new URL(request.url ?? '/', 'http://localhost').pathname,
+            )
+        } catch {
+            // A malformed percent escape is a bad request, not a crash.
+            response.writeHead(400).end()
+            return
+        }
         if (request.method !== 'GET' && request.method !== 'HEAD') {
             response.writeHead(405).end()
             return
