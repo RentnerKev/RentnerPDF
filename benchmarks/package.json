@@ -24,7 +24,7 @@
         "pdfkit": "0.21.0",
         "pdfmake": "0.3.16",
         "react": "19.3.1",
-        "unpdf": "2.2.3"
+        "unpdf": "3.0.0"
     },
     "devDependencies": {
         "@types/bun": "1.4.5",
