@@ -1,6 +1,13 @@
 import { describe, expect, test } from 'bun:test'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, posix, win32 } from 'node:path'
 import { parseJson } from '../../scripts/lib/runtime.ts'
-import { selectNativeInputs } from '../../scripts/release/assemble-packages.ts'
+import {
+    assertInside,
+    assertReplaceable,
+    selectNativeInputs,
+} from '../../scripts/release/assemble-packages.ts'
 import {
     checkedPackedArtifact,
     hostTargetName,
@@ -97,6 +104,54 @@ describe('native targets', () => {
             'Unsupported host',
         )
         expect(() => nativeTarget('i686-pc-windows-msvc')).toThrow()
+    })
+})
+
+describe('output directory', () => {
+    test('must lie inside the repository, also on another Windows drive or share', () => {
+        const outside = 'Output directory must be inside the repository'
+        expect(() =>
+            assertInside('C:\\repo', 'C:\\repo\\packages', win32),
+        ).not.toThrow()
+        expect(() =>
+            assertInside('C:\\Repo', 'c:\\repo\\out\\packages', win32),
+        ).not.toThrow()
+        for (const child of [
+            'D:\\builds',
+            'D:\\repo\\packages',
+            '\\\\server\\share\\packages',
+            'C:\\repo',
+            'C:\\',
+            'C:\\repo-other',
+        ])
+            expect(() => assertInside('C:\\repo', child, win32)).toThrow(
+                outside,
+            )
+        expect(() =>
+            assertInside('/repo', '/repo/packages', posix),
+        ).not.toThrow()
+        for (const child of ['/repo', '/', '/other', '/repo-other'])
+            expect(() => assertInside('/repo', child, posix)).toThrow(outside)
+    })
+
+    test('is replaced only when missing, empty or an earlier output', () => {
+        const directory = mkdtempSync(join(tmpdir(), 'rentnerpdf-out-'))
+        try {
+            expect(() =>
+                assertReplaceable(join(directory, 'missing')),
+            ).not.toThrow()
+            expect(() => assertReplaceable(directory)).not.toThrow()
+            mkdirSync(join(directory, 'tarballs'))
+            writeFileSync(join(directory, 'verification.json'), '{}')
+            expect(() => assertReplaceable(directory)).not.toThrow()
+            const source = join(directory, 'web')
+            mkdirSync(join(source, 'src'), { recursive: true })
+            writeFileSync(join(source, 'index.ts'), '')
+            expect(() => assertReplaceable(source)).toThrow('Refusing')
+            expect(() => assertReplaceable(join(source, 'index.ts'))).toThrow()
+        } finally {
+            rmSync(directory, { recursive: true, force: true })
+        }
     })
 })
 

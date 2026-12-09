@@ -8,7 +8,7 @@ import {
     rmSync,
     writeFileSync,
 } from 'node:fs'
-import { basename, dirname, join, relative, resolve, sep } from 'node:path'
+import nodePath, { basename, dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { wasmTarget } from '../../../scripts/engine-inputs.ts'
 import { flagValue } from '../lib/args.ts'
@@ -96,14 +96,51 @@ function pack(
     return checkedPackedArtifact(packedArtifacts(output), identity).filename
 }
 
-function assertInside(parent: string, child: string): void {
-    const path = relative(parent, child)
-    if (!path || path.startsWith('..') || path.includes(`..${sep}`))
+/**
+ * Throws unless `child` lies strictly inside `parent`. On Windows, `relative`
+ * returns the absolute target for another drive or a UNC share.
+ */
+export function assertInside(
+    parent: string,
+    child: string,
+    paths: typeof nodePath = nodePath,
+): void {
+    const inside = paths.relative(parent, child)
+    if (
+        !inside ||
+        paths.isAbsolute(inside) ||
+        inside.startsWith('..') ||
+        inside.includes(`..${paths.sep}`)
+    )
         throw new Error('Output directory must be inside the repository')
+}
+
+/** Entries that only an earlier run of this script leaves in its output. */
+const outputMarkers: ReadonlySet<string> = new Set([
+    'index.json',
+    'stage',
+    'tarballs',
+])
+
+/**
+ * Throws unless the output directory is missing, empty or an earlier output
+ * of this script, so the recursive delete never removes other content.
+ */
+export function assertReplaceable(directory: string): void {
+    if (!existsSync(directory)) return
+    const entries = readdirSync(directory)
+    if (
+        entries.length > 0 &&
+        !entries.some((entry) => outputMarkers.has(entry))
+    )
+        throw new Error(
+            `Refusing to replace ${directory}: it is not an earlier package output`,
+        )
 }
 
 export function assemblePackages(options: Options): PackageIndexEntry[] {
     assertInside(root, options.outDirectory)
+    assertReplaceable(options.outDirectory)
     const raw: unknown = JSON.parse(
         readFileSync(join(root, 'package.json'), 'utf8'),
     )
