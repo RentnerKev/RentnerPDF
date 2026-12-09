@@ -4,7 +4,7 @@ import type {
     CompletionResult,
 } from '@codemirror/autocomplete'
 import { completionPath } from '@codemirror/lang-javascript'
-import { syntaxTree } from '@codemirror/language'
+import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import type { ChangeSpec, EditorState } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import * as pdf from '@rentnerkev/pdf'
@@ -42,12 +42,81 @@ const importStatement =
     /import\s+(type\s+)?\{([^}]*)\}\s*from\s*(['"])@rentnerkev\/pdf\3/g
 const anyImport = /^\s*import\b[^;]*?from\s*['"][^'"]+['"];?[^\S\n]*$/gm
 
-/** Whether `name` is already imported or declared in the document. */
-function isDefined(text: string, name: string): boolean {
-    const declared = new RegExp(
-        `\\b(?:const|let|var|function|class|import)\\s+${name}\\b|\\bimport\\s*\\{[^}]*\\b${name}\\b[^}]*\\}`,
-    )
-    return declared.test(text)
+type SyntaxNode = ReturnType<typeof syntaxTree>['topNode']
+
+const childrenOf = (node: SyntaxNode): SyntaxNode[] => {
+    const children: SyntaxNode[] = []
+    for (let child = node.firstChild; child !== null; child = child.nextSibling) {
+        children.push(child)
+    }
+    return children
+}
+
+/** The names a pattern such as `{ a, b: [c] }` defines. */
+const patternNames = (pattern: SyntaxNode): SyntaxNode[] => {
+    const names: SyntaxNode[] = []
+    pattern.cursor().iterate(({ name, node }) => {
+        if (name === 'VariableDefinition') names.push(node)
+    })
+    return names
+}
+
+/**
+ * The values an import binds: none for `import type`, none for a
+ * `type Name` in its braces, and `T` for `Text as T`.
+ */
+function importedNames(declaration: SyntaxNode): SyntaxNode[] {
+    if (declaration.getChild('type') !== null) return []
+    const names: SyntaxNode[] = []
+    for (const part of childrenOf(declaration)) {
+        if (part.name === 'VariableDefinition') names.push(part)
+        if (part.name !== 'ImportGroup') continue
+        let typeOnly = false
+        for (const item of childrenOf(part)) {
+            if (item.name === 'type') typeOnly = true
+            else if (item.name === ',') typeOnly = false
+            else if (item.name === 'VariableDefinition' && !typeOnly) {
+                names.push(item)
+            }
+        }
+    }
+    return names
+}
+
+/** The values a top-level statement binds. */
+function boundNames(statement: SyntaxNode): SyntaxNode[] {
+    switch (statement.name) {
+        case 'ExportDeclaration':
+            return childrenOf(statement).flatMap(boundNames)
+        case 'ImportDeclaration':
+            return importedNames(statement)
+        case 'FunctionDeclaration':
+        case 'ClassDeclaration':
+            return statement.getChildren('VariableDefinition')
+        case 'VariableDeclaration':
+            // The names and patterns, not the values given to them.
+            return childrenOf(statement).flatMap((part) =>
+                part.name === 'VariableDefinition'
+                    ? [part]
+                    : part.name.endsWith('Pattern')
+                      ? patternNames(part)
+                      : [],
+            )
+        default:
+            return []
+    }
+}
+
+/**
+ * Whether the document binds `name` as a value at its top level: imported
+ * or declared there. Names in comments, strings and type imports are not.
+ */
+function isDefined(state: EditorState, name: string): boolean {
+    const tree =
+        ensureSyntaxTree(state, state.doc.length, 100) ?? syntaxTree(state)
+    return childrenOf(tree.topNode)
+        .flatMap(boundNames)
+        .some((node) => state.sliceDoc(node.from, node.to) === name)
 }
 
 /**
@@ -58,8 +127,8 @@ export function addImport(
     state: EditorState,
     name: string,
 ): ChangeSpec | undefined {
+    if (isDefined(state, name)) return undefined
     const text = state.doc.toString()
-    if (isDefined(text, name)) return undefined
     for (const match of text.matchAll(importStatement)) {
         const [statement, typeOnly, list = ''] = match
         if (typeOnly !== undefined) continue

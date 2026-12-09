@@ -116,6 +116,41 @@ describe('addImport', () => {
             "import type { PdfNode } from '@rentnerkev/pdf'\nimport { Page, Text } from '@rentnerkev/pdf'",
         )
     })
+
+    test('imports names that only appear under an alias, as types or in comments', () => {
+        expect(
+            applied("import { Text as T } from '@rentnerkev/pdf'", 'Text'),
+        ).toBe("import { Text as T, Text } from '@rentnerkev/pdf'")
+        expect(
+            applied(
+                "import { type RentnerPdfError, Page } from '@rentnerkev/pdf'",
+                'RentnerPdfError',
+            ),
+        ).toBe(
+            "import { type RentnerPdfError, Page, RentnerPdfError } from '@rentnerkev/pdf'",
+        )
+        expect(
+            applied(
+                "// function Text is drawn below\nconst a = 'class Text'",
+                'Text',
+            ),
+        ).toBe(
+            "import { Text } from '@rentnerkev/pdf'\n// function Text is drawn below\nconst a = 'class Text'",
+        )
+    })
+
+    test('skips names that the document declares at its top level', () => {
+        for (const doc of [
+            'export function Text() {}',
+            'export default class Text {}',
+            'const { Text } = values',
+            'let [, Text] = values',
+            "import Text from './text'",
+            "import * as Text from './text'",
+        ]) {
+            expect(applied(doc, 'Text')).toBe(doc)
+        }
+    })
 })
 
 describe('packageCompletions', () => {
