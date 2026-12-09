@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
 import { performanceSection } from '../../../benchmarks/src/lib/publish-readme.ts'
 import { compareReleases } from '../../../benchmarks/src/lib/release-comparison.ts'
 import { isBenchmarkResults } from '../../../benchmarks/src/lib/results.ts'
@@ -307,9 +308,11 @@ test('requires Node comparison results for all four release measurements on the 
 test('binds benchmark provenance to the measured revision and the successful official workflow', () => {
     const run = {
         path: '.github/workflows/benchmark-report.yml',
+        event: 'pull_request',
         conclusion: 'success',
         head_sha: measured,
         repository: { full_name: 'RentnerKev/RentnerPDF' },
+        head_repository: { full_name: 'RentnerKev/RentnerPDF' },
     }
     expect(() =>
         verifyMeasuredRun(run, 'RentnerKev/RentnerPDF', measured),
@@ -319,11 +322,53 @@ test('binds benchmark provenance to the measured revision and the successful off
         { ...run, conclusion: 'failure' },
         { ...run, path: '.github/workflows/notes.yml' },
         { ...run, repository: { full_name: 'Other/Fork' } },
+        // A labeled pull request from a fork runs the fork's harness.
+        { ...run, head_repository: { full_name: 'Other/Fork' } },
+        { ...run, head_repository: undefined },
     ]) {
         expect(() =>
             verifyMeasuredRun(changed, 'RentnerKev/RentnerPDF', measured),
         ).toThrow('benchmark workflow')
     }
+})
+
+test('measures the commit that GitHub records as the benchmark run head_sha', () => {
+    // On a pull request, GITHUB_SHA and the default checkout are GitHub's
+    // temporary merge commit, while the run's head_sha is the pull request
+    // head. The release notes compare that head_sha with the measured commit.
+    const workflow = Bun.YAML.parse(
+        readFileSync(
+            new URL('../../workflows/benchmark-report.yml', import.meta.url),
+            'utf8',
+        ),
+    ) as {
+        env: Record<string, unknown>
+        jobs: Record<
+            string,
+            {
+                steps: {
+                    id?: string
+                    uses?: string
+                    run?: string
+                    with?: Record<string, unknown>
+                }[]
+            }
+        >
+    }
+    expect(workflow.env.CANDIDATE_SHA).toBe(
+        '${{ github.event.pull_request.head.sha || github.sha }}',
+    )
+    const checkouts = Object.values(workflow.jobs).flatMap(({ steps }) =>
+        steps.filter(({ uses }) => uses?.startsWith('actions/checkout@')),
+    )
+    expect(checkouts).toHaveLength(4)
+    for (const step of checkouts)
+        expect(step.with?.ref).toBe('${{ env.CANDIDATE_SHA }}')
+    const resolve = workflow.jobs.select?.steps.find(
+        ({ id }) => id === 'revisions',
+    )?.run
+    expect(resolve).toContain('"$candidate_sha" == "$CANDIDATE_SHA"')
+    expect(resolve).not.toContain('GITHUB_SHA')
 })
 
 const person = { type: 'User', login: 'example-user', id: 123 }
