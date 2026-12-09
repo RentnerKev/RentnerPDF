@@ -340,6 +340,38 @@ fn grids_size_tracks_and_place_items() {
 }
 
 #[test]
+fn grids_without_a_known_width_shrink_to_fit_before_sizing_their_columns() {
+    // Each case: the grid (blue) and its two cells (red, green) as x and width.
+    let boxes = |children: &str| {
+        let pages = render(&page(200.0, 200.0, "", children));
+        [BLUE, RED, GREEN].map(|color| {
+            let rect = pages[0].rect(color);
+            [rect.x.round(), rect.width.round()]
+        })
+    };
+    let text = r#"{"t":"text","text":"a b c d e f g h"}"#;
+    // Positioned: max-width applies before the columns divide the width.
+    let positioned = boxes(&format!(
+        r##"{{"t":"view","className":"relative h-[50pt]","children":[
+            {{"t":"view","className":"absolute top-0 left-0 grid grid-cols-2 max-w-[100pt] bg-[#0000ff]","children":[
+                {{"t":"view","className":"bg-[#ff0000]","children":[{text}]}},
+                {{"t":"view","className":"bg-[#00ff00]","children":[{text}]}}]}}]}}"##
+    ));
+    assert_eq!(positioned, [[0.0, 100.0], [0.0, 50.0], [50.0, 50.0]]);
+    let cells = r##"{"t":"view","className":"bg-[#ff0000] w-[30pt] h-[10pt]"},
+        {"t":"view","className":"bg-[#00ff00] w-[30pt] h-[10pt]"}"##;
+    let fit = boxes(&format!(
+        r##"{{"t":"view","className":"w-fit grid grid-cols-[auto_auto] bg-[#0000ff]","children":[{cells}]}}"##
+    ));
+    assert_eq!(fit, [[0.0, 60.0], [0.0, 30.0], [30.0, 30.0]]);
+    let centered = boxes(&format!(
+        r##"{{"t":"view","className":"flex flex-col items-center","children":[
+            {{"t":"view","className":"grid grid-cols-2 bg-[#0000ff]","children":[{cells}]}}]}}"##
+    ));
+    assert_eq!(centered, [[70.0, 60.0], [70.0, 30.0], [100.0, 30.0]]);
+}
+
+#[test]
 fn only_anywhere_and_break_all_reduce_the_min_content_track_width() {
     use rentnerpdf::text::ParagraphStyle;
 

@@ -154,6 +154,7 @@ fn place(items: &mut [GridItem], columns: usize, rows: usize) -> (Range<i64>, Ra
     (first_column..end_column, first_row..end_row)
 }
 
+#[derive(Clone)]
 struct TrackRun {
     count: f32,
     min: TrackBreadth,
@@ -165,6 +166,7 @@ struct TrackRun {
     fraction: f32,
 }
 
+#[derive(Clone)]
 struct Tracks {
     /// Implicit tracks with identical contributors share one run even when
     /// large line numbers leave thousands of empty tracks.
@@ -463,13 +465,31 @@ impl BoxTree {
             };
             columns.contribute(i.x, i.column.span, minimum, min, max);
         }
-        let available = inner.width.map_or(
+        let mut available = inner.width.map_or(
             input
                 .available_space
                 .width
                 .limited(frame.inset.horizontal_axis_sum()),
             AvailableSpace::Definite,
         );
+        if inner.width.is_none()
+            && let AvailableSpace::Definite(space) = available
+        {
+            // Without a known width (`w-fit`, positioned, a flex item that
+            // is not stretched) the grid shrinks to fit like a block, and
+            // its min- and max-width apply before the columns fill it.
+            let extent = |mode| {
+                let mut tracks = columns.clone();
+                tracks.resolve(mode, style.justify_content);
+                tracks.extent
+            };
+            let natural = extent(AvailableSpace::MaxContent)
+                .min(space)
+                .max(extent(AvailableSpace::MinContent));
+            available = AvailableSpace::Definite(
+                frame.width(natural) - frame.inset.horizontal_axis_sum(),
+            );
+        }
         columns.resolve(available, style.justify_content);
         let width = frame.width(columns.extent);
         if input.axis == RequestedAxis::Horizontal {
