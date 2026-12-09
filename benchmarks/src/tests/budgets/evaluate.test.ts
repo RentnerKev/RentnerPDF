@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'bun:test'
-import { readFile } from 'node:fs/promises'
+import { spawnSync } from 'node:child_process'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import {
     aggregateOf,
     budgetsPassed,
@@ -16,6 +20,7 @@ import {
     harnessRuns,
     isBudgetFile,
     metricValue,
+    parseBaseBudgetFile,
 } from '../../budgets/metrics.ts'
 import { budgetSummary } from '../../budgets/summary.ts'
 import type { Budget, BudgetFile } from '../../budgets/Types/budget.ts'
@@ -448,5 +453,97 @@ describe('budget metrics', () => {
             ),
         )
         expect(isBudgetFile(parsed)).toBe(true)
+    })
+})
+
+describe('base budget file', () => {
+    // The base branch still budgets a scenario that this branch removed.
+    const retired = {
+        ...drift,
+        id: 's99-drift-p99',
+        metric: { ...drift.metric, scenario: 's99' },
+    }
+
+    test('treats a base branch without budgets as having none', () => {
+        expect(parseBaseBudgetFile({}, 'base.json')).toBeUndefined()
+    })
+
+    test('rejects a base file it cannot compare against', () => {
+        for (const value of [
+            [],
+            { budgets: {} },
+            { budgets: [{ id: 'no-limits' }] },
+            { budgets: [rss, rss] },
+        ]) {
+            expect(() => parseBaseBudgetFile(value, 'base.json')).toThrow(
+                'invalid base budget file: base.json',
+            )
+        }
+    })
+
+    test('keeps base budgets whose scenario no longer exists', () => {
+        const base = parseBaseBudgetFile(
+            { repeats: 3, budgets: [rss, retired] },
+            'base.json',
+        )
+        const outcomes = evaluateBudgets({
+            file: { repeats: 3, budgets: [rss] },
+            ...(base === undefined ? {} : { base }),
+            platform: 'linux',
+            samples: { 's2-peak-rss': [95] },
+            acceptance: noAcceptance,
+        })
+        expect(outcomes.at(-1)).toMatchObject({
+            id: 's99-drift-p99',
+            status: 'fail',
+            detail: 'the budget was removed',
+        })
+    })
+
+    test('fails the budget command for a removed budget of a removed scenario', async () => {
+        const directory = await mkdtemp(join(tmpdir(), 'rentnerpdf-budgets-'))
+        try {
+            const path = (name: string) => join(directory, name)
+            await Promise.all([
+                writeFile(
+                    path('budgets.json'),
+                    JSON.stringify({ repeats: 3, budgets: [rss] }),
+                ),
+                writeFile(
+                    path('base.json'),
+                    JSON.stringify({ repeats: 3, budgets: [rss, retired] }),
+                ),
+                writeFile(
+                    path('measurements.json'),
+                    JSON.stringify({
+                        platform: 'linux',
+                        samples: { 's2-peak-rss': [95] },
+                    }),
+                ),
+            ])
+            const result = spawnSync(
+                process.execPath,
+                [
+                    '--no-env-file',
+                    'src/budgets.ts',
+                    '--budgets',
+                    path('budgets.json'),
+                    '--base',
+                    path('base.json'),
+                    '--from',
+                    path('measurements.json'),
+                ],
+                {
+                    cwd: fileURLToPath(new URL('../../../', import.meta.url)),
+                    encoding: 'utf8',
+                },
+            )
+            expect(result.stderr + result.stdout).toContain(
+                'the budget was removed',
+            )
+            expect(result.status).toBe(1)
+        } finally {
+            await rm(directory, { recursive: true, force: true })
+        }
     })
 })
