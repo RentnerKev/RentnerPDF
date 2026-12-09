@@ -70,7 +70,8 @@ impl<'a> Device<'a> for TextDevice {
         _: BlendMode,
         _isolated: bool,
         _knockout: bool,
-    ) {}
+    ) {
+    }
     fn draw_image(&mut self, _: Image<'a, '_>, _: ImageDrawProps<'a>) {}
     fn pop_clip(&mut self) {}
     fn pop_transparency_group(&mut self) {}
