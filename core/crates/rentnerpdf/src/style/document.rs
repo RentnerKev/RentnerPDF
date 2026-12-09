@@ -377,6 +377,8 @@ impl Inherited {
                 if !points.is_finite() {
                     return Err(points);
                 }
+                // Only a `calc()` with a negative part gets here below zero;
+                // CSS clamps its result.
                 InheritedLineHeight::Points(points.max(0.0))
             }
         })

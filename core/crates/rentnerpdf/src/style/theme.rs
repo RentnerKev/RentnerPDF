@@ -483,7 +483,11 @@ pub(crate) fn parse_line_height(value: &str, units: &UnitContext) -> Option<Line
         Quantity::Number(multiplier) if is_line_height_multiplier(multiplier) => {
             Some(LineHeight::Multiplier(multiplier))
         }
-        Quantity::Length(length) if length.is_finite() => Some(LineHeight::Length(length)),
+        // CSS rejects a negative line height. A `calc()` that only resolves
+        // below zero at some font sizes stays, and the cascade clamps it.
+        Quantity::Length(length) if length.is_finite() && !length.is_negative() => {
+            Some(LineHeight::Length(length))
+        }
         _ => None,
     }
 }
