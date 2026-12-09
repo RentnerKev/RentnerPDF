@@ -351,8 +351,9 @@ impl Style {
                     self.unsupported.push("paint-order");
                 }
             }
+            // `tb-rl` and `tb` are the SVG 1.1 values of `vertical-rl`.
             "writing-mode" => match keyword {
-                "vertical-rl" => self.vertical_text = true,
+                "vertical-rl" | "tb-rl" | "tb" => self.vertical_text = true,
                 "horizontal-tb" | "lr" | "lr-tb" | "rl" | "rl-tb" => self.vertical_text = false,
                 _ => self.unsupported.push("vertical text"),
             },

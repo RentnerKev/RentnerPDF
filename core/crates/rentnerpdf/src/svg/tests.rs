@@ -956,6 +956,28 @@ fn inherit_replaces_earlier_declarations_of_every_property() {
 }
 
 #[test]
+fn svg_1_1_vertical_writing_modes_are_vertical_rl() {
+    let layout = |mode: &str| {
+        let converted = draw(&format!(
+            r#"<text x="50" y="10" writing-mode="{mode}">漢字</text>"#
+        ));
+        let items: Vec<_> = texts(&converted)
+            .iter()
+            .map(|item| {
+                let offsets: Vec<f32> = item.glyphs.iter().map(|glyph| glyph.y_offset).collect();
+                (item.x, item.baseline, offsets)
+            })
+            .collect();
+        (items, converted.warnings)
+    };
+    let vertical = layout("vertical-rl");
+    assert!(vertical.1.is_empty(), "{:?}", vertical.1);
+    for mode in ["tb-rl", "tb"] {
+        assert_eq!(layout(mode), vertical, "{mode}");
+    }
+}
+
+#[test]
 fn span_opacity_groups_follow_the_text_tree() {
     let converted = draw(
         r#"<text x="10" y="20">A<tspan opacity=".5">B<tspan opacity=".25">C</tspan>D</tspan><tspan x="90"/>E</text>"#,
