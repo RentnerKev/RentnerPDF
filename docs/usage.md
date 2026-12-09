@@ -1481,7 +1481,7 @@ const report = (
 - **Images and SVGs** are figures and need `alt`. `alt=""` or `role="artifact"` marks decoration. A missing `alt` is a `MISSING_ALT_TEXT` warning, an `INVALID_DOCUMENT` error in strict mode and a `STANDARD_VIOLATION` in PDF/UA-1. A `View role="figure" alt="…"` describes a chart built from several elements.
 - **Tables:** header rows hold column headers; `<Cell role="th">` in a body row is a row header. `scope="col" | "row" | "both"` overrides that. `role="presentation"` on a `Table` that only arranges content leaves the table structure out.
 - **Artifacts:** headers, footers and their page numbers, page backgrounds, borders and backgrounds of boxes, text decoration lines, header rows repeated on later pages and running totals are left out of the structure, as is anything with `role="artifact"`.
-- **Links** are described by their text (or the `alt` of their images); **`lang`** on any node marks text in another language.
+- **Links** are described by their text (or the `alt` of their images); **`lang`** on any node marks text in another language. A `lang` that is not a BCP 47 tag like `de-DE` is an `INVALID_VALUE` warning and left out, so the enclosing language applies.
 - **PDF/UA-1 needs** `title`, `lang`, alt text for every image that is not decorative and fonts that have every character. The PDF/A `a` levels (`pdf-a-1a`, `pdf-a-2a`, `pdf-a-3a`) imply `tagged` and need the same except the title. Letterheads are drawn again as artifacts. CI validates the output with veraPDF.
 
 ## Browser preview

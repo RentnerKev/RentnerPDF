@@ -11,7 +11,8 @@ use std::collections::HashSet;
 use std::fmt::Display;
 
 use crate::error::{Error, ErrorCode};
-use crate::ir::{Document, Node, Standard, TableChild};
+use crate::ir::{Document, Node, Standard, TableChild, TextContent, TextPart};
+use crate::metadata::is_language_tag;
 use crate::table::row_cells;
 use crate::warning::{Warning, WarningCode};
 
@@ -180,6 +181,16 @@ fn role_fields(node: &Node) -> (Kind, Option<&str>, Option<&str>) {
     }
 }
 
+/// The `lang` of a node; images and SVGs have none.
+fn node_lang(node: &Node) -> Option<&str> {
+    match node {
+        Node::View(view) => view.lang.as_deref(),
+        Node::Text(text) => text.lang.as_deref(),
+        Node::Table(table) => table.lang.as_deref(),
+        Node::Image(_) | Node::Svg(_) => None,
+    }
+}
+
 /// The role of a content node. An empty `alt` marks a figure as decorative.
 pub(crate) fn node_role(node: &Node) -> Role {
     let (kind, explicit, alt) = role_fields(node);
@@ -196,15 +207,17 @@ pub(crate) fn cell_role(role: Option<&str>) -> Option<Role> {
 /// document order: `UNKNOWN_ROLE` once per role, `MISSING_ALT_TEXT` for
 /// every image, SVG, figure view and formula without a nonblank `alt`
 /// that is not decorative
-/// (headers, footers and the inside of artifacts and figures need none).
-/// Untagged documents have no warnings here.
+/// (headers, footers and the inside of artifacts and figures need none),
+/// `INVALID_VALUE` once per node `lang` that is not a language tag (the
+/// structure tree leaves it out). Untagged documents have no warnings here.
 ///
 /// # Errors
 ///
 /// [`ErrorCode::StandardViolation`] for PDF/UA-1 without `meta.title`, for
 /// PDF/UA-1 and the accessible PDF/A levels without `meta.lang` or with a
 /// missing alt text; [`ErrorCode::InvalidDocument`] in `strict` mode for a
-/// missing alt text or an unknown role.
+/// missing alt text or an unknown role, and
+/// [`ErrorCode::UnsupportedClass`] for a `lang` that is not a language tag.
 pub(crate) fn check(document: &Document, strict: bool) -> Result<Vec<Warning>, Error> {
     if !document.is_tagged() {
         return Ok(Vec::new());
@@ -222,6 +235,7 @@ pub(crate) fn check(document: &Document, strict: bool) -> Result<Vec<Warning>, E
     let mut checker = Checker {
         warnings: Vec::new(),
         roles: HashSet::new(),
+        langs: HashSet::new(),
         strict,
         standard,
     };
@@ -277,6 +291,8 @@ struct Checker<'a> {
     warnings: Vec<Warning>,
     /// Unknown roles reported so far.
     roles: HashSet<&'a str>,
+    /// Invalid `lang` values reported so far.
+    langs: HashSet<&'a str>,
     strict: bool,
     /// The standard that requires alt text, if any.
     standard: Option<Standard>,
@@ -298,6 +314,7 @@ impl<'a> Checker<'a> {
     fn node(&mut self, node: &'a Node, path: &dyn Display, context: Context) -> Result<(), Error> {
         let (kind, explicit, alt) = role_fields(node);
         let parsed = self.role(kind, explicit, path)?;
+        self.lang(node_lang(node), path)?;
         let role = effective_role(kind, parsed, alt);
         let inner = match (context, role) {
             (Context::Artifact, _) | (_, Role::Artifact) => Context::Artifact,
@@ -312,13 +329,15 @@ impl<'a> Checker<'a> {
         };
         match node {
             Node::View(view) => self.nodes(&view.children, path, inner),
-            Node::Text(_) | Node::Image(_) | Node::Svg(_) => Ok(()),
+            Node::Text(text) => self.span_langs(&text.text, path),
+            Node::Image(_) | Node::Svg(_) => Ok(()),
             Node::Table(table) => {
                 for (row_index, TableChild::Row(row)) in table.children.iter().enumerate() {
                     for (cell_index, cell) in row_cells(row).enumerate() {
                         let cell_path =
                             &format_args!("{path}.children[{row_index}].children[{cell_index}]");
                         self.role(Kind::Cell, cell.role.as_deref(), cell_path)?;
+                        self.lang(cell.lang.as_deref(), cell_path)?;
                         self.nodes(&cell.children, cell_path, inner)?;
                     }
                 }
@@ -352,6 +371,43 @@ impl<'a> Checker<'a> {
         self.warnings
             .push(Warning::new(WarningCode::UnknownRole, message).at(format!("{path}.role")));
         Ok(None)
+    }
+
+    /// Reports a `lang` that is not a language tag once per value; the
+    /// structure tree leaves it out, so the enclosing language applies.
+    fn lang(&mut self, lang: Option<&'a str>, path: &dyn Display) -> Result<(), Error> {
+        let Some(lang) = lang else {
+            return Ok(());
+        };
+        if is_language_tag(lang) || !self.langs.insert(lang) {
+            return Ok(());
+        }
+        let message = format!(
+            "lang \"{}\" is not a language tag like de-DE or en; the enclosing language applies",
+            lang.escape_debug()
+        );
+        let path = format!("{path}.lang");
+        if self.strict {
+            return Err(Error::strict(WarningCode::InvalidValue, message).at(path));
+        }
+        self.warnings
+            .push(Warning::new(WarningCode::InvalidValue, message).at(path));
+        Ok(())
+    }
+
+    /// Checks the `lang` of a text's inline spans.
+    fn span_langs(&mut self, text: &'a TextContent, path: &dyn Display) -> Result<(), Error> {
+        let TextContent::Parts(parts) = text else {
+            return Ok(());
+        };
+        for (index, part) in parts.iter().enumerate() {
+            if let TextPart::Span(span) = part {
+                let part_path = &format_args!("{path}.text[{index}]");
+                self.lang(span.lang.as_deref(), part_path)?;
+                self.span_langs(&span.text, part_path)?;
+            }
+        }
+        Ok(())
     }
 
     fn missing_alt(&mut self, kind: Kind, role: Role, path: &dyn Display) -> Result<(), Error> {

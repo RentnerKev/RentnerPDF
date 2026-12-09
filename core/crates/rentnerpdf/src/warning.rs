@@ -10,7 +10,8 @@ pub enum WarningCode {
     /// Not a utility class RentnerPDF knows; may carry a "did you mean".
     UnknownClass,
     /// A known utility or typed style property with an invalid value
-    /// (`w-[42xx]`, `text-(--undefined)`).
+    /// (`w-[42xx]`, `text-(--undefined)`); in tagged documents also a
+    /// node's `lang` that is not a language tag (`de DE`).
     InvalidValue,
     /// A real Tailwind utility or variant RentnerPDF does not implement (yet),
     /// usually with advice (`space-x-4`: use `gap-x-*`).
