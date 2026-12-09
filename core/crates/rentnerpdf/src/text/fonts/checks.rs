@@ -1,6 +1,7 @@
 //! Checks for what krilla's older font stack cannot handle (Phase 7 review,
 //! found by the `font` fuzz target), so such fonts are refused at
-//! registration instead of making krilla panic while it writes the PDF:
+//! registration instead of making krilla panic or fail while it writes the
+//! PDF:
 //!
 //! - read-fonts 0.41, which krilla uses through skrifa 0.44, indexes past
 //!   an empty buffer when a simple glyph has no contours but point data
@@ -8,12 +9,11 @@
 //! - krilla divides by the units per em for the font descriptor and
 //!   unwraps the result, so a value of 0 panics. OpenType allows 16 to
 //!   16,384;
-//! - subsetter 0.2.6, krilla's font subsetter (the latest release), adds a
-//!   name record's string offset and length, the lengths of the strings it
-//!   keeps and the size of the records it writes in 16 bits: they overflow
-//!   (a panic with overflow checks, a failed subset or a wrong `name` table
-//!   without), and records or strings outside the table fail the subset
-//!   mid-render.
+//! - krilla's in-tree subsetter (`text::subset`, which replaced subsetter
+//!   0.2.6) rewrites the `name` table and fails the render on records or
+//!   strings outside the table, and on a kept string's start, the record
+//!   count or the storage offset beyond 16 bits. Strings that end beyond
+//!   64 KiB, which overflowed subsetter 0.2.6, stay refused.
 
 use std::collections::HashSet;
 
@@ -79,12 +79,13 @@ impl<'a> TableDirectory<'a> {
         read_u16(self.table(b"head")?, 18)
     }
 
-    /// What subsetter 0.2.6 cannot subset in the first face's `name` table;
-    /// `None` if nothing or the font has no readable `name` table (subsetter
-    /// then skips it too).
+    /// What the subsetter cannot subset in the first face's `name` table;
+    /// `None` if nothing or the font has no readable `name` table. The
+    /// subsetter requires one, so such a font fails when it is first drawn.
     pub(super) fn name_table_problem(&self) -> Option<&'static str> {
-        // Subsetter looks the table up by binary search, which can land on any
-        // `name` record of a directory that is unsorted or lists it twice.
+        // The subsetter looks the table up through read-fonts: by binary
+        // search in a sorted directory, which can land on any `name` record
+        // listed twice, and otherwise on the first.
         self.records
             .iter()
             .filter(|record| &record[..4] == b"name")
@@ -140,12 +141,12 @@ pub(super) fn contourless_glyph_with_points(tables: &TableDirectory<'_>) -> Opti
     })
 }
 
-/// The name IDs whose Unicode records subsetter 0.2.6 keeps; it drops all
+/// The name IDs whose Unicode records the subsetter keeps; it drops all
 /// other records unread.
 const KEPT_NAME_IDS: [usize; 14] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14];
 
-/// The most names subsetter 0.2.6 can write: it computes their storage
-/// offset (a 6-byte header and 12 bytes per record) in 16 bits.
+/// The most names the subsetter can write: it stores their storage offset
+/// (a 6-byte header and 12 bytes per record) in 16 bits.
 const MAX_KEPT_NAMES: usize = (0xFFFF - 6) / 12;
 const _: () = assert!(MAX_KEPT_NAMES == 5_460, "the message below names it");
 
@@ -153,7 +154,7 @@ fn name_problem(table: &[u8]) -> Option<&'static str> {
     let Some(version) = read_u16(table, 0) else {
         return Some("is truncated");
     };
-    // subsetter copies other versions unchanged.
+    // The subsetter copies other versions unchanged.
     if version != 0 {
         return None;
     }
@@ -181,6 +182,8 @@ fn name_problem(table: &[u8]) -> Option<&'static str> {
             continue;
         }
         let (length, offset) = (field(4), field(5));
+        // Subsetter 0.2.6 added these in 16 bits; the in-tree subsetter
+        // does not, but such fonts stay refused.
         if offset + length > usize::from(u16::MAX) {
             return Some("has a string that ends beyond 64 KiB");
         }
@@ -193,6 +196,8 @@ fn name_problem(table: &[u8]) -> Option<&'static str> {
             distinct_bytes += length;
         }
     }
+    // The subsetter writes the start of each kept string in 16 bits; a
+    // bound on all of them is a little stricter than it needs.
     if distinct_bytes > usize::from(u16::MAX) {
         return Some("has more than 64 KiB of strings to keep");
     }

@@ -454,18 +454,19 @@ fn assert_refused(case: &str, font: Vec<u8>, problem: &str) {
 
 #[test]
 fn fonts_whose_name_table_the_pdf_writer_cannot_subset_are_refused() {
-    // Found by the `font` fuzz target: subsetter 0.2.6 (krilla's font
-    // subsetter) adds a record's string offset and length in 16 bits, which
-    // overflowed for a string ending beyond 64 KiB (a panic with overflow
-    // checks while the PDF was written, a failed subset without).
+    // Found by the `font` fuzz target: subsetter 0.2.6, krilla's font
+    // subsetter before the in-tree one, added a record's string offset and
+    // length in 16 bits, which overflowed for a string ending beyond 64 KiB
+    // (a panic with overflow checks while the PDF was written, a failed
+    // subset without). Such fonts stay refused.
     assert_refused(
         "fuzz input",
         fixture("fonts/malformed/fuzz-name-record.otf"),
         "ends beyond 64 KiB",
     );
-    // It also adds up the distinct strings it keeps and the size of the
-    // records it writes in 16 bits, and fails on records or strings outside
-    // the table.
+    // The in-tree subsetter writes the start of each kept string and the
+    // storage offset after the records in 16 bits, and fails on records or
+    // strings outside the table.
     for (case, table, problem) in malformed_name_tables() {
         assert_refused(case, noto_sans_with_table(b"name", &table), problem);
     }
@@ -510,7 +511,7 @@ fn postscript_names_use_ascii_and_family_names_can_use_unicode() {
 
 #[test]
 fn name_records_the_pdf_writer_drops_are_not_checked() {
-    // subsetter keeps only Unicode records of name IDs 0 to 14 but 10:
+    // The subsetter keeps only Unicode records of name IDs 0 to 14 but 10:
     // broken Macintosh, description and font-specific records do not matter.
     let family: Vec<u8> = "Test".encode_utf16().flat_map(u16::to_be_bytes).collect();
     let table = name_table(
