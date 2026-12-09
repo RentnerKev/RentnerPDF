@@ -976,6 +976,25 @@ fn inherit_replaces_earlier_declarations_of_every_property() {
 }
 
 #[test]
+fn white_space_declarations_override_xml_space() {
+    let converted = draw(
+        r#"<text x="0" y="20" xml:space="preserve" style="white-space: normal">  a   b </text>
+        <text x="0" y="40" xml:space="default" white-space="pre">a   b</text>
+        <text x="0" y="60" xml:space="preserve">a   b</text>"#,
+    );
+    let line = |baseline: f32| -> String {
+        texts(&converted)
+            .iter()
+            .filter(|item| item.baseline == baseline)
+            .map(|item| item.text.as_str())
+            .collect()
+    };
+    assert_eq!(line(20.0), "a b");
+    assert_eq!(line(40.0), "a   b");
+    assert_eq!(line(60.0), "a   b");
+}
+
+#[test]
 fn svg_1_1_vertical_writing_modes_are_vertical_rl() {
     let layout = |mode: &str| {
         let converted = draw(&format!(

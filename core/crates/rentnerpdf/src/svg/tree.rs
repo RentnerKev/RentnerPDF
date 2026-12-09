@@ -70,16 +70,18 @@ impl<'a, 'input> Tree<'a, 'input> {
         let sheet = self.styles.declarations(node.id());
         self.charge_cascade(css::declaration_bytes(sheet.clone()))?;
         let mut style = parent.child();
-        for (name, value) in style::ordered(attributes, sheet, &inline) {
-            self.charge_cascade(value.len())?;
-            style.apply(parent, name, value.trim());
-        }
-        style.resolve_letter_spacing();
+        // `xml:space` is a user agent style: any `white-space` declaration,
+        // the presentation attribute included, replaces it.
         match node.attribute((XML_NS, "space")) {
             Some("preserve") => style.preserve_space = true,
             Some("default") => style.preserve_space = false,
             _ => {}
         }
+        for (name, value) in style::ordered(attributes, sheet, &inline) {
+            self.charge_cascade(value.len())?;
+            style.apply(parent, name, value.trim());
+        }
+        style.resolve_letter_spacing();
         Ok(style)
     }
 
