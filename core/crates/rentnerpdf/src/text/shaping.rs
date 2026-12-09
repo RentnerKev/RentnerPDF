@@ -817,7 +817,7 @@ fn shape_with_harfrust(
 /// Spaces that hang at a line end, unless preserved in text that does not
 /// wrap: the space (tabs become spaces) and the other breaking space
 /// separators. No-break spaces never end a line, so they are not listed.
-fn is_hanging_space(c: char) -> bool {
+pub(super) fn is_hanging_space(c: char) -> bool {
     matches!(
         c,
         ' ' | '\u{1680}' | '\u{2000}'..='\u{2006}' | '\u{2008}'..='\u{200A}' | '\u{205F}' | '\u{3000}'

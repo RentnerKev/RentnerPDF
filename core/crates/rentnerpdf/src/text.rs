@@ -98,10 +98,19 @@ pub(crate) struct StyledTextRun<'a> {
     pub(crate) index: u32,
     pub(crate) style: &'a ParagraphStyle,
     pub(crate) chain: &'a FontChain,
-    /// Whether a soft wrap may occur where the run starts: the
-    /// `text-wrap-mode` of the nearest common ancestor of the run and its
-    /// predecessor decides (CSS Text 3, §5).
-    pub(crate) wraps_at_start: bool,
+    /// Where the run meets its predecessor.
+    pub(crate) boundary: RunBoundary,
+}
+
+/// The nearest common ancestor of an inline run and its predecessor, whose
+/// `text-wrap-mode` decides whether a soft wrap may occur between them
+/// (CSS Text 3, §5).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct RunBoundary {
+    /// Whether the ancestor's text may wrap.
+    pub(crate) wraps: bool,
+    /// The ancestor's depth below the paragraph, which is 0.
+    pub(crate) depth: u32,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

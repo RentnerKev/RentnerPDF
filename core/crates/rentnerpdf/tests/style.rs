@@ -337,6 +337,23 @@ fn the_nearest_common_ancestor_decides_wrapping_between_runs() {
         json!({}),
     );
     assert_eq!(lines, ["aaaa bbbb", "cccc dddd"]);
+    // The nowrap run's leading space collapses into the paragraph's, so the
+    // paragraph and the underlined run meet: their common ancestor wraps.
+    let lines = text_lines(
+        &engine,
+        48,
+        json!([
+            "aaaa ",
+            {"t": "span", "className": "whitespace-nowrap", "text": [
+                " ",
+                {"t": "span", "className": "underline", "text": "bbbb"},
+                " cccc",
+            ]},
+        ]),
+        "",
+        json!({}),
+    );
+    assert_eq!(lines, ["aaaa", "bbbb cccc"]);
 }
 
 #[test]

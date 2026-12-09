@@ -240,7 +240,10 @@ impl Tracks {
         self.lines.partition_point(|&value| value < line)
     }
 
-    fn contribute(&mut self, start: i64, span: i64, min: f32, max: f32) {
+    /// Grows the tracks an item spans to fit it: `minimum` for `auto`
+    /// minimums, `min` and `max` (its min- and max-content contributions)
+    /// for the content-sized ones.
+    fn contribute(&mut self, start: i64, span: i64, minimum: f32, min: f32, max: f32) {
         let range = self.index(start)..self.index(start + span);
         let tracks = &mut self.runs[range];
         let gaps = self.gap * (span - 1) as f32;
@@ -256,6 +259,7 @@ impl Tracks {
                 let contribution = match track.min {
                     TrackBreadth::MaxContent => max,
                     TrackBreadth::Auto if flexible_span => 0.0,
+                    TrackBreadth::Auto => minimum,
                     _ => min,
                 };
                 track.base += ((contribution - current - gaps) / eligible).max(0.0);
@@ -447,7 +451,17 @@ impl BoxTree {
                 .horizontal_axis_sum();
             let min = self.intrinsic_width(i.id, inner, AvailableSpace::MinContent) + margin;
             let max = self.intrinsic_width(i.id, inner, AvailableSpace::MaxContent) + margin;
-            columns.contribute(i.x, i.column.span, min, max);
+            // An item that hides its overflow has no content-based minimum
+            // (CSS Grid §6.6), so `truncate` text lets a `1fr` column shrink.
+            let node = self.node(i.id);
+            let minimum = if node.style.overflow == Overflow::Hidden {
+                let item = Frame::new(&node.style, LayoutInput::new(inner));
+                let inset = item.inset.horizontal_axis_sum();
+                item.min.width.map_or(inset, |width| width.max(inset)) + margin
+            } else {
+                min
+            };
+            columns.contribute(i.x, i.column.span, minimum, min, max);
         }
         let available = inner.width.map_or(
             input
@@ -496,7 +510,7 @@ impl BoxTree {
         }
         for (i, (height, ascent)) in order.into_iter().zip(row_heights) {
             let height = height + ascent.map_or(0.0, |ascent| baselines[&i.y] - ascent);
-            rows.contribute(i.y, i.row.span, height, height);
+            rows.contribute(i.y, i.row.span, height, height, height);
         }
         rows.resolve(
             inner

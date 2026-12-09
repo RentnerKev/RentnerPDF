@@ -59,6 +59,10 @@ pub(crate) fn prepare(
     analysis: &Analysis,
     rules: Option<&HyphenationRules>,
 ) -> Vec<(Range<usize>, usize)> {
+    // Text that never wraps has no use for hyphenation points.
+    if !analysis.wraps_anywhere() {
+        return Vec::new();
+    }
     let ShapedParagraph {
         text,
         runs,

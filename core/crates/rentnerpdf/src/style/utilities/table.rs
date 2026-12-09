@@ -386,9 +386,9 @@ pub(crate) const STATIC: &[Static] = &[
         &[Decl::TextTransform(TextTransform::Capitalize)],
     ),
     utility("normal-case", &[Decl::TextTransform(TextTransform::None)]),
-    // `text-wrap: wrap | nowrap` is a shorthand that also resets
-    // `text-wrap-style`, so the last of the four classes wins, as in
-    // tailwind-merge. It leaves white space collapsing alone.
+    // Tailwind writes all four classes as the `text-wrap` shorthand, which
+    // sets both `text-wrap-mode` and `text-wrap-style`, so the last of them
+    // wins, as in tailwind-merge. It leaves white space collapsing alone.
     utility(
         "text-wrap",
         &[
@@ -405,9 +405,18 @@ pub(crate) const STATIC: &[Static] = &[
     ),
     utility(
         "text-balance",
-        &[Decl::TextWrapStyle(TextWrapStyle::Balance)],
+        &[
+            Decl::TextWrapMode(TextWrapMode::Wrap),
+            Decl::TextWrapStyle(TextWrapStyle::Balance),
+        ],
     ),
-    utility("text-pretty", &[Decl::TextWrapStyle(TextWrapStyle::Pretty)]),
+    utility(
+        "text-pretty",
+        &[
+            Decl::TextWrapMode(TextWrapMode::Wrap),
+            Decl::TextWrapStyle(TextWrapStyle::Pretty),
+        ],
+    ),
     // `white-space` is a shorthand for `white-space-collapse` and
     // `text-wrap-mode`.
     utility(

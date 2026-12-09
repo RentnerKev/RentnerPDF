@@ -1237,7 +1237,8 @@ A `Text` keeps a line feed as a line break and collapses other runs of spaces an
 
 - Text that stays on one line also ignores `overflow-wrap`, `break-all` and hyphenation. It overflows its box unless the text or a container hides overflow (`overflow-hidden`, `truncate`).
 - A nested run with `whitespace-nowrap` stays on one line while the paragraph around it wraps. Between two runs, their nearest common ancestor decides whether the line may wrap, as in CSS.
-- A preserved tab advances to the next multiple of eight characters from the start of its line. Preserved spaces at the end of a wrapped line hang into the margin, as in CSS.
+- With `whitespace-normal` or `whitespace-nowrap`, a line feed between two Chinese or Japanese characters disappears instead of becoming a space, as CSS specifies.
+- A preserved tab advances to the next multiple of eight characters, counted from the start of the paragraph or the last line feed. Preserved spaces at the end of a wrapped line hang into the margin, as in CSS.
 - `whitespace-break-spaces` currently lays out like `whitespace-pre-wrap`.
 
 Typed `style` accepts `whiteSpace` with the CSS values `'normal'`, `'nowrap'`, `'pre'`, `'pre-line'`, `'pre-wrap'` and `'break-spaces'`.

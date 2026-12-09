@@ -358,7 +358,7 @@ const NOTES: [(&[&str], &str); 13] = [
             "whitespace-pre-wrap",
             "text-nowrap",
         ],
-        "A line feed starts a new line by default, as with `whitespace-pre-line`; `whitespace-normal` and `whitespace-nowrap` turn it into a space. Preserved tabs advance to the next multiple of eight characters. Between two inline runs, the nearest common ancestor decides whether the line may wrap.",
+        "A line feed starts a new line by default, as with `whitespace-pre-line`; `whitespace-normal` and `whitespace-nowrap` turn it into a space, or remove it between Chinese or Japanese characters. Preserved tabs advance to the next multiple of eight characters since the last line feed. Between two inline runs, the nearest common ancestor decides whether the line may wrap.",
     ),
     (
         &["whitespace-break-spaces"],

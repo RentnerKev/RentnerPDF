@@ -12,7 +12,7 @@ use crate::error::{Error, ErrorCode};
 use crate::ir::InlineRun;
 use crate::navigation::link_target;
 use crate::style::{Rgba, TextStyle, TextTransform};
-use crate::text::{FontRegistry, ShapedText, StyledTextRun, TextWrapMode, Typesetter};
+use crate::text::{FontRegistry, RunBoundary, ShapedText, StyledTextRun, TextWrapMode, Typesetter};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum InlineTagKind {
@@ -87,6 +87,8 @@ pub(super) struct InlinePaint {
     /// The enclosing span's style; `None` for the paragraph's own. A parent
     /// comes before its children in [`InlineContent::styles`].
     pub(super) parent: Option<usize>,
+    /// The number of spans around this style; 0 for the paragraph's own.
+    pub(super) depth: u32,
     pub(super) paragraph: Arc<PreparedParagraph>,
     pub(super) fill: Fill,
     pub(super) backgrounds: Arc<[Fill]>,
@@ -122,6 +124,7 @@ impl InlinePaint {
         );
         Self {
             parent: Some(parent_index),
+            depth: parent.depth + 1,
             paragraph,
             fill: fill(style.color),
             backgrounds,
@@ -149,6 +152,7 @@ impl InlineContent {
             tags: Vec::new(),
             styles: vec![InlinePaint {
                 parent: None,
+                depth: 0,
                 paragraph: Arc::clone(&root.paragraph),
                 fill: root.fill,
                 decorations: root.decorations.clone(),
@@ -253,17 +257,25 @@ impl InlineContent {
             {
                 last.end = text.len();
             } else {
-                let wraps_at_start = runs.last().is_none_or(|last| {
+                // The paragraph's first run has no predecessor.
+                let start = RunBoundary {
+                    wraps: true,
+                    depth: 0,
+                };
+                let boundary = runs.last().map_or(start, |last| {
                     let previous = self.parts[last.index as usize].style;
                     let common = &self.styles[self.common_style(previous, part.style)];
-                    common.paragraph.style.text_wrap_mode == TextWrapMode::Wrap
+                    RunBoundary {
+                        wraps: common.paragraph.style.text_wrap_mode == TextWrapMode::Wrap,
+                        depth: common.depth,
+                    }
                 });
                 runs.push(StyledTextRun {
                     end: text.len(),
                     index: inline_index(index)?,
                     style: &paragraph.style,
                     chain: &paragraph.chain,
-                    wraps_at_start,
+                    boundary,
                 });
             }
         }

@@ -397,6 +397,35 @@ fn nowrap_text_keeps_its_whole_width_as_min_content() {
 }
 
 #[test]
+fn clipped_grid_items_let_auto_minimum_tracks_shrink() {
+    // `truncate` hides overflow, so the text has no content-based minimum
+    // and its column shrinks to leave room for the other one, as in
+    // browsers. A `min-content` column still fits the whole line.
+    let text = "A very long project name that overflows";
+    let red_x = |columns: &str| {
+        let children = format!(
+            r##"{{"t":"view","className":"grid {columns} w-[100pt]","children":[
+                {{"t":"text","className":"truncate","text":"{text}"}},
+                {{"t":"view","className":"bg-[#ff0000] h-[10pt] w-[20pt]"}}
+            ]}}"##,
+        );
+        let output = engine()
+            .render_detailed(page(200.0, 200.0, "", &children).as_bytes())
+            .expect("render");
+        assert!(output.warnings.is_empty(), "{:?}", output.warnings);
+        // The text's clip comes first, before krilla's y-flip.
+        let pages: Vec<Page> = common::tagged_page_contents(&output.pdf)
+            .iter()
+            .map(|content| parse(content))
+            .collect();
+        pages[0].rect(RED).x
+    };
+    assert_close(red_x("grid-cols-[1fr_auto]"), 80.0);
+    assert_close(red_x("grid-cols-[auto_auto]"), 80.0);
+    assert!(red_x("grid-cols-[min-content_auto]") > 100.0);
+}
+
+#[test]
 fn flex_items_can_shrink_below_their_preferred_width_to_their_content_minimum() {
     let pages = render(&page(
         200.0,

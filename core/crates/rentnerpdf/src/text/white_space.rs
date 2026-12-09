@@ -11,7 +11,7 @@
 
 use std::borrow::Cow;
 
-use super::StyledTextRun;
+use super::{RunBoundary, StyledTextRun};
 use super::style::WhiteSpaceCollapse;
 
 /// Columns between tab stops, as the CSS initial `tab-size`.
@@ -107,10 +107,24 @@ pub(super) fn collapse_runs<'a, 's>(
     for remaining in &mut mapped[run..] {
         remaining.end = output.len();
     }
+    // A run whose text collapsed away leaves its neighbors adjacent. Their
+    // nearest common ancestor is the shallowest of the ancestors at the
+    // boundaries in between, all of which enclose the dropped runs.
     let mut start = 0;
-    mapped.retain(|run| {
+    let mut dropped: Option<RunBoundary> = None;
+    mapped.retain_mut(|run| {
         let visible = run.end > start;
         start = run.end;
+        let shallowest = match dropped {
+            Some(boundary) if boundary.depth <= run.boundary.depth => boundary,
+            _ => run.boundary,
+        };
+        if visible {
+            run.boundary = shallowest;
+            dropped = None;
+        } else {
+            dropped = Some(shallowest);
+        }
         visible
     });
     (Cow::Owned(output), Cow::Owned(mapped))
@@ -126,6 +140,10 @@ fn normalize(
 ) {
     // A collapsible space that stays if more content follows on its line.
     let mut pending_space = None;
+    // Whether the pending space holds a segment break.
+    let mut pending_break = false;
+    // The last character emitted on the current line.
+    let mut previous = None;
     // Nothing emitted since the start or the last forced break.
     let mut line_start = true;
     // Characters since the last forced break, for tab stops.
@@ -144,6 +162,7 @@ fn normalize(
         if collapsible {
             if !line_start {
                 pending_space.get_or_insert(offset);
+                pending_break |= matches!(c, '\r' | '\n');
             }
             continue;
         }
@@ -153,14 +172,20 @@ fn normalize(
         ) {
             emit(offset, '\n');
             pending_space = None;
+            pending_break = false;
+            previous = None;
             line_start = true;
             column = 0;
             continue;
         }
-        if let Some(space) = pending_space.take() {
+        if let Some(space) = pending_space.take()
+            && !(pending_break && previous.is_some_and(|before| removes_segment_break(before, c)))
+        {
             emit(space, ' ');
             column += 1;
         }
+        pending_break = false;
+        previous = Some(c);
         if c == '\t' {
             let width = TAB_SIZE - column % TAB_SIZE;
             for _ in 0..width {
@@ -173,6 +198,40 @@ fn normalize(
         }
         line_start = false;
     }
+}
+
+/// Whether a collapsible segment break between `before` and `after`
+/// disappears instead of becoming a space: next to a zero-width space, or
+/// between East Asian wide characters other than Hangul (CSS Text 3,
+/// §4.1.2).
+fn removes_segment_break(before: char, after: char) -> bool {
+    before == '\u{200B}' || after == '\u{200B}' || (is_wide(before) && is_wide(after))
+}
+
+/// East Asian Width F, W or H in the CJK blocks, without Hangul.
+fn is_wide(c: char) -> bool {
+    matches!(
+        u32::from(c),
+        // Radicals, CJK symbols and punctuation; Hiragana, Katakana and
+        // Bopomofo; Kanbun to CJK compatibility without enclosed Hangul.
+        0x2E80..=0x303E
+            | 0x3041..=0x312F
+            | 0x3190..=0x31FF
+            | 0x3220..=0x325F
+            | 0x3280..=0x33FF
+            // Ideographs, Yi and compatibility forms.
+            | 0x3400..=0x4DBF
+            | 0x4E00..=0x9FFF
+            | 0xA000..=0xA4CF
+            | 0xF900..=0xFAFF
+            | 0xFE30..=0xFE4F
+            // Fullwidth forms, halfwidth punctuation and Katakana.
+            | 0xFF01..=0xFF9F
+            | 0xFFE0..=0xFFE6
+            | 0x1B000..=0x1B16F
+            | 0x20000..=0x2FFFD
+            | 0x30000..=0x3FFFD
+    )
 }
 
 #[cfg(test)]
@@ -212,5 +271,24 @@ mod tests {
             "a\nb\nc"
         );
         assert_eq!(collapse("ab\tc", WhiteSpaceCollapse::Preserve), "ab      c");
+    }
+
+    #[test]
+    fn segment_breaks_between_east_asian_wide_characters_disappear() {
+        for (text, expected) in [
+            ("日本語の\nテキスト", "日本語のテキスト"),
+            ("句点。 \n 次", "句点。次"),
+            ("zero\u{200B}\nwidth", "zero\u{200B}width"),
+            ("漢字\nLatin", "漢字 Latin"),
+            ("한국어\n문장", "한국어 문장"),
+            ("日本 語", "日本 語"),
+        ] {
+            assert_eq!(collapse(text, WhiteSpaceCollapse::Collapse), expected, "{text:?}");
+        }
+        // Without collapsing, a line feed stays a forced break.
+        assert_eq!(
+            collapse("日本\n語", WhiteSpaceCollapse::PreserveBreaks),
+            "日本\n語"
+        );
     }
 }

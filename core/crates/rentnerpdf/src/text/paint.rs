@@ -18,6 +18,7 @@ use std::ops::Range;
 
 use super::hyphenation::{SOFT_HYPHEN, is_soft_hyphen};
 use super::justify::Spacing;
+use super::shaping::is_hanging_space;
 use super::model::{Cluster, CompactRange, Glyph, Line, LineFragment, Run, ShapedParagraph};
 use crate::display::{Fill, GlyphRun};
 use crate::error::{Error, ErrorCode};
@@ -170,7 +171,13 @@ impl ShapedParagraph {
 /// words: spaces and clusters of several glyphs stand alone, other clusters
 /// of one glyph join their neighbors.
 fn rtl_words(shaped: &ShapedParagraph, clusters: Range<usize>) -> Vec<Range<usize>> {
-    let alone = |cluster: &Cluster| cluster.is_hanging() || cluster.glyphs().len() != 1;
+    // Preserved spaces in text that does not wrap do not hang, but they
+    // still separate words.
+    let alone = |cluster: &Cluster| {
+        cluster.is_hanging()
+            || cluster.glyphs().len() != 1
+            || shaped.text[cluster.text()].chars().all(is_hanging_space)
+    };
     let mut words = Vec::new();
     let mut start = clusters.start;
     for index in clusters.clone() {

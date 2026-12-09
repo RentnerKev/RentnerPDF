@@ -131,13 +131,18 @@ impl Analysis {
             }
             let wraps = runs.get(run).map_or(wraps(style), |current| {
                 if offset == run_start && offset > 0 {
-                    current.wraps_at_start
+                    current.boundary.wraps
                 } else {
                     wraps(current.style)
                 }
             });
             self.no_wrap_before.push(!wraps);
         }
+    }
+
+    /// Whether white space allows a soft wrap anywhere in the text.
+    pub(super) fn wraps_anywhere(&self) -> bool {
+        self.no_wrap_before.is_empty() || self.no_wrap_before.contains(&false)
     }
 
     /// Whether white space allows a soft wrap before character `index`.

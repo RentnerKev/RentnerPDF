@@ -208,7 +208,9 @@ fn white_space_sets_both_longhands_that_inherit_separately() {
                  "style":{"whiteSpace":"pre-wrap"}},
                 {"t":"text","text":"Important wins","className":"whitespace-nowrap!",
                  "style":{"whiteSpace":"pre-wrap"}},
-                {"t":"text","text":"Truncated","className":"truncate"}
+                {"t":"text","text":"Truncated","className":"truncate"},
+                {"t":"text","text":"Balanced","className":"whitespace-nowrap text-balance"},
+                {"t":"text","text":"Pretty","className":"text-pretty"}
             ]}
         ]}]}"#,
     )
@@ -234,6 +236,9 @@ fn white_space_sets_both_longhands_that_inherit_separately() {
             (WhiteSpaceCollapse::Preserve, TextWrapMode::Wrap),
             (WhiteSpaceCollapse::Collapse, TextWrapMode::NoWrap),
             (WhiteSpaceCollapse::Collapse, TextWrapMode::NoWrap),
+            // `text-balance` and `text-pretty` are the `text-wrap` shorthand.
+            (WhiteSpaceCollapse::Collapse, TextWrapMode::Wrap),
+            (WhiteSpaceCollapse::Preserve, TextWrapMode::Wrap),
         ]
     );
 }
