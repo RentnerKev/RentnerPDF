@@ -361,7 +361,8 @@ impl<'bytes> Loader<'_, 'bytes> {
                 }
                 // A data table's own cells hold content like element cells.
                 for (column, column_node) in table.columns.iter().enumerate() {
-                    for (row, crate::ir::RowChild::Cell(cell)) in column_node.cells.iter().enumerate()
+                    for (row, crate::ir::RowChild::Cell(cell)) in
+                        column_node.cells.iter().enumerate()
                     {
                         self.path.push(Step::ColumnCell { column, row });
                         self.children(&cell.children)?;
