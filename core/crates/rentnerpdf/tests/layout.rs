@@ -6,7 +6,7 @@
 mod common;
 
 use common::{engine, engine_options, page_contents};
-use rentnerpdf::{Engine, EngineOptions, ErrorCode, Limits};
+use rentnerpdf::{Engine, EngineOptions, ErrorCode, Limits, Warning, WarningCode};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Rect {
@@ -672,6 +672,38 @@ fn table_cells_take_their_column_widths_and_alignment() {
     // The right column's text ends at its right padding.
     let right = page.lines[1];
     assert!(right.x > 270.0 && right.x < 295.0, "{right:?}");
+}
+
+#[test]
+fn table_column_widths_take_calc_lengths_with_negative_parts() {
+    let table = |widths: &str| {
+        page(
+            300.0,
+            200.0,
+            "text-[10pt] leading-[12pt]",
+            &format!(
+                r#"{{"t":"table","className":"gap-x-[10pt]","columns":[{widths}],"children":[{{"t":"row","children":[{{"t":"cell","className":"bg-[#ff0000]","children":[{{"t":"text","text":"a"}}]}},{{"t":"cell","className":"bg-[#00ff00]","children":[{{"t":"text","text":"b"}}]}},{{"t":"cell","className":"bg-[#0000ff]","children":[{{"t":"text","text":"c"}}]}}]}}]}}"#
+            ),
+        )
+    };
+    let pages = render(&table(
+        r#"{"width":"calc(50% - 10pt)"},{"width":"calc(4em - 1pt)"},{"width":"1fr"}"#,
+    ));
+    let page = &pages[0];
+    // Half of the 300 pt table minus 10 pt; 4 em at 10 pt minus 1 pt.
+    assert_rect(page.rect(RED), 0.0, 0.0, 140.0, 12.0);
+    assert_rect(page.rect(GREEN), 150.0, 0.0, 39.0, 12.0);
+    assert_rect(page.rect(BLUE), 199.0, 0.0, 101.0, 12.0);
+    // A width below zero for every table and font size stays invalid.
+    for width in ["-10pt", "calc(-50% - 1em)"] {
+        let output = engine()
+            .render_detailed(
+                table(&format!(r#"{{"width":"{width}"}},{{}},{{}}"#)).as_bytes(),
+            )
+            .expect("render");
+        let codes: Vec<WarningCode> = output.warnings.iter().map(Warning::code).collect();
+        assert_eq!(codes, [WarningCode::InvalidValue], "{width}");
+    }
 }
 
 #[test]

@@ -539,12 +539,9 @@ impl Styler<'_> {
             TrackBreadth::MinContent => ColumnWidth::MinContent,
             TrackBreadth::MaxContent => ColumnWidth::MaxContent,
             TrackBreadth::Fr(fr) if fr.is_finite() && fr >= 0.0 => ColumnWidth::Fr(fr),
-            TrackBreadth::Length(length)
-                if length.is_finite()
-                    && length.pt >= 0.0
-                    && length.percent >= 0.0
-                    && length.em >= 0.0 =>
-            {
+            // A `calc()` with a negative part such as `calc(50% - 10mm)` is a
+            // width; layout widens a column that resolves below its content.
+            TrackBreadth::Length(length) if length.is_finite() && !length.is_negative() => {
                 ColumnWidth::Length(length)
             }
             TrackBreadth::Fr(_) | TrackBreadth::Length(_) => return Err(invalid()),
