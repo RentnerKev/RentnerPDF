@@ -654,7 +654,7 @@ function buildInline(
     }
     if (name === 'Link') value.href = linkDestination(props as LinkAttributes)
     recordSource(element, value, evaluation)
-    return { kind: 'inline', value, element }
+    return { kind: 'text-part', value, element }
 }
 
 function build(
@@ -740,7 +740,7 @@ function build(
         case 'TotalPages':
         case 'Marker':
             noChildren(items, element)
-            kind = 'field'
+            kind = 'text-part'
             value = pageFields[name](props)
             break
         default: {
@@ -791,8 +791,7 @@ const misplaced = (item: Item, parent: PdfElement): RentnerPdfError => {
                 `<Cell> must be a direct child of <Row>; found it inside <${parentName}>`,
                 source,
             )
-        case 'inline':
-        case 'field':
+        case 'text-part':
             return invalid(
                 `${describeItem(item)} must be inside <Text>; found it in <${parentName}>`,
                 source,
@@ -836,7 +835,7 @@ const cellContentOf = (
     let hasContent = false
     for (const item of items) {
         if (!isContent(item)) continue
-        if (item.kind !== 'text' && item.kind !== 'field') {
+        if (item.kind !== 'text' && item.kind !== 'text-part') {
             return collectChildren('node', items, parent)
         }
         hasContent = true
@@ -859,11 +858,7 @@ const noChildren = (items: readonly Item[], parent: PdfElement): void => {
 const textOf = (items: readonly Item[], parent: PdfElement): TextInput => {
     const parts: TextPart[] = []
     for (const item of items) {
-        if (
-            item.kind === 'text' ||
-            item.kind === 'field' ||
-            item.kind === 'inline'
-        ) {
+        if (item.kind === 'text' || item.kind === 'text-part') {
             parts.push(item.value)
         } else {
             throw invalid(

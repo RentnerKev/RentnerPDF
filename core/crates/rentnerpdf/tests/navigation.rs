@@ -126,7 +126,14 @@ fn inline_internal_link_respects_overflow_clipping() {
     let (destination_ref, _) = destination
         .split_once(" 0 R")
         .expect("destination reference");
-    assert!(pdf_text.contains(&format!("/Dests<</Names[(dest) {destination_ref} 0 R")));
+    let (_, named_destination) = pdf_text
+        .split_once("/Dests<</Names[(dest)")
+        .expect("named destination");
+    assert!(
+        named_destination
+            .trim_start()
+            .starts_with(&format!("{destination_ref} 0 R"))
+    );
     let areas = rects(&pdf);
     assert_eq!(areas.len(), 1);
     assert!(areas[0][0].abs() < 0.01);

@@ -143,29 +143,24 @@ const navigation = (
     if (markers !== undefined) target.markers = markers
 }
 
-type TextInputPart = TextValue | Exclude<TextPart, string>
+type TextObject = Exclude<TextPart, string>
+type TextInputPart = TextValue | TextObject
 
 /** A text's content: literals, placeholders, and inline runs. */
 export type TextInput = TextInputPart | readonly TextInputPart[]
 
-const placeholderKinds: ReadonlySet<unknown> = new Set([
+const textObjectKinds: ReadonlySet<unknown> = new Set([
     'pageNumber',
     'pageReference',
     'totalPages',
     'marker',
+    'span',
 ])
 
-const isPlaceholder = (value: unknown): value is Placeholder =>
+const isTextObject = (value: unknown): value is TextObject =>
     typeof value === 'object' &&
     value !== null &&
-    placeholderKinds.has((value as { t?: unknown }).t)
-
-const isInlineRun = (
-    value: unknown,
-): value is Extract<TextPart, { t: 'span' }> =>
-    typeof value === 'object' &&
-    value !== null &&
-    (value as { t?: unknown }).t === 'span'
+    textObjectKinds.has((value as { t?: unknown }).t)
 
 /** Whether a cell's content is text (literals, placeholders and inline runs). */
 const isTextInput = (
@@ -175,10 +170,7 @@ const isTextInput = (
         ? true
         : content.length > 0 &&
           content.every(
-              (part: unknown) =>
-                  typeof part !== 'object' ||
-                  isPlaceholder(part) ||
-                  isInlineRun(part),
+              (part: unknown) => typeof part !== 'object' || isTextObject(part),
           )
 
 /** Joins adjacent strings; plain text stays a string. */
@@ -190,10 +182,10 @@ export const textContent = (input: TextInput): TextContent => {
     let text = ''
     let parts: TextPart[] | undefined
     for (const part of list) {
-        if (typeof part === 'object') {
+        if (isTextObject(part)) {
             parts ??= []
             if (text !== '') parts.push(text)
-            parts.push(isInlineRun(part) ? part : { ...part })
+            parts.push(part.t === 'span' ? part : { ...part })
             text = ''
         } else {
             text += String(part)
@@ -342,8 +334,7 @@ export function text(
     if (
         typeof first !== 'object' ||
         Array.isArray(first) ||
-        isPlaceholder(first) ||
-        isInlineRun(first)
+        isTextObject(first)
     ) {
         return { t: 'text', text: textContent(first as TextInput) }
     }
