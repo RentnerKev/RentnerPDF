@@ -2,6 +2,7 @@
 // these calls, and code without JSX can use them directly.
 import { linkDestination } from '../components/inline-text.ts'
 import { tocEntryParts } from '../components/toc-entry.ts'
+import { RentnerPdfError } from '../engine/errors.ts'
 import type {
     AnchorAttributes,
     AttachmentAttributes,
@@ -173,6 +174,14 @@ const isTextInput = (
               (part: unknown) => typeof part !== 'object' || isTextObject(part),
           )
 
+/** A value that is not text, for the error message. */
+const describePart = (part: unknown): string => {
+    if (part === null || part === undefined) return String(part)
+    if (typeof part !== 'object') return `a ${typeof part}`
+    const kind: unknown = Reflect.get(part, 't')
+    return typeof kind === 'string' ? `a "${kind}" node` : 'an object'
+}
+
 /** Joins adjacent strings; plain text stays a string. */
 export const textContent = (input: TextInput): TextContent => {
     if (typeof input === 'string') return input
@@ -187,8 +196,17 @@ export const textContent = (input: TextInput): TextContent => {
             if (text !== '') parts.push(text)
             parts.push(part.t === 'span' ? part : { ...part })
             text = ''
-        } else {
+        } else if (
+            typeof part === 'string' ||
+            typeof part === 'number' ||
+            typeof part === 'bigint'
+        ) {
             text += String(part)
+        } else {
+            throw new RentnerPdfError(
+                'INVALID_DOCUMENT',
+                `text accepts strings, numbers, placeholders and spans; found ${describePart(part)}`,
+            )
         }
     }
     if (parts === undefined) return text
