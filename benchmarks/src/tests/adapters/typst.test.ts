@@ -45,7 +45,7 @@ const zebraRows = async (bytes: Uint8Array): Promise<number[][]> => {
                         Math.round((header - top) / ledgerLayout.rowHeight),
                     )
             })
-            return [...rows].sort((a, b) => a - b)
+            return [...rows].toSorted((a, b) => a - b)
         }),
     )
 }

@@ -20,6 +20,28 @@ describe('nativeBinaryName', () => {
     })
 })
 
+const withCheckout = async (
+    binaries: readonly string[],
+    use: (root: string) => void,
+): Promise<void> => {
+    const root = await mkdtemp(join(tmpdir(), 'rentnerpdf-local-build-'))
+    try {
+        const native = join(root, 'web', 'src', 'native')
+        await Promise.all([
+            mkdir(join(root, 'dist'), { recursive: true }),
+            mkdir(native, { recursive: true }),
+        ])
+        await Promise.all([
+            writeFile(join(root, 'dist', 'index.js'), ''),
+            writeFile(join(root, 'dist', 'jsx-runtime.js'), ''),
+            ...binaries.map((name) => writeFile(join(native, name), '')),
+        ])
+        use(root)
+    } finally {
+        await rm(root, { recursive: true, force: true })
+    }
+}
+
 const host = nativeBinaryName()
 
 describe.skipIf(host === undefined)('localBuild', () => {
@@ -28,28 +50,6 @@ describe.skipIf(host === undefined)('localBuild', () => {
         host === 'rentnerpdf.linux-x64-gnu.node'
             ? 'rentnerpdf.linux-x64-musl.node'
             : 'rentnerpdf.linux-x64-gnu.node'
-
-    const withCheckout = async (
-        binaries: readonly string[],
-        use: (root: string) => void,
-    ): Promise<void> => {
-        const root = await mkdtemp(join(tmpdir(), 'rentnerpdf-local-build-'))
-        try {
-            const native = join(root, 'web', 'src', 'native')
-            await Promise.all([
-                mkdir(join(root, 'dist'), { recursive: true }),
-                mkdir(native, { recursive: true }),
-            ])
-            await Promise.all([
-                writeFile(join(root, 'dist', 'index.js'), ''),
-                writeFile(join(root, 'dist', 'jsx-runtime.js'), ''),
-                ...binaries.map((name) => writeFile(join(native, name), '')),
-            ])
-            use(root)
-        } finally {
-            await rm(root, { recursive: true, force: true })
-        }
-    }
 
     test('uses the binary for this platform next to other targets', () =>
         withCheckout([foreign, host ?? ''], (root) => {
