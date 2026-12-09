@@ -1,5 +1,6 @@
 import { fetchAppFileBuild } from '../dev/app-files.ts'
 import { transpileDocument } from '../transpile/transpile.ts'
+import type { TranspileResult } from '../transpile/Types/transpile.ts'
 import { importDocument } from './load.ts'
 import { buildProblems, errorProblem, syntaxProblems } from './problems.ts'
 import type { CompiledDocument } from './Types/compile.ts'
@@ -30,7 +31,15 @@ export async function compileSource(
     file: string,
     signal: AbortSignal,
 ): Promise<CompiledDocument | undefined> {
-    const transpiled = await transpileDocument(source, file)
+    let transpiled: TranspileResult
+    try {
+        transpiled = await transpileDocument(source, file)
+    } catch (error) {
+        // The transpiler did not load, e.g. offline; the next edit retries.
+        return signal.aborted
+            ? undefined
+            : { problems: [errorProblem(error)], origin: { file } }
+    }
     if (signal.aborted) return undefined
     if (!transpiled.ok) {
         return {
