@@ -192,6 +192,57 @@ fn each_line_style_paints_its_own_items() {
     }));
 }
 
+/// Left, top, right and bottom of each closed outline of a ring.
+fn outlines(item: &DisplayItem) -> Vec<[f32; 4]> {
+    let DisplayItem::Path(path) = item else {
+        panic!("a ring")
+    };
+    let mut outlines: Vec<[f32; 4]> = Vec::new();
+    for segment in &path.path.segments {
+        match *segment {
+            Segment::MoveTo(x, y) => outlines.push([x, y, x, y]),
+            Segment::LineTo(x, y) | Segment::QuadTo(.., x, y) | Segment::CubicTo(.., x, y) => {
+                let outline = outlines.last_mut().expect("an outline");
+                *outline = [
+                    outline[0].min(x),
+                    outline[1].min(y),
+                    outline[2].max(x),
+                    outline[3].max(y),
+                ];
+            }
+            Segment::Close => {}
+        }
+    }
+    outlines
+}
+
+#[test]
+fn double_borders_keep_sides_thinner_than_3px_solid() {
+    // 4px top and bottom, 1px left and right.
+    let items = borders(BorderLine::Double, [3.0, 0.75, 3.0, 0.75], Radii::default());
+    assert_eq!(kinds(&items), ["ring", "ring"]);
+    let (left, right) = (BOX.x, BOX.x + BOX.width);
+    let (top, bottom) = (BOX.y, BOX.y + BOX.height);
+    // The outer ring: the outer third of the wide sides, the whole width
+    // of the thin ones.
+    assert_eq!(
+        outlines(&items[0]),
+        [
+            [left, top, right, bottom],
+            [left + 0.75, top + 1.0, right - 0.75, bottom - 1.0]
+        ]
+    );
+    // The inner ring: the inner third of the wide sides, nothing of the
+    // thin ones.
+    assert_eq!(
+        outlines(&items[1]),
+        [
+            [left + 0.75, top + 2.0, right - 0.75, bottom - 2.0],
+            [left + 0.75, top + 3.0, right - 0.75, bottom - 3.0]
+        ]
+    );
+}
+
 #[test]
 fn rounded_sides_of_different_colors_are_clipped_apart() {
     let mut items = Vec::new();
