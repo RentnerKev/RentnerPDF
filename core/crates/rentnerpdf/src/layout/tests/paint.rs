@@ -4,7 +4,10 @@
 //! `layout::paint::shapes`.
 
 use super::{lay_out, view};
-use crate::display::{DisplayItem, DisplayList, Segment};
+use crate::display::{ArtifactKind, DisplayItem, DisplayList, Mark, Segment};
+use crate::limits::Limits;
+use crate::parallel::Parallel;
+use crate::style::style_document;
 
 fn text(text: &str, class: &str) -> String {
     format!(r#"{{"t":"text","text":"{text}","className":"{class}"}}"#)
@@ -265,6 +268,58 @@ fn decorations_reach_in_flow_descendants_with_the_decorating_color() {
             .any(|&(y, fill)| fill == [0.0, 1.0, 0.0] && y < struck && y > struck - 12.0)
     );
     assert_eq!(lines.len(), 3, "{lines:?}");
+}
+
+/// The display list of `json` as the writer gets it: tagged documents
+/// carry marks.
+fn prepared(json: &str) -> DisplayList {
+    let limits = Limits::default();
+    let ir = crate::decode::decode(json.as_bytes(), &[] as &[&[u8]], &limits).expect("document");
+    let assets = super::load_assets(&ir, Vec::new(), &super::FONTS, &limits).expect("assets");
+    let (styles, _) = style_document(&ir, &super::STYLES, false).expect("styles");
+    let text = super::text_context(super::FONTS.registry(), &limits);
+    crate::layout::layout(&ir, styles, text, Parallel::default(), &assets)
+        .expect("layout")
+        .display
+}
+
+#[test]
+fn decorations_of_plain_and_inline_text_are_artifacts() {
+    let list = prepared(
+        r#"{"v":1,"tagged":true,"meta":{"lang":"en"},"pages":[{"children":[
+            {"t":"text","className":"underline","text":"One\nTwo"},
+            {"t":"text","text":[{"t":"span","className":"underline","text":"Three"}]}]}]}"#,
+    );
+    let page = &list.pages[0];
+    let mark = |index: usize| {
+        page.marks
+            .iter()
+            .rfind(|span| span.start <= index)
+            .map(|span| span.mark)
+    };
+    let mut kinds = Vec::new();
+    for (index, item) in page.items.iter().enumerate() {
+        match (item, mark(index)) {
+            (DisplayItem::Glyphs(_), Some(Mark::Content(_))) => kinds.push("content"),
+            (DisplayItem::Rect(_), Some(Mark::Artifact(ArtifactKind::Layout))) => {
+                kinds.push("artifact");
+            }
+            (item, mark) => panic!("{} at {index} marked {mark:?}", kinds_of(item)),
+        }
+    }
+    // Each line's glyphs, then its underline.
+    assert_eq!(
+        kinds,
+        ["content", "artifact", "content", "artifact", "content", "artifact"]
+    );
+}
+
+fn kinds_of(item: &DisplayItem) -> &'static str {
+    match item {
+        DisplayItem::Glyphs(_) => "glyphs",
+        DisplayItem::Rect(_) => "rect",
+        _ => "item",
+    }
 }
 
 #[test]

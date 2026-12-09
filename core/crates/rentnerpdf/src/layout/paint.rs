@@ -756,7 +756,7 @@ impl Painter<'_, '_> {
         let Some(first_top) = lines.get(range.start).map(|line| line.top) else {
             return;
         };
-        self.mark(self.content_mark(id));
+        let content = self.content_mark(id);
         let figure = self.figure(id);
         let paragraph = leaf
             .lines
@@ -777,14 +777,17 @@ impl Painter<'_, '_> {
                 Some(inline) => {
                     self.inline_line(id, inline, paragraph, line, (content_x, line_top))
                 }
-                None => paragraph
-                    .glyph_runs(line, content_x, baseline, leaf.fill)
-                    .and_then(|runs| {
-                        for run in runs {
-                            self.items.push(DisplayItem::Glyphs(self.glyphs.push(run)?));
-                        }
-                        Ok(())
-                    }),
+                None => {
+                    self.mark(content);
+                    paragraph
+                        .glyph_runs(line, content_x, baseline, leaf.fill)
+                        .and_then(|runs| {
+                            for run in runs {
+                                self.items.push(DisplayItem::Glyphs(self.glyphs.push(run)?));
+                            }
+                            Ok(())
+                        })
+                }
             };
             if let Err(error) = runs {
                 self.error
@@ -792,9 +795,15 @@ impl Painter<'_, '_> {
                 return;
             }
             // Decorations span the line's content without hanging spaces,
-            // over the glyphs, as browsers paint them.
-            if leaf.inline.is_none() {
-                for decoration in leaf.decorations.as_deref().unwrap_or(&[]) {
+            // over the glyphs, as browsers paint them. Like those of inline
+            // text, they are layout artifacts.
+            if leaf.inline.is_none()
+                && let Some(decorations) = leaf.decorations.as_deref()
+            {
+                self.mark(Mark::Artifact(
+                    self.artifact.unwrap_or(ArtifactKind::Layout),
+                ));
+                for decoration in decorations {
                     self.rect(
                         content_x + line.x,
                         baseline + decoration.offset,
