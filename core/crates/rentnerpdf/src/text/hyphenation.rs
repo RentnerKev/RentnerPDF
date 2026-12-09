@@ -182,13 +182,18 @@ pub(super) fn is_soft_hyphen(text: &str, cluster: &Cluster) -> bool {
         .is_some_and(str::is_empty)
 }
 
-/// The hyphen glyph of a font, with its advance per em.
+/// The hyphen glyph of a font, with its advance per em. A malformed cmap
+/// (format 12 or 13) can map to a glyph id beyond 16 bits, which the PDF
+/// writer cannot draw; such a font has no hyphen glyph.
 pub(super) fn hyphen_character(fonts: &FontRegistry, font: FontId) -> Option<(char, Glyph)> {
     let face = fonts.face(font)?;
     let charmap = face.shaper.charmap();
-    let (character, id) = HYPHENS
-        .iter()
-        .find_map(|&c| charmap.map_unicode(c).map(|id| (c, id)))?;
+    let (character, id) = HYPHENS.iter().find_map(|&c| {
+        charmap
+            .map_unicode(c)
+            .filter(|id| id.to_u32() <= u32::from(u16::MAX))
+            .map(|id| (c, id))
+    })?;
     Some((
         character,
         Glyph {

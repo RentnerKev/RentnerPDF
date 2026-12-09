@@ -1,5 +1,5 @@
 use rentnerpdf::ir::FontSynthesis;
-use rentnerpdf::text::{FontStyle, Paragraph, ParagraphStyle};
+use rentnerpdf::text::{FontStyle, Hyphens, Paragraph, ParagraphStyle};
 use rentnerpdf::{Engine, EngineOptions, ErrorCode};
 
 use crate::common::{
@@ -236,6 +236,12 @@ fn text_needs_a_font_and_a_valid_style() {
 /// Noto Sans Regular with its cmap replaced by one format 12 subtable that
 /// maps `A` to `Z` to glyph 70,000, beyond OpenType's 16-bit glyph ids.
 fn font_with_wide_glyph_ids() -> Vec<u8> {
+    noto_sans_with_format_12_cmap(&[[0x41, 0x5A, 70_000]])
+}
+
+/// Noto Sans Regular with its cmap replaced by one format 12 subtable of
+/// `groups` (first and last character, first glyph).
+fn noto_sans_with_format_12_cmap(groups: &[[u32; 3]]) -> Vec<u8> {
     let mut cmap = Vec::new();
     for value in [0_u16, 1, 3, 10] {
         cmap.extend(value.to_be_bytes());
@@ -243,7 +249,11 @@ fn font_with_wide_glyph_ids() -> Vec<u8> {
     cmap.extend(12_u32.to_be_bytes());
     cmap.extend(12_u16.to_be_bytes());
     cmap.extend(0_u16.to_be_bytes());
-    for value in [28_u32, 0, 1, 0x41, 0x5A, 70_000] {
+    let count = u32::try_from(groups.len()).expect("group count");
+    for value in [16 + 12 * count, 0, count] {
+        cmap.extend(value.to_be_bytes());
+    }
+    for value in groups.iter().flatten() {
         cmap.extend(value.to_be_bytes());
     }
     noto_sans_with_table(b"cmap", &cmap)
@@ -532,4 +542,57 @@ fn glyph_ids_beyond_16_bits_draw_notdef_instead_of_panicking() {
         Ok(pdf) => assert!(pdf.starts_with(b"%PDF-")),
         Err(error) => assert_ne!(error.code(), ErrorCode::Internal, "{error}"),
     }
+}
+
+#[test]
+fn a_hyphen_glyph_id_beyond_16_bits_leaves_soft_hyphens_plain_breaks() {
+    // The space and the letters keep their glyphs, `-` maps to glyph
+    // 70,000 and U+2010 is not mapped.
+    let letters = "ABCD EFGH";
+    let noto = engine_with(vec![noto_sans("NotoSans-Regular.ttf")], Vec::new());
+    let glyphs = noto
+        .layout_paragraph(letters, &ParagraphStyle::default())
+        .expect("layout");
+    assert_eq!(glyphs.glyphs().len(), letters.len());
+    let mut groups: Vec<[u32; 3]> = letters
+        .chars()
+        .zip(glyphs.glyphs())
+        .map(|(c, glyph)| [u32::from(c), u32::from(c), glyph.id()])
+        .chain([[0x2D, 0x2D, 70_000]])
+        .collect();
+    groups.sort_unstable();
+    let engine = Engine::new(EngineOptions {
+        fonts: vec![noto_sans_with_format_12_cmap(&groups)],
+        ..EngineOptions::default()
+    })
+    .expect("the font registers");
+    let text = "ABCD\u{AD}EFGH";
+    let style = |max_width| ParagraphStyle {
+        hyphens: Hyphens::Manual,
+        max_width,
+        ..ParagraphStyle::default()
+    };
+    let width = engine
+        .layout_paragraph("ABCDE", &style(f32::INFINITY))
+        .expect("layout")
+        .width();
+    // Without a usable hyphen glyph, the soft hyphen breaks like any
+    // other opportunity.
+    let paragraph = engine
+        .layout_paragraph(text, &style(width))
+        .expect("layout");
+    assert_eq!(paragraph.lines().len(), 2);
+    assert!(!paragraph.lines()[0].is_hyphenated());
+    let document = serde_json::json!({
+        "v": 1,
+        "pages": [{ "children": [{
+            "t": "text",
+            "style": { "width": width, "fontSize": 12, "hyphens": "manual" },
+            "text": text,
+        }] }],
+    });
+    let pdf = engine
+        .render(document.to_string().as_bytes())
+        .expect("render");
+    assert!(pdf.starts_with(b"%PDF-"));
 }
