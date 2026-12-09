@@ -356,7 +356,7 @@ impl Shaper<'_> {
                     mode,
                 );
                 context.emergency_wrap = root.emergency_wrap;
-                context.ligatures &= style.word_break != crate::ir::WordBreak::BreakAll;
+                context.ligatures = mode.inline_ligatures(style, span.style);
                 context.inline = Some(span.index);
                 span_context = Some((inline_index, context));
             }

@@ -124,9 +124,16 @@ enum ShapingMode {
 
 impl ShapingMode {
     fn optional_ligatures(self, style: &ParagraphStyle) -> bool {
-        style.letter_spacing == 0.0
+        self.inline_ligatures(style, style)
+    }
+
+    /// Whether an inline run of a paragraph keeps optional ligatures: its
+    /// own letter spacing turns them off, and so does the paragraph's
+    /// `word-break: break-all`, which decides the breaks within words.
+    fn inline_ligatures(self, paragraph: &ParagraphStyle, run: &ParagraphStyle) -> bool {
+        run.letter_spacing == 0.0
             && self != Self::Emergency
-            && (self != Self::Wrap || style.word_break != WordBreak::BreakAll)
+            && (self != Self::Wrap || paragraph.word_break != WordBreak::BreakAll)
     }
 }
 
@@ -324,7 +331,7 @@ impl<'a> Typesetter<'a> {
                 let overflow = if mode == ShapingMode::Wrap
                     && style.overflow_wrap != OverflowWrap::Normal
                     && (mode.optional_ligatures(style)
-                        || runs.iter().any(|run| mode.optional_ligatures(run.style)))
+                        || runs.iter().any(|run| mode.inline_ligatures(style, run.style)))
                     && shaper.has_cluster_with_multiple_graphemes(&paragraph)
                 {
                     context.cancel.check()?;
