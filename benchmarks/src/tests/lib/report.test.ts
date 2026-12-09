@@ -84,6 +84,51 @@ describe('unsupported scenarios', () => {
     })
 })
 
+describe('gate findings', () => {
+    test('keep multi-line details and errors in one table row', () => {
+        const record: RunRecord = {
+            library: 'pdfmake',
+            scenario: 's2',
+            runtime: 'bun',
+            error: 'cold start: Error: boom\n    at render (adapter.ts:1:1)',
+            gate: {
+                passed: false,
+                checks: [
+                    {
+                        name: 'qpdf',
+                        status: 'failed',
+                        required: true,
+                        detail: 'checking out.pdf\nPDF Version: 1.7 | 2.0\r\nFile is not encrypted',
+                    },
+                ],
+            },
+        }
+        const report = markdownReport({
+            environment: {
+                date: '2026-11-30T00:00:00.000Z',
+                commit: null,
+                os: 'test',
+                arch: 'x64',
+                cpu: 'test',
+                cores: 1,
+                memoryBytes: 1024,
+                runtimes: { bun: '1.4.5' },
+                quick: true,
+            },
+            libraries: [],
+            records: [record],
+        })
+        const findings = report
+            .slice(report.indexOf('## Gate findings'))
+            .split('\n')
+            .filter((line) => line.startsWith('| pdfmake |'))
+        expect(findings).toEqual([
+            '| pdfmake | s2 | bun | run | error | cold start: Error: boom at render (adapter.ts:1:1) |',
+            '| pdfmake | s2 | bun | qpdf | failed | checking out.pdf PDF Version: 1.7 / 2.0 File is not encrypted |',
+        ])
+    })
+})
+
 describe('scenario notes', () => {
     test('follow the scenario table', () => {
         const record: RunRecord = {

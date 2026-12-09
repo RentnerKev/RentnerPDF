@@ -1,9 +1,11 @@
 import { describe, expect, test } from 'bun:test'
+import type { SpawnSyncReturns } from 'node:child_process'
 import {
     checkReportText,
     fontInfo,
     gateResult,
     missingStrings,
+    qpdfResult,
     runGate,
 } from '../../lib/gate.ts'
 import { invoiceScenario } from '../../scenarios/invoice.ts'
@@ -87,6 +89,56 @@ describe('gateResult', () => {
 
 const failed = (name: string) =>
     expect.objectContaining({ name, status: 'failed', required: true })
+
+const spawned = (
+    result: Partial<SpawnSyncReturns<string>>,
+): SpawnSyncReturns<string> => ({
+    pid: 1,
+    output: [],
+    stdout: '',
+    stderr: '',
+    status: 0,
+    signal: null,
+    ...result,
+})
+
+const spawnError = (code: string): Error =>
+    Object.assign(new Error(`spawnSync qpdf ${code}`), { code })
+
+describe('qpdfResult', () => {
+    test('reports the errors from stderr on one line', () => {
+        const check = qpdfResult(
+            spawned({
+                status: 2,
+                stdout: 'checking out.pdf\nPDF Version: 1.7\nFile is not encrypted\n',
+                stderr: 'ERROR: out.pdf (object 5 0): stream has wrong length\r\n',
+            }),
+        )
+        expect(check).toEqual({
+            name: 'qpdf',
+            status: 'failed',
+            required: true,
+            detail: 'exit 2: ERROR: out.pdf (object 5 0): stream has wrong length · checking out.pdf · PDF Version: 1.7 · File is not encrypted',
+        })
+    })
+
+    test('passes warnings and skips only a missing qpdf', () => {
+        expect(qpdfResult(spawned({ status: 3 }))).toMatchObject({
+            status: 'passed',
+            detail: 'exit 3',
+        })
+        expect(
+            qpdfResult(spawned({ status: null, error: spawnError('ENOENT') })),
+        ).toMatchObject({ status: 'skipped', detail: 'qpdf not found on PATH' })
+        expect(
+            qpdfResult(spawned({ status: null, error: spawnError('EACCES') })),
+        ).toMatchObject({
+            status: 'failed',
+            required: true,
+            detail: 'qpdf did not run: spawnSync qpdf EACCES',
+        })
+    })
+})
 
 describe('runGate', () => {
     test('fails, instead of throwing, on a file pdf.js cannot read', async () => {

@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process'
+import { type SpawnSyncReturns, spawnSync } from 'node:child_process'
 import { extractText, getDocumentProxy, getResolvedPDFJS } from 'unpdf'
 import type { LibraryId } from '../adapters/Types/adapter.ts'
 import type { GateCheck, GateResult } from '../measure/Types/result.ts'
@@ -163,24 +163,47 @@ export const combineGates = (
         ),
     )
 
-/** `qpdf --check` when qpdf is on the PATH; exit code 3 means warnings only. */
-export const qpdfCheck = (path: string): GateCheck => {
-    const result = spawnSync('qpdf', ['--check', path], { encoding: 'utf8' })
+/**
+ * The check for one `qpdf --check` run: skipped when qpdf is not on the
+ * PATH; exit code 3 means warnings only. qpdf writes its errors to stderr
+ * and its status lines to stdout; the detail keeps both on one line.
+ */
+export const qpdfResult = (result: SpawnSyncReturns<string>): GateCheck => {
     if (result.error) {
-        return {
-            name: 'qpdf',
-            status: 'skipped',
-            required: true,
-            detail: 'qpdf not found on PATH',
+        if ((result.error as NodeJS.ErrnoException).code === 'ENOENT') {
+            return {
+                name: 'qpdf',
+                status: 'skipped',
+                required: true,
+                detail: 'qpdf not found on PATH',
+            }
         }
+        return check('qpdf', false, `qpdf did not run: ${result.error.message}`)
     }
     const ok = result.status === 0 || result.status === 3
+    const output = `${result.stderr ?? ''}\n${result.stdout ?? ''}`
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter((line) => line !== '')
+        .join(' · ')
     return check(
         'qpdf',
         ok,
-        ok ? `exit ${result.status}` : result.stdout.trim(),
+        ok || output === ''
+            ? `exit ${result.status}`
+            : `exit ${result.status}: ${output}`,
     )
 }
+
+/** `qpdf --check` when qpdf is on the PATH. */
+export const qpdfCheck = (path: string): GateCheck =>
+    qpdfResult(
+        spawnSync('qpdf', ['--check', path], {
+            encoding: 'utf8',
+            // A broken large document can print many warnings.
+            maxBuffer: 64 * 1024 * 1024,
+        }),
+    )
 
 const headerCheck = (bytes: Uint8Array): GateCheck =>
     check(
