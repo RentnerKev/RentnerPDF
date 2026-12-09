@@ -296,7 +296,7 @@ fn factor((value, unit): (f64, &str)) -> Option<f64> {
 }
 
 /// An angle in degrees; unitless numbers are degrees, as in the attribute.
-fn degrees((value, unit): (f64, &str)) -> Option<f64> {
+pub(super) fn degrees((value, unit): (f64, &str)) -> Option<f64> {
     const UNITS: [(&str, f64); 5] = [
         ("", 1.0),
         ("deg", 1.0),

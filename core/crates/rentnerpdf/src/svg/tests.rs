@@ -219,7 +219,24 @@ fn colors_cover_css_notations() {
     assert_eq!(parse_color("currentColor"), Some(Color::Current));
     assert_eq!(parse_color("nocolor"), None);
     assert_eq!(parse_color("#12345"), None);
-    assert_eq!(parse_color("hsl(0.5turn 100% 50%)"), None);
+}
+
+#[test]
+fn hsl_hues_take_every_angle_unit_in_any_case() {
+    let rgb = |text: &str| match parse_color(text) {
+        Some(Color::Rgba(rgb, _)) => rgb.map(|value| (value * 255.0).round() as u8),
+        other => panic!("{text}: {other:?}"),
+    };
+    assert_eq!(rgb("hsl(120DEG, 100%, 50%)"), [0, 255, 0]);
+    for cyan in [
+        "hsl(0.5turn 100% 50%)",
+        "hsl(200grad 100% 50%)",
+        "hsl(3.14159265rad 100% 50%)",
+        "hsla(0.5TURN, 100%, 50%, 1)",
+    ] {
+        assert_eq!(rgb(cyan), [0, 255, 255], "{cyan}");
+    }
+    assert_eq!(parse_color("hsl(120foo, 100%, 50%)"), None);
 }
 
 #[test]

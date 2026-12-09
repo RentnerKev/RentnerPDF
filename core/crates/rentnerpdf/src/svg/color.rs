@@ -3,6 +3,7 @@
 //! Only arithmetic is used, so every platform computes the same channels.
 
 use super::number::Scanner;
+use super::transform::degrees;
 use crate::style::{ColorKeyword, parse_hex, parse_keyword};
 
 /// A parsed color value.
@@ -54,11 +55,15 @@ fn arguments(text: &str) -> Option<Vec<(f64, bool)>> {
     let mut values = Vec::new();
     scanner.skip_spaces();
     while !scanner.is_end() {
-        let value = scanner.number()?;
+        let mut value = scanner.number()?;
         let percent = scanner.eat(b'%');
-        // Hue units: `deg` is the default; others are rare.
-        if !percent && scanner.rest().starts_with("deg") {
-            for _ in 0..3 {
+        // Hue units: `deg`, `grad`, `rad` or `turn` in any case, converted
+        // to the degrees of a bare hue.
+        let unit = scanner.rest();
+        let len = unit.bytes().take_while(u8::is_ascii_alphabetic).count();
+        if !percent && len > 0 {
+            value = degrees((value, unit.get(..len)?))?;
+            for _ in 0..len {
                 scanner.advance();
             }
         }
