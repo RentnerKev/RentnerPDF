@@ -3,8 +3,8 @@
 //!
 //! Lines break at UAX #14 opportunities, at hyphenation points (with the
 //! hyphen's width added to the line) and after forced breaks. Hanging white
-//! space at a line end does not count for its width. A word wider than the
-//! line overflows it (CSS `overflow-wrap: normal`).
+//! space at a line end does not count for its width. With overflow wrapping,
+//! the breaker can use grapheme boundaries when no regular opportunity fits.
 
 use std::cell::RefCell;
 use std::ops::Range;
@@ -49,6 +49,7 @@ struct MeasureBuffers {
 pub(crate) struct Measure<'a> {
     pub(super) clusters: &'a [Cluster],
     pub(super) discretionary: Option<&'a Discretionary>,
+    pub(super) emergency_wrap: bool,
     buffers: MeasureBuffers,
 }
 
@@ -72,12 +73,13 @@ impl Drop for Measure<'_> {
 
 impl<'a> Measure<'a> {
     pub(crate) fn new(paragraph: &'a ShapedParagraph) -> Self {
-        Self::with_discretionary(paragraph, None)
+        Self::with_discretionary(paragraph, None, false)
     }
 
     pub(super) fn with_discretionary(
         paragraph: &'a ShapedParagraph,
         discretionary: Option<&'a Discretionary>,
+        emergency_wrap: bool,
     ) -> Self {
         let clusters = discretionary.map_or(paragraph.clusters.as_slice(), |words| &words.clusters);
         let mut buffers = if clusters.len() < MAX_REUSABLE_MEASURE {
@@ -118,6 +120,7 @@ impl<'a> Measure<'a> {
         Self {
             clusters,
             discretionary,
+            emergency_wrap,
             buffers,
         }
     }
@@ -171,6 +174,31 @@ impl<'a> Measure<'a> {
     pub(crate) fn line_width(&self, start: usize, end: usize) -> f32 {
         self.width(start, end) + self.hyphen(end)
     }
+
+    pub(super) fn broken_line_width(&self, line: &LineBreak) -> f32 {
+        let Range { start, end } = line.clusters;
+        if line.emergency {
+            self.width(start, end)
+        } else {
+            self.line_width(start, end)
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct LineBreak {
+    pub(super) clusters: Range<usize>,
+    /// An emergency break at a hyphenation point takes no hyphen.
+    pub(super) emergency: bool,
+}
+
+impl LineBreak {
+    pub(super) fn regular(clusters: Range<usize>) -> Self {
+        Self {
+            clusters,
+            emergency: false,
+        }
+    }
 }
 
 /// Breaks the paragraph into lines of at most `max_width` points; returns the
@@ -180,64 +208,127 @@ impl<'a> Measure<'a> {
 /// Every line ends at the last opportunity whose line fits. Once the
 /// content alone (without a hyphen) is wider than the line, no later
 /// opportunity fits either; a hyphenation point whose hyphen does not fit
-/// is skipped, as a later opportunity may still fit. When nothing fits, the
-/// line overflows to its first opportunity: an overlong word, or a syllable
-/// whose hyphen sticks out.
-pub(crate) fn break_lines(measure: &Measure<'_>, max_width: f32) -> Vec<Range<usize>> {
+/// is skipped, as a later opportunity may still fit. With overflow wrapping,
+/// a grapheme boundary can serve as a fallback. A unit wider than the line
+/// overflows so the breaker always makes progress.
+pub(super) fn break_lines(measure: &Measure<'_>, max_width: f32) -> Vec<LineBreak> {
     greedy_lines(measure, max_width).collect()
 }
 
 pub(super) fn greedy_lines<'a>(
     measure: &'a Measure<'_>,
     max_width: f32,
-) -> impl Iterator<Item = Range<usize>> + 'a {
+) -> impl Iterator<Item = LineBreak> + 'a {
+    greedy_lines_in(
+        measure,
+        max_width,
+        0..measure.clusters.len(),
+        measure.emergency_wrap,
+    )
+}
+
+pub(super) fn greedy_lines_in<'a>(
+    measure: &'a Measure<'_>,
+    max_width: f32,
+    segment: Range<usize>,
+    emergency_wrap: bool,
+) -> impl Iterator<Item = LineBreak> + 'a {
     let clusters = measure.clusters;
-    let count = clusters.len();
+    let count = segment.end;
     let limit = max_width + TOLERANCE;
-    let mut start = 0;
+    let mut start = segment.start;
+    let forced = move |end: usize| end == count || clusters[end - 1].is_hard_break();
+    let regular = move |end| forced(end) || clusters[end].break_before();
+    // Save ordinary endpoints when one long word can spill onto many lines.
+    let breakpoints = emergency_wrap.then(|| {
+        (start + 1..=count)
+            .filter(|&end| regular(end))
+            .collect::<Vec<_>>()
+    });
     std::iter::from_fn(move || {
         if start >= count {
             return None;
         }
         let mut last_fit = None;
         let mut first = None;
-        let mut end = start + 1;
-        let line_end = loop {
-            let forced = clusters[end - 1].is_hard_break() || end == count;
-            let soft = end < count && clusters[end].break_before();
-            if forced || soft {
-                if measure.width(start, end) > limit {
-                    break last_fit.or(first).unwrap_or(end);
-                }
-                if forced {
-                    break end;
-                }
-                first.get_or_insert(end);
-                if measure.line_width(start, end) <= limit {
-                    last_fit = Some(end);
-                }
+        let mut endpoints = (start + 1..=count).filter(|&end| regular(end));
+        let mut stored = breakpoints.as_ref().map(|points| {
+            points[points.partition_point(|&end| end <= start)..]
+                .iter()
+                .copied()
+        });
+        let (line_end, emergency) = loop {
+            let end = match &mut stored {
+                Some(points) => points.next(),
+                None => endpoints.next(),
             }
-            end += 1;
+            .unwrap_or(count);
+            if measure.width(start, end) > limit {
+                if let Some(fit) = last_fit {
+                    break (fit, false);
+                }
+                if emergency_wrap && let Some(fit) = emergency_end(measure, start, end, limit) {
+                    break (fit, true);
+                }
+                break (first.unwrap_or(end), false);
+            }
+            if forced(end) {
+                break (end, false);
+            }
+            first.get_or_insert(end);
+            if measure.line_width(start, end) <= limit {
+                last_fit = Some(end);
+            }
         };
         let range = start..line_end;
         start = line_end;
-        Some(range)
+        Some(LineBreak {
+            clusters: range,
+            emergency,
+        })
     })
+}
+
+fn emergency_end(measure: &Measure<'_>, start: usize, before: usize, limit: f32) -> Option<usize> {
+    let mut fit = None;
+    for end in (start + 1..=before).filter(|&end| {
+        measure
+            .clusters
+            .get(end)
+            .is_some_and(Cluster::emergency_before)
+    }) {
+        if measure.width(start, end) > limit {
+            // Even an overwide grapheme must be consumed to make progress.
+            return fit.or(Some(end));
+        }
+        fit = Some(end);
+    }
+    fit
 }
 
 /// Balanced breaking (CSS `text-wrap-style: balance`): the greedy lines at
 /// the narrowest width that does not need more lines than greedy breaking
 /// at `max_width`, found by bisection.
-pub(crate) fn break_balanced(measure: &Measure<'_>, max_width: f32) -> Vec<Range<usize>> {
-    let greedy = break_lines(measure, max_width);
+pub(super) fn break_balanced(measure: &Measure<'_>, max_width: f32) -> Vec<LineBreak> {
+    let regular_lines = |width| {
+        greedy_lines_in(measure, width, 0..measure.clusters.len(), false).collect::<Vec<_>>()
+    };
+    let greedy = regular_lines(max_width);
+    if measure.emergency_wrap
+        && greedy
+            .iter()
+            .any(|line| measure.broken_line_width(line) > max_width + TOLERANCE)
+    {
+        return break_lines(measure, max_width);
+    }
     if greedy.len() < 2 || !max_width.is_finite() {
         return greedy;
     }
     let count = greedy.len();
-    let widest = |lines: &[Range<usize>]| {
+    let widest = |lines: &[LineBreak]| {
         lines
             .iter()
-            .map(|line| measure.line_width(line.start, line.end))
+            .map(|line| measure.broken_line_width(line))
             .fold(0.0, f32::max)
     };
     // `high` always keeps the line count; `low` never does (or is the
@@ -253,7 +344,7 @@ pub(crate) fn break_balanced(measure: &Measure<'_>, max_width: f32) -> Vec<Range
             // `low` and `high` are neighbouring floats.
             break;
         }
-        let lines = break_lines(measure, middle);
+        let lines = regular_lines(middle);
         if lines.len() <= count {
             high = widest(&lines).min(middle);
             best = lines;

@@ -23,7 +23,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [Tables](#tables): element tables and data tables
 - [Page templates and placeholders](#page-templates-and-placeholders): headers, footers, page numbers, letterheads
 - [Images, SVG, links and bookmarks](#images-svg-links-and-bookmarks)
-- [Languages, scripts and typography](#languages-scripts-and-typography): fonts, right-to-left, hyphenation, justification
+- [Languages, scripts and typography](#languages-scripts-and-typography): fonts, right-to-left, word breaking, hyphenation, justification
 - [PDF/A and attachments](#pdfa-and-attachments): archiving, e-invoices
 - [Forms and signatures](#forms-and-signatures)
 - [Accessibility](#accessibility): tagged PDF and PDF/UA-1
@@ -1184,11 +1184,41 @@ const invoice = (
 - Without any `dir`, layout runs left to right and every line of text detects its own direction, so an Arabic paragraph is still right-aligned by `text-start`.
 - Copy and paste, search and text extraction read right-to-left text in logical order.
 
+### Word breaking
+
+Use these inherited utilities to wrap URLs, email addresses and identifiers in narrow boxes.
+
+| Utility                            | Behavior                                                                                                      |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `wrap-break-word` or `break-words` | Allows an emergency break inside a token that would overflow. Keeps the token's normal minimum content width. |
+| `wrap-anywhere`                    | Allows the same emergency breaks and counts them when measuring minimum content width in flex and grid.       |
+| `break-all`                        | Allows character-level breaks within words, even when the whole word would fit on the next line.              |
+| `break-keep`                       | Keeps Chinese, Japanese and Korean text together where it would normally break between characters.            |
+| `wrap-normal`                      | Resets `overflow-wrap` to its default.                                                                        |
+| `break-normal`                     | Resets both `word-break` and `overflow-wrap` to their defaults.                                               |
+
+These breaks preserve grapheme clusters and add no hyphen. Typed `style` accepts `wordBreak: 'normal' | 'break-all' | 'keep-all'` and `overflowWrap: 'normal' | 'break-word' | 'anywhere'`.
+
+<!-- snippet: web/src/tests/docs/usage/styling.tsx#word-breaking -->
+
+```tsx
+const contact = (
+    <View className="w-[96pt]">
+        <Text className="wrap-anywhere">
+            https://example.com/averylongpathwithoutanyseparators
+        </Text>
+        <Text style={{ overflowWrap: 'break-word' }}>
+            averylongmailboxwithoutseparators@example.com
+        </Text>
+    </View>
+)
+```
+
 ### Hyphenation and justification
 
 Lines break greedily at spaces and other opportunities. Three class families (inherited, like their CSS properties) change that:
 
-- `hyphens-auto` hyphenates words with the patterns of the text's `lang` (from the text, a view, a table or cell, or the `Document`). The npm builds embed German, English, Spanish, French and Italian patterns. `en-GB` uses the English (US) patterns. The optional Rust feature `hyphenation-dutch` adds Dutch patterns and is **experimental**. Without patterns for the language the class has no effect and warns `NO_EFFECT`. Soft hyphens (U+00AD, `­` in a JSX string) always break with a hyphen (`hyphens-manual`, the default) unless `hyphens-none` is set. Copied or searched text gives the word without the hyphen. Right-to-left text is not hyphenated.
+- `hyphens-auto` hyphenates words with the patterns of the text's `lang` (from the text, a view, a table or cell, or the `Document`). The npm builds embed German, English, Spanish, French and Italian patterns. `en-GB` uses the English (US) patterns. The optional Rust feature `hyphenation-dutch` adds Dutch patterns and is **experimental**. Without patterns for the language the class has no effect and warns `NO_EFFECT`. Soft hyphens (U+00AD, `­` in a JSX string) mark a place to break with a hyphen (`hyphens-manual`, the default). Use `hyphens-none` to disable hyphenation. `break-all` also disables automatic and soft hyphenation. Copied or searched text gives the word without the hyphen. Right-to-left text is not hyphenated.
 - `text-justify` expands word spaces on non-final lines. It also distributes space between eligible Chinese and Japanese characters and between dictionary words in Thai.
 - `text-pretty` chooses the breaks of the whole paragraph together (Knuth–Plass): even lines, few hyphens, no lonely last word. `text-balance` gives every line of a heading about the same length.
 

@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use super::{app_system, hex, row, style, system};
+use crate::ir::{Document, OverflowWrap, WordBreak};
 use crate::style::decl::{Decl, Direction, Display, LengthOrAuto, LineHeight};
 use crate::style::units::Length;
 use crate::style::variant::NodeContext;
@@ -148,6 +149,50 @@ fn typed_style_sits_between_normal_and_important_classes() {
     assert_eq!(normal.padding.top, Some(Length::pt(30.0)));
     let important = system.class_list("pt-2!").compute(&context, &inline);
     assert_eq!(important.padding.top, Some(Length::pt(6.0)));
+}
+
+#[test]
+fn word_breaking_inherits_and_resets_each_property() {
+    let document = Document::from_json(
+        br#"{"v":1,"pages":[{"className":"break-all wrap-anywhere","children":[
+            {"t":"view","children":[
+                {"t":"text","text":"Inherited"},
+                {"t":"text","text":"Legacy reset","className":"break-normal"},
+                {"t":"text","text":"Wrap reset","className":"wrap-normal"},
+                {"t":"text","text":"Typed break reset","style":{"wordBreak":"normal"}},
+                {"t":"text","text":"Typed wins","className":"break-keep wrap-anywhere",
+                 "style":{"wordBreak":"break-all","overflowWrap":"break-word"}},
+                {"t":"text","text":"Important wins","className":"break-keep! wrap-anywhere!",
+                 "style":{"wordBreak":"break-all","overflowWrap":"break-word"}},
+                {"t":"text","text":"Legacy wrap","className":"break-words"}
+            ]}
+        ]}]}"#,
+    )
+    .expect("document");
+    let (styles, warnings) =
+        crate::style::style_document(&document, &system(), true).expect("valid styles");
+    assert!(warnings.is_empty());
+    let paragraphs: Vec<_> = styles.pages[0]
+        .nodes
+        .iter()
+        .filter_map(|node| node.text)
+        .map(|id| {
+            let paragraph = &styles.pools.text(id).paragraph;
+            (paragraph.word_break, paragraph.overflow_wrap)
+        })
+        .collect();
+    assert_eq!(
+        paragraphs,
+        [
+            (WordBreak::BreakAll, OverflowWrap::Anywhere),
+            (WordBreak::Normal, OverflowWrap::Normal),
+            (WordBreak::BreakAll, OverflowWrap::Normal),
+            (WordBreak::Normal, OverflowWrap::Anywhere),
+            (WordBreak::BreakAll, OverflowWrap::BreakWord),
+            (WordBreak::KeepAll, OverflowWrap::Anywhere),
+            (WordBreak::BreakAll, OverflowWrap::BreakWord),
+        ]
+    );
 }
 
 #[test]

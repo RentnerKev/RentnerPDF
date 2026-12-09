@@ -1,7 +1,16 @@
+use rentnerpdf::ir::{OverflowWrap, WordBreak};
 use rentnerpdf::text::{LineHeight, Paragraph, ParagraphStyle, TextAlign};
 
 use crate::common::line_text;
 use crate::support::{layout, width};
+
+fn texts(paragraph: &Paragraph) -> Vec<&str> {
+    paragraph
+        .lines()
+        .iter()
+        .map(|line| line_text(paragraph, line))
+        .collect()
+}
 
 const LOREM: &str = "Sehr geehrte Damen und Herren, anbei erhalten Sie die Rechnung für unsere \
     Lieferungen im November. Bitte überweisen Sie den Betrag innerhalb von 14 Tagen auf das \
@@ -75,6 +84,154 @@ fn an_overlong_word_overflows_its_own_line() {
     );
     assert!(paragraph.lines()[1].width() > 60.0);
     assert_eq!(paragraph.width(), paragraph.lines()[1].width());
+}
+
+#[test]
+fn emergency_wrapping_preserves_words_that_fit_on_the_next_line() {
+    let text = "aa bbbb";
+    let max_width = layout("bbbb", &ParagraphStyle::default()).width() + 0.1;
+    for overflow_wrap in [OverflowWrap::BreakWord, OverflowWrap::Anywhere] {
+        let paragraph = layout(
+            text,
+            &ParagraphStyle {
+                overflow_wrap,
+                ..width(max_width)
+            },
+        );
+        assert_eq!(texts(&paragraph), ["aa", "bbbb"], "{overflow_wrap:?}");
+    }
+    let break_all = layout(
+        text,
+        &ParagraphStyle {
+            word_break: WordBreak::BreakAll,
+            ..width(max_width)
+        },
+    );
+    let first = line_text(&break_all, &break_all.lines()[0]);
+    assert!(first.starts_with("aa b"), "{first:?}");
+}
+
+#[test]
+fn emergency_wrapping_checks_fitting_words_with_negative_tracking() {
+    let style = ParagraphStyle {
+        overflow_wrap: OverflowWrap::Anywhere,
+        letter_spacing: -4.0,
+        ..width(6.0)
+    };
+    let paragraph = layout("Wiiii", &style);
+    assert_eq!(texts(&paragraph), ["Wiiii"]);
+    assert!(paragraph.width() <= 6.001);
+}
+
+#[test]
+fn word_breaking_keeps_combining_marks_with_their_base_letter() {
+    let grapheme = "q\u{301}";
+    let text = grapheme.repeat(4);
+    let narrow = width(layout(grapheme, &ParagraphStyle::default()).width() + 0.1);
+    for style in [
+        ParagraphStyle {
+            word_break: WordBreak::BreakAll,
+            ..narrow.clone()
+        },
+        ParagraphStyle {
+            overflow_wrap: OverflowWrap::Anywhere,
+            ..narrow.clone()
+        },
+        ParagraphStyle {
+            overflow_wrap: OverflowWrap::BreakWord,
+            ..narrow
+        },
+    ] {
+        let paragraph = layout(&text, &style);
+        assert_eq!(texts(&paragraph), [grapheme; 4], "{style:?}");
+    }
+}
+
+#[test]
+fn overwide_graphemes_do_not_leave_a_line_of_hanging_space() {
+    let narrow = width(layout("W", &ParagraphStyle::default()).width() - 0.1);
+    for (word_break, overflow_wrap) in [
+        (WordBreak::Normal, OverflowWrap::BreakWord),
+        (WordBreak::Normal, OverflowWrap::Anywhere),
+        (WordBreak::BreakAll, OverflowWrap::Normal),
+    ] {
+        let style = ParagraphStyle {
+            word_break,
+            overflow_wrap,
+            ..narrow.clone()
+        };
+        let paragraph = layout("W W", &style);
+        assert_eq!(texts(&paragraph), ["W", "W"], "{style:?}");
+    }
+}
+
+#[test]
+fn emergency_wrapping_retains_a_ligature_until_it_needs_to_break() {
+    let natural = layout("ffi", &ParagraphStyle::default());
+    let narrow_width = layout("f", &ParagraphStyle::default())
+        .width()
+        .max(layout("i", &ParagraphStyle::default()).width())
+        + 0.1;
+    assert!(natural.glyphs().len() < 3);
+    assert!(narrow_width < natural.width());
+    for overflow_wrap in [OverflowWrap::BreakWord, OverflowWrap::Anywhere] {
+        let style = ParagraphStyle {
+            overflow_wrap,
+            ..width(natural.width() + 0.1)
+        };
+        let unwrapped = layout("ffi", &style);
+        assert_eq!(texts(&unwrapped), ["ffi"]);
+        assert_eq!(unwrapped.glyphs(), natural.glyphs(), "{overflow_wrap:?}");
+
+        let wrapped = layout(
+            "ffi",
+            &ParagraphStyle {
+                max_width: narrow_width,
+                ..style
+            },
+        );
+        assert_eq!(texts(&wrapped), ["f", "f", "i"], "{overflow_wrap:?}");
+        assert!(wrapped.width() <= narrow_width + 1e-3);
+
+        let short_ligature = layout("ff", &ParagraphStyle::default());
+        let mixed = layout(
+            "ff\nffi",
+            &ParagraphStyle {
+                overflow_wrap,
+                ..width(short_ligature.width() + 0.1)
+            },
+        );
+        assert!(mixed.lines().len() > 2);
+        assert_eq!(texts(&mixed)[0], "ff");
+        assert_eq!(
+            &mixed.glyphs()[..short_ligature.glyphs().len()],
+            short_ligature.glyphs()
+        );
+    }
+}
+
+#[test]
+fn word_breaking_fits_long_tokens_in_the_available_width() {
+    for (word_break, overflow_wrap) in [
+        (WordBreak::BreakAll, OverflowWrap::Normal),
+        (WordBreak::Normal, OverflowWrap::BreakWord),
+        (WordBreak::Normal, OverflowWrap::Anywhere),
+    ] {
+        let style = ParagraphStyle {
+            word_break,
+            overflow_wrap,
+            ..width(48.0)
+        };
+        let paragraph = layout(
+            "https://example.com/averylongpathwithoutanyseparators",
+            &style,
+        );
+        assert!(paragraph.lines().len() > 1);
+        assert!(
+            paragraph.width() <= 48.001,
+            "{word_break:?} {overflow_wrap:?}: {paragraph:?}"
+        );
+    }
 }
 
 #[test]

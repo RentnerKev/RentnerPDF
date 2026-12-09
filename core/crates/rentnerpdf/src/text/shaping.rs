@@ -17,6 +17,7 @@ use std::str::FromStr;
 
 use harfrust::{Buffer, Direction, Feature, Language, ShapeOptions, ShapePlan, ShaperFont, Tag};
 
+use super::ShapingMode;
 use super::analysis::{Analysis, COMMON, ScriptTag};
 use super::fallback::Fallback;
 use super::fonts::{Face, FontChain, FontInstance, FontRegistry, FontSnapshot};
@@ -24,7 +25,7 @@ use super::model::{Cluster, ClusterFlags, Glyph, Run, ShapedParagraph};
 use super::run_cache::{Lookup, RawGlyph, RunCache, RunKey, context_after, context_before};
 use super::style::{NumericVariants, ParagraphStyle};
 use crate::error::{Error, ErrorCode};
-use crate::ir::FontSynthesis;
+use crate::ir::{FontSynthesis, OverflowWrap};
 
 /// Bounded shape plans. Beyond the limit, misses are shaped directly.
 const MAX_PLANS: usize = 256;
@@ -40,7 +41,7 @@ struct PlanKey<F, L> {
     direction: Direction,
     script: ScriptTag,
     language: L,
-    /// Optional ligatures are off with letter spacing (CSS Text 3, §8.2).
+    /// Optional ligatures are off with letter spacing or intra-word wrapping.
     ligatures: bool,
     numeric: NumericVariants,
 }
@@ -83,7 +84,7 @@ thread_local! {
     static SHAPER: RefCell<Option<(FontSnapshot, Box<ShapingState>)>> = const { RefCell::new(None) };
 }
 
-/// Optional ligature features, turned off when letters are spaced.
+/// Optional ligature features that can join multiple graphemes.
 const OPTIONAL_LIGATURES: [&[u8; 4]; 4] = [b"liga", b"clig", b"dlig", b"hlig"];
 
 /// Variable instances own font data and belong to the render's typesetter.
@@ -122,6 +123,7 @@ struct RunContext<'a> {
     size: f32,
     language: Option<Language>,
     vertical: bool,
+    ligatures: bool,
 }
 
 impl<'a> RunContext<'a> {
@@ -132,7 +134,7 @@ impl<'a> RunContext<'a> {
         text: &'a str,
         style: &'a ParagraphStyle,
         size: f32,
-        vertical: bool,
+        mode: ShapingMode,
     ) -> Self {
         Self {
             fonts,
@@ -145,7 +147,8 @@ impl<'a> RunContext<'a> {
                 .language
                 .as_deref()
                 .and_then(|language| Language::from_str(language).ok()),
-            vertical,
+            vertical: mode == ShapingMode::Vertical,
+            ligatures: mode.optional_ligatures(style),
         }
     }
 }
@@ -196,6 +199,21 @@ impl Shaper<'_> {
         &self.state.analysis
     }
 
+    pub(super) fn has_cluster_with_multiple_graphemes(&self, paragraph: &ShapedParagraph) -> bool {
+        let analysis = self.analysis();
+        let mut boundaries = analysis
+            .offsets
+            .iter()
+            .zip(&analysis.grapheme_start)
+            .filter_map(|(&offset, &start)| start.then_some(offset))
+            .peekable();
+        paragraph.clusters.iter().any(|cluster| {
+            let text = cluster.text();
+            while boundaries.next_if(|&offset| offset <= text.start).is_some() {}
+            boundaries.peek().is_some_and(|&offset| offset < text.end)
+        })
+    }
+
     /// An interior discretionary break must be between graphemes and the
     /// word must not already have another ICU break inside it.
     pub(super) fn permits_discretionary(
@@ -233,7 +251,15 @@ impl Shaper<'_> {
         run: &Run,
     ) -> Result<ShapedParagraph, Error> {
         analysis.analyze(text, style.direction);
-        let context = RunContext::new(fonts, runs, analysis, text, style, run.size, false);
+        let context = RunContext::new(
+            fonts,
+            runs,
+            analysis,
+            text,
+            style,
+            run.size,
+            ShapingMode::Wrap,
+        );
         let mut shaped = ShapedParagraph::default();
         shape_run(
             &context,
@@ -253,32 +279,25 @@ impl Shaper<'_> {
 
     /// Shapes `text` (already white-space processed) with the fallback
     /// chain; `chain` must not be empty.
-    pub(crate) fn shape(
+    pub(super) fn shape(
         &mut self,
         fonts: &FontRegistry,
         runs: &RunCache,
         text: Cow<'_, str>,
         chain: &FontChain,
         style: &ParagraphStyle,
-        vertical: bool,
+        mode: ShapingMode,
     ) -> Result<ShapedParagraph, Error> {
         let ShapingState { scratch, analysis } = &mut *self.state;
         analysis.analyze(&text, style.direction);
+        analysis.apply_word_break(style.word_break);
         let primary = chain
             .primary()
             .ok_or_else(|| Error::new(ErrorCode::Internal, "empty font chain"))?;
         // A paragraph has one language. Reuse its candidate order for every
         // bidi segment of a script, including segments on later lines.
         let mut script_chains = fonts.has_fallback_rules().then(HashMap::new);
-        let context = RunContext::new(
-            fonts,
-            runs,
-            analysis,
-            &text,
-            style,
-            style.font_size,
-            vertical,
-        );
+        let context = RunContext::new(fonts, runs, analysis, &text, style, style.font_size, mode);
         let mut paragraph = ShapedParagraph {
             paragraphs: analysis.paragraphs.clone(),
             ..ShapedParagraph::default()
@@ -465,6 +484,7 @@ fn shape_run(
     let rtl = !context.vertical && segment.level % 2 == 1;
     // harfrust keeps five characters of context on each side; the key holds
     // the same, so a cached run is exactly what shaping would return.
+    let emergency_wrap = context.style.overflow_wrap != OverflowWrap::Normal;
     let key = RunKey {
         font: font.id,
         variation: &font.variation,
@@ -472,7 +492,7 @@ fn shape_run(
         vertical: context.vertical,
         script: segment.script,
         language: context.language.as_ref(),
-        ligatures: letter_spacing == 0.0,
+        ligatures: context.ligatures,
         numeric: context.style.numeric,
         text: &text[bytes.clone()],
         pre: context_before(&text[segment.input_line.start..bytes.start]),
@@ -572,6 +592,14 @@ fn shape_run(
                 analysis.break_before[char_index],
             )
             .with(ClusterFlags::GAP_BEFORE, gap_before)
+            .with(
+                ClusterFlags::EMERGENCY_BEFORE,
+                emergency_wrap
+                    && char_index > 0
+                    && !hanging
+                    && analysis.grapheme_start[char_index]
+                    && analysis.chars[char_index - 1] != '\n',
+            )
             .with(ClusterFlags::HANGING, hanging);
         paragraph.clusters.push(Cluster::new(
             start..end,

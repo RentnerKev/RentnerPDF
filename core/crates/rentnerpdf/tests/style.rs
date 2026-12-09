@@ -58,6 +58,30 @@ fn lines(output: &RenderOutput) -> Vec<(f32, f32)> {
         .collect()
 }
 
+fn word_breaking_lines(
+    engine: &Engine,
+    text: &str,
+    parent_class: &str,
+    class_name: &str,
+    style: serde_json::Value,
+) -> Vec<String> {
+    let document = serde_json::json!({
+        "v": 1,
+        "pages": [{
+            "children": [{
+                "t": "view",
+                "className": format!("w-[48pt] {parent_class}"),
+                "children": [{ "t": "text", "text": text, "className": class_name, "style": style }],
+            }],
+        }],
+    });
+    let output = engine
+        .render_detailed(document.to_string().as_bytes())
+        .expect("render");
+    assert!(output.warnings.is_empty(), "{:?}", output.warnings);
+    common::extract::lines(&output.pdf)
+}
+
 fn font_sizes(output: &RenderOutput) -> Vec<f32> {
     let contents = page_contents(&output.pdf);
     operands(&contents[0], "Tf", 1)
@@ -78,6 +102,74 @@ fn assert_close(actual: f32, expected: f32) {
         (actual - expected).abs() < 0.01,
         "expected {expected}, got {actual}"
     );
+}
+
+#[test]
+fn word_breaking_wraps_long_tokens_without_losing_pdf_text() {
+    use serde_json::json;
+
+    let engine = strict_engine();
+    for (class, style) in [
+        ("break-words", json!({})),
+        ("wrap-break-word", json!({})),
+        ("wrap-anywhere", json!({})),
+        ("break-all", json!({})),
+        ("wrap-anywhere text-pretty", json!({})),
+        ("wrap-break-word text-balance", json!({})),
+        ("", json!({ "overflowWrap": "anywhere" })),
+        ("", json!({ "wordBreak": "break-all" })),
+    ] {
+        for token in [
+            "https://example.com/averylongpathwithoutanyseparators",
+            "CustomerAccountMigrationReference42",
+            "averylongmailboxwithoutseparators@example.com",
+        ] {
+            let lines = word_breaking_lines(&engine, token, class, "", style.clone());
+            assert!(lines.len() > 1, "{class} {style}: {lines:?}");
+            assert_eq!(lines.concat(), token);
+        }
+    }
+}
+
+#[test]
+fn normal_word_breaking_resets_inherited_policies() {
+    use serde_json::json;
+
+    let engine = strict_engine();
+    let text = "CustomerAccountMigrationReference42";
+    for (parent_class, class, style) in [
+        ("wrap-anywhere", "wrap-normal", json!({})),
+        ("break-all wrap-anywhere", "break-normal", json!({})),
+        (
+            "break-all wrap-anywhere",
+            "",
+            json!({ "wordBreak": "normal", "overflowWrap": "normal" }),
+        ),
+    ] {
+        let lines = word_breaking_lines(&engine, text, parent_class, class, style);
+        assert_eq!(lines, [text], "{parent_class} -> {class}");
+    }
+}
+
+#[test]
+fn break_keep_keeps_cjk_words_together_and_preserves_forced_breaks() {
+    use serde_json::json;
+
+    let engine = engine_with(
+        vec![common::fixture("fonts/NotoSansSC-Subset.otf")],
+        Vec::new(),
+    );
+    let text = "中文没有空格\n中文";
+    let normal = word_breaking_lines(&engine, text, "", "", json!({}));
+    assert!(normal.len() > 2, "{normal:?}");
+    assert_eq!(normal.concat(), text.replace('\n', ""));
+    for (class, style) in [
+        ("break-keep", json!({})),
+        ("", json!({ "wordBreak": "keep-all" })),
+    ] {
+        let lines = word_breaking_lines(&engine, text, "", class, style);
+        assert_eq!(lines, text.split('\n').collect::<Vec<_>>(), "{class}");
+    }
 }
 
 #[test]

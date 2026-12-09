@@ -451,6 +451,12 @@ impl Builder<'_> {
                 ir::TextTransform::Capitalize => TextTransform::Capitalize,
             }))
         });
+        self.single_property("wordBreak", style.word_break, |_, value| {
+            Ok(Decl::WordBreak(value))
+        });
+        self.single_property("overflowWrap", style.overflow_wrap, |_, value| {
+            Ok(Decl::OverflowWrap(value))
+        });
         self.single_property("hyphens", style.hyphens, |_, hyphens| {
             Ok(Decl::Hyphens(match hyphens {
                 ir::Hyphens::None => Hyphens::None,

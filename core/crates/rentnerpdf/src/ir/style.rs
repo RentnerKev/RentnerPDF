@@ -198,6 +198,12 @@ pub struct Style {
     pub text_decoration: Option<TextDecoration>,
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub text_transform: Option<TextTransform>,
+    /// Where lines may break within words.
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
+    pub word_break: Option<WordBreak>,
+    /// Whether a word may break to prevent overflow.
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
+    pub overflow_wrap: Option<OverflowWrap>,
     /// Where words may be hyphenated; `auto` uses the patterns of the
     /// node's `lang`.
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
@@ -278,6 +284,8 @@ wire_struct!(Style {
     text_align: "textAlign" => optional,
     text_decoration: "textDecoration" => optional,
     text_transform: "textTransform" => optional,
+    word_break: "wordBreak" => optional,
+    overflow_wrap: "overflowWrap" => optional,
     hyphens: "hyphens" => optional,
     text_wrap_style: "textWrapStyle" => optional,
     break_before: "breakBefore" => optional,
@@ -723,6 +731,46 @@ wire_keyword!(TextTransform {
     "uppercase" => Uppercase,
     "lowercase" => Lowercase,
     "capitalize" => Capitalize,
+});
+
+/// `word-break` controls the ordinary break opportunities within words.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[cfg_attr(
+    feature = "typescript",
+    derive(ts_rs::TS),
+    ts(rename_all = "kebab-case")
+)]
+pub enum WordBreak {
+    #[default]
+    Normal,
+    BreakAll,
+    KeepAll,
+}
+
+wire_keyword!(WordBreak {
+    "normal" => Normal,
+    "break-all" => BreakAll,
+    "keep-all" => KeepAll,
+});
+
+/// `overflow-wrap` controls emergency breaks in words that would overflow.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[cfg_attr(
+    feature = "typescript",
+    derive(ts_rs::TS),
+    ts(rename_all = "kebab-case")
+)]
+pub enum OverflowWrap {
+    #[default]
+    Normal,
+    BreakWord,
+    Anywhere,
+}
+
+wire_keyword!(OverflowWrap {
+    "normal" => Normal,
+    "break-word" => BreakWord,
+    "anywhere" => Anywhere,
 });
 
 /// `hyphens`: `manual` (the default) breaks only at soft hyphens (U+00AD),

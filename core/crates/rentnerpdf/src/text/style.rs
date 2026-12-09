@@ -3,7 +3,7 @@
 //! Layout fills them from the resolved `className` and typed styles.
 
 use crate::error::{Error, ErrorCode};
-use crate::ir::FontSynthesis;
+use crate::ir::{FontSynthesis, OverflowWrap, WordBreak};
 
 /// Font slant, as CSS `font-style`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
@@ -144,6 +144,10 @@ pub struct ParagraphStyle {
     /// Non-zero spacing turns off optional ligatures, as CSS requires.
     pub letter_spacing: f32,
     pub hyphens: Hyphens,
+    /// Where typographic characters within a word may wrap.
+    pub word_break: WordBreak,
+    /// Whether an otherwise unbreakable segment may wrap to avoid overflow.
+    pub overflow_wrap: OverflowWrap,
     pub text_wrap_style: TextWrapStyle,
     /// Numeric glyph forms (CSS `font-variant-numeric`).
     pub numeric: NumericVariants,
@@ -167,6 +171,8 @@ impl Default for ParagraphStyle {
             language: None,
             letter_spacing: 0.0,
             hyphens: Hyphens::Manual,
+            word_break: WordBreak::Normal,
+            overflow_wrap: OverflowWrap::Normal,
             text_wrap_style: TextWrapStyle::Auto,
             numeric: NumericVariants::default(),
         }
@@ -300,6 +306,14 @@ impl FontVariation {
 }
 
 impl ParagraphStyle {
+    pub(super) fn wrapping_hyphens(&self) -> Hyphens {
+        if self.word_break == WordBreak::BreakAll {
+            Hyphens::None
+        } else {
+            self.hyphens
+        }
+    }
+
     pub(crate) fn validate(&self) -> Result<(), Error> {
         let invalid = |message: String| Err(Error::new(ErrorCode::InvalidDocument, message));
         if !(self.font_size > 0.0 && self.font_size <= MAX_FONT_SIZE) {

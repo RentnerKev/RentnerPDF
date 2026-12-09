@@ -44,6 +44,19 @@ const rows = ['Consulting', 'Travel', 'Hosting'].map((name) => (
 ))
 // #endregion variants
 
+// #region word-breaking
+const contact = (
+    <View className="w-[96pt]">
+        <Text className="wrap-anywhere">
+            https://example.com/averylongpathwithoutanyseparators
+        </Text>
+        <Text style={{ overflowWrap: 'break-word' }}>
+            averylongmailboxwithoutseparators@example.com
+        </Text>
+    </View>
+)
+// #endregion word-breaking
+
 // #region line-breaking
 const terms = (
     <View lang="de-DE" className="flex flex-col gap-2 text-sm">
@@ -107,6 +120,7 @@ const result = await engine.renderDetailed(
             <Badge overdue />
             {box}
             {rows}
+            {contact}
             {terms}
         </Page>
     </Document>,

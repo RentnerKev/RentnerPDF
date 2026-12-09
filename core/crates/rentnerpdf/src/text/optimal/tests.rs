@@ -16,11 +16,15 @@ use proptest::prelude::*;
 use super::{Fitness, Node, Options, Segment, Stretch, break_lines};
 use crate::test_support::proptest_config;
 use crate::text::FontId;
-use crate::text::breaking::{self, Measure, TOLERANCE};
+use crate::text::breaking::{self, LineBreak, Measure, TOLERANCE};
 use crate::text::fonts::Variation;
 use crate::text::model::{Cluster, ClusterFlags, Glyph, Run, ShapedParagraph};
 
 const HYPHEN: f32 = 4.0;
+
+fn ranges(lines: Vec<LineBreak>) -> Vec<Range<usize>> {
+    lines.into_iter().map(|line| line.clusters).collect()
+}
 
 /// A word: its width and, if hyphenatable, where its hyphenation point
 /// splits it (a fraction of its width).
@@ -167,7 +171,7 @@ proptest! {
             options: &options,
             range: 0..paragraph.clusters.len(),
         };
-        let lines = break_lines(&paragraph, &measure, max_width, &options);
+        let lines = ranges(break_lines(&paragraph, &measure, max_width, &options));
         let found = demerits(&segment, &lines).expect("valid breaks");
         let optimum = brute_force(&segment);
         prop_assert!(
@@ -175,7 +179,7 @@ proptest! {
             "found {found}, optimum {optimum}"
         );
         // Greedy breaking is one of the candidates.
-        let greedy = breaking::break_lines(&measure, max_width);
+        let greedy = ranges(breaking::break_lines(&measure, max_width));
         let greedy = demerits(&segment, &greedy).expect("greedy breaks are valid");
         prop_assert!(found <= greedy * (1.0 + 1e-9) + 1e-9);
     }
@@ -243,15 +247,20 @@ fn a_hyphen_that_does_not_fit_does_not_end_the_line() {
     assert!(measure.line_width(0, 6) <= width);
     // One line: the whole paragraph.
     let one_line = std::iter::once(0..6).collect::<Vec<_>>();
-    assert_eq!(breaking::break_lines(&measure, width), one_line);
+    assert_eq!(ranges(breaking::break_lines(&measure, width)), one_line);
     for justify in [false, true] {
         assert_eq!(
-            break_lines(&paragraph, &measure, width, &Options { justify }),
+            ranges(break_lines(
+                &paragraph,
+                &measure,
+                width,
+                &Options { justify }
+            )),
             one_line
         );
     }
     // Without room for the last word, the line ends before it.
-    assert_eq!(breaking::break_lines(&measure, 185.0), [0..4, 4..6]);
+    assert_eq!(ranges(breaking::break_lines(&measure, 185.0)), [0..4, 4..6]);
 }
 
 #[test]
@@ -267,7 +276,7 @@ fn a_syllable_whose_hyphen_sticks_out_overflows_less_than_the_word() {
         breaking::break_lines(&measure, 22.0),
         break_lines(&paragraph, &measure, 22.0, &Options { justify: false }),
     ] {
-        assert_eq!(lines, [0..1, 1..2]);
+        assert_eq!(ranges(lines), [0..1, 1..2]);
     }
 }
 
@@ -287,7 +296,7 @@ fn hyphenation_points_add_the_hyphen_to_the_line() {
     let measure = Measure::new(&paragraph);
     // 20 + hyphen fits 25; 40 does not.
     let lines = break_lines(&paragraph, &measure, 25.0, &Options { justify: false });
-    assert_eq!(lines, [0..1, 1..3, 3..4]);
+    assert_eq!(ranges(lines), [0..1, 1..3, 3..4]);
     assert!(measure.is_hyphenated(1));
     assert_eq!(measure.line_width(0, 1), 20.0 + HYPHEN);
 }

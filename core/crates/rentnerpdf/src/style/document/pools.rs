@@ -9,6 +9,7 @@ use super::{
     ComputedStyle, Direction, Inherited, InheritedLineHeight, Rgba, TableStyle, TextStyle,
 };
 use crate::error::{Error, ErrorCode};
+use crate::ir::{OverflowWrap, WordBreak};
 use crate::text::{FontVariation, NumericVariants};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -86,6 +87,8 @@ struct TextKey {
     direction: Option<Direction>,
     text_align: Option<u8>,
     transform: u8,
+    word_break: WordBreak,
+    overflow_wrap: OverflowWrap,
     hyphens: u8,
     wrap: u8,
     numeric: NumericVariants,
@@ -121,6 +124,8 @@ impl TextKey {
             },
             text_align: style.text_align.map(|align| align as u8),
             transform: style.text_transform as u8,
+            word_break: style.word_break,
+            overflow_wrap: style.overflow_wrap,
             hyphens: style.hyphens as u8,
             wrap: style.text_wrap_style as u8,
             numeric: style.numeric,

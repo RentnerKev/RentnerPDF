@@ -9,9 +9,10 @@
 use std::ops::Range;
 
 use super::bidi::{is_ascii_paragraph_separator, resolve_levels};
-use super::segmentation::{grapheme_boundaries, line_boundaries};
+use super::segmentation::{WordCharacter, grapheme_boundaries, line_boundaries, word_character};
 use super::style::TextDirection;
 use super::unicode::{self, Category};
+use crate::ir::WordBreak;
 
 /// ISO 15924 tag of a script, for example `Latn`.
 pub(crate) type ScriptTag = [u8; 4];
@@ -69,6 +70,37 @@ impl Analysis {
             self.analyze_graphemes(text);
         }
         self.analyze_line_breaks(text);
+    }
+
+    pub(super) fn apply_word_break(&mut self, mode: WordBreak) {
+        if mode == WordBreak::Normal {
+            return;
+        }
+        let mut left = WordCharacter::Other;
+        for (index, &starts_grapheme) in self.grapheme_start.iter().enumerate() {
+            if !starts_grapheme {
+                continue;
+            }
+            let right = word_character(self.chars[index]);
+            if left != WordCharacter::Other && right != WordCharacter::Other {
+                match mode {
+                    WordBreak::BreakAll
+                        if right != WordCharacter::NonStartingLetter
+                            && self.chars[index - 1] != '\u{200D}' =>
+                    {
+                        self.break_before[index] = true;
+                    }
+                    WordBreak::KeepAll
+                        if (left, right)
+                            != (WordCharacter::Dictionary, WordCharacter::Dictionary) =>
+                    {
+                        self.break_before[index] = false;
+                    }
+                    _ => {}
+                }
+            }
+            left = right;
+        }
     }
 
     fn analyze_ascii(&mut self, bytes: &[u8], direction: TextDirection) {
@@ -289,6 +321,19 @@ fn boundary_chars(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn word_break_preserves_japanese_line_rules_and_coalesces_letters() {
+        let mut analysis = Analysis::default();
+        analysis.analyze("あぁ", TextDirection::Auto);
+        analysis.apply_word_break(WordBreak::BreakAll);
+        assert_eq!(analysis.break_before, [false, false]);
+
+        analysis.analyze("日々日", TextDirection::Auto);
+        assert!(analysis.break_before[2]);
+        analysis.apply_word_break(WordBreak::KeepAll);
+        assert_eq!(analysis.break_before, [false, false, false]);
+    }
 
     #[test]
     fn ascii_analysis_matches_unicode_tables_for_all_ascii_bytes() {

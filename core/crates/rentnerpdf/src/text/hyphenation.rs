@@ -67,12 +67,13 @@ pub(crate) fn prepare(
         ..
     } = paragraph;
     let mut points = false;
+    let hyphenation = style.wrapping_hyphens();
     if text.contains(SOFT_HYPHEN) {
         for index in 1..clusters.len() {
             if !is_soft_hyphen(text, &clusters[index - 1]) {
                 continue;
             }
-            match style.hyphens {
+            match hyphenation {
                 Hyphens::None => clusters[index].set_flag(ClusterFlags::BREAK_BEFORE, false),
                 Hyphens::Manual | Hyphens::Auto => {
                     let run = &runs[clusters[index - 1].run()];
@@ -99,7 +100,7 @@ pub(crate) fn prepare(
         }
     }
     let mut interior = Vec::new();
-    if style.hyphens == Hyphens::Auto
+    if hyphenation == Hyphens::Auto
         && let Some(lang) = style.language.as_deref().and_then(patterns)
     {
         points |= hyphenate_words(text, clusters, lang, analysis, rules, &mut interior);

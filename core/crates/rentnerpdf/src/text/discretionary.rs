@@ -7,6 +7,7 @@ use std::ops::Range;
 
 use super::TextContext;
 use super::analysis::Analysis;
+use super::breaking::LineBreak;
 use super::hyphenation::{SOFT_HYPHEN, hyphen_character};
 use super::model::{Cluster, ClusterFlags, Glyph, ShapedParagraph};
 use super::run_cache::MAX_CACHED_RUN_BYTES;
@@ -42,6 +43,7 @@ impl Fragment {
     fn new(mut shaped: ShapedParagraph, offset: usize, first: &Cluster) -> Self {
         shaped.clusters[0].set_flag(ClusterFlags::BREAK_BEFORE, first.break_before());
         shaped.clusters[0].set_flag(ClusterFlags::HYPHEN, first.is_hyphenation_point());
+        shaped.clusters[0].set_flag(ClusterFlags::EMERGENCY_BEFORE, first.emergency_before());
         for cluster in &mut shaped.clusters {
             let text = cluster.text();
             *cluster = cluster.relocate(
@@ -64,7 +66,7 @@ pub(super) fn prepare(
     style: &ParagraphStyle,
     mut points: Vec<(Range<usize>, usize)>,
 ) -> Result<Option<Box<Discretionary>>, Error> {
-    if style.hyphens == Hyphens::None {
+    if style.wrapping_hyphens() == Hyphens::None {
         return Ok(None);
     }
     if base.text.contains(SOFT_HYPHEN) {
@@ -267,24 +269,16 @@ impl Discretionary {
     pub(super) fn materialize(
         &self,
         base: &ShapedParagraph,
-        ranges: &mut [Range<usize>],
+        ranges: &mut [LineBreak],
     ) -> Option<Box<ShapedParagraph>> {
         let selected = self.words.iter().filter(|word| {
             ranges
-                .binary_search_by_key(&word.boundary, |range| range.end)
+                .binary_search_by_key(&word.boundary, |line| line.clusters.end)
                 .is_ok()
         });
         let mut words = selected.peekable();
         let replacement = words.peek().is_some().then(|| {
-            let mut output = ShapedParagraph {
-                text: base.text.clone(),
-                runs: base.runs.clone(),
-                clusters: Vec::with_capacity(base.clusters.len()),
-                glyphs: Vec::with_capacity(base.glyphs.len()),
-                paragraphs: base.paragraphs.clone(),
-                missing: base.missing.clone(),
-                hyphens: base.hyphens.clone(),
-            };
+            let mut output = base.without_clusters();
             let mut start = 0;
             for word in words {
                 output.append_clusters(&base.clusters[start..word.original.start], &base.glyphs);
@@ -293,18 +287,7 @@ impl Discretionary {
                 start = word.original.end;
             }
             output.append_clusters(&base.clusters[start..], &base.glyphs);
-            let mut end = 0;
-            for (index, run) in output.runs.iter_mut().enumerate() {
-                let start = end;
-                while output
-                    .clusters
-                    .get(end)
-                    .is_some_and(|cluster| cluster.run() == index)
-                {
-                    end += 1;
-                }
-                run.clusters = start..end;
-            }
+            output.rebuild_run_ranges();
             Box::new(output)
         });
         let actual = replacement.as_deref().unwrap_or(base);
@@ -317,23 +300,9 @@ impl Discretionary {
                 .clusters
                 .partition_point(|cluster| cluster.text().start < offset)
         };
-        for range in ranges {
-            *range = index(range.start)..index(range.end);
+        for line in ranges {
+            line.clusters = index(line.clusters.start)..index(line.clusters.end);
         }
         replacement
-    }
-}
-
-impl ShapedParagraph {
-    fn append_clusters(&mut self, clusters: &[Cluster], glyphs: &[Glyph]) {
-        for cluster in clusters {
-            let start = self.glyphs.len();
-            self.glyphs.extend_from_slice(&glyphs[cluster.glyphs()]);
-            self.clusters.push(cluster.relocate(
-                cluster.text(),
-                start..self.glyphs.len(),
-                cluster.run(),
-            ));
-        }
     }
 }

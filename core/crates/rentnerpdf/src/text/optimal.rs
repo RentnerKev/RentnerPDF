@@ -24,7 +24,7 @@
 
 use std::ops::Range;
 
-use super::breaking::{self, Measure, TOLERANCE};
+use super::breaking::{self, LineBreak, Measure, TOLERANCE};
 use super::justify;
 use super::model::ShapedParagraph;
 
@@ -134,12 +134,12 @@ struct Stretch {
 /// Breaks the paragraph into lines of at most `max_width` points with the
 /// fewest total demerits; returns the cluster range of every line in order,
 /// like [`breaking::break_lines`].
-pub(crate) fn break_lines(
+pub(super) fn break_lines(
     paragraph: &ShapedParagraph,
     measure: &Measure<'_>,
     max_width: f32,
     options: &Options,
-) -> Vec<Range<usize>> {
+) -> Vec<LineBreak> {
     if !max_width.is_finite() {
         return breaking::break_lines(measure, max_width);
     }
@@ -158,7 +158,21 @@ pub(crate) fn break_lines(
             options,
             range: start..end,
         };
-        lines.extend(segment.break_lines());
+        let optimal = segment.break_lines();
+        if measure.emergency_wrap
+            && optimal
+                .iter()
+                .any(|line| measure.line_width(line.start, line.end) > max_width + TOLERANCE)
+        {
+            lines.extend(breaking::greedy_lines_in(
+                measure,
+                max_width,
+                start..end,
+                true,
+            ));
+        } else {
+            lines.extend(optimal.into_iter().map(LineBreak::regular));
+        }
         start = end;
     }
     lines

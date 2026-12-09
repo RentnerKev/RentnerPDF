@@ -67,7 +67,9 @@ use std::borrow::Cow;
 
 use crate::cancel::CancelToken;
 use crate::error::{Error, ErrorCode};
+use crate::ir::{OverflowWrap, WordBreak};
 use crate::limits::Limits;
+use model::OverflowShape;
 use shaping::{FontInstances, Shaper};
 
 /// What every paragraph of a render shares: the engine's fonts and shaped
@@ -90,8 +92,17 @@ pub(crate) struct Typesetter<'a> {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ShapingMode {
     Wrap,
+    Emergency,
     Unwrapped,
     Vertical,
+}
+
+impl ShapingMode {
+    fn optional_ligatures(self, style: &ParagraphStyle) -> bool {
+        style.letter_spacing == 0.0
+            && self != Self::Emergency
+            && (self != Self::Wrap || style.word_break != WordBreak::BreakAll)
+    }
 }
 
 impl<'a> Typesetter<'a> {
@@ -216,14 +227,13 @@ impl<'a> Typesetter<'a> {
         };
         let vertical = mode == ShapingMode::Vertical;
         let context = self.context;
-        let (paragraph, discretionary) = Shaper::with(
+        let (paragraph, discretionary, overflow) = Shaper::with(
             fonts,
             text.len(),
             style.language.as_deref(),
             &mut self.font_instances,
             |shaper| {
-                let mut paragraph =
-                    shaper.shape(fonts, context.runs, text, chain, style, vertical)?;
+                let mut paragraph = shaper.shape(fonts, context.runs, text, chain, style, mode)?;
                 let discretionary = if vertical {
                     None
                 } else {
@@ -240,13 +250,39 @@ impl<'a> Typesetter<'a> {
                         None
                     }
                 };
-                Ok((paragraph, discretionary))
+                let overflow = if mode == ShapingMode::Wrap
+                    && style.overflow_wrap != OverflowWrap::Normal
+                    && mode.optional_ligatures(style)
+                    && shaper.has_cluster_with_multiple_graphemes(&paragraph)
+                {
+                    context.cancel.check()?;
+                    let mut alternative = shaper.shape(
+                        fonts,
+                        context.runs,
+                        Cow::Borrowed(&paragraph.text),
+                        chain,
+                        style,
+                        ShapingMode::Emergency,
+                    )?;
+                    hyphenation::prepare(
+                        &mut alternative,
+                        fonts,
+                        style,
+                        shaper.analysis(),
+                        context.hyphenation,
+                    );
+                    OverflowShape::new(&paragraph, alternative)
+                } else {
+                    None
+                };
+                Ok((paragraph, discretionary, overflow))
             },
         )?;
         let face = shaping::face(fonts, primary)?;
         Ok(ShapedText {
             paragraph,
             discretionary,
+            overflow,
             strut_ascent: face.ascent,
             strut_descent: face.descent,
         })

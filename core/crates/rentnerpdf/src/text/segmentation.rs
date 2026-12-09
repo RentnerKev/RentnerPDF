@@ -9,7 +9,7 @@ mod tables;
 mod tests;
 
 pub(super) use grapheme::grapheme_boundaries;
-pub(super) use line::line_boundaries;
+pub(super) use line::{WordCharacter, line_boundaries, word_character};
 
 use super::property::Property;
 use tables::{GRAPHEME_RULES, LINE_RULES};
