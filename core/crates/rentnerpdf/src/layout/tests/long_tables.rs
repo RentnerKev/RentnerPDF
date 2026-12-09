@@ -4,7 +4,7 @@
 
 use serde_json::{Value, json};
 
-use super::super::paginate::FragmentKind;
+use super::super::paginate::{FragmentKind, WrapReason};
 use super::{Laid, assert_close, document, invariants, lay_out, row, text_node};
 use crate::display::DisplayList;
 
@@ -257,6 +257,42 @@ fn rows_that_avoid_breaks_inside_stay_whole_when_they_fit_on_a_page() {
     let laid = lay_out(&document(200.0, 110.0, vec![table]));
     invariants::check(&laid).unwrap();
     assert_eq!(laid.boxes("pages[0].children[0].children[2]").len(), 2);
+}
+
+#[test]
+fn rows_that_avoid_breaks_inside_split_when_no_page_fits_them_below_the_header() {
+    // Nine lines (108 pt) fit on a 110 pt page, but not below the 12 pt
+    // header the table repeats there: moved on, the row would overflow
+    // that page, so it splits instead.
+    let mut table = split_table(true, 9, json!({}));
+    table["children"][2]["className"] = json!("break-inside-avoid");
+    let laid = lay_out(&document(200.0, 110.0, vec![table]));
+    invariants::check(&laid).unwrap();
+    let path = "pages[0].children[0].children[2]";
+    let row = laid.node(path);
+    assert!(!laid.has_diagnostic(row, WrapReason::ForcedOversize));
+    assert!(laid.has_diagnostic(row, WrapReason::KeepTogetherTooTall));
+    let tall = laid.boxes(path);
+    assert_eq!(tall.len(), 2, "{tall:?}");
+    // Seven lines below the header and row 0, two below the repeated header.
+    assert_box(tall[0], (0, 24.0, 86.0, true, false));
+    assert_box(tall[1], (1, 12.0, 24.0, false, true));
+
+    // As the first body row, it splits below the header on the table's
+    // first page; two lines go on as widows.
+    let mut table = split_table(true, 9, json!({}));
+    table["children"][2]["className"] = json!("break-inside-avoid");
+    if let Some(rows) = table["children"].as_array_mut() {
+        rows.remove(1);
+    }
+    let laid = lay_out(&document(200.0, 110.0, vec![table]));
+    invariants::check(&laid).unwrap();
+    let path = "pages[0].children[0].children[1]";
+    assert!(!laid.has_diagnostic(laid.node(path), WrapReason::ForcedOversize));
+    let tall = laid.boxes(path);
+    assert_eq!(tall.len(), 2, "{tall:?}");
+    assert_box(tall[0], (0, 12.0, 98.0, true, false));
+    assert_box(tall[1], (1, 12.0, 24.0, false, true));
 }
 
 #[test]

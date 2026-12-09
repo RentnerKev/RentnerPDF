@@ -118,6 +118,27 @@ impl Paginator<'_> {
             .map(|height| height + gap)
             .sum::<f32>();
         let page_empty = self.placed == 0;
+        // The most a body block followed by `after` takes of a page it
+        // starts: the table starts there with its top edges and header
+        // when the block is its first, else repeats its header and the
+        // brought-forward row above it.
+        let page = self.bottom - self.top;
+        let started = flow.head + table.header.as_ref().map_or(0.0, |header| header.height() + gap);
+        let repeated = [
+            table
+                .header
+                .as_ref()
+                .filter(|_| table.repeat_header)
+                .map(RowBlock::height),
+            table.totals.map(|(_, brought)| brought),
+        ]
+        .into_iter()
+        .flatten()
+        .map(|height| height + gap)
+        .sum::<f32>();
+        let room = |index: usize, after: f32| {
+            page - if index == 0 { started } else { repeated } - after
+        };
 
         // Tables without body rows are atomic (`flow`).
         let Some(first) = table.body.get(start) else {
@@ -129,7 +150,7 @@ impl Paginator<'_> {
             after_end
         };
         // A row that splits needs room for its first part only.
-        let first_height = if self.splits(structure, first) {
+        let first_height = if self.splits(structure, first, room(start, after_first)) {
             0.0
         } else {
             first.height()
@@ -178,7 +199,7 @@ impl Paginator<'_> {
                     .get(index + 1)
                     .is_some_and(|next| block.break_after.max(next.break_before) == Break::Avoid);
             let cells = resume.take();
-            if cells.is_some() || (!fits && self.splits(structure, block)) {
+            if cells.is_some() || (!fits && self.splits(structure, block, room(index, after))) {
                 let checkpoint = self.checkpoint();
                 let continued = cells.is_some();
                 let row = block_row(structure, block, id);
@@ -320,14 +341,14 @@ impl Paginator<'_> {
 
     /// Whether body block `block` splits across pages when it does not
     /// fit: a single row of a `splitRows` table, unless
-    /// `break-inside-avoid` keeps it whole and it fits on a page.
-    fn splits(&self, structure: &TableBox, block: &RowBlock) -> bool {
+    /// `break-inside-avoid` keeps it whole and it fits in the `room` a
+    /// page it starts leaves it.
+    fn splits(&self, structure: &TableBox, block: &RowBlock, room: f32) -> bool {
         if !structure.split_rows || block.rows.len() != 1 {
             return false;
         }
         structure.rows.get(block.rows.start).is_some_and(|row| {
-            !self.tree.node(row.id).breaks.avoid_inside
-                || block.height() > self.bottom - self.top + EPSILON
+            !self.tree.node(row.id).breaks.avoid_inside || block.height() > room + EPSILON
         })
     }
 
