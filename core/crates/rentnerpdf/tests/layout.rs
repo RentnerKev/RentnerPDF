@@ -520,6 +520,31 @@ fn absolutely_positioned_page_children_are_measured_from_the_page_edges() {
 }
 
 #[test]
+fn absolute_shrink_to_fit_widths_end_at_the_containing_block() {
+    // Like CSS 2.1 §10.3.7: the available width leaves out the set inset
+    // (or the static position without insets) and the margins.
+    let text = r#"{"t":"text","text":"a b c d e f g h i j k l m n o p q r s t"}"#;
+    let pages = render(&page(
+        200.0,
+        200.0,
+        "",
+        &format!(
+            r##"{{"t":"view","className":"relative w-[150pt] h-[100pt] pl-[100pt]","children":[
+                {{"t":"view","className":"absolute left-[90pt] ml-[10pt] top-0 bg-[#ff0000]","children":[{text}]}},
+                {{"t":"view","className":"absolute right-[100pt] top-0 bg-[#00ff00]","children":[{text}]}},
+                {{"t":"view","className":"absolute bg-[#0000ff]","children":[{text}]}}]}}"##
+        ),
+    ));
+    let red = pages[0].rect(RED);
+    let green = pages[0].rect(GREEN);
+    let blue = pages[0].rect(BLUE);
+    assert_eq!(
+        [red.x, red.width, green.x, green.width, blue.x, blue.width].map(f32::round),
+        [100.0, 50.0, 0.0, 50.0, 100.0, 50.0]
+    );
+}
+
+#[test]
 fn a_flex_column_page_pushes_margin_auto_content_to_the_page_bottom() {
     let pages = render(&page(
         200.0,
