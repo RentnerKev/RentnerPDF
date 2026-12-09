@@ -5,8 +5,11 @@
 //! then sheet rules by specificity and source order, then the `style`
 //! attribute, then `!important` sheet rules and `!important` style
 //! declarations. Invalid values are ignored, so an earlier valid value
-//! stays; `inherit` takes the parent's value.
+//! stays; `inherit` takes the parent's value. Property names in sheets and
+//! `style` attributes and keyword values ignore ASCII case, as in CSS;
+//! attribute names are XML and keep it.
 
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use super::color::{Color, parse_color};
@@ -177,14 +180,19 @@ impl Style {
     }
 
     pub(super) fn apply(&mut self, parent: &Self, name: &str, value: &str) {
-        if value == "inherit" {
-            self.inherit(parent, name);
+        // CSS names and keywords ignore ASCII case; URLs and font families
+        // keep theirs.
+        let name = ascii_lowercase(name);
+        let keyword = ascii_lowercase(value);
+        let keyword = keyword.as_ref();
+        if keyword == "inherit" {
+            self.inherit(parent, &name);
             return;
         }
-        match name {
+        match name.as_ref() {
             "fill" => set(&mut self.fill, parse_paint(value)),
             "fill-opacity" => set(&mut self.fill_opacity, parse_opacity(value)),
-            "fill-rule" => set(&mut self.fill_rule, parse_rule(value)),
+            "fill-rule" => set(&mut self.fill_rule, parse_rule(keyword)),
             "stroke" => set(&mut self.stroke, parse_paint(value)),
             "stroke-width" => set(
                 &mut self.stroke_width,
@@ -193,7 +201,7 @@ impl Style {
             "stroke-opacity" => set(&mut self.stroke_opacity, parse_opacity(value)),
             "stroke-linecap" => set(
                 &mut self.line_cap,
-                match value {
+                match keyword {
                     "butt" => Some(LineCap::Butt),
                     "round" => Some(LineCap::Round),
                     "square" => Some(LineCap::Square),
@@ -202,7 +210,7 @@ impl Style {
             ),
             "stroke-linejoin" => set(
                 &mut self.line_join,
-                match value {
+                match keyword {
                     "miter" | "miter-clip" | "arcs" => Some(LineJoin::Miter),
                     "round" => Some(LineJoin::Round),
                     "bevel" => Some(LineJoin::Bevel),
@@ -214,7 +222,7 @@ impl Style {
                 super::number::parse_number(value).filter(|limit| *limit >= 1.0),
             ),
             "stroke-dasharray" => {
-                if value == "none" {
+                if keyword == "none" {
                     self.dash_array = None;
                 } else if let Some(lengths) = parse_lengths(value)
                     && lengths.iter().all(|length| length.value >= 0.0)
@@ -233,13 +241,13 @@ impl Style {
             }
             "visibility" => set(
                 &mut self.visible,
-                match value {
+                match keyword {
                     "visible" => Some(true),
                     "hidden" | "collapse" => Some(false),
                     _ => None,
                 },
             ),
-            "clip-rule" => set(&mut self.clip_rule, parse_rule(value)),
+            "clip-rule" => set(&mut self.clip_rule, parse_rule(keyword)),
             "font-family" => {
                 let families: Vec<String> =
                     font_families(value.split(',')).map(str::to_owned).collect();
@@ -250,20 +258,20 @@ impl Style {
             "font-size" => set(&mut self.font_size, font_size(value, parent.font_size)),
             "font-weight" => set(
                 &mut self.font_weight,
-                font_weight(value, parent.font_weight),
+                font_weight(keyword, parent.font_weight),
             ),
             "font-style" => set(
                 &mut self.font_style,
-                match value {
+                match keyword {
                     "normal" => Some(FontStyle::Normal),
                     "italic" => Some(FontStyle::Italic),
-                    _ if value.starts_with("oblique") => Some(FontStyle::Oblique),
+                    _ if keyword.starts_with("oblique") => Some(FontStyle::Oblique),
                     _ => None,
                 },
             ),
             "text-anchor" => set(
                 &mut self.text_anchor,
-                match value {
+                match keyword {
                     "start" => Some(TextAnchor::Start),
                     "middle" => Some(TextAnchor::Middle),
                     "end" => Some(TextAnchor::End),
@@ -273,7 +281,7 @@ impl Style {
             // A later declaration may still set the font size `em` and `ex`
             // refer to, so the length resolves after the cascade.
             "letter-spacing" => {
-                if value == "normal" {
+                if keyword == "normal" {
                     self.declared_letter_spacing = Some(Length::ZERO);
                 } else if let Some(length) =
                     parse_length(value).filter(|length| length.unit != Unit::Percent)
@@ -282,15 +290,15 @@ impl Style {
                 }
             }
             "marker" | "marker-start" | "marker-mid" | "marker-end" => {
-                self.markers = value != "none";
+                self.markers = keyword != "none";
             }
             "white-space" => {
-                self.preserve_space = matches!(value, "pre" | "pre-wrap" | "break-spaces");
+                self.preserve_space = matches!(keyword, "pre" | "pre-wrap" | "break-spaces");
             }
             "opacity" => set(&mut self.opacity, parse_opacity(value)),
-            "display" => self.displayed = value != "none",
+            "display" => self.displayed = keyword != "none",
             "clip-path" => {
-                if value == "none" {
+                if keyword == "none" {
                     self.clip_path = None;
                 } else if let Some((target, _)) = url(value) {
                     self.clip_path = Some(Arc::from(target));
@@ -298,20 +306,20 @@ impl Style {
             }
             "mask" | "filter" => {
                 if name == "mask" {
-                    self.mask = value != "none";
+                    self.mask = keyword != "none";
                 } else {
-                    self.filter = value != "none";
+                    self.filter = keyword != "none";
                 }
                 if url(value).is_some_and(|(target, _)| super::tree::local_id(target).is_none()) {
                     self.unsupported.push("external references");
                 }
             }
-            "animation" | "animation-name" if value != "none" => {
+            "animation" | "animation-name" if keyword != "none" => {
                 self.unsupported.push("animation");
             }
             "stop-color" => set(&mut self.stop_color, parse_color(value)),
             "stop-opacity" => set(&mut self.stop_opacity, parse_opacity(value)),
-            "overflow" => self.overflow_visible = matches!(value, "visible" | "auto"),
+            "overflow" => self.overflow_visible = matches!(keyword, "visible" | "auto"),
             "transform" => match parse_transform_list(value) {
                 Ok(transform) => self.transform = transform,
                 Err(TransformError::ThreeD) => self.unsupported.push("3D transforms"),
@@ -319,36 +327,36 @@ impl Style {
             },
             "transform-origin" => set(&mut self.transform_origin, parse_origin(value)),
             "transform-box" => {
-                if value != "view-box" {
+                if keyword != "view-box" {
                     self.unsupported.push("transform-box");
                 }
             }
             "dominant-baseline" | "alignment-baseline" | "baseline-shift" => {
-                if !matches!(value, "auto" | "baseline" | "alphabetic") {
+                if !matches!(keyword, "auto" | "baseline" | "alphabetic") {
                     self.unsupported.push("baseline alignment");
                 }
             }
             "mix-blend-mode" => {
-                if value != "normal" {
+                if keyword != "normal" {
                     self.unsupported.push("blend modes");
                 }
             }
             "vector-effect" => {
-                if value != "none" {
+                if keyword != "none" {
                     self.unsupported.push("vector-effect");
                 }
             }
             "paint-order" => {
-                if value != "normal" && !value.starts_with("fill") {
+                if keyword != "normal" && !keyword.starts_with("fill") {
                     self.unsupported.push("paint-order");
                 }
             }
-            "writing-mode" => match value {
+            "writing-mode" => match keyword {
                 "vertical-rl" => self.vertical_text = true,
                 "horizontal-tb" | "lr" | "lr-tb" | "rl" | "rl-tb" => self.vertical_text = false,
                 _ => self.unsupported.push("vertical text"),
             },
-            "text-decoration" if value != "none" => self.unsupported.push("text-decoration"),
+            "text-decoration" if keyword != "none" => self.unsupported.push("text-decoration"),
             // Beyond the presentation properties: the text keeps the
             // inherited font, so the shorthand must not be dropped silently.
             "font" => self.unsupported.push("the font shorthand"),
@@ -429,6 +437,15 @@ impl Style {
     }
 }
 
+/// `text` in ASCII lowercase, as CSS compares property names and keywords.
+pub(super) fn ascii_lowercase(text: &str) -> Cow<'_, str> {
+    if text.bytes().any(|byte| byte.is_ascii_uppercase()) {
+        Cow::Owned(text.to_ascii_lowercase())
+    } else {
+        Cow::Borrowed(text)
+    }
+}
+
 fn set<T>(field: &mut T, value: Option<T>) {
     if let Some(value) = value {
         *field = value;
@@ -460,7 +477,7 @@ fn url(value: &str) -> Option<(&str, &str)> {
 /// `fill` and `stroke`: `none`, a color, `url(#id) fallback`.
 pub(super) fn parse_paint(value: &str) -> Option<PaintSpec> {
     let value = value.trim();
-    match value {
+    match ascii_lowercase(value).as_ref() {
         "none" => return Some(PaintSpec::None),
         "context-fill" | "context-stroke" => return Some(PaintSpec::Context),
         _ => {}
@@ -468,7 +485,8 @@ pub(super) fn parse_paint(value: &str) -> Option<PaintSpec> {
     if value.starts_with("url(") {
         let (target, fallback) = url(value)?;
         let fallback = match fallback {
-            "" | "none" => None,
+            "" => None,
+            other if other.eq_ignore_ascii_case("none") => None,
             other => Some(parse_color(other)?),
         };
         return Some(PaintSpec::Url(Arc::from(target), fallback));
@@ -478,8 +496,9 @@ pub(super) fn parse_paint(value: &str) -> Option<PaintSpec> {
 
 /// A computed font size in user units.
 fn font_size(value: &str, parent: f64) -> Option<f64> {
+    let lowercase = ascii_lowercase(value);
     // CSS absolute size keywords, from `medium` = 12 user units.
-    let keyword = match value {
+    let keyword = match lowercase.as_ref() {
         "xx-small" => Some(3.0 / 5.0),
         "x-small" => Some(3.0 / 4.0),
         "small" => Some(8.0 / 9.0),
@@ -492,7 +511,7 @@ fn font_size(value: &str, parent: f64) -> Option<f64> {
     if let Some(factor) = keyword {
         return Some(DEFAULT_FONT_SIZE * factor);
     }
-    match value {
+    match lowercase.as_ref() {
         "larger" => return Some(parent * 1.2),
         "smaller" => return Some(parent / 1.2),
         _ => {}

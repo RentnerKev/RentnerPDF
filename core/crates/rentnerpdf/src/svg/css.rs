@@ -38,7 +38,7 @@ pub(super) const MAX_CASCADE_BYTES: usize = 64 * 1024 * 1024;
 /// A `name: value` declaration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Declaration<'a> {
-    /// A presentation property or the `font` shorthand.
+    /// A presentation property or the `font` shorthand, in any ASCII case.
     pub(super) name: &'a str,
     pub(super) value: &'a str,
     pub(super) important: bool,
@@ -53,7 +53,7 @@ pub(super) fn declarations(text: &str) -> Vec<Declaration<'_>> {
             continue;
         };
         let name = name.trim();
-        if !super::style::is_style_property(name) {
+        if !super::style::is_style_property(&super::style::ascii_lowercase(name)) {
             continue;
         }
         let mut value = value.trim();

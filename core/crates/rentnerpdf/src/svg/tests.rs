@@ -416,6 +416,37 @@ fn the_cascade_orders_attributes_sheets_and_style() {
 }
 
 #[test]
+fn css_property_names_and_keywords_ignore_ascii_case() {
+    let converted = draw(
+        r#"<style>.s { STROKE: Blue; Stroke-Width: 2 }</style>
+        <rect width="1" height="1" style="FILL:red"/>
+        <rect width="1" height="1" fill="NONE" stroke="black"/>
+        <g style="Display:NONE"><rect width="1" height="1"/></g>
+        <rect width="1" height="1" style="visibility: Hidden"/>
+        <line x2="10" stroke="black" stroke-linecap="Round"/>
+        <g fill="green"><rect class="s" width="1" height="1" fill="red" style="fill: INHERIT"/></g>
+        <rect width="1" height="1" FILL="red"/>"#,
+    );
+    let items = paths(&converted);
+    assert_eq!(items.len(), 5);
+    let fill = |item: &PathItem| item.fill.as_ref().map(|fill| fill.paint.clone());
+    assert_eq!(fill(items[0]), Some(Paint::Color([1.0, 0.0, 0.0])));
+    assert_eq!(fill(items[1]), None);
+    assert_eq!(
+        items[2].stroke.as_ref().map(|stroke| stroke.cap),
+        Some(crate::display::LineCap::Round)
+    );
+    assert_eq!(fill(items[3]), Some(Paint::Color([0.0, 128.0 / 255.0, 0.0])));
+    let stroke = items[3].stroke.as_ref().expect("stroked");
+    assert_eq!(
+        (&stroke.paint, stroke.width),
+        (&Paint::Color([0.0, 0.0, 1.0]), 2.0)
+    );
+    // XML attribute names stay case-sensitive.
+    assert_eq!(fill(items[4]), Some(Paint::Color([0.0; 3])));
+}
+
+#[test]
 fn declarations_preserve_svg_delimiters() {
     let declarations = super::css::declarations(
         r#"font-family: "A\";B"; fill: [x; stroke: cyan; color: rgb(1;2)"#,
