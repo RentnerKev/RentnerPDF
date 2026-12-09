@@ -310,6 +310,36 @@ fn absolute_boxes_without_horizontal_insets_start_at_the_right_in_rtl() {
     assert!((right_of(run) - 230.0).abs() < 0.5, "{}", right_of(run));
 }
 
+#[test]
+fn boxes_wider_than_an_rtl_container_overflow_to_the_left_despite_auto_margins() {
+    // A 150 pt box in a 100 pt container at 30 pt: auto margins count as
+    // zero, and right to left, the box keeps its right margin.
+    let wide = |dir: &str, class: &str| {
+        red_x(&display(
+            "",
+            &format!(
+                r#"{{"t":"view","dir":"{dir}","className":"w-[100pt]","children":[{{"t":"view","className":"w-[150pt] h-[10pt] bg-[#ff0000] {class}"}}]}}"#
+            ),
+        ))
+    };
+    super::assert_close(wide("ltr", "mx-auto"), 30.0);
+    super::assert_close(wide("ltr", "ml-auto"), 30.0);
+    super::assert_close(wide("rtl", ""), -20.0);
+    super::assert_close(wide("rtl", "mx-auto"), -20.0);
+    super::assert_close(wide("rtl", "mr-auto"), -20.0);
+    super::assert_close(wide("rtl", "ml-[5pt] mr-auto"), -20.0);
+    let positioned = |dir: &str| {
+        red_x(&display(
+            "",
+            &format!(
+                r#"{{"t":"view","dir":"{dir}","className":"relative w-[100pt] h-[40pt]","children":[{{"t":"view","className":"absolute inset-x-0 top-0 w-[150pt] h-[10pt] mx-auto bg-[#ff0000]"}}]}}"#
+            ),
+        ))
+    };
+    super::assert_close(positioned("ltr"), 30.0);
+    super::assert_close(positioned("rtl"), -20.0);
+}
+
 /// Right edge of a glyph run, in points.
 fn right_of(run: GlyphRunRef<'_>) -> f32 {
     run.x + run.glyphs.iter().map(|glyph| glyph.advance).sum::<f32>() * run.size

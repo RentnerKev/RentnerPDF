@@ -535,18 +535,24 @@ impl BoxTree {
             let width = containing.width.unwrap_or(0.0);
             let height = containing.height.unwrap_or(0.0);
             let mut margin = margin;
-            let auto_margins = |space: f32, start: bool, end: bool| match (start, end) {
-                (true, true) => (space.max(0.0) / 2.0, space - space.max(0.0) / 2.0),
-                (true, false) => (space, 0.0),
-                (false, true) => (0.0, space),
-                _ => (0.0, 0.0),
-            };
+            let rtl = style.direction == Direction::Rtl;
+            // Two auto margins share the room; without room, the start
+            // margin is zero (the left one; right to left, the right one).
+            let auto_margins =
+                |space: f32, start: bool, end: bool, end_first: bool| match (start, end) {
+                    (true, true) if end_first && space < 0.0 => (space, 0.0),
+                    (true, true) => (space.max(0.0) / 2.0, space - space.max(0.0) / 2.0),
+                    (true, false) => (space, 0.0),
+                    (false, true) => (0.0, space),
+                    _ => (0.0, 0.0),
+                };
             if let (Some(left), Some(right)) = (left, right) {
                 let free = width - left - right - size.width - margin.horizontal_axis_sum();
                 let (a, b) = auto_margins(
                     free,
                     style.margin.left.is_auto(),
                     style.margin.right.is_auto(),
+                    rtl,
                 );
                 margin.left += a;
                 margin.right += b;
@@ -557,12 +563,13 @@ impl BoxTree {
                     free,
                     style.margin.top.is_auto(),
                     style.margin.bottom.is_auto(),
+                    false,
                 );
                 margin.top += a;
                 margin.bottom += b;
             }
             let x = match (left, right) {
-                (_, Some(right)) if left.is_none() || style.direction == Direction::Rtl => {
+                (_, Some(right)) if left.is_none() || rtl => {
                     layout.border.left + width - right - margin.right - size.width
                 }
                 (Some(left), _) => layout.border.left + left + margin.left,
