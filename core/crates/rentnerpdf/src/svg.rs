@@ -7,7 +7,8 @@
 //!   attributes and `<style>` sheets with type, class, id and universal
 //!   selectors and the descendant and child combinators) have own parsers.
 //! - **Features:** `svg` (also nested) with `viewBox` and
-//!   `preserveAspectRatio`, `g`, `a`, `switch` (no extension is supported),
+//!   `preserveAspectRatio`, `g`, `a` (a group; its link is not kept),
+//!   `switch` (no extension is supported),
 //!   `defs`, `use` and `symbol`,
 //!   the basic shapes and `path`, fills and strokes with every stroke
 //!   property, group opacity, linear and radial gradients, clip paths,
@@ -449,7 +450,10 @@ fn analyze(
             }
             _ => {}
         }
+        // A hyperlink's target is navigated to, not loaded: `<a>` draws its
+        // content as a group and never reads its `href`.
         if let Some(target) = tree::href(node)
+            && tag != "a"
             && !target.is_empty()
             && tree::local_id(target).is_none()
             && !(tag == "image" && image::is_data_url(target))

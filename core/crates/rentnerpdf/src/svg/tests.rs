@@ -111,6 +111,46 @@ fn opentype_svg_refuses_file_and_remote_references() {
     }
 }
 
+#[test]
+fn hyperlinks_draw_their_content_and_load_nothing() {
+    let links = draw(
+        r#"<a href="https://example.com"><rect width="10" height="10"/></a>
+        <a xlink:href="page.html" xmlns:xlink="http://www.w3.org/1999/xlink"><circle r="5"/></a>"#,
+    );
+    assert_eq!(paths(&links).len(), 2);
+    assert!(links.warnings.is_empty(), "{:?}", links.warnings);
+    // A resource inside a link is still an external reference.
+    let resource =
+        draw(r#"<a href="page.html"><use href="https://example.com/art.svg#shape"/></a>"#);
+    assert_eq!(resource.warnings, [super::EXTERNAL_REFERENCE_WARNING]);
+    // A link anywhere in an OpenType SVG document fails none of its glyphs.
+    let markup = svg(r#"
+        <g id="glyph1"><a href="https://example.com"><rect width="20" height="20"/></a></g>
+        <g id="glyph2"><rect width="20" height="20"/></g>
+    "#);
+    for id in [1, 2] {
+        let mut budget = GlyphBudget {
+            elements: 40,
+            pixels: 0,
+        };
+        let drawing = convert_glyph(
+            markup.as_bytes(),
+            Glyph {
+                id,
+                ..glyph_request()
+            },
+            &Limits::default(),
+            &CancelToken::new(),
+            &mut budget,
+        )
+        .expect("a link loads nothing");
+        assert!(
+            drawing.ops.iter().any(|op| matches!(op, VectorOp::Path(_))),
+            "glyph{id}"
+        );
+    }
+}
+
 fn paths(converted: &Converted) -> Vec<&PathItem> {
     converted
         .drawing
