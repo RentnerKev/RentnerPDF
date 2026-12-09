@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use super::paginate::{FragmentKind, Pagination};
-use super::placements::reference_pages;
+use super::placements::{painted_children, reference_pages};
 use super::tree::{BoxId, BoxKind, BoxTree};
 use crate::error::{Error, ErrorCode};
 use crate::ir::{MarkerSelect, PageNumberFormat, PageScope};
@@ -469,16 +469,17 @@ impl<'t> Walker<'t, '_> {
     }
 
     /// A box painted whole: its own markers, then its descendants' in
-    /// document order.
+    /// document order. Children follow painting: an absolutely positioned
+    /// descendant counts with its containing block, which may be placed
+    /// on another page, not with this box.
     fn subtree(&mut self, id: BoxId) {
-        let node = self.tree.node(id);
+        let tree = self.tree;
+        let node = tree.node(id);
         if !node.dynamic || node.is_hidden() {
             return;
         }
         self.node(id);
-        for &child in &node.children {
-            self.subtree(child);
-        }
+        painted_children(tree, id, 0.0, 0.0, |child, _, _| self.subtree(child));
     }
 }
 
