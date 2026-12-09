@@ -78,3 +78,16 @@ fn line_breaks_preserve_dictionary_and_feature_off_offsets() {
 
     assert_eq!(line_boundaries(&mixed).collect::<Vec<_>>(), mixed_expected);
 }
+
+#[test]
+fn lao_lo_ling_stays_inside_its_word() {
+    // U+0EA3 LAO LETTER LO LING (offset 12) is a complex (SA) letter like
+    // its neighbours; it must not split the Lao run into three. The vowel
+    // sign after it (offset 15) belongs to its grapheme.
+    let text = "ອາເມຣິກາ";
+    let boundaries = line_boundaries(text).collect::<Vec<_>>();
+    assert!(!boundaries.contains(&15), "{boundaries:?}");
+    if !cfg!(feature = "line-break-dictionaries") {
+        assert_eq!(boundaries, [0, text.len()]);
+    }
+}

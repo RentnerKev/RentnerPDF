@@ -36,14 +36,17 @@ enum Script {
 
 impl Script {
     fn of(ch: char) -> Self {
-        // The V1 segmenter has a fixed mapping for complex line-break runs.
+        // The V1 segmenter has a fixed mapping for complex line-break runs:
+        // the code points of each script with line break class SA. ICU4X
+        // 2.4.0 writes `0x0E8C..0x0EA3` and so leaves out U+0EA3 LAO LETTER
+        // LO LING, which split Lao words around it.
         match u32::from(ch) {
             0x0E01..=0x0E3A | 0x0E40..=0x0E4E => Self::Thai,
             0x0E81
             | 0x0E82
             | 0x0E84
             | 0x0E86..=0x0E8A
-            | 0x0E8C..0x0EA3
+            | 0x0E8C..=0x0EA3
             | 0x0EA5
             | 0x0EA7..=0x0EBD
             | 0x0EC0..=0x0EC4
