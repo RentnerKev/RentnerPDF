@@ -155,13 +155,32 @@ fn is_emoji_presentation(grapheme: &[char]) -> bool {
         c == EMOJI_PRESENTATION
             || c == COMBINING_KEYCAP
             || TAGS.contains(&c)
-            || (index > 0 && (c == ZERO_WIDTH_JOINER || unicode::is_emoji_modifier(c)))
+            || (index > 0 && (joins_emoji(grapheme, index) || unicode::is_emoji_modifier(c)))
     }) {
         return true;
     }
     grapheme
         .first()
         .is_some_and(|&c| unicode::has_emoji_presentation(c) || unicode::is_regional_indicator(c))
+}
+
+/// Whether the character at `index` is a zero width joiner of an emoji
+/// sequence: it joins two characters, one of them an emoji element. A
+/// joiner after a digit or in an Indic conjunct joins no emoji.
+fn joins_emoji(grapheme: &[char], index: usize) -> bool {
+    let is_emoji_element = |c: char| {
+        c == EMOJI_PRESENTATION
+            || unicode::has_emoji_presentation(c)
+            || unicode::is_emoji_modifier(c)
+            || unicode::is_regional_indicator(c)
+    };
+    let (Some(&before), Some(&after)) = (
+        index.checked_sub(1).and_then(|before| grapheme.get(before)),
+        grapheme.get(index + 1),
+    ) else {
+        return false;
+    };
+    grapheme[index] == ZERO_WIDTH_JOINER && (is_emoji_element(before) || is_emoji_element(after))
 }
 
 #[cfg(test)]
@@ -186,5 +205,18 @@ mod tests {
         assert!(!emoji("1"));
         assert!(!emoji("A"));
         assert!(!emoji("©"));
+    }
+
+    #[test]
+    fn only_joiners_between_emoji_force_emoji_presentation() {
+        // Joined emoji, also without U+FE0F after a text-default emoji.
+        assert!(emoji("🏳\u{200D}🌈"));
+        assert!(emoji("❤\u{200D}🔥"));
+        assert!(emoji("🏳\u{FE0F}\u{200D}⚧\u{FE0F}"));
+        // A joiner that joins no emoji, or nothing.
+        assert!(!emoji("1\u{200D}"));
+        assert!(!emoji("#\u{200D}"));
+        assert!(!emoji("❤\u{200D}"));
+        assert!(!emoji("क्\u{200D}ष"));
     }
 }
