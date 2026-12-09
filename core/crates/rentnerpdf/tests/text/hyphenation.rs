@@ -1,7 +1,7 @@
 use rentnerpdf::ir::OverflowWrap;
 use rentnerpdf::text::{Hyphens, Paragraph, ParagraphStyle, TextWrapStyle};
 
-use crate::common::line_text;
+use crate::common::{engine, extract, line_text};
 use crate::support::layout;
 
 fn auto(language: &str, max_width: f32) -> ParagraphStyle {
@@ -384,4 +384,35 @@ fn hyphenation_is_deterministic() {
     let text = "Rechnungsbetrag Lieferbedingungen Zahlungserinnerung Kundennummer";
     let style = auto("de", 70.0);
     assert_eq!(layout(text, &style), layout(text, &style));
+}
+
+#[test]
+fn inline_text_hyphenates_with_the_patterns_of_its_own_language() {
+    // The paragraph's `hyphens-auto` turns hyphenation on; the `lang` of
+    // each inline run picks the patterns for its words.
+    let lines = |paragraph: &str, span: &str| {
+        let document = serde_json::json!({
+            "v": 1,
+            "pages": [{ "children": [{
+                "t": "text",
+                "lang": paragraph,
+                "className": "hyphens-auto w-[30pt]",
+                "text": [{ "t": "span", "lang": span, "text": "hyphenation" }],
+            }] }],
+        });
+        let pdf = engine()
+            .render(document.to_string().as_bytes())
+            .expect("render");
+        extract::lines(&pdf)
+    };
+    let (english, german) = (lines("en", "en"), lines("de", "de"));
+    assert_ne!(english, german);
+    assert_eq!(lines("de", "en"), english);
+    assert_eq!(lines("en", "de"), german);
+    // Without patterns for the run's language, its words stay whole.
+    let unhyphenated = lines("de", "ja");
+    assert!(
+        unhyphenated.iter().all(|line| !line.ends_with('\u{AD}')),
+        "{unhyphenated:?}"
+    );
 }

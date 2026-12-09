@@ -686,3 +686,25 @@ fn positioned_boxes_go_with_the_first_fragment_of_their_containing_block() {
         assert_eq!(pages, [0], "{layout}");
     }
 }
+
+#[test]
+fn markers_of_positioned_boxes_count_on_the_page_that_paints_them() {
+    // The positioned box sits in a fixed-height box that moves to page 2,
+    // but it goes with its containing block's first fragment on page 1.
+    let positioned = r#"{"t":"view","className":"absolute top-0 left-0","markers":[{"name":"chapter","value":"C"}],"children":[{"t":"text","text":"C"}]}"#;
+    let laid = document(
+        90.0,
+        "",
+        &[view(
+            "relative",
+            &[text(4, ""), view("h-[36pt]", &[positioned.to_owned()])],
+        )],
+    );
+    assert_eq!(laid.page_count(), 2);
+    let markers = |page: usize| {
+        let values = &laid.facts.pages[page].markers[0];
+        [&values.entry, &values.first, &values.last].map(|value| value.as_deref())
+    };
+    assert_eq!(markers(0), [None, Some("C"), Some("C")]);
+    assert_eq!(markers(1), [Some("C"), None, None]);
+}

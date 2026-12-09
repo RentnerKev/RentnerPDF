@@ -1,6 +1,6 @@
 import { runChild } from '../lib/child-process.ts'
 import { jobArgv } from '../lib/jobs.ts'
-import { resultLine } from '../lib/results.ts'
+import { childResult } from '../lib/results.ts'
 import type { ConcurrencyJob, MassJob } from '../measure/Types/job.ts'
 import type { Runtime } from '../measure/Types/result.ts'
 import { childTimeoutMs, failure, harnessRoot } from './paths.ts'
@@ -27,7 +27,9 @@ export const runJobPoint = async <Point>(
     if (outcome.code !== 0) {
         return { error: `${label}: ${failure(outcome, childTimeoutMs(false))}` }
     }
-    const point = resultLine(outcome.stdout)
+    const result = childResult(outcome.stdout)
+    if ('error' in result) return { error: `${label}: ${result.error}` }
+    const point = result.value
     if (!isPoint(point)) {
         return { error: `${label}: malformed result` }
     }

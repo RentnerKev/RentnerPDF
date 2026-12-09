@@ -119,7 +119,8 @@ impl Converter<'_, '_, '_> {
         let mut chunk_anchor = TextAnchor::Start;
         let mut first = true;
         for piece in pieces {
-            if piece.x.is_some() || piece.y.is_some() || first {
+            let starts_chunk = piece.x.is_some() || piece.y.is_some() || first;
+            if starts_chunk {
                 anchor(
                     &mut placed,
                     &chunk,
@@ -130,11 +131,16 @@ impl Converter<'_, '_, '_> {
                 chunk.clear();
                 first = false;
                 pen = (piece.x.unwrap_or(pen.0), piece.y.unwrap_or(pen.1));
-                chunk_start = inline(pen);
                 chunk_anchor = piece.style.text_anchor;
             }
             pen.0 += piece.dx;
             pen.1 += piece.dy;
+            // SVG 2 shifts by `dx` and `dy` before anchoring: the first
+            // character's shift moves the anchor point, later ones widen the
+            // chunk.
+            if starts_chunk {
+                chunk_start = inline(pen);
+            }
             let size = piece.style.font_size;
             if size <= 0.0 || !(size as f32).is_normal() || piece.text.is_empty() {
                 continue;

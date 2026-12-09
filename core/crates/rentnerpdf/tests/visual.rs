@@ -290,6 +290,23 @@ fn opentype_svg_paints_both_emoji_in_color() {
     check_emoji_color(&common::svg_glyph_engine());
 }
 
+#[test]
+fn translucent_square_borders_cover_each_corner_once() {
+    let engine = common::engine();
+    for style in ["border-solid", "border-dashed", "border-dotted"] {
+        let ir = format!(
+            r#"{{"v":1,"pages":[{{"size":{{"width":96,"height":96}},"className":"p-[8pt]",
+                "children":[{{"t":"view","className":"{style} border-[8pt] border-black/50 w-[80pt] h-[80pt]"}}]}}]}}"#
+        );
+        let output = engine.render_detailed(ir.as_bytes()).expect("render");
+        assert!(output.warnings.is_empty(), "{:?}", output.warnings);
+        let page = rasterize(output.pdf).pop().expect("one page").1;
+        // Half-opaque black on white, painted once; twice would be 64.
+        let darkest = page.rgb.iter().min().copied().expect("pixels");
+        assert!((126..=129).contains(&darkest), "{style}: {darkest}");
+    }
+}
+
 fn check_emoji_color(engine: &Engine) {
     let pdf = engine
         .render(&common::fixture("text/emoji-color-fallback.json"))

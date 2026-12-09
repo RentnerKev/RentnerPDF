@@ -200,6 +200,26 @@ fn nothing_outside_the_markup_is_loaded() {
 }
 
 #[test]
+fn hyperlinks_in_svgs_pass_strict_mode() {
+    // A link is navigated to, not loaded: it is no external reference.
+    let strict = Engine::new(EngineOptions {
+        strict: true,
+        ..engine_options()
+    })
+    .expect("engine");
+    let markup = r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><a href="https://example.com"><rect width="10" height="10"/></a></svg>"#;
+    let json = document(r#"{"t":"svg","asset":0,"alt":"Logo"}"#);
+    let pdf = strict
+        .render(RenderInput::new(json.as_bytes()).with_assets(vec![markup.as_bytes().to_vec()]))
+        .expect("the link's content draws");
+    assert!(
+        streams(&pdf)
+            .join("\n")
+            .contains("0 0 m 10 0 l 10 10 l 0 10 l")
+    );
+}
+
+#[test]
 fn raster_images_inside_svgs_count_against_the_pixel_limit() {
     let png = fixture("images/rgb.png");
     let base64 = base64_encode(&png);

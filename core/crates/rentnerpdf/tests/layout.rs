@@ -6,7 +6,7 @@
 mod common;
 
 use common::{engine, engine_options, page_contents};
-use rentnerpdf::{Engine, EngineOptions, ErrorCode, Limits};
+use rentnerpdf::{Engine, EngineOptions, ErrorCode, Limits, Warning, WarningCode};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Rect {
@@ -340,6 +340,38 @@ fn grids_size_tracks_and_place_items() {
 }
 
 #[test]
+fn grids_without_a_known_width_shrink_to_fit_before_sizing_their_columns() {
+    // Each case: the grid (blue) and its two cells (red, green) as x and width.
+    let boxes = |children: &str| {
+        let pages = render(&page(200.0, 200.0, "", children));
+        [BLUE, RED, GREEN].map(|color| {
+            let rect = pages[0].rect(color);
+            [rect.x.round(), rect.width.round()]
+        })
+    };
+    let text = r#"{"t":"text","text":"a b c d e f g h"}"#;
+    // Positioned: max-width applies before the columns divide the width.
+    let positioned = boxes(&format!(
+        r##"{{"t":"view","className":"relative h-[50pt]","children":[
+            {{"t":"view","className":"absolute top-0 left-0 grid grid-cols-2 max-w-[100pt] bg-[#0000ff]","children":[
+                {{"t":"view","className":"bg-[#ff0000]","children":[{text}]}},
+                {{"t":"view","className":"bg-[#00ff00]","children":[{text}]}}]}}]}}"##
+    ));
+    assert_eq!(positioned, [[0.0, 100.0], [0.0, 50.0], [50.0, 50.0]]);
+    let cells = r##"{"t":"view","className":"bg-[#ff0000] w-[30pt] h-[10pt]"},
+        {"t":"view","className":"bg-[#00ff00] w-[30pt] h-[10pt]"}"##;
+    let fit = boxes(&format!(
+        r##"{{"t":"view","className":"w-fit grid grid-cols-[auto_auto] bg-[#0000ff]","children":[{cells}]}}"##
+    ));
+    assert_eq!(fit, [[0.0, 60.0], [0.0, 30.0], [30.0, 30.0]]);
+    let centered = boxes(&format!(
+        r##"{{"t":"view","className":"flex flex-col items-center","children":[
+            {{"t":"view","className":"grid grid-cols-2 bg-[#0000ff]","children":[{cells}]}}]}}"##
+    ));
+    assert_eq!(centered, [[70.0, 60.0], [70.0, 30.0], [100.0, 30.0]]);
+}
+
+#[test]
 fn only_anywhere_and_break_all_reduce_the_min_content_track_width() {
     use rentnerpdf::text::ParagraphStyle;
 
@@ -520,6 +552,31 @@ fn absolutely_positioned_page_children_are_measured_from_the_page_edges() {
 }
 
 #[test]
+fn absolute_shrink_to_fit_widths_end_at_the_containing_block() {
+    // Like CSS 2.1 §10.3.7: the available width leaves out the set inset
+    // (or the static position without insets) and the margins.
+    let text = r#"{"t":"text","text":"a b c d e f g h i j k l m n o p q r s t"}"#;
+    let pages = render(&page(
+        200.0,
+        200.0,
+        "",
+        &format!(
+            r##"{{"t":"view","className":"relative w-[150pt] h-[100pt] pl-[100pt]","children":[
+                {{"t":"view","className":"absolute left-[90pt] ml-[10pt] top-0 bg-[#ff0000]","children":[{text}]}},
+                {{"t":"view","className":"absolute right-[100pt] top-0 bg-[#00ff00]","children":[{text}]}},
+                {{"t":"view","className":"absolute bg-[#0000ff]","children":[{text}]}}]}}"##
+        ),
+    ));
+    let red = pages[0].rect(RED);
+    let green = pages[0].rect(GREEN);
+    let blue = pages[0].rect(BLUE);
+    assert_eq!(
+        [red.x, red.width, green.x, green.width, blue.x, blue.width].map(f32::round),
+        [100.0, 50.0, 0.0, 50.0, 100.0, 50.0]
+    );
+}
+
+#[test]
 fn a_flex_column_page_pushes_margin_auto_content_to_the_page_bottom() {
     let pages = render(&page(
         200.0,
@@ -672,6 +729,36 @@ fn table_cells_take_their_column_widths_and_alignment() {
     // The right column's text ends at its right padding.
     let right = page.lines[1];
     assert!(right.x > 270.0 && right.x < 295.0, "{right:?}");
+}
+
+#[test]
+fn table_column_widths_take_calc_lengths_with_negative_parts() {
+    let table = |widths: &str| {
+        page(
+            300.0,
+            200.0,
+            "text-[10pt] leading-[12pt]",
+            &format!(
+                r#"{{"t":"table","className":"gap-x-[10pt]","columns":[{widths}],"children":[{{"t":"row","children":[{{"t":"cell","className":"bg-[#ff0000]","children":[{{"t":"text","text":"a"}}]}},{{"t":"cell","className":"bg-[#00ff00]","children":[{{"t":"text","text":"b"}}]}},{{"t":"cell","className":"bg-[#0000ff]","children":[{{"t":"text","text":"c"}}]}}]}}]}}"#
+            ),
+        )
+    };
+    let pages = render(&table(
+        r#"{"width":"calc(50% - 10pt)"},{"width":"calc(4em - 1pt)"},{"width":"1fr"}"#,
+    ));
+    let page = &pages[0];
+    // Half of the 300 pt table minus 10 pt; 4 em at 10 pt minus 1 pt.
+    assert_rect(page.rect(RED), 0.0, 0.0, 140.0, 12.0);
+    assert_rect(page.rect(GREEN), 150.0, 0.0, 39.0, 12.0);
+    assert_rect(page.rect(BLUE), 199.0, 0.0, 101.0, 12.0);
+    // A width below zero for every table and font size stays invalid.
+    for width in ["-10pt", "calc(-50% - 1em)"] {
+        let output = engine()
+            .render_detailed(table(&format!(r#"{{"width":"{width}"}},{{}},{{}}"#)).as_bytes())
+            .expect("render");
+        let codes: Vec<WarningCode> = output.warnings.iter().map(Warning::code).collect();
+        assert_eq!(codes, [WarningCode::InvalidValue], "{width}");
+    }
 }
 
 #[test]

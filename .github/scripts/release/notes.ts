@@ -284,6 +284,11 @@ function githubPages(endpoint: string, projection: string): unknown[] {
         .map((page) => JSON.parse(page) as unknown)
 }
 
+/**
+ * The run measured `measured` with this repository's own code. A labeled
+ * pull request run measures its head commit (`head_sha`); one from a fork
+ * runs the fork's harness and workflow, so its results do not count.
+ */
 export function verifyMeasuredRun(
     run: unknown,
     repository: string,
@@ -295,7 +300,9 @@ export function verifyMeasuredRun(
         run.conclusion !== 'success' ||
         run.head_sha !== measured ||
         !isRecord(run.repository) ||
-        run.repository.full_name !== repository
+        run.repository.full_name !== repository ||
+        !isRecord(run.head_repository) ||
+        run.head_repository.full_name !== repository
     )
         throw new Error(
             'Expected a successful benchmark workflow for the measured candidate commit',

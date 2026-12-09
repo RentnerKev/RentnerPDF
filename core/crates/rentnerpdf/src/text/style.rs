@@ -316,7 +316,7 @@ impl NumericVariants {
 }
 
 /// Font sizes above this are rejected; PDF pages end at 14,400 pt.
-const MAX_FONT_SIZE: f32 = 14_400.0;
+pub(crate) const MAX_FONT_SIZE: f32 = 14_400.0;
 
 /// The `font-stretch` range of CSS Fonts 4 (`ultra-condensed` to
 /// `ultra-expanded`).

@@ -200,6 +200,7 @@ impl Styler<'_> {
             class_name.as_deref(),
             cell.style.as_deref(),
             &NodeContext::new(at.index, at.count, cell_direction.layout()),
+            row_inherited,
             at.path,
         )?;
         let cell_inherited = row_inherited.child_with(
@@ -456,7 +457,7 @@ impl Styler<'_> {
         inherited: &'i Inherited,
         nodes: &mut Vec<NodeStyle>,
     ) -> Result<Cow<'i, Inherited>, Error> {
-        let style = self.node(row.class_name, style, row.context, row.path)?;
+        let style = self.node(row.class_name, style, row.context, inherited, row.path)?;
         let row_inherited = inherited.child(self.styles.pools.computed(style));
         nodes.push(self.styles.node(&row_inherited, style, false)?);
         Ok(row_inherited)
@@ -473,7 +474,7 @@ impl Styler<'_> {
         row_inherited: &Inherited,
         nodes: &mut Vec<NodeStyle>,
     ) -> Result<(), Error> {
-        let style = self.node(class_name, None, context, path)?;
+        let style = self.node(class_name, None, context, row_inherited, path)?;
         let cell_inherited =
             row_inherited.child_with(self.styles.pools.computed(style), None, None, align);
         nodes.push(self.styles.node(&cell_inherited, style, false)?);
@@ -538,12 +539,9 @@ impl Styler<'_> {
             TrackBreadth::MinContent => ColumnWidth::MinContent,
             TrackBreadth::MaxContent => ColumnWidth::MaxContent,
             TrackBreadth::Fr(fr) if fr.is_finite() && fr >= 0.0 => ColumnWidth::Fr(fr),
-            TrackBreadth::Length(length)
-                if length.is_finite()
-                    && length.pt >= 0.0
-                    && length.percent >= 0.0
-                    && length.em >= 0.0 =>
-            {
+            // A `calc()` with a negative part such as `calc(50% - 10mm)` is a
+            // width; layout widens a column that resolves below its content.
+            TrackBreadth::Length(length) if length.is_finite() && !length.is_negative() => {
                 ColumnWidth::Length(length)
             }
             TrackBreadth::Fr(_) | TrackBreadth::Length(_) => return Err(invalid()),

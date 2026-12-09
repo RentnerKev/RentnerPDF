@@ -213,6 +213,61 @@ fn spans_cover_columns_and_rows() {
 }
 
 #[test]
+fn hidden_rows_take_no_height_gap_or_width() {
+    let hidden = |cells: Vec<Value>| json!({ "t": "row", "className": "print:hidden py-[5pt]", "children": cells });
+    let json = document(
+        400.0,
+        300.0,
+        vec![
+            json!({
+                "t": "table",
+                "className": "gap-y-[4pt]",
+                "columns": [{ "width": "auto" }, { "width": "1fr" }],
+                "children": [
+                    row(vec![text_cell("a"), text_cell("b")]),
+                    hidden(vec![text_cell("Donaudampfschifffahrtsgesellschaft"), text_cell("one\ntwo\nthree")]),
+                    row(vec![text_cell("c"), text_cell("d")]),
+                    hidden(vec![text_cell("e"), text_cell("f")]),
+                ],
+            }),
+            json!({
+                "t": "table",
+                "children": [
+                    row(vec![
+                        json!({ "t": "cell", "rowSpan": 2, "children": [{ "t": "text", "text": "span" }] }),
+                        text_cell("g"),
+                    ]),
+                    hidden(vec![text_cell("one\ntwo\nthree")]),
+                    row(vec![text_cell("h"), text_cell("i")]),
+                ],
+            }),
+        ],
+    );
+    let laid = lay_out(&json);
+    // Two visible rows of 12 pt and the gap between them.
+    assert_close(laid.height(laid.node("pages[0].children[0]")), 28.0);
+    let third = laid.node("pages[0].children[0].children[2]");
+    assert_close(laid.tree.node(third).layout.location.y, 16.0);
+    // The first column is as wide as "a" and "c", not the hidden word.
+    let first = laid.width(laid.node("pages[0].children[0].children[0].children[0]"));
+    assert!(first < 20.0, "first column is {first} wide");
+    // A span across a hidden row ends with the last visible row it spans.
+    assert_close(laid.height(laid.node("pages[0].children[1]")), 24.0);
+    assert_close(
+        laid.height(laid.node("pages[0].children[1].children[0].children[0]")),
+        12.0,
+    );
+    // The next table starts right below the first.
+    let second = laid.node("pages[0].children[1]");
+    let y = laid.pagination.pages[0]
+        .fragments
+        .iter()
+        .find(|fragment| fragment.node == second)
+        .map(|fragment| fragment.y);
+    assert_eq!(y, Some(28.0));
+}
+
+#[test]
 fn cells_align_their_content_vertically() {
     let cell = |class: &str, text: &str| json!({ "t": "cell", "className": class, "children": [{ "t": "text", "text": text }] });
     let json = document(
@@ -434,6 +489,59 @@ fn running_totals_restore_sums_before_a_keep_with_next_chain() {
         assert_eq!(carried.map(|(_, _, sums)| sums[1]), Some(expected));
         assert_eq!(brought.map(|(_, _, sums)| sums[1]), Some(expected));
     }
+}
+
+#[test]
+fn running_totals_leave_out_hidden_rows_and_cells() {
+    let source = long_table(
+        20,
+        json!({ "runningTotals": { "carryForwardLabel": "Carry", "broughtForwardLabel": "Brought" } }),
+    );
+    let mut ir: Value = serde_json::from_str(&source).expect("document");
+    let rows = ir["pages"][0]["children"][0]["children"]
+        .as_array_mut()
+        .expect("rows");
+    // Body row 2 is hidden with a large amount, body row 4 shows no amount.
+    rows[2]["className"] = json!("hidden");
+    rows[2]["children"][1]["value"] = json!(1_000_000_000_000_i64);
+    rows[4]["children"][1]["className"] = json!("print:hidden");
+    let laid = lay_out(&ir.to_string());
+    assert!(laid.page_count() >= 2);
+    let amount = |row: usize| {
+        if row == 2 || row == 4 {
+            0
+        } else {
+            100 * row as i128
+        }
+    };
+    let totals = laid.totals();
+    for page in 0..laid.page_count() - 1 {
+        let expected = (1..=20)
+            .filter(|&row| {
+                let id = laid.node(&format!("pages[0].children[0].children[{row}]"));
+                laid.fragment_pages(id)
+                    .first()
+                    .is_some_and(|&first| first <= page)
+            })
+            .map(amount)
+            .sum::<i128>();
+        let carried = totals.iter().rev().find(|(index, _, _)| *index == page);
+        let brought = totals.iter().find(|(index, _, _)| *index == page + 1);
+        assert_eq!(
+            carried.map(|(_, _, sums)| sums[1]),
+            Some(expected),
+            "page {page}"
+        );
+        assert_eq!(
+            brought.map(|(_, _, sums)| sums[1]),
+            Some(expected),
+            "page {page}"
+        );
+    }
+    // The generated sum cells are as wide as the visible amounts need.
+    let sum_cell = laid.tree.node(totals[0].1).children[1];
+    let sum_text = laid.tree.node(sum_cell).children[0];
+    assert_eq!(text_of(&laid, sum_text), "204,00 €");
 }
 
 #[test]

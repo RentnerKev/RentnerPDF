@@ -4,7 +4,7 @@
 
 use serde_json::{Value, json};
 
-use super::super::paginate::FragmentKind;
+use super::super::paginate::{FragmentKind, WrapReason};
 use super::{Laid, assert_close, document, invariants, lay_out, row, text_node};
 use crate::display::DisplayList;
 
@@ -257,6 +257,109 @@ fn rows_that_avoid_breaks_inside_stay_whole_when_they_fit_on_a_page() {
     let laid = lay_out(&document(200.0, 110.0, vec![table]));
     invariants::check(&laid).unwrap();
     assert_eq!(laid.boxes("pages[0].children[0].children[2]").len(), 2);
+}
+
+#[test]
+fn rows_that_avoid_breaks_inside_split_when_no_page_fits_them_below_the_header() {
+    // Nine lines (108 pt) fit on a 110 pt page, but not below the 12 pt
+    // header the table repeats there: moved on, the row would overflow
+    // that page, so it splits instead.
+    let mut table = split_table(true, 9, json!({}));
+    table["children"][2]["className"] = json!("break-inside-avoid");
+    let laid = lay_out(&document(200.0, 110.0, vec![table]));
+    invariants::check(&laid).unwrap();
+    let path = "pages[0].children[0].children[2]";
+    let row = laid.node(path);
+    assert!(!laid.has_diagnostic(row, WrapReason::ForcedOversize));
+    assert!(laid.has_diagnostic(row, WrapReason::KeepTogetherTooTall));
+    let tall = laid.boxes(path);
+    assert_eq!(tall.len(), 2, "{tall:?}");
+    // Seven lines below the header and row 0, two below the repeated header.
+    assert_box(tall[0], (0, 24.0, 86.0, true, false));
+    assert_box(tall[1], (1, 12.0, 24.0, false, true));
+
+    // As the first body row, it splits below the header on the table's
+    // first page; two lines go on as widows.
+    let mut table = split_table(true, 9, json!({}));
+    table["children"][2]["className"] = json!("break-inside-avoid");
+    if let Some(rows) = table["children"].as_array_mut() {
+        rows.remove(1);
+    }
+    let laid = lay_out(&document(200.0, 110.0, vec![table]));
+    invariants::check(&laid).unwrap();
+    let path = "pages[0].children[0].children[1]";
+    assert!(!laid.has_diagnostic(laid.node(path), WrapReason::ForcedOversize));
+    let tall = laid.boxes(path);
+    assert_eq!(tall.len(), 2, "{tall:?}");
+    assert_box(tall[0], (0, 12.0, 98.0, true, false));
+    assert_box(tall[1], (1, 12.0, 24.0, false, true));
+}
+
+#[test]
+fn split_rows_keep_their_top_inset_on_the_first_part_and_their_bottom_inset_on_the_last() {
+    let mut table = split_table(true, 12, json!({}));
+    table["children"][2]["className"] = json!("pt-[4pt] pb-[6pt]");
+    let mut laid = lay_out(&document(200.0, 120.0, vec![table]));
+    invariants::check(&laid).unwrap();
+    let tall = "pages[0].children[0].children[2]";
+    let boxes = laid.boxes(tall);
+    assert_eq!(boxes.len(), 2, "{boxes:?}");
+    // Page 1: the cells start below the top padding, seven lines fit.
+    assert_box(boxes[0], (0, 24.0, 96.0, true, false));
+    // Page 2: five lines right below the repeated header, then the bottom
+    // padding.
+    assert_box(boxes[1], (1, 12.0, 66.0, false, true));
+    // The cells stretch to the row's content box.
+    let short = laid.boxes(&format!("{tall}.children[1]"));
+    assert_eq!(short.len(), 2, "{short:?}");
+    assert_box(short[0], (0, 28.0, 92.0, true, false));
+    assert_box(short[1], (1, 12.0, 60.0, false, true));
+    let list = laid.display();
+    let page_of = |text: &str| {
+        let found = glyphs(&list, text);
+        assert_eq!(found.len(), 1, "{text}: {found:?}");
+        found[0]
+    };
+    let a8 = page_of("A8");
+    assert_eq!(a8.0, 1);
+    assert!(a8.2 > 12.0 && a8.2 < 24.0, "{a8:?}");
+    // Row 2 starts below the bottom padding.
+    assert_close(page_of("Row 2").2 - page_of("A12").2, 18.0);
+}
+
+#[test]
+fn hidden_rows_of_split_tables_are_never_placed() {
+    // The hidden row is too tall for the rest of the first page, where a
+    // visible row would split.
+    let mut table = split_table(true, 3, json!({}));
+    if let Some(rows) = table["children"].as_array_mut() {
+        rows.insert(
+            3,
+            json!({
+                "t": "row",
+                "className": "hidden",
+                "children": [cell(vec![lines(labels("H", 12))]), cell(vec![text_node("Hidden")])],
+            }),
+        );
+    }
+    let mut laid = lay_out(&document(200.0, 120.0, vec![table]));
+    let hidden = laid.node("pages[0].children[0].children[3]");
+    for page in &laid.pagination.pages {
+        for fragment in &page.fragments {
+            assert!(
+                !laid.contains(hidden, fragment.node),
+                "{}",
+                laid.tree.path(fragment.node)
+            );
+        }
+    }
+    let list = laid.display();
+    assert!(glyphs(&list, "H1").is_empty());
+    assert!(glyphs(&list, "Hidden").is_empty());
+    // Row 2 follows the tall row on the first page.
+    let row_2 = glyphs(&list, "Row 2");
+    assert_eq!(row_2.len(), 1, "{row_2:?}");
+    assert_eq!(row_2[0].0, 0);
 }
 
 #[test]

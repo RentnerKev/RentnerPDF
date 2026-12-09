@@ -512,6 +512,19 @@ impl BoxTree {
                     stretched(top, bottom, containing.height, margin.vertical_axis_sum())
                 }),
             };
+            // A shrink-to-fit width fits between the set inset (the static
+            // position without insets) and the far edge, less the margins
+            // (CSS 2.1 §10.3.7).
+            if input.known_dimensions.width.is_none()
+                && let Some(width) = containing.width
+            {
+                let start = match (left, right) {
+                    (None, None) => origin.x - layout.border.left,
+                    _ => left.unwrap_or(0.0),
+                };
+                let available = width - start - right.unwrap_or(0.0) - margin.horizontal_axis_sum();
+                input.available_space.width = AvailableSpace::Definite(available.max(0.0));
+            }
             let size = self.compute_child_layout(id, input).size;
             let width = containing.width.unwrap_or(0.0);
             let height = containing.height.unwrap_or(0.0);

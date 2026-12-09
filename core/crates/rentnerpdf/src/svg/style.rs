@@ -65,12 +65,16 @@ pub(super) struct Style {
     pub(super) font_style: FontStyle,
     pub(super) text_anchor: TextAnchor,
     pub(super) vertical_text: bool,
+    /// In user units.
     pub(super) letter_spacing: f64,
     pub(super) markers: bool,
     pub(super) preserve_space: bool,
     // Not inherited.
     pub(super) opacity: f64,
     pub(super) displayed: bool,
+    /// The element's own `letter-spacing` until the cascade has set its
+    /// font size, which `em` and `ex` refer to.
+    pub(super) declared_letter_spacing: Option<Length>,
     pub(super) clip_path: Option<Arc<str>>,
     pub(super) mask: bool,
     pub(super) filter: bool,
@@ -115,6 +119,7 @@ impl Default for Style {
             preserve_space: false,
             opacity: 1.0,
             displayed: true,
+            declared_letter_spacing: None,
             clip_path: None,
             mask: false,
             filter: false,
@@ -158,6 +163,7 @@ impl Style {
             preserve_space: self.preserve_space,
             opacity: 1.0,
             displayed: true,
+            declared_letter_spacing: None,
             clip_path: None,
             mask: false,
             filter: false,
@@ -264,18 +270,15 @@ impl Style {
                     _ => None,
                 },
             ),
+            // A later declaration may still set the font size `em` and `ex`
+            // refer to, so the length resolves after the cascade.
             "letter-spacing" => {
                 if value == "normal" {
-                    self.letter_spacing = 0.0;
-                } else if let Some(length) = parse_length(value) {
-                    let factor = match length.unit {
-                        Unit::Em => Some(self.font_size),
-                        Unit::Ex => Some(self.font_size / 2.0),
-                        unit => absolute_factor(unit),
-                    };
-                    if let Some(factor) = factor {
-                        self.letter_spacing = length.value * factor;
-                    }
+                    self.declared_letter_spacing = Some(Length::ZERO);
+                } else if let Some(length) =
+                    parse_length(value).filter(|length| length.unit != Unit::Percent)
+                {
+                    self.declared_letter_spacing = Some(length);
                 }
             }
             "marker" | "marker-start" | "marker-mid" | "marker-end" => {
@@ -346,6 +349,9 @@ impl Style {
                 _ => self.unsupported.push("vertical text"),
             },
             "text-decoration" if value != "none" => self.unsupported.push("text-decoration"),
+            // Beyond the presentation properties: the text keeps the
+            // inherited font, so the shorthand must not be dropped silently.
+            "font" => self.unsupported.push("the font shorthand"),
             _ => {}
         }
     }
@@ -371,6 +377,10 @@ impl Style {
             "font-weight" => self.font_weight = parent.font_weight,
             "font-style" => self.font_style = parent.font_style,
             "text-anchor" => self.text_anchor = parent.text_anchor,
+            "letter-spacing" => {
+                self.letter_spacing = parent.letter_spacing;
+                self.declared_letter_spacing = None;
+            }
             "writing-mode" => self.vertical_text = parent.vertical_text,
             "opacity" => self.opacity = parent.opacity,
             "display" => self.displayed = parent.displayed,
@@ -381,6 +391,23 @@ impl Style {
             "transform" => self.transform = parent.transform.clone(),
             "transform-origin" => self.transform_origin = parent.transform_origin,
             _ => {}
+        }
+    }
+
+    /// Resolves the element's own `letter-spacing` once the cascade is
+    /// applied: `em` and `ex` refer to the element's computed font size,
+    /// whatever the declaration order. Children inherit the absolute value.
+    pub(super) fn resolve_letter_spacing(&mut self) {
+        let Some(length) = self.declared_letter_spacing.take() else {
+            return;
+        };
+        let factor = match length.unit {
+            Unit::Em => Some(self.font_size),
+            Unit::Ex => Some(self.font_size / 2.0),
+            unit => absolute_factor(unit),
+        };
+        if let Some(factor) = factor {
+            self.letter_spacing = length.value * factor;
         }
     }
 
@@ -516,8 +543,14 @@ pub(super) fn ordered<'a>(
     list
 }
 
-/// Presentation attributes: the properties SVG lets attributes set, which
-/// are also the properties sheets and `style` attributes may set.
+/// The properties sheets and `style` attributes may set: the presentation
+/// attributes and the `font` shorthand, which has no attribute and is
+/// reported as unsupported.
+pub(super) fn is_style_property(name: &str) -> bool {
+    name == "font" || is_presentation_attribute(name)
+}
+
+/// Presentation attributes: the properties SVG lets attributes set.
 pub(super) fn is_presentation_attribute(name: &str) -> bool {
     matches!(
         name,

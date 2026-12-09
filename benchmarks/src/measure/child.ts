@@ -14,6 +14,7 @@ import {
     maxRssBytes,
     printResult,
     runMain,
+    samplingOptions,
     setupRenderer,
 } from './setup.ts'
 import type { MemoryPeaks, WarmResult } from './Types/result.ts'
@@ -110,13 +111,7 @@ const warmRun = async (
         async () => {
             do_not_optimize(await renderer.render(scenario))
         },
-        {
-            gc: gc ?? false,
-            min_cpu_time: quick ? 250e6 : 2e9,
-            ...(sampling === undefined
-                ? {}
-                : { min_samples: sampling.minSamples }),
-        },
+        samplingOptions(gc, quick, sampling?.minSamples),
     )
     memory.sample()
 

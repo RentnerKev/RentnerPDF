@@ -205,6 +205,34 @@ fn the_reader_keeps_theme_root_and_scope_properties_apart() {
 }
 
 #[test]
+fn nested_rules_with_colons_in_their_selectors_are_skipped_whole() {
+    let read = read_theme_css(
+        ":root { &:where(.print) { --a: 1; } --color-brand: #f00; }
+         @theme { &:hover { --b: 2 } --t: 3; div:has(> p) { color: red } --u: 4 }
+         .rentner-pdf { & .x:first-child { --c: 5 } --scope: 6 }",
+        &[".rentner-pdf"],
+    );
+    assert_eq!(read.root, [("--color-brand".to_owned(), "#f00".to_owned())]);
+    assert_eq!(read.scope, [("--scope".to_owned(), "6".to_owned())]);
+    assert_eq!(
+        read.theme,
+        [
+            ThemeOp::Set {
+                name: "--t".into(),
+                value: "3".into(),
+                default: false
+            },
+            ThemeOp::Set {
+                name: "--u".into(),
+                value: "4".into(),
+                default: false
+            },
+        ]
+    );
+    assert!(read.issues.is_empty(), "{:?}", read.issues);
+}
+
+#[test]
 fn the_reader_understands_theme_options_and_resets() {
     let read = read_theme_css(
         "@theme default inline reference { --a: 1; --b: initial }

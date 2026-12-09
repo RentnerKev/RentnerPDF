@@ -70,6 +70,14 @@ impl Length {
     pub(crate) fn is_finite(&self) -> bool {
         self.pt.is_finite() && self.percent.is_finite() && self.em.is_finite()
     }
+
+    /// Whether the length is below zero for every positive basis and font
+    /// size: a negative part and no positive one, such as `-4px` or
+    /// `calc(-50% - 1em)`. `calc(100% - 20mm)` is not.
+    pub(crate) fn is_negative(&self) -> bool {
+        let parts = [self.pt, self.percent, self.em];
+        parts.iter().any(|part| *part < 0.0) && parts.iter().all(|part| *part <= 0.0)
+    }
 }
 
 impl std::ops::Add for Length {

@@ -25,12 +25,14 @@
 //! and the row continues on the next page below the header and the
 //! brought-forward row. Every part of the row ends where its tallest cell
 //! does, at the page's limit where the row continues, and stretches its
-//! cells to that height; vertical alignment applies only to whole rows.
+//! cells to that height; the row's top padding and border open its first
+//! part, its bottom ones close its last. Vertical alignment applies only
+//! to whole rows.
 
 use super::{Checkpoint, Cont, Fragment, FragmentKind, Paginator, Step, WrapReason};
 use crate::layout::flow::{EPSILON, Mode};
 use crate::layout::table::{RowBlock, TableBox, TableFlow};
-use crate::layout::tree::{BoxId, Break};
+use crate::layout::tree::{BoxId, BoxTree, Break};
 
 /// Where a cell of a row split across pages continues.
 #[derive(Debug, Clone, PartialEq)]
@@ -118,6 +120,30 @@ impl Paginator<'_> {
             .map(|height| height + gap)
             .sum::<f32>();
         let page_empty = self.placed == 0;
+        // The most a body block followed by `after` takes of a page it
+        // starts: the table starts there with its top edges and header
+        // when the block is its first, else repeats its header and the
+        // brought-forward row above it.
+        let page = self.bottom - self.top;
+        let started = flow.head
+            + table
+                .header
+                .as_ref()
+                .map_or(0.0, |header| header.height() + gap);
+        let repeated = [
+            table
+                .header
+                .as_ref()
+                .filter(|_| table.repeat_header)
+                .map(RowBlock::height),
+            table.totals.map(|(_, brought)| brought),
+        ]
+        .into_iter()
+        .flatten()
+        .map(|height| height + gap)
+        .sum::<f32>();
+        let room =
+            |index: usize, after: f32| page - if index == 0 { started } else { repeated } - after;
 
         // Tables without body rows are atomic (`flow`).
         let Some(first) = table.body.get(start) else {
@@ -129,7 +155,7 @@ impl Paginator<'_> {
             after_end
         };
         // A row that splits needs room for its first part only.
-        let first_height = if self.splits(structure, first) {
+        let first_height = if self.splits(structure, first, room(start, after_first)) {
             0.0
         } else {
             first.height()
@@ -178,7 +204,7 @@ impl Paginator<'_> {
                     .get(index + 1)
                     .is_some_and(|next| block.break_after.max(next.break_before) == Break::Avoid);
             let cells = resume.take();
-            if cells.is_some() || (!fits && self.splits(structure, block)) {
+            if cells.is_some() || (!fits && self.splits(structure, block, room(index, after))) {
                 let checkpoint = self.checkpoint();
                 let continued = cells.is_some();
                 let row = block_row(structure, block, id);
@@ -203,7 +229,7 @@ impl Paginator<'_> {
                             sums: snapshot_sums.then(|| sums.clone()),
                         });
                         if !continued && !sums.is_empty() {
-                            add_sums(structure, block, &mut sums);
+                            add_sums(self.tree, structure, block, &mut sums);
                         }
                         if let RowStep::Split(cells) = step {
                             break Some((index, Some(cells)));
@@ -240,7 +266,7 @@ impl Paginator<'_> {
             self.y += gap_before;
             self.place_rows(structure, block, x, !fits);
             if !sums.is_empty() {
-                add_sums(structure, block, &mut sums);
+                add_sums(self.tree, structure, block, &mut sums);
             }
             self.placed += 1;
             index += 1;
@@ -320,21 +346,22 @@ impl Paginator<'_> {
 
     /// Whether body block `block` splits across pages when it does not
     /// fit: a single row of a `splitRows` table, unless
-    /// `break-inside-avoid` keeps it whole and it fits on a page.
-    fn splits(&self, structure: &TableBox, block: &RowBlock) -> bool {
+    /// `break-inside-avoid` keeps it whole and it fits in the `room` a
+    /// page it starts leaves it.
+    fn splits(&self, structure: &TableBox, block: &RowBlock, room: f32) -> bool {
         if !structure.split_rows || block.rows.len() != 1 {
             return false;
         }
         structure.rows.get(block.rows.start).is_some_and(|row| {
-            !self.tree.node(row.id).breaks.avoid_inside
-                || block.height() > self.bottom - self.top + EPSILON
+            !self.tree.node(row.id).breaks.avoid_inside || block.height() > room + EPSILON
         })
     }
 
     /// Places body block `block`, a single row, or its rest (`cells`) at
     /// the current position: its cells side by side, each breaking like a
     /// block above `limit`. This part of the row ends below the tallest
-    /// cell if every cell ends, else at `limit`; its cells stretch to it.
+    /// cell and the row's bottom edges if every cell ends, else at
+    /// `limit`; its cells stretch to its content.
     fn place_split_row(
         &mut self,
         structure: &TableBox,
@@ -353,7 +380,11 @@ impl Paginator<'_> {
             || vec![CellState::Fresh; row_cells.len()],
             <[CellState]>::into_vec,
         );
-        let row_x = x + tree.node(row.id).layout.location.x;
+        let row_layout = &tree.node(row.id).layout;
+        let row_x = x + row_layout.location.x;
+        // The row's top padding and border belong to its first part, the
+        // bottom ones to its last: a cell that ends leaves room for them.
+        let bottom_inset = row_layout.padding.bottom + row_layout.border.bottom;
         let top = self.y;
         let row_fragment = self.fragments.len();
         self.fragments.push(Fragment {
@@ -379,7 +410,8 @@ impl Paginator<'_> {
             }
             let (dx, dy) = node.flow.offset;
             let cell_x = row_x + node.layout.location.x;
-            let cell_top = top + node.layout.location.y;
+            // Cells sit below the row's top edges (their offset in it).
+            let cell_top = top + if first { node.layout.location.y } else { 0.0 };
             let edges = |first: bool, shift: f32| Fragment {
                 node: cell.id,
                 x: cell_x + dx,
@@ -401,7 +433,7 @@ impl Paginator<'_> {
                 CellState::Fresh => None,
                 CellState::Open(cont) => Some(cont),
             };
-            match self.place(cell.id, cell_x, cont, 0.0) {
+            match self.place(cell.id, cell_x, cont, bottom_inset) {
                 Step::Done => {}
                 Step::Split(rest) => {
                     *state = CellState::Open(rest);
@@ -450,15 +482,20 @@ impl Paginator<'_> {
         if continues {
             end = end.max(limit);
         }
-        for (index, from) in std::iter::once((row_fragment, top)).chain(boxes) {
+        // The cells end with the row's content; where the row ends, its
+        // bottom edges follow.
+        let row_end = if continues { end } else { end + bottom_inset };
+        let parts = std::iter::once((row_fragment, top, row_end))
+            .chain(boxes.into_iter().map(|(index, from)| (index, from, end)));
+        for (index, from, to) in parts {
             if let Some(fragment) = self.fragments.get_mut(index) {
-                fragment.height = (end - from).max(0.0);
+                fragment.height = (to - from).max(0.0);
                 if let FragmentKind::Box { last, .. } = &mut fragment.kind {
                     *last = !continues;
                 }
             }
         }
-        self.y = end;
+        self.y = row_end;
         if continues {
             RowStep::Split(states.into_boxed_slice())
         } else {
@@ -552,14 +589,19 @@ fn block_row(structure: &TableBox, block: &RowBlock, fallback: BoxId) -> BoxId {
         .map_or(fallback, |row| row.id)
 }
 
-/// Adds the values of `block`'s cells in summed columns to `sums`.
-fn add_sums(structure: &TableBox, block: &RowBlock, sums: &mut [i128]) {
+/// Adds the values of `block`'s cells in summed columns to `sums`; hidden
+/// rows and cells show none.
+fn add_sums(tree: &BoxTree, structure: &TableBox, block: &RowBlock, sums: &mut [i128]) {
     let Some(totals) = &structure.totals else {
         return;
     };
     for row in structure.rows.get(block.rows.clone()).unwrap_or(&[]) {
+        if tree.node(row.id).is_hidden() {
+            continue;
+        }
         for cell in structure.row_cells(row) {
-            if let (Some(value), Some(true)) = (cell.value, totals.sum.get(cell.place.col))
+            if !tree.node(cell.id).is_hidden()
+                && let (Some(value), Some(true)) = (cell.value, totals.sum.get(cell.place.col))
                 && let Some(sum) = sums.get_mut(cell.place.col)
             {
                 *sum += i128::from(value);

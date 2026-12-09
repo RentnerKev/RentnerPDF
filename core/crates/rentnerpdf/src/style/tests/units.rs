@@ -7,7 +7,7 @@ use crate::style::StyleSystem;
 use crate::style::decl::{
     GridLine, GridTemplate, LengthOrAuto, LineHeight, Size, Track, TrackBreadth,
 };
-use crate::style::theme::Theme;
+use crate::style::theme::{Theme, ThemeIssue};
 use crate::style::units::{Length, UnitContext};
 use crate::warning::WarningCode;
 
@@ -102,6 +102,40 @@ fn typography_scale_and_line_height_pairs() {
         style(&system, "tracking-wide").letter_spacing,
         Some(Length::em(0.025))
     );
+}
+
+#[test]
+fn negative_line_height_lengths_are_invalid_like_negative_numbers() {
+    let system = system();
+    for class in [
+        "leading-[-1]",
+        "leading-[-4px]",
+        "leading-[-50%]",
+        "leading-[calc(-1em-2pt)]",
+        "text-sm/[-2pt]",
+    ] {
+        assert_eq!(
+            issue(&system, class).code,
+            WarningCode::InvalidValue,
+            "{class}"
+        );
+    }
+    // A `calc()` that is positive at large enough font sizes stays valid;
+    // the cascade clamps it to zero where it resolves below.
+    assert_eq!(
+        style(&system, "leading-[calc(2em-4pt)]").line_height,
+        Some(LineHeight::Length(Length {
+            pt: -4.0,
+            percent: 0.0,
+            em: 2.0
+        }))
+    );
+    let (_, problems) =
+        Theme::from_sources(UnitContext::default(), &["@theme { --leading-x: -4px; }"]);
+    let [ThemeIssue::InvalidToken { name, .. }] = problems.as_slice() else {
+        panic!("one invalid token: {problems:?}");
+    };
+    assert_eq!(name, "--leading-x");
 }
 
 #[test]

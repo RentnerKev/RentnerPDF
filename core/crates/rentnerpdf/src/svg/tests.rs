@@ -111,6 +111,46 @@ fn opentype_svg_refuses_file_and_remote_references() {
     }
 }
 
+#[test]
+fn hyperlinks_draw_their_content_and_load_nothing() {
+    let links = draw(
+        r#"<a href="https://example.com"><rect width="10" height="10"/></a>
+        <a xlink:href="page.html" xmlns:xlink="http://www.w3.org/1999/xlink"><circle r="5"/></a>"#,
+    );
+    assert_eq!(paths(&links).len(), 2);
+    assert!(links.warnings.is_empty(), "{:?}", links.warnings);
+    // A resource inside a link is still an external reference.
+    let resource =
+        draw(r#"<a href="page.html"><use href="https://example.com/art.svg#shape"/></a>"#);
+    assert_eq!(resource.warnings, [super::EXTERNAL_REFERENCE_WARNING]);
+    // A link anywhere in an OpenType SVG document fails none of its glyphs.
+    let markup = svg(r#"
+        <g id="glyph1"><a href="https://example.com"><rect width="20" height="20"/></a></g>
+        <g id="glyph2"><rect width="20" height="20"/></g>
+    "#);
+    for id in [1, 2] {
+        let mut budget = GlyphBudget {
+            elements: 40,
+            pixels: 0,
+        };
+        let drawing = convert_glyph(
+            markup.as_bytes(),
+            Glyph {
+                id,
+                ..glyph_request()
+            },
+            &Limits::default(),
+            &CancelToken::new(),
+            &mut budget,
+        )
+        .expect("a link loads nothing");
+        assert!(
+            drawing.ops.iter().any(|op| matches!(op, VectorOp::Path(_))),
+            "glyph{id}"
+        );
+    }
+}
+
 fn paths(converted: &Converted) -> Vec<&PathItem> {
     converted
         .drawing
@@ -376,6 +416,35 @@ fn declarations_preserve_svg_delimiters() {
             ("color", "rgb(1;2)"),
         ],
     );
+}
+
+#[test]
+fn the_font_shorthand_is_reported_instead_of_dropped() {
+    for body in [
+        r#"<text style="font: 10px 'DejaVu Sans'; text-anchor: middle">Ab</text>"#,
+        r#"<style>.label { font: bold 10px sans-serif }</style><text class="label">Ab</text>"#,
+        r#"<g style="font: italic 10px serif"><text>Ab</text></g>"#,
+    ] {
+        let converted = draw(body);
+        assert!(!texts(&converted).is_empty(), "{body}");
+        assert_eq!(
+            converted.warnings.len(),
+            1,
+            "{body}: {:?}",
+            converted.warnings
+        );
+        assert!(
+            converted.warnings[0].contains("font shorthand"),
+            "{body}: {:?}",
+            converted.warnings
+        );
+    }
+    // The longhands apply without a warning; `font` is no presentation
+    // attribute, so the attribute has no effect to report.
+    let longhands = draw(
+        r#"<text style="font-size: 10px; font-family: sans-serif" font="10px serif">Ab</text>"#,
+    );
+    assert!(longhands.warnings.is_empty(), "{:?}", longhands.warnings);
 }
 
 #[test]
@@ -657,6 +726,74 @@ fn text_is_shaped_and_anchored() {
     assert!(close(end[0].x + width(&end), 50.0));
     // White space collapses and is trimmed.
     assert_eq!(line(80.0)[0].text, "spaced out");
+}
+
+#[test]
+fn anchors_include_the_dx_that_starts_a_chunk() {
+    // SVG 2 applies `dx` before anchoring, so the anchor point is x + dx.
+    // A `dx` later in the chunk widens it.
+    let converted = draw(
+        r#"<text x="50" dx="10" y="20" text-anchor="end">Ab cd</text>
+        <text x="50" dx="10" y="40" text-anchor="middle">Ab cd</text>
+        <text x="50" dx="10" y="60">Ab cd</text>
+        <text y="80" text-anchor="end"><tspan x="50" dx="10">Ab</tspan><tspan dx="5"> cd</tspan></text>"#,
+    );
+    let items = texts(&converted);
+    let line = |baseline: f32| -> Vec<&TextItem> {
+        items
+            .iter()
+            .copied()
+            .filter(|item| item.baseline == baseline)
+            .collect()
+    };
+    let end = |runs: &[&TextItem]| {
+        let last = runs.last().expect("runs");
+        last.x + last.glyphs.iter().map(|glyph| glyph.advance).sum::<f32>() * last.size
+    };
+    let anchored = line(20.0);
+    assert!(close(end(&anchored), 60.0), "ends at {}", end(&anchored));
+    let middle = line(40.0);
+    let center = (middle[0].x + end(&middle)) / 2.0;
+    assert!(close(center, 60.0), "centered at {center}");
+    assert!(close(line(60.0)[0].x, 60.0));
+    let spans = line(80.0);
+    assert!(close(end(&spans), 60.0), "ends at {}", end(&spans));
+    assert!(spans[1].x > end(&spans[..1]) + 4.0, "the inner dx stays");
+}
+
+#[test]
+fn letter_spacing_in_em_uses_the_elements_own_font_size() {
+    // Each line should be 20 units of spacing per letter at size 40.
+    let converted = draw(
+        r#"<style>.large { font-size: 40px }</style>
+        <text y="10" font-size="40" letter-spacing="20">AB</text>
+        <text y="20" letter-spacing="0.5em" font-size="40">AB</text>
+        <text y="30" style="letter-spacing: .5em; font-size: 40px">AB</text>
+        <text y="40" letter-spacing="0.5em" style="font-size: 40px">AB</text>
+        <text y="50" class="large" letter-spacing="1ex">AB</text>
+        <g font-size="20" letter-spacing="1em"><text y="60" font-size="40">AB</text></g>
+        <g letter-spacing="20"><text y="70" font-size="40" letter-spacing="1em" style="letter-spacing: inherit">AB</text></g>
+        <text y="80" font-size="40">AB</text>"#,
+    );
+    let items = texts(&converted);
+    let width = |baseline: f32| {
+        let line: Vec<_> = items
+            .iter()
+            .filter(|item| item.baseline == baseline)
+            .collect();
+        let (first, last) = (line.first().expect("text"), line.last().expect("text"));
+        let advance: f32 = last.glyphs.iter().map(|glyph| glyph.advance).sum::<f32>() * last.size;
+        last.x + advance - first.x
+    };
+    let spaced = width(10.0);
+    assert!(spaced > width(80.0) + 30.0, "the reference is spaced");
+    for baseline in [20.0, 30.0, 40.0, 50.0, 60.0, 70.0] {
+        assert!(
+            close(width(baseline), spaced),
+            "line at {baseline}: {} instead of {spaced}",
+            width(baseline)
+        );
+    }
 }
 
 #[test]

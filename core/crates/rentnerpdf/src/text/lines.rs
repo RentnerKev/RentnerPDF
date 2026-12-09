@@ -183,16 +183,17 @@ thread_local! {
     static VISUAL_WIDTHS: RefCell<Vec<(u8, f32)>> = const { RefCell::new(Vec::new()) };
 }
 
+/// A boundary with the `f64` prefix sum that [`Measure`] keeps for it.
 #[derive(Clone, Copy, Default)]
 struct ContentBoundary {
     end: usize,
-    advance: f32,
+    advance: f64,
 }
 
 impl ContentBoundary {
     fn width_after(self, start: Self) -> f32 {
         if self.end > start.end {
-            self.advance - start.advance
+            (self.advance - start.advance) as f32
         } else {
             0.0
         }
@@ -236,7 +237,8 @@ fn intrinsic_streamed(
 ) -> Option<(f32, f32, f32)> {
     let mut minimum = MinContent::default();
     let mut visible = ContentBoundary::default();
-    let mut advance = 0.0_f32;
+    // The same `f64` prefix sums as `Measure`, so widths match bit for bit.
+    let mut advance = 0.0_f64;
     let (mut width, mut height) = (0.0_f32, 0.0);
     let mut run = None;
     let mut fragment_start = 0.0;
@@ -247,16 +249,16 @@ fn intrinsic_streamed(
     for (index, cluster) in paragraph.clusters.iter().enumerate() {
         if run != Some(cluster.run()) {
             if run.is_some() {
-                preceding_fragments += (advance - fragment_start) + 0.0;
+                preceding_fragments += ((advance - fragment_start) as f32) + 0.0;
             }
             fragment_start = advance;
             run = Some(cluster.run());
             line_box = extend_line_box(line_box, &paragraph.runs[cluster.run()], line_height);
         }
-        advance += cluster.advance;
+        advance += f64::from(cluster.advance);
         // The general breaker also defines behavior for extreme inputs whose
-        // prefix overflows. Keep that path for nonfinite sums.
-        if !advance.is_finite() {
+        // prefix overflows `f32`. Keep that path for them.
+        if !(advance as f32).is_finite() {
             return None;
         }
         let end = ContentBoundary {
@@ -266,7 +268,7 @@ fn intrinsic_streamed(
         if !cluster.is_hanging() {
             visible = end;
             visible_box = line_box;
-            line_width = preceding_fragments + ((advance - fragment_start) + 0.0);
+            line_width = preceding_fragments + (((advance - fragment_start) as f32) + 0.0);
         }
         let next = paragraph.clusters.get(end.end);
         let forced = cluster.is_hard_break() || next.is_none();
@@ -824,6 +826,70 @@ mod tests {
             assert!(((wide_glyph.advance - base.advance) * wide.size - added).abs() < TOLERANCE);
         }
         Ok(())
+    }
+
+    #[test]
+    fn line_widths_stay_exact_late_in_very_long_paragraphs() {
+        use crate::text::FontId;
+        use crate::text::fonts::Variation;
+        use crate::text::model::{Cluster, ClusterFlags};
+
+        // 100,000 words of 100.3 pt reach 10^7 pt, where neighbouring `f32`
+        // values are 1 pt apart: a running `f32` sum over the paragraph
+        // loses about 0.3 pt per word there.
+        const WORDS: usize = 100_000;
+        const ADVANCE: f32 = 100.3;
+        let clusters = (0..WORDS)
+            .map(|index| {
+                let flags = ClusterFlags::default().with(ClusterFlags::BREAK_BEFORE, index > 0);
+                Cluster::new(index..index + 1, 0..0, 0, ADVANCE, flags)
+            })
+            .collect();
+        let paragraph = ShapedParagraph {
+            text: "x".repeat(WORDS),
+            runs: vec![Run {
+                font: FontId::from_index(0),
+                variation: Variation::default(),
+                synthesis: crate::ir::FontSynthesis::None,
+                size: 1.0,
+                inline: None,
+                line_height: None,
+                level: 0,
+                script: *b"Latn",
+                clusters: 0..WORDS,
+                ascent: 0.8,
+                descent: 0.2,
+            }],
+            clusters,
+            ..ShapedParagraph::default()
+        };
+        let text = ShapedText {
+            paragraph,
+            ..ShapedText::default()
+        };
+        let style = ParagraphStyle {
+            text_align: TextAlign::Right,
+            ..ParagraphStyle::default()
+        };
+        let max_width = 10.5 * ADVANCE;
+        let layout = lay_out(&text, &style, max_width, None);
+        assert_eq!(layout.lines.len(), WORDS / 10);
+        for line in &layout.lines {
+            // Painting places the glyphs by their advances from the line start.
+            let drawn = text.paragraph.clusters[line.clusters.clone()]
+                .iter()
+                .fold(0.0_f32, |x, cluster| x + cluster.advance());
+            assert!(
+                (line.width - drawn).abs() < TOLERANCE,
+                "{:?}: {} instead of {drawn}",
+                line.clusters,
+                line.width
+            );
+            assert!((line.x + drawn - max_width).abs() < TOLERANCE);
+        }
+        let (_, max_content, _) = intrinsic_sizes(&text, &style);
+        let unbroken = lay_out(&text, &style, f32::INFINITY, None);
+        assert_eq!(max_content.to_bits(), unbroken.width.to_bits());
     }
 
     #[test]

@@ -47,6 +47,7 @@ pub struct Limits {
     /// UTF-8 bytes of one paragraph: a text node, a table cell's text or a
     /// placeholder's text. Marker values also use this limit. Individual number format
     /// separators and affixes additionally have a fixed 256-byte cap. SVG text shares this budget across the asset.
+    /// Preserved tabs count as the spaces they expand to.
     /// Shaping needs about 20 bytes of memory per byte
     /// of text, so one huge text node cannot exhaust memory.
     pub max_text_bytes: usize,

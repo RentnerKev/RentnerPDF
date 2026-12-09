@@ -4,7 +4,7 @@ import type { LibraryId } from '../adapters/Types/adapter.ts'
 import { startServerChild, stderrTail } from '../lib/child-process.ts'
 import { runGate } from '../lib/gate.ts'
 import { jobArgv } from '../lib/jobs.ts'
-import { healthProbe, invoiceLoad } from '../lib/load-client.ts'
+import { invoiceLoad, probedLoad } from '../lib/load-client.ts'
 import { isServerMeasurement } from '../lib/results.ts'
 import type { RunArgs } from '../lib/run-args.ts'
 import { latencySummary } from '../lib/stats.ts'
@@ -40,11 +40,12 @@ export const measureServer = async (
         const url = `http://127.0.0.1:${await child.ready}`
         await invoiceLoad(url, plan.concurrency, plan.warmupMs)
         await control(url, '/__bench/start')
-        let loading = true
-        const probe = healthProbe(url, plan.probeIntervalMs, () => loading)
-        const load = await invoiceLoad(url, plan.concurrency, plan.durationMs)
-        loading = false
-        const health = await probe
+        const { load, health } = await probedLoad(
+            url,
+            plan.concurrency,
+            plan.durationMs,
+            plan.probeIntervalMs,
+        )
         const measured = await control(url, '/__bench/stop')
         if (!isServerMeasurement(measured)) {
             return { ...base, error: 'malformed server measurement' }

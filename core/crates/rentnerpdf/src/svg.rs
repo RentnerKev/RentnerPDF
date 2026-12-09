@@ -7,7 +7,8 @@
 //!   attributes and `<style>` sheets with type, class, id and universal
 //!   selectors and the descendant and child combinators) have own parsers.
 //! - **Features:** `svg` (also nested) with `viewBox` and
-//!   `preserveAspectRatio`, `g`, `a`, `switch` (no extension is supported),
+//!   `preserveAspectRatio`, `g`, `a` (a group; its link is not kept),
+//!   `switch` (no extension is supported),
 //!   `defs`, `use` and `symbol`,
 //!   the basic shapes and `path`, fills and strokes with every stroke
 //!   property, group opacity, linear and radial gradients, clip paths,
@@ -15,8 +16,8 @@
 //!   shaped by the engine's own text pipeline with its registered fonts.
 //! - **Unsupported** (skipped with an `UNSUPPORTED_SVG_FEATURE` warning):
 //!   filters, masks, markers, patterns, `foreignObject`, animation,
-//!   text on a path, per-character positions, external references and CSS
-//!   beyond the subset.
+//!   text on a path, per-character positions, external references, the
+//!   `font` shorthand and CSS beyond the subset.
 //! - **Limits (D-14):** every element instance (`<use>` copies included),
 //!   every [`SEGMENTS_PER_ELEMENT`] path segments and every
 //!   [`STOPS_PER_ELEMENT`] gradient stops per painted element count
@@ -449,7 +450,10 @@ fn analyze(
             }
             _ => {}
         }
+        // A hyperlink's target is navigated to, not loaded: `<a>` draws its
+        // content as a group and never reads its `href`.
         if let Some(target) = tree::href(node)
+            && tag != "a"
             && !target.is_empty()
             && tree::local_id(target).is_none()
             && !(tag == "image" && image::is_data_url(target))

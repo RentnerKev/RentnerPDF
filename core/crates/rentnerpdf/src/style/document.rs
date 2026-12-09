@@ -31,8 +31,8 @@ use crate::ir::{
     TableChild, TextContent, TextPart, WordBreak,
 };
 use crate::text::{
-    FontStyle, FontVariation, HYPHENATION_LANGUAGES, Hyphens, NumericVariants, ParagraphStyle,
-    TextAlign, TextDirection, TextWrapMode, TextWrapStyle, WhiteSpaceCollapse,
+    FontStyle, FontVariation, HYPHENATION_LANGUAGES, Hyphens, MAX_FONT_SIZE, NumericVariants,
+    ParagraphStyle, TextAlign, TextDirection, TextWrapMode, TextWrapStyle, WhiteSpaceCollapse,
     first_strong_direction, hyphenation_patterns,
 };
 use crate::warning::{Warning, WarningCode};
@@ -274,26 +274,12 @@ impl Inherited {
         {
             return Cow::Borrowed(self);
         }
-        let font_size = style.font_size.map_or(self.font_size, |size| {
-            // `%` and `em` in `font-size` refer to the parent's font size.
-            let points = size.resolve(self.font_size, self.font_size);
-            if points.is_finite() {
-                points.max(0.0)
-            } else {
-                self.font_size
-            }
-        });
-        let line_height = match style.line_height {
-            None => self.line_height,
-            Some(SpecifiedLineHeight::Normal) => InheritedLineHeight::Normal,
-            Some(SpecifiedLineHeight::Multiplier(multiplier)) => {
-                InheritedLineHeight::Multiplier(multiplier)
-            }
-            // `%` and `em` in `line-height` refer to the element's own font size.
-            Some(SpecifiedLineHeight::Length(length)) => {
-                InheritedLineHeight::Points(length.resolve(font_size, font_size).max(0.0))
-            }
-        };
+        // A value text cannot render is an `INVALID_VALUE` warning
+        // (`Styler::check_text_size`); the child keeps the parent's value.
+        let font_size = self.child_font_size(style).unwrap_or(self.font_size);
+        let line_height = self
+            .child_line_height(style, font_size)
+            .unwrap_or(self.line_height);
         let color = style
             .color
             .map_or(self.color, |color| color.resolve(self.color));
@@ -351,6 +337,50 @@ impl Inherited {
             numeric: style.numeric.unwrap_or(self.numeric),
             decorations,
             lang: new_lang.map_or_else(|| self.lang.clone(), |lang| Some(Arc::from(lang))),
+        })
+    }
+
+    /// The font size of a child with the computed style `style`; `Err` with
+    /// a size that text cannot render: not finite or above
+    /// [`MAX_FONT_SIZE`].
+    fn child_font_size(&self, style: &ComputedStyle) -> Result<f32, f32> {
+        let Some(size) = style.font_size else {
+            return Ok(self.font_size);
+        };
+        // `%` and `em` in `font-size` refer to the parent's font size.
+        let points = size.resolve(self.font_size, self.font_size);
+        if points.is_finite() && points <= MAX_FONT_SIZE {
+            Ok(points.max(0.0))
+        } else {
+            Err(points)
+        }
+    }
+
+    /// The line height of a child with the computed style `style` and the
+    /// font size `font_size`; `Err` with a length that resolves to no finite
+    /// number of points.
+    fn child_line_height(
+        &self,
+        style: &ComputedStyle,
+        font_size: f32,
+    ) -> Result<InheritedLineHeight, f32> {
+        Ok(match style.line_height {
+            None => self.line_height,
+            Some(SpecifiedLineHeight::Normal) => InheritedLineHeight::Normal,
+            // Parsing bounds a multiplier, so it stays finite at any font size.
+            Some(SpecifiedLineHeight::Multiplier(multiplier)) => {
+                InheritedLineHeight::Multiplier(multiplier)
+            }
+            // `%` and `em` in `line-height` refer to the element's own font size.
+            Some(SpecifiedLineHeight::Length(length)) => {
+                let points = length.resolve(font_size, font_size);
+                if !points.is_finite() {
+                    return Err(points);
+                }
+                // Only a `calc()` with a negative part gets here below zero;
+                // CSS clamps its result.
+                InheritedLineHeight::Points(points.max(0.0))
+            }
         })
     }
 
@@ -527,6 +557,7 @@ pub(crate) fn style_document(
             page.class_name.as_deref(),
             page.style.as_deref(),
             &context,
+            &root,
             path,
         )?;
         let computed = styler.styles.pools.computed(style);
@@ -664,6 +695,7 @@ impl Styler<'_> {
                     view.class_name.as_deref(),
                     view.style.as_deref(),
                     &context,
+                    parent,
                     path,
                 )?;
                 let inherited = parent.child_with(
@@ -684,6 +716,7 @@ impl Styler<'_> {
                     text.class_name.as_deref(),
                     text.style.as_deref(),
                     &context,
+                    parent,
                     path,
                 )?;
                 let inherited = parent.child_with(
@@ -709,7 +742,13 @@ impl Styler<'_> {
             | Node::Svg(SvgNode {
                 class_name, style, ..
             }) => {
-                let style = self.node(class_name.as_deref(), style.as_deref(), context, path)?;
+                let style = self.node(
+                    class_name.as_deref(),
+                    style.as_deref(),
+                    context,
+                    parent,
+                    path,
+                )?;
                 let inherited = parent.child(self.styles.pools.computed(style));
                 nodes.push(self.styles.node(&inherited, style, false)?);
             }
@@ -720,6 +759,7 @@ impl Styler<'_> {
                     table.class_name.as_deref(),
                     table.style.as_deref(),
                     &context,
+                    parent,
                     path,
                 )?;
                 // Cells inherit the table's direction, not `auto` itself.
@@ -768,6 +808,7 @@ impl Styler<'_> {
                 span.class_name.as_deref(),
                 span.style.as_deref(),
                 &context,
+                parent,
                 path,
             )?;
             let computed = self.styles.pools.computed(style);
@@ -788,8 +829,24 @@ impl Styler<'_> {
         Ok(())
     }
 
-    /// The computed style of one node from its class list and typed style.
+    /// The computed style of one node below `parent` from its class list
+    /// and typed style; reports their problems, including the font size
+    /// and line height they resolve to below `parent`.
     fn node(
+        &mut self,
+        class_name: Option<&str>,
+        style: Option<&Style>,
+        context: &NodeContext,
+        parent: &Inherited,
+        path: &dyn Display,
+    ) -> Result<ComputedId, Error> {
+        let id = self.computed_style(class_name, style, context, path)?;
+        self.check_text_size(parent, id, path)?;
+        Ok(id)
+    }
+
+    /// The computed style of one node from its class list and typed style.
+    fn computed_style(
         &mut self,
         class_name: Option<&str>,
         style: Option<&Style>,
@@ -863,6 +920,36 @@ impl Styler<'_> {
             }
             (None, true) => UNSTYLED,
         })
+    }
+
+    /// `INVALID_VALUE` for a font size or line height that the computed
+    /// style `style` resolves to below `parent` and text cannot render, as
+    /// for other invalid values: the node keeps its parent's value
+    /// ([`Inherited::compute_child`]) instead of failing the render.
+    fn check_text_size(
+        &mut self,
+        parent: &Inherited,
+        style: ComputedId,
+        path: &dyn Display,
+    ) -> Result<(), Error> {
+        let computed = self.styles.pools.computed(style);
+        let font_size = parent.child_font_size(computed);
+        let line_height = parent.child_line_height(computed, font_size.unwrap_or(parent.font_size));
+        if let Err(points) = font_size {
+            let message = format!(
+                "font size {points} pt is outside 0 to {MAX_FONT_SIZE} pt; the inherited {} pt applies",
+                parent.font_size
+            );
+            let warning = Warning::new(WarningCode::InvalidValue, message);
+            self.report(warning, "font-size", path)?;
+        }
+        if let Err(points) = line_height {
+            let message =
+                format!("line height {points} pt is not finite; the inherited line height applies");
+            let warning = Warning::new(WarningCode::InvalidValue, message);
+            self.report(warning, "line-height", path)?;
+        }
+        Ok(())
     }
 
     /// `NO_EFFECT` for `hyphens: auto` on a text without a language or in a

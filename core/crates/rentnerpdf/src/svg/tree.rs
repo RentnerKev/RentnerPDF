@@ -74,6 +74,7 @@ impl<'a, 'input> Tree<'a, 'input> {
             self.charge_cascade(value.len())?;
             style.apply(parent, name, value.trim());
         }
+        style.resolve_letter_spacing();
         match node.attribute((XML_NS, "space")) {
             Some("preserve") => style.preserve_space = true,
             Some("default") => style.preserve_space = false,

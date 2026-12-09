@@ -58,9 +58,9 @@ page 1: 595.28 x 841.89
   path 140.48 221.52 68.87x16.50 10seg nonzero #dff2fe
   path 140.48 221.52 68.87x16.50 20seg evenodd #0069a8
   text 147.23 233.26 w=55.37 noto sans 400 normal 9.00pt #024a70 "justify-evenly"
-  path 312.80 221.52 19.35x16.50 10seg nonzero #dff2fe
-  path 312.80 221.52 19.35x16.50 20seg evenodd #0069a8
-  text 319.55 233.26 w=5.85 noto sans 400 normal 9.00pt #024a70 "B"
+  path 312.81 221.52 19.35x16.50 10seg nonzero #dff2fe
+  path 312.81 221.52 19.35x16.50 20seg evenodd #0069a8
+  text 319.56 233.26 w=5.85 noto sans 400 normal 9.00pt #024a70 "B"
   path 435.62 221.52 19.19x16.50 10seg nonzero #dff2fe
   path 435.62 221.52 19.19x16.50 20seg evenodd #0069a8
   text 442.37 233.26 w=5.69 noto sans 400 normal 9.00pt #024a70 "C"

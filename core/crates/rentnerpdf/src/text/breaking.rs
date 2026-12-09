@@ -37,8 +37,10 @@ thread_local! {
 
 #[derive(Default)]
 struct MeasureBuffers {
-    /// Width of clusters before each boundary.
-    advance: Vec<f32>,
+    /// Width of clusters before each boundary. An `f32` sum over a long
+    /// paragraph rounds every advance to the sum's precision (1 pt at
+    /// 10^7 pt), and line widths are differences of these sums.
+    advance: Vec<f64>,
     /// Last non-hanging cluster before each boundary, plus one.
     visible: Vec<usize>,
     /// Width of the hyphen a line ending at each boundary would draw.
@@ -93,9 +95,9 @@ impl<'a> Measure<'a> {
         buffers.visible.reserve_exact(clusters.len() + 1);
         buffers.advance.push(0.0);
         buffers.visible.push(0);
-        let (mut advance, mut visible) = (0.0, 0);
+        let (mut advance, mut visible) = (0.0_f64, 0);
         for (index, cluster) in clusters.iter().enumerate() {
-            advance += cluster.advance;
+            advance += f64::from(cluster.advance);
             if !cluster.is_hanging() {
                 visible = index + 1;
             }
@@ -132,7 +134,7 @@ impl<'a> Measure<'a> {
 
     /// Sum of the advances of `start..end`.
     pub(crate) fn advance(&self, start: usize, end: usize) -> f32 {
-        self.buffers.advance[end] - self.buffers.advance[start]
+        (self.buffers.advance[end] - self.buffers.advance[start]) as f32
     }
 
     /// Width of `start..end` without trailing hanging clusters.

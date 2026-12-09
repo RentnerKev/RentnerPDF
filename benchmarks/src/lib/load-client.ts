@@ -86,3 +86,25 @@ export const healthProbe = async (
     }
     return latencies
 }
+
+/**
+ * `durationMs` of `invoiceLoad` with `healthProbe` alongside; rejects with
+ * the probe's error once the load has ended.
+ */
+export const probedLoad = async (
+    base: string,
+    concurrency: number,
+    durationMs: number,
+    probeIntervalMs: number,
+): Promise<{ readonly load: LoadOutcome; readonly health: number[] }> => {
+    let loading = true
+    const probe = healthProbe(base, probeIntervalMs, () => loading)
+    // The probe fails at once when the server dies (a crash, an OOM kill)
+    // or resets a connection, while the load runs on to its deadline. Bun
+    // ends the orchestrator on an unhandled rejection, so the probe gets a
+    // handler now; `await probe` below still rethrows its error.
+    probe.catch(() => undefined)
+    const load = await invoiceLoad(base, concurrency, durationMs)
+    loading = false
+    return { load, health: await probe }
+}

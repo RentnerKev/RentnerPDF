@@ -10,7 +10,7 @@ use super::decl::{
     ObjectPosition, Side, Size, TextAlign, TextDecorationLine, TextTransform, TextWrapStyle,
     VerticalAlign, parse_font_stretch, parse_font_variation_settings,
 };
-use super::theme::{Theme, parse_font_family, parse_line_height};
+use super::theme::{Theme, is_line_height_multiplier, parse_font_family, parse_line_height};
 use super::units::Length;
 use super::utilities::{parse_length, parse_track_list};
 use crate::ir;
@@ -414,7 +414,7 @@ impl Builder<'_> {
         self.single_property("lineHeight", style.line_height.as_ref(), |parser, value| {
             let line_height = match value {
                 ir::LineHeight::Multiplier(multiplier)
-                    if multiplier.is_finite() && *multiplier >= 0.0 =>
+                    if is_line_height_multiplier(*multiplier) =>
                 {
                     LineHeight::Multiplier(*multiplier)
                 }

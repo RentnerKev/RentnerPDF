@@ -14,7 +14,8 @@
 use std::borrow::Cow;
 
 use super::{
-    BoxId, BoxKind, Builder, CUSTOM_CELL, DATA_ROW, NodeRole, PendingPath, PendingText, ShapeReuse,
+    BoxId, BoxKind, BoxTree, Builder, CUSTOM_CELL, DATA_ROW, NodeRole, PendingPath, PendingText,
+    ShapeReuse,
 };
 use crate::error::{Error, ErrorCode};
 use crate::ir::{CellNode, RowChild, RowNode, RunningTotals, TableChild, TableColumn, TableNode};
@@ -25,7 +26,7 @@ use crate::layout::table::{
 use crate::style::{ColumnWidth, Direction, NodeContext, NodeStyle, TableStyle};
 use crate::table::{
     CellPlace, DataRow, DataRows, Section, TableGrid, TotalsContent, TotalsRow, data_row_places,
-    data_sums, format_value, row_cells, totals_cells, value_text, widest_sums,
+    format_value, row_cells, sum_columns, totals_cells, value_text,
 };
 
 fn out_of_step() -> Error {
@@ -116,7 +117,7 @@ impl<'a> Builder<'a> {
         }
         let totals = match &table.running_totals {
             Some(totals) => {
-                let widest = widest_sums(table, &grid);
+                let widest = sum_columns(table, grid.columns, built.values(&self.tree)).widest;
                 Some(Box::new(self.totals(
                     id,
                     table,
@@ -351,6 +352,17 @@ struct Built<'a, Styles> {
 }
 
 impl<Styles> Built<'_, Styles> {
+    /// The column and `value` of each body cell in visual order, which
+    /// sums add; hidden rows and cells show none.
+    fn values<'t>(&'t self, tree: &'t BoxTree) -> impl Iterator<Item = (usize, i64)> + 't {
+        self.rows
+            .iter()
+            .filter(|row| row.section == Section::Body && !tree.node(row.id).is_hidden())
+            .flat_map(|row| self.cells.get(row.cells.clone()).unwrap_or(&[]))
+            .filter(|cell| !tree.node(cell.id).is_hidden())
+            .filter_map(|cell| Some((cell.place.col, cell.value?)))
+    }
+
     /// Appends the element row `id` with its `cells`.
     fn push_element_row(&mut self, id: BoxId, section: Section, cells: Vec<TableCell>) {
         let start = self.cells.len();
@@ -407,7 +419,8 @@ impl<'a> Builder<'a> {
             rows: Vec::with_capacity(body.saturating_add(2)),
             cells: Vec::with_capacity(body.saturating_add(2).saturating_mul(count)),
         };
-        let sums = data_sums(table, plan, channel);
+        // Summed once the body rows are built, which come before the footer.
+        let mut sums = None;
         // Element rows take `children[index]`; data rows move aside.
         let elements = plan.has_elements();
         for place in plan.iter() {
@@ -471,6 +484,9 @@ impl<'a> Builder<'a> {
                 }
                 DataRow::Totals => {
                     if let Some(totals) = &table.totals {
+                        let sums = sums.get_or_insert_with(|| {
+                            sum_columns(table, plan.columns(), built.values(&self.tree))
+                        });
                         let label = totals.label.as_deref();
                         let totals = (label, sums.totals.as_slice());
                         self.data_totals(table, plan.columns(), totals, &mut built)?;
@@ -481,8 +497,9 @@ impl<'a> Builder<'a> {
         let totals = match &table.running_totals {
             Some(totals) => {
                 // One entry per column of the grid, which element rows may widen.
-                let mut widest = sums.widest.clone();
-                widest.resize(plan.columns(), None);
+                let widest = sums
+                    .unwrap_or_else(|| sum_columns(table, plan.columns(), built.values(&self.tree)))
+                    .widest;
                 Some(Box::new(self.totals(
                     id,
                     table,

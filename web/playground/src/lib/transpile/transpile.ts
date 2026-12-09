@@ -42,7 +42,11 @@ export async function transpileDocument(
     source: string,
     file: string,
 ): Promise<TranspileResult> {
-    sucrase ??= import('sucrase')
+    // A failed load is not kept, so the next document loads Sucrase again.
+    sucrase ??= import('sucrase').catch((error: unknown) => {
+        sucrase = undefined
+        throw error
+    })
     const { transform } = await sucrase
     try {
         const { code } = transform(source, {

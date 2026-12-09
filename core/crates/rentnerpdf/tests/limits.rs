@@ -44,6 +44,32 @@ fn a_text_beyond_max_text_bytes_fails_with_its_path() {
 }
 
 #[test]
+fn preserved_tabs_count_against_max_text_bytes_once_expanded() {
+    // A preserved tab becomes up to eight spaces; shaping sees those.
+    let engine = limited(Limits {
+        max_text_bytes: 16,
+        ..Limits::default()
+    });
+    let render = |text: &str| {
+        engine.render(&format!(
+            r#"{{"v":1,"pages":[{{"children":[{{"t":"text","className":"whitespace-pre","text":{text}}}]}}]}}"#
+        ))
+    };
+    assert!(render(r#""\t\t""#).is_ok());
+    for (text, bytes) in [
+        (r#""\t\ta""#, 17),
+        (r#"["a",{"t":"span","text":"\t\t\t"}]"#, 24),
+    ] {
+        let error = render(text).expect_err("over the limit once expanded");
+        assert_error(&error, ErrorCode::LimitExceeded, "pages[0].children[0]");
+        assert_eq!(
+            error.message(),
+            format!("the text has {bytes} bytes once its tabs are expanded, the limit is 16")
+        );
+    }
+}
+
+#[test]
 fn table_cell_values_count_against_max_text_bytes() {
     let engine = limited(Limits {
         max_text_bytes: 4,

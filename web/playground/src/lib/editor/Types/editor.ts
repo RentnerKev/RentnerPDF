@@ -24,7 +24,10 @@ export interface CodeEditorOptions {
 
 /** The CodeMirror editor as the playground drives it. */
 export interface CodeEditor {
-    /** Replaces the text unless it is already the editor's. */
+    /**
+     * Replaces the text unless it is already the editor's. The undo history
+     * starts anew, so undo cannot bring back the previous text.
+     */
     readonly setSource: (source: string) => void
     readonly setFile: (file: string) => void
     readonly setReadOnly: (readOnly: boolean) => void

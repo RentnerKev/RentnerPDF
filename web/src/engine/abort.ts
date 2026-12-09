@@ -59,6 +59,9 @@ export interface Deadline {
     clear(): void
 }
 
+/** The longest delay setTimeout holds: 2^31 - 1 ms, about 24.8 days. */
+const maxDelayMs = 2_147_483_647
+
 /**
  * Links an optional outer `signal` and an optional timeout into one signal.
  * The timer is ref'd: a render that never finishes fails instead of
@@ -78,17 +81,28 @@ export function deadline(
         signal === undefined
             ? undefined
             : subscribeAbort(signal, () => abort(signal.reason))
-    const timer =
-        timeoutMs === undefined
-            ? undefined
-            : setTimeout(() => {
-                  abort(
-                      new RentnerPdfError(
-                          'ABORTED',
-                          `${subject} did not finish within ${timeoutMs} ms (timeoutMs)`,
-                      ),
-                  )
-              }, timeoutMs)
+    let timer: ReturnType<typeof setTimeout> | undefined
+    // setTimeout waits no longer than maxDelayMs: Node and Bun run a longer
+    // delay after 1 ms, browsers wrap it around. So longer timeouts wait in
+    // steps.
+    const wait = (remainingMs: number): void => {
+        timer = setTimeout(
+            () => {
+                if (remainingMs > maxDelayMs) {
+                    wait(remainingMs - maxDelayMs)
+                    return
+                }
+                abort(
+                    new RentnerPdfError(
+                        'ABORTED',
+                        `${subject} did not finish within ${timeoutMs} ms (timeoutMs)`,
+                    ),
+                )
+            },
+            Math.min(remainingMs, maxDelayMs),
+        )
+    }
+    if (timeoutMs !== undefined) wait(timeoutMs)
     return {
         signal: controller.signal,
         clear: () => {

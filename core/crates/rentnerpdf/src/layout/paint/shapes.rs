@@ -346,7 +346,8 @@ impl Borders {
     }
 
     /// Square solid borders: the top and bottom sides span the box, the
-    /// left and right sides paint over them in the corners.
+    /// left and right sides paint over them in the corners (see
+    /// [`Self::corner_gap`]).
     fn rects(&self, items: &mut Vec<DisplayItem>) {
         let Bounds {
             x,
@@ -355,6 +356,8 @@ impl Borders {
             height,
         } = self.bounds;
         let [top, right, bottom, left] = self.widths;
+        let (top_start, top_end) = (self.corner_gap(0, 3), self.corner_gap(0, 1));
+        let (bottom_start, bottom_end) = (self.corner_gap(2, 3), self.corner_gap(2, 1));
         let mut rect = |x: f32, y: f32, width: f32, height: f32, fill: Option<Fill>| {
             if let Some(fill) = fill
                 && width > 0.0
@@ -369,10 +372,37 @@ impl Borders {
                 }));
             }
         };
-        rect(x, y, width, top, self.colors[0]);
-        rect(x, y + height - bottom, width, bottom, self.colors[2]);
+        rect(
+            x + top_start,
+            y,
+            width - top_start - top_end,
+            top,
+            self.colors[0],
+        );
+        rect(
+            x + bottom_start,
+            y + height - bottom,
+            width - bottom_start - bottom_end,
+            bottom,
+            self.colors[2],
+        );
         rect(x, y, left, height, self.colors[3]);
         rect(x + width - right, y, right, height, self.colors[1]);
+    }
+
+    /// How far the top or bottom side `horizontal` stops short of the
+    /// square corner it shares with the left or right side `vertical`,
+    /// which then paints the corner alone. Opaque sides overlap there,
+    /// which leaves no anti-aliasing seam, but a translucent side painted
+    /// over the other would make the corner darker than either side.
+    fn corner_gap(&self, horizontal: usize, vertical: usize) -> f32 {
+        let fill = |side: usize| self.colors[side].filter(|_| self.widths[side] > 0.0);
+        match (fill(horizontal), fill(vertical)) {
+            (Some(first), Some(second)) if first.opacity < 1.0 || second.opacity < 1.0 => {
+                self.widths[vertical]
+            }
+            _ => 0.0,
+        }
     }
 
     /// The edge `insets` inside the border box, with its radii.
@@ -516,9 +546,27 @@ impl Borders {
             };
             (x + dx * along_x, y + dy * along_y)
         };
+        // How far a top or bottom side's line stays out of a square corner
+        // it leaves to the left or right side (see `corner_gap`): past the
+        // corner for dashes, past the dot the other side puts there for
+        // dots.
+        let skip = |corner: usize| {
+            // Per corner: its left or right side.
+            let gap = if horizontal {
+                self.corner_gap(side, [3, 1, 1, 3][corner])
+            } else {
+                0.0
+            };
+            if dotted && gap > 0.0 {
+                (gap + width) / 2.0
+            } else {
+                gap
+            }
+        };
         let (start, end) = (side, (side + 1) % 4);
         let mut segments = Vec::with_capacity(4);
         let mut length = 0.0;
+        let mut skipped = (0.0, 0.0);
         // The second half of the start corner's arc.
         let from = match middle(start) {
             Some((center, line)) => {
@@ -531,16 +579,24 @@ impl Borders {
             }
             None => {
                 let (x, y) = square(start);
-                segments.push(Segment::MoveTo(x, y));
+                skipped.0 = skip(start);
+                segments.push(Segment::MoveTo(x + INWARD[start].0 * skipped.0, y));
                 (x, y)
             }
         };
         let end_arc = middle(end);
         let to = match end_arc {
             Some((center, line)) => ellipse_point(center, line, corner_start(end)),
-            None => square(end),
+            None => {
+                skipped.1 = skip(end);
+                square(end)
+            }
         };
-        segments.push(Segment::LineTo(to.0, to.1));
+        if skipped.0 + skipped.1 > distance(from, to) {
+            // The corners leave no room for the side's own dashes or dots.
+            return;
+        }
+        segments.push(Segment::LineTo(to.0 + INWARD[end].0 * skipped.1, to.1));
         length += distance(from, to);
         if let Some((center, line)) = end_arc {
             let angle = corner_start(end);
@@ -552,6 +608,9 @@ impl Borders {
         } else {
             (LineCap::Butt, dashes(width, length))
         };
+        // The pattern spans the whole side, so the dashes and dots outside
+        // a skipped corner stay where they are without the skip.
+        let dash = dash.map(|(pattern, offset)| (pattern, offset + skipped.0));
         items.push(DisplayItem::Stroke(Box::new(StrokedPath {
             path: VectorPath { segments },
             width,

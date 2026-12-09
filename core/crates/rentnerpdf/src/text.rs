@@ -56,6 +56,7 @@ pub use style::{
 pub(crate) use hyphenation::{
     HyphenationRules, LANGUAGES as HYPHENATION_LANGUAGES, patterns as hyphenation_patterns,
 };
+pub(crate) use style::MAX_FONT_SIZE;
 
 pub(crate) use bidi::first_strong_direction;
 pub(crate) use fonts::{FontChain, FontInstance, FontOrigin, FontRegistry};
@@ -197,6 +198,7 @@ impl<'a> Typesetter<'a> {
             run.style.validate()?;
         }
         let (text, runs) = white_space::collapse_runs(text, style.white_space_collapse, runs);
+        check_expanded_text_bytes(text.len(), self.context.limits.max_text_bytes)?;
         self.shape_processed(text, style, Some(chain), ShapingMode::Wrap, &runs)
     }
 
@@ -256,7 +258,9 @@ impl<'a> Typesetter<'a> {
         self.context.cancel.check()?;
         check_text_bytes(text.len(), self.context.limits.max_text_bytes)?;
         style.validate()?;
-        self.shape_processed(white_space(text), style, chain, mode, &[])
+        let text = white_space(text);
+        check_expanded_text_bytes(text.len(), self.context.limits.max_text_bytes)?;
+        self.shape_processed(text, style, chain, mode, &[])
     }
 
     fn shape_processed(
@@ -300,6 +304,7 @@ impl<'a> Typesetter<'a> {
                         &mut paragraph,
                         fonts,
                         style,
+                        runs,
                         shaper.analysis(),
                         context.hyphenation,
                     );
@@ -335,6 +340,7 @@ impl<'a> Typesetter<'a> {
                         &mut alternative,
                         fonts,
                         style,
+                        runs,
                         shaper.analysis(),
                         context.hyphenation,
                     );
@@ -388,6 +394,19 @@ pub(crate) fn check_text_bytes(bytes: usize, limit: usize) -> Result<(), Error> 
         return Err(Error::new(
             ErrorCode::LimitExceeded,
             format!("the text has {bytes} bytes, the limit is {limit}"),
+        ));
+    }
+    Ok(())
+}
+
+/// The limit again after white space processing: a preserved tab becomes
+/// up to eight spaces, and shaping memory grows with the processed text.
+/// Nothing else lengthens the text, so only tabs can exceed the limit here.
+fn check_expanded_text_bytes(bytes: usize, limit: usize) -> Result<(), Error> {
+    if bytes > limit {
+        return Err(Error::new(
+            ErrorCode::LimitExceeded,
+            format!("the text has {bytes} bytes once its tabs are expanded, the limit is {limit}"),
         ));
     }
     Ok(())

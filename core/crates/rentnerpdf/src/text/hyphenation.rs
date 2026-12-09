@@ -3,7 +3,8 @@
 //! After shaping, soft hyphens (U+00AD) become hyphenation points
 //! (`manual`, `auto`) or lose their break opportunity (`none`), and `auto`
 //! adds the points that the Knuth–Liang patterns ([`patterns`]) find in
-//! the words of the paragraph's language. Breaking treats a point like any other
+//! the words of the paragraph's language, or of the inline run's language
+//! for words inside an inline run. Breaking treats a point like any other
 //! opportunity, with the width of the hyphen added to the line.
 //!
 //! Points on cluster boundaries use the original glyphs. A short Latin word
@@ -22,6 +23,7 @@ pub(crate) use options::HyphenationRules;
 use options::{CharacterLimits, is_word_mark};
 use patterns::Language;
 
+use super::StyledTextRun;
 use super::analysis::Analysis;
 
 use super::fonts::{FontId, FontRegistry};
@@ -51,11 +53,13 @@ pub(crate) fn patterns(tag: &str) -> Option<Language> {
 }
 
 /// Marks the hyphenation points of a shaped paragraph for `style.hyphens`
-/// and looks up the hyphen glyph of every run when there are any.
+/// and looks up the hyphen glyph of every run when there are any. The
+/// words of each of `inline_runs` use the run's language.
 pub(crate) fn prepare(
     paragraph: &mut ShapedParagraph,
     fonts: &FontRegistry,
     style: &ParagraphStyle,
+    inline_runs: &[StyledTextRun<'_>],
     analysis: &Analysis,
     rules: Option<&HyphenationRules>,
 ) -> Vec<(Range<usize>, usize)> {
@@ -104,10 +108,24 @@ pub(crate) fn prepare(
         }
     }
     let mut interior = Vec::new();
+    // The paragraph decides whether words hyphenate; the `lang` of each
+    // inline run picks the patterns for its words, as for shaping.
+    let language = |style: &ParagraphStyle| style.language.as_deref().and_then(patterns);
     if hyphenation == Hyphens::Auto
-        && let Some(lang) = style.language.as_deref().and_then(patterns)
+        && (language(style).is_some()
+            || inline_runs.iter().any(|run| language(run.style).is_some()))
     {
-        points |= hyphenate_words(text, clusters, lang, analysis, rules, &mut interior);
+        let mut run = 0;
+        let language_at = |offset: usize| {
+            while inline_runs
+                .get(run)
+                .is_some_and(|inline| inline.end <= offset)
+            {
+                run += 1;
+            }
+            language(inline_runs.get(run).map_or(style, |inline| inline.style))
+        };
+        points |= hyphenate_words(text, clusters, language_at, analysis, rules, &mut interior);
     }
     if !points {
         return interior;
@@ -182,17 +200,18 @@ pub(super) fn hyphen_character(fonts: &FontRegistry, font: FontId) -> Option<(ch
     ))
 }
 
-/// Adds automatic points in each letter sequence. A whitespace-delimited
-/// word with an authored soft hyphen only breaks at its authored points.
+/// Adds automatic points in each letter sequence, with the patterns that
+/// `language` gives for its start offset (asked in ascending order); none
+/// leaves it whole. A whitespace-delimited word with an authored soft
+/// hyphen only breaks at its authored points.
 fn hyphenate_words(
     text: &str,
     clusters: &mut [Cluster],
-    lang: Language,
+    mut language: impl FnMut(usize) -> Option<Language>,
     analysis: &Analysis,
     rules: Option<&HyphenationRules>,
     interior: &mut Vec<(Range<usize>, usize)>,
 ) -> bool {
-    let limits = CharacterLimits::new(rules, lang);
     let exceptions = rules.filter(|rules| rules.has_exceptions());
     let mut added = false;
     let mut word_start = None;
@@ -212,6 +231,10 @@ fn hyphenate_words(
         for part in word_parts(word, exceptions.is_some()) {
             let letters = &word[part.clone()];
             let range = start + part.start..start + part.end;
+            let Some(lang) = language(range.start) else {
+                continue;
+            };
+            let limits = CharacterLimits::new(rules, lang);
             let whole = range == (start..offset);
             if let Some(exceptions) = exceptions
                 && analysis.is_grapheme_boundary(range.start)
