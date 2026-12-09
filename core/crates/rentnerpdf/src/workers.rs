@@ -68,14 +68,24 @@ impl Workers {
             .stack_size(STACK_BYTES)
             .spawn(move || run(&shared));
         if started.is_err() {
-            let mut state = self.shared.lock();
-            state.threads -= 1;
-            if state.threads == 0
-                && let Some(job) = state.queue.pop_back()
-            {
-                drop(state);
-                let _ = catch_unwind(AssertUnwindSafe(job));
-            }
+            self.start_failed();
+        }
+    }
+
+    /// A render thread `spawn` counted did not start. Without any thread,
+    /// nothing else takes queued jobs (other callers may have queued some
+    /// while this one started), so the caller runs them in arrival order
+    /// until another caller starts a thread.
+    fn start_failed(&self) {
+        let mut state = self.shared.lock();
+        state.threads -= 1;
+        while state.threads == 0 {
+            let Some(job) = state.queue.pop_front() else {
+                break;
+            };
+            drop(state);
+            let _ = catch_unwind(AssertUnwindSafe(job));
+            state = self.shared.lock();
         }
     }
 
@@ -123,3 +133,6 @@ fn run(shared: &Shared) {
         state.idle -= 1;
     }
 }
+
+#[cfg(test)]
+mod tests;
