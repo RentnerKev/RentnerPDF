@@ -326,11 +326,23 @@ impl<'a> Reader<'a, '_> {
     }
 
     fn declaration(&mut self, kind: BlockKind) {
+        // Like CSS Nesting: anything but a custom property that reaches a
+        // `{` before its end is a nested rule, also with a `:` in its
+        // selector (`&:where(.print) { … }`).
+        if !self.rest().starts_with("--") {
+            let start = self.position;
+            self.read_until(b";{}");
+            if self.peek() == Some(b'{') {
+                self.skip_block();
+                return;
+            }
+            self.position = start;
+        }
         let name = self.read_until(b":;{}").trim();
         match self.peek() {
             Some(b':') => self.position += 1,
             Some(b'{') => {
-                // A nested rule (`& .child { … }`).
+                // A nested rule whose selector starts with `--`.
                 self.skip_block();
                 return;
             }
