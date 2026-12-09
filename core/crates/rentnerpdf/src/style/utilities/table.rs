@@ -1,10 +1,11 @@
 //! The utility tables. The support matrix is generated from these arrays.
 
+use crate::ir::{OverflowWrap, WordBreak};
 use crate::style::decl::{
     Align, BorderStyle, BreakBetween, BreakInside, Corner, Decl, Display, Distribute,
     FlexDirection, FlexWrap, FontStyle, GridLine, Hyphens, NumericVariant, ObjectFit,
-    ObjectPosition, Overflow, OverflowWrap, Position, Side, Size, TextAlign, TextDecorationLine,
-    TextOverflow, TextTransform, TextWrapStyle, VerticalAlign, WhiteSpace, WordBreak,
+    ObjectPosition, Overflow, Position, Side, Size, TextAlign, TextDecorationLine, TextOverflow,
+    TextTransform, TextWrapStyle, VerticalAlign, WhiteSpace,
 };
 
 /// How a functional utility turns its value into declarations.

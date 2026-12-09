@@ -12,11 +12,12 @@ use rentnerpdf::ir::{
     FlexDirection, FlexWrap, FontStretch, FontStyle, FontSynthesis, HeaderScope, Hyphenation,
     Hyphens, IR_VERSION, ImageNode, JustifyContent, Letterhead, LineHeight, MarkerField,
     MarkerSelect, MarkerSet, Meta, NamedPageSize, Node, NumberFormat, ObjectFit, ObjectPosition,
-    Orientation, Page, PageNumberField, PageNumberFormat, PageNumbering, PageReferenceField,
-    PageScope, PageSize, PageVariant, Placeholder, Relationship, RowChild, RowNode, RunningTotals,
-    Standard, Style, StyleLength, SvgNode, TableChild, TableColumn, TableNode, TableTotals,
-    TextAlign, TextContent, TextDecoration, TextNode, TextPart, TextTransform, TextWrapStyle,
-    TotalPagesField, VerticalAlign, ViewNode, XmpProperty, XmpSchema, XmpValue,
+    Orientation, OverflowWrap, Page, PageNumberField, PageNumberFormat, PageNumbering,
+    PageReferenceField, PageScope, PageSize, PageVariant, Placeholder, Relationship, RowChild,
+    RowNode, RunningTotals, Standard, Style, StyleLength, SvgNode, TableChild, TableColumn,
+    TableNode, TableTotals, TextAlign, TextContent, TextDecoration, TextNode, TextPart,
+    TextTransform, TextWrapStyle, TotalPagesField, VerticalAlign, ViewNode, WordBreak, XmpProperty,
+    XmpSchema, XmpValue,
 };
 use rentnerpdf::ir::{FormField, FormRect};
 use ts_rs::{Config, TS};
@@ -90,6 +91,8 @@ fn main() -> std::io::Result<()> {
         TextDecoration::decl(&config),
         TextTransform::decl(&config),
         Hyphens::decl(&config),
+        WordBreak::decl(&config),
+        OverflowWrap::decl(&config),
         TextWrapStyle::decl(&config),
         BreakBetween::decl(&config),
         BreakInside::decl(&config),

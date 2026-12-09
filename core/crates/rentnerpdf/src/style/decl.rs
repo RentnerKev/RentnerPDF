@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use super::color::Color;
 use super::units::Length;
-use crate::ir::{self, FontSynthesis};
+use crate::ir::{self, FontSynthesis, OverflowWrap, WordBreak};
 use crate::text::FontVariation;
 
 /// Inline base direction of a node (`rtl:`/`ltr:` variants, logical sides).
@@ -279,20 +279,6 @@ pub(crate) enum WhiteSpace {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum OverflowWrap {
-    Normal,
-    BreakWord,
-    Anywhere,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum WordBreak {
-    Normal,
-    BreakAll,
-    KeepAll,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Hyphens {
     None,
     Manual,
@@ -512,8 +498,6 @@ impl Decl {
         match self {
             Self::Opacity(_)
             | Self::WhiteSpace(_)
-            | Self::OverflowWrap(_)
-            | Self::WordBreak(_)
             | Self::TextOverflow(_)
             // Inline-level boxes are laid out at block level.
             | Self::Display(

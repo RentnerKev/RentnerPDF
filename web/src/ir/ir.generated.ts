@@ -813,6 +813,14 @@ fontStretch?: FontStretch,
  */
 fontVariationSettings?: string, lineHeight?: LineHeight, letterSpacing?: StyleLength, textAlign?: TextAlign, textDecoration?: TextDecoration, textTransform?: TextTransform, 
 /**
+ * Where lines may break within words.
+ */
+wordBreak?: WordBreak, 
+/**
+ * Whether a word may break to prevent overflow.
+ */
+overflowWrap?: OverflowWrap, 
+/**
  * Where words may be hyphenated; `auto` uses the patterns of the
  * node's `lang`.
  */
@@ -867,6 +875,10 @@ export type TextDecoration = "none" | "underline" | "overline" | "line-through";
 export type TextTransform = "none" | "uppercase" | "lowercase" | "capitalize";
 
 export type Hyphens = "none" | "manual" | "auto";
+
+export type WordBreak = "normal" | "break-all" | "keep-all";
+
+export type OverflowWrap = "normal" | "break-word" | "anywhere";
 
 export type TextWrapStyle = "auto" | "balance" | "pretty";
 

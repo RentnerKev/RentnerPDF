@@ -1,3 +1,4 @@
+use rentnerpdf::ir::OverflowWrap;
 use rentnerpdf::text::{Hyphens, Paragraph, ParagraphStyle, TextWrapStyle};
 
 use crate::common::line_text;
@@ -139,6 +140,37 @@ fn hyphenated_lines_end_with_a_hyphen_within_the_width() {
         },
     );
     assert!(lines.len() <= unhyphenated.lines().len());
+}
+
+#[test]
+fn an_emergency_break_can_skip_a_hyphen_that_would_overflow() {
+    for (text, width) in [("hyphenation", 8.0), ("office", 13.0)] {
+        for overflow_wrap in [OverflowWrap::BreakWord, OverflowWrap::Anywhere] {
+            let paragraph = layout(
+                text,
+                &ParagraphStyle {
+                    overflow_wrap,
+                    ..auto("en-US", width)
+                },
+            );
+            assert!(paragraph.lines().len() > 1, "{overflow_wrap:?}");
+            assert_eq!(
+                paragraph
+                    .lines()
+                    .iter()
+                    .map(|line| line_text(&paragraph, line))
+                    .collect::<String>(),
+                text,
+            );
+            for line in paragraph.lines() {
+                assert!(
+                    line.width() <= width + 0.001,
+                    "{text}: {overflow_wrap:?}: {line:?}"
+                );
+                assert!(!line.is_hyphenated(), "{text}: {overflow_wrap:?}: {line:?}");
+            }
+        }
+    }
 }
 
 #[test]

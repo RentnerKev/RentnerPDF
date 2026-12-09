@@ -7,7 +7,7 @@ RentnerPDF parses `className` with Tailwind CSS v4 semantics in Rust (D-08): uni
 Status of a class:
 
 - **Rendered:** layout and paint apply it.
-- **Parsed, rendering planned:** accepted without a warning and part of the cascade, but layout or paint does not show its effect yet (opacity, white space and word breaking, text overflow, inline-level boxes, baseline alignment, content-based minimum and maximum sizes, column and left/right page breaks; see Notes).
+- **Parsed, rendering planned:** accepted without a warning and part of the cascade, but layout or paint does not show its effect yet (opacity, white space, text overflow, inline-level boxes, baseline alignment, content-based minimum and maximum sizes, column and left/right page breaks; see Notes).
 - **Unsupported, with advice:** a `UNSUPPORTED_CLASS` warning names an alternative; `strict` makes it an error.
 - **No effect on paper:** a `NO_EFFECT` warning; never an error.
 
@@ -17,8 +17,8 @@ Every class Tailwind CSS IntelliSense suggests for Tailwind CSS 4.3.5 with `@ren
 
 | Status                    | Classes |
 | ------------------------- | ------- |
-| Rendered                  | 8460    |
-| Parsed, rendering planned | 78      |
+| Rendered                  | 8466    |
+| Parsed, rendering planned | 72      |
 | Unsupported, with advice  | 12173   |
 | No effect on paper        | 2810    |
 
@@ -46,7 +46,7 @@ Families are the first part of the class name (`bg-red-500` → `bg`).
 | `border`       | 3273     |        | 121         |           |
 | `bottom`       | 127      |        |             |           |
 | `box`          |          |        | 4           |           |
-| `break`        | 13       | 10     |             |           |
+| `break`        | 16       | 7      |             |           |
 | `brightness`   |          |        | 11          |           |
 | `capitalize`   | 1        |        |             |           |
 | `caption`      |          |        | 2           |           |
@@ -198,7 +198,7 @@ Families are the first part of the class name (`bg-red-500` → `bg`).
 | `whitespace`   |          | 6      |             |           |
 | `widows`       | 4        |        |             |           |
 | `will`         |          |        |             | 4         |
-| `wrap`         |          | 3      |             |           |
+| `wrap`         | 3        |        |             |           |
 | `z`            |          |        | 13          |           |
 | `zoom`         |          |        | 10          |           |
 
@@ -319,9 +319,9 @@ Families are the first part of the class name (`bg-red-500` → `bg`).
 
 ## Static utilities
 
-Rendered (120): `block`, `flex`, `grid`, `hidden`, `static`, `relative`, `absolute`, `flex-row`, `flex-row-reverse`, `flex-col`, `flex-col-reverse`, `flex-wrap`, `flex-wrap-reverse`, `flex-nowrap`, `flex-auto`, `flex-initial`, `flex-none`, `items-start`, `items-end`, `items-center`, `items-baseline`, `items-stretch`, `self-auto`, `self-start`, `self-end`, `self-center`, `self-baseline`, `self-stretch`, `justify-normal`, `justify-start`, `justify-end`, `justify-center`, `justify-between`, `justify-around`, `justify-evenly`, `justify-stretch`, `content-normal`, `content-start`, `content-end`, `content-center`, `content-between`, `content-around`, `content-evenly`, `content-stretch`, `col-auto`, `row-auto`, `order-first`, `order-last`, `order-none`, `text-left`, `text-center`, `text-right`, `text-justify`, `text-start`, `text-end`, `italic`, `not-italic`, `underline`, `overline`, `line-through`, `no-underline`, `uppercase`, `lowercase`, `capitalize`, `normal-case`, `text-balance`, `text-pretty`, `hyphens-none`, `hyphens-manual`, `hyphens-auto`, `normal-nums`, `tabular-nums`, `proportional-nums`, `lining-nums`, `oldstyle-nums`, `ordinal`, `slashed-zero`, `diagonal-fractions`, `stacked-fractions`, `overflow-visible`, `overflow-hidden`, `overflow-clip`, `border-solid`, `border-dashed`, `border-dotted`, `border-double`, `border-hidden`, `border-none`, `break-before-auto`, `break-before-avoid`, `break-before-all`, `break-before-avoid-page`, `break-before-page`, `break-after-auto`, `break-after-avoid`, `break-after-all`, `break-after-avoid-page`, `break-after-page`, `break-inside-auto`, `break-inside-avoid`, `break-inside-avoid-page`, `object-contain`, `object-cover`, `object-fill`, `object-none`, `object-scale-down`, `object-center`, `object-top`, `object-bottom`, `object-left`, `object-right`, `object-top-left`, `object-top-right`, `object-bottom-left`, `object-bottom-right`, `align-top`, `align-middle`, `align-bottom`, `keep-with-next`, `repeat-header`
+Rendered (127): `block`, `flex`, `grid`, `hidden`, `static`, `relative`, `absolute`, `flex-row`, `flex-row-reverse`, `flex-col`, `flex-col-reverse`, `flex-wrap`, `flex-wrap-reverse`, `flex-nowrap`, `flex-auto`, `flex-initial`, `flex-none`, `items-start`, `items-end`, `items-center`, `items-baseline`, `items-stretch`, `self-auto`, `self-start`, `self-end`, `self-center`, `self-baseline`, `self-stretch`, `justify-normal`, `justify-start`, `justify-end`, `justify-center`, `justify-between`, `justify-around`, `justify-evenly`, `justify-stretch`, `content-normal`, `content-start`, `content-end`, `content-center`, `content-between`, `content-around`, `content-evenly`, `content-stretch`, `col-auto`, `row-auto`, `order-first`, `order-last`, `order-none`, `text-left`, `text-center`, `text-right`, `text-justify`, `text-start`, `text-end`, `italic`, `not-italic`, `underline`, `overline`, `line-through`, `no-underline`, `uppercase`, `lowercase`, `capitalize`, `normal-case`, `text-balance`, `text-pretty`, `wrap-normal`, `wrap-break-word`, `wrap-anywhere`, `break-words`, `break-normal`, `break-all`, `break-keep`, `hyphens-none`, `hyphens-manual`, `hyphens-auto`, `normal-nums`, `tabular-nums`, `proportional-nums`, `lining-nums`, `oldstyle-nums`, `ordinal`, `slashed-zero`, `diagonal-fractions`, `stacked-fractions`, `overflow-visible`, `overflow-hidden`, `overflow-clip`, `border-solid`, `border-dashed`, `border-dotted`, `border-double`, `border-hidden`, `border-none`, `break-before-auto`, `break-before-avoid`, `break-before-all`, `break-before-avoid-page`, `break-before-page`, `break-after-auto`, `break-after-avoid`, `break-after-all`, `break-after-avoid-page`, `break-after-page`, `break-inside-auto`, `break-inside-avoid`, `break-inside-avoid-page`, `object-contain`, `object-cover`, `object-fill`, `object-none`, `object-scale-down`, `object-center`, `object-top`, `object-bottom`, `object-left`, `object-right`, `object-top-left`, `object-top-right`, `object-bottom-left`, `object-bottom-right`, `align-top`, `align-middle`, `align-bottom`, `keep-with-next`, `repeat-header`
 
-Parsed, rendering planned (34): `inline`, `inline-block`, `inline-flex`, `inline-grid`, `text-wrap`, `text-nowrap`, `whitespace-normal`, `whitespace-nowrap`, `whitespace-pre`, `whitespace-pre-line`, `whitespace-pre-wrap`, `whitespace-break-spaces`, `wrap-normal`, `wrap-break-word`, `wrap-anywhere`, `break-words`, `break-normal`, `break-all`, `break-keep`, `truncate`, `text-ellipsis`, `text-clip`, `break-before-left`, `break-before-right`, `break-before-column`, `break-after-left`, `break-after-right`, `break-after-column`, `break-inside-avoid-column`, `align-baseline`, `align-text-top`, `align-text-bottom`, `align-sub`, `align-super`
+Parsed, rendering planned (27): `inline`, `inline-block`, `inline-flex`, `inline-grid`, `text-wrap`, `text-nowrap`, `whitespace-normal`, `whitespace-nowrap`, `whitespace-pre`, `whitespace-pre-line`, `whitespace-pre-wrap`, `whitespace-break-spaces`, `truncate`, `text-ellipsis`, `text-clip`, `break-before-left`, `break-before-right`, `break-before-column`, `break-after-left`, `break-after-right`, `break-after-column`, `break-inside-avoid-column`, `align-baseline`, `align-text-top`, `align-text-bottom`, `align-sub`, `align-super`
 
 ## Recognized, not rendered
 

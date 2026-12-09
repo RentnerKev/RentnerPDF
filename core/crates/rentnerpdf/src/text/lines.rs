@@ -10,18 +10,21 @@ use std::cell::RefCell;
 use std::ops::Range;
 
 use super::bidi::reorder_visual;
-use super::breaking::{Measure, TOLERANCE, break_balanced, break_lines, greedy_lines};
+use super::breaking::{LineBreak, Measure, TOLERANCE, break_balanced, break_lines, greedy_lines};
 use super::justify::Spacing;
 use super::model::{Line, LineFragment, LineLayout, Run, ShapedParagraph, ShapedText};
 use super::optimal;
 use super::style::{ParagraphStyle, TextAlign, TextWrapStyle};
+use crate::ir::OverflowWrap;
 
 /// Size queries need just line boundaries and height. The final layout at
 /// this exact width uses those boundaries to materialize the fragments.
 pub(crate) struct MeasuredLines {
     width: f32,
     pub(crate) height: f32,
-    ranges: Vec<Range<usize>>,
+    ranges: Vec<LineBreak>,
+    overflow: Option<Box<ShapedParagraph>>,
+    discretionary: bool,
 }
 
 impl MeasuredLines {
@@ -30,59 +33,54 @@ impl MeasuredLines {
     }
 }
 
-/// Breaks `text` into lines of at most `max_width` and aligns them. Only
-/// `font_size`, `line_height`, `text_align` and `text_wrap_style` of `style`
-/// matter here; the rest went into shaping.
+/// Breaks and aligns `text` at `max_width` with the supplied paragraph style.
 pub(crate) fn lay_out(
     text: &ShapedText,
     style: &ParagraphStyle,
     max_width: f32,
     measured: Option<MeasuredLines>,
 ) -> LineLayout {
+    let (overflow, measured) = match measured.filter(|value| value.matches_width(max_width)) {
+        Some(value) => (value.overflow, Some((value.ranges, value.discretionary))),
+        None => (overflow_shape(text, max_width), None),
+    };
+    let base = overflow.as_deref().unwrap_or(&text.paragraph);
+    let use_discretionary = overflow.is_none() && measured.as_ref().is_none_or(|(_, used)| *used);
+    let mut setup = BreakSetup::new(text, base, style, max_width, use_discretionary);
+    let mut ranges =
+        measured.map_or_else(|| setup.break_lines(style, max_width), |(ranges, _)| ranges);
     let BreakSetup {
-        measure,
         line_height,
         strut,
         justify,
-    } = BreakSetup::new(text, style, max_width);
-    let mut ranges = measured
-        .filter(|measured| measured.matches_width(max_width))
-        .map_or_else(
-            || {
-                line_ranges(
-                    &text.paragraph,
-                    style.text_wrap_style,
-                    &measure,
-                    max_width,
-                    justify,
-                )
-            },
-            |measured| measured.ranges,
-        );
-    let paragraph = measure
+        ..
+    } = setup;
+    let shape_measure = &setup.measure;
+    let paragraph = shape_measure
         .discretionary
-        .and_then(|words| words.materialize(&text.paragraph, &mut ranges));
-    let shaped = paragraph.as_deref().unwrap_or(&text.paragraph);
-    let actual_measure = measure.discretionary.map(|_| Measure::new(shaped));
-    let measure = actual_measure.as_ref().unwrap_or(&measure);
+        .and_then(|words| words.materialize(base, &mut ranges));
+    let shaped = paragraph.as_deref().unwrap_or(base);
+    let actual_measure = shape_measure.discretionary.map(|_| Measure::new(shaped));
+    let measure = actual_measure.as_ref().unwrap_or(shape_measure);
     let count = ranges.len();
     let mut lines: Vec<Line> = ranges
         .into_iter()
         .enumerate()
-        .map(|(index, clusters)| {
+        .map(|(index, line)| {
             // The last line and lines before a forced break stay
             // start-aligned (`text-align-last: auto`).
             let last = index + 1 == count
-                || clusters
+                || line
+                    .clusters
                     .end
                     .checked_sub(1)
                     .is_some_and(|end| shaped.clusters[end].is_hard_break());
             let spacing = if justify && !last {
-                Spacing::for_line(shaped, measure, &clusters, max_width)
+                Spacing::for_line(shaped, measure, &line, max_width)
             } else {
                 Spacing::default()
             };
-            assemble(shaped, measure, clusters, strut, line_height, spacing)
+            assemble(shaped, measure, line, strut, line_height, spacing)
         })
         .collect();
 
@@ -95,9 +93,10 @@ pub(crate) fn lay_out(
         top += line.height;
     }
     drop(actual_measure);
+    drop(setup);
     LineLayout {
         lines,
-        paragraph,
+        paragraph: paragraph.or(overflow),
         width: widest,
         height: top,
     }
@@ -105,6 +104,7 @@ pub(crate) fn lay_out(
 
 /// What [`lay_out`] and [`measure_lines`] share to break `text` at a width.
 struct BreakSetup<'a> {
+    paragraph: &'a ShapedParagraph,
     measure: Measure<'a>,
     line_height: f32,
     strut: (f32, f32),
@@ -112,21 +112,69 @@ struct BreakSetup<'a> {
 }
 
 impl<'a> BreakSetup<'a> {
-    fn new(text: &'a ShapedText, style: &ParagraphStyle, max_width: f32) -> Self {
+    fn new(
+        text: &'a ShapedText,
+        paragraph: &'a ShapedParagraph,
+        style: &ParagraphStyle,
+        max_width: f32,
+        use_discretionary: bool,
+    ) -> Self {
         let discretionary = text
             .discretionary
             .as_deref()
-            .filter(|_| max_width.is_finite());
-        let measure = Measure::with_discretionary(&text.paragraph, discretionary);
+            .filter(|_| max_width.is_finite() && use_discretionary);
+        let emergency_wrap = style.overflow_wrap != OverflowWrap::Normal && max_width.is_finite();
+        let measure = Measure::with_discretionary(paragraph, discretionary, emergency_wrap);
         let (line_height, strut) = line_metrics(text, style);
         let justify = style.text_align == TextAlign::Justify && max_width.is_finite();
         Self {
+            paragraph,
             measure,
             line_height,
             strut,
             justify,
         }
     }
+
+    fn break_lines(&mut self, style: &ParagraphStyle, max_width: f32) -> Vec<LineBreak> {
+        let ranges = line_ranges(
+            self.paragraph,
+            style.text_wrap_style,
+            &self.measure,
+            max_width,
+            self.justify,
+        );
+        if self.measure.emergency_wrap && self.measure.discretionary.is_some() {
+            let widest = |measure: &Measure<'_>, lines: &[LineBreak]| {
+                lines
+                    .iter()
+                    .map(|line| measure.broken_line_width(line))
+                    .fold(0.0, f32::max)
+            };
+            let width = widest(&self.measure, &ranges);
+            if width > max_width + TOLERANCE {
+                // Discretionary hyphenation coalesces parts of a word. When
+                // those parts still overflow, retry with its real boundaries.
+                let fallback = Measure::with_discretionary(self.paragraph, None, true);
+                let alternate = line_ranges(
+                    self.paragraph,
+                    style.text_wrap_style,
+                    &fallback,
+                    max_width,
+                    self.justify,
+                );
+                if widest(&fallback, &alternate) < width {
+                    self.measure = fallback;
+                    return alternate;
+                }
+            }
+        }
+        ranges
+    }
+}
+
+fn overflow_shape(text: &ShapedText, width: f32) -> Option<Box<ShapedParagraph>> {
+    text.overflow.as_deref()?.at_width(&text.paragraph, width)
 }
 
 // Only mixed-direction intrinsic sizing needs a scratch vector of fragments.
@@ -184,6 +232,7 @@ fn intrinsic_streamed(
     paragraph: &ShapedParagraph,
     strut: (f32, f32),
     line_height: f32,
+    emergency_wrap: bool,
 ) -> Option<(f32, f32, f32)> {
     let mut minimum = MinContent::default();
     let mut visible = ContentBoundary::default();
@@ -221,7 +270,11 @@ fn intrinsic_streamed(
         }
         let next = paragraph.clusters.get(end.end);
         let forced = cluster.is_hard_break() || next.is_none();
-        if forced || next.is_some_and(|cluster| cluster.break_before()) {
+        if forced
+            || next.is_some_and(|cluster| {
+                cluster.break_before() || (emergency_wrap && cluster.emergency_before())
+            })
+        {
             minimum.opportunity(end, visible, forced);
         }
         if forced {
@@ -242,24 +295,43 @@ pub(super) fn intrinsic_sizes(text: &ShapedText, style: &ParagraphStyle) -> (f32
     let shaped = &text.paragraph;
     let (line_height, strut) = line_metrics(text, style);
     let rtl = shaped.runs.iter().any(Run::is_rtl);
+    // Break-word uses the same fallback during layout, but it does not
+    // contribute those opportunities to the minimum content width.
+    let emergency_wrap = style.overflow_wrap == OverflowWrap::Anywhere;
+    let minimum = |measure: &Measure<'_>| {
+        greedy_lines(measure, 0.0)
+            .map(|line| measure.broken_line_width(&line))
+            .fold(0.0, f32::max)
+    };
+    let alternate_min = if emergency_wrap {
+        overflow_shape(text, 0.0)
+            .as_deref()
+            .map_or(f32::INFINITY, |shape| {
+                minimum(&Measure::with_discretionary(shape, None, true))
+            })
+    } else {
+        f32::INFINITY
+    };
     if !rtl
         && text.discretionary.is_none()
         && shaped.hyphens.is_empty()
-        && let Some(sizes) = intrinsic_streamed(shaped, strut, line_height)
+        && let Some((min, width, height)) =
+            intrinsic_streamed(shaped, strut, line_height, emergency_wrap)
     {
-        return sizes;
+        return (min.min(alternate_min), width, height);
     }
 
     // Zero-width greedy lines use the same fitting rules, including hyphens
     // and trailing spaces, without keeping every unbreakable segment.
-    let minimum = |measure: &Measure<'_>| {
-        greedy_lines(measure, 0.0)
-            .map(|clusters| measure.line_width(clusters.start, clusters.end))
-            .fold(0.0, f32::max)
-    };
     let original = Measure::new(shaped);
-    let min = if let Some(words) = text.discretionary.as_deref() {
-        minimum(&Measure::with_discretionary(shaped, Some(words)))
+    let min = if emergency_wrap {
+        minimum(&Measure::with_discretionary(shaped, None, true))
+    } else if let Some(discretionary) = text.discretionary.as_deref() {
+        minimum(&Measure::with_discretionary(
+            shaped,
+            Some(discretionary),
+            false,
+        ))
     } else {
         minimum(&original)
     };
@@ -270,7 +342,7 @@ pub(super) fn intrinsic_sizes(text: &ShapedText, style: &ParagraphStyle) -> (f32
     } else {
         Vec::new()
     };
-    for line in greedy_lines(&original, f32::INFINITY) {
+    for line in greedy_lines(&original, f32::INFINITY).map(|line| line.clusters) {
         let visible_end = original.visible_end(line.start, line.end);
         let mut line_box = strut;
         let mut line_width = 0.0;
@@ -303,7 +375,7 @@ pub(super) fn intrinsic_sizes(text: &ShapedText, style: &ParagraphStyle) -> (f32
     if rtl && fragments.capacity() <= MAX_REUSABLE_WIDTHS {
         VISUAL_WIDTHS.with(|slot| *slot.borrow_mut() = fragments);
     }
-    (min, width, height)
+    (min.min(alternate_min), width, height)
 }
 
 /// Measures height without positioning glyph fragments or materializing
@@ -313,16 +385,17 @@ pub(super) fn measure_lines(
     style: &ParagraphStyle,
     max_width: f32,
 ) -> MeasuredLines {
-    let shaped = &text.paragraph;
+    let overflow = overflow_shape(text, max_width);
+    let shaped = overflow.as_deref().unwrap_or(&text.paragraph);
+    let mut setup = BreakSetup::new(text, shaped, style, max_width, overflow.is_none());
+    let ranges = setup.break_lines(style, max_width);
     let BreakSetup {
-        measure,
-        line_height,
-        strut,
-        justify,
-    } = BreakSetup::new(text, style, max_width);
+        line_height, strut, ..
+    } = setup;
+    let measure = &setup.measure;
     let mut height = 0.0;
-    let ranges = line_ranges(shaped, style.text_wrap_style, &measure, max_width, justify);
-    for clusters in &ranges {
+    for line in &ranges {
+        let clusters = &line.clusters;
         let visible_end = measure.visible_end(clusters.start, clusters.end);
         let (mut above, mut below) = strut;
         let mut index = clusters.start;
@@ -340,10 +413,14 @@ pub(super) fn measure_lines(
         }
         height += above + below;
     }
+    let discretionary = measure.discretionary.is_some();
+    drop(setup);
     MeasuredLines {
         width: max_width,
         height,
         ranges,
+        overflow,
+        discretionary,
     }
 }
 
@@ -353,7 +430,7 @@ fn line_ranges(
     measure: &Measure<'_>,
     max_width: f32,
     justify: bool,
-) -> Vec<Range<usize>> {
+) -> Vec<LineBreak> {
     match wrap {
         TextWrapStyle::Auto => break_lines(measure, max_width),
         TextWrapStyle::Balance => break_balanced(measure, max_width),
@@ -374,7 +451,7 @@ pub(crate) fn unbroken(text: &ShapedText, style: &ParagraphStyle) -> Line {
     assemble_until(
         shaped,
         &measure,
-        0..end,
+        LineBreak::regular(0..end),
         end,
         strut,
         line_height,
@@ -425,16 +502,16 @@ fn visible_runs(
 fn assemble(
     paragraph: &ShapedParagraph,
     measure: &Measure<'_>,
-    clusters: Range<usize>,
+    line: LineBreak,
     strut: (f32, f32),
     line_height: f32,
     spacing: Spacing,
 ) -> Line {
-    let visible_end = measure.visible_end(clusters.start, clusters.end);
+    let visible_end = measure.visible_end(line.clusters.start, line.clusters.end);
     assemble_until(
         paragraph,
         measure,
-        clusters,
+        line,
         visible_end,
         strut,
         line_height,
@@ -446,13 +523,14 @@ fn assemble(
 fn assemble_until(
     paragraph: &ShapedParagraph,
     measure: &Measure<'_>,
-    clusters: Range<usize>,
+    line: LineBreak,
     visible_end: usize,
     strut: (f32, f32),
     line_height: f32,
     spacing: Spacing,
 ) -> Line {
-    let hyphenated = measure.is_hyphenated(clusters.end);
+    let clusters = line.clusters;
+    let hyphenated = !line.emergency && measure.is_hyphenated(clusters.end);
     // Split the visible clusters into run fragments, in logical order.
     let mut fragments = Vec::new();
     for (run, range) in visible_runs(paragraph, clusters.start..visible_end) {
@@ -795,11 +873,14 @@ mod tests {
                     assert_eq!(shaped.lines_at(&style, width, Some(stale)), layout);
                 }
                 let (minimum, width, height) = shaped.intrinsic_sizes(&style);
-                let measure =
-                    Measure::with_discretionary(&shaped.paragraph, shaped.discretionary.as_deref());
+                let measure = Measure::with_discretionary(
+                    &shaped.paragraph,
+                    shaped.discretionary.as_deref(),
+                    false,
+                );
                 let expected_minimum = break_lines(&measure, 0.0)
                     .into_iter()
-                    .map(|line| measure.line_width(line.start, line.end))
+                    .map(|line| measure.broken_line_width(&line))
                     .fold(0.0, f32::max);
                 assert_eq!(minimum.to_bits(), expected_minimum.to_bits());
                 let layout = shaped.lines_at(&style, f32::INFINITY, None);
@@ -825,7 +906,7 @@ mod tests {
             let measure = Measure::new(&shaped.paragraph);
             let expected_minimum = break_lines(&measure, 0.0)
                 .into_iter()
-                .map(|line| measure.line_width(line.start, line.end))
+                .map(|line| measure.broken_line_width(&line))
                 .fold(0.0, f32::max);
             let (minimum, width, height) = shaped.intrinsic_sizes(&style);
             let layout = shaped.lines_at(&style, f32::INFINITY, None);

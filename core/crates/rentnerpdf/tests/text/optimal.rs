@@ -1,3 +1,4 @@
+use rentnerpdf::ir::OverflowWrap;
 use rentnerpdf::text::{Hyphens, Paragraph, ParagraphStyle, TextAlign, TextWrapStyle};
 
 use crate::common::{engine, line_text};
@@ -42,6 +43,22 @@ fn check_lines(paragraph: &Paragraph, max_width: f32) {
         );
     }
     assert_eq!(end, paragraph.clusters().len());
+}
+
+#[test]
+fn balancing_keeps_regular_breaks_when_every_word_fits() {
+    let word = "MMMMMMMMMM";
+    let max_width = layout(word, &ParagraphStyle::default()).width() + 0.1;
+    for overflow_wrap in [OverflowWrap::BreakWord, OverflowWrap::Anywhere] {
+        let paragraph = layout(
+            "i MMMMMMMMMM i",
+            &ParagraphStyle {
+                overflow_wrap,
+                ..wrap(TextWrapStyle::Balance, max_width)
+            },
+        );
+        assert_eq!(texts(&paragraph), ["i", word, "i"], "{overflow_wrap:?}");
+    }
 }
 
 #[test]

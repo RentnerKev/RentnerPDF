@@ -5,6 +5,7 @@
 use std::ops::Range;
 
 use super::analysis::{BidiParagraph, ScriptTag};
+use super::breaking::TOLERANCE;
 use super::discretionary::Discretionary;
 use super::fonts::{FontId, FontInstance, Variation};
 use super::justify::Spacing;
@@ -184,6 +185,7 @@ impl ClusterFlags {
     pub(super) const HARD_BREAK: Self = Self(4);
     pub(super) const HANGING: Self = Self(8);
     pub(super) const HYPHEN: Self = Self(16);
+    pub(super) const EMERGENCY_BEFORE: Self = Self(32);
 
     pub(super) fn with(self, flag: Self, enabled: bool) -> Self {
         Self(if enabled {
@@ -277,13 +279,17 @@ impl Cluster {
         }
     }
 
-    /// Whether a line may wrap before this cluster: a UAX #14 soft wrap
-    /// opportunity or a hyphenation opportunity
-    /// ([`Cluster::is_hyphenation_point`]); a line always ends after a
+    /// A regular wrap opportunity before this cluster from the paragraph's
+    /// word-breaking or hyphenation rules. A line always ends after a
     /// forced break.
     #[must_use]
     pub fn break_before(&self) -> bool {
         self.flags.contains(ClusterFlags::BREAK_BEFORE)
+    }
+
+    /// Whether overflow wrapping may fall back to this grapheme boundary.
+    pub(crate) fn emergency_before(&self) -> bool {
+        self.flags.contains(ClusterFlags::EMERGENCY_BEFORE)
     }
 
     /// Whether a line that wraps before this cluster ends with a hyphen:
@@ -349,6 +355,45 @@ impl ShapedParagraph {
         let run = self.clusters.get(cluster)?.run();
         self.hyphens.get(run).copied().flatten()
     }
+
+    pub(super) fn without_clusters(&self) -> Self {
+        Self {
+            text: self.text.clone(),
+            runs: self.runs.clone(),
+            clusters: Vec::with_capacity(self.clusters.len()),
+            glyphs: Vec::with_capacity(self.glyphs.len()),
+            paragraphs: self.paragraphs.clone(),
+            missing: self.missing.clone(),
+            hyphens: self.hyphens.clone(),
+        }
+    }
+
+    pub(super) fn append_clusters(&mut self, clusters: &[Cluster], glyphs: &[Glyph]) {
+        for cluster in clusters {
+            let start = self.glyphs.len();
+            self.glyphs.extend_from_slice(&glyphs[cluster.glyphs()]);
+            self.clusters.push(cluster.relocate(
+                cluster.text(),
+                start..self.glyphs.len(),
+                cluster.run(),
+            ));
+        }
+    }
+
+    pub(super) fn rebuild_run_ranges(&mut self) {
+        let mut end = 0;
+        for (index, run) in self.runs.iter_mut().enumerate() {
+            let start = end;
+            while self
+                .clusters
+                .get(end)
+                .is_some_and(|cluster| cluster.run() == index)
+            {
+                end += 1;
+            }
+            run.clusters = start..end;
+        }
+    }
 }
 
 /// A shaped paragraph that layout breaks into lines at any width: shaping
@@ -358,17 +403,96 @@ impl ShapedParagraph {
 pub(crate) struct ShapedText {
     pub(crate) paragraph: ShapedParagraph,
     pub(super) discretionary: Option<Box<Discretionary>>,
+    pub(super) overflow: Option<Box<OverflowShape>>,
     /// Ascent and descent of the paragraph's primary font per em: the strut
     /// every line box encloses.
     pub(crate) strut_ascent: f32,
     pub(crate) strut_descent: f32,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct OverflowShape {
+    alternative: ShapedParagraph,
+    splits: Vec<LigatureSplit>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct LigatureSplit {
+    original: usize,
+    pieces: Range<usize>,
+}
+
+impl OverflowShape {
+    pub(super) fn new(base: &ShapedParagraph, alternative: ShapedParagraph) -> Option<Box<Self>> {
+        let mut splits = Vec::new();
+        let mut end = 0;
+        for (index, original) in base.clusters.iter().enumerate() {
+            let start = end;
+            let text = original.text();
+            while alternative
+                .clusters
+                .get(end)
+                .is_some_and(|cluster| cluster.text().end <= text.end)
+            {
+                end += 1;
+            }
+            let pieces = &alternative.clusters[start..end];
+            if let [first, rest @ .., last] = pieces
+                && first.text().start == text.start
+                && last.text().end == text.end
+                && (last.emergency_before() || rest.iter().any(Cluster::emergency_before))
+                && pieces.iter().all(|cluster| cluster.run() == original.run())
+            {
+                splits.push(LigatureSplit {
+                    original: index,
+                    pieces: start..end,
+                });
+            }
+        }
+        (!splits.is_empty()).then(|| {
+            Box::new(Self {
+                alternative,
+                splits,
+            })
+        })
+    }
+
+    /// Replace only optional ligatures that cannot fit on a line by themselves.
+    pub(super) fn at_width(
+        &self,
+        base: &ShapedParagraph,
+        width: f32,
+    ) -> Option<Box<ShapedParagraph>> {
+        let mut splits = self
+            .splits
+            .iter()
+            .filter(|split| base.clusters[split.original].advance() > width + TOLERANCE)
+            .peekable();
+        splits.peek()?;
+        let mut output = base.without_clusters();
+        if output.hyphens.is_empty() {
+            output.hyphens.clone_from(&self.alternative.hyphens);
+        }
+        let mut start = 0;
+        for split in splits {
+            output.append_clusters(&base.clusters[start..split.original], &base.glyphs);
+            output.append_clusters(
+                &self.alternative.clusters[split.pieces.clone()],
+                &self.alternative.glyphs,
+            );
+            start = split.original + 1;
+        }
+        output.append_clusters(&base.clusters[start..], &base.glyphs);
+        output.rebuild_run_ranges();
+        Some(Box::new(output))
+    }
+}
+
 /// The lines of a [`ShapedText`] at one line width.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct LineLayout {
     pub(crate) lines: Vec<Line>,
-    /// Alternate glyphs and clusters if a discretionary break was taken.
+    /// Alternate glyphs and clusters if a break split a shaped cluster.
     pub(crate) paragraph: Option<Box<ShapedParagraph>>,
     /// Width of the widest line without hanging white space.
     pub(crate) width: f32,
@@ -437,8 +561,8 @@ pub struct Line {
 }
 
 impl ShapedText {
-    pub(crate) fn has_discretionary_breaks(&self) -> bool {
-        self.discretionary.is_some()
+    pub(crate) fn has_alternate_shape(&self) -> bool {
+        self.discretionary.is_some() || self.overflow.is_some()
     }
 
     /// Characters no font of the fallback chain covers.

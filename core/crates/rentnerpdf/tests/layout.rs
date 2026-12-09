@@ -340,6 +340,35 @@ fn grids_size_tracks_and_place_items() {
 }
 
 #[test]
+fn only_anywhere_and_break_all_reduce_the_min_content_track_width() {
+    use rentnerpdf::text::ParagraphStyle;
+
+    let engine = engine();
+    let measure = |text| {
+        engine
+            .layout_paragraph(text, &ParagraphStyle::default())
+            .expect("measure")
+            .width()
+    };
+    let text = "MMMMMMMM";
+    for (class, width) in [
+        ("wrap-normal", measure(text)),
+        ("wrap-break-word", measure(text)),
+        ("wrap-anywhere", measure("M")),
+        ("break-all", measure("M")),
+    ] {
+        let children = format!(
+            r##"{{"t":"view","className":"grid grid-cols-[min-content_1fr]","children":[
+                {{"t":"text","className":"{class}","text":"{text}"}},
+                {{"t":"view","className":"bg-[#ff0000] h-[10pt]"}}
+            ]}}"##,
+        );
+        let pages = render_with(&engine, &page(200.0, 200.0, "", &children));
+        assert_close(pages[0].rect(RED).x, width);
+    }
+}
+
+#[test]
 fn flex_items_can_shrink_below_their_preferred_width_to_their_content_minimum() {
     let pages = render(&page(
         200.0,

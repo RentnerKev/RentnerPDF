@@ -7,12 +7,11 @@ use super::color::Color;
 use super::decl::{
     Align, BorderStyle, BreakBetween, BreakInside, Corner, Decl, Direction, Display, Distribute,
     FlexDirection, FlexWrap, FontStyle, GridLine, GridTemplate, Hyphens, LengthOrAuto, LineHeight,
-    NumericVariant, ObjectFit, ObjectPosition, Overflow, OverflowWrap, Position, Side, Size,
-    TextAlign, TextDecorationLine, TextOverflow, TextTransform, TextWrapStyle, VerticalAlign,
-    WhiteSpace, WordBreak,
+    NumericVariant, ObjectFit, ObjectPosition, Overflow, Position, Side, Size, TextAlign,
+    TextDecorationLine, TextOverflow, TextTransform, TextWrapStyle, VerticalAlign, WhiteSpace,
 };
 use super::units::Length;
-use crate::ir::FontSynthesis;
+use crate::ir::{FontSynthesis, OverflowWrap, WordBreak};
 use crate::text::{
     FontVariation, NumericFigures, NumericFractions, NumericSpacing, NumericVariants,
 };
@@ -324,6 +323,8 @@ impl Cascade {
             || style.text_align.is_some()
             || style.text_decoration_line.is_some()
             || style.text_transform.is_some()
+            || style.word_break.is_some()
+            || style.overflow_wrap.is_some()
             || style.hyphens.is_some()
             || style.text_wrap_style.is_some()
             || style.widows.is_some()
