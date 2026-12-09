@@ -1,7 +1,8 @@
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { lstat, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { linuxUsesMusl } from '../../../web/src/native/linux-libc.ts'
 import { directorySize } from './directory-size.ts'
 import type { InstallSize } from './install-size.ts'
 import { isRecord } from './record.ts'
@@ -13,7 +14,6 @@ const repositoryRoot = fileURLToPath(new URL('../../../', import.meta.url))
 const distDir = join(repositoryRoot, 'dist')
 const distNativeDir = join(distDir, 'native')
 const distWasmDir = join(distDir, 'wasm', 'pkg')
-const nativeDir = join(repositoryRoot, 'web', 'src', 'native')
 const wasmDir = join(repositoryRoot, 'web', 'src', 'wasm', 'pkg')
 
 export interface WasmBuild {
@@ -36,27 +36,54 @@ export interface LocalBuild {
     readonly wasm?: WasmBuild
 }
 
-export const localBuild = (): LocalBuild | undefined => {
-    const entry = join(distDir, 'index.js')
-    const jsxRuntime = join(distDir, 'jsx-runtime.js')
-    const native = existsSync(nativeDir)
-        ? readdirSync(nativeDir).find(
-              (name) =>
-                  name.startsWith('rentnerpdf.') && name.endsWith('.node'),
-          )
-        : undefined
-    if (!existsSync(entry) || !existsSync(jsxRuntime) || native === undefined) {
+/**
+ * The native binary that `web/src/native/loader.ts` loads on this machine,
+ * `rentnerpdf.<target>.node`, or `undefined` where RentnerPDF has none.
+ */
+export const nativeBinaryName = (
+    platform: string = process.platform,
+    arch: string = process.arch,
+    musl: () => boolean = linuxUsesMusl,
+): string | undefined => {
+    if (arch !== 'x64' && arch !== 'arm64') return undefined
+    if (platform === 'win32') return `rentnerpdf.win32-${arch}-msvc.node`
+    if (platform === 'linux') {
+        return `rentnerpdf.linux-${arch}-${musl() ? 'musl' : 'gnu'}.node`
+    }
+    return undefined
+}
+
+/**
+ * The local build of the checkout at `root`. Other targets' binaries in
+ * web/src/native, such as a Linux cross-build on Windows, are ignored.
+ */
+export const localBuild = (
+    root: string = repositoryRoot,
+): LocalBuild | undefined => {
+    const dist = join(root, 'dist')
+    const wasmPkg = join(root, 'web', 'src', 'wasm', 'pkg')
+    const entry = join(dist, 'index.js')
+    const jsxRuntime = join(dist, 'jsx-runtime.js')
+    const name = nativeBinaryName()
+    const native =
+        name === undefined ? undefined : join(root, 'web', 'src', 'native', name)
+    if (
+        !existsSync(entry) ||
+        !existsSync(jsxRuntime) ||
+        native === undefined ||
+        !existsSync(native)
+    ) {
         return undefined
     }
-    const react = join(distDir, 'react.js')
+    const react = join(dist, 'react.js')
     const wasm: WasmBuild = {
-        glue: join(wasmDir, 'rentnerpdf_wasm.js'),
-        module: join(wasmDir, 'rentnerpdf_wasm_bg.wasm'),
+        glue: join(wasmPkg, 'rentnerpdf_wasm.js'),
+        module: join(wasmPkg, 'rentnerpdf_wasm_bg.wasm'),
     }
     return {
         entry,
         jsxRuntime,
-        native: join(nativeDir, native),
+        native,
         ...(existsSync(react) ? { react } : {}),
         ...(existsSync(wasm.glue) && existsSync(wasm.module) ? { wasm } : {}),
     }
