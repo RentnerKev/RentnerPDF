@@ -304,6 +304,7 @@ impl<'a> Typesetter<'a> {
                         &mut paragraph,
                         fonts,
                         style,
+                        runs,
                         shaper.analysis(),
                         context.hyphenation,
                     );
@@ -339,6 +340,7 @@ impl<'a> Typesetter<'a> {
                         &mut alternative,
                         fonts,
                         style,
+                        runs,
                         shaper.analysis(),
                         context.hyphenation,
                     );
