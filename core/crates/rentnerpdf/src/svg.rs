@@ -7,7 +7,8 @@
 //!   attributes and `<style>` sheets with type, class, id and universal
 //!   selectors and the descendant and child combinators) have own parsers.
 //! - **Features:** `svg` (also nested) with `viewBox` and
-//!   `preserveAspectRatio`, `g`, `a`, `switch`, `defs`, `use` and `symbol`,
+//!   `preserveAspectRatio`, `g`, `a`, `switch` (no extension is supported),
+//!   `defs`, `use` and `symbol`,
 //!   the basic shapes and `path`, fills and strokes with every stroke
 //!   property, group opacity, linear and radial gradients, clip paths,
 //!   `image` with `data:` URLs (PNG, JPEG, GIF, WebP) and `text`/`tspan`
@@ -441,7 +442,11 @@ fn analyze(
             | "discard" => {
                 markup_warning(&mut warnings, ANIMATION_WARNING);
             }
-            "foreignObject" => markup_warning(&mut warnings, FOREIGN_OBJECT_WARNING),
+            // One whose conditions fail draws in no viewer, so nothing is
+            // lost: Illustrator's editing data in a `<switch>`.
+            "foreignObject" if convert::conditions_pass(node) => {
+                markup_warning(&mut warnings, FOREIGN_OBJECT_WARNING);
+            }
             _ => {}
         }
         if let Some(target) = tree::href(node)

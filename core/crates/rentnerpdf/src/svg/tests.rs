@@ -928,3 +928,39 @@ fn xml_reservations_are_bounded_and_dtds_are_disabled() {
         ErrorCode::UnsupportedImage
     );
 }
+
+#[test]
+fn switch_draws_the_first_child_whose_conditions_pass() {
+    // Illustrator keeps its editing data in a `foreignObject` that requires
+    // an extension; viewers draw the group after it, and nothing is lost.
+    let illustrator = draw(
+        r#"<switch><foreignObject requiredExtensions="http://ns.adobe.com/AdobeIllustrator/10.0/" width="1" height="1"/><g><rect width="10" height="10"/></g></switch>"#,
+    );
+    assert_eq!(paths(&illustrator).len(), 1);
+    assert!(
+        illustrator.warnings.is_empty(),
+        "{:?}",
+        illustrator.warnings
+    );
+    // No extension is supported, and an empty `systemLanguage` never
+    // matches: the circle after both rectangles draws.
+    let conditions = draw(
+        r#"<switch><rect requiredExtensions="urn:example" width="1" height="1"/><rect systemLanguage="" width="2" height="2"/><circle r="3"/></switch>"#,
+    );
+    let drawn = paths(&conditions);
+    assert_eq!(drawn.len(), 1);
+    let Rect { width, .. } = bounds(&drawn[0].path).unwrap();
+    assert!((width - 6.0).abs() < 0.01, "drew a {width} wide shape");
+    // Children that draw nothing are skipped, and only one child draws.
+    let skipped = draw(
+        r#"<switch><defs/><title>Logo</title><rect width="4" height="4"/><circle r="5"/></switch>"#,
+    );
+    assert_eq!(paths(&skipped).len(), 1);
+    // A `foreignObject` without conditions would draw in a browser, so its
+    // fallback still comes with the warning.
+    let html = draw(
+        r#"<switch><foreignObject width="1" height="1"/><rect width="4" height="4"/></switch>"#,
+    );
+    assert_eq!(paths(&html).len(), 1);
+    assert_eq!(html.warnings.len(), 1, "{:?}", html.warnings);
+}

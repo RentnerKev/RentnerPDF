@@ -21,6 +21,7 @@ import type { Document as WireDocument } from '../../ir/ir.generated.ts'
 import type { PdfNode } from '../../jsx/Types/element.ts'
 import * as React from '../../react.ts'
 import { renderToMarkup } from '../../react/render.ts'
+import { sameDocument } from '../../react/same-document.ts'
 
 const input: InvoiceInput = {
     number: 'INV-2026-42',
@@ -85,6 +86,20 @@ const lang = 'de-DE'
 const creationDate = '2026-12-01'
 const utf8 = new TextDecoder()
 
+/** A new element, and a new invoice, as on every render of a component. */
+const invoiceDocument = (number: string) => (
+    <Document
+        eInvoice={{
+            invoice: createInvoice({ ...input, number }),
+            profile: 'EN 16931',
+        }}
+    >
+        <Page>
+            <InvoiceAmount />
+        </Page>
+    </Document>
+)
+
 function Fail(): never {
     throw new Error('Unexpected evaluation')
 }
@@ -111,6 +126,21 @@ describe('electronic invoice components', () => {
             expect(second.attachments?.[0]?.src).toBe(expected)
             expect(first.attachments?.[0]).not.toBe(second.attachments?.[0])
         }
+    })
+
+    test('equal invoice documents are the same document for usePdf', () => {
+        expect(
+            sameDocument(
+                invoiceDocument('INV-2026-42'),
+                invoiceDocument('INV-2026-42'),
+            ),
+        ).toBe(true)
+        expect(
+            sameDocument(
+                invoiceDocument('INV-2026-42'),
+                invoiceDocument('INV-2026-43'),
+            ),
+        ).toBe(false)
     })
 
     test('own JSX and React use the same exact XML, text columns and localized values', async () => {

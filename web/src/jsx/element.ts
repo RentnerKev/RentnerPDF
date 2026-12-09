@@ -29,30 +29,47 @@ export function createElement<P extends object>(
         : element
 }
 
+// Every invoice document has the type `InvoiceDocument`: a new function per
+// element would make equal documents differ for `sameDocument`, and `usePdf`
+// would render again on every render.
+let documentHost: PdfElement['type'] | undefined
+// The element each invoice document's props belong to, for its JSX source.
+const invoiceElements = new WeakMap<object, PdfElement>()
+
 /** Provides invoice data to the existing host document when it renders. */
 function withInvoice(host: PdfElement): PdfElement {
-    const element: PdfElement = {
+    documentHost = host.type
+    const element: PdfElement = { ...host, type: InvoiceDocument }
+    invoiceElements.set(host.props, element)
+    return element
+}
+
+/** Renders the host document with its invoice data in context. */
+function InvoiceDocument(props: DocumentProps<PdfNode>): PdfNode {
+    const element = invoiceElements.get(props)
+    const host: PdfElement = {
+        $$typeof: ELEMENT,
+        // Set: only `withInvoice` creates elements of this type.
+        type: documentHost as PdfElement['type'],
+        props,
+        source: element === undefined ? undefined : sourceOf(element),
+    }
+    const { children, eInvoice, ...attributes } = props
+    if (eInvoice === undefined) return host
+    const { attributes: prepared, presentation } = prepareInvoiceDocument(
+        attributes,
+        eInvoice,
+    )
+    return {
         ...host,
-        type: function InvoiceDocument() {
-            const { children, eInvoice, ...attributes } =
-                host.props as DocumentProps<PdfNode>
-            if (eInvoice === undefined) return host
-            const { attributes: prepared, presentation } =
-                prepareInvoiceDocument(attributes, eInvoice)
-            return {
-                ...host,
-                source: sourceOf(element),
-                props: {
-                    ...prepared,
-                    children: createElement(InvoiceContext, {
-                        value: presentation,
-                        children,
-                    }),
-                },
-            }
+        props: {
+            ...prepared,
+            children: createElement(InvoiceContext, {
+                value: presentation,
+                children,
+            }),
         },
     }
-    return element
 }
 
 /** Whether a value is an element created by JSX or `jsx()`. */

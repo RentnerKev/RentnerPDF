@@ -5,7 +5,7 @@
 
 mod common;
 
-use common::{assert_error, default_engine, engine_options};
+use common::{assert_error, default_engine, engine_options, fixture};
 use rentnerpdf::{
     Engine, EngineOptions, Error, ErrorCode, Limits, RenderInput, WarningCode, WrapReason,
 };
@@ -301,6 +301,31 @@ fn a_cell_boundary_inside_a_character_is_rejected() {
     let error = data_error(table, vec![text, ends, Vec::new()]);
     assert_eq!(error.path(), Some("channel.ends"));
     assert!(error.message().contains("inside a character"), "{error}");
+}
+
+#[test]
+fn custom_cells_load_their_images_and_svgs() {
+    let (mut table, mut buffers) = ledger(2);
+    let (png, svg) = (buffers.len(), buffers.len() + 1);
+    buffers.push(fixture("images/rgb.png"));
+    buffers.push(fixture("images/seal.svg"));
+    table["columns"][1]["cells"] = json!([
+        { "t": "cell", "children": [{ "t": "image", "asset": png, "className": "w-[20pt]" }] },
+        { "t": "cell", "children": [{ "t": "svg", "asset": svg, "className": "w-[20pt]" }] },
+    ]);
+    let output = render(&default_engine(), &document(table.clone()), buffers.clone())
+        .expect("images in custom cells render");
+    assert_eq!(output.image_diagnostics.len(), 1);
+    assert!(output.warnings.is_empty(), "{:?}", output.warnings);
+
+    // A broken image in a custom cell reports the cell's IR path.
+    buffers[png] = b"not an image".to_vec();
+    let error = render(&default_engine(), &document(table), buffers).expect_err("broken image");
+    assert_error(
+        &error,
+        ErrorCode::UnsupportedImage,
+        "pages[0].children[1].columns[1].cells[0].children[0]",
+    );
 }
 
 #[test]

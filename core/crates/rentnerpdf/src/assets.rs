@@ -256,6 +256,15 @@ pub(crate) fn load<'a>(
 /// A buffer not read yet; `None` once it is taken.
 type Pending<'bytes> = Option<Cow<'bytes, [u8]>>;
 
+/// One step of an IR path below the loader's `prefix`.
+#[derive(Clone, Copy)]
+enum Step {
+    /// `.children[index]`
+    Child(usize),
+    /// `.columns[column].cells[row]`: a data table's own cell.
+    ColumnCell { column: usize, row: usize },
+}
+
 struct Loader<'a, 'bytes> {
     assets: Assets<'bytes>,
     /// Buffers not read yet.
@@ -265,8 +274,8 @@ struct Loader<'a, 'bytes> {
     /// IR path of the page or header or footer being read, for example
     /// `pages[0]` or `pages[0].footer`.
     prefix: String,
-    /// Child indices of the current node below `prefix`.
-    path: Vec<usize>,
+    /// Steps from `prefix` to the current node.
+    path: Vec<Step>,
     remaining_letterhead_work: u64,
     letterhead_pages: HashSet<(u32, usize)>,
     /// The first standard of a document with one: its letterheads are
@@ -325,7 +334,7 @@ impl<'bytes> Loader<'_, 'bytes> {
 
     fn children(&mut self, children: &[Node]) -> Result<(), Error> {
         for (index, node) in children.iter().enumerate() {
-            self.path.push(index);
+            self.path.push(Step::Child(index));
             self.node(node)?;
             self.path.pop();
         }
@@ -342,13 +351,22 @@ impl<'bytes> Loader<'_, 'bytes> {
                 for (row_index, crate::ir::TableChild::Row(row)) in
                     table.children.iter().enumerate()
                 {
-                    self.path.push(row_index);
+                    self.path.push(Step::Child(row_index));
                     for (cell_index, cell) in crate::table::row_cells(row).enumerate() {
-                        self.path.push(cell_index);
+                        self.path.push(Step::Child(cell_index));
                         self.children(&cell.children)?;
                         self.path.pop();
                     }
                     self.path.pop();
+                }
+                // A data table's own cells hold content like element cells.
+                for (column, column_node) in table.columns.iter().enumerate() {
+                    for (row, crate::ir::RowChild::Cell(cell)) in column_node.cells.iter().enumerate()
+                    {
+                        self.path.push(Step::ColumnCell { column, row });
+                        self.children(&cell.children)?;
+                        self.path.pop();
+                    }
                 }
             }
         }
@@ -761,8 +779,13 @@ impl<'bytes> Loader<'_, 'bytes> {
 
     fn ir_path(&self) -> String {
         let mut path = self.prefix.clone();
-        for index in &self.path {
-            let _ = write!(path, ".children[{index}]");
+        for step in &self.path {
+            let _ = match *step {
+                Step::Child(index) => write!(path, ".children[{index}]"),
+                Step::ColumnCell { column, row } => {
+                    write!(path, ".columns[{column}].cells[{row}]")
+                }
+            };
         }
         path
     }
