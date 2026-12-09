@@ -248,6 +248,19 @@ describe('themeFromCssFile', () => {
         expect(theme.warnings).toEqual([])
     })
 
+    test('follows a quoted url() import with parentheses in its path', async () => {
+        write('app/parens/theme(v2).css', ':root { --token: v2 }')
+        write('app/parens/entry.css', '@import url("./theme(v2).css") print;')
+        const theme = await themeFromCssFile(
+            join(project, 'app/parens/entry.css'),
+        )
+        expect(paths(theme)).toEqual([
+            'parens/theme(v2).css',
+            'parens/entry.css',
+        ])
+        expect(theme.warnings).toEqual([])
+    })
+
     test('skips a file larger than the per-file limit', async () => {
         const token = ':root { --rentner-surface: #ffffff }'
         write('app/large/big.css', token.padEnd(MAX_THEME_FILE_BYTES + 1, ' '))

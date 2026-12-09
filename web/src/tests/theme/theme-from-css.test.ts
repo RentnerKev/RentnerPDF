@@ -93,6 +93,17 @@ describe('cssImports', () => {
         ])
     })
 
+    test('reads a quoted url() argument that contains parentheses', () => {
+        expect(
+            cssImports(
+                `@import url("./theme(v2).css") print;\n@import url( './a)b.css' ) layer(base) screen;`,
+            ),
+        ).toEqual([
+            { specifier: './theme(v2).css', url: true, media: 'print' },
+            { specifier: './a)b.css', url: true, media: 'screen' },
+        ])
+    })
+
     test('survives broken input', () => {
         expect(cssImports("@import 'open")).toEqual([
             { specifier: 'open', url: false, media: '' },
