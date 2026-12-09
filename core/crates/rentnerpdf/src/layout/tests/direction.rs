@@ -248,6 +248,24 @@ fn rtl_and_ltr_variants_follow_dir() {
     assert!(rtl.b > rtl.r, "blue in rtl");
 }
 
+#[test]
+fn relative_offsets_with_both_sides_follow_the_containing_direction() {
+    let x = |dir: &str, inset: &str| {
+        let children = format!(
+            r#"{{"t":"view","dir":"{dir}","className":"w-[200pt]","children":[{{"t":"text","className":"relative w-[50pt] {inset}","text":"Moved"}}]}}"#
+        );
+        x_of(&display("", &children), "Moved")
+    };
+    // Left to right, `left` wins; right to left, `right` does.
+    super::assert_close(x("ltr", "left-[10pt]") - x("ltr", ""), 10.0);
+    super::assert_close(x("ltr", "left-[10pt] right-[20pt]"), x("ltr", "left-[10pt]"));
+    super::assert_close(x("rtl", "right-[20pt]") - x("rtl", ""), -20.0);
+    super::assert_close(
+        x("rtl", "left-[10pt] right-[20pt]"),
+        x("rtl", "right-[20pt]"),
+    );
+}
+
 /// Right edge of a glyph run, in points.
 fn right_of(run: GlyphRunRef<'_>) -> f32 {
     run.x + run.glyphs.iter().map(|glyph| glyph.advance).sum::<f32>() * run.size

@@ -326,6 +326,9 @@ impl BoxTree {
         let (Some(inset), Some(parent)) = (node.relative(), node.parent) else {
             return (0.0, 0.0);
         };
+        // With both `left` and `right`, the containing block's direction
+        // picks the side that wins (CSS 2.2 §9.4.3).
+        let rtl = self.node(parent).style.direction == Direction::Rtl;
         let parent = &self.node(parent).layout;
         let basis_width = parent.content_box_width();
         let basis_height = parent.content_box_height();
@@ -337,9 +340,14 @@ impl BoxTree {
             }
         };
         let [top, right, bottom, left] = *inset;
-        let dx = resolve(left, basis_width)
-            .or_else(|| resolve(right, basis_width).map(|right| -right))
-            .unwrap_or(0.0);
+        let from_left = resolve(left, basis_width);
+        let from_right = resolve(right, basis_width).map(|right| -right);
+        let dx = if rtl {
+            from_right.or(from_left)
+        } else {
+            from_left.or(from_right)
+        }
+        .unwrap_or(0.0);
         let dy = resolve(top, basis_height)
             .or_else(|| resolve(bottom, basis_height).map(|bottom| -bottom))
             .unwrap_or(0.0);
