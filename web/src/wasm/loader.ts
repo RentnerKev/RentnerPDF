@@ -98,6 +98,27 @@ async function readModule(url: string): Promise<Uint8Array> {
     )
 }
 
+/** A `file:` URL given as the module, which fetch cannot load either. */
+const fileUrlOf = (module: WasmModuleSource): URL | undefined => {
+    if (module instanceof URL) {
+        return module.protocol === 'file:' ? module : undefined
+    }
+    return typeof module === 'string' && module.startsWith('file:')
+        ? new URL(module)
+        : undefined
+}
+
+/** Node.js and Bun read a module given as a `file:` URL from disk. */
+async function readFileModule(url: URL): Promise<Uint8Array> {
+    const files = globalThis.process?.getBuiltinModule?.('fs')
+    if (files === undefined) {
+        throw new Error(
+            'Loading WebAssembly from a file URL requires Node.js or Bun',
+        )
+    }
+    return files.promises.readFile(url)
+}
+
 async function instantiate(
     module: WasmModuleSource | undefined,
     assetBaseUrl: string | undefined,
@@ -119,7 +140,13 @@ async function instantiate(
             failures.push(error)
             continue
         }
-        const source = module === undefined ? await bytes : module
+        const fileUrl = module === undefined ? undefined : fileUrlOf(module)
+        const source =
+            module === undefined
+                ? await bytes
+                : fileUrl === undefined
+                  ? module
+                  : await readFileModule(fileUrl)
         // For HTTP URLs the glue fetches and instantiates its sibling module.
         if (source === undefined) await binding.default()
         else await binding.default({ module_or_path: source })

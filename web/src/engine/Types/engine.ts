@@ -108,7 +108,8 @@ export interface EngineOptions {
      * WebAssembly backend: the compiled module (`rentnerpdf_wasm_bg.wasm`)
      * as bytes, a `WebAssembly.Module` or a URL, for runtimes that cannot
      * read it next to the package's JavaScript (Cloudflare Workers import it
-     * as a module). Only the first WebAssembly engine of a process loads it.
+     * as a module). Node.js and Bun read a `file:` URL from disk. Only the
+     * first WebAssembly engine of a process loads it.
      */
     wasmModule?: WasmModuleSource
     /**

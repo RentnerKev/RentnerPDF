@@ -84,6 +84,45 @@ assert.equal(globalThis.reads, 3, 'one read per file candidate')
         }
     })
 
+    test('reads a module given as a file: URL from disk', () => {
+        const temporary = mkdtempSync(join(tmpdir(), 'rentnerpdf-wasm-'))
+        try {
+            const override = join(temporary, 'glue.mjs')
+            writeFileSync(
+                override,
+                'export default ({ module_or_path: bytes }) => { globalThis.source = [...bytes] }',
+            )
+            const module = join(temporary, 'engine.wasm')
+            writeFileSync(module, Uint8Array.of(4, 5, 6))
+            // Node's fetch cannot load file: URLs, so the glue must get bytes.
+            const child = `
+import assert from 'node:assert/strict'
+import { pathToFileURL } from 'node:url'
+const url = pathToFileURL(process.argv[1])
+const { loadWasmBinding } = await import(${JSON.stringify(loader.href)})
+await loadWasmBinding(url)
+assert.deepEqual(globalThis.source, [4, 5, 6], 'a URL object')
+globalThis.source = undefined
+const fresh = await import(${JSON.stringify(`${loader.href}?string`)})
+await fresh.loadWasmBinding(url.href)
+assert.deepEqual(globalThis.source, [4, 5, 6], 'a URL string')
+`
+            const run = spawnSync(
+                'node',
+                ['--input-type=module', '--eval', child, module],
+                {
+                    encoding: 'utf8',
+                    env: { ...process.env, RENTNERPDF_WASM_PATH: override },
+                    timeout: 10_000,
+                },
+            )
+            expect(run.stderr).toBe('')
+            expect(run.status).toBe(0)
+        } finally {
+            rmSync(temporary, { recursive: true, force: true })
+        }
+    })
+
     test('renders text and images from the compiled package', () => {
         if (!existsSync(fileURLToPath(entry))) {
             throw new Error(

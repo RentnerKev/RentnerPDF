@@ -367,7 +367,7 @@ export const engine = await createEngine({
 | `threads`             | `'auto'` | Native: documents rendering at once and the pool that shapes a document's paragraphs; one per core. WebAssembly has one                                                                                           |
 | `limits`              | –        | Overrides of the [limits](#limits) for untrusted input, or `'unlimited'` for trusted batch jobs                                                                                                                   |
 | `backend`             | `'auto'` | `'native'`, `'wasm'`, or `'auto'`: native where the addon loads, else WebAssembly with a one-time console hint                                                                                                    |
-| `wasmModule`          | –        | The `.wasm` module (bytes, URL or `WebAssembly.Module`) for runtimes that cannot read it next to the package, such as Workers                                                                                     |
+| `wasmModule`          | –        | The `.wasm` module (bytes, URL or `WebAssembly.Module`) for runtimes that cannot read it next to the package, such as Workers; Node.js and Bun read a `file:` URL from disk                                       |
 | `assetBaseUrl`        | –        | Browsers: the URL of a directory with copies of the package's `dist/wasm/pkg/` and `dist/fonts/`, such as `'/rentnerpdf/'` ([browser assets](#browser-assets))                                                    |
 
 Caches and threads never change the output: every thread count and cache state renders the same bytes.
