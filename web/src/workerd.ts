@@ -33,9 +33,14 @@ export async function createEngine(
         throw new TypeError(
             'In Cloudflare Workers, pass fonts and defaultFont: false (or an assetBaseUrl that serves fonts/): a Worker cannot read the bundled fonts',
         )
-    instantiated ??= glue
-        .default({ module_or_path: wasmModule })
-        .then(() => glue)
+    // A failed instantiation is tried again by the next call.
+    instantiated ??= glue.default({ module_or_path: wasmModule }).then(
+        () => glue,
+        (error: unknown) => {
+            instantiated = undefined
+            throw error
+        },
+    )
     useBundledWasm(instantiated)
     return createHostEngine({
         ...options,

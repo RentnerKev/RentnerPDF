@@ -1,0 +1,38 @@
+// Run by workerd.test.ts in a process of its own, so the realm's
+// WebAssembly engine is not loaded yet: the first instantiation of the
+// bundled module fails once, and createEngine() is called again.
+import { readFileSync } from 'node:fs'
+import { notoSans } from './fixtures.ts'
+
+const module = readFileSync(
+    new URL('../wasm/pkg/rentnerpdf_wasm_bg.wasm', import.meta.url),
+)
+// Bun imports the `.wasm?module` file as its path, which the glue fetches;
+// a Worker gets a compiled module. The first fetch fails, like a passing
+// failure of a Worker's instantiation.
+let fetches = 0
+globalThis.fetch = (async () => {
+    fetches += 1
+    if (fetches === 1) throw new Error('passing failure')
+    return new Response(module, {
+        headers: { 'Content-Type': 'application/wasm' },
+    })
+}) as unknown as typeof fetch
+
+const { createEngine, document, page, text } = await import('../workerd.ts')
+const options = { fonts: [notoSans], defaultFont: false }
+const first = await createEngine(options).then(
+    () => 'created',
+    (error: unknown) => (error instanceof Error ? error.message : 'unknown'),
+)
+const engine = await createEngine(options)
+const pdf = await engine.render(document({}, [page({}, [text('Hello')])]))
+await engine.close()
+console.log(
+    JSON.stringify({
+        first,
+        backend: engine.backend,
+        rendered: pdf.byteLength > 0,
+        fetches,
+    }),
+)

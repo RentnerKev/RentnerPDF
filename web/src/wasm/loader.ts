@@ -36,10 +36,14 @@ let loading: Promise<WasmBinding> | undefined
 /**
  * Uses a binding the caller instantiated (the `workerd` entry, from the
  * glue and module its bundle holds) instead of loading one from files or
- * URLs, unless a load already started.
+ * URLs, unless a load already started. If it fails, the next call can
+ * use another one.
  */
 export function useBundledWasm(binding: Promise<WasmBinding>): void {
-    loading ??= binding
+    loading ??= binding.catch((error: unknown) => {
+        loading = undefined
+        throw error
+    })
 }
 
 const environmentPath = (): string | undefined =>
