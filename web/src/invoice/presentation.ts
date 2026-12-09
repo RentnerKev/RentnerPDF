@@ -5,6 +5,7 @@ import {
     invoiceRateFormat,
 } from './format.ts'
 import { invoiceLabels } from './labels.ts'
+import type { InvoiceAddress } from './Types/invoice.ts'
 import type {
     InvoiceAmountProps,
     InvoiceComponentProps,
@@ -21,6 +22,63 @@ const label = (name: string, value: string | undefined): string | undefined =>
 const isString = (value: string | undefined): value is string =>
     value !== undefined
 
+// The address country decides whether the postal code precedes the city
+// ("10115 Berlin") or follows it ("London SW1A 1AA"). Other countries keep
+// the order of the document language.
+const postalCodeFirst: ReadonlySet<string> = new Set([
+    'AD',
+    'AT',
+    'BE',
+    'BG',
+    'CH',
+    'CY',
+    'CZ',
+    'DE',
+    'DK',
+    'EE',
+    'ES',
+    'FI',
+    'FR',
+    'GR',
+    'HR',
+    'IS',
+    'IT',
+    'LI',
+    'LT',
+    'LU',
+    'MC',
+    'NL',
+    'NO',
+    'PL',
+    'PT',
+    'SE',
+    'SI',
+    'SK',
+    'SM',
+    'VA',
+])
+const cityFirst: ReadonlySet<string> = new Set([
+    'AU',
+    'CA',
+    'GB',
+    'IE',
+    'LV',
+    'MT',
+    'NZ',
+    'US',
+])
+
+function cityLine(
+    { city, postalCode, countryCode }: InvoiceAddress,
+    locale: string,
+): string {
+    const postalFirst =
+        postalCodeFirst.has(countryCode) ||
+        (!cityFirst.has(countryCode) &&
+            new Intl.Locale(locale).language === 'de')
+    return postalFirst ? `${postalCode} ${city}` : `${city} ${postalCode}`
+}
+
 export function partyLines(
     { invoice, locale }: InvoicePresentation,
     { party }: InvoicePartyProps,
@@ -33,9 +91,7 @@ export function partyLines(
         detail.name,
         address.line1,
         address.line2,
-        new Intl.Locale(locale).language === 'de'
-            ? `${address.postalCode} ${address.city}`
-            : `${address.city} ${address.postalCode}`,
+        cityLine(address, locale),
         address.countryCode,
         label(labels.vatId, detail.vatId),
         label(
