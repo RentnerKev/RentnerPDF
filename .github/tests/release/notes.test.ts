@@ -437,3 +437,37 @@ test('uses the published layout, exact tagged links, and no fabricated identitie
         `${repository}/blob/v1.2.0/.github/AUTOMATION.md#verify-release-signatures`,
     )
 })
+
+test('renders notes on a pull request only when it prepares an unreleased version', () => {
+    // After a release, main moves on from the measured candidate, so a pull
+    // request that only changes the release-note script cannot render the
+    // published version's notes. A release pull request bumps the version.
+    const workflow = Bun.YAML.parse(
+        readFileSync(
+            new URL('../../workflows/release-notes.yml', import.meta.url),
+            'utf8',
+        ),
+    ) as {
+        jobs: {
+            notes: {
+                steps: { id?: string; name?: string; if?: string; run?: string }[]
+            }
+        }
+    }
+    const steps = workflow.jobs.notes.steps
+    const index = (name: string) => steps.findIndex((step) => step.name === name)
+    const check = steps.findIndex((step) => step.id === 'release')
+    expect(check).toBeGreaterThan(index('Test release note preparation'))
+    expect(steps[check]?.run).toContain('refs/tags/v$version^{commit}')
+    for (const name of [
+        'Render the release notes',
+        'Upload the release title, Markdown and banner',
+    ]) {
+        expect(index(name)).toBeGreaterThan(check)
+        expect(steps[index(name)]?.if).toBe(
+            "github.event_name != 'pull_request' || steps.release.outputs.unreleased == 'true'",
+        )
+    }
+    // Every such pull request still tests the script.
+    expect(steps[index('Test release note preparation')]?.if).toBeUndefined()
+})
