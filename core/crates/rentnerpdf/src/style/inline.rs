@@ -14,6 +14,7 @@ use super::theme::{Theme, parse_font_family, parse_line_height};
 use super::units::Length;
 use super::utilities::{parse_length, parse_track_list};
 use crate::ir;
+use crate::text::{TextWrapMode, WhiteSpaceCollapse};
 
 /// An invalid typed style value; the property is ignored.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -450,6 +451,20 @@ impl Builder<'_> {
                 ir::TextTransform::Lowercase => TextTransform::Lowercase,
                 ir::TextTransform::Capitalize => TextTransform::Capitalize,
             }))
+        });
+        self.property("whiteSpace", style.white_space, |_, value, decls| {
+            let (collapse, wrap) = match value {
+                ir::WhiteSpace::Normal => (WhiteSpaceCollapse::Collapse, TextWrapMode::Wrap),
+                ir::WhiteSpace::NoWrap => (WhiteSpaceCollapse::Collapse, TextWrapMode::NoWrap),
+                ir::WhiteSpace::Pre => (WhiteSpaceCollapse::Preserve, TextWrapMode::NoWrap),
+                ir::WhiteSpace::PreLine => (WhiteSpaceCollapse::PreserveBreaks, TextWrapMode::Wrap),
+                ir::WhiteSpace::PreWrap => (WhiteSpaceCollapse::Preserve, TextWrapMode::Wrap),
+                ir::WhiteSpace::BreakSpaces => {
+                    (WhiteSpaceCollapse::BreakSpaces, TextWrapMode::Wrap)
+                }
+            };
+            decls.extend([Decl::WhiteSpaceCollapse(collapse), Decl::TextWrapMode(wrap)]);
+            Ok(())
         });
         self.single_property("wordBreak", style.word_break, |_, value| {
             Ok(Decl::WordBreak(value))

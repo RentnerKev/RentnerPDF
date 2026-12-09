@@ -23,7 +23,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [Tables](#tables): element tables and data tables
 - [Page templates and placeholders](#page-templates-and-placeholders): headers, footers, page numbers, letterheads
 - [Images, SVG, links and bookmarks](#images-svg-links-and-bookmarks)
-- [Languages, scripts and typography](#languages-scripts-and-typography): fonts, right-to-left, word breaking, hyphenation, justification
+- [Languages, scripts and typography](#languages-scripts-and-typography): fonts, right-to-left, white space, word breaking, hyphenation, justification
 - [PDF/A and attachments](#pdfa-and-attachments): archiving, e-invoices
 - [Forms and signatures](#forms-and-signatures)
 - [Accessibility](#accessibility): tagged PDF and PDF/UA-1
@@ -630,7 +630,7 @@ const layout = (
 
 ### Inline text
 
-Nest `Text` or `Link` inside a `Text` paragraph. Each run can set its font family, size, weight and style, text color, letter spacing, background color and decoration through `className` or typed `style`. The enclosing paragraph controls its width, alignment, wrapping and pagination. A link can wrap across lines with the rest of the paragraph.
+Nest `Text` or `Link` inside a `Text` paragraph. Each run can set its font family, size, weight and style, text color, letter spacing, background color, decoration and [white space](#white-space) through `className` or typed `style`. The enclosing paragraph controls its width, alignment, line breaking rules and pagination. A link can wrap across lines with the rest of the paragraph.
 
 Inline `Text` supports `role="span"` (the default), `"strong"`, `"em"` and `"code"` for tagged PDFs. Set the visual styles separately and use `lang` to mark a change in language. Keep block attributes such as `id`, `bookmark` and `dir` on the enclosing node. Import `Text` and `Link` from the same package entry.
 
@@ -726,7 +726,7 @@ function Badge({ overdue }: { overdue: boolean }) {
 }
 ```
 
-The [support matrix](tailwind-support.md) lists every utility with what it does on paper: rendered, parsed with rendering planned (for example `opacity-*`, `whitespace-nowrap`), unsupported with advice, or without effect. Its notes explain partly supported classes such as `inline-block`, `align-*` and `break-before-left`.
+The [support matrix](tailwind-support.md) lists every utility with what it does on paper: rendered, parsed with rendering planned (for example `opacity-*`, `text-ellipsis`), unsupported with advice, or without effect. Its notes explain partly supported classes such as `inline-block`, `align-*` and `break-before-left`.
 
 Variants with a meaning on paper are active: `first:`, `last:`, `only:`, `odd:`, `even:`, `ltr:`, `rtl:` and `print:` (always). Interactive, dark-mode and responsive variants (`hover:`, `dark:`, `md:`, …) never match and produce an `IGNORED_VARIANT` warning, so components shared with the web app still render.
 
@@ -1221,6 +1221,47 @@ const invoice = (
 - It sets the paragraph direction (`text-start`/`text-end`, the order of mixed text), runs flex rows, grid and table columns from the right, maps logical sides (`ps-*`, `ms-*`, `border-s`, `start-*`) and activates the `rtl:`/`ltr:` variants. `dir="auto"` takes the direction of the first strong character: per line of a `Text`, from the first text inside for a container.
 - Without any `dir`, layout runs left to right and every line of text detects its own direction, so an Arabic paragraph is still right-aligned by `text-start`.
 - Copy and paste, search and text extraction read right-to-left text in logical order.
+
+### White space
+
+A `Text` keeps a line feed as a line break and collapses other runs of spaces and tabs into one space, like CSS `white-space: pre-line`. These inherited utilities change that for a paragraph or a nested run:
+
+| Utility                         | Spaces and tabs | Line feeds     | Wrapping          |
+| ------------------------------- | --------------- | -------------- | ----------------- |
+| `whitespace-pre-line` (default) | Collapse        | Break the line | Wraps             |
+| `whitespace-normal`             | Collapse        | Become spaces  | Wraps             |
+| `whitespace-nowrap`             | Collapse        | Become spaces  | Stays on one line |
+| `whitespace-pre`                | Stay            | Break the line | Stays on one line |
+| `whitespace-pre-wrap`           | Stay            | Break the line | Wraps             |
+| `text-nowrap`, `text-wrap`      | Unchanged       | Unchanged      | One line or wraps |
+
+- Text that stays on one line also ignores `overflow-wrap`, `break-all` and hyphenation. It overflows its box unless the text or a container hides overflow (`overflow-hidden`, `truncate`).
+- A nested run with `whitespace-nowrap` stays on one line while the paragraph around it wraps. Between two runs, their nearest common ancestor decides whether the line may wrap, as in CSS.
+- With `whitespace-normal` or `whitespace-nowrap`, a line feed between two Chinese or Japanese characters disappears instead of becoming a space, as CSS specifies.
+- A preserved tab advances to the next multiple of eight characters, counted from the start of the paragraph or the last line feed. Preserved spaces at the end of a wrapped line hang into the margin, as in CSS.
+- `whitespace-break-spaces` currently lays out like `whitespace-pre-wrap`.
+
+Typed `style` accepts `whiteSpace` with the CSS values `'normal'`, `'nowrap'`, `'pre'`, `'pre-line'`, `'pre-wrap'` and `'break-spaces'`.
+
+<!-- snippet: web/src/tests/docs/usage/styling.tsx#white-space -->
+
+```tsx
+const releaseNote = (
+    <View className="flex w-[140pt] flex-col gap-1">
+        <Text>{'Muster GmbH\nMusterstraße 1\n12345 Musterstadt'}</Text>
+        <Text>
+            Run{' '}
+            <Text role="code" className="bg-slate-100 whitespace-pre-wrap">
+                {'git  push  --tags'}
+            </Text>{' '}
+            before <Text className="whitespace-nowrap">v1.2.1 ships</Text>.
+        </Text>
+        <Text className="text-xs whitespace-pre">
+            {'release:\n  tag: v1.2.1\n\t- white space modes'}
+        </Text>
+    </View>
+)
+```
 
 ### Word breaking
 
@@ -1743,7 +1784,7 @@ The engine never performs network or file I/O: images, fonts, SVGs and PDFs arri
 
 | Area          | Not supported in this release                                                                                                                                                                                                                                                                         |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Text          | Vertical text; multi-column text flow; text indent; line clamping; truncation, white space and word breaking (parsed, rendering planned); decoration styles, thickness and offset                                                                                                                     |
+| Text          | Vertical text; multi-column text flow; text indent; line clamping; the ellipsis of `truncate` and `whitespace-break-spaces` (parsed, rendering planned); decoration styles, thickness and offset                                                                                                      |
 | Typography    | System fonts, hyphenation of right-to-left text and inside ligatures or cursive and Indic scripts, language-specific CJK font selection, and Dutch hyphenation in the npm builds (an optional Rust feature)                                                                                           |
 | Emoji         | sbix color fonts are untested                                                                                                                                                                                                                                                                         |
 | Layout        | Inline-level boxes (`inline`, `inline-block` lay out as blocks); content-based minimum and maximum sizes (`min-w-fit`, `max-h-max`); baseline alignment in table cells                                                                                                                                |

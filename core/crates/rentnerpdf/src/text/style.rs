@@ -66,6 +66,44 @@ pub enum TextWrapStyle {
     Balance,
 }
 
+/// How white space collapses, as CSS `white-space-collapse`.
+///
+/// Every mode turns CR LF and CR into a line feed. Vertical tabs, form
+/// feeds, NEL (U+0085), LS (U+2028) and PS (U+2029) stay forced breaks in
+/// every mode.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum WhiteSpaceCollapse {
+    /// Spaces and tabs collapse into one space and disappear at the start
+    /// and end of a line; a line feed becomes a collapsible space
+    /// (`white-space: normal` and `nowrap`).
+    Collapse,
+    /// Spaces stay and tabs advance to the next multiple of eight characters
+    /// since the last forced break; a line feed is a forced break
+    /// (`white-space: pre` and `pre-wrap`).
+    Preserve,
+    /// Spaces and tabs collapse as in [`Collapse`](Self::Collapse), but a
+    /// line feed is a forced break (`white-space: pre-line`). RentnerPDF's
+    /// initial value, so a line feed in a `Text` starts a new line.
+    #[default]
+    PreserveBreaks,
+    /// Preserves white space like [`Preserve`](Self::Preserve)
+    /// (`white-space: break-spaces`). Preserved spaces still hang at a line
+    /// end and add no wrap opportunity between them.
+    BreakSpaces,
+}
+
+/// Whether lines wrap at soft wrap opportunities, as CSS `text-wrap-mode`.
+///
+/// Forced breaks always end a line. Where two styles meet, the nearest
+/// common ancestor of the two characters decides, as in CSS.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum TextWrapMode {
+    #[default]
+    Wrap,
+    /// No soft wraps, hyphenation points or `overflow-wrap` breaks.
+    NoWrap,
+}
+
 /// Base direction of the text, as the HTML `dir` attribute.
 ///
 /// `Auto` takes the direction of the first strong character of each bidi
@@ -148,6 +186,10 @@ pub struct ParagraphStyle {
     pub word_break: WordBreak,
     /// Whether an otherwise unbreakable segment may wrap to avoid overflow.
     pub overflow_wrap: OverflowWrap,
+    /// How spaces, tabs and line feeds collapse.
+    pub white_space_collapse: WhiteSpaceCollapse,
+    /// Whether lines may wrap at soft wrap opportunities.
+    pub text_wrap_mode: TextWrapMode,
     pub text_wrap_style: TextWrapStyle,
     /// Numeric glyph forms (CSS `font-variant-numeric`).
     pub numeric: NumericVariants,
@@ -173,6 +215,8 @@ impl Default for ParagraphStyle {
             hyphens: Hyphens::Manual,
             word_break: WordBreak::Normal,
             overflow_wrap: OverflowWrap::Normal,
+            white_space_collapse: WhiteSpaceCollapse::PreserveBreaks,
+            text_wrap_mode: TextWrapMode::Wrap,
             text_wrap_style: TextWrapStyle::Auto,
             numeric: NumericVariants::default(),
         }
@@ -306,6 +350,16 @@ impl FontVariation {
 }
 
 impl ParagraphStyle {
+    /// Whether spaces at the end of a line hang. Preserved spaces in text
+    /// that does not wrap (`white-space: pre`) take their width.
+    pub(super) fn spaces_hang(&self) -> bool {
+        self.text_wrap_mode == TextWrapMode::Wrap
+            || matches!(
+                self.white_space_collapse,
+                WhiteSpaceCollapse::Collapse | WhiteSpaceCollapse::PreserveBreaks
+            )
+    }
+
     pub(super) fn wrapping_hyphens(&self) -> Hyphens {
         if self.word_break == WordBreak::BreakAll {
             Hyphens::None

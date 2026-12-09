@@ -32,7 +32,8 @@ use crate::ir::{
 };
 use crate::text::{
     FontStyle, FontVariation, HYPHENATION_LANGUAGES, Hyphens, NumericVariants, ParagraphStyle,
-    TextAlign, TextDirection, TextWrapStyle, first_strong_direction, hyphenation_patterns,
+    TextAlign, TextDirection, TextWrapMode, TextWrapStyle, WhiteSpaceCollapse,
+    first_strong_direction, hyphenation_patterns,
 };
 use crate::warning::{Warning, WarningCode};
 
@@ -163,6 +164,8 @@ struct Inherited {
     /// `letter-spacing` in points: `em` resolves where it is specified.
     letter_spacing: f32,
     text_transform: TextTransform,
+    white_space_collapse: WhiteSpaceCollapse,
+    text_wrap_mode: TextWrapMode,
     word_break: WordBreak,
     overflow_wrap: OverflowWrap,
     hyphens: SpecifiedHyphens,
@@ -333,6 +336,10 @@ impl Inherited {
                 if points.is_finite() { points } else { 0.0 }
             }),
             text_transform: style.text_transform.unwrap_or(self.text_transform),
+            white_space_collapse: style
+                .white_space_collapse
+                .unwrap_or(self.white_space_collapse),
+            text_wrap_mode: style.text_wrap_mode.unwrap_or(self.text_wrap_mode),
             word_break: style.word_break.unwrap_or(self.word_break),
             overflow_wrap: style.overflow_wrap.unwrap_or(self.overflow_wrap),
             hyphens: style.hyphens.unwrap_or(self.hyphens),
@@ -420,6 +427,8 @@ impl Inherited {
                 Some(SpecifiedTextAlign::Start) | None => TextAlign::Start,
             },
             letter_spacing: self.letter_spacing,
+            white_space_collapse: self.white_space_collapse,
+            text_wrap_mode: self.text_wrap_mode,
             word_break: self.word_break,
             overflow_wrap: self.overflow_wrap,
             hyphens: match self.hyphens {
@@ -489,6 +498,8 @@ pub(crate) fn style_document(
         color: Rgba::BLACK,
         letter_spacing: 0.0,
         text_transform: TextTransform::None,
+        white_space_collapse: WhiteSpaceCollapse::default(),
+        text_wrap_mode: TextWrapMode::default(),
         word_break: WordBreak::default(),
         overflow_wrap: OverflowWrap::default(),
         hyphens: SpecifiedHyphens::Manual,

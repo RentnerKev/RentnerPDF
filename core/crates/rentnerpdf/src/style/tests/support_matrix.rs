@@ -318,7 +318,7 @@ fn utilities_section(out: &mut String, system: &StyleSystem) {
 
 /// What partly supported and newly rendered classes do on paper: the
 /// details a status cannot say. Every class listed must exist.
-const NOTES: [(&[&str], &str); 10] = [
+const NOTES: [(&[&str], &str); 13] = [
     (
         &["overflow-hidden", "overflow-clip"],
         "Clip the content to the padding box, following rounded corners. A box split across pages clips each page's part.",
@@ -349,6 +349,24 @@ const NOTES: [(&[&str], &str); 10] = [
     (
         &["tabular-nums", "slashed-zero", "diagonal-fractions"],
         "OpenType features (`tnum`, `zero`, `frac`, …). Utilities of different groups combine and `normal-nums` resets them; fonts without a feature keep their default figures.",
+    ),
+    (
+        &[
+            "whitespace-normal",
+            "whitespace-nowrap",
+            "whitespace-pre",
+            "whitespace-pre-wrap",
+            "text-nowrap",
+        ],
+        "A line feed starts a new line by default, as with `whitespace-pre-line`; `whitespace-normal` and `whitespace-nowrap` turn it into a space, or remove it between Chinese or Japanese characters. Preserved tabs advance to the next multiple of eight characters since the last line feed. Between two inline runs, the nearest common ancestor decides whether the line may wrap.",
+    ),
+    (
+        &["whitespace-break-spaces"],
+        "Lays out like `whitespace-pre-wrap`: preserved spaces still hang at a line end and add no wrap opportunities between them.",
+    ),
+    (
+        &["truncate"],
+        "Keeps the text on one line and clips it to the padding box; the ellipsis is planned.",
     ),
     (
         &["inline", "inline-block", "inline-flex", "inline-grid"],
@@ -421,7 +439,7 @@ fn matrix() -> String {
          RentnerPDF parses `className` with Tailwind CSS v4 semantics in Rust (D-08): units like the browser (`px` = 0.75 pt, `rem` = root font size), print units everywhere (`w-[42mm]`), arbitrary values and properties, `/opacity` and other modifiers, important (`p-4!`), negative values and \"last class wins\" per property, as with `tailwind-merge`. Theme tokens come from Tailwind's default theme, `@rentnerkev/pdf/tailwind.css` and the app theme (`themeFromCss()`, D-22).\n\n\
          Status of a class:\n\n\
          - **Rendered:** layout and paint apply it.\n\
-         - **Parsed, rendering planned:** accepted without a warning and part of the cascade, but layout or paint does not show its effect yet (opacity, white space, text overflow, inline-level boxes, baseline alignment, content-based minimum and maximum sizes, column and left/right page breaks; see Notes).\n\
+         - **Parsed, rendering planned:** accepted without a warning and part of the cascade, but layout or paint does not show its effect yet (opacity, `break-spaces`, text overflow, inline-level boxes, baseline alignment, content-based minimum and maximum sizes, column and left/right page breaks; see Notes).\n\
          - **Unsupported, with advice:** a `UNSUPPORTED_CLASS` warning names an alternative; `strict` makes it an error.\n\
          - **No effect on paper:** a `NO_EFFECT` warning; never an error.\n\n",
     );
@@ -450,6 +468,25 @@ fn word_breaking_utilities_render() {
         "wrap-anywhere",
     ] {
         assert_eq!(status(&system, class), Status::Rendered, "{class}");
+    }
+}
+
+#[test]
+fn white_space_utilities_render() {
+    let system = StyleSystem::new();
+    for class in [
+        "whitespace-normal",
+        "whitespace-nowrap",
+        "whitespace-pre",
+        "whitespace-pre-line",
+        "whitespace-pre-wrap",
+        "text-wrap",
+        "text-nowrap",
+    ] {
+        assert_eq!(status(&system, class), Status::Rendered, "{class}");
+    }
+    for class in ["whitespace-break-spaces", "truncate"] {
+        assert_eq!(status(&system, class), Status::Parsed, "{class}");
     }
 }
 

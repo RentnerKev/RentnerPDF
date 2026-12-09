@@ -12,7 +12,7 @@ use crate::error::{Error, ErrorCode};
 use crate::ir::InlineRun;
 use crate::navigation::link_target;
 use crate::style::{Rgba, TextStyle, TextTransform};
-use crate::text::{FontRegistry, ShapedText, StyledTextRun, Typesetter};
+use crate::text::{FontRegistry, RunBoundary, ShapedText, StyledTextRun, TextWrapMode, Typesetter};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum InlineTagKind {
@@ -84,6 +84,11 @@ impl InlineTagNode {
 }
 
 pub(super) struct InlinePaint {
+    /// The enclosing span's style; `None` for the paragraph's own. A parent
+    /// comes before its children in [`InlineContent::styles`].
+    pub(super) parent: Option<usize>,
+    /// The number of spans around this style; 0 for the paragraph's own.
+    pub(super) depth: u32,
     pub(super) paragraph: Arc<PreparedParagraph>,
     pub(super) fill: Fill,
     pub(super) backgrounds: Arc<[Fill]>,
@@ -95,9 +100,11 @@ impl InlinePaint {
         fonts: &FontRegistry,
         style: &TextStyle,
         paragraph: Arc<PreparedParagraph>,
-        parent: &Self,
+        styles: &[Self],
+        parent_index: usize,
         background: Option<Rgba>,
     ) -> Self {
+        let parent = &styles[parent_index];
         let backgrounds = background.map_or_else(
             || Arc::clone(&parent.backgrounds),
             |color| {
@@ -116,6 +123,8 @@ impl InlinePaint {
             &paragraph.chain,
         );
         Self {
+            parent: Some(parent_index),
+            depth: parent.depth + 1,
             paragraph,
             fill: fill(style.color),
             backgrounds,
@@ -142,6 +151,8 @@ impl InlineContent {
         Self {
             tags: Vec::new(),
             styles: vec![InlinePaint {
+                parent: None,
+                depth: 0,
                 paragraph: Arc::clone(&root.paragraph),
                 fill: root.fill,
                 decorations: root.decorations.clone(),
@@ -179,6 +190,21 @@ impl InlineContent {
         };
         self.parts.push(InlinePart { tag, style, link });
         Ok(())
+    }
+
+    /// The style of the innermost span that encloses both styles.
+    fn common_style(&self, mut first: usize, mut second: usize) -> usize {
+        while first != second {
+            // A parent comes before its children, so the later style is
+            // never the root.
+            let later = if first > second {
+                &mut first
+            } else {
+                &mut second
+            };
+            *later = self.styles[*later].parent.unwrap_or(0);
+        }
+        first
     }
 
     /// Shapes `source`, whose part `i` ends at byte `ends[i]`, with the
@@ -231,11 +257,25 @@ impl InlineContent {
             {
                 last.end = text.len();
             } else {
+                // The paragraph's first run has no predecessor.
+                let start = RunBoundary {
+                    wraps: true,
+                    depth: 0,
+                };
+                let boundary = runs.last().map_or(start, |last| {
+                    let previous = self.parts[last.index as usize].style;
+                    let common = &self.styles[self.common_style(previous, part.style)];
+                    RunBoundary {
+                        wraps: common.paragraph.style.text_wrap_mode == TextWrapMode::Wrap,
+                        depth: common.depth,
+                    }
+                });
                 runs.push(StyledTextRun {
                     end: text.len(),
                     index: inline_index(index)?,
                     style: &paragraph.style,
                     chain: &paragraph.chain,
+                    boundary,
                 });
             }
         }

@@ -16,8 +16,8 @@ use rentnerpdf::ir::{
     PageReferenceField, PageScope, PageSize, PageVariant, Placeholder, Relationship, RowChild,
     RowNode, RunningTotals, Standard, Style, StyleLength, SvgNode, TableChild, TableColumn,
     TableNode, TableTotals, TextAlign, TextContent, TextDecoration, TextNode, TextPart,
-    TextTransform, TextWrapStyle, TotalPagesField, VerticalAlign, ViewNode, WordBreak, XmpProperty,
-    XmpSchema, XmpValue,
+    TextTransform, TextWrapStyle, TotalPagesField, VerticalAlign, ViewNode, WhiteSpace, WordBreak,
+    XmpProperty, XmpSchema, XmpValue,
 };
 use rentnerpdf::ir::{FormField, FormRect};
 use ts_rs::{Config, TS};
@@ -92,6 +92,7 @@ fn main() -> std::io::Result<()> {
         TextDecoration::decl(&config),
         TextTransform::decl(&config),
         Hyphens::decl(&config),
+        WhiteSpace::decl(&config),
         WordBreak::decl(&config),
         OverflowWrap::decl(&config),
         TextWrapStyle::decl(&config),

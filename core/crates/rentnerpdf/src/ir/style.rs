@@ -198,6 +198,9 @@ pub struct Style {
     pub text_decoration: Option<TextDecoration>,
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub text_transform: Option<TextTransform>,
+    /// How spaces, tabs and line feeds collapse and whether lines wrap.
+    #[cfg_attr(feature = "typescript", ts(as = "_"))]
+    pub white_space: Option<WhiteSpace>,
     /// Where lines may break within words.
     #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub word_break: Option<WordBreak>,
@@ -284,6 +287,7 @@ wire_struct!(Style {
     text_align: "textAlign" => optional,
     text_decoration: "textDecoration" => optional,
     text_transform: "textTransform" => optional,
+    white_space: "whiteSpace" => optional,
     word_break: "wordBreak" => optional,
     overflow_wrap: "overflowWrap" => optional,
     hyphens: "hyphens" => optional,
@@ -731,6 +735,33 @@ wire_keyword!(TextTransform {
     "uppercase" => Uppercase,
     "lowercase" => Lowercase,
     "capitalize" => Capitalize,
+});
+
+/// `white-space` controls how white space collapses and whether lines wrap.
+/// RentnerPDF's initial value is `pre-line`: a line feed starts a new line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(
+    feature = "typescript",
+    derive(ts_rs::TS),
+    ts(rename_all = "kebab-case")
+)]
+pub enum WhiteSpace {
+    Normal,
+    #[cfg_attr(feature = "typescript", ts(rename = "nowrap"))]
+    NoWrap,
+    Pre,
+    PreLine,
+    PreWrap,
+    BreakSpaces,
+}
+
+wire_keyword!(WhiteSpace {
+    "normal" => Normal,
+    "nowrap" => NoWrap,
+    "pre" => Pre,
+    "pre-line" => PreLine,
+    "pre-wrap" => PreWrap,
+    "break-spaces" => BreakSpaces,
 });
 
 /// `word-break` controls the ordinary break opportunities within words.

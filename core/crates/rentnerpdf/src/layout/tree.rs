@@ -792,7 +792,8 @@ impl Builder<'_> {
                         self.fonts,
                         self.pools.text(style.text),
                         paragraph,
-                        &output.styles[parent.paint],
+                        &output.styles,
+                        parent.paint,
                         style.background,
                     ));
                     let path = format!("{}[{index}].text", parent.path);

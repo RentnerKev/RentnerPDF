@@ -59,6 +59,10 @@ pub(crate) fn prepare(
     analysis: &Analysis,
     rules: Option<&HyphenationRules>,
 ) -> Vec<(Range<usize>, usize)> {
+    // Text that never wraps has no use for hyphenation points.
+    if !analysis.wraps_anywhere() {
+        return Vec::new();
+    }
     let ShapedParagraph {
         text,
         runs,
@@ -90,7 +94,7 @@ pub(crate) fn prepare(
                     } else {
                         can_break
                     };
-                    if !eligible {
+                    if !eligible || !analysis.wraps_at(clusters[index].text().start) {
                         continue;
                     }
                     clusters[index].set_flag(ClusterFlags::HYPHEN, true);
@@ -215,7 +219,7 @@ fn hyphenate_words(
                 && let Some(mut points) = exceptions.points(letters, &limits)
             {
                 points.retain(|point| analysis.is_grapheme_boundary(range.start + point));
-                added |= mark_points(clusters, range, whole, &points, interior);
+                added |= mark_points(clusters, analysis, range, whole, &points, interior);
                 continue;
             }
 
@@ -225,11 +229,11 @@ fn hyphenate_words(
                 for part in word_parts(letters, false) {
                     let range = range.start + part.start..range.start + part.end;
                     let points = pattern_points(&text[range.clone()], lang, &limits);
-                    added |= mark_points(clusters, range, false, &points, interior);
+                    added |= mark_points(clusters, analysis, range, false, &points, interior);
                 }
             } else {
                 let points = pattern_points(letters, lang, &limits);
-                added |= mark_points(clusters, range, whole, &points, interior);
+                added |= mark_points(clusters, analysis, range, whole, &points, interior);
             }
         }
     }
@@ -262,6 +266,7 @@ fn pattern_points(letters: &str, lang: Language, limits: &CharacterLimits) -> Ve
 /// for discretionary shaping.
 fn mark_points(
     clusters: &mut [Cluster],
+    analysis: &Analysis,
     range: Range<usize>,
     only_word: bool,
     points: &[usize],
@@ -270,6 +275,9 @@ fn mark_points(
     let mut added = false;
     for &point in points {
         let split = range.start + point;
+        if !analysis.wraps_at(split) {
+            continue;
+        }
         let Ok(index) = clusters.binary_search_by_key(&split, |cluster| cluster.text().start)
         else {
             if only_word && points.len() == 1 {

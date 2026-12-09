@@ -172,6 +172,190 @@ fn break_keep_keeps_cjk_words_together_and_preserves_forced_breaks() {
     }
 }
 
+/// The extracted lines of one text in a box `width` points wide; `text` is
+/// the text node's JSON content, a string or parts.
+fn text_lines(
+    engine: &Engine,
+    width: u16,
+    text: serde_json::Value,
+    class_name: &str,
+    style: serde_json::Value,
+) -> Vec<String> {
+    let document = serde_json::json!({
+        "v": 1,
+        "meta": { "lang": "en" },
+        "pages": [{
+            "children": [{
+                "t": "view",
+                "className": format!("w-[{width}pt]"),
+                "children": [{ "t": "text", "text": text, "className": class_name, "style": style }],
+            }],
+        }],
+    });
+    let output = engine
+        .render_detailed(document.to_string().as_bytes())
+        .expect("render");
+    assert!(output.warnings.is_empty(), "{:?}", output.warnings);
+    common::extract::lines(&output.pdf)
+}
+
+#[test]
+fn white_space_classes_collapse_and_preserve_as_css() {
+    use serde_json::json;
+
+    let engine = strict_engine();
+    let text = json!("a  b\n  c\td ");
+    for (class, style, expected) in [
+        // A line feed starts a new line in a `Text` by default (`pre-line`).
+        ("", json!({}), ["a b", "c d"].as_slice()),
+        ("whitespace-pre-line", json!({}), &["a b", "c d"]),
+        ("text-nowrap", json!({}), &["a b", "c d"]),
+        ("whitespace-normal", json!({}), &["a b c d"]),
+        ("whitespace-nowrap", json!({}), &["a b c d"]),
+        // Preserved spaces at a line end hang when the text wraps.
+        ("whitespace-pre", json!({}), &["a  b", "  c     d "]),
+        ("whitespace-pre-wrap", json!({}), &["a  b", "  c     d"]),
+        (
+            "",
+            json!({ "whiteSpace": "pre-wrap" }),
+            &["a  b", "  c     d"],
+        ),
+        (
+            "whitespace-pre",
+            json!({ "whiteSpace": "normal" }),
+            &["a b c d"],
+        ),
+    ] {
+        let lines = text_lines(&engine, 200, text.clone(), class, style.clone());
+        assert_eq!(lines, expected, "{class} {style}");
+    }
+}
+
+#[test]
+fn nowrap_suppresses_soft_wraps_hyphens_and_emergency_breaks() {
+    use serde_json::json;
+
+    let engine = strict_engine();
+    for text in [
+        "Payment is due within fourteen days",
+        "CustomerAccountMigrationReference42",
+        "Internationalization",
+        "Kontoauszugs\u{AD}nummer",
+    ] {
+        let wrapped = text_lines(
+            &engine,
+            48,
+            json!(text),
+            "break-all hyphens-auto",
+            json!({}),
+        );
+        assert!(wrapped.len() > 1, "{text}: {wrapped:?}");
+        for (class, style) in [
+            (
+                "whitespace-nowrap break-all wrap-anywhere hyphens-auto",
+                json!({}),
+            ),
+            ("whitespace-pre wrap-anywhere hyphens-auto", json!({})),
+            ("text-nowrap wrap-break-word", json!({})),
+            ("wrap-anywhere", json!({ "whiteSpace": "nowrap" })),
+        ] {
+            let lines = text_lines(&engine, 48, json!(text), class, style.clone());
+            assert_eq!(lines, [text], "{class} {style}");
+        }
+    }
+}
+
+#[test]
+fn pre_wrap_wraps_between_preserved_spaces() {
+    use serde_json::json;
+
+    let engine = strict_engine();
+    let lines = text_lines(
+        &engine,
+        48,
+        json!("  one  two  three  four"),
+        "whitespace-pre-wrap",
+        json!({}),
+    );
+    assert!(lines.len() > 1, "{lines:?}");
+    assert!(lines[0].starts_with("  one"), "{lines:?}");
+    // Spaces hang at each wrap and the next line starts with a word.
+    assert!(
+        lines[1..].iter().all(|line| !line.starts_with(' ')),
+        "{lines:?}"
+    );
+    assert_eq!(lines.join("  "), "  one  two  three  four");
+}
+
+#[test]
+fn inline_runs_set_their_own_white_space() {
+    use serde_json::json;
+
+    let engine = strict_engine();
+    let label = json!({"t": "span", "className": "whitespace-nowrap", "text": "net 30 days"});
+    let lines = text_lines(
+        &engine,
+        60,
+        json!(["Payment terms are ", label, " after the invoice date"]),
+        "wrap-anywhere",
+        json!({}),
+    );
+    assert!(lines.len() > 2, "{lines:?}");
+    assert!(
+        lines.iter().any(|line| line.contains("net 30 days")),
+        "{lines:?}"
+    );
+
+    let code = json!({"t": "span", "role": "code", "style": {"whiteSpace": "pre-wrap"}, "text": "git  push\t--tags"});
+    let lines = text_lines(&engine, 300, json!(["Run  ", code, "  now"]), "", json!({}));
+    // The tab stop counts from the start of the line: column 13 to 16.
+    assert_eq!(lines, ["Run git  push   --tags now"]);
+}
+
+#[test]
+fn the_nearest_common_ancestor_decides_wrapping_between_runs() {
+    use serde_json::json;
+
+    let engine = strict_engine();
+    let nowrap = |text| json!({"t": "span", "className": "whitespace-nowrap", "text": text});
+    let normal = |text| json!({"t": "span", "className": "whitespace-normal", "text": text});
+    // Adjacent nowrap siblings: the paragraph between them wraps.
+    let lines = text_lines(
+        &engine,
+        48,
+        json!([nowrap("aaaa bbbb "), nowrap("cccc dddd")]),
+        "",
+        json!({}),
+    );
+    assert_eq!(lines, ["aaaa bbbb", "cccc dddd"]);
+    // A wrapping run inside nowrap text wraps only within itself.
+    let lines = text_lines(
+        &engine,
+        48,
+        json!(["aaaa ", normal("bbbb cccc"), " dddd"]),
+        "whitespace-nowrap",
+        json!({}),
+    );
+    assert_eq!(lines, ["aaaa bbbb", "cccc dddd"]);
+    // The nowrap run's leading space collapses into the paragraph's, so the
+    // paragraph and the underlined run meet: their common ancestor wraps.
+    let lines = text_lines(
+        &engine,
+        48,
+        json!([
+            "aaaa ",
+            {"t": "span", "className": "whitespace-nowrap", "text": [
+                " ",
+                {"t": "span", "className": "underline", "text": "bbbb"},
+                " cccc",
+            ]},
+        ]),
+        "",
+        json!({}),
+    );
+    assert_eq!(lines, ["aaaa", "bbbb cccc"]);
+}
+
 #[test]
 fn page_padding_from_classes_moves_the_content_box() {
     let plain = lines(&render(&page_with_text("", "")));

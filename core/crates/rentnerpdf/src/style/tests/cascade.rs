@@ -7,6 +7,7 @@ use crate::ir::{Document, OverflowWrap, WordBreak};
 use crate::style::decl::{Decl, Direction, Display, LengthOrAuto, LineHeight};
 use crate::style::units::Length;
 use crate::style::variant::NodeContext;
+use crate::text::{TextWrapMode, WhiteSpaceCollapse};
 
 #[test]
 fn last_class_wins_per_property() {
@@ -191,6 +192,53 @@ fn word_breaking_inherits_and_resets_each_property() {
             (WordBreak::BreakAll, OverflowWrap::BreakWord),
             (WordBreak::KeepAll, OverflowWrap::Anywhere),
             (WordBreak::BreakAll, OverflowWrap::BreakWord),
+        ]
+    );
+}
+
+#[test]
+fn white_space_sets_both_longhands_that_inherit_separately() {
+    let document = Document::from_json(
+        br#"{"v":1,"pages":[{"className":"whitespace-pre","children":[
+            {"t":"view","children":[
+                {"t":"text","text":"Inherited"},
+                {"t":"text","text":"Wraps","className":"text-wrap"},
+                {"t":"text","text":"Collapses","className":"whitespace-normal"},
+                {"t":"text","text":"Typed wins","className":"whitespace-nowrap",
+                 "style":{"whiteSpace":"pre-wrap"}},
+                {"t":"text","text":"Important wins","className":"whitespace-nowrap!",
+                 "style":{"whiteSpace":"pre-wrap"}},
+                {"t":"text","text":"Truncated","className":"truncate"},
+                {"t":"text","text":"Balanced","className":"whitespace-nowrap text-balance"},
+                {"t":"text","text":"Pretty","className":"text-pretty"}
+            ]}
+        ]}]}"#,
+    )
+    .expect("document");
+    let (styles, warnings) =
+        crate::style::style_document(&document, &system(), true).expect("valid styles");
+    assert!(warnings.is_empty());
+    let paragraphs: Vec<_> = styles.pages[0]
+        .nodes
+        .iter()
+        .filter_map(|node| node.text)
+        .map(|id| {
+            let paragraph = &styles.pools.text(id).paragraph;
+            (paragraph.white_space_collapse, paragraph.text_wrap_mode)
+        })
+        .collect();
+    assert_eq!(
+        paragraphs,
+        [
+            (WhiteSpaceCollapse::Preserve, TextWrapMode::NoWrap),
+            (WhiteSpaceCollapse::Preserve, TextWrapMode::Wrap),
+            (WhiteSpaceCollapse::Collapse, TextWrapMode::Wrap),
+            (WhiteSpaceCollapse::Preserve, TextWrapMode::Wrap),
+            (WhiteSpaceCollapse::Collapse, TextWrapMode::NoWrap),
+            (WhiteSpaceCollapse::Collapse, TextWrapMode::NoWrap),
+            // `text-balance` and `text-pretty` are the `text-wrap` shorthand.
+            (WhiteSpaceCollapse::Collapse, TextWrapMode::Wrap),
+            (WhiteSpaceCollapse::Preserve, TextWrapMode::Wrap),
         ]
     );
 }
