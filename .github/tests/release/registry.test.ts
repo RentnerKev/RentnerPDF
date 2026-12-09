@@ -208,6 +208,47 @@ test('keeps the visibility budget well inside the publish job timeout', () => {
     )
 })
 
+test('serializes only the publish job, so a newer release never cancels a waiting one', () => {
+    interface Concurrency {
+        group: string
+        'cancel-in-progress': boolean
+    }
+    interface Job {
+        concurrency?: Concurrency
+        environment?: string
+        permissions?: Record<string, string>
+    }
+    const workflow = Bun.YAML.parse(
+        readFileSync(
+            new URL('../../workflows/npm-publish.yml', import.meta.url),
+            'utf8',
+        ),
+    ) as {
+        permissions: Record<string, string>
+        concurrency: Concurrency
+        jobs: Record<string, Job>
+    }
+    // GitHub keeps one waiting run per group and cancels it when another joins.
+    expect(workflow.concurrency).toEqual({
+        group: 'npm-publish-${{ github.repository }}-${{ github.event.release.tag_name }}',
+        'cancel-in-progress': false,
+    })
+    const { publish, ...others } = workflow.jobs
+    expect(publish?.concurrency).toEqual({
+        group: 'npm-publish-${{ github.repository }}-latest',
+        'cancel-in-progress': false,
+    })
+    for (const job of Object.values(others))
+        expect(job.concurrency).toBeUndefined()
+    // The trust boundary stays as it was.
+    expect(workflow.permissions).toEqual({ contents: 'read' })
+    expect(publish?.environment).toBe('npm-publish')
+    expect(publish?.permissions).toEqual({
+        contents: 'read',
+        'id-token': 'write',
+    })
+})
+
 test('rejects a conflicting immutable artifact immediately after an absent lookup', async () => {
     let reads = 0
     let pauses = 0
