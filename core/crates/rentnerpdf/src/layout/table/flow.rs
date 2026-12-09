@@ -50,14 +50,23 @@ impl BoxTree {
                 (layout.location.y, layout.location.y + layout.size.height)
             })
         };
+        // Hidden rows are never placed: their cells join no rows, and a
+        // block spans and breaks like its visible rows; without any, it is
+        // left out.
+        let hidden = |row: usize| {
+            table
+                .rows
+                .get(row)
+                .is_none_or(|row| self.node(row.id).is_hidden())
+        };
         let block = |rows: Range<usize>| -> Option<RowBlock> {
-            let first = table.rows.get(rows.start)?;
-            let last = table.rows.get(rows.end.checked_sub(1)?)?;
+            let first = rows.clone().find(|&row| !hidden(row))?;
+            let last = rows.clone().rfind(|&row| !hidden(row))?;
             Some(RowBlock {
-                top: extent(rows.start).0,
-                bottom: extent(rows.end - 1).1,
-                break_before: self.node(first.id).breaks.before,
-                break_after: self.node(last.id).breaks.after,
+                top: extent(first).0,
+                bottom: extent(last).1,
+                break_before: self.node(table.rows.get(first)?.id).breaks.before,
+                break_after: self.node(table.rows.get(last)?.id).breaks.after,
                 rows,
             })
         };
@@ -77,7 +86,9 @@ impl BoxTree {
             let mut start = rows.start;
             let mut reach = rows.start;
             for index in rows.clone() {
-                if let Some(row) = table.rows.get(index) {
+                if !hidden(index)
+                    && let Some(row) = table.rows.get(index)
+                {
                     for cell in table.row_cells(row) {
                         reach = reach.max(cell.place.row + cell.place.row_span);
                     }

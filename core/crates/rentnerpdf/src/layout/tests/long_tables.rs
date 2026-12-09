@@ -296,6 +296,41 @@ fn rows_that_avoid_breaks_inside_split_when_no_page_fits_them_below_the_header()
 }
 
 #[test]
+fn hidden_rows_of_split_tables_are_never_placed() {
+    // The hidden row is too tall for the rest of the first page, where a
+    // visible row would split.
+    let mut table = split_table(true, 3, json!({}));
+    if let Some(rows) = table["children"].as_array_mut() {
+        rows.insert(
+            3,
+            json!({
+                "t": "row",
+                "className": "hidden",
+                "children": [cell(vec![lines(labels("H", 12))]), cell(vec![text_node("Hidden")])],
+            }),
+        );
+    }
+    let mut laid = lay_out(&document(200.0, 120.0, vec![table]));
+    let hidden = laid.node("pages[0].children[0].children[3]");
+    for page in &laid.pagination.pages {
+        for fragment in &page.fragments {
+            assert!(
+                !laid.contains(hidden, fragment.node),
+                "{}",
+                laid.tree.path(fragment.node)
+            );
+        }
+    }
+    let list = laid.display();
+    assert!(glyphs(&list, "H1").is_empty());
+    assert!(glyphs(&list, "Hidden").is_empty());
+    // Row 2 follows the tall row on the first page.
+    let row_2 = glyphs(&list, "Row 2");
+    assert_eq!(row_2.len(), 1, "{row_2:?}");
+    assert_eq!(row_2[0].0, 0);
+}
+
+#[test]
 fn split_rows_count_once_in_the_running_totals() {
     // Summed second column: row 0 is 100, the tall row 250, row 2 1000.
     let mut table = split_table(
