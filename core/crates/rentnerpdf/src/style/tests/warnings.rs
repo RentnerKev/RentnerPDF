@@ -264,6 +264,33 @@ fn arbitrary_border_widths_reject_a_modifier_like_bare_ones() {
 }
 
 #[test]
+fn empty_font_families_are_invalid_like_typed_ones() {
+    let system = system();
+    for class in ["font-[]", "font-[_]", "font-['']", "font-[,]"] {
+        assert_eq!(
+            issue(&system, class).code,
+            WarningCode::InvalidValue,
+            "{class}"
+        );
+    }
+    assert!(issues(&system, "font-['Inter']").is_empty());
+    // Nor does an empty `--font-*` token.
+    let (theme, problems) = crate::style::theme::Theme::from_sources(
+        crate::style::units::UnitContext::default(),
+        &["@theme { --font-empty: ; }"],
+    );
+    assert!(problems.is_empty(), "{problems:?}");
+    let themed = crate::style::StyleSystem::with_theme(std::sync::Arc::new(theme));
+    for class in ["font-empty", "font-(--font-empty)"] {
+        assert_eq!(
+            issue(&themed, class).code,
+            WarningCode::InvalidValue,
+            "{class}"
+        );
+    }
+}
+
+#[test]
 fn malformed_and_oversized_tokens_never_panic() {
     let system = system();
     for class in [

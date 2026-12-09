@@ -579,7 +579,11 @@ fn font(request: &Request<'_, '_>) -> Resolved {
             if let Some(weight) = request.theme.font_weight(key) {
                 return Ok(vec![Decl::FontWeight(weight)]);
             }
-            if let Some(family) = request.theme.font_family(key) {
+            if let Some(family) = request
+                .theme
+                .font_family(key)
+                .filter(|family| !family.is_empty())
+            {
                 return Ok(vec![Decl::FontFamily(Arc::clone(family))]);
             }
             invalid(format!("`{key}` is not a font weight or family"))
@@ -596,7 +600,13 @@ fn font(request: &Request<'_, '_>) -> Resolved {
             if wants_weight {
                 return invalid(format!("`{raw}` is not a font weight"));
             }
-            Ok(vec![Decl::FontFamily(parse_font_family(&raw))])
+            // An empty list would replace the inherited family, as a typed
+            // `fontFamily` must not either.
+            let families = parse_font_family(&raw);
+            if families.is_empty() {
+                return invalid("a font family is required");
+            }
+            Ok(vec![Decl::FontFamily(families)])
         }
     }
 }
