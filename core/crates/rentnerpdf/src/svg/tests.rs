@@ -904,6 +904,26 @@ fn anchors_include_the_dx_that_starts_a_chunk() {
 }
 
 #[test]
+fn nested_positions_resolve_per_attribute() {
+    // SVG 2: the innermost element's value applies per attribute, and an
+    // absolute position keeps the shift of an outer element.
+    let converted = draw(
+        r#"<text x="10" dx="5" y="20"><tspan dx="3">A</tspan></text>
+        <text dx="5" y="40"><tspan x="30">A</tspan></text>
+        <text x="10" y="60" dy="4"><tspan dy="2">A</tspan></text>
+        <text x="10" dy="5" y="80"><tspan y="70">A</tspan></text>"#,
+    );
+    let positions: Vec<(f32, f32)> = texts(&converted)
+        .iter()
+        .map(|item| (item.x, item.baseline))
+        .collect();
+    assert_eq!(
+        positions,
+        [(13.0, 20.0), (35.0, 40.0), (10.0, 62.0), (10.0, 75.0)]
+    );
+}
+
+#[test]
 fn letter_spacing_in_em_uses_the_elements_own_font_size() {
     // Each line should be 20 units of spacing per letter at size 40.
     let converted = draw(

@@ -491,19 +491,20 @@ impl Converter<'_, '_, '_> {
             }
             Some(this.resolve(length, axis, style, viewport))
         };
+        // SVG 2 resolves each attribute on its own: the innermost element
+        // that sets it for the next character wins, and an absolute
+        // position keeps the shift an outer element set.
         if let Some(x) = first("x", Axis::X, self) {
             pending.x = Some(x);
-            pending.dx = 0.0;
         }
         if let Some(y) = first("y", Axis::Y, self) {
             pending.y = Some(y);
-            pending.dy = 0.0;
         }
         if let Some(dx) = first("dx", Axis::X, self) {
-            pending.dx += dx;
+            pending.dx = dx;
         }
         if let Some(dy) = first("dy", Axis::Y, self) {
-            pending.dy += dy;
+            pending.dy = dy;
         }
         if node.attribute("rotate").is_some() {
             self.warn("rotated characters (rotate) are not supported; they are drawn upright");
