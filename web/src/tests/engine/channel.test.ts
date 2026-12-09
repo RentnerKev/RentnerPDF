@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { ColumnarChannel } from '../../engine/channel.ts'
 import { encodeDocument } from '../../engine/encode.ts'
+import { RentnerPdfError, toRentnerPdfError } from '../../engine/errors.ts'
 import {
     document,
     image,
@@ -343,6 +344,35 @@ describe('the columnar channel', () => {
                 }),
             ),
         ).toContain(`(at ${at}.data)`)
+    })
+
+    test('rejects rows that are null or undefined, with the row', () => {
+        const at = 'pages[0].children[0]'
+        let thrown: unknown
+        try {
+            encodePage(
+                table({
+                    data: [{ name: 'a' }, null] as unknown as Item[],
+                    columns,
+                }),
+            )
+        } catch (error) {
+            thrown = toRentnerPdfError(error)
+        }
+        expect(thrown).toBeInstanceOf(RentnerPdfError)
+        expect(thrown).toMatchObject({
+            code: 'INVALID_DOCUMENT',
+            path: `${at}.data[1]`,
+            message: `table data must be an array of row objects; row 1 is null (at ${at}.data[1])`,
+        })
+        // A hole in the array, in a number column.
+        const rows: object[] = [{ v: 1 }]
+        rows[2] = { v: 2 }
+        expect(
+            message(() => new ColumnarChannel().values(rows, 'v', at)),
+        ).toBe(
+            `INVALID_DOCUMENT: table data must be an array of row objects; row 1 is undefined (at ${at}.data[1])`,
+        )
     })
 
     test('encodes 10,000 rows with one entry per cell', () => {
