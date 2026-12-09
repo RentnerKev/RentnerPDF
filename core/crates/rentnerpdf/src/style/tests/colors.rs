@@ -88,6 +88,38 @@ fn rgba_channels(rgba: Rgba) -> [f32; 4] {
 }
 
 #[test]
+fn color_mix_takes_missing_components_from_the_other_color() {
+    // CSS Color 4 §12.4: a `none` component takes the other color's value.
+    assert_rgba(
+        "color-mix(in oklch, oklch(0.7 0.15 none), oklch(0.7 0.15 240))",
+        rgba_channels(rgba("oklch(0.7 0.15 240)")),
+    );
+    assert_rgba(
+        "color-mix(in srgb, rgb(255 0 0 / none), blue)",
+        [0.5, 0.0, 0.5, 1.0],
+    );
+    assert_rgba(
+        "color-mix(in srgb, rgb(none 0 0), rgb(255 0 255))",
+        [1.0, 0.0, 0.5, 1.0],
+    );
+    // A hue is analogous between `hsl()` and OKLCH, so it carries over;
+    // `hsl(0 100% 50%)` is the red primary.
+    assert_rgba(
+        "color-mix(in oklch, hsl(none 100% 50%), oklch(0.7 0.15 240))",
+        rgba_channels(rgba(
+            "color-mix(in oklch, oklch(0.627955 0.257683 240), oklch(0.7 0.15 240))",
+        )),
+    );
+    // Outside a mix, and when both colors miss it, `none` is zero.
+    assert_eq!(rgba("oklch(0.7 0.15 none)"), rgba("oklch(0.7 0.15 0)"));
+    assert_rgba("rgb(255 0 0 / none)", [1.0, 0.0, 0.0, 0.0]);
+    assert_rgba(
+        "color-mix(in srgb, rgb(none 0 0), rgb(none 0 255))",
+        [0.0, 0.0, 0.5, 1.0],
+    );
+}
+
+#[test]
 fn unsupported_and_invalid_colors_are_errors() {
     for text in [
         "#12345",
