@@ -11,8 +11,8 @@
 
 use std::borrow::Cow;
 
-use super::{RunBoundary, StyledTextRun};
 use super::style::WhiteSpaceCollapse;
+use super::{RunBoundary, StyledTextRun};
 
 /// Columns between tab stops, as the CSS initial `tab-size`.
 const TAB_SIZE: usize = 8;
@@ -283,7 +283,11 @@ mod tests {
             ("한국어\n문장", "한국어 문장"),
             ("日本 語", "日本 語"),
         ] {
-            assert_eq!(collapse(text, WhiteSpaceCollapse::Collapse), expected, "{text:?}");
+            assert_eq!(
+                collapse(text, WhiteSpaceCollapse::Collapse),
+                expected,
+                "{text:?}"
+            );
         }
         // Without collapsing, a line feed stays a forced break.
         assert_eq!(

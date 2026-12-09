@@ -18,8 +18,8 @@ use std::ops::Range;
 
 use super::hyphenation::{SOFT_HYPHEN, is_soft_hyphen};
 use super::justify::Spacing;
-use super::shaping::is_hanging_space;
 use super::model::{Cluster, CompactRange, Glyph, Line, LineFragment, Run, ShapedParagraph};
+use super::shaping::is_hanging_space;
 use crate::display::{Fill, GlyphRun};
 use crate::error::{Error, ErrorCode};
 
