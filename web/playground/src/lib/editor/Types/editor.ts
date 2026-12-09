@@ -26,7 +26,8 @@ export interface CodeEditorOptions {
 export interface CodeEditor {
     /**
      * Replaces the text unless it is already the editor's. The undo history
-     * starts anew, so undo cannot bring back the previous text.
+     * starts anew, so undo cannot bring back the previous text. Loading the
+     * shown file again keeps the cursor and the scroll position on its text.
      */
     readonly setSource: (source: string) => void
     readonly setFile: (file: string) => void

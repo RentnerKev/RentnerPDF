@@ -21,7 +21,13 @@ import {
 } from '@codemirror/language'
 import { lintGutter, lintKeymap, setDiagnostics } from '@codemirror/lint'
 import { highlightSelectionMatches, searchKeymap } from '@codemirror/search'
-import { Compartment, EditorSelection, EditorState } from '@codemirror/state'
+import {
+    ChangeSet,
+    Compartment,
+    EditorSelection,
+    EditorState,
+    type Text,
+} from '@codemirror/state'
 import {
     drawSelection,
     EditorView,
@@ -94,15 +100,17 @@ const theme = EditorView.theme({
 const language = new Compartment()
 const editable = new Compartment()
 
-/** The editor's state for `source`; each loaded document gets a new one. */
-export function createEditorState({
-    source,
-    file,
-    readOnly,
-    onChange,
-}: CodeEditorOptions): EditorState {
+/**
+ * The editor's state for `source`, with `selection` or the cursor at the
+ * start; each loaded document gets a new one.
+ */
+export function createEditorState(
+    { source, file, readOnly, onChange }: CodeEditorOptions,
+    selection?: EditorSelection,
+): EditorState {
     return EditorState.create({
         doc: source,
+        ...(selection === undefined ? {} : { selection }),
         extensions: [
             lineNumbers(),
             foldGutter(),
@@ -155,6 +163,29 @@ export function createCodeEditor(
     return controlCodeEditor(view, options)
 }
 
+/** The change from `doc` to `next`: the text between their common ends. */
+function changeTo(doc: Text, next: string): ChangeSet {
+    const text = doc.toString()
+    const shorter = Math.min(text.length, next.length)
+    let start = 0
+    while (start < shorter && text[start] === next[start]) start += 1
+    let end = 0
+    while (
+        end < shorter - start &&
+        text[text.length - 1 - end] === next[next.length - 1 - end]
+    ) {
+        end += 1
+    }
+    return ChangeSet.of(
+        {
+            from: start,
+            to: text.length - end,
+            insert: next.slice(start, next.length - end),
+        },
+        text.length,
+    )
+}
+
 /** The playground's methods on `view`, whose state was made from `options`. */
 export function controlCodeEditor(
     view: EditorView,
@@ -162,14 +193,30 @@ export function controlCodeEditor(
 ): CodeEditor {
     // What the next loaded document's state is made from.
     let current = options
+    // The file whose text the editor shows.
+    let shown = options.file
     return {
         setSource: (next) => {
-            if (view.state.doc.toString() === next) return
+            const { state } = view
+            const reloaded = shown === current.file
+            shown = current.file
+            if (state.doc.toString() === next) return
             // A new state, not a change: undo must neither bring back the
             // previous document nor replay its edits on this one. It does
             // not reach the update listener, so it is no edit by the user.
             current = { ...current, source: next }
-            view.setState(createEditorState(current))
+            if (!reloaded) {
+                view.setState(createEditorState(current))
+                return
+            }
+            // The same file again, for example saved on disk: the cursor
+            // and the scroll position stay on its text.
+            const changes = changeTo(state.doc, next)
+            const scroll = view.scrollSnapshot().map(changes)
+            view.setState(
+                createEditorState(current, state.selection.map(changes)),
+            )
+            if (scroll !== undefined) view.dispatch({ effects: scroll })
         },
         setFile: (next) => {
             current = { ...current, file: next }
