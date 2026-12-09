@@ -12,13 +12,13 @@
 //!    page unless the first could not move; `break-inside-avoid` boxes stay
 //!    on one page or record `KeepTogetherTooTall`.
 //! 6. Diagnostics point at existing pages; forced content has one.
-//! 7. Tables: every body row is placed once and in order on consecutive
-//!    pages; header rows open every table page (the first only without
-//!    `repeatHeader`), footer rows close every page (the last only without
-//!    `repeatFooter`); forced and avoided breaks between row blocks hold;
-//!    the carried-forward row of a page shows the running sum of all body
-//!    rows so far, and the brought-forward row the previous page's
-//!    carried-forward sums.
+//! 7. Tables: every visible body row is placed once and in order on
+//!    consecutive pages; header rows open every table page (the first only
+//!    without `repeatHeader`), footer rows close every page (the last only
+//!    without `repeatFooter`); hidden rows are never placed; forced and
+//!    avoided breaks between row blocks hold; the carried-forward row of a
+//!    page shows the running sum of all visible body rows so far, and the
+//!    brought-forward row the previous page's carried-forward sums.
 //! 8. Text boxes are as tall as their lines at their final width, so
 //!    pagination and painting agree with the continuous layout.
 //! 9. Page templates: every page shows the header, footer and letterhead
@@ -464,6 +464,20 @@ fn has_forced_break_inside(laid: &Laid, id: BoxId) -> bool {
         .any(|child| has_forced_break_inside(laid, *child))
 }
 
+/// Whether `row` is hidden; a hidden row has no fragments (`positions`).
+fn hidden_row(laid: &Laid, row: BoxId, positions: &[(usize, f32)]) -> Result<bool, String> {
+    if !laid.tree.node(row).is_hidden() {
+        return Ok(false);
+    }
+    ensure!(
+        positions.is_empty(),
+        "hidden {} placed on pages {:?}",
+        laid.tree.path(row),
+        positions.iter().map(|(page, _)| page).collect::<Vec<_>>()
+    );
+    Ok(true)
+}
+
 /// Where a row's fragments are: (page, y) in placement order.
 fn row_positions(laid: &Laid, row: BoxId) -> Vec<(usize, f32)> {
     let mut positions = Vec::new();
@@ -499,6 +513,9 @@ fn table_rows(laid: &Laid, table: &TableBox, flow: &TableFlow, id: BoxId) -> Che
     let mut body_extent: HashMap<usize, (f32, f32)> = HashMap::new();
     for row in table.rows.iter().filter(|row| row.section == Section::Body) {
         let positions = row_positions(laid, row.id);
+        if hidden_row(laid, row.id, &positions)? {
+            continue;
+        }
         // Once, or in parts on consecutive pages where rows split.
         let consecutive = positions.windows(2).all(|pair| pair[1].0 == pair[0].0 + 1);
         ensure!(
@@ -539,6 +556,9 @@ fn table_rows(laid: &Laid, table: &TableBox, flow: &TableFlow, id: BoxId) -> Che
     // Header and footer rows.
     for row in table.rows.iter().filter(|row| row.section != Section::Body) {
         let positions = row_positions(laid, row.id);
+        if hidden_row(laid, row.id, &positions)? {
+            continue;
+        }
         let pages: Vec<usize> = positions.iter().map(|(page, _)| *page).collect();
         let expected: Vec<usize> = match (row.section, flow.repeat_header, flow.repeat_footer) {
             (Section::Header, true, _) | (Section::Footer, _, true) => body_pages.clone(),
@@ -566,11 +586,13 @@ fn table_rows(laid: &Laid, table: &TableBox, flow: &TableFlow, id: BoxId) -> Che
             );
         }
     }
-    // Breaks between row blocks.
+    // Breaks between row blocks, where their first visible rows are.
     let block_page = |block: &super::super::table::RowBlock| {
         table
             .rows
-            .get(block.rows.start)
+            .get(block.rows.clone())?
+            .iter()
+            .find(|row| !laid.tree.node(row.id).is_hidden())
             .and_then(|row| row_positions(laid, row.id).first().map(|(page, _)| *page))
     };
     for (index, pair) in flow.body.windows(2).enumerate() {
@@ -617,9 +639,15 @@ fn totals(laid: &Laid, table: &TableBox, body_pages: &[usize], path: &str) -> Ch
     let columns = table.columns.len();
     let mut running = vec![0_i128; columns];
     let mut after_page: HashMap<usize, Vec<i128>> = HashMap::new();
-    for row in table.rows.iter().filter(|row| row.section == Section::Body) {
+    // Hidden rows and cells add nothing.
+    let visible = |id: BoxId| !laid.tree.node(id).is_hidden();
+    for row in table
+        .rows
+        .iter()
+        .filter(|row| row.section == Section::Body && visible(row.id))
+    {
         let page = row_positions(laid, row.id)[0].0;
-        for cell in table.row_cells(row) {
+        for cell in table.row_cells(row).iter().filter(|cell| visible(cell.id)) {
             if let (Some(value), Some(true)) = (cell.value, totals.sum.get(cell.place.col)) {
                 running[cell.place.col] += i128::from(value);
             }
