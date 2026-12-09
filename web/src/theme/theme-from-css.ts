@@ -68,7 +68,8 @@ export function themeFromCss(
     const warnings = themeWarningList()
     for (const cssImport of cssImports(css)) {
         const kind = importKind(cssImport)
-        if (kind !== 'relative' && kind !== 'package') continue
+        if (kind !== 'relative' && kind !== 'bare' && kind !== 'package')
+            continue
         warnings.add(
             `\`@import '${cssImport.specifier}'\` is not followed by themeFromCss(); use themeFromCssFile() from @rentnerkev/pdf/node or pass that file's CSS as well`,
             path,

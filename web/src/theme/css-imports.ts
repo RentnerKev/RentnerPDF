@@ -163,5 +163,11 @@ export function importKind({ specifier, url }: CssImport): ImportKind {
     ) {
         return 'built-in'
     }
-    return specifier.startsWith('@rentnerkev/') ? 'package' : 'skipped'
+    if (specifier.startsWith('@rentnerkev/')) return 'package'
+    // Like a browser, Vite and Tailwind CSS, `tokens.css` is first a file
+    // next to the importer; without one, it is a package.
+    const target = specifier.split(/[?#]/, 1)[0] ?? specifier
+    return !specifier.startsWith('@') && target.toLowerCase().endsWith('.css')
+        ? 'bare'
+        : 'skipped'
 }

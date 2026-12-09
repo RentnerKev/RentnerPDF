@@ -261,6 +261,36 @@ describe('themeFromCssFile', () => {
         expect(theme.warnings).toEqual([])
     })
 
+    test('reads a relative import without ./ like Vite and Tailwind CSS', async () => {
+        write('app/bare/tokens.css', '@theme { --color-brand: #0f766e; }')
+        write('app/bare/styles/print.css', ':root { --token: print }')
+        write(
+            'app/bare/entry.css',
+            [
+                '@import "tokens.css";',
+                "@import 'styles/print.css' print;",
+                // No such file here: a package, skipped without a warning.
+                "@import 'normalize.css';",
+                "@import 'missing/theme.css';",
+                // Still confined to the root, before the file system is asked.
+                "@import 'styles/../../outside.css';",
+            ].join('\n'),
+        )
+        const theme = await themeFromCssFile(
+            join(project, 'app/bare/entry.css'),
+        )
+        expect(paths(theme)).toEqual([
+            'bare/tokens.css',
+            'bare/styles/print.css',
+            'bare/entry.css',
+        ])
+        expect(theme.warnings.map(({ message }) => message)).toEqual([
+            expect.stringContaining(
+                "`@import 'styles/../../outside.css'` is not followed: it leaves",
+            ),
+        ])
+    })
+
     test('skips a file larger than the per-file limit', async () => {
         const token = ':root { --rentner-surface: #ffffff }'
         write('app/large/big.css', token.padEnd(MAX_THEME_FILE_BYTES + 1, ' '))
