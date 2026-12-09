@@ -1,7 +1,8 @@
 //! `<text>` and `<tspan>`: the characters with their white space processed
 //! by the SVG rules, split into chunks at absolute positions, shaped piece
 //! by piece with the engine's text pipeline and registered fonts (font
-//! fallback and bidi included) and anchored by `text-anchor`.
+//! fallback and bidi included) and anchored by `text-anchor`. The base
+//! direction is the `<text>` element's `direction`, initially `ltr`.
 //!
 //! Only the first value of the `x`, `y`, `dx` and `dy` lists applies; text
 //! on a path, `rotate` and baseline alignment are not supported.
@@ -157,10 +158,12 @@ impl Converter<'_, '_, '_> {
                 font_style: piece.style.font_style,
                 font_size: shaping_size as f32,
                 letter_spacing,
+                // The `<text>` element's `direction` (initially `ltr`) is
+                // the base direction of every piece.
                 direction: if vertical {
                     TextDirection::Ltr
                 } else {
-                    TextDirection::Auto
+                    style.direction
                 },
                 ..ParagraphStyle::default()
             };

@@ -978,6 +978,32 @@ fn svg_1_1_vertical_writing_modes_are_vertical_rl() {
 }
 
 #[test]
+fn svg_text_is_left_to_right_unless_its_direction_says_otherwise() {
+    // The text of the leftmost run.
+    let leftmost = |body: &str| {
+        let converted = draw(body);
+        texts(&converted)
+            .into_iter()
+            .filter(|item| !item.text.trim().is_empty())
+            .min_by(|a, b| a.x.total_cmp(&b.x))
+            .map(|item| item.text.trim().to_owned())
+            .expect("text")
+    };
+    let hebrew = "\u{5e9}\u{5dc}\u{5d5}\u{5dd}";
+    // `direction: ltr` is the initial value, as in browsers.
+    assert_eq!(
+        leftmost(&format!(r#"<text x="10" y="20">{hebrew} abc</text>"#)),
+        hebrew
+    );
+    for rtl in [
+        format!(r#"<text x="10" y="20" direction="rtl">{hebrew} abc</text>"#),
+        format!(r#"<g style="direction: rtl"><text x="10" y="20">{hebrew} abc</text></g>"#),
+    ] {
+        assert_eq!(leftmost(&rtl), "abc", "{rtl}");
+    }
+}
+
+#[test]
 fn span_opacity_groups_follow_the_text_tree() {
     let converted = draw(
         r#"<text x="10" y="20">A<tspan opacity=".5">B<tspan opacity=".25">C</tspan>D</tspan><tspan x="90"/>E</text>"#,

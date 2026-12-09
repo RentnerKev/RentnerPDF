@@ -18,7 +18,7 @@ use super::number::{Length, Unit, absolute_factor, parse_fraction, parse_length,
 use super::transform::{TransformError, TransformList, parse_origin, parse_transform_list};
 use crate::display::{FillRule, LineCap, LineJoin};
 use crate::style::font_families;
-use crate::text::FontStyle;
+use crate::text::{FontStyle, TextDirection};
 
 /// The font size without any declaration, in user units: the default of
 /// usvg, which drew SVGs before Phase 7, so text keeps its size.
@@ -67,6 +67,8 @@ pub(super) struct Style {
     pub(super) font_weight: u16,
     pub(super) font_style: FontStyle,
     pub(super) text_anchor: TextAnchor,
+    /// The base direction of the text in a `<text>` element.
+    pub(super) direction: TextDirection,
     pub(super) vertical_text: bool,
     /// In user units.
     pub(super) letter_spacing: f64,
@@ -116,6 +118,7 @@ impl Default for Style {
             font_weight: 400,
             font_style: FontStyle::Normal,
             text_anchor: TextAnchor::Start,
+            direction: TextDirection::Ltr,
             vertical_text: false,
             letter_spacing: 0.0,
             markers: false,
@@ -160,6 +163,7 @@ impl Style {
             font_weight: self.font_weight,
             font_style: self.font_style,
             text_anchor: self.text_anchor,
+            direction: self.direction,
             vertical_text: self.vertical_text,
             letter_spacing: self.letter_spacing,
             markers: self.markers,
@@ -278,6 +282,14 @@ impl Style {
                     _ => None,
                 },
             ),
+            "direction" => set(
+                &mut self.direction,
+                match keyword {
+                    "ltr" => Some(TextDirection::Ltr),
+                    "rtl" => Some(TextDirection::Rtl),
+                    _ => None,
+                },
+            ),
             // A later declaration may still set the font size `em` and `ex`
             // refer to, so the length resolves after the cascade.
             "letter-spacing" => {
@@ -386,6 +398,7 @@ impl Style {
             "font-weight" => self.font_weight = parent.font_weight,
             "font-style" => self.font_style = parent.font_style,
             "text-anchor" => self.text_anchor = parent.text_anchor,
+            "direction" => self.direction = parent.direction,
             "letter-spacing" => {
                 self.letter_spacing = parent.letter_spacing;
                 self.declared_letter_spacing = None;
@@ -599,6 +612,7 @@ pub(super) fn is_presentation_attribute(name: &str) -> bool {
             | "font-weight"
             | "font-style"
             | "text-anchor"
+            | "direction"
             | "letter-spacing"
             | "marker"
             | "marker-start"
