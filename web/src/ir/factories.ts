@@ -190,7 +190,11 @@ export const textContent = (input: TextInput): TextContent => {
         : [input as TextInputPart]
     let text = ''
     let parts: TextPart[] | undefined
-    for (const part of list) {
+    for (const part of list as readonly unknown[]) {
+        // Like JSX children, `null`, `undefined` and booleans render nothing.
+        if (part === null || part === undefined || typeof part === 'boolean') {
+            continue
+        }
         if (isTextObject(part)) {
             parts ??= []
             if (text !== '') parts.push(text)

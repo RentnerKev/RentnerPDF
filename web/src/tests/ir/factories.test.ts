@@ -139,12 +139,15 @@ describe('factories', () => {
 
     test('text rejects content that is not text, as JSX does', () => {
         reject(['Total: ', text('42')], 'a "text" node')
-        reject(['a', null], 'null')
-        reject(['a', undefined], 'undefined')
         reject(['a', { label: 'x' }], 'an object')
-        reject(['a', true], 'a boolean')
-        reject(undefined, 'undefined')
+        reject(['a', () => 'b'], 'a function')
         expect(text(['Total: ', 42, ' €']).text).toBe('Total: 42 €')
+    })
+
+    test('text skips null, undefined and booleans, as JSX does', () => {
+        const parts = ['a', null, undefined, true, false, 'b'] as unknown
+        expect(text(parts as string).text).toBe('ab')
+        expect(text(undefined as unknown as string).text).toBe('')
     })
 
     test('image keeps its bytes and copies its attributes', () => {
