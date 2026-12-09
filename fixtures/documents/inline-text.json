@@ -1,0 +1,248 @@
+{
+    "v": 1,
+    "meta": {
+        "title": "Privacy policy",
+        "author": "Muster GmbH",
+        "lang": "en",
+        "creator": "RentnerPDF corpus",
+        "creationDate": "2026-12-01T09:00:00+01:00"
+    },
+    "pages": [
+        {
+            "size": {
+                "width": 298,
+                "height": 420
+            },
+            "className": "p-[10mm] text-[9pt] leading-snug",
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Privacy policy",
+                    "className": "text-base font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "text",
+                    "text": [
+                        "Please review our ",
+                        {
+                            "t": "span",
+                            "text": "Privacy Policy",
+                            "className": "font-bold",
+                            "role": "strong"
+                        },
+                        " or contact ",
+                        {
+                            "t": "span",
+                            "text": "privacy@example.com",
+                            "className": "text-blue-700 underline",
+                            "href": "mailto:privacy@example.com"
+                        },
+                        " and pass the ",
+                        {
+                            "t": "span",
+                            "text": "--export",
+                            "className": "bg-slate-100 text-[8pt] text-rose-800",
+                            "role": "code"
+                        },
+                        " flag."
+                    ],
+                    "className": "mt-2"
+                },
+                {
+                    "t": "text",
+                    "text": [
+                        "We keep your data ",
+                        {
+                            "t": "span",
+                            "text": "only as long as needed",
+                            "className": "italic",
+                            "role": "em"
+                        },
+                        " and delete it after ",
+                        {
+                            "t": "span",
+                            "text": "30 days",
+                            "className": "text-[13pt] font-bold text-teal-800"
+                        },
+                        ". Requests in German are welcome: ",
+                        {
+                            "t": "span",
+                            "text": "Auskunft nach Art. 15 DSGVO",
+                            "className": "italic",
+                            "lang": "de"
+                        },
+                        ". This sentence is ",
+                        {
+                            "t": "span",
+                            "text": "no longer",
+                            "className": "text-slate-500 line-through"
+                        },
+                        " part of the policy, and ",
+                        {
+                            "t": "span",
+                            "text": "defined terms",
+                            "className": "uppercase tracking-wide"
+                        },
+                        " stand out."
+                    ],
+                    "className": "mt-2 text-justify"
+                },
+                {
+                    "t": "view",
+                    "className": "mt-2 flex flex-col gap-1",
+                    "role": "list",
+                    "children": [
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-2",
+                            "role": "listitem",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "•",
+                                    "role": "label"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": [
+                                        {
+                                            "t": "span",
+                                            "text": "Access:",
+                                            "className": "font-bold",
+                                            "role": "strong"
+                                        },
+                                        " read the ",
+                                        {
+                                            "t": "span",
+                                            "text": [
+                                                "section on your ",
+                                                {
+                                                    "t": "span",
+                                                    "text": "rights",
+                                                    "className": "italic",
+                                                    "role": "em"
+                                                }
+                                            ],
+                                            "className": "text-blue-700 underline",
+                                            "href": "#rights"
+                                        },
+                                        "."
+                                    ],
+                                    "className": "flex-1"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-2",
+                            "role": "listitem",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "•",
+                                    "role": "label"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": [
+                                        {
+                                            "t": "span",
+                                            "text": "Hebrew:",
+                                            "className": "font-bold",
+                                            "role": "strong"
+                                        },
+                                        " ",
+                                        {
+                                            "t": "span",
+                                            "text": [
+                                                "the summary ",
+                                                {
+                                                    "t": "span",
+                                                    "text": "פרטיות ומידע",
+                                                    "lang": "he"
+                                                },
+                                                " in Hebrew"
+                                            ],
+                                            "className": "text-blue-700 underline",
+                                            "href": "https://example.com/he"
+                                        },
+                                        "."
+                                    ],
+                                    "className": "flex-1"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "Clause 1. This placeholder text stands in for the body of a privacy policy; it only fills the page, so that the paragraph with the long link starts near its bottom.",
+                    "className": "mt-2"
+                },
+                {
+                    "t": "text",
+                    "text": "Clause 2. This placeholder text stands in for the body of a privacy policy; it only fills the page, so that the paragraph with the long link starts near its bottom.",
+                    "className": "mt-2"
+                },
+                {
+                    "t": "text",
+                    "text": "Clause 3. This placeholder text stands in for the body of a privacy policy; it only fills the page, so that the paragraph with the long link starts near its bottom.",
+                    "className": "mt-2"
+                },
+                {
+                    "t": "text",
+                    "text": "Clause 4. This placeholder text stands in for the body of a privacy policy; it only fills the page, so that the paragraph with the long link starts near its bottom.",
+                    "className": "mt-2"
+                },
+                {
+                    "t": "text",
+                    "text": [
+                        "The full text is available as ",
+                        {
+                            "t": "span",
+                            "text": "the archived full text of this policy with all annexes, the history of its changes and the contact details of the data protection officer in every country",
+                            "className": "text-blue-700 underline",
+                            "href": "https://example.com/privacy/full-text"
+                        },
+                        ", linked over several lines and a page break. Older versions stay available on request."
+                    ],
+                    "className": "mt-2"
+                },
+                {
+                    "t": "text",
+                    "text": "Your rights",
+                    "className": "mt-3 text-sm font-bold",
+                    "role": "h2",
+                    "id": "rights"
+                },
+                {
+                    "t": "text",
+                    "text": [
+                        "You read this on page ",
+                        {
+                            "t": "span",
+                            "text": [
+                                {
+                                    "t": "pageNumber"
+                                }
+                            ],
+                            "className": "font-bold",
+                            "role": "strong"
+                        },
+                        ". Call ",
+                        {
+                            "t": "span",
+                            "text": "+49 000 000000",
+                            "className": "text-blue-700 underline",
+                            "href": "tel:+49000000000"
+                        },
+                        " for anything else."
+                    ],
+                    "className": "mt-1"
+                }
+            ]
+        }
+    ],
+    "tagged": true
+}

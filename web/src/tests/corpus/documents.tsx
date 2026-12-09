@@ -9,6 +9,7 @@ import { DataTable } from './documents/data-table.tsx'
 import { Din5008Letter } from './documents/din5008-letter.tsx'
 import { FlexGrid } from './documents/flex-grid.tsx'
 import { Graphics } from './documents/graphics.tsx'
+import { InlineText } from './documents/inline-text.tsx'
 import { Navigation } from './documents/navigation.tsx'
 import { PageSizes } from './documents/page-sizes.tsx'
 import { PageTemplates } from './documents/page-templates.tsx'
@@ -79,6 +80,11 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 'print-utilities',
         covers: 'rounded backgrounds, borders, clips and images; dashed, dotted and double borders; overflow-hidden clips of a box, an absolute child and a box split across pages; underline, overline and line-through with propagation; numeric variants; CSS transform in SVG markup over the transform attribute',
         element: <PrintUtilities />,
+    },
+    {
+        name: 'inline-text',
+        covers: 'tagged inline runs in wrapping paragraphs: bold, italic and code runs with a background, underlined links over a line and a page break, an internal link, nested runs with their own language, size, case and letter spacing, a page number in a run, a justified paragraph, a Hebrew phrase inside a link',
+        element: <InlineText />,
     },
     // S6 typography corpus (06 – Performance): the Rust round trip test
     // extracts the text of every `s6-*` document and compares it with the

@@ -315,10 +315,18 @@ fn text_markup(out: &mut String, text: &Value, noise: &mut Noise) {
             for part in parts {
                 match part {
                     Value::String(text) => string_markup(out, text, noise),
+                    Value::Object(span) if span.get("t") == Some(&Value::from("span")) => {
+                        out.push_str("<rpdf-span");
+                        attributes(out, span, &["t", "text"], noise);
+                        out.push('>');
+                        text_markup(out, &span["text"], noise);
+                        out.push_str("</rpdf-span>");
+                    }
                     Value::Object(field) => {
                         let kind = field["t"].as_str().expect("placeholder kind");
                         let tag = match kind {
                             "pageNumber" => "rpdf-page-number",
+                            "pageReference" => "rpdf-page-reference",
                             "totalPages" => "rpdf-total-pages",
                             _ => "rpdf-marker",
                         };
@@ -326,7 +334,7 @@ fn text_markup(out: &mut String, text: &Value, noise: &mut Noise) {
                         attributes(out, field, &["t"], noise);
                         out.push_str(&format!("></{tag}>"));
                     }
-                    _ => panic!("text parts are strings and placeholders"),
+                    _ => panic!("text parts are strings, inline spans and placeholders"),
                 }
             }
         }
