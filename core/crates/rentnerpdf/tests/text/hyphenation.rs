@@ -416,3 +416,62 @@ fn inline_text_hyphenates_with_the_patterns_of_its_own_language() {
         "{unhyphenated:?}"
     );
 }
+
+/// `text` with its accented letters decomposed (NFD).
+fn decomposed(text: &str) -> String {
+    text.chars()
+        .map(|c| match c {
+            'ä' => "a\u{308}".to_owned(),
+            'ö' => "o\u{308}".to_owned(),
+            'ü' => "u\u{308}".to_owned(),
+            'Ü' => "U\u{308}".to_owned(),
+            'é' => "e\u{301}".to_owned(),
+            'í' => "i\u{301}".to_owned(),
+            'ñ' => "n\u{303}".to_owned(),
+            _ => c.to_string(),
+        })
+        .collect()
+}
+
+#[test]
+fn decomposed_accents_hyphenate_like_composed_letters() {
+    // Text is not normalized: the patterns see a letter and its combining
+    // mark as the composed letter.
+    for (language, word) in [
+        ("de", "Rechnungsbeträge"),
+        ("de", "Überprüfung"),
+        ("fr", "télécommunication"),
+        ("es", "pequeñísimo"),
+    ] {
+        let composed = points(&layout(word, &auto(language, f32::INFINITY)));
+        assert!(composed.contains('-'), "{word}");
+        let paragraph = layout(&decomposed(word), &auto(language, f32::INFINITY));
+        assert_eq!(points(&paragraph), decomposed(&composed), "{language}");
+    }
+}
+
+#[test]
+fn decomposed_accents_hyphenate_like_composed_letters_beside_exceptions() {
+    // Words without an exception fall back to the patterns.
+    let lines = |text: &str| {
+        let document = serde_json::json!({
+            "v": 1,
+            "hyphenation": { "exceptions": ["nothing"] },
+            "pages": [{ "children": [{
+                "t": "text",
+                "lang": "de",
+                "className": "hyphens-auto w-[40pt]",
+                "text": text,
+            }] }],
+        });
+        let pdf = engine()
+            .render(document.to_string().as_bytes())
+            .expect("render");
+        extract::lines(&pdf)
+            .iter()
+            .map(|line| decomposed(line))
+            .collect::<Vec<_>>()
+    };
+    let word = "Rechnungsbeträge";
+    assert_eq!(lines(&decomposed(word)), lines(word));
+}
