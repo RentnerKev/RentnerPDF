@@ -78,7 +78,10 @@ export interface AppFiles {
     readonly list: () => AppFileSummary[]
     /** The latest build of an app file; `undefined` for an unknown id. */
     readonly build: (id: string) => Promise<AppFileBuild | undefined>
-    /** A file of the latest build (`module.js`, assets). */
+    /**
+     * A file (`module.js`, assets) of the latest build or of the one before
+     * it, which the page may still load while the next build runs.
+     */
     readonly artifact: (
         id: string,
         version: number,

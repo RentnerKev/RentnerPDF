@@ -149,6 +149,39 @@ describe('createAppFiles', () => {
         }
     })
 
+    test("serves the previous build's module while the next one runs", async () => {
+        const id = 'src-invoice-tsx'
+        const changed = Promise.withResolvers<void>()
+        let files: AppFiles | undefined
+        try {
+            files = createAppFiles({
+                files: [join(app, 'src/invoice.tsx')],
+                delayMs: 20,
+                onChange: () => changed.resolve(),
+            })
+            await files.build(id)
+            await writeFile(
+                join(app, 'src/components/Header.tsx'),
+                header.replace('text-xl', 'text-2xl'),
+            )
+            // The summary counts the rebuild as soon as it starts.
+            while (files.list()[0]?.version !== 2) {
+                // oxlint-disable-next-line no-await-in-loop -- polling waits between checks
+                await Bun.sleep(5)
+            }
+            const moduleText = async (version: number) =>
+                (await (await files?.artifact(id, version, 'module.js'))?.text()) ??
+                ''
+            expect(await moduleText(1)).toContain('text-xl')
+            await changed.promise
+            expect(await moduleText(1)).toContain('text-xl')
+            expect(await moduleText(2)).toContain('text-2xl')
+        } finally {
+            files?.close()
+            await writeFile(join(app, 'src/components/Header.tsx'), header)
+        }
+    })
+
     test('rejects files that do not exist', () => {
         expect(() =>
             createAppFiles({ files: [join(app, 'src/none.tsx')] }),
