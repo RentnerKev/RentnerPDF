@@ -724,6 +724,41 @@ fn text_is_shaped_and_anchored() {
 }
 
 #[test]
+fn letter_spacing_in_em_uses_the_elements_own_font_size() {
+    // Each line should be 20 units of spacing per letter at size 40.
+    let converted = draw(
+        r#"<style>.large { font-size: 40px }</style>
+        <text y="10" font-size="40" letter-spacing="20">AB</text>
+        <text y="20" letter-spacing="0.5em" font-size="40">AB</text>
+        <text y="30" style="letter-spacing: .5em; font-size: 40px">AB</text>
+        <text y="40" letter-spacing="0.5em" style="font-size: 40px">AB</text>
+        <text y="50" class="large" letter-spacing="1ex">AB</text>
+        <g font-size="20" letter-spacing="1em"><text y="60" font-size="40">AB</text></g>
+        <g letter-spacing="20"><text y="70" font-size="40" letter-spacing="1em" style="letter-spacing: inherit">AB</text></g>
+        <text y="80" font-size="40">AB</text>"#,
+    );
+    let items = texts(&converted);
+    let width = |baseline: f32| {
+        let line: Vec<_> = items
+            .iter()
+            .filter(|item| item.baseline == baseline)
+            .collect();
+        let (first, last) = (line.first().expect("text"), line.last().expect("text"));
+        let advance: f32 = last.glyphs.iter().map(|glyph| glyph.advance).sum::<f32>() * last.size;
+        last.x + advance - first.x
+    };
+    let spaced = width(10.0);
+    assert!(spaced > width(80.0) + 30.0, "the reference is spaced");
+    for baseline in [20.0, 30.0, 40.0, 50.0, 60.0, 70.0] {
+        assert!(
+            close(width(baseline), spaced),
+            "line at {baseline}: {} instead of {spaced}",
+            width(baseline)
+        );
+    }
+}
+
+#[test]
 fn span_opacity_groups_follow_the_text_tree() {
     let converted = draw(
         r#"<text x="10" y="20">A<tspan opacity=".5">B<tspan opacity=".25">C</tspan>D</tspan><tspan x="90"/>E</text>"#,
