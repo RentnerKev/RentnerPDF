@@ -150,6 +150,9 @@ export function usePlaygroundLogic(): PlaygroundLogicResult {
             setSelection({ kind: 'example', id: example.id })
             setFile(example.file)
             setExampleSource('')
+            // The previous document leaves the editor: typing while the
+            // example loads edits the new document, not the old text.
+            setSource(keptSource ?? '')
             setReveal(undefined)
 
             const load = async () => {
