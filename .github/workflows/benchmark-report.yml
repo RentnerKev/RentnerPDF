@@ -12,8 +12,10 @@ on:
         branches: [main]
         types: [labeled]
 
+# Each label is its own group: every labeled event starts a run, and one
+# for another label must not cancel a measurement in progress.
 concurrency:
-    group: benchmark-report-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+    group: benchmark-report-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event.label.name }}
     cancel-in-progress: true
 
 permissions:
