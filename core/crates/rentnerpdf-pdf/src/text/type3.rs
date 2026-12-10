@@ -171,7 +171,8 @@ impl Type3Font {
         }
 
         let resources = resources.finish();
-        let descriptor_ref = (ser.settings.pdf_version() >= PdfVersion::Pdf15).then(|| ser.new_ref());
+        let descriptor_ref =
+            (ser.settings.pdf_version() >= PdfVersion::Pdf15).then(|| ser.new_ref());
         let cmap_ref = ser.new_ref();
 
         let mut flags = FontFlags::empty();
@@ -231,7 +232,9 @@ impl Type3Font {
         }
         char_procs.finish();
 
-        let names: Vec<String> = (0..self.glyphs.len()).map(|gid| format!("g{gid}")).collect();
+        let names: Vec<String> = (0..self.glyphs.len())
+            .map(|gid| format!("g{gid}"))
+            .collect();
         type3
             .encoding_custom()
             .differences()
@@ -241,7 +244,13 @@ impl Type3Font {
         let mut cmap = UnicodeCmap::<u8>::new(CMAP_NAME, SYSTEM_INFO);
         for code in 0..self.glyphs.len() {
             let code = u8::try_from(code).unwrap_or(u8::MAX);
-            write_cmap_entry(&self.font, self.cmap_entries.get(&code), ser, &mut cmap, code);
+            write_cmap_entry(
+                &self.font,
+                self.cmap_entries.get(&code),
+                ser,
+                &mut cmap,
+                code,
+            );
         }
         let cmap_bytes = cmap.finish().into_vec();
         let cmap_stream = ser.filter_stream_content(&cmap_bytes);
@@ -308,7 +317,10 @@ impl Type3FontMapper {
         self.fonts.get(*index).filter(|font| font.index == *index)
     }
 
-    pub(crate) fn font_mut_from_id(&mut self, identifier: &FontIdentifier) -> Option<&mut Type3Font> {
+    pub(crate) fn font_mut_from_id(
+        &mut self,
+        identifier: &FontIdentifier,
+    ) -> Option<&mut Type3Font> {
         let FontIdentifier::Type3(Type3Identifier(_, index)) = identifier else {
             return None;
         };

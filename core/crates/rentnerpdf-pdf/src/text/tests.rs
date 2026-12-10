@@ -10,7 +10,8 @@ use crate::geometry::Point;
 use crate::syntax::Pdf;
 use crate::{Data, Document, Error, Fill, PageSettings, SerializeSettings, Stroke, rgb};
 
-const OPEN_SANS: &[u8] = include_bytes!("../../../../../fixtures/fonts/OpenSans-Variable-Subset.ttf");
+const OPEN_SANS: &[u8] =
+    include_bytes!("../../../../../fixtures/fonts/OpenSans-Variable-Subset.ttf");
 const CJK: &[u8] = include_bytes!("../../../../../fixtures/fonts/NotoSansCJKjp-Subset.otf");
 const COLR: &[u8] =
     include_bytes!("../../../../../fixtures/fonts/NotoColorEmoji-COLRv1-Subset.ttf");
@@ -83,7 +84,14 @@ fn text_writes_a_type0_font_with_a_cid_font() {
     let font = open_sans();
     let (glyphs, text) = hello(&font);
     let bytes = render(settings(), |surface| {
-        surface.draw_glyphs(Point::new(10.0, 50.0), &glyphs, font.clone(), text, 20.0, false);
+        surface.draw_glyphs(
+            Point::new(10.0, 50.0),
+            &glyphs,
+            font.clone(),
+            text,
+            20.0,
+            false,
+        );
     })
     .unwrap();
 
@@ -112,7 +120,14 @@ fn text_with_the_same_font_shares_one_font_object() {
     let (glyphs, text) = hello(&font);
     let bytes = render(settings(), |surface| {
         for y in [20.0, 40.0, 60.0] {
-            surface.draw_glyphs(Point::new(10.0, y), &glyphs, font.clone(), text, 12.0, false);
+            surface.draw_glyphs(
+                Point::new(10.0, y),
+                &glyphs,
+                font.clone(),
+                text,
+                12.0,
+                false,
+            );
         }
     })
     .unwrap();
@@ -127,7 +142,14 @@ fn cff_fonts_are_embedded_as_cid_font_type0() {
     let id = font_ref.charmap().map('字').unwrap();
     let glyphs = [glyph(id.to_u32(), 0..3)];
     let bytes = render(settings(), |surface| {
-        surface.draw_glyphs(Point::new(10.0, 50.0), &glyphs, font.clone(), "字", 20.0, false);
+        surface.draw_glyphs(
+            Point::new(10.0, 50.0),
+            &glyphs,
+            font.clone(),
+            "字",
+            20.0,
+            false,
+        );
     })
     .unwrap();
     assert!(contains(&bytes, "/CIDFontType0"));
@@ -139,12 +161,16 @@ fn cff_fonts_are_embedded_as_cid_font_type0() {
 fn different_text_for_one_glyph_uses_actual_text() {
     let font = open_sans();
     // Two glyphs that cover the same text range form a cluster.
-    let glyphs = [
-        glyph_for(&font, 'O', 0..2),
-        glyph_for(&font, 'p', 0..2),
-    ];
+    let glyphs = [glyph_for(&font, 'O', 0..2), glyph_for(&font, 'p', 0..2)];
     let bytes = render(settings(), |surface| {
-        surface.draw_glyphs(Point::new(10.0, 50.0), &glyphs, font.clone(), "Op", 20.0, false);
+        surface.draw_glyphs(
+            Point::new(10.0, 50.0),
+            &glyphs,
+            font.clone(),
+            "Op",
+            20.0,
+            false,
+        );
     })
     .unwrap();
     assert!(contains(&bytes, "/ActualText"));
@@ -156,10 +182,21 @@ fn colour_glyphs_become_type3_fonts() {
     let font = font(COLR);
     let font_ref = font.font_ref().unwrap();
     use skrifa::MetadataProvider;
-    let id = font_ref.charmap().map('\u{1F600}').or_else(|| font_ref.charmap().mappings().next().map(|(_, g)| g)).unwrap();
+    let id = font_ref
+        .charmap()
+        .map('\u{1F600}')
+        .or_else(|| font_ref.charmap().mappings().next().map(|(_, g)| g))
+        .unwrap();
     let glyphs = [glyph(id.to_u32(), 0..4)];
     let bytes = render(settings(), |surface| {
-        surface.draw_glyphs(Point::new(10.0, 50.0), &glyphs, font.clone(), "\u{1F600}", 20.0, false);
+        surface.draw_glyphs(
+            Point::new(10.0, 50.0),
+            &glyphs,
+            font.clone(),
+            "\u{1F600}",
+            20.0,
+            false,
+        );
     })
     .unwrap();
     Pdf::new(bytes.clone()).unwrap();
@@ -179,7 +216,14 @@ fn outlined_text_writes_no_font() {
             paint: rgb::Color::new(1, 2, 3).into(),
             ..Fill::default()
         }));
-        surface.draw_glyphs(Point::new(10.0, 50.0), &glyphs, font.clone(), text, 20.0, true);
+        surface.draw_glyphs(
+            Point::new(10.0, 50.0),
+            &glyphs,
+            font.clone(),
+            text,
+            20.0,
+            true,
+        );
     })
     .unwrap();
     assert!(!contains(&bytes, "/Type0"));
@@ -193,7 +237,14 @@ fn stroked_text_uses_the_stroke_render_mode() {
     let bytes = render(settings(), |surface| {
         surface.set_fill(None);
         surface.set_stroke(Some(Stroke::default()));
-        surface.draw_glyphs(Point::new(10.0, 50.0), &glyphs, font.clone(), text, 20.0, false);
+        surface.draw_glyphs(
+            Point::new(10.0, 50.0),
+            &glyphs,
+            font.clone(),
+            text,
+            20.0,
+            false,
+        );
     })
     .unwrap();
     assert!(contains(&bytes, "1 Tr"));
@@ -214,7 +265,14 @@ fn a_notdef_glyph_is_a_validation_error_in_pdf_a() {
     let font = open_sans();
     let glyphs = [glyph(0, 0..1)];
     let result = render(pdf_a2b(), |surface| {
-        surface.draw_glyphs(Point::new(10.0, 50.0), &glyphs, font.clone(), "A", 20.0, false);
+        surface.draw_glyphs(
+            Point::new(10.0, 50.0),
+            &glyphs,
+            font.clone(),
+            "A",
+            20.0,
+            false,
+        );
     });
     match result {
         Err(Error::Validation(errors)) => assert!(
@@ -239,7 +297,14 @@ fn a_glyph_without_text_has_no_codepoint_mapping_in_pdf_ua() {
         ..settings()
     };
     let result = render(settings, |surface| {
-        surface.draw_glyphs(Point::new(10.0, 50.0), &glyphs, font.clone(), "", 20.0, false);
+        surface.draw_glyphs(
+            Point::new(10.0, 50.0),
+            &glyphs,
+            font.clone(),
+            "",
+            20.0,
+            false,
+        );
     });
     // The empty range maps the glyph to the empty text.
     if let Err(Error::Validation(errors)) = result {
@@ -256,12 +321,8 @@ fn fonts_are_equal_by_their_data_and_location() {
     let b = font(OPEN_SANS);
     assert_eq!(a, b);
     assert_ne!(a, font(CJK));
-    let variable = Font::new_variable(
-        Data::from(OPEN_SANS),
-        0,
-        &[(Tag::new(b"wght"), 700.0)],
-    )
-    .unwrap();
+    let variable =
+        Font::new_variable(Data::from(OPEN_SANS), 0, &[(Tag::new(b"wght"), 700.0)]).unwrap();
     assert_ne!(a, variable);
     let _ = Arc::new(a);
 }
@@ -293,18 +354,34 @@ fn svg_glyphs_are_drawn_by_the_callback() {
     ));
     let font_ref = font.font_ref().unwrap();
     use skrifa::MetadataProvider;
-    let (code, id) = font_ref.charmap().mappings().find(|(code, _)| *code > 0x2000).unwrap();
+    let (code, id) = font_ref
+        .charmap()
+        .mappings()
+        .find(|(code, _)| *code > 0x2000)
+        .unwrap();
     let character = char::from_u32(code).unwrap();
     let glyphs = [glyph(id.to_u32(), 0..character.len_utf8())];
     let settings = SerializeSettings {
         render_svg_glyph_fn: |_, _, _, size, surface| {
-            surface.draw_rect(crate::geometry::Rect::new(0.0, 0.0, f64::from(size.0), f64::from(size.1)));
+            surface.draw_rect(crate::geometry::Rect::new(
+                0.0,
+                0.0,
+                f64::from(size.0),
+                f64::from(size.1),
+            ));
             Some(())
         },
         ..settings()
     };
     let bytes = render(settings, |surface| {
-        surface.draw_glyphs(Point::new(10.0, 50.0), &glyphs, font.clone(), &character.to_string(), 20.0, false);
+        surface.draw_glyphs(
+            Point::new(10.0, 50.0),
+            &glyphs,
+            font.clone(),
+            &character.to_string(),
+            20.0,
+            false,
+        );
     })
     .unwrap();
     assert!(contains(&bytes, "/Type3"));
@@ -316,7 +393,14 @@ fn the_to_unicode_cmap_maps_cids_to_text() {
     let font = open_sans();
     let (glyphs, text) = hello(&font);
     let bytes = render(settings(), |surface| {
-        surface.draw_glyphs(Point::new(10.0, 50.0), &glyphs, font.clone(), text, 20.0, false);
+        surface.draw_glyphs(
+            Point::new(10.0, 50.0),
+            &glyphs,
+            font.clone(),
+            text,
+            20.0,
+            false,
+        );
     })
     .unwrap();
     // `Open`: four glyphs, CIDs 1 to 4 (CID 0 is `.notdef`).

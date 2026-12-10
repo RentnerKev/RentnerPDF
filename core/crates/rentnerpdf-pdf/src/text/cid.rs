@@ -15,8 +15,8 @@ use skrifa::raw::tables::cff::Cff;
 use skrifa::raw::{TableProvider, TopLevelTable};
 
 use super::font::{Font, FontSubset};
-use super::subset::{GlyphRemapper, SubsetFont, subset};
 use super::outline::OutlineBuilder;
+use super::subset::{GlyphRemapper, SubsetFont, subset};
 use super::{CidIdentifier, FontIdentifier, GlyphId, PDF_UNITS_PER_EM};
 use crate::configure::ValidationError;
 use crate::deflate::encode_zlib;
@@ -259,10 +259,7 @@ impl CidFont {
         // "for Restricted License embedding to take effect, the Embedding permissions
         // sub-field must have the value 2 (that is, only bit 1 is set)". Hence the check is
         // `fsType & 0xF == 2` and not `fsType & 2 != 0`.
-        if font_ref
-            .os2()
-            .is_ok_and(|os2| os2.fs_type() & 0xF == 2)
-        {
+        if font_ref.os2().is_ok_and(|os2| os2.fs_type() & 0xF == 2) {
             ser.register_validation_error(ValidationError::RestrictedLicense(self.font.clone()));
         }
 
@@ -459,8 +456,8 @@ fn subset_font(font: &Font, glyph_remapper: &GlyphRemapper) -> Result<FontSubset
     );
     let data = subset(&source, glyph_remapper)
         .map_err(|error| format!("failed to subset font: {error}"))?;
-    let subset_font = Font::new(Arc::new(data).into(), 0)
-        .ok_or_else(|| "failed to subset font".to_string())?;
+    let subset_font =
+        Font::new(Arc::new(data).into(), 0).ok_or_else(|| "failed to subset font".to_string())?;
     let global_bbox = subset_font.bbox();
 
     let subset_ref = subset_font

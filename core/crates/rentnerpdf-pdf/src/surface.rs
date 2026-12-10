@@ -16,9 +16,9 @@
 use std::num::NonZeroU64;
 
 use crate::blend::BlendMode;
+use crate::color::rgb;
 use crate::content::ContentBuilder;
 use crate::embed::PdfDocument;
-use crate::color::rgb;
 use crate::geometry::{Affine, BezPath, Point, Rect, Size};
 use crate::graphic::Graphic;
 use crate::graphics_state::ExtGState;
@@ -29,8 +29,8 @@ use crate::num::NormalizedF32;
 use crate::paint::{Fill, FillRule, Paint, Stroke};
 use crate::serialize::Serializer;
 use crate::shading::ShadingFunction;
-use crate::text::{Font, Glyph, draw_glyph};
 use crate::stream::{Stream, StreamBuilder};
+use crate::text::{Font, Glyph, draw_glyph};
 
 /// Associates drawing operations with an identifier chosen by the caller, so that a
 /// validation error can be traced back to what caused it.
@@ -356,7 +356,11 @@ impl<'a> Surface<'a> {
         self.fill
             .as_ref()
             .and_then(|fill| fill.paint.as_rgb())
-            .or_else(|| self.stroke.as_ref().and_then(|stroke| stroke.paint.as_rgb()))
+            .or_else(|| {
+                self.stroke
+                    .as_ref()
+                    .and_then(|stroke| stroke.paint.as_rgb())
+            })
             .unwrap_or_default()
     }
 
@@ -412,7 +416,14 @@ impl<'a> Surface<'a> {
                 // Fill and stroke are drawn separately: the text is filled as text and the
                 // glyphs are then drawn as paths with the current fill and stroke.
                 builder.draw_glyphs(
-                    origin, self.ser, fill.as_ref(), None, context_color, glyphs, &font, text,
+                    origin,
+                    self.ser,
+                    fill.as_ref(),
+                    None,
+                    context_color,
+                    glyphs,
+                    &font,
+                    text,
                     font_size,
                 );
                 self.fill = fill.clone();
@@ -420,11 +431,26 @@ impl<'a> Surface<'a> {
                 self.outline_glyphs(glyphs, context_color, start, &font, font_size);
             }
             (None, None) => builder.draw_glyphs(
-                origin, self.ser, Some(&default), None, context_color, glyphs, &font, text,
+                origin,
+                self.ser,
+                Some(&default),
+                None,
+                context_color,
+                glyphs,
+                &font,
+                text,
                 font_size,
             ),
             (fill, stroke) => builder.draw_glyphs(
-                origin, self.ser, fill, stroke, context_color, glyphs, &font, text, font_size,
+                origin,
+                self.ser,
+                fill,
+                stroke,
+                context_color,
+                glyphs,
+                &font,
+                text,
+                font_size,
             ),
         }
         self.fill = fill;

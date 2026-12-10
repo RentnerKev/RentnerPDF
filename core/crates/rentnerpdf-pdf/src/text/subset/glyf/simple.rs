@@ -190,7 +190,7 @@ fn append_delta(delta: i16, short: u8, same_or_positive: u8, data: &mut Vec<u8>)
 
 #[cfg(test)]
 mod tests {
-    use super::{encode, BezPath, Error};
+    use super::{BezPath, Error, encode};
 
     #[test]
     fn rounded_contours_keep_the_font_writer_encoding() -> Result<(), Error> {

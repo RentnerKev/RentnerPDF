@@ -32,11 +32,11 @@ use std::hash::Hash;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use crate::color::rgb;
 use crate::configure::{Configuration, PdfVersion, ValidationError, ValidationReport, Validators};
 use crate::embed::EmbeddedPdfs;
 use crate::error::{Error, LimitError, Result};
 use crate::hash::{SipHashable, stable_hash_base64};
-use crate::color::rgb;
 use crate::icc::IccProfile;
 use crate::page::{InternalPage, PageInfo, PageLabelContainer};
 use crate::surface::{Location, Surface};
@@ -79,7 +79,8 @@ pub struct SerializeSettings {
 }
 
 /// Draws an SVG glyph; see `SerializeSettings::render_svg_glyph_fn`.
-pub type RenderSvgGlyphFn = fn(&[u8], rgb::Color, GlyphId, (f32, f32), &mut Surface<'_>) -> Option<()>;
+pub type RenderSvgGlyphFn =
+    fn(&[u8], rgb::Color, GlyphId, (f32, f32), &mut Surface<'_>) -> Option<()>;
 
 impl Default for SerializeSettings {
     fn default() -> Self {

@@ -17,11 +17,11 @@ use crate::num::NormalizedF32;
 use crate::paint::{Fill, InnerPaint, Stroke};
 use crate::resource::ResourceKind;
 use crate::serialize::Serializer;
+use crate::text::CidFont;
 use crate::text::{
     ColoredGlyph, Font, FontContainer, FontIdentifier, Glyph, GlyphGrouper, GlyphId, GlyphSpan,
     GlyphSpanner, PDF_UNITS_PER_EM, PdfFont, use_text_spanner,
 };
-use crate::text::CidFont;
 use crate::writer::types::TextRenderingMode;
 use crate::writer::{Content, Name, Ref, TextStr};
 
@@ -133,7 +133,13 @@ impl ContentBuilder {
             (Some(fill), Some(stroke)) => {
                 self.set_glyph_fill_opacity(fill);
                 self.set_glyph_stroke_opacity(stroke);
-                self.fill_stroke_glyph_run(ser, TextRenderingMode::FillStroke, Some(fill), Some(stroke), &run);
+                self.fill_stroke_glyph_run(
+                    ser,
+                    TextRenderingMode::FillStroke,
+                    Some(fill),
+                    Some(stroke),
+                    &run,
+                );
             }
             (Some(fill), None) => {
                 self.set_glyph_fill_opacity(fill);
@@ -141,7 +147,13 @@ impl ContentBuilder {
             }
             (None, Some(stroke)) => {
                 self.set_glyph_stroke_opacity(stroke);
-                self.fill_stroke_glyph_run(ser, TextRenderingMode::Stroke, None, Some(stroke), &run);
+                self.fill_stroke_glyph_run(
+                    ser,
+                    TextRenderingMode::Stroke,
+                    None,
+                    Some(stroke),
+                    &run,
+                );
             }
             (None, None) => {}
         }
@@ -176,9 +188,13 @@ impl ContentBuilder {
         }
     }
 
-    fn glyph_fill_action<T: Glyph>(&mut self, ser: &mut Serializer, fill: &Fill, run: &GlyphRun<'_, T>) {
-        let bounds =
-            self.glyph_paint_bounds(run, matches!(fill.paint.0, InnerPaint::Color(_)));
+    fn glyph_fill_action<T: Glyph>(
+        &mut self,
+        ser: &mut Serializer,
+        fill: &Fill,
+        run: &GlyphRun<'_, T>,
+    ) {
+        let bounds = self.glyph_paint_bounds(run, matches!(fill.paint.0, InnerPaint::Color(_)));
         self.set_fill_properties(bounds, fill, ser);
     }
 
@@ -189,8 +205,7 @@ impl ContentBuilder {
         run: &GlyphRun<'_, T>,
     ) {
         // The box does not account for the width of the stroke.
-        let bounds =
-            self.glyph_paint_bounds(run, matches!(stroke.paint.0, InnerPaint::Color(_)));
+        let bounds = self.glyph_paint_bounds(run, matches!(stroke.paint.0, InnerPaint::Color(_)));
         self.set_stroke_properties(bounds, stroke, ser);
     }
 
@@ -377,7 +392,13 @@ impl ContentBuilder {
             self.encode_single_glyph(cur_x, pdf_font, size, context_color, glyph);
             return;
         }
-        self.encode_glyphs_with_individual_positioning(cur_x, pdf_font, size, context_color, glyphs);
+        self.encode_glyphs_with_individual_positioning(
+            cur_x,
+            pdf_font,
+            size,
+            context_color,
+            glyphs,
+        );
     }
 
     fn encode_single_glyph(
@@ -481,7 +502,13 @@ impl ContentBuilder {
         }
 
         let cid_font = container.cid_font_mut();
-        if !map_cid_run(cid_font, glyphs, run.text, first_y_offset, &mut self.cid_scratch) {
+        if !map_cid_run(
+            cid_font,
+            glyphs,
+            run.text,
+            first_y_offset,
+            &mut self.cid_scratch,
+        ) {
             return false;
         }
         register_notdef_run(ser, cid_font, glyphs, run.text);
@@ -567,7 +594,13 @@ impl ContentBuilder {
         {
             let mut fc = container.borrow_mut();
             let cid_font = fc.cid_font_mut();
-            if !map_cid_run(cid_font, glyphs, text, first_y_offset, &mut self.cid_scratch) {
+            if !map_cid_run(
+                cid_font,
+                glyphs,
+                text,
+                first_y_offset,
+                &mut self.cid_scratch,
+            ) {
                 return false;
             }
             register_notdef_run(ser, cid_font, glyphs, text);
@@ -664,9 +697,18 @@ fn register_notdef(ser: &mut Serializer, font: &Font, glyph: &impl Glyph, text: 
 }
 
 /// Registers an error for each `.notdef` glyph, or for every glyph of the `LastResort` font.
-fn register_notdef_run<T: Glyph>(ser: &mut Serializer, cid_font: &CidFont, glyphs: &[T], text: &str) {
+fn register_notdef_run<T: Glyph>(
+    ser: &mut Serializer,
+    cid_font: &CidFont,
+    glyphs: &[T],
+    text: &str,
+) {
     let is_last_resort = cid_font.is_last_resort();
-    if !is_last_resort && glyphs.iter().all(|glyph| glyph.glyph_id() != GlyphId::new(0)) {
+    if !is_last_resort
+        && glyphs
+            .iter()
+            .all(|glyph| glyph.glyph_id() != GlyphId::new(0))
+    {
         return;
     }
     let font = cid_font.font();

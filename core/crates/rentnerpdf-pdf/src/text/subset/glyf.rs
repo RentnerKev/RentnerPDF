@@ -1,15 +1,15 @@
 mod simple;
 
+use skrifa::GlyphId;
 use skrifa::instance::Size;
 use skrifa::outline::{DrawSettings, OutlinePen};
-use skrifa::GlyphId;
 
+use super::SubsetFont;
 use super::{
-    copy_metrics, glyph_count, i16_at, required, set_u16, u16_at, u32_at, Error, GlyphRemapper,
-    Metric,
+    Error, GlyphRemapper, Metric, copy_metrics, glyph_count, i16_at, required, set_u16, u16_at,
+    u32_at,
 };
 use crate::geometry::{BezPath, CubicBez, PathEl, Point};
-use super::SubsetFont;
 
 pub(super) struct Outlines {
     pub(super) glyf: Vec<u8>,
@@ -111,7 +111,10 @@ fn components(glyph: &[u8], id: u16) -> impl Iterator<Item = Result<(usize, u16)
     })
 }
 
-pub(super) fn instantiate(font: &SubsetFont<'_>, glyphs: &GlyphRemapper) -> Result<Outlines, Error> {
+pub(super) fn instantiate(
+    font: &SubsetFont<'_>,
+    glyphs: &GlyphRemapper,
+) -> Result<Outlines, Error> {
     let mut builder = GlyfBuilder::new(glyphs.glyphs.len());
     let mut metrics = Vec::with_capacity(glyphs.glyphs.len());
     let mut max_points = 0;

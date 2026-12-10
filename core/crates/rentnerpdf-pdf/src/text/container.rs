@@ -108,7 +108,8 @@ impl FontContainer {
         if drawing::should_outline(&self.font, glyph.glyph_id) {
             let cid = self.cid_font.add_glyph(glyph.glyph_id);
             let entry = (self.cid_font.identifier(), PdfGlyph::Cid(cid));
-            self.cid_cache.insert(glyph.glyph_id.to_u32(), entry.clone());
+            self.cid_cache
+                .insert(glyph.glyph_id.to_u32(), entry.clone());
             entry
         } else {
             let (identifier, code) = self.type3_mapper.add_glyph(glyph);
@@ -184,4 +185,3 @@ impl PdfFontMut<'_> {
         }
     }
 }
-

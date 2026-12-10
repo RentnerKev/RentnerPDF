@@ -100,7 +100,9 @@ impl GradientProperties {
     }
 
     pub(crate) fn has_opacity(&self) -> bool {
-        self.stops().iter().any(|stop| stop.opacity != NormalizedF32::ONE)
+        self.stops()
+            .iter()
+            .any(|stop| stop.opacity != NormalizedF32::ONE)
     }
 }
 
@@ -296,7 +298,8 @@ impl Cacheable for ShadingFunction {
             }
         }
         ser.chunk(Section::ShadingFunctions).extend(&chunk);
-        ser.chunk(Section::ShadingFunctionStreams).extend(&stream_chunk);
+        ser.chunk(Section::ShadingFunctionStreams)
+            .extend(&stream_chunk);
     }
 }
 
@@ -447,8 +450,19 @@ fn postscript_function(
         None => vec![Ps::Op(Op::Pop)],
         Some((cx, cy)) => sweep_angle(cx, cy),
     };
-    encode_spread_method(gradient.min, gradient.max, &mut code, gradient.spread_method);
-    encode_postscript_stops(&gradient.stops, gradient.min, gradient.max, &mut code, use_opacities);
+    encode_spread_method(
+        gradient.min,
+        gradient.max,
+        &mut code,
+        gradient.spread_method,
+    );
+    encode_postscript_stops(
+        &gradient.stops,
+        gradient.min,
+        gradient.max,
+        &mut code,
+        use_opacities,
+    );
 
     let mut encoded = Buf::default();
     encode_procedure(&code, &mut encoded);
@@ -534,7 +548,12 @@ fn encode_spread_method(min: f32, max: f32, code: &mut Vec<Ps>, spread_method: S
         Ps::Op(Op::Gt),
     ]);
     code.push(if spread_method == SpreadMethod::Reflect {
-        Ps::If(vec![Ps::Int(2), Ps::Op(Op::Index), Ps::Op(Op::Exch), Ps::Op(Op::Sub)])
+        Ps::If(vec![
+            Ps::Int(2),
+            Ps::Op(Op::Index),
+            Ps::Op(Op::Exch),
+            Ps::Op(Op::Sub),
+        ])
     } else {
         Ps::Op(Op::Pop)
     });

@@ -94,7 +94,9 @@ struct Repr {
 }
 
 /// The tables that can hold glyphs other than outlines.
-const COLOR_TABLES: [&[u8; 4]; 7] = [b"COLR", b"SVG ", b"sbix", b"CBDT", b"CBLC", b"EBDT", b"EBLC"];
+const COLOR_TABLES: [&[u8; 4]; 7] = [
+    b"COLR", b"SVG ", b"sbix", b"CBDT", b"CBLC", b"EBDT", b"EBLC",
+];
 
 /// An advance slot that has not been read yet. Like [`NO_ADVANCE`] it is a NaN, which no
 /// advance read from a font is.
@@ -436,6 +438,9 @@ impl FontInfo {
 
 /// The box if the corners are finite and ordered.
 fn checked_bounds(left: f32, top: f32, right: f32, bottom: f32) -> Option<Bounds> {
-    let finite = [left, top, right, bottom].iter().all(|value| value.is_finite());
-    (finite && left <= right && top <= bottom).then_some(Bounds::from_ltrb(left, top, right, bottom))
+    let finite = [left, top, right, bottom]
+        .iter()
+        .all(|value| value.is_finite());
+    (finite && left <= right && top <= bottom)
+        .then_some(Bounds::from_ltrb(left, top, right, bottom))
 }

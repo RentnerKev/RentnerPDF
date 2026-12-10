@@ -1,6 +1,6 @@
-use rentnerpdf_pdf::text::subset::GlyphRemapper;
 use crate::pdf_writer::types::{CidFontType, FontFlags, SystemInfo, UnicodeCmap, WMode};
 use crate::pdf_writer::{Finish, Name, Ref, Str};
+use rentnerpdf_pdf::text::subset::GlyphRemapper;
 use skrifa::instance::Size;
 use skrifa::outline::DrawSettings;
 use skrifa::prelude::LocationRef;

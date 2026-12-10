@@ -3,9 +3,9 @@ use std::hash::{Hash, Hasher};
 use std::ops::Deref;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use rentnerpdf_pdf::text::subset::GlyphRemapper;
 #[cfg(feature = "simple-text")]
 use harfrust::{Shaper, ShaperData, ShaperInstance};
+use rentnerpdf_pdf::text::subset::GlyphRemapper;
 #[cfg(feature = "raster-images")]
 use skrifa::bitmap::BitmapFormat;
 use skrifa::instance::{Location, LocationRef, Size};
