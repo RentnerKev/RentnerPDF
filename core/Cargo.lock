@@ -842,8 +842,8 @@ version = "1.2.1"
 dependencies = [
  "bitflags",
  "itoa",
+ "kurbo",
  "ryu",
- "tiny-skia-path",
 ]
 
 [[package]]

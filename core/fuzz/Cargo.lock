@@ -284,7 +284,6 @@ dependencies = [
  "bitflags",
  "itoa",
  "ryu",
- "tiny-skia-path",
 ]
 
 [[package]]
