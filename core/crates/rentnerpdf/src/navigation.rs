@@ -14,7 +14,8 @@
 //!   (with `false`) removes a heading's entry.
 
 use std::collections::HashMap;
-use std::fmt::Display;
+use std::fmt::{Display, Write as _};
+use std::sync::Arc;
 
 use crate::display::LinkTarget;
 use crate::error::{Error, invalid};
@@ -145,6 +146,26 @@ pub(crate) fn link_target(href: &str) -> Option<LinkTarget> {
         .iter()
         .any(|known| scheme.eq_ignore_ascii_case(known));
     (known && !rest.is_empty()).then(|| LinkTarget::Uri(href.into()))
+}
+
+/// `uri` as a PDF URI action holds it: in 7-bit ASCII (ISO 32000-1,
+/// 12.6.4.7), with the UTF-8 bytes beyond ASCII, spaces and control
+/// characters percent-encoded. Everything else, `%` escapes included, is
+/// kept as written.
+pub(crate) fn ascii_uri(uri: &Arc<str>) -> Arc<str> {
+    let escaped = |byte: u8| !(0x21..=0x7E).contains(&byte);
+    if !uri.bytes().any(escaped) {
+        return Arc::clone(uri);
+    }
+    let mut ascii = String::with_capacity(uri.len() * 3);
+    for byte in uri.bytes() {
+        if escaped(byte) {
+            let _ = write!(ascii, "%{byte:02X}");
+        } else {
+            ascii.push(char::from(byte));
+        }
+    }
+    ascii.into()
 }
 
 /// What layout keeps of a node's navigation fields; `None` for most nodes.

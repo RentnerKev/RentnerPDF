@@ -59,6 +59,17 @@ describe('themeFromCss', () => {
         expect(theme.warnings[1]?.message).toContain('themeFromCssFile()')
     })
 
+    test('warns about a relative import written without ./', () => {
+        const theme = themeFromCss(
+            `@import "tokens.css"; @import 'tw-animate-css';`,
+        )
+        expect(theme.warnings.map(({ message }) => message)).toEqual([
+            expect.stringContaining(
+                "`@import 'tokens.css'` is not followed by themeFromCss()",
+            ),
+        ])
+    })
+
     test('rejects wrong argument types', () => {
         expect(() => themeFromCss(42 as unknown as string)).toThrow(TypeError)
         expect(() =>
@@ -93,6 +104,17 @@ describe('cssImports', () => {
         ])
     })
 
+    test('reads a quoted url() argument that contains parentheses', () => {
+        expect(
+            cssImports(
+                `@import url("./theme(v2).css") print;\n@import url( './a)b.css' ) layer(base) screen;`,
+            ),
+        ).toEqual([
+            { specifier: './theme(v2).css', url: true, media: 'print' },
+            { specifier: './a)b.css', url: true, media: 'screen' },
+        ])
+    })
+
     test('survives broken input', () => {
         expect(cssImports("@import 'open")).toEqual([
             { specifier: 'open', url: false, media: '' },
@@ -110,6 +132,10 @@ describe('cssImports', () => {
         expect(kind('tailwindcss')).toBe('built-in')
         expect(kind('tailwindcss/theme.css')).toBe('built-in')
         expect(kind('@rentnerkev/pdf/tailwind.css')).toBe('built-in')
+        expect(kind('tokens.css')).toBe('bare')
+        expect(kind('styles/tokens.css?v=2')).toBe('bare')
+        expect(kind('normalize.css')).toBe('bare')
+        expect(kind('@scope/package/theme.css')).toBe('skipped')
         expect(kind('tw-animate-css')).toBe('skipped')
         expect(kind('https://example.com/a.css', true)).toBe('skipped')
         expect(kind('/etc/a.css')).toBe('refused')

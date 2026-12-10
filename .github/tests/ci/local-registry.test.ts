@@ -91,6 +91,17 @@ test('serves only indexed tarballs and read requests', async () => {
     expect(write.status).toBe(405)
 })
 
+test('answers malformed percent escapes with 400 and keeps serving', async () => {
+    const malformed = await Promise.all(
+        ['/@rentnerkev%2', '/%E0%A4%A', '/-/tarballs/%ZZ'].map((path) =>
+            fetch(`${registry.url}${path}`),
+        ),
+    )
+    for (const response of malformed) expect(response.status).toBe(400)
+    const staged = await fetch(`${registry.url}/@rentnerkev%2fpdf`)
+    expect(staged.status).toBe(200)
+})
+
 test('relays valid names it does not stage, and nothing else', async () => {
     const relayed: string[] = []
     const relaying = await startLocalRegistry(

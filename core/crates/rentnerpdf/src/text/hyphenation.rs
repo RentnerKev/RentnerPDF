@@ -4,8 +4,10 @@
 //! (`manual`, `auto`) or lose their break opportunity (`none`), and `auto`
 //! adds the points that the Knuth–Liang patterns ([`patterns`]) find in
 //! the words of the paragraph's language, or of the inline run's language
-//! for words inside an inline run. Breaking treats a point like any other
-//! opportunity, with the width of the hyphen added to the line.
+//! for words inside an inline run. A letter with a combining mark
+//! (decomposed text) counts as the composed letter. Breaking treats a
+//! point like any other opportunity, with the width of the hyphen added to
+//! the line.
 //!
 //! Points on cluster boundaries use the original glyphs. A short Latin word
 //! in its own shaping run can also have one discretionary point inside a
@@ -19,6 +21,7 @@ mod patterns;
 
 use std::ops::Range;
 
+use harfrust::ShaperFont;
 pub(crate) use options::HyphenationRules;
 use options::{CharacterLimits, is_word_mark};
 use patterns::Language;
@@ -26,7 +29,7 @@ use patterns::Language;
 use super::StyledTextRun;
 use super::analysis::Analysis;
 
-use super::fonts::{FontId, FontRegistry};
+use super::fonts::{FontInstance, FontRegistry};
 use super::model::{Cluster, ClusterFlags, Glyph, ShapedParagraph};
 use super::style::{Hyphens, ParagraphStyle};
 
@@ -131,14 +134,18 @@ pub(crate) fn prepare(
         return interior;
     }
 
-    let mut glyphs: Vec<(FontId, Option<Glyph>)> = Vec::new();
+    let mut glyphs: Vec<(FontInstance, Option<Glyph>)> = Vec::new();
     hyphens.clear();
     hyphens.extend(runs.iter().map(|run| {
-        if let Some(&(_, glyph)) = glyphs.iter().find(|(font, _)| *font == run.font) {
+        if let Some(&(_, glyph)) = glyphs
+            .iter()
+            .find(|(font, _)| font.id == run.font && font.variation == run.variation)
+        {
             return glyph;
         }
-        let glyph = hyphen_character(fonts, run.font).map(|(_, glyph)| glyph);
-        glyphs.push((run.font, glyph));
+        let font = run.instance();
+        let glyph = hyphen_character(fonts, &font).map(|(_, glyph)| glyph);
+        glyphs.push((font, glyph));
         glyph
     }));
     // Automatic points in right-to-left runs are unsupported. Without a
@@ -182,18 +189,31 @@ pub(super) fn is_soft_hyphen(text: &str, cluster: &Cluster) -> bool {
         .is_some_and(str::is_empty)
 }
 
-/// The hyphen glyph of a font, with its advance per em.
-pub(super) fn hyphen_character(fonts: &FontRegistry, font: FontId) -> Option<(char, Glyph)> {
-    let face = fonts.face(font)?;
+/// The hyphen glyph of a font instance, with its advance per em at that
+/// instance. A malformed cmap (format 12 or 13) can map to a glyph id
+/// beyond 16 bits, which the PDF writer cannot draw; such a font has no
+/// hyphen glyph.
+pub(super) fn hyphen_character(fonts: &FontRegistry, font: &FontInstance) -> Option<(char, Glyph)> {
+    let face = fonts.face(font.id)?;
     let charmap = face.shaper.charmap();
-    let (character, id) = HYPHENS
-        .iter()
-        .find_map(|&c| charmap.map_unicode(c).map(|id| (c, id)))?;
+    let (character, id) = HYPHENS.iter().find_map(|&c| {
+        charmap
+            .map_unicode(c)
+            .filter(|id| id.to_u32() <= u32::from(u16::MAX))
+            .map(|id| (c, id))
+    })?;
+    let advance = if font.variation.is_default() {
+        face.shaper.glyph_metrics().h_advance(id)
+    } else {
+        // In whole font units, as shaping the instance measures it.
+        let instance = font.variation.instance(&face.shaper);
+        ShaperFont::new(&instance).glyph_h_advance(id) as f32
+    };
     Some((
         character,
         Glyph {
             id: id.to_u32(),
-            advance: face.shaper.glyph_metrics().h_advance(id) / face.units_per_em,
+            advance: advance / face.units_per_em,
             x_offset: 0.0,
             y_offset: 0.0,
         },
@@ -263,13 +283,19 @@ fn hyphenate_words(
     added
 }
 
-/// Letter sequences, optionally including attached accents for lookup.
+/// Letter sequences, optionally including attached accents for lookup. A
+/// combining mark that composes with the letter before it (decomposed
+/// text) always stays in the sequence.
 fn word_parts(word: &str, accents: bool) -> impl Iterator<Item = Range<usize>> {
     let mut start = None;
+    let mut previous = ' ';
     word.char_indices()
         .chain([(word.len(), ' ')])
         .filter_map(move |(offset, c)| {
-            if c.is_alphabetic() || (accents && start.is_some() && is_word_mark(c)) {
+            let attached =
+                start.is_some() && ((accents && is_word_mark(c)) || compose(previous, c).is_some());
+            previous = c;
+            if c.is_alphabetic() || attached {
                 start.get_or_insert(offset);
                 None
             } else {
@@ -278,11 +304,58 @@ fn word_parts(word: &str, accents: bool) -> impl Iterator<Item = Range<usize>> {
         })
 }
 
+/// The pattern points of a letter sequence. The patterns see a letter and
+/// a combining mark that composes with it (decomposed text) as the
+/// composed letter; its points map back to the original offsets.
 fn pattern_points(letters: &str, lang: Language, limits: &CharacterLimits) -> Vec<usize> {
-    if limits.word > 0 && letters.chars().nth(limits.word - 1).is_none() {
-        return Vec::new();
+    let points = |letters: &str| {
+        if limits.word > 0 && letters.chars().nth(limits.word - 1).is_none() {
+            return Vec::new();
+        }
+        lang.points(letters, limits.before, limits.after)
+    };
+    if letters.chars().all(char::is_alphabetic) {
+        return points(letters);
     }
-    lang.points(letters, limits.before, limits.after)
+    let mut composed = String::with_capacity(letters.len());
+    // Where each character of `composed` starts, there and in `letters`.
+    let mut starts = Vec::new();
+    let mut chars = letters.char_indices().peekable();
+    while let Some((offset, c)) = chars.next() {
+        starts.push((composed.len(), offset));
+        match chars.peek().and_then(|&(_, mark)| compose(c, mark)) {
+            Some(letter) => {
+                composed.push(letter);
+                chars.next();
+            }
+            None => composed.push(c),
+        }
+    }
+    points(&composed)
+        .into_iter()
+        .filter_map(|point| {
+            let index = starts.binary_search_by_key(&point, |&(at, _)| at).ok()?;
+            Some(starts[index].1)
+        })
+        .collect()
+}
+
+/// The Latin-1 letter that `base` and the combining `mark` compose to in
+/// NFC. The patterns spell their letters composed, and those of the
+/// bundled languages are all in Latin-1.
+fn compose(base: char, mark: char) -> Option<char> {
+    const LETTERS: [(char, &str, &str); 7] = [
+        ('\u{300}', "AEIOUaeiou", "ÀÈÌÒÙàèìòù"),
+        ('\u{301}', "AEIOUYaeiouy", "ÁÉÍÓÚÝáéíóúý"),
+        ('\u{302}', "AEIOUaeiou", "ÂÊÎÔÛâêîôû"),
+        ('\u{303}', "ANOano", "ÃÑÕãñõ"),
+        ('\u{308}', "AEIOUaeiouy", "ÄËÏÖÜäëïöüÿ"),
+        ('\u{30A}', "Aa", "Åå"),
+        ('\u{327}', "Cc", "Çç"),
+    ];
+    let (_, bases, letters) = LETTERS.iter().find(|(known, ..)| *known == mark)?;
+    let index = bases.chars().position(|known| known == base)?;
+    letters.chars().nth(index)
 }
 
 /// Marks cluster-boundary points and keeps a lone interior point of a word

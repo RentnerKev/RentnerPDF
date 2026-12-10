@@ -192,12 +192,11 @@ pub(super) fn debug_paths(request: &[u8], out: &mut Writer) -> Result<(), Error>
     let length = input.u32()?;
     input.finish()?;
 
-    let limits = Limits::default();
-    if length as usize > limits.max_input_bytes {
-        return out.u32(0);
-    }
+    // The host checked the length against the engine's input limit. The
+    // engine's other limits may exceed the defaults too; the markup builder
+    // still bounds the element depth.
     let markup = read_buffer(0, length)?;
-    let paths = crate::markup::debug_paths(&markup, &limits);
+    let paths = crate::markup::debug_paths(&markup, &Limits::unlimited());
     out.count(paths.len())?;
     for entry in paths {
         out.str(&entry.path)?;

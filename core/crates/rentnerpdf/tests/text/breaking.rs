@@ -1,7 +1,7 @@
 use rentnerpdf::ir::{OverflowWrap, WordBreak};
 use rentnerpdf::text::{LineHeight, Paragraph, ParagraphStyle, TextAlign};
 
-use crate::common::line_text;
+use crate::common::{engine, line_text, page_contents};
 use crate::support::{layout, width};
 
 fn texts(paragraph: &Paragraph) -> Vec<&str> {
@@ -361,4 +361,30 @@ fn letter_spacing_widens_every_cluster_and_turns_off_ligatures() {
     assert!((widths(&spaced) - advance(&spaced, 0..6)).abs() < 1e-3);
     // Six times 2 pt, plus whatever the dropped ligatures were narrower by.
     assert!(widths(&spaced) > widths(&plain) + 11.9);
+}
+
+#[test]
+fn inline_word_break_keeps_ligatures_like_the_paragraph_breaks() {
+    // The paragraph's `word-break` decides the breaks within words, so an
+    // inline run's own value does not drop its ligatures either.
+    let render = |paragraph: &str, span: &str| {
+        let document = serde_json::json!({
+            "v": 1,
+            "pages": [{ "children": [{
+                "t": "text",
+                "className": paragraph,
+                "text": [{ "t": "span", "className": span, "text": "official affair" }],
+            }] }],
+        });
+        let pdf = engine()
+            .render(document.to_string().as_bytes())
+            .expect("render");
+        page_contents(&pdf)
+    };
+    let ligatures = render("break-normal", "break-normal");
+    assert_eq!(render("break-normal", "break-all"), ligatures);
+    // A breaking paragraph turns them off in every inline run.
+    let breaking = render("break-all", "break-normal");
+    assert_ne!(breaking, ligatures);
+    assert_eq!(render("break-all", "break-all"), breaking);
 }

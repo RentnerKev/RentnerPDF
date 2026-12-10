@@ -83,6 +83,11 @@ interface Entry {
     readonly path: string
     readonly root: string
     latest?: Promise<Built>
+    /**
+     * The latest build and the one before it by version: the page may
+     * still load the previous build's module while the next one runs.
+     */
+    readonly builds: Map<number, Promise<Built>>
     sources: ReadonlyMap<string, string>
     watchers: Map<string, FSWatcher>
     timer?: ReturnType<typeof setTimeout>
@@ -170,12 +175,14 @@ async function bundle(entry: Entry): Promise<Built> {
         throw: false,
     })
     const { id, file, version } = summary
+    const files = [...sources.keys()].toSorted()
     if (!result.success) {
         return {
             build: {
                 id,
                 file,
                 version,
+                files,
                 ok: false,
                 errors:
                     errors.length > 0 ? errors : buildErrors(root, result.logs),
@@ -195,9 +202,9 @@ async function bundle(entry: Entry): Promise<Built> {
             id,
             file,
             version,
+            files,
             ok: true,
             module: `${base}module.js`,
-            files: [...sources.keys()].toSorted(),
         },
         artifacts,
         sources,
@@ -246,6 +253,7 @@ export function createAppFiles({
                     summary: { id, file: labels[index] ?? '', version: 0 },
                     path,
                     root: roots[index] ?? '',
+                    builds: new Map(),
                     sources: new Map(),
                     watchers: new Map(),
                     building: false,
@@ -283,12 +291,15 @@ export function createAppFiles({
 
     const rebuild = (entry: Entry): Promise<Built> => {
         entry.summary.version += 1
+        const { version } = entry.summary
         const latest = bundle(entry).then((built) => {
             entry.sources = built.sources
             watchSources(entry)
             return built
         })
         entry.latest = latest
+        entry.builds.set(version, latest)
+        entry.builds.delete(version - 2)
         return latest
     }
 
@@ -334,7 +345,7 @@ export function createAppFiles({
         artifact: async (id, version, name) => {
             const entry = entries.get(id)
             if (entry === undefined) return undefined
-            const built = await latest(entry)
+            const built = await (entry.builds.get(version) ?? latest(entry))
             return built.build.version === version
                 ? built.artifacts.get(name)
                 : undefined

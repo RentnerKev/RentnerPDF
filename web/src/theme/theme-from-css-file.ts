@@ -116,18 +116,23 @@ async function readImport(file: string, limit: number): Promise<LimitedRead> {
     }
 }
 
-/** Resolves an import to a real file and the root its imports must stay in. */
+/**
+ * Resolves an import to a real file and the root its imports must stay in,
+ * to the reason it is not followed, or to `null` for a bare name without a
+ * file next to the importer: a package, skipped without a warning.
+ */
 const resolveImport = async (
     reader: Reader,
     specifier: string,
     kind: Exclude<ImportKind, 'built-in' | 'skipped'>,
     importer: string,
     root: string,
-): Promise<ResolvedImport | string> => {
+): Promise<ResolvedImport | string | null> => {
     const refused = (reason: string) =>
         `\`@import '${specifier}'\` is not followed: ${reason}`
     switch (kind) {
-        case 'relative': {
+        case 'relative':
+        case 'bare': {
             const target = specifier.split(/[?#]/, 1)[0] ?? specifier
             if (!target.toLowerCase().endsWith('.css')) {
                 return refused('only .css files are read')
@@ -143,7 +148,13 @@ const resolveImport = async (
             try {
                 file = await realpath(path)
             } catch (error) {
-                return refused(`the file cannot be read (${errorCode(error)})`)
+                const code = errorCode(error)
+                if (
+                    kind === 'bare' &&
+                    (code === 'ENOENT' || code === 'ENOTDIR')
+                )
+                    return null
+                return refused(`the file cannot be read (${code})`)
             }
             return isInside(root, file) ? { file, root } : leaves
         }
@@ -160,7 +171,7 @@ const resolveImport = async (
 }
 
 interface TerminalImports {
-    readonly resolved: ReadonlyMap<CssImport, ResolvedImport | string>
+    readonly resolved: ReadonlyMap<CssImport, ResolvedImport | string | null>
     readonly reads?: ReadonlyMap<string, LimitedRead>
 }
 
@@ -215,7 +226,11 @@ async function prepareTerminalImports(
     const files = new Set<string>()
     for (const result of resolved.values()) {
         // visited includes the current import stack.
-        if (typeof result !== 'string' && !reader.visited.has(result.file))
+        if (
+            result !== null &&
+            typeof result !== 'string' &&
+            !reader.visited.has(result.file)
+        )
             files.add(result.file)
     }
     const available = MAX_THEME_BYTES - reader.bytes
@@ -313,6 +328,7 @@ async function readFile(
             // oxlint-disable-next-line no-await-in-loop -- DFS determines admission for the next import
             resolved = await resolveImport(reader, specifier, kind, file, root)
         }
+        if (resolved === null) continue
         if (typeof resolved === 'string') {
             reader.warnings.add(resolved, path)
             continue
@@ -338,11 +354,11 @@ async function readFile(
 
 /**
  * Reads design tokens from a CSS file and the files it imports, such as the
- * app's Tailwind CSS entry (D-22). Relative `@import`s (`./theme.css`) are
- * followed inside `root` (default: the entry's directory), and imports of
- * `@rentnerkev/*` packages (`@rentnerkev/table/theme.css`) are resolved
- * like Node resolves modules from the importing file and confined to that
- * package. Tailwind itself and `@rentnerkev/pdf/tailwind.css` are built
+ * app's Tailwind CSS entry (D-22). Relative `@import`s (`./theme.css`, or
+ * `theme.css` when that file exists) are followed inside `root` (default:
+ * the entry's directory), and imports of `@rentnerkev/*` packages
+ * (`@rentnerkev/table/theme.css`) are resolved like Node resolves modules
+ * from the importing file and confined to that package. Tailwind itself and `@rentnerkev/pdf/tailwind.css` are built
  * into the engine; other packages and URLs are never read. Only regular
  * `.css` files are read, each file once, with limits on file count,
  * imports, depth and size.

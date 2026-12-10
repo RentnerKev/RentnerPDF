@@ -13,7 +13,7 @@ import {
 import { budgetResultsDir, measureBudgets } from './budgets/measure.ts'
 import {
     currentPlatform,
-    isBudgetFile,
+    parseBaseBudgetFile,
     readBudgetFile,
 } from './budgets/metrics.ts'
 import { budgetSummary } from './budgets/summary.ts'
@@ -93,12 +93,10 @@ const readAcceptance = async (
 
 const readBase = async (
     path: string | undefined,
-): Promise<BudgetFile | undefined> => {
-    if (path === undefined) return undefined
-    const parsed = await readJson(path).catch(() => undefined)
-    // A base branch without budgets: every budget is new.
-    return isBudgetFile(parsed) ? parsed : undefined
-}
+): Promise<BudgetFile | undefined> =>
+    path === undefined
+        ? undefined
+        : parseBaseBudgetFile(await readJson(path), path)
 
 const isMeasurements = (value: unknown): value is Measurements =>
     isRecord(value) &&

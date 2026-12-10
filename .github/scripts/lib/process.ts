@@ -77,8 +77,11 @@ export async function waitForServer(
 ): Promise<void> {
     const deadline = Date.now() + timeoutMs
     while (Date.now() < deadline) {
-        if (child.exitCode !== null)
-            throw new Error(`The server exited with ${child.exitCode}`)
+        // A server ended by a signal (OOM killer, crash) has no exit code.
+        if (child.exitCode !== null || child.signalCode !== null)
+            throw new Error(
+                `The server exited with ${child.exitCode ?? child.signalCode}`,
+            )
         try {
             // oxlint-disable-next-line no-await-in-loop -- polls one server until it answers
             await fetch(url, { signal: AbortSignal.timeout(5_000) })

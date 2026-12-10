@@ -129,13 +129,21 @@ impl BoxTree {
         let content_end = match &node.kind {
             BoxKind::Image(_) => return flow,
             BoxKind::Table(_) => {
-                // Without body rows, nothing breaks: the table is atomic.
-                let Some(table) = self
-                    .table_flow(BoxId::from_index(index))
-                    .filter(|table| !table.body.is_empty())
-                else {
+                let Some(table) = self.table_flow(BoxId::from_index(index)) else {
                     return flow;
                 };
+                // Breaks before the first and after the last row are
+                // breaks of the table, like those of a block's children.
+                if let Some(first) = table.header.as_ref().or(table.body.first()) {
+                    flow.break_before = flow.break_before.max(first.break_before);
+                }
+                if let Some(last) = table.footer.as_ref().or(table.body.last()) {
+                    flow.break_after = flow.break_after.max(last.break_after);
+                }
+                // Without body rows, nothing breaks: the table is atomic.
+                if table.body.is_empty() {
+                    return flow;
+                }
                 let end = table
                     .footer
                     .as_ref()
@@ -326,6 +334,9 @@ impl BoxTree {
         let (Some(inset), Some(parent)) = (node.relative(), node.parent) else {
             return (0.0, 0.0);
         };
+        // With both `left` and `right`, the containing block's direction
+        // picks the side that wins (CSS 2.2 §9.4.3).
+        let rtl = self.node(parent).style.direction == Direction::Rtl;
         let parent = &self.node(parent).layout;
         let basis_width = parent.content_box_width();
         let basis_height = parent.content_box_height();
@@ -337,9 +348,14 @@ impl BoxTree {
             }
         };
         let [top, right, bottom, left] = *inset;
-        let dx = resolve(left, basis_width)
-            .or_else(|| resolve(right, basis_width).map(|right| -right))
-            .unwrap_or(0.0);
+        let from_left = resolve(left, basis_width);
+        let from_right = resolve(right, basis_width).map(|right| -right);
+        let dx = if rtl {
+            from_right.or(from_left)
+        } else {
+            from_left.or(from_right)
+        }
+        .unwrap_or(0.0);
         let dy = resolve(top, basis_height)
             .or_else(|| resolve(bottom, basis_height).map(|bottom| -bottom))
             .unwrap_or(0.0);

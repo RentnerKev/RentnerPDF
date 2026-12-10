@@ -86,6 +86,9 @@ test.skipIf(process.env.NODE_ENV === 'production')(
                 expect(actual?.state.pdfUrl).toBeUndefined()
             })
         } finally {
+            // The playground drops the engine of a failed worker, so later
+            // tests do not render with this one once it is closed.
+            worker.port.dispatchEvent(new Event('error'))
             if (workerDescriptor === undefined) {
                 Reflect.deleteProperty(globalThis, 'Worker')
             } else {

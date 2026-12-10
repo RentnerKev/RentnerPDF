@@ -73,6 +73,34 @@ describe('createWorkerEngine', () => {
         expect(font.byteLength).toBe(3)
     })
 
+    test('resolves a relative wasmModule URL against the page, not the worker', async () => {
+        const scope = globalThis as { location?: { href: string } }
+        const previous = scope.location
+        scope.location = { href: 'https://app.example.test/app/index.html' }
+        try {
+            const worker = serve()
+            await createWorkerEngine({
+                worker: worker.port,
+                wasmModule: 'static/rentnerpdf_wasm_bg.wasm',
+            })
+            expect(worker.log.inits[0]?.wasmModule).toBe(
+                'https://app.example.test/app/static/rentnerpdf_wasm_bg.wasm',
+            )
+        } finally {
+            if (previous === undefined) delete scope.location
+            else scope.location = previous
+        }
+        // Without a page (a MessagePort in Node.js), the string stays.
+        const worker = serve()
+        await createWorkerEngine({
+            worker: worker.port,
+            wasmModule: 'static/rentnerpdf_wasm_bg.wasm',
+        })
+        expect(worker.log.inits[0]?.wasmModule).toBe(
+            'static/rentnerpdf_wasm_bg.wasm',
+        )
+    })
+
     test('validates the options before the worker is asked', async () => {
         const worker = serve()
         const error = await settle(
@@ -184,6 +212,22 @@ describe('createWorkerEngine', () => {
         ])
     })
 
+    test('sends only the bytes of a view into a larger buffer', async () => {
+        const worker = serve()
+        await using engine = await createWorkerEngine({ worker: worker.port })
+        // Like a pooled Node.js Buffer: a small view into a large buffer.
+        const pool = new Uint8Array(64 * 1024)
+        const logo = pool.subarray(8, 12)
+        logo.set([137, 80, 78, 71])
+        await engine.render(document({}, [page({}, [image({ src: logo })])]))
+        const [received] = worker.log.documents[0]?.assets ?? []
+        expect(Array.from(received ?? [])).toEqual([137, 80, 78, 71])
+        // Not a clone of the whole pool.
+        expect(received?.buffer.byteLength).toBe(4)
+        expect(pool.byteLength).toBe(64 * 1024)
+        expect(Array.from(logo)).toEqual([137, 80, 78, 71])
+    })
+
     test('transfers exactly the IR and assets created by the encoder', async () => {
         const worker = serve()
         const post = spyOn(worker.port, 'postMessage')
@@ -228,22 +272,14 @@ describe('createWorkerEngine', () => {
                 throw new Error('Expected a render and its transfer list')
             }
             const { ir, assets } = sent.document
-            expect(transfer).toHaveLength(6)
+            // The caller's bytes are copies the encoder made, like the rest.
+            expect(transfer).toHaveLength(9)
             expect(transfer.includes(ir.buffer)).toBe(true)
             expect(
-                assets.map((asset) => transfer.includes(asset.buffer)),
-            ).toEqual([false, true, false, true, true, true, true, false])
+                assets.every((asset) => transfer.includes(asset.buffer)),
+            ).toBe(true)
             expect(ir.byteLength).toBe(0)
-            expect(assets.map((asset) => asset.byteLength === 0)).toEqual([
-                false,
-                true,
-                false,
-                true,
-                true,
-                true,
-                true,
-                false,
-            ])
+            expect(assets.every((asset) => asset.byteLength === 0)).toBe(true)
             expect(Array.from(backing)).toEqual([0, 1, 2, 3])
             expect(Array.from(logo)).toEqual([1, 2])
             expect(new TextDecoder().decode(providedBytes)).toBe('<svg />')
@@ -533,6 +569,73 @@ describe('createWorkerEngine', () => {
         } finally {
             release.resolve()
             encode.mockRestore()
+        }
+    })
+
+    test('queued renders and fonts keep the caller’s bytes as they were at the call', async () => {
+        const entered = Promise.withResolvers<void>()
+        const release = Promise.withResolvers<void>()
+        const snapped = Promise.withResolvers<void>()
+        let first = true
+        const worker = serve({
+            render: async () => {
+                if (first) {
+                    first = false
+                    entered.resolve()
+                    await release.promise
+                }
+                return {
+                    pdf: pdfOf('result'),
+                    pageCount: 1,
+                    warnings: [],
+                    diagnostics: [],
+                }
+            },
+        })
+        await using engine = await createWorkerEngine({ worker: worker.port })
+        const busy = engine.render(hello)
+        await entered.promise
+        const logo = new Uint8Array([137, 80, 78, 71])
+        const moved = new Uint8Array([1, 2, 3])
+        const font = new Uint8Array([7, 8, 9])
+        const waiting = engine.render(
+            document({}, [
+                page({}, [
+                    image({ src: logo }),
+                    image({ src: moved }),
+                    {
+                        t: 'text',
+                        // Read once the document is encoded, after its images.
+                        get text() {
+                            snapped.resolve()
+                            return 'snapshot'
+                        },
+                    },
+                ]),
+            ]),
+        )
+        const registered = engine.registerFont(font)
+        try {
+            await snapped.promise
+            // A reused buffer, one handed to another worker, a reused font.
+            logo.fill(0)
+            structuredClone(moved.buffer, { transfer: [moved.buffer] })
+            font.fill(0)
+            release.resolve()
+            await Promise.all([busy, waiting, registered])
+            expect(
+                worker.log.documents[1]?.assets.map((asset) =>
+                    Array.from(asset),
+                ),
+            ).toEqual([
+                [137, 80, 78, 71],
+                [1, 2, 3],
+            ])
+            expect(worker.log.fonts.map((bytes) => Array.from(bytes))).toEqual([
+                [7, 8, 9],
+            ])
+        } finally {
+            release.resolve()
         }
     })
 

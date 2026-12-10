@@ -19,8 +19,10 @@ export const childScripts = {
 } as const
 
 /**
- * Child timeout: a render of a large document takes minutes in the slowest
- * library and engine (S11 on WebAssembly under Node.js: about 9 minutes).
+ * Child timeout: one render of a large document takes minutes in the
+ * slowest library (React-PDF on the S4 table). S11 sets its own limit
+ * (`timeLimitMs`); there the WebAssembly engine on Node.js takes about 25
+ * to 40 seconds per render on CI.
  */
 export const childTimeoutMs = (large: boolean): number =>
     large ? 7_200_000 : 3_600_000

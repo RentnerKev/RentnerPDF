@@ -17,6 +17,10 @@ import { loadSection, referenceBatchComparison } from './report-load.ts'
 /** Gate details quote whole paragraphs; the report keeps the start. */
 const detailLength = 240
 
+/** Free text as one Markdown table cell: one line, no column separator. */
+const cell = (value: string): string =>
+    value.replaceAll(/\s*[\r\n]+\s*/g, ' ').replaceAll('|', '/')
+
 const recordRow = (record: RunRecord): string[] => {
     const warm = record.warm
     return [
@@ -55,23 +59,25 @@ const checkRows = (records: readonly RunRecord[]): string[][] =>
                       record.runtime,
                       'run',
                       'error',
-                      record.error,
+                      cell(record.error),
                   ],
               ]
             : []),
         ...(record.gate?.checks ?? [])
             .filter((entry) => entry.status !== 'passed')
-            .map((entry) => [
-                record.library,
-                record.scenario,
-                record.runtime,
-                entry.required ? entry.name : `${entry.name} (info)`,
-                entry.status,
-                (entry.detail.length > detailLength
-                    ? `${entry.detail.slice(0, detailLength)}…`
-                    : entry.detail
-                ).replaceAll('|', '/'),
-            ]),
+            .map((entry) => {
+                const detail = cell(entry.detail)
+                return [
+                    record.library,
+                    record.scenario,
+                    record.runtime,
+                    entry.required ? entry.name : `${entry.name} (info)`,
+                    entry.status,
+                    detail.length > detailLength
+                        ? `${detail.slice(0, detailLength)}…`
+                        : detail,
+                ]
+            }),
     ])
 
 /** RentnerPDF's authoring paths in S14, in the report's order. */

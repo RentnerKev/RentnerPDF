@@ -38,3 +38,13 @@ export interface ScenarioReport {
     readonly diagnostics: readonly string[]
     readonly ok: boolean
 }
+
+export type IntellisenseMode = 'bun' | 'tanstack' | 'all'
+
+export interface IntellisenseOptions {
+    readonly mode: IntellisenseMode
+    /** Keeps the temporary projects for inspection. */
+    readonly keep: boolean
+    /** Source directory of the TanStack Start project to copy. */
+    readonly tanstackSource: string
+}

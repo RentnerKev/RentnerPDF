@@ -7,7 +7,9 @@ use serde_json::{Value, json};
 use super::super::paginate::{FragmentKind, WrapReason};
 use super::super::table::shape_totals;
 use super::super::tree::{BoxId, BoxKind, BoxTree};
-use super::{FONTS, Laid, STYLES, assert_close, document, lay_out, load_assets, row, text_context};
+use super::{
+    FONTS, Laid, STYLES, assert_close, document, lay_out, load_assets, row, text_context, text_node,
+};
 use crate::decode::decode;
 use crate::limits::Limits;
 use crate::parallel::Parallel;
@@ -594,6 +596,30 @@ fn rows_keep_with_the_next_row_and_force_breaks() {
         laid.node("pages[0].children[0].children[7]"),
         WrapReason::KeepWithNext
     ));
+}
+
+#[test]
+fn breaks_at_the_first_and_last_row_apply_to_the_table() {
+    let rows = |first: &str, last: &str| {
+        let row = |class: &str, text: &str| json!({ "t": "row", "className": class, "children": [text_cell(text)] });
+        json!({ "t": "table", "children": [row(first, "First"), row("", "Middle"), row(last, "Last")] })
+    };
+    let pages = |table: Value| {
+        let laid = lay_out(&document(
+            200.0,
+            200.0,
+            vec![text_node("Intro"), table, text_node("Outro")],
+        ));
+        let page_of = |path: &str| laid.fragment_pages(laid.node(path))[0];
+        [
+            page_of("pages[0].children[0]"),
+            page_of("pages[0].children[1]"),
+            page_of("pages[0].children[2]"),
+        ]
+    };
+    assert_eq!(pages(rows("", "")), [0, 0, 0]);
+    assert_eq!(pages(rows("break-before-page", "")), [0, 1, 1]);
+    assert_eq!(pages(rows("", "break-after-page")), [0, 0, 1]);
 }
 
 fn text_of(laid: &Laid, id: BoxId) -> String {

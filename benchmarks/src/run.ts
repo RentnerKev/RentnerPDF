@@ -5,8 +5,8 @@ import { dirname, join } from 'node:path'
 import { libraries } from './adapters/index.ts'
 import { environment, runtimeVersions } from './lib/environment.ts'
 import { installSize } from './lib/install-size.ts'
-import { markdownReport } from './lib/report.ts'
 import { parseRunArgs, usage } from './lib/run-args.ts'
+import { writeRunOutput } from './lib/run-output.ts'
 import type {
     BenchmarkResults,
     LibraryInfo,
@@ -96,10 +96,7 @@ const main = async (): Promise<void> => {
         }
     }
 
-    await writeFile(file, json())
-    await writeFile(join(resultsDir, 'latest.json'), json())
-    const report = markdownReport(results)
-    await writeFile(join(resultsDir, 'report.md'), report)
+    const report = await writeRunOutput(results, file, args.out, resultsDir)
     process.stdout.write(`\n${report}\nResults: ${file}\n`)
     if (
         records.some(

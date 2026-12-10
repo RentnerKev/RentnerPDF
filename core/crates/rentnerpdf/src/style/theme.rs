@@ -335,12 +335,15 @@ impl Theme {
             return insert_length(&mut self.containers, token);
         }
         if let Some(token) = key.strip_prefix("text-") {
-            let size = Self::length(value, &units).map(|size| FontSizeToken {
-                size,
-                line_height: None,
-                letter_spacing: None,
-                font_weight: None,
-            });
+            // CSS rejects a negative font size, as for `--leading-*`.
+            let size = Self::length(value, &units)
+                .filter(|size| !size.is_negative())
+                .map(|size| FontSizeToken {
+                    size,
+                    line_height: None,
+                    letter_spacing: None,
+                    font_weight: None,
+                });
             return insert_token(&mut self.text, token, size);
         }
         if let Some(token) = key.strip_prefix("font-weight-") {
@@ -363,11 +366,9 @@ impl Theme {
             let property = |suffix: &str| self.vars.get(format!("--text-{key}--{suffix}").as_str());
             token.line_height =
                 property("line-height").and_then(|value| parse_line_height(value, &units));
+            // Like `--tracking-*`: a unitless zero is a length.
             token.letter_spacing =
-                property("letter-spacing").and_then(|value| match eval_quantity(value, &units) {
-                    Some(Quantity::Length(length)) => Some(length),
-                    _ => None,
-                });
+                property("letter-spacing").and_then(|value| Self::length(value, &units));
             token.font_weight = property("font-weight").and_then(|value| parse_font_weight(value));
         }
     }

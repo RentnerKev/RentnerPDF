@@ -2,6 +2,7 @@
 // Glue sources in order: RENTNERPDF_WASM_PATH, then `wasm/pkg/` under
 // `EngineOptions.assetBaseUrl` or the adjacent pkg directory from the local
 // build or the published package.
+import { assetUrl } from '../engine/asset-base.ts'
 
 /** Values supplied by either the current glue or a same-IR override. */
 export type RawWasmBinding = Omit<
@@ -35,10 +36,14 @@ let loading: Promise<WasmBinding> | undefined
 /**
  * Uses a binding the caller instantiated (the `workerd` entry, from the
  * glue and module its bundle holds) instead of loading one from files or
- * URLs, unless a load already started.
+ * URLs, unless a load already started. If it fails, the next call can
+ * use another one.
  */
 export function useBundledWasm(binding: Promise<WasmBinding>): void {
-    loading ??= binding
+    loading ??= binding.catch((error: unknown) => {
+        loading = undefined
+        throw error
+    })
 }
 
 const environmentPath = (): string | undefined =>
@@ -56,7 +61,14 @@ const glueUrl = (assetBaseUrl?: string): string =>
               /* @vite-ignore */ './pkg/rentnerpdf_wasm.js',
               import.meta.url,
           ).href
-        : new URL('wasm/pkg/rentnerpdf_wasm.js', assetBaseUrl).href
+        : assetUrl('wasm/pkg/rentnerpdf_wasm.js', assetBaseUrl).href
+
+/**
+ * The module next to glue loaded with the query of `assetBaseUrl`, with
+ * that query, which the glue drops when it finds its sibling itself.
+ */
+const siblingWithQuery = (glue: string): string | undefined =>
+    new URL(glue).search === '' ? undefined : assetUrl(moduleFile, glue).href
 
 async function candidates(assetBaseUrl: string | undefined): Promise<string[]> {
     const path = environmentPath()
@@ -98,6 +110,27 @@ async function readModule(url: string): Promise<Uint8Array> {
     )
 }
 
+/** A `file:` URL given as the module, which fetch cannot load either. */
+const fileUrlOf = (module: WasmModuleSource): URL | undefined => {
+    if (module instanceof URL) {
+        return module.protocol === 'file:' ? module : undefined
+    }
+    return typeof module === 'string' && module.startsWith('file:')
+        ? new URL(module)
+        : undefined
+}
+
+/** Node.js and Bun read a module given as a `file:` URL from disk. */
+async function readFileModule(url: URL): Promise<Uint8Array> {
+    const files = globalThis.process?.getBuiltinModule?.('fs')
+    if (files === undefined) {
+        throw new Error(
+            'Loading WebAssembly from a file URL requires Node.js or Bun',
+        )
+    }
+    return files.promises.readFile(url)
+}
+
 async function instantiate(
     module: WasmModuleSource | undefined,
     assetBaseUrl: string | undefined,
@@ -119,7 +152,13 @@ async function instantiate(
             failures.push(error)
             continue
         }
-        const source = module === undefined ? await bytes : module
+        const fileUrl = module === undefined ? undefined : fileUrlOf(module)
+        const source =
+            module === undefined
+                ? ((await bytes) ?? siblingWithQuery(url))
+                : fileUrl === undefined
+                  ? module
+                  : await readFileModule(fileUrl)
         // For HTTP URLs the glue fetches and instantiates its sibling module.
         if (source === undefined) await binding.default()
         else await binding.default({ module_or_path: source })

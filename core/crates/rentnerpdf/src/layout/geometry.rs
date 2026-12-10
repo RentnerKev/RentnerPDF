@@ -218,6 +218,9 @@ impl Margins {
 pub(super) struct Candidate {
     pub id: BoxId,
     pub origin: Point,
+    /// `origin.x` is the right edge of the static position, which a box
+    /// without horizontal insets ends at: its parent flows right to left.
+    pub end: bool,
 }
 
 #[derive(Clone, Debug, Default)]

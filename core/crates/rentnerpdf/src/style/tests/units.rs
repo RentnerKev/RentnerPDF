@@ -139,6 +139,62 @@ fn negative_line_height_lengths_are_invalid_like_negative_numbers() {
 }
 
 #[test]
+fn negative_font_sizes_are_invalid_like_negative_line_heights() {
+    let system = system();
+    for class in [
+        "text-[-12px]",
+        "text-[-50%]",
+        "text-[length:-1rem]",
+        "text-[calc(-1em-2pt)]",
+    ] {
+        assert_eq!(
+            issue(&system, class).code,
+            WarningCode::InvalidValue,
+            "{class}"
+        );
+    }
+    // A `calc()` that is positive at large enough parent sizes stays valid;
+    // the cascade clamps it to zero where it resolves below.
+    assert_eq!(
+        style(&system, "text-[calc(2em-4pt)]").font_size,
+        Some(Length {
+            pt: -4.0,
+            percent: 0.0,
+            em: 2.0
+        })
+    );
+    let (_, problems) =
+        Theme::from_sources(UnitContext::default(), &["@theme { --text-x: -4px; }"]);
+    let [ThemeIssue::InvalidToken { name, .. }] = problems.as_slice() else {
+        panic!("one invalid token: {problems:?}");
+    };
+    assert_eq!(name, "--text-x");
+}
+
+#[test]
+fn clamp_lets_the_minimum_win_over_the_maximum() {
+    // CSS Values 4: `clamp(MIN, VAL, MAX)` is `max(MIN, min(VAL, MAX))`.
+    let system = system();
+    let width = |class| style(&system, class).width;
+    assert_eq!(
+        width("w-[clamp(20pt,10pt,5pt)]"),
+        Some(Size::Length(Length::pt(20.0)))
+    );
+    assert_eq!(
+        width("w-[clamp(5pt,10pt,20pt)]"),
+        Some(Size::Length(Length::pt(10.0)))
+    );
+    assert_eq!(
+        width("w-[clamp(5pt,30pt,20pt)]"),
+        Some(Size::Length(Length::pt(20.0)))
+    );
+    assert_eq!(
+        width("w-[clamp(5pt,1pt,20pt)]"),
+        Some(Size::Length(Length::pt(5.0)))
+    );
+}
+
+#[test]
 fn grid_templates_expand_repeat() {
     let system = system();
     let Some(GridTemplate::Tracks(tracks)) =

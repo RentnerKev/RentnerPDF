@@ -2,7 +2,7 @@
 //! grids, fixed-height boxes, paragraphs of 0–60 words (also justified,
 //! hyphenated, pretty and balanced), keep and break
 //! classes, tables with header and footer rows, row spans, row break
-//! classes and running totals, small pages, headers and footers with page
+//! classes, hidden rows and running totals, small pages, headers and footers with page
 //! numbers and running markers, first and last page variants, restarted
 //! numbering) must satisfy every invariant in `invariants`, and appending
 //! content must never reduce the page count (without `last` variants).
@@ -95,6 +95,8 @@ struct RowSpec {
     breaks: &'static str,
     /// The first cell spans two rows.
     row_span: bool,
+    /// `hidden`: the row takes no space and adds nothing to the totals.
+    hidden: bool,
     /// Value of the last cell, in minor units.
     value: i32,
 }
@@ -206,13 +208,15 @@ fn row_spec(columns: usize, spans: bool) -> impl Strategy<Value = RowSpec> {
         prop::sample::select(ROW_CLASSES),
         prop::sample::select(ROW_BREAKS),
         prop::bool::weighted(if spans { 0.15 } else { 0.0 }),
+        prop::bool::weighted(0.1),
         -500..5000i32,
     )
-        .prop_map(|(cells, class, breaks, row_span, value)| RowSpec {
+        .prop_map(|(cells, class, breaks, row_span, hidden, value)| RowSpec {
             cells,
             class,
             breaks,
             row_span,
+            hidden,
             value,
         })
 }
@@ -390,8 +394,9 @@ fn table_json(table: &TableSpec, breaks_apply: bool, out: &mut String) {
             }
             first = false;
             let breaks = if breaks_apply { row.breaks } else { "" };
+            let hidden = if row.hidden { "hidden" } else { "" };
             out.push_str(&format!(
-                r#"{{"t":"row"{section},"className":"{} {breaks}","children":["#,
+                r#"{{"t":"row"{section},"className":"{} {breaks} {hidden}","children":["#,
                 row.class
             ));
             for (index, count) in row.cells.iter().enumerate() {

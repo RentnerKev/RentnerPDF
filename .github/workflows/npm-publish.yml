@@ -6,8 +6,11 @@ on:
 permissions:
     contents: read
 
+# One group per release: GitHub keeps one waiting run per group and cancels it
+# when a newer one joins, so a shared group could skip a release for good.
+# Only the publish job shares a group, so latest moves one release at a time.
 concurrency:
-    group: npm-publish-${{ github.repository }}-latest
+    group: npm-publish-${{ github.repository }}-${{ github.event.release.tag_name }}
     cancel-in-progress: false
 
 env:
@@ -66,6 +69,9 @@ jobs:
         # Native packages and then the main package each have a 25-minute visibility window.
         timeout-minutes: 75
         environment: npm-publish
+        concurrency:
+            group: npm-publish-${{ github.repository }}-latest
+            cancel-in-progress: false
         permissions:
             contents: read
             id-token: write

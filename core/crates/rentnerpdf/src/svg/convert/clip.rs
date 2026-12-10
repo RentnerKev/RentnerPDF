@@ -28,7 +28,24 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
 
     /// Bounds of a container's geometry in the space where its clip is applied.
     /// Clip regions themselves do not affect these bounds.
+    ///
+    /// Measuring draws nothing, so it charges budgets of its own of the same
+    /// size: the drawn content is not counted twice, and measuring the
+    /// content of nested containers again stays bounded.
     pub(super) fn subtree_bounds(
+        &mut self,
+        node: Node<'a, 'input>,
+        kind: Kind,
+        style: &Rc<Style>,
+        placement: &Placement,
+    ) -> Result<Option<Rect>, Error> {
+        self.swap_budgets();
+        let bounds = self.measure(node, kind, style, placement);
+        self.swap_budgets();
+        bounds
+    }
+
+    fn measure(
         &mut self,
         node: Node<'a, 'input>,
         kind: Kind,

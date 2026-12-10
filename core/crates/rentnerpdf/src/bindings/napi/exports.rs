@@ -212,14 +212,12 @@ callback!(ir_version, 0, |env, _args| {
 
 callback!(markup_debug_paths, 1, |env, args| {
     let markup = env.inspect_bytes(args.required(0)?)?;
-    let limits = Limits::default();
-    let entries = if markup.len() > limits.max_input_bytes {
-        Vec::new()
-    } else {
-        let markup = env.snapshot_shared(markup)?;
-        let view = env.bytes().view(markup)?;
-        guarded(|| Ok(crate::markup::debug_paths(view, &limits)))?
-    };
+    let markup = env.snapshot_shared(markup)?;
+    let view = env.bytes().view(markup)?;
+    // The markup was rendered by an engine whose limits may exceed the
+    // defaults; the markup builder still bounds the element depth.
+    let limits = Limits::unlimited();
+    let entries = guarded(|| Ok(crate::markup::debug_paths(view, &limits)))?;
     env.array(entries.iter(), |entry| {
         env.object_with(&[
             Field::named(c"path", env.string(&entry.path)?),

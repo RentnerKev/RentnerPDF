@@ -10,17 +10,29 @@ let engine: Promise<WorkerEngine> | undefined
 /**
  * The playground's engine: WebAssembly in a Web Worker (lib/render-worker.js
  * next to the app), created on first use and reused for every render, so
- * the fonts and caches load once. A failed creation is retried.
+ * the fonts and caches load once. A failed creation is retried, and a
+ * worker that fails later is replaced on the next render.
  */
 function playgroundEngine(): Promise<WorkerEngine> {
-    engine ??= createWorkerEngine({
-        // Relative to the page, so the build works below any path.
-        worker: new Worker('lib/render-worker.js', { type: 'module' }),
-    }).catch((error: unknown) => {
-        engine = undefined
+    if (engine !== undefined) return engine
+    // Relative to the page, so the build works below any path.
+    const worker = new Worker('lib/render-worker.js', { type: 'module' })
+    const created = createWorkerEngine({ worker })
+    const current = created.catch((error: unknown) => {
+        if (engine === current) engine = undefined
         throw error
     })
-    return engine
+    // The engine's connection closes for good when its worker fails, for
+    // example with a message it cannot read: the next render needs another.
+    const replace = (): void => {
+        if (engine !== current) return
+        engine = undefined
+        created.then((failed) => failed.close()).catch(() => undefined)
+    }
+    worker.addEventListener('error', replace)
+    worker.addEventListener('messageerror', replace)
+    engine = current
+    return current
 }
 
 /** Milliseconds from the request until each PDF, waiting for the worker included. */
@@ -37,6 +49,29 @@ export function bindSource(
     return { ...input, [sourceSignal]: signal } as SourceInput
 }
 
+/**
+ * A signal that aborts with the first of `signals`: `AbortSignal.any`,
+ * which Safari before 17.4 and Firefox before 124 lack.
+ */
+function anySignal(signals: AbortSignal[]): AbortSignal {
+    if ('any' in AbortSignal) return AbortSignal.any(signals)
+    const controller = new AbortController()
+    for (const signal of signals) {
+        if (signal.aborted) {
+            controller.abort(signal.reason)
+            break
+        }
+        signal.addEventListener(
+            'abort',
+            () => controller.abort(signal.reason),
+            {
+                once: true,
+            },
+        )
+    }
+    return controller.signal
+}
+
 /** What `usePdf` renders the editor's documents with: the worker engine, timed. */
 export const playgroundRenderer: PdfRenderer = {
     renderDetailed: async (input, options) => {
@@ -45,7 +80,7 @@ export const playgroundRenderer: PdfRenderer = {
         const signal =
             edit === undefined || preview === undefined
                 ? (edit ?? preview)
-                : AbortSignal.any([edit, preview])
+                : anySignal([edit, preview])
         signal?.throwIfAborted()
         try {
             const worker = await playgroundEngine()

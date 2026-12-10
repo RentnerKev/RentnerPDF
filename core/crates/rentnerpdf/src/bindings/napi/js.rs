@@ -338,13 +338,6 @@ impl<'js> Env<'js> {
         Ok(number)
     }
 
-    pub(super) fn read_u32(&self, value: Value<'js>) -> Result<u32> {
-        let mut number = 0;
-        // SAFETY: value and the output slot are valid in this scope.
-        check(unsafe { (raw::api().napi_get_value_uint32)(self.raw, value.raw, &mut number) })?;
-        Ok(number)
-    }
-
     pub(super) fn read_bool(&self, value: Value<'js>) -> Result<bool> {
         let mut boolean = false;
         // SAFETY: value and the output slot are valid in this scope.

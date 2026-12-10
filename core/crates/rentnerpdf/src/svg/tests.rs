@@ -219,7 +219,24 @@ fn colors_cover_css_notations() {
     assert_eq!(parse_color("currentColor"), Some(Color::Current));
     assert_eq!(parse_color("nocolor"), None);
     assert_eq!(parse_color("#12345"), None);
-    assert_eq!(parse_color("hsl(0.5turn 100% 50%)"), None);
+}
+
+#[test]
+fn hsl_hues_take_every_angle_unit_in_any_case() {
+    let rgb = |text: &str| match parse_color(text) {
+        Some(Color::Rgba(rgb, _)) => rgb.map(|value| (value * 255.0).round() as u8),
+        other => panic!("{text}: {other:?}"),
+    };
+    assert_eq!(rgb("hsl(120DEG, 100%, 50%)"), [0, 255, 0]);
+    for cyan in [
+        "hsl(0.5turn 100% 50%)",
+        "hsl(200grad 100% 50%)",
+        "hsl(3.14159265rad 100% 50%)",
+        "hsla(0.5TURN, 100%, 50%, 1)",
+    ] {
+        assert_eq!(rgb(cyan), [0, 255, 255], "{cyan}");
+    }
+    assert_eq!(parse_color("hsl(120foo, 100%, 50%)"), None);
 }
 
 #[test]
@@ -399,6 +416,40 @@ fn the_cascade_orders_attributes_sheets_and_style() {
 }
 
 #[test]
+fn css_property_names_and_keywords_ignore_ascii_case() {
+    let converted = draw(
+        r#"<style>.s { STROKE: Blue; Stroke-Width: 2 }</style>
+        <rect width="1" height="1" style="FILL:red"/>
+        <rect width="1" height="1" fill="NONE" stroke="black"/>
+        <g style="Display:NONE"><rect width="1" height="1"/></g>
+        <rect width="1" height="1" style="visibility: Hidden"/>
+        <line x2="10" stroke="black" stroke-linecap="Round"/>
+        <g fill="green"><rect class="s" width="1" height="1" fill="red" style="fill: INHERIT"/></g>
+        <rect width="1" height="1" FILL="red"/>"#,
+    );
+    let items = paths(&converted);
+    assert_eq!(items.len(), 5);
+    let fill = |item: &PathItem| item.fill.as_ref().map(|fill| fill.paint.clone());
+    assert_eq!(fill(items[0]), Some(Paint::Color([1.0, 0.0, 0.0])));
+    assert_eq!(fill(items[1]), None);
+    assert_eq!(
+        items[2].stroke.as_ref().map(|stroke| stroke.cap),
+        Some(crate::display::LineCap::Round)
+    );
+    assert_eq!(
+        fill(items[3]),
+        Some(Paint::Color([0.0, 128.0 / 255.0, 0.0]))
+    );
+    let stroke = items[3].stroke.as_ref().expect("stroked");
+    assert_eq!(
+        (&stroke.paint, stroke.width),
+        (&Paint::Color([0.0, 0.0, 1.0]), 2.0)
+    );
+    // XML attribute names stay case-sensitive.
+    assert_eq!(fill(items[4]), Some(Paint::Color([0.0; 3])));
+}
+
+#[test]
 fn declarations_preserve_svg_delimiters() {
     let declarations = super::css::declarations(
         r#"font-family: "A\";B"; fill: [x; stroke: cyan; color: rgb(1;2)"#,
@@ -415,6 +466,37 @@ fn declarations_preserve_svg_delimiters() {
             ("stroke", "cyan"),
             ("color", "rgb(1;2)"),
         ],
+    );
+}
+
+#[test]
+fn comments_do_not_start_inside_css_strings() {
+    use super::css::strip_comments;
+    assert_eq!(
+        strip_comments(r#"text { font-family: "a/*b" } rect { fill: red } /* x */"#),
+        r#"text { font-family: "a/*b" } rect { fill: red }  "#,
+    );
+    assert_eq!(
+        strip_comments(r"a { b: 'x\'/*' } /* c */ d"),
+        r"a { b: 'x\'/*' }   d",
+    );
+    // An unterminated string ends with its line.
+    assert_eq!(strip_comments("a { b: \"x\n/* c */ }"), "a { b: \"x\n  }");
+    let converted = draw(
+        r#"<style>text { font-family: "a/*b" } rect { fill: red } /* x */</style>
+        <rect width="1" height="1"/>
+        <rect width="1" height="1" style='font-family: "a/*b"; fill: blue'/>"#,
+    );
+    let fills: Vec<_> = paths(&converted)
+        .iter()
+        .map(|item| item.fill.as_ref().map(|fill| fill.paint.clone()))
+        .collect();
+    assert_eq!(
+        fills,
+        [
+            Some(Paint::Color([1.0, 0.0, 0.0])),
+            Some(Paint::Color([0.0, 0.0, 1.0])),
+        ]
     );
 }
 
@@ -524,6 +606,30 @@ fn use_and_symbol_establish_viewports() {
         .filter(|op| matches!(op, VectorOp::Pop))
         .count();
     assert_eq!(pushes, pops, "balanced");
+}
+
+#[test]
+fn bare_attributes_win_over_namespaced_ones_with_the_same_name() {
+    let converted = draw(
+        r##"<defs>
+            <rect id="old" width="1" height="1" fill="red"/>
+            <rect id="new" width="1" height="1" fill="blue"/>
+        </defs>
+        <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#old" href="#new"/>
+        <rect xmlns:foo="urn:foo" foo:width="5" width="100" height="10"/>
+        <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#new"/>"##,
+    );
+    let items = paths(&converted);
+    let blue = Some(Paint::Color([0.0, 0.0, 1.0]));
+    let fill = |item: &PathItem| item.fill.as_ref().map(|fill| fill.paint.clone());
+    assert_eq!(fill(items[0]), blue);
+    let Rect { width, .. } = bounds(&items[1].path).expect("a rectangle");
+    assert!(
+        (width - 100.0).abs() < 1e-6,
+        "drew a {width} wide rectangle"
+    );
+    // `xlink:href` alone still references.
+    assert_eq!(fill(items[2]), blue);
 }
 
 #[test]
@@ -693,6 +799,48 @@ fn clip_regions_union_the_silhouettes_and_use_the_instanced_bounds() {
     assert_eq!(paths(&converted).len(), 3);
 }
 
+/// `fixtures/images/<name>` as a percent-encoded `data:` URL.
+fn png_data_url(name: &str) -> String {
+    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../fixtures/images")
+        .join(name);
+    let bytes = std::fs::read(path).expect("fixture image");
+    let encoded: String = bytes.iter().map(|byte| format!("%{byte:02X}")).collect();
+    format!("data:image/png,{encoded}")
+}
+
+#[test]
+fn hidden_images_count_toward_the_bounds_of_a_clipped_group() {
+    let converted = draw(&format!(
+        r##"<defs><clipPath id="half" clipPathUnits="objectBoundingBox"><rect width="0.5" height="1"/></clipPath></defs>
+        <g clip-path="url(#half)">
+            <image visibility="hidden" width="40" height="40" href="{}"/>
+            <rect x="40" width="40" height="40"/>
+        </g>"##,
+        png_data_url("rgb.png")
+    ));
+    let clip = converted
+        .drawing
+        .ops
+        .iter()
+        .find_map(|op| match op {
+            VectorOp::PushClip(VectorClip::Path(path, _)) => Some(path),
+            _ => None,
+        })
+        .expect("a clip rectangle");
+    assert_eq!(clip.segments[0], Segment::MoveTo(0.0, 0.0));
+    assert_eq!(clip.segments[1], Segment::LineTo(40.0, 0.0));
+    // The image itself stays hidden.
+    assert!(
+        !converted
+            .drawing
+            .ops
+            .iter()
+            .any(|op| matches!(op, VectorOp::Image(_)))
+    );
+    assert_eq!(paths(&converted).len(), 1);
+}
+
 #[test]
 fn text_is_shaped_and_anchored() {
     let converted = draw(
@@ -762,6 +910,26 @@ fn anchors_include_the_dx_that_starts_a_chunk() {
 }
 
 #[test]
+fn nested_positions_resolve_per_attribute() {
+    // SVG 2: the innermost element's value applies per attribute, and an
+    // absolute position keeps the shift of an outer element.
+    let converted = draw(
+        r#"<text x="10" dx="5" y="20"><tspan dx="3">A</tspan></text>
+        <text dx="5" y="40"><tspan x="30">A</tspan></text>
+        <text x="10" y="60" dy="4"><tspan dy="2">A</tspan></text>
+        <text x="10" dy="5" y="80"><tspan y="70">A</tspan></text>"#,
+    );
+    let positions: Vec<(f32, f32)> = texts(&converted)
+        .iter()
+        .map(|item| (item.x, item.baseline))
+        .collect();
+    assert_eq!(
+        positions,
+        [(13.0, 20.0), (35.0, 40.0), (10.0, 62.0), (10.0, 75.0)]
+    );
+}
+
+#[test]
 fn letter_spacing_in_em_uses_the_elements_own_font_size() {
     // Each line should be 20 units of spacing per letter at size 40.
     let converted = draw(
@@ -793,6 +961,90 @@ fn letter_spacing_in_em_uses_the_elements_own_font_size() {
             "line at {baseline}: {} instead of {spaced}",
             width(baseline)
         );
+    }
+}
+
+#[test]
+fn inherit_replaces_earlier_declarations_of_every_property() {
+    let converted = draw(
+        r##"<text x="0" y="20" white-space="pre" style="white-space: inherit">a   b</text>
+        <path d="M0 0 L10 10" stroke="black" marker-end="url(#m)" style="marker-end: inherit"/>
+        <rect width="1" height="1" mask="url(#k)" style="mask: inherit"/>
+        <rect width="1" height="1" filter="url(#f)" style="filter: inherit"/>"##,
+    );
+    let text: String = texts(&converted)
+        .iter()
+        .map(|item| item.text.as_str())
+        .collect();
+    assert_eq!(text, "a b");
+    assert_eq!(paths(&converted).len(), 3);
+    assert!(converted.warnings.is_empty(), "{:?}", converted.warnings);
+}
+
+#[test]
+fn white_space_declarations_override_xml_space() {
+    let converted = draw(
+        r#"<text x="0" y="20" xml:space="preserve" style="white-space: normal">  a   b </text>
+        <text x="0" y="40" xml:space="default" white-space="pre">a   b</text>
+        <text x="0" y="60" xml:space="preserve">a   b</text>"#,
+    );
+    let line = |baseline: f32| -> String {
+        texts(&converted)
+            .iter()
+            .filter(|item| item.baseline == baseline)
+            .map(|item| item.text.as_str())
+            .collect()
+    };
+    assert_eq!(line(20.0), "a b");
+    assert_eq!(line(40.0), "a   b");
+    assert_eq!(line(60.0), "a   b");
+}
+
+#[test]
+fn svg_1_1_vertical_writing_modes_are_vertical_rl() {
+    let layout = |mode: &str| {
+        let converted = draw(&format!(
+            r#"<text x="50" y="10" writing-mode="{mode}">漢字</text>"#
+        ));
+        let items: Vec<_> = texts(&converted)
+            .iter()
+            .map(|item| {
+                let offsets: Vec<f32> = item.glyphs.iter().map(|glyph| glyph.y_offset).collect();
+                (item.x, item.baseline, offsets)
+            })
+            .collect();
+        (items, converted.warnings)
+    };
+    let vertical = layout("vertical-rl");
+    assert!(vertical.1.is_empty(), "{:?}", vertical.1);
+    for mode in ["tb-rl", "tb"] {
+        assert_eq!(layout(mode), vertical, "{mode}");
+    }
+}
+
+#[test]
+fn svg_text_is_left_to_right_unless_its_direction_says_otherwise() {
+    // The text of the leftmost run.
+    let leftmost = |body: &str| {
+        let converted = draw(body);
+        texts(&converted)
+            .into_iter()
+            .filter(|item| !item.text.trim().is_empty())
+            .min_by(|a, b| a.x.total_cmp(&b.x))
+            .map(|item| item.text.trim().to_owned())
+            .expect("text")
+    };
+    let hebrew = "\u{5e9}\u{5dc}\u{5d5}\u{5dd}";
+    // `direction: ltr` is the initial value, as in browsers.
+    assert_eq!(
+        leftmost(&format!(r#"<text x="10" y="20">{hebrew} abc</text>"#)),
+        hebrew
+    );
+    for rtl in [
+        format!(r#"<text x="10" y="20" direction="rtl">{hebrew} abc</text>"#),
+        format!(r#"<g style="direction: rtl"><text x="10" y="20">{hebrew} abc</text></g>"#),
+    ] {
+        assert_eq!(leftmost(&rtl), "abc", "{rtl}");
     }
 }
 
@@ -1020,6 +1272,61 @@ fn limits_bound_segments_text_and_sizes() {
     )
     .expect("size");
     assert_eq!((converted.width, converted.height), (96.0, 48.0));
+}
+
+#[test]
+fn measuring_clipped_groups_does_not_charge_the_drawing_budgets() {
+    let markup = |units: &str, depth: usize| {
+        svg(&format!(
+            r##"<defs><clipPath id="box" clipPathUnits="{units}"><rect width="1" height="1"/></clipPath></defs>
+            {}{}<text>1234567</text>{}"##,
+            r##"<g clip-path="url(#box)">"##.repeat(depth),
+            r#"<rect width="10" height="10"/>"#.repeat(6),
+            "</g>".repeat(depth),
+        ))
+    };
+    let limits = |max_svg_elements| Limits {
+        max_svg_elements,
+        max_text_bytes: 7,
+        ..Limits::default()
+    };
+    // The smallest element budget that draws the content in user space.
+    let fits = (1..200)
+        .find(|&elements| convert_with(&markup("userSpaceOnUse", 1), &limits(elements)).is_ok())
+        .expect("a budget that fits");
+    convert_with(&markup("objectBoundingBox", 1), &limits(fits))
+        .expect("measuring has budgets of its own");
+    // Those budgets still bound the work of measuring nested groups again.
+    let error = convert_with(&markup("objectBoundingBox", 2), &limits(fits + 10))
+        .expect_err("text measured twice");
+    assert_eq!(error.code(), ErrorCode::LimitExceeded);
+    assert!(
+        error.message().contains("bytes of text"),
+        "{}",
+        error.message()
+    );
+    // An OpenType SVG glyph still charges measuring to the font's budget.
+    let used = |units: &str| {
+        let markup = svg(&format!(
+            r##"<defs><clipPath id="box" clipPathUnits="{units}"><rect width="1" height="1"/></clipPath></defs>
+            <g id="glyph2"><g clip-path="url(#box)">{}</g></g>"##,
+            r#"<rect width="10" height="10"/>"#.repeat(6),
+        ));
+        let mut budget = GlyphBudget {
+            elements: 100,
+            pixels: 0,
+        };
+        convert_glyph(
+            markup.as_bytes(),
+            glyph_request(),
+            &Limits::default(),
+            &CancelToken::new(),
+            &mut budget,
+        )
+        .expect("glyph");
+        100 - budget.elements
+    };
+    assert!(used("objectBoundingBox") >= used("userSpaceOnUse") + 6);
 }
 
 #[test]

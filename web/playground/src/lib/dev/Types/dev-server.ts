@@ -22,14 +22,17 @@ export interface AppFileSummary {
 }
 
 /** `GET /api/app-files/<id>`: the latest build of an app file. */
-export type AppFileBuild = AppFileSummary &
-    (
+export type AppFileBuild = AppFileSummary & {
+    /**
+     * The app's source files in the bundle, readable as source; for a
+     * failed build, those it read.
+     */
+    readonly files: readonly string[]
+} & (
         | {
               readonly ok: true
               /** The bundled module; `@rentnerkev/pdf` stays a bare import. */
               readonly module: string
-              /** The app's source files in the bundle, readable as source. */
-              readonly files: readonly string[]
           }
         | { readonly ok: false; readonly errors: readonly AppFileError[] }
     )

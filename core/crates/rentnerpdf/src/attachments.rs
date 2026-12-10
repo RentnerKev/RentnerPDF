@@ -27,8 +27,18 @@ fn is_safe_file_name(name: &str) -> bool {
         && !name.chars().any(|character| {
             matches!(character, '/' | '\\' | ':')
                 || character.is_control()
-                || matches!(character, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+                || is_bidi_control(character)
         })
+}
+
+/// Unicode's `Bidi_Control` set: the marks ALM, LRM and RLM besides the
+/// embeddings, overrides and isolates. The marks are format characters
+/// (`Cf`), so [`char::is_control`] does not see them.
+fn is_bidi_control(character: char) -> bool {
+    matches!(
+        character,
+        '\u{061C}' | '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}'
+    )
 }
 
 /// Checks the attachments' names, MIME types and dates; their assets are
@@ -92,13 +102,22 @@ pub(crate) fn validate(attachments: &[Attachment]) -> Result<(), Error> {
 
 /// krilla's embedded file for a validated attachment; `date` stands in for
 /// a missing modification date (the document's creation date in PDF/A-3).
+/// The invoice XML of a Factur-X / ZUGFeRD document (`invoice`) is an
+/// alternative representation of the document unless it names another
+/// relationship; Factur-X does not allow `Unspecified`.
 pub(crate) fn embedded_file(
     attachment: &Attachment,
     data: Arc<Vec<u8>>,
     date: Option<&str>,
+    invoice: bool,
     location: Option<Location>,
 ) -> EmbeddedFile {
-    let association_kind = match attachment.relationship.unwrap_or_default() {
+    let default = if invoice {
+        Relationship::Alternative
+    } else {
+        Relationship::default()
+    };
+    let association_kind = match attachment.relationship.unwrap_or(default) {
         Relationship::Source => AssociationKind::Source,
         Relationship::Data => AssociationKind::Data,
         Relationship::Alternative => AssociationKind::Alternative,

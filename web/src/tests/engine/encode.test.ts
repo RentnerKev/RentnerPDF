@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { encodeDocument } from '../../engine/encode.ts'
 import {
     cell,
+    createEngine,
     type DocumentInput,
     document,
     image,
@@ -13,6 +14,7 @@ import {
     text,
     view,
 } from '../../index.ts'
+import { settle } from '../settle.ts'
 
 const decode = (bytes: Uint8Array): unknown =>
     JSON.parse(new TextDecoder().decode(bytes))
@@ -275,5 +277,36 @@ describe('encodeDocument', () => {
         expect(() => encodeDocument(letterhead)).toThrow(
             '(at pages[1].even.letterhead.src)',
         )
+    })
+
+    test('rejects NaN and Infinity, which JSON writes as null, with the path', async () => {
+        const opacity = document({}, [
+            page({ first: { header: null } }, [
+                view({ style: { opacity: 0 / 0 } }, [text('null')]),
+            ]),
+        ])
+        expect(() => encodeDocument(opacity)).toThrow(
+            'INVALID_DOCUMENT: expected a finite number, got NaN (at pages[0].children[0].style.opacity)',
+        )
+        const total = document({}, [
+            page({}, [table({}, [row({}, [cell({ value: 1 / 0 }, 'Total')])])]),
+        ])
+        const engine = await createEngine({ backend: 'wasm' })
+        try {
+            expect(await settle(engine.render(total))).toMatchObject({
+                code: 'INVALID_DOCUMENT',
+                path: 'pages[0].children[0].children[0].children[0].value',
+                message: expect.stringContaining(
+                    'expected a finite number, got Infinity',
+                ),
+            })
+        } finally {
+            await engine.close()
+        }
+        // An explicit null of a page variant is still valid.
+        const plain = document({}, [
+            page({ first: { header: null } }, [text('null')]),
+        ])
+        expect(decode(encodeDocument(plain).ir)).toEqual(plain)
     })
 })

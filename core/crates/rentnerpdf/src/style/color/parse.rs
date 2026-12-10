@@ -33,6 +33,46 @@ enum Parsed {
     Current { alpha: f64 },
 }
 
+/// Components written as `none`. They count as zero, except that
+/// `color-mix()` takes them from the other color (CSS Color 4 §12.4).
+#[derive(Debug, Clone, Copy, Default)]
+struct Missing {
+    /// The channels in the order of the color's own syntax: `rgb()`,
+    /// `oklab()`, `oklch()` or a `color-mix()` result in its space.
+    channels: [bool; 3],
+    /// The hue of `hsl()`, which is stored as sRGB.
+    hsl_hue: bool,
+    alpha: bool,
+}
+
+impl Missing {
+    fn of(channels: [Component; 3], alpha: Option<Component>) -> Self {
+        Self {
+            channels: channels.map(|channel| channel == Component::None),
+            hsl_hue: false,
+            alpha: alpha == Some(Component::None),
+        }
+    }
+
+    /// The missing components of `parsed` in `space`, then alpha. A missing
+    /// component carries over to an analogous one (CSS Color 4 §12.2):
+    /// the same channel, OK lightness or a hue; others count as zero.
+    fn in_space(self, parsed: &Parsed, space: MixSpace) -> [bool; 4] {
+        let [lightness, ..] = self.channels;
+        let [a, b, c] = match (parsed, space) {
+            (Parsed::Srgb { .. }, MixSpace::Srgb | MixSpace::SrgbLinear)
+            | (Parsed::Oklab { .. }, MixSpace::Oklab)
+            | (Parsed::Oklch { .. }, MixSpace::Oklch) => self.channels,
+            (Parsed::Oklab { .. }, MixSpace::Oklch) | (Parsed::Oklch { .. }, MixSpace::Oklab) => {
+                [lightness, false, false]
+            }
+            (Parsed::Srgb { .. }, MixSpace::Oklch) => [false, false, self.hsl_hue],
+            _ => [false; 3],
+        };
+        [a, b, c, self.alpha]
+    }
+}
+
 impl Parsed {
     fn alpha(&self) -> f64 {
         match self {
@@ -64,7 +104,7 @@ impl Parsed {
 /// Returns [`ColorError::Invalid`] for malformed input and
 /// [`ColorError::Unsupported`] for valid but unsupported CSS (`lab()`, `color()`, `url()`).
 pub(crate) fn parse_color(text: &str) -> Result<Color, ColorError> {
-    parse_at_depth(text, 0).map(Parsed::to_color)
+    parse_at_depth(text, 0).map(|(parsed, _)| parsed.to_color())
 }
 
 fn invalid(text: &str) -> ColorError {
@@ -78,14 +118,15 @@ fn lowercase<'a>(text: &str, buffer: &'a mut [u8]) -> Option<&'a [u8]> {
     Some(bytes)
 }
 
-fn parse_at_depth(text: &str, depth: usize) -> Result<Parsed, ColorError> {
+fn parse_at_depth(text: &str, depth: usize) -> Result<(Parsed, Missing), ColorError> {
     let text = text.trim();
     if let Some(hex) = text.strip_prefix('#') {
         let (rgb, alpha) = parse_hex(hex).ok_or_else(|| invalid(text))?;
-        return Ok(Parsed::Srgb {
+        let parsed = Parsed::Srgb {
             rgb: rgb.map(channel_from_byte),
             alpha: channel_from_byte(alpha),
-        });
+        };
+        return Ok((parsed, Missing::default()));
     }
     if let Some(open) = text.find('(') {
         let function = text.get(..open).ok_or_else(|| invalid(text))?;
@@ -110,7 +151,7 @@ fn parse_at_depth(text: &str, depth: usize) -> Result<Parsed, ColorError> {
             _ => Err(invalid(text)),
         };
     }
-    Ok(match parse_keyword(text).ok_or_else(|| invalid(text))? {
+    let parsed = match parse_keyword(text).ok_or_else(|| invalid(text))? {
         ColorKeyword::Rgb(rgb) => Parsed::Srgb {
             rgb: rgb.map(channel_from_byte),
             alpha: 1.0,
@@ -120,7 +161,8 @@ fn parse_at_depth(text: &str, depth: usize) -> Result<Parsed, ColorError> {
             alpha: 0.0,
         },
         ColorKeyword::Current => Parsed::Current { alpha: 1.0 },
-    })
+    };
+    Ok((parsed, Missing::default()))
 }
 
 fn channel_from_byte(value: u8) -> f64 {
@@ -201,7 +243,7 @@ fn alpha_value(alpha: Option<Component>) -> Option<f64> {
     }
 }
 
-fn parse_rgb(arguments: &str) -> Option<Parsed> {
+fn parse_rgb(arguments: &str) -> Option<(Parsed, Missing)> {
     let (channels, alpha) = components(arguments)?;
     let channel = |component: Component| match component {
         Component::Number(value) => Some((value / 255.0).clamp(0.0, 1.0)),
@@ -210,10 +252,11 @@ fn parse_rgb(arguments: &str) -> Option<Parsed> {
         Component::Angle(_) => None,
     };
     let [r, g, b] = channels;
-    Some(Parsed::Srgb {
+    let parsed = Parsed::Srgb {
         rgb: [channel(r)?, channel(g)?, channel(b)?],
         alpha: alpha_value(alpha)?,
-    })
+    };
+    Some((parsed, Missing::of(channels, alpha)))
 }
 
 fn hue(component: Component) -> Option<f64> {
@@ -224,7 +267,7 @@ fn hue(component: Component) -> Option<f64> {
     }
 }
 
-fn parse_hsl(arguments: &str) -> Option<Parsed> {
+fn parse_hsl(arguments: &str) -> Option<(Parsed, Missing)> {
     let ([h, s, l], alpha) = components(arguments)?;
     let fraction = |component: Component| match component {
         Component::Number(value) | Component::Percent(value) => {
@@ -233,10 +276,17 @@ fn parse_hsl(arguments: &str) -> Option<Parsed> {
         Component::None => Some(0.0),
         Component::Angle(_) => None,
     };
-    Some(Parsed::Srgb {
+    let parsed = Parsed::Srgb {
         rgb: hsl_to_srgb(hue(h)?, fraction(s)?, fraction(l)?),
         alpha: alpha_value(alpha)?,
-    })
+    };
+    // Only the hue has an analogous component in a mixing space.
+    let missing = Missing {
+        channels: [false; 3],
+        hsl_hue: h == Component::None,
+        alpha: alpha == Some(Component::None),
+    };
+    Some((parsed, missing))
 }
 
 fn lightness(component: Component) -> Option<f64> {
@@ -257,20 +307,24 @@ fn ok_axis(component: Component) -> Option<f64> {
     }
 }
 
-fn parse_oklch(arguments: &str) -> Option<Parsed> {
-    let ([l, c, h], alpha) = components(arguments)?;
-    Some(Parsed::Oklch {
+fn parse_oklch(arguments: &str) -> Option<(Parsed, Missing)> {
+    let (channels, alpha) = components(arguments)?;
+    let [l, c, h] = channels;
+    let parsed = Parsed::Oklch {
         lch: [lightness(l)?, ok_axis(c)?.max(0.0), hue(h)?],
         alpha: alpha_value(alpha)?,
-    })
+    };
+    Some((parsed, Missing::of(channels, alpha)))
 }
 
-fn parse_oklab(arguments: &str) -> Option<Parsed> {
-    let ([l, a, b], alpha) = components(arguments)?;
-    Some(Parsed::Oklab {
+fn parse_oklab(arguments: &str) -> Option<(Parsed, Missing)> {
+    let (channels, alpha) = components(arguments)?;
+    let [l, a, b] = channels;
+    let parsed = Parsed::Oklab {
         lab: [lightness(l)?, ok_axis(a)?, ok_axis(b)?],
         alpha: alpha_value(alpha)?,
-    })
+    };
+    Some((parsed, Missing::of(channels, alpha)))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -283,7 +337,7 @@ enum MixSpace {
 
 /// `color-mix(in <space>, <color> [<p>], <color> [<p>])` with premultiplied alpha
 /// and shorter-hue interpolation (CSS Color 5 §2).
-fn parse_mix(arguments: &str, depth: usize) -> Result<Parsed, ColorError> {
+fn parse_mix(arguments: &str, depth: usize) -> Result<(Parsed, Missing), ColorError> {
     let mut parts = split_top_level_with(arguments, ',', CssValueSyntax::Tailwind);
     let (Some(space), Some(first), Some(second), None) =
         (parts.next(), parts.next(), parts.next(), parts.next())
@@ -313,8 +367,8 @@ fn parse_mix(arguments: &str, depth: usize) -> Result<Parsed, ColorError> {
             )));
         }
     };
-    let (first, first_percent) = mix_argument(first, depth)?;
-    let (second, second_percent) = mix_argument(second, depth)?;
+    let (first, first_missing, first_percent) = mix_argument(first, depth)?;
+    let (second, second_missing, second_percent) = mix_argument(second, depth)?;
     let (first_weight, second_weight, alpha_multiplier) =
         mix_weights(first_percent, second_percent).ok_or_else(|| invalid(arguments))?;
     if matches!(first, Parsed::Current { .. }) || matches!(second, Parsed::Current { .. }) {
@@ -340,8 +394,33 @@ fn parse_mix(arguments: &str, depth: usize) -> Result<Parsed, ColorError> {
             MixSpace::Oklch => oklab_to_oklch(lab),
         }
     };
-    let (alpha1, alpha2) = (first.alpha(), second.alpha());
+    let (mut alpha1, mut alpha2) = (first.alpha(), second.alpha());
     let (mut coords1, mut coords2) = (to_space(first), to_space(second));
+    let missing1 = first_missing.in_space(&first, space);
+    let missing2 = second_missing.in_space(&second, space);
+    // A component missing in one color takes the other's value (§12.4);
+    // missing in both, it stays missing.
+    let values1 = coords1.iter_mut().chain([&mut alpha1]);
+    let values2 = coords2.iter_mut().chain([&mut alpha2]);
+    let mut both = [false; 4];
+    for (((value1, value2), missing_in_both), missing) in values1
+        .zip(values2)
+        .zip(&mut both)
+        .zip(missing1.into_iter().zip(missing2))
+    {
+        match missing {
+            (true, false) => *value1 = *value2,
+            (false, true) => *value2 = *value1,
+            (true, true) => *missing_in_both = true,
+            (false, false) => {}
+        }
+    }
+    let [a, b, c, alpha] = both;
+    let missing = Missing {
+        channels: [a, b, c],
+        hsl_hue: false,
+        alpha,
+    };
     if space == MixSpace::Oklch {
         fix_missing_hue(&mut coords1, alpha1, &mut coords2, alpha2);
     }
@@ -364,7 +443,7 @@ fn parse_mix(arguments: &str, depth: usize) -> Result<Parsed, ColorError> {
         mixed
     };
     let alpha = alpha * alpha_multiplier;
-    Ok(match space {
+    let parsed = match space {
         MixSpace::Srgb => Parsed::Srgb { rgb: mixed, alpha },
         MixSpace::SrgbLinear => Parsed::Srgb {
             rgb: mixed.map(linear_to_srgb),
@@ -372,7 +451,8 @@ fn parse_mix(arguments: &str, depth: usize) -> Result<Parsed, ColorError> {
         },
         MixSpace::Oklab => Parsed::Oklab { lab: mixed, alpha },
         MixSpace::Oklch => Parsed::Oklch { lch: mixed, alpha },
-    })
+    };
+    Ok((parsed, missing))
 }
 
 /// Achromatic or transparent colors have a powerless hue: take the other one,
@@ -392,7 +472,7 @@ fn fix_missing_hue(first: &mut [f64; 3], alpha1: f64, second: &mut [f64; 3], alp
     }
 }
 
-fn mix_argument(text: &str, depth: usize) -> Result<(Parsed, Option<f64>), ColorError> {
+fn mix_argument(text: &str, depth: usize) -> Result<(Parsed, Missing, Option<f64>), ColorError> {
     let tokens = split_whitespace_top_level(text);
     let mut color = None;
     let mut percent = None;
@@ -403,8 +483,8 @@ fn mix_argument(text: &str, depth: usize) -> Result<(Parsed, Option<f64>), Color
             _ => return Err(invalid(text)),
         }
     }
-    let color = color.ok_or_else(|| invalid(text))?;
-    Ok((color, percent))
+    let (color, missing) = color.ok_or_else(|| invalid(text))?;
+    Ok((color, missing, percent))
 }
 
 /// Normalizes `color-mix()` percentages to weights plus an alpha multiplier.

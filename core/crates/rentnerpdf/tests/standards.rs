@@ -200,6 +200,53 @@ fn factur_x_takes_another_file_name() {
     ));
 }
 
+#[test]
+fn factur_x_invoices_are_alternative_xml() {
+    // Factur-X and ZUGFeRD allow the relationships Alternative, Data and
+    // Source for the invoice XML and want an XML MIME type. Without a
+    // relationship the invoice is an Alternative; other attachments stay
+    // Unspecified.
+    let invoice = |fields: &str| {
+        document(&format!(
+            r#"{}"standards":["pdf-a-3b"],"attachments":[{{"asset":0,"name":"factur-x.xml","description":"Invoice"{fields}}},{{"asset":1,"name":"notes.xml","mimeType":"text/xml","description":"Notes"}}],"facturX":{{"conformanceLevel":"EN 16931"}},"#,
+            meta("")
+        ))
+    };
+    let pdf = render(&invoice(r#","mimeType":"text/xml""#), vec![xml(), xml()]).expect("render");
+    assert_eq!(pdf_matches(&pdf, "/AFRelationship/Alternative"), 1);
+    assert_eq!(pdf_matches(&pdf, "/AFRelationship/Unspecified"), 1);
+    for fields in [
+        r#","mimeType":"application/xml","relationship":"Data""#,
+        r#","mimeType":"Text/XML","relationship":"Source""#,
+    ] {
+        render(&invoice(fields), vec![xml(), xml()]).expect(fields);
+    }
+    for (fields, path) in [
+        (
+            r#","mimeType":"text/xml","relationship":"Supplement""#,
+            "attachments[0].relationship",
+        ),
+        (
+            r#","mimeType":"text/xml","relationship":"Unspecified""#,
+            "attachments[0].relationship",
+        ),
+        (
+            r#","mimeType":"application/octet-stream""#,
+            "attachments[0].mimeType",
+        ),
+    ] {
+        let error = error(render(&invoice(fields), vec![xml(), xml()]));
+        assert_error(&error, ErrorCode::InvalidDocument, path);
+    }
+}
+
+/// The number of times `needle` occurs in the PDF bytes.
+fn pdf_matches(pdf: &[u8], needle: &str) -> usize {
+    pdf.windows(needle.len())
+        .filter(|window| *window == needle.as_bytes())
+        .count()
+}
+
 /// With the `letterhead-redraw` feature (the native binding) letterheads
 /// are drawn again for a standard (tests/letterhead_redraw.rs); without it
 /// (the WebAssembly module) they are refused with their path, before
@@ -365,6 +412,20 @@ fn attachment_fields_are_validated() {
         ),
         (
             r#""attachments":[{"asset":0,"name":"invoice\u202elmx.exe"}],"#.to_owned(),
+            "attachments[0].name",
+        ),
+        // The bidirectional marks ALM, LRM and RLM are format characters,
+        // not control characters, but belong to the same Bidi_Control set.
+        (
+            r#""attachments":[{"asset":0,"name":"invoice\u061c.xml"}],"#.to_owned(),
+            "attachments[0].name",
+        ),
+        (
+            r#""attachments":[{"asset":0,"name":"invoice\u200e.xml"}],"#.to_owned(),
+            "attachments[0].name",
+        ),
+        (
+            r#""attachments":[{"asset":0,"name":"invoice\u200f.xml"}],"#.to_owned(),
             "attachments[0].name",
         ),
         (

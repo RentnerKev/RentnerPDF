@@ -71,16 +71,13 @@ const isLimit = (value: unknown): value is PlatformLimit =>
     (value.baseline === undefined) === (value.tolerance === undefined) &&
     (value.baseline !== undefined || value.max !== undefined)
 
-const isBudget = (value: unknown): value is Budget =>
+/** The fields of a budget that the base-branch comparison reads. */
+const hasBudgetLimits = (value: unknown): value is Record<string, unknown> =>
     isRecord(value) &&
     typeof value.id === 'string' &&
     /^[a-z0-9-]+$/.test(value.id) &&
     typeof value.description === 'string' &&
     ['bytes', 'ms', 'ratio'].includes(value.unit as string) &&
-    isMetric(value.metric) &&
-    (value.aggregate === undefined ||
-        value.aggregate === 'median' ||
-        value.aggregate === 'min') &&
     (value.tier === undefined ||
         value.tier === 'pull-request' ||
         value.tier === 'full') &&
@@ -88,8 +85,18 @@ const isBudget = (value: unknown): value is Budget =>
     Object.entries(value.platforms).every(
         ([platform, limit]) =>
             (platform === 'linux' || platform === 'windows') && isLimit(limit),
-    ) &&
+    )
+
+const isBudget = (value: unknown): value is Budget =>
+    hasBudgetLimits(value) &&
+    isMetric(value.metric) &&
+    (value.aggregate === undefined ||
+        value.aggregate === 'median' ||
+        value.aggregate === 'min') &&
     typeof value.variance === 'string'
+
+const isUnique = (ids: readonly unknown[]): boolean =>
+    new Set(ids).size === ids.length
 
 export const isBudgetFile = (value: unknown): value is BudgetFile =>
     isRecord(value) &&
@@ -97,13 +104,35 @@ export const isBudgetFile = (value: unknown): value is BudgetFile =>
     value.repeats >= 1 &&
     Array.isArray(value.budgets) &&
     value.budgets.every(isBudget) &&
-    new Set(value.budgets.map((budget: Budget) => budget.id)).size ===
-        value.budgets.length
+    isUnique(value.budgets.map((budget) => budget.id))
 
 export const readBudgetFile = async (path: string): Promise<BudgetFile> => {
     const parsed: unknown = JSON.parse(await readFile(path, 'utf8'))
     if (!isBudgetFile(parsed)) throw new Error(`invalid budget file: ${path}`)
     return parsed
+}
+
+/**
+ * The base branch's budget file, or `undefined` when the base branch has no
+ * budgets (`{}`): then every budget is new. Its budgets need only the fields
+ * the comparison reads, so a budget whose scenario or library this branch
+ * removed still counts as removed. Anything else throws: an unreadable base
+ * must not hide loosened or removed budgets.
+ */
+export const parseBaseBudgetFile = (
+    value: unknown,
+    path: string,
+): BudgetFile | undefined => {
+    if (isRecord(value) && value.budgets === undefined) return undefined
+    if (
+        !isRecord(value) ||
+        !Array.isArray(value.budgets) ||
+        !value.budgets.every(hasBudgetLimits) ||
+        !isUnique(value.budgets.map((budget) => budget.id))
+    ) {
+        throw new Error(`invalid base budget file: ${path}`)
+    }
+    return value as unknown as BudgetFile
 }
 
 /** The budget platform of this machine, or `undefined` for others. */

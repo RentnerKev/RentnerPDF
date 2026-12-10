@@ -47,13 +47,18 @@ const parsePrelude = (prelude: string): CssImport | undefined => {
         specifier = unquote(text.slice(0, end))
         rest = text.slice(end)
     } else if (/^url\(/i.test(text)) {
-        const close = text.indexOf(')')
+        let start = 4
+        while (start < text.length && isSpace(text.charCodeAt(start)))
+            start += 1
+        // A quoted argument may contain `)`: the string ends it, not the
+        // first parenthesis.
+        const quoted = text[start] === '"' || text[start] === "'"
+        const end = quoted ? skipString(text, start) : start
+        const close = text.indexOf(')', end)
         if (close === -1) return undefined
-        const inner = text.slice(4, close).trim()
-        specifier =
-            inner.startsWith('"') || inner.startsWith("'")
-                ? unquote(inner)
-                : inner
+        specifier = quoted
+            ? unquote(text.slice(start, end))
+            : text.slice(start, close).trim()
         rest = text.slice(close + 1)
         url = true
     } else {
@@ -158,5 +163,11 @@ export function importKind({ specifier, url }: CssImport): ImportKind {
     ) {
         return 'built-in'
     }
-    return specifier.startsWith('@rentnerkev/') ? 'package' : 'skipped'
+    if (specifier.startsWith('@rentnerkev/')) return 'package'
+    // Like a browser, Vite and Tailwind CSS, `tokens.css` is first a file
+    // next to the importer; without one, it is a package.
+    const target = specifier.split(/[?#]/, 1)[0] ?? specifier
+    return !specifier.startsWith('@') && target.toLowerCase().endsWith('.css')
+        ? 'bare'
+        : 'skipped'
 }

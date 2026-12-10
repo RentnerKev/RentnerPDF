@@ -4,7 +4,13 @@
 // bundles them into the Worker; the root entry loads them at runtime from
 // files or URLs, which a Worker does not have.
 import { createEngine as createHostEngine } from './engine/create-engine.ts'
-import type { Engine, EngineOptions } from './engine/Types/engine.ts'
+import type {
+    Engine,
+    EngineOptions,
+    RenderInput,
+} from './engine/Types/engine.ts'
+import type { RenderOptions } from './engine/Types/render-options.ts'
+import type { PdfBytes } from './engine/Types/render-result.ts'
 import * as glue from './wasm/pkg/rentnerpdf_wasm.js'
 import wasmModule from './wasm/pkg/rentnerpdf_wasm_bg.wasm?module'
 import { useBundledWasm, type WasmBinding } from './wasm/loader.ts'
@@ -27,12 +33,34 @@ export async function createEngine(
         throw new TypeError(
             'In Cloudflare Workers, pass fonts and defaultFont: false (or an assetBaseUrl that serves fonts/): a Worker cannot read the bundled fonts',
         )
-    instantiated ??= glue
-        .default({ module_or_path: wasmModule })
-        .then(() => glue)
+    // A failed instantiation is tried again by the next call.
+    instantiated ??= glue.default({ module_or_path: wasmModule }).then(
+        () => glue,
+        (error: unknown) => {
+            instantiated = undefined
+            throw error
+        },
+    )
     useBundledWasm(instantiated)
     return createHostEngine({
         ...options,
         backend: options.backend === 'native' ? 'native' : 'wasm',
     })
+}
+
+/**
+ * Not available in Cloudflare Workers: the root `render()` renders with a
+ * default engine and the bundled Noto Sans files, which a Worker cannot
+ * read. Rejects with a `TypeError`; create an engine with
+ * `createEngine({ fonts, defaultFont: false })` and call `engine.render()`.
+ */
+export function render(
+    _input: RenderInput,
+    _options?: RenderOptions,
+): Promise<PdfBytes> {
+    return Promise.reject(
+        new TypeError(
+            'In Cloudflare Workers, render() has no default engine: a Worker cannot read the bundled fonts. Create an engine with createEngine({ fonts, defaultFont: false }) and call engine.render()',
+        ),
+    )
 }

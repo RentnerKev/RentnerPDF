@@ -2,7 +2,8 @@
 // and `serveRenderWorker()`):
 // requests carry an id that the answer repeats, and only plain data crosses.
 // Buffers the encoder creates and the PDF are transferred. The caller's
-// buffers are copied, so they stay usable.
+// buffers are copied when a render or font is requested, so they stay
+// usable and later changes do not reach a request that waits.
 import {
     readEngineError,
     uncheckedEngineErrorData,

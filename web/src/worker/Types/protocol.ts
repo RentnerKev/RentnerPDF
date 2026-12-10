@@ -14,7 +14,10 @@ export interface WorkerEngineInit {
     readonly settings: BackendSettings
     /** Whether the worker registers the bundled Noto Sans fonts. */
     readonly defaultFont: boolean
-    /** `EngineOptions.wasmModule`, a `URL` as its string. */
+    /**
+     * `EngineOptions.wasmModule`; a URL as its string, resolved against
+     * the page.
+     */
     readonly wasmModule?: Exclude<WasmModuleSource, URL>
     /** `EngineOptions.assetBaseUrl`, resolved against the page. */
     readonly assetBaseUrl?: string

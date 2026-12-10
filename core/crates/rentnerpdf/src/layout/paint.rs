@@ -544,10 +544,19 @@ impl Painter<'_, '_> {
                         .and_then(|fields| fields.facts.first_pages.get(&fragment.node))
                         .copied()
                         .unwrap_or(self.page);
+                    let laid_out = leaf.lines.lines.len();
                     let filled = self.field_text(fragment.node, leaf, page);
                     let leaf = filled.as_ref().unwrap_or(leaf);
                     let count = leaf.lines.lines.len();
-                    let range = lines.start.min(count)..lines.end.min(count);
+                    // Values that still changed in the last pass can wrap
+                    // to more lines than were paginated: the last fragment
+                    // paints the rest below its own lines.
+                    let end = if lines.end >= laid_out {
+                        count
+                    } else {
+                        lines.end.min(count)
+                    };
+                    let range = lines.start.min(count)..end;
                     self.lines(fragment.node, leaf, fragment.x, fragment.y, range);
                 }
             }
@@ -747,7 +756,7 @@ impl Painter<'_, '_> {
         let Some(first_top) = lines.get(range.start).map(|line| line.top) else {
             return;
         };
-        self.mark(self.content_mark(id));
+        let content = self.content_mark(id);
         let figure = self.figure(id);
         let paragraph = leaf
             .lines
@@ -768,14 +777,17 @@ impl Painter<'_, '_> {
                 Some(inline) => {
                     self.inline_line(id, inline, paragraph, line, (content_x, line_top))
                 }
-                None => paragraph
-                    .glyph_runs(line, content_x, baseline, leaf.fill)
-                    .and_then(|runs| {
-                        for run in runs {
-                            self.items.push(DisplayItem::Glyphs(self.glyphs.push(run)?));
-                        }
-                        Ok(())
-                    }),
+                None => {
+                    self.mark(content);
+                    paragraph
+                        .glyph_runs(line, content_x, baseline, leaf.fill)
+                        .and_then(|runs| {
+                            for run in runs {
+                                self.items.push(DisplayItem::Glyphs(self.glyphs.push(run)?));
+                            }
+                            Ok(())
+                        })
+                }
             };
             if let Err(error) = runs {
                 self.error
@@ -783,9 +795,15 @@ impl Painter<'_, '_> {
                 return;
             }
             // Decorations span the line's content without hanging spaces,
-            // over the glyphs, as browsers paint them.
-            if leaf.inline.is_none() {
-                for decoration in leaf.decorations.as_deref().unwrap_or(&[]) {
+            // over the glyphs, as browsers paint them. Like those of inline
+            // text, they are layout artifacts.
+            if leaf.inline.is_none()
+                && let Some(decorations) = leaf.decorations.as_deref()
+            {
+                self.mark(Mark::Artifact(
+                    self.artifact.unwrap_or(ArtifactKind::Layout),
+                ));
+                for decoration in decorations {
                     self.rect(
                         content_x + line.x,
                         baseline + decoration.offset,
@@ -832,15 +850,29 @@ impl Painter<'_, '_> {
                 continue;
             }
             let x = left(fragment);
-            let height = run.line_height.unwrap_or(line.height);
-            let leading = (height - run.ascent - run.descent) * 0.5;
-            for &background in inline.styles[part.style].backgrounds.iter() {
+            for background in inline.styles[part.style].backgrounds.iter() {
+                // A span's own runs fill the band of their font; behind a
+                // nested span, an enclosing span keeps its own band.
+                let (height, ascent, descent) = if background.owner == part.style {
+                    (
+                        run.line_height.unwrap_or(line.height),
+                        run.ascent,
+                        run.descent,
+                    )
+                } else {
+                    (
+                        background.line_height,
+                        background.ascent,
+                        background.descent,
+                    )
+                };
+                let leading = (height - ascent - descent) * 0.5;
                 self.rect(
                     x,
-                    baseline - run.ascent - leading,
+                    baseline - ascent - leading,
                     fragment.width,
                     height,
-                    background,
+                    background.fill,
                 );
             }
             match (link_fragment.take(), part.link) {

@@ -764,6 +764,43 @@ fn unknown_roles_warn_once_and_strict_mode_rejects_them() {
 }
 
 #[test]
+fn a_lang_that_is_not_a_language_tag_warns_and_is_left_out() {
+    // Like `meta.lang`, a node's `lang` is a BCP 47 tag. Other values are
+    // reported once each and left out of the structure tree, so the
+    // enclosing language applies; valid tags inside still apply.
+    let json = tagged(&[&page(
+        r#"{"t":"text","text":"Hallo","lang":"de DE"},
+           {"t":"text","text":["Hi ",{"t":"span","text":"there","lang":""}]},
+           {"t":"view","lang":"de DE","children":[{"t":"text","text":"Salut","lang":"fr"}]},
+           {"t":"table","children":[{"t":"row","children":[{"t":"cell","lang":"de_DE","children":[{"t":"text","text":"Danke"}]}]}]}"#,
+    )]);
+    let input = || RenderInput::new(json.as_bytes());
+    let output = engine().render_detailed(input()).expect("render");
+    let langs: Vec<_> = output
+        .warnings
+        .iter()
+        .filter(|warning| warning.code() == WarningCode::InvalidValue)
+        .map(|warning| warning.path().unwrap_or_default().to_owned())
+        .collect();
+    assert_eq!(
+        langs,
+        [
+            "pages[0].children[0].lang",
+            "pages[0].children[1].text[1].lang",
+            "pages[0].children[3].children[0].children[0].lang",
+        ]
+    );
+    assert_eq!(
+        outline(&output.pdf),
+        "Document{Lang=en}(P(mc) P(mc Span(mc)) P{Lang=fr}(mc) Table(TBody(TR(TD(mc)))))"
+    );
+    let error = strict_engine().render(input()).expect_err("strict");
+    assert_eq!(error.code(), ErrorCode::UnsupportedClass);
+    assert_eq!(error.warning(), Some(WarningCode::InvalidValue));
+    assert_eq!(error.path(), Some("pages[0].children[0].lang"));
+}
+
+#[test]
 fn untagged_documents_have_no_structure() {
     let document = |tagged: &str| {
         format!(

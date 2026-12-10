@@ -6,6 +6,7 @@
 // here, where the source locator of the evaluation lives.
 import { RentnerPdfError, toRentnerPdfError } from '../engine/errors.ts'
 import { throwIfAborted } from '../engine/abort.ts'
+import { resolveLocationUrl } from '../engine/asset-base.ts'
 import { prepareDocumentEncoding } from '../engine/encode.ts'
 import { fontBytes } from '../engine/fonts.ts'
 import { ASYNC_DISPOSE, DISPOSE, EngineLifecycle } from '../engine/lifecycle.ts'
@@ -112,13 +113,17 @@ export async function createWorkerEngine({
                     ...(prepared.assetBaseUrl === undefined
                         ? {}
                         : { assetBaseUrl: prepared.assetBaseUrl }),
+                    // A relative URL resolves against the page, as it
+                    // does for `createEngine`, not against the worker.
                     ...(wasmModule === undefined
                         ? {}
                         : {
                               wasmModule:
                                   wasmModule instanceof URL
                                       ? wasmModule.href
-                                      : wasmModule,
+                                      : typeof wasmModule === 'string'
+                                        ? resolveLocationUrl(wasmModule)
+                                        : wasmModule,
                           }),
                 },
             },
@@ -165,9 +170,14 @@ export async function createWorkerEngine({
         registerFont: (font) =>
             lifecycle.run(undefined, async (signal) => {
                 try {
-                    const bytes = fontBytes(font, 'font')
+                    // Copied at the call, so the request sends the font as
+                    // it was even if it waits; the copy is transferred.
+                    const bytes = new Uint8Array(fontBytes(font, 'font'))
                     const reply = await connected.request(
-                        () => [{ type: 'registerFont', font: bytes }, []],
+                        () => [
+                            { type: 'registerFont', font: bytes },
+                            [bytes.buffer],
+                        ],
                         signal,
                     )
                     if (reply.type !== 'fontRegistered') throw unexpected(reply)

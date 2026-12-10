@@ -130,7 +130,7 @@ export interface NativeEngineOptions {
   shapedRunsMax?: number
   /**
    * Render threads and the pool size for a render's work units;
-   * absent or `0`: one per core.
+   * absent or `0`: one per core. At most 1,024.
    */
   threads?: number
   limits?: NativeLimits

@@ -133,3 +133,102 @@ test('native renders share a close token and use separate caller tokens', async 
         backend.close()
     }
 })
+
+describe('both bindings', () => {
+    const loaders = { native: nativeBinding, wasm: loadWasmBinding }
+    const backends = ['native', 'wasm'] as const
+
+    test('markup debug paths reach as deep as the engine renders', async () => {
+        // Deeper than the default limits allow, within the engine's maxDepth.
+        const depth = 70
+        const views = Array.from(
+            { length: depth },
+            (_, index) => `<rpdf-view debug="${index + 1}">`,
+        )
+        const markup = new TextEncoder().encode(
+            `<rpdf-document><rpdf-page debug="0">${views.join('')}${'</rpdf-view>'.repeat(depth)}</rpdf-page></rpdf-document>`,
+        )
+        for (const choice of backends) {
+            // oxlint-disable-next-line no-await-in-loop -- one backend at a time
+            const backend = (await loadBackend(choice, undefined, loaders))({
+                ...options,
+                limits: { maxDepth: 200 },
+            })
+            try {
+                const paths = backend.markupDebugPaths(markup)
+                expect(paths).toHaveLength(depth + 1)
+                expect(paths.at(-1)).toEqual({
+                    path: `pages[0]${'.children[0]'.repeat(depth)}`,
+                    debug: String(depth),
+                })
+            } finally {
+                backend.close()
+            }
+        }
+    })
+
+    test('channel indices that are not asset indices fail alike', async () => {
+        const markup = new TextEncoder().encode(
+            '<rpdf-document><rpdf-page></rpdf-page></rpdf-document>',
+        )
+        for (const choice of backends) {
+            // oxlint-disable-next-line no-await-in-loop -- one backend at a time
+            const backend = (await loadBackend(choice, undefined, loaders))(
+                options,
+            )
+            try {
+                for (const text of [-1, 0.5, Number.NaN, 2 ** 32]) {
+                    // The native backend throws before it starts the render.
+                    const render = async () =>
+                        backend.renderMarkup({
+                            markup,
+                            assets: [new Uint8Array(1)],
+                            channel: { text },
+                        })
+                    // oxlint-disable-next-line no-await-in-loop -- one case at a time
+                    await expect(render()).rejects.toThrow(
+                        'INVALID_DOCUMENT: channel.text must be an asset index',
+                    )
+                }
+            } finally {
+                backend.close()
+            }
+        }
+    })
+})
+
+describe('native binding options', () => {
+    test('threads and cache sizes are integers in range, not wrapped', () => {
+        const binding = nativeBinding()
+        for (const [values, message] of [
+            [
+                { threads: -1 },
+                'threads must be an integer from 0 to 1024; got -1',
+            ],
+            [{ threads: 1.5 }, 'threads must be an integer from 0 to 1024'],
+            [{ threads: 1025 }, 'threads must be an integer from 0 to 1024'],
+            [
+                { imageCacheBytes: 2 ** 32 },
+                'imageCacheBytes must be an integer from 0 to 4294967295',
+            ],
+            [
+                { shapedRunsMax: Number.NaN },
+                'shapedRunsMax must be an integer from 0 to 4294967295; got NaN',
+            ],
+        ] as const) {
+            expect(
+                () => new binding.NativeEngine([notoSans], [], values),
+            ).toThrow(`INVALID_DOCUMENT: ${message}`)
+        }
+        const engine = new binding.NativeEngine([notoSans], [], {
+            threads: 1024,
+            imageCacheBytes: 2 ** 32 - 1,
+            shapedRunsMax: 0,
+        })
+        try {
+            expect(engine.threads).toBe(1024)
+        } finally {
+            engine.close()
+        }
+    })
+})

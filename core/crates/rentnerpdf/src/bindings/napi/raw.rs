@@ -124,7 +124,6 @@ node_api! {
     fn napi_create_error(env: Env, code: Value, message: Value, result: *mut Value);
     fn napi_typeof(env: Env, value: Value, result: *mut ValueType);
     fn napi_get_value_double(env: Env, value: Value, result: *mut f64);
-    fn napi_get_value_uint32(env: Env, value: Value, result: *mut u32);
     fn napi_get_value_bool(env: Env, value: Value, result: *mut bool);
     fn napi_get_value_string_utf8(
         env: Env,

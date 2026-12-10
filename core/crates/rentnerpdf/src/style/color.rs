@@ -7,7 +7,7 @@ mod gamut;
 mod parse;
 
 pub(crate) use css::{ColorKeyword, parse_hex, parse_keyword};
-pub(crate) use parse::parse_color;
+pub(crate) use parse::{ColorError, parse_color};
 
 /// A gamma-encoded sRGB color with straight alpha, channels in `0.0..=1.0`.
 #[derive(Debug, Clone, Copy, PartialEq)]

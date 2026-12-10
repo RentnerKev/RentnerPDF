@@ -46,7 +46,9 @@ export const usage = `Usage: bun run bench [options]
   --quick                    short measurement for smoke tests; numbers are not comparable
   --s8-reference             fixed S8 batch of 1,000 invoices at four workers
                              (defaults to scenario s8)
-  --out <file>               result file (default: results/<timestamp>.json)
+  --out <file>               result file (default: results/<timestamp>.json);
+                             with --out, results/latest.json and
+                             results/report.md stay unchanged
 `
 
 export const parseRunArgs = (

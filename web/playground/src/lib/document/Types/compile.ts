@@ -8,4 +8,6 @@ export interface CompiledDocument {
     readonly problems: readonly Problem[]
     /** Where the module came from, to locate the errors of its render. */
     readonly origin: DocumentOrigin
+    /** An app file's sources the editor can show: the files of its build. */
+    readonly files?: readonly string[]
 }

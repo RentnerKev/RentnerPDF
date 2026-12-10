@@ -1,7 +1,8 @@
 //! `<text>` and `<tspan>`: the characters with their white space processed
 //! by the SVG rules, split into chunks at absolute positions, shaped piece
 //! by piece with the engine's text pipeline and registered fonts (font
-//! fallback and bidi included) and anchored by `text-anchor`.
+//! fallback and bidi included) and anchored by `text-anchor`. The base
+//! direction is the `<text>` element's `direction`, initially `ltr`.
 //!
 //! Only the first value of the `x`, `y`, `dx` and `dy` lists applies; text
 //! on a path, `rotate` and baseline alignment are not supported.
@@ -157,10 +158,12 @@ impl Converter<'_, '_, '_> {
                 font_style: piece.style.font_style,
                 font_size: shaping_size as f32,
                 letter_spacing,
+                // The `<text>` element's `direction` (initially `ltr`) is
+                // the base direction of every piece.
                 direction: if vertical {
                     TextDirection::Ltr
                 } else {
-                    TextDirection::Auto
+                    style.direction
                 },
                 ..ParagraphStyle::default()
             };
@@ -488,19 +491,20 @@ impl Converter<'_, '_, '_> {
             }
             Some(this.resolve(length, axis, style, viewport))
         };
+        // SVG 2 resolves each attribute on its own: the innermost element
+        // that sets it for the next character wins, and an absolute
+        // position keeps the shift an outer element set.
         if let Some(x) = first("x", Axis::X, self) {
             pending.x = Some(x);
-            pending.dx = 0.0;
         }
         if let Some(y) = first("y", Axis::Y, self) {
             pending.y = Some(y);
-            pending.dy = 0.0;
         }
         if let Some(dx) = first("dx", Axis::X, self) {
-            pending.dx += dx;
+            pending.dx = dx;
         }
         if let Some(dy) = first("dy", Axis::Y, self) {
-            pending.dy += dy;
+            pending.dy = dy;
         }
         if node.attribute("rotate").is_some() {
             self.warn("rotated characters (rotate) are not supported; they are drawn upright");

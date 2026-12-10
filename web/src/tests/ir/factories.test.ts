@@ -8,11 +8,27 @@ import {
     link,
     page,
     pageBreak,
+    RentnerPdfError,
     row,
     table,
     text,
     view,
 } from '../../index.ts'
+
+/** Expects `text(content)` to fail with `INVALID_DOCUMENT` naming `found`. */
+const reject = (content: unknown, found: string): void => {
+    let error: unknown
+    try {
+        text(content as string)
+    } catch (caught) {
+        error = caught
+    }
+    expect(error).toBeInstanceOf(RentnerPdfError)
+    expect(error).toMatchObject({
+        code: 'INVALID_DOCUMENT',
+        message: `text accepts strings, numbers, placeholders and spans; found ${found}`,
+    })
+}
 
 describe('factories', () => {
     test('build the IR from the 05-api example', () => {
@@ -119,6 +135,19 @@ describe('factories', () => {
         expect(text(run).text).toEqual([run])
         expect(link({ src: '#terms' }).href).toBe('#terms')
         expect(link({ href: '#terms', src: '#other' }).href).toBe('#terms')
+    })
+
+    test('text rejects content that is not text, as JSX does', () => {
+        reject(['Total: ', text('42')], 'a "text" node')
+        reject(['a', { label: 'x' }], 'an object')
+        reject(['a', () => 'b'], 'a function')
+        expect(text(['Total: ', 42, ' €']).text).toBe('Total: 42 €')
+    })
+
+    test('text skips null, undefined and booleans, as JSX does', () => {
+        const parts = ['a', null, undefined, true, false, 'b'] as unknown
+        expect(text(parts as string).text).toBe('ab')
+        expect(text(undefined as unknown as string).text).toBe('')
     })
 
     test('image keeps its bytes and copies its attributes', () => {

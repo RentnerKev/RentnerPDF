@@ -161,8 +161,12 @@ struct Inherited {
     line_height: InheritedLineHeight,
     text_align: Option<SpecifiedTextAlign>,
     color: Rgba,
-    /// `letter-spacing` in points: `em` resolves where it is specified.
+    /// The absolute part of `letter-spacing` in points: `em` resolves where
+    /// it is specified.
     letter_spacing: f32,
+    /// The percentage part of `letter-spacing`: it inherits as a
+    /// percentage and resolves against each text's own font size.
+    letter_spacing_percent: f32,
     text_transform: TextTransform,
     white_space_collapse: WhiteSpaceCollapse,
     text_wrap_mode: TextWrapMode,
@@ -291,6 +295,18 @@ impl Inherited {
         let line_color = style
             .text_decoration_color
             .map_or(color, |line| line.resolve(color));
+        // CSS Text 4: the computed value is an absolute length and a
+        // percentage of the font size; only `em` resolves here.
+        let finite = |value: f32| if value.is_finite() { value } else { 0.0 };
+        let (letter_spacing, letter_spacing_percent) = style.letter_spacing.map_or(
+            (self.letter_spacing, self.letter_spacing_percent),
+            |spacing| {
+                (
+                    finite(spacing.pt + spacing.em * font_size),
+                    finite(spacing.percent),
+                )
+            },
+        );
         match style.text_decoration_line {
             Some(TextDecorationLine::Underline) => decorations.underline = Some(line_color),
             Some(TextDecorationLine::Overline) => decorations.overline = Some(line_color),
@@ -316,11 +332,8 @@ impl Inherited {
             line_height,
             text_align,
             color,
-            // Percentages refer to the font size (CSS Text 4).
-            letter_spacing: style.letter_spacing.map_or(self.letter_spacing, |spacing| {
-                let points = spacing.resolve(font_size, font_size);
-                if points.is_finite() { points } else { 0.0 }
-            }),
+            letter_spacing,
+            letter_spacing_percent,
             text_transform: style.text_transform.unwrap_or(self.text_transform),
             white_space_collapse: style
                 .white_space_collapse
@@ -420,6 +433,12 @@ impl Inherited {
         }
     }
 
+    /// `letter-spacing` in points at this font size.
+    fn letter_spacing(&self) -> f32 {
+        let points = self.letter_spacing + self.letter_spacing_percent / 100.0 * self.font_size;
+        if points.is_finite() { points } else { 0.0 }
+    }
+
     fn text_style(&self) -> TextStyle {
         let paragraph = ParagraphStyle {
             font_family: self
@@ -456,7 +475,7 @@ impl Inherited {
                 Some(SpecifiedTextAlign::Justify) => TextAlign::Justify,
                 Some(SpecifiedTextAlign::Start) | None => TextAlign::Start,
             },
-            letter_spacing: self.letter_spacing,
+            letter_spacing: self.letter_spacing(),
             white_space_collapse: self.white_space_collapse,
             text_wrap_mode: self.text_wrap_mode,
             word_break: self.word_break,
@@ -527,6 +546,7 @@ pub(crate) fn style_document(
         text_align: None,
         color: Rgba::BLACK,
         letter_spacing: 0.0,
+        letter_spacing_percent: 0.0,
         text_transform: TextTransform::None,
         white_space_collapse: WhiteSpaceCollapse::default(),
         text_wrap_mode: TextWrapMode::default(),

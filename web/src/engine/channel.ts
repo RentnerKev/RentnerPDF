@@ -31,6 +31,22 @@ const describe = (value: unknown): string =>
               ? 'a function'
               : `a ${typeof value}`
 
+/** The row at `index`, whose cells a column reads; null and undefined have none. */
+const rowAt = (
+    rows: readonly object[],
+    index: number,
+    path: string,
+): Record<string, unknown> => {
+    const row: unknown = rows[index]
+    if (row === null || row === undefined) {
+        throw invalid(
+            `table data must be an array of row objects; row ${index} is ${String(row)}`,
+            `${path}.data[${index}]`,
+        )
+    }
+    return row as Record<string, unknown>
+}
+
 type Bytes = Uint8Array<ArrayBuffer>
 const MAX_CHANNEL_OFFSET = 0xffffffff
 const textLimit = (path: string): Error =>
@@ -116,7 +132,7 @@ export class ColumnarChannel implements ChannelCells {
         let byte = this.#byteLength
         let end = this.#utf16Length
         for (let index = 0; index < length; index++) {
-            const value = (rows[index] as Record<string, unknown>)[key]
+            const value = rowAt(rows, index, path)[key]
             let text: string
             if (typeof value === 'string') {
                 text = value
@@ -175,7 +191,7 @@ export class ColumnarChannel implements ChannelCells {
         const values = new Uint8Array(length * 8)
         const view = new DataView(values.buffer)
         for (let index = 0; index < length; index++) {
-            const value = (rows[index] as Record<string, unknown>)[key]
+            const value = rowAt(rows, index, path)[key]
             if (value === null || value === undefined) {
                 view.setFloat64(index * 8, Number.NaN, true)
                 continue

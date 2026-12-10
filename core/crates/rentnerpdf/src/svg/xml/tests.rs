@@ -23,7 +23,14 @@ fn namespace_declarations_resolve_attributes_and_restore_sibling_scopes() {
     let root = document.root_element().expect("root");
     assert_eq!(root.tag_name().namespace(), Some("urn:svg"));
     assert_eq!(root.attribute(("urn:svg", "label")), Some("prefixed"));
-    assert_eq!(root.attribute("label"), Some("prefixed"));
+    // A bare lookup prefers the attribute without a namespace and falls
+    // back to a prefixed one.
+    assert_eq!(root.attribute("label"), Some("bare"));
+    let prefixed = read(r#"<svg xmlns:s="urn:svg" s:label="prefixed"/>"#);
+    assert_eq!(
+        prefixed.root_element().expect("root").attribute("label"),
+        Some("prefixed")
+    );
     let attributes: Vec<_> = root
         .attributes()
         .map(|attribute| (attribute.namespace(), attribute.value()))

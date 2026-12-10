@@ -30,6 +30,11 @@ export interface ResolvedImport {
 export type ImportKind =
     /** `./x.css` or `../x.css`, below the importer's root. */
     | 'relative'
+    /**
+     * `x.css` without `./`: read like `./x.css` when that file exists,
+     * otherwise a package (never read, no warning).
+     */
+    | 'bare'
     /** `@rentnerkev/<package>/<file>.css`, resolved from the importer. */
     | 'package'
     /** Built into the engine: `tailwindcss` and `@rentnerkev/pdf/tailwind.css`. */

@@ -19,12 +19,18 @@ import type {
     InvoiceTotalRow,
 } from '../invoice/Types/presentation.ts'
 import { jsx } from '../jsx-runtime.ts'
-import { useContext } from '../jsx/context.ts'
+import { isRendering, useContext } from '../jsx/context.ts'
 import type { PdfElement } from '../jsx/Types/element.ts'
 import { Table, Text, View } from './components.ts'
 import { InvoiceContext } from './invoice-context.ts'
 
 function useInvoiceContext(name: string): InvoicePresentation {
+    // React (renderToPdf) calls these functions without the own runtime.
+    if (!isRendering()) {
+        throw new TypeError(
+            `<${name}> from @rentnerkev/pdf renders only as an element of the own JSX runtime (in JSX or with jsx(), not by calling it); with renderToPdf(), import the components from @rentnerkev/pdf/react.`,
+        )
+    }
     return requireInvoice(useContext(InvoiceContext), name)
 }
 

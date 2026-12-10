@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { encodeJpeg } from './jpeg.ts'
@@ -103,21 +103,40 @@ const files = (): string[] => [
     ...Array.from({ length: ICON_COUNT }, (_, index) => name('icon', index)),
 ]
 
+/**
+ * Marks a complete set of images. A run killed while it writes them leaves
+ * empty or truncated files but no marker, so the next run writes them again.
+ */
+const COMPLETE = 'complete'
+
 /** Writes the S5 images to results/inputs/ unless they are there already. */
-export const writeCatalogImages = async (): Promise<void> => {
-    if (files().every((file) => existsSync(join(directory, file)))) return
-    await mkdir(directory, { recursive: true })
+export const writeCatalogImages = async (
+    target: string = directory,
+): Promise<void> => {
+    const marker = join(target, COMPLETE)
+    // Reading the marker rather than checking that it exists keeps the
+    // check and the later rewrite from racing on the same path.
+    const complete = await readFile(marker).then(
+        () => true,
+        () => false,
+    )
+    if (complete && files().every((file) => existsSync(join(target, file))))
+        return
+    await mkdir(target, { recursive: true })
+    await rm(marker, { force: true })
     await Promise.all([
         ...Array.from({ length: PHOTO_COUNT }, (_, index) =>
-            writeFile(join(directory, name('photo', index)), photo(index)),
+            writeFile(join(target, name('photo', index)), photo(index)),
         ),
         ...Array.from({ length: ICON_COUNT }, (_, index) =>
-            writeFile(join(directory, name('icon', index)), icon(index)),
+            writeFile(join(target, name('icon', index)), icon(index)),
         ),
     ])
+    await writeFile(marker, '')
 }
 
 const readImages = async (
+    target: string,
     kind: 'photo' | 'icon',
     count: number,
 ): Promise<Uint8Array[]> =>
@@ -125,18 +144,18 @@ const readImages = async (
         Array.from(
             { length: count },
             async (_, index) =>
-                new Uint8Array(
-                    await readFile(join(directory, name(kind, index))),
-                ),
+                new Uint8Array(await readFile(join(target, name(kind, index)))),
         ),
     )
 
 /** Reads the S5 images, generating them first if needed. */
-export const loadCatalogImages = async (): Promise<CatalogImages> => {
-    await writeCatalogImages()
+export const loadCatalogImages = async (
+    target: string = directory,
+): Promise<CatalogImages> => {
+    await writeCatalogImages(target)
     const [photos, icons] = await Promise.all([
-        readImages('photo', PHOTO_COUNT),
-        readImages('icon', ICON_COUNT),
+        readImages(target, 'photo', PHOTO_COUNT),
+        readImages(target, 'icon', ICON_COUNT),
     ])
     return { photos, icons }
 }

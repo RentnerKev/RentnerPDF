@@ -203,13 +203,19 @@ pub(crate) fn write(
         .any(|standard| matches!(standard.pdfa_part(), Some(3 | 4)))
         .then_some(source.meta.creation_date.as_deref())
         .flatten();
+    let invoice = source.factur_x.as_ref().map(crate::ir::FacturX::file_name);
     for (index, attachment) in source.attachments.iter().enumerate() {
         let data = assets
             .file(attachment.asset)
             .ok_or_else(|| Error::new(ErrorCode::Internal, "attachment missing at write time"))?;
         let location = location_for(&mut asset_paths, format!("attachments[{index}]"));
-        let file =
-            crate::attachments::embedded_file(attachment, Arc::clone(data), file_date, location);
+        let file = crate::attachments::embedded_file(
+            attachment,
+            Arc::clone(data),
+            file_date,
+            invoice == Some(attachment.name.as_str()),
+            location,
+        );
         document
             .embed_file(file)
             .ok_or_else(|| Error::new(ErrorCode::Internal, "duplicate attachment name"))?;
@@ -650,7 +656,8 @@ impl LinkAnnotations {
         let target = || {
             let target = match &link.target {
                 LinkTarget::Uri(uri) => {
-                    Target::Action(Action::Link(LinkAction::from_shared_uri(Arc::clone(uri))))
+                    let uri = crate::navigation::ascii_uri(uri);
+                    Target::Action(Action::Link(LinkAction::from_shared_uri(uri)))
                 }
                 LinkTarget::Anchor(name) => {
                     let anchor = anchors.get(name.as_ref())?;

@@ -490,7 +490,12 @@ impl BoxTree {
             width: Some((layout.size.width - layout.border.horizontal_axis_sum()).max(0.0)),
             height: Some((layout.size.height - layout.border.vertical_axis_sum()).max(0.0)),
         };
-        for Candidate { id, origin } in candidates {
+        for Candidate {
+            id,
+            origin,
+            end: static_end,
+        } in candidates
+        {
             let style = Rc::clone(&self.node(id).style);
             let margin = style.margin.resolve(containing.width);
             let left = style.inset.left.resolve(containing.width);
@@ -518,29 +523,36 @@ impl BoxTree {
             if input.known_dimensions.width.is_none()
                 && let Some(width) = containing.width
             {
-                let start = match (left, right) {
-                    (None, None) => origin.x - layout.border.left,
-                    _ => left.unwrap_or(0.0),
+                let (start, end) = match (left, right) {
+                    (None, None) if static_end => (0.0, layout.border.left + width - origin.x),
+                    (None, None) => (origin.x - layout.border.left, 0.0),
+                    _ => (left.unwrap_or(0.0), right.unwrap_or(0.0)),
                 };
-                let available = width - start - right.unwrap_or(0.0) - margin.horizontal_axis_sum();
+                let available = width - start - end - margin.horizontal_axis_sum();
                 input.available_space.width = AvailableSpace::Definite(available.max(0.0));
             }
             let size = self.compute_child_layout(id, input).size;
             let width = containing.width.unwrap_or(0.0);
             let height = containing.height.unwrap_or(0.0);
             let mut margin = margin;
-            let auto_margins = |space: f32, start: bool, end: bool| match (start, end) {
-                (true, true) => (space.max(0.0) / 2.0, space - space.max(0.0) / 2.0),
-                (true, false) => (space, 0.0),
-                (false, true) => (0.0, space),
-                _ => (0.0, 0.0),
-            };
+            let rtl = style.direction == Direction::Rtl;
+            // Two auto margins share the room; without room, the start
+            // margin is zero (the left one; right to left, the right one).
+            let auto_margins =
+                |space: f32, start: bool, end: bool, end_first: bool| match (start, end) {
+                    (true, true) if end_first && space < 0.0 => (space, 0.0),
+                    (true, true) => (space.max(0.0) / 2.0, space - space.max(0.0) / 2.0),
+                    (true, false) => (space, 0.0),
+                    (false, true) => (0.0, space),
+                    _ => (0.0, 0.0),
+                };
             if let (Some(left), Some(right)) = (left, right) {
                 let free = width - left - right - size.width - margin.horizontal_axis_sum();
                 let (a, b) = auto_margins(
                     free,
                     style.margin.left.is_auto(),
                     style.margin.right.is_auto(),
+                    rtl,
                 );
                 margin.left += a;
                 margin.right += b;
@@ -551,15 +563,17 @@ impl BoxTree {
                     free,
                     style.margin.top.is_auto(),
                     style.margin.bottom.is_auto(),
+                    false,
                 );
                 margin.top += a;
                 margin.bottom += b;
             }
             let x = match (left, right) {
-                (_, Some(right)) if left.is_none() || style.direction == Direction::Rtl => {
+                (_, Some(right)) if left.is_none() || rtl => {
                     layout.border.left + width - right - margin.right - size.width
                 }
                 (Some(left), _) => layout.border.left + left + margin.left,
+                _ if static_end => origin.x - margin.right - size.width,
                 _ => origin.x + margin.left,
             };
             let y = top

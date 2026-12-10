@@ -88,6 +88,39 @@ describe('addImport', () => {
         )
     })
 
+    test('puts the comma after the last name, not in its comment', () => {
+        expect(
+            applied(
+                "import {\n    Document,\n    Page // main page\n} from '@rentnerkev/pdf'\n",
+                'Text',
+            ),
+        ).toBe(
+            "import {\n    Document,\n    Page, // main page\n    Text\n} from '@rentnerkev/pdf'\n",
+        )
+        expect(
+            applied(
+                "import {\n    Page /* main */ // page\n    // more to come\n} from '@rentnerkev/pdf'\n",
+                'Text',
+            ),
+        ).toBe(
+            "import {\n    Page, /* main */ // page\n    // more to come\n    Text\n} from '@rentnerkev/pdf'\n",
+        )
+        expect(
+            applied(
+                "import {\n    Page, // main page\n} from '@rentnerkev/pdf'\n",
+                'Text',
+            ),
+        ).toBe(
+            "import {\n    Page, // main page\n    Text,\n} from '@rentnerkev/pdf'\n",
+        )
+        expect(
+            applied(
+                "import { Page, /* main */ } from '@rentnerkev/pdf'",
+                'Text',
+            ),
+        ).toBe("import { Page, /* main */ Text, } from '@rentnerkev/pdf'")
+    })
+
     test('adds the name to a single-line import', () => {
         expect(
             applied("import { Document } from '@rentnerkev/pdf'", 'Page'),
@@ -115,6 +148,41 @@ describe('addImport', () => {
         ).toBe(
             "import type { PdfNode } from '@rentnerkev/pdf'\nimport { Page, Text } from '@rentnerkev/pdf'",
         )
+    })
+
+    test('imports names that only appear under an alias, as types or in comments', () => {
+        expect(
+            applied("import { Text as T } from '@rentnerkev/pdf'", 'Text'),
+        ).toBe("import { Text as T, Text } from '@rentnerkev/pdf'")
+        expect(
+            applied(
+                "import { type RentnerPdfError, Page } from '@rentnerkev/pdf'",
+                'RentnerPdfError',
+            ),
+        ).toBe(
+            "import { type RentnerPdfError, Page, RentnerPdfError } from '@rentnerkev/pdf'",
+        )
+        expect(
+            applied(
+                "// function Text is drawn below\nconst a = 'class Text'",
+                'Text',
+            ),
+        ).toBe(
+            "import { Text } from '@rentnerkev/pdf'\n// function Text is drawn below\nconst a = 'class Text'",
+        )
+    })
+
+    test('skips names that the document declares at its top level', () => {
+        for (const doc of [
+            'export function Text() {}',
+            'export default class Text {}',
+            'const { Text } = values',
+            'let [, Text] = values',
+            "import Text from './text'",
+            "import * as Text from './text'",
+        ]) {
+            expect(applied(doc, 'Text')).toBe(doc)
+        }
     })
 })
 
@@ -156,5 +224,13 @@ describe('packageCompletions', () => {
                 'Page',
             ),
         ).toBe("import { Text, Page } from '@rentnerkev/pdf'\nconst a = Page|")
+        expect(
+            pick(
+                "import {\n    Page // main page\n} from '@rentnerkev/pdf'\nconst a = Tex|",
+                'Text',
+            ),
+        ).toBe(
+            "import {\n    Page, // main page\n    Text\n} from '@rentnerkev/pdf'\nconst a = Text|",
+        )
     })
 })

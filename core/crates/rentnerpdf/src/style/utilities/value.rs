@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use super::table::Emit;
 use crate::style::candidate::{Modifier, ValueSpec};
-use crate::style::color::{Color, Rgba, parse_color};
+use crate::style::color::{Color, ColorError, Rgba, parse_color};
 use crate::style::decl::{
     Corner, Decl, FontSizePairs, GridLine, GridTemplate, LengthOrAuto, LineHeight, Side, Size,
     Track, TrackBreadth, parse_font_stretch,
@@ -50,10 +50,7 @@ impl Request<'_, '_> {
     fn raw(&self) -> Result<Option<Cow<'_, str>>, UtilityError> {
         let text = match self.value {
             ValueSpec::Arbitrary { value, .. } => value.as_ref(),
-            ValueSpec::Variable { name, .. } => match self.theme.var(name) {
-                Some(value) => value,
-                None => return invalid(format!("`{name}` is not defined in the theme")),
-            },
+            ValueSpec::Variable { name, .. } => return variable(self.theme, name).map(Some),
             ValueSpec::None | ValueSpec::Named(_) => return Ok(None),
         };
         match self.theme.substitute(text) {
@@ -79,6 +76,20 @@ impl Request<'_, '_> {
         } else {
             length
         }
+    }
+}
+
+/// The value of a variable shorthand `(--x)` or `(--x,fallback)`, which
+/// Tailwind v4 reads as `var(--x,fallback)`.
+fn variable(theme: &Theme, name: &str) -> Result<Cow<'static, str>, UtilityError> {
+    let call = format!("var({name})");
+    if let Some(value) = theme.substitute(&call) {
+        return Ok(Cow::Owned(value.into_owned()));
+    }
+    let variable = name.split_once(',').map_or(name, |(variable, _)| variable);
+    match theme.var(variable.trim()) {
+        None => invalid(format!("`{}` is not defined in the theme", variable.trim())),
+        Some(_) => invalid(format!("cannot resolve variables in `{call}`")),
     }
 }
 
@@ -203,14 +214,7 @@ pub(crate) fn resolve(request: &Request<'_, '_>) -> Resolved {
         }
         Emit::Grow => Ok(vec![Decl::FlexGrow(number_or_one(request)?)]),
         Emit::Shrink => Ok(vec![Decl::FlexShrink(number_or_one(request)?)]),
-        Emit::Order => {
-            let order = integer(request)?;
-            Ok(vec![Decl::Order(if request.negative {
-                -order
-            } else {
-                order
-            })])
-        }
+        Emit::Order => Ok(vec![Decl::Order(signed_integer(request, "order")?)]),
         Emit::Opacity => Ok(vec![Decl::Opacity(percentage_fraction(request)?)]),
         Emit::Widows => Ok(vec![Decl::Widows(line_count(request)?)]),
         Emit::Orphans => Ok(vec![Decl::Orphans(line_count(request)?)]),
@@ -259,8 +263,9 @@ fn spacing(request: &Request<'_, '_>) -> Result<Length, UtilityError> {
             let Some(multiplier) = spacing_multiplier(name) else {
                 return invalid(format!("`{name}` is not a spacing value"));
             };
-            match request.theme.spacing() {
-                Some(base) => Ok(base.scale(multiplier)),
+            match request.theme.spacing().map(|base| base.scale(multiplier)) {
+                Some(length) if length.is_finite() => Ok(length),
+                Some(_) => invalid(format!("`{name}` is not a spacing value")),
                 None => invalid("the theme has no --spacing"),
             }
         }
@@ -275,8 +280,30 @@ fn spacing_multiplier(name: &str) -> Option<f32> {
     (dimension.unit == Unit::Number
         && value >= 0.0
         && (value * 4.0).fract() == 0.0
-        && !name.starts_with('+'))
+        && is_bare_number(name))
     .then_some(value)
+}
+
+/// Whether a bare value is a number as Tailwind v4 takes it: spelled the
+/// way `String(Number(value))` prints it, so `1.5` but not `+1.5`, `1e2`,
+/// `.5`, `01` or `1.50`. Arbitrary values keep CSS syntax.
+fn is_bare_number(text: &str) -> bool {
+    let (integer, fraction) = match text.split_once('.') {
+        Some((integer, fraction)) => (integer, Some(fraction)),
+        None => (text, None),
+    };
+    let digits = |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+    digits(integer)
+        && (integer == "0" || !integer.starts_with('0'))
+        && fraction.is_none_or(|fraction| digits(fraction) && !fraction.ends_with('0'))
+}
+
+/// [`is_bare_number`] for a named value; arbitrary values and variables pass.
+fn is_bare_number_if_named(request: &Request<'_, '_>) -> bool {
+    match request.value {
+        ValueSpec::Named(name) => is_bare_number(name),
+        _ => true,
+    }
 }
 
 /// `w-1/2`: a fraction split by the modifier.
@@ -286,6 +313,9 @@ fn fraction(request: &Request<'_, '_>) -> Option<Length> {
     else {
         return None;
     };
+    if !is_bare_number(numerator) || !is_bare_number(denominator) {
+        return None;
+    }
     let numerator: u32 = numerator.parse().ok()?;
     let denominator: u32 = denominator.parse().ok()?;
     (denominator > 0).then(|| Length::percent(numerator as f32 / denominator as f32 * 100.0))
@@ -310,6 +340,15 @@ enum SizeKind {
 fn size(request: &Request<'_, '_>, kind: SizeKind) -> Result<Size, UtilityError> {
     if let Some(length) = fraction(request) {
         return Ok(Size::Length(length));
+    }
+    // `max-width: auto` is invalid CSS, and Tailwind has no `max-w-auto`.
+    let auto = match request.value {
+        ValueSpec::Named(value) => *value == "auto",
+        ValueSpec::Arbitrary { value, .. } => value.as_ref() == "auto",
+        ValueSpec::None | ValueSpec::Variable { .. } => false,
+    };
+    if auto && kind == SizeKind::Max {
+        return invalid("`auto` is not a maximum size; use `none`");
     }
     if let ValueSpec::Named(name) = request.value {
         let keyword = match *name {
@@ -373,10 +412,24 @@ fn color(request: &Request<'_, '_>) -> Result<Option<Color>, UtilityError> {
                 return Ok(None);
             }
             let raw = request.raw()?.unwrap_or_default();
+            let is_url = raw
+                .trim_start()
+                .get(..4)
+                .is_some_and(|start| start.eq_ignore_ascii_case("url("));
             match parse_color(&raw) {
                 Ok(color) => color,
-                // `text-(--x)` and `bg-(--x)` mean colors in Tailwind v4.
-                Err(_) if request.is_variable() || request.hint() == Some("color") => {
+                // A CSS color PDF output does not support (`lab()`, `color()`,
+                // …) says so; `url()` is a background image, not a color.
+                Err(ColorError::Unsupported(message)) if !is_url => {
+                    return Err(UtilityError::Unsupported(message));
+                }
+                // `text-(--x)` and `bg-(--x)` mean colors in Tailwind v4, and
+                // `#…` is always one.
+                Err(_)
+                    if request.is_variable()
+                        || request.hint() == Some("color")
+                        || raw.trim_start().starts_with('#') =>
+                {
                     return invalid(format!("`{raw}` is not a color"));
                 }
                 Err(_) => return Ok(None),
@@ -403,13 +456,16 @@ fn alpha_modifier(request: &Request<'_, '_>) -> Result<Option<f32>, UtilityError
     };
     let factor = match request.modifier {
         Modifier::None => return Ok(None),
-        Modifier::Named(name) => name
+        Modifier::Named(name) if is_bare_number(name) => name
             .parse::<f32>()
             .ok()
             .filter(|value| (0.0..=100.0).contains(value))
             .map(|value| value / 100.0),
+        Modifier::Named(_) => None,
         Modifier::Arbitrary(text) => parse_fraction(text),
-        Modifier::Variable(name) => request.theme.var(name).and_then(parse_fraction),
+        Modifier::Variable(name) => variable(request.theme, name)
+            .ok()
+            .and_then(|value| parse_fraction(&value)),
     };
     factor.map_or_else(
         || invalid("bad opacity modifier"),
@@ -441,6 +497,11 @@ fn text(request: &Request<'_, '_>) -> Resolved {
     if matches!(request.value, ValueSpec::Arbitrary { .. }) || is_length_hint {
         let raw = request.raw()?.unwrap_or_default();
         if let Some(length) = parse_length(&raw, request.theme.units()) {
+            // CSS rejects a negative font size. A `calc()` that only resolves
+            // below zero at some parent sizes stays, and the cascade clamps it.
+            if length.is_negative() {
+                return invalid("a font size cannot be negative");
+            }
             let modifier_line_height = line_height_modifier(request)?;
             return Ok(vec![
                 Decl::FontSize(length),
@@ -471,10 +532,9 @@ fn line_height_modifier(request: &Request<'_, '_>) -> Result<Option<LineHeight>,
                 .map(|base| LineHeight::Length(base.scale(multiplier)))
         }),
         Modifier::Arbitrary(text) => parse_line_height(text, units),
-        Modifier::Variable(name) => request
-            .theme
-            .var(name)
-            .and_then(|value| parse_line_height(value, units)),
+        Modifier::Variable(name) => variable(request.theme, name)
+            .ok()
+            .and_then(|value| parse_line_height(&value, units)),
     };
     parsed.map_or_else(
         || invalid("bad line-height modifier"),
@@ -486,7 +546,7 @@ fn border(request: &Request<'_, '_>, sides: &'static [Side]) -> Resolved {
     let width = match request.value {
         _ if !matches!(request.modifier, Modifier::None) => None,
         ValueSpec::None => Some(Length::pt(PT_PER_PX)),
-        ValueSpec::Named(name) => name
+        ValueSpec::Named(name) if is_bare_number(name) => name
             .parse::<u16>()
             .ok()
             .map(|pixels| Length::pt(f32::from(pixels) * PT_PER_PX)),
@@ -503,6 +563,10 @@ fn border(request: &Request<'_, '_>, sides: &'static [Side]) -> Resolved {
     {
         let raw = request.raw()?.unwrap_or_default();
         if let Some(width) = parse_length(&raw, request.theme.units()) {
+            // Like `border-2/50`: only a color takes a `/` modifier.
+            if !matches!(request.modifier, Modifier::None) {
+                return invalid("a border width does not take a `/` modifier");
+            }
             return Ok(each_side(sides, |side| Decl::BorderWidth(side, width)));
         }
     }
@@ -515,7 +579,11 @@ fn font(request: &Request<'_, '_>) -> Resolved {
             if let Some(weight) = request.theme.font_weight(key) {
                 return Ok(vec![Decl::FontWeight(weight)]);
             }
-            if let Some(family) = request.theme.font_family(key) {
+            if let Some(family) = request
+                .theme
+                .font_family(key)
+                .filter(|family| !family.is_empty())
+            {
                 return Ok(vec![Decl::FontFamily(Arc::clone(family))]);
             }
             invalid(format!("`{key}` is not a font weight or family"))
@@ -532,7 +600,13 @@ fn font(request: &Request<'_, '_>) -> Resolved {
             if wants_weight {
                 return invalid(format!("`{raw}` is not a font weight"));
             }
-            Ok(vec![Decl::FontFamily(parse_font_family(&raw))])
+            // An empty list would replace the inherited family, as a typed
+            // `fontFamily` must not either.
+            let families = parse_font_family(&raw);
+            if families.is_empty() {
+                return invalid("a font family is required");
+            }
+            Ok(vec![Decl::FontFamily(families)])
         }
     }
 }
@@ -612,8 +686,9 @@ fn grid_template(request: &Request<'_, '_>) -> Result<GridTemplate, UtilityError
             Err(UtilityError::Unsupported("subgrid is not supported".into()))
         }
         ValueSpec::Named(count) => {
-            let Some(count) =
-                positive_integer(count).filter(|count| (*count as usize) <= MAX_GRID_TRACKS)
+            let Some(count) = positive_integer(count)
+                .filter(|count| (*count as usize) <= MAX_GRID_TRACKS)
+                .filter(|_| is_bare_number(count))
             else {
                 return invalid(format!("`{count}` is not a track count"));
             };
@@ -709,8 +784,7 @@ fn grid_line(request: &Request<'_, '_>) -> Result<GridLine, UtilityError> {
     if *request.value == ValueSpec::Named("auto") {
         return Ok(GridLine::Auto);
     }
-    let line = integer(request)?;
-    let line = if request.negative { -line } else { line };
+    let line = signed_integer(request, "grid line")?;
     i16::try_from(line)
         .ok()
         .filter(|line| *line != 0)
@@ -732,13 +806,30 @@ fn integer(request: &Request<'_, '_>) -> Result<i32, UtilityError> {
     let text = numeric_text(request)?;
     text.trim()
         .parse::<i32>()
-        .map_or_else(|_| invalid(format!("`{text}` is not an integer")), Ok)
+        .ok()
+        .filter(|_| is_bare_number_if_named(request))
+        .map_or_else(|| invalid(format!("`{text}` is not an integer")), Ok)
+}
+
+/// An integer negated by a `-` prefix; `-order-[-2147483648]` has no `i32`.
+fn signed_integer(request: &Request<'_, '_>, what: &str) -> Result<i32, UtilityError> {
+    let value = integer(request)?;
+    if !request.negative {
+        return Ok(value);
+    }
+    value
+        .checked_neg()
+        .map_or_else(|| invalid(format!("{what} out of range")), Ok)
 }
 
 fn number(request: &Request<'_, '_>) -> Result<f32, UtilityError> {
     let text = numeric_text(request)?;
     match parse_dimension(&text) {
-        Some(dimension) if dimension.unit == Unit::Number && dimension.value >= 0.0 => {
+        Some(dimension)
+            if dimension.unit == Unit::Number
+                && dimension.value >= 0.0
+                && is_bare_number_if_named(request) =>
+        {
             Ok(dimension.value)
         }
         _ => invalid(format!("`{text}` is not a non-negative number")),
@@ -755,7 +846,7 @@ fn number_or_one(request: &Request<'_, '_>) -> Result<f32, UtilityError> {
 /// `opacity-50` = 0.5; arbitrary `[0.35]` or `[35%]`.
 fn percentage_fraction(request: &Request<'_, '_>) -> Result<f32, UtilityError> {
     let text = numeric_text(request)?;
-    let dimension = parse_dimension(&text);
+    let dimension = parse_dimension(&text).filter(|_| is_bare_number_if_named(request));
     let named = matches!(request.value, ValueSpec::Named(_));
     let value = match dimension {
         Some(dimension) if dimension.unit == Unit::Number && named => dimension.value / 100.0,
@@ -774,7 +865,7 @@ fn line_count(request: &Request<'_, '_>) -> Result<u16, UtilityError> {
     text.trim()
         .parse::<u16>()
         .ok()
-        .filter(|count| (1..=1000).contains(count))
+        .filter(|count| (1..=1000).contains(count) && is_bare_number_if_named(request))
         .map_or_else(
             || invalid(format!("`{text}` is not a positive line count")),
             Ok,

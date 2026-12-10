@@ -236,7 +236,11 @@ impl TreeBuilder<'_> {
             element.alt.as_deref(),
             &mut self.header_ids,
         );
-        if let Some(lang) = &element.lang {
+        // A `lang` that is not a language tag was reported while checking
+        // the document; the enclosing language applies instead.
+        if let Some(lang) = &element.lang
+            && crate::metadata::is_language_tag(lang)
+        {
             tag = tag.with_lang(Some(lang.clone()));
         }
         if let Some(alt) = &element.alt

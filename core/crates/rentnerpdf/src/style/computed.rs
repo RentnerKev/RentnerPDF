@@ -267,13 +267,19 @@ pub(crate) enum Origin {
 /// paired value in any order, while every font-size utility replaces the line
 /// height an earlier one set. This keeps results identical to what
 /// tailwind-merge leaves in a class list. Typed `style` properties set the
-/// plain CSS properties, not Tailwind's `--tw-*` variables.
+/// plain CSS properties, not Tailwind's `--tw-*` variables. A font size
+/// without a paired value (or `/` modifier) emits no declaration for that
+/// property, so the last plain one stays, also a typed style's.
 #[derive(Debug, Default)]
 pub(crate) struct Cascade {
     style: ComputedStyle,
     leading: Option<LineHeight>,
     tracking: Option<Length>,
     weight: Option<u16>,
+    /// The last plain declarations of any origin.
+    declared_line_height: Option<LineHeight>,
+    declared_letter_spacing: Option<Length>,
+    declared_font_weight: Option<u16>,
 }
 
 impl Cascade {
@@ -284,27 +290,37 @@ impl Cascade {
                 if from_class {
                     self.leading = Some(*value);
                 }
+                self.declared_line_height = Some(*value);
                 self.style.line_height = Some(*value);
             }
             Decl::LetterSpacing(value) => {
                 if from_class {
                     self.tracking = Some(*value);
                 }
+                self.declared_letter_spacing = Some(*value);
                 self.style.letter_spacing = Some(*value);
             }
             Decl::FontWeight(value) => {
                 if from_class {
                     self.weight = Some(*value);
                 }
+                self.declared_font_weight = Some(*value);
                 self.style.font_weight = Some(*value);
             }
             Decl::FontSizePairs(pairs) => {
-                self.style.line_height = pairs
-                    .modifier_line_height
-                    .or(self.leading)
-                    .or(pairs.line_height);
-                self.style.letter_spacing = self.tracking.or(pairs.letter_spacing);
-                self.style.font_weight = self.weight.or(pairs.font_weight);
+                self.style.line_height = match pairs.modifier_line_height {
+                    Some(modifier) => Some(modifier),
+                    None if pairs.line_height.is_some() => self.leading.or(pairs.line_height),
+                    None => self.declared_line_height,
+                };
+                self.style.letter_spacing = match pairs.letter_spacing {
+                    Some(paired) => Some(self.tracking.unwrap_or(paired)),
+                    None => self.declared_letter_spacing,
+                };
+                self.style.font_weight = match pairs.font_weight {
+                    Some(paired) => Some(self.weight.unwrap_or(paired)),
+                    None => self.declared_font_weight,
+                };
             }
             other => self.style.apply(other, direction),
         }

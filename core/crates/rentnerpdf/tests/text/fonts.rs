@@ -1,5 +1,5 @@
 use rentnerpdf::ir::FontSynthesis;
-use rentnerpdf::text::{FontStyle, Paragraph, ParagraphStyle};
+use rentnerpdf::text::{FontStyle, Hyphens, Paragraph, ParagraphStyle};
 use rentnerpdf::{Engine, EngineOptions, ErrorCode};
 
 use crate::common::{
@@ -236,6 +236,12 @@ fn text_needs_a_font_and_a_valid_style() {
 /// Noto Sans Regular with its cmap replaced by one format 12 subtable that
 /// maps `A` to `Z` to glyph 70,000, beyond OpenType's 16-bit glyph ids.
 fn font_with_wide_glyph_ids() -> Vec<u8> {
+    noto_sans_with_table(b"cmap", &format_12_cmap(&[[0x41, 0x5A, 70_000]]))
+}
+
+/// A cmap with one format 12 subtable of `groups` (first and last
+/// character, first glyph).
+fn format_12_cmap(groups: &[[u32; 3]]) -> Vec<u8> {
     let mut cmap = Vec::new();
     for value in [0_u16, 1, 3, 10] {
         cmap.extend(value.to_be_bytes());
@@ -243,16 +249,24 @@ fn font_with_wide_glyph_ids() -> Vec<u8> {
     cmap.extend(12_u32.to_be_bytes());
     cmap.extend(12_u16.to_be_bytes());
     cmap.extend(0_u16.to_be_bytes());
-    for value in [28_u32, 0, 1, 0x41, 0x5A, 70_000] {
+    let count = u32::try_from(groups.len()).expect("group count");
+    for value in [16 + 12 * count, 0, count] {
         cmap.extend(value.to_be_bytes());
     }
-    noto_sans_with_table(b"cmap", &cmap)
+    for value in groups.iter().flatten() {
+        cmap.extend(value.to_be_bytes());
+    }
+    cmap
 }
 
-/// Noto Sans Regular with one table replaced; the tables are laid out anew
-/// (checksums 0).
+/// Noto Sans Regular with one table replaced.
 fn noto_sans_with_table(replaced: &[u8; 4], replacement: &[u8]) -> Vec<u8> {
-    let font = noto_sans("NotoSans-Regular.ttf");
+    with_table(&noto_sans("NotoSans-Regular.ttf"), replaced, replacement)
+}
+
+/// `font` with one table replaced; the tables are laid out anew
+/// (checksums 0).
+fn with_table(font: &[u8], replaced: &[u8; 4], replacement: &[u8]) -> Vec<u8> {
     let read_u32 = |at: usize| u32::from_be_bytes(font[at..at + 4].try_into().expect("4 bytes"));
     let count = usize::from(u16::from_be_bytes([font[4], font[5]]));
     let tables: Vec<([u8; 4], Vec<u8>)> = (0..count)
@@ -440,18 +454,19 @@ fn assert_refused(case: &str, font: Vec<u8>, problem: &str) {
 
 #[test]
 fn fonts_whose_name_table_the_pdf_writer_cannot_subset_are_refused() {
-    // Found by the `font` fuzz target: subsetter 0.2.6 (krilla's font
-    // subsetter) adds a record's string offset and length in 16 bits, which
-    // overflowed for a string ending beyond 64 KiB (a panic with overflow
-    // checks while the PDF was written, a failed subset without).
+    // Found by the `font` fuzz target: subsetter 0.2.6, krilla's font
+    // subsetter before the in-tree one, added a record's string offset and
+    // length in 16 bits, which overflowed for a string ending beyond 64 KiB
+    // (a panic with overflow checks while the PDF was written, a failed
+    // subset without). Such fonts stay refused.
     assert_refused(
         "fuzz input",
         fixture("fonts/malformed/fuzz-name-record.otf"),
         "ends beyond 64 KiB",
     );
-    // It also adds up the distinct strings it keeps and the size of the
-    // records it writes in 16 bits, and fails on records or strings outside
-    // the table.
+    // The in-tree subsetter writes the start of each kept string and the
+    // storage offset after the records in 16 bits, and fails on records or
+    // strings outside the table.
     for (case, table, problem) in malformed_name_tables() {
         assert_refused(case, noto_sans_with_table(b"name", &table), problem);
     }
@@ -496,7 +511,7 @@ fn postscript_names_use_ascii_and_family_names_can_use_unicode() {
 
 #[test]
 fn name_records_the_pdf_writer_drops_are_not_checked() {
-    // subsetter keeps only Unicode records of name IDs 0 to 14 but 10:
+    // The subsetter keeps only Unicode records of name IDs 0 to 14 but 10:
     // broken Macintosh, description and font-specific records do not matter.
     let family: Vec<u8> = "Test".encode_utf16().flat_map(u16::to_be_bytes).collect();
     let table = name_table(
@@ -532,4 +547,115 @@ fn glyph_ids_beyond_16_bits_draw_notdef_instead_of_panicking() {
         Ok(pdf) => assert!(pdf.starts_with(b"%PDF-")),
         Err(error) => assert_ne!(error.code(), ErrorCode::Internal, "{error}"),
     }
+}
+
+#[test]
+fn a_hyphen_glyph_id_beyond_16_bits_leaves_soft_hyphens_plain_breaks() {
+    // The space and the letters keep their glyphs, `-` maps to glyph
+    // 70,000 and U+2010 is not mapped.
+    let letters = "ABCD EFGH";
+    let noto = engine_with(vec![noto_sans("NotoSans-Regular.ttf")], Vec::new());
+    let glyphs = noto
+        .layout_paragraph(letters, &ParagraphStyle::default())
+        .expect("layout");
+    assert_eq!(glyphs.glyphs().len(), letters.len());
+    let mut groups: Vec<[u32; 3]> = letters
+        .chars()
+        .zip(glyphs.glyphs())
+        .map(|(c, glyph)| [u32::from(c), u32::from(c), glyph.id()])
+        .chain([[0x2D, 0x2D, 70_000]])
+        .collect();
+    groups.sort_unstable();
+    let engine = Engine::new(EngineOptions {
+        fonts: vec![noto_sans_with_table(b"cmap", &format_12_cmap(&groups))],
+        ..EngineOptions::default()
+    })
+    .expect("the font registers");
+    let text = "ABCD\u{AD}EFGH";
+    let style = |max_width| ParagraphStyle {
+        hyphens: Hyphens::Manual,
+        max_width,
+        ..ParagraphStyle::default()
+    };
+    let width = engine
+        .layout_paragraph("ABCDE", &style(f32::INFINITY))
+        .expect("layout")
+        .width();
+    // Without a usable hyphen glyph, the soft hyphen breaks like any
+    // other opportunity.
+    let paragraph = engine
+        .layout_paragraph(text, &style(width))
+        .expect("layout");
+    assert_eq!(paragraph.lines().len(), 2);
+    assert!(!paragraph.lines()[0].is_hyphenated());
+    let document = serde_json::json!({
+        "v": 1,
+        "pages": [{ "children": [{
+            "t": "text",
+            "style": { "width": width, "fontSize": 12, "hyphens": "manual" },
+            "text": text,
+        }] }],
+    });
+    let pdf = engine
+        .render(document.to_string().as_bytes())
+        .expect("render");
+    assert!(pdf.starts_with(b"%PDF-"));
+}
+
+#[test]
+fn variable_fonts_hyphenate_with_the_hyphen_of_their_instance() {
+    // The Open Sans subset has no hyphen: U+2010 gets the glyph of `…`,
+    // whose advance follows the `wght` axis.
+    let open_sans = fixture("fonts/OpenSans-Variable-Subset.ttf");
+    let original = engine_with(vec![open_sans.clone()], Vec::new());
+    let glyph_ids = |text: &str| -> Vec<u32> {
+        let paragraph = original
+            .layout_paragraph(text, &ParagraphStyle::default())
+            .expect("layout");
+        paragraph.glyphs().iter().map(|glyph| glyph.id()).collect()
+    };
+    let letters = "Se tings";
+    let ids = glyph_ids(letters);
+    assert_eq!(ids.len(), letters.len());
+    let mut groups: Vec<[u32; 3]> = letters
+        .chars()
+        .zip(ids)
+        .map(|(c, id)| [u32::from(c), u32::from(c), id])
+        .chain([[0x2010, 0x2010, glyph_ids("…")[0]]])
+        .collect();
+    groups.sort_unstable();
+    let engine = engine_with(
+        vec![with_table(&open_sans, b"cmap", &format_12_cmap(&groups))],
+        Vec::new(),
+    );
+    let style = |font_weight, max_width| ParagraphStyle {
+        font_weight,
+        hyphens: Hyphens::Manual,
+        max_width,
+        ..ParagraphStyle::default()
+    };
+    let hyphen = |font_weight| {
+        let paragraph = engine
+            .layout_paragraph("\u{2010}", &style(font_weight, f32::INFINITY))
+            .expect("layout");
+        paragraph.glyphs()[0].advance() * 12.0
+    };
+    let bold = hyphen(800);
+    assert!(bold - hyphen(400) > 0.5, "{bold} {}", hyphen(400));
+
+    let width = engine
+        .layout_paragraph("Set\u{2010}", &style(800, f32::INFINITY))
+        .expect("layout")
+        .width();
+    let paragraph = engine
+        .layout_paragraph("Set\u{AD}tings", &style(800, width + 1.0))
+        .expect("layout");
+    let first = &paragraph.lines()[0];
+    assert!(first.is_hyphenated());
+    let letters: f32 = paragraph.clusters()[first.clusters()]
+        .iter()
+        .map(|cluster| cluster.advance())
+        .sum();
+    let measured = first.width() - letters;
+    assert!((measured - bold).abs() < 1e-3, "{measured} {bold}");
 }

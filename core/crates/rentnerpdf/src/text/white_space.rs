@@ -208,7 +208,8 @@ fn removes_segment_break(before: char, after: char) -> bool {
     before == '\u{200B}' || after == '\u{200B}' || (is_wide(before) && is_wide(after))
 }
 
-/// East Asian Width F, W or H in the CJK blocks, without Hangul.
+/// East Asian Width F, W or H in the East Asian blocks (UAX #11), without
+/// Hangul and emoji.
 fn is_wide(c: char) -> bool {
     matches!(
         u32::from(c),
@@ -219,16 +220,28 @@ fn is_wide(c: char) -> bool {
             | 0x3190..=0x31FF
             | 0x3220..=0x325F
             | 0x3280..=0x33FF
-            // Ideographs, Yi and compatibility forms.
+            // Ideographs, Yijing hexagrams, Yi and compatibility forms.
             | 0x3400..=0x4DBF
+            | 0x4DC0..=0x4DFF
             | 0x4E00..=0x9FFF
             | 0xA000..=0xA4CF
             | 0xF900..=0xFAFF
-            | 0xFE30..=0xFE4F
-            // Fullwidth forms, halfwidth punctuation and Katakana.
+            // Vertical forms, CJK compatibility forms and small form variants.
+            | 0xFE10..=0xFE19
+            | 0xFE30..=0xFE6B
+            // Fullwidth forms, halfwidth punctuation, Katakana and symbols.
             | 0xFF01..=0xFF9F
-            | 0xFFE0..=0xFFE6
-            | 0x1B000..=0x1B16F
+            | 0xFFE0..=0xFFEE
+            // Ideographic symbols, Tangut, Khitan and Jurchen.
+            | 0x16FE0..=0x18DFF
+            | 0x18E00..=0x191D2
+            // Kana supplements and Nüshu.
+            | 0x1AFF0..=0x1B2FF
+            // Tai Xuan Jing symbols and counting rod numerals.
+            | 0x1D300..=0x1D356
+            | 0x1D360..=0x1D376
+            // Enclosed ideographic supplement.
+            | 0x1F200..=0x1F2FF
             | 0x20000..=0x2FFFD
             | 0x30000..=0x3FFFD
     )
@@ -282,6 +295,19 @@ mod tests {
             ("漢字\nLatin", "漢字 Latin"),
             ("한국어\n문장", "한국어 문장"),
             ("日本 語", "日本 語"),
+            // Vertical forms, small form variants and halfwidth symbols.
+            ("\u{FE10}\n\u{FE11}", "\u{FE10}\u{FE11}"),
+            ("\u{FE50}\n\u{FE51}", "\u{FE50}\u{FE51}"),
+            ("\u{FFE8}\n\u{FFEE}", "\u{FFE8}\u{FFEE}"),
+            // Yijing hexagrams, Tai Xuan Jing symbols and counting rods.
+            ("\u{4DC0}\n\u{4DC1}", "\u{4DC0}\u{4DC1}"),
+            ("\u{1D300}\n\u{1D360}", "\u{1D300}\u{1D360}"),
+            // Tangut, Khitan, Jurchen, Kana Extended-B and Nüshu.
+            ("\u{17000}\n\u{18B00}", "\u{17000}\u{18B00}"),
+            ("\u{18E00}\n\u{16FE0}", "\u{18E00}\u{16FE0}"),
+            ("\u{1AFF0}\n\u{1B170}", "\u{1AFF0}\u{1B170}"),
+            // Enclosed ideographic supplement.
+            ("\u{1F200}\n\u{1F210}", "\u{1F200}\u{1F210}"),
         ] {
             assert_eq!(
                 collapse(text, WhiteSpaceCollapse::Collapse),

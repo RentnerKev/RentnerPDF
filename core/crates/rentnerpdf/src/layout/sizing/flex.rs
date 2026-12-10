@@ -546,6 +546,7 @@ impl BoxTree {
                     x: frame.inset.left + origin.width,
                     y: frame.inset.top + origin.height,
                 },
+                end: false,
             });
         }
         output

@@ -76,12 +76,16 @@ impl BoxTree {
             }
             if item.is_out_of_flow() {
                 if input.place() {
+                    // Right to left, the static position is at the right
+                    // content edge (CSS 2.1 §10.3.7).
+                    let end = frame.style.direction == Direction::Rtl;
                     candidates.push(Candidate {
                         id: child,
                         origin: Point {
-                            x: inset.left,
+                            x: if end { width - inset.right } else { inset.left },
                             y: y + previous.value(),
                         },
+                        end,
                     });
                 }
                 continue;
@@ -117,11 +121,14 @@ impl BoxTree {
                 let free = available_width - child_layout.size.width;
                 let left_auto = style.margin.left.is_auto();
                 let right_auto = style.margin.right.is_auto();
-                let shift = if left_auto && right_auto && free >= 0.0 {
+                let rtl = frame.style.direction == Direction::Rtl;
+                // A box wider than the content box overflows on the end
+                // side: its auto margins count as zero (CSS 2.1 §10.3.3).
+                let shift = if free < 0.0 {
+                    if rtl { free } else { 0.0 }
+                } else if left_auto && right_auto {
                     free / 2.0
-                } else if left_auto && free >= 0.0
-                    || !right_auto && frame.style.direction == Direction::Rtl
-                {
+                } else if left_auto || !right_auto && rtl {
                     free
                 } else {
                     0.0

@@ -304,6 +304,37 @@ class DocumentEncoder {
     }
 }
 
+/** A `null` value in JSON; NaN and ±Infinity are written as one too. */
+const jsonNull = /[:,[]null/
+
+/**
+ * Rejects NaN and ±Infinity with their IR path. JSON writes them as
+ * `null`, which the engine would report as a null the caller passed. Only
+ * JSON with a `null` is walked again: valid IR has none outside page
+ * variants.
+ */
+function assertFiniteNumbers(encoded: object, json: string): void {
+    if (!jsonNull.test(json)) return
+    const paths = new WeakMap<object, string>()
+    JSON.stringify(encoded, function (this: object, key, value: unknown) {
+        const parent = paths.get(this)
+        const path = !parent
+            ? key
+            : Array.isArray(this)
+              ? `${parent}[${key}]`
+              : `${parent}.${key}`
+        if (typeof value === 'number' && !Number.isFinite(value)) {
+            throw engineError(
+                'INVALID_DOCUMENT',
+                `expected a finite number, got ${value}`,
+                path,
+            )
+        }
+        if (typeof value === 'object' && value !== null) paths.set(value, path)
+        return value
+    })
+}
+
 /** The IR JSON of a document and the asset buffers it references. */
 function encodeJson(
     document: DocumentInput,
@@ -321,7 +352,9 @@ function encodeJson(
     if (document.attachments !== undefined) {
         encoded.attachments = encoder.attachments(document.attachments)
     }
-    return { json: JSON.stringify(encoded), assets: encoder.buffers }
+    const json = JSON.stringify(encoded)
+    assertFiniteNumbers(encoded, json)
+    return { json, assets: encoder.buffers }
 }
 
 const MAX_SCRATCH_IR_BYTES = 1024 * 1024

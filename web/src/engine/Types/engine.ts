@@ -108,7 +108,8 @@ export interface EngineOptions {
      * WebAssembly backend: the compiled module (`rentnerpdf_wasm_bg.wasm`)
      * as bytes, a `WebAssembly.Module` or a URL, for runtimes that cannot
      * read it next to the package's JavaScript (Cloudflare Workers import it
-     * as a module). Only the first WebAssembly engine of a process loads it.
+     * as a module). Node.js and Bun read a `file:` URL from disk. Only the
+     * first WebAssembly engine of a process loads it.
      */
     wasmModule?: WasmModuleSource
     /**
@@ -117,7 +118,8 @@ export interface EngineOptions {
      * in browser bundles: the URL of a directory laid out like the
      * package's `dist`, with `wasm/pkg/` and `fonts/`, for example
      * `'/rentnerpdf/'` after copying those two directories there. A
-     * relative URL resolves against `location`. Defaults to the files next
+     * relative URL resolves against `location`; its query, such as the
+     * token of a signed URL, applies to every file. Defaults to the files next
      * to the package's modules, which Node.js and Bun read directly. Only
      * the first WebAssembly engine of a JavaScript realm loads the module.
      */

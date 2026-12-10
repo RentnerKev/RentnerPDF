@@ -244,6 +244,70 @@ fn white_space_sets_both_longhands_that_inherit_separately() {
 }
 
 #[test]
+fn percentage_letter_spacing_inherits_as_a_percentage() {
+    // CSS Text 4: the computed value keeps the percentage, so each text
+    // resolves it against its own font size; `em` resolves where declared.
+    let document = Document::from_json(
+        br#"{"v":1,"pages":[{"children":[
+            {"t":"view","className":"text-[12pt] tracking-[10%]","children":[
+                {"t":"text","text":"Own size"},
+                {"t":"text","text":"Larger","className":"text-[24pt]"},
+                {"t":"text","text":"Typed","style":{"fontSize":6}}
+            ]},
+            {"t":"view","className":"text-[12pt] tracking-[calc(10%+1pt)]","children":[
+                {"t":"text","text":"Mixed","className":"text-[24pt]"}
+            ]},
+            {"t":"view","className":"text-[12pt] tracking-[0.1em]","children":[
+                {"t":"text","text":"Em","className":"text-[24pt]"}
+            ]}
+        ]}]}"#,
+    )
+    .expect("document");
+    let (styles, warnings) =
+        crate::style::style_document(&document, &system(), true).expect("valid styles");
+    assert!(warnings.is_empty());
+    let spacing: Vec<f32> = styles.pages[0]
+        .nodes
+        .iter()
+        .filter_map(|node| node.text)
+        .map(|id| styles.pools.text(id).paragraph.letter_spacing)
+        .collect();
+    assert_eq!(spacing.len(), 5);
+    for (actual, expected) in spacing.into_iter().zip([1.2, 2.4, 0.6, 3.4, 1.2]) {
+        assert!((actual - expected).abs() < 1e-4, "{actual} != {expected}");
+    }
+}
+
+#[test]
+fn percentage_letter_spacing_keeps_texts_of_one_size_apart() {
+    // The text style pool keys on the resolved spacing: a percentage alone
+    // must not make a text share the style of an untracked sibling.
+    let document = Document::from_json(
+        br#"{"v":1,"pages":[{"children":[
+            {"t":"view","className":"text-[12pt]","children":[
+                {"t":"text","text":"Plain"},
+                {"t":"text","text":"Tracked","className":"tracking-[10%]"},
+                {"t":"text","text":"Typed","style":{"letterSpacing":"5%"}}
+            ]}
+        ]}]}"#,
+    )
+    .expect("document");
+    let (styles, warnings) =
+        crate::style::style_document(&document, &system(), true).expect("valid styles");
+    assert!(warnings.is_empty());
+    let spacing: Vec<f32> = styles.pages[0]
+        .nodes
+        .iter()
+        .filter_map(|node| node.text)
+        .map(|id| styles.pools.text(id).paragraph.letter_spacing)
+        .collect();
+    assert_eq!(spacing.len(), 3);
+    for (actual, expected) in spacing.into_iter().zip([0.0, 1.2, 0.6]) {
+        assert!((actual - expected).abs() < 1e-4, "{actual} != {expected}");
+    }
+}
+
+#[test]
 fn typed_styles_without_classes_leave_the_class_cache_empty() {
     let system = system();
     let document = crate::ir::Document::from_json(
@@ -281,6 +345,35 @@ fn typed_line_height_does_not_act_like_a_leading_class() {
         .class_list("text-sm")
         .compute(&NodeContext::default(), &inline);
     assert_eq!(plain.line_height, Some(LineHeight::Multiplier(3.0)));
+}
+
+#[test]
+fn important_font_sizes_keep_typed_values_they_have_no_pair_for() {
+    // Tailwind emits `text-sm` without letter spacing or weight and
+    // `text-[12pt]` without any paired property, so typed values stay.
+    let system = system();
+    let inline = [
+        Decl::FontWeight(700),
+        Decl::LetterSpacing(Length::pt(1.0)),
+        Decl::LineHeight(LineHeight::Multiplier(3.0)),
+    ];
+    let context = NodeContext::default();
+    let small = system.class_list("text-sm!").compute(&context, &inline);
+    assert_eq!(small.font_weight, Some(700));
+    assert_eq!(small.letter_spacing, Some(Length::pt(1.0)));
+    assert_ne!(small.line_height, Some(LineHeight::Multiplier(3.0)));
+    let arbitrary = system
+        .class_list("leading-6 text-[12pt]!")
+        .compute(&context, &inline);
+    assert_eq!(arbitrary.font_weight, Some(700));
+    assert_eq!(arbitrary.letter_spacing, Some(Length::pt(1.0)));
+    assert_eq!(arbitrary.line_height, Some(LineHeight::Multiplier(3.0)));
+    // A later font size still replaces the pair of an earlier one.
+    assert_eq!(style(&system, "text-sm text-[12pt]").line_height, None);
+    assert_eq!(
+        style(&system, "leading-6 text-sm text-[12pt]").line_height,
+        Some(LineHeight::Length(Length::pt(18.0)))
+    );
 }
 
 #[test]

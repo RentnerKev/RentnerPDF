@@ -17,6 +17,7 @@ import {
     renderToIrSync,
 } from '../../index.ts'
 import { encodeDocument } from '../../engine/encode.ts'
+import { partyLines } from '../../invoice/presentation.ts'
 import type { Document as WireDocument } from '../../ir/ir.generated.ts'
 import type { PdfNode } from '../../jsx/Types/element.ts'
 import * as React from '../../react.ts'
@@ -427,5 +428,53 @@ describe('electronic invoice components', () => {
                 ),
             ),
         ).rejects.toMatchObject(expected)
+    })
+})
+
+/** The buyer's postal code and city line for an address and locale. */
+const cityLine = (
+    locale: string,
+    address: { city: string; postalCode: string; countryCode: string },
+) => {
+    const invoice = createInvoice({
+        ...input,
+        buyer: { ...input.buyer, address },
+    })
+    return partyLines({ invoice, locale }, { party: 'buyer' }).find((line) =>
+        line.includes(address.city),
+    )
+}
+
+describe('invoice party address', () => {
+    test('orders postal code and city by the address country', () => {
+        const vienna = { city: 'Vienna', postalCode: '1010', countryCode: 'AT' }
+        const paris = { city: 'Paris', postalCode: '75001', countryCode: 'FR' }
+        const london = {
+            city: 'London',
+            postalCode: 'SW1A 1AA',
+            countryCode: 'GB',
+        }
+        expect(cityLine('en', vienna)).toBe('1010 Vienna')
+        expect(
+            cityLine('en', {
+                city: 'Bucharest',
+                postalCode: '010011',
+                countryCode: 'RO',
+            }),
+        ).toBe('010011 Bucharest')
+        expect(cityLine('fr', paris)).toBe('75001 Paris')
+        expect(cityLine('de-DE', vienna)).toBe('1010 Vienna')
+        expect(cityLine('de-DE', london)).toBe('London SW1A 1AA')
+        expect(cityLine('en-GB', london)).toBe('London SW1A 1AA')
+    })
+
+    test('keeps the order of the document language for other countries', () => {
+        const tokyo = {
+            city: 'Tokyo',
+            postalCode: '100-0001',
+            countryCode: 'JP',
+        }
+        expect(cityLine('de', tokyo)).toBe('100-0001 Tokyo')
+        expect(cityLine('en', tokyo)).toBe('Tokyo 100-0001')
     })
 })

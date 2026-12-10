@@ -192,16 +192,74 @@ struct Date {
 
 impl Date {
     fn to_krilla(self) -> DateTime {
-        let mut date = DateTime::new(self.year).month(self.month).day(self.day);
-        if let Some((hour, minute, second)) = self.time {
+        // krilla carries the offset's sign on its hour, which has no
+        // negative zero: -00:30 would come out as +00:30. Such a date is
+        // written as the same instant in UTC instead.
+        let this = match self.offset {
+            Some(offset @ -59..=-1) => self.utc_from_behind(offset.unsigned_abs()),
+            _ => self,
+        };
+        let mut date = DateTime::new(this.year).month(this.month).day(this.day);
+        if let Some((hour, minute, second)) = this.time {
             date = date.hour(hour).minute(minute).second(second);
         }
-        if let Some(offset) = self.offset {
+        if let Some(offset) = this.offset {
             let hours = i8::try_from(offset / 60).unwrap_or(0);
             let minutes = u8::try_from((offset % 60).unsigned_abs()).unwrap_or(0);
             date = date.utc_offset_hour(hours).utc_offset_minute(minutes);
         }
         date
+    }
+
+    /// The same instant in UTC for a time `behind` minutes (less than an
+    /// hour) behind UTC. Past the end of 9999, which a PDF date cannot
+    /// hold, it stays at that year's last second.
+    fn utc_from_behind(self, behind: u16) -> Self {
+        const DAY: u16 = 24 * 60;
+        let Some((hour, minute, second)) = self.time else {
+            return self;
+        };
+        let (mut year, mut month, mut day) = (self.year, self.month, self.day);
+        let mut minutes = u16::from(hour) * 60 + u16::from(minute) + behind;
+        if minutes >= DAY {
+            minutes -= DAY;
+            if day < days_in_month(year, month) {
+                day += 1;
+            } else if month < 12 {
+                (month, day) = (month + 1, 1);
+            } else if year < 9999 {
+                (year, month, day) = (year + 1, 1, 1);
+            } else {
+                return Self {
+                    time: Some((23, 59, 59)),
+                    offset: Some(0),
+                    ..self
+                };
+            }
+        }
+        let time = (
+            u8::try_from(minutes / 60).unwrap_or(23),
+            u8::try_from(minutes % 60).unwrap_or(59),
+            second,
+        );
+        Self {
+            year,
+            month,
+            day,
+            time: Some(time),
+            offset: Some(0),
+        }
+    }
+}
+
+/// The days of `month` (1 to 12) in `year` of the Gregorian calendar.
+fn days_in_month(year: u16, month: u8) -> u8 {
+    let leap = year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400));
+    match month {
+        2 if leap => 29,
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
     }
 }
 
@@ -226,14 +284,7 @@ fn parse_date(text: &str) -> Option<Date> {
     if parts.next().is_some() || !(1..=12).contains(&month) {
         return None;
     }
-    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
-    let days = match month {
-        2 if leap => 29,
-        2 => 28,
-        4 | 6 | 9 | 11 => 30,
-        _ => 31,
-    };
-    if !(1..=days).contains(&day) {
+    if !(1..=days_in_month(year, month)).contains(&day) {
         return None;
     }
     let mut result = Date {
@@ -333,5 +384,38 @@ mod tests {
         ] {
             assert_eq!(parse_date(invalid), None, "{invalid}");
         }
+    }
+
+    #[test]
+    fn offsets_under_an_hour_behind_utc_move_to_utc() {
+        let utc = |text| parse_date(text).map(|date| date.utc_from_behind(30));
+        let date = |year, month, day, time| Date {
+            year,
+            month,
+            day,
+            time: Some(time),
+            offset: Some(0),
+        };
+        assert_eq!(
+            utc("2026-12-01T09:30:15-00:30"),
+            Some(date(2026, 12, 1, (10, 0, 15)))
+        );
+        assert_eq!(
+            utc("2026-11-30T23:45-00:30"),
+            Some(date(2026, 12, 1, (0, 15, 0)))
+        );
+        assert_eq!(
+            utc("2028-02-28T23:30-00:30"),
+            Some(date(2028, 2, 29, (0, 0, 0)))
+        );
+        assert_eq!(
+            utc("2026-12-31T23:59:59-00:30"),
+            Some(date(2027, 1, 1, (0, 29, 59)))
+        );
+        // A PDF date has four-digit years.
+        assert_eq!(
+            utc("9999-12-31T23:40-00:30"),
+            Some(date(9999, 12, 31, (23, 59, 59)))
+        );
     }
 }

@@ -321,8 +321,22 @@ impl Borders {
                 }
             }
             BorderLine::Solid | BorderLine::Double => {
-                let third = self.widths.map(|width| width / 3.0);
-                let inner = [0, 1, 2, 3].map(|side| self.widths[side] - third[side]);
+                // Per side: thinner sides fill the outer band alone.
+                let third = self.widths.map(|width| {
+                    if width >= THREE_PX {
+                        width / 3.0
+                    } else {
+                        width
+                    }
+                });
+                let inner = [0, 1, 2, 3].map(|side| {
+                    let width = self.widths[side];
+                    if width >= THREE_PX {
+                        width - third[side]
+                    } else {
+                        width
+                    }
+                });
                 self.band(items, [0.0; 4], third);
                 self.band(items, inner, self.widths);
             }

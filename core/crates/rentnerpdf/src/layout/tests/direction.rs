@@ -3,7 +3,7 @@
 
 use std::sync::LazyLock;
 
-use crate::display::{DisplayList, GlyphRunRef};
+use crate::display::{DisplayItem, DisplayList, GlyphRunRef};
 use crate::engine::FontSet;
 use crate::layout::layout;
 use crate::limits::Limits;
@@ -246,6 +246,103 @@ fn rtl_and_ltr_variants_follow_dir() {
     let rtl = fill(&display("", &text("rtl")));
     assert!(ltr.r > ltr.b, "red in ltr");
     assert!(rtl.b > rtl.r, "blue in rtl");
+}
+
+#[test]
+fn relative_offsets_with_both_sides_follow_the_containing_direction() {
+    let x = |dir: &str, inset: &str| {
+        let children = format!(
+            r#"{{"t":"view","dir":"{dir}","className":"w-[200pt]","children":[{{"t":"text","className":"relative w-[50pt] {inset}","text":"Moved"}}]}}"#
+        );
+        x_of(&display("", &children), "Moved")
+    };
+    // Left to right, `left` wins; right to left, `right` does.
+    super::assert_close(x("ltr", "left-[10pt]") - x("ltr", ""), 10.0);
+    super::assert_close(
+        x("ltr", "left-[10pt] right-[20pt]"),
+        x("ltr", "left-[10pt]"),
+    );
+    super::assert_close(x("rtl", "right-[20pt]") - x("rtl", ""), -20.0);
+    super::assert_close(
+        x("rtl", "left-[10pt] right-[20pt]"),
+        x("rtl", "right-[20pt]"),
+    );
+}
+
+/// Left edge of the first rectangle filled with red.
+fn red_x(list: &DisplayList) -> f32 {
+    list.pages[0]
+        .items
+        .iter()
+        .find_map(|item| match item {
+            DisplayItem::Rect(rect)
+                if (rect.fill.r, rect.fill.g, rect.fill.b) == (1.0, 0.0, 0.0) =>
+            {
+                Some(rect.x)
+            }
+            _ => None,
+        })
+        .expect("a red rectangle")
+}
+
+#[test]
+fn absolute_boxes_without_horizontal_insets_start_at_the_right_in_rtl() {
+    // The page's content box starts at 30 pt.
+    let badge = r#"{"t":"view","className":"absolute top-[2pt] w-[20pt] h-[10pt] bg-[#ff0000]"}"#;
+    let container = |dir: &str, class: &str| {
+        format!(
+            r#"{{"t":"view","dir":"{dir}","className":"relative w-[200pt] h-[40pt] {class}","children":[{badge}]}}"#
+        )
+    };
+    let x = |children: &str| red_x(&display("", children));
+    super::assert_close(x(&container("ltr", "")), 30.0);
+    super::assert_close(x(&container("rtl", "")), 210.0);
+    super::assert_close(x(&container("rtl", "px-[5pt] border-[1pt]")), 204.0);
+    super::assert_close(x(&container("rtl", "grid grid-cols-2")), 210.0);
+    // The static position is in the box's right-to-left parent, here the
+    // left half of a left-to-right containing block.
+    let nested = format!(
+        r#"{{"t":"view","className":"relative w-[200pt] h-[40pt]","children":[{{"t":"view","dir":"rtl","className":"w-[100pt]","children":[{badge}]}}]}}"#
+    );
+    super::assert_close(x(&nested), 110.0);
+    // A shrink-to-fit box ends at the right edge too.
+    let text = r#"{"t":"view","dir":"rtl","className":"relative w-[200pt] h-[40pt]","children":[{"t":"text","className":"absolute top-[2pt]","text":"Badge"}]}"#;
+    let list = display("", text);
+    let run = runs(&list)
+        .into_iter()
+        .find(|run| run.text == "Badge")
+        .expect("Badge");
+    assert!((right_of(run) - 230.0).abs() < 0.5, "{}", right_of(run));
+}
+
+#[test]
+fn boxes_wider_than_an_rtl_container_overflow_to_the_left_despite_auto_margins() {
+    // A 150 pt box in a 100 pt container at 30 pt: auto margins count as
+    // zero, and right to left, the box keeps its right margin.
+    let wide = |dir: &str, class: &str| {
+        red_x(&display(
+            "",
+            &format!(
+                r#"{{"t":"view","dir":"{dir}","className":"w-[100pt]","children":[{{"t":"view","className":"w-[150pt] h-[10pt] bg-[#ff0000] {class}"}}]}}"#
+            ),
+        ))
+    };
+    super::assert_close(wide("ltr", "mx-auto"), 30.0);
+    super::assert_close(wide("ltr", "ml-auto"), 30.0);
+    super::assert_close(wide("rtl", ""), -20.0);
+    super::assert_close(wide("rtl", "mx-auto"), -20.0);
+    super::assert_close(wide("rtl", "mr-auto"), -20.0);
+    super::assert_close(wide("rtl", "ml-[5pt] mr-auto"), -20.0);
+    let positioned = |dir: &str| {
+        red_x(&display(
+            "",
+            &format!(
+                r#"{{"t":"view","dir":"{dir}","className":"relative w-[100pt] h-[40pt]","children":[{{"t":"view","className":"absolute inset-x-0 top-0 w-[150pt] h-[10pt] mx-auto bg-[#ff0000]"}}]}}"#
+            ),
+        ))
+    };
+    super::assert_close(positioned("ltr"), 30.0);
+    super::assert_close(positioned("rtl"), -20.0);
 }
 
 /// Right edge of a glyph run, in points.

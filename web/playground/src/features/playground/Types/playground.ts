@@ -67,12 +67,16 @@ export interface DocumentModuleState {
     readonly origin?: DocumentOrigin
     /** Syntax errors or the error thrown while loading the latest source. */
     readonly problems: readonly Problem[]
+    /** An app file's sources the editor can show, from its latest build. */
+    readonly files?: readonly string[]
 }
 
 /** The rendered document: the latest PDF stays visible while new input fails. */
 export interface DocumentRenderState {
     readonly status: RenderStatus
     readonly problems: readonly Problem[]
+    /** An app file's sources the editor can show, from its latest build. */
+    readonly files?: readonly string[]
     readonly stats?: RenderStats
     /** Object URL of the latest successful PDF. */
     readonly pdfUrl?: string

@@ -1,6 +1,6 @@
 //! Class problems: codes, "did you mean" suggestions and advice.
 
-use super::{app_system, issue, issues, system};
+use super::{app_system, issue, issues, style, system};
 use crate::warning::WarningCode;
 
 #[test]
@@ -100,6 +100,198 @@ fn invalid_values() {
         issue(&system, "bg-[url(x.png)]").code,
         WarningCode::UnsupportedClass
     );
+}
+
+#[test]
+fn negating_the_smallest_integer_is_an_invalid_value() {
+    let system = system();
+    for class in [
+        "-order-[-2147483648]",
+        "-col-start-[-2147483648]",
+        "-row-end-[-2147483648]",
+    ] {
+        assert_eq!(
+            issue(&system, class).code,
+            WarningCode::InvalidValue,
+            "{class}"
+        );
+    }
+    assert_eq!(style(&system, "-order-[-2147483647]").order, Some(i32::MAX));
+}
+
+#[test]
+fn bare_numbers_must_be_spelled_like_tailwind_prints_them() {
+    // Tailwind v4 takes a bare value only if `String(Number(value))` gives
+    // it back: no sign, exponent, leading `.` or redundant zeros.
+    let system = system();
+    for class in [
+        "p-1e2",
+        "p-.5",
+        "p-01",
+        "p-1.50",
+        "p-+2",
+        "p-2e38",
+        "p-200000000000000000000000000000000000000",
+        "leading-1e1",
+        "text-sm/06",
+        "border-+2",
+        "order-+3",
+        "col-span-+2",
+        "col-start-01",
+        "grid-cols-+2",
+        "w-+1/2",
+        "w-1/02",
+        "bg-red-500/+50",
+        "bg-red-500/.5",
+        "bg-red-500/5e1",
+        "opacity-+50",
+        "grow-+2",
+        "widows-02",
+    ] {
+        assert_eq!(
+            issue(&system, class).code,
+            WarningCode::InvalidValue,
+            "{class}"
+        );
+    }
+    // Canonical spellings and arbitrary CSS values still apply.
+    for class in [
+        "p-0.5",
+        "p-10",
+        "border-2",
+        "order-3",
+        "order-[+3]",
+        "grid-cols-12",
+        "w-1/2",
+        "bg-red-500/12.5",
+        "opacity-0",
+        "grow-[1.5]",
+        "widows-2",
+        "grid-cols-[repeat(+2,1fr)]",
+    ] {
+        assert!(issues(&system, class).is_empty(), "{class}");
+    }
+}
+
+#[test]
+fn max_sizes_reject_auto_like_typed_styles() {
+    // `max-width: auto` is invalid CSS and Tailwind has no `max-w-auto`.
+    let system = system();
+    for class in ["max-w-auto", "max-h-auto", "max-w-[auto]", "max-h-[auto]"] {
+        assert_eq!(
+            issue(&system, class).code,
+            WarningCode::InvalidValue,
+            "{class}"
+        );
+    }
+    for class in ["w-auto", "h-[auto]", "min-w-auto", "max-w-none"] {
+        assert!(issues(&system, class).is_empty(), "{class}");
+    }
+}
+
+#[test]
+fn arbitrary_colors_explain_why_they_fail() {
+    let system = system();
+    for (class, code, message) in [
+        (
+            "bg-[color(display-p3_1_0_0)]",
+            WarningCode::UnsupportedClass,
+            "color() is not supported in PDF colors",
+        ),
+        (
+            "bg-[lab(50%_40_30)]",
+            WarningCode::UnsupportedClass,
+            "lab() is not supported in PDF colors",
+        ),
+        (
+            "text-[lab(50%_40_30)]",
+            WarningCode::UnsupportedClass,
+            "lab() is not supported in PDF colors",
+        ),
+        (
+            "border-[hwb(0_0%_0%)]",
+            WarningCode::UnsupportedClass,
+            "hwb() is not supported in PDF colors",
+        ),
+        (
+            "bg-[color:lab(50%_40_30)]",
+            WarningCode::UnsupportedClass,
+            "lab() is not supported in PDF colors",
+        ),
+        (
+            "bg-[#12345]",
+            WarningCode::InvalidValue,
+            "`#12345` is not a color",
+        ),
+        (
+            "text-[#12345]",
+            WarningCode::InvalidValue,
+            "`#12345` is not a color",
+        ),
+        (
+            "bg-[url(x.png)]",
+            WarningCode::UnsupportedClass,
+            "background images and gradients are not supported",
+        ),
+        (
+            "bg-[linear-gradient(red,blue)]",
+            WarningCode::UnsupportedClass,
+            "background images and gradients are not supported",
+        ),
+    ] {
+        let issue = issue(&system, class);
+        assert_eq!(
+            (issue.code, issue.message.as_str()),
+            (code, message),
+            "{class}"
+        );
+    }
+}
+
+#[test]
+fn arbitrary_border_widths_reject_a_modifier_like_bare_ones() {
+    let system = system();
+    for class in [
+        "border-2/50",
+        "border-[3px]/50",
+        "border-(length:--spacing)/50",
+    ] {
+        assert_eq!(
+            issue(&system, class).code,
+            WarningCode::InvalidValue,
+            "{class}"
+        );
+    }
+    for class in ["border-[3px]", "border-red-500/50", "border-[#f00]/50"] {
+        assert!(issues(&system, class).is_empty(), "{class}");
+    }
+}
+
+#[test]
+fn empty_font_families_are_invalid_like_typed_ones() {
+    let system = system();
+    for class in ["font-[]", "font-[_]", "font-['']", "font-[,]"] {
+        assert_eq!(
+            issue(&system, class).code,
+            WarningCode::InvalidValue,
+            "{class}"
+        );
+    }
+    assert!(issues(&system, "font-['Inter']").is_empty());
+    // Nor does an empty `--font-*` token.
+    let (theme, problems) = crate::style::theme::Theme::from_sources(
+        crate::style::units::UnitContext::default(),
+        &["@theme { --font-empty: ; }"],
+    );
+    assert!(problems.is_empty(), "{problems:?}");
+    let themed = crate::style::StyleSystem::with_theme(std::sync::Arc::new(theme));
+    for class in ["font-empty", "font-(--font-empty)"] {
+        assert_eq!(
+            issue(&themed, class).code,
+            WarningCode::InvalidValue,
+            "{class}"
+        );
+    }
 }
 
 #[test]
