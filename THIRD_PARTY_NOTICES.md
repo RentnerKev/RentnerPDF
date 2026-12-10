@@ -4,7 +4,7 @@ RentnerPDF is MIT-licensed (see [LICENSE](LICENSE)). `@rentnerkev/pdf` ships thi
 
 Each assembled engine tarball appends the Cargo dependency and license notices for the engine it contains.
 
-RentnerPDF's PDF reader, serializer, DEFLATE codec and interpreter geometry are maintained in the `rentnerpdf-pdf` crate (`core/crates/rentnerpdf-pdf`) under the project's [MIT license](LICENSE).
+RentnerPDF's PDF reader, serializer, DEFLATE codec, interpreter geometry, image decoders and PDF output are maintained in the `rentnerpdf-pdf` crate (`core/crates/rentnerpdf-pdf`) under the project's [MIT license](LICENSE). The PDF output keeps krilla's drawing interface and validation rules, and its content hashing is adapted from krilla 0.8.2 (MIT OR Apache-2.0, Copyright (c) 2024 Laurenz Stampfl). [krilla's MIT license](core/vendor/krilla/LICENSE_MIT)
 
 ## Hayro interpreter compatibility
 

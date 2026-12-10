@@ -8,15 +8,12 @@
 //! - WEBP
 //! - Custom image formats via [`CustomImage`]
 
-mod gif;
-mod jpeg;
-mod parser;
+use rentnerpdf_pdf::image::{gif, jpeg, webp};
 mod png;
-mod webp;
 
-pub use gif::gif_first_frame_dimensions;
-pub use jpeg::jpeg_dimensions;
-pub use parser::RasterHeaderError;
+pub use rentnerpdf_pdf::image::gif::gif_first_frame_dimensions;
+pub use rentnerpdf_pdf::image::jpeg::jpeg_dimensions;
+pub use rentnerpdf_pdf::image::parser::RasterHeaderError;
 
 use std::fmt::{Debug, Formatter};
 use std::hash::{Hash, Hasher};
@@ -55,32 +52,13 @@ impl BitsPerComponent {
     }
 }
 
-/// The color space of the image.
-#[derive(Debug, Hash, Eq, PartialEq, Copy, Clone)]
-pub enum ImageColorspace {
-    /// The RGB color space.
-    Rgb,
-    /// The luma color space.
-    Luma,
-    /// The CMYK color space.
-    Cmyk,
-}
+pub use rentnerpdf_pdf::image::ImageColorspace;
 
-impl ImageColorspace {
-    fn num_components(&self) -> u8 {
-        match self {
-            ImageColorspace::Luma => 1,
-            ImageColorspace::Rgb => 3,
-            ImageColorspace::Cmyk => 4,
-        }
-    }
-
-    fn matches_icc_profile(&self, profile: &GenericICCProfile) -> bool {
-        match self {
-            ImageColorspace::Rgb => matches!(profile, GenericICCProfile::Rgb(_)),
-            ImageColorspace::Luma => matches!(profile, GenericICCProfile::Luma(_)),
-            ImageColorspace::Cmyk => matches!(profile, GenericICCProfile::Cmyk(_)),
-        }
+fn matches_icc_profile(space: ImageColorspace, profile: &GenericICCProfile) -> bool {
+    match space {
+        ImageColorspace::Rgb => matches!(profile, GenericICCProfile::Rgb(_)),
+        ImageColorspace::Luma => matches!(profile, GenericICCProfile::Luma(_)),
+        ImageColorspace::Cmyk => matches!(profile, GenericICCProfile::Cmyk(_)),
     }
 }
 
@@ -458,7 +436,7 @@ impl Image {
                 .serialize_settings()
                 .pdf_version()
                 .supports_icc(ic.metadata())
-                && self.color_space().matches_icc_profile(&ic)
+                && matches_icc_profile(self.color_space(), &ic)
             {
                 let ref_ = match ic {
                     GenericICCProfile::Luma(l) => {

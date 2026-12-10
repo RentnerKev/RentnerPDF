@@ -1,25 +1,38 @@
+//! Copies pages of an existing PDF into a new document, as page objects or as form XObjects.
+//!
+//! The importer copies each page's resources and everything they reach into a [`Chunk`]
+//! with chunk-local references, so the caller decides how the references are renumbered.
+
+#![allow(missing_docs)]
 use std::collections::hash_map::Entry;
 
 use rustc_hash::FxHashMap;
 
-use super::syntax::object::{Array, Dict, MaybeRef, ObjRef, Object, Stream};
-use super::syntax::{import_dict_key, import_resources, Page, Pdf, IMPORT_MAX_NESTING};
-use super::PdfError;
 use crate::deflate::encode_zlib;
-use crate::pdf_writer::{
-    Chunk, Dict as WriteDict, Filter, Name, Null, Obj, Rect, Ref, Settings, Str,
-};
+use crate::syntax::object::{Array, Dict, MaybeRef, ObjRef, Object, Stream};
+use crate::syntax::{IMPORT_MAX_NESTING, Page, Pdf, import_dict_key, import_resources};
+use crate::writer::{Chunk, Dict as WriteDict, Filter, Name, Null, Obj, Rect, Ref, Settings, Str};
+
+/// Why a page cannot be imported.
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub enum ImportError {
+    /// The requested page index does not exist.
+    InvalidPage(usize),
+    /// A resource of the page cannot be copied.
+    InvalidResource,
+}
+
 const FILTER: &[u8] = b"Filter";
 const DECODE_PARMS: &[u8] = b"DecodeParms";
 const DP: &[u8] = b"DP";
 
 #[derive(Clone, Copy, Debug)]
-pub(super) enum ImportPage {
+pub enum ImportPage {
     Page(usize),
     Form(usize),
 }
 
-pub(super) struct PageImporter<'pdf> {
+pub struct PageImporter<'pdf> {
     chunk: Chunk,
     references: ImportReferences<'pdf>,
     contents: FxHashMap<usize, Ref>,
@@ -27,7 +40,7 @@ pub(super) struct PageImporter<'pdf> {
 }
 
 impl<'pdf> PageImporter<'pdf> {
-    pub(super) fn new(pdf: &'pdf Pdf, settings: Settings) -> Self {
+    pub fn new(pdf: &'pdf Pdf, settings: Settings) -> Self {
         let mut next = Ref::new(1);
         let parent = next.bump();
         Self {
@@ -43,11 +56,11 @@ impl<'pdf> PageImporter<'pdf> {
         }
     }
 
-    pub(super) fn parent(&self) -> Ref {
+    pub fn parent(&self) -> Ref {
         self.parent
     }
 
-    pub(super) fn add(&mut self, request: ImportPage) -> Result<Ref, PdfError> {
+    pub fn add(&mut self, request: ImportPage) -> Result<Ref, ImportError> {
         let index = match request {
             ImportPage::Page(index) | ImportPage::Form(index) => index,
         };
@@ -56,7 +69,7 @@ impl<'pdf> PageImporter<'pdf> {
             .pdf
             .pages()
             .get(index)
-            .ok_or(PdfError::InvalidPage(index))?;
+            .ok_or(ImportError::InvalidPage(index))?;
         let target = self.references.next.bump();
         match request {
             ImportPage::Page(_) => self.add_page(page, index, target)?,
@@ -65,7 +78,7 @@ impl<'pdf> PageImporter<'pdf> {
         Ok(target)
     }
 
-    fn add_page(&mut self, source: &Page, index: usize, target: Ref) -> Result<(), PdfError> {
+    fn add_page(&mut self, source: &Page, index: usize, target: Ref) -> Result<(), ImportError> {
         // Each page gets its own entry in the page tree. Copies share the
         // encoded content stream and any indirect resources.
         let contents = *self.contents.entry(index).or_insert_with(|| {
@@ -87,7 +100,7 @@ impl<'pdf> PageImporter<'pdf> {
         Ok(())
     }
 
-    fn add_form(&mut self, source: &Page, target: Ref) -> Result<(), PdfError> {
+    fn add_form(&mut self, source: &Page, target: Ref) -> Result<(), ImportError> {
         let bytes = encode_zlib(source.page_stream().unwrap_or_default());
         let mut form = self.chunk.form_xobject(target, &bytes);
         form.filter(Filter::FlateDecode);
@@ -97,7 +110,7 @@ impl<'pdf> PageImporter<'pdf> {
         self.references.group(source, &mut form)
     }
 
-    pub(super) fn finish(mut self) -> Result<Chunk, PdfError> {
+    pub fn finish(mut self) -> Result<Chunk, ImportError> {
         while let Some((id, object)) = self.references.pending.pop() {
             match object {
                 Object::Stream(stream) => self.copy_stream(id, &stream)?,
@@ -110,9 +123,9 @@ impl<'pdf> PageImporter<'pdf> {
         Ok(self.chunk)
     }
 
-    fn copy_stream(&mut self, id: Ref, source: &Stream) -> Result<(), PdfError> {
+    fn copy_stream(&mut self, id: Ref, source: &Stream) -> Result<(), ImportError> {
         let data = source.raw_data();
-        let mut output = self.chunk.stream(id, &data);
+        let mut output = self.chunk.stream(id, data);
         let dict = source.dict();
         let strip_crypt = source.leading_crypt();
         self.references.write_entries(dict, &mut output, 1, |key| {
@@ -163,7 +176,7 @@ impl ImportReferences<'_> {
         }
     }
 
-    fn resources(&mut self, source: &Page, output: &mut WriteDict) -> Result<(), PdfError> {
+    fn resources(&mut self, source: &Page, output: &mut WriteDict) -> Result<(), ImportError> {
         for (key, dict) in import_resources(source) {
             if !dict.is_empty() {
                 self.write_entries(dict, &mut output.insert(Name(key)).dict(), 1, |_| true)?;
@@ -172,7 +185,7 @@ impl ImportReferences<'_> {
         Ok(())
     }
 
-    fn group(&mut self, source: &Page, output: &mut WriteDict) -> Result<(), PdfError> {
+    fn group(&mut self, source: &Page, output: &mut WriteDict) -> Result<(), ImportError> {
         if let Some(group) = source.raw().get_raw::<Object>(b"Group") {
             self.write_value(group, output.insert(Name(b"Group")), 0)?;
         }
@@ -185,10 +198,10 @@ impl ImportReferences<'_> {
         output: &mut WriteDict,
         nesting: usize,
         keep: impl Fn(&[u8]) -> bool,
-    ) -> Result<(), PdfError> {
+    ) -> Result<(), ImportError> {
         for (name, value) in source.entries() {
-            if keep(name.as_ref()) {
-                self.write_value(value, output.insert(Name(name.as_ref())), nesting)?;
+            if keep(name) {
+                self.write_value(value, output.insert(Name(name)), nesting)?;
             }
         }
         Ok(())
@@ -199,7 +212,7 @@ impl ImportReferences<'_> {
         value: MaybeRef<Object>,
         output: Obj<'_>,
         nesting: usize,
-    ) -> Result<(), PdfError> {
+    ) -> Result<(), ImportError> {
         match value {
             MaybeRef::NotRef(value) => self.write_object(value, output, nesting),
             MaybeRef::Ref(reference) => {
@@ -218,7 +231,7 @@ impl ImportReferences<'_> {
         object: Object,
         output: Obj<'_>,
         nesting: usize,
-    ) -> Result<(), PdfError> {
+    ) -> Result<(), ImportError> {
         match object {
             Object::Null => output.primitive(Null),
             Object::Boolean(value) => output.primitive(value),
@@ -231,7 +244,7 @@ impl ImportReferences<'_> {
                 } else if (number as f32).is_finite() {
                     output.primitive(number as f32);
                 } else {
-                    return Err(PdfError::InvalidResource);
+                    return Err(ImportError::InvalidResource);
                 }
             }
             Object::Array(array) if nesting < IMPORT_MAX_NESTING => {
@@ -246,14 +259,14 @@ impl ImportReferences<'_> {
             // Streams must be indirect. The same nesting bound is used by
             // the engine's preflight for direct dictionaries and arrays.
             Object::Stream(_) | Object::Array(_) | Object::Dict(_) => {
-                return Err(PdfError::InvalidResource);
+                return Err(ImportError::InvalidResource);
             }
         }
         Ok(())
     }
 }
 
-fn rect(source: super::syntax::Rect) -> Rect {
+fn rect(source: crate::syntax::Rect) -> Rect {
     Rect::new(
         source.x0 as f32,
         source.y0 as f32,

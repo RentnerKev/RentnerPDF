@@ -1,7 +1,7 @@
 //! PNG scanline reconstruction and Adam7 placement.
 
 use super::{Color, Header, MAX_PNG_WORKING_BYTES};
-use crate::graphics::image::parser::RasterHeaderError;
+use crate::image::parser::RasterHeaderError;
 use RasterHeaderError::Invalid;
 
 #[derive(Clone, Copy)]
@@ -72,7 +72,7 @@ struct ActivePass {
     row_bytes: usize,
 }
 
-pub(super) fn decode(
+pub fn decode(
     header: &Header,
     compressed: &[u8],
     palette: &[u8],

@@ -1,6 +1,6 @@
 //! Including other PDF files.
 
-mod import;
+
 pub use rentnerpdf_pdf::syntax;
 
 use std::collections::HashMap;
@@ -10,7 +10,7 @@ use std::ops::Deref;
 use std::sync::{Arc, OnceLock};
 
 use crate::pdf_writer::Ref;
-use import::{ImportPage, PageImporter};
+use rentnerpdf_pdf::import::{ImportError, ImportPage, PageImporter};
 
 use self::syntax::{Page, Pdf};
 
@@ -51,6 +51,15 @@ impl Display for PdfError {
 }
 
 impl std::error::Error for PdfError {}
+
+impl From<ImportError> for PdfError {
+    fn from(error: ImportError) -> Self {
+        match error {
+            ImportError::InvalidPage(index) => PdfError::InvalidPage(index),
+            ImportError::InvalidResource => PdfError::InvalidResource,
+        }
+    }
+}
 
 struct PdfDocumentRepr(Arc<Pdf>);
 
@@ -213,12 +222,12 @@ impl PdfSerializerContext {
                 for request in info.requests {
                     let assigned = importer
                         .add(request.page)
-                        .map_err(|error| KrillaError::Pdf(doc.clone(), error, request.location))?;
+                        .map_err(|error| KrillaError::Pdf(doc.clone(), error.into(), request.location))?;
                     root_ref_mappings.insert(assigned, request.target);
                 }
                 let original_chunk = importer
                     .finish()
-                    .map_err(|error| KrillaError::Pdf(doc.clone(), error, first_location))?;
+                    .map_err(|error| KrillaError::Pdf(doc.clone(), error.into(), first_location))?;
                 Ok(EmbeddedPdfChunk {
                     root_ref_mappings,
                     original_chunk,

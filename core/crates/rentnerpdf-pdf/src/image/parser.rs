@@ -19,7 +19,7 @@ impl fmt::Display for RasterHeaderError {
     }
 }
 
-pub(super) fn take<'a>(input: &mut &'a [u8], len: usize) -> Result<&'a [u8], RasterHeaderError> {
+pub fn take<'a>(input: &mut &'a [u8], len: usize) -> Result<&'a [u8], RasterHeaderError> {
     let (bytes, rest) = input
         .split_at_checked(len)
         .ok_or(RasterHeaderError::Truncated)?;

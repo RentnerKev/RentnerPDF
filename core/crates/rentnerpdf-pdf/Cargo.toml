@@ -1,6 +1,6 @@
 [package]
 name = "rentnerpdf-pdf"
-description = "PDF reading, writing, DEFLATE and geometry for the RentnerPDF engine."
+description = "PDF reading, writing, DEFLATE, geometry and the high-level PDF output of the RentnerPDF engine."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,6 +14,10 @@ publish = false
 bitflags = "2"
 itoa = "1"
 ryu = "1"
+# Hashes of the objects the output writes once and shares; the same version as Krilla.
+siphasher = "1.0.1"
+# The page importer's reference tables.
+rustc-hash = "2.1.1"
 
 [dev-dependencies]
 # The visual suite's reference stroker, compared with `geometry::stroke`.

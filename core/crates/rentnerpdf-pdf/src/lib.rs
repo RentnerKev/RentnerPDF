@@ -1,17 +1,114 @@
 //! RentnerPDF's PDF layer: the object writer, the document reader, the zlib and DEFLATE
-//! codec, and the geometry shared by the PDF interpreter and glyph outlines.
+//! codec, the geometry shared by the PDF interpreter and glyph outlines, and the high-level
+//! PDF output (documents, pages and drawing) that the engine writes its files with.
 //!
 //! The engine, its Krilla fork and the vendored Hayro interpreter build on this crate, so a
 //! document is read, compressed and measured by one implementation.
+//!
+//! # Output
+//!
+//! A [`Document`] collects [`Page`]s. A page has a [`Surface`] to draw on: the origin is the
+//! top-left corner and the y axis points down. Everything that several pages or objects
+//! share (colour spaces, ICC profiles, graphics states, shadings, patterns, images, form
+//! XObjects) is written once, found by the hash of its content. The file is written in a
+//! fixed order, so equal input gives equal bytes.
+//!
+//! # Extension points
+//!
+//! Stage 5 (fonts) and stage 6 (tagging, annotations, catalog entries) extend the output at
+//! these places, each documented where it lives:
+//!
+//! - `content` (`ContentBuilder::content_mut`, `register_resource`, `expand_bbox`,
+//!   `start_marked_content`, `alloc_mcid`) and `surface` (`Surface::builder_mut`)
+//! - `resource` (`ResourceKind::Font`) and `serialize` (`Section::Fonts`,
+//!   `Section::FontStreams`, `Section::Annotations`, `CatalogParts`,
+//!   `Serializer::register_struct_parent`)
+//! - `page` (`Page::add_annotation_writer`), `text` (the glyph and font stand-ins) and
+//!   `error`/`configure::ValidationError` (all variants exist already)
 
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]
 
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+pub mod configure;
 pub mod deflate;
 // The geometry follows kurbo's vocabulary, which documents these types.
 #[allow(missing_docs)]
 pub mod geometry;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+pub mod image;
+pub mod import;
 pub mod syntax;
 // The typed writers are named after the PDF keys and operators they write.
 #[allow(missing_docs)]
 pub mod writer;
+
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod blend;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod color;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod content;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod data;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod document;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod embed;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod error;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod graphic;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod graphics_state;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod hash;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod icc;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod mask;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod matrix;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod num;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod page;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod paint;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod pattern;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod resource;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod serialize;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod shading;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod stream;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod surface;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod text;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod xobject;
+
+pub use blend::BlendMode;
+pub use color::{Color, cmyk, luma, rgb};
+pub use data::Data;
+pub use document::Document;
+pub use embed::{PdfDocument, PdfError};
+pub use error::{Error, LimitError, Result};
+pub use graphic::Graphic;
+pub use hash::stable_hash_base64;
+pub use icc::IccProfile;
+pub use image::{BitsPerComponent, CustomImage, Image, ImageColorspace, ImageEmbedding};
+pub use mask::{Mask, MaskType};
+pub use num::NormalizedF32;
+pub use page::{NumberingStyle, Page, PageLabel, PageSettings};
+pub use paint::{
+    Fill, FillRule, LineCap, LineJoin, LinearGradient, Paint, Pattern, RadialGradient,
+    SpreadMethod, Stop, Stroke, StrokeDash,
+};
+pub use serialize::SerializeSettings;
+pub use stream::{Stream, StreamBuilder};
+pub use surface::{Location, Surface};

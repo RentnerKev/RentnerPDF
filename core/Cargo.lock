@@ -843,7 +843,9 @@ dependencies = [
  "bitflags",
  "itoa",
  "kurbo",
+ "rustc-hash",
  "ryu",
+ "siphasher",
 ]
 
 [[package]]

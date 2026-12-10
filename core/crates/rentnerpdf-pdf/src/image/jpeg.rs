@@ -20,16 +20,16 @@ pub fn jpeg_dimensions(data: &[u8]) -> Result<(u32, u32), RasterHeaderError> {
     }
 }
 
-pub(super) struct Jpeg {
-    pub(super) size: (u32, u32),
-    pub(super) color_space: ImageColorspace,
-    pub(super) invert_cmyk: bool,
-    pub(super) disable_color_transform: bool,
-    pub(super) icc: Option<Vec<u8>>,
+pub struct Jpeg {
+    pub size: (u32, u32),
+    pub color_space: ImageColorspace,
+    pub invert_cmyk: bool,
+    pub disable_color_transform: bool,
+    pub icc: Option<Vec<u8>>,
 }
 
 impl Jpeg {
-    pub(super) fn read(data: &[u8]) -> Result<Self, RasterHeaderError> {
+    pub fn read(data: &[u8]) -> Result<Self, RasterHeaderError> {
         let mut segments = Segments::new(data)?;
         let mut frame: Option<Frame<'_>> = None;
         let mut jfif = false;

@@ -5,7 +5,7 @@ mod vp8l;
 
 use std::fmt;
 
-pub(super) enum Error {
+pub enum Error {
     Truncated,
     Invalid(&'static str),
     TooLarge,
@@ -23,11 +23,11 @@ impl fmt::Display for Error {
 
 type Result<T> = std::result::Result<T, Error>;
 
-pub(super) struct WebP<'a> {
+pub struct WebP<'a> {
     width: usize,
     height: usize,
-    pub(super) alpha: bool,
-    pub(super) icc: Option<&'a [u8]>,
+    pub alpha: bool,
+    pub icc: Option<&'a [u8]>,
     frame: Frame<'a>,
     animation: Option<Placement>,
 }
@@ -47,7 +47,7 @@ struct Placement {
 }
 
 impl<'a> WebP<'a> {
-    pub(super) fn read(input: &'a [u8]) -> Result<Self> {
+    pub fn read(input: &'a [u8]) -> Result<Self> {
         let (header, bytes) = input.split_first_chunk::<12>().ok_or(Error::Truncated)?;
         if &header[..4] != b"RIFF" || &header[8..] != b"WEBP" {
             return Err(Error::Invalid("invalid RIFF/WebP header"));
@@ -137,11 +137,11 @@ impl<'a> WebP<'a> {
         })
     }
 
-    pub(super) fn size(&self) -> (u32, u32) {
+    pub fn size(&self) -> (u32, u32) {
         (self.width as u32, self.height as u32)
     }
 
-    pub(super) fn decode(self) -> Result<Vec<u8>> {
+    pub fn decode(self) -> Result<Vec<u8>> {
         let Some(placement) = self.animation else {
             return self.frame.decode(self.alpha);
         };

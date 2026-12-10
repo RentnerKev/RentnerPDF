@@ -10,7 +10,7 @@ pub fn gif_first_frame_dimensions(data: &[u8]) -> Result<(u32, u32), RasterHeade
     Ok((u32::from(frame.width), u32::from(frame.height)))
 }
 
-pub(super) fn canvas(data: &[u8]) -> Result<(u32, u32), RasterHeaderError> {
+pub fn canvas(data: &[u8]) -> Result<(u32, u32), RasterHeaderError> {
     let (signature, screen) = data.split_first_chunk::<6>().ok_or(Truncated)?;
     if !matches!(signature, b"GIF87a" | b"GIF89a") {
         return Err(Invalid("invalid GIF signature"));
@@ -113,7 +113,7 @@ fn skip_blocks(blocks: &mut &[u8]) -> Result<(), RasterHeaderError> {
     }
 }
 
-pub(super) fn decode(data: &[u8]) -> Result<Vec<u8>, RasterHeaderError> {
+pub fn decode(data: &[u8]) -> Result<Vec<u8>, RasterHeaderError> {
     let (width, height) = canvas(data)?;
     let (width, height) = (width as usize, height as usize);
     let frame = Frame::read(data)?;
