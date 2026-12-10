@@ -1,3 +1,4 @@
+import s13Readme from '../../references/v1.2.1-s13-readme.json' with { type: 'json' }
 import { table } from './format.ts'
 import {
     archivedReadmeReference,
@@ -71,6 +72,12 @@ export const performanceSection = (
         : archived
           ? `The previous README reports native RentnerPDF (${archived.engineCommit.slice(0, 7)}), pdfmake ${archived.pdfmakeVersion} and React-PDF ${archived.reactPdfVersion} from December 6 on Node.js ${archived.nodeVersion}. RentnerPDF v${comparison.candidate.version} comes from the December 8 run on Node.js ${comparison.groups[0]?.candidate.environment.runtimes.node}. Both runs used four-vCPU GitHub-hosted Linux runners. Change compares invoice throughput, timer drift p99 and warm document timings across the two runs. Memory figures show peak RSS. ${archived.links}`
           : `The native RentnerPDF results and the measurements for ${referenceVersions(comparison.referenceLibraries)} use the same runner and Node.js version for each focus area. Change compares the RentnerPDF releases on invoice throughput, timer drift p99 and the warm median for the two documents. Memory figures show peak RSS. ${releaseLinks(comparison, options.repository)}`
+    const showPairedS13 =
+        comparison.mode === 'published' &&
+        comparison.baseline.commit === s13Readme.baselineCommit &&
+        comparison.candidate.commit === s13Readme.candidateCommit &&
+        comparison.runUrl ===
+            `${options.repository}/actions/runs/${s13Readme.candidateRun}`
     return [
         '## Performance',
         '',
@@ -90,6 +97,14 @@ export const performanceSection = (
             rows,
         ),
         '',
+        ...(showPairedS13
+            ? [
+                  `${s13Readme.summary} [Paired S13 measurements](${options.repository}/actions/runs/${s13Readme.pairedRun})`,
+                  '',
+                  s13Readme.projection,
+                  '',
+              ]
+            : []),
         `[All scenarios, native and WebAssembly results on Node.js and Bun, raw data and reproduction steps](${options.report})`,
     ].join('\n')
 }

@@ -22,6 +22,10 @@ The RentnerPDF columns use the published v1.2.0 results and the v1.2.1 candidate
 | 500-page statement, 24,000 rows with running totals | 404.2 ms, 337.7 MiB      | 323.7 ms, 327.1 MiB      | -19.9%             | Not supported       | Not supported       |
 | 100-page text report                                | 49.0 ms, 184.3 MiB       | 36.5 ms, 176.6 MiB       | -25.4%             | 707 ms, 589 MiB     | 3.02 s, 1.85 GiB    |
 
+The +51.6% in the S13 row compares p99 timer drift between separate runner sessions. In six paired measurements on each of two four-vCPU AMD EPYC 9V45 runners, v1.2.1 delivered median throughput gains of 19.1% and 17.4% with the native engine on Node.js 24.23.0. Median p99 timer drift fell from 1.33 to 1.11 ms and from 1.26 to 1.07 ms. [Paired S13 measurements](https://github.com/RentnerKev/RentnerPDF/actions/runs/48536844471)
+
+For the original AMD EPYC 9V74 runner, the v1.2.1 **throughput projection is about 3,050 PDFs/s**, assuming the relative gain from the paired test carries over to that CPU.
+
 [All scenarios, native and WebAssembly results on Node.js and Bun, raw data and reproduction steps](docs/benchmarks.md)
 
 ## Quick start

@@ -616,9 +616,41 @@ describe('release benchmark publication', () => {
         )
         expect(section).toContain('pdfmake 0.3.15 and React-PDF 4.9.2')
         expect(section).toContain('Change across runs')
+        expect(section).not.toContain('3,050 PDFs/s')
         const report = publishedReport(comparison, options)
         expect(report).toContain('a separate GitHub Actions run')
         expect(report).toContain('another runner')
         expect(report).toContain('--published-baseline')
+
+        const release = {
+            ...comparison,
+            baseline: {
+                version: '1.2.0',
+                commit: 'd4f682179b2e5f7839e721d87301ca3a51e75e52',
+            },
+            candidate: {
+                version: '1.2.1',
+                commit: '21b348e11bfa350432bbbba5a1f8a4d5a16dac11',
+            },
+            runUrl: `${repository}/actions/runs/48531847623`,
+        }
+        const annotated = performanceSection(release, options)
+        const laterRun = performanceSection(
+            { ...release, runUrl: comparison.runUrl },
+            options,
+        )
+        const tableRows = (markdown: string) =>
+            markdown.split('\n').filter((line) => line.startsWith('| '))
+        expect(tableRows(annotated)).toEqual(tableRows(laterRun))
+        expect(annotated).toContain(
+            '**throughput projection is about 3,050 PDFs/s**',
+        )
+        expect(annotated).toContain(
+            `[Paired S13 measurements](${repository}/actions/runs/48536844471)`,
+        )
+        expect(annotated.indexOf('The +51.6% in the S13 row')).toBeGreaterThan(
+            annotated.lastIndexOf('|'),
+        )
+        expect(laterRun).not.toContain('3,050 PDFs/s')
     })
 })

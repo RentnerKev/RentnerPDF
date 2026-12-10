@@ -1,0 +1,8 @@
+{
+    "baselineCommit": "d4f682179b2e5f7839e721d87301ca3a51e75e52",
+    "candidateCommit": "21b348e11bfa350432bbbba5a1f8a4d5a16dac11",
+    "candidateRun": "48531847623",
+    "pairedRun": "48536844471",
+    "summary": "The +51.6% in the S13 row compares p99 timer drift between separate runner sessions. In six paired measurements on each of two four-vCPU AMD EPYC 9V45 runners, v1.2.1 delivered median throughput gains of 19.1% and 17.4% with the native engine on Node.js 24.23.0. Median p99 timer drift fell from 1.33 to 1.11 ms and from 1.26 to 1.07 ms.",
+    "projection": "For the original AMD EPYC 9V74 runner, the v1.2.1 **throughput projection is about 3,050 PDFs/s**, assuming the relative gain from the paired test carries over to that CPU."
+}
