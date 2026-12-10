@@ -356,7 +356,8 @@ fn dash(subpaths: &[Polyline], pattern: &[f64], phase: f64) -> Option<Vec<Polyli
                 };
                 travelled = if reached { length } else { travelled + step };
                 if on {
-                    let piece = current.get_or_insert_with(|| Polyline::start(from + unit * (travelled - step)));
+                    let piece = current
+                        .get_or_insert_with(|| Polyline::start(from + unit * (travelled - step)));
                     piece.push(if reached { to } else { from + unit * travelled });
                 }
                 left -= step;
@@ -430,7 +431,14 @@ impl Stroker {
             (Cap::Round, _) => {
                 let start = Vec2::new(1.0, 0.0);
                 out.move_to(point + start * self.half);
-                arc(out, point, self.half, start, -2.0 * PI, point + start * self.half);
+                arc(
+                    out,
+                    point,
+                    self.half,
+                    start,
+                    -2.0 * PI,
+                    point + start * self.half,
+                );
                 out.close_path();
             }
             (Cap::Square, Some(direction)) => {

@@ -1,5 +1,5 @@
 use super::super::{BezPath, PathEl, Point, Rect, Shape};
-use super::{stroke, Cap, Join, Stroke};
+use super::{Cap, Join, Stroke, stroke};
 
 /// A path flattened once into polylines, with every curve split into the given number of
 /// chords: an independent reference for the centre line and the outline.
@@ -74,7 +74,11 @@ fn winding(path: &Flat, point: Point) -> i32 {
     let mut winding = 0;
     for (line, _) in &path.0 {
         let closing = line.last().copied().zip(line.first().copied());
-        for (from, to) in line.windows(2).map(|pair| (pair[0], pair[1])).chain(closing) {
+        for (from, to) in line
+            .windows(2)
+            .map(|pair| (pair[0], pair[1]))
+            .chain(closing)
+        {
             let side = (to - from).cross(point - from);
             if from.y <= point.y {
                 if to.y > point.y && side > 0.0 {
@@ -109,7 +113,11 @@ fn centre_distance(path: &Flat, point: Point) -> f64 {
     let mut distance = f64::INFINITY;
     for (line, closed) in &path.0 {
         let closing = (*closed && line.len() > 1).then(|| (line[line.len() - 1], line[0]));
-        for (from, to) in line.windows(2).map(|pair| (pair[0], pair[1])).chain(closing) {
+        for (from, to) in line
+            .windows(2)
+            .map(|pair| (pair[0], pair[1]))
+            .chain(closing)
+        {
             distance = distance.min(segment_distance(point, from, to));
         }
         if let [only] = line[..] {
@@ -206,7 +214,11 @@ fn boundary_distance(path: &Flat, point: Point) -> f64 {
     let mut distance = f64::INFINITY;
     for (line, _) in &path.0 {
         let closing = line.last().copied().zip(line.first().copied());
-        for (from, to) in line.windows(2).map(|pair| (pair[0], pair[1])).chain(closing) {
+        for (from, to) in line
+            .windows(2)
+            .map(|pair| (pair[0], pair[1]))
+            .chain(closing)
+        {
             distance = distance.min(segment_distance(point, from, to));
         }
     }
@@ -313,13 +325,24 @@ fn dashes_follow_the_pattern_and_phase_of_each_subpath() {
     let outline = stroke(&path, &butt.clone().with_dashes(3.0, [3.0, 1.0]), 0.01);
     assert_eq!(subpaths(&outline), 6);
     for y in [0.0, 10.0] {
-        for (x, on) in [(0.5, false), (2.0, true), (4.5, false), (6.0, true), (8.5, false), (9.5, true)] {
+        for (x, on) in [
+            (0.5, false),
+            (2.0, true),
+            (4.5, false),
+            (6.0, true),
+            (8.5, false),
+            (9.5, true),
+        ] {
             assert_eq!(covers(&outline, Point::new(x, y)), on, "at ({x}, {y})");
         }
     }
 
     // A pattern with an odd number of lengths repeats: on 2, off 2.
-    let odd = stroke(line((0.0, 0.0), (10.0, 0.0)), &butt.with_dashes(-4.0, [2.0]), 0.01);
+    let odd = stroke(
+        line((0.0, 0.0), (10.0, 0.0)),
+        &butt.with_dashes(-4.0, [2.0]),
+        0.01,
+    );
     assert_eq!(subpaths(&odd), 3);
     assert_eq!(odd.bounding_box(), Rect::new(0.0, -1.0, 10.0, 1.0));
 }
@@ -404,7 +427,9 @@ fn invalid_styles_and_paths_stroke_nothing_or_solid_lines() {
     // Patterns PDF does not allow stroke solid lines.
     let solid = stroke(&path, &Stroke::new(2.0).with_cap(Cap::Butt), 0.01);
     for pattern in [vec![0.0, 0.0], vec![-1.0, 2.0], vec![f64::INFINITY, 1.0]] {
-        let style = Stroke::new(2.0).with_cap(Cap::Butt).with_dashes(0.0, pattern);
+        let style = Stroke::new(2.0)
+            .with_cap(Cap::Butt)
+            .with_dashes(0.0, pattern);
         assert_eq!(stroke(&path, &style, 0.01), solid);
     }
     // So does a pattern too fine to dash.
