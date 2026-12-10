@@ -454,7 +454,10 @@ impl Cacheable for PageLabel {
         if let Some(prefix) = &self.prefix {
             label.prefix(TextStr(prefix));
         }
-        if let Some(offset) = self.offset.and_then(|offset| i32::try_from(offset.get()).ok()) {
+        if let Some(offset) = self
+            .offset
+            .and_then(|offset| i32::try_from(offset.get()).ok())
+        {
             label.offset(offset);
         }
         label.finish();

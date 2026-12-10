@@ -1,6 +1,6 @@
 //! Inverse pixel transforms (RFC 9649 §3.5).
 
-use super::{read_pixels, BitReader, Error, Pixel, Result};
+use super::{BitReader, Error, Pixel, Result, read_pixels};
 
 pub(super) enum Transform {
     Predict {
@@ -191,11 +191,7 @@ fn predict(mode: u8, left: Pixel, top: &[Pixel]) -> Pixel {
                 .zip(tl)
                 .map(|(a, b)| u16::from(a.abs_diff(b)))
                 .sum();
-            if dl < dt {
-                left
-            } else {
-                t
-            }
+            if dl < dt { left } else { t }
         }
         12 => std::array::from_fn(|i| {
             (i16::from(left[i]) + i16::from(t[i]) - i16::from(tl[i])).clamp(0, 255) as u8

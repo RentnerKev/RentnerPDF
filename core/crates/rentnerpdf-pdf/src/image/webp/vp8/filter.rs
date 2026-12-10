@@ -1,6 +1,6 @@
 //! VP8 in-loop deblocking (RFC 6386 §15).
 
-use super::{clamp, Plane};
+use super::{Plane, clamp};
 
 #[derive(Clone, Copy)]
 pub(super) struct Filter {

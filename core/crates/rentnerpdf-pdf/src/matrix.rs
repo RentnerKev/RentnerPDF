@@ -55,7 +55,9 @@ impl Matrix {
 
     pub fn from_affine(affine: Affine) -> Self {
         let [sx, ky, kx, sy, tx, ty] = affine.as_coeffs();
-        Self::from_row(sx as f32, ky as f32, kx as f32, sy as f32, tx as f32, ty as f32)
+        Self::from_row(
+            sx as f32, ky as f32, kx as f32, sy as f32, tx as f32, ty as f32,
+        )
     }
 
     pub fn to_affine(self) -> Affine {
@@ -130,8 +132,8 @@ impl Matrix {
             }
             return Some(Self::from_translate(-self.tx, -self.ty));
         }
-        let determinant = f64::from(self.sx) * f64::from(self.sy)
-            - f64::from(self.kx) * f64::from(self.ky);
+        let determinant =
+            f64::from(self.sx) * f64::from(self.sy) - f64::from(self.kx) * f64::from(self.ky);
         let tolerance = (1.0_f32 / 4096.0).powi(3);
         if (determinant as f32).abs() <= tolerance {
             return None;
@@ -149,7 +151,11 @@ impl Matrix {
             cross(self.kx, self.ty, self.sy, self.tx),
             cross(self.ky, self.tx, self.sx, self.ty),
         );
-        inverse.pdf().iter().all(|value| value.is_finite()).then_some(inverse)
+        inverse
+            .pdf()
+            .iter()
+            .all(|value| value.is_finite())
+            .then_some(inverse)
     }
 
     /// Maps a point.

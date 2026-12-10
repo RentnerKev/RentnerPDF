@@ -121,7 +121,9 @@ impl<const C: u8> Cacheable for IccProfile<C> {
         let stream = ser.filter_stream_deflated(&self.0.data);
         let mut chunk = ser.new_chunk();
         let mut profile = chunk.icc_profile(root, stream.data());
-        profile.n(i32::from(C)).range([0.0, 1.0].repeat(usize::from(C)));
+        profile
+            .n(i32::from(C))
+            .range([0.0, 1.0].repeat(usize::from(C)));
         stream.write_filters(&mut profile);
         profile.finish();
         ser.chunk(Section::IccProfiles).extend(&chunk);

@@ -395,7 +395,10 @@ impl Image {
         if image.color_channel().len() != pixels * usize::from(color_space.num_components()) {
             return Err("the color channel does not match the image size".into());
         }
-        if image.alpha_channel().is_some_and(|alpha| alpha.len() != pixels) {
+        if image
+            .alpha_channel()
+            .is_some_and(|alpha| alpha.len() != pixels)
+        {
             return Err("the alpha channel does not match the image size".into());
         }
         let metadata = ImageMetadata {
@@ -464,7 +467,8 @@ impl Cacheable for Image {
             .pdf_version()
             .supports_bit_depth(self.0.metadata.bits_per_component)
         {
-            ser.image_errors.push(Error::SixteenBitImage(self, location));
+            ser.image_errors
+                .push(Error::SixteenBitImage(self, location));
             return;
         }
         let repr = match &self.0.inner {

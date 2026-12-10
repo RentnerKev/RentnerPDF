@@ -103,9 +103,15 @@ impl Cacheable for ExtGState {
             let location = ser.location;
             ser.register_validation_error(ValidationError::Transparency(location));
         };
-        if repr.non_stroking_alpha.is_some_and(|alpha| alpha != NormalizedF32::ONE)
-            || repr.stroking_alpha.is_some_and(|alpha| alpha != NormalizedF32::ONE)
-            || repr.blend_mode.is_some_and(|mode| mode != BlendMode::Normal)
+        if repr
+            .non_stroking_alpha
+            .is_some_and(|alpha| alpha != NormalizedF32::ONE)
+            || repr
+                .stroking_alpha
+                .is_some_and(|alpha| alpha != NormalizedF32::ONE)
+            || repr
+                .blend_mode
+                .is_some_and(|mode| mode != BlendMode::Normal)
             || repr.mask.is_some()
         {
             transparency(ser);
@@ -126,7 +132,6 @@ impl Cacheable for ExtGState {
         state.finish();
     }
 }
-
 
 /// A simulation of the PDF graphics state, so that the transform and graphics state can be
 /// written once per drawn object.

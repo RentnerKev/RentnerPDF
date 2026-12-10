@@ -207,11 +207,13 @@ impl Validators {
     }
 
     pub(crate) fn requires_xmp_metadata_extension_schema(self) -> bool {
-        self.a.is_some_and(Archival::requires_xmp_metadata_extension_schema)
+        self.a
+            .is_some_and(Archival::requires_xmp_metadata_extension_schema)
     }
 
     pub(crate) fn uses_xmp_2005_predefined_schemas(self) -> bool {
-        self.a.is_some_and(Archival::uses_xmp_2005_predefined_schemas)
+        self.a
+            .is_some_and(Archival::uses_xmp_2005_predefined_schemas)
     }
 
     pub(crate) fn prohibits_instance_id_in_xmp_metadata(self) -> bool {
@@ -255,7 +257,9 @@ impl Validators {
 
     /// The oldest PDF version all validators allow, if one of them requires one.
     pub fn min(self) -> Option<PdfVersion> {
-        self.a.and_then(Archival::min).max(self.ua.and_then(Accessibility::min))
+        self.a
+            .and_then(Archival::min)
+            .max(self.ua.and_then(Accessibility::min))
     }
 }
 

@@ -19,7 +19,9 @@
 
 use crate::color::{Color, ColorSpace, MaybeDeviceColorSpace, rgb};
 use crate::configure::ValidationError;
-use crate::geometry::{BezPath, Cap, Join, PathEl, Point, Shape, Size, Stroke as PathStroke, stroke};
+use crate::geometry::{
+    BezPath, Cap, Join, PathEl, Point, Shape, Size, Stroke as PathStroke, stroke,
+};
 use crate::graphics_state::{ExtGState, GraphicsStates};
 use crate::image::Image;
 use crate::mask::Mask;

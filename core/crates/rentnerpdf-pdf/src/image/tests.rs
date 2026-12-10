@@ -45,7 +45,11 @@ fn png(color: u8, depth: u8, samples_per_pixel: usize, interlace: u8) -> Vec<u8>
     header.extend_from_slice(&[depth, color, 0, 0, interlace]);
     chunk(&mut out, b"IHDR", &header);
     if color == 3 {
-        chunk(&mut out, b"PLTE", &[0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255]);
+        chunk(
+            &mut out,
+            b"PLTE",
+            &[0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255],
+        );
     }
     chunk(&mut out, b"IDAT", &encode_zlib(&raw));
     chunk(&mut out, b"IEND", &[]);
@@ -78,7 +82,10 @@ fn contains(haystack: &[u8], needle: &str) -> bool {
 fn a_plain_png_keeps_its_zlib_stream_with_predictors() {
     let image = Image::from_png(png(2, 8, 3, 0).into(), false).unwrap();
     assert_eq!(image.size(), (3, 2));
-    assert_eq!(image.embedding().map(|(kind, _)| kind), Some(ImageEmbedding::Png));
+    assert_eq!(
+        image.embedding().map(|(kind, _)| kind),
+        Some(ImageEmbedding::Png)
+    );
     let bytes = written(image, settings()).unwrap();
     assert!(contains(
         &bytes,
@@ -98,7 +105,10 @@ fn indexed_pngs_get_an_indexed_color_space() {
 #[test]
 fn alpha_and_interlacing_force_decoding() {
     let rgba = Image::from_png(png(6, 8, 4, 0).into(), false).unwrap();
-    assert_eq!(rgba.embedding().map(|(kind, _)| kind), Some(ImageEmbedding::Flate));
+    assert_eq!(
+        rgba.embedding().map(|(kind, _)| kind),
+        Some(ImageEmbedding::Flate)
+    );
     let bytes = written(rgba, settings()).unwrap();
     assert!(contains(&bytes, "/SMask "));
 
@@ -141,7 +151,10 @@ fn sixteen_bit_images_need_a_newer_version() {
             ..settings()
         },
     );
-    assert!(matches!(error, Err(Error::SixteenBitImage(..))), "{error:?}");
+    assert!(
+        matches!(error, Err(Error::SixteenBitImage(..))),
+        "{error:?}"
+    );
     assert!(written(image, settings()).is_ok());
 }
 

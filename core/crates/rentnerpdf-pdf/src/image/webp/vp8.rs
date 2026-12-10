@@ -8,11 +8,11 @@ mod tables;
 
 use self::bool_decoder::BoolDecoder;
 use self::coefficients::{
-    inverse_dct, inverse_walsh, Block, Coefficients, Context, Kind, Quantization,
+    Block, Coefficients, Context, Kind, Quantization, inverse_dct, inverse_walsh,
 };
 use self::filter::Filter;
 use self::predict::Modes;
-use super::{byte_count, le24, reserved, Error, Result};
+use super::{Error, Result, byte_count, le24, reserved};
 
 pub(super) fn header(data: &[u8]) -> Result<(usize, usize)> {
     let bytes = data.first_chunk::<10>().ok_or(Error::Truncated)?;
@@ -172,11 +172,7 @@ impl FrameHeader {
             }
             if update_map {
                 segment_prob = Some(std::array::from_fn(|_| {
-                    if bits.flag() {
-                        bits.literal(8)
-                    } else {
-                        255
-                    }
+                    if bits.flag() { bits.literal(8) } else { 255 }
                 }));
             }
         }

@@ -1,7 +1,7 @@
 //! JPEG headers needed to embed the original DCT stream.
 
-use super::parser::{take, RasterHeaderError};
 use super::ImageColorspace;
+use super::parser::{RasterHeaderError, take};
 use RasterHeaderError::{Invalid, Truncated};
 
 /// Reads the stated dimensions without collecting profiles or reading samples.

@@ -1,6 +1,5 @@
 //! Including other PDF files.
 
-
 pub use rentnerpdf_pdf::syntax;
 
 use std::collections::HashMap;
@@ -220,9 +219,9 @@ impl PdfSerializerContext {
                 let mut root_ref_mappings = HashMap::with_capacity(info.requests.len() + 1);
                 root_ref_mappings.insert(importer.parent(), page_tree_parent_ref);
                 for request in info.requests {
-                    let assigned = importer
-                        .add(request.page)
-                        .map_err(|error| KrillaError::Pdf(doc.clone(), error.into(), request.location))?;
+                    let assigned = importer.add(request.page).map_err(|error| {
+                        KrillaError::Pdf(doc.clone(), error.into(), request.location)
+                    })?;
                     root_ref_mappings.insert(assigned, request.target);
                 }
                 let original_chunk = importer

@@ -1,6 +1,6 @@
 //! First-frame GIF decoding. Animation after the first image is ignored.
 
-use super::parser::{take, RasterHeaderError};
+use super::parser::{RasterHeaderError, take};
 use RasterHeaderError::{Invalid, Truncated};
 
 /// Reads the first frame's declared width and height without decoding pixels.

@@ -236,7 +236,8 @@ impl<'a> Surface<'a> {
     /// Multiplies the opacity of everything drawn until the matching `pop`. Opacities stack:
     /// two pushes of 0.5 give 0.25.
     pub fn push_opacity(&mut self, opacity: NormalizedF32) {
-        self.push_instructions.push(PushInstruction::Opacity(opacity));
+        self.push_instructions
+            .push(PushInstruction::Opacity(opacity));
         if opacity != NormalizedF32::ONE {
             self.push_layer();
         }

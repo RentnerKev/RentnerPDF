@@ -42,7 +42,10 @@ fn newest_allowed_version_is_chosen() {
         .finish()
         .unwrap();
     assert_eq!(config.version(), PdfVersion::Pdf14);
-    assert_eq!(ConfigurationBuilder::new().finish().unwrap(), Configuration::default());
+    assert_eq!(
+        ConfigurationBuilder::new().finish().unwrap(),
+        Configuration::default()
+    );
 }
 
 #[test]
@@ -68,9 +71,7 @@ fn conformance_letters_decide_text_checks() {
         None,
     );
     let prohibited = |archival| {
-        Validators::default()
-            .prohibits(&mapping)
-            .is_none()
+        Validators::default().prohibits(&mapping).is_none()
             && ConfigurationBuilder::new()
                 .with_archival_validator(archival)
                 .finish()

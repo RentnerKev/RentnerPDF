@@ -3,7 +3,7 @@
 use super::bool_decoder::BoolDecoder;
 use super::coefficients::Block;
 use super::tables::SUBBLOCK_PROBS;
-use super::{clamp, Plane};
+use super::{Plane, clamp};
 
 const LUMA_TREE: [i8; 8] = [-4, 2, 4, 6, 0, -1, -2, -3];
 const CHROMA_TREE: [i8; 6] = [0, 2, -1, 4, -2, -3];

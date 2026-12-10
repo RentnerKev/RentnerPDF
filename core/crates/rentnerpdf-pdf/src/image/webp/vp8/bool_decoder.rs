@@ -63,11 +63,7 @@ impl<'a> BoolDecoder<'a> {
             return 0;
         }
         let value = i32::from(self.literal(width));
-        if self.flag() {
-            -value
-        } else {
-            value
-        }
+        if self.flag() { -value } else { value }
     }
 
     pub(super) fn symbol(&mut self, tree: &[i8], probabilities: &[u8], mut node: usize) -> usize {

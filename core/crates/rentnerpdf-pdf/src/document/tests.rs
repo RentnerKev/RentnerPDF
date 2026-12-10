@@ -9,9 +9,8 @@ use crate::configure::{Archival, ConfigurationBuilder, ValidationError};
 use crate::geometry::{Affine, BezPath, Rect, Size};
 use crate::syntax::Pdf;
 use crate::{
-    Location, PdfDocument,
-    BlendMode, Error, Fill, Surface, FillRule, Graphic, Image, LinearGradient, Mask, MaskType,
-    NormalizedF32, Paint, RadialGradient, SpreadMethod, Stop, Stroke, rgb,
+    BlendMode, Error, Fill, FillRule, Graphic, Image, LinearGradient, Location, Mask, MaskType,
+    NormalizedF32, Paint, PdfDocument, RadialGradient, SpreadMethod, Stop, Stroke, Surface, rgb,
 };
 
 fn settings() -> SerializeSettings {
@@ -206,7 +205,11 @@ fn multiple_stops_are_stitched_and_other_spreads_use_postscript() {
         },
     ];
     let bytes = document_with(|surface| {
-        for spread in [SpreadMethod::Pad, SpreadMethod::Repeat, SpreadMethod::Reflect] {
+        for spread in [
+            SpreadMethod::Pad,
+            SpreadMethod::Repeat,
+            SpreadMethod::Reflect,
+        ] {
             surface.set_fill(Some(Fill {
                 paint: LinearGradient {
                     x1: 0.0,
@@ -432,4 +435,3 @@ fn embedded_pages_are_drawn_as_form_xobjects() {
     assert_eq!(count(&bytes, "/Subtype/Form"), 1);
     assert_eq!(count(&bytes, " Do"), 2);
 }
-

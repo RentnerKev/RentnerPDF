@@ -25,9 +25,7 @@ use std::collections::HashMap;
 use std::hash::Hash;
 use std::sync::Arc;
 
-use crate::configure::{
-    Configuration, PdfVersion, ValidationError, ValidationReport, Validators,
-};
+use crate::configure::{Configuration, PdfVersion, ValidationError, ValidationReport, Validators};
 use crate::embed::EmbeddedPdfs;
 use crate::error::{Error, LimitError, Result};
 use crate::hash::{SipHashable, stable_hash_base64};
@@ -484,8 +482,7 @@ impl Serializer {
         let capacity = chunks_len + chunks_len / 10 + 200;
         let mut pdf = Pdf::with_settings_and_capacity(self.chunk_settings, capacity);
         self.settings.pdf_version().set_version(&mut pdf);
-        if self.settings.ascii_compatible && !self.settings.validators().requires_binary_header()
-        {
+        if self.settings.ascii_compatible && !self.settings.validators().requires_binary_header() {
             pdf.set_binary_marker(b"AAAA");
         }
         for chunk in &ordered {
@@ -585,7 +582,11 @@ pub(crate) enum StructParent {
 impl Serializer {
     /// Numbers the parent-tree entry of a form XObject that holds marked content. Returns
     /// `None` if tagging is disabled.
-    pub(crate) fn register_xobject_struct_parent(&mut self, mcids: u32, object: Ref) -> Option<i32> {
+    pub(crate) fn register_xobject_struct_parent(
+        &mut self,
+        mcids: u32,
+        object: Ref,
+    ) -> Option<i32> {
         self.register_struct_parent(StructParent::XObject { object, mcids })
     }
 

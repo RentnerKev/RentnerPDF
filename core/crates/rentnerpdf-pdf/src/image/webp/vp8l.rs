@@ -5,7 +5,7 @@ mod transforms;
 
 use self::prefix::Prefix;
 use self::transforms::Transform;
-use super::{pixel_count, reserved, Error, Result};
+use super::{Error, Result, pixel_count, reserved};
 
 type Pixel = [u8; 4];
 

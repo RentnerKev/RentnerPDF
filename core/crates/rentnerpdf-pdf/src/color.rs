@@ -8,9 +8,9 @@
 //! EXTENSION: Separation colours are not provided; they would be a further `Color` variant
 //! with a `Special` colour space next to `ColorSpace`.
 
+use crate::configure::ValidationError;
 use crate::icc::{IccBasedColorSpace, IccProfile};
 use crate::serialize::Serializer;
-use crate::configure::ValidationError;
 use crate::writer::Ref;
 
 pub(crate) const DEVICE_RGB: &[u8] = b"DeviceRGB";

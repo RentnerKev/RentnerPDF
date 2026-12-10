@@ -68,8 +68,21 @@ pub struct Header {
 impl Header {
     /// Reads the 13 bytes of an `IHDR` chunk.
     pub fn read(data: &[u8]) -> Result<Self, RasterHeaderError> {
-        let &[w0, w1, w2, w3, h0, h1, h2, h3, depth, color, compression, filter, interlace] =
-            <&[u8; 13]>::try_from(data).map_err(|_| Invalid("invalid PNG header length"))?;
+        let &[
+            w0,
+            w1,
+            w2,
+            w3,
+            h0,
+            h1,
+            h2,
+            h3,
+            depth,
+            color,
+            compression,
+            filter,
+            interlace,
+        ] = <&[u8; 13]>::try_from(data).map_err(|_| Invalid("invalid PNG header length"))?;
         let width = u32::from_be_bytes([w0, w1, w2, w3]);
         let height = u32::from_be_bytes([h0, h1, h2, h3]);
         let valid = 1..=0x7fff_ffff;
@@ -134,7 +147,12 @@ impl Header {
             .ok_or(Invalid("invalid PNG transparency length"))?;
         if self.depth < 16 {
             // Keys below 16 bits are stored in the low byte.
-            Ok(samples.as_chunks::<2>().0.iter().map(|pair| pair[1]).collect())
+            Ok(samples
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|pair| pair[1])
+                .collect())
         } else {
             Ok(samples.to_vec())
         }

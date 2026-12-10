@@ -3,8 +3,8 @@
 use crate::matrix::Bounds;
 use crate::serialize::{Cacheable, Section, Serializer};
 use crate::stream::Stream;
-use crate::xobject::{GroupColorSpace, XObject};
 use crate::writer::{Finish, Name, Ref};
+use crate::xobject::{GroupColorSpace, XObject};
 
 /// A soft mask. It is applied with `Surface::push_mask` and affects everything drawn until
 /// the matching `pop`.

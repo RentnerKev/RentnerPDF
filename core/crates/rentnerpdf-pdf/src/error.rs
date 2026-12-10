@@ -45,9 +45,7 @@ impl Display for Error {
             Self::Validation(errors) => write!(f, "{} validation error(s)", errors.len()),
             Self::Limit(error) => write!(f, "the PDF version's limits are exceeded: {error:?}"),
             Self::Image(_, _, message) => write!(f, "image error: {message}"),
-            Self::SixteenBitImage(..) => {
-                f.write_str("16-bit images need a newer PDF version")
-            }
+            Self::SixteenBitImage(..) => f.write_str("16-bit images need a newer PDF version"),
             Self::Pdf(_, error, _) => write!(f, "cannot embed a PDF page: {error}"),
         }
     }
