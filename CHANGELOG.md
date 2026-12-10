@@ -10,6 +10,7 @@
 - **Styled inline text and links** share one wrapping paragraph with their own fonts, colors, backgrounds and decorations in JSX and React. Each visible link fragment is clickable, and tagged PDFs keep a wrapped link in one `Link` element. [#249](https://github.com/RentnerKev/RentnerPDF/pull/249)
 - **White-space modes** render the `whitespace-*`, `text-wrap` and `text-nowrap` utilities and a typed `whiteSpace` style on `Text` and inline runs. [#250](https://github.com/RentnerKev/RentnerPDF/pull/250)
 - **122 bug fixes** from a repository-wide review cover text, layout, tables, styling, SVG, PDF output, the package, the playground and the benchmark harness. [#252](https://github.com/RentnerKev/RentnerPDF/pull/252) · [#254](https://github.com/RentnerKev/RentnerPDF/pull/254) · [#256](https://github.com/RentnerKev/RentnerPDF/pull/256)
+- **Rendering optimizations** reduce allocations in table layout and text shaping, lower cache contention during concurrent rendering, and streamline PDF content writing and TypeScript encoding. [#258](https://github.com/RentnerKev/RentnerPDF/pull/258)
 
 ### Fixes
 
