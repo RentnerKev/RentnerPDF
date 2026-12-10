@@ -498,10 +498,8 @@ fn draw_rect(surface: &mut Surface<'_>, rect: &FilledRect) {
     let Some(bounds) = Rect::from_xywh(rect.x, rect.y, rect.width, rect.height) else {
         return;
     };
-    if let Some(path) = vector::rect_path(bounds) {
-        surface.set_fill(Some(pdf_fill(rect.fill)));
-        surface.draw_path(&path);
-    }
+    surface.set_fill(Some(pdf_fill(rect.fill)));
+    surface.draw_rect(bounds);
 }
 
 fn draw_stroke(surface: &mut Surface<'_>, item: &StrokedPath) {

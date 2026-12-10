@@ -31,7 +31,6 @@ const describe = (value: unknown): string =>
               ? 'a function'
               : `a ${typeof value}`
 
-/** The row at `index`, whose cells a column reads; null and undefined have none. */
 const rowAt = (
     rows: readonly object[],
     index: number,
@@ -128,47 +127,60 @@ export class ColumnarChannel implements ChannelCells {
         const length = rows.length
         const ends = new Uint8Array(length * 4)
         const view = new DataView(ends.buffer)
-        let bytes = this.#bytes
+        let bytes =
+            length > 0
+                ? reserve(this.#bytes, this.#byteLength + length * 12)
+                : this.#bytes
         let byte = this.#byteLength
         let end = this.#utf16Length
         for (let index = 0; index < length; index++) {
             const value = rowAt(rows, index, path)[key]
-            let text: string
-            if (typeof value === 'string') {
-                text = value
-            } else if (typeof value === 'number' || typeof value === 'bigint') {
-                text = String(value)
-            } else if (value === null || value === undefined) {
-                text = ''
-            } else {
+            const text =
+                typeof value === 'string'
+                    ? value
+                    : typeof value === 'number' || typeof value === 'bigint'
+                      ? String(value)
+                      : value === null || value === undefined
+                        ? ''
+                        : undefined
+            if (text === undefined) {
                 throw invalid(
                     `column "${key}" shows strings and numbers; row ${index} has ${describe(value)}, format it as a string first`,
                     `${path}.data[${index}].${key}`,
                 )
             }
-            end += text.length
-            if (
-                end > MAX_CHANNEL_OFFSET ||
-                byte + text.length > MAX_CHANNEL_OFFSET
-            )
+            const len = text.length
+            end += len
+            if (end > MAX_CHANNEL_OFFSET || byte + len > MAX_CHANNEL_OFFSET)
                 throw textLimit(path)
-            bytes = reserve(bytes, byte + text.length)
-            let unit = 0
-            for (; unit < text.length; unit++) {
+            if (bytes.length < byte + len) bytes = reserve(bytes, byte + len)
+            for (let unit = 0; unit < len; unit++) {
                 const code = text.charCodeAt(unit)
-                if (code > 0x7f) break
-                bytes[byte++] = code
-            }
-            if (unit < text.length) {
-                // Three bytes per UTF-16 unit suffice even for lone surrogates.
-                // Encoding one cell at a time keeps surrogate pairs within it.
-                bytes = reserve(bytes, byte + (text.length - unit) * 3)
-                const { read, written } = utf8Encoder().encodeInto(
-                    text.slice(unit),
-                    new Uint8Array(bytes.buffer, byte),
-                )
-                if (read !== text.length - unit) throw textLimit(path)
-                byte += written
+                if (code <= 0x7f) {
+                    bytes[byte++] = code
+                    continue
+                }
+                const max = byte + (len - unit) * 3
+                if (bytes.length < max) bytes = reserve(bytes, max)
+                if (code < 0xd800 || code > 0xdfff) {
+                    const need = code <= 0x7ff ? 2 : 3
+                    if (byte + need > MAX_CHANNEL_OFFSET) throw textLimit(path)
+                    if (need === 2) {
+                        bytes[byte++] = 0xc0 | (code >> 6)
+                    } else {
+                        bytes[byte++] = 0xe0 | (code >> 12)
+                        bytes[byte++] = 0x80 | ((code >> 6) & 0x3f)
+                    }
+                    bytes[byte++] = 0x80 | (code & 0x3f)
+                } else {
+                    const { read, written } = utf8Encoder().encodeInto(
+                        text.slice(unit),
+                        new Uint8Array(bytes.buffer, byte),
+                    )
+                    if (read !== len - unit) throw textLimit(path)
+                    byte += written
+                    break
+                }
             }
             view.setUint32(index * 4, end, true)
         }

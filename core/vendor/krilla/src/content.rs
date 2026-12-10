@@ -45,6 +45,44 @@ fn is_negligible_text_offset(offset: f32) -> bool {
     offset.abs() <= 0.001
 }
 
+struct CachedCidFont {
+    font: Font,
+    container: Rc<RefCell<FontContainer>>,
+    res_ref: Ref,
+    name_buf: [u8; 32],
+    name_len: u8,
+}
+
+struct CachedFontOp {
+    key: Option<(Ref, u32)>,
+    bytes: [u8; 48],
+    len: u8,
+}
+
+impl Default for CachedFontOp {
+    fn default() -> Self {
+        Self {
+            key: None,
+            bytes: [0; 48],
+            len: 0,
+        }
+    }
+}
+
+#[derive(Default)]
+struct FastStreamState {
+    /// An open `q <root_transform cm>` block on `self.content`.
+    root_scope_open: bool,
+    /// An open `BT` block inside `root_scope_open`.
+    in_text: bool,
+    /// Whether the non-device sRGB color space (`/cN cs`) has been set in `root_scope_open`.
+    fill_cs_emitted: bool,
+    /// Last emitted opaque solid RGB fill color inside `root_scope_open`.
+    fill_rgb: Option<rgb::Color>,
+    /// Last emitted `Tr` text rendering mode inside `root_scope_open`.
+    text_mode: Option<TextRenderingMode>,
+}
+
 pub(crate) struct ContentBuilder {
     rd_builder: ResourceDictionaryBuilder,
     content: Content,
@@ -61,6 +99,12 @@ pub(crate) struct ContentBuilder {
     scratch: Vec<u8>,
     /// Reusable mapped-CID buffer for the pure-CID glyph fast path.
     cid_scratch: Vec<u16>,
+    /// One-entry cache for the most recently used pure-CID font on this stream.
+    cached_cid_font: Option<CachedCidFont>,
+    /// Pre-formatted `/fN size Tf` bytes for the most recent pure-CID font + size.
+    cached_font_op: CachedFontOp,
+    /// Persistent page-level graphics/text state to avoid redundant `q/cm/rg/BT/Tr/ET/Q`.
+    fast: FastStreamState,
     /// Whether glyph strings may use compact 8-bit literal string encoding.
     binary_glyph_strings: bool,
     pub(crate) active_marked_content: bool,
@@ -114,11 +158,99 @@ impl ContentBuilder {
             bbox: None,
             scratch: Vec::new(),
             cid_scratch: Vec::new(),
+            cached_cid_font: None,
+            cached_font_op: CachedFontOp::default(),
+            fast: FastStreamState::default(),
             binary_glyph_strings,
             active_marked_content: false,
             active_variable_text: false,
             xobject_identifier: None,
         }
+    }
+
+    #[inline]
+    fn can_use_fast_state(&self) -> bool {
+        !self.active_variable_text
+            && self.graphics_states.cur().transform() == Transform::identity()
+            && self.graphics_states.cur().ext_g_state().empty()
+    }
+
+    #[inline]
+    fn ensure_root_scope(&mut self) {
+        if !self.fast.root_scope_open {
+            self.content_save_state();
+            if self.root_transform != Transform::identity() {
+                self.content
+                    .transform(self.root_transform.to_pdf_transform());
+            }
+            self.fast.root_scope_open = true;
+        }
+    }
+
+    #[inline]
+    fn end_text_block(&mut self) {
+        if self.fast.in_text {
+            self.content.end_text();
+            self.fast.in_text = false;
+        }
+    }
+
+    #[inline]
+    fn flush_fast_state(&mut self) {
+        if self.fast.in_text {
+            self.content.end_text();
+        }
+        if self.fast.root_scope_open {
+            self.content.restore_state();
+        }
+        self.fast = FastStreamState::default();
+    }
+
+    #[inline]
+    fn set_fast_rgb_fill(
+        &mut self,
+        color: rgb::Color,
+        sc: &mut SerializeContext,
+        chunk_container: &mut ChunkContainer,
+    ) {
+        if self.fast.fill_rgb == Some(color) {
+            return;
+        }
+        if sc.serialize_settings().no_device_cs {
+            if !self.fast.fill_cs_emitted {
+                let cs = rgb::color_space(true).into();
+                if let ContentColorSpace::Named(name) = ContentColorSpace::from_color_space(
+                    sc,
+                    chunk_container,
+                    &mut self.rd_builder,
+                    cs,
+                ) {
+                    self.content.set_fill_color_space(name.to_pdf_name());
+                }
+                self.fast.fill_cs_emitted = true;
+            }
+            self.content.set_fill_color(color.to_pdf_color());
+        } else {
+            let comps = color.to_pdf_color();
+            self.content.set_fill_rgb(comps[0], comps[1], comps[2]);
+        }
+        self.fast.fill_rgb = Some(color);
+    }
+
+    #[inline]
+    fn emit_font_op(&mut self, res_ref: Ref, name: Name<'_>, font_size: f32) {
+        let key = (res_ref, font_size.to_bits());
+        if self.cached_font_op.key == Some(key) && self.cached_font_op.len > 0 {
+            let len = usize::from(self.cached_font_op.len);
+            self.content
+                .write_cached_font(&self.cached_font_op.bytes[..len]);
+            return;
+        }
+        let len = self
+            .content
+            .set_font_cached(name, font_size, &mut self.cached_font_op.bytes);
+        self.cached_font_op.key = (len > 0).then_some(key);
+        self.cached_font_op.len = len as u8;
     }
 
     pub(crate) fn content_save_state(&mut self) {
@@ -130,7 +262,8 @@ impl ContentBuilder {
         }
     }
 
-    pub(crate) fn finish(self, sc: &mut SerializeContext) -> Stream {
+    pub(crate) fn finish(mut self, sc: &mut SerializeContext) -> Stream {
+        self.flush_fast_state();
         let buf = self.content.finish();
         sc.register_limits(buf.limits());
 
@@ -150,6 +283,7 @@ impl ContentBuilder {
             panic!("can't start marked content twice");
         }
 
+        self.flush_fast_state();
         self.active_marked_content = true;
     }
 
@@ -188,6 +322,7 @@ impl ContentBuilder {
             panic!("can't end marked content when none has been started");
         }
 
+        self.flush_fast_state();
         self.content.end_marked_content();
         self.active_marked_content = false;
     }
@@ -400,7 +535,83 @@ impl ContentBuilder {
         }
     }
 
+    /// Draws an axis-aligned rectangle without allocating a `tiny_skia_path::Path`.
+    pub(crate) fn draw_rect(
+        &mut self,
+        rect: Rect,
+        fill: Option<&Fill>,
+        stroke: Option<&Stroke>,
+        sc: &mut SerializeContext,
+        chunk_container: &mut ChunkContainer,
+    ) {
+        let fill = fill.filter(|f| !f.paint.is_empty_gradient());
+        let stroke = stroke.filter(|s| !s.paint.is_empty_gradient());
+
+        if fill.is_none() && stroke.is_none() {
+            return;
+        }
+
+        if stroke.is_none() {
+            let Some(fill) = fill else {
+                return;
+            };
+            if rect.width() == 0.0 || rect.height() == 0.0 {
+                return;
+            }
+            if fill.opacity == NormalizedF32::ONE
+                && self.can_use_fast_state()
+                && let InnerPaint::Color(Color::Regular(crate::color::RegularColor::Rgb(rgb))) =
+                    &fill.paint.0
+            {
+                if let Some(bbox) = &mut self.bbox {
+                    bbox.expand(&rect);
+                } else {
+                    self.bbox = Some(rect);
+                }
+                self.end_text_block();
+                self.ensure_root_scope();
+                self.set_fast_rgb_fill(*rgb, sc, chunk_container);
+                self.content
+                    .rect_path(rect.left(), rect.top(), rect.right(), rect.bottom());
+                match fill.rule {
+                    FillRule::NonZero => self.content.fill_nonzero(),
+                    FillRule::EvenOdd => self.content.fill_even_odd(),
+                };
+                return;
+            }
+            self.apply_isolated_op(
+                |sb, _, _| {
+                    sb.expand_bbox(rect);
+                    if !matches!(fill.paint.0, InnerPaint::Pattern(_)) {
+                        sb.set_fill_opacity(fill.opacity);
+                    }
+                },
+                |sb, sc, chunk_container| {
+                    sb.content_set_fill_properties(rect, fill, sc, chunk_container);
+                    sb.content
+                        .rect_path(rect.left(), rect.top(), rect.right(), rect.bottom());
+                    match fill.rule {
+                        FillRule::NonZero => sb.content.fill_nonzero(),
+                        FillRule::EvenOdd => sb.content.fill_even_odd(),
+                    };
+                },
+                sc,
+                chunk_container,
+            );
+            return;
+        }
+
+        let Some(tsp_rect) =
+            tiny_skia_path::Rect::from_ltrb(rect.left(), rect.top(), rect.right(), rect.bottom())
+        else {
+            return;
+        };
+        let path = tiny_skia_path::PathBuilder::from_rect(tsp_rect);
+        self.draw_path(&path, fill, stroke, sc, chunk_container);
+    }
+
     pub(crate) fn push_clip_path(&mut self, path: &Path, clip_rule: &FillRule) {
+        self.flush_fast_state();
         self.content_save_state();
         self.content_draw_path(
             path.clone()
@@ -418,6 +629,7 @@ impl ContentBuilder {
     }
 
     pub(crate) fn pop_clip_path(&mut self) {
+        self.flush_fast_state();
         self.content.restore_state();
     }
 
@@ -440,6 +652,35 @@ impl ContentBuilder {
 
         if fill.is_none() && stroke.is_none() {
             return;
+        }
+
+        if stroke.is_none()
+            && !glyphs.is_empty()
+            && let Some(fill) = fill
+            && fill.opacity == NormalizedF32::ONE
+            && self.can_use_fast_state()
+            && let InnerPaint::Color(Color::Regular(crate::color::RegularColor::Rgb(rgb))) =
+                &fill.paint.0
+        {
+            let reversed = glyphs.len() > 1
+                && glyphs
+                    .windows(2)
+                    .all(|w| w[0].text_range().start >= w[1].text_range().end);
+            if !reversed
+                && self.try_fast_pure_cid_run(
+                    start.x,
+                    start.y,
+                    sc,
+                    chunk_container,
+                    *rgb,
+                    glyphs,
+                    &font,
+                    text,
+                    font_size,
+                )
+            {
+                return;
+            }
         }
 
         let (x, y) = (start.x, start.y);
@@ -789,52 +1030,166 @@ impl ContentBuilder {
             .register_resource_name(font_res, &mut name_buf);
         self.content.set_font(font_name, font_size);
         let run_y = ys - first_y_offset * font_size;
-        self.content
-            .set_text_matrix(Transform::from_row(1.0, 0.0, 0.0, -1.0, x, run_y).to_pdf_transform());
+        self.content.set_flipped_text_matrix(x, run_y);
 
-        let binary = self.binary_glyph_strings;
-        if let [glyph] = glyphs {
-            if is_negligible_text_offset(glyph.x_offset(1.0)) {
-                let bytes = self.cid_scratch[0].to_be_bytes();
-                self.content.show_glyphs(&bytes, binary);
-                return true;
-            }
-        }
+        encode_pure_cid_glyphs(
+            &mut self.content,
+            &mut self.scratch,
+            self.binary_glyph_strings,
+            cid_font,
+            glyphs,
+            &self.cid_scratch,
+        );
+        true
+    }
 
-        self.scratch.clear();
-        let encoded = &mut self.scratch;
-        let mut adjustment = 0.0;
-        let mut positioned = self.content.show_positioned();
-        let mut items = positioned.items();
-
-        for (glyph, &cid) in glyphs.iter().zip(&self.cid_scratch) {
-            let x_advance = glyph.x_advance(PDF_UNITS_PER_EM);
-            let font_advance = cid_font.pdf_advance(cid);
-            let x_offset = glyph.x_offset(PDF_UNITS_PER_EM);
-
-            adjustment += x_offset;
-            if !is_negligible_text_offset(adjustment) {
-                if !encoded.is_empty() {
-                    items.show_glyphs(encoded, binary);
-                    encoded.clear();
+    /// Persistent-state fast path for opaque solid-RGB pure-CID glyph runs at the page root
+    /// transform: reuses the open `q <root cm>`, fill color, `BT`, `0 Tr`, font resource lookup,
+    /// and pre-formatted `/fN size Tf` across consecutive runs without re-emitting boilerplate.
+    #[allow(clippy::too_many_arguments)]
+    fn try_fast_pure_cid_run(
+        &mut self,
+        x: f32,
+        ys: f32,
+        sc: &mut SerializeContext,
+        chunk_container: &mut ChunkContainer,
+        rgb: rgb::Color,
+        glyphs: &[impl Glyph],
+        font: &Font,
+        text: &str,
+        font_size: f32,
+    ) -> bool {
+        let cache_hit = self
+            .cached_cid_font
+            .as_ref()
+            .is_some_and(|cached| cached.font.ptr_eq(font));
+        if !cache_hit {
+            let container = sc.register_font_container_ref(font);
+            let font_res = {
+                let mut fc = container.borrow_mut();
+                if !fc.is_pure_cid() {
+                    return false;
                 }
-                items.adjust(-adjustment);
-                adjustment = 0.0;
-            }
-
-            encoded.extend_from_slice(&cid.to_be_bytes());
-            if let Some(font_advance) = font_advance {
-                adjustment += x_advance - font_advance;
-            }
-            adjustment -= x_offset;
+                fc.cid_font_mut().register_resource(sc)
+            };
+            let res_ref = font_res.get_ref();
+            let mut name_buf = [0u8; 32];
+            let name_len = self
+                .rd_builder
+                .register_resource_name(font_res, &mut name_buf)
+                .0
+                .len() as u8;
+            self.cached_cid_font = Some(CachedCidFont {
+                font: font.clone(),
+                container,
+                res_ref,
+                name_buf,
+                name_len,
+            });
         }
 
-        if !encoded.is_empty() {
-            items.show_glyphs(encoded, binary);
+        let first_y_offset = glyphs[0].y_offset(1.0);
+        if glyphs.len() > 1 && glyphs[0].y_advance(1.0) != 0.0 {
+            return false;
         }
 
-        items.finish();
-        positioned.finish();
+        // Validate and map all glyphs BEFORE emitting any PDF operators so a bailout leaves
+        // `self.content` and `self.fast` completely untouched.
+        let Some(cached) = &self.cached_cid_font else {
+            return false;
+        };
+        let res_ref = cached.res_ref;
+        let name_buf = cached.name_buf;
+        let name_len = usize::from(cached.name_len);
+        let mut fc = cached.container.borrow_mut();
+        let cid_font = fc.cid_font_mut();
+        let is_last_resort = cid_font.is_last_resort();
+        let mut has_notdef = is_last_resort;
+        let mut prev_range: Option<std::ops::Range<usize>> = None;
+
+        self.cid_scratch.clear();
+        self.cid_scratch.reserve(glyphs.len());
+
+        for (idx, glyph) in glyphs.iter().enumerate() {
+            if idx > 0 && (glyph.y_offset(1.0) != first_y_offset || glyph.y_advance(1.0) != 0.0) {
+                return false;
+            }
+
+            let range = glyph.text_range();
+            if prev_range.as_ref() == Some(&range) {
+                return false;
+            }
+
+            let gid = glyph.glyph_id();
+            let cid = cid_font.add_glyph(gid);
+            let slice = &text[range.clone()];
+            match cid_font.get_codepoints(cid) {
+                Some(existing) => {
+                    if existing != slice {
+                        return false;
+                    }
+                }
+                None => {
+                    cid_font.set_codepoints(cid, slice.to_string(), glyph.location());
+                }
+            }
+
+            has_notdef |= gid == GlyphId::new(0);
+            self.cid_scratch.push(cid);
+            prev_range = Some(range);
+        }
+
+        if has_notdef {
+            let font_clone = cid_font.font();
+            for glyph in glyphs {
+                if glyph.glyph_id() == GlyphId::new(0) || is_last_resort {
+                    sc.register_validation_error(ValidationError::ContainsNotDefGlyph(
+                        font_clone.clone(),
+                        glyph.location(),
+                        text[glyph.text_range()].to_string(),
+                    ));
+                }
+            }
+        }
+
+        drop(fc);
+
+        if self.bbox_important {
+            let bbox = get_glyphs_bbox(glyphs, x, ys, font_size, font.clone());
+            if let Some(existing) = &mut self.bbox {
+                existing.expand(&bbox);
+            } else {
+                self.bbox = Some(bbox);
+            }
+        }
+
+        self.ensure_root_scope();
+        self.set_fast_rgb_fill(rgb, sc, chunk_container);
+        if !self.fast.in_text {
+            self.content.begin_text();
+            self.fast.in_text = true;
+        }
+        if self.fast.text_mode != Some(TextRenderingMode::Fill) {
+            self.content
+                .set_text_rendering_mode(TextRenderingMode::Fill);
+            self.fast.text_mode = Some(TextRenderingMode::Fill);
+        }
+        self.emit_font_op(res_ref, Name(&name_buf[..name_len]), font_size);
+        let run_y = ys - first_y_offset * font_size;
+        self.content.set_flipped_text_matrix(x, run_y);
+
+        let Some(cached) = &self.cached_cid_font else {
+            return true;
+        };
+        let mut fc = cached.container.borrow_mut();
+        encode_pure_cid_glyphs(
+            &mut self.content,
+            &mut self.scratch,
+            self.binary_glyph_strings,
+            fc.cid_font_mut(),
+            glyphs,
+            &self.cid_scratch,
+        );
         true
     }
 
@@ -1199,6 +1554,7 @@ impl ContentBuilder {
         sc: &mut SerializeContext,
         chunk_container: &mut ChunkContainer,
     ) {
+        self.flush_fast_state();
         self.save_graphics_state();
         self.content_save_state();
 
@@ -1554,4 +1910,102 @@ pub(crate) fn set_solid_fill(content: &mut Content, color_space: ContentColorSpa
             content.set_fill_color(color.to_pdf_color());
         }
     }
+}
+
+#[inline]
+fn encode_pure_cid_glyphs(
+    content: &mut Content,
+    scratch: &mut Vec<u8>,
+    binary: bool,
+    cid_font: &crate::text::cid::CIDFont,
+    glyphs: &[impl Glyph],
+    cids: &[u16],
+) {
+    if let [glyph] = glyphs {
+        if is_negligible_text_offset(glyph.x_offset(1.0)) {
+            let bytes = cids[0].to_be_bytes();
+            content.show_glyphs(&bytes, binary);
+            return;
+        }
+    }
+
+    scratch.clear();
+    let mut adjustment = 0.0;
+    let mut idx = 0;
+
+    // Accumulate glyphs until the first non-negligible kerning/spacing adjustment.
+    // Runs without adjustments use compact `Tj` directly instead of `[...] TJ`.
+    while idx < glyphs.len() {
+        let glyph = &glyphs[idx];
+        let cid = cids[idx];
+        let x_offset = glyph.x_offset(PDF_UNITS_PER_EM);
+        adjustment += x_offset;
+        if !is_negligible_text_offset(adjustment) {
+            break;
+        }
+        scratch.extend_from_slice(&cid.to_be_bytes());
+        if let Some(font_advance) = cid_font.pdf_advance(cid) {
+            adjustment += glyph.x_advance(PDF_UNITS_PER_EM) - font_advance;
+        }
+        adjustment -= x_offset;
+        idx += 1;
+    }
+
+    if idx == glyphs.len() {
+        if !scratch.is_empty() {
+            content.show_glyphs(scratch, binary);
+        }
+        return;
+    }
+
+    let mut positioned = content.show_positioned();
+    let mut items = positioned.items();
+
+    if !scratch.is_empty() {
+        items.show_glyphs(scratch, binary);
+        scratch.clear();
+    }
+    items.adjust(-adjustment);
+    adjustment = 0.0;
+
+    {
+        let glyph = &glyphs[idx];
+        let cid = cids[idx];
+        let x_offset = glyph.x_offset(PDF_UNITS_PER_EM);
+        scratch.extend_from_slice(&cid.to_be_bytes());
+        if let Some(font_advance) = cid_font.pdf_advance(cid) {
+            adjustment += glyph.x_advance(PDF_UNITS_PER_EM) - font_advance;
+        }
+        adjustment -= x_offset;
+        idx += 1;
+    }
+
+    for (glyph, &cid) in glyphs[idx..].iter().zip(&cids[idx..]) {
+        let x_advance = glyph.x_advance(PDF_UNITS_PER_EM);
+        let font_advance = cid_font.pdf_advance(cid);
+        let x_offset = glyph.x_offset(PDF_UNITS_PER_EM);
+
+        adjustment += x_offset;
+        if !is_negligible_text_offset(adjustment) {
+            if !scratch.is_empty() {
+                items.show_glyphs(scratch, binary);
+                scratch.clear();
+            }
+            items.adjust(-adjustment);
+            adjustment = 0.0;
+        }
+
+        scratch.extend_from_slice(&cid.to_be_bytes());
+        if let Some(font_advance) = font_advance {
+            adjustment += x_advance - font_advance;
+        }
+        adjustment -= x_offset;
+    }
+
+    if !scratch.is_empty() {
+        items.show_glyphs(scratch, binary);
+    }
+
+    items.finish();
+    positioned.finish();
 }

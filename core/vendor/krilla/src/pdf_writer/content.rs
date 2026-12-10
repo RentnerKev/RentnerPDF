@@ -152,12 +152,98 @@ impl Content {
         self.operands_end(b"Tf")
     }
 
+    /// Formats `/font size Tf` into `buf` (and emits it to `self`), returning the written length
+    /// so subsequent runs with the same font and size can emit it with a single slice copy.
+    pub fn set_font_cached(&mut self, font: Name<'_>, size: f32, buf: &mut [u8; 48]) -> usize {
+        self.operands_start();
+        let start = self.out.bytes.len();
+        font.write_to(&mut self.out);
+        self.operand_separator();
+        size.write_to(&mut self.out);
+        self.operands_end(b"Tf");
+        let slice = &self.out.bytes[start..];
+        if slice.len() <= buf.len() {
+            buf[..slice.len()].copy_from_slice(slice);
+            slice.len()
+        } else {
+            0
+        }
+    }
+
+    /// Emits a pre-formatted `/font size Tf` sequence produced by [`Self::set_font_cached`].
+    #[inline]
+    pub fn write_cached_font(&mut self, bytes: &[u8]) -> &mut Self {
+        self.operands_start();
+        self.out.raw(bytes);
+        self
+    }
+
     pub fn set_text_rendering_mode(&mut self, mode: TextRenderingMode) -> &mut Self {
         self.operand(mode, b"Tr")
     }
 
     pub fn set_text_matrix(&mut self, matrix: [f32; 6]) -> &mut Self {
         self.operands(matrix, b"Tm")
+    }
+
+    /// Writes `1 0 0 -1 x y Tm` without formatting the four constant elements.
+    #[inline]
+    pub fn set_flipped_text_matrix(&mut self, x: f32, y: f32) -> &mut Self {
+        self.operands_start();
+        self.out.token(b"1 0 0 -1");
+        self.operand_separator();
+        x.write_to(&mut self.out);
+        self.operand_separator();
+        y.write_to(&mut self.out);
+        self.operands_end(b"Tm")
+    }
+
+    /// Writes the closed axis-aligned rectangle path (`m l l l h`) while formatting
+    /// each of the four coordinates only once.
+    pub fn rect_path(&mut self, left: f32, top: f32, right: f32, bottom: f32) -> &mut Self {
+        if self.settings.pretty {
+            self.move_to(left, top);
+            self.line_to(right, top);
+            self.line_to(right, bottom);
+            self.line_to(left, bottom);
+            return self.close_path();
+        }
+        let mut l_buf = [0_u8; 24];
+        let mut t_buf = [0_u8; 24];
+        let mut r_buf = [0_u8; 24];
+        let mut b_buf = [0_u8; 24];
+        if let (Some(l), Some(t), Some(r), Some(b)) = (
+            format_fast_f32(left, &mut self.out, &mut l_buf),
+            format_fast_f32(top, &mut self.out, &mut t_buf),
+            format_fast_f32(right, &mut self.out, &mut r_buf),
+            format_fast_f32(bottom, &mut self.out, &mut b_buf),
+        ) {
+            self.out
+                .bytes
+                .reserve(2 * (l.len() + t.len() + r.len() + b.len()) + 20);
+            self.out.token(l);
+            self.out.bytes.push(b' ');
+            self.out.raw(t);
+            self.out.raw(b" m ");
+            self.out.raw(r);
+            self.out.bytes.push(b' ');
+            self.out.raw(t);
+            self.out.raw(b" l ");
+            self.out.raw(r);
+            self.out.bytes.push(b' ');
+            self.out.raw(b);
+            self.out.raw(b" l ");
+            self.out.raw(l);
+            self.out.bytes.push(b' ');
+            self.out.raw(b);
+            self.out.raw(b" l\nh");
+            return self;
+        }
+        self.move_to(left, top);
+        self.line_to(right, top);
+        self.line_to(right, bottom);
+        self.line_to(left, bottom);
+        self.close_path()
     }
 
     pub fn show_glyphs(&mut self, bytes: &[u8], binary: bool) -> &mut Self {
@@ -257,6 +343,29 @@ fn finish_operator(out: &mut Buf, settings: Settings, operator: &[u8], has_opera
         out.raw(if has_operands { b" " } else { b"\n" });
     }
     out.raw(operator);
+}
+
+#[inline]
+fn format_fast_f32<'a>(value: f32, out: &mut Buf, dst: &'a mut [u8; 24]) -> Option<&'a [u8]> {
+    if !value.is_finite() {
+        return None;
+    }
+    if value.fract() == 0.0 && value >= i32::MIN as f32 && value < 2_147_483_648.0 {
+        let mut buf = itoa::Buffer::new();
+        let bytes = buf.format(value as i32).as_bytes();
+        let len = bytes.len();
+        dst.get_mut(..len)?.copy_from_slice(bytes);
+        return Some(&dst[..len]);
+    }
+    let mut short = ryu::Buffer::new();
+    let bytes = short.format_finite(value).as_bytes();
+    if bytes.contains(&b'e') {
+        return None;
+    }
+    let len = bytes.len();
+    dst.get_mut(..len)?.copy_from_slice(bytes);
+    out.record_real(value.abs());
+    Some(&dst[..len])
 }
 
 pub struct ShowPositioned<'a> {

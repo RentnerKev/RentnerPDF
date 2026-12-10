@@ -320,20 +320,34 @@ export function page(
     return result
 }
 
+/** Copies shared styling, language, direction and accessibility fields onto an IR node. */
+const copyAttrs = (
+    target: Record<string, unknown>,
+    attributes: {
+        readonly className?: string
+        readonly style?: unknown
+        readonly role?: string
+        readonly alt?: string
+        readonly lang?: string
+        readonly dir?: string
+    },
+): void => {
+    if (attributes.className !== undefined)
+        target.className = attributes.className
+    if (attributes.style !== undefined) target.style = attributes.style
+    if (attributes.role !== undefined) target.role = attributes.role
+    if (attributes.alt !== undefined) target.alt = attributes.alt
+    if (attributes.lang !== undefined) target.lang = attributes.lang
+    if (attributes.dir !== undefined) target.dir = attributes.dir
+}
+
 /** Builds a view node (a block, flex or grid box) with its children. */
 export function view(
     attributes: ViewAttributes = {},
     children: readonly NodeInput[] = [],
 ): { t: 'view' } & ViewNodeInput {
     const result: { t: 'view' } & ViewNodeInput = { t: 'view' }
-    if (attributes.className !== undefined) {
-        result.className = attributes.className
-    }
-    if (attributes.style !== undefined) result.style = attributes.style
-    if (attributes.role !== undefined) result.role = attributes.role
-    if (attributes.alt !== undefined) result.alt = attributes.alt
-    if (attributes.lang !== undefined) result.lang = attributes.lang
-    if (attributes.dir !== undefined) result.dir = attributes.dir
+    copyAttrs(result, attributes)
     navigation(result, attributes)
     if (children.length > 0) result.children = [...children]
     return result
@@ -365,14 +379,7 @@ export function text(
         t: 'text',
         text: textContent(content),
     }
-    if (attributes.className !== undefined) {
-        result.className = attributes.className
-    }
-    if (attributes.style !== undefined) result.style = attributes.style
-    if (attributes.role !== undefined) result.role = attributes.role
-    if (attributes.lang !== undefined) result.lang = attributes.lang
-    if (attributes.dir !== undefined) result.dir = attributes.dir
-    if (attributes.alt !== undefined) result.alt = attributes.alt
+    copyAttrs(result, attributes)
     navigation(result, attributes)
     return result
 }
@@ -409,6 +416,17 @@ export function marker({ name, select }: MarkerProps): Placeholder {
         : { t: 'marker', name, select }
 }
 
+function media<Kind extends 'image' | 'svg'>(
+    t: Kind,
+    attributes: ImageAttributes | SvgAttributes,
+) {
+    const result: Record<string, unknown> = { t, src: attributes.src }
+    if (attributes.alt !== undefined) result.alt = attributes.alt
+    copyAttrs(result, attributes)
+    navigation(result, attributes)
+    return result
+}
+
 /**
  * Builds an image node from its bytes: `image({ src, alt: 'Logo',
  * className: 'w-32' })`. The bytes travel to the engine next to the JSON.
@@ -416,18 +434,7 @@ export function marker({ name, select }: MarkerProps): Placeholder {
 export function image(attributes: ImageAttributes): {
     t: 'image'
 } & ImageNodeInput {
-    const result: { t: 'image' } & ImageNodeInput = {
-        t: 'image',
-        src: attributes.src,
-    }
-    if (attributes.alt !== undefined) result.alt = attributes.alt
-    if (attributes.className !== undefined) {
-        result.className = attributes.className
-    }
-    if (attributes.style !== undefined) result.style = attributes.style
-    if (attributes.role !== undefined) result.role = attributes.role
-    navigation(result, attributes)
-    return result
+    return media('image', attributes) as { t: 'image' } & ImageNodeInput
 }
 
 /**
@@ -437,18 +444,7 @@ export function image(attributes: ImageAttributes): {
 export function svg(attributes: SvgAttributes): {
     t: 'svg'
 } & SvgNodeInput {
-    const result: { t: 'svg' } & SvgNodeInput = {
-        t: 'svg',
-        src: attributes.src,
-    }
-    if (attributes.alt !== undefined) result.alt = attributes.alt
-    if (attributes.className !== undefined) {
-        result.className = attributes.className
-    }
-    if (attributes.style !== undefined) result.style = attributes.style
-    if (attributes.role !== undefined) result.role = attributes.role
-    navigation(result, attributes)
-    return result
+    return media('svg', attributes) as { t: 'svg' } & SvgNodeInput
 }
 
 /**
@@ -581,13 +577,7 @@ export function table(
     if (attributes.splitRows !== undefined) {
         result.splitRows = attributes.splitRows
     }
-    if (attributes.className !== undefined) {
-        result.className = attributes.className
-    }
-    if (attributes.style !== undefined) result.style = attributes.style
-    if (attributes.role !== undefined) result.role = attributes.role
-    if (attributes.lang !== undefined) result.lang = attributes.lang
-    if (attributes.dir !== undefined) result.dir = attributes.dir
+    copyAttrs(result, attributes)
     navigation(result, attributes)
     if (rows.length > 0) result.children = [...rows]
     return result

@@ -120,6 +120,11 @@ struct CachedSubset {
 }
 
 impl Font {
+    #[inline]
+    pub(crate) fn ptr_eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+
     /// Create a new font from some data. If you want to create a variable font at a specific
     /// location, use [`Font::new_variable`] instead.
     ///
