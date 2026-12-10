@@ -640,16 +640,21 @@ describe('release benchmark publication', () => {
             options,
         )
         const tableRow = /^\| .+$/gm
-        expect(annotated.match(tableRow)).toEqual(laterRun.match(tableRow))
-        expect(annotated).toContain(
-            '**throughput projection is about 3,050 PDFs/s**',
-        )
-        expect(annotated).toContain(
-            `[Paired S13 measurements](${repository}/actions/runs/48536844471)`,
-        )
-        expect(annotated.indexOf('The +51.6% in the S13 row')).toBeGreaterThan(
-            annotated.lastIndexOf('|'),
-        )
+        const projection = '<br>≈3,050 PDFs/s (EPYC 9V74 projection)'
+        const s13 = annotated
+            .match(tableRow)
+            ?.find((row) =>
+                row.startsWith('| HTTP invoice server, timer drift p99 |'),
+            )
+        expect(s13).toContain(`${projection} |`)
+        expect(s13).toContain('(p99 drift) |')
+        expect(
+            annotated
+                .replace(projection, '')
+                .replace(' (p99 drift)', '')
+                .match(tableRow),
+        ).toEqual(laterRun.match(tableRow))
+        expect(annotated).not.toContain('The +51.6% in the S13 row')
         expect(laterRun).not.toContain('3,050 PDFs/s')
     })
 })
