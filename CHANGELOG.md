@@ -39,6 +39,10 @@ Existing documents can render differently, or fail where they relied on invalid 
 - Update the visual-test rasterizer to hayro 0.10.0, the benchmark PDF reader to unpdf 3.0.0 and oxlint to 1.97.0. None of them ship in the published packages. [#246](https://github.com/RentnerKev/RentnerPDF/pull/246) · [#244](https://github.com/RentnerKev/RentnerPDF/pull/244) · [#245](https://github.com/RentnerKev/RentnerPDF/pull/245)
 - Render release notes on a pull request only while its version is untagged, and measure benchmark confidence intervals with the Student t quantile. [#254](https://github.com/RentnerKev/RentnerPDF/pull/254) · [#256](https://github.com/RentnerKev/RentnerPDF/pull/256)
 
+### Performance measurements
+
+The report compares the published v1.2.0 results with the v1.2.1 candidate measurements from a separate GitHub Actions run. It records both runner environments and includes the raw results. The README retains the published pdfmake and React-PDF reference measurements. [Benchmark report](docs/benchmarks.md) · [Performance table](README.md#performance)
+
 ## v1.2.0
 
 [v1.1.0...v1.2.0](https://github.com/RentnerKev/RentnerPDF/compare/v1.1.0...v1.2.0)

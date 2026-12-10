@@ -1,169 +1,177 @@
-# RentnerPDF v1.2.0 vs v1.1.0 benchmarks
+# RentnerPDF v1.2.1 vs v1.2.0 benchmarks
 
-Each measurement reads **v1.1.0 → v1.2.0**. Both versions ran the same workload on the same machine within each group. All required PDF correctness checks passed for the 48 paired measurements. [v1.1.0 (`10a3275`)](https://github.com/RentnerKev/RentnerPDF/commit/10a3275032e6b77fc700ed0e0f7b36978439a7c2) · [v1.2.0 (`d4f6821`)](https://github.com/RentnerKev/RentnerPDF/commit/d4f682179b2e5f7839e721d87301ca3a51e75e52) · [Benchmark run](https://github.com/RentnerKev/RentnerPDF/actions/runs/48092970123) · [Raw results](benchmark-results.json)
+Each measurement reads **v1.2.0 → v1.2.1**. The baseline comes from the previous release’s published measurements. The candidate ran the corresponding workloads in a separate GitHub Actions run. Each release retains its own runner and benchmark harness. All required PDF correctness checks passed for the 48 paired measurements. [v1.2.0 (`d4f6821`)](https://github.com/RentnerKev/RentnerPDF/commit/d4f682179b2e5f7839e721d87301ca3a51e75e52) · [v1.2.1 (`18c7958`)](https://github.com/RentnerKev/RentnerPDF/commit/18c7958a79631b514250d05304fe58e36f5ae648) · [Published baseline run](https://github.com/RentnerKev/RentnerPDF/actions/runs/48092970123) · [Benchmark run](https://github.com/RentnerKev/RentnerPDF/actions/runs/48500959524) · [Raw results](benchmark-results.json)
 
-The [README performance table](../README.md#performance) combines the v1.2.0 focus results from this report with the RentnerPDF, pdfmake and React-PDF results previously published on December 6. The comparison spans two runner sessions and Node.js versions. [Previous README](https://github.com/RentnerKev/RentnerPDF/blob/b86b34182e6e2ea1fbe2128dea5d8b86a2252125/README.md#performance) · [December 6 measurements](https://github.com/RentnerKev/RentnerPDF/actions/runs/47594480591) · [December 8 measurements](https://github.com/RentnerKev/RentnerPDF/actions/runs/48092970123)
+The README performance table retains the published results for pdfmake 0.3.15 and React-PDF 4.9.2 on Node.js 24.22.3. [Performance table](../README.md#performance) · [Reference measurements](https://github.com/RentnerKev/RentnerPDF/actions/runs/47594480591)
 
 Warm timings measure repeated renders in one process. When a scenario has no throughput batch, its rate is calculated from the warm median. Cold timings include starting a fresh process, loading the engine and rendering once. Peak RSS is the highest resident memory reported by the process. Timings on shared runners can vary between runs.
 
 ## S1 – Hello world, one page
 
-| Runtime | Engine | Warm median       | Warm p95          | Docs/s          | Cold median         | Peak RSS              | PDF size          |
-| ------- | ------ | ----------------- | ----------------- | --------------- | ------------------- | --------------------- | ----------------- |
-| Node.js | Native | 0.33 ms → 0.12 ms | 0.40 ms → 0.16 ms | 2682.8 → 5880.9 | 231.5 ms → 226.5 ms | 157.9 MiB → 159.0 MiB | 6.7 KiB → 6.5 KiB |
-| Node.js | WASM   | 0.41 ms → 0.12 ms | 0.77 ms → 0.28 ms | 2376.1 → 7081.5 | 373.1 ms → 322.1 ms | 210.6 MiB → 201.9 MiB | 6.7 KiB → 6.5 KiB |
-| Bun     | Native | 0.31 ms → 0.12 ms | 0.38 ms → 0.16 ms | 2633.4 → 6821.8 | 63.6 ms → 61.2 ms   | 93.5 MiB → 92.8 MiB   | 6.7 KiB → 6.5 KiB |
-| Bun     | WASM   | 0.38 ms → 0.11 ms | 0.64 ms → 0.21 ms | 2582.3 → 7434.1 | 150.0 ms → 131.2 ms | 189.7 MiB → 214.4 MiB | 6.7 KiB → 6.5 KiB |
+| Runtime | Engine | Warm median       | Warm p95          | Docs/s           | Cold median         | Peak RSS              | PDF size          |
+| ------- | ------ | ----------------- | ----------------- | ---------------- | ------------------- | --------------------- | ----------------- |
+| Node.js | Native | 0.12 ms → 0.37 ms | 0.16 ms → 0.56 ms | 5880.9 → 15331.0 | 226.5 ms → 148.4 ms | 159.0 MiB → 124.1 MiB | 6.5 KiB → 6.5 KiB |
+| Node.js | WASM   | 0.12 ms → 0.32 ms | 0.28 ms → 0.43 ms | 7081.5 → 10222.7 | 322.1 ms → 210.4 ms | 201.9 MiB → 152.0 MiB | 6.5 KiB → 6.5 KiB |
+| Bun     | Native | 0.12 ms → 0.10 ms | 0.16 ms → 0.15 ms | 6821.8 → 19321.9 | 61.2 ms → 40.5 ms   | 92.8 MiB → 93.5 MiB   | 6.5 KiB → 6.5 KiB |
+| Bun     | WASM   | 0.11 ms → 0.15 ms | 0.21 ms → 0.20 ms | 7434.1 → 15026.7 | 131.2 ms → 88.7 ms  | 214.4 MiB → 151.7 MiB | 6.5 KiB → 6.5 KiB |
 
 ## S2 – One-page invoice (logo, address block, 20-row table, footer with "Page x of y")
 
-| Runtime | Engine | Warm median       | Warm p95          | Docs/s        | Cold median         | Peak RSS              | PDF size            |
-| ------- | ------ | ----------------- | ----------------- | ------------- | ------------------- | --------------------- | ------------------- |
-| Node.js | Native | 2.16 ms → 1.04 ms | 2.93 ms → 1.22 ms | 379.7 → 929.3 | 254.7 ms → 232.2 ms | 154.4 MiB → 152.5 MiB | 24.8 KiB → 24.4 KiB |
-| Node.js | WASM   | 2.72 ms → 1.36 ms | 4.52 ms → 2.45 ms | 365.0 → 726.7 | 405.7 ms → 371.9 ms | 209.7 MiB → 195.4 MiB | 24.8 KiB → 24.4 KiB |
-| Bun     | Native | 2.01 ms → 1.01 ms | 2.36 ms → 1.41 ms | 495.7 → 976.4 | 67.7 ms → 66.7 ms   | 116.9 MiB → 112.5 MiB | 24.9 KiB → 24.5 KiB |
-| Bun     | WASM   | 2.53 ms → 1.32 ms | 5.19 ms → 2.71 ms | 392.6 → 755.7 | 173.4 ms → 158.8 ms | 210.8 MiB → 194.4 MiB | 24.9 KiB → 24.5 KiB |
+| Runtime | Engine | Warm median       | Warm p95          | Docs/s         | Cold median         | Peak RSS              | PDF size            |
+| ------- | ------ | ----------------- | ----------------- | -------------- | ------------------- | --------------------- | ------------------- |
+| Node.js | Native | 1.04 ms → 0.95 ms | 1.22 ms → 1.29 ms | 929.3 → 1362.9 | 232.2 ms → 147.4 ms | 152.5 MiB → 141.8 MiB | 24.4 KiB → 24.4 KiB |
+| Node.js | WASM   | 1.36 ms → 1.18 ms | 2.45 ms → 1.61 ms | 726.7 → 1045.5 | 371.9 ms → 227.1 ms | 195.4 MiB → 186.9 MiB | 24.4 KiB → 24.4 KiB |
+| Bun     | Native | 1.01 ms → 0.69 ms | 1.41 ms → 0.81 ms | 976.4 → 1779.1 | 66.7 ms → 44.6 ms   | 112.5 MiB → 111.5 MiB | 24.5 KiB → 24.5 KiB |
+| Bun     | WASM   | 1.32 ms → 0.89 ms | 2.71 ms → 1.28 ms | 755.7 → 1261.1 | 158.8 ms → 99.0 ms  | 194.4 MiB → 147.4 MiB | 24.5 KiB → 24.5 KiB |
 
 ## S3 – 100-page text report (headings, paragraphs)
 
-| Runtime | Engine | Warm median         | Warm p95            | Docs/s      | Cold median         | Peak RSS              | PDF size              |
-| ------- | ------ | ------------------- | ------------------- | ----------- | ------------------- | --------------------- | --------------------- |
-| Node.js | Native | 106.2 ms → 49.0 ms  | 107.1 ms → 51.5 ms  | 9.50 → 20.6 | 343.0 ms → 289.9 ms | 203.9 MiB → 184.3 MiB | 311.1 KiB → 285.9 KiB |
-| Node.js | WASM   | 184.8 ms → 109.1 ms | 187.8 ms → 111.0 ms | 5.51 → 9.32 | 664.6 ms → 525.4 ms | 238.8 MiB → 234.7 MiB | 311.1 KiB → 285.9 KiB |
-| Bun     | Native | 105.5 ms → 47.8 ms  | 107.4 ms → 49.9 ms  | 9.42 → 20.6 | 178.8 ms → 124.3 ms | 124.0 MiB → 129.8 MiB | 311.1 KiB → 285.9 KiB |
-| Bun     | WASM   | 165.0 ms → 106.0 ms | 183.7 ms → 112.3 ms | 6.17 → 9.56 | 426.4 ms → 344.6 ms | 221.8 MiB → 195.6 MiB | 311.1 KiB → 285.9 KiB |
+| Runtime | Engine | Warm median        | Warm p95           | Docs/s      | Cold median         | Peak RSS              | PDF size              |
+| ------- | ------ | ------------------ | ------------------ | ----------- | ------------------- | --------------------- | --------------------- |
+| Node.js | Native | 49.0 ms → 32.6 ms  | 51.5 ms → 35.1 ms  | 20.6 → 29.7 | 289.9 ms → 185.1 ms | 184.3 MiB → 182.0 MiB | 285.9 KiB → 285.9 KiB |
+| Node.js | WASM   | 109.1 ms → 63.2 ms | 111.0 ms → 66.0 ms | 9.32 → 16.0 | 525.4 ms → 328.3 ms | 234.7 MiB → 213.4 MiB | 285.9 KiB → 285.9 KiB |
+| Bun     | Native | 47.8 ms → 30.7 ms  | 49.9 ms → 34.4 ms  | 20.6 → 30.6 | 124.3 ms → 84.1 ms  | 129.8 MiB → 125.9 MiB | 285.9 KiB → 285.9 KiB |
+| Bun     | WASM   | 106.0 ms → 63.3 ms | 112.3 ms → 70.0 ms | 9.56 → 15.8 | 344.6 ms → 212.9 ms | 195.6 MiB → 187.4 MiB | 285.9 KiB → 285.9 KiB |
 
 ## S4 – Multi-page table (10,000 rows, repeated header, zebra rows)
 
 | Runtime | Engine | Warm median         | Warm p95            | Docs/s      | Cold median         | Peak RSS              | PDF size              |
 | ------- | ------ | ------------------- | ------------------- | ----------- | ------------------- | --------------------- | --------------------- |
-| Node.js | Native | 212.4 ms → 114.6 ms | 242.5 ms → 119.1 ms | 4.66 → 8.74 | 414.3 ms → 301.4 ms | 271.4 MiB → 225.0 MiB | 708.6 KiB → 660.8 KiB |
-| Node.js | WASM   | 256.0 ms → 159.7 ms | 264.3 ms → 162.2 ms | 3.65 → 6.21 | 664.6 ms → 486.0 ms | 263.7 MiB → 237.6 MiB | 708.6 KiB → 660.8 KiB |
-| Bun     | Native | 226.2 ms → 113.4 ms | 247.5 ms → 115.8 ms | 4.42 → 8.65 | 300.2 ms → 209.9 ms | 235.1 MiB → 180.0 MiB | 708.6 KiB → 660.8 KiB |
-| Bun     | WASM   | 238.3 ms → 154.1 ms | 243.2 ms → 157.3 ms | 4.19 → 6.54 | 491.0 ms → 421.7 ms | 226.6 MiB → 228.1 MiB | 708.6 KiB → 660.8 KiB |
+| Node.js | Native | 114.6 ms → 176.0 ms | 119.1 ms → 178.5 ms | 8.74 → 5.76 | 301.4 ms → 475.2 ms | 225.0 MiB → 224.8 MiB | 660.8 KiB → 660.8 KiB |
+| Node.js | WASM   | 159.7 ms → 278.8 ms | 162.2 ms → 304.1 ms | 6.21 → 3.61 | 486.0 ms → 804.3 ms | 237.6 MiB → 221.1 MiB | 660.8 KiB → 660.8 KiB |
+| Bun     | Native | 113.4 ms → 170.4 ms | 115.8 ms → 171.4 ms | 8.65 → 5.82 | 209.9 ms → 307.5 ms | 180.0 MiB → 175.8 MiB | 660.8 KiB → 660.8 KiB |
+| Bun     | WASM   | 154.1 ms → 266.8 ms | 157.3 ms → 302.6 ms | 6.54 → 3.64 | 421.7 ms → 690.7 ms | 228.1 MiB → 207.2 MiB | 660.8 KiB → 660.8 KiB |
 
 ## S5 – Image-heavy: 50 JPEGs + 20 PNGs with alpha
 
 | Runtime | Engine | Warm median       | Warm p95          | Docs/s        | Cold median         | Peak RSS              | PDF size              |
 | ------- | ------ | ----------------- | ----------------- | ------------- | ------------------- | --------------------- | --------------------- |
-| Node.js | Native | 2.26 ms → 1.64 ms | 2.86 ms → 2.31 ms | 438.5 → 564.2 | 247.6 ms → 268.5 ms | 209.7 MiB → 203.6 MiB | 961.4 KiB → 965.7 KiB |
-| Node.js | WASM   | 3.11 ms → 2.37 ms | 5.94 ms → 3.80 ms | 319.5 → 418.1 | 449.7 ms → 398.7 ms | 281.3 MiB → 248.7 MiB | 961.4 KiB → 965.7 KiB |
-| Bun     | Native | 2.19 ms → 1.59 ms | 2.97 ms → 2.38 ms | 431.2 → 585.8 | 82.7 ms → 77.2 ms   | 154.1 MiB → 153.0 MiB | 961.4 KiB → 965.7 KiB |
-| Bun     | WASM   | 3.36 ms → 2.47 ms | 6.70 ms → 5.24 ms | 289.8 → 395.4 | 226.1 ms → 201.1 ms | 247.2 MiB → 236.6 MiB | 961.4 KiB → 965.7 KiB |
+| Node.js | Native | 1.64 ms → 1.29 ms | 2.31 ms → 1.60 ms | 564.2 → 816.2 | 268.5 ms → 157.4 ms | 203.6 MiB → 192.5 MiB | 965.7 KiB → 965.7 KiB |
+| Node.js | WASM   | 2.37 ms → 1.83 ms | 3.80 ms → 2.44 ms | 418.1 → 631.6 | 398.7 ms → 240.1 ms | 248.7 MiB → 237.9 MiB | 965.7 KiB → 965.7 KiB |
+| Bun     | Native | 1.59 ms → 1.31 ms | 2.38 ms → 1.55 ms | 585.8 → 963.7 | 77.2 ms → 51.0 ms   | 153.0 MiB → 158.5 MiB | 965.7 KiB → 965.7 KiB |
+| Bun     | WASM   | 2.47 ms → 1.70 ms | 5.24 ms → 2.69 ms | 395.4 → 745.0 | 201.1 ms → 125.6 ms | 236.6 MiB → 168.3 MiB | 965.7 KiB → 965.7 KiB |
 
 ## S6 – Multilingual typography
 
-| Runtime | Engine | Warm median       | Warm p95          | Docs/s         | Cold median         | Peak RSS              | PDF size            |
-| ------- | ------ | ----------------- | ----------------- | -------------- | ------------------- | --------------------- | ------------------- |
-| Node.js | Native | 1.42 ms → 0.43 ms | 1.50 ms → 0.54 ms | 722.5 → 1958.4 | 225.2 ms → 226.1 ms | 165.5 MiB → 175.7 MiB | 25.1 KiB → 24.8 KiB |
-| Node.js | WASM   | 1.88 ms → 0.67 ms | 2.99 ms → 1.18 ms | 529.2 → 1431.7 | 382.3 ms → 360.7 ms | 211.8 MiB → 205.4 MiB | 25.1 KiB → 24.8 KiB |
-| Bun     | Native | 1.37 ms → 0.45 ms | 1.72 ms → 0.53 ms | 715.4 → 2195.9 | 63.9 ms → 63.6 ms   | 92.9 MiB → 100.1 MiB  | 25.1 KiB → 24.8 KiB |
-| Bun     | WASM   | 1.75 ms → 0.62 ms | 2.68 ms → 1.05 ms | 566.2 → 1571.6 | 156.1 ms → 144.1 ms | 189.9 MiB → 185.0 MiB | 25.1 KiB → 24.8 KiB |
+| Runtime | Engine | Warm median       | Warm p95          | Docs/s          | Cold median         | Peak RSS              | PDF size            |
+| ------- | ------ | ----------------- | ----------------- | --------------- | ------------------- | --------------------- | ------------------- |
+| Node.js | Native | 0.43 ms → 0.83 ms | 0.54 ms → 0.99 ms | 1958.4 → 2423.4 | 226.1 ms → 183.5 ms | 175.7 MiB → 124.1 MiB | 24.8 KiB → 24.8 KiB |
+| Node.js | WASM   | 0.67 ms → 1.04 ms | 1.18 ms → 1.40 ms | 1431.7 → 1747.7 | 360.7 ms → 268.0 ms | 205.4 MiB → 158.6 MiB | 24.8 KiB → 24.8 KiB |
+| Bun     | Native | 0.45 ms → 0.47 ms | 0.53 ms → 0.59 ms | 2195.9 → 2378.3 | 63.6 ms → 52.8 ms   | 100.1 MiB → 94.3 MiB  | 24.8 KiB → 24.8 KiB |
+| Bun     | WASM   | 0.62 ms → 0.64 ms | 1.05 ms → 0.99 ms | 1571.6 → 1777.7 | 144.1 ms → 142.3 ms | 185.0 MiB → 149.0 MiB | 24.8 KiB → 24.8 KiB |
 
 ## S7 – Twenty SVG line charts
 
 | Runtime | Engine | Warm median       | Warm p95          | Docs/s          | Cold median         | Peak RSS              | PDF size          |
 | ------- | ------ | ----------------- | ----------------- | --------------- | ------------------- | --------------------- | ----------------- |
-| Node.js | Native | 0.87 ms → 0.46 ms | 1.02 ms → 0.60 ms | 1202.9 → 2069.6 | 224.9 ms → 226.7 ms | 151.7 MiB → 148.9 MiB | 9.8 KiB → 9.6 KiB |
-| Node.js | WASM   | 1.12 ms → 0.62 ms | 2.10 ms → 1.24 ms | 871.4 → 1524.5  | 380.8 ms → 360.2 ms | 220.3 MiB → 197.6 MiB | 9.8 KiB → 9.6 KiB |
-| Bun     | Native | 0.84 ms → 0.44 ms | 0.94 ms → 0.63 ms | 1148.7 → 2234.8 | 64.5 ms → 64.6 ms   | 113.1 MiB → 105.4 MiB | 9.8 KiB → 9.6 KiB |
-| Bun     | WASM   | 1.06 ms → 0.58 ms | 1.90 ms → 1.20 ms | 758.5 → 1612.6  | 192.4 ms → 152.6 ms | 210.3 MiB → 218.6 MiB | 9.8 KiB → 9.6 KiB |
+| Node.js | Native | 0.46 ms → 0.76 ms | 0.60 ms → 0.95 ms | 2069.6 → 1931.6 | 226.7 ms → 183.6 ms | 148.9 MiB → 135.1 MiB | 9.6 KiB → 9.6 KiB |
+| Node.js | WASM   | 0.62 ms → 0.98 ms | 1.24 ms → 1.37 ms | 1524.5 → 1561.1 | 360.2 ms → 282.0 ms | 197.6 MiB → 156.3 MiB | 9.6 KiB → 9.6 KiB |
+| Bun     | Native | 0.44 ms → 0.48 ms | 0.63 ms → 0.57 ms | 2234.8 → 2569.7 | 64.6 ms → 52.2 ms   | 105.4 MiB → 111.0 MiB | 9.6 KiB → 9.6 KiB |
+| Bun     | WASM   | 0.58 ms → 0.61 ms | 1.20 ms → 0.98 ms | 1612.6 → 1918.6 | 152.6 ms → 124.4 ms | 218.6 MiB → 144.0 MiB | 9.6 KiB → 9.6 KiB |
 
 ## S8 – Mass generation: batches of 1,000 and 10,000 distinct S2 invoices
 
 | Runtime | Engine | Invoices | Parallel renders | Mode    | Docs/s          | CPU per invoice   | Peak RSS              |
 | ------- | ------ | -------- | ---------------- | ------- | --------------- | ----------------- | --------------------- |
-| Node.js | Native | 1,000    | 1                | Async   | 436.0 → 546.0   | 2.95 ms → 2.17 ms | 117.2 MiB → 115.8 MiB |
-| Node.js | Native | 1,000    | 2                | Async   | 751.6 → 835.9   | 2.85 ms → 2.45 ms | 130.2 MiB → 117.6 MiB |
-| Node.js | Native | 1,000    | 4                | Async   | 822.5 → 1211.5  | 3.41 ms → 2.62 ms | 144.6 MiB → 120.6 MiB |
-| Node.js | Native | 1,000    | 8                | Async   | 1083.0 → 1384.7 | 3.52 ms → 2.68 ms | 148.4 MiB → 119.9 MiB |
-| Node.js | Native | 1,000    | 16               | Async   | 1064.8 → 1432.6 | 3.66 ms → 2.71 ms | 171.2 MiB → 118.6 MiB |
-| Node.js | Native | 10,000   | 4                | Async   | 929.7 → 1339.8  | 3.25 ms → 2.43 ms | 208.3 MiB → 130.8 MiB |
-| Node.js | WASM   | 1,000    | 1                | Workers | 315.0 → 394.0   | 4.78 ms → 3.82 ms | 208.7 MiB → 180.2 MiB |
-| Node.js | WASM   | 1,000    | 2                | Workers | 536.8 → 664.3   | 5.17 ms → 4.15 ms | 263.9 MiB → 231.0 MiB |
-| Node.js | WASM   | 1,000    | 4                | Workers | 517.2 → 684.6   | 6.75 ms → 5.82 ms | 338.1 MiB → 295.1 MiB |
-| Node.js | WASM   | 1,000    | 8                | Workers | 557.2 → 654.3   | 7.13 ms → 6.07 ms | 532.6 MiB → 460.8 MiB |
-| Node.js | WASM   | 1,000    | 16               | Workers | 506.9 → 485.0   | 7.87 ms → 8.22 ms | 912.3 MiB → 822.2 MiB |
-| Node.js | WASM   | 10,000   | 4                | Workers | 821.2 → 991.4   | 4.83 ms → 3.86 ms | 367.1 MiB → 335.5 MiB |
-| Bun     | Native | 1,000    | 1                | Async   | 443.7 → 553.6   | 3.02 ms → 2.28 ms | 91.6 MiB → 92.6 MiB   |
-| Bun     | Native | 1,000    | 2                | Async   | 731.0 → 896.7   | 3.05 ms → 2.53 ms | 113.3 MiB → 101.1 MiB |
-| Bun     | Native | 1,000    | 4                | Async   | 934.6 → 1198.2  | 3.64 ms → 2.83 ms | 113.3 MiB → 107.2 MiB |
-| Bun     | Native | 1,000    | 8                | Async   | 945.9 → 1312.7  | 3.71 ms → 2.92 ms | 113.3 MiB → 106.9 MiB |
-| Bun     | Native | 1,000    | 16               | Async   | 1049.8 → 1333.8 | 3.59 ms → 2.89 ms | 113.3 MiB → 105.6 MiB |
-| Bun     | Native | 10,000   | 4                | Async   | 988.9 → 1376.1  | 3.19 ms → 2.40 ms | 113.3 MiB → 106.1 MiB |
-| Bun     | WASM   | 1,000    | 1                | Workers | 335.2 → 381.8   | 5.42 ms → 5.03 ms | 225.6 MiB → 191.7 MiB |
-| Bun     | WASM   | 1,000    | 2                | Workers | 412.8 → 446.0   | 8.49 ms → 8.20 ms | 282.8 MiB → 260.5 MiB |
-| Bun     | WASM   | 1,000    | 4                | Workers | 335.4 → 345.6   | 11.8 ms → 11.5 ms | 385.7 MiB → 349.6 MiB |
-| Bun     | WASM   | 1,000    | 8                | Workers | 320.2 → 372.6   | 12.4 ms → 10.7 ms | 485.6 MiB → 449.0 MiB |
-| Bun     | WASM   | 1,000    | 16               | Workers | 246.7 → 280.8   | 16.0 ms → 14.2 ms | 862.5 MiB → 754.5 MiB |
-| Bun     | WASM   | 10,000   | 4                | Workers | 654.7 → 769.5   | 6.06 ms → 5.15 ms | 405.8 MiB → 393.2 MiB |
+| Node.js | Native | 1,000    | 1                | Async   | 546.0 → 555.0   | 2.17 ms → 2.11 ms | 115.8 MiB → 114.7 MiB |
+| Node.js | Native | 1,000    | 2                | Async   | 835.9 → 893.4   | 2.45 ms → 2.33 ms | 117.6 MiB → 118.2 MiB |
+| Node.js | Native | 1,000    | 4                | Async   | 1211.5 → 988.0  | 2.62 ms → 2.70 ms | 120.6 MiB → 121.5 MiB |
+| Node.js | Native | 1,000    | 8                | Async   | 1384.7 → 1080.6 | 2.68 ms → 2.74 ms | 119.9 MiB → 120.6 MiB |
+| Node.js | Native | 1,000    | 16               | Async   | 1432.6 → 1075.8 | 2.71 ms → 2.74 ms | 118.6 MiB → 120.2 MiB |
+| Node.js | Native | 10,000   | 4                | Async   | 1339.8 → 1253.3 | 2.43 ms → 2.48 ms | 130.8 MiB → 131.7 MiB |
+| Node.js | WASM   | 1,000    | 1                | Workers | 394.0 → 392.6   | 3.82 ms → 3.74 ms | 180.2 MiB → 185.4 MiB |
+| Node.js | WASM   | 1,000    | 2                | Workers | 664.3 → 657.8   | 4.15 ms → 4.23 ms | 231.0 MiB → 245.5 MiB |
+| Node.js | WASM   | 1,000    | 4                | Workers | 684.6 → 741.5   | 5.82 ms → 5.35 ms | 295.1 MiB → 314.0 MiB |
+| Node.js | WASM   | 1,000    | 8                | Workers | 654.3 → 705.0   | 6.07 ms → 5.66 ms | 460.8 MiB → 491.7 MiB |
+| Node.js | WASM   | 1,000    | 16               | Workers | 485.0 → 660.6   | 8.22 ms → 6.03 ms | 822.2 MiB → 831.6 MiB |
+| Node.js | WASM   | 10,000   | 4                | Workers | 991.4 → 1030.0  | 3.86 ms → 3.86 ms | 335.5 MiB → 353.6 MiB |
+| Bun     | Native | 1,000    | 1                | Async   | 553.6 → 563.9   | 2.28 ms → 2.21 ms | 92.6 MiB → 90.1 MiB   |
+| Bun     | Native | 1,000    | 2                | Async   | 896.7 → 817.5   | 2.53 ms → 2.55 ms | 101.1 MiB → 104.5 MiB |
+| Bun     | Native | 1,000    | 4                | Async   | 1198.2 → 984.1  | 2.83 ms → 2.77 ms | 107.2 MiB → 104.5 MiB |
+| Bun     | Native | 1,000    | 8                | Async   | 1312.7 → 1091.6 | 2.92 ms → 2.78 ms | 106.9 MiB → 104.5 MiB |
+| Bun     | Native | 1,000    | 16               | Async   | 1333.8 → 1087.6 | 2.89 ms → 2.90 ms | 105.6 MiB → 104.5 MiB |
+| Bun     | Native | 10,000   | 4                | Async   | 1376.1 → 1278.3 | 2.40 ms → 2.45 ms | 106.1 MiB → 104.5 MiB |
+| Bun     | WASM   | 1,000    | 1                | Workers | 381.8 → 388.4   | 5.03 ms → 4.72 ms | 191.7 MiB → 190.8 MiB |
+| Bun     | WASM   | 1,000    | 2                | Workers | 446.0 → 479.9   | 8.20 ms → 7.41 ms | 260.5 MiB → 267.0 MiB |
+| Bun     | WASM   | 1,000    | 4                | Workers | 345.6 → 402.5   | 11.5 ms → 9.85 ms | 349.6 MiB → 323.6 MiB |
+| Bun     | WASM   | 1,000    | 8                | Workers | 372.6 → 370.6   | 10.7 ms → 10.7 ms | 449.0 MiB → 452.2 MiB |
+| Bun     | WASM   | 1,000    | 16               | Workers | 280.8 → 345.6   | 14.2 ms → 11.5 ms | 754.5 MiB → 759.6 MiB |
+| Bun     | WASM   | 10,000   | 4                | Workers | 769.5 → 806.3   | 5.15 ms → 4.92 ms | 393.2 MiB → 382.0 MiB |
 
 ## S9 – Concurrency: N parallel render() calls of the S2 invoice in one process
 
-| Runtime | Engine | Concurrency | Invoices | Docs/s          | Latency p50        | Latency p99         | Peak RSS              |
-| ------- | ------ | ----------- | -------- | --------------- | ------------------ | ------------------- | --------------------- |
-| Node.js | Native | 1           | 400      | 458.1 → 858.2   | 2.14 ms → 1.10 ms  | 2.98 ms → 2.17 ms   | 113.7 MiB → 113.0 MiB |
-| Node.js | Native | 4           | 400      | 1000.2 → 1730.6 | 3.91 ms → 2.11 ms  | 7.05 ms → 4.65 ms   | 125.9 MiB → 116.7 MiB |
-| Node.js | Native | 16          | 400      | 1116.8 → 1974.4 | 13.7 ms → 7.77 ms  | 20.4 ms → 13.4 ms   | 136.2 MiB → 117.6 MiB |
-| Node.js | Native | 64          | 640      | 1077.4 → 2036.1 | 55.5 ms → 31.5 ms  | 92.5 ms → 52.1 ms   | 175.1 MiB → 133.5 MiB |
-| Node.js | WASM   | 1           | 400      | 325.8 → 558.5   | 2.79 ms → 1.44 ms  | 4.81 ms → 5.05 ms   | 170.2 MiB → 163.6 MiB |
-| Node.js | WASM   | 4           | 400      | 312.7 → 551.5   | 11.4 ms → 5.96 ms  | 32.9 ms → 31.1 ms   | 172.8 MiB → 158.6 MiB |
-| Node.js | WASM   | 16          | 400      | 320.9 → 552.5   | 44.9 ms → 23.9 ms  | 86.7 ms → 79.0 ms   | 172.5 MiB → 165.6 MiB |
-| Node.js | WASM   | 64          | 640      | 333.4 → 596.5   | 181.9 ms → 92.8 ms | 237.0 ms → 189.9 ms | 188.7 MiB → 176.1 MiB |
-| Bun     | Native | 1           | 400      | 469.8 → 844.0   | 2.03 ms → 1.07 ms  | 3.24 ms → 2.63 ms   | 113.3 MiB → 106.5 MiB |
-| Bun     | Native | 4           | 400      | 897.2 → 1504.8  | 3.99 ms → 2.29 ms  | 9.68 ms → 6.67 ms   | 113.3 MiB → 106.5 MiB |
-| Bun     | Native | 16          | 400      | 986.0 → 1352.4  | 15.0 ms → 11.2 ms  | 27.0 ms → 20.5 ms   | 113.3 MiB → 109.6 MiB |
-| Bun     | Native | 64          | 640      | 1106.5 → 1774.4 | 53.1 ms → 32.7 ms  | 71.9 ms → 60.0 ms   | 113.3 MiB → 122.4 MiB |
-| Bun     | WASM   | 1           | 400      | 320.0 → 518.8   | 2.57 ms → 1.41 ms  | 5.50 ms → 6.66 ms   | 204.7 MiB → 183.1 MiB |
-| Bun     | WASM   | 4           | 400      | 322.4 → 517.0   | 10.6 ms → 6.39 ms  | 21.4 ms → 18.4 ms   | 198.1 MiB → 178.4 MiB |
-| Bun     | WASM   | 16          | 400      | 320.6 → 516.8   | 42.4 ms → 24.0 ms  | 103.2 ms → 84.4 ms  | 204.4 MiB → 182.8 MiB |
-| Bun     | WASM   | 64          | 640      | 342.4 → 566.8   | 164.7 ms → 96.6 ms | 324.2 ms → 195.2 ms | 203.6 MiB → 190.3 MiB |
+| Runtime | Engine | Concurrency | Invoices | Docs/s          | Latency p50       | Latency p99         | Peak RSS              |
+| ------- | ------ | ----------- | -------- | --------------- | ----------------- | ------------------- | --------------------- |
+| Node.js | Native | 1           | 400      | 858.2 → 878.2   | 1.10 ms → 1.11 ms | 2.17 ms → 1.77 ms   | 113.0 MiB → 112.8 MiB |
+| Node.js | Native | 4           | 400      | 1730.6 → 1750.6 | 2.11 ms → 2.11 ms | 4.65 ms → 4.12 ms   | 116.7 MiB → 116.3 MiB |
+| Node.js | Native | 16          | 400      | 1974.4 → 2010.3 | 7.77 ms → 7.65 ms | 13.4 ms → 14.1 ms   | 117.6 MiB → 116.1 MiB |
+| Node.js | Native | 64          | 640      | 2036.1 → 1667.9 | 31.5 ms → 36.1 ms | 52.1 ms → 61.4 ms   | 133.5 MiB → 137.0 MiB |
+| Node.js | WASM   | 1           | 400      | 558.5 → 551.5   | 1.44 ms → 1.48 ms | 5.05 ms → 4.82 ms   | 163.6 MiB → 155.2 MiB |
+| Node.js | WASM   | 4           | 400      | 551.5 → 585.3   | 5.96 ms → 6.12 ms | 31.1 ms → 11.7 ms   | 158.6 MiB → 166.5 MiB |
+| Node.js | WASM   | 16          | 400      | 552.5 → 552.7   | 23.9 ms → 24.1 ms | 79.0 ms → 93.5 ms   | 165.6 MiB → 151.4 MiB |
+| Node.js | WASM   | 64          | 640      | 596.5 → 579.9   | 92.8 ms → 97.5 ms | 189.9 ms → 186.8 ms | 176.1 MiB → 164.0 MiB |
+| Bun     | Native | 1           | 400      | 844.0 → 870.8   | 1.07 ms → 1.07 ms | 2.63 ms → 1.90 ms   | 106.5 MiB → 107.2 MiB |
+| Bun     | Native | 4           | 400      | 1504.8 → 1614.8 | 2.29 ms → 2.22 ms | 6.67 ms → 5.71 ms   | 106.5 MiB → 107.2 MiB |
+| Bun     | Native | 16          | 400      | 1352.4 → 1744.4 | 11.2 ms → 8.65 ms | 20.5 ms → 16.7 ms   | 109.6 MiB → 107.3 MiB |
+| Bun     | Native | 64          | 640      | 1774.4 → 1951.6 | 32.7 ms → 29.8 ms | 60.0 ms → 51.5 ms   | 122.4 MiB → 108.5 MiB |
+| Bun     | WASM   | 1           | 400      | 518.8 → 433.6   | 1.41 ms → 2.02 ms | 6.66 ms → 8.00 ms   | 183.1 MiB → 173.0 MiB |
+| Bun     | WASM   | 4           | 400      | 517.0 → 526.6   | 6.39 ms → 6.70 ms | 18.4 ms → 15.2 ms   | 178.4 MiB → 173.7 MiB |
+| Bun     | WASM   | 16          | 400      | 516.8 → 550.1   | 24.0 ms → 24.5 ms | 84.4 ms → 48.1 ms   | 182.8 MiB → 179.9 MiB |
+| Bun     | WASM   | 64          | 640      | 566.8 → 587.3   | 96.6 ms → 92.4 ms | 195.2 ms → 207.1 ms | 190.3 MiB → 186.3 MiB |
 
 ## S11 – Very large document: 5,000-page text report (S3 at 50 times the length)
 
 | Runtime | Engine | Warm median           | Warm p95              | Docs/s      | Cold median | Peak RSS            | PDF size            |
 | ------- | ------ | --------------------- | --------------------- | ----------- | ----------- | ------------------- | ------------------- |
-| Node.js | Native | 6375.9 ms → 2502.0 ms | 6375.9 ms → 2502.0 ms | 0.16 → 0.40 | – → –       | 1.47 GiB → 1.41 GiB | 14.4 MiB → 13.1 MiB |
-| Node.js | WASM   | 7951.2 ms → 5054.9 ms | 7951.2 ms → 5054.9 ms | 0.13 → 0.20 | – → –       | 1.42 GiB → 1.37 GiB | 14.4 MiB → 13.1 MiB |
-| Bun     | Native | 6372.3 ms → 2419.8 ms | 6372.3 ms → 2419.8 ms | 0.16 → 0.41 | – → –       | 1.40 GiB → 1.34 GiB | 14.4 MiB → 13.1 MiB |
-| Bun     | WASM   | 7582.7 ms → 4864.6 ms | 7582.7 ms → 4864.6 ms | 0.13 → 0.21 | – → –       | 1.35 GiB → 1.29 GiB | 14.4 MiB → 13.1 MiB |
+| Node.js | Native | 2502.0 ms → 2488.7 ms | 2502.0 ms → 2586.6 ms | 0.40 → 0.40 | – → –       | 1.41 GiB → 1.45 GiB | 13.1 MiB → 13.1 MiB |
+| Node.js | WASM   | 5054.9 ms → 4571.5 ms | 5054.9 ms → 4571.5 ms | 0.20 → 0.22 | – → –       | 1.37 GiB → 1.78 GiB | 13.1 MiB → 13.1 MiB |
+| Bun     | Native | 2419.8 ms → 2235.3 ms | 2419.8 ms → 2255.9 ms | 0.41 → 0.45 | – → –       | 1.34 GiB → 1.43 GiB | 13.1 MiB → 13.1 MiB |
+| Bun     | WASM   | 4864.6 ms → 4551.4 ms | 4864.6 ms → 4551.4 ms | 0.21 → 0.22 | – → –       | 1.29 GiB → 1.62 GiB | 13.1 MiB → 13.1 MiB |
 
 ## S12 – 500-page statement (24,000 rows, running totals)
 
 | Runtime | Engine | Warm median         | Warm p95            | Docs/s      | Cold median           | Peak RSS              | PDF size          |
 | ------- | ------ | ------------------- | ------------------- | ----------- | --------------------- | --------------------- | ----------------- |
-| Node.js | Native | 626.7 ms → 404.2 ms | 630.5 ms → 412.2 ms | 1.61 → 2.47 | 967.3 ms → 700.0 ms   | 427.5 MiB → 337.7 MiB | 1.7 MiB → 1.6 MiB |
-| Node.js | WASM   | 894.9 ms → 586.4 ms | 949.6 ms → 618.1 ms | 1.14 → 1.80 | 1760.8 ms → 1264.4 ms | 373.0 MiB → 303.0 MiB | 1.7 MiB → 1.6 MiB |
-| Bun     | Native | 611.2 ms → 400.2 ms | 616.0 ms → 404.7 ms | 1.63 → 2.49 | 812.9 ms → 557.6 ms   | 422.7 MiB → 297.8 MiB | 1.7 MiB → 1.6 MiB |
-| Bun     | WASM   | 797.3 ms → 532.4 ms | 797.5 ms → 539.5 ms | 1.24 → 1.91 | 1182.8 ms → 901.8 ms  | 320.5 MiB → 300.0 MiB | 1.7 MiB → 1.6 MiB |
+| Node.js | Native | 404.2 ms → 412.2 ms | 412.2 ms → 415.9 ms | 2.47 → 2.33 | 700.0 ms → 710.3 ms   | 337.7 MiB → 355.0 MiB | 1.6 MiB → 1.6 MiB |
+| Node.js | WASM   | 586.4 ms → 577.1 ms | 618.1 ms → 585.5 ms | 1.80 → 1.71 | 1264.4 ms → 1274.8 ms | 303.0 MiB → 301.5 MiB | 1.6 MiB → 1.6 MiB |
+| Bun     | Native | 400.2 ms → 405.4 ms | 404.7 ms → 412.0 ms | 2.49 → 2.21 | 557.6 ms → 582.5 ms   | 297.8 MiB → 317.0 MiB | 1.6 MiB → 1.6 MiB |
+| Bun     | WASM   | 532.4 ms → 545.3 ms | 539.5 ms → 553.2 ms | 1.91 → 1.85 | 901.8 ms → 919.1 ms   | 300.0 MiB → 291.6 MiB | 1.6 MiB → 1.6 MiB |
 
 ## S13 – Event-loop blocking under load: an HTTP server renders S2 invoices while a probe calls /health
 
 | Runtime | Engine | Concurrency | Timer drift p99   | Health p99        | Invoice p99       | PDFs/s          | Peak RSS              |
 | ------- | ------ | ----------- | ----------------- | ----------------- | ----------------- | --------------- | --------------------- |
-| Node.js | Native | 8           | 3.36 ms → 1.88 ms | 6.39 ms → 3.80 ms | 12.4 ms → 5.97 ms | 1290.4 → 2584.3 | 208.7 MiB → 156.0 MiB |
-| Node.js | WASM   | 8           | 17.6 ms → 8.94 ms | 32.5 ms → 18.0 ms | 33.9 ms → 17.8 ms | 441.4 → 851.9   | 181.7 MiB → 176.2 MiB |
-| Bun     | Native | 8           | 4.72 ms → 2.91 ms | 6.23 ms → 5.11 ms | 12.0 ms → 6.67 ms | 1258.9 → 2293.3 | 101.3 MiB → 100.1 MiB |
-| Bun     | WASM   | 8           | 18.7 ms → 9.26 ms | 27.4 ms → 15.7 ms | 32.2 ms → 16.7 ms | 471.9 → 924.0   | 197.5 MiB → 192.8 MiB |
+| Node.js | Native | 8           | 1.88 ms → 2.04 ms | 3.80 ms → 3.60 ms | 5.97 ms → 6.63 ms | 2584.3 → 2493.6 | 156.0 MiB → 161.4 MiB |
+| Node.js | WASM   | 8           | 8.94 ms → 8.59 ms | 18.0 ms → 17.5 ms | 17.8 ms → 17.5 ms | 851.9 → 860.5   | 176.2 MiB → 164.1 MiB |
+| Bun     | Native | 8           | 2.91 ms → 2.51 ms | 5.11 ms → 4.43 ms | 6.67 ms → 6.62 ms | 2293.3 → 2502.9 | 100.1 MiB → 98.4 MiB  |
+| Bun     | WASM   | 8           | 9.26 ms → 8.85 ms | 15.7 ms → 16.2 ms | 16.7 ms → 16.7 ms | 924.0 → 915.3   | 192.8 MiB → 176.5 MiB |
 
 ## Measurement environments
 
-| Scenarios      | Runner image or OS     | Architecture | CPU                                                 | RAM       | Runtimes                   | v1.1.0 (UTC) | v1.2.0 (UTC) |
-| -------------- | ---------------------- | ------------ | --------------------------------------------------- | --------- | -------------------------- | ------------ | ------------ |
-| S1, S2, S3, S5 | ubuntu26 20261129.15.1 | x64          | AMD EPYC 7763 64-Core Processor (4 available cores) | 15.61 GiB | Node.js 24.23.0, Bun 1.4.5 | 2026-12-08   | 2026-12-08   |
-| S4             | ubuntu26 20261129.15.1 | x64          | AMD EPYC 9V45 96-Core Processor (4 available cores) | 15.61 GiB | Node.js 24.23.0, Bun 1.4.5 | 2026-12-08   | 2026-12-08   |
-| S6, S7         | ubuntu26 20261129.15.1 | x64          | AMD EPYC 9V74 80-Core Processor (4 available cores) | 15.61 GiB | Node.js 24.23.0, Bun 1.4.5 | 2026-12-08   | 2026-12-08   |
-| S8, S9         | ubuntu26 20261129.15.1 | x64          | AMD EPYC 7763 64-Core Processor (4 available cores) | 15.61 GiB | Node.js 24.23.0, Bun 1.4.5 | 2026-12-08   | 2026-12-08   |
-| S11            | ubuntu26 20261129.15.1 | x64          | INTEL(R) XEON(R) PLATINUM 8573C (4 available cores) | 15.61 GiB | Node.js 24.23.0, Bun 1.4.5 | 2026-12-08   | 2026-12-08   |
-| S12            | ubuntu26 20261129.15.1 | x64          | AMD EPYC 9V74 80-Core Processor (4 available cores) | 15.61 GiB | Node.js 24.23.0, Bun 1.4.5 | 2026-12-08   | 2026-12-08   |
-| S13            | ubuntu26 20261129.15.1 | x64          | AMD EPYC 9V74 80-Core Processor (4 available cores) | 15.61 GiB | Node.js 24.23.0, Bun 1.4.5 | 2026-12-08   | 2026-12-08   |
+| Release | Scenarios      | Runner image or OS     | Architecture | CPU                                                 | RAM       | Runtimes                   | Date (UTC) |
+| ------- | -------------- | ---------------------- | ------------ | --------------------------------------------------- | --------- | -------------------------- | ---------- |
+| v1.2.0  | S1, S2, S3, S5 | ubuntu26 20261129.15.1 | x64          | AMD EPYC 7763 64-Core Processor (4 available cores) | 15.61 GiB | Node.js 24.23.0, Bun 1.4.5 | 2026-12-08 |
+| v1.2.1  | S1, S2, S3, S5 | ubuntu26 20261129.15.1 | x64          | AMD EPYC 9V45 96-Core Processor (4 available cores) | 15.61 GiB | Node.js 24.23.0, Bun 1.4.5 | 2026-12-10 |
+| v1.2.0  | S4             | ubuntu26 20261129.15.1 | x64          | AMD EPYC 9V45 96-Core Processor (4 available cores) | 15.61 GiB | Node.js 24.23.0, Bun 1.4.5 | 2026-12-08 |
+| v1.2.1  | S4             | ubuntu26 20261129.15.1 | x64          | AMD EPYC 7763 64-Core Processor (4 available cores) | 15.61 GiB | Node.js 24.23.0, Bun 1.4.5 | 2026-12-10 |
+| v1.2.0  | S6, S7         | ubuntu26 20261129.15.1 | x64          | AMD EPYC 9V74 80-Core Processor (4 available cores) | 15.61 GiB | Node.js 24.23.0, Bun 1.4.5 | 2026-12-08 |
+| v1.2.1  | S6, S7         | ubuntu26 20261129.15.1 | x64          | AMD EPYC 9V74 80-Core Processor (4 available cores) | 15.61 GiB | Node.js 24.23.0, Bun 1.4.5 | 2026-12-10 |
+| v1.2.0  | S8, S9         | ubuntu26 20261129.15.1 | x64          | AMD EPYC 7763 64-Core Processor (4 available cores) | 15.61 GiB | Node.js 24.23.0, Bun 1.4.5 | 2026-12-08 |
+| v1.2.1  | S8, S9         | ubuntu26 20261129.15.1 | x64          | AMD EPYC 7763 64-Core Processor (4 available cores) | 15.61 GiB | Node.js 24.23.0, Bun 1.4.5 | 2026-12-10 |
+| v1.2.0  | S11            | ubuntu26 20261129.15.1 | x64          | INTEL(R) XEON(R) PLATINUM 8573C (4 available cores) | 15.61 GiB | Node.js 24.23.0, Bun 1.4.5 | 2026-12-08 |
+| v1.2.1  | S11            | ubuntu26 20261129.15.1 | x64          | AMD EPYC 9V74 80-Core Processor (4 available cores) | 15.61 GiB | Node.js 24.23.0, Bun 1.4.5 | 2026-12-10 |
+| v1.2.0  | S12            | ubuntu26 20261129.15.1 | x64          | AMD EPYC 9V74 80-Core Processor (4 available cores) | 15.61 GiB | Node.js 24.23.0, Bun 1.4.5 | 2026-12-08 |
+| v1.2.1  | S12            | ubuntu26 20261129.15.1 | x64          | AMD EPYC 9V74 80-Core Processor (4 available cores) | 15.61 GiB | Node.js 24.23.0, Bun 1.4.5 | 2026-12-10 |
+| v1.2.0  | S13            | ubuntu26 20261129.15.1 | x64          | AMD EPYC 9V74 80-Core Processor (4 available cores) | 15.61 GiB | Node.js 24.23.0, Bun 1.4.5 | 2026-12-08 |
+| v1.2.1  | S13            | ubuntu26 20261129.15.1 | x64          | Intel(R) Xeon(R) 6975P-C (4 available cores)        | 15.33 GiB | Node.js 24.23.0, Bun 1.4.5 | 2026-12-10 |
 
 ## Reproduce the report
 
-The [Benchmark report workflow](../.github/workflows/benchmark-report.yml) builds both source revisions and measures each pair with the candidate’s benchmark harness. The `benchmark-report` artifact contains the report, its raw results and the updated README. To regenerate them from the paired measurement artifacts, run these commands from the repository root.
+The Benchmark report workflow reads the baseline measurements from the published release tag and measures the candidate. The benchmark-report artifact contains the report, its raw results and the updated README. Run these commands from the repository root to regenerate them. [Benchmark report workflow](../.github/workflows/benchmark-report.yml)
 
 ```sh
-gh run download 48092970123 --pattern 'benchmark-results-*' --dir benchmark-pairs
+gh run download 48500959524 --pattern 'benchmark-results-*' --dir benchmark-results
 bun install --frozen-lockfile && bun run bench:install
-bun run bench:publish benchmark-pairs/* --readme README.md
+git show v1.2.0:docs/benchmark-results.json > published-benchmark-results.json
+bun run bench:publish benchmark-results/* --published-baseline published-benchmark-results.json --readme README.md
 ```
