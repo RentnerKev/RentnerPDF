@@ -3,6 +3,7 @@ import {
     archivedReadmeReference,
     focusAreas,
     focusValue,
+    publishedReadmeReferences,
     referenceIds,
     referenceVersions,
 } from './publish-focus.ts'
@@ -13,11 +14,17 @@ export const performanceSection = (
     comparison: ReleaseComparison,
     options: { repository: string; report: string },
 ): string => {
-    const archived = archivedReadmeReference(
-        comparison.runUrl,
-        comparison.candidate.commit,
-        options.repository,
-    )
+    const published =
+        comparison.mode === 'published'
+            ? publishedReadmeReferences(options.repository)
+            : undefined
+    const archived = published
+        ? undefined
+        : archivedReadmeReference(
+              comparison.runUrl,
+              comparison.candidate.commit,
+              options.repository,
+          )
     const references = comparison.groups.flatMap(
         (group) => group.comparison?.records ?? [],
     )
@@ -38,6 +45,7 @@ export const performanceSection = (
                 : (after.primary / before.primary - 1) * 100
         const values =
             old?.references ??
+            published?.rows[id].references ??
             referenceIds.map((library) => {
                 const row = references.find(
                     (record) =>
@@ -58,9 +66,11 @@ export const performanceSection = (
                 : `${change > 0 ? '+' : ''}${change.toFixed(1)}%`,
         ].concat(values)
     })
-    const comparisonSource = archived
-        ? `The previous README reports native RentnerPDF (${archived.engineCommit.slice(0, 7)}), pdfmake ${archived.pdfmakeVersion} and React-PDF ${archived.reactPdfVersion} from December 6 on Node.js ${archived.nodeVersion}. RentnerPDF v${comparison.candidate.version} comes from the December 8 run on Node.js ${comparison.groups[0]?.candidate.environment.runtimes.node}. Both runs used four-vCPU GitHub-hosted Linux runners. Change compares invoice throughput, timer drift p99 and warm document timings across the two runs. Memory figures show peak RSS. ${archived.links}`
-        : `The native RentnerPDF results and the measurements for ${referenceVersions(comparison.referenceLibraries)} use the same runner and Node.js version for each focus area. Change compares the RentnerPDF releases on invoice throughput, timer drift p99 and the warm median for the two documents. Memory figures show peak RSS. ${releaseLinks(comparison, options.repository)}`
+    const comparisonSource = published
+        ? `The RentnerPDF columns use the published v${comparison.baseline.version} results and the v${comparison.candidate.version} candidate run. Change across runs compares invoice throughput, timer drift p99 and the warm median for the two documents. The reference columns retain the published measurements for ${published.versions} on Node.js ${published.nodeVersion}. Memory figures show peak RSS. ${releaseLinks(comparison, options.repository)} · ${published.link}`
+        : archived
+          ? `The previous README reports native RentnerPDF (${archived.engineCommit.slice(0, 7)}), pdfmake ${archived.pdfmakeVersion} and React-PDF ${archived.reactPdfVersion} from December 6 on Node.js ${archived.nodeVersion}. RentnerPDF v${comparison.candidate.version} comes from the December 8 run on Node.js ${comparison.groups[0]?.candidate.environment.runtimes.node}. Both runs used four-vCPU GitHub-hosted Linux runners. Change compares invoice throughput, timer drift p99 and warm document timings across the two runs. Memory figures show peak RSS. ${archived.links}`
+          : `The native RentnerPDF results and the measurements for ${referenceVersions(comparison.referenceLibraries)} use the same runner and Node.js version for each focus area. Change compares the RentnerPDF releases on invoice throughput, timer drift p99 and the warm median for the two documents. Memory figures show peak RSS. ${releaseLinks(comparison, options.repository)}`
     return [
         '## Performance',
         '',
@@ -73,7 +83,7 @@ export const performanceSection = (
                     ? 'RentnerPDF (previous README)'
                     : `RentnerPDF v${comparison.baseline.version}`,
                 `RentnerPDF v${comparison.candidate.version}`,
-                archived ? 'Change across runs' : 'Change',
+                archived || published ? 'Change across runs' : 'Change',
                 'pdfmake',
                 'React-PDF',
             ],

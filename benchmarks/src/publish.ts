@@ -1,4 +1,4 @@
-// Publishes results from back-to-back runs of the previous release and the candidate.
+// Publishes measured RentnerPDF releases and their comparison.
 import { spawnSync } from 'node:child_process'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, relative, resolve } from 'node:path'
@@ -7,13 +7,17 @@ import { parseArgs } from 'node:util'
 import { publishedReport } from './lib/publish.ts'
 import { performanceSection, replacePerformance } from './lib/publish-readme.ts'
 import { isRecord } from './lib/record.ts'
-import { compareReleases } from './lib/release-comparison.ts'
+import {
+    comparePublishedReleases,
+    compareReleases,
+} from './lib/release-comparison.ts'
 import { readBenchmarkResults } from './lib/results.ts'
 
-const usage = `Usage: bun run bench:publish <pair-directories...> [--out <file>] [--raw <file>] [--readme <file>]
+const usage = `Usage: bun run bench:publish <candidate-directories...> --published-baseline <file> [--out <file>] [--raw <file>] [--readme <file>]
 
-Each directory contains baseline.json and candidate.json from the same runner.
-Groups with README focus areas also contain comparison.json for pdfmake and React-PDF.
+Each directory contains candidate.json. The baseline file is the previous release's
+published docs/benchmark-results.json. Historical same-runner pairs can be reproduced
+without --published-baseline from directories with baseline.json and candidate.json.
 Paths are relative to the repository root. The default outputs are
 docs/benchmarks.md and docs/benchmark-results.json. --readme replaces the
 Performance section in an existing README.
@@ -60,6 +64,7 @@ const main = async (): Promise<void> => {
             out: { type: 'string', default: 'docs/benchmarks.md' },
             raw: { type: 'string', default: 'docs/benchmark-results.json' },
             readme: { type: 'string' },
+            'published-baseline': { type: 'string' },
         },
     })
     if (values.help) {
@@ -76,26 +81,41 @@ const main = async (): Promise<void> => {
     if (destinations.size !== outputs.length)
         throw new Error('Report, raw data and README paths must be distinct')
 
-    const inputs = await Promise.all(
-        positionals.map(async (directory) => {
-            const baselinePath = resolve(root, directory, 'baseline.json')
-            const candidatePath = resolve(root, directory, 'candidate.json')
-            const comparisonPath = resolve(root, directory, 'comparison.json')
-            if (
-                [baselinePath, candidatePath, comparisonPath].some((file) =>
-                    destinations.has(pathKey(file)),
-                )
-            )
-                throw new Error('An output path would overwrite a measurement')
-            const [baseline, candidate, comparison] = await Promise.all([
-                readBenchmarkResults(baselinePath),
-                readBenchmarkResults(candidatePath),
-                readReferences(comparisonPath),
-            ])
-            return { baseline, candidate, comparison }
-        }),
+    const groups = positionals.map((directory) => ({
+        baseline: resolve(root, directory, 'baseline.json'),
+        candidate: resolve(root, directory, 'candidate.json'),
+        comparison: resolve(root, directory, 'comparison.json'),
+    }))
+    const published = values['published-baseline']
+    const inputs = groups.flatMap(({ baseline, candidate, comparison }) =>
+        published ? [candidate] : [baseline, candidate, comparison],
     )
-    const comparison = compareReleases(inputs)
+    if (published) inputs.push(resolve(root, published))
+    if (inputs.some((file) => destinations.has(pathKey(file))))
+        throw new Error('An output path would overwrite a measurement')
+
+    const comparison = published
+        ? comparePublishedReleases(
+              JSON.parse(await readFile(resolve(root, published), 'utf8')),
+              await Promise.all(
+                  groups.map(({ candidate }) =>
+                      readBenchmarkResults(candidate),
+                  ),
+              ),
+          )
+        : compareReleases(
+              await Promise.all(
+                  groups.map(async (group) => {
+                      const [baseline, candidate, reference] =
+                          await Promise.all([
+                              readBenchmarkResults(group.baseline),
+                              readBenchmarkResults(group.candidate),
+                              readReferences(group.comparison),
+                          ])
+                      return { baseline, candidate, comparison: reference }
+                  }),
+              ),
+          )
     const manifest: unknown = JSON.parse(
         await readFile(join(root, 'package.json'), 'utf8'),
     )

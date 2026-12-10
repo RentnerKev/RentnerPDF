@@ -57,7 +57,7 @@ bun run bench:report           # re-render results/report.md from results/latest
 bun run build:wasm             # the WebAssembly engine for rentnerpdf-wasm (S10)
 bun run bench:budgets          # performance budgets (D-13) of this platform
 bun run bench:budgets --tier pull-request   # only the budgets pull requests check
-bun run bench:publish <pair-directories>... --readme README.md
+bun run bench:publish <candidate-directories>... --published-baseline <previous-results.json> --readme README.md
 ```
 
 Benchmark runs resolve `--out` and other relative paths from `benchmarks/`. `bench:publish` resolves paths from the repository root.
@@ -78,6 +78,8 @@ Results land in `benchmarks/results/` (git-ignored): a JSON file per run, `lates
 
 ## Published report
 
-The `Benchmark report` workflow compares the checked-out version with its immediate published stable predecessor. It builds each revision's native and WebAssembly engines, then measures each scenario group on the same GitHub-hosted Linux runner with four vCPUs. Both versions use the current benchmark harness, the same inputs, the same Node.js and Bun versions, and the same PDF correctness checks, including qpdf. The four README workloads also run pdfmake and React-PDF on Node.js in the same jobs. The report records cases where an adapter lacks the workload's required features.
+The `Benchmark report` workflow measures the unreleased RentnerPDF candidate on four-vCPU GitHub-hosted Linux runners. It uses the immediate published stable release's `docs/benchmark-results.json` as the baseline. Each release keeps its original measurements, runner details and harness. The README labels changes as comparisons across runs.
 
-The workflow uploads `README.md`, `docs/benchmarks.md` and `docs/benchmark-results.json` as `benchmark-report`. To regenerate them from downloaded `benchmark-results-*` artifacts, pass each group directory containing `baseline.json` and `candidate.json` to `bun run bench:publish`. The four README groups also contain `comparison.json` with the reference adapters' results. Add `--readme README.md` to refresh the headline measurements. The full harness still supports individual runs and competitor adapters for development and performance budgets.
+The README retains the published pdfmake and React-PDF reference measurements with their measured versions. Update those values only when recording a new reference measurement for a different version of that library. The reference snapshot records each original value and the source run. [Published reference snapshot](references/v1.2.0-readme.json)
+
+The workflow uploads `README.md`, `docs/benchmarks.md` and `docs/benchmark-results.json` as `benchmark-report`. To regenerate the report, pass the downloaded directories containing `candidate.json` to `bun run bench:publish` and give `--published-baseline` the raw results from the previous release tag. The full harness supports competitor adapters for development and performance budgets.

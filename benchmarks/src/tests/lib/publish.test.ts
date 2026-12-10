@@ -13,6 +13,7 @@ import {
     replacePerformance,
 } from '../../lib/publish-readme.ts'
 import {
+    comparePublishedReleases,
     compareReleases,
     type Pair,
     releaseEngines,
@@ -587,5 +588,37 @@ describe('release benchmark publication', () => {
         } finally {
             await rm(directory, { recursive: true, force: true })
         }
+    })
+
+    test('publishes the archived RentnerPDF baseline and keeps the reference cells across candidate runs', () => {
+        const paired = compareReleases([
+            withReferences('s3', 's8', 's12', 's13'),
+        ])
+        const group = paired.groups[0]
+        if (!group) throw new Error('Missing archived measurements')
+        const archive = [{ ...group, candidate: group.baseline }]
+        const candidate: BenchmarkResults = {
+            ...group.candidate,
+            environment: {
+                ...group.candidate.environment,
+                cpu: 'another runner',
+                ci: {
+                    provider: 'github-actions',
+                    runUrl: `${repository}/actions/runs/456`,
+                },
+            },
+        }
+        const comparison = comparePublishedReleases(archive, [candidate])
+        expect(comparison.groups[0]?.baseline).toEqual(group.baseline)
+        const section = performanceSection(comparison, options)
+        expect(section).toContain(
+            '| 10,000 invoices, 4 concurrent renders | 200.0 docs/s, 5.0 MiB | 250.0 docs/s, 4.0 MiB | +25.0% | 89 docs/s, 1.30 GiB | 74 docs/s, 7.37 GiB |',
+        )
+        expect(section).toContain('pdfmake 0.3.15 and React-PDF 4.9.2')
+        expect(section).toContain('Change across runs')
+        const report = publishedReport(comparison, options)
+        expect(report).toContain('a separate GitHub Actions run')
+        expect(report).toContain('another runner')
+        expect(report).toContain('--published-baseline')
     })
 })

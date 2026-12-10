@@ -11,6 +11,13 @@ export const referenceVersions = (libraries: readonly LibraryInfo[]): string =>
         )
         .join(' and ')
 
+export const publishedReadmeReferences = (repository: string) => ({
+    versions: `pdfmake ${readmeReference.pdfmakeVersion} and React-PDF ${readmeReference.reactPdfVersion}`,
+    nodeVersion: readmeReference.nodeVersion,
+    rows: readmeReference.rows,
+    link: `[Reference measurements](${repository}/actions/runs/${readmeReference.previousRun})`,
+})
+
 /** Use the published snapshot only with the selected v1.2.0 measurement run. */
 export function archivedReadmeReference(
     runUrl: string | undefined,

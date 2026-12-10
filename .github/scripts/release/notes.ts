@@ -1,11 +1,12 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 import {
     performanceSection,
     replacePerformance,
 } from '../../../benchmarks/src/lib/publish-readme.ts'
-import { compareReleases } from '../../../benchmarks/src/lib/release-comparison.ts'
+import { comparePublishedReleases } from '../../../benchmarks/src/lib/release-comparison.ts'
 import { isBenchmarkResults } from '../../../benchmarks/src/lib/results.ts'
 import { previousStableTag } from '../ci/benchmark-baseline.ts'
 import { repositoryPolicy } from '../lib/repository.ts'
@@ -70,11 +71,11 @@ export function releaseBenchmarks(
     repository: string,
     tag: string,
     previous: string,
-    base: string,
+    publishedBaseline: unknown,
 ) {
     if (!Array.isArray(raw))
         throw new Error('Expected paired release benchmark data')
-    const groups = raw.map((group: unknown) => {
+    const candidates = raw.map((group: unknown) => {
         if (
             !isRecord(group) ||
             !isBenchmarkResults(group.baseline) ||
@@ -83,25 +84,17 @@ export function releaseBenchmarks(
             throw new Error(
                 'Expected a baseline and candidate benchmark result in every group',
             )
-        const reference = group.comparison
-        if (reference !== undefined && !isBenchmarkResults(reference))
-            throw new Error(
-                'Expected a valid benchmark result for the comparison libraries',
-            )
-        return {
-            baseline: group.baseline,
-            candidate: group.candidate,
-            comparison: reference,
-        }
+        return group.candidate
     })
-    const comparison = compareReleases(groups)
+    const comparison = comparePublishedReleases(publishedBaseline, candidates)
     if (
         `v${comparison.baseline.version}` !== previous ||
-        comparison.baseline.commit !== base ||
         `v${comparison.candidate.version}` !== tag
     )
+        throw new Error('Measured versions must match the release range')
+    if (!isDeepStrictEqual(raw, comparison.groups))
         throw new Error(
-            'Measured versions and baseline commit must match the release range',
+            'The benchmark archive must preserve the published baseline and contain only RentnerPDF measurements',
         )
     const runPrefix = `${repository}/actions/runs/`
     const runId = comparison.runUrl?.startsWith(runPrefix)
@@ -109,16 +102,16 @@ export function releaseBenchmarks(
         : ''
     if (
         !/^[1-9]\d*$/.test(runId) ||
-        groups.some(({ baseline, candidate, comparison: reference }) =>
-            [baseline, candidate, reference].some(
+        !comparison.baselineRunUrl?.startsWith(runPrefix) ||
+        comparison.groups.some(({ baseline, candidate }) =>
+            [baseline, candidate].some(
                 (result) =>
-                    result !== undefined &&
                     result.environment.ci?.provider !== 'github-actions',
             ),
         )
     )
         throw new Error(
-            'Expected paired measurements from the official GitHub Actions run',
+            'Expected published and candidate measurements from official GitHub Actions runs',
         )
 
     // Use the report publisher's own table and formatter to verify every committed measurement and link.
@@ -345,7 +338,9 @@ function prepareNotes(directory: string): void {
         url,
         tag,
         previous,
-        base,
+        JSON.parse(
+            command('git', ['show', `${base}:docs/benchmark-results.json`]),
+        ),
     )
     const run = api(
         `repos/${repository}/actions/runs/${benchmark.runId}`,

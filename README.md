@@ -13,14 +13,14 @@ RentnerPDF is a PDF engine for JavaScript and TypeScript with a Rust core. Build
 
 ## Performance
 
-The native RentnerPDF results and the measurements for pdfmake 0.3.16 and React-PDF 4.9.2 use the same runner and Node.js version for each focus area. Change compares the RentnerPDF releases on invoice throughput, timer drift p99 and the warm median for the two documents. Memory figures show peak RSS. [v1.2.0 (`44c67f5`)](https://github.com/RentnerKev/RentnerPDF/commit/44c67f5ccc8a480f868201318bd91b063527825f) · [v1.2.1 (`7a8e6c6`)](https://github.com/RentnerKev/RentnerPDF/commit/7a8e6c671748dfb4e52732b4908ec56dbcafb30b) · [Benchmark run](https://github.com/RentnerKev/RentnerPDF/actions/runs/48488290963)
+The previous README reports native RentnerPDF (473b2ea), pdfmake 0.3.15 and React-PDF 4.9.2 from December 6 on Node.js 24.22.3. RentnerPDF v1.2.0 comes from the December 8 run on Node.js 24.23.0. Both runs used four-vCPU GitHub-hosted Linux runners. Change compares invoice throughput, timer drift p99 and warm document timings across the two runs. Memory figures show peak RSS. [Previous README](https://github.com/RentnerKev/RentnerPDF/blob/b86b34182e6e2ea1fbe2128dea5d8b86a2252125/README.md#performance) · [December 6 measurements](https://github.com/RentnerKev/RentnerPDF/actions/runs/47594480591) · [December 8 measurements](https://github.com/RentnerKev/RentnerPDF/actions/runs/48092970123)
 
-| Focus area                                          | RentnerPDF v1.2.0        | RentnerPDF v1.2.1        | Change | pdfmake                 | React-PDF               |
-| --------------------------------------------------- | ------------------------ | ------------------------ | ------ | ----------------------- | ----------------------- |
-| 10,000 invoices, 4 concurrent renders               | 1747.4 docs/s, 133.4 MiB | 1702.6 docs/s, 133.2 MiB | -2.6%  | 75.0 docs/s, 1.27 GiB   | 57.9 docs/s, 7.45 GiB   |
-| HTTP invoice server, timer drift p99                | 2.96 ms at 1756.2 PDFs/s | 2.48 ms at 1932.9 PDFs/s | -16.2% | 270.4 ms at 30.7 PDFs/s | 349.8 ms at 25.3 PDFs/s |
-| 500-page statement, 24,000 rows with running totals | 394.6 ms, 335.4 MiB      | 424.2 ms, 356.3 MiB      | +7.5%  | Not supported           | Not supported           |
-| 100-page text report                                | 41.3 ms, 177.3 MiB       | 42.8 ms, 178.3 MiB       | +3.7%  | 747.6 ms, 574.3 MiB     | 3203.7 ms, 1.08 GiB     |
+| Focus area                                          | RentnerPDF (previous README) | RentnerPDF v1.2.0        | Change across runs | pdfmake             | React-PDF           |
+| --------------------------------------------------- | ---------------------------- | ------------------------ | ------------------ | ------------------- | ------------------- |
+| 10,000 invoices, 4 concurrent renders               | 1,212 docs/s, 187 MiB        | 1339.8 docs/s, 130.8 MiB | +10.5%             | 89 docs/s, 1.30 GiB | 74 docs/s, 7.37 GiB |
+| HTTP invoice server, timer drift p99                | 3.16 ms at 1,354 PDFs/s      | 1.88 ms at 2584.3 PDFs/s | -40.4%             | 198 ms at 42 PDFs/s | 280 ms at 34 PDFs/s |
+| 500-page statement, 24,000 rows with running totals | 767 ms, 432 MiB              | 404.2 ms, 337.7 MiB      | -47.3%             | Not supported       | Not supported       |
+| 100-page text report                                | 87.5 ms, 192 MiB             | 49.0 ms, 184.3 MiB       | -44.0%             | 707 ms, 589 MiB     | 3.02 s, 1.85 GiB    |
 
 [All scenarios, native and WebAssembly results on Node.js and Bun, raw data and reproduction steps](docs/benchmarks.md)
 
