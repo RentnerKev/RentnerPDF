@@ -4,7 +4,10 @@
 
 /// The SHA-256 hash of `data` in lowercase hexadecimal (FIPS 180-4).
 pub fn sha256_hex(data: &[u8]) -> String {
-    sha256(data).iter().map(|byte| format!("{byte:02x}")).collect()
+    sha256(data)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 }
 
 const K: [u32; 64] = [

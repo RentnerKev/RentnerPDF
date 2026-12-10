@@ -395,10 +395,7 @@ impl<'a> Walker<'a> {
     }
 
     fn array(&mut self, array: &Array<'a>, key: &[u8]) -> Text {
-        let items: Vec<Text> = array
-            .raw_iter()
-            .map(|item| self.value(item, key))
-            .collect();
+        let items: Vec<Text> = array.raw_iter().map(|item| self.value(item, key)).collect();
         let inline: Option<Vec<String>> = items
             .iter()
             .map(|item| match item {
@@ -512,9 +509,7 @@ impl<'a> Walker<'a> {
                 MaybeRef::NotRef(kids) => Some(kids),
             };
             kids.map_or(0, |kids| {
-                kids.raw_iter()
-                    .map(|kid| self.number_tree_size(kid))
-                    .sum()
+                kids.raw_iter().map(|kid| self.number_tree_size(kid)).sum()
             })
         });
         leaves + kids
@@ -673,7 +668,13 @@ fn text_string(bytes: &[u8]) -> String {
         .iter()
         .all(|&byte| matches!(byte, b'\t' | b'\n' | b'\r' | 0x20..=0x7e | 0xa0..=0xff));
     if readable {
-        return format!("{:?}", bytes.iter().map(|&byte| char::from(byte)).collect::<String>());
+        return format!(
+            "{:?}",
+            bytes
+                .iter()
+                .map(|&byte| char::from(byte))
+                .collect::<String>()
+        );
     }
     format!("<{} bytes, FNV-1a {:016x}>", bytes.len(), fnv(bytes))
 }

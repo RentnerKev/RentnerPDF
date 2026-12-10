@@ -185,7 +185,9 @@ fn compare(path: &Path, actual: &str, update: bool, failures: &mut Vec<String>) 
     if expected.as_deref() == Some(actual) {
         return;
     }
-    let name = path.file_name().map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+    let name = path
+        .file_name()
+        .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
     if update {
         std::fs::write(path, actual).unwrap_or_else(|error| panic!("write {name}: {error}"));
         return;
@@ -347,7 +349,8 @@ fn shared_objects_are_labelled_where_they_are_first_described() {
     ]);
     let description = describe("shared", &pdf);
     assert!(
-        description.contains("  /Extra\n    - @1\n      /Answer 42\n      /Page page 1\n    - @1\n"),
+        description
+            .contains("  /Extra\n    - @1\n      /Answer 42\n      /Page page 1\n    - @1\n"),
         "{description}"
     );
 }
