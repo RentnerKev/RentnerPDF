@@ -48,14 +48,28 @@ impl<'a> Fallback<'a> {
         if primary_face.color == GlyphColor::None {
             let mut required = [0_u64; 4];
             for &c in chars {
-                if c > '\u{00ff}' || c == '\u{00ad}' {
+                if c <= '\u{00ff}' {
+                    if c == '\u{00ad}' {
+                        return None;
+                    }
+                    // Within Latin-1, all characters have text presentation and
+                    // only U+00AD is default-ignorable.
+                    let index = c as usize;
+                    required[index / 64] |= 1_u64 << (index % 64);
+                } else if c < '\u{FE00}'
+                    && c != ZERO_WIDTH_JOINER
+                    && c != COMBINING_KEYCAP
+                    && !is_default_ignorable(c)
+                    && !unicode::has_emoji_presentation(c)
+                    && !unicode::is_regional_indicator(c)
+                    && primary_face.covers_char(c)
+                {
+                    // BMP non-emoji, non-ignorable, non-selector characters
+                    // (e.g. `€`, typographic dashes/quotes) always prefer the
+                    // primary non-color font when covered.
+                } else {
                     return None;
                 }
-                // Within Latin-1, all characters have text presentation and
-                // only U+00AD is default-ignorable. Emoji sequences and
-                // variation selectors have code points above U+00FF.
-                let index = c as usize;
-                required[index / 64] |= 1_u64 << (index % 64);
             }
             if required
                 .into_iter()

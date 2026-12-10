@@ -79,7 +79,7 @@ pub(crate) fn prepare(
     } = paragraph;
     let mut points = false;
     let hyphenation = style.wrapping_hyphens();
-    if text.contains(SOFT_HYPHEN) {
+    if !analysis.ascii && text.contains(SOFT_HYPHEN) {
         for index in 1..clusters.len() {
             if !is_soft_hyphen(text, &clusters[index - 1]) {
                 continue;

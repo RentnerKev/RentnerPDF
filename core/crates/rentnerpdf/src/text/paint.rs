@@ -20,7 +20,7 @@ use super::hyphenation::{SOFT_HYPHEN, is_soft_hyphen};
 use super::justify::Spacing;
 use super::model::{Cluster, CompactRange, Glyph, Line, LineFragment, Run, ShapedParagraph};
 use super::shaping::is_hanging_space;
-use crate::display::{Fill, GlyphRun};
+use crate::display::{DisplayItem, Fill, GlyphRun, PageGlyphs};
 use crate::error::{Error, ErrorCode};
 
 /// A positioned glyph; lengths are per em, so they scale with the font size.
@@ -162,6 +162,89 @@ impl ShapedParagraph {
             let hyphen = hyphen.filter(|_| index == last);
             right -= paint.width(word.clone(), hyphen);
             runs.extend(paint.run(word, right, hyphen)?);
+        }
+        Ok(())
+    }
+
+    /// Appends the glyph runs of `line` directly into `page_glyphs` and
+    /// `items` without per-line intermediate `Vec` or `String` allocations.
+    pub(crate) fn emit_glyph_runs(
+        &self,
+        line: &Line,
+        x: f32,
+        baseline: f32,
+        fill: Fill,
+        page_glyphs: &mut PageGlyphs,
+        items: &mut Vec<DisplayItem>,
+    ) -> Result<(), Error> {
+        let mut sorted: Vec<&LineFragment>;
+        let single;
+        let fragments = match line.fragments.as_slice() {
+            [] => return Ok(()),
+            [fragment] => {
+                single = [fragment];
+                &single[..]
+            }
+            fragments => {
+                sorted = fragments.iter().collect();
+                sorted.sort_by_key(|fragment| fragment.clusters.start);
+                &sorted
+            }
+        };
+        let visible_end = fragments.last().map_or(0, |fragment| fragment.clusters.end);
+        for &fragment in fragments {
+            self.emit_fragment_glyph_runs(
+                line,
+                fragment,
+                (x, baseline),
+                fill,
+                visible_end,
+                page_glyphs,
+                items,
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Appends the glyph runs of one `fragment` directly into `page_glyphs`
+    /// and `items`.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn emit_fragment_glyph_runs(
+        &self,
+        line: &Line,
+        fragment: &LineFragment,
+        (x, baseline): (f32, f32),
+        fill: Fill,
+        visible_end: usize,
+        page_glyphs: &mut PageGlyphs,
+        items: &mut Vec<DisplayItem>,
+    ) -> Result<(), Error> {
+        let Some(run) = self.runs.get(fragment.run) else {
+            return Ok(());
+        };
+        let hyphen = (line.hyphenated && fragment.clusters.end == line.clusters.end)
+            .then(|| self.hyphen_after(fragment.clusters.end - 1))
+            .flatten();
+        let paint = Paint {
+            shaped: self,
+            run,
+            baseline,
+            fill,
+            spacing: line.spacing,
+            visible_end,
+        };
+        let left = x + line.x + fragment.x;
+        if !run.is_rtl() {
+            paint.emit_run(fragment.clusters.clone(), left, hyphen, page_glyphs, items)?;
+            return Ok(());
+        }
+        let words = rtl_words(self, fragment.clusters.clone());
+        let last = words.len().saturating_sub(1);
+        let mut right = left + fragment.width;
+        for (index, word) in words.into_iter().enumerate() {
+            let hyphen = hyphen.filter(|_| index == last);
+            right -= paint.width(word.clone(), hyphen);
+            paint.emit_run(word, right, hyphen, page_glyphs, items)?;
         }
         Ok(())
     }
@@ -321,5 +404,119 @@ impl Paint<'_> {
             text,
             glyphs,
         }))
+    }
+
+    /// Writes one glyph run of `clusters` directly into `page_glyphs` and
+    /// pushes the resulting [`DisplayItem::Glyphs`] into `items`.
+    fn emit_run(
+        &self,
+        clusters: Range<usize>,
+        x: f32,
+        hyphen: Option<Glyph>,
+        page_glyphs: &mut PageGlyphs,
+        items: &mut Vec<DisplayItem>,
+    ) -> Result<(), Error> {
+        let shaped = self.shaped;
+        let Some(first) = shaped.clusters.get(clusters.start) else {
+            return Ok(());
+        };
+        let Some(last) = clusters
+            .end
+            .checked_sub(1)
+            .and_then(|index| shaped.clusters.get(index))
+        else {
+            return Ok(());
+        };
+        let text_start = first.text().start;
+        let text_end = last.text().end;
+        let text_slice = &shaped.text[text_start..text_end];
+        let rtl = self.run.is_rtl();
+        let soft_hyphen_last = hyphen.is_some() && is_soft_hyphen(&shaped.text, last);
+        let append_char = (hyphen.is_some() && !soft_hyphen_last).then_some(SOFT_HYPHEN);
+        let glyph_count = last.glyphs().end - first.glyphs().start;
+        let has_spacing = self.spacing != Spacing::default();
+        let packed = page_glyphs.push_run_with(
+            self.run.font,
+            &self.run.variation,
+            self.run.synthesis,
+            self.run.size,
+            x,
+            self.baseline,
+            self.fill,
+            text_slice,
+            append_char,
+            glyph_count + usize::from(hyphen.is_some()),
+            |glyphs, base| {
+                let mut push_cluster = |index: usize| -> Result<(), Error> {
+                    let cluster = &shaped.clusters[index];
+                    let range = cluster.text();
+                    let range = text_range(&(range.start - text_start..range.end - text_start))?;
+                    let start = glyphs.len();
+                    for &glyph in shaped.cluster_glyphs(cluster) {
+                        glyphs.push(ShapedGlyph::new(glyph, range)?);
+                    }
+                    if has_spacing {
+                        let spacing = self.spacing.extra_after(shaped, index, self.visible_end);
+                        if spacing > 0.0
+                            && let Some(glyph) = glyphs[start..].last_mut()
+                        {
+                            glyph.advance += spacing / self.run.size;
+                        }
+                    }
+                    Ok(())
+                };
+                if rtl {
+                    for index in clusters.rev() {
+                        push_cluster(index)?;
+                    }
+                } else {
+                    for index in clusters {
+                        push_cluster(index)?;
+                    }
+                }
+                if let Some(hyphen) = hyphen {
+                    let mut advance = hyphen.advance;
+                    let range = if soft_hyphen_last {
+                        let range =
+                            text_range(&(last.text().start - text_start..text_end - text_start))?;
+                        let mut write = base;
+                        for read in base..glyphs.len() {
+                            if glyphs[read].text == range {
+                                advance += glyphs[read].advance;
+                            } else {
+                                if write != read {
+                                    glyphs.swap(write, read);
+                                }
+                                write += 1;
+                            }
+                        }
+                        glyphs.truncate(write);
+                        range
+                    } else {
+                        let len = text_slice.len() + SOFT_HYPHEN.len_utf8();
+                        text_range(&(len - SOFT_HYPHEN.len_utf8()..len))?
+                    };
+                    let glyph = ShapedGlyph::new(
+                        Glyph {
+                            advance,
+                            x_offset: 0.0,
+                            y_offset: 0.0,
+                            ..hyphen
+                        },
+                        range,
+                    )?;
+                    if rtl {
+                        glyphs.insert(base, glyph);
+                    } else {
+                        glyphs.push(glyph);
+                    }
+                }
+                Ok(())
+            },
+        )?;
+        if let Some(packed) = packed {
+            items.push(DisplayItem::Glyphs(packed));
+        }
+        Ok(())
     }
 }
