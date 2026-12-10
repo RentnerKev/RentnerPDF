@@ -338,7 +338,9 @@ impl ContentBuilder {
     ) {
         self.flush_fast_state();
         self.active_marked_content = true;
-        let mut sequence = self.content.begin_marked_content_with_properties(tag.name());
+        let mut sequence = self
+            .content
+            .begin_marked_content_with_properties(tag.name());
         let mut properties = sequence.properties();
         if let Some(mcid) = mcid {
             properties.pair(Name(b"MCID"), i32::try_from(mcid).unwrap_or(i32::MAX));
@@ -896,7 +898,12 @@ impl ContentBuilder {
 }
 
 /// Sets the colour of fills or strokes in a colour space.
-fn set_solid_color(content: &mut Content, target: Target, space: &ContentColorSpace, color: &Color) {
+fn set_solid_color(
+    content: &mut Content,
+    target: Target,
+    space: &ContentColorSpace,
+    color: &Color,
+) {
     let fill = target == Target::Fill;
     match space {
         ContentColorSpace::Device => match color {

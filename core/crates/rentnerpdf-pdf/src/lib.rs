@@ -37,6 +37,7 @@ pub mod action;
 pub mod annotation;
 #[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 pub mod configure;
+pub mod deflate;
 #[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 pub mod destination;
 #[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
@@ -49,7 +50,6 @@ pub mod metadata;
 pub mod outline;
 #[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 pub mod tagging;
-pub mod deflate;
 // The geometry follows kurbo's vocabulary, which documents these types.
 #[allow(missing_docs)]
 pub mod geometry;

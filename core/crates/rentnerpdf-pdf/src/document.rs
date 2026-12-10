@@ -9,9 +9,9 @@ use crate::form::FieldTree;
 use crate::metadata::Metadata;
 use crate::outline::Outline;
 use crate::page::{Page, PageSettings};
-use crate::tagging::TagTree;
 use crate::serialize::{SerializeSettings, Serializer};
 use crate::surface::Location;
+use crate::tagging::TagTree;
 
 /// A PDF document under construction.
 pub struct Document {

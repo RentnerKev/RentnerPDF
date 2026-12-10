@@ -25,13 +25,13 @@
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::num::NonZeroU16;
 use std::hash::Hash;
+use std::num::NonZeroU16;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use crate::configure::{Configuration, PdfVersion, ValidationError, ValidationReport, Validators};
 use crate::color::rgb;
+use crate::configure::{Configuration, PdfVersion, ValidationError, ValidationReport, Validators};
 use crate::destination::XyzDestination;
 use crate::embed::{AssociationKind, EmbeddedFile, MimeType};
 use crate::embedded_pdf::EmbeddedPdfs;
@@ -84,7 +84,8 @@ pub struct SerializeSettings {
 }
 
 /// Draws an SVG glyph; see `SerializeSettings::render_svg_glyph_fn`.
-pub type RenderSvgGlyphFn = fn(&[u8], rgb::Color, GlyphId, (f32, f32), &mut Surface<'_>) -> Option<()>;
+pub type RenderSvgGlyphFn =
+    fn(&[u8], rgb::Color, GlyphId, (f32, f32), &mut Surface<'_>) -> Option<()>;
 
 impl Default for SerializeSettings {
     fn default() -> Self {
@@ -690,7 +691,10 @@ impl Serializer {
         }
 
         let metadata = self.metadata.take();
-        if metadata.as_ref().is_none_or(|metadata| metadata.title.is_none()) {
+        if metadata
+            .as_ref()
+            .is_none_or(|metadata| metadata.title.is_none())
+        {
             self.register_validation_error(ValidationError::NoDocumentTitle);
         }
         if let Some(metadata) = &metadata {
@@ -700,9 +704,7 @@ impl Serializer {
         let instance_id = stable_hash_base64(pdf.as_bytes());
         let document_id = match &metadata {
             Some(metadata) => match (&metadata.document_id, &metadata.title, &metadata.authors) {
-                (Some(document_id), _, _) => {
-                    stable_hash_base64(&(version.as_str(), document_id))
-                }
+                (Some(document_id), _, _) => stable_hash_base64(&(version.as_str(), document_id)),
                 (None, Some(_), Some(_)) => {
                     stable_hash_base64(&(version.as_str(), &metadata.title, &metadata.authors))
                 }
@@ -743,7 +745,10 @@ impl Serializer {
         if let Some(intents) = parts.output_intents {
             catalog.pair(Name(b"OutputIntents"), map(intents));
         }
-        match metadata.as_ref().and_then(|metadata| metadata.language.as_ref()) {
+        match metadata
+            .as_ref()
+            .and_then(|metadata| metadata.language.as_ref())
+        {
             Some(lang) => {
                 catalog.lang(TextStr(lang));
             }
@@ -761,8 +766,12 @@ impl Serializer {
         }
 
         let display_doc_title = validators.requires_display_doc_title()
-            || metadata.as_ref().is_some_and(|metadata| metadata.display_doc_title);
-        let text_direction = metadata.as_ref().and_then(|metadata| metadata.text_direction);
+            || metadata
+                .as_ref()
+                .is_some_and(|metadata| metadata.display_doc_title);
+        let text_direction = metadata
+            .as_ref()
+            .and_then(|metadata| metadata.text_direction);
         if display_doc_title || text_direction.is_some() {
             let mut preferences = catalog.viewer_preferences();
             if display_doc_title {

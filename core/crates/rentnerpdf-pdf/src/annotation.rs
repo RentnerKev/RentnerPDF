@@ -44,7 +44,8 @@ impl Annotation {
 
     /// Writes the annotation as the object `root`.
     pub(crate) fn serialize(self, ser: &mut Serializer, root: Ref, page_height: f32) -> Result<()> {
-        if self.annotation_type.can_have_alt_text() && self.alt.as_ref().is_none_or(String::is_empty)
+        if self.annotation_type.can_have_alt_text()
+            && self.alt.as_ref().is_none_or(String::is_empty)
         {
             ser.register_validation_error(ValidationError::MissingAnnotationAltText(self.location));
         }
@@ -62,16 +63,21 @@ impl Annotation {
                     }
                 })
             }
-            AnnotationType::Widget(widget) => {
-                widget.serialize(ser, root, page_height, location, widget_parent, |annotation| {
+            AnnotationType::Widget(widget) => widget.serialize(
+                ser,
+                root,
+                page_height,
+                location,
+                widget_parent,
+                |annotation| {
                     if let Some(parent) = struct_parent {
                         annotation.struct_parent(parent);
                     }
                     if let Some(alt) = &alt {
                         annotation.contents(TextStr(alt));
                     }
-                })
-            }
+                },
+            ),
         }
     }
 }
@@ -163,9 +169,11 @@ impl LinkAnnotation {
             .indirect(root)
             .start::<crate::writer::writers::Annotation>();
         annotation.subtype(PdfAnnotationType::Link);
-        if let Some(rect) = Bounds::from_rect(self.rect)
-            .map(|bounds| bounds.transform(page_root_transform(page_height)).pdf_rect())
-        {
+        if let Some(rect) = Bounds::from_rect(self.rect).map(|bounds| {
+            bounds
+                .transform(page_root_transform(page_height))
+                .pdf_rect()
+        }) {
             annotation.rect(rect);
         }
         annotation.border(0.0, 0.0, 0.0, None);
@@ -221,7 +229,11 @@ impl WidgetAnnotation {
     pub(crate) fn dual(rect: Rect, checked: bool, off: Stream, on: Stream) -> Self {
         Self {
             rect,
-            appearance: WidgetAppearance::Dual { checked, off: Box::new(off), on: Box::new(on) },
+            appearance: WidgetAppearance::Dual {
+                checked,
+                off: Box::new(off),
+                on: Box::new(on),
+            },
             action: None,
         }
     }
@@ -262,14 +274,20 @@ impl WidgetAnnotation {
             .indirect(root)
             .start::<crate::writer::writers::Annotation>();
         annotation.subtype(PdfAnnotationType::Widget);
-        if let Some(rect) = Bounds::from_rect(self.rect)
-            .map(|bounds| bounds.transform(page_root_transform(page_height)).pdf_rect())
-        {
+        if let Some(rect) = Bounds::from_rect(self.rect).map(|bounds| {
+            bounds
+                .transform(page_root_transform(page_height))
+                .pdf_rect()
+        }) {
             annotation.rect(rect);
         }
         if let Some(action) = &self.action {
             ser.register_validation_error(ValidationError::ContainsAdditionalActions(location));
-            action.serialize(ser, annotation.additional_actions().annot_mouse_press(), location)?;
+            action.serialize(
+                ser,
+                annotation.additional_actions().annot_mouse_press(),
+                location,
+            )?;
         }
         annotation.flags(AnnotationFlags::PRINT);
         match appearance {

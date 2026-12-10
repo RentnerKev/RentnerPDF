@@ -284,7 +284,7 @@ impl<'a> ValueWriter<'a, '_> {
             Value::Real(r) if r.is_finite() => element.value(*r),
             Value::Rational(n, d) if *d != 0 => element.value(format!("{n}/{d}").as_str()),
             Value::Real(_) | Value::Rational(..) => {
-                return Err(XmpError::InvalidNumber(self.property.to_string()))
+                return Err(XmpError::InvalidNumber(self.property.to_string()));
             }
             Value::Date(d) => element.value(custom_xmp_date(*d).as_str()),
             Value::OrderedArray(items) => {

@@ -24,7 +24,9 @@ fn settings() -> SerializeSettings {
 }
 
 fn contains(haystack: &[u8], needle: &str) -> bool {
-    haystack.windows(needle.len()).any(|window| window == needle.as_bytes())
+    haystack
+        .windows(needle.len())
+        .any(|window| window == needle.as_bytes())
 }
 
 fn tagged_document(tree: impl FnOnce(crate::tagging::Identifier) -> TagTree) -> Result<Vec<u8>> {
@@ -32,7 +34,10 @@ fn tagged_document(tree: impl FnOnce(crate::tagging::Identifier) -> TagTree) -> 
     let id = {
         let mut page = document.start_page_with(PageSettings::from_wh(100.0, 80.0).unwrap());
         let mut surface = page.surface();
-        surface.set_fill(Some(Fill { paint: rgb::Color::new(1, 2, 3).into(), ..Fill::default() }));
+        surface.set_fill(Some(Fill {
+            paint: rgb::Color::new(1, 2, 3).into(),
+            ..Fill::default()
+        }));
         let id = surface.start_tagged(ContentTag::Other);
         surface.draw_rect(Rect::new(1.0, 2.0, 30.0, 40.0));
         surface.end_tagged();
@@ -48,7 +53,10 @@ fn tagged_document(tree: impl FnOnce(crate::tagging::Identifier) -> TagTree) -> 
 fn a_tag_tree_becomes_a_structure_tree() {
     let bytes = tagged_document(|id| {
         let mut tree = TagTree::new();
-        tree.push(Node::Group(TagGroup::with_children(Tag::P, vec![Node::Leaf(id)])));
+        tree.push(Node::Group(TagGroup::with_children(
+            Tag::P,
+            vec![Node::Leaf(id)],
+        )));
         tree
     })
     .unwrap();
@@ -82,9 +90,11 @@ fn duplicate_tag_ids_are_reported() {
 fn navigation_is_written() {
     let mut document = Document::new_with(settings());
     let destination = XyzDestination::new(0, Point::new(10.0, 20.0));
-    assert!(document
-        .register_named_destination(NamedDestination::new("intro".into(), destination.clone()))
-        .is_some());
+    assert!(
+        document
+            .register_named_destination(NamedDestination::new("intro".into(), destination.clone()))
+            .is_some()
+    );
     {
         let mut page = document.start_page_with(PageSettings::from_wh(100.0, 80.0).unwrap());
         page.add_annotation(Annotation::new_link(
@@ -121,9 +131,21 @@ fn navigation_is_written() {
 fn a_conflicting_named_destination_is_rejected() {
     let mut document = Document::new_with(settings());
     let at = |x| XyzDestination::new(0, Point::new(x, 0.0));
-    assert!(document.register_named_destination(NamedDestination::new("a".into(), at(1.0))).is_some());
-    assert!(document.register_named_destination(NamedDestination::new("a".into(), at(1.0))).is_some());
-    assert!(document.register_named_destination(NamedDestination::new("a".into(), at(2.0))).is_none());
+    assert!(
+        document
+            .register_named_destination(NamedDestination::new("a".into(), at(1.0)))
+            .is_some()
+    );
+    assert!(
+        document
+            .register_named_destination(NamedDestination::new("a".into(), at(1.0)))
+            .is_some()
+    );
+    assert!(
+        document
+            .register_named_destination(NamedDestination::new("a".into(), at(2.0)))
+            .is_none()
+    );
 }
 
 #[test]
@@ -187,6 +209,9 @@ fn a_validator_adds_its_identification() {
     );
     let bytes = document.finish().unwrap();
     assert!(contains(&bytes, "<pdfaid:part>2</pdfaid:part>"));
-    assert!(contains(&bytes, "<pdfaid:conformance>B</pdfaid:conformance>"));
+    assert!(contains(
+        &bytes,
+        "<pdfaid:conformance>B</pdfaid:conformance>"
+    ));
     assert!(contains(&bytes, "/OutputIntents"));
 }

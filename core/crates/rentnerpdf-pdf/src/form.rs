@@ -505,8 +505,8 @@ pub mod kind {
 /// The text of a field that the user types.
 pub mod variable_text {
     use super::{
-        Color, Content, ExtGState, InnerPaint, NormalizedF32, Paint, Quadding, ResourceKind,
-        ResourceDictionaryBuilder, Serializer, StandardFont, write_fill_color,
+        Color, Content, ExtGState, InnerPaint, NormalizedF32, Paint, Quadding,
+        ResourceDictionaryBuilder, ResourceKind, Serializer, StandardFont, write_fill_color,
     };
 
     #[derive(Debug, Clone, Default)]

@@ -1,8 +1,8 @@
 //! Embedded files: attachments of the document, and the associated files of PDF/A-3 and
 //! PDF 2.0.
 
-use crate::configure::{PdfVersion, ValidationError};
 pub use crate::configure::EmbedError;
+use crate::configure::{PdfVersion, ValidationError};
 use crate::data::Data;
 use crate::metadata::{DateTime, pdf_date};
 use crate::serialize::{Cacheable, Section, Serializer};
@@ -95,7 +95,8 @@ impl Cacheable for EmbeddedFile {
         }
         file_spec.finish();
         ser.chunk(Section::EmbeddedFiles).extend(&chunk);
-        ser.chunk(Section::EmbeddedFileStreams).extend(&stream_chunk);
+        ser.chunk(Section::EmbeddedFileStreams)
+            .extend(&stream_chunk);
     }
 }
 
@@ -163,7 +164,10 @@ impl Serializer {
     pub(crate) fn embed_file(&mut self, file: EmbeddedFile) -> Option<()> {
         let name = file.path.clone();
         let reference = self.register(file);
-        self.embedded_files.insert(name, reference).is_none().then_some(())
+        self.embedded_files
+            .insert(name, reference)
+            .is_none()
+            .then_some(())
     }
 }
 
@@ -173,10 +177,23 @@ mod tests {
 
     #[test]
     fn mime_types() {
-        for valid in ["text/plain", "application/pdf", "application/octet-stream", "image/svg+xml"] {
+        for valid in [
+            "text/plain",
+            "application/pdf",
+            "application/octet-stream",
+            "image/svg+xml",
+        ] {
             assert!(valid_mime_type(valid), "{valid}");
         }
-        for invalid in ["", "text", "text/", "/plain", "a/b/c", "text/pl ain", "te\u{e4}/x"] {
+        for invalid in [
+            "",
+            "text",
+            "text/",
+            "/plain",
+            "a/b/c",
+            "text/pl ain",
+            "te\u{e4}/x",
+        ] {
             assert!(!valid_mime_type(invalid), "{invalid}");
         }
     }

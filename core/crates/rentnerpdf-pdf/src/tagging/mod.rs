@@ -805,7 +805,9 @@ fn write_children(
                 if annotation.parent.replace(parent).is_some() {
                     return Err(Error::Usage("an identifier appears twice in the tag tree"));
                 }
-                kids.object_ref().page(page_ref).object(annotation.reference);
+                kids.object_ref()
+                    .page(page_ref)
+                    .object(annotation.reference);
             }
             Child::Content(IdentifierType::XObject {
                 page_index,
@@ -962,7 +964,9 @@ impl Serializer {
         let mut namespaces = Vec::new();
         let version = self.settings.pdf_version();
         {
-            let mut root = chunk.indirect(struct_tree_ref).start::<crate::writer::writers::StructTreeRoot>();
+            let mut root = chunk
+                .indirect(struct_tree_ref)
+                .start::<crate::writer::writers::StructTreeRoot>();
             if version < PdfVersion::Pdf20 {
                 let mut role_map = root.role_map();
                 // Custom structure elements.

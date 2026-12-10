@@ -716,14 +716,16 @@ impl Accessibility {
 
     fn extension_schemas(self) -> Vec<Schema> {
         // Needs to be updated if [`Self::write_xmp`] gains more properties.
-        vec![builtin_schema(XmpNamespace::PDF_UA_ID).property(
-            PropertyDescription::new(
-                "part",
-                SimpleType::Integer,
-                "Part Number of ISO 14289 (PDF/UA)",
-            )
-            .internal(),
-        )]
+        vec![
+            builtin_schema(XmpNamespace::PDF_UA_ID).property(
+                PropertyDescription::new(
+                    "part",
+                    SimpleType::Integer,
+                    "Part Number of ISO 14289 (PDF/UA)",
+                )
+                .internal(),
+            ),
+        ]
     }
 
     /// The name of the standard.

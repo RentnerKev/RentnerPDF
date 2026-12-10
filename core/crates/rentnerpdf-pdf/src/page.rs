@@ -395,7 +395,11 @@ impl InternalPage {
             page.parent(ser.page_tree_ref);
             page.contents(self.stream_ref);
             if !annotation_refs.is_empty() {
-                page.annotations(annotation_refs.iter().map(|annotation| annotation.reference));
+                page.annotations(
+                    annotation_refs
+                        .iter()
+                        .map(|annotation| annotation.reference),
+                );
             }
             page.finish();
         }
