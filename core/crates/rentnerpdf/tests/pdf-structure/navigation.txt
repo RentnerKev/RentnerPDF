@@ -1,0 +1,408 @@
+navigation: 4 pages, PDF 1.7
+info
+  /Title "Framework agreement"
+  /Author "Muster GmbH"
+  /Creator "RentnerPDF corpus"
+  /Producer "RentnerPDF (version)"
+  /CreationDate 2026-12-01T09:00:00+01:00
+  /ModDate 2026-12-01T09:00:00+01:00
+catalog
+  /Type /Catalog
+  /Lang "en"
+  /Metadata stream
+    /Type /Metadata
+    /Subtype /XML
+    xmp
+      <?xpacket begin="﻿" id="W5M0MpCehiHzreSzNTczkc9d"?>
+      <x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="RentnerPDF">
+        <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+          <rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:pdf="http://ns.adobe.com/pdf/1.3/" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/" xmlns:xmpTPg="http://ns.adobe.com/xap/1.0/t/pg/">
+            <dc:title>
+              <rdf:Alt>
+                <rdf:li xml:lang="x-default">Framework agreement</rdf:li>
+              </rdf:Alt>
+            </dc:title>
+            <dc:creator>
+              <rdf:Seq>
+                <rdf:li>Muster GmbH</rdf:li>
+              </rdf:Seq>
+            </dc:creator>
+            <xmp:CreatorTool>RentnerPDF corpus</xmp:CreatorTool>
+            <pdf:Producer>RentnerPDF (version)</pdf:Producer>
+            <dc:language>
+              <rdf:Bag>
+                <rdf:li>en</rdf:li>
+              </rdf:Bag>
+            </dc:language>
+            <xmp:ModifyDate>2026-12-01T09:00:00+01:00</xmp:ModifyDate>
+            <xmp:CreateDate>2026-12-01T09:00:00+01:00</xmp:CreateDate>
+            <xmpTPg:NPages>4</xmpTPg:NPages>
+            <dc:format>application/pdf</dc:format>
+            <xmpMM:InstanceID>(file ID)</xmpMM:InstanceID>
+            <xmpMM:DocumentID>(file ID)</xmpMM:DocumentID>
+            <xmpMM:RenditionClass>proof</xmpMM:RenditionClass>
+            <pdf:PDFVersion>1.7</pdf:PDFVersion>
+          </rdf:Description>
+        </rdf:RDF>
+      </x:xmpmeta>
+      <?xpacket end="r"?>
+  /Names
+    /Dests
+      /Names [10 items, FNV-1a cea31b0587bc3b8a]
+  /Outlines
+    /Type /Outlines
+    /Count 2
+    /First
+      -
+        /Count -3
+        /Dest [page 1 /XYZ 42.52 552.76 0]
+        /First
+          -
+            /Count -1
+            /Dest @3
+            /First
+              -
+                /Dest [page 1 /XYZ 42.52 183.26 0]
+                /Title "1.1 Details"
+            /Title "1 Scope of services"
+          -
+            /Count -1
+            /Dest @4
+            /First
+              -
+                /Dest [page 2 /XYZ 42.52 294.01 0]
+                /Title "2.1 Details"
+            /Title "2 Terms of payment"
+          -
+            /Count -1
+            /Dest @2
+            /First
+              -
+                /Dest [page 3 /XYZ 42.52 337.135 0]
+                /Title "3.1 Details"
+            /Title "3 Liability"
+        /Title "Framework agreement"
+      -
+        /Count -1
+        /Dest @1
+        /First
+          -
+            /Dest [page 4 /XYZ 42.52 460.51 0]
+            /Title "Signature seal"
+        /Title "Appendix"
+page 1
+  /Type /Page
+  /Annots
+    -
+      /Type /Annot
+      /Subtype /Link
+      /Border [0 0 0]
+      /Dest "scope"
+      /F 4
+      /Rect [42.52 498.01 377.01 510.385]
+    -
+      /Type /Annot
+      /Subtype /Link
+      /Border [0 0 0]
+      /Dest "terms"
+      /F 4
+      /Rect [42.52 482.635 377.01 495.01]
+    -
+      /Type /Annot
+      /Subtype /Link
+      /Border [0 0 0]
+      /Dest "liability"
+      /F 4
+      /Rect [42.52 467.26 377.01 479.635]
+    -
+      /Type /Annot
+      /Subtype /Link
+      /Border [0 0 0]
+      /Dest "appendix"
+      /F 4
+      /Rect [42.52 451.885 377.01 464.26]
+    -
+      /Type /Annot
+      /Subtype /Link
+      /A
+        /Type /Action
+        /S /URI
+        /URI "https://example.com/agreement"
+      /Border [0 0 0]
+      /F 4
+      /Rect [42.52 431.885 137.248 442.885]
+    -
+      /Type /Annot
+      /Subtype /Link
+      /A
+        /Type /Action
+        /S /URI
+        /URI "mailto:office@example.com"
+      /Border [0 0 0]
+      /F 4
+      /Rect [146.248 431.885 224.552 442.885]
+    -
+      /Type /Annot
+      /Subtype /Link
+      /A
+        /Type /Action
+        /S /URI
+        /URI "tel:+49000000000"
+      /Border [0 0 0]
+      /F 4
+      /Rect [233.552 431.885 292.624 442.885]
+    -
+      /Type /Annot
+      /Subtype /Link
+      /Border [0 0 0]
+      /Dest "top-of-contents"
+      /F 4
+      /Rect [42.52 146.385 377.01 164.885]
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /Font
+      - @5
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 5 bytes, FNV-1a ac3fdf08a1c007c3
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 904 765]
+              /FontFile2 stream
+                data 4284 bytes, FNV-1a a2cd48cb5902e0f6
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [105 items, FNV-1a cf816f5955d7da27]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      - @6
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 7 bytes, FNV-1a 76542e4f2e7c0295
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [-55 -240 869 765]
+              /FontFile2 stream
+                data 5992 bytes, FNV-1a 4e1510b3f4ed57cd
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [144 items, FNV-1a 3355989d3dd3de2a]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Framework agreement"
+    "Contents"
+    "1 Scope of services"
+    "2 Terms of payment"
+    "3 Liability"
+    "Appendix: signature"
+    "example.com/agreementoffice@example.com+49 000 000000"
+    "1 Scope of services"
+    "Scope of services, paragraph 1. This placeholder text stands in for the clauses"
+    "of a framework agreement; its only purpose is to fill the page so that chapters"
+    "start on later pages and the links have somewhere to jump to."
+    "Scope of services, paragraph 2. This placeholder text stands in for the clauses"
+    "of a framework agreement; its only purpose is to fill the page so that chapters"
+    "start on later pages and the links have somewhere to jump to."
+    "Scope of services, paragraph 3. This placeholder text stands in for the clauses"
+    "of a framework agreement; its only purpose is to fill the page so that chapters"
+    "start on later pages and the links have somewhere to jump to."
+    "Scope of services, paragraph 4. This placeholder text stands in for the clauses"
+    "of a framework agreement; its only purpose is to fill the page so that chapters"
+    "start on later pages and the links have somewhere to jump to."
+    "Scope of services, paragraph 5. This placeholder text stands in for the clauses"
+    "of a framework agreement; its only purpose is to fill the page so that chapters"
+    "start on later pages and the links have somewhere to jump to."
+    "1.1 Details"
+    "Back to the contents"
+    "2 Terms of payment"
+    "Terms of payment, paragraph 1. This placeholder text stands in for the clauses"
+    "of a framework agreement; its only purpose is to fill the page so that chapters"
+    "start on later pages and the links have somewhere to jump to."
+page 2
+  /Type /Page
+  /Annots
+    -
+      /Type /Annot
+      /Subtype /Link
+      /Border [0 0 0]
+      /Dest "top-of-contents"
+      /F 4
+      /Rect [42.52 257.135 377.01 275.635]
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /Font
+      - @5
+      - @6
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Terms of payment, paragraph 2. This placeholder text stands in for the clauses"
+    "of a framework agreement; its only purpose is to fill the page so that chapters"
+    "start on later pages and the links have somewhere to jump to."
+    "Terms of payment, paragraph 3. This placeholder text stands in for the clauses"
+    "of a framework agreement; its only purpose is to fill the page so that chapters"
+    "start on later pages and the links have somewhere to jump to."
+    "Terms of payment, paragraph 4. This placeholder text stands in for the clauses"
+    "of a framework agreement; its only purpose is to fill the page so that chapters"
+    "start on later pages and the links have somewhere to jump to."
+    "Terms of payment, paragraph 5. This placeholder text stands in for the clauses"
+    "of a framework agreement; its only purpose is to fill the page so that chapters"
+    "start on later pages and the links have somewhere to jump to."
+    "Terms of payment, paragraph 6. This placeholder text stands in for the clauses"
+    "of a framework agreement; its only purpose is to fill the page so that chapters"
+    "start on later pages and the links have somewhere to jump to."
+    "Terms of payment, paragraph 7. This placeholder text stands in for the clauses"
+    "of a framework agreement; its only purpose is to fill the page so that chapters"
+    "start on later pages and the links have somewhere to jump to."
+    "2.1 Details"
+    "Back to the contents"
+    "3 Liability"
+    "Liability, paragraph 1. This placeholder text stands in for the clauses of a"
+    "framework agreement; its only purpose is to fill the page so that chapters start"
+    "on later pages and the links have somewhere to jump to."
+    "Liability, paragraph 2. This placeholder text stands in for the clauses of a"
+    "framework agreement; its only purpose is to fill the page so that chapters start"
+    "on later pages and the links have somewhere to jump to."
+    "Liability, paragraph 3. This placeholder text stands in for the clauses of a"
+    "framework agreement; its only purpose is to fill the page so that chapters start"
+    "on later pages and the links have somewhere to jump to."
+    "Liability, paragraph 4. This placeholder text stands in for the clauses of a"
+    "framework agreement; its only purpose is to fill the page so that chapters start"
+    "on later pages and the links have somewhere to jump to."
+page 3
+  /Type /Page
+  /Annots
+    -
+      /Type /Annot
+      /Subtype /Link
+      /Border [0 0 0]
+      /Dest "top-of-contents"
+      /F 4
+      /Rect [42.52 300.26 377.01 318.76]
+    -
+      /Type /Annot
+      /Subtype /Link
+      /A
+        /Type /Action
+        /S /URI
+        /URI "https://example.com/agreement/full-text"
+      /Border [0 0 0]
+      /F 4
+      /Rect [42.52 42.52 377.01 288.26]
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /Font
+      - @5
+      - @6
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Liability, paragraph 5. This placeholder text stands in for the clauses of a"
+    "framework agreement; its only purpose is to fill the page so that chapters start"
+    "on later pages and the links have somewhere to jump to."
+    "Liability, paragraph 6. This placeholder text stands in for the clauses of a"
+    "framework agreement; its only purpose is to fill the page so that chapters start"
+    "on later pages and the links have somewhere to jump to."
+    "Liability, paragraph 7. This placeholder text stands in for the clauses of a"
+    "framework agreement; its only purpose is to fill the page so that chapters start"
+    "on later pages and the links have somewhere to jump to."
+    "Liability, paragraph 8. This placeholder text stands in for the clauses of a"
+    "framework agreement; its only purpose is to fill the page so that chapters start"
+    "on later pages and the links have somewhere to jump to."
+    "Liability, paragraph 9. This placeholder text stands in for the clauses of a"
+    "framework agreement; its only purpose is to fill the page so that chapters start"
+    "on later pages and the links have somewhere to jump to."
+    "3.1 Details"
+    "Back to the contents"
+    "Long linked box, part 1: the whole box links to the full text and continues on"
+    "the next page when it does not fit."
+    "Long linked box, part 2: the whole box links to the full text and continues on"
+    "the next page when it does not fit."
+    "Long linked box, part 3: the whole box links to the full text and continues on"
+    "the next page when it does not fit."
+    "Long linked box, part 4: the whole box links to the full text and continues on"
+    "the next page when it does not fit."
+    "Long linked box, part 5: the whole box links to the full text and continues on"
+    "the next page when it does not fit."
+    "Long linked box, part 6: the whole box links to the full text and continues on"
+    "the next page when it does not fit."
+    "Long linked box, part 7: the whole box links to the full text and continues on"
+    "the next page when it does not fit."
+    "Long linked box, part 8: the whole box links to the full text and continues on"
+    "the next page when it does not fit."
+    "Long linked box, part 9: the whole box links to the full text and continues on"
+    "the next page when it does not fit."
+page 4
+  /Type /Page
+  /Annots
+    -
+      /Type /Annot
+      /Subtype /Link
+      /A
+        /Type /Action
+        /S /URI
+        /URI "https://example.com/agreement/full-text"
+      /Border [0 0 0]
+      /F 4
+      /Rect [42.52 472.51 377.01 552.76]
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /Font
+      - @5
+      - @6
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Long linked box, part 10: the whole box links to the full text and continues"
+    "on the next page when it does not fit."
+    "Long linked box, part 11: the whole box links to the full text and continues"
+    "on the next page when it does not fit."
+    "Long linked box, part 12: the whole box links to the full text and continues"
+    "on the next page when it does not fit."
+    "SAMPLE"
+    "Signed for Muster GmbH, Musterstadt"

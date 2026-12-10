@@ -1,0 +1,216 @@
+s6-bidi: 1 page, PDF 1.7
+info
+  /Title "S6 bidi"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "en"
+  /Outlines
+    /Type /Outlines
+    /Count 1
+    /First
+      -
+        /Count -8
+        /Dest [page 1 /XYZ 42.52 799.37 0]
+        /First
+          -
+            /Dest [page 1 /XYZ 42.52 759.245 0]
+            /Title "Arabic paragraph (dir rtl)"
+          -
+            /Dest [page 1 /XYZ 42.52 689.903 0]
+            /Title "Hebrew with numbers and mirrored brackets"
+          -
+            /Dest [page 1 /XYZ 42.52 624.653 0]
+            /Title "Right-to-left phrases in left-to-right text"
+          -
+            /Dest [page 1 /XYZ 42.52 578.613 0]
+            /Title "Start and end alignment"
+          -
+            /Dest [page 1 /XYZ 42.52 486.363 0]
+            /Title "Justified right-to-left paragraph"
+          -
+            /Dest [page 1 /XYZ 42.52 412.113 0]
+            /Title "dir auto per line of input"
+          -
+            /Dest [page 1 /XYZ 42.52 351.073 0]
+            /Title "Variants and logical sides in a flex row"
+          -
+            /Dest [page 1 /XYZ 42.52 300.823 0]
+            /Title "Right-to-left table"
+        /Title "Bidirectional text"
+page 1
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 595.28 841.89]
+  /Resources
+    /Font
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoNaskhArabic-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoNaskhArabic-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 6 bytes, FNV-1a 708537aad943f66f
+              /CapHeight 0
+              /Descent -634
+              /Flags 131076
+              /FontBBox [-136 -305 1116 1056]
+              /FontFile2 stream
+                data 7508 bytes, FNV-1a ce5fa516439fc218
+              /FontName /SUBSET+NotoNaskhArabic-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [117 items, FNV-1a a757765a84d718c5]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 5 bytes, FNV-1a ac3fdf08a1c007c3
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [-74 -240 904 765]
+              /FontFile2 stream
+                data 4208 bytes, FNV-1a 0cdbe0719bac193d
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [96 items, FNV-1a c23ef12df51a7941]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 7 bytes, FNV-1a 7654364f2e7c102d
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [1 -240 917 765]
+              /FontFile2 stream
+                data 5792 bytes, FNV-1a a32cc86bc8ef8b4e
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [132 items, FNV-1a b7600395790e9475]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSansHebrew-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSansHebrew-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1068
+              /CIDSet stream
+                data 4 bytes, FNV-1a 994f5f653e2a123c
+              /CapHeight 714
+              /Descent -292
+              /Flags 131076
+              /FontBBox [23 -292 665 1068]
+              /FontFile2 stream
+                data 3620 bytes, FNV-1a 23bb7e73954b1fd5
+              /FontName /SUBSET+NotoSansHebrew-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [78 items, FNV-1a ba4045e9a452f472]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Bidirectional text"
+    "Arabic paragraph (dir rtl)"
+    "النص العربي يتصل حروفه ببعضها، ويكتب من اليمين إلى اليسار مع الأرقام 2026 والكلمات English. الفاتورة رقم 123"
+    "بتاريخ 01.12.2026."
+    "Hebrew with numbers and mirrored brackets"
+    "שלום עולם! הגרסה 2.5 של RentnerPDF תומכת בטקסט דו-כיווני (bidi) ובמספרים כמו 1,234"
+    "[בסוגריים]."
+    "Right-to-left phrases in left-to-right text"
+    "The phrases «مرحبا بالعالم» and «שלום עולם» both mean hello world; the numbers 123 and ٤٥٦ stay intact."
+    "Start and end alignment"
+    "Start of a line"
+    "End of a line"
+    "תחילת השורה"
+    "סוף השורה"
+    "Justified right-to-left paragraph"
+    "הטקסט הזה מיושר לשני הצדדים: הרווחים בין"
+    "המילים גדלים עד שכל שורה ממלאת את הרוחב,"
+    "והשורה האחרונה נשארת צמודה להתחלה בצד ימין."
+    "dir auto per line of input"
+    "مرحبا بكم في المكتبة"
+    "Welcome to the library"
+    "Variants and logical sides in a flex row"
+    "ראשוןשנישלישי"
+    "Right-to-left table"
+    "מוצרכמותמחיר"
+    "עט כדורי2₪ 12.50"
+    "מחברת5₪ 31.00"
+    "מחשבון1₪ 89.90"

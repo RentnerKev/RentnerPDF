@@ -1,0 +1,983 @@
+s6-fonts: 1 page, PDF 1.7
+info
+  /Title "S6 fonts"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "en"
+  /Outlines
+    /Type /Outlines
+    /Count 1
+    /First
+      -
+        /Count -4
+        /Dest [page 1 /XYZ 42.52 799.37 0]
+        /First
+          -
+            /Dest [page 1 /XYZ 42.52 759.245 0]
+            /Title "Fallback per character"
+          -
+            /Dest [page 1 /XYZ 42.52 709.373 0]
+            /Title "Font family stacks"
+          -
+            /Dest [page 1 /XYZ 42.52 641.123 0]
+            /Title "Color emoji"
+          -
+            /Dest [page 1 /XYZ 42.52 568.625 0]
+            /Title "One variable font, many instances"
+        /Title "Fonts"
+page 1
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 595.28 841.89]
+  /Resources
+    /Font
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoNaskhArabic-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoNaskhArabic-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 2 bytes, FNV-1a 0a99d607b6f65d7a
+              /CapHeight 0
+              /Descent -634
+              /Flags 131076
+              /FontBBox [-20 -271 564 1056]
+              /FontFile2 stream
+                data 2620 bytes, FNV-1a 2c019d40a6c682cb
+              /FontName /SUBSET+NotoNaskhArabic-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [0 0 646 1 1 404 2 2 414 3 3 212 4 4 238 6 6 275 8 8 360 10 10 452]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 4 bytes, FNV-1a 994f1f653e29a57c
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [-53 -240 904 765]
+              /FontFile2 stream
+                data 3436 bytes, FNV-1a 1c3a039c610d9827
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [75 items, FNV-1a 7cbdcf3be24e7a96]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 6 bytes, FNV-1a 708536aad943f4bc
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [-55 -240 854 776]
+              /FontFile2 stream
+                data 5124 bytes, FNV-1a 272a93358ed13392
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [129 items, FNV-1a 474a579e9f99a78f]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSansDevanagari-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSansDevanagari-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 896
+              /CIDSet stream
+                data 1 bytes, FNV-1a af64714c8602e9bb
+              /CapHeight 622
+              /Descent -408
+              /Flags 131076
+              /FontBBox [-220 -142 701 896]
+              /FontFile2 stream
+                data 2112 bytes, FNV-1a fccd44e1130a4582
+              /FontName /SUBSET+NotoSansDevanagari-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [0 0 600 1 1 259 2 2 531 3 3 358 4 4 531 5 5 259]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSansHebrew-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSansHebrew-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1068
+              /CIDSet stream
+                data 2 bytes, FNV-1a 0a99e607b6f678aa
+              /CapHeight 714
+              /Descent -292
+              /Flags 131076
+              /FontBBox [34 -292 665 1068]
+              /FontFile2 stream
+                data 2368 bytes, FNV-1a ba8ac2b658073655
+              /FontName /SUBSET+NotoSansHebrew-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [0 0 500 1 1 685 2 2 295 3 3 523 4 4 572 5 5 593 6 6 684 7 7 301 8 8 522 9 9 730]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSansSC-Regular-Identity-H
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType0
+            /BaseFont /SUBSET+NotoSansSC-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 880
+              /CIDSet stream
+                data 1 bytes, FNV-1a af645d4c8602c7bf
+              /CapHeight 733
+              /Descent -120
+              /Flags 131076
+              /FontBBox [36 -120 967 880]
+              /FontFile3 stream
+                /Subtype /CIDFontType0C
+                data 1206 bytes, FNV-1a 45b94e6dbc5613df
+              /FontName /SUBSET+NotoSansSC-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [0 2 1000]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSansThai-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSansThai-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1061
+              /CIDSet stream
+                data 1 bytes, FNV-1a af646d4c8602e2ef
+              /CapHeight 714
+              /Descent -450
+              /Flags 131076
+              /FontBBox [-13 -10 528 826]
+              /FontFile2 stream
+                data 1812 bytes, FNV-1a c3ba6f96c751c025
+              /FontName /SUBSET+NotoSansThai-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [0 0 600 1 1 304 2 2 609 3 3 594]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+OpenSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+OpenSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1068.848
+              /CIDSet stream
+                data 1 bytes, FNV-1a af64724c8602eb6e
+              /CapHeight 713.867
+              /Descent -292.969
+              /Flags 131076
+              /FontBBox [26.855 -9.766 619.141 759.766]
+              /FontFile2 stream
+                data 2092 bytes, FNV-1a 687425c669f80569
+              /FontName /SUBSET+OpenSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [0 0 600.098 1 1 671.875 2 2 619.141 3 3 305.176 4 4 632.813 5 5 259.766 6 7 571.777]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+OpenSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+OpenSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1068.848
+              /CIDSet stream
+                data 1 bytes, FNV-1a af64734c8602ed21
+              /CapHeight 713.867
+              /Descent -292.969
+              /Flags 131076
+              /FontBBox [33.691 -9.766 418.457 759.766]
+              /FontFile2 stream
+                data 2200 bytes, FNV-1a ae1b19a93e7f8eeb
+              /FontName /SUBSET+OpenSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [0 0 595.703 1 1 442.383 2 2 440.43 3 3 450.684 4 4 457.52 5 5 413.574 6 6 335.938]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+OpenSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+OpenSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1068.848
+              /CIDSet stream
+                data 2 bytes, FNV-1a 0a99c807b6f645b0
+              /CapHeight 713.867
+              /Descent -292.969
+              /Flags 131076
+              /FontBBox [5.859 -240.234 825.684 759.766]
+              /FontFile2 stream
+                data 3080 bytes, FNV-1a 993b3961255af0dc
+              /FontName /SUBSET+OpenSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [39 items, FNV-1a bff4a63ecd1c90f5]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+OpenSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+OpenSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1068.848
+              /CIDSet stream
+                data 2 bytes, FNV-1a 0a99ce07b6f64fe2
+              /CapHeight 713.867
+              /Descent -292.969
+              /Flags 131076
+              /FontBBox [4.883 -9.766 626.953 759.766]
+              /FontFile2 stream
+                data 2656 bytes, FNV-1a 32aaf1e84dae929b
+              /FontName /SUBSET+OpenSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [36 items, FNV-1a 6e10e013f5c1dbfb]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+OpenSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+OpenSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1068.848
+              /CIDSet stream
+                data 2 bytes, FNV-1a 0a99ce07b6f64fe2
+              /CapHeight 713.867
+              /Descent -292.969
+              /Flags 131076
+              /FontBBox [7.324 -240.234 410.645 759.766]
+              /FontFile2 stream
+                data 2696 bytes, FNV-1a ad478e21bd4c63ed
+              /FontName /SUBSET+OpenSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [39 items, FNV-1a 847c7eb94169d101]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+OpenSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+OpenSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1068.848
+              /CIDSet stream
+                data 2 bytes, FNV-1a 0a99d607b6f65d7a
+              /CapHeight 713.867
+              /Descent -292.969
+              /Flags 131076
+              /FontBBox [43.457 -9.766 875.977 759.766]
+              /FontFile2 stream
+                data 2636 bytes, FNV-1a 85a6a821d694e5c2
+              /FontName /SUBSET+OpenSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [33 items, FNV-1a e0b1b56bec8f818d]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+OpenSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+OpenSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1068.848
+              /CIDSet stream
+                data 2 bytes, FNV-1a 0a99e607b6f678aa
+              /CapHeight 713.867
+              /Descent -292.969
+              /Flags 131076
+              /FontBBox [36.621 -9.766 552.246 759.766]
+              /FontFile2 stream
+                data 2368 bytes, FNV-1a 054c2eb8d433da43
+              /FontName /SUBSET+OpenSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [30 items, FNV-1a cc3ea2a51fd7dfb4]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+OpenSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+OpenSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1068.848
+              /CIDSet stream
+                data 2 bytes, FNV-1a 0a99e607b6f678aa
+              /CapHeight 713.867
+              /Descent -292.969
+              /Flags 131076
+              /FontBBox [46.875 -9.766 860.352 759.766]
+              /FontFile2 stream
+                data 2368 bytes, FNV-1a f81875bc7a8f5497
+              /FontName /SUBSET+OpenSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [27 items, FNV-1a 6ada99319d51c7b1]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+OpenSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+OpenSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1068.848
+              /CIDSet stream
+                data 2 bytes, FNV-1a 0a9a2607b6f6e56a
+              /CapHeight 713.867
+              /Descent -292.969
+              /Flags 131076
+              /FontBBox [12.207 -240.234 512.695 759.766]
+              /FontFile2 stream
+                data 2304 bytes, FNV-1a 093fdd47e15224e5
+              /FontName /SUBSET+OpenSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [0 0 600.098 1 1 512.695 2 2 226.074 3 3 519.531 4 4 590.332 5 5 334.473 6 6 259.766 7 8 570.801]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+OpenSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+OpenSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1068.848
+              /CIDSet stream
+                data 3 bytes, FNV-1a f998371be47bb32d
+              /CapHeight 713.867
+              /Descent -292.969
+              /Flags 131076
+              /FontBBox [15.137 -240.234 716.797 759.766]
+              /FontFile2 stream
+                data 3572 bytes, FNV-1a 1de39d1c45b495db
+              /FontName /SUBSET+OpenSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [63 items, FNV-1a 615d7f048e57c01c]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type3
+        /CharProcs
+          /g0 stream
+            content
+          /g1 stream
+            content
+          /g2 stream
+            content
+          /g3 stream
+            content
+          /g4 stream
+            content
+          /g5 stream
+            content
+          /g6 stream
+            content
+          /g7 stream
+            content
+          /g8 stream
+            content
+          /g9 stream
+            content
+        /Encoding
+          /Type /Encoding
+          /Differences [0 /g0 /g1 /g2 /g3 /g4 /g5 /g6 /g7 /g8 /g9]
+        /FirstChar 0
+        /FontBBox [0 -223 1248 915]
+        /FontDescriptor
+          /Type /FontDescriptor
+          /Ascent 915
+          /Descent -223
+          /Flags 131076
+          /FontBBox [0 -223 1248 915]
+          /FontFamily "NotoColorEmoji"
+          /FontName /NotoColorEmoji
+          /FontStretch /Normal
+          /FontWeight 400
+          /ItalicAngle 0
+        /FontMatrix [0.001 0 0 0.001 0 0]
+        /LastChar 9
+        /Name /NotoColorEmoji
+        /Resources
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+          /XObject
+            - stream
+              /Type /XObject
+              /Subtype /Form
+              /BBox [125 -212 1148 915]
+              /Resources
+                /ProcSet [/PDF /Text /ImageC /ImageB]
+              content
+            - stream
+              /Type /XObject
+              /Subtype /Form
+              /BBox [176 -190 1131 877]
+              /Resources
+                /ProcSet [/PDF /Text /ImageC /ImageB]
+              content
+            - stream
+              /Type /XObject
+              /Subtype /Form
+              /BBox [32 -160 1248 864]
+              /Resources
+                /ProcSet [/PDF /Text /ImageC /ImageB]
+                /XObject
+                  - stream
+                    /Type /XObject
+                    /Subtype /Form
+                    /BBox [32 -160 1248 864]
+                    /Group
+                      /Type /Group
+                      /S /Transparency
+                      /CS /DeviceRGB
+                      /I true
+                    /Resources
+                      /ExtGState
+                        -
+                          /Type /ExtGState
+                          /BM /SoftLight
+                        - @1
+                          /Type /ExtGState
+                          /ca 0.2
+                      /ProcSet [/PDF /Text /ImageC /ImageB]
+                      /XObject
+                        - stream
+                          /Type /XObject
+                          /Subtype /Form
+                          /BBox [32 -160 1248 864]
+                          /Group
+                            /Type /Group
+                            /S /Transparency
+                            /CS /DeviceRGB
+                            /I true
+                          /Resources
+                            /ExtGState
+                              -
+                                /Type /ExtGState
+                                /SMask
+                                  /Type /Mask
+                                  /S /Alpha
+                                  /G stream
+                                    /Type /XObject
+                                    /Subtype /Form
+                                    /BBox [47 -91 1228 791]
+                                    /Group
+                                      /Type /Group
+                                      /S /Transparency
+                                      /CS /DeviceRGB
+                                    /Resources
+                                      /ExtGState
+                                        - @1
+                                      /ProcSet [/PDF /Text /ImageC /ImageB]
+                                    content
+                            /ProcSet [/PDF /Text /ImageC /ImageB]
+                            /XObject
+                              - stream
+                                /Type /XObject
+                                /Subtype /Form
+                                /BBox [32 -160 1248 864]
+                                /Group
+                                  /Type /Group
+                                  /S /Transparency
+                                  /CS /DeviceRGB
+                                /Resources
+                                  /ExtGState
+                                    -
+                                      /Type /ExtGState
+                                      /SMask
+                                        /Type /Mask
+                                        /S /Luminosity
+                                        /G stream
+                                          /Type /XObject
+                                          /Subtype /Form
+                                          /BBox [32 -160 1248 864]
+                                          /Group
+                                            /Type /Group
+                                            /S /Transparency
+                                            /CS /DeviceGray
+                                          /Resources
+                                            /ProcSet [/PDF /Text /ImageC /ImageB]
+                                            /Shading
+                                              -
+                                                /AntiAlias false
+                                                /ColorSpace /DeviceGray
+                                                /Coords [47 790 890 -342]
+                                                /Extend [true true]
+                                                /Function
+                                                  /Bounds [0.5]
+                                                  /Domain [0 1]
+                                                  /Encode [0 1 0 1]
+                                                  /FunctionType 3
+                                                  /Functions
+                                                    -
+                                                      /C0 [0.5]
+                                                      /C1 [0.5]
+                                                      /Domain [0 1]
+                                                      /FunctionType 2
+                                                      /N 1
+                                                      /Range [0 1]
+                                                    -
+                                                      /C0 [0.5]
+                                                      /C1 [0.5]
+                                                      /Domain [0 1]
+                                                      /FunctionType 2
+                                                      /N 1
+                                                      /Range [0 1]
+                                                  /Range [0 1]
+                                                /ShadingType 2
+                                          content
+                                  /Pattern
+                                    -
+                                      /Type /Pattern
+                                      /Matrix [1 0 0 1 0 0]
+                                      /PatternType 2
+                                      /Shading
+                                        /AntiAlias false
+                                        /ColorSpace /DeviceRGB
+                                        /Coords [47 790 890 -342]
+                                        /Extend [true true]
+                                        /Function
+                                          /Bounds [0.5]
+                                          /Domain [0 1]
+                                          /Encode [0 1 0 1]
+                                          /FunctionType 3
+                                          /Functions
+                                            -
+                                              /C0 [1 1 1]
+                                              /C1 [0.502 0.502 0.502]
+                                              /Domain [0 1]
+                                              /FunctionType 2
+                                              /N 1
+                                              /Range [0 1 0 1 0 1]
+                                            -
+                                              /C0 [0.502 0.502 0.502]
+                                              /C1 [0 0 0]
+                                              /Domain [0 1]
+                                              /FunctionType 2
+                                              /N 1
+                                              /Range [0 1 0 1 0 1]
+                                          /Range [0 1 0 1 0 1]
+                                        /ShadingType 2
+                                  /ProcSet [/PDF /Text /ImageC /ImageB]
+                                content
+                          content
+                    content
+              content
+            - stream
+              /Type /XObject
+              /Subtype /Form
+              /BBox [65 -166 1210 866]
+              /Resources
+                /ProcSet [/PDF /Text /ImageC /ImageB]
+              content
+            - stream
+              /Type /XObject
+              /Subtype /Form
+              /BBox [73 -223 1202 908]
+              /Resources
+                /ExtGState
+                  - @2
+                    /Type /ExtGState
+                    /ca 0.5
+                /ProcSet [/PDF /Text /ImageC /ImageB]
+              content
+            - stream
+              /Type /XObject
+              /Subtype /Form
+              /BBox [75 -213 1200 913]
+              /Resources
+                /ProcSet [/PDF /Text /ImageC /ImageB]
+              content
+            - stream
+              /Type /XObject
+              /Subtype /Form
+              /BBox [79 -212 1204 913.375]
+              /Resources
+                /ExtGState
+                  -
+                    /Type /ExtGState
+                    /ca 0.3
+                /ProcSet [/PDF /Text /ImageC /ImageB]
+              content
+            - stream
+              /Type /XObject
+              /Subtype /Form
+              /BBox [79.312 -211.625 1204.312 913.375]
+              /Resources
+                /ExtGState
+                  - @2
+                /ProcSet [/PDF /Text /ImageC /ImageB]
+              content
+            - stream
+              /Type /XObject
+              /Subtype /Form
+              /BBox [85 -217 1190.16 913]
+              /Resources
+                /ExtGState
+                  -
+                    /Type /ExtGState
+                    /ca 0.44
+                /Pattern
+                  -
+                    /Type /Pattern
+                    /Matrix [1 0 0 1 0 0]
+                    /PatternType 2
+                    /Shading
+                      /AntiAlias false
+                      /ColorSpace /DeviceRGB
+                      /Coords [728.454 366.059 456.442 202.266]
+                      /Extend [true true]
+                      /Function
+                        /Bounds [1]
+                        /Domain [0 1]
+                        /Encode [0 1 0 1]
+                        /FunctionType 3
+                        /Functions
+                          -
+                            /C0 [0.561 0.278 0]
+                            /C1 [0.439 0.243 0.176]
+                            /Domain [0 1]
+                            /FunctionType 2
+                            /N 1
+                            /Range [0 1 0 1 0 1]
+                          -
+                            /C0 [0.439 0.243 0.176]
+                            /C1 [0.439 0.243 0.176]
+                            /Domain [0 1]
+                            /FunctionType 2
+                            /N 1
+                            /Range [0 1 0 1 0 1]
+                        /Range [0 1 0 1 0 1]
+                      /ShadingType 2
+                /ProcSet [/PDF /Text /ImageC /ImageB]
+              content
+            - stream
+              /Type /XObject
+              /Subtype /Form
+              /BBox [86 -164 1178 884]
+              /Resources
+                /Pattern
+                  -
+                    /Type /Pattern
+                    /Matrix [1 0 0 1 0 0]
+                    /PatternType 2
+                    /Shading
+                      /AntiAlias false
+                      /ColorSpace /DeviceRGB
+                      /Coords [630 360 267 630 360 534]
+                      /Extend [true true]
+                      /Function
+                        /Bounds [0.84]
+                        /Domain [0 1]
+                        /Encode [0 1 0 1]
+                        /FunctionType 3
+                        /Functions
+                          -
+                            /C0 [0.992 0.878 0.188]
+                            /C1 [0.969 0.753 0.169]
+                            /Domain [0 1]
+                            /FunctionType 2
+                            /N 1
+                            /Range [0 1 0 1 0 1]
+                          -
+                            /C0 [0.969 0.753 0.169]
+                            /C1 [0.957 0.635 0.137]
+                            /Domain [0 1]
+                            /FunctionType 2
+                            /N 1
+                            /Range [0 1 0 1 0 1]
+                        /Range [0 1 0 1 0 1]
+                      /ShadingType 3
+                /ProcSet [/PDF /Text /ImageC /ImageB]
+              content
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+        /Widths [1275 1275 1275 1275 1275 1275 1275 1275 1275 1275]
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Fonts"
+    "Fallback per character"
+    "Latin, Ελληνικά, Кириллица, العربية, עברית, हिन\u{94d}दी, ไทย, 中文 and 😀 in one paragraph."
+    "Font family stacks"
+    "Open Sans Regular 400 – Noto Sans fills in: fjqkyz"
+    "An unknown family falls back to the default family."
+    "Color emoji"
+    "😀 👍🏽 👩\u{200d}💻 👨\u{200d}👩\u{200d}👧\u{200d}👦 🇩🇪 1\u{fe0f}\u{20e3} ❤\u{fe0f} 🎉 🚀 ✅"
+    "שלום 🎉 עולם"
+    "One variable font, many instances"
+    "Light 300Regular 400Medium 500SemiBold 600Bold 700ExtraBold 800"
+    "CondensedBold CondensedSettings: wght 650Light Condensed"

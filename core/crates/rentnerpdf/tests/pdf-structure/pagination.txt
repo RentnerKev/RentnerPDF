@@ -1,0 +1,303 @@
+pagination: 4 pages, PDF 1.7
+info
+  /Title "Pagination"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "de-DE"
+  /Outlines
+    /Type /Outlines
+    /Count 1
+    /First
+      -
+        /Count -5
+        /Dest [page 1 /XYZ 42.52 555.595 0]
+        /First
+          -
+            /Dest [page 1 /XYZ 42.52 509.595 0]
+            /Title "1 Langer Absatz"
+          -
+            /Dest [page 1 /XYZ 42.52 145.595 0]
+            /Title "2 Kasten ohne Umbruch"
+          -
+            /Dest [page 2 /XYZ 42.52 304.595 0]
+            /Title "3 Liste in Flex-Zeilen"
+          -
+            /Dest [page 4 /XYZ 42.52 555.595 0]
+            /Title "4 Neues Kapitel auf neuer Seite"
+          -
+            /Dest [page 4 /XYZ 42.52 256.595 0]
+            /Title "5 Abschluss"
+        /Title "Seitenumbrüche"
+page 1
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /Font
+      - @1
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 5 bytes, FNV-1a ac3fdd08a1c0045d
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 904 765]
+              /FontFile2 stream
+                data 4480 bytes, FNV-1a 38506eeb6dc03075
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [111 items, FNV-1a 7a2fd7aa2cf0cffe]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      - @2
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 7 bytes, FNV-1a 7654264f2e7bf4fd
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 917 908]
+              /FontFile2 stream
+                data 5588 bytes, FNV-1a 8e4de0646a45a0fb
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [123 items, FNV-1a a7d9b15ea7f285e5]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Seitenumbrüche"
+    "Fließtext über mehrere A5-Seiten mit Umbruchregeln."
+    "1 Langer Absatz"
+    "Ergebnis Übersicht Seite Bericht Planung Abschnitt Inhalt Wartung. Wartung"
+    "Termin Zeile Messung Kontrolle Absatz Prüfung. Änderung Umbruch Ergebnis"
+    "Übersicht Seite Bericht Planung Abschnitt Inhalt Wartung Termin Zeile."
+    "Abschnitt Inhalt Wartung Termin Zeile Messung Kontrolle Absatz Prüfung"
+    "Änderung Umbruch. Absatz Prüfung Änderung Umbruch Ergebnis Übersicht"
+    "Seite Bericht Planung Abschnitt. Bericht Planung Abschnitt Inhalt Wartung"
+    "Termin Zeile Messung Kontrolle. Messung Kontrolle Absatz Prüfung Änderung"
+    "Umbruch Ergebnis Übersicht. Übersicht Seite Bericht Planung Abschnitt Inhalt"
+    "Wartung. Termin Zeile Messung Kontrolle Absatz Prüfung Änderung Umbruch"
+    "Ergebnis Übersicht Seite Bericht."
+    "Kontrolle Absatz Prüfung Änderung Umbruch Ergebnis Übersicht Seite Bericht."
+    "Seite Bericht Planung Abschnitt Inhalt Wartung Termin Zeile. Zeile Messung"
+    "Kontrolle Absatz Prüfung Änderung Umbruch. Ergebnis Übersicht Seite Bericht"
+    "Planung Abschnitt Inhalt Wartung Termin Zeile Messung Kontrolle. Wartung"
+    "Termin Zeile Messung Kontrolle Absatz Prüfung Änderung Umbruch Ergebnis"
+    "Übersicht. Änderung Umbruch Ergebnis Übersicht Seite Bericht Planung"
+    "Abschnitt Inhalt Wartung. Abschnitt Inhalt Wartung Termin Zeile Messung"
+    "Kontrolle Absatz Prüfung. Absatz Prüfung Änderung Umbruch Ergebnis"
+    "Übersicht Seite Bericht. Bericht Planung Abschnitt Inhalt Wartung Termin Zeile."
+    "Messung Kontrolle Absatz Prüfung Änderung Umbruch Ergebnis Übersicht"
+    "Seite Bericht Planung Abschnitt. Übersicht Seite Bericht Planung Abschnitt"
+    "Inhalt Wartung Termin Zeile Messung Kontrolle. Termin Zeile Messung"
+    "Kontrolle Absatz Prüfung Änderung Umbruch Ergebnis Übersicht. Umbruch"
+    "Ergebnis Übersicht Seite Bericht Planung Abschnitt Inhalt Wartung. Inhalt"
+    "Wartung Termin Zeile Messung Kontrolle Absatz Prüfung."
+    "2 Kasten ohne Umbruch"
+    "Inhalt Wartung Termin Zeile Messung Kontrolle Absatz Prüfung Änderung"
+    "Umbruch. Prüfung Änderung Umbruch Ergebnis Übersicht Seite Bericht"
+    "Planung Abschnitt. Planung Abschnitt Inhalt Wartung Termin Zeile Messung"
+    "Kontrolle. Kontrolle Absatz Prüfung Änderung Umbruch Ergebnis Übersicht."
+page 2
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /Font
+      - @1
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Hinweis"
+    "Übersicht Seite Bericht Planung Abschnitt Inhalt Wartung Termin Zeile"
+    "Messung Kontrolle. Termin Zeile Messung Kontrolle Absatz Prüfung"
+    "Änderung Umbruch Ergebnis Übersicht. Umbruch Ergebnis Übersicht Seite"
+    "Bericht Planung Abschnitt Inhalt Wartung. Inhalt Wartung Termin Zeile"
+    "Messung Kontrolle Absatz Prüfung. Prüfung Änderung Umbruch Ergebnis"
+    "Übersicht Seite Bericht. Planung Abschnitt Inhalt Wartung Termin Zeile"
+    "Messung Kontrolle Absatz Prüfung Änderung Umbruch. Kontrolle Absatz"
+    "Prüfung Änderung Umbruch Ergebnis Übersicht Seite Bericht Planung"
+    "Abschnitt."
+    "Absatz Prüfung Änderung Umbruch Ergebnis Übersicht Seite Bericht Planung"
+    "Abschnitt Inhalt Wartung. Bericht Planung Abschnitt Inhalt Wartung Termin"
+    "Zeile Messung Kontrolle Absatz Prüfung. Messung Kontrolle Absatz Prüfung"
+    "Änderung Umbruch Ergebnis Übersicht Seite Bericht. Übersicht Seite Bericht"
+    "Planung Abschnitt Inhalt Wartung Termin Zeile. Termin Zeile Messung"
+    "Kontrolle Absatz Prüfung Änderung Umbruch. Umbruch Ergebnis Übersicht"
+    "Seite Bericht Planung Abschnitt."
+    "3 Liste in Flex-Zeilen"
+    "1Bericht Planung Abschnitt Inhalt Wartung Termin Zeile Messung"
+    "Kontrolle Absatz Prüfung."
+    "2Änderung Umbruch Ergebnis Übersicht Seite Bericht Planung Abschnitt"
+    "Inhalt Wartung Termin Zeile."
+    "3Zeile Messung Kontrolle Absatz Prüfung Änderung Umbruch."
+    "4Planung Abschnitt Inhalt Wartung Termin Zeile Messung Kontrolle."
+    "5Umbruch Ergebnis Übersicht Seite Bericht Planung Abschnitt Inhalt"
+    "Wartung."
+    "6Messung Kontrolle Absatz Prüfung Änderung Umbruch Ergebnis"
+    "Übersicht Seite Bericht."
+    "7Abschnitt Inhalt Wartung Termin Zeile Messung Kontrolle Absatz"
+    "Prüfung Änderung Umbruch."
+    "8Ergebnis Übersicht Seite Bericht Planung Abschnitt Inhalt Wartung"
+    "Termin Zeile Messung Kontrolle."
+    "9Kontrolle Absatz Prüfung Änderung Umbruch Ergebnis Übersicht."
+    "10Inhalt Wartung Termin Zeile Messung Kontrolle Absatz Prüfung."
+page 3
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /Font
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "11Übersicht Seite Bericht Planung Abschnitt Inhalt Wartung Termin Zeile."
+    "12Absatz Prüfung Änderung Umbruch Ergebnis Übersicht Seite Bericht"
+    "Planung Abschnitt."
+    "13Wartung Termin Zeile Messung Kontrolle Absatz Prüfung Änderung"
+    "Umbruch Ergebnis Übersicht."
+    "14Seite Bericht Planung Abschnitt Inhalt Wartung Termin Zeile Messung"
+    "Kontrolle Absatz Prüfung."
+    "15Prüfung Änderung Umbruch Ergebnis Übersicht Seite Bericht."
+    "16Termin Zeile Messung Kontrolle Absatz Prüfung Änderung Umbruch."
+    "17Bericht Planung Abschnitt Inhalt Wartung Termin Zeile Messung"
+    "Kontrolle."
+    "18Änderung Umbruch Ergebnis Übersicht Seite Bericht Planung Abschnitt"
+    "Inhalt Wartung."
+page 4
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /Font
+      - @1
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Italic
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Italic
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 2 bytes, FNV-1a 0a99ce07b6f64fe2
+              /CapHeight 714
+              /Descent -293
+              /Flags 131140
+              /FontBBox [5 -10 819 760]
+              /FontFile2 stream
+                data 2596 bytes, FNV-1a 4a9b3f0841b5f8ae
+              /FontName /SUBSET+NotoSans-Italic
+              /ItalicAngle -12
+              /StemV 95.4
+            /W [36 items, FNV-1a 874e1206eef3f92c]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "4 Neues Kapitel auf neuer Seite"
+    "Wartung Termin Zeile Messung Kontrolle Absatz Prüfung. Änderung Umbruch"
+    "Ergebnis Übersicht Seite Bericht Planung Abschnitt Inhalt Wartung Termin"
+    "Zeile. Abschnitt Inhalt Wartung Termin Zeile Messung Kontrolle Absatz Prüfung"
+    "Änderung Umbruch. Absatz Prüfung Änderung Umbruch Ergebnis Übersicht"
+    "Seite Bericht Planung Abschnitt. Bericht Planung Abschnitt Inhalt Wartung"
+    "Termin Zeile Messung Kontrolle."
+    "Seite Bericht Planung Abschnitt Inhalt"
+    "Wartung Termin Zeile. Zeile Messung"
+    "Kontrolle Absatz Prüfung Änderung"
+    "Umbruch. Ergebnis Übersicht Seite"
+    "Bericht Planung Abschnitt Inhalt"
+    "Wartung Termin Zeile Messung"
+    "Kontrolle. Wartung Termin Zeile"
+    "Messung Kontrolle Absatz Prüfung"
+    "Änderung Umbruch Ergebnis"
+    "Übersicht. Änderung Umbruch"
+    "Ergebnis Übersicht Seite Bericht"
+    "Planung Abschnitt Inhalt Wartung."
+    "Abschnitt Inhalt Wartung Termin Zeile"
+    "Messung Kontrolle Absatz Prüfung."
+    "Prüfung Änderung Umbruch Ergebnis"
+    "Übersicht Seite Bericht Planung"
+    "Abschnitt. Planung Abschnitt Inhalt"
+    "Wartung Termin Zeile Messung"
+    "Kontrolle. Kontrolle Absatz Prüfung"
+    "Änderung Umbruch Ergebnis"
+    "Übersicht. Seite Bericht Planung"
+    "Abschnitt Inhalt Wartung Termin Zeile"
+    "Messung Kontrolle Absatz Prüfung."
+    "Zeile Messung Kontrolle Absatz"
+    "Prüfung Änderung Umbruch Ergebnis"
+    "Übersicht Seite Bericht. Ergebnis"
+    "Übersicht Seite Bericht Planung"
+    "Abschnitt Inhalt Wartung Termin Zeile."
+    "5 Abschluss"
+    "Termin Zeile Messung Kontrolle Absatz Prüfung Änderung Umbruch Ergebnis"
+    "Übersicht. Umbruch Ergebnis Übersicht Seite Bericht Planung Abschnitt Inhalt"
+    "Wartung. Inhalt Wartung Termin Zeile Messung Kontrolle Absatz Prüfung."
+    "Prüfung Änderung Umbruch Ergebnis Übersicht Seite Bericht. Planung"
+    "Abschnitt Inhalt Wartung Termin Zeile Messung Kontrolle Absatz Prüfung"
+    "Änderung Umbruch. Kontrolle Absatz Prüfung Änderung Umbruch Ergebnis"
+    "Übersicht Seite Bericht Planung Abschnitt. Seite Bericht Planung Abschnitt"
+    "Inhalt Wartung Termin Zeile Messung Kontrolle. Zeile Messung Kontrolle"
+    "Absatz Prüfung Änderung Umbruch Ergebnis Übersicht. Ergebnis Übersicht"
+    "Seite Bericht Planung Abschnitt Inhalt Wartung. Wartung Termin Zeile"
+    "Messung Kontrolle Absatz Prüfung. Änderung Umbruch Ergebnis Übersicht"
+    "Seite Bericht Planung Abschnitt Inhalt Wartung Termin Zeile. Abschnitt Inhalt"
+    "Wartung Termin Zeile Messung Kontrolle Absatz Prüfung Änderung Umbruch."
+    "Ende des Dokuments"

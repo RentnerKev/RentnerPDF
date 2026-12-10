@@ -1,0 +1,189 @@
+tables: 3 pages, PDF 1.7
+info
+  /Title "Kontoauszug November 2026"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "de-DE"
+  /Outlines
+    /Type /Outlines
+    /Count 1
+    /First
+      -
+        /Count -1
+        /Dest [page 1 /XYZ 34.016 561.264 0]
+        /First
+          -
+            /Dest [page 3 /XYZ 34.016 561.264 0]
+            /Title "Leistungsübersicht"
+        /Title "Kontoauszug November 2026"
+page 1
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /Font
+      - @1
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 6 bytes, FNV-1a 708536aad943f4bc
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 904 921]
+              /FontFile2 stream
+                data 5272 bytes, FNV-1a 54d439195e3abe34
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [123 items, FNV-1a 75d206e235133aa4]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      - @2
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 8 bytes, FNV-1a 8cf51a8bfca3883d
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [-55 -240 917 908]
+              /FontFile2 stream
+                data 6568 bytes, FNV-1a 7196d7641d31bc55
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [171 items, FNV-1a 13c6ccc3c1a35461]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Kontoauszug November 2026"
+    "Konto DE00 0000 0000 0000 0000 00 · Beispiel GmbH"
+    "DatumBuchungstextBetrag"
+    "01.11.2026Überweisung Musterkunde AG, Rechnung RE-2026-004212,50 €"
+    "02.11.2026Lastschrift Beispielstrom GmbH-91,69 €"
+    "03.11.2026Gutschrift Wartungsvertrag170,88 €"
+    "04.11.2026Kartenzahlung Bürobedarf Muster KG, Druckerpapier, Toner"
+    "und Ordner für die Buchhaltung250,07 €"
+    "05.11.2026Dauerauftrag Miete Lager-329,26 €"
+    "06.11.2026Zinsen408,45 €"
+    "07.11.2026Überweisung Musterkunde AG, Rechnung RE-2026-0042487,64 €"
+    "08.11.2026Lastschrift Beispielstrom GmbH-566,83 €"
+    "09.11.2026Gutschrift Wartungsvertrag646,02 €"
+    "10.11.2026Kartenzahlung Bürobedarf Muster KG, Druckerpapier, Toner"
+    "und Ordner für die Buchhaltung725,21 €"
+    "11.11.2026Dauerauftrag Miete Lager-804,40 €"
+    "12.11.2026Zinsen883,59 €"
+    "13.11.2026Überweisung Musterkunde AG, Rechnung RE-2026-0042962,78 €"
+    "14.11.2026Lastschrift Beispielstrom GmbH-1.041,97 €"
+    "15.11.2026Gutschrift Wartungsvertrag1.121,16 €"
+    "16.11.2026Kartenzahlung Bürobedarf Muster KG, Druckerpapier, Toner"
+    "und Ordner für die Buchhaltung1.200,35 €"
+    "17.11.2026Dauerauftrag Miete Lager-1.279,54 €"
+    "18.11.2026Zinsen1.358,73 €"
+    "19.11.2026Überweisung Musterkunde AG, Rechnung RE-2026-00421.437,92 €"
+    "20.11.2026Lastschrift Beispielstrom GmbH-1.517,11 €"
+    "21.11.2026Gutschrift Wartungsvertrag1.596,30 €"
+    "22.11.2026Kartenzahlung Bürobedarf Muster KG, Druckerpapier, Toner"
+    "und Ordner für die Buchhaltung1.675,49 €"
+    "23.11.2026Dauerauftrag Miete Lager-1.754,68 €"
+    "24.11.2026Zinsen1.833,87 €"
+    "25.11.2026Überweisung Musterkunde AG, Rechnung RE-2026-00421.913,06 €"
+    "Übertrag9.298,54 €"
+page 2
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /Font
+      - @1
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "DatumBuchungstextBetrag"
+    "Übertrag aus Vorseite9.298,54 €"
+    "26.11.2026Lastschrift Beispielstrom GmbH-1.992,25 €"
+    "27.11.2026Gutschrift Wartungsvertrag2.071,44 €"
+    "28.11.2026Kartenzahlung Bürobedarf Muster KG, Druckerpapier, Toner"
+    "und Ordner für die Buchhaltung2.150,63 €"
+    "01.11.2026Dauerauftrag Miete Lager-2.229,82 €"
+    "02.11.2026Zinsen2.309,01 €"
+    "03.11.2026Überweisung Musterkunde AG, Rechnung RE-2026-00422.388,20 €"
+    "04.11.2026Lastschrift Beispielstrom GmbH-2.467,39 €"
+    "05.11.2026Gutschrift Wartungsvertrag46,58 €"
+    "06.11.2026Kartenzahlung Bürobedarf Muster KG, Druckerpapier, Toner"
+    "und Ordner für die Buchhaltung125,77 €"
+    "07.11.2026Dauerauftrag Miete Lager-204,96 €"
+    "08.11.2026Zinsen284,15 €"
+    "09.11.2026Überweisung Musterkunde AG, Rechnung RE-2026-0042363,34 €"
+    "10.11.2026Lastschrift Beispielstrom GmbH-442,53 €"
+    "11.11.2026Gutschrift Wartungsvertrag521,72 €"
+    "12.11.2026Kartenzahlung Bürobedarf Muster KG, Druckerpapier, Toner"
+    "und Ordner für die Buchhaltung600,91 €"
+    "13.11.2026Dauerauftrag Miete Lager-680,10 €"
+    "14.11.2026Zinsen759,29 €"
+    "15.11.2026Überweisung Musterkunde AG, Rechnung RE-2026-0042838,48 €"
+    "16.11.2026Lastschrift Beispielstrom GmbH-917,67 €"
+    "17.11.2026Gutschrift Wartungsvertrag996,86 €"
+    "18.11.2026Kartenzahlung Bürobedarf Muster KG, Druckerpapier, Toner"
+    "und Ordner für die Buchhaltung1.076,05 €"
+    "Saldo der Buchungen14.896,25 €"
+page 3
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /Font
+      - @1
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Leistungsübersicht"
+    "LeistungAbrechnung"
+    "BereichPositionIntervallBetrag"
+    "Infrastruktur"
+    "Server-Wartungmonatlich480,00 €"
+    "Backup-Überwachungtäglich120,00 €"
+    "Sicherheit"
+    "Firewall-Lizenzjährlich349,00 €"
+    "Virenschutz, 25 Arbeitsplätzejährlich625,00 €"
+    "Sicherheitsauditeinmalig890,00 €"
+    "Summe netto2.464,00 €"

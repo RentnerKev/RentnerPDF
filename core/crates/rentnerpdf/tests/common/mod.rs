@@ -2,9 +2,11 @@
 // Each test binary uses a different subset of the helpers.
 #![allow(dead_code)]
 
+pub mod digest;
 pub mod extract;
 pub mod pdf;
 pub mod raster;
+pub mod structure;
 
 use std::path::PathBuf;
 

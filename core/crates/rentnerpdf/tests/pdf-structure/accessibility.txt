@@ -1,0 +1,871 @@
+accessibility: 2 pages, PDF 1.7
+info
+  /Title "Accessible annual report"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "en"
+  /MarkInfo
+    /Marked true
+    /Suspects false
+  /Metadata stream
+    /Type /Metadata
+    /Subtype /XML
+    xmp
+      <?xpacket begin="﻿" id="W5M0MpCehiHzreSzNTczkc9d"?>
+      <x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="RentnerPDF">
+        <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+          <rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:pdf="http://ns.adobe.com/pdf/1.3/" xmlns:pdfuaid="http://www.aiim.org/pdfua/ns/id/" xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/" xmlns:xmpTPg="http://ns.adobe.com/xap/1.0/t/pg/">
+            <dc:title>
+              <rdf:Alt>
+                <rdf:li xml:lang="x-default">Accessible annual report</rdf:li>
+              </rdf:Alt>
+            </dc:title>
+            <pdf:Producer>RentnerPDF (version)</pdf:Producer>
+            <dc:language>
+              <rdf:Bag>
+                <rdf:li>en</rdf:li>
+              </rdf:Bag>
+            </dc:language>
+            <pdfuaid:part>1</pdfuaid:part>
+            <xmpTPg:NPages>2</xmpTPg:NPages>
+            <dc:format>application/pdf</dc:format>
+            <xmpMM:InstanceID>(file ID)</xmpMM:InstanceID>
+            <xmpMM:DocumentID>(file ID)</xmpMM:DocumentID>
+            <xmpMM:RenditionClass>proof</xmpMM:RenditionClass>
+            <pdf:PDFVersion>1.7</pdf:PDFVersion>
+          </rdf:Description>
+        </rdf:RDF>
+      </x:xmpmeta>
+      <?xpacket end="r"?>
+  /Names
+    /Dests
+      /Names ["highlights-end" [page 2 /XYZ 56.693 615.697 0]]
+  /Outlines
+    /Type /Outlines
+    /Count 1
+    /First
+      -
+        /Count -4
+        /Dest [page 1 /XYZ 56.693 757.447 0]
+        /First
+          -
+            /Dest [page 1 /XYZ 56.693 682.447 0]
+            /Title "Highlights"
+          -
+            /Dest [page 1 /XYZ 56.693 592.447 0]
+            /Title "Revenue by quarter"
+          -
+            /Dest [page 1 /XYZ 56.693 440.061 0]
+            /Title "Monthly revenue by region"
+          -
+            /Dest [page 2 /XYZ 56.693 681.697 0]
+            /Title "Further reading"
+        /Title "Accessible annual report"
+  /StructTreeRoot
+    /Type /StructTreeRoot
+    /K
+      -
+        /Type /StructElem
+        /S /Document
+        /K
+          -
+            /Type /StructElem
+            /S /H1
+            /K [0]
+            /Pg page 1
+            /T "Accessible annual report"
+          -
+            /Type /StructElem
+            /S /P
+            /K [1]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /Sect
+            /K
+              -
+                /Type /StructElem
+                /S /H2
+                /K [2]
+                /Pg page 1
+                /T "Highlights"
+              -
+                /Type /StructElem
+                /S /L
+                /A
+                  -
+                    /ListNumbering /Decimal
+                    /O /List
+                /K
+                  -
+                    /Type /StructElem
+                    /S /LI
+                    /K
+                      -
+                        /Type /StructElem
+                        /S /Lbl
+                        /K [3]
+                        /Pg page 1
+                      -
+                        /Type /StructElem
+                        /S /LBody
+                        /K
+                          -
+                            /Type /StructElem
+                            /S /P
+                            /K [4]
+                            /Pg page 1
+                  -
+                    /Type /StructElem
+                    /S /LI
+                    /K
+                      -
+                        /Type /StructElem
+                        /S /Lbl
+                        /K [5]
+                        /Pg page 1
+                      -
+                        /Type /StructElem
+                        /S /LBody
+                        /K
+                          -
+                            /Type /StructElem
+                            /S /P
+                            /K [6]
+                            /Pg page 1
+                  -
+                    /Type /StructElem
+                    /S /LI
+                    /K
+                      -
+                        /Type /StructElem
+                        /S /Lbl
+                        /K [7]
+                        /Pg page 1
+                      -
+                        /Type /StructElem
+                        /S /LBody
+                        /K
+                          -
+                            /Type /StructElem
+                            /S /P
+                            /K [8]
+                            /Pg page 1
+          -
+            /Type /StructElem
+            /S /Sect
+            /K
+              -
+                /Type /StructElem
+                /S /H2
+                /K [9]
+                /Pg page 1
+                /T "Revenue by quarter"
+              -
+                /Type /StructElem
+                /S /Figure
+                /A
+                  -
+                    /BBox [56.693 455.061 283.465 568.447]
+                    /O /Layout
+                /Alt "Bar chart: revenue rose in each of the four quarters"
+                /K [10]
+                /Pg page 1
+              -
+                /Type /StructElem
+                /S /Caption
+                /K [11]
+                /Pg page 1
+              -
+                /Type /StructElem
+                /S /BlockQuote
+                /K [12]
+                /Lang "de-DE"
+                /Pg page 1
+          -
+            /Type /StructElem
+            /S /Sect
+            /K
+              -
+                /Type /StructElem
+                /S /H2
+                /K [13]
+                /Pg page 1
+                /T "Monthly revenue by region"
+              -
+                /Type /StructElem
+                /S /Table
+                /K
+                  -
+                    /Type /StructElem
+                    /S /THead
+                    /K
+                      -
+                        /Type /StructElem
+                        /S /TR
+                        /K
+                          -
+                            /Type /StructElem
+                            /S /TH
+                            /A
+                              -
+                                /O /Table
+                                /Scope /Column
+                            /K [14]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TH
+                            /A
+                              -
+                                /O /Table
+                                /Scope /Column
+                            /K [15]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TH
+                            /A
+                              -
+                                /O /Table
+                                /Scope /Column
+                            /K [16]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TH
+                            /A
+                              -
+                                /O /Table
+                                /Scope /Column
+                            /K [17]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TH
+                            /A
+                              -
+                                /O /Table
+                                /Scope /Column
+                            /K [18]
+                            /Pg page 1
+                  -
+                    /Type /StructElem
+                    /S /TBody
+                    /K
+                      -
+                        /Type /StructElem
+                        /S /TR
+                        /K
+                          -
+                            /Type /StructElem
+                            /S /TH
+                            /A
+                              -
+                                /O /Table
+                                /Scope /Row
+                            /K [19]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [20]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [21]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [22]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [23]
+                            /Pg page 1
+                      -
+                        /Type /StructElem
+                        /S /TR
+                        /K
+                          -
+                            /Type /StructElem
+                            /S /TH
+                            /A
+                              -
+                                /O /Table
+                                /Scope /Row
+                            /K [24]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [25]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [26]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [27]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [28]
+                            /Pg page 1
+                      -
+                        /Type /StructElem
+                        /S /TR
+                        /K
+                          -
+                            /Type /StructElem
+                            /S /TH
+                            /A
+                              -
+                                /O /Table
+                                /Scope /Row
+                            /K [29]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [30]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [31]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [32]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [33]
+                            /Pg page 1
+                      -
+                        /Type /StructElem
+                        /S /TR
+                        /K
+                          -
+                            /Type /StructElem
+                            /S /TH
+                            /A
+                              -
+                                /O /Table
+                                /Scope /Row
+                            /K [34]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [35]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [36]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [37]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [38]
+                            /Pg page 1
+                      -
+                        /Type /StructElem
+                        /S /TR
+                        /K
+                          -
+                            /Type /StructElem
+                            /S /TH
+                            /A
+                              -
+                                /O /Table
+                                /Scope /Row
+                            /K [39]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [40]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [41]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [42]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [43]
+                            /Pg page 1
+                      -
+                        /Type /StructElem
+                        /S /TR
+                        /K
+                          -
+                            /Type /StructElem
+                            /S /TH
+                            /A
+                              -
+                                /O /Table
+                                /Scope /Row
+                            /K [44]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [45]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [46]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [47]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [48]
+                            /Pg page 1
+                      -
+                        /Type /StructElem
+                        /S /TR
+                        /K
+                          -
+                            /Type /StructElem
+                            /S /TH
+                            /A
+                              -
+                                /O /Table
+                                /Scope /Row
+                            /K [49]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [50]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [51]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [52]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [53]
+                            /Pg page 1
+                      -
+                        /Type /StructElem
+                        /S /TR
+                        /K
+                          -
+                            /Type /StructElem
+                            /S /TH
+                            /A
+                              -
+                                /O /Table
+                                /Scope /Row
+                            /K [54]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [55]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [56]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [57]
+                            /Pg page 1
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [58]
+                            /Pg page 1
+                      … 14 more items, FNV-1a c191b90b8c4716d2
+                      -
+                        /Type /StructElem
+                        /S /TR
+                        /K
+                          -
+                            /Type /StructElem
+                            /S /TH
+                            /A
+                              -
+                                /O /Table
+                                /Scope /Row
+                            /K [5]
+                            /Pg page 2
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [6]
+                            /Pg page 2
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [7]
+                            /Pg page 2
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [8]
+                            /Pg page 2
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [9]
+                            /Pg page 2
+                      -
+                        /Type /StructElem
+                        /S /TR
+                        /K
+                          -
+                            /Type /StructElem
+                            /S /TH
+                            /A
+                              -
+                                /O /Table
+                                /Scope /Row
+                            /K [10]
+                            /Pg page 2
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [11]
+                            /Pg page 2
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [12]
+                            /Pg page 2
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [13]
+                            /Pg page 2
+                          -
+                            /Type /StructElem
+                            /S /TD
+                            /K [14]
+                            /Pg page 2
+          -
+            /Type /StructElem
+            /S /Sect
+            /K
+              -
+                /Type /StructElem
+                /S /H2
+                /K [15]
+                /Pg page 2
+                /T "Further reading"
+              -
+                /Type /StructElem
+                /S /Link
+                /Alt "All reports on example.com"
+                /K
+                  - 16
+                  -
+                    /Type /OBJR
+                    /Obj @1
+                      /Type /Annot
+                      /Subtype /Link
+                      /A
+                        /Type /Action
+                        /S /URI
+                        /URI "https://example.com/reports"
+                      /Border [0 0 0]
+                      /Contents "All reports on example.com"
+                      /F 4
+                      /Rect [56.693 642.697 538.587 657.697]
+                      /StructParent 1
+                    /Pg page 2
+                /Pg page 2
+              -
+                /Type /StructElem
+                /S /Link
+                /Alt "Back to the highlights"
+                /K
+                  - 17
+                  -
+                    /Type /OBJR
+                    /Obj @2
+                      /Type /Annot
+                      /Subtype /Link
+                      /Border [0 0 0]
+                      /Contents "Back to the highlights"
+                      /Dest "highlights-end"
+                      /F 4
+                      /Rect [56.693 621.697 538.587 636.697]
+                      /StructParent 2
+                    /Pg page 2
+                /Pg page 2
+              -
+                /Type /StructElem
+                /S /P
+                /K [18]
+                /Pg page 2
+        /Lang "en"
+    /ParentTree 4 entries
+    /ParentTreeNextKey 4
+    /RoleMap
+      /Datetime /Span
+      /Em /Span
+      /Strong /Span
+      /Terms /Part
+      /Title /P
+  /ViewerPreferences
+    /DisplayDocTitle true
+page 1
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 595.28 841.89]
+  /Resources
+    /Font
+      - @3
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 5 bytes, FNV-1a ac3fdc08a1c002aa
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 967 761]
+              /FontFile2 stream
+                data 4992 bytes, FNV-1a b170070e8d715490
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [87 items, FNV-1a 999ef538e10c8df4]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Italic
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Italic
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 3 bytes, FNV-1a f998351be47bafc7
+              /CapHeight 714
+              /Descent -293
+              /Flags 131140
+              /FontBBox [-156 -240 569 765]
+              /FontFile2 stream
+                data 3300 bytes, FNV-1a 4a0e368b74e81588
+              /FontName /SUBSET+NotoSans-Italic
+              /ItalicAngle -12
+              /StemV 95.4
+            /W [63 items, FNV-1a 7b2ec65afbbf436a]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      - @4
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 7 bytes, FNV-1a 7654464f2e7c2b5d
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 854 765]
+              /FontFile2 stream
+                data 5824 bytes, FNV-1a 84983bfec7cd05c5
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [126 items, FNV-1a 733676a35836619b]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /Pattern
+      -
+        /Type /Pattern
+        /Matrix [28.346 0 0 -37.795 85.039 511.754]
+        /PatternType 2
+        /Shading @5
+          /AntiAlias false
+          /ColorSpace /DeviceRGB
+          /Coords [0 0 0 1]
+          /Extend [true true]
+          /Function
+            /C0 [0.145 0.388 0.922]
+            /C1 [0.576 0.773 0.992]
+            /Domain [0 1]
+            /FunctionType 2
+            /N 1
+            /Range [0 1 0 1 0 1]
+          /ShadingType 2
+      -
+        /Type /Pattern
+        /Matrix [28.346 0 0 -47.244 179.528 521.203]
+        /PatternType 2
+        /Shading @5
+      -
+        /Type /Pattern
+        /Matrix [28.346 0 0 -61.417 132.283 535.376]
+        /PatternType 2
+        /Shading @5
+      -
+        /Type /Pattern
+        /Matrix [28.346 0 0 -75.591 226.772 549.549]
+        /PatternType 2
+        /Shading @5
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+    /XObject
+      - @6 stream
+        /Type /XObject
+        /Subtype /Image
+        /BitsPerComponent 8
+        /ColorSpace /DeviceRGB
+        /Height 20
+        /Width 40
+        data 2400 bytes, FNV-1a e32722ace3b0bbbf
+  /StructParents 0
+  /Tabs /S
+  text
+    "Annual report 2026"
+    "Page 1 of 2"
+    "Accessible annual report"
+    "This report is a tagged PDF: screen readers follow its headings, lists and tables in reading order,"
+    "and the running header and the page numbers are left out as artifacts."
+    "Highlights"
+    "1.Revenue grew in every region."
+    "2.The southern region opened two new sites."
+    "3.Customer satisfaction reached its highest value."
+    "Revenue by quarter"
+    "Quarterly revenueFigure 1: revenue per quarter."
+    "„Ein gutes Jahr für alle Regionen.“"
+    "Monthly revenue by region"
+    "MonthNorthEastSouthWest"
+    "Month 11200 €900 €1500 €700 €"
+    "Month 21237 €953 €1529 €741 €"
+    "Month 31274 €1006 €1558 €782 €"
+    "Month 41311 €1059 €1587 €823 €"
+    "Month 51348 €1112 €1616 €864 €"
+    "Month 61385 €1165 €1645 €905 €"
+    "Month 71422 €1218 €1674 €946 €"
+    "Month 81459 €921 €1703 €987 €"
+    "Month 91496 €974 €1732 €728 €"
+    "Month 101533 €1027 €1761 €769 €"
+    "Month 111570 €1080 €1790 €810 €"
+    "Month 121207 €1133 €1819 €851 €"
+    "Month 131244 €1186 €1848 €892 €"
+    "Month 141281 €1239 €1877 €933 €"
+    "Month 151318 €942 €1906 €974 €"
+    "Month 161355 €995 €1935 €715 €"
+    "Month 171392 €1048 €1964 €756 €"
+    "Month 181429 €1101 €1993 €797 €"
+    "Month 191466 €1154 €1522 €838 €"
+    "Month 201503 €1207 €1551 €879 €"
+    "Month 211540 €910 €1580 €920 €"
+page 2
+  /Type /Page
+  /Annots [@1 @2]
+  /Contents content
+  /MediaBox [0 0 595.28 841.89]
+  /Resources
+    /Font
+      - @3
+      - @4
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+    /XObject
+      - @6
+  /StructParents 3
+  /Tabs /S
+  text
+    "Annual report 2026"
+    "Page 2 of 2"
+    "MonthNorthEastSouthWest"
+    "Month 221577 €963 €1609 €961 €"
+    "Month 231214 €1016 €1638 €702 €"
+    "Month 241251 €1069 €1667 €743 €"
+    "Further reading"
+    "All reports on example.com"
+    "Back to the highlights"
+    "End of the report."

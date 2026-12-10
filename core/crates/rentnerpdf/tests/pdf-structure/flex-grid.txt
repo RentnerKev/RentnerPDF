@@ -1,0 +1,188 @@
+flex-grid: 1 page, PDF 1.7
+info
+  /Title "Flex and grid"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "en"
+  /Outlines
+    /Type /Outlines
+    /Count 1
+    /First
+      -
+        /Count -6
+        /Dest [page 1 /XYZ 34.016 807.874 0]
+        /First
+          -
+            /Dest [page 1 /XYZ 34.016 774.874 0]
+            /Title "Justify content"
+          -
+            /Dest [page 1 /XYZ 34.016 591.874 0]
+            /Title "Align items"
+          -
+            /Dest [page 1 /XYZ 34.016 515.351 0]
+            /Title "Wrap, grow, shrink and basis"
+          -
+            /Dest [page 1 /XYZ 34.016 362.351 0]
+            /Title "Grid tracks and spans"
+          -
+            /Dest [page 1 /XYZ 34.016 231.851 0]
+            /Title "Borders, padding and opacity"
+          -
+            /Dest [page 1 /XYZ 34.016 172.335 0]
+            /Title "Images"
+        /Title "Flex and grid"
+page 1
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 595.28 841.89]
+  /Resources
+    /ExtGState
+      -
+        /Type /ExtGState
+        /ca 0.5
+    /Font
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 6 bytes, FNV-1a 70854caad9441a1e
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [-74 -240 967 765]
+              /FontFile2 stream
+                data 4672 bytes, FNV-1a 0952478eda744186
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [120 items, FNV-1a e5b93f28b7f6a2eb]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 7 bytes, FNV-1a 7654284f2e7bf863
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [-78 -240 917 765]
+              /FontFile2 stream
+                data 6032 bytes, FNV-1a 10ae984ba98c8076
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [129 items, FNV-1a da9319d4590aa38d]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+    /XObject
+      - stream
+        /Type /XObject
+        /Subtype /Image
+        /BitsPerComponent 8
+        /ColorSpace /DeviceRGB
+        /Height 12
+        /Width 24
+        data 864 bytes, FNV-1a ccf0653a064dd542
+      - stream
+        /Type /XObject
+        /Subtype /Image
+        /BitsPerComponent 8
+        /ColorSpace /DeviceRGB
+        /Height 16
+        /Width 16
+        data 768 bytes, FNV-1a 638cf6eddd95abfd
+      - stream
+        /Type /XObject
+        /Subtype /Image
+        /BitsPerComponent 8
+        /ColorSpace /DeviceRGB
+        /Height 20
+        /SMask stream
+          /Type /XObject
+          /Subtype /Image
+          /BitsPerComponent 8
+          /ColorSpace /DeviceGray
+          /Height 20
+          /Width 20
+          data 400 bytes, FNV-1a 0eeb856886b19115
+        /Width 20
+        data 1200 bytes, FNV-1a 6242c199c574ab30
+      - stream
+        /Type /XObject
+        /Subtype /Image
+        /BitsPerComponent 8
+        /ColorSpace /DeviceRGB
+        /Height 24
+        /Width 32
+        encoded data [DctDecode] 1121 bytes, FNV-1a f47367cc62854632
+  text
+    "Flex and grid"
+    "JUSTIFY CONTENT"
+    "justify-startBC"
+    "justify-centerBC"
+    "justify-endBC"
+    "justify-betweenBC"
+    "justify-aroundBC"
+    "justify-evenlyBC"
+    "ALIGN ITEMS"
+    "items-startB"
+    "items-centerB"
+    "items-endB"
+    "items-stretchB"
+    "WRAP, GROW, SHRINK AND BASIS"
+    "Item 1Item 2Item 3Item 4Item 5Item 6Item 7"
+    "Item 8Item 9Item 10Item 11Item 12Item 13Item 14"
+    "growbasis-1/3w-[30mm]"
+    "shrink-0"
+    "w-1/2 in a centered column"
+    "mx-auto max-w-[60mm]"
+    "GRID TRACKS AND SPANS"
+    "col-span-2row-span-2"
+    "cellcell"
+    "30mm1frauto"
+    "Fixed trackA fractional track takes the remaining width and wraps longer text onto further lines when"
+    "needed."
+    "12,00 €"
+    "BORDERS, PADDING AND OPACITY"
+    "border-4mixed sidesbg-blue-600/50px-4 py-3"
+    "IMAGES"
+    "JPEG object-coverJPEG object-containPNG alpha on roseGIF, natural sizeWebP w-[20mm]"

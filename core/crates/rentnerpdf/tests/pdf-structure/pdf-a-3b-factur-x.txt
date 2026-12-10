@@ -1,0 +1,230 @@
+pdf-a-3b-factur-x: 1 page, PDF 1.7
+info
+  /Title "Invoice"
+  /Producer "RentnerPDF (version)"
+  /CreationDate 2026-12-01T09:30:00+01:00
+  /ModDate 2026-12-01T09:30:00+01:00
+catalog
+  /Type /Catalog
+  /AF
+    - @1
+      /Type /Filespec
+      /AFRelationship /Alternative
+      /Desc "Factur-X invoice"
+      /EF
+        /F @2 stream
+          /Type /EmbeddedFile
+          /Subtype /text/xml
+          /Params
+            /ModDate "D:20261201093000+01'00"
+            /Size 7241
+          data 7241 bytes, FNV-1a eb11426b34154355
+        /UF @2
+      /F "factur-x.xml"
+      /UF "factur-x.xml"
+  /Lang "en"
+  /Metadata stream
+    /Type /Metadata
+    /Subtype /XML
+    xmp
+      <?xpacket begin="﻿" id="W5M0MpCehiHzreSzNTczkc9d"?>
+      <x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="RentnerPDF">
+        <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+          <rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:fx="urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#" xmlns:pdf="http://ns.adobe.com/pdf/1.3/" xmlns:pdfaExtension="http://www.aiim.org/pdfa/ns/extension/" xmlns:pdfaProperty="http://www.aiim.org/pdfa/ns/property#" xmlns:pdfaSchema="http://www.aiim.org/pdfa/ns/schema#" xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/" xmlns:stEvt="http://ns.adobe.com/xap/1.0/sType/ResourceEvent#" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/" xmlns:xmpTPg="http://ns.adobe.com/xap/1.0/t/pg/">
+            <dc:title>
+              <rdf:Alt>
+                <rdf:li xml:lang="x-default">Invoice</rdf:li>
+              </rdf:Alt>
+            </dc:title>
+            <pdf:Producer>RentnerPDF (version)</pdf:Producer>
+            <dc:language>
+              <rdf:Bag>
+                <rdf:li>en</rdf:li>
+              </rdf:Bag>
+            </dc:language>
+            <xmp:ModifyDate>2026-12-01T09:30:00+01:00</xmp:ModifyDate>
+            <xmp:CreateDate>2026-12-01T09:30:00+01:00</xmp:CreateDate>
+            <xmpMM:History>
+              <rdf:Seq>
+                <rdf:li rdf:parseType="Resource">
+                  <stEvt:action>saved</stEvt:action>
+                  <stEvt:when>2026-12-01T09:30:00+01:00</stEvt:when>
+                  <stEvt:instanceID>(file ID)_source</stEvt:instanceID>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <stEvt:action>converted</stEvt:action>
+                  <stEvt:when>2026-12-01T09:30:00+01:00</stEvt:when>
+                  <stEvt:instanceID>(file ID)_source</stEvt:instanceID>
+                </rdf:li>
+              </rdf:Seq>
+            </xmpMM:History>
+            <fx:DocumentType>INVOICE</fx:DocumentType>
+            <fx:DocumentFileName>factur-x.xml</fx:DocumentFileName>
+            <fx:Version>1.0</fx:Version>
+            <fx:ConformanceLevel>EN 16931</fx:ConformanceLevel>
+            <pdfaExtension:schemas>
+              <rdf:Bag>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaSchema:schema>XMP Media Management schema</pdfaSchema:schema>
+                  <pdfaSchema:namespaceURI>http://ns.adobe.com/xap/1.0/mm/</pdfaSchema:namespaceURI>
+                  <pdfaSchema:prefix>xmpMM</pdfaSchema:prefix>
+                  <pdfaSchema:property>
+                    <rdf:Seq>
+                      <rdf:li rdf:parseType="Resource">
+                        <pdfaProperty:category>internal</pdfaProperty:category>
+                        <pdfaProperty:description>UUID based identifier for specific incarnation of a document</pdfaProperty:description>
+                        <pdfaProperty:name>InstanceID</pdfaProperty:name>
+                        <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                      </rdf:li>
+                    </rdf:Seq>
+                  </pdfaSchema:property>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaSchema:schema>Adobe PDF schema</pdfaSchema:schema>
+                  <pdfaSchema:namespaceURI>http://ns.adobe.com/pdf/1.3/</pdfaSchema:namespaceURI>
+                  <pdfaSchema:prefix>pdf</pdfaSchema:prefix>
+                  <pdfaSchema:property>
+                    <rdf:Seq>
+                      <rdf:li rdf:parseType="Resource">
+                        <pdfaProperty:category>external</pdfaProperty:category>
+                        <pdfaProperty:description>Keywords associated with the document</pdfaProperty:description>
+                        <pdfaProperty:name>Keywords</pdfaProperty:name>
+                        <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                      </rdf:li>
+                      <rdf:li rdf:parseType="Resource">
+                        <pdfaProperty:category>internal</pdfaProperty:category>
+                        <pdfaProperty:description>Version of the PDF specification to which the document conforms</pdfaProperty:description>
+                        <pdfaProperty:name>PDFVersion</pdfaProperty:name>
+                        <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                      </rdf:li>
+                      <rdf:li rdf:parseType="Resource">
+                        <pdfaProperty:category>internal</pdfaProperty:category>
+                        <pdfaProperty:description>Name of the application that created the PDF document</pdfaProperty:description>
+                        <pdfaProperty:name>Producer</pdfaProperty:name>
+                        <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                      </rdf:li>
+                      <rdf:li rdf:parseType="Resource">
+                        <pdfaProperty:category>internal</pdfaProperty:category>
+                        <pdfaProperty:description>Whether the document has been trapped</pdfaProperty:description>
+                        <pdfaProperty:name>Trapped</pdfaProperty:name>
+                        <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                      </rdf:li>
+                    </rdf:Seq>
+                  </pdfaSchema:property>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaSchema:schema>Factur-X PDFA Extension Schema</pdfaSchema:schema>
+                  <pdfaSchema:namespaceURI>urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#</pdfaSchema:namespaceURI>
+                  <pdfaSchema:prefix>fx</pdfaSchema:prefix>
+                  <pdfaSchema:property>
+                    <rdf:Seq>
+                      <rdf:li rdf:parseType="Resource">
+                        <pdfaProperty:category>external</pdfaProperty:category>
+                        <pdfaProperty:description>The name of the embedded XML document</pdfaProperty:description>
+                        <pdfaProperty:name>DocumentFileName</pdfaProperty:name>
+                        <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                      </rdf:li>
+                      <rdf:li rdf:parseType="Resource">
+                        <pdfaProperty:category>external</pdfaProperty:category>
+                        <pdfaProperty:description>The type of the hybrid document in capital letters, e.g. INVOICE or ORDER</pdfaProperty:description>
+                        <pdfaProperty:name>DocumentType</pdfaProperty:name>
+                        <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                      </rdf:li>
+                      <rdf:li rdf:parseType="Resource">
+                        <pdfaProperty:category>external</pdfaProperty:category>
+                        <pdfaProperty:description>The actual version of the standard applying to the embedded XML document</pdfaProperty:description>
+                        <pdfaProperty:name>Version</pdfaProperty:name>
+                        <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                      </rdf:li>
+                      <rdf:li rdf:parseType="Resource">
+                        <pdfaProperty:category>external</pdfaProperty:category>
+                        <pdfaProperty:description>The conformance level of the embedded XML document</pdfaProperty:description>
+                        <pdfaProperty:name>ConformanceLevel</pdfaProperty:name>
+                        <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                      </rdf:li>
+                    </rdf:Seq>
+                  </pdfaSchema:property>
+                </rdf:li>
+              </rdf:Bag>
+            </pdfaExtension:schemas>
+            <pdfaid:part>3</pdfaid:part>
+            <pdfaid:conformance>B</pdfaid:conformance>
+            <xmpTPg:NPages>1</xmpTPg:NPages>
+            <dc:format>application/pdf</dc:format>
+            <xmpMM:InstanceID>(file ID)</xmpMM:InstanceID>
+            <xmpMM:DocumentID>(file ID)</xmpMM:DocumentID>
+            <xmpMM:RenditionClass>proof</xmpMM:RenditionClass>
+            <pdf:PDFVersion>1.7</pdf:PDFVersion>
+          </rdf:Description>
+        </rdf:RDF>
+      </x:xmpmeta>
+      <?xpacket end="r"?>
+  /Names
+    /EmbeddedFiles
+      /Names ["factur-x.xml" @1]
+  /Outlines
+    /Type /Outlines
+    /Count 1
+    /First
+      -
+        /Dest [page 1 /XYZ 56.693 785.197 0]
+        /Title "Invoice 2026-0042"
+  /OutputIntents
+    -
+      /Type /OutputIntent
+      /S /GTS_PDFA1
+      /DestOutputProfile @3 stream
+        /N 3
+        /Range [0 1 0 1 0 1]
+        data 480 bytes, FNV-1a 70d601daf84f28ff
+      /Info "sRGB v4.2"
+      /OutputCondition "sRGB"
+      /OutputConditionIdentifier "Custom"
+      /RegistryName ""
+page 1
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 595.28 841.89]
+  /Resources
+    /ColorSpace
+      - [/ICCBased @3]
+    /Font
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 4 bytes, FNV-1a 994f5f653e2a123c
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 775 760]
+              /FontFile2 stream
+                data 3544 bytes, FNV-1a d904d27a729f38b8
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [72 items, FNV-1a ab99e11323169329]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Invoice 2026-0042"
+    "Payable within 14 days."

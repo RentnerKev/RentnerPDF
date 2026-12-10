@@ -1,0 +1,107 @@
+themes: 1 page, PDF 1.7
+info
+  /Title "Themes"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "de-DE"
+  /Outlines
+    /Type /Outlines
+    /Count 1
+    /First
+      -
+        /Dest [page 1 /XYZ 70.866 529.587 0]
+        /Title "Angebot"
+page 1
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /ExtGState
+      -
+        /Type /ExtGState
+        /ca 0.1
+    /Font
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 4 bytes, FNV-1a 994f6f653e2a2d6c
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [-53 -240 853 761]
+              /FontFile2 stream
+                data 3740 bytes, FNV-1a c84490b3d7199bf9
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [72 items, FNV-1a 302a726160644c73]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 7 bytes, FNV-1a 7654464f2e7c2b5d
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [-78 -240 917 908]
+              /FontFile2 stream
+                data 5396 bytes, FNV-1a 30b506decd2049c2
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [132 items, FNV-1a 7221d3cb16476222]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Angebot"
+    "Design-Tokens aus der App"
+    "Projekt Musterkunde"
+    "Die Farben folgen dem Papier-Scope statt der dunklen"
+    "Web-Oberfläche."
+    "Konzeption11.200,00 €"
+    "Umsetzung33.600,00 €"
+    "Abnahme und Übergabe1450,00 €"
+    "Gültig bis 31.12.2026"
+    "Seitenrand p-page (20mm), Abstände gutter (5mm aus der JS-"
+    "Überschreibung)."

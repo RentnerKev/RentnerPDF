@@ -1,0 +1,150 @@
+din5008-letter: 1 page, PDF 1.7
+info
+  /Title "Rechnung RE-2026-0042"
+  /Author "Beispiel GmbH"
+  /Subject "Rechnung für Leistungen im November 2026"
+  /Keywords "Rechnung, DIN 5008, Beispiel"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "de-DE"
+  /Outlines
+    /Type /Outlines
+    /Count 1
+    /First
+      -
+        /Count -1
+        /Dest [page 1 /XYZ 136.559 797.197 0]
+        /First
+          -
+            /Dest [page 1 /XYZ 70.866 562.791 0]
+            /Title "Rechnung RE-2026-0042"
+        /Title "Beispiel GmbH"
+page 1
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 595.28 841.89]
+  /Resources
+    /Font
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 5 bytes, FNV-1a ac3fdd08a1c0045d
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [17 -240 904 761]
+              /FontFile2 stream
+                data 4732 bytes, FNV-1a 3c231bb96062d73b
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [99 items, FNV-1a dce93b59fa8aaa86]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 9 bytes, FNV-1a 2804dede49e16359
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 917 765]
+              /FontFile2 stream
+                data 7340 bytes, FNV-1a d5a92a19c01a2e16
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [186 items, FNV-1a 96037f5e8cc128db]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+    /XObject
+      - stream
+        /Type /XObject
+        /Subtype /Image
+        /BitsPerComponent 8
+        /ColorSpace /DeviceRGB
+        /Height 20
+        /Width 40
+        data 2400 bytes, FNV-1a e32722ace3b0bbbf
+  text
+    "Beispiel GmbH · Musterstraße 1 · 12345 Musterstadt"
+    "Musterkunde AG"
+    "Abteilung Einkauf"
+    "z. Hd. Frau Erika Mustermann"
+    "Beispielweg 23"
+    "54321 Beispielstadt"
+    "RechnungsnummerRE-2026-0042"
+    "KundennummerK-10007"
+    "Rechnungsdatum01.12.2026"
+    "Leistungszeitraum01.11.–30.11.2026"
+    "AnsprechpartnerMax Mustermann"
+    "Telefon+49 000 000000-0"
+    "Rechnung RE-2026-0042"
+    "Sehr geehrte Frau Mustermann,"
+    "vielen Dank für Ihren Auftrag. Für die im November 2026 erbrachten Leistungen berechnen wir"
+    "Ihnen die folgenden Positionen. Die Leistungen wurden in Ihren Geschäftsräumen und per"
+    "Fernwartung erbracht."
+    "BeschreibungMengeEinzelpreisGesamt"
+    "Wartung der Serverumgebung (Monatspauschale)1480,00 €480,00 €"
+    "Einrichtung Arbeitsplatz-PC inkl. Datenübernahme395,00 €285,00 €"
+    "Firewall-Lizenz, Laufzeit 12 Monate1349,00 €349,00 €"
+    "Anfahrtspauschale235,00 €70,00 €"
+    "Nettobetrag1.184,00 €"
+    "Umsatzsteuer 19 %224,96 €"
+    "Rechnungsbetrag1.408,96 €"
+    "Bitte überweisen Sie den Rechnungsbetrag bis zum 15.12.2026 unter Angabe der"
+    "Rechnungsnummer auf das unten genannte Konto. Bei Fragen zu dieser Rechnung erreichen Sie"
+    "uns werktags von 8 bis 17 Uhr."
+    "Mit freundlichen Grüßen"
+    "Beispiel GmbH"
+    "Max Mustermann"
+    "BEISPIEL GMBHIT-Systeme · Netzwerke · ServiceMusterstraße 1 · 12345 Musterstadt"
+    "Beispiel GmbH"
+    "Musterstraße 1"
+    "12345 Musterstadt"
+    "Telefon +49 000 000000-0"
+    "info@example.com"
+    "www.example.com"
+    "Beispielbank"
+    "IBAN DE00 0000 0000 0000 0000 00"
+    "BIC XXXXDEXXXXX"
