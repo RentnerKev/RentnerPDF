@@ -52,8 +52,8 @@ mod type3;
 mod util;
 
 pub use hayro_cmap;
-pub use krilla::geometry as kurbo;
-pub use krilla::pdf::typed as hayro_syntax;
+pub use hayro_syntax;
+pub use rentnerpdf_pdf::geometry as kurbo;
 pub use outline::OutlineFontData;
 pub use standard_font::StandardFont;
 pub use type3::{Type3Font, Type3Glyph};

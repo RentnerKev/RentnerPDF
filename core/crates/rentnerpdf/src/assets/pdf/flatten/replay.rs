@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicU8, Ordering};
 
 use hayro_interpret::color::{AlphaColor, Color};
 use hayro_interpret::{BlendMode, ClipPath, Device, DrawMode, DrawProps, Paint};
-use krilla::geometry::{Affine, BezPath};
+use rentnerpdf_pdf::geometry::{Affine, BezPath};
 
 const DISABLED: u8 = 0;
 const AVAILABLE: u8 = 1;

@@ -1,5 +1,5 @@
 # Runtime sources from https://github.com/LaurenzV/krilla at e750d27eeb5c5f2ce534209fd90b3206c522d39e.
-# RentnerPDF maintains the DEFLATE codec, PDF writer and optional page reader in this fork.
+# RentnerPDF's PDF writer, page reader, DEFLATE codec and geometry come from rentnerpdf-pdf.
 # ICC profiles from https://github.com/saucecontrol/Compact-ICC-Profiles are covered by icc/LICENSE.
 [package]
 name = "krilla"
@@ -27,25 +27,18 @@ default = ["raster-images", "simple-text"]
 "raster-images" = []
 # Allow embedding pages from other PDF documents.
 "pdf" = []
-# Expose typed page operations and image codecs for native letterhead redraw.
-pdf-typed = ["pdf", "dep:hayro-ccitt", "dep:hayro-jbig2", "dep:hayro-jpeg2000", "dep:memchr"]
 
 [package.metadata.docs.rs]
 all-features = true
 rustdoc-args = ["--cfg", "docsrs"]
 
 [dependencies]
-bitflags = "2"
 bumpalo = "3.16.0"
 comemo = { version = "0.5.0", optional = true }
-hayro-ccitt = { version = "0.5.0", default-features = false, optional = true }
-hayro-jbig2 = { version = "0.4.0", default-features = false, features = ["std", "simd"], optional = true }
-hayro-jpeg2000 = { version = "0.5.0", default-features = false, features = ["std", "simd"], optional = true }
 indexmap = "2.10.0"
 itoa = "1"
-memchr = { version = "2.8.0", default-features = false, features = ["alloc"], optional = true }
-ryu = "1"
 rayon = { version = "1.10.0", optional = true }
+rentnerpdf-pdf = { path = "../../crates/rentnerpdf-pdf" }
 rustc-hash = "2.1.1"
 harfrust = { version = "0.12.0", optional = true }
 siphasher = "1.0.1"

@@ -10,7 +10,7 @@ pub mod structure;
 
 use std::path::PathBuf;
 
-use krilla::pdf::typed::object::{FromBytes, Stream};
+use hayro_syntax::object::{FromBytes, Stream};
 use rentnerpdf::{
     CacheOptions, Engine, EngineOptions, Error, ErrorCode, FontFallbackRule, RenderInput,
     ThemeOptions, ThemeStylesheet, Threads,

@@ -36,8 +36,8 @@ use hayro_interpret::{
     interpret_page,
 };
 
-use krilla::geometry::{Affine, BezPath, Rect, Shape};
-use krilla::pdf::typed::Pdf;
+use rentnerpdf_pdf::geometry::{Affine, BezPath, Rect, Shape};
+use hayro_syntax::Pdf;
 
 use crate::error::{Error, ErrorCode};
 

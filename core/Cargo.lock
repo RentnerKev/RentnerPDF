@@ -346,8 +346,9 @@ version = "0.5.0"
 dependencies = [
  "bitflags",
  "hayro-cmap",
- "krilla",
+ "hayro-syntax 0.9.0",
  "phf",
+ "rentnerpdf-pdf",
  "rustc-hash",
  "siphasher",
  "skrifa 0.49.0",
@@ -361,7 +362,7 @@ checksum = "7280853684e279fa21a972f6d7da39df7a4833a055c27fa5af95412b721a6c08"
 dependencies = [
  "bitflags",
  "hayro-cmap",
- "hayro-syntax",
+ "hayro-syntax 0.10.0",
  "kurbo",
  "phf",
  "rustc-hash",
@@ -376,8 +377,9 @@ dependencies = [
  "bitflags",
  "hayro-cmap",
  "hayro-font 0.5.0",
- "krilla",
+ "hayro-syntax 0.9.0",
  "moxcms",
+ "rentnerpdf-pdf",
  "rustc-hash",
  "siphasher",
  "smallvec",
@@ -393,7 +395,7 @@ dependencies = [
  "hayro-cmap",
  "hayro-font 0.6.0",
  "hayro-postscript",
- "hayro-syntax",
+ "hayro-syntax 0.10.0",
  "kurbo",
  "moxcms",
  "rustc-hash",
@@ -447,6 +449,20 @@ checksum = "bc2d80da85f31c3fdc0366431f44cfd645a9da1e242ed1f4a61f213d9765660f"
 
 [[package]]
 name = "hayro-syntax"
+version = "0.9.0"
+dependencies = [
+ "hayro-ccitt 0.5.0",
+ "hayro-jbig2 0.4.0",
+ "hayro-jpeg2000 0.5.0",
+ "memchr",
+ "rentnerpdf-pdf",
+ "rustc-hash",
+ "smallvec",
+ "yoke",
+]
+
+[[package]]
+name = "hayro-syntax"
 version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c55fe29b7de834c2dd0f248c06ac6f2d67e6943ddfecfc409bdba7d58fdc4f9e"
@@ -494,16 +510,11 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 name = "krilla"
 version = "0.8.2"
 dependencies = [
- "bitflags",
  "bumpalo",
- "hayro-ccitt 0.5.0",
- "hayro-jbig2 0.4.0",
- "hayro-jpeg2000 0.5.0",
  "indexmap",
  "itoa",
- "memchr",
+ "rentnerpdf-pdf",
  "rustc-hash",
- "ryu",
  "siphasher",
  "skrifa 0.44.0",
  "smallvec",
@@ -811,16 +822,28 @@ dependencies = [
  "harfrust",
  "hayro",
  "hayro-interpret 0.9.0",
+ "hayro-syntax 0.9.0",
  "hypher",
  "imagesize",
  "krilla",
  "kurbo",
  "png",
  "proptest",
+ "rentnerpdf-pdf",
  "serde",
  "serde_json",
  "ts-rs",
  "unicode-bidi",
+]
+
+[[package]]
+name = "rentnerpdf-pdf"
+version = "1.2.1"
+dependencies = [
+ "bitflags",
+ "itoa",
+ "ryu",
+ "tiny-skia-path",
 ]
 
 [[package]]

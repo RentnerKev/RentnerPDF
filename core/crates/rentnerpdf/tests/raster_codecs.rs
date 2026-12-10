@@ -1,9 +1,9 @@
 //! Validate the samples and encoded streams produced by the raster codecs.
 mod common;
 
-use krilla::deflate::encode_zlib;
-use krilla::pdf::typed::Pdf;
-use krilla::pdf::typed::object::{Name, Object, Stream};
+use rentnerpdf_pdf::deflate::encode_zlib;
+use hayro_syntax::Pdf;
+use hayro_syntax::object::{Name, Object, Stream};
 use rentnerpdf::{ErrorCode, ImageEmbedding, RenderInput, RenderOutput};
 
 const RGB_PROFILE: &[u8] = include_bytes!("../../../vendor/krilla/icc/sRGB-v4.icc");

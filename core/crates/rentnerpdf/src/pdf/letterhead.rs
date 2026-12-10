@@ -30,7 +30,7 @@ use hayro_interpret::{
 use krilla::blend::BlendMode as PdfBlendMode;
 use krilla::color::rgb;
 use krilla::geom::{Path, PathBuilder, Size, Transform};
-use krilla::geometry::{self, Affine, BezPath, PathEl, Rect, Shape};
+use rentnerpdf_pdf::geometry::{self, Affine, BezPath, PathEl, Rect, Shape};
 use krilla::graphic::Graphic;
 use krilla::image::{BitsPerComponent, CustomImage, Image as PdfImage, ImageColorspace};
 use krilla::mask::{Mask, MaskType as PdfMaskType};

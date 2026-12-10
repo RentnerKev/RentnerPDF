@@ -26,17 +26,19 @@ hyphenation-dutch = []
 # 3 MB. The native binding enables it; the WebAssembly module leaves it off
 # and refuses such letterheads with `UNSUPPORTED_LETTERHEAD`. Documents
 # without a standard embed letterheads either way.
-letterhead-redraw = ["dep:hayro-interpret"]
+letterhead-redraw = ["dep:hayro-interpret", "dep:hayro-syntax"]
 
 [dependencies]
 harfrust.workspace = true
 hayro-interpret = { workspace = true, optional = true }
+hayro-syntax = { workspace = true, optional = true }
 krilla.workspace = true
+rentnerpdf-pdf.workspace = true
 ts-rs = { workspace = true, optional = true }
 
 [dev-dependencies]
 # Exercise the product's typed PDF views in the integration tests.
-krilla = { workspace = true, features = ["pdf-typed"] }
+hayro-syntax.workspace = true
 # Derives fixture-only types in the style tests.
 serde.workspace = true
 # Parses fixtures and supplies the JSON reference in tests.

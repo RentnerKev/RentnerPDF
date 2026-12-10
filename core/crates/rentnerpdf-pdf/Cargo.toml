@@ -1,0 +1,25 @@
+[package]
+name = "rentnerpdf-pdf"
+description = "PDF reading, writing, DEFLATE and geometry for the RentnerPDF engine."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+# Internal crate of the npm package `@rentnerkev/pdf`; not published to crates.io.
+publish = false
+
+[dependencies]
+bitflags = "2"
+itoa = "1"
+ryu = "1"
+# The stroker behind `geometry::stroke`.
+tiny-skia-path = "0.12.0"
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

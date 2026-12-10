@@ -14,9 +14,9 @@ use common::{
 };
 use hayro::RenderCache;
 use hayro::hayro_syntax::Pdf;
-use krilla::pdf::typed;
-use krilla::pdf::typed::object::Stream;
-use krilla::pdf::typed::object::stream::{DecodeFailure, ImageData, ImageDecodeParams};
+use hayro_syntax as typed;
+use hayro_syntax::object::Stream;
+use hayro_syntax::object::stream::{DecodeFailure, ImageData, ImageDecodeParams};
 use rentnerpdf::{ErrorCode, RenderInput};
 
 const META: &str =

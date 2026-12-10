@@ -146,11 +146,11 @@ This fork uses the Rust toolchain pinned by RentnerPDF (1.100 or later).
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
 mod chunk_container;
-pub mod deflate;
+pub use rentnerpdf_pdf::deflate;
 mod graphics;
 mod interactive;
 mod interchange;
-mod pdf_writer;
+use rentnerpdf_pdf::writer as pdf_writer;
 mod resource;
 mod serialize;
 mod util;
@@ -163,7 +163,7 @@ pub mod document;
 pub mod error;
 pub mod geom;
 #[doc(hidden)]
-pub mod geometry;
+pub use rentnerpdf_pdf::geometry;
 pub mod num;
 pub mod page;
 #[cfg(feature = "pdf")]

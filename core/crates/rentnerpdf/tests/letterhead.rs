@@ -102,7 +102,7 @@ fn pages_with_shared_resources() -> Vec<u8> {
     let tree = format!(
         "<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2/MediaBox[0 0 200 200]/Resources{inherited}>>"
     );
-    let mark = krilla::deflate::encode_zlib(b"1 0 0 rg 0 0 10 10 re f");
+    let mark = rentnerpdf_pdf::deflate::encode_zlib(b"1 0 0 rg 0 0 10 10 re f");
     pdf_of(&[
         b"<</Type/Catalog/Pages 2 0 R>>".to_vec(),
         tree.into_bytes(),
@@ -123,7 +123,7 @@ fn imported_pages_keep_the_order_and_share_reachable_objects() {
     use std::sync::Arc;
 
     use krilla::Document;
-    use krilla::pdf::typed::object::{MaybeRef, Object, Stream};
+    use hayro_syntax::object::{MaybeRef, Object, Stream};
     use krilla::pdf::{PdfDocument, syntax::Pdf};
 
     let source = PdfDocument::new(Arc::new(
@@ -131,7 +131,7 @@ fn imported_pages_keep_the_order_and_share_reachable_objects() {
     ));
     let mut document = Document::new();
     document.embed_pdf_pages(&source, &[1, 0, 1]);
-    let imported = krilla::pdf::typed::Pdf::new(document.finish().expect("import pages"))
+    let imported = hayro_syntax::Pdf::new(document.finish().expect("import pages"))
         .expect("imported PDF");
     let pages = imported.pages();
     assert_eq!(pages.len(), 3);
@@ -165,7 +165,7 @@ fn imported_pages_keep_the_order_and_share_reachable_objects() {
         .expect("imported form");
     assert_eq!(
         stream.filters().as_slice(),
-        [krilla::pdf::typed::Filter::FlateDecode]
+        [hayro_syntax::Filter::FlateDecode]
     );
     assert_eq!(
         stream.decoded().expect("form content").as_ref(),
@@ -175,8 +175,8 @@ fn imported_pages_keep_the_order_and_share_reachable_objects() {
 
 #[test]
 fn the_letterhead_form_keeps_the_selected_pages_crop_and_resources() {
-    use krilla::pdf::typed::Pdf;
-    use krilla::pdf::typed::object::{Dict, Rect, Stream};
+    use hayro_syntax::Pdf;
+    use hayro_syntax::object::{Dict, Rect, Stream};
 
     let bytes = render(
         &document(r#"{"asset":0,"page":1}"#, 1),
@@ -220,8 +220,8 @@ fn encrypted_letterheads_are_refused_by_the_engine_and_pdf_reader() {
     encrypted.splice(at..at, b"/Encrypt<</Filter/Standard>>".iter().copied());
 
     assert!(matches!(
-        krilla::pdf::typed::Pdf::new(encrypted.clone()),
-        Err(krilla::pdf::typed::LoadPdfError::Encrypted)
+        hayro_syntax::Pdf::new(encrypted.clone()),
+        Err(hayro_syntax::LoadPdfError::Encrypted)
     ));
     let error =
         render(&document(r#"{"asset":0}"#, 1), vec![encrypted]).expect_err("encrypted letterhead");

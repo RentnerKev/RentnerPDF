@@ -164,12 +164,11 @@ dependencies = [
 name = "krilla"
 version = "0.8.2"
 dependencies = [
- "bitflags",
  "bumpalo",
  "indexmap",
  "itoa",
+ "rentnerpdf-pdf",
  "rustc-hash",
- "ryu",
  "siphasher",
  "skrifa",
  "smallvec",
@@ -266,6 +265,7 @@ version = "1.2.1"
 dependencies = [
  "harfrust",
  "krilla",
+ "rentnerpdf-pdf",
 ]
 
 [[package]]
@@ -275,6 +275,16 @@ dependencies = [
  "libfuzzer-sys",
  "rentnerpdf",
  "serde_json",
+]
+
+[[package]]
+name = "rentnerpdf-pdf"
+version = "1.2.1"
+dependencies = [
+ "bitflags",
+ "itoa",
+ "ryu",
+ "tiny-skia-path",
 ]
 
 [[package]]

@@ -1,5 +1,5 @@
 # Runtime sources from https://github.com/LaurenzV/hayro at 3f3825c3e50bb41ed6ec6c3f4b6007978bd13def.
-# The native redraw shares Krilla's typed reader and geometry.
+# The native redraw shares RentnerPDF's typed reader (hayro-syntax) and geometry (rentnerpdf-pdf).
 [package]
 name = "hayro-font"
 version = "0.5.0"
@@ -18,8 +18,9 @@ embed-fonts = []
 [dependencies]
 bitflags = "2.10"
 hayro-cmap = { version = "0.1.1", default-features = false }
-krilla = { path = "../krilla", default-features = false, features = ["pdf-typed"] }
+hayro-syntax = { path = "../hayro-syntax" }
 phf = { version = "0.13.1", default-features = false, features = ["macros"] }
+rentnerpdf-pdf = { path = "../../crates/rentnerpdf-pdf" }
 rustc-hash = "2"
 siphasher = "1"
 skrifa = { version = "0.49.0", default-features = false, features = ["libm", "autohint_shaping"] }

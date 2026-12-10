@@ -1,6 +1,6 @@
 //! RFC 1952 framing for SVG glyphs, with one raw DEFLATE stream per member.
 
-use krilla::deflate::{InflateError, inflate_raw};
+use rentnerpdf_pdf::deflate::{InflateError, inflate_raw};
 
 use super::charge;
 use crate::cancel::CancelToken;

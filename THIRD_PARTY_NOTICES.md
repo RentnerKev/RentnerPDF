@@ -4,11 +4,11 @@ RentnerPDF is MIT-licensed (see [LICENSE](LICENSE)). `@rentnerkev/pdf` ships thi
 
 Each assembled engine tarball appends the Cargo dependency and license notices for the engine it contains.
 
-RentnerPDF's PDF reader, serializer, DEFLATE codec and interpreter geometry are maintained in the local Krilla fork under the project's [MIT license](LICENSE).
+RentnerPDF's PDF reader, serializer, DEFLATE codec and interpreter geometry are maintained in the `rentnerpdf-pdf` crate (`core/crates/rentnerpdf-pdf`) under the project's [MIT license](LICENSE).
 
 ## Hayro interpreter compatibility
 
-The native PDF/A and PDF/UA letterhead redraw uses Hayro 0.9.0. The vendored interpreter and font loader use the typed PDF operations, object views and image interfaces inside Krilla. The typed module shares its document index, page tree and stream filters with the ordinary importer. The Hayro runtime sources and the adapted typed module are distributed under Apache-2.0 OR MIT. [Hayro source at the vendored revision](https://github.com/LaurenzV/hayro/tree/3f3825c3e50bb41ed6ec6c3f4b6007978bd13def) · [MIT license](core/vendor/hayro-interpret/LICENSE-MIT) · [Apache license](core/vendor/hayro-interpret/LICENSE-APACHE)
+The native PDF/A and PDF/UA letterhead redraw uses Hayro 0.9.0. The vendored interpreter and font loader use the typed PDF operations, object views and image interfaces of the vendored `hayro-syntax` (`core/vendor/hayro-syntax`). It reads through the document index, page tree and stream filters of `rentnerpdf-pdf`, which the ordinary importer uses too. The Hayro runtime sources and the adapted `hayro-syntax` are distributed under Apache-2.0 OR MIT. [Hayro source at the vendored revision](https://github.com/LaurenzV/hayro/tree/3f3825c3e50bb41ed6ec6c3f4b6007978bd13def) · [MIT license](core/vendor/hayro-interpret/LICENSE-MIT) · [Apache license](core/vendor/hayro-interpret/LICENSE-APACHE)
 
 ## Unicode character data and segmentation
 
