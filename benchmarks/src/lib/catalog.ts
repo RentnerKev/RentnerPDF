@@ -114,10 +114,13 @@ export const writeCatalogImages = async (
     target: string = directory,
 ): Promise<void> => {
     const marker = join(target, COMPLETE)
-    if (
-        existsSync(marker) &&
-        files().every((file) => existsSync(join(target, file)))
+    // Reading the marker rather than checking that it exists keeps the
+    // check and the later rewrite from racing on the same path.
+    const complete = await readFile(marker).then(
+        () => true,
+        () => false,
     )
+    if (complete && files().every((file) => existsSync(join(target, file))))
         return
     await mkdir(target, { recursive: true })
     await rm(marker, { force: true })
