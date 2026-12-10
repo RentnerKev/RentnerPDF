@@ -631,9 +631,9 @@ describe('createWorkerEngine', () => {
                 [137, 80, 78, 71],
                 [1, 2, 3],
             ])
-            expect(worker.log.fonts.map((bytes) => Array.from(bytes))).toEqual(
-                [[7, 8, 9]],
-            )
+            expect(worker.log.fonts.map((bytes) => Array.from(bytes))).toEqual([
+                [7, 8, 9],
+            ])
         } finally {
             release.resolve()
         }

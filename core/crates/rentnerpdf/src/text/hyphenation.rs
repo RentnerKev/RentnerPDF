@@ -193,10 +193,7 @@ pub(super) fn is_soft_hyphen(text: &str, cluster: &Cluster) -> bool {
 /// instance. A malformed cmap (format 12 or 13) can map to a glyph id
 /// beyond 16 bits, which the PDF writer cannot draw; such a font has no
 /// hyphen glyph.
-pub(super) fn hyphen_character(
-    fonts: &FontRegistry,
-    font: &FontInstance,
-) -> Option<(char, Glyph)> {
+pub(super) fn hyphen_character(fonts: &FontRegistry, font: &FontInstance) -> Option<(char, Glyph)> {
     let face = fonts.face(font.id)?;
     let charmap = face.shaper.charmap();
     let (character, id) = HYPHENS.iter().find_map(|&c| {
@@ -295,8 +292,8 @@ fn word_parts(word: &str, accents: bool) -> impl Iterator<Item = Range<usize>> {
     word.char_indices()
         .chain([(word.len(), ' ')])
         .filter_map(move |(offset, c)| {
-            let attached = start.is_some()
-                && ((accents && is_word_mark(c)) || compose(previous, c).is_some());
+            let attached =
+                start.is_some() && ((accents && is_word_mark(c)) || compose(previous, c).is_some());
             previous = c;
             if c.is_alphabetic() || attached {
                 start.get_or_insert(offset);

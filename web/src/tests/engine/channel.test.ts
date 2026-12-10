@@ -368,9 +368,7 @@ describe('the columnar channel', () => {
         // A hole in the array, in a number column.
         const rows: object[] = [{ v: 1 }]
         rows[2] = { v: 2 }
-        expect(
-            message(() => new ColumnarChannel().values(rows, 'v', at)),
-        ).toBe(
+        expect(message(() => new ColumnarChannel().values(rows, 'v', at))).toBe(
             `INVALID_DOCUMENT: table data must be an array of row objects; row 1 is undefined (at ${at}.data[1])`,
         )
     })

@@ -850,7 +850,10 @@ mod tests {
     };
 
     #[test]
-    #[allow(clippy::unwrap_used, reason = "the bundled font and the inputs are valid")]
+    #[allow(
+        clippy::unwrap_used,
+        reason = "the bundled font and the inputs are valid"
+    )]
     fn threads_keep_no_shape_plan_for_a_long_inline_language() {
         let mut fonts = FontRegistry::default();
         fonts

@@ -331,7 +331,9 @@ impl<'a> Typesetter<'a> {
                 let overflow = if mode == ShapingMode::Wrap
                     && style.overflow_wrap != OverflowWrap::Normal
                     && (mode.optional_ligatures(style)
-                        || runs.iter().any(|run| mode.inline_ligatures(style, run.style)))
+                        || runs
+                            .iter()
+                            .any(|run| mode.inline_ligatures(style, run.style)))
                     && shaper.has_cluster_with_multiple_graphemes(&paragraph)
                 {
                     context.cancel.check()?;

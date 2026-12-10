@@ -192,7 +192,8 @@ impl Capabilities {
         };
         let italic_axis = axes.iter().find(|axis| axis.tag == ITALIC);
         let slant_axis = axes.iter().find(|axis| axis.tag == SLANT);
-        let upright = |axis: Option<&Axis>| axis.is_some_and(|axis| axis.min <= 0.0 && 0.0 <= axis.max);
+        let upright =
+            |axis: Option<&Axis>| axis.is_some_and(|axis| axis.min <= 0.0 && 0.0 <= axis.max);
         Self {
             weight: range(WEIGHT, weight),
             stretch: range(WIDTH, stretch),
@@ -255,7 +256,8 @@ mod tests {
 
     #[test]
     fn only_axes_that_reach_zero_make_a_face_upright() {
-        let normal = |axes: &[Axis]| Capabilities::new(400.0, 100.0, FontStyle::Oblique, axes).normal;
+        let normal =
+            |axes: &[Axis]| Capabilities::new(400.0, 100.0, FontStyle::Oblique, axes).normal;
         assert!(normal(&[axis(SLANT, -20.0, -5.0, 0.0)]));
         assert!(normal(&[axis(ITALIC, 0.0, 1.0, 1.0)]));
         assert!(!normal(&[axis(SLANT, -20.0, -5.0, -5.0)]));

@@ -996,8 +996,7 @@ mod tests {
 
     #[test]
     #[allow(clippy::unwrap_used, reason = "the bundled font is valid")]
-    fn upright_vertical_right_to_left_letters_paint_in_logical_order() -> Result<(), crate::Error>
-    {
+    fn upright_vertical_right_to_left_letters_paint_in_logical_order() -> Result<(), crate::Error> {
         // Meroitic hieroglyphs are upright (UAX #50) and right-to-left;
         // upright text is strong left-to-right for bidi (CSS Writing Modes
         // 4, §5.1). The font has none of them, so each draws .notdef.

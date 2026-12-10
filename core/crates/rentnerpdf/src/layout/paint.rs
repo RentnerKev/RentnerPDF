@@ -854,9 +854,17 @@ impl Painter<'_, '_> {
                 // A span's own runs fill the band of their font; behind a
                 // nested span, an enclosing span keeps its own band.
                 let (height, ascent, descent) = if background.owner == part.style {
-                    (run.line_height.unwrap_or(line.height), run.ascent, run.descent)
+                    (
+                        run.line_height.unwrap_or(line.height),
+                        run.ascent,
+                        run.descent,
+                    )
                 } else {
-                    (background.line_height, background.ascent, background.descent)
+                    (
+                        background.line_height,
+                        background.ascent,
+                        background.descent,
+                    )
                 };
                 let leading = (height - ascent - descent) * 0.5;
                 self.rect(

@@ -66,7 +66,9 @@ export const localBuild = (
     const jsxRuntime = join(dist, 'jsx-runtime.js')
     const name = nativeBinaryName()
     const native =
-        name === undefined ? undefined : join(root, 'web', 'src', 'native', name)
+        name === undefined
+            ? undefined
+            : join(root, 'web', 'src', 'native', name)
     if (
         !existsSync(entry) ||
         !existsSync(jsxRuntime) ||

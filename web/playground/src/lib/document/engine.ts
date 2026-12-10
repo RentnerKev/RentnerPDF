@@ -61,9 +61,13 @@ function anySignal(signals: AbortSignal[]): AbortSignal {
             controller.abort(signal.reason)
             break
         }
-        signal.addEventListener('abort', () => controller.abort(signal.reason), {
-            once: true,
-        })
+        signal.addEventListener(
+            'abort',
+            () => controller.abort(signal.reason),
+            {
+                once: true,
+            },
+        )
     }
     return controller.signal
 }

@@ -46,7 +46,11 @@ type SyntaxNode = ReturnType<typeof syntaxTree>['topNode']
 
 const childrenOf = (node: SyntaxNode): SyntaxNode[] => {
     const children: SyntaxNode[] = []
-    for (let child = node.firstChild; child !== null; child = child.nextSibling) {
+    for (
+        let child = node.firstChild;
+        child !== null;
+        child = child.nextSibling
+    ) {
         children.push(child)
     }
     return children

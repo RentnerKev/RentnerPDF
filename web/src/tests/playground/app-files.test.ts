@@ -172,8 +172,9 @@ describe('createAppFiles', () => {
                 await Bun.sleep(5)
             }
             const moduleText = async (version: number) =>
-                (await (await files?.artifact(id, version, 'module.js'))?.text()) ??
-                ''
+                (await (
+                    await files?.artifact(id, version, 'module.js')
+                )?.text()) ?? ''
             expect(await moduleText(1)).toContain('text-xl')
             await changed.promise
             expect(await moduleText(1)).toContain('text-xl')

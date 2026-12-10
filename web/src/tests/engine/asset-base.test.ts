@@ -77,9 +77,9 @@ describe('assetBaseUrl', () => {
     test('keeps its query for the files under it', () => {
         const base = resolveAssetBaseUrl('https://cdn.example.test/pdf?sig=a')
         expect(base).toBe('https://cdn.example.test/pdf/?sig=a')
-        expect(assetUrl('wasm/pkg/rentnerpdf_wasm.js', base as string).href).toBe(
-            'https://cdn.example.test/pdf/wasm/pkg/rentnerpdf_wasm.js?sig=a',
-        )
+        expect(
+            assetUrl('wasm/pkg/rentnerpdf_wasm.js', base as string).href,
+        ).toBe('https://cdn.example.test/pdf/wasm/pkg/rentnerpdf_wasm.js?sig=a')
         expect(assetUrl('fonts/NotoSans-Bold.ttf', base as string).href).toBe(
             'https://cdn.example.test/pdf/fonts/NotoSans-Bold.ttf?sig=a',
         )

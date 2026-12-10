@@ -90,12 +90,10 @@ fn describe(emit: Emit) -> (&'static str, Rendering) {
             "spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths",
             Except("`min`, `max`, `fit`"),
         ),
-        Emit::MaxWidth | Emit::MaxHeight => {
-            (
-                "like `w-*` without `auto`, plus `none`",
-                Except("`min`, `max`, `fit`"),
-            )
-        }
+        Emit::MaxWidth | Emit::MaxHeight => (
+            "like `w-*` without `auto`, plus `none`",
+            Except("`min`, `max`, `fit`"),
+        ),
         Emit::Background => (
             "theme colors, `transparent`, `current`, arbitrary colors, `/opacity`",
             Yes,

@@ -52,7 +52,9 @@ const bundledFontUrls = (): URL[] => {
 const fontUrls = (assetBaseUrl: string | undefined): URL[] =>
     assetBaseUrl === undefined
         ? bundledFontUrls()
-        : defaultFontFiles.map((name) => assetUrl(`fonts/${name}`, assetBaseUrl))
+        : defaultFontFiles.map((name) =>
+              assetUrl(`fonts/${name}`, assetBaseUrl),
+          )
 
 const readFonts = async (
     assetBaseUrl: string | undefined,

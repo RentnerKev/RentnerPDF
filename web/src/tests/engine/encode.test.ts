@@ -289,9 +289,7 @@ describe('encodeDocument', () => {
             'INVALID_DOCUMENT: expected a finite number, got NaN (at pages[0].children[0].style.opacity)',
         )
         const total = document({}, [
-            page({}, [
-                table({}, [row({}, [cell({ value: 1 / 0 }, 'Total')])]),
-            ]),
+            page({}, [table({}, [row({}, [cell({ value: 1 / 0 }, 'Total')])])]),
         ])
         const engine = await createEngine({ backend: 'wasm' })
         try {

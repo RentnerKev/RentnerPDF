@@ -258,7 +258,10 @@ fn relative_offsets_with_both_sides_follow_the_containing_direction() {
     };
     // Left to right, `left` wins; right to left, `right` does.
     super::assert_close(x("ltr", "left-[10pt]") - x("ltr", ""), 10.0);
-    super::assert_close(x("ltr", "left-[10pt] right-[20pt]"), x("ltr", "left-[10pt]"));
+    super::assert_close(
+        x("ltr", "left-[10pt] right-[20pt]"),
+        x("ltr", "left-[10pt]"),
+    );
     super::assert_close(x("rtl", "right-[20pt]") - x("rtl", ""), -20.0);
     super::assert_close(
         x("rtl", "left-[10pt] right-[20pt]"),
@@ -272,7 +275,9 @@ fn red_x(list: &DisplayList) -> f32 {
         .items
         .iter()
         .find_map(|item| match item {
-            DisplayItem::Rect(rect) if (rect.fill.r, rect.fill.g, rect.fill.b) == (1.0, 0.0, 0.0) => {
+            DisplayItem::Rect(rect)
+                if (rect.fill.r, rect.fill.g, rect.fill.b) == (1.0, 0.0, 0.0) =>
+            {
                 Some(rect.x)
             }
             _ => None,

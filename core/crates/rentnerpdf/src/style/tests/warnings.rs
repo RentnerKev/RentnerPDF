@@ -240,7 +240,11 @@ fn arbitrary_colors_explain_why_they_fail() {
         ),
     ] {
         let issue = issue(&system, class);
-        assert_eq!((issue.code, issue.message.as_str()), (code, message), "{class}");
+        assert_eq!(
+            (issue.code, issue.message.as_str()),
+            (code, message),
+            "{class}"
+        );
     }
 }
 

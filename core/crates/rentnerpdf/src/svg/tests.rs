@@ -436,7 +436,10 @@ fn css_property_names_and_keywords_ignore_ascii_case() {
         items[2].stroke.as_ref().map(|stroke| stroke.cap),
         Some(crate::display::LineCap::Round)
     );
-    assert_eq!(fill(items[3]), Some(Paint::Color([0.0, 128.0 / 255.0, 0.0])));
+    assert_eq!(
+        fill(items[3]),
+        Some(Paint::Color([0.0, 128.0 / 255.0, 0.0]))
+    );
     let stroke = items[3].stroke.as_ref().expect("stroked");
     assert_eq!(
         (&stroke.paint, stroke.width),
@@ -621,7 +624,10 @@ fn bare_attributes_win_over_namespaced_ones_with_the_same_name() {
     let fill = |item: &PathItem| item.fill.as_ref().map(|fill| fill.paint.clone());
     assert_eq!(fill(items[0]), blue);
     let Rect { width, .. } = bounds(&items[1].path).expect("a rectangle");
-    assert!((width - 100.0).abs() < 1e-6, "drew a {width} wide rectangle");
+    assert!(
+        (width - 100.0).abs() < 1e-6,
+        "drew a {width} wide rectangle"
+    );
     // `xlink:href` alone still references.
     assert_eq!(fill(items[2]), blue);
 }

@@ -48,9 +48,9 @@ test('a render worker that fails after it is ready is replaced', async () => {
     try {
         const first = await playgroundRenderer.renderDetailed(input)
         expect(first.pageCount).toBe(1)
-        expect(
-            (await playgroundRenderer.renderDetailed(input)).pageCount,
-        ).toBe(1)
+        expect((await playgroundRenderer.renderDetailed(input)).pageCount).toBe(
+            1,
+        )
         expect(workers).toHaveLength(1)
 
         // A message the page cannot read closes the connection for good.
@@ -61,7 +61,8 @@ test('a render worker that fails after it is ready is replaced', async () => {
     } finally {
         // The failed worker's engine is dropped, so later tests get their own.
         workers.at(-1)?.port.dispatchEvent(new Event('error'))
-        if (descriptor === undefined) Reflect.deleteProperty(globalThis, 'Worker')
+        if (descriptor === undefined)
+            Reflect.deleteProperty(globalThis, 'Worker')
         else Object.defineProperty(globalThis, 'Worker', descriptor)
         for (const worker of workers) worker.close()
     }

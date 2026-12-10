@@ -24,16 +24,15 @@ function replaceGlobals(values: Readonly<Record<string, unknown>>): () => void {
     })
     return () => {
         for (const { name, descriptor } of previous) {
-            if (descriptor === undefined) Reflect.deleteProperty(globalThis, name)
+            if (descriptor === undefined)
+                Reflect.deleteProperty(globalThis, name)
             else Object.defineProperty(globalThis, name, descriptor)
         }
     }
 }
 
 /** Answers `fetch` from `responses` by URL; other URLs get HTTP 404. */
-const serve = (
-    responses: Readonly<Record<string, string | Promise<string>>>,
-) =>
+const serve = (responses: Readonly<Record<string, string | Promise<string>>>) =>
     replaceGlobals({
         fetch: async (input: string): Promise<Response> => {
             const body = responses[input]
@@ -126,7 +125,11 @@ test.skipIf(process.env.NODE_ENV === 'production')(
                     file: 'node_modules/pkg/index.js',
                     line: 3,
                 },
-                { message: 'Unexpected token', file: 'src/header.tsx', line: 2 },
+                {
+                    message: 'Unexpected token',
+                    file: 'src/header.tsx',
+                    line: 2,
+                },
                 {
                     message: 'Could not resolve: "./data.json"',
                     file: 'src/invoice.tsx',

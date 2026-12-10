@@ -601,9 +601,7 @@ fn rows_keep_with_the_next_row_and_force_breaks() {
 #[test]
 fn breaks_at_the_first_and_last_row_apply_to_the_table() {
     let rows = |first: &str, last: &str| {
-        let row = |class: &str, text: &str| {
-            json!({ "t": "row", "className": class, "children": [text_cell(text)] })
-        };
+        let row = |class: &str, text: &str| json!({ "t": "row", "className": class, "children": [text_cell(text)] });
         json!({ "t": "table", "children": [row(first, "First"), row("", "Middle"), row(last, "Last")] })
     };
     let pages = |table: Value| {

@@ -114,7 +114,10 @@ describe('addImport', () => {
             "import {\n    Page, // main page\n    Text,\n} from '@rentnerkev/pdf'\n",
         )
         expect(
-            applied("import { Page, /* main */ } from '@rentnerkev/pdf'", 'Text'),
+            applied(
+                "import { Page, /* main */ } from '@rentnerkev/pdf'",
+                'Text',
+            ),
         ).toBe("import { Page, /* main */ Text, } from '@rentnerkev/pdf'")
     })
 

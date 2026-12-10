@@ -201,7 +201,10 @@ describe('native binding options', () => {
     test('threads and cache sizes are integers in range, not wrapped', () => {
         const binding = nativeBinding()
         for (const [values, message] of [
-            [{ threads: -1 }, 'threads must be an integer from 0 to 1024; got -1'],
+            [
+                { threads: -1 },
+                'threads must be an integer from 0 to 1024; got -1',
+            ],
             [{ threads: 1.5 }, 'threads must be an integer from 0 to 1024'],
             [{ threads: 1025 }, 'threads must be an integer from 0 to 1024'],
             [

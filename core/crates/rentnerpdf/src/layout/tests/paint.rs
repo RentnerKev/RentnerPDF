@@ -310,7 +310,9 @@ fn decorations_of_plain_and_inline_text_are_artifacts() {
     // Each line's glyphs, then its underline.
     assert_eq!(
         kinds,
-        ["content", "artifact", "content", "artifact", "content", "artifact"]
+        [
+            "content", "artifact", "content", "artifact", "content", "artifact"
+        ]
     );
 }
 
@@ -335,7 +337,9 @@ fn span_backgrounds_keep_their_own_band_behind_nested_spans() {
         .items
         .iter()
         .filter_map(|item| match item {
-            DisplayItem::Rect(rect) if (rect.fill.r, rect.fill.g, rect.fill.b) == (1.0, 1.0, 0.0) => {
+            DisplayItem::Rect(rect)
+                if (rect.fill.r, rect.fill.g, rect.fill.b) == (1.0, 1.0, 0.0) =>
+            {
                 Some((rect.y, rect.height))
             }
             _ => None,
