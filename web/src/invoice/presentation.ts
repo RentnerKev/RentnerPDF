@@ -51,6 +51,7 @@ const postalCodeFirst: ReadonlySet<string> = new Set([
     'NO',
     'PL',
     'PT',
+    'RO',
     'SE',
     'SI',
     'SK',

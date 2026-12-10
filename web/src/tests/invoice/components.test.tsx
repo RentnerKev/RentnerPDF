@@ -455,6 +455,7 @@ describe('invoice party address', () => {
             countryCode: 'GB',
         }
         expect(cityLine('en', vienna)).toBe('1010 Vienna')
+        expect(cityLine('en', { city: 'Bucharest', postalCode: '010011', countryCode: 'RO' })).toBe('010011 Bucharest')
         expect(cityLine('fr', paris)).toBe('75001 Paris')
         expect(cityLine('de-DE', vienna)).toBe('1010 Vienna')
         expect(cityLine('de-DE', london)).toBe('London SW1A 1AA')
