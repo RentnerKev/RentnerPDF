@@ -74,9 +74,7 @@ const CATEGORIES: [&[u8]; 7] = [
 ];
 
 /// A page's resource categories in serialization order.
-pub fn import_resources(
-    page: &Page,
-) -> impl Iterator<Item = (&'static [u8], &Dict)> {
+pub fn import_resources(page: &Page) -> impl Iterator<Item = (&'static [u8], &Dict)> {
     CATEGORIES.into_iter().zip(&page.resources)
 }
 

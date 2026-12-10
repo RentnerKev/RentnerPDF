@@ -2,7 +2,7 @@ use super::super::{
     CODE_LENGTH_ORDER, FIXED_DISTANCE_LENGTHS, FIXED_LITERAL_LENGTHS, MAX_CODE_BITS,
 };
 
-use super::{Bits, Frequencies, DISTANCE_COUNT, END_OF_BLOCK, LITERAL_COUNT};
+use super::{Bits, DISTANCE_COUNT, END_OF_BLOCK, Frequencies, LITERAL_COUNT};
 
 const MAX_HEADER_CODE_BITS: u8 = 7;
 
@@ -292,7 +292,7 @@ fn run_lengths(lengths: impl Iterator<Item = u8>) -> Runs {
 
 #[cfg(test)]
 mod tests {
-    use super::{lengths, MAX_CODE_BITS, MAX_HEADER_CODE_BITS};
+    use super::{MAX_CODE_BITS, MAX_HEADER_CODE_BITS, lengths};
 
     #[test]
     fn limits_skewed_lengths_to_a_complete_tree() {

@@ -2,8 +2,8 @@
 
 use std::convert::Infallible;
 
-use super::super::{encode_zlib, WINDOW};
-use super::{pdf, InflateError};
+use super::super::{WINDOW, encode_zlib};
+use super::{InflateError, pdf};
 
 const STORED: &[u8] = b"\x01\x03\x00\xfc\xffabc";
 const ZLIB: &[u8] = b"\x78\x01\x01\x03\x00\xfc\xffabc\x02\x4d\x01\x27";

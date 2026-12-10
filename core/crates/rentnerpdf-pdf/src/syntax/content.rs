@@ -3,8 +3,8 @@
 //! twice) and compresses the result again. The decoded bytes are measured
 //! with the budget's decoders before that happens.
 
-use super::object::{Array, Dict, MaybeRef, Object, Stream};
 use super::Pdf;
+use super::object::{Array, Dict, MaybeRef, Object, Stream};
 
 use super::decode::{self, Filter, Params, Refusal};
 use super::meter::Meter;

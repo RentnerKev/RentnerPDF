@@ -122,8 +122,8 @@ fn pages_with_shared_resources() -> Vec<u8> {
 fn imported_pages_keep_the_order_and_share_reachable_objects() {
     use std::sync::Arc;
 
-    use krilla::Document;
     use hayro_syntax::object::{MaybeRef, Object, Stream};
+    use krilla::Document;
     use krilla::pdf::{PdfDocument, syntax::Pdf};
 
     let source = PdfDocument::new(Arc::new(
@@ -131,8 +131,8 @@ fn imported_pages_keep_the_order_and_share_reachable_objects() {
     ));
     let mut document = Document::new();
     document.embed_pdf_pages(&source, &[1, 0, 1]);
-    let imported = hayro_syntax::Pdf::new(document.finish().expect("import pages"))
-        .expect("imported PDF");
+    let imported =
+        hayro_syntax::Pdf::new(document.finish().expect("import pages")).expect("imported PDF");
     let pages = imported.pages();
     assert_eq!(pages.len(), 3);
     let (first, middle, last) = (&pages[0], &pages[1], &pages[2]);

@@ -1,9 +1,7 @@
 mod jpeg;
 
 use crate::object::dict::keys::COLOR_TRANSFORM;
-use crate::object::stream::{
-    FilterResult, ImageColorSpace, ImageData, ImageDecodeParams,
-};
+use crate::object::stream::{FilterResult, ImageColorSpace, ImageData, ImageDecodeParams};
 use crate::object::Dict;
 use std::borrow::Cow;
 

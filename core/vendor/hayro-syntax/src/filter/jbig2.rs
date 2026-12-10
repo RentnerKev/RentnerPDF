@@ -1,8 +1,6 @@
 use crate::bit_reader::BitWriter;
 use crate::object::dict::keys::JBIG2_GLOBALS;
-use crate::object::stream::{
-    FilterResult, ImageColorSpace, ImageData, ImageDecodeParams,
-};
+use crate::object::stream::{FilterResult, ImageColorSpace, ImageData, ImageDecodeParams};
 use crate::object::Dict;
 use crate::object::Stream;
 use std::borrow::Cow;

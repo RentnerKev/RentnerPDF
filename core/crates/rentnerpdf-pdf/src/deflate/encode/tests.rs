@@ -1,6 +1,6 @@
 use core::convert::Infallible;
 
-use super::{zlib, ZlibEncoder, MAX_BLOCK, WINDOW};
+use super::{MAX_BLOCK, WINDOW, ZlibEncoder, zlib};
 
 fn roundtrip(input: &[u8], compressed: &[u8]) {
     let mut decoded = Vec::new();

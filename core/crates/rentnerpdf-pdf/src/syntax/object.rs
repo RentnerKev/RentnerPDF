@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use super::content;
 use super::filters;
-use super::lexer::{is_white, Outcome, Span};
+use super::lexer::{Outcome, Span, is_white};
 use super::meter::Meter;
 use super::xref::Index;
 
@@ -276,10 +276,7 @@ pub fn dictionary_fields<'a>(
 }
 
 /// Finds the end of a direct array using the typed reader's number grammar.
-pub fn array_extent(
-    data: &[u8],
-    number_len: impl Fn(&[u8]) -> Option<usize>,
-) -> Option<usize> {
+pub fn array_extent(data: &[u8], number_len: impl Fn(&[u8]) -> Option<usize>) -> Option<usize> {
     if !data.starts_with(b"[") {
         return None;
     }

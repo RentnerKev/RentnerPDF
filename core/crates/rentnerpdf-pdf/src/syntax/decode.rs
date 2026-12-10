@@ -5,7 +5,7 @@
 use std::borrow::Cow;
 
 use super::filters::stage as replay;
-use crate::deflate::{inflate_pdf, InflateError};
+use crate::deflate::{InflateError, inflate_pdf};
 
 use super::meter::{Exceeded, Meter};
 
@@ -695,7 +695,7 @@ impl Stage for Lzw {
 
 #[cfg(test)]
 mod tests {
-    use super::{measure, measure_flate, packed_hex, replay, Filter, Meter, Params, Refusal};
+    use super::{Filter, Meter, Params, Refusal, measure, measure_flate, packed_hex, replay};
 
     #[test]
     fn packed_hex_matches_replay_and_keeps_its_work_charge() {
@@ -706,13 +706,15 @@ mod tests {
             let work = (2 * raw.len() + expected.as_ref().map_or(0, Vec::len)) as u64;
             let mut meter = Meter::new(work);
             let mut decoded = Vec::new();
-            assert!(measure(
-                raw,
-                &[(Filter::AsciiHex, params)],
-                &mut meter,
-                Some(&mut decoded)
-            )
-            .is_ok());
+            assert!(
+                measure(
+                    raw,
+                    &[(Filter::AsciiHex, params)],
+                    &mut meter,
+                    Some(&mut decoded)
+                )
+                .is_ok()
+            );
             assert_eq!(Some(decoded), expected);
             assert_eq!(meter.used(), work);
         }

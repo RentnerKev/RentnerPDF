@@ -1,9 +1,7 @@
 use crate::object::dict::keys::{
     BLACK_IS_1, COLUMNS, ENCODED_BYTE_ALIGN, END_OF_BLOCK, END_OF_LINE, K, ROWS,
 };
-use crate::object::stream::{
-    FilterResult, ImageColorSpace, ImageData, ImageDecodeParams,
-};
+use crate::object::stream::{FilterResult, ImageColorSpace, ImageData, ImageDecodeParams};
 use crate::object::Dict;
 use hayro_ccitt::{DecodeSettings, Decoder, DecoderContext, EncodingMode};
 use std::borrow::Cow;

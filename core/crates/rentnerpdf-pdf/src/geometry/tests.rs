@@ -1,6 +1,6 @@
 use super::{
-    stroke, Affine, BezPath, Cap, Circle, CubicBez, ParamCurve, PathEl, PathSeg, Point, Rect,
-    Shape, Stroke, Triangle,
+    Affine, BezPath, Cap, Circle, CubicBez, ParamCurve, PathEl, PathSeg, Point, Rect, Shape,
+    Stroke, Triangle, stroke,
 };
 
 #[test]

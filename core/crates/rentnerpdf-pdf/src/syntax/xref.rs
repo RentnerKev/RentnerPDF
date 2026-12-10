@@ -5,9 +5,9 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt;
 use std::sync::Arc;
 
-use super::lexer::{is_regular, is_white, starts_object_number, Span};
+use super::lexer::{Span, is_regular, is_white, starts_object_number};
 use super::object::{
-    identifier, parse, Array, Bytes, Context, Dict, FromObject, MaybeRef, ObjRef, Object, Stream,
+    Array, Bytes, Context, Dict, FromObject, MaybeRef, ObjRef, Object, Stream, identifier, parse,
 };
 
 /// A document the letterhead reader cannot open.

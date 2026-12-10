@@ -9,12 +9,10 @@
 mod encode;
 mod inflate;
 
-pub use encode::zlib as encode_zlib;
 pub use encode::ZlibEncoder;
-pub use inflate::{
-    pdf as inflate_pdf, pdf_compat as inflate_pdf_compat, zlib as inflate_zlib,
-};
-pub use inflate::{raw as inflate_raw, InflateError};
+pub use encode::zlib as encode_zlib;
+pub use inflate::{InflateError, raw as inflate_raw};
+pub use inflate::{pdf as inflate_pdf, pdf_compat as inflate_pdf_compat, zlib as inflate_zlib};
 
 const WINDOW: usize = 32 * 1024;
 

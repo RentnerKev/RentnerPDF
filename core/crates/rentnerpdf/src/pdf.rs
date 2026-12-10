@@ -353,7 +353,9 @@ pub(crate) fn write(
             if pending_pages >= PAGE_COMPRESS_BATCH {
                 cancel.check()?;
                 document.compress_pending_pages(|streams| {
-                    parallel.map_expensive(streams, |stream| rentnerpdf_pdf::deflate::encode_zlib(stream))
+                    parallel.map_expensive(streams, |stream| {
+                        rentnerpdf_pdf::deflate::encode_zlib(stream)
+                    })
                 });
                 pending_pages = 0;
             }
@@ -370,7 +372,9 @@ pub(crate) fn write(
     if deferred_compression && pending_pages > 0 {
         cancel.check()?;
         document.compress_pending_pages(|streams| {
-            parallel.map_expensive(streams, |stream| rentnerpdf_pdf::deflate::encode_zlib(stream))
+            parallel.map_expensive(streams, |stream| {
+                rentnerpdf_pdf::deflate::encode_zlib(stream)
+            })
         });
     }
     if let Some(structure) = &structure {

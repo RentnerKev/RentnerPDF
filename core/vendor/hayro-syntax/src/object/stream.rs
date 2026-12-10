@@ -409,9 +409,7 @@ mod tests {
             .unwrap();
 
         assert_eq!(stream.data, b"abc");
-        assert!(stream
-            .dict()
-            .contains_key(crate::object::dict::keys::F));
+        assert!(stream.dict().contains_key(crate::object::dict::keys::F));
         assert!(stream.decoded().is_err());
     }
 

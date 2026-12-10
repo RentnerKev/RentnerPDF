@@ -3,7 +3,7 @@
 
 use std::borrow::Cow;
 
-use super::decode::{lzw_bytes, Filter, Params};
+use super::decode::{Filter, Params, lzw_bytes};
 use super::lexer::is_white;
 use super::object::hex;
 

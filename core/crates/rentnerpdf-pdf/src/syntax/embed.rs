@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use super::object::{Dict, MaybeRef, ObjRef, Object};
-use super::{import_dict_key, import_resources, Page, Pdf};
+use super::{Page, Pdf, import_dict_key, import_resources};
 
 use super::decode::Refusal;
 use super::lexer::Span;

@@ -6,9 +6,9 @@ mod planar;
 mod stroke;
 
 pub use curves::{CubicBez, Line, Nearest, ParamCurve, ParamCurveNearest, QuadBez};
-pub use path::{segments, BezPath, Circle, PathEl, PathSeg, Shape, Triangle};
+pub use path::{BezPath, Circle, PathEl, PathSeg, Shape, Triangle, segments};
 pub use planar::{Affine, Point, Rect, Size, Vec2};
-pub use stroke::{stroke, Cap, Join, Stroke};
+pub use stroke::{Cap, Join, Stroke, stroke};
 
 #[cfg(test)]
 mod tests;

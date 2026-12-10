@@ -14,10 +14,10 @@ pub(crate) mod flatten;
 
 use std::sync::{Arc, OnceLock};
 
-use krilla::pdf::PdfDocument;
-use rentnerpdf_pdf::syntax::{self, ParseWork, Pdf, Refusal};
 #[cfg(feature = "letterhead-redraw")]
 use hayro_syntax as typed;
+use krilla::pdf::PdfDocument;
+use rentnerpdf_pdf::syntax::{self, ParseWork, Pdf, Refusal};
 
 use crate::error::{Error, ErrorCode};
 

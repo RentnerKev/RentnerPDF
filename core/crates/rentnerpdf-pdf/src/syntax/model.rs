@@ -29,7 +29,7 @@ use super::object::{Array, Dict, MaybeRef, Object};
 
 use super::content;
 use super::decode::{self, Refusal};
-use super::lexer::{starts_object_number, Entry, Item, Outcome, Span, Value};
+use super::lexer::{Entry, Item, Outcome, Span, Value, starts_object_number};
 use super::meter::{Exceeded, Meter};
 
 /// Memory of a `Page` in hayro-syntax's page list, with its resources.

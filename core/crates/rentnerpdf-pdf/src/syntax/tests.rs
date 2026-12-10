@@ -1,5 +1,5 @@
 use super::object::{ObjRef, Object};
-use super::{decode_filter, Filter, FilterParams, LoadPdfError, Pdf};
+use super::{Filter, FilterParams, LoadPdfError, Pdf, decode_filter};
 
 fn object(pdf: &mut Vec<u8>, id: u32, generation: i32, body: &[u8]) -> usize {
     let at = pdf.len();
@@ -74,13 +74,15 @@ fn incremental_revisions_preserve_generation_and_free_entries() -> Result<(), &'
     // The old page-tree child still names generation 0 and must no longer resolve.
     let old_child = Pdf::new(pdf.clone()).map_err(|_| "updated PDF")?;
     assert!(old_child.pages().is_empty());
-    assert!(old_child
-        .xref()
-        .get::<Object>(ObjRef {
-            obj_number: 4,
-            generation: 0
-        })
-        .is_none());
+    assert!(
+        old_child
+            .xref()
+            .get::<Object>(ObjRef {
+                obj_number: 4,
+                generation: 0
+            })
+            .is_none()
+    );
 
     let pages = object(
         &mut pdf,

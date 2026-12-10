@@ -10,7 +10,7 @@ use std::cell::RefCell;
 
 use super::{Adler32, DISTANCES, LENGTHS, WINDOW};
 use huffman::{Code, Dynamic, FIXED_DISTANCES, FIXED_LITERALS};
-use lz77::{MatchFinder, MAX_MATCH};
+use lz77::{MAX_MATCH, MatchFinder};
 
 const MAX_BLOCK: usize = u16::MAX as usize;
 const MIN_MATCH: u16 = 3;

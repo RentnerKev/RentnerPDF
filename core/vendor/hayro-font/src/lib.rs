@@ -53,8 +53,8 @@ mod util;
 
 pub use hayro_cmap;
 pub use hayro_syntax;
-pub use rentnerpdf_pdf::geometry as kurbo;
 pub use outline::OutlineFontData;
+pub use rentnerpdf_pdf::geometry as kurbo;
 pub use standard_font::StandardFont;
 pub use type3::{Type3Font, Type3Glyph};
 

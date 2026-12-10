@@ -1,9 +1,9 @@
 use super::types::SystemInfo;
-use super::{types::UnicodeCmap, Chunk, Name, Pdf, Ref, Settings, Str, TextStr};
+use super::{Chunk, Name, Pdf, Ref, Settings, Str, TextStr, types::UnicodeCmap};
 
 #[test]
-fn the_xref_offsets_match_the_indirect_headers_and_link_free_objects(
-) -> Result<(), Box<dyn std::error::Error>> {
+fn the_xref_offsets_match_the_indirect_headers_and_link_free_objects()
+-> Result<(), Box<dyn std::error::Error>> {
     let mut pdf = Pdf::with_settings_and_capacity(Settings { pretty: false }, 0);
     pdf.catalog(Ref::new(4)).pages(Ref::new(1));
     pdf.pages(Ref::new(1)).count(1).kids([Ref::new(3)]);
@@ -32,8 +32,8 @@ fn the_xref_offsets_match_the_indirect_headers_and_link_free_objects(
 }
 
 #[test]
-fn remapping_changes_only_reference_tokens_across_two_passes(
-) -> Result<(), Box<dyn std::error::Error>> {
+fn remapping_changes_only_reference_tokens_across_two_passes()
+-> Result<(), Box<dyn std::error::Error>> {
     let mut original = Chunk::with_settings(Settings { pretty: false });
     let parent = Ref::new(1);
     let stream = Ref::new(2);

@@ -36,8 +36,8 @@ use hayro_interpret::{
     interpret_page,
 };
 
-use rentnerpdf_pdf::geometry::{Affine, BezPath, Rect, Shape};
 use hayro_syntax::Pdf;
+use rentnerpdf_pdf::geometry::{Affine, BezPath, Rect, Shape};
 
 use crate::error::{Error, ErrorCode};
 

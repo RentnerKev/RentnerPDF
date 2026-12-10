@@ -1,10 +1,10 @@
 //! The starting point for reading PDF files.
 
-use rentnerpdf_pdf::syntax::{LoadPdfError as ImportError, Pdf as ImportedPdf};
 use crate::object::Object;
 use crate::page::Pages;
 use crate::xref::XRef;
 use crate::PdfData;
+use rentnerpdf_pdf::syntax::{LoadPdfError as ImportError, Pdf as ImportedPdf};
 use std::sync::Arc;
 use yoke::Yoke;
 

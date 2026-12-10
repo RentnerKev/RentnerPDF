@@ -22,12 +22,12 @@ mod xref;
 use std::sync::Arc;
 
 pub use content::content_work;
-pub use decode::{Filter, Params as FilterParams, Refusal, MAX_PREDICTOR_ROW};
+pub use decode::{Filter, MAX_PREDICTOR_ROW, Params as FilterParams, Refusal};
 pub use filters::stage as decode_filter;
-pub use model::{parse_work, ParseWork};
+pub use model::{ParseWork, parse_work};
+pub use page::{Page, Rect};
 #[doc(hidden)]
 pub use page::{import_dict_key, import_resources};
-pub use page::{Page, Rect};
 pub use xref::{Index, LoadPdfError};
 
 /// Maximum direct PDF container nesting accepted by the page importer.
