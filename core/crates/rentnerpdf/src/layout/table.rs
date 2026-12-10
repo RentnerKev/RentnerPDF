@@ -37,6 +37,11 @@ pub(crate) struct TableBox {
     pub(super) totals: Option<Box<Totals>>,
     /// Whether a single body row may split across pages (`splitRows`).
     pub(super) split_rows: bool,
+    /// Whether any row or cell in the table has `display: none`.
+    pub(super) has_hidden_rows: bool,
+    pub(super) has_hidden_cells: bool,
+    /// Whether any cell spans more than one row.
+    pub(super) has_row_span: bool,
     /// Space between rows, set by the table algorithm.
     pub(super) row_gap: f32,
 }

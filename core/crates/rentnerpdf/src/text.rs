@@ -59,7 +59,7 @@ pub(crate) use hyphenation::{
 pub(crate) use style::MAX_FONT_SIZE;
 
 pub(crate) use bidi::first_strong_direction;
-pub(crate) use fonts::{FontChain, FontInstance, FontOrigin, FontRegistry};
+pub(crate) use fonts::{FontChain, FontInstance, FontOrigin, FontRegistry, Variation};
 pub(crate) use lines::MeasuredLines;
 pub(crate) use model::{LineLayout, ShapedParagraph, ShapedText};
 pub(crate) use paint::ShapedGlyph;
@@ -385,6 +385,16 @@ impl ShapedText {
         measured: Option<MeasuredLines>,
     ) -> LineLayout {
         lines::lay_out(self, style, max_width, measured)
+    }
+
+    /// Single-line fast path when `max_content` already fits in `max_width`.
+    pub(crate) fn single_line_at(
+        &self,
+        style: &ParagraphStyle,
+        max_width: f32,
+        max_content: f32,
+    ) -> Option<LineLayout> {
+        lines::single_line_layout(self, style, max_width, max_content)
     }
 
     /// Min-content width, max-content width and max-content height.

@@ -327,7 +327,7 @@ fn typed_styles_without_classes_leave_the_class_cache_empty() {
         system
             .shards
             .iter()
-            .all(|shard| shard.read().expect("class cache").lists.is_empty())
+            .all(|shard| shard.0.read().expect("class cache").lists.is_empty())
     );
 }
 

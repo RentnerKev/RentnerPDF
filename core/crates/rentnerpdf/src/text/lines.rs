@@ -71,8 +71,7 @@ pub(crate) fn lay_out(
             // start-aligned (`text-align-last: auto`).
             let last = index + 1 == count
                 || line
-                    .clusters
-                    .end
+                    .end()
                     .checked_sub(1)
                     .is_some_and(|end| shaped.clusters[end].is_hard_break());
             let spacing = if justify && !last {
@@ -344,7 +343,7 @@ pub(super) fn intrinsic_sizes(text: &ShapedText, style: &ParagraphStyle) -> (f32
     } else {
         Vec::new()
     };
-    for line in greedy_lines(&original, f32::INFINITY).map(|line| line.clusters) {
+    for line in greedy_lines(&original, f32::INFINITY).map(LineBreak::clusters) {
         let visible_end = original.visible_end(line.start, line.end);
         let mut line_box = strut;
         let mut line_width = 0.0;
@@ -397,7 +396,7 @@ pub(super) fn measure_lines(
     let measure = &setup.measure;
     let mut height = 0.0;
     for line in &ranges {
-        let clusters = &line.clusters;
+        let clusters = line.clusters();
         let visible_end = measure.visible_end(clusters.start, clusters.end);
         let (mut above, mut below) = strut;
         let mut index = clusters.start;
@@ -482,7 +481,7 @@ fn extend_line_box((above, below): (f32, f32), run: &Run, line_height: f32) -> (
     let (run_above, run_below) = half_leading_box(
         run.ascent,
         run.descent,
-        run.line_height.unwrap_or(line_height),
+        run.line_height().unwrap_or(line_height),
     );
     (above.max(run_above), below.max(run_below))
 }
@@ -513,7 +512,7 @@ fn assemble(
     line_height: f32,
     spacing: Spacing,
 ) -> Line {
-    let visible_end = measure.visible_end(line.clusters.start, line.clusters.end);
+    let visible_end = measure.visible_end(line.start(), line.end());
     assemble_until(
         paragraph,
         measure,
@@ -535,10 +534,10 @@ fn assemble_until(
     line_height: f32,
     spacing: Spacing,
 ) -> Line {
-    let clusters = line.clusters;
-    let hyphenated = !line.emergency && measure.is_hyphenated(clusters.end);
+    let clusters = line.clusters();
+    let hyphenated = !line.is_emergency() && measure.is_hyphenated(clusters.end);
     // Split the visible clusters into run fragments, in logical order.
-    let mut fragments = Vec::new();
+    let mut fragments = Vec::with_capacity(usize::from(visible_end > clusters.start));
     for (run, range) in visible_runs(paragraph, clusters.start..visible_end) {
         // Spaces between words count; only the line end trims them.
         let mut width = measure.advance(range.start, range.end)
@@ -630,6 +629,90 @@ fn align(align: TextAlign, rtl: bool, box_width: f32, width: f32) -> f32 {
         | (TextAlign::End, false) => free,
         (TextAlign::Center, _) => free / 2.0,
     }
+}
+
+/// Fast single-line layout for a non-wrapping, single-run LTR paragraph whose
+/// precomputed `max_content` already fits within `max_width`: skips `Measure`
+/// prefix sums, thread-local borrows and line breaking while producing the
+/// exact same `LineLayout` as [`lay_out`].
+pub(crate) fn single_line_layout(
+    text: &ShapedText,
+    style: &ParagraphStyle,
+    max_width: f32,
+    max_content: f32,
+) -> Option<LineLayout> {
+    let shaped = &text.paragraph;
+    if shaped.clusters.is_empty() {
+        return Some(LineLayout::default());
+    }
+    if text.discretionary.is_some()
+        || text.overflow.is_some()
+        || !shaped.hyphens.is_empty()
+        || style.text_wrap_style == TextWrapStyle::Pretty
+        || !max_content.is_finite()
+        || max_content > max_width + TOLERANCE
+    {
+        return None;
+    }
+    let [run] = shaped.runs.as_slice() else {
+        return None;
+    };
+    let [bidi] = shaped.paragraphs.as_slice() else {
+        return None;
+    };
+    if run.is_rtl() || bidi.level % 2 != 0 {
+        return None;
+    }
+    let clusters = &shaped.clusters;
+    if clusters
+        .iter()
+        .any(|cluster| cluster.advance < 0.0 || cluster.is_hard_break())
+    {
+        return None;
+    }
+    let mut visible_end = clusters.len();
+    while visible_end > 0 && clusters[visible_end - 1].is_hanging() {
+        visible_end -= 1;
+    }
+    let (line_height, strut) = line_metrics(text, style);
+    let (width, (above, below), fragments) = if visible_end > 0 {
+        let width = 0.0 + max_content;
+        (
+            width,
+            extend_line_box(strut, run, line_height),
+            vec![LineFragment {
+                run: 0,
+                clusters: 0..visible_end,
+                x: 0.0,
+                width,
+            }],
+        )
+    } else {
+        (0.0, strut, Vec::new())
+    };
+    let text_start = clusters[0].text().start;
+    let text_end = clusters[clusters.len() - 1].text().end;
+    let box_width = alignment_width(max_width, width);
+    let x = align(style.text_align, false, box_width, width);
+    let height = above + below;
+    Some(LineLayout {
+        lines: vec![Line {
+            clusters: 0..clusters.len(),
+            text: text_start..text_end,
+            x,
+            width,
+            top: 0.0,
+            height,
+            baseline: above,
+            rtl: false,
+            hyphenated: false,
+            spacing: Spacing::default(),
+            fragments,
+        }],
+        paragraph: None,
+        width,
+        height,
+    })
 }
 
 impl LineLayout {
@@ -847,19 +930,19 @@ mod tests {
             .collect();
         let paragraph = ShapedParagraph {
             text: "x".repeat(WORDS),
-            runs: vec![Run {
-                font: FontId::from_index(0),
-                variation: Variation::default(),
-                synthesis: crate::ir::FontSynthesis::None,
-                size: 1.0,
-                inline: None,
-                line_height: None,
-                level: 0,
-                script: *b"Latn",
-                clusters: 0..WORDS,
-                ascent: 0.8,
-                descent: 0.2,
-            }],
+            runs: vec![Run::new(
+                FontId::from_index(0),
+                Variation::default(),
+                crate::ir::FontSynthesis::None,
+                1.0,
+                None,
+                None,
+                0,
+                *b"Latn",
+                0..WORDS,
+                0.8,
+                0.2,
+            )],
             clusters,
             ..ShapedParagraph::default()
         };

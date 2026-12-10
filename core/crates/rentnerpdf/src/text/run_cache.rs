@@ -26,7 +26,8 @@
 
 use std::collections::{HashMap, hash_map::Entry as MapEntry};
 use std::hash::{BuildHasher, BuildHasherDefault, Hasher, RandomState};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, PoisonError, RwLock};
 
 use harfrust::Language;
 
@@ -44,8 +45,43 @@ pub(super) const MAX_CACHED_RUN_BYTES: usize = 256;
 /// (`CONTEXT_LENGTH` in its buffer, as in HarfBuzz).
 pub(super) const CONTEXT_CHARS: usize = 5;
 
-/// Shards for caches of at least this many entries; smaller caches use one.
-const SHARDS: usize = 16;
+/// Shards for caches of at least this many entries; smaller caches use fewer.
+const SHARDS: usize = 64;
+const SMALL_SHARDS: usize = 16;
+
+const HASH_MULT: u64 = 0x9E37_79B9_7F4A_7C15;
+
+#[inline]
+fn hash_mix(state: u64, value: u64) -> u64 {
+    let mixed = (state ^ value).wrapping_mul(HASH_MULT);
+    mixed ^ (mixed >> 32)
+}
+
+#[inline]
+fn hash_bytes(mut state: u64, bytes: &[u8]) -> u64 {
+    let (chunks, rem) = bytes.as_chunks::<8>();
+    for &chunk in chunks {
+        let word = u64::from_ne_bytes(chunk);
+        state = (state ^ word).wrapping_mul(HASH_MULT);
+    }
+    if !rem.is_empty() {
+        let mut tail = 0_u64;
+        for (i, &b) in rem.iter().enumerate() {
+            tail |= u64::from(b) << (i * 8);
+        }
+        state = (state ^ tail).wrapping_mul(HASH_MULT);
+    }
+    state
+}
+
+#[inline]
+fn hash_finish(mut state: u64) -> u64 {
+    state ^= state >> 30;
+    state = state.wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    state ^= state >> 27;
+    state = state.wrapping_mul(0x94D0_49BB_1331_11EB);
+    state ^ (state >> 31)
+}
 
 /// One glyph as harfrust returns it, in its buffer order (visual order for
 /// right-to-left runs), in font units.
@@ -83,45 +119,65 @@ impl RunKey<'_> {
         self.text.len() <= MAX_CACHED_RUN_BYTES
     }
 
-    fn hash(&self, state: &RandomState) -> u64 {
-        let mut hasher = state.build_hasher();
-        hasher.write_usize(self.font.index());
-        for value in self.variation.values() {
-            hasher.write(&value.tag);
-            hasher.write_u32(value.value.to_bits());
+    fn hash(&self, seed: (u64, u64)) -> u64 {
+        let flags = u64::from(self.rtl)
+            | (u64::from(self.ligatures) << 1)
+            | (u64::from(self.vertical) << 2)
+            | (u64::from(self.numeric.bits()) << 3);
+        let font_and_script =
+            ((self.font.index() as u64) << 32) | u64::from(u32::from_ne_bytes(self.script));
+        let mut h = hash_mix(seed.0, font_and_script);
+        let lengths = (self.pre.len() as u64)
+            | ((self.text.len() as u64) << 16)
+            | ((self.post.len() as u64) << 32)
+            | (flags << 48);
+        h = hash_mix(h ^ seed.1, lengths);
+        if !self.variation.values().is_empty() {
+            for value in self.variation.values() {
+                let axis = (u64::from(u32::from_ne_bytes(value.tag)) << 32)
+                    | u64::from(value.value.to_bits());
+                h = hash_mix(h, axis);
+            }
         }
-        hasher.write_u8(
-            u8::from(self.rtl) | (u8::from(self.ligatures) << 1) | (u8::from(self.vertical) << 2),
-        );
-        hasher.write_u8(self.numeric.bits());
-        hasher.write(&self.script);
-        hasher.write(self.language.map_or("", Language::as_str).as_bytes());
-        hasher.write_u8(0xFF);
-        for part in [self.pre, self.text, self.post] {
-            hasher.write(part.as_bytes());
-            hasher.write_u8(0xFF);
+        if let Some(language) = self.language {
+            let lang = language.as_str().as_bytes();
+            h = hash_mix(h, lang.len() as u64);
+            h = hash_bytes(h, lang);
         }
-        hasher.finish()
+        if !self.pre.is_empty() {
+            h = hash_bytes(h, self.pre.as_bytes());
+        }
+        h = hash_bytes(h, self.text.as_bytes());
+        if !self.post.is_empty() {
+            h = hash_bytes(h, self.post.as_bytes());
+        }
+        hash_finish(h)
     }
 
     fn matches(&self, stored: &StoredKey) -> bool {
-        self.font == stored.font
-            && *self.variation == stored.variation
-            && self.rtl == stored.rtl
-            && self.vertical == stored.vertical
-            && self.ligatures == stored.ligatures
-            && self.numeric == stored.numeric
-            && self.script == stored.script
-            && self.language == stored.language.as_ref()
-            && self.pre.len() == stored.pre_len
-            && self.post.len() == stored.post_len
-            && stored.text.len() == self.pre.len() + self.text.len() + self.post.len()
-            && stored.text.get(..self.pre.len()) == Some(self.pre)
-            && stored
-                .text
-                .get(self.pre.len()..self.pre.len() + self.text.len())
-                == Some(self.text)
-            && stored.text.get(self.pre.len() + self.text.len()..) == Some(self.post)
+        if self.font != stored.font
+            || self.rtl != stored.rtl
+            || self.vertical != stored.vertical
+            || self.ligatures != stored.ligatures
+            || self.numeric != stored.numeric
+            || self.script != stored.script
+            || self.pre.len() != stored.pre_len
+            || self.post.len() != stored.post_len
+            || *self.variation != stored.variation
+            || self.language != stored.language.as_ref()
+        {
+            return false;
+        }
+        let stored_bytes = stored.text.as_bytes();
+        if self.pre.is_empty() && self.post.is_empty() {
+            return stored_bytes == self.text.as_bytes();
+        }
+        let pre_len = self.pre.len();
+        let text_end = pre_len + self.text.len();
+        stored_bytes.len() == text_end + self.post.len()
+            && &stored_bytes[..pre_len] == self.pre.as_bytes()
+            && &stored_bytes[pre_len..text_end] == self.text.as_bytes()
+            && &stored_bytes[text_end..] == self.post.as_bytes()
     }
 
     fn to_stored(self) -> StoredKey {
@@ -264,11 +320,12 @@ impl Doorkeeper {
     fn seen(&mut self, hash: u64, limit: usize) -> bool {
         let capacity = limit.saturating_mul(2).min(65_536);
         if self.bits.is_empty() {
-            self.bits.resize((capacity * 8).div_ceil(64), 0);
+            let words = (capacity * 8).div_ceil(64).next_power_of_two();
+            self.bits.resize(words, 0);
         }
-        let slots = self.bits.len() * 64;
-        let first = hash as usize % slots;
-        let second = (hash >> 36) as usize % slots;
+        let mask = self.bits.len() * 64 - 1;
+        let first = (hash as usize) & mask;
+        let second = ((hash >> 24) as usize) & mask;
         let positions = [first, second];
         if positions
             .iter()
@@ -293,13 +350,15 @@ struct Shard {
     young: Generation,
     old: Generation,
     doorkeeper: Doorkeeper,
-    hits: u64,
-    misses: u64,
 }
 
 #[repr(align(64))]
 #[derive(Default)]
-struct PaddedShard(Mutex<Shard>);
+struct PaddedShard {
+    lock: RwLock<Shard>,
+    hits: AtomicU64,
+    misses: AtomicU64,
+}
 
 /// The result of [`RunCache::lookup`].
 pub(super) enum Lookup {
@@ -319,29 +378,42 @@ pub(crate) struct RunCacheStats {
 
 pub(crate) struct RunCache {
     shards: Box<[PaddedShard]>,
+    shard_mask: usize,
     /// Entries of a shard's young generation; the old one has as many.
     young_limit: usize,
     /// Whether a full young generation becomes the old one (or is dropped,
     /// for caches of one entry per shard).
     keeps_old: bool,
-    state: RandomState,
+    seed: (u64, u64),
 }
 
 impl RunCache {
     /// A cache of at most `max_runs` runs; `0` disables it.
     pub(crate) fn new(max_runs: usize) -> Self {
-        let shards = if max_runs >= SHARDS * 2 { SHARDS } else { 1 };
+        let shards = if max_runs >= SHARDS * 2 {
+            SHARDS
+        } else if max_runs >= SMALL_SHARDS * 2 {
+            SMALL_SHARDS
+        } else {
+            1
+        };
         let per_shard = max_runs / shards;
         let (young_limit, keeps_old) = if per_shard >= 2 {
             (per_shard / 2, true)
         } else {
             (per_shard, false)
         };
+        let state = RandomState::new();
+        let seed = (
+            state.hash_one(0x9E37_79B9_7F4A_7C15_u64),
+            state.hash_one(0xBF58_476D_1CE4_E5B9_u64),
+        );
         Self {
             shards: (0..shards).map(|_| PaddedShard::default()).collect(),
+            shard_mask: shards - 1,
             young_limit,
             keeps_old,
-            state: RandomState::default(),
+            seed,
         }
     }
 
@@ -349,15 +421,11 @@ impl RunCache {
         self.young_limit > 0
     }
 
-    fn shard(&self, hash: u64) -> MutexGuard<'_, Shard> {
-        // The high bits pick the shard (there is at least one); the map
-        // uses all of them. A shard stays consistent if a holder panicked:
-        // every update completes before the lock is released.
-        let index = (hash >> 32) as usize % self.shards.len();
-        self.shards[index]
-            .0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+    #[inline]
+    fn padded_shard(&self, hash: u64) -> &PaddedShard {
+        // The top bits pick the shard (power-of-two count); the map uses the full hash.
+        let index = ((hash >> 56) as usize) & self.shard_mask;
+        &self.shards[index]
     }
 
     /// The cached glyphs of the run, or the hash to insert it with.
@@ -365,20 +433,40 @@ impl RunCache {
         if !self.enabled() || !key.cacheable() {
             return Lookup::Miss(None);
         }
-        let hash = key.hash(&self.state);
-        let mut shard = self.shard(hash);
+        let hash = key.hash(self.seed);
+        let padded = self.padded_shard(hash);
+        // Fast path: shared read lock covers both young hits and complete misses.
+        {
+            let shard = padded.lock.read().unwrap_or_else(PoisonError::into_inner);
+            if let Some(entry) = shard.young.find(hash, key) {
+                let glyphs = Arc::clone(&entry.glyphs);
+                drop(shard);
+                padded.hits.fetch_add(1, Ordering::Relaxed);
+                return Lookup::Hit(glyphs);
+            }
+            if shard.old.find(hash, key).is_none() {
+                drop(shard);
+                padded.misses.fetch_add(1, Ordering::Relaxed);
+                return Lookup::Miss(Some(hash));
+            }
+        }
+        // Slow path: promote a run from the old generation to the young one.
+        let mut shard = padded.lock.write().unwrap_or_else(PoisonError::into_inner);
         if let Some(entry) = shard.young.find(hash, key) {
             let glyphs = Arc::clone(&entry.glyphs);
-            shard.hits += 1;
+            drop(shard);
+            padded.hits.fetch_add(1, Ordering::Relaxed);
             return Lookup::Hit(glyphs);
         }
         let Some(entry) = shard.old.take(hash, key) else {
-            shard.misses += 1;
+            drop(shard);
+            padded.misses.fetch_add(1, Ordering::Relaxed);
             return Lookup::Miss(Some(hash));
         };
-        shard.hits += 1;
         let glyphs = Arc::clone(&entry.glyphs);
         self.push(&mut shard, hash, entry);
+        drop(shard);
+        padded.hits.fetch_add(1, Ordering::Relaxed);
         Lookup::Hit(glyphs)
     }
 
@@ -386,7 +474,11 @@ impl RunCache {
     /// [`RunCache::lookup`] missed with `hash`. The doorkeeper normally
     /// marks a run on the first offer and admits it on the next.
     pub(super) fn insert(&self, hash: u64, key: &RunKey<'_>, glyphs: &[RawGlyph]) {
-        let mut shard = self.shard(hash);
+        let mut shard = self
+            .padded_shard(hash)
+            .lock
+            .write()
+            .unwrap_or_else(PoisonError::into_inner);
         if !shard.doorkeeper.seen(hash, self.young_limit) {
             return;
         }
@@ -413,11 +505,11 @@ impl RunCache {
 
     pub(crate) fn stats(&self) -> RunCacheStats {
         let mut stats = RunCacheStats::default();
-        for shard in &self.shards {
-            let shard = shard.0.lock().unwrap_or_else(PoisonError::into_inner);
+        for padded in &self.shards {
+            let shard = padded.lock.read().unwrap_or_else(PoisonError::into_inner);
             stats.entries += shard.young.len + shard.old.len;
-            stats.hits += shard.hits;
-            stats.misses += shard.misses;
+            stats.hits += padded.hits.load(Ordering::Relaxed);
+            stats.misses += padded.misses.load(Ordering::Relaxed);
         }
         stats
     }

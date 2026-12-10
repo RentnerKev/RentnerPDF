@@ -53,15 +53,25 @@ impl BoxTree {
         // Hidden rows are never placed: their cells join no rows, and a
         // block spans and breaks like its visible rows; without any, it is
         // left out.
+        let check_hidden = table.has_hidden_rows;
         let hidden = |row: usize| {
-            table
-                .rows
-                .get(row)
-                .is_none_or(|row| self.node(row.id).is_hidden())
+            check_hidden
+                && table
+                    .rows
+                    .get(row)
+                    .is_none_or(|row| self.node(row.id).is_hidden())
         };
         let block = |rows: Range<usize>| -> Option<RowBlock> {
-            let first = rows.clone().find(|&row| !hidden(row))?;
-            let last = rows.clone().rfind(|&row| !hidden(row))?;
+            let (first, last) = if check_hidden {
+                let first = rows.clone().find(|&row| !hidden(row))?;
+                let last = rows.clone().rfind(|&row| !hidden(row))?;
+                (first, last)
+            } else {
+                if rows.is_empty() {
+                    return None;
+                }
+                (rows.start, rows.end - 1)
+            };
             Some(RowBlock {
                 top: extent(first).0,
                 bottom: extent(last).1,
@@ -82,25 +92,42 @@ impl BoxTree {
         };
         let mut body = Vec::new();
         if let Some(rows) = section(Section::Body) {
-            // A block ends where no cell of it spans into the next row.
-            let mut start = rows.start;
-            let mut reach = rows.start;
-            for index in rows.clone() {
-                if !hidden(index)
-                    && let Some(row) = table.rows.get(index)
-                {
-                    for cell in table.row_cells(row) {
-                        reach = reach.max(cell.place.row + cell.place.row_span);
+            body.reserve(rows.len());
+            if !table.has_row_span {
+                for index in rows {
+                    if !hidden(index) {
+                        let node = self.node(table.rows[index].id);
+                        let layout = &node.layout;
+                        body.push(RowBlock {
+                            rows: index..index + 1,
+                            top: layout.location.y,
+                            bottom: layout.location.y + layout.size.height,
+                            break_before: node.breaks.before,
+                            break_after: node.breaks.after,
+                        });
                     }
                 }
-                reach = reach.max(index + 1);
-                if reach <= index + 1 {
-                    body.extend(block(start..index + 1));
-                    start = index + 1;
+            } else {
+                // A block ends where no cell of it spans into the next row.
+                let mut start = rows.start;
+                let mut reach = rows.start;
+                for index in rows.clone() {
+                    if !hidden(index)
+                        && let Some(row) = table.rows.get(index)
+                    {
+                        for cell in table.row_cells(row) {
+                            reach = reach.max(cell.place.row + cell.place.row_span);
+                        }
+                    }
+                    reach = reach.max(index + 1);
+                    if reach <= index + 1 {
+                        body.extend(block(start..index + 1));
+                        start = index + 1;
+                    }
                 }
-            }
-            if start < rows.end {
-                body.extend(block(start..rows.end));
+                if start < rows.end {
+                    body.extend(block(start..rows.end));
+                }
             }
         }
         let totals = table.totals.as_ref().map(|totals| {

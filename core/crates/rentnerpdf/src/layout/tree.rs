@@ -122,6 +122,100 @@ pub(super) enum BoxKind {
     Table(Box<TableBox>),
 }
 
+/// Inline storage for small child lists (up to 5 on 64-bit, up to 2 on 32-bit
+/// WASM) at the exact size of `Vec<BoxId>`, avoiding heap allocations for
+/// single-child table cells and small containers.
+#[derive(Clone, Default)]
+pub(super) enum BoxChildren {
+    #[default]
+    Empty,
+    One(BoxId),
+    Two([BoxId; 2]),
+    #[cfg(not(target_pointer_width = "32"))]
+    Three([BoxId; 3]),
+    #[cfg(not(target_pointer_width = "32"))]
+    Four([BoxId; 4]),
+    #[cfg(not(target_pointer_width = "32"))]
+    Five([BoxId; 5]),
+    Many(Box<[BoxId]>),
+}
+
+const _: () = assert!(std::mem::size_of::<BoxChildren>() <= std::mem::size_of::<Vec<BoxId>>());
+
+impl BoxChildren {
+    pub(super) fn as_slice(&self) -> &[BoxId] {
+        match self {
+            Self::Empty => &[],
+            Self::One(id) => std::slice::from_ref(id),
+            Self::Two(ids) => ids,
+            #[cfg(not(target_pointer_width = "32"))]
+            Self::Three(ids) => ids,
+            #[cfg(not(target_pointer_width = "32"))]
+            Self::Four(ids) => ids,
+            #[cfg(not(target_pointer_width = "32"))]
+            Self::Five(ids) => ids,
+            Self::Many(ids) => ids,
+        }
+    }
+}
+
+impl std::ops::Deref for BoxChildren {
+    type Target = [BoxId];
+
+    fn deref(&self) -> &[BoxId] {
+        self.as_slice()
+    }
+}
+
+impl<'a> IntoIterator for &'a BoxChildren {
+    type Item = &'a BoxId;
+    type IntoIter = std::slice::Iter<'a, BoxId>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.as_slice().iter()
+    }
+}
+
+impl FromIterator<BoxId> for BoxChildren {
+    fn from_iter<T: IntoIterator<Item = BoxId>>(iter: T) -> Self {
+        let mut iter = iter.into_iter();
+        let Some(a) = iter.next() else {
+            return Self::Empty;
+        };
+        let Some(b) = iter.next() else {
+            return Self::One(a);
+        };
+        let Some(c) = iter.next() else {
+            return Self::Two([a, b]);
+        };
+        #[cfg(target_pointer_width = "32")]
+        {
+            let (lower, _) = iter.size_hint();
+            let mut vec = Vec::with_capacity(3 + lower);
+            vec.extend([a, b, c]);
+            vec.extend(iter);
+            Self::Many(vec.into_boxed_slice())
+        }
+        #[cfg(not(target_pointer_width = "32"))]
+        {
+            let Some(d) = iter.next() else {
+                return Self::Three([a, b, c]);
+            };
+            let Some(e) = iter.next() else {
+                return Self::Four([a, b, c, d]);
+            };
+            let Some(f) = iter.next() else {
+                return Self::Five([a, b, c, d, e]);
+            };
+            let (lower, _) = iter.size_hint();
+            let mut vec = Vec::with_capacity(6 + lower);
+            vec.extend([a, b, c, d, e, f]);
+            vec.extend(iter);
+            Self::Many(vec.into_boxed_slice())
+        }
+    }
+}
+
 pub(super) struct BoxNode {
     /// Sizing properties for this node; lengths are resolved to points, `%`
     /// and `calc()` stay relative. Boxes converted from the same inputs
@@ -132,7 +226,7 @@ pub(super) struct BoxNode {
     /// Children in layout order: document order, sorted by `order` in flex
     /// and grid containers. Absolutely positioned and `display: none`
     /// children are included; sizing skips them in normal flow.
-    pub(super) children: Vec<BoxId>,
+    pub(super) children: BoxChildren,
     pub(super) parent: Option<BoxId>,
     /// Position among the IR parent's children (the page index for roots),
     /// for IR paths in errors and diagnostics.
@@ -143,7 +237,7 @@ pub(super) struct BoxNode {
     pub(super) breaks: Breaks,
     /// Background and borders; `None` when the box paints neither, as
     /// most boxes do.
-    pub(super) decoration: Option<Box<Decoration>>,
+    pub(super) decoration: Option<Rc<Decoration>>,
     pub(super) font_size: f32,
     /// Unrounded layout, relative to the parent's border box
     /// (relative to the containing block for absolutely positioned boxes).
@@ -458,6 +552,15 @@ struct Builder<'a> {
     paragraphs: HashMap<(TextStyleId, usize), Arc<PreparedParagraph>>,
 }
 
+/// Pre-resolved box node properties reused across repeated data-table rows.
+struct PreparedBox {
+    style: Rc<BoxStyle>,
+    breaks: Breaks,
+    decoration: Option<Rc<Decoration>>,
+    font_size: f32,
+    relative: Option<[LengthOrAuto; 4]>,
+}
+
 /// The inputs of [`convert`] besides page roots' sizes: the computed style
 /// ID, the font size that em resolves against, the role, and the direction.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -473,7 +576,7 @@ struct PendingText<'a> {
     id: BoxId,
     text: Cow<'a, str>,
     /// Inline paragraphs: the end offset of each part in `text`.
-    ends: Option<Vec<usize>>,
+    ends: Option<Box<[usize]>>,
     reuse: ShapeReuse,
     /// Where an error of the text points.
     at: PendingPath,
@@ -1027,7 +1130,7 @@ impl Builder<'_> {
                         self.pending.push(PendingText {
                             id,
                             text: Cow::Owned(initial.text),
-                            ends: initial.ends,
+                            ends: initial.ends.map(Vec::into_boxed_slice),
                             reuse: ShapeReuse::Independent,
                             at: PendingPath::Child { parent, index },
                         });
@@ -1158,14 +1261,11 @@ impl Builder<'_> {
         child_index: usize,
         kind: BoxKind,
     ) -> Result<BoxId, Error> {
-        let id = BoxId::from_index(self.tree.nodes.len());
-        // Keep the saturated encoding out of the arena.
-        if id.0 == NonZeroU32::MAX {
-            return Err(Error::new(
-                ErrorCode::LimitExceeded,
-                "too many layout boxes",
-            ));
-        }
+        let prepared = self.prepare_box(style, role);
+        self.push_prepared(&prepared, parent, child_index, kind)
+    }
+
+    fn prepare_box(&mut self, style: &NodeStyle, role: NodeRole) -> PreparedBox {
         let box_style = self.box_style(style, role);
         let computed = self.pools.computed(style.computed);
         let relative = (computed.position == Some(Position::Relative)).then(|| {
@@ -1183,21 +1283,46 @@ impl Builder<'_> {
                 &box_style,
             ))
             .filter(Decoration::is_needed)
+            .map(Rc::new)
         };
-        self.tree.nodes.push(BoxNode {
+        PreparedBox {
             style: box_style,
+            breaks: Breaks::from_style(style, computed),
+            decoration,
+            font_size: style.font_size,
+            relative,
+        }
+    }
+
+    fn push_prepared(
+        &mut self,
+        prepared: &PreparedBox,
+        parent: Option<BoxId>,
+        child_index: usize,
+        kind: BoxKind,
+    ) -> Result<BoxId, Error> {
+        let id = BoxId::from_index(self.tree.nodes.len());
+        // Keep the saturated encoding out of the arena.
+        if id.0 == NonZeroU32::MAX {
+            return Err(Error::new(
+                ErrorCode::LimitExceeded,
+                "too many layout boxes",
+            ));
+        }
+        self.tree.nodes.push(BoxNode {
+            style: Rc::clone(&prepared.style),
             kind,
-            children: Vec::new(),
+            children: BoxChildren::Empty,
             parent,
             child_index: u32::try_from(child_index).unwrap_or(u32::MAX),
             content_offset: 0.0,
-            breaks: Breaks::from_style(style, computed),
-            decoration: decoration.map(Box::new),
-            font_size: style.font_size,
+            breaks: prepared.breaks,
+            decoration: prepared.decoration.clone(),
+            font_size: prepared.font_size,
             layout: Layout::default(),
             flow: Flow::default(),
             dynamic: false,
-            extras: relative.map(|relative| {
+            extras: prepared.relative.map(|relative| {
                 Box::new(BoxExtras {
                     relative: Some(Box::new(relative)),
                     ..BoxExtras::default()

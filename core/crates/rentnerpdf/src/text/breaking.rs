@@ -178,8 +178,8 @@ impl<'a> Measure<'a> {
     }
 
     pub(super) fn broken_line_width(&self, line: &LineBreak) -> f32 {
-        let Range { start, end } = line.clusters;
-        if line.emergency {
+        let Range { start, end } = line.clusters();
+        if line.is_emergency() {
             self.width(start, end)
         } else {
             self.line_width(start, end)
@@ -187,19 +187,50 @@ impl<'a> Measure<'a> {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// A line's cluster range plus whether it ended at an emergency break.
+/// The emergency flag lives in the high bit of `end_packed` (a slice of
+/// `Cluster` never reaches `isize::MAX` elements), keeping `LineBreak` the
+/// same size as `Range<usize>`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct LineBreak {
-    pub(super) clusters: Range<usize>,
-    /// An emergency break at a hyphenation point takes no hyphen.
-    pub(super) emergency: bool,
+    start: usize,
+    end_packed: usize,
 }
 
 impl LineBreak {
-    pub(super) fn regular(clusters: Range<usize>) -> Self {
+    const EMERGENCY_BIT: usize = 1 << (usize::BITS - 1);
+
+    pub(super) fn new(clusters: Range<usize>, emergency: bool) -> Self {
         Self {
-            clusters,
-            emergency: false,
+            start: clusters.start,
+            end_packed: clusters.end | if emergency { Self::EMERGENCY_BIT } else { 0 },
         }
+    }
+
+    pub(super) fn regular(clusters: Range<usize>) -> Self {
+        Self::new(clusters, false)
+    }
+
+    pub(super) fn clusters(self) -> Range<usize> {
+        self.start..(self.end_packed & !Self::EMERGENCY_BIT)
+    }
+
+    pub(super) fn start(self) -> usize {
+        self.start
+    }
+
+    pub(super) fn end(self) -> usize {
+        self.end_packed & !Self::EMERGENCY_BIT
+    }
+
+    pub(super) fn is_emergency(self) -> bool {
+        self.end_packed & Self::EMERGENCY_BIT != 0
+    }
+
+    pub(super) fn set_clusters(&mut self, clusters: Range<usize>) {
+        let emergency = self.end_packed & Self::EMERGENCY_BIT;
+        self.start = clusters.start;
+        self.end_packed = clusters.end | emergency;
     }
 }
 
@@ -284,10 +315,7 @@ pub(super) fn greedy_lines_in<'a>(
         };
         let range = start..line_end;
         start = line_end;
-        Some(LineBreak {
-            clusters: range,
-            emergency,
-        })
+        Some(LineBreak::new(range, emergency))
     })
 }
 

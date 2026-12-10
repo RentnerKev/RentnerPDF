@@ -92,7 +92,7 @@ pub(crate) struct TextLeaf {
     /// The lines at the final content width, set after sizing.
     pub(super) lines: LineLayout,
     line_width: Option<f32>,
-    measured_lines: Option<MeasuredLines>,
+    measured_lines: Option<Box<MeasuredLines>>,
     /// Placeholders of the text and the text it is shaped with.
     pub(super) fields: Option<Box<FieldText>>,
     pub(super) inline: Option<Arc<InlineContent>>,
@@ -126,6 +126,14 @@ impl TextLeaf {
             &paragraph.chain,
         );
         Self::empty(paragraph, fill(text_style.color), decorations)
+    }
+
+    pub(super) fn unshaped_from_parts(
+        paragraph: Arc<PreparedParagraph>,
+        fill: Fill,
+        decorations: Option<Box<[DecorationLine]>>,
+    ) -> Self {
+        Self::empty(paragraph, fill, decorations)
     }
 
     /// A leaf with `paragraph`'s style and no text, sizes or placeholders.
@@ -330,14 +338,14 @@ impl TextLeaf {
         }
         let measured = self.shaped().measure_lines(&self.paragraph.style, width);
         let height = measured.height;
-        self.measured_lines = Some(measured);
+        self.measured_lines = Some(Box::new(measured));
         height
     }
 
     /// Breaks the lines for the final content width.
     pub(super) fn set_width(&mut self, width: f32) {
         let width = width.max(0.0);
-        let measured = self.measured_lines.take();
+        let measured = self.measured_lines.take().map(|measured| *measured);
         if self
             .line_width
             .is_some_and(|previous| previous.to_bits() == width.to_bits())
@@ -355,6 +363,11 @@ impl TextLeaf {
             })
         {
             self.lines.realign_single_line(&self.paragraph.style, width);
+        } else if measured.is_none()
+            && let Some(layout) =
+                shaped.single_line_at(&self.paragraph.style, width, self.max_content)
+        {
+            self.lines = layout;
         } else {
             self.lines = shaped.lines_at(&self.paragraph.style, width, measured);
         }

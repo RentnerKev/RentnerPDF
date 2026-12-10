@@ -69,7 +69,7 @@ impl BoxTree {
         let mut before = Margins::default();
         let mut at_top = true;
         let mut candidates = Vec::new();
-        for child in children {
+        for &child in &children {
             let item = self.node(child);
             if item.is_hidden() {
                 continue;

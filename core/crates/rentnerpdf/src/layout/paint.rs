@@ -779,14 +779,14 @@ impl Painter<'_, '_> {
                 }
                 None => {
                     self.mark(content);
-                    paragraph
-                        .glyph_runs(line, content_x, baseline, leaf.fill)
-                        .and_then(|runs| {
-                            for run in runs {
-                                self.items.push(DisplayItem::Glyphs(self.glyphs.push(run)?));
-                            }
-                            Ok(())
-                        })
+                    paragraph.emit_glyph_runs(
+                        line,
+                        content_x,
+                        baseline,
+                        leaf.fill,
+                        &mut self.glyphs,
+                        &mut self.items,
+                    )
                 }
             };
             if let Err(error) = runs {
@@ -831,7 +831,7 @@ impl Painter<'_, '_> {
         for fragment in &line.fragments {
             let run = paragraph.runs.get(fragment.run);
             let part = run
-                .and_then(|run| run.inline)
+                .and_then(crate::text::Run::inline)
                 .and_then(|index| inline.parts.get(index as usize));
             let (Some(run), Some(&part)) = (run, part) else {
                 return Err(Error::new(
@@ -855,7 +855,7 @@ impl Painter<'_, '_> {
                 // nested span, an enclosing span keeps its own band.
                 let (height, ascent, descent) = if background.owner == part.style {
                     (
-                        run.line_height.unwrap_or(line.height),
+                        run.line_height().unwrap_or(line.height),
                         run.ascent,
                         run.descent,
                     )
@@ -910,24 +910,21 @@ impl Painter<'_, '_> {
             .last()
             .map_or(0, |(fragment, ..)| fragment.clusters.end);
         let mark = self.content_mark(id);
-        let mut runs = Vec::new();
         for &(fragment, _, part) in &fragments {
             let style = &inline.styles[part.style];
             self.mark(match mark {
                 Mark::Content(_) => Mark::Content(inline_key(id, part.tag)),
                 artifact => artifact,
             });
-            paragraph.fragment_glyph_runs(
+            paragraph.emit_fragment_glyph_runs(
                 line,
                 fragment,
                 (content_x, baseline),
                 style.fill,
                 visible_end,
-                &mut runs,
+                &mut self.glyphs,
+                &mut self.items,
             )?;
-            for run in runs.drain(..) {
-                self.items.push(DisplayItem::Glyphs(self.glyphs.push(run)?));
-            }
         }
         self.mark(artifact);
         for (fragment, _, part) in fragments {

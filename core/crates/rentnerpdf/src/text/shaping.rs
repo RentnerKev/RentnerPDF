@@ -319,6 +319,7 @@ impl Shaper<'_> {
         // paragraph's inline runs can alternate between styles.
         let mut script_chains = fonts.has_fallback_rules().then(HashMap::new);
         let root = RunContext::new(fonts, runs, analysis, &text, style, style.font_size, mode);
+        let has_inline = !inline_runs.is_empty();
         let mut inline_index = 0;
         // The context of the inline run at `inline_index`, built once per run.
         let mut span_context: Option<(usize, RunContext<'_>)> = None;
@@ -331,16 +332,20 @@ impl Shaper<'_> {
         let mut input_line = 0..line_end(&text, 0);
         let mut start = 0;
         while start < count {
-            if analysis.grapheme_start[start] {
-                let byte = analysis.offsets[start];
-                while inline_runs
-                    .get(inline_index)
-                    .is_some_and(|run| run.end <= byte)
-                {
-                    inline_index += 1;
+            let inline = if has_inline {
+                if analysis.grapheme_start[start] {
+                    let byte = analysis.offsets[start];
+                    while inline_runs
+                        .get(inline_index)
+                        .is_some_and(|run| run.end <= byte)
+                    {
+                        inline_index += 1;
+                    }
                 }
-            }
-            let inline = inline_runs.get(inline_index);
+                inline_runs.get(inline_index)
+            } else {
+                None
+            };
             if let Some(span) = inline
                 && span_context
                     .as_ref()
@@ -380,15 +385,25 @@ impl Shaper<'_> {
             }
             let level = analysis.levels[start];
             let script = analysis.scripts[start];
-            let inline_end = inline.map_or(text.len(), |span| span.end);
             let mut end = start + 1;
-            while end < count
-                && analysis.chars[end] != '\n'
-                && analysis.levels[end] == level
-                && analysis.scripts[end] == script
-                && (analysis.offsets[end] < inline_end || !analysis.grapheme_start[end])
-            {
-                end += 1;
+            if let Some(span) = inline {
+                let inline_end = span.end;
+                while end < count
+                    && analysis.chars[end] != '\n'
+                    && analysis.levels[end] == level
+                    && analysis.scripts[end] == script
+                    && (analysis.offsets[end] < inline_end || !analysis.grapheme_start[end])
+                {
+                    end += 1;
+                }
+            } else {
+                while end < count
+                    && analysis.chars[end] != '\n'
+                    && analysis.levels[end] == level
+                    && analysis.scripts[end] == script
+                {
+                    end += 1;
+                }
             }
             let segment = Segment {
                 level,
@@ -521,19 +536,19 @@ fn push_hard_break(
         0.0,
         flags,
     ));
-    paragraph.runs.push(Run {
-        font: font.id,
-        variation: font.variation.clone(),
-        synthesis: FontSynthesis::None,
-        size: context.size,
-        inline: context.inline,
-        line_height: context.line_height(),
-        level: analysis.levels[index],
-        script: COMMON,
-        clusters: cluster..cluster + 1,
-        ascent: face.ascent * context.size,
-        descent: face.descent * context.size,
-    });
+    paragraph.runs.push(Run::new(
+        font.id,
+        font.variation.clone(),
+        FontSynthesis::None,
+        context.size,
+        context.inline,
+        context.line_height(),
+        analysis.levels[index],
+        COMMON,
+        cluster..cluster + 1,
+        face.ascent * context.size,
+        face.descent * context.size,
+    ));
     Ok(())
 }
 
@@ -584,10 +599,18 @@ fn shape_run(
     // logical order and group them by cluster (a byte offset in the run).
     let count = glyphs.len();
     // Most paragraphs are a single run (table cells, labels): reserving
-    // what this run adds keeps their vectors at their final size instead of
-    // growing them by doubling. A run has at most one cluster per glyph.
-    paragraph.glyphs.reserve(count);
-    paragraph.clusters.reserve(count);
+    // exact capacity on the first run avoids default 4-element over-allocation
+    // on short cells and doubling copies.
+    if paragraph.glyphs.capacity() == 0 {
+        paragraph.glyphs.reserve_exact(count);
+    } else {
+        paragraph.glyphs.reserve(count);
+    }
+    if paragraph.clusters.capacity() == 0 {
+        paragraph.clusters.reserve_exact(count);
+    } else {
+        paragraph.clusters.reserve(count);
+    }
     if paragraph.runs.capacity() == 0 {
         paragraph.runs.reserve_exact(1);
     }
@@ -595,106 +618,161 @@ fn shape_run(
     let per_em = 1.0 / face.units_per_em;
     let run = paragraph.runs.len();
     let first_cluster = paragraph.clusters.len();
+    let spaces_hang = context.style.spaces_hang();
+    let emergency_wrap = context.emergency_wrap;
+    let has_no_wrap = analysis.has_no_wrap();
+    let check_expansion_gap =
+        !analysis.ascii && matches!(&segment.script, b"Hani" | b"Hira" | b"Kana" | b"Thai");
     let mut char_index = chars.start;
     let mut index = 0;
-    while index < count {
-        let cluster_start = glyphs[logical(index)].cluster;
-        let glyph_start = paragraph.glyphs.len();
-        let mut advance = 0.0;
-        while index < count && glyphs[logical(index)].cluster == cluster_start {
-            let raw = glyphs[logical(index)];
-            let glyph = Glyph {
-                id: raw.id,
-                advance: raw.advance as f32 * per_em,
-                x_offset: raw.x_offset as f32 * per_em,
-                y_offset: raw.y_offset as f32 * per_em,
-            };
-            advance += glyph.advance;
-            paragraph.glyphs.push(glyph);
-            index += 1;
-        }
-        if rtl {
-            // Keep a cluster's glyphs in paint order.
-            paragraph.glyphs[glyph_start..].reverse();
-        }
-        // Letter spacing widens every cluster that draws glyphs.
-        let mut spacing = 0.0;
-        if letter_spacing != 0.0
-            && let Some(last) = paragraph.glyphs[glyph_start..].last_mut()
-        {
-            last.advance += letter_spacing / context.size;
-            spacing = letter_spacing;
-        }
-        let start = bytes.start + cluster_start as usize;
-        let end = if index < count {
-            bytes.start + glyphs[logical(index)].cluster as usize
-        } else {
-            bytes.end
-        };
-        if analysis.ascii {
-            char_index = start;
-        } else {
-            // Clusters are visited in logical order for both directions.
-            while char_index < chars.end && analysis.offsets[char_index] < start {
-                char_index += 1;
+    if analysis.ascii && !rtl && letter_spacing == 0.0 && !has_no_wrap && !emergency_wrap {
+        let text_bytes = text.as_bytes();
+        while index < count {
+            let cluster_start = glyphs[index].cluster;
+            let glyph_start = paragraph.glyphs.len();
+            let mut advance = 0.0;
+            while index < count && glyphs[index].cluster == cluster_start {
+                let raw = glyphs[index];
+                let glyph = Glyph {
+                    id: raw.id,
+                    advance: raw.advance as f32 * per_em,
+                    x_offset: raw.x_offset as f32 * per_em,
+                    y_offset: raw.y_offset as f32 * per_em,
+                };
+                advance += glyph.advance;
+                paragraph.glyphs.push(glyph);
+                index += 1;
             }
-        }
-        if start >= end || end > bytes.end || analysis.offsets.get(char_index) != Some(&start) {
-            return Err(Error::new(
-                ErrorCode::Internal,
-                format!("shaping returned an invalid cluster {start}..{end}"),
+            let start = bytes.start + cluster_start as usize;
+            let end = if index < count {
+                bytes.start + glyphs[index].cluster as usize
+            } else {
+                bytes.end
+            };
+            if start >= end || end > bytes.end || start >= analysis.chars.len() {
+                return Err(Error::new(
+                    ErrorCode::Internal,
+                    format!("shaping returned an invalid cluster {start}..{end}"),
+                ));
+            }
+            let hanging = spaces_hang
+                && if end - start == 1 {
+                    text_bytes[start] == b' '
+                } else {
+                    text_bytes[start..end].iter().all(|&byte| byte == b' ')
+                };
+            let flags = ClusterFlags::default()
+                .with(ClusterFlags::BREAK_BEFORE, analysis.break_before[start])
+                .with(ClusterFlags::HANGING, hanging);
+            paragraph.clusters.push(Cluster::new(
+                start..end,
+                glyph_start..paragraph.glyphs.len(),
+                run,
+                advance * context.size,
+                flags,
             ));
         }
-        let gap_before = paragraph.clusters.last().is_some_and(|previous| {
-            let previous_text = previous.text();
-            previous_text.end == start
-                && !previous.glyphs().is_empty()
-                && analysis.expansion_gap_before(char_index, previous_text.start)
-        });
-        let hanging = context.style.spaces_hang()
-            && if analysis.ascii {
-                text.as_bytes()[start..end].iter().all(|&byte| byte == b' ')
+    } else {
+        while index < count {
+            let cluster_start = glyphs[logical(index)].cluster;
+            let glyph_start = paragraph.glyphs.len();
+            let mut advance = 0.0;
+            while index < count && glyphs[logical(index)].cluster == cluster_start {
+                let raw = glyphs[logical(index)];
+                let glyph = Glyph {
+                    id: raw.id,
+                    advance: raw.advance as f32 * per_em,
+                    x_offset: raw.x_offset as f32 * per_em,
+                    y_offset: raw.y_offset as f32 * per_em,
+                };
+                advance += glyph.advance;
+                paragraph.glyphs.push(glyph);
+                index += 1;
+            }
+            if rtl {
+                // Keep a cluster's glyphs in paint order.
+                paragraph.glyphs[glyph_start..].reverse();
+            }
+            // Letter spacing widens every cluster that draws glyphs.
+            let mut spacing = 0.0;
+            if letter_spacing != 0.0
+                && let Some(last) = paragraph.glyphs[glyph_start..].last_mut()
+            {
+                last.advance += letter_spacing / context.size;
+                spacing = letter_spacing;
+            }
+            let start = bytes.start + cluster_start as usize;
+            let end = if index < count {
+                bytes.start + glyphs[logical(index)].cluster as usize
             } else {
-                text[start..end].chars().all(is_hanging_space)
+                bytes.end
             };
-        let wraps = analysis.wraps_before(char_index);
-        let flags = ClusterFlags::default()
-            .with(
-                ClusterFlags::BREAK_BEFORE,
-                analysis.break_before[char_index] && wraps,
-            )
-            .with(ClusterFlags::GAP_BEFORE, gap_before)
-            .with(
-                ClusterFlags::EMERGENCY_BEFORE,
-                context.emergency_wrap
-                    && wraps
-                    && char_index > 0
-                    && !hanging
-                    && analysis.grapheme_start[char_index]
-                    && analysis.chars[char_index - 1] != '\n',
-            )
-            .with(ClusterFlags::HANGING, hanging);
-        paragraph.clusters.push(Cluster::new(
-            start..end,
-            glyph_start..paragraph.glyphs.len(),
-            run,
-            advance * context.size + spacing,
-            flags,
-        ));
+            if analysis.ascii {
+                char_index = start;
+            } else {
+                // Clusters are visited in logical order for both directions.
+                while char_index < chars.end && analysis.offsets[char_index] < start {
+                    char_index += 1;
+                }
+            }
+            if start >= end || end > bytes.end || analysis.offsets.get(char_index) != Some(&start) {
+                return Err(Error::new(
+                    ErrorCode::Internal,
+                    format!("shaping returned an invalid cluster {start}..{end}"),
+                ));
+            }
+            let gap_before = check_expansion_gap
+                && paragraph.clusters.last().is_some_and(|previous| {
+                    let previous_text = previous.text();
+                    previous_text.end == start
+                        && !previous.glyphs().is_empty()
+                        && analysis.expansion_gap_before(char_index, previous_text.start)
+                });
+            let hanging = spaces_hang
+                && if analysis.ascii {
+                    text.as_bytes()[start..end].iter().all(|&byte| byte == b' ')
+                } else {
+                    text[start..end].chars().all(is_hanging_space)
+                };
+            let wraps = !has_no_wrap || analysis.wraps_before(char_index);
+            let flags = ClusterFlags::default()
+                .with(
+                    ClusterFlags::BREAK_BEFORE,
+                    analysis.break_before[char_index] && wraps,
+                )
+                .with(ClusterFlags::GAP_BEFORE, gap_before)
+                .with(
+                    ClusterFlags::EMERGENCY_BEFORE,
+                    emergency_wrap
+                        && wraps
+                        && char_index > 0
+                        && !hanging
+                        && analysis.grapheme_start[char_index]
+                        && analysis.chars[char_index - 1] != '\n',
+                )
+                .with(ClusterFlags::HANGING, hanging);
+            paragraph.clusters.push(Cluster::new(
+                start..end,
+                glyph_start..paragraph.glyphs.len(),
+                run,
+                advance * context.size + spacing,
+                flags,
+            ));
+        }
     }
-    paragraph.runs.push(Run {
-        font: font.id,
-        variation: font.variation.clone(),
-        synthesis: face.synthesis(context.style),
-        size: context.size,
-        inline: context.inline,
-        line_height: context.line_height(),
-        level: segment.level,
-        script: segment.script,
-        clusters: first_cluster..paragraph.clusters.len(),
-        ascent: face.ascent * context.size,
-        descent: face.descent * context.size,
-    });
+    paragraph.runs.push(Run::new(
+        font.id,
+        font.variation.clone(),
+        face.synthesis(context.style),
+        context.size,
+        context.inline,
+        context.line_height(),
+        segment.level,
+        segment.script,
+        first_cluster..paragraph.clusters.len(),
+        face.ascent * context.size,
+        face.descent * context.size,
+    ));
     Ok(())
 }
 

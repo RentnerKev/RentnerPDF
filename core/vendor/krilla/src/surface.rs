@@ -176,6 +176,45 @@ impl<'a> Surface<'a> {
         }
     }
 
+    /// Draw an axis-aligned rectangle using the currently active fill and/or stroke
+    /// without allocating an intermediate path.
+    pub fn draw_rect(&mut self, rect: crate::geom::Rect) {
+        if self.fill.is_some() || self.stroke.is_some() {
+            if self.has_complex_fill_or_stroke() {
+                self.bd.get_mut().draw_rect(
+                    rect,
+                    self.fill.as_ref(),
+                    None,
+                    self.sc,
+                    self.chunk_container,
+                );
+                self.bd.get_mut().draw_rect(
+                    rect,
+                    None,
+                    self.stroke.as_ref(),
+                    self.sc,
+                    self.chunk_container,
+                );
+            } else {
+                self.bd.get_mut().draw_rect(
+                    rect,
+                    self.fill.as_ref(),
+                    self.stroke.as_ref(),
+                    self.sc,
+                    self.chunk_container,
+                );
+            }
+        } else {
+            self.bd.get_mut().draw_rect(
+                rect,
+                Some(&Fill::default()),
+                None,
+                self.sc,
+                self.chunk_container,
+            );
+        }
+    }
+
     /// Start a new tagged content section.
     ///
     /// # Panics
