@@ -16,7 +16,7 @@ mod matching;
 mod variation;
 
 use std::ops::Range;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, PoisonError, RwLock};
 
 use harfrust::Font;
 use harfrust::font::attribute::Style;
@@ -32,18 +32,18 @@ use variation::{Axis, Capabilities};
 /// A registered font face: its index in registration order, user fonts and
 /// default fonts counted together.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct FontId(usize);
+pub struct FontId(u32);
 
 impl FontId {
     /// Position of the face in registration order.
     #[must_use]
     pub fn index(self) -> usize {
-        self.0
+        self.0 as usize
     }
 
     #[cfg(test)]
     pub(crate) fn from_index(index: usize) -> Self {
-        Self(index)
+        Self(index as u32)
     }
 }
 
@@ -131,7 +131,7 @@ pub(crate) struct Face {
     pub(super) latin1_coverage: [u64; 4],
     pub(crate) shaper: Font,
     pub(crate) pdf: krilla::text::Font,
-    pdf_instances: Mutex<Vec<(Variation, krilla::text::Font)>>,
+    pdf_instances: RwLock<Vec<(Variation, krilla::text::Font)>>,
     /// The font file, shared with both views (and with SVG text).
     data: Arc<Vec<u8>>,
     pub(crate) units_per_em: f32,
@@ -200,7 +200,10 @@ impl FontRegistry {
     /// collection). A variable font is registered once and serves every
     /// weight, width and slant its axes cover.
     pub(crate) fn register(&mut self, data: Vec<u8>, origin: FontOrigin) -> Result<FontId, Error> {
-        let id = FontId(self.faces.len());
+        let id =
+            FontId(u32::try_from(self.faces.len()).map_err(|_| {
+                Error::new(ErrorCode::LimitExceeded, "too many registered font faces")
+            })?);
         let invalid = || {
             Error::new(
                 ErrorCode::UnsupportedFont,
@@ -278,7 +281,7 @@ impl FontRegistry {
     }
 
     pub(crate) fn face(&self, id: FontId) -> Option<&Face> {
-        self.faces.get(id.0).map(|face| &**face)
+        self.faces.get(id.index()).map(|face| &**face)
     }
 
     pub(crate) fn infos(&self) -> impl ExactSizeIterator<Item = &FaceInfo> {
@@ -313,12 +316,12 @@ impl FontRegistry {
                 .find(|(variation, _)| variation == &instance.variation)
                 .map(|(_, font)| font.clone())
         };
-        let lock = || {
-            face.pdf_instances
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-        };
-        if let Some(font) = cached(&lock()) {
+        if let Some(font) = cached(
+            &face
+                .pdf_instances
+                .read()
+                .unwrap_or_else(PoisonError::into_inner),
+        ) {
             return Some(font);
         }
         let coordinates: Vec<(krilla::text::Tag, f32)> = instance
@@ -332,7 +335,10 @@ impl FontRegistry {
             0,
             &coordinates,
         )?;
-        let mut instances = lock();
+        let mut instances = face
+            .pdf_instances
+            .write()
+            .unwrap_or_else(PoisonError::into_inner);
         if let Some(cached) = cached(&instances) {
             return Some(cached);
         }
@@ -413,7 +419,7 @@ impl Face {
             latin1_coverage,
             shaper,
             pdf,
-            pdf_instances: Mutex::default(),
+            pdf_instances: RwLock::default(),
             data,
             units_per_em,
             ascent,

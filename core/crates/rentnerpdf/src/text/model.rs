@@ -54,9 +54,10 @@ pub struct Run {
     pub(crate) variation: Variation,
     pub(crate) synthesis: FontSynthesis,
     pub(crate) size: f32,
-    /// Originating inline part and its own line height, if present.
-    pub(crate) inline: Option<u32>,
-    pub(crate) line_height: Option<f32>,
+    /// Originating inline part (`u32::MAX` when not part of an inline run).
+    inline_part: u32,
+    /// Own resolved line height (`f32::NEG_INFINITY` when inheriting paragraph line height).
+    line_height_pt: f32,
     pub(crate) level: u8,
     pub(crate) script: ScriptTag,
     /// Clusters of this run, in logical order.
@@ -67,6 +68,54 @@ pub struct Run {
 }
 
 impl Run {
+    pub(crate) const NO_INLINE: u32 = u32::MAX;
+    const NO_LINE_HEIGHT: f32 = f32::NEG_INFINITY;
+
+    pub(crate) fn inline_part(index: Option<u32>) -> u32 {
+        index.unwrap_or(Self::NO_INLINE)
+    }
+
+    pub(crate) fn line_height_value(line_height: Option<f32>) -> f32 {
+        line_height.unwrap_or(Self::NO_LINE_HEIGHT)
+    }
+
+    pub(crate) fn inline(&self) -> Option<u32> {
+        (self.inline_part != Self::NO_INLINE).then_some(self.inline_part)
+    }
+
+    pub(crate) fn line_height(&self) -> Option<f32> {
+        (self.line_height_pt != Self::NO_LINE_HEIGHT).then_some(self.line_height_pt)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn new(
+        font: FontId,
+        variation: Variation,
+        synthesis: FontSynthesis,
+        size: f32,
+        inline: Option<u32>,
+        line_height: Option<f32>,
+        level: u8,
+        script: ScriptTag,
+        clusters: Range<usize>,
+        ascent: f32,
+        descent: f32,
+    ) -> Self {
+        Self {
+            font,
+            variation,
+            synthesis,
+            size,
+            inline_part: Self::inline_part(inline),
+            line_height_pt: Self::line_height_value(line_height),
+            level,
+            script,
+            clusters,
+            ascent,
+            descent,
+        }
+    }
+
     #[must_use]
     pub fn font(&self) -> FontId {
         self.font

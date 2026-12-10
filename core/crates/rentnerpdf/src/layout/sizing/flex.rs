@@ -240,7 +240,7 @@ impl BoxTree {
         let cross_gap = axes.cross(gap);
         let mut items = Vec::with_capacity(children.len());
         let mut absolute = Vec::new();
-        for child in children {
+        for &child in &children {
             let node = self.node(child);
             if node.is_hidden() {
                 continue;

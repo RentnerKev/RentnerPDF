@@ -595,12 +595,14 @@ fn add_sums(tree: &BoxTree, structure: &TableBox, block: &RowBlock, sums: &mut [
     let Some(totals) = &structure.totals else {
         return;
     };
+    let check_rows = structure.has_hidden_rows;
+    let check_cells = structure.has_hidden_cells;
     for row in structure.rows.get(block.rows.clone()).unwrap_or(&[]) {
-        if tree.node(row.id).is_hidden() {
+        if check_rows && tree.node(row.id).is_hidden() {
             continue;
         }
         for cell in structure.row_cells(row) {
-            if !tree.node(cell.id).is_hidden()
+            if (!check_cells || !tree.node(cell.id).is_hidden())
                 && let (Some(value), Some(true)) = (cell.value, totals.sum.get(cell.place.col))
                 && let Some(sum) = sums.get_mut(cell.place.col)
             {

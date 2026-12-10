@@ -70,7 +70,7 @@ pub(super) fn prepare(
     if style.wrapping_hyphens() == Hyphens::None {
         return Ok(None);
     }
-    if base.text.contains(SOFT_HYPHEN) {
+    if !shaper.analysis().ascii && base.text.contains(SOFT_HYPHEN) {
         let mut start = 0;
         for token in base.text.split_inclusive(char::is_whitespace) {
             let word = token.trim_end_matches(char::is_whitespace);
@@ -284,7 +284,7 @@ impl Discretionary {
     ) -> Option<Box<ShapedParagraph>> {
         let selected = self.words.iter().filter(|word| {
             ranges
-                .binary_search_by_key(&word.boundary, |line| line.clusters.end)
+                .binary_search_by_key(&word.boundary, |line| line.end())
                 .is_ok()
         });
         let mut words = selected.peekable();
@@ -312,7 +312,7 @@ impl Discretionary {
                 .partition_point(|cluster| cluster.text().start < offset)
         };
         for line in ranges {
-            line.clusters = index(line.clusters.start)..index(line.clusters.end);
+            line.set_clusters(index(line.start())..index(line.end()));
         }
         replacement
     }
