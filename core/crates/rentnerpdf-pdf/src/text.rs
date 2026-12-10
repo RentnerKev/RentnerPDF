@@ -32,6 +32,7 @@ mod font;
 mod glyph;
 mod outline;
 mod spans;
+mod standard;
 mod svg;
 mod type3;
 
@@ -40,6 +41,7 @@ pub(crate) mod tests;
 
 pub use font::{Font, Tag};
 pub use glyph::{Glyph, GlyphId, PositionedGlyph};
+pub use standard::StandardFont;
 
 pub(crate) use cid::CidFont;
 pub(crate) use container::{FontContainer, PdfFont};

@@ -6,14 +6,19 @@
 //! the errors; `Document::finish_relaxed` returns them with the file and claims conformance
 //! only to the validators that were not violated.
 //!
-//! EXTENSION: [`Validators::prohibits`] decides which errors count, so a later stage adds a
-//! check by registering its error with `Serializer::register_validation_error`. The XMP
-//! extension schemas and the `pdfaid`/`pdfuaid` properties of each validator belong to the
-//! metadata work of stage 6, which can read them from [`Archival`] and [`Accessibility`].
+//! A check is added by registering its error with `Serializer::register_validation_error`;
+//! [`Validators::prohibits`] decides which errors count. The `pdfaid` and `pdfuaid` XMP
+//! properties and the XMP extension schemas of each validator are written by
+//! `Validators::write_xmp` and `Validators::extension_schemas`.
 //! Separation colours are not supported yet, so [`ValidationError::InconsistentSeparationFallback`]
 //! names the colorant by its string.
 
+use std::borrow::Cow;
+
 use crate::configure::PdfVersion;
+use crate::metadata::write_extension_schemas;
+use crate::metadata::writer::{Namespace as XmpNamespace, XmpWriter};
+use crate::metadata::xmp::{Namespace, PropertyDescription, Schema, SimpleType};
 use crate::surface::Location;
 use crate::text::{Font, GlyphId};
 use crate::writer::types::OutputIntentSubtype;
@@ -194,10 +199,6 @@ impl Validators {
         self.a.is_some()
     }
 
-    pub(crate) fn requires_annotation_flags(self) -> bool {
-        self.a.is_some()
-    }
-
     pub(crate) fn requires_tagging(self) -> bool {
         self.a.is_some_and(Archival::requires_tagging) || self.ua.is_some()
     }
@@ -246,6 +247,36 @@ impl Validators {
 
     pub(crate) fn recommends_xmp_relax_ng_schema(self) -> bool {
         matches!(self.a, Some(Archival::A4F | Archival::A4E))
+    }
+
+    /// The PDF/A extension schemas describing the properties the PDF writer writes
+    /// itself.
+    pub(crate) fn extension_schemas(self) -> Vec<Schema> {
+        let mut schemas = Vec::new();
+        if self.requires_xmp_metadata_extension_schema() {
+            if let Some(a) = self.a {
+                schemas.extend(a.extension_schemas());
+            }
+            if let Some(ua) = self.ua {
+                schemas.extend(ua.extension_schemas());
+            }
+        }
+
+        schemas
+    }
+
+    pub(crate) fn write_xmp(self, xmp: &mut XmpWriter, user_schemas: Vec<Cow<Schema>>) {
+        if self.requires_xmp_metadata_extension_schema() {
+            write_extension_schemas(xmp, self.extension_schemas(), user_schemas);
+        }
+
+        if let Some(a) = self.a {
+            a.write_xmp(xmp);
+        }
+
+        if let Some(ua) = self.ua {
+            ua.write_xmp(xmp);
+        }
     }
 
     /// The newest PDF version all validators allow.
@@ -374,6 +405,114 @@ pub enum Archival {
 }
 
 impl Archival {
+    pub(crate) fn write_xmp(self, xmp: &mut XmpWriter) {
+        match self {
+            Self::A1_A => {
+                xmp.element("part", XmpNamespace::PDF_A_ID).value(1);
+                xmp.element("conformance", XmpNamespace::PDF_A_ID)
+                    .value("A");
+            }
+            Self::A1_B => {
+                xmp.element("part", XmpNamespace::PDF_A_ID).value(1);
+                xmp.element("conformance", XmpNamespace::PDF_A_ID)
+                    .value("B");
+            }
+            Self::A2_A => {
+                xmp.element("part", XmpNamespace::PDF_A_ID).value(2);
+                xmp.element("conformance", XmpNamespace::PDF_A_ID)
+                    .value("A");
+            }
+            Self::A2_B => {
+                xmp.element("part", XmpNamespace::PDF_A_ID).value(2);
+                xmp.element("conformance", XmpNamespace::PDF_A_ID)
+                    .value("B");
+            }
+            Self::A2_U => {
+                xmp.element("part", XmpNamespace::PDF_A_ID).value(2);
+                xmp.element("conformance", XmpNamespace::PDF_A_ID)
+                    .value("U");
+            }
+            Self::A3_A => {
+                xmp.element("part", XmpNamespace::PDF_A_ID).value(3);
+                xmp.element("conformance", XmpNamespace::PDF_A_ID)
+                    .value("A");
+            }
+            Self::A3_B => {
+                xmp.element("part", XmpNamespace::PDF_A_ID).value(3);
+                xmp.element("conformance", XmpNamespace::PDF_A_ID)
+                    .value("B");
+            }
+            Self::A3_U => {
+                xmp.element("part", XmpNamespace::PDF_A_ID).value(3);
+                xmp.element("conformance", XmpNamespace::PDF_A_ID)
+                    .value("U");
+            }
+            Self::A4 => {
+                xmp.element("part", XmpNamespace::PDF_A_ID).value(4);
+                xmp.element("rev", XmpNamespace::PDF_A_ID).value(2020);
+            }
+            Self::A4F => {
+                xmp.element("part", XmpNamespace::PDF_A_ID).value(4);
+                xmp.element("rev", XmpNamespace::PDF_A_ID).value(2020);
+                xmp.element("conformance", XmpNamespace::PDF_A_ID)
+                    .value("F");
+            }
+            Self::A4E => {
+                xmp.element("part", XmpNamespace::PDF_A_ID).value(4);
+                xmp.element("rev", XmpNamespace::PDF_A_ID).value(2020);
+                xmp.element("conformance", XmpNamespace::PDF_A_ID)
+                    .value("E");
+            }
+        }
+    }
+
+    pub(crate) fn extension_schemas(self) -> Vec<Schema> {
+        if !self.requires_xmp_metadata_extension_schema() {
+            return vec![];
+        }
+
+        vec![
+            builtin_schema(XmpNamespace::XMP_MEDIA).property(
+                PropertyDescription::new(
+                    "InstanceID",
+                    SimpleType::Text,
+                    "UUID based identifier for specific incarnation of a document",
+                )
+                .internal(),
+            ),
+            builtin_schema(XmpNamespace::ADOBE_PDF)
+                .property(PropertyDescription::new(
+                    "Keywords",
+                    SimpleType::Text,
+                    "Keywords associated with the document",
+                ))
+                .property(
+                    PropertyDescription::new(
+                        "PDFVersion",
+                        SimpleType::Text,
+                        "Version of the PDF specification to which the document conforms",
+                    )
+                    .internal(),
+                )
+                .property(
+                    PropertyDescription::new(
+                        "Producer",
+                        SimpleType::Text,
+                        "Name of the application that created the PDF document",
+                    )
+                    .internal(),
+                )
+                .property(
+                    PropertyDescription::new(
+                        "Trapped",
+                        SimpleType::Text,
+                        "Whether the document has been trapped",
+                    )
+                    .internal(),
+                ),
+        ]
+    }
+
     /// The part of ISO 19005.
     fn is_part(self, part: u8) -> bool {
         let own = match self {
@@ -567,6 +706,26 @@ impl Accessibility {
         )
     }
 
+    fn write_xmp(self, xmp: &mut XmpWriter) {
+        match self {
+            Self::UA1 => {
+                xmp.element("part", XmpNamespace::PDF_UA_ID).value(1);
+            }
+        }
+    }
+
+    fn extension_schemas(self) -> Vec<Schema> {
+        // Needs to be updated if [`Self::write_xmp`] gains more properties.
+        vec![builtin_schema(XmpNamespace::PDF_UA_ID).property(
+            PropertyDescription::new(
+                "part",
+                SimpleType::Integer,
+                "Part Number of ISO 14289 (PDF/UA)",
+            )
+            .internal(),
+        )]
+    }
+
     /// The name of the standard.
     pub fn as_str(self) -> &'static str {
         "PDF/UA-1"
@@ -581,4 +740,9 @@ impl Accessibility {
     pub const fn max(self) -> PdfVersion {
         PdfVersion::Pdf17
     }
+}
+
+fn builtin_schema(namespace: XmpNamespace) -> Schema {
+    Schema::new(Namespace::new(namespace.prefix(), namespace.url()))
+        .name(format!("{} schema", namespace.name()))
 }

@@ -6,21 +6,21 @@
 //! coordinate system. The finished page is queued in the serializer; its objects are written
 //! when the document is finished.
 //!
-//! EXTENSION (stage 6): `Page::add_annotation_writer` queues a function that writes an
-//! annotation object; the references of the annotations are kept in `PageInfo::annotations`
-//! for the parent tree. `Page::mcids` is the number of marked-content sequences on the page
-//! and decides whether `/StructParents` is written.
 
 use std::num::NonZeroU32;
 
+use crate::annotation::{Annotation, AnnotationType};
 use crate::configure::{ValidationError, VersionedFeature};
 use crate::content::ContentBuilder;
+use crate::error::Result;
+use crate::form::FormField;
 use crate::geometry::{Rect, Size};
 use crate::matrix::{Bounds, Matrix};
 use crate::resource::ResourceDictionary;
 use crate::serialize::{Cacheable, Section, Serializer};
 use crate::stream::Stream;
 use crate::surface::Surface;
+use crate::tagging::{Identifier, IdentifierType, StructParent};
 use crate::writer::types::{NumberingStyle as PdfNumberingStyle, TabOrder};
 use crate::writer::writers::{NumberTree, PageLabel as PdfPageLabel};
 use crate::writer::{Chunk, Finish, Ref, TextStr};
@@ -114,10 +114,6 @@ pub(crate) fn page_root_transform(height: f32) -> Matrix {
     Matrix::from_row(1.0, 0.0, 0.0, -1.0, 0.0, height)
 }
 
-/// A function that writes an annotation: it gets the serializer, the reference of the
-/// annotation and the height of the page.
-pub(crate) type AnnotationWriter = Box<dyn FnOnce(&mut Serializer, Ref, f32)>;
-
 /// A page being drawn.
 pub struct Page<'a> {
     ser: &'a mut Serializer,
@@ -125,7 +121,7 @@ pub struct Page<'a> {
     index: usize,
     stream: Stream,
     mcids: u32,
-    annotations: Vec<AnnotationWriter>,
+    annotations: Vec<Annotation>,
 }
 
 impl<'a> Page<'a> {
@@ -145,22 +141,66 @@ impl<'a> Page<'a> {
         self.index
     }
 
-    /// The number of marked-content sequences on the page.
-    #[allow(dead_code)]
-    pub(crate) fn mcids(&self) -> u32 {
-        self.mcids
+    /// Adds an annotation to the page.
+    pub fn add_annotation(&mut self, annotation: Annotation) {
+        self.annotations.push(annotation);
     }
 
-    /// Queues the writer of an annotation of this page.
-    #[allow(dead_code)]
-    pub(crate) fn add_annotation_writer(&mut self, writer: AnnotationWriter) {
-        self.annotations.push(writer);
+    /// Adds an annotation and returns the identifier to place in the
+    /// [`TagTree`](crate::tagging::TagTree), for example as the child of a link element. An
+    /// annotation that is in the tag tree is read by assistive technology in its reading
+    /// order. The identifier is inert if the document has no tagging.
+    pub fn add_tagged_annotation(&mut self, mut annotation: Annotation) -> Identifier {
+        let index = self.annotations.len();
+        let parent = self.ser.register_struct_parent(StructParent::Annotation {
+            page: self.index,
+            index,
+        });
+        annotation.struct_parent = parent;
+        self.add_annotation(annotation);
+        match parent {
+            None => Identifier::dummy(),
+            Some(_) => Identifier::new(IdentifierType::Annotation {
+                page_index: self.index,
+                annotation_index: index,
+            }),
+        }
+    }
+
+    /// Adds the widget annotation of a form field, which connects the two, and returns its
+    /// identifier for the tag tree. Push the field to the
+    /// [`FieldTree`](crate::form::FieldTree) as well.
+    pub fn add_widget_annotation<T>(
+        &mut self,
+        field: &mut FormField<T>,
+        mut annotation: Annotation,
+    ) -> Identifier {
+        let parent = match field.identifier {
+            Some(reference) => reference,
+            None => {
+                let reference = self.ser.new_ref();
+                field.identifier = Some(reference);
+                reference
+            }
+        };
+        if matches!(annotation.annotation_type, AnnotationType::Widget(_)) {
+            annotation.widget_parent = Some(parent);
+        } else {
+            self.ser
+                .report_misuse("add_widget_annotation needs a widget annotation");
+        }
+        let index = self.annotations.len();
+        field.annotations.push((self.index, index));
+        let identifier = self.add_tagged_annotation(annotation);
+        debug_assert!(self.annotations.len() == index + 1);
+        identifier
     }
 
     /// The surface to draw on. Calling this again discards what was drawn before.
     pub fn surface(&mut self) -> Surface<'_> {
         let root = page_root_transform(self.settings.surface_height());
         let content = ContentBuilder::new(root, false, self.ser);
+        let tagging = self.ser.settings.enable_tagging.then_some(self.index);
         let Self {
             ser, stream, mcids, ..
         } = self;
@@ -168,7 +208,7 @@ impl<'a> Page<'a> {
             *stream = finished;
             *mcids = count;
         });
-        Surface::new(ser, content, Matrix::IDENTITY, finish)
+        Surface::new(ser, content, Matrix::IDENTITY, tagging, finish)
     }
 
     /// Finishes the page; the same as dropping it.
@@ -178,10 +218,19 @@ impl<'a> Page<'a> {
 impl Drop for Page<'_> {
     fn drop(&mut self) {
         let stream = std::mem::replace(&mut self.stream, Stream::empty());
+        let struct_parent = (self.mcids > 0)
+            .then(|| {
+                self.ser.register_struct_parent(StructParent::Page {
+                    index: self.index,
+                    mcids: self.mcids,
+                })
+            })
+            .flatten();
         let page = InternalPage::new(
             stream,
             self.ser,
             std::mem::take(&mut self.annotations),
+            struct_parent,
             std::mem::take(&mut self.settings),
             self.index,
         );
@@ -211,14 +260,15 @@ pub(crate) struct InternalPage {
     settings: PageSettings,
     index: usize,
     struct_parent: Option<i32>,
-    annotations: Vec<AnnotationWriter>,
+    annotations: Vec<Annotation>,
 }
 
 impl InternalPage {
     fn new(
         mut stream: Stream,
         ser: &mut Serializer,
-        annotations: Vec<AnnotationWriter>,
+        annotations: Vec<Annotation>,
+        struct_parent: Option<i32>,
         settings: PageSettings,
         index: usize,
     ) -> Self {
@@ -247,7 +297,7 @@ impl InternalPage {
             content,
             settings,
             index,
-            struct_parent: None,
+            struct_parent,
             annotations,
         }
     }
@@ -277,7 +327,7 @@ impl InternalPage {
     }
 
     /// Writes the page, its resources and its annotations.
-    pub(crate) fn serialize(mut self, ser: &mut Serializer) {
+    pub(crate) fn serialize(mut self, ser: &mut Serializer) -> Result<()> {
         // A page that was never compressed is compressed now.
         if let Some(bytes) = self.pending_bytes() {
             let deflated = crate::deflate::encode_zlib(bytes);
@@ -287,10 +337,13 @@ impl InternalPage {
         let reference = self.reference_of_page(ser);
         let has_annotations = !self.annotations.is_empty();
         let mut annotation_refs = Vec::new();
-        for write in std::mem::take(&mut self.annotations) {
-            let annotation = ser.new_ref();
-            write(ser, annotation, height);
-            annotation_refs.push(annotation);
+        for annotation in std::mem::take(&mut self.annotations) {
+            let reference = ser.new_ref();
+            annotation.serialize(ser, reference, height)?;
+            annotation_refs.push(AnnotationInfo {
+                reference,
+                parent: None,
+            });
         }
 
         let mut chunk = ser.new_chunk();
@@ -342,7 +395,7 @@ impl InternalPage {
             page.parent(ser.page_tree_ref);
             page.contents(self.stream_ref);
             if !annotation_refs.is_empty() {
-                page.annotations(annotation_refs.iter().copied());
+                page.annotations(annotation_refs.iter().map(|annotation| annotation.reference));
             }
             page.finish();
         }
@@ -353,6 +406,7 @@ impl InternalPage {
         if let PageContent::Ready(stream) = &self.content {
             ser.chunk(Section::PageStreams).extend(stream);
         }
+        Ok(())
     }
 
     fn reference_of_page(&self, ser: &Serializer) -> Ref {
@@ -364,7 +418,7 @@ impl InternalPage {
 
 impl Serializer {
     /// Queues a finished page. Its objects are written by `finish`.
-    pub(crate) fn register_page(&mut self, mut page: InternalPage) {
+    pub(crate) fn register_page(&mut self, page: InternalPage) {
         let reference = self.new_ref();
         self.page_infos.push(PageInfo {
             reference,
@@ -372,7 +426,6 @@ impl Serializer {
             annotations: Vec::new(),
             page_label: page.settings.page_label.clone(),
         });
-        page.struct_parent = None;
         self.pages.push(page);
     }
 }
@@ -380,12 +433,17 @@ impl Serializer {
 /// What the serializer remembers of a page after it was queued.
 pub(crate) struct PageInfo {
     pub(crate) reference: Ref,
-    #[allow(dead_code)]
     pub(crate) surface_height: f32,
     /// The annotation objects, filled when the page is written.
-    #[allow(dead_code)]
-    pub(crate) annotations: Vec<Ref>,
+    pub(crate) annotations: Vec<AnnotationInfo>,
     pub(crate) page_label: PageLabel,
+}
+
+/// An annotation after it was written.
+pub(crate) struct AnnotationInfo {
+    pub(crate) reference: Ref,
+    /// The structure element the annotation is the child of, once the tag tree is written.
+    pub(crate) parent: Option<Ref>,
 }
 
 /// How a page is numbered.

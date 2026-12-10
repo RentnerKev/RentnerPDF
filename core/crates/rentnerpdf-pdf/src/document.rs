@@ -1,13 +1,15 @@
 //! The document: pages in, file bytes out.
 //!
-//! EXTENSION (stage 6): `set_outline`, `set_metadata`, `set_field_tree`, `set_tag_tree`,
-//! `embed_file` and `register_named_destination` store their data in
-//! [`Serializer::catalog`](crate::serialize::CatalogParts) and the sections of the
-//! serializer; `Serializer::finish` writes them where it names STAGE 6.
 
-use crate::configure::ValidationReport;
+use crate::configure::{ValidationError, ValidationReport};
+use crate::destination::NamedDestination;
+use crate::embed::EmbeddedFile;
 use crate::error::Result;
+use crate::form::FieldTree;
+use crate::metadata::Metadata;
+use crate::outline::Outline;
 use crate::page::{Page, PageSettings};
+use crate::tagging::TagTree;
 use crate::serialize::{SerializeSettings, Serializer};
 use crate::surface::Location;
 
@@ -45,6 +47,48 @@ impl Document {
     pub fn start_page_with(&mut self, settings: PageSettings) -> Page<'_> {
         let index = self.ser.page_infos.len();
         Page::new(&mut self.ser, index, settings)
+    }
+
+    /// Sets the metadata of the document: the Info dictionary and the XMP packet.
+    pub fn set_metadata(&mut self, metadata: Metadata) {
+        self.ser.metadata = Some(metadata);
+    }
+
+    /// Sets the outline of the document. An empty outline is ignored unless a validator
+    /// requires one.
+    pub fn set_outline(&mut self, outline: Outline) {
+        let required = self
+            .ser
+            .settings
+            .validators()
+            .prohibits(&ValidationError::MissingDocumentOutline)
+            .is_some();
+        if !outline.is_empty() || required {
+            self.ser.outline = Some(outline);
+        }
+    }
+
+    /// Sets the tag tree. It is ignored if tagging is disabled in the settings.
+    pub fn set_tag_tree(&mut self, tag_tree: TagTree) {
+        if self.ser.settings.enable_tagging {
+            self.ser.tag_tree = Some(tag_tree);
+        }
+    }
+
+    /// Sets the form fields of the document.
+    pub fn set_field_tree(&mut self, field_tree: FieldTree) {
+        self.ser.field_tree = Some(field_tree);
+    }
+
+    /// Registers a named destination. `None` if the name is taken by another position;
+    /// registering a name again with the same position is allowed.
+    pub fn register_named_destination(&mut self, destination: NamedDestination) -> Option<()> {
+        self.ser.register_named_destination(destination).map(|_| ())
+    }
+
+    /// Embeds a file. `None` if a file with the same path is embedded already.
+    pub fn embed_file(&mut self, file: EmbeddedFile) -> Option<()> {
+        self.ser.embed_file(file)
     }
 
     /// Associates the following operations with `location`.
@@ -95,3 +139,6 @@ impl Document {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod structure_tests;

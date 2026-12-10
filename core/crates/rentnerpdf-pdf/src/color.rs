@@ -39,13 +39,22 @@ impl Color {
     }
 
     /// The colour as RGB, if it is not subtractive.
-    // Used by the stage 6 colour checks.
-    #[allow(dead_code)]
     pub(crate) fn as_rgb(self) -> Option<rgb::Color> {
         match self {
             Self::Rgb(color) => Some(color),
             Self::Luma(color) => Some(rgb::Color::new(color.0, color.0, color.0)),
             Self::Cmyk(_) => None,
+        }
+    }
+
+    /// The colour space the colour is written in, a device colour space if the document does
+    /// not forbid them for everything but this colour (some viewers only read device colours
+    /// in the default appearance of form fields).
+    pub(crate) fn color_space_prefer_device(&self, ser: &mut Serializer) -> ColorSpace {
+        match self {
+            Self::Rgb(_) => rgb::color_space(false),
+            Self::Luma(_) => luma::color_space(false),
+            Self::Cmyk(_) => cmyk_color_space(ser),
         }
     }
 

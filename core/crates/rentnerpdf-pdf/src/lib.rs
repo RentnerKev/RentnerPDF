@@ -17,22 +17,38 @@
 //! Apache-2.0, Copyright (c) 2024 Laurenz Stampfl): it keeps krilla's drawing interface,
 //! validation rules and font embedding, built on this crate's writer and geometry.
 //!
-//! # Extension points
 //!
-//! Stage 6 (tagging, annotations, catalog entries) extends the output at these places, each documented where it lives:
+//! # Structure and interaction
 //!
-//! - `content` (`ContentBuilder::content_mut`, `register_resource`, `expand_bbox`,
-//!   `start_marked_content`, `alloc_mcid`) and `surface` (`Surface::builder_mut`)
-//! - `serialize` (`Section::Annotations`, `CatalogParts`,
-//!   `Serializer::register_struct_parent`)
-//! - `page` (`Page::add_annotation_writer`), `text` (`CidFont::font_object`, `Serializer::register_font_container`, for the fonts of form fields) and
-//!   `error`/`configure::ValidationError` (all variants exist already)
+//! - [`tagging`]: the tag tree that describes the logical structure for assistive
+//!   technology (PDF/UA, PDF/A-a).
+//! - [`annotation`], [`action`], [`destination`] and [`outline`]: links, destinations,
+//!   named destinations and bookmarks.
+//! - [`form`]: AcroForm text fields and check boxes.
+//! - [`embed`]: embedded and associated files.
+//! - [`metadata`]: the Info dictionary and the XMP packet.
 
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]
 
 #[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+pub mod action;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+pub mod annotation;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 pub mod configure;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+pub mod destination;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+pub mod embed;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+pub mod form;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+pub mod metadata;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+pub mod outline;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+pub mod tagging;
 pub mod deflate;
 // The geometry follows kurbo's vocabulary, which documents these types.
 #[allow(missing_docs)]
@@ -56,7 +72,7 @@ mod data;
 #[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod document;
 #[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-mod embed;
+mod embedded_pdf;
 #[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod error;
 #[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
@@ -98,7 +114,7 @@ pub use blend::BlendMode;
 pub use color::{Color, cmyk, luma, rgb};
 pub use data::Data;
 pub use document::Document;
-pub use embed::{PdfDocument, PdfError};
+pub use embedded_pdf::{PdfDocument, PdfError};
 pub use error::{Error, LimitError, Result};
 pub use graphic::Graphic;
 pub use hash::stable_hash_base64;

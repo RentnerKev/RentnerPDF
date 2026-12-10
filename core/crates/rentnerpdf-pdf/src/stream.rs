@@ -4,9 +4,9 @@
 //! the surface it was created from. Its content becomes a [`Stream`], which `Mask`, `Pattern`
 //! and `Graphic` take.
 //!
-//! EXTENSION (stage 6): `Stream::mcids` counts the marked-content sequences of the stream, so
-//! a form XObject that holds tagged content can register its parent-tree entry when it is
-//! serialized (see `xobject.rs`).
+//! A stream that a layer of a tagged page draws into has a content tag number and counts its
+//! marked-content sequences, so that the form XObject it becomes can register its entry of the
+//! parent tree when it is serialized.
 
 use std::borrow::Cow;
 
@@ -29,8 +29,11 @@ pub struct Stream {
     pub(crate) validation_errors: Vec<ValidationError>,
     pub(crate) resources: ResourceDictionary,
     pub(crate) uses_mask: bool,
-    /// The number of marked-content sequences, which stage 6 numbers per stream.
+    /// The number of marked-content sequences with an id.
     pub(crate) mcids: u32,
+    /// The number of the content tag of the stream, which makes the tagged content of a layer
+    /// distinct from equal content elsewhere.
+    pub(crate) xobject_tag: Option<u32>,
 }
 
 impl Stream {
@@ -42,6 +45,7 @@ impl Stream {
             resources: ResourceDictionary::default(),
             uses_mask: false,
             mcids: 0,
+            xobject_tag: None,
         }
     }
 }
@@ -83,7 +87,7 @@ impl<'a> StreamBuilder<'a> {
     fn surface_with(&mut self, content: ContentBuilder) -> Surface<'_> {
         let stream = &mut self.stream;
         let finish = Box::new(move |finished: Stream, _| *stream = finished);
-        Surface::new(self.ser, content, self.base_transform, finish)
+        Surface::new(self.ser, content, self.base_transform, None, finish)
     }
 
     /// The finished stream.
@@ -291,24 +295,27 @@ impl Serializer {
         stream.finish(&self.settings, true)
     }
 
-    #[allow(dead_code)]
+    /// Binary data that is stored as is.
+    pub(crate) fn filter_stream_uncompressed<'a>(&self, content: &'a [u8]) -> FilterStream<'a> {
+        FilterStream::plain(content).finish_binary(&self.settings)
+    }
+
     /// Content that is stored as is when compression would not shrink it by a quarter.
     pub(crate) fn filter_stream_auto<'a>(&self, content: &'a [u8]) -> FilterStream<'a> {
-        let compressed = self.filter_stream_binary(content);
+        let mut compressed = FilterStream::plain(content);
+        compressed.apply(Filter::Flate);
         const MAX_COMPRESSED_PERCENT: usize = 75;
         if content.is_empty()
             || 100 * compressed.content.len() / content.len() > MAX_COMPRESSED_PERCENT
         {
-            let stream = FilterStream::plain(content);
-            stream.finish_binary(&self.settings)
+            FilterStream::plain(content).finish_binary(&self.settings)
         } else {
-            compressed
+            compressed.finish_binary(&self.settings)
         }
     }
 }
 
 impl<'a> FilterStream<'a> {
-    #[allow(dead_code)]
     fn finish_binary(self, settings: &SerializeSettings) -> Self {
         self.finish(settings, true)
     }

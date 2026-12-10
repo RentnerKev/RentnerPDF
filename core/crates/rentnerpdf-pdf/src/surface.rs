@@ -10,15 +10,15 @@
 //!
 //! `draw_glyphs` shows glyph runs; see the `text` module for how fonts are embedded.
 //!
-//! EXTENSION (stage 6): `start_tagged`/`end_tagged` use the same accessor to start and end
-//! marked content, and allocate their ids from the builder (`alloc_mcid`).
+//! `start_tagged` and `end_tagged` mark the content of a tagged page for the tag tree. The
+//! marked content of a layer gets its own ids, because the layer becomes a form XObject.
 
 use std::num::NonZeroU64;
 
 use crate::blend::BlendMode;
-use crate::color::rgb;
 use crate::content::ContentBuilder;
-use crate::embed::PdfDocument;
+use crate::embedded_pdf::PdfDocument;
+use crate::color::rgb;
 use crate::geometry::{Affine, BezPath, Point, Rect, Size};
 use crate::graphic::Graphic;
 use crate::graphics_state::ExtGState;
@@ -26,11 +26,14 @@ use crate::image::Image;
 use crate::mask::Mask;
 use crate::matrix::{Bounds, Matrix};
 use crate::num::NormalizedF32;
+use crate::configure::{ValidationError, VersionedFeature};
 use crate::paint::{Fill, FillRule, Paint, Stroke};
 use crate::serialize::Serializer;
+use crate::tagging::{ArtifactType, ContentTag, Identifier, IdentifierType};
+use crate::writer::Name;
 use crate::shading::ShadingFunction;
-use crate::stream::{Stream, StreamBuilder};
 use crate::text::{Font, Glyph, draw_glyph};
+use crate::stream::{Stream, StreamBuilder};
 
 /// Associates drawing operations with an identifier chosen by the caller, so that a
 /// validation error can be traced back to what caused it.
@@ -56,6 +59,10 @@ struct Builders {
 }
 
 impl Builders {
+    fn has_active_marked_content(&self) -> bool {
+        self.root.active_marked_content || self.layers.iter().any(|l| l.active_marked_content)
+    }
+
     fn current(&self) -> &ContentBuilder {
         self.layers.last().unwrap_or(&self.root)
     }
@@ -93,6 +100,8 @@ pub struct Surface<'a> {
     stroke: Option<Stroke>,
     builders: Builders,
     push_instructions: Vec<PushInstruction>,
+    /// The index of the page if the surface draws on a page that is tagged.
+    tagging: Option<usize>,
     finish: Box<dyn FnMut(Stream, u32) + 'a>,
 }
 
@@ -101,6 +110,7 @@ impl<'a> Surface<'a> {
         ser: &'a mut Serializer,
         root: ContentBuilder,
         base_transform: Matrix,
+        tagging: Option<usize>,
         finish: Box<dyn FnMut(Stream, u32) + 'a>,
     ) -> Self {
         Self {
@@ -114,14 +124,9 @@ impl<'a> Surface<'a> {
                 layer_bases: Vec::new(),
             },
             push_instructions: Vec::new(),
+            tagging,
             finish,
         }
-    }
-
-    /// The content builder that drawing currently goes to.
-    #[allow(dead_code)]
-    pub(crate) fn builder_mut(&mut self) -> (&mut ContentBuilder, &mut Serializer) {
-        (self.builders.current_mut(), self.ser)
     }
 
     /// Associates the following operations with `location`.
@@ -255,7 +260,10 @@ impl<'a> Surface<'a> {
     }
 
     fn push_layer(&mut self) {
-        let builder = ContentBuilder::new(Matrix::IDENTITY, true, self.ser);
+        let mut builder = ContentBuilder::new(Matrix::IDENTITY, true, self.ser);
+        // The content of the layer ends up in its own form XObject, whose marked-content
+        // sequences have their own ids and entry of the parent tree (ISO 32000-2, 14.7.5.4).
+        builder.xobject_tag = self.tagging.map(|_| self.ser.new_xobject_tag());
         self.builders.push(builder);
     }
 
@@ -356,11 +364,7 @@ impl<'a> Surface<'a> {
         self.fill
             .as_ref()
             .and_then(|fill| fill.paint.as_rgb())
-            .or_else(|| {
-                self.stroke
-                    .as_ref()
-                    .and_then(|stroke| stroke.paint.as_rgb())
-            })
+            .or_else(|| self.stroke.as_ref().and_then(|stroke| stroke.paint.as_rgb()))
             .unwrap_or_default()
     }
 
@@ -416,14 +420,7 @@ impl<'a> Surface<'a> {
                 // Fill and stroke are drawn separately: the text is filled as text and the
                 // glyphs are then drawn as paths with the current fill and stroke.
                 builder.draw_glyphs(
-                    origin,
-                    self.ser,
-                    fill.as_ref(),
-                    None,
-                    context_color,
-                    glyphs,
-                    &font,
-                    text,
+                    origin, self.ser, fill.as_ref(), None, context_color, glyphs, &font, text,
                     font_size,
                 );
                 self.fill = fill.clone();
@@ -431,30 +428,95 @@ impl<'a> Surface<'a> {
                 self.outline_glyphs(glyphs, context_color, start, &font, font_size);
             }
             (None, None) => builder.draw_glyphs(
-                origin,
-                self.ser,
-                Some(&default),
-                None,
-                context_color,
-                glyphs,
-                &font,
-                text,
+                origin, self.ser, Some(&default), None, context_color, glyphs, &font, text,
                 font_size,
             ),
             (fill, stroke) => builder.draw_glyphs(
-                origin,
-                self.ser,
-                fill,
-                stroke,
-                context_color,
-                glyphs,
-                &font,
-                text,
-                font_size,
+                origin, self.ser, fill, stroke, context_color, glyphs, &font, text, font_size,
             ),
         }
         self.fill = fill;
         self.stroke = stroke;
+    }
+
+    /// Starts content that belongs to the tag tree: a span of text, other content or an
+    /// artifact. Returns the identifier to place in the [`TagTree`](crate::tagging::TagTree);
+    /// artifacts have none that matters. Marked content cannot be nested, not even across
+    /// layers; starting it again before [`Surface::end_tagged`] fails the document.
+    ///
+    /// Does nothing on a page of a document without tagging.
+    pub fn start_tagged(&mut self, tag: ContentTag<'_>) -> Identifier {
+        let Some(page_index) = self.tagging else {
+            return Identifier::dummy();
+        };
+        if self.builders.has_active_marked_content() {
+            self.ser.report_misuse("marked content cannot be nested");
+            return Identifier::dummy();
+        }
+        let version = self.ser.settings.pdf_version();
+        match tag {
+            // An artifact is not part of the structure and has no id, so a placeholder
+            // identifier stands in for it.
+            ContentTag::Artifact(artifact) => {
+                if matches!(artifact.kind, ArtifactType::Header | ArtifactType::Footer)
+                    && version < VersionedFeature::HeaderFooterArtifactSubtypes.minimum_pdf_version()
+                {
+                    let location = self.ser.location;
+                    self.ser
+                        .register_validation_error(ValidationError::RequiresNewerPdfVersion(
+                            VersionedFeature::HeaderFooterArtifactSubtypes,
+                            location,
+                        ));
+                }
+                let builder = self.builders.current_mut();
+                if artifact.requires_properties(version) {
+                    builder.start_marked_content_with_properties(version, None, &tag);
+                } else {
+                    builder.start_marked_content(tag.name());
+                }
+                if artifact.requires_bbox(version) && artifact.bbox.is_none() {
+                    self.ser
+                        .report_misuse("a background artifact needs a bounding box in PDF 1.7");
+                }
+                Identifier::dummy()
+            }
+            ContentTag::Span(_) | ContentTag::Other => {
+                let builder = self.builders.current_mut();
+                let mcid = builder.alloc_mcid();
+                let identifier = match builder.xobject_tag {
+                    Some(tag) => IdentifierType::XObject {
+                        page_index,
+                        tag,
+                        mcid,
+                    },
+                    None => IdentifierType::Page { page_index, mcid },
+                };
+                builder.start_marked_content_with_properties(version, Some(mcid), &tag);
+                Identifier::new(identifier)
+            }
+        }
+    }
+
+    /// Ends the content that [`Surface::start_tagged`] started.
+    pub fn end_tagged(&mut self) {
+        if self.tagging.is_some() {
+            self.builders.current_mut().end_marked_content();
+        }
+    }
+
+    /// Starts the text of a form field: it is drawn with device colours, and viewers can
+    /// replace it with their own rendering. Ended by [`Surface::end_variable_text`].
+    pub fn start_variable_text(&mut self) {
+        let builder = self.builders.current_mut();
+        builder.active_variable_text = true;
+        builder.start_marked_content(Name(b"Tx"));
+    }
+
+    /// Ends the text of a form field.
+    pub fn end_variable_text(&mut self) {
+        let builder = self.builders.current_mut();
+        builder.end_marked_content();
+        builder.active_variable_text = false;
     }
 
     /// Finishes the surface; the same as dropping it.

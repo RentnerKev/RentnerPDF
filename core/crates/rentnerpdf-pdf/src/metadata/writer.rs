@@ -1,4 +1,4 @@
-//! RDF/XML serialization for RentnerPDF's XMP metadata.
+//! RDF/XML serialization for RentnerPDF's XMP metadata packets.
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -8,8 +8,9 @@ use xmlwriter::{Indent, Options, XmlWriter};
 const PACKET_START: &str = "<?xpacket begin=\"\u{feff}\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>";
 const PACKET_END: &str = "<?xpacket end=\"r\"?>";
 
+/// An XML namespace of XMP properties: its prefix, its URI and a descriptive name.
 #[derive(Clone, Copy)]
-pub(crate) struct Namespace<'a> {
+pub struct Namespace<'a> {
     prefix: &'a str,
     url: &'a str,
     name: &'a str,
@@ -18,8 +19,12 @@ pub(crate) struct Namespace<'a> {
 macro_rules! namespaces {
     ($($id:ident: $prefix:literal, $url:literal, $name:literal;)*) => {
         impl Namespace<'static> {
-            $(pub(crate) const $id: Self = Self { prefix: $prefix, url: $url, name: $name };)*
-            pub(crate) const PREDEFINED: &'static [Self] = &[$(Self::$id),*];
+            $(
+                #[doc = concat!("The `", $prefix, "` namespace (", $name, ").")]
+                pub const $id: Self = Self { prefix: $prefix, url: $url, name: $name };
+            )*
+            /// All namespaces that PDF/A and XMP define.
+            pub const PREDEFINED: &'static [Self] = &[$(Self::$id),*];
         }
     };
 }
@@ -54,7 +59,8 @@ namespaces! {
 }
 
 impl<'a> Namespace<'a> {
-    pub(crate) fn custom(prefix: &'a str, url: &'a str) -> Self {
+    /// A namespace with the given prefix and URI; the prefix names it as well.
+    pub fn custom(prefix: &'a str, url: &'a str) -> Self {
         Self {
             prefix,
             url,
@@ -62,37 +68,44 @@ impl<'a> Namespace<'a> {
         }
     }
 
-    pub(crate) fn prefix(self) -> &'a str {
+    /// The prefix of the namespace.
+    pub fn prefix(self) -> &'a str {
         self.prefix
     }
 
-    pub(crate) fn url(self) -> &'a str {
+    /// The URI of the namespace.
+    pub fn url(self) -> &'a str {
         self.url
     }
 
-    pub(crate) fn name(self) -> &'a str {
+    /// The descriptive name of the namespace.
+    pub fn name(self) -> &'a str {
         self.name
     }
 }
 
-pub(crate) struct XmpWriter {
+/// Collects the properties of an XMP packet and writes the packet.
+pub struct XmpWriter {
     properties: Vec<Node>,
     pretty: bool,
 }
 
 impl XmpWriter {
-    pub(crate) fn new(pretty: bool) -> Self {
+    /// An empty packet; `pretty` indents the XML.
+    pub fn new(pretty: bool) -> Self {
         Self {
             properties: Vec::new(),
             pretty,
         }
     }
 
-    pub(crate) fn element(&mut self, name: &str, namespace: Namespace<'_>) -> Element<'_> {
+    /// Adds a property to the packet.
+    pub fn element(&mut self, name: &str, namespace: Namespace<'_>) -> Element<'_> {
         add_property(&mut self.properties, name, namespace)
     }
 
-    pub(crate) fn finish(self) -> String {
+    /// The packet, wrapped in the `xpacket` processing instructions.
+    pub fn finish(self) -> String {
         let newline = if self.pretty { "\n" } else { "" };
         let mut xml = XmlWriter::new(Options {
             use_single_quote: false,
@@ -180,30 +193,36 @@ fn add_property<'a>(
     Element(&mut properties[index])
 }
 
-pub(crate) struct Element<'a>(&'a mut Node);
+/// A property that is being filled in.
+pub struct Element<'a>(&'a mut Node);
 
 impl<'a> Element<'a> {
-    pub(crate) fn value(self, value: impl ToString) {
+    /// Sets the text value.
+    pub fn value(self, value: impl ToString) {
         self.0.text = Some(value.to_string());
     }
 
-    pub(crate) fn uri(self, value: &str) {
+    /// Sets the value to a resource URI.
+    pub fn uri(self, value: &str) {
         self.0.attributes.push(("rdf:resource", value.to_owned()));
     }
 
-    pub(crate) fn obj(self) -> Struct<'a> {
+    /// Makes the value a structure with named fields.
+    pub fn obj(self) -> Struct<'a> {
         self.0
             .attributes
             .push(("rdf:parseType", "Resource".to_owned()));
         Struct(self.0)
     }
 
-    pub(crate) fn array(self, kind: RdfCollectionType) -> Array<'a> {
+    /// Makes the value an RDF collection.
+    pub fn array(self, kind: RdfCollectionType) -> Array<'a> {
         let node = add_property(&mut self.0.children, kind.name(), Namespace::RDF).0;
         Array(node)
     }
 
-    pub(crate) fn language_alternative<'s>(
+    /// Makes the value a language alternative; a missing language is `x-default`.
+    pub fn language_alternative<'s>(
         self,
         items: impl IntoIterator<Item = (Option<&'s str>, &'s str)>,
     ) {
@@ -218,9 +237,13 @@ impl<'a> Element<'a> {
     }
 }
 
-pub(crate) enum RdfCollectionType {
+/// The kind of an RDF collection.
+pub enum RdfCollectionType {
+    /// An ordered array.
     Seq,
+    /// An unordered array.
     Bag,
+    /// An array of alternatives.
     Alt,
 }
 
@@ -234,18 +257,22 @@ impl RdfCollectionType {
     }
 }
 
-pub(crate) struct Array<'a>(&'a mut Node);
+/// An RDF collection that is being filled in.
+pub struct Array<'a>(&'a mut Node);
 
 impl Array<'_> {
-    pub(crate) fn element(&mut self) -> Element<'_> {
+    /// Adds an item.
+    pub fn element(&mut self) -> Element<'_> {
         add_property(&mut self.0.children, "li", Namespace::RDF)
     }
 }
 
-pub(crate) struct Struct<'a>(&'a mut Node);
+/// A structure value that is being filled in.
+pub struct Struct<'a>(&'a mut Node);
 
 impl Struct<'_> {
-    pub(crate) fn element(&mut self, name: &str, namespace: Namespace<'_>) -> Element<'_> {
+    /// Adds a field.
+    pub fn element(&mut self, name: &str, namespace: Namespace<'_>) -> Element<'_> {
         add_property(&mut self.0.children, name, namespace)
     }
 }

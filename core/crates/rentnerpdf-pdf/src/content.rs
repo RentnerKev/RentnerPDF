@@ -12,12 +12,12 @@
 //! colour, `BT`, `Tr` and the font operator open between runs (`FastState`), other runs go
 //! through `apply_isolated_op`.
 //!
-//! EXTENSION (stage 6, tagging): `start_marked_content` and `end_marked_content` write
-//! `BDC`/`EMC` around the objects in between and flush the fast state; `mcids` counts the
-//! sequences of the stream and `alloc_mcid` hands out their ids.
+//! Marked content (`BDC`/`EMC`) is written around the objects drawn between
+//! `start_marked_content_with_properties` and `end_marked_content`; it flushes the fast state.
+//! The builder numbers the marked-content sequences of its stream.
 
 use crate::color::{Color, ColorSpace, MaybeDeviceColorSpace, rgb};
-use crate::configure::ValidationError;
+use crate::configure::{PdfVersion, ValidationError};
 use crate::geometry::{
     BezPath, Cap, Join, PathEl, Point, Shape, Size, Stroke as PathStroke, stroke,
 };
@@ -32,6 +32,7 @@ use crate::resource::{ResourceDictionaryBuilder, ResourceKind};
 use crate::serialize::Serializer;
 use crate::shading::ShadingFunction;
 use crate::stream::Stream;
+use crate::tagging::ContentTag;
 use crate::writer::types::ColorSpaceOperand;
 use crate::writer::{Content, Name, Ref};
 use crate::xobject::{GroupColorSpace, XObject};
@@ -211,7 +212,13 @@ pub(crate) struct ContentBuilder {
     cid_scratch: Vec<u16>,
     binary_glyph_strings: bool,
     pub(crate) active_marked_content: bool,
+    /// The number of marked-content sequences with an id in the stream.
     pub(crate) mcids: u32,
+    /// The number of the content tag of the form XObject that the stream of a layer of a
+    /// tagged page becomes.
+    pub(crate) xobject_tag: Option<u32>,
+    /// Whether the stream draws the text of a form field, which is drawn with device colours.
+    pub(crate) active_variable_text: bool,
 }
 
 impl ContentBuilder {
@@ -235,24 +242,27 @@ impl ContentBuilder {
                 && !ser.chunk_settings.pretty,
             active_marked_content: false,
             mcids: 0,
+            xobject_tag: None,
+            active_variable_text: false,
         }
     }
 
-    /// The raw content stream, for operators of later stages.
-    #[allow(dead_code)]
-    pub(crate) fn content_mut(&mut self) -> &mut Content {
-        &mut self.content
-    }
-
-    /// Registers an object as a resource and returns its name.
-    #[allow(dead_code)]
-    pub(crate) fn register_resource(&mut self, kind: ResourceKind, object: Ref) -> String {
-        self.resources.register(kind, object)
-    }
-
     fn can_use_fast_state(&self) -> bool {
-        self.graphics_states.cur().transform() == Matrix::IDENTITY
+        !self.active_variable_text
+            && self.graphics_states.cur().transform() == Matrix::IDENTITY
             && self.graphics_states.cur().ext_g_state().is_empty()
+    }
+
+    /// The colour space of a colour. Form fields prefer device colour spaces, because Adobe
+    /// Acrobat does not render the appearance of text boxes and choice fields in interactive
+    /// mode if they use another colour space. That is still PDF/A compliant because of the
+    /// sRGB output intent.
+    fn get_color_space(&self, ser: &mut Serializer, color: &Color) -> ColorSpace {
+        if self.active_variable_text {
+            color.color_space_prefer_device(ser)
+        } else {
+            color.color_space(ser)
+        }
     }
 
     fn ensure_root_scope(&mut self) {
@@ -266,7 +276,6 @@ impl ContentBuilder {
     }
 
     /// Ends the text object of the root scope.
-    #[allow(dead_code)]
     pub(crate) fn end_text_block(&mut self) {
         if self.fast.in_text {
             self.content.end_text();
@@ -308,27 +317,48 @@ impl ContentBuilder {
             resources: self.resources.finish(),
             uses_mask: self.uses_mask,
             mcids: self.mcids,
+            // A layer without marked content stays equal to other such layers.
+            xobject_tag: self.xobject_tag.filter(|_| self.mcids > 0),
         }
     }
 
     /// Starts a marked-content sequence without properties.
-    #[allow(dead_code)]
     pub(crate) fn start_marked_content(&mut self, tag: Name<'_>) {
         self.flush_fast_state();
         self.active_marked_content = true;
         self.content.begin_marked_content(tag);
     }
 
+    /// Starts a marked-content sequence with the properties of a content tag and an id.
+    pub(crate) fn start_marked_content_with_properties(
+        &mut self,
+        version: PdfVersion,
+        mcid: Option<u32>,
+        tag: &ContentTag<'_>,
+    ) {
+        self.flush_fast_state();
+        self.active_marked_content = true;
+        let mut sequence = self.content.begin_marked_content_with_properties(tag.name());
+        let mut properties = sequence.properties();
+        if let Some(mcid) = mcid {
+            properties.pair(Name(b"MCID"), i32::try_from(mcid).unwrap_or(i32::MAX));
+        }
+        // The page height comes from the transform of the root, like the layers' roots which
+        // are not flipped.
+        tag.write_properties(version, properties, self.root_transform.ty);
+    }
+
     /// Ends the current marked-content sequence.
-    #[allow(dead_code)]
     pub(crate) fn end_marked_content(&mut self) {
+        if !self.active_marked_content {
+            return;
+        }
         self.flush_fast_state();
         self.content.end_marked_content();
         self.active_marked_content = false;
     }
 
     /// The next marked-content id of this stream.
-    #[allow(dead_code)]
     pub(crate) fn alloc_mcid(&mut self) -> u32 {
         let id = self.mcids;
         self.mcids += 1;
@@ -721,43 +751,7 @@ impl ContentBuilder {
     }
 
     fn set_solid(&mut self, target: Target, space: ContentColorSpace, color: &Color) {
-        let fill = target == Target::Fill;
-        match space {
-            ContentColorSpace::Device => match color {
-                Color::Rgb(color) => {
-                    let [r, g, b] = color.to_pdf_color();
-                    if fill {
-                        self.content.set_fill_rgb(r, g, b);
-                    } else {
-                        self.content.set_stroke_rgb(r, g, b);
-                    }
-                }
-                Color::Luma(color) => {
-                    if fill {
-                        self.content.set_fill_gray(color.to_pdf_color());
-                    } else {
-                        self.content.set_stroke_gray(color.to_pdf_color());
-                    }
-                }
-                Color::Cmyk(color) => {
-                    let [c, m, y, k] = color.to_pdf_color();
-                    if fill {
-                        self.content.set_fill_cmyk(c, m, y, k);
-                    } else {
-                        self.content.set_stroke_cmyk(c, m, y, k);
-                    }
-                }
-            },
-            ContentColorSpace::Named(name) => {
-                if fill {
-                    self.content.set_fill_color_space(Name(name.as_bytes()));
-                    self.content.set_fill_color(color.pdf_components());
-                } else {
-                    self.content.set_stroke_color_space(Name(name.as_bytes()));
-                    self.content.set_stroke_color(color.pdf_components());
-                }
-            }
-        }
+        set_solid_color(&mut self.content, target, &space, color);
     }
 
     fn set_pattern(&mut self, target: Target, name: &str) {
@@ -786,7 +780,7 @@ impl ContentBuilder {
     ) {
         let (properties, transform) = match &paint.0 {
             InnerPaint::Color(color) => {
-                let space = color.color_space(ser);
+                let space = self.get_color_space(ser, color);
                 let space = self.content_color_space(ser, space);
                 self.set_solid(target, space, color);
                 return;
@@ -814,7 +808,7 @@ impl ContentBuilder {
         if let Some((color, opacity)) = properties.single_stop_color() {
             // A gradient with one stop is a solid colour.
             self.set_fill_opacity(opacity);
-            let space = color.color_space(ser);
+            let space = self.get_color_space(ser, color);
             let space = self.content_color_space(ser, space);
             self.set_solid(target, space, color);
             return;
@@ -899,6 +893,66 @@ impl ContentBuilder {
             }
         }
     }
+}
+
+/// Sets the colour of fills or strokes in a colour space.
+fn set_solid_color(content: &mut Content, target: Target, space: &ContentColorSpace, color: &Color) {
+    let fill = target == Target::Fill;
+    match space {
+        ContentColorSpace::Device => match color {
+            Color::Rgb(color) => {
+                let [r, g, b] = color.to_pdf_color();
+                if fill {
+                    content.set_fill_rgb(r, g, b);
+                } else {
+                    content.set_stroke_rgb(r, g, b);
+                }
+            }
+            Color::Luma(color) => {
+                if fill {
+                    content.set_fill_gray(color.to_pdf_color());
+                } else {
+                    content.set_stroke_gray(color.to_pdf_color());
+                }
+            }
+            Color::Cmyk(color) => {
+                let [c, m, y, k] = color.to_pdf_color();
+                if fill {
+                    content.set_fill_cmyk(c, m, y, k);
+                } else {
+                    content.set_stroke_cmyk(c, m, y, k);
+                }
+            }
+        },
+        ContentColorSpace::Named(name) => {
+            if fill {
+                content.set_fill_color_space(Name(name.as_bytes()));
+                content.set_fill_color(color.pdf_components());
+            } else {
+                content.set_stroke_color_space(Name(name.as_bytes()));
+                content.set_stroke_color(color.pdf_components());
+            }
+        }
+    }
+}
+
+/// Sets the fill colour of a content stream that no `ContentBuilder` builds.
+pub(crate) fn write_fill_color(
+    content: &mut Content,
+    ser: &mut Serializer,
+    resources: &mut ResourceDictionaryBuilder,
+    space: ColorSpace,
+    color: &Color,
+) {
+    let space = match ser.register_color_space(space) {
+        MaybeDeviceColorSpace::ColorSpace(object) => {
+            ContentColorSpace::Named(resources.register(ResourceKind::ColorSpace, object))
+        }
+        MaybeDeviceColorSpace::DeviceGray
+        | MaybeDeviceColorSpace::DeviceRgb
+        | MaybeDeviceColorSpace::DeviceCmyk => ContentColorSpace::Device,
+    };
+    set_solid_color(content, Target::Fill, &space, color);
 }
 
 fn map_segment(seg: Seg, transform: Matrix) -> Seg {

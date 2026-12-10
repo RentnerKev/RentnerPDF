@@ -4,10 +4,7 @@
 //! [`validate`] and checks that they agree; [`Configuration`] is the result and part of
 //! [`SerializeSettings`](crate::SerializeSettings).
 
-// The tables answer questions that the font, metadata and tagging stages ask.
-#[allow(dead_code)]
 pub mod validate;
-#[allow(dead_code)]
 mod version;
 
 pub use validate::{

@@ -64,9 +64,9 @@ impl Cacheable for XObject {
             let location = ser.location;
             ser.register_validation_error(ValidationError::Transparency(location));
         }
-        let struct_parent = (stream.mcids > 0)
-            .then(|| ser.register_xobject_struct_parent(stream.mcids, root))
-            .flatten();
+        let struct_parent = stream
+            .xobject_tag
+            .and_then(|tag| ser.register_xobject_struct_parent(tag, stream.mcids, root));
 
         // The colour space is optional for nested groups, but required for one without a
         // parent group or page, so it is always written.

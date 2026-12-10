@@ -12,7 +12,7 @@ use std::collections::HashMap;
 
 use crate::serialize::{Section, Serializer};
 use crate::writer::types::ProcSet;
-use crate::writer::writers::{FormXObject, Page, TilingPattern, Type3Font};
+use crate::writer::writers::{Form, FormXObject, Page, TilingPattern, Type3Font};
 use crate::writer::{Finish, Name, Ref};
 
 /// A kind of resource.
@@ -58,11 +58,21 @@ impl ResourceKind {
 pub(crate) struct ResourceDictionaryBuilder {
     entries: [Vec<Ref>; 6],
     numbers: [HashMap<Ref, u32>; 6],
+    prefix: &'static str,
 }
 
 impl ResourceDictionaryBuilder {
     pub(crate) fn new() -> Self {
         Self::default()
+    }
+
+    /// A builder whose names start with `prefix`, for resources that must not clash with the
+    /// names of a content stream.
+    pub(crate) fn new_with_prefix(prefix: &'static str) -> Self {
+        Self {
+            prefix,
+            ..Self::default()
+        }
     }
 
     /// Registers an object and returns its name in the dictionary.
@@ -73,12 +83,13 @@ impl ResourceDictionaryBuilder {
             self.entries[index].push(object);
             next
         });
-        format!("{}{number}", kind.prefix())
+        format!("{}{}{number}", self.prefix, kind.prefix())
     }
 
     pub(crate) fn finish(self) -> ResourceDictionary {
         ResourceDictionary {
             entries: self.entries,
+            prefix: self.prefix,
         }
     }
 }
@@ -87,6 +98,7 @@ impl ResourceDictionaryBuilder {
 #[derive(Debug, Eq, PartialEq, Hash, Clone, Default)]
 pub(crate) struct ResourceDictionary {
     entries: [Vec<Ref>; 6],
+    prefix: &'static str,
 }
 
 /// An object with a `/Resources` entry.
@@ -112,6 +124,16 @@ macro_rules! resource_parent {
 }
 
 resource_parent!(Page, FormXObject, TilingPattern, Type3Font);
+
+impl ResourceParent for Form<'_> {
+    fn write_empty_resources(&mut self) {
+        self.default_resources().finish();
+    }
+
+    fn write_resources_ref(&mut self, resources: Ref) {
+        self.pair(Name(b"DR"), resources);
+    }
+}
 
 impl ResourceDictionary {
     /// Writes the dictionary as an indirect object and points `parent` to it. Without
@@ -151,7 +173,7 @@ impl ResourceDictionary {
                 ResourceKind::Font => resources.fonts(),
             };
             for (index, object) in list.iter().enumerate() {
-                let name = format!("{}{index}", kind.prefix());
+                let name = format!("{}{}{index}", self.prefix, kind.prefix());
                 dict.pair(Name(name.as_bytes()), *object);
             }
             dict.finish();

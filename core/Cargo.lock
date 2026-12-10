@@ -847,6 +847,7 @@ dependencies = [
  "ryu",
  "siphasher",
  "skrifa 0.44.0",
+ "xmlwriter",
 ]
 
 [[package]]

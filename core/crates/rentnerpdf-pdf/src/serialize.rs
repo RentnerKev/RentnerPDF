@@ -14,34 +14,39 @@
 //! reference of a font object (`register_font_identifier`) is allocated when a content stream
 //! first uses the font.
 //!
-//! EXTENSION (stage 6): fill [`CatalogParts`] (`Serializer::catalog`) before `finish`:
-//! `lang`, `title`, `outline`, `forms`, `struct_tree_root`, `names` and `document_info`. The
-//! sections `Outline`, `Forms`, `StructTreeRoot`, `StructElements`, `Annotations`, `Fields`,
-//! `Destinations` and `EmbeddedFiles` are written to the file in their place. XMP metadata goes
-//! to `CatalogParts::metadata`, called with the conforming validators after validation is
-//! sealed. Annotations are attached to pages with `Page::add_annotation_writer`, struct
-//! parents with `Serializer::register_struct_parent`.
+//! The tag tree, the outline, the form fields, the destinations, the embedded files and the
+//! metadata are kept until the document is finished: `Serializer::finish` writes them after
+//! the pages, because they refer to pages, annotations and fonts, and `assemble` writes the
+//! catalog.
 
 // A font is hashed and compared by its immutable information; only its cache of the last subset
 // is behind a lock.
 #![allow(clippy::mutable_key_type)]
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::num::NonZeroU16;
 use std::hash::Hash;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use crate::color::rgb;
 use crate::configure::{Configuration, PdfVersion, ValidationError, ValidationReport, Validators};
-use crate::embed::EmbeddedPdfs;
+use crate::color::rgb;
+use crate::destination::XyzDestination;
+use crate::embed::{AssociationKind, EmbeddedFile, MimeType};
+use crate::embedded_pdf::EmbeddedPdfs;
 use crate::error::{Error, LimitError, Result};
+use crate::form::FieldTree;
 use crate::hash::{SipHashable, stable_hash_base64};
 use crate::icc::IccProfile;
+use crate::metadata::Metadata;
+use crate::metadata::writer::{Namespace, XmpWriter};
+use crate::outline::Outline;
 use crate::page::{InternalPage, PageInfo, PageLabelContainer};
 use crate::surface::{Location, Surface};
-use crate::text::{Font, FontContainer, FontIdentifier, GlyphId};
-use crate::writer::{Chunk, Finish, Limits, Name, Pdf, Ref, Settings, TextStr};
+use crate::tagging::{StructParent, TagTree};
+use crate::text::{Font, FontContainer, FontIdentifier, GlyphId, StandardFont};
+use crate::writer::{Chunk, Finish, Limits, Name, Pdf, Ref, Settings, Str, TextStr};
 
 const STR_LEN: usize = 32767;
 const NAME_LEN: usize = 127;
@@ -79,8 +84,7 @@ pub struct SerializeSettings {
 }
 
 /// Draws an SVG glyph; see `SerializeSettings::render_svg_glyph_fn`.
-pub type RenderSvgGlyphFn =
-    fn(&[u8], rgb::Color, GlyphId, (f32, f32), &mut Surface<'_>) -> Option<()>;
+pub type RenderSvgGlyphFn = fn(&[u8], rgb::Color, GlyphId, (f32, f32), &mut Surface<'_>) -> Option<()>;
 
 impl Default for SerializeSettings {
     fn default() -> Self {
@@ -108,6 +112,12 @@ impl SerializeSettings {
     pub fn validators(&self) -> Validators {
         self.configuration.validators()
     }
+
+    /// Whether the document has the `/AF` key for associated files.
+    pub(crate) fn supports_associated_files(&self) -> bool {
+        self.configuration.version().specifies_associated_files()
+            || self.configuration.validators().specifies_associated_files()
+    }
 }
 
 /// The index of the container of each font in `Serializer::fonts`.
@@ -125,8 +135,6 @@ impl FontIndex {
 }
 
 /// The parts of the file, in the order they are written.
-// The sections of later stages (outlines, forms, tags) are written by those stages.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(usize)]
 pub(crate) enum Section {
@@ -173,33 +181,13 @@ pub(crate) trait Cacheable: Hash + Sized + 'static {
     fn serialize(self, ser: &mut Serializer, root: Ref);
 }
 
-/// Writes the Info dictionary; it gets the next free reference.
-pub(crate) type InfoWriter = Box<dyn FnOnce(&mut Ref, &mut Pdf)>;
-/// Writes the XMP stream.
-pub(crate) type MetadataWriter = Box<dyn FnOnce(&mut Pdf, Ref, &str, Validators)>;
-
-/// What the catalog needs from later stages.
-#[derive(Default)]
-pub(crate) struct CatalogParts {
-    /// The document language, written as `/Lang`.
-    pub(crate) lang: Option<String>,
-    /// Whether the document has a title (checked by PDF/UA).
-    pub(crate) has_title: bool,
-    /// Sets `/DisplayDocTitle` in the viewer preferences.
-    pub(crate) display_doc_title: bool,
-    /// The outline root, an object in `Section::Outline`.
-    pub(crate) outline: Option<Ref>,
-    /// The AcroForm dictionary, an object in `Section::Forms`.
-    pub(crate) forms: Option<Ref>,
-    /// The structure tree root, an object in `Section::StructTreeRoot`.
-    pub(crate) struct_tree_root: Option<Ref>,
-    /// Overrides the first half of the file ID (see `stable_hash_base64`).
-    pub(crate) document_id: Option<String>,
-    /// Writes the Info dictionary and returns nothing; called with the next free reference.
-    pub(crate) document_info: Option<InfoWriter>,
-    /// Writes the XMP stream with the given reference, the instance ID and the validators
-    /// the file conforms with.
-    pub(crate) metadata: Option<MetadataWriter>,
+/// The objects of the catalog that are written before it.
+struct CatalogParts {
+    output_intents: Option<Ref>,
+    page_labels: Option<Ref>,
+    outline: Option<Ref>,
+    forms: Option<Ref>,
+    xmp_schema: Option<Ref>,
 }
 
 /// The state while a document is built and written.
@@ -228,22 +216,49 @@ pub(crate) struct Serializer {
     font_index: FontIndex,
     /// The references of the font objects, allocated when a content stream first uses them.
     font_refs: HashMap<FontIdentifier, Ref>,
-    pub(crate) catalog: CatalogParts,
-    /// The entries of the parent tree, numbered in registration order (stage 6 writes them).
-    #[allow(dead_code)]
+    /// The standard fonts that form fields use.
+    standard_font_refs: HashMap<StandardFont, Ref>,
+    pub(crate) metadata: Option<Metadata>,
+    pub(crate) outline: Option<Outline>,
+    pub(crate) field_tree: Option<FieldTree>,
+    pub(crate) tag_tree: Option<TagTree>,
+    /// The destinations with a name and the object of their position.
+    pub(crate) named_destinations: HashMap<Arc<String>, (Ref, XyzDestination)>,
+    /// The positions that are written when the pages are known.
+    pub(crate) xyz_destinations: Vec<(Ref, XyzDestination)>,
+    /// The file specifications of the embedded files by path.
+    pub(crate) embedded_files: BTreeMap<String, Ref>,
+    /// The entries of the parent tree, numbered in registration order.
     pub(crate) struct_parents: Vec<StructParent>,
+    /// The form XObjects that hold tagged content, by the number of their content tag.
+    pub(crate) xobject_tag_refs: HashMap<u32, Ref>,
+    /// The next number of a content tag of a form XObject.
+    next_xobject_tag: u32,
+    /// The headings of a level that PDF 1.7 does not have, for the role map.
+    pub(crate) custom_heading_roles: BTreeSet<NonZeroU16>,
+    /// The object of the PDF 2.0 standard structure namespace.
+    pub(crate) ssn_ref: Ref,
+    /// The object of the namespace of the elements this crate adds in PDF 2.0.
+    pub(crate) custom_ns_ref: Ref,
+    /// The first misuse of the API, which fails the document.
+    misuse: Option<&'static str>,
+    /// The structure tree root, once the tag tree is written.
+    pub(crate) struct_tree_root: Option<Ref>,
 }
 
 impl Serializer {
     pub(crate) fn new(mut settings: SerializeSettings) -> Self {
-        if settings.validators().requires_no_device_cs() {
-            settings.no_device_cs = true;
-        }
+        // Override flags as the validators require.
+        settings.no_device_cs |= settings.validators().requires_no_device_cs();
+        settings.enable_tagging |= settings.validators().requires_tagging();
+        settings.xmp_metadata |= settings.validators().requires_xmp_metadata();
         let chunk_settings = Settings {
             pretty: settings.pretty,
         };
         let mut next_ref = Ref::new(1);
         let page_tree_ref = next_ref.bump();
+        let ssn_ref = next_ref.bump();
+        let custom_ns_ref = next_ref.bump();
         Self {
             settings: Arc::new(settings),
             chunk_settings,
@@ -266,9 +281,35 @@ impl Serializer {
             fonts: Vec::new(),
             font_index: FontIndex::default(),
             font_refs: HashMap::new(),
-            catalog: CatalogParts::default(),
+            standard_font_refs: HashMap::new(),
+            metadata: None,
+            outline: None,
+            field_tree: None,
+            tag_tree: None,
+            named_destinations: HashMap::new(),
+            xyz_destinations: Vec::new(),
+            embedded_files: BTreeMap::new(),
             struct_parents: Vec::new(),
+            xobject_tag_refs: HashMap::new(),
+            next_xobject_tag: 0,
+            custom_heading_roles: BTreeSet::new(),
+            ssn_ref,
+            custom_ns_ref,
+            misuse: None,
+            struct_tree_root: None,
         }
+    }
+
+    /// Records that the API was used wrongly; the document fails when it is finished.
+    pub(crate) fn report_misuse(&mut self, message: &'static str) {
+        self.misuse.get_or_insert(message);
+    }
+
+    /// A new number for the content tag of a form XObject.
+    pub(crate) fn new_xobject_tag(&mut self) -> u32 {
+        let tag = self.next_xobject_tag;
+        self.next_xobject_tag += 1;
+        tag
     }
 
     /// A new, unused reference.
@@ -327,6 +368,16 @@ impl Serializer {
         reference
     }
 
+    /// The reference of the object of a standard font. It is the same for all requests.
+    pub(crate) fn register_standard_font(&mut self, font: StandardFont) -> Ref {
+        if let Some(reference) = self.standard_font_refs.get(&font) {
+            return *reference;
+        }
+        let reference = self.new_ref();
+        self.standard_font_refs.insert(font, reference);
+        reference
+    }
+
     /// Writes the CID and Type 3 fonts of the fonts that were drawn with. An unreadable font
     /// fails the document.
     fn serialize_fonts(&mut self) -> Result<()> {
@@ -341,6 +392,23 @@ impl Serializer {
                 let reference = self.register_font_identifier(cid_font.identifier());
                 cid_font.serialize(self, reference)?;
             }
+        }
+        for font in StandardFont::ALL {
+            let Some(&reference) = self.standard_font_refs.get(&font) else {
+                continue;
+            };
+            // PDF 2.0 dropped the standard fonts, which a file need not embed.
+            if self.settings.pdf_version() >= PdfVersion::Pdf20 {
+                return Err(Error::StandardFont(font));
+            }
+            let mut chunk = self.new_chunk();
+            let mut writer = chunk.type1_font(reference);
+            writer.base_font(Name(font.base_font().as_bytes()));
+            if let Some(encoding) = font.encoding() {
+                writer.encoding_predefined(Name(encoding.as_bytes()));
+            }
+            writer.finish();
+            self.chunk(Section::Fonts).extend(&chunk);
         }
         Ok(())
     }
@@ -477,11 +545,53 @@ impl Serializer {
         Some(root)
     }
 
-    fn serialize_pages(&mut self) {
+    fn serialize_pages(&mut self) -> Result<()> {
         let pages = std::mem::take(&mut self.pages);
         for page in pages {
-            page.serialize(self);
+            page.serialize(self)?;
         }
+        Ok(())
+    }
+
+    fn serialize_outline(&mut self) -> Option<Ref> {
+        match self.outline.take() {
+            Some(outline) => {
+                let root = self.new_ref();
+                outline.serialize(self, root);
+                Some(root)
+            }
+            None => {
+                self.register_validation_error(ValidationError::MissingDocumentOutline);
+                None
+            }
+        }
+    }
+
+    /// Writes the RELAX NG schema of the custom XMP properties as an associated file if the
+    /// validators recommend it.
+    fn serialize_xmp_schema(&mut self) -> Option<Ref> {
+        const PATH: &str = "xmp-metadata.rng";
+        let metadata = self.metadata.as_ref()?;
+        if !self.settings.validators().recommends_xmp_relax_ng_schema()
+            || metadata.custom_xmp_properties.is_empty()
+            // The schema is only recommended, so a file that the user embedded under the same
+            // name takes precedence.
+            || self.embedded_files.contains_key(PATH)
+        {
+            return None;
+        }
+        let file = EmbeddedFile {
+            path: PATH.to_string(),
+            mime_type: MimeType::new("application/xml"),
+            description: Some("RELAX NG schema of the XMP metadata".to_string()),
+            association_kind: AssociationKind::Schema,
+            data: metadata.relax_ng_schema().into_bytes().into(),
+            modification_date: metadata.creation_date,
+            compress: None,
+            location: None,
+        };
+        self.embed_file(file);
+        self.embedded_files.get(PATH).copied()
     }
 
     fn serialize_page_tree(&mut self) {
@@ -495,23 +605,31 @@ impl Serializer {
 
     /// Finishes the document. With `relaxed`, validation errors do not fail the call.
     pub(crate) fn finish(mut self, relaxed: bool) -> Result<(Vec<u8>, ValidationReport)> {
+        // The order matters where an object is taken out of the serializer: nothing that is
+        // written afterwards may depend on it.
         let output_intents = self.serialize_destination_profiles();
         let page_labels = self.serialize_page_label_tree();
-        if self.catalog.outline.is_none() {
-            self.register_validation_error(ValidationError::MissingDocumentOutline);
-        }
-        self.serialize_pages();
+        let outline = self.serialize_outline();
+        self.serialize_pages()?;
         self.serialize_page_tree();
-        // STAGE 6: serialize the forms here; they register the fonts of their `/DA` strings.
+        // The forms register the fonts of their default appearances, so the fonts follow.
+        let forms = self.serialize_forms();
         self.serialize_fonts()?;
-        // STAGE 6: serialize the destinations, the tag tree and the XMP schema here.
         let embedded = std::mem::take(&mut self.embedded).serialize(&mut self);
-        // STAGE 6: the tag tree is serialized here; without one the document is untagged.
-        if self.catalog.struct_tree_root.is_none() {
-            self.register_validation_error(ValidationError::MissingTagging);
-        }
+        self.serialize_xyz_destinations();
+        // The tags are written after the pages, because writing the pages decides the objects
+        // of the annotations that the parent tree refers to.
+        self.serialize_tag_tree()?;
+        let xmp_schema = self.serialize_xmp_schema();
 
-        let pdf = self.assemble(embedded, output_intents, page_labels);
+        let parts = CatalogParts {
+            output_intents,
+            page_labels,
+            outline,
+            forms,
+            xmp_schema,
+        };
+        let pdf = self.assemble(embedded, parts)?;
         let version_limit = self.check_version_limits();
         let mut errors = std::mem::take(&mut self.errors);
         // A pair is reported once.
@@ -530,6 +648,9 @@ impl Serializer {
         if let Some(error) = self.image_errors.into_iter().next() {
             return Err(error);
         }
+        if let Some(message) = self.misuse {
+            return Err(Error::Usage(message));
+        }
         if !relaxed && !errors.is_empty() {
             return Err(Error::Validation(errors));
         }
@@ -540,12 +661,7 @@ impl Serializer {
     }
 
     /// Numbers all objects in file order and writes the file.
-    fn assemble(
-        &mut self,
-        embedded: Vec<Chunk>,
-        output_intents: Option<Ref>,
-        page_labels: Option<Ref>,
-    ) -> Vec<u8> {
+    fn assemble(&mut self, embedded: Vec<Chunk>, parts: CatalogParts) -> Result<Vec<u8>> {
         let chunks = std::mem::take(&mut self.chunks);
         let (before, after) = chunks.split_at(Section::BEFORE_EMBEDDED.min(chunks.len()));
         let ordered: Vec<&Chunk> = before.iter().chain(&embedded).chain(after).collect();
@@ -563,57 +679,77 @@ impl Serializer {
 
         let capacity = chunks_len + chunks_len / 10 + 200;
         let mut pdf = Pdf::with_settings_and_capacity(self.chunk_settings, capacity);
-        self.settings.pdf_version().set_version(&mut pdf);
-        if self.settings.ascii_compatible && !self.settings.validators().requires_binary_header() {
+        let settings = Arc::clone(&self.settings);
+        let version = settings.pdf_version();
+        version.set_version(&mut pdf);
+        if settings.ascii_compatible && !settings.validators().requires_binary_header() {
             pdf.set_binary_marker(b"AAAA");
         }
         for chunk in &ordered {
             chunk.renumber_into(&mut pdf, map);
         }
 
-        if !self.catalog.has_title {
+        let metadata = self.metadata.take();
+        if metadata.as_ref().is_none_or(|metadata| metadata.title.is_none()) {
             self.register_validation_error(ValidationError::NoDocumentTitle);
         }
-        if let Some(info) = self.catalog.document_info.take() {
-            info(&mut next, &mut pdf);
+        if let Some(metadata) = &metadata {
+            metadata.serialize_document_info(&mut next, &mut pdf, settings.configuration);
         }
 
         let instance_id = stable_hash_base64(pdf.as_bytes());
-        let document_id = self
-            .catalog
-            .document_id
-            .clone()
-            .unwrap_or_else(|| instance_id.clone());
+        let document_id = match &metadata {
+            Some(metadata) => match (&metadata.document_id, &metadata.title, &metadata.authors) {
+                (Some(document_id), _, _) => {
+                    stable_hash_base64(&(version.as_str(), document_id))
+                }
+                (None, Some(_), Some(_)) => {
+                    stable_hash_base64(&(version.as_str(), &metadata.title, &metadata.authors))
+                }
+                _ => instance_id.clone(),
+            },
+            None => instance_id.clone(),
+        };
+
+        let mut xmp = XmpWriter::new(settings.pretty);
+        if let Some(metadata) = &metadata {
+            metadata
+                .serialize_xmp_metadata(&mut xmp, self, &instance_id)
+                .map_err(Error::Xmp)?;
+        }
         pdf.set_file_id((
             document_id.as_bytes().to_vec(),
             instance_id.as_bytes().to_vec(),
         ));
 
-        let metadata_ref = self.catalog.metadata.is_some().then(|| next.bump());
+        let named_destinations = std::mem::take(&mut self.named_destinations);
+        let embedded_files = std::mem::take(&mut self.embedded_files);
+        let struct_tree_root = self.struct_tree_root;
+
+        let metadata_ref = settings.xmp_metadata.then(|| next.bump());
         let catalog_ref = next.bump();
-        let validators = self.settings.validators();
-        let version = self.settings.pdf_version();
+        let validators = settings.validators();
         let mut catalog = pdf.catalog(catalog_ref);
         catalog.pages(map(self.page_tree_ref));
-        if let Some(metadata) = metadata_ref {
-            catalog.metadata(metadata);
+        if let Some(reference) = metadata_ref {
+            catalog.metadata(reference);
         }
-        if let Some(forms) = self.catalog.forms {
+        if let Some(forms) = parts.forms {
             catalog.pair(Name(b"AcroForm"), map(forms));
         }
-        if let Some(labels) = page_labels {
+        if let Some(labels) = parts.page_labels {
             catalog.pair(Name(b"PageLabels"), map(labels));
         }
-        if let Some(intents) = output_intents {
+        if let Some(intents) = parts.output_intents {
             catalog.pair(Name(b"OutputIntents"), map(intents));
         }
-        match &self.catalog.lang {
+        match metadata.as_ref().and_then(|metadata| metadata.language.as_ref()) {
             Some(lang) => {
                 catalog.lang(TextStr(lang));
             }
-            None => self.errors_push(ValidationError::NoDocumentLanguage),
+            None => self.register_validation_error(ValidationError::NoDocumentLanguage),
         }
-        if let Some(root) = self.catalog.struct_tree_root {
+        if let Some(root) = struct_tree_root {
             catalog.pair(Name(b"StructTreeRoot"), map(root));
             let mut mark_info = catalog.mark_info();
             mark_info.marked(true);
@@ -623,24 +759,98 @@ impl Serializer {
             }
             mark_info.finish();
         }
-        if validators.requires_display_doc_title() || self.catalog.display_doc_title {
-            catalog.viewer_preferences().display_doc_title(true);
+
+        let display_doc_title = validators.requires_display_doc_title()
+            || metadata.as_ref().is_some_and(|metadata| metadata.display_doc_title);
+        let text_direction = metadata.as_ref().and_then(|metadata| metadata.text_direction);
+        if display_doc_title || text_direction.is_some() {
+            let mut preferences = catalog.viewer_preferences();
+            if display_doc_title {
+                preferences.display_doc_title(true);
+            }
+            if let Some(direction) = text_direction {
+                preferences.direction(direction.to_pdf());
+            }
         }
-        if let Some(outline) = self.catalog.outline {
+        if let Some(layout) = metadata.as_ref().and_then(|metadata| metadata.page_layout) {
+            // The two-page layouts are new in PDF 1.5.
+            if version >= PdfVersion::Pdf15
+                || !matches!(
+                    layout,
+                    crate::metadata::PageLayout::TwoPageLeft
+                        | crate::metadata::PageLayout::TwoPageRight
+                )
+            {
+                catalog.page_layout(layout.to_pdf());
+            }
+        }
+        if let Some(outline) = parts.outline {
             catalog.outlines(map(outline));
+        }
+
+        let write_embedded_files =
+            !embedded_files.is_empty() || validators.requires_embedded_files_when_empty();
+        if !named_destinations.is_empty() || write_embedded_files {
+            let mut names = catalog.names();
+            if !named_destinations.is_empty() {
+                let mut tree = names.destinations();
+                let mut entries = tree.names();
+                let mut sorted: Vec<_> = named_destinations.into_iter().collect();
+                sorted.sort_by(|a, b| a.0.as_bytes().cmp(b.0.as_bytes()));
+                for (name, (reference, _)) in sorted {
+                    entries.insert(Str(name.as_bytes()), map(reference));
+                }
+                entries.finish();
+                tree.finish();
+            }
+            if write_embedded_files {
+                let mut tree = names.embedded_files();
+                let mut entries = tree.names();
+                for (name, reference) in &embedded_files {
+                    entries.insert(Str(name.as_bytes()), map(*reference));
+                }
+            }
+        }
+        if !embedded_files.is_empty() && settings.supports_associated_files() {
+            let mut files = catalog.insert(Name(b"AF")).array();
+            for reference in embedded_files.values() {
+                files.item(map(*reference)).finish();
+            }
         }
         catalog.finish();
 
-        // STAGE 6: the associated files (`/AF`) and the name trees go into the catalog above.
+        // The validation errors are final now.
         let conforming = self.seal_validation(pdf.limits().clone(), next);
-        if let (Some(reference), Some(write)) = (metadata_ref, self.catalog.metadata.take()) {
-            write(&mut pdf, reference, &instance_id, conforming);
-        }
-        pdf.finish()
-    }
+        if let Some(reference) = metadata_ref {
+            let extension_schemas = metadata
+                .as_ref()
+                .map(|metadata| metadata.extension_schemas(conforming))
+                .unwrap_or_default();
+            conforming.write_xmp(&mut xmp, extension_schemas);
+            xmp.element("NPages", Namespace::XMP_PAGED)
+                .value(self.page_infos.len());
+            xmp.element("format", Namespace::DUBLIN_CORE)
+                .value("application/pdf");
+            xmp.element("InstanceID", Namespace::XMP_MEDIA)
+                .value(&instance_id);
+            xmp.element("DocumentID", Namespace::XMP_MEDIA)
+                .value(&document_id);
+            xmp.element("RenditionClass", Namespace::XMP_MEDIA)
+                .value("proof");
+            xmp.element("PDFVersion", Namespace::ADOBE_PDF)
+                .value(version.number());
 
-    fn errors_push(&mut self, error: ValidationError) {
-        self.register_validation_error(error);
+            let packet = xmp.finish();
+            let mut stream = pdf.stream(reference, packet.as_bytes());
+            stream
+                .pair(Name(b"Type"), Name(b"Metadata"))
+                .pair(Name(b"Subtype"), Name(b"XML"));
+            if let Some(schema) = parts.xmp_schema {
+                stream.insert(Name(b"AF")).array().item(map(schema));
+            }
+            stream.finish();
+        }
+        Ok(pdf.finish())
     }
 
     /// Checks the implementation limits and returns the conforming validators.
@@ -651,29 +861,21 @@ impl Serializer {
     }
 }
 
-/// What a `/StructParents` number refers to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[allow(dead_code)]
-pub(crate) enum StructParent {
-    /// A page with the given number of marked-content sequences.
-    Page { index: usize, mcids: u32 },
-    /// A form XObject with the given number of marked-content sequences.
-    XObject { object: Ref, mcids: u32 },
-}
-
 impl Serializer {
     /// Numbers the parent-tree entry of a form XObject that holds marked content. Returns
     /// `None` if tagging is disabled.
     pub(crate) fn register_xobject_struct_parent(
         &mut self,
+        tag: u32,
         mcids: u32,
         object: Ref,
     ) -> Option<i32> {
-        self.register_struct_parent(StructParent::XObject { object, mcids })
+        self.xobject_tag_refs.insert(tag, object);
+        self.register_struct_parent(StructParent::XObject { tag, mcids })
     }
 
-    /// Numbers a parent-tree entry; the number is written as `/StructParents`. Returns `None`
-    /// if tagging is disabled.
+    /// Numbers a parent-tree entry; the number is written as `/StructParents` or
+    /// `/StructParent`. Returns `None` if tagging is disabled.
     pub(crate) fn register_struct_parent(&mut self, parent: StructParent) -> Option<i32> {
         if !self.settings.enable_tagging {
             return None;

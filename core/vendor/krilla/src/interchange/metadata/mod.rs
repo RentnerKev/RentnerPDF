@@ -11,7 +11,7 @@ mod custom;
 mod extension_schema;
 mod predefined;
 mod relax_ng;
-pub(crate) mod writer;
+pub(crate) use rentnerpdf_pdf::metadata::writer;
 pub mod xmp;
 
 use self::writer::{Namespace as XmpNamespace, RdfCollectionType, XmpWriter};
