@@ -52,6 +52,9 @@ const editorOf = (source: string, file: string) => {
     return { view, editor, type, calls }
 }
 
+/** `text` with Windows line ends, as a file saved on Windows reads. */
+const crlf = (text: string) => text.replaceAll('\n', '\r\n')
+
 const parsesJsx = (state: EditorState): boolean => {
     let jsx = false
     ensureSyntaxTree(state, state.doc.length, 5000)?.iterate({
@@ -98,6 +101,25 @@ describe('controlCodeEditor', () => {
         editor.setSource('export const total = 3\n')
         expect(view.state.selection.main.head).toBe(0)
         expect(calls).toEqual(['setState'])
+    })
+
+    test('a file saved with CRLF line ends keeps the cursor on its text', () => {
+        const source = 'const a = 1\nconst b = 2\n'
+        const { view, editor, calls } = editorOf(source, 'invoice.tsx')
+        const b = source.indexOf('b')
+        view.dispatch({ selection: { anchor: b } })
+        calls.length = 0
+
+        // The same text from disk with Windows line ends changes nothing.
+        editor.setSource(crlf(source))
+        expect(view.state.selection.main.head).toBe(b)
+        expect(calls).toEqual([])
+
+        // A cursor at the end stays inside the document after an edit.
+        view.dispatch({ selection: { anchor: view.state.doc.length } })
+        editor.setSource(crlf(`// totals\n${source}`))
+        expect(view.state.doc.toString()).toBe(`// totals\n${source}`)
+        expect(view.state.selection.main.head).toBe(view.state.doc.length)
     })
 
     test("a loaded document keeps the file's language and read-only state", () => {

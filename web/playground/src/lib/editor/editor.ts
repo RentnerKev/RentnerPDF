@@ -196,7 +196,10 @@ export function controlCodeEditor(
     // The file whose text the editor shows.
     let shown = options.file
     return {
-        setSource: (next) => {
+        setSource: (source) => {
+            // CodeMirror keeps line feeds only, so a file saved with CRLF
+            // compares and maps as the text the editor shows.
+            const next = source.replaceAll(/\r\n?/g, '\n')
             const { state } = view
             const reloaded = shown === current.file
             shown = current.file
