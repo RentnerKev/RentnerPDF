@@ -146,6 +146,14 @@ Warm timings measure repeated renders in one process. When a scenario has no thr
 | Bun     | Native | 8           | 2.91 ms → 4.21 ms | 5.11 ms → 7.03 ms | 6.67 ms → 9.14 ms | 2293.3 → 1764.3 | 100.1 MiB → 97.6 MiB  |
 | Bun     | WASM   | 8           | 9.26 ms → 10.4 ms | 15.7 ms → 18.7 ms | 16.7 ms → 18.4 ms | 924.0 → 832.9   | 192.8 MiB → 167.6 MiB |
 
+### S13 throughput projection
+
+The release measurements above used separate runners. The published v1.2.0 result was 2,584.3 PDFs/s with 1.88 ms p99 timer drift on an AMD EPYC 9V74. The v1.2.1 run measured 1,896.9 PDFs/s with 2.86 ms p99 timer drift on an AMD EPYC 7763. The +51.6% change in timer drift compares those two runs.
+
+On each of two four-vCPU AMD EPYC 9V45 runners, both versions used the native engine on Node.js 24.23.0 in six alternating measurement pairs. The median throughput gains were 19.1% and 17.4%. Median p99 timer drift fell from 1.33 to 1.11 ms and from 1.26 to 1.07 ms. [Paired S13 measurements](https://github.com/RentnerKev/RentnerPDF/actions/runs/48536844471)
+
+The README estimates about 3,050 PDFs/s for v1.2.1 on the original AMD EPYC 9V74 runner. The estimate applies the median relative gains from the paired tests to the published v1.2.0 throughput of 2,584.3 PDFs/s, assuming the gains carry over to that CPU.
+
 ## Measurement environments
 
 | Release | Scenarios      | Runner image or OS     | Architecture | CPU                                                 | RAM       | Runtimes                   | Date (UTC) |

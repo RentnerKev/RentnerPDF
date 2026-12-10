@@ -11,6 +11,7 @@ import {
     archivedReadmeReference,
     publishedReadmeReferences,
     referenceVersions,
+    s13ThroughputProjection,
 } from './publish-focus.ts'
 import {
     pairByKey,
@@ -225,6 +226,7 @@ export const publishedReport = (
 ): string => {
     const { baseline, candidate, records, groups, mode } = comparison
     const sources = releaseLinks(comparison, options.repository)
+    const projection = s13ThroughputProjection(comparison, options.repository)
     const published =
         mode === 'published'
             ? publishedReadmeReferences(options.repository)
@@ -285,7 +287,7 @@ export const publishedReport = (
         const scenario = isDocumentScenarioId(id)
             ? scenarios[id]
             : loadScenarios[id]
-        return [
+        const section = [
             `## ${id.toUpperCase()} – ${scenario.title}`,
             '',
             table(
@@ -294,6 +296,19 @@ export const publishedReport = (
             ),
             '',
         ]
+        if (id === 's13' && projection) {
+            section.push(
+                '### S13 throughput projection',
+                '',
+                projection.releaseMeasurements,
+                '',
+                `${projection.pairedMeasurements} [Paired S13 measurements](${options.repository}/actions/runs/${projection.pairedRun})`,
+                '',
+                `The README estimates about ${projection.estimatedThroughput} PDFs/s for v1.2.1 on the original AMD EPYC 9V74 runner. The estimate applies the median relative gains from the paired tests to the published v1.2.0 throughput of 2,584.3 PDFs/s, assuming the gains carry over to that CPU.`,
+                '',
+            )
+        }
+        return section
     })
     const runId = comparison.runUrl?.split('/').at(-1) ?? '<run-id>'
     const method = published

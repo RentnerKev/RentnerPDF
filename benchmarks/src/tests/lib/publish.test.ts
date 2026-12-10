@@ -640,21 +640,20 @@ describe('release benchmark publication', () => {
             options,
         )
         const tableRow = /^\| .+$/gm
-        const projection = '<br>≈3,050 PDFs/s (EPYC 9V74 projection)'
         const s13 = annotated
             .match(tableRow)
-            ?.find((row) =>
-                row.startsWith('| HTTP invoice server, timer drift p99 |'),
-            )
-        expect(s13).toContain(`${projection} |`)
-        expect(s13).toContain('(p99 drift) |')
-        expect(
-            annotated
-                .replace(projection, '')
-                .replace(' (p99 drift)', '')
-                .match(tableRow),
-        ).toEqual(laterRun.match(tableRow))
-        expect(annotated).not.toContain('The +51.6% in the S13 row')
+            ?.find((row) => row.startsWith('| HTTP invoice server,'))
+        expect(s13).toContain(
+            `| [≈3,050 PDFs/s](${options.report}#s13-throughput-projection) | – |`,
+        )
+        const otherRows = /^\| (?!HTTP invoice server,).+$/gm
+        expect(annotated.match(otherRows)).toEqual(laterRun.match(otherRows))
         expect(laterRun).not.toContain('3,050 PDFs/s')
+        const detailedReport = publishedReport(release, options)
+        expect(detailedReport).toContain('### S13 throughput projection')
+        expect(detailedReport).toContain('measured 1,896.9 PDFs/s')
+        expect(detailedReport).toContain(
+            `[Paired S13 measurements](${repository}/actions/runs/48536844471)`,
+        )
     })
 })

@@ -1,4 +1,3 @@
-import s13Readme from '../../references/v1.2.1-s13-readme.json' with { type: 'json' }
 import { table } from './format.ts'
 import {
     archivedReadmeReference,
@@ -7,6 +6,7 @@ import {
     publishedReadmeReferences,
     referenceIds,
     referenceVersions,
+    s13ThroughputProjection,
 } from './publish-focus.ts'
 import { releaseLinks } from './publish.ts'
 import type { ReleaseComparison } from './release-comparison.ts'
@@ -29,12 +29,7 @@ export const performanceSection = (
     const references = comparison.groups.flatMap(
         (group) => group.comparison?.records ?? [],
     )
-    const showS13Projection =
-        published !== undefined &&
-        comparison.baseline.commit === s13Readme.baselineCommit &&
-        comparison.candidate.commit === s13Readme.candidateCommit &&
-        comparison.runUrl ===
-            `${options.repository}/actions/runs/${s13Readme.candidateRun}`
+    const projection = s13ThroughputProjection(comparison, options.repository)
     const rows = focusAreas.map(([id, name]) => {
         const pair = comparison.records.find(
             ({ baseline }) =>
@@ -46,11 +41,6 @@ export const performanceSection = (
         const old = archived?.rows[id]
         const before = old?.rentnerpdf ?? focusValue(pair.baseline)
         const after = focusValue(pair.candidate)
-        const withProjection = id === 's13' && showS13Projection
-        const change =
-            before.primary === 0
-                ? undefined
-                : (after.primary / before.primary - 1) * 100
         const values =
             old?.references ??
             published?.rows[id].references ??
@@ -65,19 +55,29 @@ export const performanceSection = (
                     )
                 return row.unsupported ? 'Not supported' : focusValue(row).text
             })
+        if (id === 's13' && projection) {
+            return [
+                'HTTP invoice server, p99 drift and throughput',
+                before.text,
+                `[≈${projection.estimatedThroughput} PDFs/s](${options.report}#s13-throughput-projection)`,
+                '–',
+            ].concat(values)
+        }
+        const change =
+            before.primary === 0
+                ? undefined
+                : (after.primary / before.primary - 1) * 100
         return [
             name,
             before.text,
-            withProjection
-                ? `${after.text}<br>${s13Readme.projection}`
-                : after.text,
+            after.text,
             change === undefined
                 ? '–'
-                : `${change > 0 ? '+' : ''}${change.toFixed(1)}%${withProjection ? ' (p99 drift)' : ''}`,
+                : `${change > 0 ? '+' : ''}${change.toFixed(1)}%`,
         ].concat(values)
     })
     const comparisonSource = published
-        ? `The RentnerPDF columns use the published v${comparison.baseline.version} results and the v${comparison.candidate.version} candidate run. Change across runs compares invoice throughput, timer drift p99 and the warm median for the two documents. The reference columns retain the published measurements for ${published.versions} on Node.js ${published.nodeVersion}. Memory figures show peak RSS. ${releaseLinks(comparison, options.repository)} · ${published.link}`
+        ? `The RentnerPDF columns summarize the v${comparison.baseline.version} and v${comparison.candidate.version} benchmark results. Change across runs compares invoice throughput${projection ? '' : ', timer drift p99'} and the warm median for the two documents. The reference columns retain the published measurements for ${published.versions} on Node.js ${published.nodeVersion}. Memory figures show peak RSS. ${releaseLinks(comparison, options.repository)} · ${published.link}`
         : archived
           ? `The previous README reports native RentnerPDF (${archived.engineCommit.slice(0, 7)}), pdfmake ${archived.pdfmakeVersion} and React-PDF ${archived.reactPdfVersion} from December 6 on Node.js ${archived.nodeVersion}. RentnerPDF v${comparison.candidate.version} comes from the December 8 run on Node.js ${comparison.groups[0]?.candidate.environment.runtimes.node}. Both runs used four-vCPU GitHub-hosted Linux runners. Change compares invoice throughput, timer drift p99 and warm document timings across the two runs. Memory figures show peak RSS. ${archived.links}`
           : `The native RentnerPDF results and the measurements for ${referenceVersions(comparison.referenceLibraries)} use the same runner and Node.js version for each focus area. Change compares the RentnerPDF releases on invoice throughput, timer drift p99 and the warm median for the two documents. Memory figures show peak RSS. ${releaseLinks(comparison, options.repository)}`

@@ -1,6 +1,8 @@
 import readmeReference from '../../references/v1.2.0-readme.json' with { type: 'json' }
+import s13Readme from '../../references/v1.2.1-s13-readme.json' with { type: 'json' }
 import type { RunRecord, LibraryInfo } from '../measure/Types/result.ts'
 import { formatBytes, formatMs, formatRate, known } from './format.ts'
+import type { ReleaseComparison } from './release-comparison.ts'
 
 export const referenceIds = ['pdfmake', 'react-pdf'] as const
 export const referenceVersions = (libraries: readonly LibraryInfo[]): string =>
@@ -17,6 +19,22 @@ export const publishedReadmeReferences = (repository: string) => ({
     rows: readmeReference.rows,
     link: `[Reference measurements](${repository}/actions/runs/${readmeReference.previousRun})`,
 })
+
+export function s13ThroughputProjection(
+    comparison: ReleaseComparison,
+    repository: string,
+) {
+    if (
+        comparison.mode !== 'published' ||
+        comparison.baseline.commit !== s13Readme.baselineCommit ||
+        comparison.candidate.commit !== s13Readme.candidateCommit ||
+        comparison.runUrl !==
+            `${repository}/actions/runs/${s13Readme.candidateRun}`
+    ) {
+        return undefined
+    }
+    return s13Readme
+}
 
 /** Use the published snapshot only with the selected v1.2.0 measurement run. */
 export function archivedReadmeReference(

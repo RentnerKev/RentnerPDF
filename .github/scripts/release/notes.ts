@@ -131,9 +131,9 @@ export function releaseBenchmarks(
         throw new Error(
             'The README Performance section differs from the committed benchmark results',
         )
-    const text = section(normalized, 2, 'Performance').replace(
-        '](docs/benchmarks.md)',
-        `](${repository}/blob/${tag}/docs/benchmarks.md)`,
+    const text = section(normalized, 2, 'Performance').replaceAll(
+        /\]\(docs\/benchmarks\.md(?=[#)])/g,
+        `](${repository}/blob/${tag}/docs/benchmarks.md`,
     )
     return { text, measured: comparison.candidate.commit, runId }
 }
