@@ -67,7 +67,7 @@ Results land in `benchmarks/results/` (git-ignored): a JSON file per run, `lates
 ## Method
 
 - Every library, scenario and runtime runs in its own process (`src/measure/child.ts`), loading only that library; the load scenarios start one process per S8 batch (`mass.ts`), S9 level (`concurrency.ts`) and S13 server (`server.ts`).
-- **Warm:** mitata samples in a warm process, with forced GC between samples (`Bun.gc`, Node with `--expose-gc`). **Docs/s:** sequential batch of 200 documents. **Cold start:** wall time of a fresh process that loads, sets up and renders once (10 runs after one discarded run).
+- **Warm:** every mitata sample in a warm process, none trimmed as outliers, with forced GC between samples (`Bun.gc`, Node with `--expose-gc`). **Docs/s:** sequential batch of 200 documents. **Cold start:** wall time of a fresh process that loads, sets up and renders once (10 runs after one discarded run).
 - **Memory:** `process.resourceUsage().maxRSS` and sampled `process.memoryUsage()` peaks of the warm process. Bun's `maxRSS` equivalence is not verified yet.
 - **Same inputs:** all libraries embed the same Roboto TTF files (shipped inside pdfmake) and the same generated PNG logo; invoice strings are formatted once and shared.
 - **Correctness gate** (`src/lib/gate.ts`): PDF header, page count, key strings in the extracted text (pdf.js via unpdf), embedded font programs without standard-14 fonts, and `qpdf --check` when qpdf is on the PATH. Text fidelity (every printed string extractable) is reported but does not fail the gate.

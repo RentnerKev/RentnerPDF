@@ -13,6 +13,10 @@ export const forceGc = (): (() => void) | undefined => {
  * collects once, before the first sample; `inner_gc` also collects around
  * every sample, outside its time, so garbage from earlier renders is never
  * collected inside a later one. mitata doubles `min_cpu_time` for it.
+ *
+ * Above `samples_threshold` (12 by default) mitata drops the two fastest and
+ * two slowest samples. The reported p95, minimum and maximum cover every
+ * render, so no sample is dropped.
  */
 export const samplingOptions = (
     gc: (() => void) | undefined,
@@ -22,6 +26,7 @@ export const samplingOptions = (
     gc: gc ?? false,
     inner_gc: gc !== undefined,
     min_cpu_time: quick ? 250e6 : 2e9,
+    samples_threshold: Number.POSITIVE_INFINITY,
     ...(minSamples === undefined ? {} : { min_samples: minSamples }),
 })
 
