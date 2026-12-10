@@ -23,7 +23,7 @@ use crate::text::model::{Cluster, ClusterFlags, Glyph, Run, ShapedParagraph};
 const HYPHEN: f32 = 4.0;
 
 fn ranges(lines: Vec<LineBreak>) -> Vec<Range<usize>> {
-    lines.into_iter().map(|line| line.clusters).collect()
+    lines.into_iter().map(|line| line.clusters()).collect()
 }
 
 /// A word: its width and, if hyphenatable, where its hyphenation point
@@ -74,19 +74,19 @@ fn paragraph(words: &[Word], space: f32) -> ShapedParagraph {
     let count = clusters.len();
     ShapedParagraph {
         text,
-        runs: vec![Run {
-            font: FontId::from_index(0),
-            variation: Variation::default(),
-            synthesis: crate::ir::FontSynthesis::None,
-            size: 1.0,
-            inline: None,
-            line_height: None,
-            level: 0,
-            script: *b"Latn",
-            clusters: 0..count,
-            ascent: 0.8,
-            descent: 0.2,
-        }],
+        runs: vec![Run::new(
+            FontId::from_index(0),
+            Variation::default(),
+            crate::ir::FontSynthesis::None,
+            1.0,
+            None,
+            None,
+            0,
+            *b"Latn",
+            0..count,
+            0.8,
+            0.2,
+        )],
         clusters,
         hyphens: vec![Some(Glyph {
             id: 1,

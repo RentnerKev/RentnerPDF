@@ -14,7 +14,7 @@ use skrifa::Tag;
 
 use super::font::Font;
 
-const FAST_REMAP_LEN: usize = 512;
+const FAST_REMAP_LEN: usize = 1024;
 const UNMAPPED_GID: u16 = u16::MAX;
 
 #[derive(Clone, Debug)]

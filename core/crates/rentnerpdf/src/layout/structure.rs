@@ -729,11 +729,11 @@ fn collect<'t>(tree: &'t BoxTree, id: BoxId, visit: &mut impl FnMut(BoxId, &'t B
 /// The children of `id` in document order: borrowed when layout order
 /// already is document order.
 fn children(tree: &BoxTree, id: BoxId) -> Cow<'_, [BoxId]> {
-    let children = &tree.node(id).children;
+    let children = tree.node(id).children.as_slice();
     if children.is_sorted() {
         Cow::Borrowed(children)
     } else {
-        let mut children = children.clone();
+        let mut children = children.to_vec();
         children.sort_unstable();
         Cow::Owned(children)
     }

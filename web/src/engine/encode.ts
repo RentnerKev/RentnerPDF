@@ -37,6 +37,8 @@ import { ColumnarChannel, type DataColumn, encodeDataTable } from './channel.ts'
 import { engineError } from './errors.ts'
 import type { EncodedDocument } from './Types/backend.ts'
 
+const regionSlots = ['header', 'footer'] as const
+
 class DocumentEncoder {
     #assets: Assets | undefined
     #channel: ColumnarChannel | undefined
@@ -82,7 +84,7 @@ class DocumentEncoder {
                 `${root}.letterhead`,
             )
         }
-        for (const slot of ['header', 'footer'] as const) {
+        for (const slot of regionSlots) {
             const node = page[slot]
             if (node !== undefined) {
                 result[slot] = this.#at(`${root}.${slot}`, () =>
@@ -101,7 +103,7 @@ class DocumentEncoder {
 
     #variant(variant: PageVariantInput, root: string): PageVariant {
         const result: PageVariant = {}
-        for (const slot of ['header', 'footer'] as const) {
+        for (const slot of regionSlots) {
             const node = variant[slot]
             if (node === null) result[slot] = null
             else if (node !== undefined) {
@@ -145,7 +147,6 @@ class DocumentEncoder {
         return { ...position, asset: this.#assetRegistry.index(src) }
     }
 
-    /** Runs `encode` with `root` as the IR path of the current node. */
     #at<T>(root: string, encode: () => T): T {
         const [savedRoot, savedPath] = [this.#root, this.#path]
         this.#root = root
@@ -277,17 +278,14 @@ class DocumentEncoder {
         })
     }
 
-    /**
-     * Maps `items` with their index on the path; returns `items` itself
-     * when every item maps to itself.
-     */
     #list<I, O>(items: readonly I[], map: (item: I) => O): O[] {
         let mapped: O[] | undefined
+        const path = this.#path
         for (let index = 0; index < items.length; index++) {
             const item = items[index] as I
-            this.#path.push(index)
+            path.push(index)
             const result = map(item)
-            this.#path.pop()
+            path.pop()
             if (mapped === undefined && !Object.is(result, item)) {
                 mapped = items.slice(0, index) as unknown as O[]
             }
@@ -314,7 +312,7 @@ const jsonNull = /[:,[]null/
  * variants.
  */
 function assertFiniteNumbers(encoded: object, json: string): void {
-    if (!jsonNull.test(json)) return
+    if (json.indexOf('null') === -1 || !jsonNull.test(json)) return
     const paths = new WeakMap<object, string>()
     JSON.stringify(encoded, function (this: object, key, value: unknown) {
         const parent = paths.get(this)

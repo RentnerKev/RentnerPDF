@@ -59,8 +59,8 @@ impl Spacing {
         if free <= 0.0 {
             return Self::default();
         }
-        let start = line.clusters.start;
-        let visible_end = measure.visible_end(start, line.clusters.end);
+        let start = line.start();
+        let visible_end = measure.visible_end(start, line.end());
         let separators = separators(paragraph, start..visible_end);
         if separators > 0 {
             return Self {

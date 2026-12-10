@@ -37,32 +37,38 @@ struct Repr {
 ///
 /// This type is cheap to clone.
 #[derive(Debug, Clone, Hash, PartialEq, Eq, Default)]
-pub(crate) struct ExtGState(Arc<Repr>);
+pub(crate) struct ExtGState(Option<Arc<Repr>>);
 
 impl ExtGState {
-    /// Create a new, empty graphics state.
+    /// Create a new, empty graphics state without allocating.
+    #[inline]
     pub(crate) fn new() -> Self {
-        Self::default()
+        Self(None)
+    }
+
+    #[inline]
+    fn make_mut(&mut self) -> &mut Repr {
+        Arc::make_mut(self.0.get_or_insert_with(|| Arc::new(Repr::default())))
     }
 
     /// Create a new graphics state with a stroking alpha.
     #[must_use]
     pub(crate) fn stroking_alpha(mut self, stroking_alpha: NormalizedF32) -> Self {
-        Arc::make_mut(&mut self.0).stroking_alpha = Some(stroking_alpha);
+        self.make_mut().stroking_alpha = Some(stroking_alpha);
         self
     }
 
     /// Create a new graphics state with a non-stroking alpha.
     #[must_use]
     pub(crate) fn non_stroking_alpha(mut self, non_stroking_alpha: NormalizedF32) -> Self {
-        Arc::make_mut(&mut self.0).non_stroking_alpha = Some(non_stroking_alpha);
+        self.make_mut().non_stroking_alpha = Some(non_stroking_alpha);
         self
     }
 
     /// Create a new graphics state with a blend mode.
     #[must_use]
     pub(crate) fn blend_mode(mut self, blend_mode: BlendMode) -> Self {
-        Arc::make_mut(&mut self.0).blend_mode = Some(blend_mode);
+        self.make_mut().blend_mode = Some(blend_mode);
         self
     }
 
@@ -75,36 +81,44 @@ impl ExtGState {
         chunk_container: &mut ChunkContainer,
     ) -> Self {
         let mask_ref = sc.register_cacheable(chunk_container, mask);
-        Arc::make_mut(&mut self.0).mask = Some(mask_ref);
+        self.make_mut().mask = Some(mask_ref);
         self
     }
 
     /// Check whether the graphics state is empty.
+    #[inline]
     pub(crate) fn empty(&self) -> bool {
-        self.0.mask.is_none()
-            && self.0.stroking_alpha.is_none()
-            && self.0.non_stroking_alpha.is_none()
-            && self.0.blend_mode.is_none()
+        self.0.as_ref().is_none_or(|repr| {
+            repr.mask.is_none()
+                && repr.stroking_alpha.is_none()
+                && repr.non_stroking_alpha.is_none()
+                && repr.blend_mode.is_none()
+        })
     }
 
     /// Integrate another graphics state into the current one. This is done by replacing
     /// all active properties of the other graphics state in the current graphics state, while
     /// leaving the inactive ones unchanged.
+    #[inline]
     pub(crate) fn combine(&mut self, other: &ExtGState) {
-        if let Some(stroking_alpha) = other.0.stroking_alpha {
-            Arc::make_mut(&mut self.0).stroking_alpha = Some(stroking_alpha);
+        let Some(other) = &other.0 else {
+            return;
+        };
+
+        if let Some(stroking_alpha) = other.stroking_alpha {
+            self.make_mut().stroking_alpha = Some(stroking_alpha);
         }
 
-        if let Some(non_stroking_alpha) = other.0.non_stroking_alpha {
-            Arc::make_mut(&mut self.0).non_stroking_alpha = Some(non_stroking_alpha);
+        if let Some(non_stroking_alpha) = other.non_stroking_alpha {
+            self.make_mut().non_stroking_alpha = Some(non_stroking_alpha);
         }
 
-        if let Some(blend_mode) = other.0.blend_mode {
-            Arc::make_mut(&mut self.0).blend_mode = Some(blend_mode);
+        if let Some(blend_mode) = other.blend_mode {
+            self.make_mut().blend_mode = Some(blend_mode);
         }
 
-        if let Some(mask) = other.0.mask {
-            Arc::make_mut(&mut self.0).mask = Some(mask);
+        if let Some(mask) = other.mask {
+            self.make_mut().mask = Some(mask);
         }
     }
 }
@@ -119,34 +133,36 @@ impl Cacheable for ExtGState {
         let chunk = &mut chunk_container.non_stream.ext_g_states;
 
         let mut ext_st = chunk.ext_graphics(root_ref);
-        if let Some(nsa) = self.0.non_stroking_alpha {
-            if nsa != NormalizedF32::ONE {
-                sc.register_validation_error(ValidationError::Transparency(sc.location));
+        if let Some(repr) = &self.0 {
+            if let Some(nsa) = repr.non_stroking_alpha {
+                if nsa != NormalizedF32::ONE {
+                    sc.register_validation_error(ValidationError::Transparency(sc.location));
+                }
+
+                ext_st.non_stroking_alpha(nsa.get());
             }
 
-            ext_st.non_stroking_alpha(nsa.get());
-        }
+            if let Some(sa) = repr.stroking_alpha {
+                if sa != NormalizedF32::ONE {
+                    sc.register_validation_error(ValidationError::Transparency(sc.location));
+                }
 
-        if let Some(sa) = self.0.stroking_alpha {
-            if sa != NormalizedF32::ONE {
-                sc.register_validation_error(ValidationError::Transparency(sc.location));
+                ext_st.stroking_alpha(sa.get());
             }
 
-            ext_st.stroking_alpha(sa.get());
-        }
+            if let Some(bm) = repr.blend_mode {
+                if bm != BlendMode::Normal {
+                    sc.register_validation_error(ValidationError::Transparency(sc.location));
+                }
 
-        if let Some(bm) = self.0.blend_mode {
-            if bm != BlendMode::Normal {
-                sc.register_validation_error(ValidationError::Transparency(sc.location));
+                ext_st.blend_mode(bm);
             }
 
-            ext_st.blend_mode(bm);
-        }
+            if let Some(mask_ref) = repr.mask {
+                sc.register_validation_error(ValidationError::Transparency(sc.location));
 
-        if let Some(mask_ref) = self.0.mask {
-            sc.register_validation_error(ValidationError::Transparency(sc.location));
-
-            ext_st.pair(Name(b"SMask"), mask_ref);
+                ext_st.pair(Name(b"SMask"), mask_ref);
+            }
         }
 
         ext_st.finish();

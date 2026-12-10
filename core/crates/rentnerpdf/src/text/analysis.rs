@@ -65,14 +65,27 @@ impl Analysis {
             self.offsets.extend(0..=bytes.len());
             self.analyze_ascii(bytes, direction);
         } else {
+            let mut simple_ltr = direction != TextDirection::Rtl;
+            let mut has_latin = false;
             for (offset, c) in text.char_indices() {
                 self.chars.push(c);
                 self.offsets.push(offset);
+                if simple_ltr {
+                    if is_simple_latin_letter(c) {
+                        has_latin = true;
+                    } else if !is_simple_common_char(c) {
+                        simple_ltr = false;
+                    }
+                }
             }
             self.offsets.push(text.len());
-            self.analyze_bidi(direction);
-            self.analyze_scripts();
-            self.analyze_graphemes(text);
+            if simple_ltr {
+                self.analyze_simple_ltr(has_latin);
+            } else {
+                self.analyze_bidi(direction);
+                self.analyze_scripts();
+                self.analyze_graphemes(text);
+            }
         }
         self.analyze_line_breaks(text);
     }
@@ -140,6 +153,11 @@ impl Analysis {
         }
     }
 
+    /// Whether any character in the paragraph suppresses soft wrapping.
+    pub(super) fn has_no_wrap(&self) -> bool {
+        !self.no_wrap_before.is_empty()
+    }
+
     /// Whether white space allows a soft wrap anywhere in the text.
     pub(super) fn wraps_anywhere(&self) -> bool {
         self.no_wrap_before.is_empty() || self.no_wrap_before.contains(&false)
@@ -204,6 +222,41 @@ impl Analysis {
                 }
             }
         }
+    }
+
+    /// Fast analysis for LTR text containing only printable ASCII (plus `\n`
+    /// and `\t`), non-soft-hyphen Latin-1 Supplement, and common European
+    /// currency/punctuation (`€`, dashes, curly quotes, ellipsis): every
+    /// character is a standalone grapheme with bidi level 0 and either `Latn`
+    /// or `Zyyy` script.
+    fn analyze_simple_ltr(&mut self, has_latin: bool) {
+        let count = self.chars.len();
+        self.levels.clear();
+        self.levels.resize(count, 0);
+        self.paragraphs.clear();
+        let mut start = 0;
+        for (index, &c) in self.chars.iter().enumerate() {
+            if c == '\n' {
+                let end = self.offsets[index + 1];
+                self.paragraphs.push(BidiParagraph {
+                    text: start..end,
+                    level: 0,
+                });
+                start = end;
+            }
+        }
+        let total = self.offsets[count];
+        if start < total {
+            self.paragraphs.push(BidiParagraph {
+                text: start..total,
+                level: 0,
+            });
+        }
+        let script = if has_latin { *b"Latn" } else { COMMON };
+        self.scripts.clear();
+        self.scripts.resize(count, script);
+        self.grapheme_start.clear();
+        self.grapheme_start.resize(count, true);
     }
 
     /// Index of the character starting at byte `offset`, if any.
@@ -345,6 +398,45 @@ impl Analysis {
     }
 }
 
+fn is_simple_latin_letter(c: char) -> bool {
+    matches!(
+        c,
+        'A'..='Z'
+            | 'a'..='z'
+            | '\u{00AA}'
+            | '\u{00BA}'
+            | '\u{00C0}'..='\u{00D6}'
+            | '\u{00D8}'..='\u{00F6}'
+            | '\u{00F8}'..='\u{00FF}'
+    )
+}
+
+fn is_simple_common_char(c: char) -> bool {
+    matches!(
+        c,
+        '\t' | '\n'
+            | ' '..='@'
+            | '['..='`'
+            | '{'..='~'
+            | '\u{00A0}'..='\u{00A9}'
+            | '\u{00AB}'..='\u{00AC}'
+            | '\u{00AE}'..='\u{00B9}'
+            | '\u{00BB}'..='\u{00BF}'
+            | '\u{00D7}'
+            | '\u{00F7}'
+            | '\u{2013}'
+            | '\u{2014}'
+            | '\u{2018}'
+            | '\u{2019}'
+            | '\u{201A}'
+            | '\u{201C}'
+            | '\u{201D}'
+            | '\u{201E}'
+            | '\u{2026}'
+            | '\u{20AC}'
+    )
+}
+
 /// Thai consonants and the vocalics RU and LU, before punctuation.
 fn thai_base(c: char) -> bool {
     matches!(c, '\u{0e01}'..='\u{0e2e}')
@@ -470,5 +562,58 @@ mod tests {
         assert!(analysis.expansion_gap_before(4, offsets[3]));
         assert!(!analysis.expansion_gap_before(5, offsets[4]));
         assert!(!analysis.expansion_gap_before(6, offsets[5]));
+    }
+
+    #[test]
+    fn simple_ltr_analysis_matches_unicode_tables() {
+        let mut all_simple = String::new();
+        for code in 0_u32..=0x2100 {
+            if let Some(c) = char::from_u32(code)
+                && (is_simple_latin_letter(c) || is_simple_common_char(c))
+            {
+                all_simple.push(c);
+            }
+        }
+        let samples = [
+            all_simple.as_str(),
+            "1.234,56 €",
+            "Überweisung – Rückzahlung „Büromaterial“ …\nNächste Zeile\t100 €",
+            "\u{00AA}\u{00BA}\u{00D7}\u{00F7}\u{00A0}€",
+        ];
+        for text in samples {
+            for direction in [TextDirection::Auto, TextDirection::Ltr] {
+                let mut fast = Analysis::default();
+                fast.analyze(text, direction);
+
+                let mut slow = Analysis::default();
+                for (offset, c) in text.char_indices() {
+                    slow.chars.push(c);
+                    slow.offsets.push(offset);
+                }
+                slow.offsets.push(text.len());
+                slow.analyze_bidi(direction);
+                slow.analyze_scripts();
+                slow.analyze_graphemes(text);
+                slow.analyze_line_breaks(text);
+
+                assert_eq!(
+                    fast.levels, slow.levels,
+                    "levels mismatch for {text:?} {direction:?}"
+                );
+                assert_eq!(
+                    fast.paragraphs, slow.paragraphs,
+                    "paragraphs mismatch for {text:?}"
+                );
+                assert_eq!(fast.scripts, slow.scripts, "scripts mismatch for {text:?}");
+                assert_eq!(
+                    fast.grapheme_start, slow.grapheme_start,
+                    "grapheme_start mismatch for {text:?}"
+                );
+                assert_eq!(
+                    fast.break_before, slow.break_before,
+                    "break_before mismatch for {text:?}"
+                );
+            }
+        }
     }
 }

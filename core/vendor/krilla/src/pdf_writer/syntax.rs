@@ -118,6 +118,11 @@ impl Buf {
         self.limits.array_len = self.limits.array_len.max(count);
     }
 
+    #[inline]
+    pub(crate) fn record_real(&mut self, abs_value: f32) {
+        self.limits.real = self.limits.real.max(abs_value);
+    }
+
     pub(crate) fn reference(&mut self, id: Ref, header: bool) {
         if self.bytes.last().is_some_and(|&byte| regular(byte)) {
             self.bytes.push(b' ');

@@ -132,19 +132,22 @@ impl Layout {
         let horizontal = insets.left + insets.right;
         // Hidden rows take no height, gap or column width, like other
         // hidden boxes; their cells are not laid out.
-        let hidden: Vec<bool> = table
-            .rows
-            .iter()
-            .map(|row| tree.node(row.id).is_hidden())
-            .collect();
+        let hidden: Vec<bool> = if table.has_hidden_rows {
+            table
+                .rows
+                .iter()
+                .map(|row| tree.node(row.id).is_hidden())
+                .collect()
+        } else {
+            Vec::new()
+        };
         let row_hidden = |row: usize| hidden.get(row).copied().unwrap_or(false);
-        let items = items(table, row_hidden);
         let columns = table.columns.len();
         let gaps = |span: usize| self.column_gap * span.saturating_sub(1) as f32;
         let outer_width = inputs.known_dimensions.width.or(self.size.width);
         let definite = outer_width.is_some()
             || matches!(inputs.available_space.width, AvailableSpace::Definite(_));
-        let (col_min, col_max) = intrinsic_widths(tree, &items, &table.columns, gaps, definite);
+        let (col_min, col_max) = intrinsic_widths(tree, table, &hidden, gaps, definite);
 
         let sizing_for = |content_width: Option<f32>| -> Vec<Sizing> {
             table
@@ -262,10 +265,17 @@ impl Layout {
         }
         // The last row a cell spans, without hidden rows at the end.
         let last_row = |place: CellPlace| {
+            if place.row_span == 1 {
+                return place.row.min(row_count.saturating_sub(1));
+            }
             let end = (place.row + place.row_span).min(row_count);
-            (place.row..end)
-                .rfind(|&row| !row_hidden(row))
-                .unwrap_or(end.saturating_sub(1))
+            if hidden.is_empty() {
+                end.saturating_sub(1)
+            } else {
+                (place.row..end)
+                    .rfind(|&row| !row_hidden(row))
+                    .unwrap_or(end.saturating_sub(1))
+            }
         };
         // Between two visible rows: the first's bottom edges, the gap and
         // the second's top edges.
@@ -449,62 +459,57 @@ impl Layout {
     }
 }
 
-/// Every cell to size, including the generated running-total cells; not
-/// those of rows `hidden` leaves out.
-fn items(table: &TableBox, hidden: impl Fn(usize) -> bool) -> Vec<Item> {
-    let mut items: Vec<Item> = table
-        .cells
-        .iter()
-        .filter(|cell| !hidden(cell.place.row))
-        .map(|cell| Item {
-            id: cell.id,
-            col: cell.place.col,
-            col_span: cell.place.col_span,
-        })
-        .collect();
-    if let Some(totals) = &table.totals {
-        for row in [&totals.carried, &totals.brought] {
-            items.extend(row.cells.iter().map(|cell| Item {
-                id: cell.id,
-                col: cell.col,
-                col_span: cell.col_span,
-            }));
-        }
-    }
-    items
-}
-
 /// The min-content and max-content width of each column: single-column
 /// cells first, then spanning cells from the narrowest span, which widen
 /// their columns in proportion to the columns' max-content widths
 /// (preferring columns without a fixed width).
 fn intrinsic_widths(
     tree: &mut BoxTree,
-    items: &[Item],
-    widths: &[ColumnWidth],
+    table: &TableBox,
+    hidden: &[bool],
     gaps: impl Fn(usize) -> f32,
     definite: bool,
 ) -> (Vec<f32>, Vec<f32>) {
+    let widths = &table.columns;
     let columns = widths.len();
+    let row_hidden = |row: usize| hidden.get(row).copied().unwrap_or(false);
     let mut measure_max: Vec<_> = widths
         .iter()
         .map(|width| !definite || !matches!(width, ColumnWidth::Length(_) | ColumnWidth::Fr(_)))
         .collect();
     if definite {
-        for item in items.iter().filter(|item| item.col_span > 1) {
-            // Max-content widths weight min-content growth across a span.
-            let end = item.col.saturating_add(item.col_span).min(columns);
-            if let Some(spanned) = measure_max.get_mut(item.col..end) {
-                spanned.fill(true);
+        for cell in &table.cells {
+            if cell.place.col_span > 1 && !row_hidden(cell.place.row) {
+                // Max-content widths weight min-content growth across a span.
+                let end = cell
+                    .place
+                    .col
+                    .saturating_add(cell.place.col_span)
+                    .min(columns);
+                if let Some(spanned) = measure_max.get_mut(cell.place.col..end) {
+                    spanned.fill(true);
+                }
+            }
+        }
+        if let Some(totals) = &table.totals {
+            for row in [&totals.carried, &totals.brought] {
+                for cell in &row.cells {
+                    if cell.col_span > 1 {
+                        let end = cell.col.saturating_add(cell.col_span).min(columns);
+                        if let Some(spanned) = measure_max.get_mut(cell.col..end) {
+                            spanned.fill(true);
+                        }
+                    }
+                }
             }
         }
     }
     let mut col_min = vec![0.0_f32; columns];
     let mut col_max = vec![0.0_f32; columns];
     let mut spanning = Vec::new();
-    for item in items {
+    let mut measure_item = |tree: &mut BoxTree, item: Item| {
         if item.col >= columns {
-            continue;
+            return;
         }
         let min = measure_width(tree, item.id, AvailableSpace::MinContent);
         let max = if measure_max[item.col] {
@@ -516,7 +521,34 @@ fn intrinsic_widths(
             col_min[item.col] = col_min[item.col].max(min);
             col_max[item.col] = col_max[item.col].max(max);
         } else {
-            spanning.push((*item, min, max));
+            spanning.push((item, min, max));
+        }
+    };
+    for cell in &table.cells {
+        if row_hidden(cell.place.row) {
+            continue;
+        }
+        measure_item(
+            tree,
+            Item {
+                id: cell.id,
+                col: cell.place.col,
+                col_span: cell.place.col_span,
+            },
+        );
+    }
+    if let Some(totals) = &table.totals {
+        for row in [&totals.carried, &totals.brought] {
+            for cell in &row.cells {
+                measure_item(
+                    tree,
+                    Item {
+                        id: cell.id,
+                        col: cell.col,
+                        col_span: cell.col_span,
+                    },
+                );
+            }
         }
     }
     spanning.sort_by_key(|(item, _, _)| item.col_span);

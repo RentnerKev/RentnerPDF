@@ -27,17 +27,64 @@ use crate::error::Error;
 /// Default budget: decoded images of about 64 MiB.
 pub(crate) const DEFAULT_MAX_BYTES: usize = 64 * 1024 * 1024;
 
-const SHARDS: usize = 16;
+const SHARDS: usize = 32;
 
 type Shard = RwLock<HashMap<Key, Arc<Entry>>>;
 
+#[repr(align(64))]
+#[derive(Default)]
+struct PaddedShard(Shard);
+
+#[repr(align(64))]
+struct PaddedClock(AtomicU64);
+
 pub(crate) struct AssetCache {
     max_bytes: usize,
-    hashes: RandomState,
-    shards: Box<[Shard]>,
-    clock: AtomicU64,
+    seed: (u64, u64),
+    shards: Box<[PaddedShard]>,
+    shard_mask: usize,
+    clock: PaddedClock,
     // Only writers acquire this lock. Hits update their own entry's recency.
     budget: Mutex<Budget>,
+}
+
+/// Fast seeded 64-bit hash over asset bytes; `find()` always verifies exact bytes.
+fn hash_asset_bytes(seed: (u64, u64), bytes: &[u8]) -> u64 {
+    const M1: u64 = 0x9E37_79B9_7F4A_7C15;
+    const M2: u64 = 0xBF58_476D_1CE4_E5B9;
+    let mut h0 = seed.0 ^ (bytes.len() as u64).wrapping_mul(M1);
+    let mut h1 = seed.1;
+    let (chunks, mut rem) = bytes.as_chunks::<16>();
+    for chunk in chunks {
+        let w0 = u64::from_ne_bytes([
+            chunk[0], chunk[1], chunk[2], chunk[3], chunk[4], chunk[5], chunk[6], chunk[7],
+        ]);
+        let w1 = u64::from_ne_bytes([
+            chunk[8], chunk[9], chunk[10], chunk[11], chunk[12], chunk[13], chunk[14], chunk[15],
+        ]);
+        h0 = (h0 ^ w0).wrapping_mul(M1);
+        h1 = (h1 ^ w1).wrapping_mul(M2);
+    }
+    if rem.len() >= 8 {
+        let w = u64::from_ne_bytes([
+            rem[0], rem[1], rem[2], rem[3], rem[4], rem[5], rem[6], rem[7],
+        ]);
+        h0 = (h0 ^ w).wrapping_mul(M1);
+        rem = &rem[8..];
+    }
+    if !rem.is_empty() {
+        let mut tail = 0_u64;
+        for (i, &b) in rem.iter().enumerate() {
+            tail |= u64::from(b) << (i * 8);
+        }
+        h1 = (h1 ^ tail).wrapping_mul(M2);
+    }
+    let mut h = h0 ^ h1.rotate_left(27);
+    h ^= h >> 30;
+    h = h.wrapping_mul(M2);
+    h ^= h >> 27;
+    h = h.wrapping_mul(0x94D0_49BB_1331_11EB);
+    h ^ (h >> 31)
 }
 
 #[derive(Default)]
@@ -91,13 +138,18 @@ impl AssetCache {
     /// A cache that holds assets of about `max_bytes` in total; `0`
     /// disables it.
     pub(crate) fn new(max_bytes: usize) -> Self {
+        let shard_count = if max_bytes >= 64 * 1024 { SHARDS } else { 1 };
+        let hashes = RandomState::new();
+        let seed = (
+            hashes.hash_one(0x9E37_79B9_7F4A_7C15_u64),
+            hashes.hash_one(0xBF58_476D_1CE4_E5B9_u64),
+        );
         Self {
             max_bytes,
-            hashes: RandomState::new(),
-            shards: (0..if max_bytes >= 64 * 1024 { SHARDS } else { 1 })
-                .map(|_| RwLock::default())
-                .collect(),
-            clock: AtomicU64::new(0),
+            seed,
+            shards: (0..shard_count).map(|_| PaddedShard::default()).collect(),
+            shard_mask: shard_count - 1,
+            clock: PaddedClock(AtomicU64::new(0)),
             budget: Mutex::default(),
         }
     }
@@ -111,7 +163,7 @@ impl AssetCache {
         budget.fonts = current;
         let stale = |key: Key| key.kind.uses_fonts() && key.fonts < current;
         for shard in &self.shards {
-            let mut entries = shard.write().unwrap_or_else(PoisonError::into_inner);
+            let mut entries = shard.0.write().unwrap_or_else(PoisonError::into_inner);
             entries.retain(|key, entry| {
                 if stale(*key) {
                     budget.bytes -= entry.cost;
@@ -153,7 +205,7 @@ impl AssetCache {
 
     pub(super) fn key(&self, kind: Kind, fonts: u64, bytes: &[u8]) -> Option<Key> {
         (self.max_bytes != 0)
-            .then(|| Key::new(kind, fonts, self.hashes.hash_one(bytes), bytes.len()))
+            .then(|| Key::new(kind, fonts, hash_asset_bytes(self.seed, bytes), bytes.len()))
     }
 
     pub(super) fn find(&self, key: Key, bytes: &[u8]) -> Option<Asset> {
@@ -176,7 +228,7 @@ impl AssetCache {
     }
 
     fn shard(&self, key: Key) -> &Shard {
-        &self.shards[(key.hash >> 32) as usize % self.shards.len()]
+        &self.shards[((key.hash >> 56) as usize) & self.shard_mask].0
     }
 
     fn entry(&self, key: Key) -> Option<Arc<Entry>> {
@@ -188,12 +240,13 @@ impl AssetCache {
     }
 
     fn use_entry(&self, entry: &Entry) -> Asset {
-        // A hit can race with eviction. Its Arc pins these bytes and only
-        // this entry's timestamp is changed, even if the key was reused.
-        entry.last_used.fetch_max(
-            self.clock.fetch_add(1, Ordering::Relaxed),
-            Ordering::Relaxed,
-        );
+        // Skip atomic writes when this entry already carries the latest timestamp:
+        // exact LRU order is preserved without cache-line bouncing on hot assets.
+        let now = self.clock.0.load(Ordering::Relaxed);
+        if entry.last_used.load(Ordering::Relaxed) < now {
+            let next = self.clock.0.fetch_add(1, Ordering::Relaxed) + 1;
+            entry.last_used.fetch_max(next, Ordering::Relaxed);
+        }
         entry.asset.clone()
     }
 
@@ -223,7 +276,7 @@ impl AssetCache {
                 return asset;
             }
         }
-        let timestamp = self.clock.fetch_add(1, Ordering::Relaxed);
+        let timestamp = self.clock.0.fetch_add(1, Ordering::Relaxed) + 1;
         #[cfg(feature = "letterhead-redraw")]
         if let Asset::Pdf(pdf) = &asset {
             pdf.enable_replay();
@@ -246,7 +299,7 @@ impl AssetCache {
     fn evict(&self, budget: &mut Budget) -> bool {
         // Treat hits during this eviction as equally recent. Busy readers
         // cannot keep moving the oldest entry away from the heap root.
-        let cutoff = self.clock.load(Ordering::Relaxed);
+        let cutoff = self.clock.0.load(Ordering::Relaxed);
         while let Some(Reverse((timestamp, key))) = budget.oldest.pop() {
             let mut shard = self
                 .shard(key)

@@ -43,12 +43,15 @@ pub(crate) struct TableStyle {
 }
 
 impl TableStyle {
-    pub(crate) fn body_styles(&self, context: &NodeContext) -> Option<&[NodeStyle]> {
+    pub(crate) fn body_style_index(&self, context: &NodeContext) -> Option<usize> {
         let conditions = context.conditions();
         self.body_rows
             .iter()
-            .find(|row| row.conditions == conditions)
-            .map(|row| row.styles.as_slice())
+            .position(|row| row.conditions == conditions)
+    }
+
+    pub(crate) fn body_style_variants(&self) -> impl Iterator<Item = &[NodeStyle]> {
+        self.body_rows.iter().map(|row| row.styles.as_slice())
     }
 }
 

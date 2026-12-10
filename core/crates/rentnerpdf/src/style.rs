@@ -52,13 +52,17 @@ use utilities::Registry;
 /// Distinct class strings an engine keeps parsed. Real documents use a few
 /// hundred; each shard replaces its oldest entry when it fills up.
 const MAX_CACHED_CLASS_NAMES: usize = 8_192;
-const CLASS_CACHE_SHARDS: usize = 16;
+const CLASS_CACHE_SHARDS: usize = 32;
 
 #[derive(Default)]
 struct ClassCache {
     lists: HashMap<Arc<str>, Arc<ClassList>>,
     order: VecDeque<Arc<str>>,
 }
+
+#[repr(align(64))]
+#[derive(Default)]
+struct PaddedClassShard(RwLock<ClassCache>);
 
 /// The utility tables, indexed once per process.
 static REGISTRY: LazyLock<Registry> = LazyLock::new(Registry::default);
@@ -70,7 +74,7 @@ static DEFAULT_THEME: LazyLock<Arc<Theme>> =
 /// Per-engine styling state: the theme and the class string cache.
 pub(crate) struct StyleSystem {
     theme: Arc<Theme>,
-    shards: [RwLock<ClassCache>; CLASS_CACHE_SHARDS],
+    shards: [PaddedClassShard; CLASS_CACHE_SHARDS],
     hashes: RandomState,
 }
 
@@ -94,7 +98,7 @@ impl StyleSystem {
     fn with_theme(theme: Arc<Theme>) -> Self {
         Self {
             theme,
-            shards: std::array::from_fn(|_| RwLock::default()),
+            shards: std::array::from_fn(|_| PaddedClassShard::default()),
             hashes: RandomState::new(),
         }
     }
@@ -105,7 +109,8 @@ impl StyleSystem {
 
     /// The parsed class list for a class string, shared while cached.
     pub(crate) fn class_list(&self, class_name: &str) -> Arc<ClassList> {
-        let shard = &self.shards[self.hashes.hash_one(class_name) as usize % CLASS_CACHE_SHARDS];
+        let shard =
+            &self.shards[self.hashes.hash_one(class_name) as usize & (CLASS_CACHE_SHARDS - 1)].0;
         if let Some(cached) = shard
             .read()
             .unwrap_or_else(PoisonError::into_inner)

@@ -115,6 +115,7 @@ const describeItem = (item: Item): string =>
         : `<${componentName(item.element.type)}>`
 
 const isBlank = (value: string): boolean => {
+    if (value.length === 0) return true
     const first = value.charCodeAt(0)
     return !(first > 32 && first < 128) && /^\s*$/.test(value)
 }
@@ -281,24 +282,28 @@ function evaluateElement(
     out?: Item[],
 ): Items {
     const { type } = element
-    const context = type !== Fragment && isContext(type) ? type : undefined
-    if (type === Fragment || context !== undefined) {
-        const inner =
-            context === undefined
-                ? scope
-                : {
-                      context,
-                      value: (element.props as { value?: unknown }).value,
-                      parent: scope,
-                  }
-        const children = childrenOf(element)
-        if (out === undefined)
-            return evaluateNode(children, inner, evaluation, inText)
-        const parts = collect(children, inner, evaluation, inText, out)
-        return parts === undefined ? noItems : settleParts(parts, out.splice(0))
+    const name = hostName(type)
+    if (name === undefined) {
+        const context = type !== Fragment && isContext(type) ? type : undefined
+        if (type === Fragment || context !== undefined) {
+            const inner =
+                context === undefined
+                    ? scope
+                    : {
+                          context,
+                          value: (element.props as { value?: unknown }).value,
+                          parent: scope,
+                      }
+            const children = childrenOf(element)
+            if (out === undefined)
+                return evaluateNode(children, inner, evaluation, inText)
+            const parts = collect(children, inner, evaluation, inText, out)
+            return parts === undefined
+                ? noItems
+                : settleParts(parts, out.splice(0))
+        }
     }
     try {
-        const name = hostName(type)
         if (name !== undefined) {
             const item = buildHost(name, element, scope, evaluation, inText)
             return item instanceof Promise

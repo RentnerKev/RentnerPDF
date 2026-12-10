@@ -6,7 +6,7 @@ use std::ops::Range;
 use super::{DisplayItem, Fill, GlyphRun};
 use crate::error::{Error, ErrorCode};
 use crate::ir::FontSynthesis;
-use crate::text::{FontInstance, ShapedGlyph};
+use crate::text::{FontId, FontInstance, ShapedGlyph, Variation};
 
 #[derive(Clone)]
 pub(crate) struct PackedGlyphRun {
@@ -63,24 +63,80 @@ pub(crate) struct PageGlyphs {
     fill_ids: HashMap<[u32; 4], u32>,
 }
 
+/// Threshold below which linear scan beats HashMap hashing and allocation.
+const LINEAR_INTERN_LIMIT: usize = 16;
+
 impl PageGlyphs {
-    pub(crate) fn push(&mut self, run: GlyphRun) -> Result<PackedGlyphRun, Error> {
-        let text = arena_range(self.text.len(), run.text.len())?;
-        let glyphs = arena_range(self.glyphs.len(), run.glyphs.len())?;
-        let font = self.intern_font(run.font)?;
-        let fill = self.intern_fill(run.fill)?;
-        self.text.push_str(&run.text);
-        self.glyphs.extend(run.glyphs);
-        Ok(PackedGlyphRun {
+    /// Writes a glyph run directly into this page's arenas without intermediate
+    /// `String`, `Vec<ShapedGlyph>`, or `Vec<GlyphRun>` heap allocations.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn push_run_with(
+        &mut self,
+        font_id: FontId,
+        variation: &Variation,
+        synthesis: FontSynthesis,
+        size: f32,
+        x: f32,
+        baseline: f32,
+        fill: Fill,
+        text_slice: &str,
+        append_char: Option<char>,
+        glyph_cap: usize,
+        write_glyphs: impl FnOnce(&mut Vec<ShapedGlyph>, usize) -> Result<(), Error>,
+    ) -> Result<Option<PackedGlyphRun>, Error> {
+        let glyph_start = self.glyphs.len();
+        self.glyphs.reserve(glyph_cap);
+        if let Err(error) = write_glyphs(&mut self.glyphs, glyph_start) {
+            self.glyphs.truncate(glyph_start);
+            return Err(error);
+        }
+        let glyph_len = self.glyphs.len() - glyph_start;
+        if glyph_len == 0 {
+            return Ok(None);
+        }
+        let text_len = text_slice.len() + append_char.map_or(0, char::len_utf8);
+        let text = match arena_range(self.text.len(), text_len) {
+            Ok(range) => range,
+            Err(error) => {
+                self.glyphs.truncate(glyph_start);
+                return Err(error);
+            }
+        };
+        let glyphs = match arena_range(glyph_start, glyph_len) {
+            Ok(range) => range,
+            Err(error) => {
+                self.glyphs.truncate(glyph_start);
+                return Err(error);
+            }
+        };
+        let font = match self.intern_font_ref(font_id, variation) {
+            Ok(font) => font,
+            Err(error) => {
+                self.glyphs.truncate(glyph_start);
+                return Err(error);
+            }
+        };
+        let fill = match self.intern_fill(fill) {
+            Ok(fill) => fill,
+            Err(error) => {
+                self.glyphs.truncate(glyph_start);
+                return Err(error);
+            }
+        };
+        self.text.push_str(text_slice);
+        if let Some(ch) = append_char {
+            self.text.push(ch);
+        }
+        Ok(Some(PackedGlyphRun {
             font,
             fill,
-            synthesis: run.synthesis,
-            size: run.size,
-            x: run.x,
-            baseline: run.baseline,
+            synthesis,
+            size,
+            x,
+            baseline,
             text,
             glyphs,
-        })
+        }))
     }
 
     pub(crate) fn get(&self, run: &PackedGlyphRun) -> GlyphRunRef<'_> {
@@ -149,11 +205,38 @@ impl PageGlyphs {
     }
 
     fn intern_font(&mut self, font: FontInstance) -> Result<u32, Error> {
-        if self.fonts.first() == Some(&font) {
-            return Ok(0);
+        self.intern_font_ref(font.id, &font.variation)
+    }
+
+    fn intern_font_ref(&mut self, id: FontId, variation: &Variation) -> Result<u32, Error> {
+        if self.font_ids.is_empty() {
+            if let Some(index) = self
+                .fonts
+                .iter()
+                .position(|existing| existing.id == id && existing.variation == *variation)
+            {
+                return Ok(index as u32);
+            }
+            let index = arena_index(self.fonts.len())?;
+            let instance = FontInstance {
+                id,
+                variation: variation.clone(),
+            };
+            self.fonts.push(instance);
+            if self.fonts.len() > LINEAR_INTERN_LIMIT {
+                self.font_ids.reserve(self.fonts.len());
+                for (i, existing) in self.fonts.iter().enumerate() {
+                    self.font_ids.insert(existing.clone(), i as u32);
+                }
+            }
+            return Ok(index);
         }
+        let instance = FontInstance {
+            id,
+            variation: variation.clone(),
+        };
         let index = arena_index(self.fonts.len())?;
-        Ok(*self.font_ids.entry(font).or_insert_with_key(|font| {
+        Ok(*self.font_ids.entry(instance).or_insert_with_key(|font| {
             self.fonts.push(font.clone());
             index
         }))
@@ -161,12 +244,23 @@ impl PageGlyphs {
 
     fn intern_fill(&mut self, fill: Fill) -> Result<u32, Error> {
         let key = fill_key(fill);
-        if self
-            .fills
-            .first()
-            .is_some_and(|&first| fill_key(first) == key)
-        {
-            return Ok(0);
+        if self.fill_ids.is_empty() {
+            if let Some(index) = self
+                .fills
+                .iter()
+                .position(|&existing| fill_key(existing) == key)
+            {
+                return Ok(index as u32);
+            }
+            let index = arena_index(self.fills.len())?;
+            self.fills.push(fill);
+            if self.fills.len() > LINEAR_INTERN_LIMIT {
+                self.fill_ids.reserve(self.fills.len());
+                for (i, &existing) in self.fills.iter().enumerate() {
+                    self.fill_ids.insert(fill_key(existing), i as u32);
+                }
+            }
+            return Ok(index);
         }
         let index = arena_index(self.fills.len())?;
         Ok(*self.fill_ids.entry(key).or_insert_with(|| {
