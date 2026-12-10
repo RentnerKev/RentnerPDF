@@ -1,4 +1,4 @@
-use super::subset::GlyphRemapper;
+use rentnerpdf_pdf::text::subset::GlyphRemapper;
 use crate::pdf_writer::types::{CidFontType, FontFlags, SystemInfo, UnicodeCmap, WMode};
 use crate::pdf_writer::{Finish, Name, Ref, Str};
 use skrifa::instance::Size;
@@ -474,7 +474,14 @@ pub(crate) fn base_font_name<T: Hash>(font: &Font, data: &T) -> String {
 fn subset_font(font: &Font, glyph_remapper: &GlyphRemapper) -> KrillaResult<FontSubset> {
     let mut bbox: Option<Rect> = None;
 
-    let font = super::subset::subset(font, glyph_remapper)
+    let subset_font = rentnerpdf_pdf::text::subset::SubsetFont::new(
+        font.font_ref(),
+        font.location_ref(),
+        font.outline_glyphs(),
+        font.glyph_metrics(),
+        font.num_glyphs(),
+    );
+    let font = rentnerpdf_pdf::text::subset::subset(&subset_font, glyph_remapper)
         .map_err(|e| KrillaError::Font(font.clone(), format!("failed to subset font: {e}")))
         .and_then(|data| {
             Font::new(Arc::new(data).into(), 0).ok_or(KrillaError::Font(

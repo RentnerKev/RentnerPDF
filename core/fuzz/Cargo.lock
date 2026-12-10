@@ -286,6 +286,7 @@ dependencies = [
  "rustc-hash",
  "ryu",
  "siphasher",
+ "skrifa",
 ]
 
 [[package]]

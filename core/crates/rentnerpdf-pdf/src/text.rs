@@ -1,42 +1,68 @@
-//! Fonts and glyphs.
+//! Fonts and glyphs: the [`Font`] type, the [`Glyph`] trait that the glyph runs of
+//! `Surface::draw_glyphs` implement, and how fonts are written to the file.
 //!
-//! STAGE 5: this module holds only what the validation errors of [`crate::configure`] name,
-//! so they have their final shape. Stage 5 replaces the bodies of [`Font`] and [`GlyphId`] with
-//! the real types (an `Arc`-shared font with a hash and equality that depend on its
-//! immutable data), and adds the CID and Type 3 fonts, subsetting and the glyph drawing
-//! methods of `Surface`.
+//! A [`Font`] is an OpenType font (TrueType, CFF, or a font of a collection) at a location
+//! of its design space. A document embeds it in two kinds of PDF fonts, as needed:
+//!
+//! - A CID font (`Type0` with a `CIDFontType2` or `CIDFontType0` descendant) with the
+//!   `Identity-H` encoding holds the glyphs that are drawn from their outlines. Only the
+//!   glyphs that the document uses are embedded (see [`subset`]), renumbered consecutively
+//!   from 0 (`.notdef`), and the glyph number is the CID. The widths, the ToUnicode CMap
+//!   and, where the PDF version has it, the `CIDSet` are written with the font.
+//! - Type 3 fonts hold the glyphs that are not outlines: `COLR` colour glyphs, `SVG` glyphs
+//!   (drawn by `SerializeSettings::render_svg_glyph_fn`) and bitmap glyphs (`sbix` and
+//!   `CBDT`). A glyph procedure draws the glyph. A Type 3 font holds up to 256 glyphs, so
+//!   there can be several for one font.
+//!
+//! Which text a glyph stands for comes from the text range of its cluster. The first text
+//! given for a glyph goes into the ToUnicode CMap; text that differs, and clusters of several
+//! glyphs, are written as `/ActualText` marked content, and a run of right-to-left text as
+//! `/ReversedChars`. A document that must have a mapping for every glyph (PDF/UA) gets
+//! the text of every glyph into the CMap, and reports glyphs that have none
+//! ([`ValidationError`](crate::configure::ValidationError)).
 
-/// A font. A placeholder until stage 5 provides the font type; it only identifies a font in
-/// validation errors.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct Font {
-    id: u64,
-}
+pub mod subset;
 
-impl Font {
-    /// A font known by an identifier chosen by the caller.
-    pub fn placeholder(id: u64) -> Self {
-        Self { id }
-    }
+mod bitmap;
+mod cid;
+mod colr;
+mod container;
+mod drawing;
+mod font;
+mod glyph;
+mod outline;
+mod spans;
+mod svg;
+mod type3;
 
-    /// The identifier given to [`Font::placeholder`].
-    pub fn id(&self) -> u64 {
-        self.id
-    }
-}
+#[cfg(test)]
+pub(crate) mod tests;
 
-/// The index of a glyph in a font.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct GlyphId(u32);
+pub use font::{Font, Tag};
+pub use glyph::{Glyph, GlyphId, PositionedGlyph};
 
-impl GlyphId {
-    /// A glyph id.
-    pub const fn new(id: u32) -> Self {
-        Self(id)
-    }
+pub(crate) use cid::CidFont;
+pub(crate) use container::{FontContainer, PdfFont};
+pub(crate) use drawing::draw_glyph;
+pub(crate) use glyph::PdfGlyph;
+pub(crate) use spans::{GlyphGrouper, GlyphSpan, GlyphSpanner, use_text_spanner};
+pub(crate) use type3::ColoredGlyph;
 
-    /// The glyph id as a number.
-    pub const fn to_u32(self) -> u32 {
-        self.0
-    }
+/// The units per em of the text space of CID fonts.
+pub(crate) const PDF_UNITS_PER_EM: f32 = 1000.0;
+
+/// The identity of the CID font of a font.
+#[derive(Clone, Debug, Hash, Eq, PartialEq)]
+pub(crate) struct CidIdentifier(pub(crate) Font);
+
+/// The identity of a Type 3 font. A font can need several, because a Type 3 font holds at
+/// most 256 glyphs, so an index tells them apart.
+#[derive(Clone, Debug, Hash, Eq, PartialEq)]
+pub(crate) struct Type3Identifier(pub(crate) Font, pub(crate) usize);
+
+/// The identity of a font object of the file.
+#[derive(Clone, Debug, Hash, Eq, PartialEq)]
+pub(crate) enum FontIdentifier {
+    Cid(CidIdentifier),
+    Type3(Type3Identifier),
 }

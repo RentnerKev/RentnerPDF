@@ -7,11 +7,12 @@
 //! fixed order, numbers the objects in that order and writes the cross-reference table through
 //! `writer::Pdf`.
 //!
-//! EXTENSION (stage 5, fonts): register fonts as `Cacheable` objects that write into
-//! `Section::Fonts` and `Section::FontStreams`, and call a `serialize_fonts` step in
-//! `Serializer::finish` between `serialize_page_tree` and `serialize_embedded_pdfs` (it needs
-//! `Serializer::fonts`, a map filled while drawing). The font resource name comes from
-//! `ResourceKind::Font`.
+//! Fonts are not cached by content: drawing a glyph run registers the font with
+//! `Serializer::register_font_container`, which keeps the glyphs that the document uses, and
+//! `Serializer::finish` writes the CID and Type 3 fonts into `Section::Fonts` and
+//! `Section::FontStreams` after the pages, because the glyphs are only known then. The
+//! reference of a font object (`register_font_identifier`) is allocated when a content stream
+//! first uses the font.
 //!
 //! EXTENSION (stage 6): fill [`CatalogParts`] (`Serializer::catalog`) before `finish`:
 //! `lang`, `title`, `outline`, `forms`, `struct_tree_root`, `names` and `document_info`. The
@@ -21,17 +22,25 @@
 //! sealed. Annotations are attached to pages with `Page::add_annotation_writer`, struct
 //! parents with `Serializer::register_struct_parent`.
 
+// A font is hashed and compared by its immutable information; only its cache of the last subset
+// is behind a lock.
+#![allow(clippy::mutable_key_type)]
+
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::hash::Hash;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use crate::configure::{Configuration, PdfVersion, ValidationError, ValidationReport, Validators};
 use crate::embed::EmbeddedPdfs;
 use crate::error::{Error, LimitError, Result};
 use crate::hash::{SipHashable, stable_hash_base64};
+use crate::color::rgb;
 use crate::icc::IccProfile;
 use crate::page::{InternalPage, PageInfo, PageLabelContainer};
-use crate::surface::Location;
+use crate::surface::{Location, Surface};
+use crate::text::{Font, FontContainer, FontIdentifier, GlyphId};
 use crate::writer::{Chunk, Finish, Limits, Name, Pdf, Ref, Settings, TextStr};
 
 const STR_LEN: usize = 32767;
@@ -61,7 +70,16 @@ pub struct SerializeSettings {
     pub configuration: Configuration,
     /// Whether to write tagging structures.
     pub enable_tagging: bool,
+    /// Draws an SVG glyph of a font (the `SVG` table). The function gets the SVG document of
+    /// the glyph, the colour of the text, the glyph, the size of the em square and the surface
+    /// to draw on, and returns `None` if it cannot draw the glyph. The default does not draw
+    /// SVG glyphs; a glyph without another representation is then drawn from its outline, if
+    /// it has one.
+    pub render_svg_glyph_fn: RenderSvgGlyphFn,
 }
+
+/// Draws an SVG glyph; see `SerializeSettings::render_svg_glyph_fn`.
+pub type RenderSvgGlyphFn = fn(&[u8], rgb::Color, GlyphId, (f32, f32), &mut Surface<'_>) -> Option<()>;
 
 impl Default for SerializeSettings {
     fn default() -> Self {
@@ -74,6 +92,7 @@ impl Default for SerializeSettings {
             cmyk_profile: None,
             configuration: Configuration::default(),
             enable_tagging: true,
+            render_svg_glyph_fn: |_, _, _, _, _| None,
         }
     }
 }
@@ -90,8 +109,22 @@ impl SerializeSettings {
     }
 }
 
+/// The index of the container of each font in `Serializer::fonts`.
+#[derive(Default)]
+struct FontIndex(HashMap<Font, usize>);
+
+impl FontIndex {
+    fn get(&self, font: &Font) -> Option<usize> {
+        self.0.get(font).copied()
+    }
+
+    fn insert(&mut self, font: Font, index: usize) {
+        self.0.insert(font, index);
+    }
+}
+
 /// The parts of the file, in the order they are written.
-// The sections of later stages (fonts, outlines, forms, tags) are written by those stages.
+// The sections of later stages (outlines, forms, tags) are written by those stages.
 #[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(usize)]
@@ -189,6 +222,11 @@ pub(crate) struct Serializer {
     pub(crate) image_errors: Vec<Error>,
     pub(crate) defer_page_compression: bool,
     first_pending_page: usize,
+    /// The PDF fonts of the fonts that were drawn with, in the order they were first used.
+    fonts: Vec<Rc<RefCell<FontContainer>>>,
+    font_index: FontIndex,
+    /// The references of the font objects, allocated when a content stream first uses them.
+    font_refs: HashMap<FontIdentifier, Ref>,
     pub(crate) catalog: CatalogParts,
     /// The entries of the parent tree, numbered in registration order (stage 6 writes them).
     #[allow(dead_code)]
@@ -224,6 +262,9 @@ impl Serializer {
             image_errors: Vec::new(),
             defer_page_compression: false,
             first_pending_page: 0,
+            fonts: Vec::new(),
+            font_index: FontIndex::default(),
+            font_refs: HashMap::new(),
             catalog: CatalogParts::default(),
             struct_parents: Vec::new(),
         }
@@ -262,6 +303,45 @@ impl Serializer {
         object.serialize(self, root);
         self.cache.insert(hash, root);
         root
+    }
+
+    /// The PDF fonts of a font in this document.
+    pub(crate) fn register_font_container(&mut self, font: &Font) -> Rc<RefCell<FontContainer>> {
+        if let Some(index) = self.font_index.get(font) {
+            return Rc::clone(&self.fonts[index]);
+        }
+        let container = Rc::new(RefCell::new(FontContainer::new(font.clone())));
+        self.font_index.insert(font.clone(), self.fonts.len());
+        self.fonts.push(Rc::clone(&container));
+        container
+    }
+
+    /// The reference of the object of a PDF font. It is the same for all requests.
+    pub(crate) fn register_font_identifier(&mut self, identifier: FontIdentifier) -> Ref {
+        if let Some(reference) = self.font_refs.get(&identifier) {
+            return *reference;
+        }
+        let reference = self.new_ref();
+        self.font_refs.insert(identifier, reference);
+        reference
+    }
+
+    /// Writes the CID and Type 3 fonts of the fonts that were drawn with. An unreadable font
+    /// fails the document.
+    fn serialize_fonts(&mut self) -> Result<()> {
+        for container in std::mem::take(&mut self.fonts) {
+            let container = container.borrow();
+            for font in container.type3_mapper().fonts() {
+                let reference = self.register_font_identifier(font.identifier());
+                font.serialize(self, reference);
+            }
+            let cid_font = container.cid_font();
+            if !cid_font.is_empty() {
+                let reference = self.register_font_identifier(cid_font.identifier());
+                cid_font.serialize(self, reference)?;
+            }
+        }
+        Ok(())
     }
 
     /// Records a violation of a standard if one of the active validators prohibits it.
@@ -421,8 +501,9 @@ impl Serializer {
         }
         self.serialize_pages();
         self.serialize_page_tree();
-        // STAGE 5: serialize fonts here. STAGE 6: serialize forms, destinations, the tag tree
-        // and the XMP schema here.
+        // STAGE 6: serialize the forms here; they register the fonts of their `/DA` strings.
+        self.serialize_fonts()?;
+        // STAGE 6: serialize the destinations, the tag tree and the XMP schema here.
         let embedded = std::mem::take(&mut self.embedded).serialize(&mut self);
         // STAGE 6: the tag tree is serialized here; without one the document is untagged.
         if self.catalog.struct_tree_root.is_none() {

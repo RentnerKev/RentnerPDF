@@ -88,6 +88,42 @@ impl Hash for RadialGradient {
     }
 }
 
+/// A sweep gradient: the colours change with the angle around a centre. Angles are in degrees,
+/// start on the right and increase counter-clockwise.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SweepGradient {
+    /// The x coordinate of the centre.
+    pub cx: f32,
+    /// The y coordinate of the centre.
+    pub cy: f32,
+    /// The angle of the first stop.
+    pub start_angle: f32,
+    /// The angle of the last stop.
+    pub end_angle: f32,
+    /// A transform applied to the gradient space.
+    pub transform: Affine,
+    /// What happens outside of the angles.
+    pub spread_method: SpreadMethod,
+    /// The colour stops. A gradient without stops paints nothing.
+    pub stops: Vec<Stop>,
+    /// Whether the shading is anti-aliased.
+    pub anti_alias: bool,
+}
+
+impl Eq for SweepGradient {}
+
+impl Hash for SweepGradient {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        for value in [self.cx, self.cy, self.start_angle, self.end_angle] {
+            value.to_bits().hash(state);
+        }
+        hash_affine(&self.transform, state);
+        self.spread_method.hash(state);
+        self.stops.hash(state);
+        self.anti_alias.hash(state);
+    }
+}
+
 /// A tiling pattern: `stream` is repeated every `width` by `height` units.
 #[derive(Debug, PartialEq, Clone)]
 pub struct Pattern {
@@ -117,6 +153,7 @@ pub(crate) enum InnerPaint {
     Color(Color),
     LinearGradient(LinearGradient),
     RadialGradient(RadialGradient),
+    SweepGradient(SweepGradient),
     Pattern(Arc<Pattern>),
 }
 
@@ -138,6 +175,7 @@ impl Paint {
         match &self.0 {
             InnerPaint::LinearGradient(gradient) => gradient.stops.is_empty(),
             InnerPaint::RadialGradient(gradient) => gradient.stops.is_empty(),
+            InnerPaint::SweepGradient(gradient) => gradient.stops.is_empty(),
             InnerPaint::Color(_) | InnerPaint::Pattern(_) => false,
         }
     }
@@ -147,6 +185,7 @@ impl Paint {
         match &self.0 {
             InnerPaint::LinearGradient(gradient) => any(&gradient.stops),
             InnerPaint::RadialGradient(gradient) => any(&gradient.stops),
+            InnerPaint::SweepGradient(gradient) => any(&gradient.stops),
             InnerPaint::Color(_) | InnerPaint::Pattern(_) => false,
         }
     }
@@ -185,6 +224,12 @@ impl From<LinearGradient> for Paint {
 impl From<RadialGradient> for Paint {
     fn from(value: RadialGradient) -> Self {
         Self(InnerPaint::RadialGradient(value))
+    }
+}
+
+impl From<SweepGradient> for Paint {
+    fn from(value: SweepGradient) -> Self {
+        Self(InnerPaint::SweepGradient(value))
     }
 }
 

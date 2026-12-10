@@ -3,7 +3,7 @@ use std::hash::{Hash, Hasher};
 use std::ops::Deref;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use super::subset::GlyphRemapper;
+use rentnerpdf_pdf::text::subset::GlyphRemapper;
 #[cfg(feature = "simple-text")]
 use harfrust::{Shaper, ShaperData, ShaperInstance};
 #[cfg(feature = "raster-images")]

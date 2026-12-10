@@ -66,7 +66,7 @@ fn transparency_is_prohibited_by_pdf_a_1_only() {
 #[test]
 fn conformance_letters_decide_text_checks() {
     let mapping = ValidationError::NoCodepointMapping(
-        crate::text::Font::placeholder(1),
+        crate::text::tests::open_sans(),
         crate::text::GlyphId::new(3),
         None,
     );

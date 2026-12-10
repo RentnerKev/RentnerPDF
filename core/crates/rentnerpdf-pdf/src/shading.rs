@@ -2,9 +2,9 @@
 //!
 //! A gradient with the `Pad` spread method is an axial (linear) or radial shading whose colour
 //! is an exponential function (two stops) or a stitching function (more). The repeat and
-//! reflect spread methods of linear gradients become a function-based shading whose colour
-//! is a PostScript calculator function; these are prohibited by PDF/A-1 and reported as
-//! `ValidationError::ContainsPostScript`.
+//! reflect spread methods of linear gradients, and sweep gradients, become a function-based
+//! shading whose colour is a PostScript calculator function; these are prohibited by PDF/A-1
+//! and reported as `ValidationError::ContainsPostScript`.
 //!
 //! A gradient whose stops have opacities below one is drawn through a luminosity soft mask
 //! made from the same shading with the opacities as grey values (`Mask::from_shading`).
@@ -18,7 +18,7 @@ use crate::geometry::Point;
 use crate::mask::Mask;
 use crate::matrix::{Bounds, Matrix};
 use crate::num::NormalizedF32;
-use crate::paint::{LinearGradient, RadialGradient, SpreadMethod, Stop};
+use crate::paint::{LinearGradient, RadialGradient, SpreadMethod, Stop, SweepGradient};
 use crate::serialize::{Cacheable, Section, Serializer};
 use crate::stream::StreamBuilder;
 use crate::writer::types::{FunctionShadingType, PostScriptOp};
@@ -47,11 +47,14 @@ impl Hash for RadialAxialGradient {
     }
 }
 
-/// A linear gradient that repeats or reflects.
+/// A gradient that is computed by a PostScript function: a linear gradient that repeats or
+/// reflects, or a sweep gradient.
 #[derive(Debug, PartialEq, Clone)]
 pub(crate) struct PostScriptGradient {
     pub(crate) min: f32,
     pub(crate) max: f32,
+    /// The centre of a sweep gradient; `None` for a linear gradient.
+    pub(crate) sweep_center: Option<(f32, f32)>,
     pub(crate) stops: Vec<Stop>,
     pub(crate) domain: Bounds,
     pub(crate) spread_method: SpreadMethod,
@@ -64,6 +67,9 @@ impl Hash for PostScriptGradient {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.min.to_bits().hash(state);
         self.max.to_bits().hash(state);
+        self.sweep_center
+            .map(|(x, y)| (x.to_bits(), y.to_bits()))
+            .hash(state);
         self.stops.hash(state);
         self.domain.hash(state);
         self.spread_method.hash(state);
@@ -94,9 +100,7 @@ impl GradientProperties {
     }
 
     pub(crate) fn has_opacity(&self) -> bool {
-        self.stops()
-            .iter()
-            .any(|stop| stop.opacity != NormalizedF32::ONE)
+        self.stops().iter().any(|stop| stop.opacity != NormalizedF32::ONE)
     }
 }
 
@@ -150,12 +154,31 @@ impl LinearGradient {
             GradientProperties::PostScript(PostScriptGradient {
                 min,
                 max,
+                sweep_center: None,
                 stops: self.stops.clone(),
                 domain: expanded_bbox(bbox, combined),
                 spread_method: self.spread_method,
                 anti_alias: self.anti_alias,
             }),
             combined,
+        )
+    }
+}
+
+impl SweepGradient {
+    pub(crate) fn gradient_properties(&self, bbox: Bounds) -> (GradientProperties, Matrix) {
+        let transform = Matrix::from_affine(self.transform);
+        (
+            GradientProperties::PostScript(PostScriptGradient {
+                min: self.start_angle,
+                max: self.end_angle,
+                sweep_center: Some((self.cx, self.cy)),
+                stops: self.stops.clone(),
+                domain: expanded_bbox(bbox, transform),
+                spread_method: self.spread_method,
+                anti_alias: self.anti_alias,
+            }),
+            transform,
         )
     }
 }
@@ -273,8 +296,7 @@ impl Cacheable for ShadingFunction {
             }
         }
         ser.chunk(Section::ShadingFunctions).extend(&chunk);
-        ser.chunk(Section::ShadingFunctionStreams)
-            .extend(&stream_chunk);
+        ser.chunk(Section::ShadingFunctionStreams).extend(&stream_chunk);
     }
 }
 
@@ -420,21 +442,13 @@ fn postscript_function(
     ser: &mut Serializer,
 ) -> Ref {
     let root = ser.new_ref();
-    // Stack: x y. The y coordinate is ignored; the gradient transform accounts for it.
-    let mut code = vec![Ps::Op(Op::Pop)];
-    encode_spread_method(
-        gradient.min,
-        gradient.max,
-        &mut code,
-        gradient.spread_method,
-    );
-    encode_postscript_stops(
-        &gradient.stops,
-        gradient.min,
-        gradient.max,
-        &mut code,
-        use_opacities,
-    );
+    let mut code = match gradient.sweep_center {
+        // Stack: x y. The y coordinate is ignored; the gradient transform accounts for it.
+        None => vec![Ps::Op(Op::Pop)],
+        Some((cx, cy)) => sweep_angle(cx, cy),
+    };
+    encode_spread_method(gradient.min, gradient.max, &mut code, gradient.spread_method);
+    encode_postscript_stops(&gradient.stops, gradient.min, gradient.max, &mut code, use_opacities);
 
     let mut encoded = Buf::default();
     encode_procedure(&code, &mut encoded);
@@ -452,6 +466,30 @@ fn postscript_function(
     }
     function.finish();
     root
+}
+
+/// The code that turns `x y` into the angle around the centre, in degrees.
+fn sweep_angle(cx: f32, cy: f32) -> Vec<Ps> {
+    vec![
+        // Shift by the centre, so that the gradient starts from it.
+        real(cy),
+        Ps::Op(Op::Sub),
+        Ps::Op(Op::Exch),
+        // y x
+        real(cx),
+        Ps::Op(Op::Sub),
+        // x must never be 0.
+        Ps::Op(Op::Dup),
+        Ps::Op(Op::Dup),
+        real(0.0001),
+        Ps::Op(Op::Lt),
+        Ps::Op(Op::Exch),
+        real(-0.0001),
+        Ps::Op(Op::Gt),
+        Ps::Op(Op::And),
+        Ps::If(vec![Ps::Op(Op::Pop), real(0.0001)]),
+        Ps::Op(Op::Atan),
+    ]
 }
 
 /// Maps `x` into the gradient line `[min, max]` for the repeat and reflect spread methods.
@@ -496,12 +534,7 @@ fn encode_spread_method(min: f32, max: f32, code: &mut Vec<Ps>, spread_method: S
         Ps::Op(Op::Gt),
     ]);
     code.push(if spread_method == SpreadMethod::Reflect {
-        Ps::If(vec![
-            Ps::Int(2),
-            Ps::Op(Op::Index),
-            Ps::Op(Op::Exch),
-            Ps::Op(Op::Sub),
-        ])
+        Ps::If(vec![Ps::Int(2), Ps::Op(Op::Index), Ps::Op(Op::Exch), Ps::Op(Op::Sub)])
     } else {
         Ps::Op(Op::Pop)
     });

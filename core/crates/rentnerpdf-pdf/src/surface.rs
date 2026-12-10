@@ -8,8 +8,8 @@
 //! Layers (`push_opacity`, `push_mask`, `push_isolated`) draw into their own content builder
 //! and are placed as a form XObject when they are popped.
 //!
-//! EXTENSION (stage 5): glyph drawing methods are added to this type; they use
-//! `Surface::builder_mut` to write into the current content builder.
+//! `draw_glyphs` shows glyph runs; see the `text` module for how fonts are embedded.
+//!
 //! EXTENSION (stage 6): `start_tagged`/`end_tagged` use the same accessor to start and end
 //! marked content, and allocate their ids from the builder (`alloc_mcid`).
 
@@ -18,7 +18,8 @@ use std::num::NonZeroU64;
 use crate::blend::BlendMode;
 use crate::content::ContentBuilder;
 use crate::embed::PdfDocument;
-use crate::geometry::{Affine, BezPath, Rect, Size};
+use crate::color::rgb;
+use crate::geometry::{Affine, BezPath, Point, Rect, Size};
 use crate::graphic::Graphic;
 use crate::graphics_state::ExtGState;
 use crate::image::Image;
@@ -28,6 +29,7 @@ use crate::num::NormalizedF32;
 use crate::paint::{Fill, FillRule, Paint, Stroke};
 use crate::serialize::Serializer;
 use crate::shading::ShadingFunction;
+use crate::text::{Font, Glyph, draw_glyph};
 use crate::stream::{Stream, StreamBuilder};
 
 /// Associates drawing operations with an identifier chosen by the caller, so that a
@@ -81,7 +83,10 @@ impl Builders {
     }
 }
 
-/// A drawing area. See the [module documentation](self).
+/// A drawing area with its origin in the top-left corner and the y axis pointing down.
+///
+/// Fill and stroke apply to every following `draw_*` call. Each `push_*` call lasts until
+/// the matching [`Surface::pop`]; pushes left open are popped when the surface is dropped.
 pub struct Surface<'a> {
     ser: &'a mut Serializer,
     fill: Option<Fill>,
@@ -340,6 +345,90 @@ impl<'a> Surface<'a> {
         self.builders
             .current_mut()
             .draw_opacified(self.ser, opacity, stream);
+    }
+
+    /// The settings function that draws SVG glyphs.
+    pub(crate) fn render_svg_glyph_fn(&self) -> crate::serialize::RenderSvgGlyphFn {
+        self.ser.settings.render_svg_glyph_fn
+    }
+
+    fn context_color(&self) -> rgb::Color {
+        self.fill
+            .as_ref()
+            .and_then(|fill| fill.paint.as_rgb())
+            .or_else(|| self.stroke.as_ref().and_then(|stroke| stroke.paint.as_rgb()))
+            .unwrap_or_default()
+    }
+
+    /// Draws the glyphs as paths (or as colour glyphs) with the current fill and stroke.
+    fn outline_glyphs(
+        &mut self,
+        glyphs: &[impl Glyph],
+        context_color: rgb::Color,
+        start: Point,
+        font: &Font,
+        font_size: f32,
+    ) {
+        let (mut cur_x, mut cur_y) = (start.x as f32, start.y as f32);
+        let scale = font_size / font.units_per_em();
+        for glyph in glyphs {
+            let base = Matrix::from_translate(
+                cur_x + glyph.x_offset(font_size),
+                cur_y - glyph.y_offset(font_size),
+            )
+            .pre_concat(Matrix::from_scale(scale, -scale));
+            draw_glyph(font, context_color, glyph.glyph_id(), base, self);
+            cur_x += glyph.x_advance(font_size);
+            cur_y -= glyph.y_advance(font_size);
+        }
+    }
+
+    /// Draws a run of glyphs with the current fill and stroke. The glyphs are placed from
+    /// `start` along the baseline; `text` is the text that their ranges point into.
+    ///
+    /// With `outlined`, the glyphs are drawn as paths and cannot be selected or searched.
+    /// Otherwise they are text: CID fonts for outlines, Type 3 fonts for colour glyphs.
+    pub fn draw_glyphs(
+        &mut self,
+        start: Point,
+        glyphs: &[impl Glyph],
+        font: Font,
+        text: &str,
+        font_size: f32,
+        outlined: bool,
+    ) {
+        let context_color = self.context_color();
+        if outlined {
+            self.outline_glyphs(glyphs, context_color, start, &font, font_size);
+            return;
+        }
+        let origin = (start.x as f32, start.y as f32);
+        let (fill, stroke) = (self.fill.take(), self.stroke.take());
+        let default = Fill::default();
+        let complex = Self::has_complex_fill_or_stroke(fill.as_ref(), stroke.as_ref());
+        let builder = self.builders.current_mut();
+        match (fill.as_ref(), stroke.as_ref()) {
+            (Some(_), Some(_)) if complex => {
+                // Fill and stroke are drawn separately: the text is filled as text and the
+                // glyphs are then drawn as paths with the current fill and stroke.
+                builder.draw_glyphs(
+                    origin, self.ser, fill.as_ref(), None, context_color, glyphs, &font, text,
+                    font_size,
+                );
+                self.fill = fill.clone();
+                self.stroke = stroke.clone();
+                self.outline_glyphs(glyphs, context_color, start, &font, font_size);
+            }
+            (None, None) => builder.draw_glyphs(
+                origin, self.ser, Some(&default), None, context_color, glyphs, &font, text,
+                font_size,
+            ),
+            (fill, stroke) => builder.draw_glyphs(
+                origin, self.ser, fill, stroke, context_color, glyphs, &font, text, font_size,
+            ),
+        }
+        self.fill = fill;
+        self.stroke = stroke;
     }
 
     /// Finishes the surface; the same as dropping it.

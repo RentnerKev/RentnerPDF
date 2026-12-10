@@ -8,10 +8,9 @@
 //!
 //! Coordinates are computed in `f32`, like the numbers in the file.
 //!
-//! EXTENSION (stage 5, text): glyph runs write into `ContentBuilder::content_mut` after
-//! `end_text_block`/`flush_fast_state` as needed, register fonts with
-//! `register_resource(ResourceKind::Font, reference)`, and expand the bounding box with
-//! `expand_bbox`. `FastState::in_text` exists for runs written without `q`/`Q`.
+//! Glyph runs are written by the `text` child module: opaque solid RGB runs keep `q`, the
+//! colour, `BT`, `Tr` and the font operator open between runs (`FastState`), other runs go
+//! through `apply_isolated_op`.
 //!
 //! EXTENSION (stage 6, tagging): `start_marked_content` and `end_marked_content` write
 //! `BDC`/`EMC` around the objects in between and flush the fast state; `mcids` counts the
@@ -37,6 +36,8 @@ use crate::writer::types::ColorSpaceOperand;
 use crate::writer::{Content, Name, Ref};
 use crate::xobject::{GroupColorSpace, XObject};
 
+mod text;
+
 /// The deepest `q` nesting that PDF/A allows.
 const MAX_Q_DEPTH: usize = 28;
 
@@ -51,6 +52,8 @@ struct FastState {
     fill_cs_emitted: bool,
     /// The last opaque RGB fill colour set in the root scope.
     fill_rgb: Option<rgb::Color>,
+    /// The text rendering mode set inside the open `BT`.
+    text_mode: Option<crate::writer::types::TextRenderingMode>,
 }
 
 /// A path segment in single precision.
@@ -202,6 +205,11 @@ pub(crate) struct ContentBuilder {
     // The bounding box of a stream is only needed for form XObjects.
     bbox_important: bool,
     fast: FastState,
+    cached_cid_font: Option<text::CachedCidFont>,
+    cached_font_op: text::CachedFontOp,
+    scratch: Vec<u8>,
+    cid_scratch: Vec<u16>,
+    binary_glyph_strings: bool,
     pub(crate) active_marked_content: bool,
     pub(crate) mcids: u32,
 }
@@ -218,12 +226,19 @@ impl ContentBuilder {
             uses_mask: false,
             bbox_important,
             fast: FastState::default(),
+            cached_cid_font: None,
+            cached_font_op: text::CachedFontOp::default(),
+            scratch: Vec::new(),
+            cid_scratch: Vec::new(),
+            binary_glyph_strings: ser.settings.compress_content_streams
+                && !ser.settings.ascii_compatible
+                && !ser.chunk_settings.pretty,
             active_marked_content: false,
             mcids: 0,
         }
     }
 
-    /// The raw content stream, for text and other operators of later stages.
+    /// The raw content stream, for operators of later stages.
     #[allow(dead_code)]
     pub(crate) fn content_mut(&mut self) -> &mut Content {
         &mut self.content
@@ -778,6 +793,7 @@ impl ContentBuilder {
             }
             InnerPaint::LinearGradient(gradient) => gradient.gradient_properties(bounds),
             InnerPaint::RadialGradient(gradient) => gradient.gradient_properties(),
+            InnerPaint::SweepGradient(gradient) => gradient.gradient_properties(bounds),
             InnerPaint::Pattern(pattern) => {
                 let transform = Matrix::from_affine(pattern.transform)
                     .post_concat(self.cur_transform_with_root());

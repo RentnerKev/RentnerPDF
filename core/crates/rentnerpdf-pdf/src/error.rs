@@ -1,7 +1,7 @@
 //! Errors of building a PDF.
 //!
-//! EXTENSION: later stages add the variants of the font, XMP, tagging and named-destination
-//! errors here.
+//! EXTENSION: later stages add the variants of the XMP, tagging and named-destination errors
+//! here.
 
 use std::fmt::{self, Display, Formatter};
 
@@ -9,6 +9,7 @@ use crate::configure::ValidationReport;
 use crate::embed::{PdfDocument, PdfError};
 use crate::image::Image;
 use crate::surface::Location;
+use crate::text::Font;
 
 /// What went wrong when a document was written.
 #[derive(Debug, Clone)]
@@ -23,6 +24,9 @@ pub enum Error {
     SixteenBitImage(Image, Option<Location>),
     /// A page of another PDF could not be embedded.
     Pdf(PdfDocument, PdfError, Option<Location>),
+    /// A font could not be embedded, for example because it has no outlines or its tables are
+    /// malformed.
+    Font(Font, String),
 }
 
 /// A limit that PDF 1.4 imposes on the document.
@@ -47,6 +51,7 @@ impl Display for Error {
             Self::Image(_, _, message) => write!(f, "image error: {message}"),
             Self::SixteenBitImage(..) => f.write_str("16-bit images need a newer PDF version"),
             Self::Pdf(_, error, _) => write!(f, "cannot embed a PDF page: {error}"),
+            Self::Font(_, message) => write!(f, "font error: {message}"),
         }
     }
 }

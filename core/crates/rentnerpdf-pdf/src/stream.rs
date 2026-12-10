@@ -285,7 +285,6 @@ impl Serializer {
     }
 
     /// Binary data that the document compresses itself.
-    #[allow(dead_code)]
     pub(crate) fn filter_stream_binary<'a>(&self, content: &'a [u8]) -> FilterStream<'a> {
         let mut stream = FilterStream::plain(content);
         stream.apply(Filter::Flate);

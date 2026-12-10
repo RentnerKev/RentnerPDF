@@ -6,13 +6,13 @@
 //! the index within that kind. A stream's [`ResourceDictionary`] is written as an indirect
 //! `/Resources` object by `ResourceDictionary::write_to`.
 //!
-//! EXTENSION (stage 5): fonts are registered with `ResourceKind::Font`.
+//! Fonts are registered with `ResourceKind::Font`.
 
 use std::collections::HashMap;
 
 use crate::serialize::{Section, Serializer};
 use crate::writer::types::ProcSet;
-use crate::writer::writers::{FormXObject, Page, TilingPattern};
+use crate::writer::writers::{FormXObject, Page, TilingPattern, Type3Font};
 use crate::writer::{Finish, Name, Ref};
 
 /// A kind of resource.
@@ -111,7 +111,7 @@ macro_rules! resource_parent {
     )+};
 }
 
-resource_parent!(Page, FormXObject, TilingPattern);
+resource_parent!(Page, FormXObject, TilingPattern, Type3Font);
 
 impl ResourceDictionary {
     /// Writes the dictionary as an indirect object and points `parent` to it. Without

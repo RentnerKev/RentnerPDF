@@ -1,4 +1,10 @@
 //! Subsets of the font programs embedded in PDF documents.
+//!
+//! [`subset`] writes a new font that holds only the glyphs of a [`GlyphRemapper`], in the
+//! order of the remapper: glyph `n` of the subset is the glyph that the remapper maps to `n`.
+//! TrueType outlines are copied (or, for a variable-font instance and for CFF2 outlines,
+//! drawn at the instance and encoded again), CFF outlines are rebuilt as a CID-keyed CFF
+//! font with the original subroutines.
 
 mod cff;
 mod glyf;
@@ -9,23 +15,77 @@ use std::fmt;
 use std::hash::{Hash, Hasher};
 
 use rustc_hash::FxHashMap;
+use skrifa::instance::LocationRef;
+use skrifa::metrics::GlyphMetrics;
 use skrifa::raw::TableProvider;
-use skrifa::Tag;
+use skrifa::{FontRef, OutlineGlyphCollection, Tag};
 
-use super::font::Font;
+/// The font that is subset: its tables, the variation instance and the derived collections
+/// that the subsetter reads.
+#[derive(Clone, Copy)]
+pub struct SubsetFont<'a> {
+    font_ref: &'a FontRef<'a>,
+    location: LocationRef<'a>,
+    outline_glyphs: &'a OutlineGlyphCollection<'a>,
+    glyph_metrics: &'a GlyphMetrics<'a>,
+    num_glyphs: u32,
+}
+
+impl<'a> SubsetFont<'a> {
+    /// The font with the number of its glyphs; `location` is the variation instance, the
+    /// default location for a font that is not variable.
+    pub fn new(
+        font_ref: &'a FontRef<'a>,
+        location: LocationRef<'a>,
+        outline_glyphs: &'a OutlineGlyphCollection<'a>,
+        glyph_metrics: &'a GlyphMetrics<'a>,
+        num_glyphs: u32,
+    ) -> Self {
+        Self {
+            font_ref,
+            location,
+            outline_glyphs,
+            glyph_metrics,
+            num_glyphs,
+        }
+    }
+
+    fn font_ref(&self) -> &'a FontRef<'a> {
+        self.font_ref
+    }
+
+    fn location_ref(&self) -> LocationRef<'a> {
+        self.location
+    }
+
+    fn outline_glyphs(&self) -> &'a OutlineGlyphCollection<'a> {
+        self.outline_glyphs
+    }
+
+    fn glyph_metrics(&self) -> &'a GlyphMetrics<'a> {
+        self.glyph_metrics
+    }
+
+    fn num_glyphs(&self) -> u32 {
+        self.num_glyphs
+    }
+}
 
 const FAST_REMAP_LEN: usize = 1024;
 const UNMAPPED_GID: u16 = u16::MAX;
 
+/// The glyphs of a subset: the source glyph ids in the order of the new glyph ids. Glyph 0
+/// (`.notdef`) is always the first.
 #[derive(Clone, Debug)]
-pub(super) struct GlyphRemapper {
+pub struct GlyphRemapper {
     glyphs: Vec<u16>,
     fast: Box<[u16; FAST_REMAP_LEN]>,
     ids: FxHashMap<u16, u16>,
 }
 
 impl GlyphRemapper {
-    pub(super) fn new() -> Self {
+    /// A remapper that holds only `.notdef`.
+    pub fn new() -> Self {
         let mut fast = Box::new([UNMAPPED_GID; FAST_REMAP_LEN]);
         fast[0] = 0;
         Self {
@@ -35,8 +95,9 @@ impl GlyphRemapper {
         }
     }
 
+    /// The new id of a source glyph, if it was added.
     #[inline]
-    pub(super) fn get(&self, source: u16) -> Option<u16> {
+    pub fn get(&self, source: u16) -> Option<u16> {
         let idx = usize::from(source);
         if idx < FAST_REMAP_LEN {
             let mapped = self.fast[idx];
@@ -48,8 +109,9 @@ impl GlyphRemapper {
         self.ids.get(&source).copied()
     }
 
+    /// The new id of a source glyph, which gets the next free id if it is new.
     #[inline]
-    pub(super) fn remap(&mut self, source: u16) -> u16 {
+    pub fn remap(&mut self, source: u16) -> u16 {
         let idx = usize::from(source);
         if idx < FAST_REMAP_LEN {
             let mapped = self.fast[idx];
@@ -67,12 +129,20 @@ impl GlyphRemapper {
         })
     }
 
-    pub(super) fn remapped_gids(&self) -> impl Iterator<Item = u16> + '_ {
+    /// The source glyph ids in the order of the new ids.
+    pub fn remapped_gids(&self) -> impl Iterator<Item = u16> + '_ {
         self.glyphs.iter().copied()
     }
 
-    pub(super) fn num_gids(&self) -> u16 {
+    /// The number of glyphs.
+    pub fn num_gids(&self) -> u16 {
         self.glyphs.len() as u16
+    }
+}
+
+impl Default for GlyphRemapper {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -90,11 +160,16 @@ impl Hash for GlyphRemapper {
     }
 }
 
+/// Why a font could not be subset.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Error {
+pub enum Error {
+    /// A required table is missing or malformed.
     Table(&'static str),
+    /// A glyph is out of range or its outline is malformed.
     Glyph(u16),
+    /// The CFF outlines are malformed.
     Cff,
+    /// The subset does not fit the fields of the OpenType format.
     Size,
 }
 
@@ -109,7 +184,8 @@ impl fmt::Display for Error {
     }
 }
 
-pub(super) fn subset(font: &Font, glyphs: &GlyphRemapper) -> Result<Vec<u8>, Error> {
+/// The font program of a subset that has the glyphs of `glyphs`.
+pub fn subset(font: &SubsetFont<'_>, glyphs: &GlyphRemapper) -> Result<Vec<u8>, Error> {
     let source = font.font_ref();
     let mut glyphs = glyphs.clone();
     if let Some(&glyph) = glyphs
@@ -178,7 +254,7 @@ pub(super) fn subset(font: &Font, glyphs: &GlyphRemapper) -> Result<Vec<u8>, Err
 }
 
 fn required<'font>(
-    font: &'font Font,
+    font: &SubsetFont<'font>,
     tag: &[u8; 4],
     name: &'static str,
 ) -> Result<&'font [u8], Error> {
@@ -194,7 +270,7 @@ fn glyph_count(glyphs: &GlyphRemapper) -> Result<u16, Error> {
 
 type Metric = (u16, i16);
 
-fn copy_metrics(font: &Font, glyphs: &GlyphRemapper) -> Result<Vec<Metric>, Error> {
+fn copy_metrics(font: &SubsetFont<'_>, glyphs: &GlyphRemapper) -> Result<Vec<Metric>, Error> {
     let hhea = required(font, b"hhea", "hhea")?;
     let count = usize::from(
         u16_at(hhea, 34)

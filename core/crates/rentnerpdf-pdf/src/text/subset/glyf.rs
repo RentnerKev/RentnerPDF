@@ -9,7 +9,7 @@ use super::{
     Metric,
 };
 use crate::geometry::{BezPath, CubicBez, PathEl, Point};
-use crate::text::font::Font;
+use super::SubsetFont;
 
 pub(super) struct Outlines {
     pub(super) glyf: Vec<u8>,
@@ -19,7 +19,7 @@ pub(super) struct Outlines {
     pub(super) maxp: Vec<u8>,
 }
 
-pub(super) fn copy(font: &Font, glyphs: &mut GlyphRemapper) -> Result<Outlines, Error> {
+pub(super) fn copy(font: &SubsetFont<'_>, glyphs: &mut GlyphRemapper) -> Result<Outlines, Error> {
     let source = required(font, b"glyf", "glyf")?;
     let loca = required(font, b"loca", "loca")?;
     let head = required(font, b"head", "head")?;
@@ -111,7 +111,7 @@ fn components(glyph: &[u8], id: u16) -> impl Iterator<Item = Result<(usize, u16)
     })
 }
 
-pub(super) fn instantiate(font: &Font, glyphs: &GlyphRemapper) -> Result<Outlines, Error> {
+pub(super) fn instantiate(font: &SubsetFont<'_>, glyphs: &GlyphRemapper) -> Result<Outlines, Error> {
     let mut builder = GlyfBuilder::new(glyphs.glyphs.len());
     let mut metrics = Vec::with_capacity(glyphs.glyphs.len());
     let mut max_points = 0;
@@ -172,7 +172,7 @@ impl GlyfBuilder {
             .push(u32::try_from(length).map_err(|_| Error::Size)?);
         self.bytes.extend_from_slice(data);
         patch(&mut self.bytes[length..])?;
-        if self.bytes.len() % 2 != 0 {
+        if !self.bytes.len().is_multiple_of(2) {
             self.bytes.push(0);
         }
         Ok(())

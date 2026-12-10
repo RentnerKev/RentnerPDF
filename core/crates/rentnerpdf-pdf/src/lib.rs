@@ -13,17 +13,19 @@
 //! XObjects) is written once, found by the hash of its content. The file is written in a
 //! fixed order, so equal input gives equal bytes.
 //!
+//! The output is adapted from [krilla](https://github.com/LaurenzV/krilla) 0.8.2 (MIT OR
+//! Apache-2.0, Copyright (c) 2024 Laurenz Stampfl): it keeps krilla's drawing interface,
+//! validation rules and font embedding, built on this crate's writer and geometry.
+//!
 //! # Extension points
 //!
-//! Stage 5 (fonts) and stage 6 (tagging, annotations, catalog entries) extend the output at
-//! these places, each documented where it lives:
+//! Stage 6 (tagging, annotations, catalog entries) extends the output at these places, each documented where it lives:
 //!
 //! - `content` (`ContentBuilder::content_mut`, `register_resource`, `expand_bbox`,
 //!   `start_marked_content`, `alloc_mcid`) and `surface` (`Surface::builder_mut`)
-//! - `resource` (`ResourceKind::Font`) and `serialize` (`Section::Fonts`,
-//!   `Section::FontStreams`, `Section::Annotations`, `CatalogParts`,
+//! - `serialize` (`Section::Annotations`, `CatalogParts`,
 //!   `Serializer::register_struct_parent`)
-//! - `page` (`Page::add_annotation_writer`), `text` (the glyph and font stand-ins) and
+//! - `page` (`Page::add_annotation_writer`), `text` (`CidFont::font_object`, `Serializer::register_font_container`, for the fonts of form fields) and
 //!   `error`/`configure::ValidationError` (all variants exist already)
 
 #![deny(missing_docs)]
@@ -88,7 +90,7 @@ mod stream;
 #[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod surface;
 #[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-mod text;
+pub mod text;
 #[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod xobject;
 
@@ -107,7 +109,7 @@ pub use num::NormalizedF32;
 pub use page::{NumberingStyle, Page, PageLabel, PageSettings};
 pub use paint::{
     Fill, FillRule, LineCap, LineJoin, LinearGradient, Paint, Pattern, RadialGradient,
-    SpreadMethod, Stop, Stroke, StrokeDash,
+    SpreadMethod, Stop, Stroke, StrokeDash, SweepGradient,
 };
 pub use serialize::SerializeSettings;
 pub use stream::{Stream, StreamBuilder};
