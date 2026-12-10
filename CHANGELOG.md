@@ -1,5 +1,49 @@
 # Changelog
 
+## v1.2.1
+
+[v1.2.0...v1.2.1](https://github.com/RentnerKev/RentnerPDF/compare/v1.2.0...v1.2.1)
+
+### Highlights
+
+- **Word breaking and overflow wrapping** render the Tailwind word-break and overflow-wrap utilities and the typed `wordBreak` and `overflowWrap` styles, so long URLs, email addresses and identifiers wrap in narrow columns. [#248](https://github.com/RentnerKev/RentnerPDF/pull/248)
+- **Styled inline text and links** share one wrapping paragraph with their own fonts, colors, backgrounds and decorations in JSX and React. Each visible link fragment is clickable, and tagged PDFs keep a wrapped link in one `Link` element. [#249](https://github.com/RentnerKev/RentnerPDF/pull/249)
+- **White-space modes** render the `whitespace-*`, `text-wrap` and `text-nowrap` utilities and a typed `whiteSpace` style on `Text` and inline runs. [#250](https://github.com/RentnerKev/RentnerPDF/pull/250)
+- **122 bug fixes** from a repository-wide review cover text, layout, tables, styling, SVG, PDF output, the package, the playground and the benchmark harness. [#252](https://github.com/RentnerKev/RentnerPDF/pull/252) · [#254](https://github.com/RentnerKev/RentnerPDF/pull/254) · [#256](https://github.com/RentnerKev/RentnerPDF/pull/256)
+- **Rendering optimizations** reduce allocations in table layout and text shaping, lower cache contention during concurrent rendering, and streamline PDF content writing and TypeScript encoding. In paired Node.js HTTP invoice tests on two AMD EPYC 9V45 runners, the median throughput gain was 17.4–19.1%, and p99 timer drift fell on both runners. [#258](https://github.com/RentnerKev/RentnerPDF/pull/258) · [Paired S13 measurements](https://github.com/RentnerKev/RentnerPDF/actions/runs/48536844471)
+
+### Fixes
+
+- Load images and SVGs in data-table custom cells. Keep `flex-wrap` items such as three `w-1/3` boxes on one line. Draw the first `<switch>` child that passes and draws, so Illustrator exports render. Stop `usePdf` from re-rendering equal invoice documents in a loop. [#252](https://github.com/RentnerKev/RentnerPDF/pull/252)
+- Leave hidden table rows out of placement, sizes and running totals. Split `break-inside-avoid` rows below repeated headers and give split rows their insets. Shrink absolute boxes and grids to fit, paint translucent border corners once and count markers on the page that draws them. [#254](https://github.com/RentnerKev/RentnerPDF/pull/254)
+- Hyphenate each inline run with its own language, keep exact line widths in very long paragraphs and check `maxTextBytes` after tab expansion. Resolve SVG `letter-spacing` against the element's font size and anchor text after the first `dx`/`dy`. Accept `calc()` column widths with negative parts. [#254](https://github.com/RentnerKev/RentnerPDF/pull/254)
+- Fix 88 smaller defects in East Asian line breaks, variable fonts, hyphen glyphs, emoji joiners, right-to-left positioning, `double` borders, edge-row table breaks, `color-mix()`, SVG CSS and text positioning, PDF link URIs and dates, asset URLs with a query, WebAssembly trap recovery, workerd retries and invoice address order. [#256](https://github.com/RentnerKev/RentnerPDF/pull/256)
+
+### API
+
+- `@rentnerkev/pdf` exports `createElement` for the classic fallback that JSX transforms use for a `key` after a props spread. [#254](https://github.com/RentnerKev/RentnerPDF/pull/254)
+- `Style` adds the optional `wordBreak`, `overflowWrap` and `whiteSpace` fields, and `Link` accepts `src` as a destination alias. All IR changes are additive. [#248](https://github.com/RentnerKev/RentnerPDF/pull/248) · [#249](https://github.com/RentnerKev/RentnerPDF/pull/249) · [#250](https://github.com/RentnerKev/RentnerPDF/pull/250)
+
+### Behavior changes
+
+Existing documents can render differently, or fail where they relied on invalid input:
+
+- Classes that were parsed before now render: `whitespace-normal` turns line feeds into spaces, `truncate` and `whitespace-nowrap` keep text on one line, and the word-break and overflow-wrap utilities change where long words break. [#248](https://github.com/RentnerKev/RentnerPDF/pull/248) · [#250](https://github.com/RentnerKev/RentnerPDF/pull/250)
+- Strict mode rejects class forms that Tailwind v4 does not generate, such as `p-.5`, `opacity-50%` and `max-w-auto`, as well as negative font sizes, `border-[3px]/50`, empty font families and an invalid node `lang` in tagged documents. [#256](https://github.com/RentnerKev/RentnerPDF/pull/256)
+- `NaN` or `Infinity` anywhere in the IR fails with `INVALID_DOCUMENT` and its path, and `text()` rejects objects and functions. `null`, `undefined` and booleans in `text()` render nothing, as in JSX. [#256](https://github.com/RentnerKev/RentnerPDF/pull/256)
+- Factur-X invoice attachments default to the `Alternative` relationship and require an XML MIME type. Attachment names reject the LRM, RLM and ALM marks. [#256](https://github.com/RentnerKev/RentnerPDF/pull/256)
+- Invoices order postal code and city by the address country instead of the document language. SVG text starts left to right unless `direction` says otherwise, and author `white-space` overrides `xml:space`. [#256](https://github.com/RentnerKev/RentnerPDF/pull/256)
+- Font sizes above 14,400 pt and non-finite line heights warn instead of failing the render. [#254](https://github.com/RentnerKev/RentnerPDF/pull/254)
+
+### Build and verification
+
+- Update the visual-test rasterizer to hayro 0.10.0, the benchmark PDF reader to unpdf 3.0.0 and oxlint to 1.97.0. None of them ship in the published packages. [#246](https://github.com/RentnerKev/RentnerPDF/pull/246) · [#244](https://github.com/RentnerKev/RentnerPDF/pull/244) · [#245](https://github.com/RentnerKev/RentnerPDF/pull/245)
+- Render release notes on a pull request only while its version is untagged, and measure benchmark confidence intervals with the Student t quantile. [#254](https://github.com/RentnerKev/RentnerPDF/pull/254) · [#256](https://github.com/RentnerKev/RentnerPDF/pull/256)
+
+### Performance measurements
+
+The report compares the published v1.2.0 results with the v1.2.1 candidate measurements from a separate GitHub Actions run. It records both runner environments and includes the raw results. The README retains the published pdfmake and React-PDF reference measurements. [Benchmark report](docs/benchmarks.md) · [Performance table](README.md#performance)
+
 ## v1.2.0
 
 [v1.1.0...v1.2.0](https://github.com/RentnerKev/RentnerPDF/compare/v1.1.0...v1.2.0)

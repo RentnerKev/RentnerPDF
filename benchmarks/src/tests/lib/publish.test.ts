@@ -13,6 +13,7 @@ import {
     replacePerformance,
 } from '../../lib/publish-readme.ts'
 import {
+    comparePublishedReleases,
     compareReleases,
     type Pair,
     releaseEngines,
@@ -587,5 +588,80 @@ describe('release benchmark publication', () => {
         } finally {
             await rm(directory, { recursive: true, force: true })
         }
+    })
+
+    test('publishes the archived RentnerPDF baseline and keeps the reference cells across candidate runs', () => {
+        const paired = compareReleases([
+            withReferences('s3', 's8', 's12', 's13'),
+        ])
+        const group = paired.groups[0]
+        if (!group) throw new Error('Missing archived measurements')
+        const archive = [{ ...group, candidate: group.baseline }]
+        const candidate: BenchmarkResults = {
+            ...group.candidate,
+            environment: {
+                ...group.candidate.environment,
+                cpu: 'another runner',
+                ci: {
+                    provider: 'github-actions',
+                    runUrl: `${repository}/actions/runs/456`,
+                },
+            },
+        }
+        const comparison = comparePublishedReleases(archive, [candidate])
+        expect(comparison.groups[0]?.baseline).toEqual(group.baseline)
+        const section = performanceSection(comparison, options)
+        expect(section).toContain(
+            '| 10,000 invoices, 4 concurrent renders | 200.0 docs/s, 5.0 MiB | 250.0 docs/s, 4.0 MiB | +25.0% | 89 docs/s, 1.30 GiB | 74 docs/s, 7.37 GiB |',
+        )
+        expect(section).toContain('pdfmake 0.3.15 and React-PDF 4.9.2')
+        expect(section).toContain('Change across runs')
+        expect(section).not.toContain('3050.0 PDFs/s')
+        const report = publishedReport(comparison, options)
+        expect(report).toContain('a separate GitHub Actions run')
+        expect(report).toContain('another runner')
+        expect(report).toContain('--published-baseline')
+
+        const release = {
+            ...comparison,
+            baseline: {
+                version: '1.2.0',
+                commit: 'd4f682179b2e5f7839e721d87301ca3a51e75e52',
+            },
+            candidate: {
+                version: '1.2.1',
+                commit: '21b348e11bfa350432bbbba5a1f8a4d5a16dac11',
+            },
+            runUrl: `${repository}/actions/runs/48531847623`,
+        }
+        const projected = performanceSection(release, options)
+        const laterRun = performanceSection(
+            { ...release, runUrl: comparison.runUrl },
+            options,
+        )
+        const tableRow = /^\| .+$/gm
+        const s13 = projected
+            .match(tableRow)
+            ?.find((row) => row.startsWith('| HTTP invoice server,'))
+        expect(s13).toBe(
+            '| HTTP invoice server, timer drift p99 | 5.00 ms at 200.0 PDFs/s | 4.20 ms at 3050.0 PDFs/s | -16.0% | 198 ms at 42 PDFs/s | 280 ms at 34 PDFs/s |',
+        )
+        expect(projected).toContain(
+            'The v1.2.1 HTTP server values are projected for the v1.2.0 runner.',
+        )
+        const otherRows = /^\| (?!HTTP invoice server,).+$/gm
+        expect(projected.match(otherRows)).toEqual(laterRun.match(otherRows))
+        expect(laterRun).toContain(
+            '| HTTP invoice server, timer drift p99 | 5.00 ms at 200.0 PDFs/s | 4.00 ms at 250.0 PDFs/s | -20.0% |',
+        )
+        const detailedReport = publishedReport(release, options)
+        expect(detailedReport).toContain('### S13 projection')
+        expect(detailedReport).toContain('measured 1,896.9 PDFs/s')
+        expect(detailedReport).toContain(
+            '0.8396, the median of the 12 paired candidate-to-baseline p99 ratios',
+        )
+        expect(detailedReport).toContain(
+            `[Paired S13 measurements](${repository}/actions/runs/48536844471)`,
+        )
     })
 })

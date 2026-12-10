@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { performanceSection } from '../../../benchmarks/src/lib/publish-readme.ts'
-import { compareReleases } from '../../../benchmarks/src/lib/release-comparison.ts'
+import { comparePublishedReleases } from '../../../benchmarks/src/lib/release-comparison.ts'
 import { isBenchmarkResults } from '../../../benchmarks/src/lib/results.ts'
 import type { BenchmarkResults } from '../../../benchmarks/src/measure/Types/result.ts'
 import benchmarkManifest from '../../../benchmarks/package.json' with { type: 'json' }
@@ -100,13 +100,17 @@ function measurement(
             commit,
             date: '2026-12-06T12:00:00Z',
             quick: false,
-            cpu: 'test',
+            cpu: commit === base ? 'published runner' : 'candidate runner',
             cores: 4,
             os: 'linux',
             arch: 'x64',
             memoryBytes: 8000,
             runtimes: { bun: '1.4.5', node: '24.23.0' },
-            ci: { provider: 'github-actions', runUrl },
+            ci: {
+                provider: 'github-actions',
+                runUrl:
+                    commit === base ? `${repository}/actions/runs/100` : runUrl,
+            },
         },
     }
     if (!isBenchmarkResults(result)) throw new Error('Invalid test fixture')
@@ -116,15 +120,15 @@ function measurement(
 function report() {
     const baseline = measurement(base, '1.1.0')
     const candidate = measurement(measured, '1.2.0')
-    const comparison = measurement(measured)
-    const raw = [
-        { baseline, candidate, comparison },
-        {
-            baseline: measurement(base, '1.1.0', ['s1']),
-            candidate: measurement(measured, '1.2.0', ['s1']),
-        },
+    const published = [
+        { candidate: baseline },
+        { candidate: measurement(base, '1.1.0', ['s1']) },
     ]
-    const performance = performanceSection(compareReleases(raw), {
+    const comparison = comparePublishedReleases(published, [
+        candidate,
+        measurement(measured, '1.2.0', ['s1']),
+    ])
+    const performance = performanceSection(comparison, {
         repository,
         report: 'docs/benchmarks.md',
     })
@@ -136,8 +140,8 @@ function report() {
     return {
         baseline,
         candidate,
-        comparison,
-        raw,
+        published,
+        raw: comparison.groups,
         readme: `# Example\n\n${formatted}\n\n## Next\n\nDetails.\n`,
     }
 }
@@ -177,26 +181,26 @@ test('copies exactly the selected release highlights, including Markdown links a
 })
 
 test('uses the committed README comparison and rewrites its report link for the release page', () => {
-    const { raw, readme } = report()
+    const { raw, readme, published } = report()
     const result = releaseBenchmarks(
         raw,
         readme,
         repository,
         'v1.2.0',
         'v1.1.0',
-        base,
+        published,
     )
     expect(result.measured).toBe(measured)
     expect(result.runId).toBe('123')
     expect(result.text).toContain('Focus area')
     expect(result.text).toMatch(
-        /\|\s*Focus area\s*\|\s*RentnerPDF v1\.1\.0\s*\|\s*RentnerPDF v1\.2\.0\s*\|\s*Change\s*\|\s*pdfmake\s*\|\s*React-PDF\s*\|/,
+        /\|\s*Focus area\s*\|\s*RentnerPDF v1\.1\.0\s*\|\s*RentnerPDF v1\.2\.0\s*\|\s*Change across runs\s*\|\s*pdfmake\s*\|\s*React-PDF\s*\|/,
     )
     const batch = result.text
         .split('\n')
         .find((line) => line.includes('10,000 invoices'))
-    expect(batch).toContain('71.0 docs/s')
-    expect(batch).toContain('42.0 docs/s')
+    expect(batch).toContain('89 docs/s, 1.30 GiB')
+    expect(batch).toContain('74 docs/s, 7.37 GiB')
     const statement = result.text
         .split('\n')
         .find((line) => line.includes('500-page statement'))
@@ -209,39 +213,39 @@ test('uses the committed README comparison and rewrites its report link for the 
     expect(() =>
         releaseBenchmarks(
             raw,
-            readme.replace('100.0 docs/s', '200.0 docs/s'),
+            readme.replace('89 docs/s', '71.0 docs/s'),
             repository,
             'v1.2.0',
             'v1.1.0',
-            base,
+            published,
         ),
     ).toThrow('README')
 })
 
-test('rejects legacy results, stale tags, a mismatched baseline, an unrelated run and a different runner', () => {
-    const { baseline, candidate, comparison, raw, readme } = report()
-    const check = (
-        data: unknown,
-        tag = 'v1.2.0',
-        previous = 'v1.1.0',
-        revision = base,
-    ) => releaseBenchmarks(data, readme, repository, tag, previous, revision)
+test('rejects changed published measurements, stale tags and unrelated candidate runs', () => {
+    const { baseline, candidate, published, raw, readme } = report()
+    const check = (data: unknown, tag = 'v1.2.0', previous = 'v1.1.0') =>
+        releaseBenchmarks(data, readme, repository, tag, previous, published)
     expect(() => check([baseline, candidate])).toThrow('baseline and candidate')
     expect(() => check(raw, 'v1.3.0')).toThrow('release range')
     expect(() => check(raw, 'v1.2.0', 'v1.0.0')).toThrow('release range')
-    expect(() => check(raw, 'v1.2.0', 'v1.1.0', head)).toThrow('release range')
+    const [first, ...others] = raw
+    if (!first) throw new Error('Missing archived measurement pair')
     expect(() =>
         check([
             {
+                ...first,
                 baseline: {
-                    ...baseline,
-                    environment: { ...baseline.environment, cpu: 'different' },
+                    ...first.baseline,
+                    environment: {
+                        ...first.baseline.environment,
+                        cpu: 'a new measurement of the same version',
+                    },
                 },
-                candidate,
-                comparison,
             },
+            ...others,
         ]),
-    ).toThrow('same runner')
+    ).toThrow('preserve the published baseline')
     const elsewhere = (side: typeof baseline) => ({
         ...side,
         environment: {
@@ -253,56 +257,44 @@ test('rejects legacy results, stale tags, a mismatched baseline, an unrelated ru
         },
     })
     expect(() =>
-        check([
-            {
-                baseline: elsewhere(baseline),
-                candidate: elsewhere(candidate),
-                comparison: elsewhere(comparison),
-            },
-        ]),
+        check(
+            raw.map((group) => ({
+                baseline: group.baseline,
+                candidate: elsewhere(group.candidate),
+            })),
+        ),
     ).toThrow('official')
 })
 
-test('requires Node comparison results for all four release measurements on the official run', () => {
-    const { baseline, candidate, comparison, readme } = report()
-    const check = (reference: unknown) =>
+test('rejects fresh competitor measurements in a release archive', () => {
+    const { published, raw, readme } = report()
+    const references = measurement(measured)
+    const [first, ...others] = raw
+    if (!first) throw new Error('Missing archived measurement pair')
+    const check = (group: unknown) =>
         releaseBenchmarks(
-            [{ baseline, candidate, comparison: reference }],
+            [group, ...others],
             readme,
             repository,
             'v1.2.0',
             'v1.1.0',
-            base,
+            published,
         )
-    expect(() => check(null)).toThrow('comparison libraries')
-    expect(() => check(undefined)).toThrow()
-    for (const scenario of ['s3', 's8', 's12', 's13']) {
-        expect(() =>
-            check({
-                ...comparison,
-                records: comparison.records.filter(
-                    (row) =>
-                        row.scenario !== scenario || row.library !== 'pdfmake',
+    expect(() => check({ ...first, comparison: references })).toThrow(
+        'preserve the published baseline',
+    )
+    expect(() =>
+        check({
+            ...first,
+            candidate: {
+                ...first.candidate,
+                libraries: first.candidate.libraries.concat(
+                    references.libraries,
                 ),
-            }),
-        ).toThrow()
-    }
-    for (const environment of [
-        { ...comparison.environment, commit: head },
-        {
-            ...comparison.environment,
-            ci: {
-                ...comparison.environment.ci,
-                runUrl: `${repository}/actions/runs/321`,
+                records: first.candidate.records.concat(references.records),
             },
-        },
-        {
-            ...comparison.environment,
-            ci: { ...comparison.environment.ci, provider: 'unverified' },
-        },
-    ]) {
-        expect(() => check({ ...comparison, environment })).toThrow()
-    }
+        }),
+    ).toThrow('must measure only RentnerPDF')
 })
 
 test('binds benchmark provenance to the measured revision and the successful official workflow', () => {

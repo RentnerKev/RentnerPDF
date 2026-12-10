@@ -6,6 +6,8 @@ import type {
 import { isScenarioId, scenarioIds } from '../scenarios/index.ts'
 import manifest from '../../package.json' with { type: 'json' }
 import { focusAreas, focusValue, referenceIds } from './publish-focus.ts'
+import { isRecord } from './record.ts'
+import { isBenchmarkResults } from './results.ts'
 
 export interface Pair<T> {
     readonly baseline: T
@@ -241,7 +243,10 @@ const referenceResults = (
     }
 }
 
-export function compareReleases(inputs: readonly ReleaseBenchmarkGroup[]) {
+export function compareReleases(
+    inputs: readonly ReleaseBenchmarkGroup[],
+    mode: 'paired' | 'published' = 'paired',
+) {
     const groups = inputs
         .map(({ baseline, candidate, comparison }): ReleaseBenchmarkGroup => {
             const current = releaseResults(candidate)
@@ -262,6 +267,7 @@ export function compareReleases(inputs: readonly ReleaseBenchmarkGroup[]) {
         throw new Error('At least one release benchmark pair is required')
     const baseline = releaseIdentity(first.baseline)
     const candidate = releaseIdentity(first.candidate)
+    const baselineRunUrl = first.baseline.environment.ci?.runUrl
     const runUrl = first.candidate.environment.ci?.runUrl
     if (
         baseline.commit === candidate.commit ||
@@ -271,27 +277,36 @@ export function compareReleases(inputs: readonly ReleaseBenchmarkGroup[]) {
             'The candidate must be a newer release measured at a different commit',
         )
     }
+    if (
+        mode === 'published' &&
+        (!baselineRunUrl || !runUrl || baselineRunUrl === runUrl)
+    ) {
+        throw new Error(
+            'Expected separate published baseline and candidate runs',
+        )
+    }
     const seen = new Set<string>()
     const records = groups
         .flatMap((group) => {
-            for (const [result, expected] of [
-                [group.baseline, baseline],
-                [group.candidate, candidate],
+            for (const [result, expected, expectedRun] of [
+                [group.baseline, baseline, baselineRunUrl],
+                [group.candidate, candidate, runUrl],
             ] as const) {
                 const identity = releaseIdentity(result)
                 if (
                     identity.version !== expected.version ||
                     identity.commit !== expected.commit ||
-                    result.environment.ci?.runUrl !== runUrl
+                    result.environment.ci?.runUrl !== expectedRun
                 ) {
                     throw new Error(
-                        'The benchmark groups must identify the same two releases, commits and run',
+                        'The benchmark groups must identify the same two releases, commits and their runs',
                     )
                 }
             }
             if (
+                mode === 'paired' &&
                 JSON.stringify(runnerSettings(group.baseline)) !==
-                JSON.stringify(runnerSettings(group.candidate))
+                    JSON.stringify(runnerSettings(group.candidate))
             ) {
                 throw new Error(
                     'The baseline and candidate must use the same runner and runtime versions in each pair',
@@ -329,7 +344,48 @@ export function compareReleases(inputs: readonly ReleaseBenchmarkGroup[]) {
     }
     const referenceLibraries =
         groups.find((group) => group.comparison)?.comparison?.libraries ?? []
-    return { baseline, candidate, runUrl, records, groups, referenceLibraries }
+    return {
+        mode,
+        baseline,
+        candidate,
+        baselineRunUrl,
+        runUrl,
+        records,
+        groups,
+        referenceLibraries,
+    }
+}
+
+export function comparePublishedReleases(
+    published: unknown,
+    candidates: readonly BenchmarkResults[],
+) {
+    if (!Array.isArray(published))
+        throw new Error('Expected the previous release benchmark archive')
+    const baseline = published.map((group: unknown) => {
+        if (!isRecord(group) || !isBenchmarkResults(group.candidate))
+            throw new Error('Missing published RentnerPDF measurements')
+        return group.candidate
+    })
+    for (const result of candidates) {
+        if (
+            result.libraries.some(({ id }) => !releaseEngine(id)) ||
+            result.records.some(({ library }) => !releaseEngine(library))
+        ) {
+            throw new Error('Release candidates must measure only RentnerPDF')
+        }
+    }
+    const groups = pairByKey(
+        { baseline, candidate: candidates },
+        ({ records }) =>
+            records
+                .filter(({ library }) => releaseEngine(library))
+                .map(recordKey)
+                .toSorted()
+                .join(','),
+        'published benchmark group',
+    )
+    return compareReleases(groups, 'published')
 }
 
 export type ReleaseComparison = ReturnType<typeof compareReleases>

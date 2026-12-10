@@ -1,4 +1,4 @@
-import type { RunRecord } from '../measure/Types/result.ts'
+import type { Environment, RunRecord } from '../measure/Types/result.ts'
 import {
     isDocumentScenarioId,
     scenarioIds,
@@ -7,7 +7,12 @@ import {
 import { loadScenarios } from '../scenarios/load.ts'
 import type { ScenarioId } from '../scenarios/Types/scenario.ts'
 import { formatBytes, formatMs, formatRate, known, table } from './format.ts'
-import { archivedReadmeReference, referenceVersions } from './publish-focus.ts'
+import {
+    archivedReadmeReference,
+    publishedReadmeReferences,
+    referenceVersions,
+    s13ReadmeProjection,
+} from './publish-focus.ts'
 import {
     pairByKey,
     type Pair,
@@ -200,28 +205,48 @@ export const releaseLinks = (
     )
     return [
         ...commits,
+        ...(comparison.mode === 'published' && comparison.baselineRunUrl
+            ? [`[Published baseline run](${comparison.baselineRunUrl})`]
+            : []),
         ...(comparison.runUrl ? [`[Benchmark run](${comparison.runUrl})`] : []),
     ].join(' · ')
 }
+
+const environmentDetails = (env: Environment): string[] => [
+    env.ci?.image ?? env.os,
+    env.arch,
+    `${env.cpu} (${env.availableCores ?? env.cores} available cores)`,
+    formatBytes(env.memoryBytes),
+    `Node.js ${env.runtimes.node}, Bun ${env.runtimes.bun}`,
+]
 
 export const publishedReport = (
     comparison: ReleaseComparison,
     options: { repository: string; rawData: string; readme?: string },
 ): string => {
-    const { baseline, candidate, records, groups } = comparison
+    const { baseline, candidate, records, groups, mode } = comparison
     const sources = releaseLinks(comparison, options.repository)
-    const archived = archivedReadmeReference(
-        comparison.runUrl,
-        candidate.commit,
-        options.repository,
-    )
+    const projection = s13ReadmeProjection(comparison, options.repository)
+    const published =
+        mode === 'published'
+            ? publishedReadmeReferences(options.repository)
+            : undefined
+    const archived = published
+        ? undefined
+        : archivedReadmeReference(
+              comparison.runUrl,
+              candidate.commit,
+              options.repository,
+          )
     const readmeLink = options.readme ?? '../README.md'
-    const readmeContext = archived
-        ? `The [README performance table](${readmeLink}#performance) combines the v1.2.0 focus results from this report with the RentnerPDF, pdfmake and React-PDF results previously published on December 6. The comparison spans two runner sessions and Node.js versions. ${archived.links}`
-        : comparison.referenceLibraries.length
-          ? `The [README performance table](${readmeLink}#performance) includes ${referenceVersions(comparison.referenceLibraries)} for the four focus areas. Each reference used the same runner and Node.js version as the RentnerPDF releases for its scenario. The [raw results](${options.rawData}) include their measurements and unsupported workloads.`
-          : undefined
-    const environments = groups.map((group) => {
+    const readmeContext = published
+        ? `The README performance table retains the published results for ${published.versions} on Node.js ${published.nodeVersion}. [Performance table](${readmeLink}#performance) · ${published.link}`
+        : archived
+          ? `The [README performance table](${readmeLink}#performance) combines the v1.2.0 focus results from this report with the RentnerPDF, pdfmake and React-PDF results previously published on December 6. The comparison spans two runner sessions and Node.js versions. ${archived.links}`
+          : comparison.referenceLibraries.length
+            ? `The [README performance table](${readmeLink}#performance) includes ${referenceVersions(comparison.referenceLibraries)} for the four focus areas. Each reference used the same runner and Node.js version as the RentnerPDF releases for its scenario. The [raw results](${options.rawData}) include their measurements and unsupported workloads.`
+            : undefined
+    const environments = groups.flatMap((group) => {
         const env = group.candidate.environment
         const ids = [
             ...new Set(
@@ -230,15 +255,30 @@ export const publishedReport = (
                 ),
             ),
         ]
+        const label = ids.join(', ')
+        const old = group.baseline.environment
+        if (published)
+            return [
+                [
+                    `v${baseline.version}`,
+                    label,
+                    ...environmentDetails(old),
+                    old.date.slice(0, 10),
+                ],
+                [
+                    `v${candidate.version}`,
+                    label,
+                    ...environmentDetails(env),
+                    env.date.slice(0, 10),
+                ],
+            ]
         return [
-            ids.join(', '),
-            env.ci?.image ?? env.os,
-            env.arch,
-            `${env.cpu} (${env.availableCores ?? env.cores} available cores)`,
-            formatBytes(env.memoryBytes),
-            `Node.js ${env.runtimes.node}, Bun ${env.runtimes.bun}`,
-            group.baseline.environment.date.slice(0, 10),
-            env.date.slice(0, 10),
+            [
+                label,
+                ...environmentDetails(env),
+                old.date.slice(0, 10),
+                env.date.slice(0, 10),
+            ],
         ]
     })
     const sections = scenarioIds.flatMap((id) => {
@@ -247,7 +287,7 @@ export const publishedReport = (
         const scenario = isDocumentScenarioId(id)
             ? scenarios[id]
             : loadScenarios[id]
-        return [
+        const section = [
             `## ${id.toUpperCase()} – ${scenario.title}`,
             '',
             table(
@@ -256,12 +296,31 @@ export const publishedReport = (
             ),
             '',
         ]
+        if (id === 's13' && projection) {
+            section.push(
+                '### S13 projection',
+                '',
+                projection.releaseMeasurements,
+                '',
+                `${projection.pairedMeasurements} [Paired S13 measurements](${options.repository}/actions/runs/${projection.pairedRun})`,
+                '',
+                `The README uses ${projection.estimatedThroughput.toLocaleString('en-US')} PDFs/s within the 3,033 to 3,078 PDFs/s range obtained by applying the two runners’ median throughput gains to the published v1.2.0 rate. It estimates p99 timer drift by multiplying the published v1.2.0 p99 by ${projection.timerDriftRatio.toFixed(4)}, the median of the 12 paired candidate-to-baseline p99 ratios. Both projections assume the relative effects carry over to the original AMD EPYC 9V74 runner.`,
+                '',
+            )
+        }
+        return section
     })
     const runId = comparison.runUrl?.split('/').at(-1) ?? '<run-id>'
+    const method = published
+        ? 'The baseline comes from the previous release’s published measurements. The candidate ran the corresponding workloads in a separate GitHub Actions run. Each release retains its own runner and benchmark harness.'
+        : 'Both versions ran the same workload on the same machine within each group.'
+    const reproduction = published
+        ? 'The Benchmark report workflow reads the baseline measurements from the published release tag and measures the candidate. The benchmark-report artifact contains the report, its raw results and the updated README. Run these commands from the repository root to regenerate them. [Benchmark report workflow](../.github/workflows/benchmark-report.yml)'
+        : 'The [Benchmark report workflow](../.github/workflows/benchmark-report.yml) builds both source revisions and measures each pair with the candidate’s benchmark harness. The `benchmark-report` artifact contains the report, its raw results and the updated README. To regenerate them from the paired measurement artifacts, run these commands from the repository root.'
     return [
         `# RentnerPDF v${candidate.version} vs v${baseline.version} benchmarks`,
         '',
-        `Each measurement reads **v${baseline.version} → v${candidate.version}**. Both versions ran the same workload on the same machine within each group. All required PDF correctness checks passed for the ${records.length} paired measurements. ${sources} · [Raw results](${options.rawData})`,
+        `Each measurement reads **v${baseline.version} → v${candidate.version}**. ${method} All required PDF correctness checks passed for the ${records.length} paired measurements. ${sources} · [Raw results](${options.rawData})`,
         '',
         ...(readmeContext ? [readmeContext, ''] : []),
         'Warm timings measure repeated renders in one process. When a scenario has no throughput batch, its rate is calculated from the warm median. Cold timings include starting a fresh process, loading the engine and rendering once. Peak RSS is the highest resident memory reported by the process. Timings on shared runners can vary between runs.',
@@ -271,26 +330,36 @@ export const publishedReport = (
         '',
         table(
             [
+                ...(published ? ['Release'] : []),
                 'Scenarios',
                 'Runner image or OS',
                 'Architecture',
                 'CPU',
                 'RAM',
                 'Runtimes',
-                `v${baseline.version} (UTC)`,
-                `v${candidate.version} (UTC)`,
+                ...(published
+                    ? ['Date (UTC)']
+                    : [
+                          `v${baseline.version} (UTC)`,
+                          `v${candidate.version} (UTC)`,
+                      ]),
             ],
             environments,
         ),
         '',
         '## Reproduce the report',
         '',
-        'The [Benchmark report workflow](../.github/workflows/benchmark-report.yml) builds both source revisions and measures each pair with the candidate’s benchmark harness. The `benchmark-report` artifact contains the report, its raw results and the updated README. To regenerate them from the paired measurement artifacts, run these commands from the repository root.',
+        reproduction,
         '',
         '```sh',
-        `gh run download ${runId} --pattern 'benchmark-results-*' --dir benchmark-pairs`,
+        `gh run download ${runId} --pattern 'benchmark-results-*' --dir benchmark-results`,
         'bun install --frozen-lockfile && bun run bench:install',
-        'bun run bench:publish benchmark-pairs/* --readme README.md',
+        ...(published
+            ? [
+                  `git show v${baseline.version}:docs/benchmark-results.json > published-benchmark-results.json`,
+                  'bun run bench:publish benchmark-results/* --published-baseline published-benchmark-results.json --readme README.md',
+              ]
+            : ['bun run bench:publish benchmark-results/* --readme README.md']),
         '```',
         '',
     ].join('\n')

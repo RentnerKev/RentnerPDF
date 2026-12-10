@@ -1,6 +1,8 @@
 import readmeReference from '../../references/v1.2.0-readme.json' with { type: 'json' }
+import s13Readme from '../../references/v1.2.1-s13-readme.json' with { type: 'json' }
 import type { RunRecord, LibraryInfo } from '../measure/Types/result.ts'
 import { formatBytes, formatMs, formatRate, known } from './format.ts'
+import type { ReleaseComparison } from './release-comparison.ts'
 
 export const referenceIds = ['pdfmake', 'react-pdf'] as const
 export const referenceVersions = (libraries: readonly LibraryInfo[]): string =>
@@ -10,6 +12,29 @@ export const referenceVersions = (libraries: readonly LibraryInfo[]): string =>
                 `${id === 'pdfmake' ? 'pdfmake' : 'React-PDF'} ${version}`,
         )
         .join(' and ')
+
+export const publishedReadmeReferences = (repository: string) => ({
+    versions: `pdfmake ${readmeReference.pdfmakeVersion} and React-PDF ${readmeReference.reactPdfVersion}`,
+    nodeVersion: readmeReference.nodeVersion,
+    rows: readmeReference.rows,
+    link: `[Reference measurements](${repository}/actions/runs/${readmeReference.previousRun})`,
+})
+
+export function s13ReadmeProjection(
+    comparison: ReleaseComparison,
+    repository: string,
+) {
+    if (
+        comparison.mode !== 'published' ||
+        comparison.baseline.commit !== s13Readme.baselineCommit ||
+        comparison.candidate.commit !== s13Readme.candidateCommit ||
+        comparison.runUrl !==
+            `${repository}/actions/runs/${s13Readme.candidateRun}`
+    ) {
+        return undefined
+    }
+    return s13Readme
+}
 
 /** Use the published snapshot only with the selected v1.2.0 measurement run. */
 export function archivedReadmeReference(
@@ -36,6 +61,11 @@ export const focusAreas = [
     ['s3', '100-page text report'],
 ] as const
 
+export const s13FocusValue = (p99Ms: number, pdfsPerSecond: number) => ({
+    primary: p99Ms,
+    text: `${formatMs(p99Ms)} at ${formatRate(pdfsPerSecond)} PDFs/s`,
+})
+
 export const focusValue = (record: RunRecord) => {
     if (record.scenario === 's8') {
         const batches = record.mass?.filter(
@@ -60,10 +90,7 @@ export const focusValue = (record: RunRecord) => {
             known(server.drift.p99Ms) &&
             known(server.pdfsPerSecond)
         ) {
-            return {
-                primary: server.drift.p99Ms,
-                text: `${formatMs(server.drift.p99Ms)} at ${formatRate(server.pdfsPerSecond)} PDFs/s`,
-            }
+            return s13FocusValue(server.drift.p99Ms, server.pdfsPerSecond)
         }
     } else {
         const warm = record.warm
