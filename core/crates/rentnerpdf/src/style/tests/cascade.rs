@@ -279,6 +279,35 @@ fn percentage_letter_spacing_inherits_as_a_percentage() {
 }
 
 #[test]
+fn percentage_letter_spacing_keeps_texts_of_one_size_apart() {
+    // The text style pool keys on the resolved spacing: a percentage alone
+    // must not make a text share the style of an untracked sibling.
+    let document = Document::from_json(
+        br#"{"v":1,"pages":[{"children":[
+            {"t":"view","className":"text-[12pt]","children":[
+                {"t":"text","text":"Plain"},
+                {"t":"text","text":"Tracked","className":"tracking-[10%]"},
+                {"t":"text","text":"Typed","style":{"letterSpacing":"5%"}}
+            ]}
+        ]}]}"#,
+    )
+    .expect("document");
+    let (styles, warnings) =
+        crate::style::style_document(&document, &system(), true).expect("valid styles");
+    assert!(warnings.is_empty());
+    let spacing: Vec<f32> = styles.pages[0]
+        .nodes
+        .iter()
+        .filter_map(|node| node.text)
+        .map(|id| styles.pools.text(id).paragraph.letter_spacing)
+        .collect();
+    assert_eq!(spacing.len(), 3);
+    for (actual, expected) in spacing.into_iter().zip([0.0, 1.2, 0.6]) {
+        assert!((actual - expected).abs() < 1e-4, "{actual} != {expected}");
+    }
+}
+
+#[test]
 fn typed_styles_without_classes_leave_the_class_cache_empty() {
     let system = system();
     let document = crate::ir::Document::from_json(

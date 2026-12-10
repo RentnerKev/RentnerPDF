@@ -120,7 +120,7 @@ impl TextKey {
             font_sources: sources.finish(),
             font_size: style.font_size.to_bits(),
             font_stretch: style.font_stretch.to_bits(),
-            letter_spacing: style.letter_spacing.to_bits(),
+            letter_spacing: style.letter_spacing().to_bits(),
             line_height: match style.line_height {
                 InheritedLineHeight::Normal => None,
                 InheritedLineHeight::Multiplier(scale) => Some((scale * style.font_size).to_bits()),
