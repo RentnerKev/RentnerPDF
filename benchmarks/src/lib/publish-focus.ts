@@ -20,7 +20,7 @@ export const publishedReadmeReferences = (repository: string) => ({
     link: `[Reference measurements](${repository}/actions/runs/${readmeReference.previousRun})`,
 })
 
-export function s13ThroughputProjection(
+export function s13ReadmeProjection(
     comparison: ReleaseComparison,
     repository: string,
 ) {
@@ -61,6 +61,11 @@ export const focusAreas = [
     ['s3', '100-page text report'],
 ] as const
 
+export const s13FocusValue = (p99Ms: number, pdfsPerSecond: number) => ({
+    primary: p99Ms,
+    text: `${formatMs(p99Ms)} at ${formatRate(pdfsPerSecond)} PDFs/s`,
+})
+
 export const focusValue = (record: RunRecord) => {
     if (record.scenario === 's8') {
         const batches = record.mass?.filter(
@@ -85,10 +90,7 @@ export const focusValue = (record: RunRecord) => {
             known(server.drift.p99Ms) &&
             known(server.pdfsPerSecond)
         ) {
-            return {
-                primary: server.drift.p99Ms,
-                text: `${formatMs(server.drift.p99Ms)} at ${formatRate(server.pdfsPerSecond)} PDFs/s`,
-            }
+            return s13FocusValue(server.drift.p99Ms, server.pdfsPerSecond)
         }
     } else {
         const warm = record.warm

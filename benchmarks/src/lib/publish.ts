@@ -11,7 +11,7 @@ import {
     archivedReadmeReference,
     publishedReadmeReferences,
     referenceVersions,
-    s13ThroughputProjection,
+    s13ReadmeProjection,
 } from './publish-focus.ts'
 import {
     pairByKey,
@@ -226,7 +226,7 @@ export const publishedReport = (
 ): string => {
     const { baseline, candidate, records, groups, mode } = comparison
     const sources = releaseLinks(comparison, options.repository)
-    const projection = s13ThroughputProjection(comparison, options.repository)
+    const projection = s13ReadmeProjection(comparison, options.repository)
     const published =
         mode === 'published'
             ? publishedReadmeReferences(options.repository)
@@ -298,13 +298,13 @@ export const publishedReport = (
         ]
         if (id === 's13' && projection) {
             section.push(
-                '### S13 throughput projection',
+                '### S13 projection',
                 '',
                 projection.releaseMeasurements,
                 '',
                 `${projection.pairedMeasurements} [Paired S13 measurements](${options.repository}/actions/runs/${projection.pairedRun})`,
                 '',
-                `The README estimates about ${projection.estimatedThroughput} PDFs/s for v1.2.1 on the original AMD EPYC 9V74 runner. The estimate applies the median relative gains from the paired tests to the published v1.2.0 throughput of 2,584.3 PDFs/s, assuming the gains carry over to that CPU.`,
+                `The README uses ${projection.estimatedThroughput.toLocaleString('en-US')} PDFs/s within the 3,033 to 3,078 PDFs/s range obtained by applying the two runners’ median throughput gains to the published v1.2.0 rate. It estimates p99 timer drift by multiplying the published v1.2.0 p99 by ${projection.timerDriftRatio.toFixed(4)}, the median of the 12 paired candidate-to-baseline p99 ratios. Both projections assume the relative effects carry over to the original AMD EPYC 9V74 runner.`,
                 '',
             )
         }

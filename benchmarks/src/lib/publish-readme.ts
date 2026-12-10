@@ -6,7 +6,8 @@ import {
     publishedReadmeReferences,
     referenceIds,
     referenceVersions,
-    s13ThroughputProjection,
+    s13FocusValue,
+    s13ReadmeProjection,
 } from './publish-focus.ts'
 import { releaseLinks } from './publish.ts'
 import type { ReleaseComparison } from './release-comparison.ts'
@@ -29,7 +30,7 @@ export const performanceSection = (
     const references = comparison.groups.flatMap(
         (group) => group.comparison?.records ?? [],
     )
-    const projection = s13ThroughputProjection(comparison, options.repository)
+    const projection = s13ReadmeProjection(comparison, options.repository)
     const rows = focusAreas.map(([id, name]) => {
         const pair = comparison.records.find(
             ({ baseline }) =>
@@ -40,7 +41,13 @@ export const performanceSection = (
         if (!pair) throw new Error(`Missing README focus measurement for ${id}`)
         const old = archived?.rows[id]
         const before = old?.rentnerpdf ?? focusValue(pair.baseline)
-        const after = focusValue(pair.candidate)
+        const after =
+            id === 's13' && projection
+                ? s13FocusValue(
+                      before.primary * projection.timerDriftRatio,
+                      projection.estimatedThroughput,
+                  )
+                : focusValue(pair.candidate)
         const values =
             old?.references ??
             published?.rows[id].references ??
@@ -55,14 +62,6 @@ export const performanceSection = (
                     )
                 return row.unsupported ? 'Not supported' : focusValue(row).text
             })
-        if (id === 's13' && projection) {
-            return [
-                'HTTP invoice server, p99 drift and throughput',
-                before.text,
-                `[≈${projection.estimatedThroughput} PDFs/s](${options.report}#s13-throughput-projection)`,
-                '–',
-            ].concat(values)
-        }
         const change =
             before.primary === 0
                 ? undefined
@@ -77,7 +76,7 @@ export const performanceSection = (
         ].concat(values)
     })
     const comparisonSource = published
-        ? `The RentnerPDF columns summarize the v${comparison.baseline.version} and v${comparison.candidate.version} benchmark results. Change across runs compares invoice throughput${projection ? '' : ', timer drift p99'} and the warm median for the two documents. The reference columns retain the published measurements for ${published.versions} on Node.js ${published.nodeVersion}. Memory figures show peak RSS. ${releaseLinks(comparison, options.repository)} · ${published.link}`
+        ? `The RentnerPDF columns summarize the v${comparison.baseline.version} and v${comparison.candidate.version} benchmark results.${projection ? ` The v${comparison.candidate.version} HTTP server values are projected for the v${comparison.baseline.version} runner.` : ''} Change across runs compares invoice throughput, timer drift p99 and the warm median for the two documents. The reference columns retain the published measurements for ${published.versions} on Node.js ${published.nodeVersion}. Memory figures show peak RSS. ${releaseLinks(comparison, options.repository)} · ${published.link}`
         : archived
           ? `The previous README reports native RentnerPDF (${archived.engineCommit.slice(0, 7)}), pdfmake ${archived.pdfmakeVersion} and React-PDF ${archived.reactPdfVersion} from December 6 on Node.js ${archived.nodeVersion}. RentnerPDF v${comparison.candidate.version} comes from the December 8 run on Node.js ${comparison.groups[0]?.candidate.environment.runtimes.node}. Both runs used four-vCPU GitHub-hosted Linux runners. Change compares invoice throughput, timer drift p99 and warm document timings across the two runs. Memory figures show peak RSS. ${archived.links}`
           : `The native RentnerPDF results and the measurements for ${referenceVersions(comparison.referenceLibraries)} use the same runner and Node.js version for each focus area. Change compares the RentnerPDF releases on invoice throughput, timer drift p99 and the warm median for the two documents. Memory figures show peak RSS. ${releaseLinks(comparison, options.repository)}`

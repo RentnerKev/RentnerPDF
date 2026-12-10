@@ -616,7 +616,7 @@ describe('release benchmark publication', () => {
         )
         expect(section).toContain('pdfmake 0.3.15 and React-PDF 4.9.2')
         expect(section).toContain('Change across runs')
-        expect(section).not.toContain('3,050 PDFs/s')
+        expect(section).not.toContain('3050.0 PDFs/s')
         const report = publishedReport(comparison, options)
         expect(report).toContain('a separate GitHub Actions run')
         expect(report).toContain('another runner')
@@ -634,24 +634,32 @@ describe('release benchmark publication', () => {
             },
             runUrl: `${repository}/actions/runs/48531847623`,
         }
-        const annotated = performanceSection(release, options)
+        const projected = performanceSection(release, options)
         const laterRun = performanceSection(
             { ...release, runUrl: comparison.runUrl },
             options,
         )
         const tableRow = /^\| .+$/gm
-        const s13 = annotated
+        const s13 = projected
             .match(tableRow)
             ?.find((row) => row.startsWith('| HTTP invoice server,'))
-        expect(s13).toContain(
-            `| [≈3,050 PDFs/s](${options.report}#s13-throughput-projection) | – |`,
+        expect(s13).toBe(
+            '| HTTP invoice server, timer drift p99 | 5.00 ms at 200.0 PDFs/s | 4.20 ms at 3050.0 PDFs/s | -16.0% | 198 ms at 42 PDFs/s | 280 ms at 34 PDFs/s |',
+        )
+        expect(projected).toContain(
+            'The v1.2.1 HTTP server values are projected for the v1.2.0 runner.',
         )
         const otherRows = /^\| (?!HTTP invoice server,).+$/gm
-        expect(annotated.match(otherRows)).toEqual(laterRun.match(otherRows))
-        expect(laterRun).not.toContain('3,050 PDFs/s')
+        expect(projected.match(otherRows)).toEqual(laterRun.match(otherRows))
+        expect(laterRun).toContain(
+            '| HTTP invoice server, timer drift p99 | 5.00 ms at 200.0 PDFs/s | 4.00 ms at 250.0 PDFs/s | -20.0% |',
+        )
         const detailedReport = publishedReport(release, options)
-        expect(detailedReport).toContain('### S13 throughput projection')
+        expect(detailedReport).toContain('### S13 projection')
         expect(detailedReport).toContain('measured 1,896.9 PDFs/s')
+        expect(detailedReport).toContain(
+            '0.8396, the median of the 12 paired candidate-to-baseline p99 ratios',
+        )
         expect(detailedReport).toContain(
             `[Paired S13 measurements](${repository}/actions/runs/48536844471)`,
         )
