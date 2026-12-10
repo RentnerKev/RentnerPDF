@@ -639,9 +639,8 @@ describe('release benchmark publication', () => {
             { ...release, runUrl: comparison.runUrl },
             options,
         )
-        const tableRows = (markdown: string) =>
-            markdown.split('\n').filter((line) => line.startsWith('| '))
-        expect(tableRows(annotated)).toEqual(tableRows(laterRun))
+        const tableRow = /^\| .+$/gm
+        expect(annotated.match(tableRow)).toEqual(laterRun.match(tableRow))
         expect(annotated).toContain(
             '**throughput projection is about 3,050 PDFs/s**',
         )
