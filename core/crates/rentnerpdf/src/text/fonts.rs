@@ -19,8 +19,7 @@ use std::ops::Range;
 use std::sync::{Arc, PoisonError, RwLock};
 
 use harfrust::Font;
-use harfrust::font::attribute::Style;
-use harfrust::font::name::NameId;
+use rentnerpdf_pdf::sfnt::{Attributes, FontRef, Os2, POSTSCRIPT_NAME, Style};
 
 use super::style::FontStyle;
 use crate::error::{Error, ErrorCode};
@@ -244,16 +243,11 @@ impl FontRegistry {
         }
         let color = tables.map_or((GlyphColor::None, false), |tables| tables.glyph_color());
         let data = Arc::new(data);
-        let shared: Arc<dyn AsRef<[u8]> + Send + Sync> = data.clone();
-        let shaper = Font::new(shared, 0).ok_or_else(invalid)?;
+        let sfnt = FontRef::from_index(&data, 0).map_err(|_| invalid())?;
         // The PDF writer expects the OpenType PostScript name to be ASCII.
-        if shaper
-            .names()
-            .get(NameId::POSTSCRIPT_NAME)
-            .is_some_and(|name| {
-                name.iter()
-                    .any(|entry| entry.name().chars().any(|character| !character.is_ascii()))
-            })
+        if sfnt
+            .names(POSTSCRIPT_NAME)
+            .any(|name| name.chars().any(|character| !character.is_ascii()))
         {
             return Err(unsupported(format_args!(
                 "its name table has a non-ASCII PostScript name"
@@ -261,7 +255,9 @@ impl FontRegistry {
         }
         let pdf = rentnerpdf_pdf::text::Font::new(rentnerpdf_pdf::Data::from(Arc::clone(&data)), 0)
             .ok_or_else(invalid)?;
-        let face = Face::new(shaper, pdf, data, color);
+        let shared: Arc<dyn AsRef<[u8]> + Send + Sync> = data.clone();
+        let shaper = Font::new(shared, 0).ok_or_else(invalid)?;
+        let face = Face::new(shaper, pdf, &sfnt, Arc::clone(&data), color);
         let key = face.info.family.to_ascii_lowercase();
         match self
             .families
@@ -354,51 +350,58 @@ impl Face {
     fn new(
         shaper: Font,
         pdf: rentnerpdf_pdf::text::Font,
+        tables: &FontRef<'_>,
         data: Arc<Vec<u8>>,
         color: (GlyphColor, bool),
     ) -> Self {
         let (color, svg_glyphs) = color;
-        let metrics = shaper.metrics();
-        let line = if metrics.use_typo_metrics {
-            metrics.typo_line.or(metrics.hhea_line)
+        let os2 = tables.os2().ok();
+        let post = tables.post().ok();
+        let typo_line = os2.map(|os2| (os2.s_typo_ascender(), os2.s_typo_descender()));
+        let hhea_line = tables
+            .hhea()
+            .ok()
+            .map(|hhea| (hhea.ascender(), hhea.descender()));
+        let line = if os2.is_some_and(|os2| os2.fs_selection() & Os2::USE_TYPO_METRICS != 0) {
+            typo_line.or(hhea_line)
         } else {
-            metrics.hhea_line.or(metrics.typo_line)
+            hhea_line.or(typo_line)
         };
-        let units_per_em = f32::from(metrics.units_per_em.max(1));
-        let (ascent, descent) = line.map_or((0.8, 0.2), |line| {
+        let units_per_em = tables
+            .head()
+            .ok()
+            .map(|head| head.units_per_em())
+            .filter(|&units| checks::UNITS_PER_EM.contains(&usize::from(units)))
+            .map_or(1000.0, f32::from);
+        let (ascent, descent) = line.map_or((0.8, 0.2), |(ascent, descent)| {
             (
-                line.ascender.to_f32() / units_per_em,
-                line.descender.to_f32().abs() / units_per_em,
+                f32::from(ascent).abs() / units_per_em,
+                f32::from(descent).abs() / units_per_em,
             )
         });
-        let decoration = |line: Option<&harfrust::font::metrics::Decoration>| {
-            let line = line?;
-            let position = line.position.to_f64() as f32 / units_per_em;
-            let thickness = line.thickness.to_f64() as f32 / units_per_em;
-            (position.is_finite() && thickness.is_finite() && thickness > 0.0)
-                .then_some((position, thickness))
+        let decoration = |(offset, thickness): (i16, i16)| {
+            (thickness > 0).then_some((
+                f32::from(offset) / units_per_em,
+                f32::from(thickness) / units_per_em,
+            ))
         };
-        let style_metrics = shaper.style_metrics();
-        let underline = decoration(style_metrics.underline.as_ref());
-        let strikeout = decoration(style_metrics.strike_through.as_ref());
-        let attributes = shaper.default_attributes();
+        let underline = post
+            .and_then(|post| decoration((post.underline_position(), post.underline_thickness())));
+        let strikeout =
+            os2.and_then(|os2| decoration((os2.y_strikeout_position(), os2.y_strikeout_size())));
+        let attributes = Attributes::new(tables);
         // usWeightClass is 1–1000; clamp broken fonts into CSS's range.
-        let weight = attributes.weight.value().round().clamp(1.0, 1000.0) as u16;
+        let weight = attributes.weight.round().clamp(1.0, 1000.0) as u16;
         let style = match attributes.style {
             Style::Normal => FontStyle::Normal,
             Style::Italic => FontStyle::Italic,
             Style::Oblique(_) => FontStyle::Oblique,
         };
-        let stretch = attributes.width.percentage();
-        let stretch = if stretch.is_finite() && stretch > 0.0 {
-            stretch
-        } else {
-            100.0
-        };
+        let stretch = attributes.stretch * 100.0;
         let axes = variation::axes(&shaper);
         let capabilities = Capabilities::new(f32::from(weight), stretch, style, &axes);
         let info = FaceInfo {
-            family: family_name(&shaper),
+            family: family_name(tables),
             weight,
             style,
             stretch,
@@ -463,12 +466,16 @@ impl Face {
     }
 }
 
-fn family_name(font: &Font) -> String {
-    let names = font.names();
-    [NameId::TYPOGRAPHIC_FAMILY_NAME, NameId::FAMILY_NAME]
+fn family_name(font: &FontRef<'_>) -> String {
+    let Ok(names) = font.name() else {
+        return String::new();
+    };
+    const TYPOGRAPHIC_FAMILY: u16 = 16;
+    const FAMILY: u16 = 1;
+    [TYPOGRAPHIC_FAMILY, FAMILY]
         .into_iter()
-        .filter_map(|id| names.get(id)?.english_or_first())
-        .map(|name| name.name().chars().collect::<String>())
+        .filter_map(|id| names.english_or_first(id))
+        .map(|name| name.to_string())
         .find(|name| !name.trim().is_empty())
         .unwrap_or_default()
 }
@@ -476,6 +483,74 @@ fn family_name(font: &Font) -> String {
 #[cfg(test)]
 mod tests {
     use super::{FontOrigin, FontRegistry};
+
+    #[test]
+    #[allow(clippy::expect_used, reason = "the licensed font fixtures register")]
+    fn default_face_metadata_matches_the_original_reader() {
+        use super::FontStyle;
+        use harfrust::font::{attribute::Style, name::NameId};
+
+        let fixtures = [
+            include_bytes!("../../../../../web/src/fonts/NotoSans-Regular.ttf").as_slice(),
+            include_bytes!("../../../../../fixtures/fonts/NotoSansCJKjp-Subset.otf").as_slice(),
+            include_bytes!("../../../../../fixtures/fonts/NotoSansDevanagari-Subset.ttf")
+                .as_slice(),
+            include_bytes!("../../../../../fixtures/fonts/OpenSans-Variable-Subset.ttf").as_slice(),
+        ];
+        let mut registry = FontRegistry::default();
+        for bytes in fixtures {
+            let id = registry
+                .register(bytes.to_vec(), FontOrigin::User)
+                .expect("font fixture");
+            let face = registry.face(id).expect("registered face");
+            let font = &face.shaper;
+            let attributes = font.default_attributes();
+            let style = match attributes.style {
+                Style::Normal => FontStyle::Normal,
+                Style::Italic => FontStyle::Italic,
+                Style::Oblique(_) => FontStyle::Oblique,
+            };
+            let names = font.names();
+            let family = [NameId::TYPOGRAPHIC_FAMILY_NAME, NameId::FAMILY_NAME]
+                .into_iter()
+                .filter_map(|id| names.get(id)?.english_or_first())
+                .map(|name| name.name().to_string())
+                .find(|name| !name.trim().is_empty())
+                .unwrap_or_default();
+            let metrics = font.metrics();
+            let advance = f32::from(metrics.units_per_em);
+            let selected_line = if metrics.use_typo_metrics {
+                metrics.typo_line.or(metrics.hhea_line)
+            } else {
+                metrics.hhea_line.or(metrics.typo_line)
+            };
+            let (ascent, descent) = selected_line.map_or((0.8, 0.2), |line| {
+                (
+                    line.ascender.to_f32() / advance,
+                    line.descender.to_f32().abs() / advance,
+                )
+            });
+            let decoration = |line: harfrust::font::metrics::Decoration| {
+                let thickness = line.thickness.to_f64() as f32 / advance;
+                (thickness > 0.0).then_some((line.position.to_f64() as f32 / advance, thickness))
+            };
+            let style_metrics = font.style_metrics();
+            assert_eq!(face.info.family(), family);
+            assert_eq!(face.info.style(), style);
+            assert_eq!(
+                face.info.weight(),
+                attributes.weight.value().clamp(1.0, 1000.0) as u16
+            );
+            assert_eq!(face.info.stretch(), attributes.width.percentage());
+            assert_eq!(face.units_per_em, advance);
+            assert_eq!((face.ascent, face.descent), (ascent, descent));
+            assert_eq!(face.underline, style_metrics.underline.and_then(decoration));
+            assert_eq!(
+                face.strikeout,
+                style_metrics.strike_through.and_then(decoration)
+            );
+        }
+    }
 
     #[test]
     #[allow(clippy::expect_used, reason = "the licensed variable font shapes")]
