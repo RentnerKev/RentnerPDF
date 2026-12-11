@@ -2,6 +2,8 @@
 
 mod canvas;
 mod raster;
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+mod wasm;
 
 use std::fmt;
 use std::sync::Arc;
