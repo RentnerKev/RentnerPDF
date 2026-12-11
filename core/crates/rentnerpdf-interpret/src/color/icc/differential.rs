@@ -324,18 +324,19 @@ impl Report {
     fn add(&mut self, name: &str, data: &[u8], channels: usize) -> Option<Comparison> {
         let ours = ICCProfile::new(data, channels);
         let oracle = Oracle::new(data, channels);
+        // `ICCProfile` drops its parsed profile once it converts.
+        let class = Profile::parse(data)
+            .map(|profile| class(&profile))
+            .unwrap_or_default();
         let (ours, oracle) = match (ours, oracle) {
             (Some(ours), Some(oracle)) => (ours, oracle),
             (None, None) => {
                 self.rejected_by_both += 1;
                 return None;
             }
-            (Some(ours), None) => {
-                self.only_ours.push(format!(
-                    "{name}: {} ({})",
-                    class(&ours.0.profile),
-                    describe(data)
-                ));
+            (Some(_), None) => {
+                self.only_ours
+                    .push(format!("{name}: {class} ({})", describe(data)));
                 return None;
             }
             (None, Some(_)) => {
@@ -345,7 +346,6 @@ impl Report {
         };
 
         let comparison = compare(&ours, &oracle, channels);
-        let class = class(&ours.0.profile);
         let totals = self.classes.entry(class.clone()).or_default();
         for (total, part) in totals.iter_mut().zip(&comparison.0) {
             if let Some((part, _)) = part {

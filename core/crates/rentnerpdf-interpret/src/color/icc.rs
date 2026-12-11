@@ -20,14 +20,17 @@ use self::profile::{DataColorSpace, Profile};
 use self::transform::Transform;
 use super::{ToLuma, ToRgb};
 use std::fmt::{Debug, Formatter};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 struct ICCColorRepr {
     number_components: usize,
     is_srgb: bool,
-    profile: Profile,
+    is_lab: bool,
+    /// The parsed profile until the transform is built from it. A LUT profile can hold a
+    /// CLUT of up to 32 MiB, which the transform no longer needs.
+    profile: Mutex<Option<Profile>>,
     /// Built on first use: profiles replaced by DeviceRGB or never painted with skip it.
-    transform: OnceLock<Transform>,
+    transform: OnceLock<Option<Transform>>,
 }
 
 #[derive(Clone)]
@@ -60,7 +63,8 @@ impl ICCProfile {
         Some(Self(Arc::new(ICCColorRepr {
             number_components,
             is_srgb,
-            profile: parsed,
+            is_lab: parsed.color_space == DataColorSpace::Lab,
+            profile: Mutex::new(Some(parsed)),
             transform: OnceLock::new(),
         })))
     }
@@ -77,19 +81,30 @@ impl ICCProfile {
 
     /// Whether the device values are CIE L*a*b*, encoded like the PDF `/Lab` space.
     pub(super) fn is_lab(&self) -> bool {
-        self.0.profile.color_space == DataColorSpace::Lab
+        self.0.is_lab
     }
 
-    fn transform(&self) -> &Transform {
+    /// The transform, built on first use; the parsed profile is dropped then. `None` only
+    /// if an earlier build panicked after taking the profile.
+    fn transform(&self) -> Option<&Transform> {
         self.0
             .transform
-            .get_or_init(|| Transform::new(&self.0.profile))
+            .get_or_init(|| {
+                let profile = self
+                    .0
+                    .profile
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .take()?;
+                Some(Transform::new(&profile))
+            })
+            .as_ref()
     }
 }
 
 impl ToRgb for ICCProfile {
     fn convert(&self, input: &[u8], output: &mut [u8]) -> Option<()> {
-        self.transform().convert(input, output)
+        self.transform()?.convert(input, output)
     }
 
     fn convert_in_place(&self, input: &mut [u8]) -> Option<()> {
@@ -97,13 +112,13 @@ impl ToRgb for ICCProfile {
             // sRGB to sRGB leaves whole RGB pixels unchanged.
             return (self.0.number_components == 3 && input.len().is_multiple_of(3)).then_some(());
         }
-        self.transform().convert_in_place(input)
+        self.transform()?.convert_in_place(input)
     }
 }
 
 impl ToLuma for ICCProfile {
     fn to_luma(&self, input: &mut [u8]) -> Option<()> {
-        self.transform().to_luma(input)
+        self.transform()?.to_luma(input)
     }
 }
 
@@ -146,6 +161,32 @@ mod tests {
         let mut output = [0; 3];
         cmyk.convert(&[0, 0, 0, 255], &mut output).expect("converts");
         assert!(output.iter().all(|value| *value < 64), "{output:?}");
+    }
+
+    fn holds_profile(profile: &ICCProfile) -> bool {
+        profile
+            .0
+            .profile
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_some()
+    }
+
+    #[test]
+    fn the_parsed_profile_is_dropped_once_the_transform_exists() {
+        let cmyk = ICCProfile::new(CGATS, 4).expect("CMYK parses");
+        assert!(holds_profile(&cmyk));
+        let mut first = [0; 3];
+        cmyk.convert(&[0, 255, 0, 0], &mut first).expect("converts");
+        assert!(!holds_profile(&cmyk));
+        // Later conversions use the transform alone.
+        let mut second = [0; 3];
+        cmyk.convert(&[0, 255, 0, 0], &mut second).expect("converts");
+        assert_eq!(first, second);
+        // Replaced by DeviceRGB, sRGB profiles never build a transform.
+        let srgb = srgb_rgb_profile();
+        srgb.convert_in_place(&mut [1, 2, 3]).expect("converts");
+        assert!(holds_profile(&srgb));
     }
 
     #[test]
