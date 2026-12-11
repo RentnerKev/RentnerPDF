@@ -47,6 +47,11 @@ impl Fixed {
         F2Dot14((self.0.wrapping_add(2) >> 2) as i16)
     }
 
+    /// The nearest 26.6 number, halves rounded up.
+    pub(crate) const fn to_f26dot6(self) -> F26Dot6 {
+        F26Dot6::from_bits(self.0.wrapping_add(0x200) >> 10)
+    }
+
     /// The value in single precision.
     pub fn to_f32(self) -> f32 {
         const SCALE: f32 = 1.0 / 65536.0;

@@ -405,6 +405,7 @@ fn compare_outlines(
     location: &Location,
     coords: &[NormalizedCoord],
     glyphs: &[u32],
+    ppem: Option<f32>,
 ) {
     let Some(collection) = skrifa(|| raw.outline_glyphs()) else {
         return;
@@ -425,7 +426,11 @@ fn compare_outlines(
         let id = GlyphId::new(glyph);
         let drawn = outlines.get(id).map(|outline| {
             let mut pen = Recorder::default();
-            let result = outline.draw(location, &mut pen).map_err(our_failure);
+            let result = match ppem {
+                Some(ppem) => outline.draw_scaled(location, ppem, &mut pen),
+                None => outline.draw(location, &mut pen),
+            }
+            .map_err(our_failure);
             (pen.0, result)
         });
         if drawn.is_none() && outlines.exceeds_visit_limit(id) {
@@ -437,7 +442,10 @@ fn compare_outlines(
                 let mut pen = Recorder::default();
                 let result = outline
                     .draw(
-                        DrawSettings::unhinted(Size::unscaled(), LocationRef::new(coords)),
+                        DrawSettings::unhinted(
+                            ppem.map_or_else(Size::unscaled, Size::new),
+                            LocationRef::new(coords),
+                        ),
                         &mut pen,
                     )
                     .map(|_| ())
@@ -446,7 +454,10 @@ fn compare_outlines(
             })
         });
         if let Some(expected) = expected {
-            assert_eq!(expected, drawn, "outline of glyph {glyph} at {coords:?}");
+            assert_eq!(
+                expected, drawn,
+                "outline of glyph {glyph} at {coords:?}, size {ppem:?}"
+            );
         }
     }
 }
@@ -470,7 +481,7 @@ fn compare(data: &[u8], settings: &[Settings], glyph_limit: u32, random: &mut Ra
             .map(|coord| NormalizedCoord::from_bits(coord.to_bits()))
             .collect();
         compare_metrics(&raw, &ours, &location, &coords, &glyphs);
-        compare_outlines(&raw, outlines.as_ref(), &location, &coords, &glyphs);
+        compare_outlines(&raw, outlines.as_ref(), &location, &coords, &glyphs, None);
     }
 }
 
@@ -512,6 +523,39 @@ fn static_fonts_draw_and_measure_as_with_skrifa() {
         // A location for a font without axes is the default one.
         let settings = [Vec::new(), vec![(*b"wght", 700.0)]];
         compare(font, &settings, u32::MAX, &mut random);
+    }
+}
+
+#[test]
+fn scaled_outlines_draw_as_with_skrifa() {
+    let mut random = Random(0x7B57_62A1_448E_FB21);
+    for (name, font) in VARIABLE_FONTS.into_iter().chain(STATIC_FONTS) {
+        println!("{name}");
+        let without_hvar = hide_table(font, b"HVAR");
+        for data in [font, without_hvar.as_slice()] {
+            let raw = RawFont::new(data).unwrap();
+            let font = FontRef::new(data).unwrap();
+            let glyphs = glyphs(font.num_glyphs(), 144, &mut random);
+            let outlines = font.glyf_outlines();
+            for settings in locations(&raw, &mut random, 4) {
+                let location = location(&raw, &font, &settings);
+                let coords: Vec<_> = location
+                    .coords()
+                    .iter()
+                    .map(|coord| NormalizedCoord::from_bits(coord.to_bits()))
+                    .collect();
+                for ppem in [1.0, 12.35, 18.0, 1000.0] {
+                    compare_outlines(
+                        &raw,
+                        outlines.as_ref(),
+                        &location,
+                        &coords,
+                        &glyphs,
+                        Some(ppem),
+                    );
+                }
+            }
+        }
     }
 }
 

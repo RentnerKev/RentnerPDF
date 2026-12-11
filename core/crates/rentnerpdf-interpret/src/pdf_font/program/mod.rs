@@ -1,6 +1,7 @@
 //! The font programs PDF fonts embed: SFNT (TrueType and OpenType), bare CFF
-//! and Type 1. The SFNT tables are read with `rentnerpdf_pdf::sfnt`, CFF and
-//! Type 1 programs with `rentnerpdf_pdf::ps`, and SFNT outlines with skrifa.
+//! and Type 1. SFNT tables and unhinted TrueType outlines use
+//! `rentnerpdf_pdf::sfnt`. CFF and Type 1 outlines use `rentnerpdf_pdf::ps`.
+//! TrueType hinting and VARC outlines use skrifa.
 
 use crate::kurbo::BezPath;
 use crate::pdf_font::FontData;
@@ -222,17 +223,28 @@ impl FontProgram {
                     );
                     return path.take();
                 }
-                let Some(outline) = outlines.get(raw) else {
-                    return BezPath::new();
-                };
                 let hinting = self.0.hinting.get_or_init(|| hinting_instance(&outlines));
-                let hinted = hinting.as_ref().is_some_and(|instance| {
-                    outline
+                if let Some(instance) = hinting
+                    && let Some(outline) = outlines.get(raw)
+                    && outline
                         .draw(DrawSettings::hinted(instance, false), &mut path)
                         .is_ok()
-                });
-                if !hinted {
-                    path = OutlinePath::new();
+                {
+                    return path.take();
+                }
+                path = OutlinePath::new();
+                if outlines.format() == Some(OutlineGlyphFormat::Glyf)
+                    && let Some(tables) = self.tables()
+                    && let Some(glyf) = tables.glyf_outlines()
+                {
+                    if let Some(outline) = glyf.get(sfnt::GlyphId::new(glyph.to_u32())) {
+                        let _ = outline.draw_scaled(
+                            &sfnt::Location::default(),
+                            UNITS_PER_EM,
+                            &mut path,
+                        );
+                    }
+                } else if let Some(outline) = outlines.get(raw) {
                     let settings =
                         DrawSettings::unhinted(Size::new(UNITS_PER_EM), LocationRef::default());
                     let _ = outline.draw(settings, &mut path);
