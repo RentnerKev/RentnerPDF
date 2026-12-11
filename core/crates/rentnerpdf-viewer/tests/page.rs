@@ -162,15 +162,75 @@ fn bounds_frames_and_allows_a_retry_after_cancellation() {
 }
 
 #[test]
-fn rejects_nonnormal_compositing_instead_of_showing_incorrect_pixels() {
-    let bytes = make_pdf(
+fn blends_opaque_and_translucent_paths_in_rgb() {
+    for (definition, expected) in [
+        ("/BM /Multiply", [0, 128, 0, 255]),
+        ("/BM /Multiply /ca 0.5", [127, 128, 0, 255]),
+        ("/BM /Screen", [255; 4]),
+    ] {
+        let page_box = format!(
+            "/MediaBox [0 0 40 20] /Resources << /ExtGState << /Blend << {definition} >> >> >>",
+        );
+        let pdf = Document::open(make_pdf(
+            1,
+            &page_box,
+            "1 .5 0 rg 0 0 40 20 re f /Blend gs 0 1 1 rg 0 0 20 20 re f",
+        ))
+        .unwrap();
+        let frame = pdf.render_page(0, 1.0, None).unwrap();
+        assert_eq!(pixel(&frame, 10, 10), expected, "{definition}");
+        assert_eq!(pixel(&frame, 30, 10), [255, 128, 0, 255]);
+    }
+}
+
+#[test]
+fn color_blending_preserves_backdrop_luminosity() {
+    let pdf = Document::open(make_pdf(
         1,
-        "/MediaBox [0 0 100 100] /Resources << /ExtGState << /Blend << /BM /Multiply >> >> >>",
-        "/Blend gs 1 0 0 rg 0 0 100 100 re f",
-    );
-    let pdf = Document::open(bytes).unwrap();
-    assert!(matches!(
-        pdf.render_page(0, 0.5, None),
-        Err(Error::UnsupportedContent)
-    ));
+        "/MediaBox [0 0 20 20] /Resources << /ExtGState << /Blend << /BM /Color >> >> >>",
+        ".5 .5 .5 rg 0 0 20 20 re f /Blend gs 0 0 1 rg 0 0 20 20 re f",
+    ))
+    .unwrap();
+    let frame = pdf.render_page(0, 1.0, None).unwrap();
+    assert_eq!(pixel(&frame, 10, 10), [112, 112, 255, 255]);
+}
+
+#[test]
+fn applies_the_image_blend_over_the_existing_page() {
+    let pdf = Document::open(make_pdf_with_objects(
+        1,
+        "/MediaBox [0 0 40 20] /Resources << /ExtGState << /Blend << /BM /Multiply >> >> /XObject << /Img 5 0 R >> >>",
+        "1 0 0 rg 0 0 40 20 re f q /Blend gs 20 0 0 20 0 0 cm /Img Do Q",
+        &[
+            "<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /ASCIIHexDecode /Length 7 >>\nstream\n0000FF>\nendstream",
+        ],
+    ))
+    .unwrap();
+    let frame = pdf.render_page(0, 1.0, None).unwrap();
+    assert_eq!(pixel(&frame, 10, 10), [0, 0, 0, 255]);
+    assert_eq!(pixel(&frame, 30, 10), [255, 0, 0, 255]);
+}
+
+#[test]
+fn rejects_nonnormal_form_groups() {
+    for (form, page) in [
+        ("1 1 1 rg 0 0 20 20 re f", "/Blend gs /Form Do"),
+        ("/Blend gs 1 1 1 rg 0 0 20 20 re f", "/Form Do"),
+    ] {
+        let object = format!(
+            "<< /Type /XObject /Subtype /Form /BBox [0 0 20 20] /Group << /S /Transparency /I true >> /Length {} >>\nstream\n{form}\nendstream",
+            form.len(),
+        );
+        let bytes = make_pdf_with_objects(
+            1,
+            "/MediaBox [0 0 40 20] /Resources << /XObject << /Form 5 0 R >> /ExtGState << /Blend << /BM /Multiply >> >> >>",
+            page,
+            &[&object],
+        );
+        let pdf = Document::open(bytes).unwrap();
+        assert!(matches!(
+            pdf.render_page(0, 0.5, None),
+            Err(Error::UnsupportedContent)
+        ));
+    }
 }

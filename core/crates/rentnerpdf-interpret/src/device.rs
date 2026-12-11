@@ -25,6 +25,15 @@ pub trait Device<'a> {
         mask: Option<SoftMask<'a>>,
         blend_mode: BlendMode,
     );
+    /// Begin the group for one image. Its backdrop is initially transparent.
+    fn push_image_group(
+        &mut self,
+        opacity: f32,
+        mask: Option<SoftMask<'a>>,
+        blend_mode: BlendMode,
+    ) {
+        self.push_transparency_group(opacity, mask, blend_mode);
+    }
     /// Draw a run of positioned glyphs.
     fn draw_glyph_run(
         &mut self,
