@@ -13,10 +13,13 @@
 
 mod attributes;
 mod avar;
+pub(crate) mod bitmap;
 mod cmap;
 mod fixed;
 mod fvar;
 mod glyf;
+#[cfg(test)]
+mod glyph_image_tests;
 mod gvar;
 mod head;
 mod hhea;
@@ -30,6 +33,7 @@ mod os2;
 mod outline;
 mod post;
 pub(crate) mod read;
+pub(crate) mod svg;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
