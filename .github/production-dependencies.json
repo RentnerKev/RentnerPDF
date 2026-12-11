@@ -1,0 +1,46 @@
+{
+    "bitflags@2": "#268 and #270 remove the flags used by harfrust, the PDF writer and the interpreter.",
+    "bytemuck@1": "#268 and #269 remove the font readers and shaping code that use bytemuck.",
+    "bytemuck_derive@1": "#268 and #269 remove bytemuck's derive macros.",
+    "core_maths@0.1": "#268 removes the math support used by harfrust and its font reader.",
+    "font-types@0.12": "#268 removes the font types from harfrust's registry copy of read-fonts.",
+    "font-types@0.12 (https://github.com/googlefonts/fontations?rev=81cd26741b1e12d378849c1c744ec01754cc4ae3#81cd2674)": "#269 removes the font types from skrifa's patched copy of read-fonts.",
+    "harfrust@0.16": "#268 replaces the shaper and its font metadata access.",
+    "itoa@1": "#271 replaces integer formatting in the PDF writer.",
+    "libm@0.2": "#268 removes the math backend used by harfrust.",
+    "once_cell@1": "#268 and #269 remove both copies of read-fonts that use once_cell.",
+    "proc-macro2@1": "#268, #269 and #276 remove the derive macros that use proc-macro2.",
+    "quote@1": "#268, #269 and #276 remove the derive macros that use quote.",
+    "read-fonts@0.41 (https://github.com/googlefonts/fontations?rev=81cd26741b1e12d378849c1c744ec01754cc4ae3#81cd2674)": "#269 replaces the font reader currently used by skrifa.",
+    "read-fonts@0.47": "#268 removes the font reader currently used by harfrust.",
+    "rustc-hash@2": "#273 replaces deterministic hash maps in the PDF reader and interpreter.",
+    "ryu@1": "#272 replaces real-number formatting in the PDF writer.",
+    "siphasher@1": "#274 replaces the 128-bit hash used to identify PDF objects and fonts.",
+    "skrifa@0.44": "#269 replaces the font reading and glyph access shared by the engine and interpreter.",
+    "smallvec@1": "#268 removes smallvec from the harfrust and read-fonts graph.",
+    "spin@0.12": "#268 removes spin from the harfrust graph.",
+    "stable_deref_trait@1": "#268 removes the stable dereference trait used by yoke.",
+    "syn@2": {
+        "allFeaturesOnly": "#276 removes the syn version used by ts-rs-macros."
+    },
+    "syn@3": "#268, #269 and #276 remove the derive macros that use syn 3.",
+    "synstructure@0.14": "#268 removes the yoke and zerofrom derive macros that use synstructure.",
+    "thiserror-impl@2": {
+        "allFeaturesOnly": "#276 removes the error derive macros used by ts-rs."
+    },
+    "thiserror@2": {
+        "allFeaturesOnly": "#276 removes the error dependency used by ts-rs."
+    },
+    "ts-rs-macros@12": {
+        "allFeaturesOnly": "#276 removes the macros used to generate TypeScript IR types."
+    },
+    "ts-rs@12": {
+        "allFeaturesOnly": "#276 replaces TypeScript IR generation."
+    },
+    "unicode-ident@1": "#268, #269 and #276 remove the macro tooling that reads Unicode identifiers.",
+    "xmlwriter@0.1": "#275 replaces the writer for XMP and RELAX NG metadata.",
+    "yoke-derive@0.8": "#268 removes the derive macros of the yoke crate used by read-fonts.",
+    "yoke@0.8": "#268 removes the yoke dependency of harfrust and read-fonts.",
+    "zerofrom-derive@0.1": "#268 removes the derive macros of the zerofrom crate used by yoke.",
+    "zerofrom@0.1": "#268 removes the zerofrom dependency used by yoke."
+}

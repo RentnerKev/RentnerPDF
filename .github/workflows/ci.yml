@@ -171,6 +171,9 @@ jobs:
                   workspaces: core
                   cache-bin: false
 
+            - name: Check production dependencies
+              run: bun --no-env-file .github/scripts/ci/production-dependencies.ts
+
             - name: Install dependencies
               run: bun install --frozen-lockfile --ignore-scripts
 
