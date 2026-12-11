@@ -77,10 +77,16 @@ fn parse_curv(data: &[u8]) -> Option<(Curve, usize)> {
         1 => Some((Curve::Gamma(f32::from(read_u16(data, 12)?) / 256.0), 14)),
         _ if count > MAX_CURVE_ENTRIES => None,
         _ => {
-            let samples = (0..count)
-                .map(|index| read_u16(data, 12 + 2 * index).map(|v| f32::from(v) / 65535.0))
-                .collect::<Option<Box<[f32]>>>()?;
-            Some((Curve::Table(samples), 12 + 2 * count))
+            // The data must hold all entries before anything is allocated.
+            let len = 12 + 2 * count;
+            let samples = data
+                .get(12..len)?
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|pair| f32::from(u16::from_be_bytes(*pair)) / 65535.0)
+                .collect();
+            Some((Curve::Table(samples), len))
         }
     }
 }
@@ -97,7 +103,7 @@ fn parse_para(data: &[u8]) -> Option<(Curve, usize)> {
     };
     let mut params = [0.0; 7];
     for (index, param) in params.iter_mut().take(count).enumerate() {
-        *param = read_s15_fixed16(data, 12 + 4 * index)?;
+        *param = read_s15_fixed16(data, 12 + 4 * index)? as f32;
     }
     let [g, a, b, c, d, e, f] = params;
     let parametric = match function_type {
@@ -261,6 +267,29 @@ pub(super) mod tests {
         let mut huge = b"curv\0\0\0\0".to_vec();
         huge.extend_from_slice(&u32::MAX.to_be_bytes());
         assert!(Curve::parse(&huge).is_none());
+        // The largest accepted count without the data to back it.
+        let mut unbacked = b"curv\0\0\0\0".to_vec();
+        unbacked.extend_from_slice(&(MAX_CURVE_ENTRIES as u32).to_be_bytes());
+        unbacked.extend_from_slice(&[0; 6]);
+        assert!(Curve::parse(&unbacked).is_none());
+    }
+
+    #[test]
+    fn negative_bases_count_as_zero() {
+        // Type 3 with d = 0: a·x + b < 0 below x = 0.5 although x >= d. A fractional power
+        // of the negative base would be NaN; like LittleCMS, it counts as zero.
+        let type3 = parse(&para(3, &[2.2, 1.0, -0.5, 0.0, 0.0]));
+        assert_close(type3.eval(0.25), 0.0);
+        assert_close(type3.eval(0.75), 0.25f32.powf(2.2));
+        // A negative slope: the base falls below zero above x = 0.5.
+        let type4 = parse(&para(4, &[1.0, -1.0, 0.5, 0.0, 0.0, 0.1, 0.0]));
+        assert_close(type4.eval(0.25), 0.35);
+        assert_close(type4.eval(0.75), 0.1);
+        for step in 0..=20 {
+            let x = step as f32 / 20.0;
+            assert!((0.0..=1.0).contains(&type3.eval(x)), "{x}");
+            assert!((0.0..=1.0).contains(&type4.eval(x)), "{x}");
+        }
     }
 
     #[test]

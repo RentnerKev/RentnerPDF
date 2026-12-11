@@ -203,8 +203,8 @@ fn read_samples(
     })
 }
 
-/// Reads `channels` tables of `entries` samples each as curves; returns them and the
-/// offset after the tables.
+/// Reads `channels` tables of `entries` (at least two) samples each as curves; returns them
+/// and the offset after the tables.
 fn read_tables(
     data: &[u8],
     offset: usize,
@@ -212,6 +212,10 @@ fn read_tables(
     entries: usize,
     width: SampleWidth,
 ) -> Option<(Vec<Curve>, usize)> {
+    // `chunks_exact` panics on zero, and a curve needs two samples.
+    if entries < 2 {
+        return None;
+    }
     let samples = read_samples(data, offset, channels.checked_mul(entries)?, width)?;
     let curves = samples
         .chunks_exact(entries)
@@ -289,7 +293,7 @@ fn parse_lut_a_to_b(tag: &[u8], inputs: usize) -> Option<Lut> {
         _ => {
             let mut matrix = [0.0; 12];
             for (index, value) in matrix.iter_mut().enumerate() {
-                *value = read_s15_fixed16(tag, matrix_offset.checked_add(4 * index)?)?;
+                *value = read_s15_fixed16(tag, matrix_offset.checked_add(4 * index)?)? as f32;
             }
             Some(matrix)
         }
@@ -322,14 +326,15 @@ fn parse_lut_a_to_b(tag: &[u8], inputs: usize) -> Option<Lut> {
     })
 }
 
-/// Parses `count` consecutive curves, each padded to a multiple of four bytes.
+/// Parses `count` consecutive curves. Each one is padded to the next multiple of four bytes
+/// from the start of the tag (ICC.1 10.12.1), which moxcms and LittleCMS skip the same way.
 fn parse_curves(tag: &[u8], offset: usize, count: usize) -> Option<Vec<Curve>> {
     let mut position = offset;
     let mut curves = Vec::with_capacity(count);
     for _ in 0..count {
         let (curve, len) = Curve::parse(tag.get(position..)?)?;
         curves.push(curve);
-        position = position.checked_add(len.next_multiple_of(4))?;
+        position = position.checked_add(len)?.checked_next_multiple_of(4)?;
     }
     Some(curves)
 }
@@ -514,6 +519,52 @@ pub(super) mod tests {
         let xyz = lut.to_xyz(&[0.5, 1.0, 0.0], Pcs::Xyz, false);
         // A: [0.25, 1, 0] -> CLUT: [1, 0.25, 0] -> matrix: [0.75, 0.125, 0].
         assert_close(xyz, [0.75, 0.125, 0.0].map(|v| v * PCS_XYZ_SCALE), 1e-4);
+    }
+
+    #[test]
+    fn mab_curves_are_padded_to_four_bytes() {
+        // Three-entry `curv` tables take 18 bytes, padded to 20 within the tag.
+        let tables: [[u16; 3]; 3] = [[0, 0x4000, 0xffff], [0, 0xc000, 0xffff], [0, 0x8000, 0xffff]];
+        let mut tag = b"mAB \0\0\0\0".to_vec();
+        tag.extend_from_slice(&[3, 3, 0, 0]);
+        tag.extend_from_slice(&32u32.to_be_bytes());
+        tag.extend_from_slice(&[0; 16]);
+        for table in tables {
+            let curve = curv(&table);
+            assert_eq!(curve.len(), 18);
+            tag.extend_from_slice(&curve);
+            tag.extend_from_slice(&[0; 2]);
+        }
+        let lut = Lut::parse(&tag, 3).expect("mAB parses");
+        let xyz = lut.to_xyz(&[0.5; 3], Pcs::Xyz, false);
+        let expected = [0x4000, 0xc000, 0x8000].map(|v: u16| f32::from(v) / 65535.0 * PCS_XYZ_SCALE);
+        assert_close(xyz, expected, 1e-4);
+
+        // Without the padding the second curve starts at the wrong place.
+        let mut unpadded = tag[..32].to_vec();
+        for table in tables {
+            unpadded.extend_from_slice(&curv(&table));
+        }
+        assert!(Lut::parse(&unpadded, 3).is_none());
+    }
+
+    #[test]
+    fn lut16_lab_input_uses_the_legacy_encoding() {
+        // An identity in the legacy encoding: Lab in, the same Lab out.
+        let tag = lut16(3, 2, |c| [c[0], c[1], c[2]].map(|v| (v * 0xffff) as u16));
+        let lut = Lut::parse(&tag, 3).expect("lut16 parses");
+        let d50 = D50.map(|v| v as f32);
+        // L* = 100, a* = b* = 0 in the v4 encoding of 8-bit device values.
+        let white = [1.0, 128.0 / 255.0, 128.0 / 255.0];
+        assert_close(lut.to_xyz(&white, Pcs::Lab, true), d50, 1e-4);
+        for lab in [[50.0, 20.0, -30.0], [90.0, -60.0, 40.0], [5.0, 0.0, 0.0]] {
+            let [l, a, b]: [f32; 3] = lab;
+            let input = [l / 100.0, (a + 128.0) / 255.0, (b + 128.0) / 255.0];
+            assert_close(lut.to_xyz(&input, Pcs::Lab, true), lab_to_xyz(lab, d50), 1e-4);
+        }
+        // Read as v4 values, the input would leave the range of the table at white.
+        let unscaled = lut.to_xyz(&white, Pcs::Lab, false);
+        assert!(unscaled[1] > 1.005, "{unscaled:?}");
     }
 
     #[test]

@@ -12,6 +12,10 @@ const MAX_PROFILE_LEN: usize = 16 << 20;
 const TAG_TABLE_OFFSET: usize = 132;
 const TAG_ENTRY_LEN: usize = 12;
 
+/// Profiles with more tags are rejected, which bounds the linear tag lookups. Real profiles
+/// have a few dozen; LittleCMS rejects more than 100.
+const MAX_TAG_COUNT: usize = 1024;
+
 /// The data colour space of a profile.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum DataColorSpace {
@@ -84,7 +88,13 @@ impl Profile {
     /// Parses a profile. Returns `None` for malformed or unsupported profiles.
     ///
     /// Like LittleCMS and moxcms with their default perceptual intent, `AToB0` takes
-    /// precedence over the matrix/TRC and gray TRC models.
+    /// precedence over the matrix/TRC and gray TRC models. Neither falls back to `AToB1`
+    /// or `AToB2` without `AToB0` (which ICC.1 requires of LUT-based profiles), and
+    /// neither does this.
+    ///
+    /// The matrix/TRC model yields XYZ whatever the header PCS says: ICC.1 allows it only
+    /// with PCSXYZ, and LittleCMS reads it as XYZ for a PCSLAB header as well (converting
+    /// the result to Lab), so such profiles keep their colorants instead of being rejected.
     pub(super) fn parse(data: &[u8]) -> Option<Self> {
         if data.len() < TAG_TABLE_OFFSET
             || data.len() > MAX_PROFILE_LEN
@@ -148,6 +158,9 @@ struct TagTable<'a> {
 impl<'a> TagTable<'a> {
     fn new(data: &'a [u8]) -> Option<Self> {
         let count = usize::try_from(read_u32(data, 128)?).ok()?;
+        if count > MAX_TAG_COUNT {
+            return None;
+        }
         let end = count
             .checked_mul(TAG_ENTRY_LEN)?
             .checked_add(TAG_TABLE_OFFSET)?;
@@ -186,7 +199,7 @@ impl<'a> TagTable<'a> {
         }
         let mut xyz = [0.0; 3];
         for (index, value) in xyz.iter_mut().enumerate() {
-            *value = f64::from(read_s15_fixed16(tag, 8 + 4 * index)?);
+            *value = read_s15_fixed16(tag, 8 + 4 * index)?;
         }
         Some(xyz)
     }
@@ -202,10 +215,10 @@ pub(super) fn read_u32(data: &[u8], offset: usize) -> Option<u32> {
     Some(u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
 }
 
-/// An s15Fixed16Number.
-pub(super) fn read_s15_fixed16(data: &[u8], offset: usize) -> Option<f32> {
+/// An s15Fixed16Number, exactly.
+pub(super) fn read_s15_fixed16(data: &[u8], offset: usize) -> Option<f64> {
     let bytes = data.get(offset..offset.checked_add(4)?)?;
-    Some(i32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) as f32 / 65536.0)
+    Some(f64::from(i32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])) / 65536.0)
 }
 
 #[cfg(test)]
@@ -320,6 +333,75 @@ pub(super) mod tests {
             .expect("has a curve");
         wrong_type[at..at + 4].copy_from_slice(b"text");
         assert!(Profile::parse(&wrong_type).is_none());
+    }
+
+    #[test]
+    fn tag_counts_are_capped() {
+        let gamma = para(0, &[2.2]);
+        let with_tags = |count: usize| {
+            let mut tags = vec![(b"kTRC", gamma.clone())];
+            tags.resize(count, (b"zzzz", Vec::new()));
+            build_profile(b"GRAY", b"XYZ ", &tags)
+        };
+        assert!(Profile::parse(&with_tags(MAX_TAG_COUNT)).is_some());
+        assert!(Profile::parse(&with_tags(MAX_TAG_COUNT + 1)).is_none());
+    }
+
+    #[test]
+    fn s15_fixed16_numbers_are_exact() {
+        let read = |value: i32| read_s15_fixed16(&value.to_be_bytes(), 0);
+        assert_eq!(read(i32::MAX), Some(32767.0 + 65535.0 / 65536.0));
+        assert_eq!(read(i32::MIN), Some(-32768.0));
+        assert_eq!(read(0x0001_0001), Some(1.0 + 1.0 / 65536.0));
+        assert_eq!(read_s15_fixed16(&[0; 3], 0), None);
+        assert_eq!(read_s15_fixed16(&[0; 4], usize::MAX), None);
+    }
+
+    #[test]
+    fn matrix_shapers_yield_xyz_whatever_the_pcs() {
+        let xyz = Profile::parse(&matrix_shaper_profile()).expect("profile parses");
+        let mut lab_header = matrix_shaper_profile();
+        lab_header[20..24].copy_from_slice(b"Lab ");
+        let lab = Profile::parse(&lab_header).expect("profile parses");
+        assert_eq!(lab.pcs, Pcs::Lab);
+        let (
+            DeviceToPcs::MatrixShaper { colorants, .. },
+            DeviceToPcs::MatrixShaper {
+                colorants: lab_colorants,
+                ..
+            },
+        ) = (xyz.device_to_pcs, lab.device_to_pcs)
+        else {
+            panic!("expected matrix/TRC profiles");
+        };
+        assert_eq!(colorants, lab_colorants);
+    }
+
+    #[test]
+    fn luts_other_than_a2b0_are_not_used() {
+        let a2b1 = crate::color::icc::lut::tests::lut16(4, 2, |_| [0; 3]);
+        let cmyk = build_profile(b"CMYK", b"Lab ", &[(b"A2B1", a2b1.clone())]);
+        assert!(Profile::parse(&cmyk).is_none());
+        // An RGB profile falls back to its matrix/TRC, as LittleCMS does.
+        let gamma = para(0, &[2.2]);
+        let rgb = build_profile(
+            b"RGB ",
+            b"XYZ ",
+            &[
+                (b"A2B1", a2b1),
+                (b"rXYZ", xyz_tag([0.4361, 0.2225, 0.0139])),
+                (b"gXYZ", xyz_tag([0.3851, 0.7169, 0.0971])),
+                (b"bXYZ", xyz_tag([0.1431, 0.0606, 0.7141])),
+                (b"rTRC", gamma.clone()),
+                (b"gTRC", gamma.clone()),
+                (b"bTRC", gamma),
+            ],
+        );
+        let profile = Profile::parse(&rgb).expect("profile parses");
+        assert!(matches!(
+            profile.device_to_pcs,
+            DeviceToPcs::MatrixShaper { .. }
+        ));
     }
 
     #[test]
