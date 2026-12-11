@@ -109,7 +109,9 @@ impl Display for Error {
             Self::CharstringWorkLimitExceeded => f.write_str("charstring work limit exceeded"),
             Self::MissingSubroutines => f.write_str("the font has no global subroutines"),
             Self::MissingBlendState => f.write_str("the charstring has no variation store"),
-            Self::InvalidVariationStoreIndex(index) => write!(f, "invalid CFF2 variation store index {index}"),
+            Self::InvalidVariationStoreIndex(index) => {
+                write!(f, "invalid CFF2 variation store index {index}")
+            }
             Self::MissingFdArray => f.write_str("a CID-keyed font lacks its FDArray"),
             Self::MissingPrivateDict => f.write_str("a Font DICT lacks its Private DICT"),
             Self::MissingCharstrings => f.write_str("the font has no charstrings"),

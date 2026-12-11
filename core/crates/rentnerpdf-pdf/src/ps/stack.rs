@@ -183,7 +183,8 @@ impl Stack {
         if count > self.len() {
             return Err(Error::StackUnderflow);
         }
-        let start = self.len()
+        let start = self
+            .len()
             .checked_sub(count * (regions + 1))
             .ok_or(Error::StackUnderflow)?;
         if count == 0 {

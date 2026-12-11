@@ -84,10 +84,15 @@ impl<'a> BitmapStrikes<'a> {
 
     pub(crate) fn png_glyph(&self, glyph: GlyphId) -> Option<PngGlyph<'a>> {
         match self.source {
-            Source::Sbix { table, strikes, glyph_count } => {
+            Source::Sbix {
+                table,
+                strikes,
+                glyph_count,
+            } => {
                 let mut best: Option<(u16, PngGlyph<'a>)> = None;
                 for index in 0..strikes.len() {
-                    let Some(strike) = strikes.get(index).and_then(|offset| resolve(table, offset)) else {
+                    let Some(strike) = strikes.get(index).and_then(|offset| resolve(table, offset))
+                    else {
                         continue;
                     };
                     let Some(ppem) = read::<u16>(strike, 0) else {
@@ -106,7 +111,12 @@ impl<'a> BitmapStrikes<'a> {
                 png.bearing_y = sbix_y_min(&self.font, glyph, &location).unwrap_or_default();
                 Some(png)
             }
-            Source::Bdt { location, data, sizes, color } => {
+            Source::Bdt {
+                location,
+                data,
+                sizes,
+                color,
+            } => {
                 let mut best = None;
                 for size in sizes.iter() {
                     let ppem = size[45];
@@ -155,7 +165,9 @@ fn sbix_glyph(strike: &[u8], count: u16, glyph: GlyphId, ppem: u16) -> Option<Pn
 
 fn sbix_y_min(font: &FontRef<'_>, glyph: GlyphId, location: &Location) -> Option<f32> {
     let cff = CffOutlines::new(font);
-    let varies = font.table_data(Tag::new(b"gvar")).is_some_and(|table| Gvar::read(table).is_ok());
+    let varies = font
+        .table_data(Tag::new(b"gvar"))
+        .is_some_and(|table| Gvar::read(table).is_ok());
     if cff.is_some() || varies {
         let mut pen = MinY(f32::INFINITY);
         if let Some(glyf) = font.glyf_outlines() {
@@ -251,17 +263,27 @@ fn image_record(
     let (start, end, metrics) = match format {
         1 => {
             let offsets = Array::<u32>::new(index, 8, count);
-            (base.checked_add(offsets.get(ordinal)? as usize)?, base.checked_add(offsets.get(ordinal + 1)? as usize)?, None)
+            (
+                base.checked_add(offsets.get(ordinal)? as usize)?,
+                base.checked_add(offsets.get(ordinal + 1)? as usize)?,
+                None,
+            )
         }
         3 => {
             let offsets = Array::<u16>::new(index, 8, count);
-            (base.checked_add(usize::from(offsets.get(ordinal)?))?, base.checked_add(usize::from(offsets.get(ordinal + 1)?))?, None)
+            (
+                base.checked_add(usize::from(offsets.get(ordinal)?))?,
+                base.checked_add(usize::from(offsets.get(ordinal + 1)?))?,
+                None,
+            )
         }
         4 => {
             let count = (read::<u32>(index, 8)? as usize).checked_add(1)?;
             let bytes = super::read::bytes(index, 12, count, 4);
             let (records, _) = bytes.as_chunks::<4>();
-            let index = records.binary_search_by_key(&glyph, |pair| u16::from_be_bytes([pair[0], pair[1]])).ok()?;
+            let index = records
+                .binary_search_by_key(&glyph, |pair| u16::from_be_bytes([pair[0], pair[1]]))
+                .ok()?;
             let offset = |index: usize| {
                 let record = records.get(index)?;
                 Some(usize::from(u16::from_be_bytes([record[2], record[3]])))
@@ -273,7 +295,11 @@ fn image_record(
             let ordinal = if format == 5 {
                 let count = read::<u32>(index, 20)? as usize;
                 let bytes = super::read::bytes(index, 24, count, 2);
-                bytes.as_chunks::<2>().0.binary_search_by_key(&glyph, |id| u16::from_be_bytes(*id)).ok()?
+                bytes
+                    .as_chunks::<2>()
+                    .0
+                    .binary_search_by_key(&glyph, |id| u16::from_be_bytes(*id))
+                    .ok()?
             } else {
                 ordinal
             };

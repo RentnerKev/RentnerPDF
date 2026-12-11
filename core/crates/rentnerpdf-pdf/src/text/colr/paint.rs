@@ -57,10 +57,34 @@ impl CompositeMode {
     pub(super) fn from_byte(byte: u8) -> Self {
         use CompositeMode::*;
         const MODES: [CompositeMode; 28] = [
-            Clear, Src, Dest, SrcOver, DestOver, SrcIn, DestIn, SrcOut, DestOut, SrcAtop,
-            DestAtop, Xor, Plus, Screen, Overlay, Darken, Lighten, ColorDodge, ColorBurn,
-            HardLight, SoftLight, Difference, Exclusion, Multiply, HslHue, HslSaturation,
-            HslColor, HslLuminosity,
+            Clear,
+            Src,
+            Dest,
+            SrcOver,
+            DestOver,
+            SrcIn,
+            DestIn,
+            SrcOut,
+            DestOut,
+            SrcAtop,
+            DestAtop,
+            Xor,
+            Plus,
+            Screen,
+            Overlay,
+            Darken,
+            Lighten,
+            ColorDodge,
+            ColorBurn,
+            HardLight,
+            SoftLight,
+            Difference,
+            Exclusion,
+            Multiply,
+            HslHue,
+            HslSaturation,
+            HslColor,
+            HslLuminosity,
         ];
         MODES.get(usize::from(byte)).copied().unwrap_or(Unknown)
     }
@@ -86,10 +110,31 @@ impl Point {
 }
 
 pub(super) enum Brush<'a> {
-    Solid { palette_index: u16, alpha: f32 },
-    LinearGradient { p0: Point, p1: Point, color_stops: &'a [ColorStop], extend: Extend },
-    RadialGradient { c0: Point, r0: f32, c1: Point, r1: f32, color_stops: &'a [ColorStop], extend: Extend },
-    SweepGradient { c0: Point, start_angle: f32, end_angle: f32, color_stops: &'a [ColorStop], extend: Extend },
+    Solid {
+        palette_index: u16,
+        alpha: f32,
+    },
+    LinearGradient {
+        p0: Point,
+        p1: Point,
+        color_stops: &'a [ColorStop],
+        extend: Extend,
+    },
+    RadialGradient {
+        c0: Point,
+        r0: f32,
+        c1: Point,
+        r1: f32,
+        color_stops: &'a [ColorStop],
+        extend: Extend,
+    },
+    SweepGradient {
+        c0: Point,
+        start_angle: f32,
+        end_angle: f32,
+        color_stops: &'a [ColorStop],
+        extend: Extend,
+    },
 }
 
 pub(super) fn paint(
@@ -104,7 +149,10 @@ pub(super) fn paint(
             for layer in layers {
                 let (glyph, palette_index) = colr.v0_layer(layer)?;
                 painter.push_clip_glyph(glyph);
-                painter.fill(Brush::Solid { palette_index, alpha: 1.0 });
+                painter.fill(Brush::Solid {
+                    palette_index,
+                    alpha: 1.0,
+                });
                 painter.pop_clip();
             }
             Some(())
@@ -129,7 +177,12 @@ struct PaintGraph<'a> {
 }
 
 impl PaintGraph<'_> {
-    fn visit_glyph(&mut self, glyph: GlyphId, offset: usize, painter: &mut ColrBuilder<'_>) -> Option<()> {
+    fn visit_glyph(
+        &mut self,
+        glyph: GlyphId,
+        offset: usize,
+        painter: &mut ColrBuilder<'_>,
+    ) -> Option<()> {
         let clip = self.colr.clip(glyph, &self.variations);
         if let Some(clip) = clip {
             painter.push_clip_box(clip);
@@ -153,7 +206,12 @@ impl PaintGraph<'_> {
         result
     }
 
-    fn visit_record(&mut self, offset: usize, data: &[u8], painter: &mut ColrBuilder<'_>) -> Option<()> {
+    fn visit_record(
+        &mut self,
+        offset: usize,
+        data: &[u8],
+        painter: &mut ColrBuilder<'_>,
+    ) -> Option<()> {
         let child = |field| relative(offset, offset24(data, field)?);
         let glyph = |field| read::<u16>(data, field).map(|id| GlyphId::new(u32::from(id)));
         let format = *data.first()?;
@@ -167,20 +225,35 @@ impl PaintGraph<'_> {
             }
             2 | 3 => {
                 let [alpha] = fields(&self.variations, data, 3, format == 3, [Field::Fraction])?;
-                painter.fill(Brush::Solid { palette_index: read(data, 1)?, alpha });
+                painter.fill(Brush::Solid {
+                    palette_index: read(data, 1)?,
+                    alpha,
+                });
             }
             4..=9 => {
                 let variable = format % 2 == 1;
                 let color_line = self.colr.at(child(1)?)?;
                 let (extend, stops) = self.stops(color_line, variable)?;
                 let details = match format {
-                    4 | 5 => Gradient::Linear(fields(&self.variations, data, 4, variable, [Field::Signed; 6])?),
+                    4 | 5 => Gradient::Linear(fields(
+                        &self.variations,
+                        data,
+                        4,
+                        variable,
+                        [Field::Signed; 6],
+                    )?),
                     6 | 7 => {
                         use Field::{Signed as S, Unsigned as U};
-                        Gradient::Radial(fields(&self.variations, data, 4, variable, [S, S, U, S, S, U])?)
+                        Gradient::Radial(fields(
+                            &self.variations,
+                            data,
+                            4,
+                            variable,
+                            [S, S, U, S, S, U],
+                        )?)
                     }
                     _ => {
-                        use Field::{Signed as S, Fraction as F};
+                        use Field::{Fraction as F, Signed as S};
                         Gradient::Sweep(fields(&self.variations, data, 4, variable, [S, S, F, F])?)
                     }
                 };
@@ -238,11 +311,17 @@ impl PaintGraph<'_> {
         };
         // An array that extends past the table reads as empty.
         let mut stops = if variable {
-            records::<10>(data, 3, count).unwrap_or_default().iter()
-                .map(|record| resolve(record)).collect::<Option<Vec<_>>>()?
+            records::<10>(data, 3, count)
+                .unwrap_or_default()
+                .iter()
+                .map(|record| resolve(record))
+                .collect::<Option<Vec<_>>>()?
         } else {
-            records::<6>(data, 3, count).unwrap_or_default().iter()
-                .map(|record| resolve(record)).collect::<Option<Vec<_>>>()?
+            records::<6>(data, 3, count)
+                .unwrap_or_default()
+                .iter()
+                .map(|record| resolve(record))
+                .collect::<Option<Vec<_>>>()?
         };
         stops.sort_by(|first, second| first.offset.total_cmp(&second.offset));
         Some((extend, stops))
@@ -257,13 +336,24 @@ impl PaintGraph<'_> {
             12 | 13 => {
                 let offset = relative(offset, offset24(data, 4)?)?;
                 let data = self.colr.at(offset)?;
-                let deltas = if var { variations.deltas(read(data, 24)?) } else { [0.0; 6] };
+                let deltas = if var {
+                    variations.deltas(read(data, 24)?)
+                } else {
+                    [0.0; 6]
+                };
                 let fixed = |index: usize| {
                     let value = read::<i32>(data, index * 4)?;
                     const SCALE: f64 = 1.0 / 65536.0;
                     Some((f64::from(value) * SCALE) as f32 + (*deltas.get(index)? * SCALE) as f32)
                 };
-                Matrix::from_row(fixed(0)?, fixed(1)?, fixed(2)?, fixed(3)?, fixed(4)?, fixed(5)?)
+                Matrix::from_row(
+                    fixed(0)?,
+                    fixed(1)?,
+                    fixed(2)?,
+                    fixed(3)?,
+                    fixed(4)?,
+                    fixed(5)?,
+                )
             }
             14 | 15 => {
                 let [x, y] = fields(variations, data, 4, var, [S, S])?;
@@ -311,9 +401,17 @@ enum Field {
 }
 
 fn fields<const N: usize>(
-    variations: &Variations<'_>, data: &[u8], start: usize, variable: bool, fields: [Field; N],
+    variations: &Variations<'_>,
+    data: &[u8],
+    start: usize,
+    variable: bool,
+    fields: [Field; N],
 ) -> Option<[f32; N]> {
-    let deltas = if variable { variations.deltas(read(data, start + 2 * N)?) } else { [0.0; N] };
+    let deltas = if variable {
+        variations.deltas(read(data, start + 2 * N)?)
+    } else {
+        [0.0; N]
+    };
     let mut values = [0.0; N];
     for (index, ((value, kind), delta)) in values.iter_mut().zip(fields).zip(deltas).enumerate() {
         let raw = read::<u16>(data, start + index * 2)?;
@@ -336,7 +434,10 @@ fn rotate(angle: f32, center: Option<Point>) -> Matrix {
     let sin = radians.sin();
     let cos = radians.cos();
     let (x, y) = center.map_or((0.0, 0.0), |p| {
-        (sin * p.y + (1.0 - cos) * p.x, -sin * p.x + (1.0 - cos) * p.y)
+        (
+            sin * p.y + (1.0 - cos) * p.x,
+            -sin * p.x + (1.0 - cos) * p.y,
+        )
     });
     Matrix::from_row(cos, sin, -sin, cos, x, y)
 }

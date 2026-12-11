@@ -215,7 +215,11 @@ impl FontProgram {
                 ) && let Some(tables) = self.tables()
                     && let Some(cff) = CffOutlines::new(&tables)
                 {
-                    let _ = cff.draw(ps::GlyphId::new(glyph.to_u32()), Some(UNITS_PER_EM), &mut path);
+                    let _ = cff.draw(
+                        ps::GlyphId::new(glyph.to_u32()),
+                        Some(UNITS_PER_EM),
+                        &mut path,
+                    );
                     return path.take();
                 }
                 let Some(outline) = outlines.get(raw) else {

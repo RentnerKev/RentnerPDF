@@ -69,17 +69,19 @@ impl<'a> Colr<'a> {
         let list = self.v1_offset(22)?;
         let count = read::<u32>(self.0, list.checked_add(1)?)? as usize;
         let records = records::<7>(self.0, list.checked_add(5)?, count)?;
-        let index = records.binary_search_by(|record| {
-            let first = glyph_key(record);
-            let last = u16::from_be_bytes([record[2], record[3]]);
-            if first > glyph {
-                Ordering::Greater
-            } else if last < glyph {
-                Ordering::Less
-            } else {
-                Ordering::Equal
-            }
-        }).ok()?;
+        let index = records
+            .binary_search_by(|record| {
+                let first = glyph_key(record);
+                let last = u16::from_be_bytes([record[2], record[3]]);
+                if first > glyph {
+                    Ordering::Greater
+                } else if last < glyph {
+                    Ordering::Less
+                } else {
+                    Ordering::Equal
+                }
+            })
+            .ok()?;
         let offset = relative(list, offset24(records.get(index)?, 4)?)?;
         let clip = self.0.get(offset..)?;
         let deltas = match *clip.first()? {
@@ -90,7 +92,12 @@ impl<'a> Colr<'a> {
         let coordinate = |index: usize| {
             Some(f32::from(read::<i16>(clip, 1 + index * 2)?) + *deltas.get(index)? as f32)
         };
-        Some(Bounds::from_ltrb(coordinate(0)?, coordinate(1)?, coordinate(2)?, coordinate(3)?))
+        Some(Bounds::from_ltrb(
+            coordinate(0)?,
+            coordinate(1)?,
+            coordinate(2)?,
+            coordinate(3)?,
+        ))
     }
 
     pub(super) fn paint(self, offset: usize) -> Option<&'a [u8]> {
@@ -98,8 +105,8 @@ impl<'a> Colr<'a> {
         // Minimum record lengths, including the format byte. Child offsets
         // resolve relative to the record that contains them.
         const SIZE: [usize; 33] = [
-            0, 6, 5, 9, 16, 20, 16, 20, 12, 16, 6, 3, 7, 7, 8, 12, 8,
-            12, 12, 16, 6, 10, 10, 14, 6, 10, 10, 14, 8, 12, 12, 16, 8,
+            0, 6, 5, 9, 16, 20, 16, 20, 12, 16, 6, 3, 7, 7, 8, 12, 8, 12, 12, 16, 6, 10, 10, 14, 6,
+            10, 10, 14, 8, 12, 12, 16, 8,
         ];
         let size = *SIZE.get(usize::from(*data.first()?))?;
         (size != 0 && data.len() >= size).then_some(data)
@@ -141,7 +148,10 @@ impl<'a> Variations<'a> {
             let index = base + index as u32;
             let mapped = match self.map {
                 Some(map) => map.get(index),
-                None => Ok(DeltaSetIndex { outer: 0, inner: index as u16 }),
+                None => Ok(DeltaSetIndex {
+                    outer: 0,
+                    inner: index as u16,
+                }),
             };
             *delta = mapped
                 .and_then(|index| store.compute_float_delta(index, self.coords))
@@ -175,7 +185,11 @@ fn glyph_key<const N: usize>(record: &[u8; N]) -> u16 {
     read(record, 0).unwrap_or_default()
 }
 
-pub(super) fn records<const N: usize>(data: &[u8], start: usize, count: usize) -> Option<&[[u8; N]]> {
+pub(super) fn records<const N: usize>(
+    data: &[u8],
+    start: usize,
+    count: usize,
+) -> Option<&[[u8; N]]> {
     let end = start.checked_add(count.checked_mul(N)?)?;
     Some(data.get(start..end)?.as_chunks::<N>().0)
 }

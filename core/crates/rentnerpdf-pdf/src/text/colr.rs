@@ -18,12 +18,12 @@ use crate::color::rgb;
 use crate::mask::{Mask, MaskType};
 use crate::matrix::{Bounds, Matrix};
 use crate::num::NormalizedF32;
-use crate::pen::OutlinePen;
 use crate::paint::{
     Fill, FillRule, LinearGradient, RadialGradient, SpreadMethod, Stop, SweepGradient,
 };
-use crate::surface::Surface;
+use crate::pen::OutlinePen;
 use crate::sfnt::FontRef;
+use crate::surface::Surface;
 
 use paint::{Brush, ColorStop, CompositeMode, Extend};
 use tables::{Colr, Palette};
@@ -49,8 +49,18 @@ pub(crate) fn draw_glyph(
     let tables = font.tables()?;
     let colr = Colr::new(&tables)?;
     let root = colr.root(glyph)?;
-    let mut builder = ColrBuilder::new(GlyphOutlines::new(font)?, Palette::new(&tables), context_color);
-    paint::paint(colr, root, glyph, font.location().effective_coords(), &mut builder)?;
+    let mut builder = ColrBuilder::new(
+        GlyphOutlines::new(font)?,
+        Palette::new(&tables),
+        context_color,
+    );
+    paint::paint(
+        colr,
+        root,
+        glyph,
+        font.location().effective_coords(),
+        &mut builder,
+    )?;
     let (instructions, bounds) = builder.finish()?;
     let Some(bounds) = bounds.filter(|rect| !is_empty(rect)) else {
         return Some(());
@@ -250,7 +260,11 @@ struct ColrBuilder<'a> {
 }
 
 impl<'a> ColrBuilder<'a> {
-    fn new(outline_glyphs: GlyphOutlines<'a>, palette: Option<Palette<'a>>, context_color: rgb::Color) -> Self {
+    fn new(
+        outline_glyphs: GlyphOutlines<'a>,
+        palette: Option<Palette<'a>>,
+        context_color: rgb::Color,
+    ) -> Self {
         Self {
             palette,
             outline_glyphs,

@@ -26,7 +26,10 @@ pub(super) fn fill(
             || projection == Point::default()
             || axis.x * projection.y - axis.y * projection.x == 0.0
         {
-            painter.fill(Brush::Solid { palette_index: first.palette_index, alpha: first.alpha });
+            painter.fill(Brush::Solid {
+                palette_index: first.palette_index,
+                alpha: first.alpha,
+            });
             return;
         }
     }
@@ -51,13 +54,16 @@ pub(super) fn fill(
     let brush = match gradient {
         Gradient::Linear([x0, y0, x1, y1, x2, y2]) => {
             let perpendicular = Point::new(y2 - y0, -(x2 - x0));
-            let length = (perpendicular.x * perpendicular.x
-                + perpendicular.y * perpendicular.y).sqrt();
+            let length =
+                (perpendicular.x * perpendicular.x + perpendicular.y * perpendicular.y).sqrt();
             let mut end = Point::new(x0, y0);
             if length != 0.0 {
                 let dot = (x1 - x0) * perpendicular.x + (y1 - y0) * perpendicular.y;
                 let scale = dot / length;
-                end = Point::new(x0 + (perpendicular.x / length) * scale, y0 + (perpendicular.y / length) * scale);
+                end = Point::new(
+                    x0 + (perpendicular.x / length) * scale,
+                    y0 + (perpendicular.y / length) * scale,
+                );
             }
             let mut start = Point::new(x0, y0);
             if needs_normalization {
@@ -66,7 +72,12 @@ pub(super) fn fill(
                 start = Point::new(start.x + dx * first.offset, start.y + dy * first.offset);
                 normalize(&mut stops);
             }
-            Brush::LinearGradient { p0: start, p1: end, color_stops: &stops, extend }
+            Brush::LinearGradient {
+                p0: start,
+                p1: end,
+                color_stops: &stops,
+                extend,
+            }
         }
         Gradient::Radial([x0, y0, mut r0, x1, y1, mut r1]) => {
             let mut start = Point::new(x0, y0);
@@ -79,7 +90,14 @@ pub(super) fn fill(
                 r0 += dr * first.offset;
                 normalize(&mut stops);
             }
-            Brush::RadialGradient { c0: start, r0, c1: end, r1, color_stops: &stops, extend }
+            Brush::RadialGradient {
+                c0: start,
+                r0,
+                c1: end,
+                r1,
+                color_stops: &stops,
+                extend,
+            }
         }
         Gradient::Sweep([cx, cy, start, end]) => {
             let start = start * 180.0 + 180.0;
@@ -100,7 +118,11 @@ pub(super) fn fill(
                 return;
             }
             Brush::SweepGradient {
-                c0: Point::new(cx, cy), start_angle, end_angle, color_stops: &stops, extend,
+                c0: Point::new(cx, cy),
+                start_angle,
+                end_angle,
+                color_stops: &stops,
+                extend,
             }
         }
     };

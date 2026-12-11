@@ -39,7 +39,9 @@ impl<'a> CffOutlines<'a> {
     pub fn new(font: &FontRef<'a>) -> Option<Self> {
         let units_per_em = font.head().ok()?.units_per_em();
         let hmtx = font.hmtx().ok()?;
-        let hvar = font.table_data(Tag::new(b"HVAR")).and_then(|data| Hvar::read(data).ok());
+        let hvar = font
+            .table_data(Tag::new(b"HVAR"))
+            .and_then(|data| Hvar::read(data).ok());
         let cff2 = font.table_data(Tag::new(b"CFF2")).and_then(|data| {
             let (top, global) = cff2_header(data).ok()?;
             Some((data, global, TopDict::new(data, top, true).ok()?))
@@ -157,7 +159,8 @@ impl<'a> CffOutlines<'a> {
             // scale, also for unscaled outlines.
             if matrix.scale != upem {
                 let original = scale.unwrap_or(Fixed::from_i32(64));
-                scale = Some(original.mul_div(Fixed::from_bits(upem), Fixed::from_bits(matrix.scale)));
+                scale =
+                    Some(original.mul_div(Fixed::from_bits(upem), Fixed::from_bits(matrix.scale)));
             }
             matrix.matrix
         });
@@ -176,7 +179,10 @@ impl<'a> CffOutlines<'a> {
         coords: &'s [F2Dot14],
         index: u16,
     ) -> Result<Option<BlendState<'s>>, Error> {
-        self.top_dict.var_store.map(|store| BlendState::new(store, coords, index)).transpose()
+        self.top_dict
+            .var_store
+            .map(|store| BlendState::new(store, coords, index))
+            .transpose()
     }
 
     /// The advance from `hmtx`, using the last long metric for later glyphs,
@@ -187,7 +193,8 @@ impl<'a> CffOutlines<'a> {
             let last = self.hmtx.long_metric_count().checked_sub(1)?;
             self.hmtx.advance(last)
         });
-        let delta = self.hvar
+        let delta = self
+            .hvar
             .and_then(|hvar| hvar.advance_width_delta(glyph.to_u32(), coords).ok())
             .map_or(0, |delta| delta.to_i32());
         i32::from(advance.unwrap_or_default()) + delta
@@ -252,7 +259,9 @@ impl<'a> TopDict<'a> {
         let at = |offset: usize| table_data.get(offset..).unwrap_or_default();
         for entry in dict::entries(top_dict_data) {
             match entry? {
-                Entry::CharstringsOffset(offset) => top_dict.charstrings = read_index(at(offset), cff2)?,
+                Entry::CharstringsOffset(offset) => {
+                    top_dict.charstrings = read_index(at(offset), cff2)?
+                }
                 Entry::FdArrayOffset(offset) => top_dict.font_dicts = read_index(at(offset), cff2)?,
                 Entry::FdSelectOffset(offset) => {
                     top_dict.fd_select = Some(FdSelect::read(at(offset))?);
@@ -265,7 +274,8 @@ impl<'a> TopDict<'a> {
                 Entry::VariationStoreOffset(offset) if cff2 => {
                     // The item variation store follows a two-byte length.
                     let offset = offset.checked_add(2).ok_or(Error::OutOfBounds)?;
-                    top_dict.var_store = Some(ItemVariationStore::read(at(offset)).map_err(|_| Error::OutOfBounds)?);
+                    top_dict.var_store =
+                        Some(ItemVariationStore::read(at(offset)).map_err(|_| Error::OutOfBounds)?);
                 }
                 _ => {}
             }
@@ -275,5 +285,9 @@ impl<'a> TopDict<'a> {
 }
 
 fn read_index(data: &[u8], cff2: bool) -> Result<Index<'_>, Error> {
-    if cff2 { Index::new_cff2(data) } else { Index::new(data) }
+    if cff2 {
+        Index::new_cff2(data)
+    } else {
+        Index::new(data)
+    }
 }

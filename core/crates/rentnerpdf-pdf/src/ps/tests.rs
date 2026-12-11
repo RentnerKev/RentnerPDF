@@ -172,9 +172,7 @@ fn raw_error(error: RawError) -> Error {
         RawError::StackUnderflow => Error::StackUnderflow,
         RawError::ExpectedI32StackEntry(index) => Error::ExpectedI32StackEntry(index),
         RawError::InvalidNumber => Error::InvalidNumber,
-        RawError::CharstringNestingDepthLimitExceeded => {
-            Error::CharstringNestingDepthLimitExceeded
-        }
+        RawError::CharstringNestingDepthLimitExceeded => Error::CharstringNestingDepthLimitExceeded,
         RawError::MissingSubroutines => Error::MissingSubroutines,
         RawError::MissingBlendState => Error::MissingBlendState,
         RawError::MissingFdArray => Error::MissingFdArray,
@@ -222,7 +220,9 @@ fn compare_drawing<E>(
     let mut pen = Recorder::default();
     let result = actual(&mut pen);
     assert_eq!(
-        expected.map(|width| width.map(f32::to_bits)).map_err(map_error),
+        expected
+            .map(|width| width.map(f32::to_bits))
+            .map_err(map_error),
         result.map(|width| width.map(f32::to_bits)),
         "{}",
         what()
@@ -309,7 +309,11 @@ fn compare_cff_font(
     compare_charset(expected, font, mutated);
     let encoding = |font: &CffFont<'_>| {
         let encoding = font.encoding()?;
-        Some((0..=u8::MAX).map(|code| encoding.map(code).map(GlyphId::to_u32)).collect())
+        Some(
+            (0..=u8::MAX)
+                .map(|code| encoding.map(code).map(GlyphId::to_u32))
+                .collect(),
+        )
     };
     let expected_encoding = reference(mutated, || {
         let encoding = expected.encoding()?;
@@ -332,7 +336,11 @@ fn compare_cff_font(
                 Some((expected, subfont))
             }
             (expected, subfont) => {
-                assert_eq!(expected.err().map(raw_error), subfont.err(), "subfont {index}");
+                assert_eq!(
+                    expected.err().map(raw_error),
+                    subfont.err(),
+                    "subfont {index}"
+                );
                 None
             }
         }
@@ -368,11 +376,15 @@ fn compare_subfont(expected: &RawSubfont, subfont: &Subfont) {
         expected.default_width().map(|width| width.to_bits()),
         subfont.default_width.map(Fixed::to_bits)
     );
-    assert_eq!(expected.nominal_width().to_bits(), subfont.nominal_width.to_bits());
     assert_eq!(
-        expected
-            .matrix()
-            .map(|matrix| (matrix.matrix.elements().map(|value| value.to_bits()), matrix.scale)),
+        expected.nominal_width().to_bits(),
+        subfont.nominal_width.to_bits()
+    );
+    assert_eq!(
+        expected.matrix().map(|matrix| (
+            matrix.matrix.elements().map(|value| value.to_bits()),
+            matrix.scale
+        )),
         subfont
             .matrix
             .map(|matrix| (matrix.matrix.elements.map(Fixed::to_bits), matrix.scale))
@@ -417,11 +429,14 @@ fn compare_charset(expected: &CffFontRef<'_>, font: &CffFont<'_>, mutated: bool)
         );
     }
     for sid in sids(mutated) {
-        let Some(expected_glyph) = reference(mutated, || expected.glyph_id(RawSid::new(sid))) else {
+        let Some(expected_glyph) = reference(mutated, || expected.glyph_id(RawSid::new(sid)))
+        else {
             continue;
         };
         assert_eq!(
-            expected_glyph.map(|glyph| glyph.to_u32()).map_err(read_error),
+            expected_glyph
+                .map(|glyph| glyph.to_u32())
+                .map_err(read_error),
             charset.glyph_id(Sid::new(sid)).map(GlyphId::to_u32),
             "glyph of SID {sid}"
         );
@@ -493,12 +508,22 @@ fn compare_type1(data: &[u8], sizes: &[Option<f32>], mutated: bool) -> bool {
     }
     let expected_encoding = expected.encoding().map(|encoding| {
         (0..=u8::MAX)
-            .map(|code| (encoding.map(code).map(|glyph| glyph.to_u32()), encoding.glyph_name(code)))
+            .map(|code| {
+                (
+                    encoding.map(code).map(|glyph| glyph.to_u32()),
+                    encoding.glyph_name(code),
+                )
+            })
             .collect::<Vec<_>>()
     });
     let encoding = font.encoding().map(|encoding| {
         (0..=u8::MAX)
-            .map(|code| (encoding.map(code).map(GlyphId::to_u32), encoding.glyph_name(code)))
+            .map(|code| {
+                (
+                    encoding.map(code).map(GlyphId::to_u32),
+                    encoding.glyph_name(code),
+                )
+            })
             .collect::<Vec<_>>()
     });
     assert_eq!(expected_encoding, encoding, "encoding");
@@ -554,7 +579,9 @@ fn cff_outlines_draw_as_with_skrifa() {
     assert!(CffOutlines::new(&FontRef::new(truetype).unwrap()).is_none());
     let outlines = CffOutlines::new(&FontRef::new(CFF_FONTS[8].1).unwrap()).unwrap();
     let mut pen = Recorder::default();
-    outlines.draw(GlyphId::new(1), Some(16.0), &mut pen).unwrap();
+    outlines
+        .draw(GlyphId::new(1), Some(16.0), &mut pen)
+        .unwrap();
     assert!(!pen.0.is_empty());
 }
 

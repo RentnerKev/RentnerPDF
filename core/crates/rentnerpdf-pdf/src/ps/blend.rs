@@ -53,7 +53,10 @@ impl<'a> BlendState<'a> {
     }
 
     pub(super) fn scalar(&self, index: usize) -> Result<Fixed, Error> {
-        self.cached.get(index).copied().map_or_else(|| self.read_scalar(index), Ok)
+        self.cached
+            .get(index)
+            .copied()
+            .map_or_else(|| self.read_scalar(index), Ok)
     }
 
     fn read_scalar(&self, index: usize) -> Result<Fixed, Error> {

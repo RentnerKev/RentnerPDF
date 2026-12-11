@@ -1,13 +1,13 @@
 //! The evaluation of Type 1 and Type 2 (CFF) charstrings into outlines, as
 //! read-fonts evaluates them after FreeType's `psintrp.c`.
 
-use super::cursor::Cursor;
+use super::Error;
 use super::blend::BlendState;
+use super::cursor::Cursor;
 use super::fixed::{Fixed, Matrix};
 use super::num;
 use super::stack::Stack;
 use super::transform::Transform;
-use super::Error;
 use crate::pen::OutlinePen;
 
 /// Subroutine calls and accented characters nest at most this deep.
