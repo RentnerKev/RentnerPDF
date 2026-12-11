@@ -11,6 +11,8 @@
 //! - Every read is bounded. An array that a font declares longer than its
 //!   table reads as empty, and a field past the end reads as absent.
 
+pub mod layout;
+
 mod attributes;
 mod avar;
 pub(crate) mod bitmap;
