@@ -241,8 +241,7 @@ impl CffBuilder {
             + 6 * usize::from(self.encoding.is_some())
             + 6
             + 11;
-        let charstrings_offset =
-            4 + name.len() + 11 + top_len + strings.len() + global_subrs.len();
+        let charstrings_offset = 4 + name.len() + 11 + top_len + strings.len() + global_subrs.len();
         let private_offset = charstrings_offset + charstrings.len();
         let charset_offset = private_offset + private.len() + subrs.len();
         let encoding_offset = charset_offset + charset.len();
@@ -337,7 +336,10 @@ fn decrypt(data: &[u8], mut seed: u32) -> Vec<u8> {
     data.iter()
         .map(|&cipher| {
             let plain = u32::from(cipher) ^ (seed >> 8);
-            seed = (u32::from(cipher) + seed).wrapping_mul(52845).wrapping_add(22719) & 0xFFFF;
+            seed = (u32::from(cipher) + seed)
+                .wrapping_mul(52845)
+                .wrapping_add(22719)
+                & 0xFFFF;
             plain as u8
         })
         .collect()
@@ -406,7 +408,10 @@ impl Type1Parts {
             .collect();
         let encrypted: Vec<u8> = digits
             .chunks(2)
-            .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap() << (4 * (2 - pair.len())))
+            .map(|pair| {
+                u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap()
+                    << (4 * (2 - pair.len()))
+            })
             .collect();
         Self {
             base: data[..start].to_vec(),
@@ -453,12 +458,50 @@ impl Type1Parts {
     /// or cuts one short, and returns the font in a random form.
     pub(super) fn mutate(&mut self, random: &mut Random) -> Vec<u8> {
         const TOKENS: &[&str] = &[
-            " 0 ", " -1 ", " 8#17 ", " 36#zz ", " 1.5 ", " -0.001 ", " 1e3 ", " 2E-2 ",
-            " 99999999999 ", " RD ", " -| ", " dup ", " put ", " def ", " end ", " array ",
-            " /.notdef ", " /A ", " { ", " } ", " [ ", " ] ", " ( ", " ) ", " <", "> ", " << ",
-            " >> ", "%", "\n", " /Subrs ", " /CharStrings ", " /Encoding ", " /FontMatrix ",
-            " /lenIV ", " /WeightVector ", " StandardEncoding ", " ExpertEncoding ",
-            " ISOLatin1Encoding ", " 256 ", " 4 ", " 100000 ", " eexec ", " \\",
+            " 0 ",
+            " -1 ",
+            " 8#17 ",
+            " 36#zz ",
+            " 1.5 ",
+            " -0.001 ",
+            " 1e3 ",
+            " 2E-2 ",
+            " 99999999999 ",
+            " RD ",
+            " -| ",
+            " dup ",
+            " put ",
+            " def ",
+            " end ",
+            " array ",
+            " /.notdef ",
+            " /A ",
+            " { ",
+            " } ",
+            " [ ",
+            " ] ",
+            " ( ",
+            " ) ",
+            " <",
+            "> ",
+            " << ",
+            " >> ",
+            "%",
+            "\n",
+            " /Subrs ",
+            " /CharStrings ",
+            " /Encoding ",
+            " /FontMatrix ",
+            " /lenIV ",
+            " /WeightVector ",
+            " StandardEncoding ",
+            " ExpertEncoding ",
+            " ISOLatin1Encoding ",
+            " 256 ",
+            " 4 ",
+            " 100000 ",
+            " eexec ",
+            " \\",
         ];
         for _ in 0..1 + random.below(3) {
             let part = if random.below(3) == 0 {
@@ -570,7 +613,11 @@ impl Type1Builder {
             private.extend(b"ND\n");
         }
         private.extend(
-            format!("2 index /CharStrings {} dict dup begin\n", self.charstrings.len()).bytes(),
+            format!(
+                "2 index /CharStrings {} dict dup begin\n",
+                self.charstrings.len()
+            )
+            .bytes(),
         );
         for (name, data) in &self.charstrings {
             let data = self.charstring(data);
@@ -603,8 +650,14 @@ fn standard_glyph(code: u8) -> usize {
 /// Charstrings for every Type 2 operator and its edge cases, by name.
 fn type2_programs() -> Vec<(&'static str, String)> {
     let programs: Vec<(&str, &str)> = vec![
-        ("lines", "40 100 200 rmoveto 300 hlineto 200 vlineto -300 hlineto -200 vlineto endchar"),
-        ("line runs", "0 0 rmoveto 10 20 30 hlineto 10 20 30 40 vlineto 1 2 3 4 5 6 rlineto endchar"),
+        (
+            "lines",
+            "40 100 200 rmoveto 300 hlineto 200 vlineto -300 hlineto -200 vlineto endchar",
+        ),
+        (
+            "line runs",
+            "0 0 rmoveto 10 20 30 hlineto 10 20 30 40 vlineto 1 2 3 4 5 6 rlineto endchar",
+        ),
         ("no moveto", "10 20 rlineto 1 2 3 4 5 6 rrcurveto"),
         (
             "curves",
@@ -629,45 +682,81 @@ fn type2_programs() -> Vec<(&'static str, String)> {
             "10 20 30 40 hstemhm 50 60 70 80 vstemhm 1 2 3 4 hintmask #ff #f0 0 0 rmoveto 100 hlineto \
              cntrmask #aa #55 100 vlineto hintmask #0f #00 endchar",
         ),
-        ("stems with width", "33 10 20 hstem 30 40 vstem 0 0 rmoveto 1 1 rlineto endchar"),
+        (
+            "stems with width",
+            "33 10 20 hstem 30 40 vstem 0 0 rmoveto 1 1 rlineto endchar",
+        ),
         ("hintmask at end", "10 20 hstem hintmask"),
-        ("many stems", "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 hstemhm hintmask #01 #02 #03 0 0 rmoveto endchar"),
-        ("moves", "77 10 hmoveto 20 vmoveto 5 6 rmoveto 100 hlineto 7 8 rmoveto 50 vlineto 9 hmoveto 3 vmoveto endchar"),
+        (
+            "many stems",
+            "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 hstemhm hintmask #01 #02 #03 0 0 rmoveto endchar",
+        ),
+        (
+            "moves",
+            "77 10 hmoveto 20 vmoveto 5 6 rmoveto 100 hlineto 7 8 rmoveto 50 vlineto 9 hmoveto 3 vmoveto endchar",
+        ),
         (
             "numbers",
             "0 0 rmoveto 1.5 -2.25 rlineto 30000 -30000 rlineto 0.0001 32767.99 rlineto \
              -1131 1131 -108 108 rlineto 107 -107 rlineto -32768 32767 rlineto endchar",
         ),
-        ("div", "0 0 rmoveto 10 3 div 7 -2 div rlineto 1 0 div 0 0 div rlineto -5 0 div 1.5 0.25 div rlineto endchar"),
+        (
+            "div",
+            "0 0 rmoveto 10 3 div 7 -2 div rlineto 1 0 div 0 0 div rlineto -5 0 div 1.5 0.25 div rlineto endchar",
+        ),
         ("div underflow", "0 0 rmoveto 5 div endchar"),
-        ("subroutines", "0 0 rmoveto -107 callsubr -106 callgsubr endchar"),
-        ("endchar in subroutine", "0 0 rmoveto -105 callsubr 999 999 rlineto"),
+        (
+            "subroutines",
+            "0 0 rmoveto -107 callsubr -106 callgsubr endchar",
+        ),
+        (
+            "endchar in subroutine",
+            "0 0 rmoveto -105 callsubr 999 999 rlineto",
+        ),
         ("recursion", "0 0 rmoveto -104 callsubr endchar"),
         ("nesting 11", "0 0 rmoveto -102 callsubr endchar"),
         ("nesting 10", "0 0 rmoveto -101 callsubr endchar"),
         ("nesting 9", "0 0 rmoveto -100 callsubr endchar"),
         ("missing subroutine", "0 0 rmoveto 5000 callsubr endchar"),
-        ("missing global subroutine", "0 0 rmoveto -2000 callgsubr endchar"),
+        (
+            "missing global subroutine",
+            "0 0 rmoveto -2000 callgsubr endchar",
+        ),
         ("subroutine without number", "callsubr"),
-        ("return", "0 0 rmoveto 10 10 rlineto return 20 20 rlineto endchar"),
+        (
+            "return",
+            "0 0 rmoveto 10 10 rlineto return 20 20 rlineto endchar",
+        ),
         ("seac", "50 20 65 193 endchar"),
         ("seac with width", "300 50 20 65 193 endchar"),
-        ("seac after path", "0 0 rmoveto 100 hlineto 50 20 65 194 endchar"),
+        (
+            "seac after path",
+            "0 0 rmoveto 100 hlineto 50 20 65 194 endchar",
+        ),
         ("nested seac", "0 0 66 194 endchar"),
         ("seac without glyph", "0 0 300 0 endchar"),
         ("seac with large code", "0 0 65 1000 endchar"),
         ("seac with negative code", "0 0 -1 65 endchar"),
-        ("unknown operators", "0 0 rmoveto 1 2 #02 3 4 rlineto 1 2 #0c #63 5 6 rlineto #00 #11 endchar"),
+        (
+            "unknown operators",
+            "0 0 rmoveto 1 2 #02 3 4 rlineto 1 2 #0c #63 5 6 rlineto #00 #11 endchar",
+        ),
         ("escape at end", "0 0 rmoveto #0c"),
         ("vsindex", "0 0 rmoveto 1 vsindex endchar"),
         ("blend", "0 0 rmoveto 1 2 1 blend endchar"),
         ("short fixed", "0 0 rmoveto #ff #00"),
         ("short integer", "#1c #01"),
         ("short two-byte number", "#f7"),
-        ("type 1 operators", "0 0 rmoveto #0d 10 10 rlineto #0c #07 #09 1 2 #0c #10 #0c #11 #0c #21 endchar"),
+        (
+            "type 1 operators",
+            "0 0 rmoveto #0d 10 10 rlineto #0c #07 #09 1 2 #0c #10 #0c #11 #0c #21 endchar",
+        ),
         ("empty", ""),
         ("dotsection", "0 0 rmoveto dotsection 10 10 rlineto endchar"),
-        ("zero lengths", "0 0 rmoveto 0 0 rlineto 0 0 rlineto 0 0 0 0 0 0 rrcurveto 0 hlineto 0 0 rmoveto endchar"),
+        (
+            "zero lengths",
+            "0 0 rmoveto 0 0 rlineto 0 0 rlineto 0 0 0 0 0 0 rrcurveto 0 hlineto 0 0 rmoveto endchar",
+        ),
         ("operands left", "0 0 rmoveto 10 10 rlineto 5 5 5"),
         ("endchar operands", "0 0 rmoveto 10 10 rlineto 7 endchar"),
     ];
@@ -675,8 +764,14 @@ fn type2_programs() -> Vec<(&'static str, String)> {
         .into_iter()
         .map(|(name, program)| (name, program.to_string()))
         .collect();
-    programs.push(("stack full", format!("{} rlineto endchar", "1 ".repeat(48 * 10 + 33))));
-    programs.push(("stack overflow", format!("{} rlineto endchar", "1 ".repeat(514))));
+    programs.push((
+        "stack full",
+        format!("{} rlineto endchar", "1 ".repeat(48 * 10 + 33)),
+    ));
+    programs.push((
+        "stack overflow",
+        format!("{} rlineto endchar", "1 ".repeat(514)),
+    ));
     programs
 }
 
@@ -691,7 +786,10 @@ fn type2_subrs() -> (Vec<Vec<u8>>, Vec<Vec<u8>>) {
     ];
     // A chain of subroutines 5 to 15, each calling the next.
     for subr in 5..15 {
-        subrs.push(type2(&format!("1 0 rlineto {} callsubr return", subr + 1 - 107)));
+        subrs.push(type2(&format!(
+            "1 0 rlineto {} callsubr return",
+            subr + 1 - 107
+        )));
     }
     subrs.push(type2("1 1 rlineto return"));
     let global_subrs = vec![type2("7 7 rlineto return"), type2("-107 callsubr return")];
@@ -703,7 +801,11 @@ fn type2_subrs() -> (Vec<Vec<u8>>, Vec<Vec<u8>>) {
 fn type2_font(programs: &[(&str, String)]) -> CffBuilder {
     let (subrs, global_subrs) = type2_subrs();
     let mut charstrings: Vec<Vec<u8>> = (0..200)
-        .map(|glyph| type2(&format!("{glyph} 0 rmoveto 100 hlineto 50 vlineto -100 hlineto endchar")))
+        .map(|glyph| {
+            type2(&format!(
+                "{glyph} 0 rmoveto 100 hlineto 50 vlineto -100 hlineto endchar"
+            ))
+        })
         .collect();
     charstrings[standard_glyph(66)] = type2("0 0 65 193 endchar");
     for (index, (_, program)) in programs.iter().enumerate() {
@@ -726,8 +828,14 @@ fn type2_charstrings_draw_as_with_read_fonts() {
     let variants = [
         (Vec::new(), Vec::new()),
         ([int(500), vec![20], int(30), vec![21]].concat(), Vec::new()),
-        (Vec::new(), font_matrix(["0.0005", "0", "0", "0.0005", "0", "0"])),
-        (Vec::new(), font_matrix(["0.001", "0.0002", "-0.0003", "0.001", "10", "-20"])),
+        (
+            Vec::new(),
+            font_matrix(["0.0005", "0", "0", "0.0005", "0", "0"]),
+        ),
+        (
+            Vec::new(),
+            font_matrix(["0.001", "0.0002", "-0.0003", "0.001", "10", "-20"]),
+        ),
     ];
     for (private, top) in variants {
         let builder = CffBuilder {
@@ -739,7 +847,11 @@ fn type2_charstrings_draw_as_with_read_fonts() {
         assert_eq!(compare_cff(&data, &SIZES, false), 1);
         let advances: Vec<u16> = (0..200).map(|glyph| glyph * 3).collect();
         for units_per_em in [1000, 2048] {
-            assert!(compare_outlines(&sfnt(&data, units_per_em, &advances), &SIZES, false));
+            assert!(compare_outlines(
+                &sfnt(&data, units_per_em, &advances),
+                &SIZES,
+                false
+            ));
         }
     }
 
@@ -748,25 +860,43 @@ fn type2_charstrings_draw_as_with_read_fonts() {
     let font = CffFont::new(&data, 0).unwrap();
     let subfont = font.subfont(0).unwrap();
     let draw = |name: &str| {
-        let index = programs.iter().position(|(program, _)| *program == name).unwrap();
+        let index = programs
+            .iter()
+            .position(|(program, _)| *program == name)
+            .unwrap();
         let glyph = GlyphId::new(130 + index as u32);
         font.draw(&subfont, glyph, None, &mut Recorder::default())
     };
     assert_eq!(draw("stack overflow"), Err(Error::StackOverflow));
     assert!(draw("stack full").is_ok());
-    assert_eq!(draw("recursion"), Err(Error::CharstringNestingDepthLimitExceeded));
-    assert_eq!(draw("nesting 11"), Err(Error::CharstringNestingDepthLimitExceeded));
+    assert_eq!(
+        draw("recursion"),
+        Err(Error::CharstringNestingDepthLimitExceeded)
+    );
+    assert_eq!(
+        draw("nesting 11"),
+        Err(Error::CharstringNestingDepthLimitExceeded)
+    );
     assert!(draw("nesting 9").is_ok());
     assert_eq!(draw("missing subroutine"), Err(Error::OutOfBounds));
     assert_eq!(draw("vsindex"), Err(Error::MissingBlendState));
-    assert_eq!(draw("seac with large code"), Err(Error::InvalidSeacCode(1000)));
+    assert_eq!(
+        draw("seac with large code"),
+        Err(Error::InvalidSeacCode(1000))
+    );
     // An accented glyph is drawn; one whose base is accented is not.
     let mut pen = Recorder::default();
-    let index = programs.iter().position(|(name, _)| *name == "seac").unwrap();
+    let index = programs
+        .iter()
+        .position(|(name, _)| *name == "seac")
+        .unwrap();
     font.draw(&subfont, GlyphId::new(130 + index as u32), None, &mut pen)
         .unwrap();
     assert!(pen.0.len() > 8);
-    assert_eq!(draw("nested seac"), Err(Error::CharstringNestingDepthLimitExceeded));
+    assert_eq!(
+        draw("nested seac"),
+        Err(Error::CharstringNestingDepthLimitExceeded)
+    );
 }
 
 #[test]
@@ -787,22 +917,42 @@ fn charstring_work_is_bounded() {
 /// Charstrings for every Type 1 operator and its edge cases, by glyph name.
 fn type1_programs() -> Vec<(String, String)> {
     let mut flex = String::from("0 500 hsbw 100 100 rmoveto 0 1 callothersubr");
-    for (dx, dy) in [(10, 0), (10, 5), (10, 5), (10, 0), (10, -5), (10, -5), (10, 0)] {
+    for (dx, dy) in [
+        (10, 0),
+        (10, 5),
+        (10, 5),
+        (10, 0),
+        (10, -5),
+        (10, -5),
+        (10, 0),
+    ] {
         write!(flex, " {dx} {dy} rmoveto 0 2 callothersubr").unwrap();
     }
     flex.push_str(" 50 170 100 3 0 callothersubr pop pop setcurrentpoint 100 hlineto endchar");
     let programs = [
         (".notdef", "0 500 hsbw endchar"),
-        ("A", "20 600 hsbw 0 0 rmoveto 300 700 rlineto 300 -700 rlineto closepath endchar"),
-        ("grave", "0 300 hsbw 50 600 rmoveto 100 -100 rlineto closepath endchar"),
-        ("acute", "0 300 hsbw 50 500 rmoveto 100 100 rlineto closepath endchar"),
+        (
+            "A",
+            "20 600 hsbw 0 0 rmoveto 300 700 rlineto 300 -700 rlineto closepath endchar",
+        ),
+        (
+            "grave",
+            "0 300 hsbw 50 600 rmoveto 100 -100 rlineto closepath endchar",
+        ),
+        (
+            "acute",
+            "0 300 hsbw 50 500 rmoveto 100 100 rlineto closepath endchar",
+        ),
         ("B", "0 100 50 65 193 seac"),
         ("C", "10 0 0 66 194 seac"),
         ("seac-missing", "0 0 0 65 66 seac"),
         ("seac-code", "0 0 0 300 65 seac"),
         ("seac-notdef", "0 0 0 65 255 seac"),
         ("seac-negative", "0 0 0 -1 65 seac"),
-        ("sbw", "10 20 600 30 sbw 0 0 rmoveto 100 hlineto 50 vlineto closepath endchar"),
+        (
+            "sbw",
+            "10 20 600 30 sbw 0 0 rmoveto 100 hlineto 50 vlineto closepath endchar",
+        ),
         (
             "curves",
             "0 500 hsbw 10 20 rmoveto 100 hlineto 100 vlineto 10 20 30 40 50 60 rrcurveto \
@@ -813,7 +963,10 @@ fn type1_programs() -> Vec<(String, String)> {
             "0 500 hsbw 10 20 hstem 30 40 vstem 1 2 3 4 5 6 hstem3 1 2 3 4 5 6 vstem3 dotsection \
              0 0 rmoveto 10 10 rlineto endchar",
         ),
-        ("hint-replacement", "0 500 hsbw 4 1 3 callothersubr pop callsubr 10 10 rmoveto 5 5 rlineto endchar"),
+        (
+            "hint-replacement",
+            "0 500 hsbw 4 1 3 callothersubr pop callsubr 10 10 rmoveto 5 5 rlineto endchar",
+        ),
         (
             "blend",
             "0 500 hsbw 100 200 2 14 callothersubr pop 0 rmoveto 1 2 3 4 4 15 callothersubr pop pop rlineto \
@@ -821,22 +974,52 @@ fn type1_programs() -> Vec<(String, String)> {
              1 2 3 4 5 6 7 8 8 17 callothersubr pop pop pop pop rlineto rlineto \
              1 2 3 4 5 6 7 8 9 10 11 12 12 18 callothersubr pop pop pop pop pop pop rrcurveto endchar",
         ),
-        ("blend-count", "0 500 hsbw 100 200 300 3 14 callothersubr pop 0 rmoveto endchar"),
-        ("div", "0 500 hsbw 0 0 rmoveto 100000 3 div 50000 7 div rlineto 1000000 2000000 div 0 rlineto 33000 32001 div 0 rlineto endchar"),
-        ("div-zero", "0 500 hsbw 1 0 div 0 rmoveto -7 0 div 0 rlineto endchar"),
+        (
+            "blend-count",
+            "0 500 hsbw 100 200 300 3 14 callothersubr pop 0 rmoveto endchar",
+        ),
+        (
+            "div",
+            "0 500 hsbw 0 0 rmoveto 100000 3 div 50000 7 div rlineto 1000000 2000000 div 0 rlineto 33000 32001 div 0 rlineto endchar",
+        ),
+        (
+            "div-zero",
+            "0 500 hsbw 1 0 div 0 rmoveto -7 0 div 0 rlineto endchar",
+        ),
         ("div-underflow", "0 500 hsbw div endchar"),
         ("recursion", "0 500 hsbw 0 0 rmoveto 5 callsubr endchar"),
         ("subr-missing", "0 500 hsbw 0 0 rmoveto 50 callsubr endchar"),
-        ("subr-negative", "0 500 hsbw 0 0 rmoveto -1 callsubr endchar"),
+        (
+            "subr-negative",
+            "0 500 hsbw 0 0 rmoveto -1 callsubr endchar",
+        ),
         ("subr-chain", "0 500 hsbw 0 0 rmoveto 6 callsubr endchar"),
-        ("othersubr-unknown", "0 500 hsbw 1 2 2 99 callothersubr pop pop rmoveto 1 0 98 callothersubr endchar"),
+        (
+            "othersubr-unknown",
+            "0 500 hsbw 1 2 2 99 callothersubr pop pop rmoveto 1 0 98 callothersubr endchar",
+        ),
         ("othersubr-short", "0 500 hsbw 5 callothersubr endchar"),
-        ("flex-short", "0 500 hsbw 0 0 rmoveto 0 1 callothersubr 10 0 rmoveto 0 2 callothersubr 50 170 100 3 0 callothersubr pop pop setcurrentpoint endchar"),
-        ("setcurrentpoint", "0 500 hsbw 100 100 setcurrentpoint 10 10 rlineto endchar"),
+        (
+            "flex-short",
+            "0 500 hsbw 0 0 rmoveto 0 1 callothersubr 10 0 rmoveto 0 2 callothersubr 50 170 100 3 0 callothersubr pop pop setcurrentpoint endchar",
+        ),
+        (
+            "setcurrentpoint",
+            "0 500 hsbw 100 100 setcurrentpoint 10 10 rlineto endchar",
+        ),
         ("no-hsbw", "0 0 rmoveto 10 10 rlineto endchar"),
-        ("closepath", "0 500 hsbw 0 0 rmoveto 100 0 rlineto closepath 0 100 rlineto closepath closepath endchar"),
-        ("type2-operators", "0 500 hsbw 0 0 rmoveto 1 2 3 4 5 6 7 8 #18 10 20 30 40 #1b 1 2 #13 #ff 3 4 rlineto endchar"),
-        ("large-numbers", "0 500 hsbw 0 0 rmoveto 100000 -100000 rlineto 2147483647 0 rlineto -2147483648 0 rlineto endchar"),
+        (
+            "closepath",
+            "0 500 hsbw 0 0 rmoveto 100 0 rlineto closepath 0 100 rlineto closepath closepath endchar",
+        ),
+        (
+            "type2-operators",
+            "0 500 hsbw 0 0 rmoveto 1 2 3 4 5 6 7 8 #18 10 20 30 40 #1b 1 2 #13 #ff 3 4 rlineto endchar",
+        ),
+        (
+            "large-numbers",
+            "0 500 hsbw 0 0 rmoveto 100000 -100000 rlineto 2147483647 0 rlineto -2147483648 0 rlineto endchar",
+        ),
         ("empty", ""),
         ("operands-left", "0 500 hsbw 0 0 rmoveto 1 2 3"),
         ("pop-empty", "0 500 hsbw pop pop rmoveto endchar"),
@@ -863,7 +1046,10 @@ fn type1_subrs() -> Vec<(u32, Vec<u8>)> {
         (5, type1("1 1 rlineto 5 callsubr return")),
     ];
     for subr in 6..16 {
-        subrs.push((subr, type1(&format!("1 0 rlineto {} callsubr return", subr + 1))));
+        subrs.push((
+            subr,
+            type1(&format!("1 0 rlineto {} callsubr return", subr + 1)),
+        ));
     }
     subrs.push((16, type1("1 1 rlineto return")));
     subrs
@@ -906,9 +1092,13 @@ fn type1_charstrings_draw_as_with_read_fonts() {
     let font = Type1Font::new(&data).unwrap();
     let programs = type1_programs();
     let draw = |name: &str| {
-        let glyph = programs.iter().position(|(program, _)| program == name).unwrap();
+        let glyph = programs
+            .iter()
+            .position(|(program, _)| program == name)
+            .unwrap();
         let mut pen = Recorder::default();
-        font.draw(GlyphId::new(glyph as u32), None, &mut pen).map(|_| pen.0.len())
+        font.draw(GlyphId::new(glyph as u32), None, &mut pen)
+            .map(|_| pen.0.len())
     };
     // An accented glyph is drawn; one whose base is accented is not.
     assert!(draw("B").unwrap() > 6);
@@ -916,7 +1106,10 @@ fn type1_charstrings_draw_as_with_read_fonts() {
     assert!(draw("flex").unwrap() > 3);
     assert!(draw("blend").is_ok());
     assert_eq!(draw("blend-count"), Err(Error::InvalidBlendArguments));
-    assert_eq!(draw("recursion"), Err(Error::CharstringNestingDepthLimitExceeded));
+    assert_eq!(
+        draw("recursion"),
+        Err(Error::CharstringNestingDepthLimitExceeded)
+    );
     assert_eq!(draw("subr-missing"), Err(Error::OutOfBounds));
     assert_eq!(draw("seac-code"), Err(Error::InvalidSeacCode(300)));
     assert_eq!(draw("stack-overflow"), Err(Error::StackOverflow));
@@ -944,7 +1137,11 @@ fn random_type2(random: &mut Random, subrs: usize, global_subrs: usize) -> Vec<u
                 match *name {
                     "callsubr" => push_int(&mut data, random.below(subrs + 2) as i32 - 108, false),
                     "callgsubr" => {
-                        push_int(&mut data, random.below(global_subrs + 2) as i32 - 108, false);
+                        push_int(
+                            &mut data,
+                            random.below(global_subrs + 2) as i32 - 108,
+                            false,
+                        );
                     }
                     "endchar" if random.below(4) == 0 => {
                         for code in [0, 0, 65 + random.below(3), 193 + random.below(3)] {
@@ -991,17 +1188,29 @@ fn random_type2_charstrings_draw_as_with_read_fonts() {
             if glyph < builder.charstrings.len() {
                 continue;
             }
-            builder.charstrings.resize(glyph + 1, type2("0 0 rmoveto 10 hlineto endchar"));
+            builder
+                .charstrings
+                .resize(glyph + 1, type2("0 0 rmoveto 10 hlineto endchar"));
             builder.charstrings[glyph] = random_type2(&mut random, subr_count, global_subr_count);
         }
         if random.below(3) == 0 {
-            builder.private = [int(random.below(1000)), vec![20], int(random.below(100)), vec![21]].concat();
+            builder.private = [
+                int(random.below(1000)),
+                vec![20],
+                int(random.below(100)),
+                vec![21],
+            ]
+            .concat();
         }
         let data = builder.build();
         assert_eq!(compare_cff(&data, &SIZES[..2], false), 1);
         if round % 4 == 0 {
             let advances = vec![500; random.below(250)];
-            assert!(compare_outlines(&sfnt(&data, 1000, &advances), &SIZES[..2], false));
+            assert!(compare_outlines(
+                &sfnt(&data, 1000, &advances),
+                &SIZES[..2],
+                false
+            ));
         }
     }
 }
@@ -1027,7 +1236,8 @@ fn random_type1(random: &mut Random, subrs: usize) -> Vec<u8> {
                 match *name {
                     "callsubr" => push_int(&mut data, random.below(subrs + 2) as i32 - 1, true),
                     "callothersubr" => {
-                        let othersubr = *random.pick(&[0, 1, 2, 3, 12, 13, 14, 15, 16, 17, 18, 19, 99]);
+                        let othersubr =
+                            *random.pick(&[0, 1, 2, 3, 12, 13, 14, 15, 16, 17, 18, 19, 99]);
                         let count = random.below(8);
                         for _ in 0..count {
                             push_int(&mut data, random.below(200) as i32 - 100, true);
@@ -1214,7 +1424,13 @@ const TYPE1_DICT_VARIANTS: [&[&str]; 6] = [
         "/Notice (unterminated",
     ],
     // lenIV.
-    &["", "/lenIV 4 def", "/lenIV -1 def", "/lenIV 0 def", "/lenIV x def"],
+    &[
+        "",
+        "/lenIV 4 def",
+        "/lenIV -1 def",
+        "/lenIV 0 def",
+        "/lenIV x def",
+    ],
     // Subroutines.
     &[
         "",

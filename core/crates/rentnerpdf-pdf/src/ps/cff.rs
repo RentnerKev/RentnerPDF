@@ -264,8 +264,9 @@ impl<'a> RawEncoding<'a> {
         match offset {
             0 => Ok(Self::Predefined(PredefinedEncoding::Standard)),
             1 => Ok(Self::Predefined(PredefinedEncoding::Expert)),
-            _ => CustomEncoding::new(data.get(offset..).ok_or(Error::OutOfBounds)?)
-                .map(Self::Custom),
+            _ => {
+                CustomEncoding::new(data.get(offset..).ok_or(Error::OutOfBounds)?).map(Self::Custom)
+            }
         }
     }
 }
@@ -391,12 +392,16 @@ impl<'a> TopDict<'a> {
             match entry {
                 Entry::Ros => has_ros = true,
                 Entry::CharstringsOffset(offset) => {
-                    charstrings = cff_data.get(offset..).and_then(|data| Index::new(data).ok());
+                    charstrings = cff_data
+                        .get(offset..)
+                        .and_then(|data| Index::new(data).ok());
                 }
                 Entry::Charset(offset) => charset_offset = MaybeOffset(offset as u32),
                 Entry::Encoding(offset) => encoding_offset = MaybeOffset(offset as u32),
                 Entry::FdArrayOffset(offset) => {
-                    fd_array = cff_data.get(offset..).and_then(|data| Index::new(data).ok());
+                    fd_array = cff_data
+                        .get(offset..)
+                        .and_then(|data| Index::new(data).ok());
                 }
                 Entry::FdSelectOffset(offset) => {
                     fd_select = cff_data

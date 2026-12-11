@@ -35,7 +35,8 @@ impl<'a> FdSelect<'a> {
                 ranges.get(index).map(|range| u16::from(range[2]))
             }
             Self::Format4(ranges) => {
-                let first = |range: &[u8; 6]| u32::from_be_bytes([range[0], range[1], range[2], range[3]]);
+                let first =
+                    |range: &[u8; 6]| u32::from_be_bytes([range[0], range[1], range[2], range[3]]);
                 let index = range_index(ranges, |range| first(range).cmp(&gid));
                 ranges
                     .get(index)

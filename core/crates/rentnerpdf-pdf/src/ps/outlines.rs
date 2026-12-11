@@ -125,7 +125,8 @@ impl<'a> CffOutlines<'a> {
             // scale, also for unscaled outlines.
             if matrix.scale != upem {
                 let original = scale.unwrap_or(Fixed::from_i32(64));
-                scale = Some(original.mul_div(Fixed::from_bits(upem), Fixed::from_bits(matrix.scale)));
+                scale =
+                    Some(original.mul_div(Fixed::from_bits(upem), Fixed::from_bits(matrix.scale)));
             }
             matrix.matrix
         });

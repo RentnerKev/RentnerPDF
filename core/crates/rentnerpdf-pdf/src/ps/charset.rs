@@ -128,14 +128,12 @@ impl<'a> Charset<'a> {
     /// glyph the charset does not map.
     pub fn iter(&self) -> CharsetIter<'a> {
         CharsetIter(match self.kind {
-            Kind::Format1(ranges) => IterKind::Ranges(RangeIter::new(
-                Ranges::new(ranges, 3),
-                self.num_glyphs,
-            )),
-            Kind::Format2(ranges) => IterKind::Ranges(RangeIter::new(
-                Ranges::new(ranges, 4),
-                self.num_glyphs,
-            )),
+            Kind::Format1(ranges) => {
+                IterKind::Ranges(RangeIter::new(Ranges::new(ranges, 3), self.num_glyphs))
+            }
+            Kind::Format2(ranges) => {
+                IterKind::Ranges(RangeIter::new(Ranges::new(ranges, 4), self.num_glyphs))
+            }
             _ => IterKind::Simple(*self, 0),
         })
     }
