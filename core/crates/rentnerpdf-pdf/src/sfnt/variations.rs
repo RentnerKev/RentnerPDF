@@ -128,6 +128,16 @@ impl<'a> ItemVariationStore<'a> {
         Some(resolve(self.0, offset).and_then(ItemVariationData::read))
     }
 
+    /// The region indices of variation data with deltas supplied separately,
+    /// as in CFF2 DICTs and charstrings.
+    pub(crate) fn region_indices(
+        &self,
+        outer: u16,
+    ) -> Result<(RegionList<'a>, Array<'a, u16>), ReadError> {
+        let data = self.item_data(outer).ok_or(ReadError::NullOffset)??;
+        Ok((self.region_list()?, data.region_indexes))
+    }
+
     /// The delta of the delta set at `index` for the normalized
     /// coordinates, in the units of the deltas, rounded.
     pub(crate) fn compute_delta(
@@ -188,7 +198,7 @@ pub(crate) fn resolve(data: &[u8], offset: u32) -> Result<&[u8], ReadError> {
 }
 
 /// The variation regions of an item variation store.
-struct RegionList<'a> {
+pub(crate) struct RegionList<'a> {
     regions: &'a [u8],
     /// The size of a region: 6 bytes per axis.
     region_len: usize,
@@ -233,6 +243,10 @@ impl<'a> RegionList<'a> {
             .and_then(|rest| rest.get(..len))
             .ok_or(ReadError::OutOfBounds)?;
         Ok(Region(axes))
+    }
+
+    pub(crate) fn scalar(&self, index: u16, coords: &[F2Dot14]) -> Result<Fixed, ReadError> {
+        Ok(self.get(usize::from(index))?.compute_scalar(coords))
     }
 }
 

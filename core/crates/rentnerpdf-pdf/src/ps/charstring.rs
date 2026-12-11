@@ -2,6 +2,7 @@
 //! read-fonts evaluates them after FreeType's `psintrp.c`.
 
 use super::cursor::Cursor;
+use super::blend::BlendState;
 use super::fixed::{Fixed, Matrix};
 use super::num;
 use super::stack::Stack;
@@ -51,12 +52,13 @@ pub(crate) fn draw(
     context: &dyn Context,
     charstring: &[u8],
     transform: Transform,
+    blend: Option<BlendState<'_>>,
     pen: &mut impl OutlinePen,
 ) -> Result<Option<Fixed>, Error> {
     let mut pen_sink = PenSink(pen);
     let mut filter = NopFilterSink::new(&mut pen_sink);
     let mut sink = TransformSink::new(&mut filter, transform);
-    evaluate(context, charstring, &mut sink)
+    evaluate(context, charstring, blend, &mut sink)
 }
 
 /// Evaluates a charstring and sends its path to `sink`; returns the advance
@@ -64,9 +66,10 @@ pub(crate) fn draw(
 pub(crate) fn evaluate(
     context: &dyn Context,
     charstring: &[u8],
+    blend: Option<BlendState<'_>>,
     sink: &mut impl CommandSink,
 ) -> Result<Option<Fixed>, Error> {
-    let mut evaluator = Evaluator::new(context, sink);
+    let mut evaluator = Evaluator::new(context, blend, sink);
     evaluator.evaluate(charstring)?;
     let width = evaluator.have_read_width.then_some(evaluator.wx);
     sink.finish();
@@ -197,6 +200,7 @@ impl Operator {
 /// The state of an evaluation, across subroutine calls.
 struct Evaluator<'a, S> {
     context: &'a dyn Context,
+    blend: Option<BlendState<'a>>,
     is_type1: bool,
     sink: &'a mut S,
     is_open: bool,
@@ -221,9 +225,10 @@ struct Evaluator<'a, S> {
 }
 
 impl<'a, S: CommandSink> Evaluator<'a, S> {
-    fn new(context: &'a dyn Context, sink: &'a mut S) -> Self {
+    fn new(context: &'a dyn Context, blend: Option<BlendState<'a>>, sink: &'a mut S) -> Self {
         Self {
             context,
+            blend,
             is_type1: context.is_type1(),
             sink,
             is_open: false,
@@ -323,12 +328,16 @@ impl<'a, S: CommandSink> Evaluator<'a, S> {
                 self.emit_curves([DxDy, DxDy, DxDy, DxDy, DxDy, DLargerCoordDist])?;
                 self.reset_stack();
             }
-            // CFF2 operators: a CFF2 reader passes a blend state here, which
-            // selects the variation data (vsindex) and blends the operands
-            // with the region scalars of the instance (blend).
-            VariationStoreIndex | Blend => {
+            VariationStoreIndex => {
                 if !self.is_type1 {
-                    return Err(Error::MissingBlendState);
+                    let blend = self.blend.as_mut().ok_or(Error::MissingBlendState)?;
+                    blend.select(self.stack.pop_i32()? as u16)?;
+                }
+            }
+            Blend => {
+                if !self.is_type1 {
+                    let blend = self.blend.as_ref().ok_or(Error::MissingBlendState)?;
+                    self.stack.apply_blend(blend)?;
                 }
             }
             Return => return Ok(false),

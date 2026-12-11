@@ -158,7 +158,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-The PostScript font reader (`src/ps.rs` and `src/ps/`) adapts CFF and Type 1 reading, charstring evaluation, and the standard CFF strings, encodings and charsets from `read-fonts` 0.41, plus unhinted CFF outlines from `skrifa` 0.44. The pen in `src/pen.rs` follows the `OutlinePen` interface.
+The PostScript font reader (`src/ps.rs` and `src/ps/`) adapts CFF and Type 1 reading, charstring evaluation, and the standard CFF strings, encodings and charsets from `read-fonts` 0.41, plus unhinted CFF and CFF2 outlines from `skrifa` 0.44. The pen in `src/pen.rs` follows the `OutlinePen` interface.
 
 ## Unicode character data and segmentation
 
@@ -420,6 +420,7 @@ The PostScript tests use unchanged font files from fontations' `font-test-data/t
 | `fontations/noto_serif_display_trimmed.ttf`, `fontations/charstring_path_ops.ttf` | Noto Serif Display, CFF (subsets) | Copyright 2022 The Noto Project Authors | `fontations/OFL.txt` |
 | `fontations/NotoSansJP-Regular.subset.otf` | Noto Sans CJK JP (subset) | © 2014-2021 Adobe | `fontations/OFL.txt` |
 | `fontations/material_icons_subset.ttf`, `fontations/material_icons_subset_matrix.ttf` | Google Material Icons (one-glyph subsets) | Copyright 2019-2023 Google LLC | `fontations/Apache-2.0.txt` |
+| `fontations/cantarell_vf_trimmed.ttf` | [Cantarell](https://cantarell.gnome.org/) (variable CFF2 subset) | Copyright 2019 The Cantarell Project Authors | `fontations/OFL-Cantarell.txt` |
 
 `fontations/` holds small fonts from fontations' `font-test-data` (revision `81cd26741b1e12d378849c1c744ec01754cc4ae3`) for the differential tests of the TrueType outline, variation and metrics reader. The files are unchanged copies from `font-test-data/test_data/ttf/` at that revision.
 

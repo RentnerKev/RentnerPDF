@@ -6,6 +6,7 @@
 //! and read-fonts' do; malformed fonts depend on that.
 
 use super::Error;
+use super::blend::BlendState;
 use super::fixed::Fixed;
 
 /// "Operators in Top DICT, Font DICTs, Private DICTs and CharStrings may be
@@ -172,6 +173,39 @@ impl Stack {
                 }
             }
         }
+    }
+
+    /// Replaces the top block of bases and per-region deltas with the
+    /// blended values. Operands below the block are left on the stack.
+    pub(super) fn apply_blend(&mut self, blend: &BlendState<'_>) -> Result<(), Error> {
+        let count = self.pop_i32()? as usize;
+        let regions = blend.region_count();
+        if count > self.len() {
+            return Err(Error::StackUnderflow);
+        }
+        let start = self.len()
+            .checked_sub(count * (regions + 1))
+            .ok_or(Error::StackUnderflow)?;
+        if count == 0 {
+            return Ok(());
+        }
+        let deltas = start + count;
+        for item in start..self.len() {
+            self.set(item, self.get_fixed(item))?;
+        }
+        for region in 0..regions {
+            let scalar = blend.scalar(region)?;
+            if scalar == Fixed::ZERO {
+                continue;
+            }
+            for item in 0..count {
+                let delta = self.get_fixed(deltas + item * regions + region);
+                let index = start + item;
+                self.set(index, self.get_fixed(index) + delta * scalar)?;
+            }
+        }
+        self.top = deltas;
+        Ok(())
     }
 
     /// Replaces the top two operands with their quotient.

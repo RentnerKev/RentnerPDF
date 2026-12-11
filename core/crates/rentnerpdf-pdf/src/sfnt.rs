@@ -21,7 +21,7 @@ mod gvar;
 mod head;
 mod hhea;
 mod hmtx;
-mod hvar;
+pub(crate) mod hvar;
 mod maxp;
 mod metrics;
 mod mvar;
@@ -34,7 +34,7 @@ pub(crate) mod read;
 mod tests;
 #[cfg(test)]
 mod variation_tests;
-mod variations;
+pub(crate) mod variations;
 
 use std::fmt::{self, Display, Formatter};
 
