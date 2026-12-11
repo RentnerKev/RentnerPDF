@@ -36,6 +36,7 @@ impl<T: Clone> Group<T> {
     }
 }
 
+/// The indexes of one state's parameters in their groups.
 #[derive(Clone, Copy)]
 struct Frame {
     ctm: u16,
@@ -44,12 +45,16 @@ struct Frame {
     stroke_props: u16,
     text: u16,
     compositing: u16,
+    /// The number of clips when the state was saved, which restoring it keeps.
     clips: u32,
 }
 
 /// The graphics state stack.
 pub(crate) struct StateStack<'a> {
-    frames: Vec<Frame>,
+    /// The current state.
+    current: Frame,
+    /// The saved states, the initial one first.
+    saved: Vec<Frame>,
     // Saves beyond the maximum depth.
     // TODO: Return an error instead once interpretation is fallible.
     overflow: usize,
@@ -65,13 +70,12 @@ pub(crate) struct StateStack<'a> {
 macro_rules! accessors {
     ($get:ident, $get_mut:ident, $field:ident, $ty:ty) => {
         pub(crate) fn $get(&self) -> &$ty {
-            self.$field.get(self.top().$field)
+            self.$field.get(self.current.$field)
         }
 
         pub(crate) fn $get_mut(&mut self) -> &mut $ty {
             let depth = self.depth();
-            let frame = self.frames.last_mut().unwrap();
-            self.$field.get_mut(&mut frame.$field, depth)
+            self.$field.get_mut(&mut self.current.$field, depth)
         }
     };
 }
@@ -79,7 +83,7 @@ macro_rules! accessors {
 impl<'a> StateStack<'a> {
     pub(crate) fn new(state: State<'a>) -> Self {
         Self {
-            frames: vec![Frame {
+            current: Frame {
                 ctm: 0,
                 stroke: 0,
                 fill: 0,
@@ -87,7 +91,8 @@ impl<'a> StateStack<'a> {
                 text: 0,
                 compositing: 0,
                 clips: 0,
-            }],
+            },
+            saved: Vec::new(),
             overflow: 0,
             ctm: Group::new(state.ctm),
             stroke: Group::new(state.stroke),
@@ -99,12 +104,9 @@ impl<'a> StateStack<'a> {
         }
     }
 
-    fn top(&self) -> &Frame {
-        self.frames.last().unwrap()
-    }
-
+    /// The depth of the current state; `save` keeps it within `u16`.
     fn depth(&self) -> u16 {
-        (self.frames.len() - 1) as u16
+        u16::try_from(self.saved.len()).unwrap_or(u16::MAX)
     }
 
     accessors!(ctm, ctm_mut, ctm, Affine);
@@ -121,18 +123,17 @@ impl<'a> StateStack<'a> {
 
     /// The number of states, including the initial one.
     pub(crate) fn len(&self) -> usize {
-        self.frames.len() + self.overflow
+        self.saved.len() + 1 + self.overflow
     }
 
     pub(crate) fn save(&mut self) {
-        if self.frames.len() > u16::MAX as usize {
+        if self.saved.len() >= usize::from(u16::MAX) {
             self.overflow += 1;
             return;
         }
 
-        let mut frame = *self.top();
-        frame.clips = self.clips.len() as u32;
-        self.frames.push(frame);
+        self.saved.push(self.current);
+        self.current.clips = u32::try_from(self.clips.len()).unwrap_or(u32::MAX);
     }
 
     /// The number of clips to keep when restoring, or `None` if there is nothing to restore.
@@ -141,7 +142,7 @@ impl<'a> StateStack<'a> {
             return Some(self.clips.len());
         }
 
-        (self.frames.len() > 1).then(|| self.top().clips as usize)
+        (!self.saved.is_empty()).then_some(self.current.clips as usize)
     }
 
     /// Restore the previous state. Excess clips must have been popped already.
@@ -151,18 +152,17 @@ impl<'a> StateStack<'a> {
             return;
         }
 
-        if self.frames.len() <= 1 {
+        let Some(previous) = self.saved.pop() else {
             return;
-        }
+        };
 
-        self.frames.pop();
-        let top = *self.top();
-        self.ctm.truncate(top.ctm);
-        self.stroke.truncate(top.stroke);
-        self.fill.truncate(top.fill);
-        self.stroke_props.truncate(top.stroke_props);
-        self.text.truncate(top.text);
-        self.compositing.truncate(top.compositing);
+        self.current = previous;
+        self.ctm.truncate(previous.ctm);
+        self.stroke.truncate(previous.stroke);
+        self.fill.truncate(previous.fill);
+        self.stroke_props.truncate(previous.stroke_props);
+        self.text.truncate(previous.text);
+        self.compositing.truncate(previous.compositing);
     }
 
     pub(crate) fn push_clip(&mut self, clip: ClipType) {
@@ -187,5 +187,70 @@ impl<'a> StateStack<'a> {
             text_state: self.text().clone(),
             compositing: self.compositing().clone(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::StateStack;
+    use crate::interpret::state::{ClipType, State};
+    use crate::kurbo::Affine;
+
+    fn stack() -> StateStack<'static> {
+        StateStack::new(State::new(Affine::IDENTITY))
+    }
+
+    #[test]
+    fn restoring_brings_back_the_saved_state() {
+        let mut stack = stack();
+        assert_eq!(stack.len(), 1);
+        assert_eq!(stack.restore_target_clips(), None);
+
+        *stack.ctm_mut() = Affine::scale(2.0);
+        stack.save();
+        stack.save();
+        *stack.ctm_mut() = Affine::scale(3.0);
+        assert_eq!(*stack.ctm(), Affine::scale(3.0));
+        assert_eq!(stack.len(), 3);
+
+        stack.restore();
+        assert_eq!(*stack.ctm(), Affine::scale(2.0));
+        stack.restore();
+        assert_eq!(*stack.ctm(), Affine::scale(2.0));
+
+        // The initial state stays.
+        stack.restore();
+        assert_eq!(stack.len(), 1);
+        assert_eq!(*stack.ctm(), Affine::scale(2.0));
+    }
+
+    #[test]
+    fn restoring_keeps_the_clips_of_the_saved_state() {
+        let mut stack = stack();
+        stack.push_clip(ClipType::Real);
+        stack.save();
+        stack.push_clip(ClipType::Dummy);
+        stack.push_clip(ClipType::Real);
+        stack.save();
+        assert_eq!(stack.restore_target_clips(), Some(3));
+        stack.restore();
+        assert_eq!(stack.restore_target_clips(), Some(1));
+    }
+
+    #[test]
+    fn saves_beyond_the_maximum_depth_are_counted() {
+        let mut stack = stack();
+        for _ in 0..=u16::MAX {
+            stack.save();
+        }
+        *stack.ctm_mut() = Affine::scale(4.0);
+        assert_eq!(stack.len(), usize::from(u16::MAX) + 2);
+        stack.push_clip(ClipType::Real);
+        // The save past the limit restores nothing, not even its clips.
+        assert_eq!(stack.restore_target_clips(), Some(1));
+        stack.restore();
+        assert_eq!(*stack.ctm(), Affine::scale(4.0));
+        stack.restore();
+        assert_eq!(*stack.ctm(), Affine::IDENTITY);
     }
 }
