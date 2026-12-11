@@ -19,7 +19,7 @@ siphasher = "1.0.1"
 # The page importer's reference tables.
 rustc-hash = "2.1.1"
 # Font metrics, outlines, colour glyph tables and the tables the subsetter reads.
-skrifa = "0.44.0"
+skrifa = "0.50.0"
 # Writes the XMP packet.
 xmlwriter = "0.1.0"
 
