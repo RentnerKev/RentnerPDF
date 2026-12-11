@@ -1,6 +1,7 @@
 use std::io::Write;
 use std::ops::{Deref, DerefMut};
 
+use super::integer::IntegerBuffer;
 use super::syntax::{End, Reference};
 use super::writers::{Catalog, DocumentInfo};
 use super::{Buf, Limits, Name, Obj, Ref, Settings, Str, Stream};
@@ -86,7 +87,7 @@ impl Chunk {
             let start = output.len();
             output
                 .buf
-                .raw(itoa::Buffer::new().format(id.get()).as_bytes());
+                .raw(IntegerBuffer::default().format_signed(id.get()));
             output.buf.references.push(Reference {
                 offset: start,
                 end: output.buf.len(),

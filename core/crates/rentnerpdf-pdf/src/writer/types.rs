@@ -1,6 +1,7 @@
 use std::io::Write;
 use std::num::NonZeroU16;
 
+use super::integer::IntegerBuffer;
 use super::{Buf, Name, Obj, Primitive, Str};
 
 macro_rules! name_values {
@@ -219,8 +220,8 @@ macro_rules! role_two {
             pub fn to_name(self, buf: &mut [u8; 6]) -> Name<'_> {
                 match self {
                     Self::Heading(level) => {
-                        let mut number = itoa::Buffer::new();
-                        let digits = number.format(level.get()).as_bytes();
+                        let mut number = IntegerBuffer::default();
+                        let digits = number.format_unsigned(level.get());
                         buf[0] = b'H';
                         buf[1..=digits.len()].copy_from_slice(digits);
                         Name(&buf[..=digits.len()])

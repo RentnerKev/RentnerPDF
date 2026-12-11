@@ -2,6 +2,7 @@ use std::io::Write;
 use std::ops::{Deref, DerefMut};
 
 use super::Filter;
+use super::integer::IntegerBuffer;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Settings {
@@ -128,7 +129,7 @@ impl Buf {
             self.bytes.push(b' ');
         }
         let offset = self.bytes.len();
-        self.raw(itoa::Buffer::new().format(id.0).as_bytes());
+        self.raw(IntegerBuffer::default().format_signed(id.0));
         self.references.push(Reference {
             offset,
             end: self.bytes.len(),
@@ -186,16 +187,23 @@ impl<T: Primitive + ?Sized> Primitive for &T {
 }
 
 macro_rules! integer {
-    ($($type:ty),+ $(,)?) => {$(
+    ($format:ident; $($type:ty),+ $(,)?) => {$(
         impl Primitive for $type {
             fn write_to(&self, out: &mut Buf) {
-                out.token(itoa::Buffer::new().format(*self).as_bytes());
+                out.token(IntegerBuffer::default().$format(*self));
             }
         }
     )+};
 }
 
-integer!(i16, i32, i64, u8, u16, u32, usize);
+integer!(format_signed; i16, i32, i64);
+integer!(format_unsigned; u8, u16, u32);
+
+impl Primitive for usize {
+    fn write_to(&self, out: &mut Buf) {
+        out.token(IntegerBuffer::default().format_unsigned(*self as u64));
+    }
+}
 
 impl Primitive for bool {
     fn write_to(&self, out: &mut Buf) {
