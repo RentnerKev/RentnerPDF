@@ -9,7 +9,6 @@ use skrifa::bitmap::BitmapFormat;
 use skrifa::instance::{Location, LocationRef, Size};
 use skrifa::metrics::GlyphMetrics;
 use skrifa::raw::TableProvider;
-use skrifa::raw::types::NameId;
 use skrifa::{FontRef, MetadataProvider};
 
 use super::GlyphId;
@@ -17,6 +16,7 @@ use super::subset::GlyphRemapper;
 use crate::data::Data;
 use crate::hash::Prehashed;
 use crate::matrix::Bounds;
+use crate::sfnt;
 
 /// A 4-byte OpenType tag, such as the name of a variation axis.
 #[derive(Copy, Debug, Clone, Eq, PartialEq, Ord, PartialOrd, Hash)]
@@ -125,12 +125,11 @@ impl Font {
     /// Like [`Font::new`], at the given variation coordinates of a variable font.
     pub fn new_variable(data: Data, index: u32, variation_coords: &[(Tag, f32)]) -> Option<Self> {
         let font_ref = FontRef::from_index(data.as_ref(), index).ok()?;
-        let font_info = FontInfo::new(&font_ref, variation_coords)?;
-        let color_tables = COLOR_TABLES.iter().any(|tag| {
-            font_ref
-                .table_data(skrifa::raw::types::Tag::new(tag))
-                .is_some()
-        });
+        let tables = sfnt::FontRef::from_index(data.as_ref(), index).ok()?;
+        let font_info = FontInfo::new(&font_ref, &tables, variation_coords)?;
+        let color_tables = COLOR_TABLES
+            .iter()
+            .any(|tag| tables.table_data(Tag::new(tag)).is_some());
         Some(Font(Arc::new(Prehashed::new(Repr {
             font_data: data,
             font_info: Arc::new(font_info),
@@ -258,6 +257,11 @@ impl Font {
         FontRef::from_index(self.0.font_data.as_ref(), self.0.font_info.index).ok()
     }
 
+    /// The font tables, read by [`sfnt`]; `None` only as [`Font::font_ref`] is.
+    pub(crate) fn tables(&self) -> Option<sfnt::FontRef<'_>> {
+        sfnt::FontRef::from_index(self.0.font_data.as_ref(), self.0.font_info.index).ok()
+    }
+
     pub(crate) fn font_data(&self) -> &Data {
         &self.0.font_data
     }
@@ -342,19 +346,23 @@ pub(crate) struct FontInfo {
 }
 
 impl FontInfo {
-    fn new(font_ref: &FontRef<'_>, var_coords: &[(Tag, f32)]) -> Option<Self> {
-        let index = font_ref.ttc_index().unwrap_or_default();
+    fn new(
+        font_ref: &FontRef<'_>,
+        tables: &sfnt::FontRef<'_>,
+        var_coords: &[(Tag, f32)],
+    ) -> Option<Self> {
+        let index = tables.collection_index().unwrap_or_default();
         let location = font_ref.axes().location(
             var_coords
                 .iter()
                 .map(|(tag, value)| (skrifa::Tag::new(tag.get()), *value)),
         );
-        let data_len = font_ref.data().len();
-        let checksum = font_ref.head().ok()?.checksum_adjustment();
-        let num_glyphs = font_ref.glyph_names().num_glyphs();
+        let data_len = tables.data().len();
+        let checksum = tables.head().ok()?.checksum_adjustment();
+        let num_glyphs = tables.num_glyphs();
 
         let metrics = font_ref.metrics(Size::unscaled(), &location);
-        let os_2 = font_ref.os2().ok();
+        let os_2 = tables.os2().ok();
         let ascent = FiniteF32::new(
             os_2.as_ref()
                 .map_or(metrics.ascent, |s| f32::from(s.s_typo_ascender())),
@@ -369,8 +377,9 @@ impl FontInfo {
             None => None,
         };
         let italic_angle = FiniteF32::new(metrics.italic_angle)?;
-        let weight = FiniteF32::new(font_ref.attributes().weight.value())?;
-        let stretch = FiniteF32::new(font_ref.attributes().stretch.ratio())?;
+        let attributes = sfnt::Attributes::new(tables);
+        let weight = FiniteF32::new(attributes.weight)?;
+        let stretch = FiniteF32::new(attributes.stretch)?;
         let units_per_em = metrics.units_per_em;
 
         let upem = f32::from(units_per_em);
@@ -379,19 +388,16 @@ impl FontInfo {
             .and_then(|b| checked_bounds(b.x_min, b.y_min, b.x_max, b.y_max))
             .unwrap_or(Bounds::from_ltrb(0.0, 0.0, upem, upem));
 
-        let postscript_name = font_ref.name().ok().and_then(|name| {
-            name.name_record().iter().find_map(|record| {
-                if record.name_id.get() == NameId::POSTSCRIPT_NAME
-                    && let Ok(string) = record.string(name.string_data())
-                {
-                    return Some(string.to_string());
-                }
-                None
-            })
+        // The first PostScript name that lies within the table.
+        let postscript_name = tables.name().ok().and_then(|name| {
+            name.records()
+                .filter(|record| record.name_id == sfnt::POSTSCRIPT_NAME)
+                .find_map(|record| name.string(&record))
+                .map(|string| string.to_string())
         });
         let is_apple_color_emoji = font_ref.bitmap_strikes().format() == Some(BitmapFormat::Sbix)
-            && font_ref
-                .localized_strings(skrifa::string::StringId::POSTSCRIPT_NAME)
+            && tables
+                .names(sfnt::POSTSCRIPT_NAME)
                 .any(|name| name.chars().eq("AppleColorEmoji".chars()));
 
         let has_glyf = font_ref.glyf().is_ok();

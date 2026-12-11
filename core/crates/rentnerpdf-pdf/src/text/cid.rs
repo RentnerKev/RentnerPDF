@@ -259,7 +259,8 @@ impl CidFont {
         // "for Restricted License embedding to take effect, the Embedding permissions
         // sub-field must have the value 2 (that is, only bit 1 is set)". Hence the check is
         // `fsType & 0xF == 2` and not `fsType & 2 != 0`.
-        if font_ref.os2().is_ok_and(|os2| os2.fs_type() & 0xF == 2) {
+        let os2 = self.font.tables().and_then(|tables| tables.os2().ok());
+        if os2.is_some_and(|os2| os2.fs_type() & 0xF == 2) {
             ser.register_validation_error(ValidationError::RestrictedLicense(self.font.clone()));
         }
 
