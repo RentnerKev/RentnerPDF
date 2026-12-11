@@ -12,11 +12,13 @@ use super::Style;
 /// that the engine fills per page (`["Page ", { t: "pageNumber" }, " of ",
 /// { t: "totalPages" }]`).
 #[derive(Debug, Clone, PartialEq)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(untagged))]
 pub enum TextContent {
     Plain(String),
     Parts(Vec<TextPart>),
 }
+
+#[cfg(feature = "typescript")]
+crate::typescript::union_type!(TextContent { Plain, Parts });
 
 impl Default for TextContent {
     fn default() -> Self {
@@ -86,26 +88,20 @@ impl From<String> for TextContent {
 
 /// A piece of a text node's text: literal text, a placeholder or an inline span.
 #[derive(Debug, Clone, PartialEq)]
-#[cfg_attr(
-    feature = "typescript",
-    derive(ts_rs::TS),
-    ts(tag = "t", rename_all = "lowercase")
-)]
 pub enum TextPart {
-    #[cfg_attr(feature = "typescript", ts(untagged))]
     Text(String),
-    #[cfg_attr(feature = "typescript", ts(untagged))]
     Field(Placeholder),
     Span(InlineRun),
 }
 
+#[cfg(feature = "typescript")]
+crate::typescript::union_type!(TextPart { Text, Field, Span: "t" = "span" });
+
 /// Styled or linked text within the same paragraph as its surrounding text.
 #[derive(Debug, Clone, Default, PartialEq)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
 pub struct InlineRun {
     pub text: TextContent,
     /// Tailwind CSS v4 utility classes for text and inline backgrounds.
-    #[cfg_attr(feature = "typescript", ts(rename = "className"))]
     pub class_name: Option<String>,
     /// Typed inline style properties take precedence over `className`.
     pub style: Option<Box<Style>>,
@@ -119,11 +115,6 @@ pub struct InlineRun {
 
 /// A value the engine writes into text once the pages are known.
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(
-    feature = "typescript",
-    derive(ts_rs::TS),
-    ts(tag = "t", rename_all = "camelCase")
-)]
 pub enum Placeholder {
     PageNumber(PageNumberField),
     PageReference(PageReferenceField),
@@ -131,10 +122,17 @@ pub enum Placeholder {
     Marker(MarkerField),
 }
 
+#[cfg(feature = "typescript")]
+crate::typescript::union_type!(Placeholder {
+    PageNumber: "t" = "pageNumber",
+    PageReference: "t" = "pageReference",
+    TotalPages: "t" = "totalPages",
+    Marker: "t" = "marker",
+});
+
 /// The number of the page the text is on: counted from 1 over the whole
 /// document unless a page template restarts it (`numbering`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
 pub struct PageNumberField {
     /// How the number is written; default the page template's
     /// `numbering.format`, else decimal.
@@ -144,7 +142,6 @@ pub struct PageNumberField {
 /// The number of the first page where the node with the `target` id is
 /// placed. Without a `format`, it uses that page's numbering format.
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
 pub struct PageReferenceField {
     pub target: String,
     pub format: Option<PageNumberFormat>,
@@ -153,7 +150,6 @@ pub struct PageReferenceField {
 /// The number of pages of the document, or of the page template's run of
 /// pages (`scope: "section"`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
 pub struct TotalPagesField {
     /// Default `document`.
     pub scope: Option<PageScope>,
@@ -163,7 +159,6 @@ pub struct TotalPagesField {
 
 /// The value of a running marker on the page, like CSS `string()`.
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
 pub struct MarkerField {
     /// The marker's name, as content nodes set it (`markers`).
     pub name: String,
@@ -173,11 +168,6 @@ pub struct MarkerField {
 
 /// Which pages a page count covers.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-#[cfg_attr(
-    feature = "typescript",
-    derive(ts_rs::TS),
-    ts(rename_all = "camelCase")
-)]
 pub enum PageScope {
     /// Every page of the document.
     #[default]
@@ -190,11 +180,6 @@ pub enum PageScope {
 /// The value in effect where a page starts is the last one set on earlier
 /// pages (empty before the first). Values are spelled like CSS keywords.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-#[cfg_attr(
-    feature = "typescript",
-    derive(ts_rs::TS),
-    ts(rename_all = "kebab-case")
-)]
 pub enum MarkerSelect {
     /// The first value set on the page, else the value in effect where the
     /// page starts.
@@ -214,11 +199,6 @@ pub enum MarkerSelect {
 /// How page numbers are written; the same styles as PDF page labels,
 /// spelled like CSS `list-style-type` keywords.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-#[cfg_attr(
-    feature = "typescript",
-    derive(ts_rs::TS),
-    ts(rename_all = "kebab-case")
-)]
 pub enum PageNumberFormat {
     /// `1, 2, 3`.
     #[default]
@@ -236,7 +216,6 @@ pub enum PageNumberFormat {
 /// A running marker a content node sets where it starts, like CSS
 /// `string-set`: headers and footers show it with a `marker` placeholder.
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
 pub struct MarkerSet {
     pub name: String,
     /// The marker's value; a text node defaults to its text, other nodes
