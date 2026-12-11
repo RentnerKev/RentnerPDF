@@ -404,6 +404,7 @@ pub(crate) fn decode_bitmap(
                     ltp = ltp != (sltp != 0);
                 }
 
+                decoder.count_decisions(width);
                 gatherer.start_row(region, reference, y);
 
                 if !ltp {

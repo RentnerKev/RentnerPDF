@@ -331,6 +331,7 @@ macro_rules! decode_loop {
                         .copy_within(src..src + stride, y as usize * stride);
                 }
             } else {
+                decoder.count_decisions(width);
                 ctx_gatherer.start_row(bitmap, y);
 
                 for x in 0..width {
@@ -403,6 +404,8 @@ macro_rules! decode_default_template_fast_loop {
 
                 continue;
             }
+
+            $decoder.count_decisions($bitmap.width);
 
             let has_prev2 = y >= 2;
             let has_prev1 = y >= 1;

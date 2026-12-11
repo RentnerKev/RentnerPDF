@@ -111,6 +111,7 @@ fn decode_arithmetic(
                             bail!(ParseError::UnexpectedEof);
                         }
 
+                        decoder.count_decisions(width);
                         gatherer.start_row(bitplane, y);
                         for x in 0..width {
                             gatherer.maybe_reload_buffers(bitplane, x);

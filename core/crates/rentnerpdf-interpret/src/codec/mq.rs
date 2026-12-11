@@ -12,16 +12,24 @@ pub(crate) struct ArithmeticDecoder<'a> {
     c: u32,
     /// The A register (T.88 Table E.1).
     a: u32,
-    /// The position of the current byte.
-    base_pointer: u32,
+    /// The position of the current byte, at most the length of the data.
+    base_pointer: usize,
     /// The bits left in the current byte (CT).
     shift_count: u32,
     /// How often BYTEIN met the end-of-data marker.
     markers_seen: u32,
+    /// The decisions callers counted after the decoder met the end-of-data marker.
+    decisions_past_end: u64,
 }
 
 // Encoders may trim trailing 0xFF 0x7F pairs, so valid data can hit the end marker many times.
 const MAX_MARKERS: u32 = 65_536;
+
+// Past the end-of-data marker the decoder reads 1 bits, and a context at Qe = 0x0001 decodes
+// up to 32,768 decisions per bit without reading another, about 2^18 per marker: the markers
+// alone allow 2^34 decisions. A trimmed tail is a run of more probable symbols, such as the
+// white bottom of a page; 2^26 decisions cover a white A4 page at 600 dpi.
+const MAX_DECISIONS_PAST_END: u64 = 1 << 26;
 
 impl<'a> ArithmeticDecoder<'a> {
     pub(crate) fn new(data: &'a [u8]) -> Self {
@@ -32,6 +40,7 @@ impl<'a> ArithmeticDecoder<'a> {
             base_pointer: 0,
             shift_count: 0,
             markers_seen: 0,
+            decisions_past_end: 0,
         };
 
         decoder.initialize();
@@ -43,7 +52,16 @@ impl<'a> ArithmeticDecoder<'a> {
     /// of a region can only be garbage.
     #[inline(always)]
     pub(crate) fn is_exhausted(&self) -> bool {
-        self.markers_seen > MAX_MARKERS
+        self.markers_seen > MAX_MARKERS || self.decisions_past_end > MAX_DECISIONS_PAST_END
+    }
+
+    /// Counts `decisions` that a caller decodes in bulk, such as a row of pixels, toward the
+    /// work past the end of the data that [`Self::is_exhausted`] bounds.
+    #[inline(always)]
+    pub(crate) fn count_decisions(&mut self, decisions: u32) {
+        if self.markers_seen != 0 {
+            self.decisions_past_end = self.decisions_past_end.saturating_add(decisions.into());
+        }
     }
 
     /// Decodes the next bit with `context`.
@@ -156,16 +174,13 @@ impl<'a> ArithmeticDecoder<'a> {
     // code-blocks whose coding passes end before all their symbols are decoded.
     #[inline(always)]
     fn current_byte(&self) -> u8 {
-        self.data
-            .get(self.base_pointer as usize)
-            .copied()
-            .unwrap_or(0xFF)
+        self.data.get(self.base_pointer).copied().unwrap_or(0xFF)
     }
 
     #[inline(always)]
     fn next_byte(&self) -> u8 {
         self.data
-            .get((self.base_pointer + 1) as usize)
+            .get(self.base_pointer + 1)
             .copied()
             .unwrap_or(0xFF)
     }
@@ -315,6 +330,48 @@ mod tests {
         }
 
         assert_eq!(decoded, DECODED);
+        assert!(!decoder.is_exhausted());
+    }
+
+    #[test]
+    fn the_smallest_qe_decodes_many_decisions_per_marker() {
+        let mut decoder = ArithmeticDecoder::new(&[]);
+        let mut context = ArithmeticDecoderContext::default();
+        context.reset_with_index(45);
+
+        let mut decisions_per_marker = [0_u32; 3];
+        for decisions in &mut decisions_per_marker {
+            let markers = decoder.markers_seen;
+            while decoder.markers_seen == markers {
+                decoder.decode(&mut context);
+                *decisions += 1;
+            }
+        }
+
+        // The first marker comes from INITDEC, which leaves a single bit to read.
+        assert!(decisions_per_marker[2] > 1 << 17, "{decisions_per_marker:?}");
+    }
+
+    #[test]
+    fn counted_decisions_past_the_end_exhaust_the_decoder() {
+        let mut decoder = ArithmeticDecoder::new(&[]);
+
+        for _ in 0..1 << 10 {
+            decoder.count_decisions(1 << 16);
+        }
+        assert!(!decoder.is_exhausted());
+
+        decoder.count_decisions(1);
+        assert!(decoder.is_exhausted());
+    }
+
+    #[test]
+    fn decisions_before_the_end_are_not_counted() {
+        let mut decoder = ArithmeticDecoder::new(&[0x00; 4]);
+
+        decoder.count_decisions(u32::MAX);
+        decoder.count_decisions(u32::MAX);
+
         assert!(!decoder.is_exhausted());
     }
 }
