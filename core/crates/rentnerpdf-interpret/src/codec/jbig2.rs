@@ -12,8 +12,9 @@
 //! The port keeps its algorithms, its 1 GiB memory limit and its output and drops what the
 //! PDF filter does not use: `no_std` support, the SIMD paths (the scalar code computes the
 //! same values), standalone JBIG2 files, the `image` crate integration, cancellation and the
-//! strict mode, so damaged data is always decoded leniently. MMR-coded data is decoded with
-//! the in-tree [`ccitt`](super::ccitt) decoder.
+//! strict mode, so damaged data is always decoded leniently. In place of cancellation, the
+//! port bounds the work of text regions with limits of its own. MMR-coded data is decoded
+//! with the in-tree [`ccitt`](super::ccitt) decoder.
 //!
 //! - `segment` and `page_info`: the segment headers and the page information segment.
 //! - `decode`: the region and dictionary segments (generic, refinement, text, symbol,
@@ -23,7 +24,8 @@
 //!   standard Huffman tables of Annex B.
 //! - `bitmap` and `gray_scale`: bi-level bitmaps and their combination, and the gray-scale
 //!   images of halftone regions.
-//! - `memory`: the memory budget of a page decode.
+//! - `memory` and `work`: the memory budget of a page decode and the work limits of its
+//!   text regions.
 //! - `reader`: the byte and bit reader over segment data.
 
 mod bitmap;
@@ -37,6 +39,7 @@ mod page_info;
 mod reader;
 mod segment;
 mod symbol_id_decoder;
+mod work;
 
 use std::ops::ControlFlow;
 use std::sync::Arc;
@@ -668,4 +671,101 @@ fn page_bitmap_area(
     );
 
     Ok(area)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use error::SymbolError;
+
+    const TOO_MANY_INSTANCES: DecodeError = DecodeError::Symbol(SymbolError::TooManyInstances);
+    const TOO_MANY_PIXELS: DecodeError = DecodeError::Symbol(SymbolError::TooManyInstancePixels);
+
+    // The page information of a 32 × 32 page: width, height, resolutions, flags and striping.
+    const PAGE_INFORMATION: [u8; 19] = [0, 0, 0, 32, 0, 0, 0, 32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+
+    // A Huffman-coded symbol dictionary that exports one black 1 × 1 symbol: height 1 (`0` in
+    // table B.4), width 1 (`10` in B.2), the end of the height class (`111111`), an
+    // uncompressed collective bitmap (`00000` in B.1) and the export runs 0 and 1 (B.1).
+    const DOT_DICTIONARY: [u8; 15] = [
+        0x00, 0x01, 0, 0, 0, 1, 0, 0, 0, 1, 0x5F, 0x80, 0x80, 0x00, 0x40,
+    ];
+
+    // An embedded segment with a one-byte number on page 1.
+    fn segment(number: u8, segment_type: u8, referred_to: &[u8], data: &[u8]) -> Vec<u8> {
+        let mut segment = vec![0, 0, 0, number, segment_type, (referred_to.len() as u8) << 5];
+        segment.extend_from_slice(referred_to);
+        segment.push(1);
+        segment.extend_from_slice(&(data.len() as u32).to_be_bytes());
+        segment.extend_from_slice(data);
+        segment
+    }
+
+    // A page whose immediate text region covers it and places `instances` of the dot symbol,
+    // decoded with the given region flags from arithmetic-coded data.
+    fn text_page(region_flags: u16, instances: u32, coded: &[u8]) -> Vec<u8> {
+        let mut region = PAGE_INFORMATION[..8].to_vec();
+        region.extend_from_slice(&[0; 9]);
+        region.extend_from_slice(&region_flags.to_be_bytes());
+        region.extend_from_slice(&instances.to_be_bytes());
+        region.extend_from_slice(coded);
+
+        let mut page = segment(0, 48, &[], &PAGE_INFORMATION);
+        page.extend(segment(1, 0, &[], &DOT_DICTIONARY));
+        page.extend(segment(2, 6, &[1], &region));
+        page
+    }
+
+    // The result of every segment of a page, which `Page::decode` hides for failed regions.
+    fn segment_results(data: &[u8]) -> Vec<Result<ControlFlow<()>>> {
+        let page = Page::new_embedded(data, None).unwrap();
+        let mut state = DecodeState::new();
+        let mut bitmap = Bitmap::new(page.size.width, page.size.height, &mut state.budget).unwrap();
+        let mut page_state = PageState::new(page.size.default_pixel);
+
+        page.segments
+            .iter()
+            .map(|seg| {
+                let result = decode_segment(seg, &mut bitmap, &mut page_state, None, &mut state);
+                state.budget.end_segment();
+                result
+            })
+            .collect()
+    }
+
+    // Modelled on a fuzzed page that decoded for over a minute: a text region (arithmetic
+    // coding, reference corner top left) that declares 370 million instances in one byte of
+    // data. Without the limit, this one decodes for 13 seconds in a release build.
+    #[test]
+    fn text_region_instances_are_bounded_by_the_coded_data() {
+        let data = text_page(0x0010, 370_000_000, &[0x0A]);
+        let results = segment_results(&data);
+        assert!(results[1].is_ok());
+        assert_eq!(results[2], Err(TOO_MANY_INSTANCES));
+
+        let page = Page::new_embedded(&data, None).unwrap().decode().unwrap();
+        assert!(page.rows().all(|row| row[0] == 0));
+    }
+
+    // A text region whose instances refine the dot (refinement template 1) into bitmaps far
+    // larger than the region: six bytes pay for its 192 instances, which decoded for a second
+    // without the limit.
+    #[test]
+    fn text_region_refinements_are_bounded_by_the_region_area() {
+        let data = text_page(0x8012, 192, &[0xF0, 0x3B, 0x85, 0x18, 0x1E, 0xF6]);
+        assert_eq!(segment_results(&data)[2], Err(TOO_MANY_PIXELS));
+    }
+
+    // The aggregated symbols of a dictionary draw on its coded data like a text region. This
+    // dictionary is Huffman-coded with refinement template 1 and aggregates 370 million
+    // instances (`111` and 32 bits in table B.1) into its only symbol of height 1 and width 1.
+    #[test]
+    fn aggregated_instances_are_bounded_by_the_dictionary_data() {
+        let dictionary = [0x10, 0x03, 0, 0, 0, 1, 0, 0, 0, 1, 0x5C, 0x58, 0x32, 0xFD, 0xC0];
+        let mut data = segment(0, 48, &[], &PAGE_INFORMATION);
+        data.extend(segment(1, 0, &[], &dictionary));
+
+        let page = Page::new_embedded(&data, None).unwrap();
+        assert_eq!(page.decode().err(), Some(TOO_MANY_INSTANCES));
+    }
 }

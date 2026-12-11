@@ -1,5 +1,8 @@
 //! Text regions (T.88 6.4): symbols from symbol dictionaries placed in strips, with
 //! optional refinement of each placed symbol.
+//!
+//! The [work limits](crate::codec::jbig2::work) bound a region: its coded data pays for the
+//! instances it declares, and its area pays for the pixels they draw and refine.
 
 use std::iter;
 use std::sync::Arc;
@@ -22,6 +25,7 @@ use crate::codec::jbig2::integer_decoder::IntegerDecoder;
 use crate::codec::jbig2::memory::MemoryBudget;
 use crate::codec::jbig2::reader::Reader;
 use crate::codec::jbig2::symbol_id_decoder::SymbolIdDecoder;
+use crate::codec::jbig2::work::{InstanceAllowance, PixelAllowance};
 use crate::codec::mq::{ArithmeticDecoder, ArithmeticDecoderContext};
 
 pub(crate) fn decode(
@@ -60,6 +64,8 @@ pub(crate) fn decode_into(
         .contexts
         .resize(num_gr_contexts, ArithmeticDecoderContext::default());
 
+    let mut instances = InstanceAllowance::for_data(header.data);
+
     if header.flags.use_huffman {
         let mut reader = Reader::new(header.data);
         let ctx = DecodeContext::new_huffman(
@@ -73,6 +79,7 @@ pub(crate) fn decode_into(
             SymbolBitmaps::new(symbols, &[]),
             header,
             bitmap,
+            &mut instances,
             &mut scratch.budget,
         )?;
     } else {
@@ -88,6 +95,7 @@ pub(crate) fn decode_into(
             SymbolBitmaps::new(symbols, &[]),
             header,
             bitmap,
+            &mut instances,
             &mut scratch.budget,
         )?;
     }
@@ -121,8 +129,11 @@ pub(crate) fn decode_with(
     symbols: SymbolBitmaps<'_>,
     header: &TextRegionHeader<'_>,
     region: &mut Bitmap,
+    instances: &mut InstanceAllowance,
     budget: &mut MemoryBudget,
 ) -> Result<()> {
+    instances.take(header.num_instances)?;
+    let mut pixels = PixelAllowance::for_region(region.width, region.height);
     let strip_size = header.strip_size();
 
     let mut strip_t = ctx
@@ -177,8 +188,14 @@ pub(crate) fn decode_with(
 
             let symbol_id = ctx.read_symbol_id()?;
 
-            let symbol_bitmap =
-                decode_symbol_instance_bitmap(&mut ctx, symbols, header, symbol_id, budget)?;
+            let symbol_bitmap = decode_symbol_instance_bitmap(
+                &mut ctx,
+                symbols,
+                header,
+                symbol_id,
+                &mut pixels,
+                budget,
+            )?;
 
             let symbol_bitmap_ref: &Bitmap = match &symbol_bitmap {
                 SymbolBitmap::Reference(idx) => match symbols.get(*idx) {
@@ -237,6 +254,9 @@ pub(crate) fn decode_with(
                 }
             };
 
+            let (visible_width, visible_height) =
+                visible_size(region, x, y, symbol_bitmap_ref.width, symbol_bitmap_ref.height);
+            pixels.take(visible_width, visible_height)?;
             region.combine(symbol_bitmap_ref, x, y, header.flags.combination_operator);
 
             if let SymbolBitmap::Owned(bitmap) = &symbol_bitmap {
@@ -264,6 +284,16 @@ pub(crate) fn decode_with(
     }
 
     Ok(())
+}
+
+// The size of the part of a `width` × `height` bitmap drawn at (x, y) that lands in `region`.
+fn visible_size(region: &Bitmap, x: i32, y: i32, width: u32, height: u32) -> (u32, u32) {
+    let span = |start: i32, length: u32, limit: u32| {
+        let end = (i64::from(start) + i64::from(length)).min(i64::from(limit));
+        (end - i64::from(start).max(0)).max(0) as u32
+    };
+
+    (span(x, width, region.width), span(y, height, region.height))
 }
 
 pub(crate) struct TextRegionContexts {
@@ -565,6 +595,7 @@ fn decode_symbol_instance_bitmap(
     symbols: SymbolBitmaps<'_>,
     header: &TextRegionHeader<'_>,
     symbol_id: usize,
+    pixels: &mut PixelAllowance,
     budget: &mut MemoryBudget,
 ) -> Result<SymbolBitmap> {
     if !header.flags.use_refinement || ctx.read_refinement_flag()? == 0 {
@@ -595,6 +626,7 @@ fn decode_symbol_instance_bitmap(
         .checked_add(rdy)
         .ok_or(OverflowError::ReferenceOffset)?;
 
+    pixels.take(refined_width, refined_height)?;
     let mut refined_bitmap = Bitmap::new(refined_width, refined_height, budget)?;
 
     ctx.decode_refinement_bitmap(
@@ -913,4 +945,192 @@ pub(crate) fn parse<'a>(reader: &mut Reader<'a>, num_symbols: u32) -> Result<Tex
         symbol_id_table,
         data,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::codec::jbig2::error::DecodeError;
+
+    const TOO_MANY_INSTANCES: DecodeError = DecodeError::Symbol(SymbolError::TooManyInstances);
+    const TOO_MANY_PIXELS: DecodeError = DecodeError::Symbol(SymbolError::TooManyInstancePixels);
+
+    // Bits written first bit first, as the reader reads them, coded with the standard tables
+    // of T.88 Annex B and the symbol code table of `region`.
+    #[derive(Default)]
+    struct Bits {
+        bytes: Vec<u8>,
+        len: usize,
+    }
+
+    impl Bits {
+        fn push(mut self, code: &str) -> Self {
+            for bit in code.chars().filter(|c| !c.is_whitespace()) {
+                if self.len.is_multiple_of(8) {
+                    self.bytes.push(0);
+                }
+
+                if bit == '1' {
+                    *self.bytes.last_mut().unwrap() |= 0x80 >> (self.len % 8);
+                }
+
+                self.len += 1;
+            }
+
+            self
+        }
+
+        fn align(mut self) -> Self {
+            self.len = self.len.next_multiple_of(8);
+            self
+        }
+
+        // The initial strip T and the delta T of the only strip, both 1 (`0` in table B.11),
+        // so that the strip lies at T = 0.
+        fn strip(self) -> Self {
+            self.push("0").push("0")
+        }
+
+        // The first instance of the strip at S = 0 (`00` and 7 bits in table B.6).
+        fn first_instance(self) -> Self {
+            self.push("00 0000000").push("0")
+        }
+
+        // The next instance at the S where the previous one ended (`000` in table B.8).
+        fn next_instance(self) -> Self {
+            self.push("00 0").push("0")
+        }
+
+        // A refinement of the symbol into a bitmap two pixels wider and higher (`111` and `0`
+        // in table B.14) without refinement data (`00000` in table B.1).
+        fn refinement(self) -> Self {
+            self.push("1")
+                .push("111")
+                .push("111")
+                .push("0")
+                .push("0")
+                .push("0 0000")
+                .align()
+        }
+
+        // A strip of `count` instances at the origin of the region.
+        fn dots(count: u32) -> Vec<u8> {
+            let mut bits = Self::default().strip().first_instance();
+
+            for _ in 1..count {
+                bits = bits.next_instance();
+            }
+
+            bits.bytes
+        }
+    }
+
+    // A Huffman-coded `width` × `height` region with strips of one row and the standard tables,
+    // whose only symbol has the code `0`.
+    fn region(
+        width: u32,
+        height: u32,
+        refine: bool,
+        instances: u32,
+        data: &[u8],
+    ) -> TextRegionHeader<'_> {
+        TextRegionHeader {
+            region_info: RegionSegmentInfo {
+                width,
+                height,
+                x_location: 0,
+                y_location: 0,
+                combination_operator: CombinationOperator::Or,
+            },
+            flags: TextRegionFlags {
+                use_huffman: true,
+                use_refinement: refine,
+                log_strip_size: 0,
+                reference_corner: ReferenceCorner::TopLeft,
+                transposed: false,
+                combination_operator: CombinationOperator::Or,
+                default_pixel: false,
+                delta_s_offset: 0,
+                refinement_template: RefinementTemplate::Template1,
+            },
+            huffman_flags: Some(TextRegionHuffmanFlags {
+                first_s_table: 0,
+                delta_s_table: 0,
+                delta_t_table: 0,
+                refinement_width_table: 0,
+                refinement_height_table: 0,
+                refinement_x_table: 0,
+                refinement_y_table: 0,
+                refinement_size_table: 0,
+            }),
+            refinement_at_pixels: Vec::new(),
+            num_instances: instances,
+            symbol_id_table: Some(HuffmanTable::build(&[TableLine::new(0, 1, 0)]).unwrap()),
+            data,
+        }
+    }
+
+    // Decodes a region with a black 1 × 1 symbol.
+    fn decode_region(header: &TextRegionHeader<'_>) -> Result<Bitmap> {
+        let mut state = DecodeState {
+            contexts: Vec::new(),
+            budget: MemoryBudget::new(usize::MAX),
+        };
+        let mut dot = Bitmap::new(1, 1, &mut state.budget)?;
+        dot.set_pixel(0, 0, 1);
+        let dot = Arc::new(dot);
+
+        decode(header, &[&dot], &[], &mut state).map(|region| region.bitmap)
+    }
+
+    #[test]
+    fn instances_are_paid_by_the_coded_data() {
+        // Two bytes pay for 64 instances: these are decoded until the data runs out, while 65
+        // are rejected before the first one.
+        let data = [0; 2];
+        let paid = decode_region(&region(32, 32, false, 64, &data)).err();
+        assert!(paid.is_some_and(|e| e != TOO_MANY_INSTANCES));
+        let unpaid = decode_region(&region(32, 32, false, 65, &data)).err();
+        assert_eq!(unpaid, Some(TOO_MANY_INSTANCES));
+    }
+
+    #[test]
+    fn instances_may_cover_their_region_sixteen_times() {
+        let data = Bits::dots(16);
+        let region_bitmap = decode_region(&region(1, 1, false, 16, &data)).unwrap();
+        assert_eq!(region_bitmap.get_pixel(0, 0), 1);
+
+        let data = Bits::dots(17);
+        let error = decode_region(&region(1, 1, false, 17, &data)).err();
+        assert_eq!(error, Some(TOO_MANY_PIXELS));
+    }
+
+    #[test]
+    fn refined_bitmaps_count_against_the_region() {
+        // Every refinement decodes 3 × 3 pixels, and the first instance draws one of them into
+        // a 1 × 1 region: 10 of the 16 pixels the region pays for. The second refinement needs
+        // 9 more, which only a larger region pays for.
+        let data = Bits::default()
+            .strip()
+            .first_instance()
+            .refinement()
+            .next_instance()
+            .refinement()
+            .bytes;
+        assert!(decode_region(&region(1, 1, true, 1, &data)).is_ok());
+        let error = decode_region(&region(1, 1, true, 2, &data)).err();
+        assert_eq!(error, Some(TOO_MANY_PIXELS));
+        assert!(decode_region(&region(2, 2, true, 2, &data)).is_ok());
+    }
+
+    #[test]
+    fn only_visible_pixels_are_drawn() {
+        let region = Bitmap::new(10, 5, &mut MemoryBudget::new(usize::MAX)).unwrap();
+        assert_eq!(visible_size(&region, 0, 0, 4, 4), (4, 4));
+        assert_eq!(visible_size(&region, 8, 3, 4, 4), (2, 2));
+        assert_eq!(visible_size(&region, -2, -3, 4, 4), (2, 1));
+        assert_eq!(visible_size(&region, 10, 5, 4, 4), (0, 0));
+        assert_eq!(visible_size(&region, -4, 0, 4, 4), (0, 4));
+        assert_eq!(visible_size(&region, i32::MAX, i32::MIN, u32::MAX, u32::MAX), (0, 5));
+    }
 }

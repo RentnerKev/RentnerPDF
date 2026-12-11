@@ -106,6 +106,10 @@ pub(crate) enum SymbolError {
     Invalid,
     /// Strip delta multiplication overflowed.
     InvalidStripDelta,
+    /// A text region declares more symbol instances than its data can code.
+    TooManyInstances,
+    /// The symbol instances of a text region draw and refine too many pixels for its area.
+    TooManyInstancePixels,
 }
 
 /// Arithmetic overflow errors.

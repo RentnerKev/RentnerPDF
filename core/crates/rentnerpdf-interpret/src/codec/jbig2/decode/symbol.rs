@@ -24,6 +24,7 @@ use crate::codec::jbig2::huffman_table::{
 use crate::codec::jbig2::integer_decoder::IntegerDecoder;
 use crate::codec::jbig2::memory::MemoryBudget;
 use crate::codec::jbig2::reader::Reader;
+use crate::codec::jbig2::work::InstanceAllowance;
 use crate::codec::mq::{ArithmeticDecoder, ArithmeticDecoderContext};
 
 pub(crate) const MAX_SYMBOLS: u32 = 1 << 20;
@@ -42,6 +43,7 @@ pub(crate) fn decode(
         a_ctx: ArithmeticContext::new(header.data, header, input_contexts)?,
         h_ctx: HuffmanContext::new(header.data, header, referred_tables)?,
         symbols: Symbols::new(input_symbols, capacity),
+        instances: InstanceAllowance::for_data(header.data),
         symbol_widths: Vec::with_capacity(capacity),
         height_class_first_symbol: 0,
         symbols_decoded_count: 0,
@@ -390,6 +392,7 @@ fn decode_aggregation_bitmap(
         SymbolBitmaps::new(ctx.symbols.input, &ctx.symbols.new),
         &header,
         &mut bitmap,
+        &mut ctx.instances,
         ctx.budget,
     )?;
     Ok(bitmap)
@@ -426,6 +429,8 @@ struct SymbolDecodeContext<'a> {
     a_ctx: ArithmeticContext<'a>,
     h_ctx: HuffmanContext<'a>,
     symbols: Symbols<'a>,
+    // The aggregated symbols of the dictionary share the instances its data pays for.
+    instances: InstanceAllowance,
     budget: &'a mut MemoryBudget,
     symbol_widths: Vec<u32>,
     height_class_first_symbol: u32,
