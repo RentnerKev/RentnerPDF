@@ -1,6 +1,6 @@
 //! Tagged PDF and PDF/UA-1: the structure tree of every node kind, reading
 //! order, artifacts, links, alt text rules, strict mode and determinism,
-//! checked in the PDF objects (krilla writes structure elements as plain
+//! checked in the PDF objects (the PDF writer writes structure elements as plain
 //! dictionaries) and the decompressed page content.
 mod common;
 #[path = "tagging/structure.rs"]

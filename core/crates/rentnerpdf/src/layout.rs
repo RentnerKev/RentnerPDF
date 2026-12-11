@@ -72,7 +72,7 @@ const MAX_PASSES: usize = 3;
 const MAX_REFERENCE_PASSES: usize = 8;
 
 /// Final layout. The writer consumes it while painting, releasing the tree,
-/// pagination and text before krilla serializes the finished document.
+/// pagination and text before the PDF output serializes the finished document.
 pub(crate) struct Prepared {
     tree: BoxTree,
     pagination: Pagination,

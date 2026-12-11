@@ -1,5 +1,5 @@
 //! A bounded recording of the first page's solid paths and outlines. Only
-//! owned drawing operations cross documents. The target's krilla surface
+//! owned drawing operations cross documents. The target's PDF surface
 //! still creates all resources, applies its standard and records locations.
 
 use std::mem::size_of_val;
@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicU8, Ordering};
 
 use hayro_interpret::color::{AlphaColor, Color};
 use hayro_interpret::{BlendMode, ClipPath, Device, DrawMode, DrawProps, Paint};
-use krilla::geometry::{Affine, BezPath};
+use rentnerpdf_pdf::geometry::{Affine, BezPath};
 
 const DISABLED: u8 = 0;
 const AVAILABLE: u8 = 1;

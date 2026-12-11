@@ -1,14 +1,42 @@
 # Third-party notices
 
-RentnerPDF is MIT-licensed (see [LICENSE](LICENSE)). `@rentnerkev/pdf` ships this notice, the Noto Sans files and the WebAssembly engine. The native platform packages ship this notice and their respective native engine. The engines include Tailwind's default theme, hyphenation patterns, tiny-skia-path and the sRGB ICC profiles of PDF/A output intents. Each third-party component is distributed under its own license.
+RentnerPDF is MIT-licensed (see [LICENSE](LICENSE)). `@rentnerkev/pdf` ships this notice, the Noto Sans files and the WebAssembly engine. The native platform packages ship this notice and their respective native engine. The engines include Tailwind's default theme, hyphenation patterns and the sRGB ICC profiles of PDF/A output intents. Each third-party component is distributed under its own license.
 
 Each assembled engine tarball appends the Cargo dependency and license notices for the engine it contains.
 
-RentnerPDF's PDF reader, serializer, DEFLATE codec and interpreter geometry are maintained in the local Krilla fork under the project's [MIT license](LICENSE).
+RentnerPDF's PDF reader, serializer, DEFLATE codec, interpreter geometry, image decoders and PDF output are maintained in the `rentnerpdf-pdf` crate (`core/crates/rentnerpdf-pdf`) under the project's [MIT license](LICENSE). The PDF output is adapted from krilla 0.8.2 (MIT OR Apache-2.0, Copyright (c) 2024 Laurenz Stampfl): it keeps krilla's drawing interface, validation rules, content hashing and font embedding on RentnerPDF's own writer and geometry. [krilla's license](#pdf-output-adapted-from-krilla)
 
 ## Hayro interpreter compatibility
 
-The native PDF/A and PDF/UA letterhead redraw uses Hayro 0.9.0. The vendored interpreter and font loader use the typed PDF operations, object views and image interfaces inside Krilla. The typed module shares its document index, page tree and stream filters with the ordinary importer. The Hayro runtime sources and the adapted typed module are distributed under Apache-2.0 OR MIT. [Hayro source at the vendored revision](https://github.com/LaurenzV/hayro/tree/3f3825c3e50bb41ed6ec6c3f4b6007978bd13def) · [MIT license](core/vendor/hayro-interpret/LICENSE-MIT) · [Apache license](core/vendor/hayro-interpret/LICENSE-APACHE)
+The native PDF/A and PDF/UA letterhead redraw uses Hayro 0.9.0. The vendored interpreter and font loader use the typed PDF operations, object views and image interfaces of the vendored `hayro-syntax` (`core/vendor/hayro-syntax`). It reads through the document index, page tree and stream filters of `rentnerpdf-pdf`, which the ordinary importer uses too. The Hayro runtime sources and the adapted `hayro-syntax` are distributed under Apache-2.0 OR MIT. [Hayro source at the vendored revision](https://github.com/LaurenzV/hayro/tree/3f3825c3e50bb41ed6ec6c3f4b6007978bd13def) · [MIT license](core/vendor/hayro-interpret/LICENSE-MIT) · [Apache license](core/vendor/hayro-interpret/LICENSE-APACHE)
+
+## PDF output adapted from krilla
+
+The PDF output in `rentnerpdf-pdf` (documents, drawing, fonts, tagging, navigation, forms, embedded files, metadata and validation) is adapted from [krilla 0.8.2](https://github.com/LaurenzV/krilla/tree/e750d27eeb5c5f2ce534209fd90b3206c522d39e), which is distributed under MIT OR Apache-2.0. RentnerPDF uses it under the MIT license:
+
+```text
+MIT License
+
+Copyright (c) 2024 Laurenz Stampfl
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ## Unicode character data and segmentation
 
@@ -239,49 +267,12 @@ The optional Cargo feature `hyphenation-dutch` builds and embeds `hyph-nl.tex` (
 
 ## sRGB ICC profiles
 
-PDF/A output (`standard="pdf-a-…"`, Phase 5) embeds an sRGB ICC profile as its output intent and for its colors. The profiles come with krilla (`crates/krilla/icc/` at the pinned revision `e750d27`), which compiles them into the engine: `sRGB-v4.icc` (PDF 1.7 and later, used for PDF/A-2, PDF/A-3 and PDF/A-4) and `sRGB-v2-magic.icc` (PDF 1.4, used for PDF/A-1), with the matching grey profiles.
+PDF/A output (`standard="pdf-a-…"`, Phase 5) embeds an sRGB ICC profile as its output intent and for its colors. The `rentnerpdf-pdf` crate compiles the profiles (`core/crates/rentnerpdf-pdf/icc/`) into the engine: `sRGB-v4.icc` (PDF 1.7 and later, used for PDF/A-2, PDF/A-3 and PDF/A-4) and `sRGB-v2-magic.icc` (PDF 1.4, used for PDF/A-1), with the matching grey profiles.
 
 | Item    | Value                                                                                                                                                  |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Source  | [saucecontrol/Compact-ICC-Profiles](https://github.com/saucecontrol/Compact-ICC-Profiles), as vendored by [krilla](https://github.com/LaurenzV/krilla) |
 | License | CC0 1.0 Universal (public domain dedication); no attribution required, listed here for provenance                                                      |
-
-## tiny-skia-path
-
-The engine compiles in [tiny-skia-path](https://github.com/linebender/tiny-skia) 0.12.0 (BSD-3-Clause) through krilla, which uses it for path geometry.
-
-```text
-Copyright (c) 2011 Google Inc. All rights reserved.
-Copyright (c) 2020 Yevhenii Reizner All rights reserved.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are
-met:
-
-  * Redistributions of source code must retain the above copyright
-    notice, this list of conditions and the following disclaimer.
-
-  * Redistributions in binary form must reproduce the above copyright
-    notice, this list of conditions and the following disclaimer in
-    the documentation and/or other materials provided with the
-    distribution.
-
-  * Neither the name of the copyright holder nor the names of its
-    contributors may be used to endorse or promote products derived
-    from this software without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
-"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
-LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
-A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
-OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
-SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
-DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
-THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-```
 
 ## Test fonts (repository only)
 

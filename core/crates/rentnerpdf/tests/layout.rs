@@ -445,7 +445,7 @@ fn clipped_grid_items_let_auto_minimum_tracks_shrink() {
             .render_detailed(page(200.0, 200.0, "", &children).as_bytes())
             .expect("render");
         assert!(output.warnings.is_empty(), "{:?}", output.warnings);
-        // The text's clip comes first, before krilla's y-flip.
+        // The text's clip comes first, before the y-flip.
         let pages: Vec<Page> = common::tagged_page_contents(&output.pdf)
             .iter()
             .map(|content| parse(content))

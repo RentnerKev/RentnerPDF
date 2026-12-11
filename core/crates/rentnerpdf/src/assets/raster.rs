@@ -2,18 +2,17 @@
 //! and the pixel limit (D-14), checked on the file header before anything
 //! is decoded ([`header`]).
 //!
-//! krilla (without its `rayon` feature) decodes an image when it is created:
-//! PNGs with alpha, GIFs (first frame) and WebPs into pixel data, while it
-//! keeps JPEGs and opaque, non-interlaced PNGs as they are and embeds them
+//! The PDF output decodes an image when it is created: PNGs with alpha,
+//! GIFs (first frame) and WebPs into pixel data, while it keeps JPEGs and opaque, non-interlaced PNGs as they are and embeds them
 //! without re-encoding. The engine's asset cache keeps the result.
 
 mod header;
 
 use std::sync::Arc;
 
-use krilla::Data;
-use krilla::image::Image as PdfImage;
-use krilla::image::ImageEmbedding;
+use rentnerpdf_pdf::Data;
+use rentnerpdf_pdf::image::Image as PdfImage;
+use rentnerpdf_pdf::image::ImageEmbedding;
 
 use header::{Format, ImageSize};
 

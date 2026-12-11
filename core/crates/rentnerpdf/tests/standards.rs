@@ -454,7 +454,7 @@ fn attachment_fields_are_validated() {
 
 #[test]
 fn metadata_cannot_break_out_of_the_xmp_packet() {
-    // krilla writes the language into the XMP packet unescaped (Phase 7
+    // The language goes into the XMP packet unescaped (Phase 7
     // review): a value with markup injected elements into the metadata.
     let injected =
         document(r#""meta":{"lang":"de</rdf:li><pdfaid:part>3</pdfaid:part><rdf:li>"},"#);

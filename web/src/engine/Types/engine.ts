@@ -202,7 +202,7 @@ export interface Engine {
      * example for `new Response(stream)`. The render starts at once; the
      * stream errors with the render's error, and cancelling it cancels the
      * render. The engine writes the whole document before the first chunk
-     * (krilla buffers it); streaming pages while they are written is
+     * (the PDF writer buffers it); streaming pages while they are written is
      * planned after 1.0.
      *
      * @experimental Exempt from SemVer in 1.x until promoted: the chunks

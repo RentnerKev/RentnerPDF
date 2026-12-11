@@ -1,12 +1,12 @@
 //! Files embedded in the PDF (Phase 5): their fields are checked while
-//! decoding, their bytes come from the asset buffers (D-06), and krilla
+//! decoding, their bytes come from the asset buffers (D-06), and the PDF output
 //! writes them as embedded files with their relationship to the document.
 
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use krilla::embed::{AssociationKind, EmbeddedFile, MimeType};
-use krilla::surface::Location;
+use rentnerpdf_pdf::Location;
+use rentnerpdf_pdf::embed::{AssociationKind, EmbeddedFile, MimeType};
 
 use crate::error::{Error, invalid};
 use crate::ir::{Attachment, Relationship};
@@ -100,7 +100,7 @@ pub(crate) fn validate(attachments: &[Attachment]) -> Result<(), Error> {
     Ok(())
 }
 
-/// krilla's embedded file for a validated attachment; `date` stands in for
+/// The PDF output's embedded file for a validated attachment; `date` stands in for
 /// a missing modification date (the document's creation date in PDF/A-3).
 /// The invoice XML of a Factur-X / ZUGFeRD document (`invoice`) is an
 /// alternative representation of the document unless it names another
@@ -135,7 +135,7 @@ pub(crate) fn embedded_file(
             .as_deref()
             .or(date)
             .and_then(crate::metadata::date),
-        // krilla compresses unless that makes the file larger.
+        // The PDF output compresses unless that makes the file larger.
         compress: None,
         location,
     }

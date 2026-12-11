@@ -1,7 +1,7 @@
-//! Letterheads in documents with a standard (PDF/A, PDF/UA-1). krilla does
-//! not embed pages of other PDFs there, because it cannot check what they
-//! contain. Instead, the PDF writer draws the page again with krilla's own
-//! drawing API (`crate::pdf::letterhead`), and krilla validates it like the
+//! Letterheads in documents with a standard (PDF/A, PDF/UA-1). The PDF output
+//! does not embed pages of other PDFs there, because it cannot check what they
+//! contain. Instead, the PDF writer draws the page again with the output's own
+//! drawing API (`crate::pdf::letterhead`), and the output validates it like the
 //! rest of the document. hayro-interpret reads the page and passes its
 //! content to a device: paths, glyph outlines (text becomes shapes),
 //! images converted to sRGB, gradients, patterns and masks.
@@ -36,8 +36,8 @@ use hayro_interpret::{
     interpret_page,
 };
 
-use krilla::geometry::{Affine, BezPath, Rect, Shape};
-use krilla::pdf::typed::Pdf;
+use hayro_syntax::Pdf;
+use rentnerpdf_pdf::geometry::{Affine, BezPath, Rect, Shape};
 
 use crate::error::{Error, ErrorCode};
 

@@ -16,7 +16,7 @@
 
 use std::fmt;
 
-use krilla::image::RasterHeaderError;
+use rentnerpdf_pdf::image::RasterHeaderError;
 
 #[cfg(test)]
 mod tests;
@@ -167,7 +167,7 @@ pub(super) fn has_bounded_png_metadata(bytes: &[u8]) -> bool {
 /// the start-of-image marker, segments are skipped by their length until
 /// a start-of-frame marker; markers may be preceded by fill bytes.
 fn jpeg_size(bytes: &[u8]) -> Result<ImageSize, HeaderError> {
-    let (width, height) = krilla::image::jpeg_dimensions(bytes)?;
+    let (width, height) = rentnerpdf_pdf::image::jpeg::jpeg_dimensions(bytes)?;
     Ok(ImageSize { width, height })
 }
 
@@ -184,7 +184,7 @@ fn gif_size(bytes: &[u8]) -> Result<ImageSize, HeaderError> {
 /// Reads the first GIF frame's dimensions, which can differ from the canvas.
 /// The metadata reader skips color tables and extensions without allocating.
 pub(super) fn gif_first_frame_size(bytes: &[u8]) -> Result<ImageSize, HeaderError> {
-    let (width, height) = krilla::image::gif_first_frame_dimensions(bytes)?;
+    let (width, height) = rentnerpdf_pdf::image::gif::gif_first_frame_dimensions(bytes)?;
     Ok(ImageSize { width, height })
 }
 

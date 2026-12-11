@@ -1,4 +1,4 @@
-//! Reads the structure tree back from a PDF written by krilla, whose object
+//! Reads the structure tree back from a PDF written by the PDF writer, whose object
 //! dictionaries are plain text: `/Type/StructElem` objects with `/S`, `/K`
 //! and their attributes, as a compact outline for assertions.
 

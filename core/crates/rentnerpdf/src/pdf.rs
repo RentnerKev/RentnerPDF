@@ -1,4 +1,4 @@
-//! Writes a display list with krilla (D-20). krilla derives ToUnicode and
+//! Writes a display list as a PDF (D-20). The PDF output derives ToUnicode and
 //! ActualText from each glyph's text range (and marks right-to-left words as
 //! `/ReversedChars`), subsets the embedded fonts (a variable font instance
 //! is a font of its own, instanced while subsetting), draws color glyphs as
@@ -6,16 +6,17 @@
 //! are drawn from their vector drawings (`vector`), with their text as real
 //! text in the engine's fonts. Anchors
 //! become named destinations, links become link annotations and the outline
-//! becomes bookmarks. A document with a standard is validated by krilla
-//! while it is written (see [`crate::standard`]); attachments become
+//! becomes bookmarks. A document with a standard is validated by the PDF
+//! output while it is written (see [`crate::standard`]); attachments become
 //! embedded files. Tagged documents (`tags`) get marked content, tagged
 //! link annotations and the structure tree. In a document with a standard,
-//! letterheads are drawn again with krilla's drawing API (`letterhead`, with
-//! the `letterhead-redraw` feature) instead of embedded, because krilla
+//! letterheads are drawn again with the output's drawing API (`letterhead`, with
+//! the `letterhead-redraw` feature) instead of embedded, because it
 //! cannot validate embedded pages; without the feature, reading the assets
 //! refuses them.
 
 mod forms;
+mod geom;
 #[cfg(feature = "letterhead-redraw")]
 mod letterhead;
 mod svg_glyph;
@@ -27,18 +28,17 @@ use std::num::{NonZeroU32, NonZeroU64};
 use std::ops::Range;
 use std::sync::Arc;
 
-use krilla::Document as PdfDocument;
-use krilla::action::{Action, LinkAction};
-use krilla::annotation::{Annotation, LinkAnnotation, Target};
-use krilla::destination::{Destination, NamedDestination, XyzDestination};
-use krilla::error::KrillaError;
-use krilla::geom::{Point, Rect, Size, Transform};
-use krilla::num::NormalizedF32;
-use krilla::outline::{Outline, OutlineNode};
-use krilla::page::{NumberingStyle, PageLabel as PdfPageLabel, PageSettings};
-use krilla::paint::{Fill as PdfFill, FillRule, LineJoin, Stroke, StrokeDash};
-use krilla::surface::{Location, Surface};
-use krilla::text::{Font, GlyphId};
+use rentnerpdf_pdf::Document as PdfDocument;
+use rentnerpdf_pdf::Error as PdfError;
+use rentnerpdf_pdf::NormalizedF32;
+use rentnerpdf_pdf::action::{Action, LinkAction};
+use rentnerpdf_pdf::annotation::{Annotation, LinkAnnotation, Target};
+use rentnerpdf_pdf::destination::{Destination, NamedDestination, XyzDestination};
+use rentnerpdf_pdf::outline::{Outline, OutlineNode};
+use rentnerpdf_pdf::text::{Font, GlyphId};
+use rentnerpdf_pdf::{Fill as PdfFill, FillRule, LineJoin, Stroke, StrokeDash};
+use rentnerpdf_pdf::{Location, Surface};
+use rentnerpdf_pdf::{NumberingStyle, PageLabel as PdfPageLabel, PageSettings};
 
 use crate::assets::Assets;
 use crate::diagnostic::ImageDiagnostic;
@@ -52,7 +52,9 @@ use crate::layout::Prepared;
 use crate::parallel::Parallel;
 use crate::text::{ShapedGlyph, TextContext, Typesetter};
 
-impl krilla::text::Glyph for ShapedGlyph {
+use self::geom::{Rect, Size};
+
+impl rentnerpdf_pdf::text::Glyph for ShapedGlyph {
     fn glyph_id(&self) -> GlyphId {
         GlyphId::new(u32::from(self.id))
     }
@@ -102,7 +104,7 @@ impl From<Document> for WriteDocInfo {
 }
 
 /// Writes the PDF of `source`, laid out as `list`; `cancel` is checked for
-/// every page. krilla serializes the whole document in its final step
+/// every page. The PDF output serializes the whole document in its final step
 /// (fonts, images, page streams), which cannot be interrupted.
 pub(crate) fn write(
     mut list: Prepared,
@@ -134,7 +136,7 @@ pub(crate) fn write(
             return Err(error);
         }
     };
-    let mut field_tree = krilla::form::FieldTree::new();
+    let mut field_tree = rentnerpdf_pdf::form::FieldTree::new();
     let mut form_tags = Vec::new();
     let mut form_typesetter = None;
     let svg_glyphs = svg_glyph::Scope::new(fonts, assets, limits, cancel);
@@ -172,11 +174,11 @@ pub(crate) fn write(
     if !list.outline.is_empty() || source.standards.contains(&Standard::PdfUa1) {
         document.set_outline(outline(&list.outline));
     }
-    // IR paths of attachments, drawn images and letterheads; krilla reports
+    // IR paths of attachments, drawn images and letterheads; the PDF output reports
     // their errors with a location, which is the index into this list plus
     // one.
     let mut asset_paths = Vec::new();
-    // krilla fonts of variable font instances, made once per render.
+    // PDF fonts of variable font instances, made once per render.
     let mut pdf_fonts = vector::Fonts::new(fonts);
     // Asset slots are already visited in index order for both lookups.
     let mut svg_counts: Vec<_> = assets
@@ -222,12 +224,13 @@ pub(crate) fn write(
     }
     let mut write_page = |page_index: usize, page: &DisplayPage| -> Result<(), Error> {
         cancel.check()?;
-        let mut settings = PageSettings::from_wh(page.width, page.height).ok_or_else(|| {
-            Error::new(
-                ErrorCode::Internal,
-                format!("invalid page size {} × {}", page.width, page.height),
-            )
-        })?;
+        let mut settings = PageSettings::from_wh(f64::from(page.width), f64::from(page.height))
+            .ok_or_else(|| {
+                Error::new(
+                    ErrorCode::Internal,
+                    format!("invalid page size {} × {}", page.width, page.height),
+                )
+            })?;
         if let Some(label) = page.label {
             settings = settings.with_page_label(page_label(label));
         }
@@ -353,7 +356,9 @@ pub(crate) fn write(
             if pending_pages >= PAGE_COMPRESS_BATCH {
                 cancel.check()?;
                 document.compress_pending_pages(|streams| {
-                    parallel.map_expensive(streams, |stream| krilla::deflate::encode_zlib(stream))
+                    parallel.map_expensive(streams, |stream| {
+                        rentnerpdf_pdf::deflate::encode_zlib(stream)
+                    })
                 });
                 pending_pages = 0;
             }
@@ -370,15 +375,17 @@ pub(crate) fn write(
     if deferred_compression && pending_pages > 0 {
         cancel.check()?;
         document.compress_pending_pages(|streams| {
-            parallel.map_expensive(streams, |stream| krilla::deflate::encode_zlib(stream))
+            parallel.map_expensive(streams, |stream| {
+                rentnerpdf_pdf::deflate::encode_zlib(stream)
+            })
         });
     }
     if let Some(structure) = &structure {
         let mut tree = tags::tag_tree(structure, leaves, source.meta.lang.as_deref());
         for (id, label) in form_tags {
-            tree.push(krilla::tagging::TagGroup::with_children(
-                krilla::tagging::Tag::Form.with_alt_text(Some(label.to_owned())),
-                vec![krilla::tagging::Node::Leaf(id)],
+            tree.push(rentnerpdf_pdf::tagging::TagGroup::with_children(
+                rentnerpdf_pdf::tagging::Tag::Form.with_alt_text(Some(label.to_owned())),
+                vec![rentnerpdf_pdf::tagging::Node::Leaf(id)],
             ));
         }
         document.set_tag_tree(tree);
@@ -396,21 +403,28 @@ pub(crate) fn write(
                 .and_then(|index| asset_paths.get(index.wrapping_sub(1)))
                 .map(String::as_str)
         };
-        if let KrillaError::Validation(report) = &error {
+        if let PdfError::Validation(report) = &error {
             return crate::standard::violation_error(report.first().map(|(error, _)| error), at);
         }
         let (code, path) = match &error {
-            KrillaError::Font(..) => (ErrorCode::UnsupportedFont, None),
-            KrillaError::Image(_, location, _)
-            | KrillaError::SixteenBitImage(_, location)
-            | KrillaError::Pdf(_, _, location) => (ErrorCode::UnsupportedImage, at(location)),
+            PdfError::Font(..) => (ErrorCode::UnsupportedFont, None),
+            PdfError::Image(_, location, _)
+            | PdfError::SixteenBitImage(_, location)
+            | PdfError::Pdf(_, _, location) => (ErrorCode::UnsupportedImage, at(location)),
             _ => (ErrorCode::Internal, None),
         };
         let message = match &error {
-            KrillaError::Image(_, _, message) => format!("the image cannot be decoded: {message}"),
-            KrillaError::Pdf(_, error, _) => {
+            PdfError::Image(_, _, message) => format!("the image cannot be decoded: {message}"),
+            PdfError::Pdf(_, error, _) => {
                 format!("the letterhead PDF cannot be embedded: {error}")
             }
+            // A bug in the writer's use: a repeated tag identifier or marked
+            // content that was not closed. The message names it.
+            PdfError::Usage(_)
+            | PdfError::DuplicateNamedDestination(_)
+            | PdfError::DuplicateTagId(..)
+            | PdfError::UnknownTagId(..)
+            | PdfError::StandardFont(_) => format!("PDF serialization failed: {error}"),
             _ => format!("PDF serialization failed: {error:?}"),
         };
         let error = Error::new(code, message);
@@ -425,7 +439,7 @@ pub(crate) fn write(
     result
 }
 
-/// Records the IR path of an asset krilla may report an error for; its
+/// Records the IR path of an asset the PDF output may report an error for; its
 /// location is the index into `asset_paths` plus one.
 fn location_for(asset_paths: &mut Vec<String>, path: String) -> Option<NonZeroU64> {
     asset_paths.push(path);
@@ -456,7 +470,7 @@ fn draw_glyph_run(surface: &mut Surface<'_>, run: &GlyphRunRef<'_>, font: Font) 
     if oblique {
         // tan(14°), with the tops shifting right and the baseline fixed.
         const SHEAR: f32 = 0.249_328;
-        surface.push_transform(&Transform::from_row(
+        surface.push_transform(&geom::transform(
             1.0,
             0.0,
             -SHEAR,
@@ -475,7 +489,7 @@ fn draw_glyph_run(surface: &mut Surface<'_>, run: &GlyphRunRef<'_>, font: Font) 
     }
     surface.set_fill(Some(fill));
     surface.draw_glyphs(
-        Point::from_xy(run.x, run.baseline),
+        geom::point(run.x, run.baseline),
         run.glyphs,
         font,
         run.text,
@@ -499,7 +513,7 @@ fn draw_rect(surface: &mut Surface<'_>, rect: &FilledRect) {
         return;
     };
     surface.set_fill(Some(pdf_fill(rect.fill)));
-    surface.draw_rect(bounds);
+    surface.draw_rect(bounds.to_pdf());
 }
 
 fn draw_stroke(surface: &mut Surface<'_>, item: &StrokedPath) {
@@ -530,7 +544,7 @@ fn draw_image(
     assets: &Assets,
     location: Option<Location>,
     fonts: &mut vector::Fonts<'_>,
-    form: Option<&mut Option<krilla::graphic::Graphic>>,
+    form: Option<&mut Option<rentnerpdf_pdf::Graphic>>,
     diagnostics: Option<&mut RasterDiagnostics<'_>>,
 ) -> Result<(), Error> {
     let raster = assets.raster(item.asset);
@@ -547,7 +561,7 @@ fn draw_image(
     };
     let clip = item.clip.as_ref().and_then(|clip| {
         let bounds = Rect::from_xywh(clip.x, clip.y, clip.width, clip.height)?;
-        vector::rect_path(bounds)
+        bounds.path()
     });
     if let Some(clip) = &clip {
         surface.push_clip_path(clip, &FillRule::NonZero);
@@ -555,13 +569,13 @@ fn draw_image(
     if let Some(location) = location {
         surface.set_location(location);
     }
-    surface.push_transform(&Transform::from_translate(item.x, item.y));
+    surface.push_transform(&geom::translate(item.x, item.y));
     let drawn = match (raster, svg) {
         (Some(image), _) => {
             if let Some(diagnostics) = diagnostics {
                 diagnostics.record(surface, &image.pdf, size);
             }
-            surface.draw_image(image.pdf.clone(), size);
+            surface.draw_image(image.pdf.clone(), size.to_pdf());
             Ok(())
         }
         // Scaled from its natural size to `size` and clipped to it.
@@ -583,14 +597,12 @@ struct RasterDiagnostics<'a> {
 }
 
 impl RasterDiagnostics<'_> {
-    fn record(&mut self, surface: &Surface<'_>, image: &krilla::image::Image, size: Size) {
+    fn record(&mut self, surface: &Surface<'_>, image: &rentnerpdf_pdf::image::Image, size: Size) {
         let transform = surface.ctm();
-        let axis_scale = |x: f32, y: f32| {
-            let (x, y) = (f64::from(x), f64::from(y));
-            (x * x + y * y).sqrt()
-        };
-        let scale_x = axis_scale(transform.sx(), transform.ky());
-        let scale_y = axis_scale(transform.kx(), transform.sy());
+        let [sx, ky, kx, sy, _, _] = transform.as_coeffs();
+        let axis_scale = |x: f64, y: f64| (x * x + y * y).sqrt();
+        let scale_x = axis_scale(sx, ky);
+        let scale_y = axis_scale(kx, sy);
         self.output.extend(ImageDiagnostic::from_image(
             self.page_index,
             self.path,
@@ -621,15 +633,15 @@ fn draw_pdf_page(
     if let Some(location) = location {
         surface.set_location(location);
     }
-    surface.push_transform(&Transform::from_translate(item.x, item.y));
-    surface.draw_pdf_page(&pdf.document, size, page);
+    surface.push_transform(&geom::translate(item.x, item.y));
+    surface.draw_pdf_page(&pdf.document, size.to_pdf(), page);
     surface.pop();
     surface.reset_location();
     Ok(())
 }
 
 fn xyz(position: Position) -> XyzDestination {
-    XyzDestination::new(position.page, Point::from_xy(position.x, position.y))
+    XyzDestination::new(position.page, geom::point(position.x, position.y))
 }
 
 struct AnchorTarget {
@@ -659,7 +671,7 @@ impl LinkAnnotations {
                 }
                 LinkTarget::Anchor(name) => {
                     let anchor = anchors.get(name.as_ref())?;
-                    // krilla interns explicit destinations. The named anchor
+                    // The PDF output interns explicit destinations. The named anchor
                     // also stays registered for links from other documents.
                     let destination = if inline {
                         Destination::Xyz(anchor.explicit.clone())
@@ -676,7 +688,7 @@ impl LinkAnnotations {
         } else {
             target()
         }?;
-        let mut annotation = LinkAnnotation::new(rect, target);
+        let mut annotation = LinkAnnotation::new(rect.to_pdf(), target);
         if inline {
             annotation = annotation.with_shared_uri_action();
         }
@@ -715,7 +727,7 @@ fn outline(entries: &[OutlineEntry]) -> Outline {
     outline
 }
 
-/// A page label as krilla writes it into `/PageLabels`.
+/// A page label as the PDF output writes it into `/PageLabels`.
 fn page_label(label: PageLabel) -> PdfPageLabel {
     let style = match label.style {
         PageNumberFormat::Decimal => NumberingStyle::Arabic,

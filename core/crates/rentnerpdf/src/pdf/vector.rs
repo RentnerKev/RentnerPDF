@@ -1,4 +1,4 @@
-//! Writes vector drawings (SVGs) with krilla: paths with fills, strokes and
+//! Writes vector drawings (SVGs): paths with fills, strokes and
 //! shadings, clip paths (PDF clip paths, or alpha masks for what those
 //! cannot express), group opacity, images and real text in the engine's
 //! fonts.
@@ -6,21 +6,21 @@
 //! The operations are flat, so the writer iterates; only an alpha mask's
 //! content is drawn by a nested call, at most `svg::MAX_CLIP_DEPTH` deep.
 //! Pops without a push are ignored and missing pops are added, so a drawing
-//! can never unbalance krilla's surface.
+//! can never unbalance the PDF surface.
 
 use std::collections::HashMap;
 
-use krilla::color::rgb;
-use krilla::geom::{Path, PathBuilder, Point, Rect, Size, Transform};
-use krilla::graphic::Graphic;
-use krilla::mask::{Mask, MaskType};
-use krilla::num::NormalizedF32;
-use krilla::paint::{
+use rentnerpdf_pdf::Graphic;
+use rentnerpdf_pdf::NormalizedF32;
+use rentnerpdf_pdf::Surface;
+use rentnerpdf_pdf::geometry::{Affine as PdfAffine, BezPath};
+use rentnerpdf_pdf::rgb;
+use rentnerpdf_pdf::{
     Fill as PdfFill, FillRule as PdfFillRule, LineCap as PdfLineCap, LineJoin as PdfLineJoin,
     LinearGradient, Paint as PdfPaint, RadialGradient, SpreadMethod, Stop as PdfStop,
     Stroke as PdfStroke, StrokeDash,
 };
-use krilla::surface::Surface;
+use rentnerpdf_pdf::{Mask, MaskType};
 
 use crate::assets::SvgImage;
 use crate::display::{
@@ -32,12 +32,13 @@ use crate::svg::MAX_CLIP_DEPTH;
 use crate::text::{FontInstance, FontRegistry};
 
 use super::RasterDiagnostics;
+use super::geom::{self, PathBuilder, Rect, Size};
 
-/// The krilla fonts of a render: registered faces and the variable font
+/// The PDF fonts of a render: registered faces and the variable font
 /// instances made for it.
 pub(super) struct Fonts<'a> {
     registry: &'a FontRegistry,
-    instances: HashMap<FontInstance, krilla::text::Font>,
+    instances: HashMap<FontInstance, rentnerpdf_pdf::text::Font>,
 }
 
 impl<'a> Fonts<'a> {
@@ -48,8 +49,11 @@ impl<'a> Fonts<'a> {
         }
     }
 
-    /// The krilla font of a face at its variable font instance.
-    pub(super) fn get(&mut self, instance: &FontInstance) -> Result<krilla::text::Font, Error> {
+    /// The PDF font of a face at its variable font instance.
+    pub(super) fn get(
+        &mut self,
+        instance: &FontInstance,
+    ) -> Result<rentnerpdf_pdf::text::Font, Error> {
         if instance.variation.is_default() {
             return self
                 .registry
@@ -116,8 +120,8 @@ pub(super) fn draw_svg(
     if !scale_x.is_normal() || !scale_y.is_normal() {
         return Ok(());
     }
-    surface.push_transform(&Transform::from_scale(scale_x, scale_y));
-    let clip = rect_path(bounds);
+    surface.push_transform(&geom::scale(scale_x, scale_y));
+    let clip = bounds.path();
     if let Some(clip) = &clip {
         surface.push_clip_path(clip, &PdfFillRule::NonZero);
     }
@@ -228,11 +232,11 @@ fn draw_ops(
                 }
                 VectorOp::Image(item) => {
                     if let Some(size) = Size::from_wh(item.width, item.height) {
-                        surface.push_transform(&Transform::from_translate(item.x, item.y));
+                        surface.push_transform(&geom::translate(item.x, item.y));
                         if let Some(diagnostics) = diagnostics.as_deref_mut() {
                             diagnostics.record(surface, &item.image.pdf, size);
                         }
-                        surface.draw_image(item.image.pdf.clone(), size);
+                        surface.draw_image(item.image.pdf.clone(), size.to_pdf());
                         surface.pop();
                     }
                 }
@@ -265,7 +269,7 @@ fn draw_text(
     surface.set_fill(item.fill.as_ref().map(pdf_fill));
     surface.set_stroke(item.stroke.as_ref().map(pdf_stroke));
     surface.draw_glyphs(
-        Point::from_xy(item.x, item.baseline),
+        geom::point(item.x, item.baseline),
         &item.glyphs,
         font,
         &item.text,
@@ -276,7 +280,7 @@ fn draw_text(
     Ok(())
 }
 
-pub(super) fn build(path: &VectorPath) -> Option<Path> {
+pub(super) fn build(path: &VectorPath) -> Option<BezPath> {
     let mut builder = PathBuilder::new();
     for segment in &path.segments {
         match *segment {
@@ -290,16 +294,9 @@ pub(super) fn build(path: &VectorPath) -> Option<Path> {
     builder.finish()
 }
 
-/// `rect` as a path; `None` where krilla builds none.
-pub(super) fn rect_path(rect: Rect) -> Option<Path> {
-    let mut builder = PathBuilder::new();
-    builder.push_rect(rect);
-    builder.finish()
-}
-
-fn transform(affine: Affine) -> Transform {
+fn transform(affine: Affine) -> PdfAffine {
     let [a, b, c, d, e, f] = affine.0;
-    Transform::from_row(a, b, c, d, e, f)
+    geom::transform(a, b, c, d, e, f)
 }
 
 pub(super) fn normalized(value: f32) -> NormalizedF32 {

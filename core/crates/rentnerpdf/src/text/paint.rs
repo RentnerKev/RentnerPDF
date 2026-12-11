@@ -4,10 +4,10 @@
 //! not change how it looks, but it is the order text extraction (copy and
 //! paste, search, the text round trip) reads. Runs are therefore emitted in
 //! logical order. A right-to-left fragment is split into words, emitted in
-//! logical order with their glyphs in paint order: krilla marks such a run
+//! logical order with their glyphs in paint order: the PDF output marks such a run
 //! as `/ReversedChars` (PDF 32000-1, §14.8.2.3.3), whose words must not
 //! contain interior spaces. A cluster of several glyphs (an Arabic letter
-//! with a mark, a ligature) becomes a run of its own, which krilla writes
+//! with a mark, a ligature) becomes a run of its own, which the PDF output writes
 //! with `/ActualText`.
 //!
 //! The last glyph of a justified separator or of a cluster before an

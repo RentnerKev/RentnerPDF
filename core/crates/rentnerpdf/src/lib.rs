@@ -4,7 +4,7 @@
 //! React path's [markup]) and the asset buffers it references (images) into
 //! PDF bytes: decode and validate, read
 //! image headers, style (`className` with Tailwind semantics and typed
-//! `style`), lay out into a display list, write with krilla.
+//! `style`), lay out into a display list, write the PDF.
 //! The Node-API and WebAssembly bindings adapt this API.
 // The persistent native worker pool contains the audited scoped callback bridge.
 #![deny(unsafe_code)]

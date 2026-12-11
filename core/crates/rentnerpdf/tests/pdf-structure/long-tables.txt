@@ -1,0 +1,396 @@
+long-tables: 4 pages, PDF 1.7
+info
+  /Title "Kontoauszug 2026"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "de-DE"
+  /Outlines
+    /Type /Outlines
+    /Count 1
+    /First
+      -
+        /Dest [page 1 /XYZ 70.866 746.109 0]
+        /Title "Kontoauszug 2026"
+page 1
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 595.28 841.89]
+  /Resources
+    /Font
+      - @1
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 7 bytes, FNV-1a 76542a4f2e7bfbc9
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [-74 -240 904 921]
+              /FontFile2 stream
+                data 5664 bytes, FNV-1a 0b686647c813076e
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [138 items, FNV-1a e12eccc148c5c1ec]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      - @2
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Italic
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Italic
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 5 bytes, FNV-1a ac3fdc08a1c002aa
+              /CapHeight 714
+              /Descent -293
+              /Flags 131140
+              /FontBBox [-112 -240 819 765]
+              /FontFile2 stream
+                data 5136 bytes, FNV-1a ab9535e683b1830d
+              /FontName /SUBSET+NotoSans-Italic
+              /ItalicAngle -12
+              /StemV 95.4
+            /W [84 items, FNV-1a e558c0ffc36ac99a]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      - @3
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 8 bytes, FNV-1a 8cf4fb8bfca35390
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 917 765]
+              /FontFile2 stream
+                data 6120 bytes, FNV-1a 5782d54563f58358
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [156 items, FNV-1a b2fb299173ff2831]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+    /XObject
+      - stream
+        /Type /XObject
+        /Subtype /Image
+        /BitsPerComponent 8
+        /ColorSpace /DeviceRGB
+        /Height 20
+        /Width 40
+        data 2400 bytes, FNV-1a e32722ace3b0bbbf
+  text
+    "KontoauszugSeite 1"
+    "Kontoauszug 2026"
+    "Konto 4711 · Geschäftskonto"
+    "DatumBuchungstextBetrag"
+    "Januar 2026"
+    "01.01.2026LSMiete Büro-500,00 €"
+    "02.01.2026Porto-420,81 €"
+    "03.01.2026Hosting-341,62 €"
+    "04.01.2026LSGutschrift Kunde-262,43 €"
+    "05.01.2026Lizenz-183,24 €"
+    "06.01.2026Strom-104,05 €"
+    "07.01.2026LSWartung Server-24,86 €"
+    "08.01.2026Telefon54,33 €"
+    "09.01.2026Miete Büro133,52 €"
+    "10.01.2026LSPorto212,71 €"
+    "11.01.2026Hosting291,90 €"
+    "12.01.2026Gutschrift Kunde371,09 €"
+    "13.01.2026LSLizenz450,28 €"
+    "14.01.2026Strom529,47 €"
+    "15.01.2026Wartung Server608,66 €"
+    "16.01.2026LSTelefon687,85 €"
+    "17.01.2026Miete Büro-432,96 €"
+    "18.01.2026Porto-353,77 €"
+    "19.01.2026LSHosting-274,58 €"
+    "20.01.2026Gutschrift Kunde-195,39 €"
+    "21.01.2026Lizenz-116,20 €"
+    "22.01.2026LSStrom-37,01 €"
+    "23.01.2026Wartung Server42,18 €"
+    "24.01.2026Telefon121,37 €"
+    "25.01.2026LSMiete Büro200,56 €"
+    "26.01.2026Porto279,75 €"
+    "27.01.2026Hosting358,94 €"
+    "28.01.2026LSGutschrift Kunde438,13 €"
+    "29.01.2026Lizenz517,32 €"
+    "30.01.2026Strom596,51 €"
+    "Februar 2026"
+    "01.02.2026LSWartung Server675,70 €"
+    "02.02.2026Telefon-445,11 €"
+    "03.02.2026Miete Büro-365,92 €"
+    "04.02.2026LSPorto-286,73 €"
+    "05.02.2026Hosting-207,54 €"
+    "06.02.2026Gutschrift Kunde-128,35 €"
+    "07.02.2026LSLizenz-49,16 €"
+    "08.02.2026Strom30,03 €"
+    "09.02.2026Hinweis 1: Der Beleg wurde geprüft, der Kostenstelle 100 zugeordnet und mit dem Vertrag"
+    "abgestimmt. Hinweis 2: Der Beleg wurde geprüft, der Kostenstelle 107 zugeordnet und mit dem"
+    "Vertrag abgestimmt. Hinweis 3: Der Beleg wurde geprüft, der Kostenstelle 114 zugeordnet und"
+    "mit dem Vertrag abgestimmt. Hinweis 4: Der Beleg wurde geprüft, der Kostenstelle 121"
+    "zugeordnet und mit dem Vertrag abgestimmt. Hinweis 5: Der Beleg wurde geprüft, der"
+    "Kostenstelle 128 zugeordnet und mit dem Vertrag abgestimmt. Hinweis 6: Der Beleg wurde"
+    "geprüft, der Kostenstelle 135 zugeordnet und mit dem Vertrag abgestimmt. Hinweis 7: Der Beleg"
+    "109,22 €"
+    "Übertrag1.979,79 €"
+page 2
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 595.28 841.89]
+  /Resources
+    /Font
+      - @1
+      - @2
+      - @3
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "BuchungenSeite 2"
+    "Konto 4711 · Geschäftskonto"
+    "DatumBuchungstextBetrag"
+    "Übertrag1.979,79 €"
+    "wurde geprüft, der Kostenstelle 142 zugeordnet und mit dem Vertrag abgestimmt. Hinweis 8:"
+    "Der Beleg wurde geprüft, der Kostenstelle 149 zugeordnet und mit dem Vertrag abgestimmt."
+    "Hinweis 9: Der Beleg wurde geprüft, der Kostenstelle 156 zugeordnet und mit dem Vertrag"
+    "abgestimmt. Hinweis 10: Der Beleg wurde geprüft, der Kostenstelle 163 zugeordnet und mit dem"
+    "Vertrag abgestimmt. Hinweis 11: Der Beleg wurde geprüft, der Kostenstelle 170 zugeordnet und"
+    "mit dem Vertrag abgestimmt. Hinweis 12: Der Beleg wurde geprüft, der Kostenstelle 177"
+    "zugeordnet und mit dem Vertrag abgestimmt. Hinweis 13: Der Beleg wurde geprüft, der"
+    "Kostenstelle 184 zugeordnet und mit dem Vertrag abgestimmt. Hinweis 14: Der Beleg wurde"
+    "geprüft, der Kostenstelle 191 zugeordnet und mit dem Vertrag abgestimmt. Hinweis 15: Der"
+    "Beleg wurde geprüft, der Kostenstelle 198 zugeordnet und mit dem Vertrag abgestimmt. Hinweis"
+    "16: Der Beleg wurde geprüft, der Kostenstelle 205 zugeordnet und mit dem Vertrag abgestimmt."
+    "Hinweis 17: Der Beleg wurde geprüft, der Kostenstelle 212 zugeordnet und mit dem Vertrag"
+    "abgestimmt. Hinweis 18: Der Beleg wurde geprüft, der Kostenstelle 219 zugeordnet und mit dem"
+    "Vertrag abgestimmt. Hinweis 19: Der Beleg wurde geprüft, der Kostenstelle 226 zugeordnet und"
+    "mit dem Vertrag abgestimmt. Hinweis 20: Der Beleg wurde geprüft, der Kostenstelle 233"
+    "zugeordnet und mit dem Vertrag abgestimmt. Hinweis 21: Der Beleg wurde geprüft, der"
+    "Kostenstelle 240 zugeordnet und mit dem Vertrag abgestimmt. Hinweis 22: Der Beleg wurde"
+    "geprüft, der Kostenstelle 247 zugeordnet und mit dem Vertrag abgestimmt. Hinweis 23: Der"
+    "Beleg wurde geprüft, der Kostenstelle 254 zugeordnet und mit dem Vertrag abgestimmt. Hinweis"
+    "24: Der Beleg wurde geprüft, der Kostenstelle 261 zugeordnet und mit dem Vertrag abgestimmt."
+    "Hinweis 25: Der Beleg wurde geprüft, der Kostenstelle 268 zugeordnet und mit dem Vertrag"
+    "abgestimmt. Hinweis 26: Der Beleg wurde geprüft, der Kostenstelle 275 zugeordnet und mit dem"
+    "Vertrag abgestimmt. Hinweis 27: Der Beleg wurde geprüft, der Kostenstelle 282 zugeordnet und"
+    "mit dem Vertrag abgestimmt. Hinweis 28: Der Beleg wurde geprüft, der Kostenstelle 289"
+    "zugeordnet und mit dem Vertrag abgestimmt."
+    "10.02.2026LSTelefon188,41 €"
+    "11.02.2026Miete Büro267,60 €"
+    "12.02.2026Porto346,79 €"
+    "13.02.2026LSHosting425,98 €"
+    "14.02.2026Gutschrift Kunde505,17 €"
+    "15.02.2026Lizenz584,36 €"
+    "16.02.2026LSStrom663,55 €"
+    "17.02.2026Wartung Server-457,26 €"
+    "18.02.2026Telefon-378,07 €"
+    "19.02.2026LSMiete Büro-298,88 €"
+    "20.02.2026Porto-219,69 €"
+    "21.02.2026Hosting-140,50 €"
+    "22.02.2026LSGutschrift Kunde-61,31 €"
+    "23.02.2026Lizenz17,88 €"
+    "24.02.2026Strom97,07 €"
+    "25.02.2026LSWartung Server176,26 €"
+    "26.02.2026Telefon255,45 €"
+    "27.02.2026Miete Büro334,64 €"
+    "28.02.2026LSPorto413,83 €"
+    "29.02.2026Hosting493,02 €"
+    "30.02.2026Gutschrift Kunde572,21 €"
+    "März 2026"
+    "01.03.2026LSLizenz651,40 €"
+    "02.03.2026Strom-469,41 €"
+    "03.03.2026Wartung Server-390,22 €"
+    "04.03.2026LSTelefon-311,03 €"
+    "05.03.2026Miete Büro-231,84 €"
+    "06.03.2026Porto-152,65 €"
+    "Übertrag4.862,55 €"
+page 3
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 595.28 841.89]
+  /Resources
+    /Font
+      - @1
+      - @3
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "AnhangSeite 3"
+    "Konto 4711 · Geschäftskonto"
+    "DatumBuchungstextBetrag"
+    "Übertrag4.862,55 €"
+    "07.03.2026LSHosting-73,46 €"
+    "08.03.2026Gutschrift Kunde5,73 €"
+    "09.03.2026Lizenz84,92 €"
+    "10.03.2026LSStrom164,11 €"
+    "11.03.2026Wartung Server243,30 €"
+    "12.03.2026Telefon322,49 €"
+    "13.03.2026LSMiete Büro401,68 €"
+    "14.03.2026Porto480,87 €"
+    "15.03.2026Hosting560,06 €"
+    "16.03.2026LSGutschrift Kunde639,25 €"
+    "17.03.2026Lizenz-481,56 €"
+    "18.03.2026Strom-402,37 €"
+    "19.03.2026LSWartung Server-323,18 €"
+    "20.03.2026Telefon-243,99 €"
+    "21.03.2026Miete Büro-164,80 €"
+    "22.03.2026LSPorto-85,61 €"
+    "23.03.2026Hosting-6,42 €"
+    "24.03.2026Gutschrift Kunde72,77 €"
+    "25.03.2026LSLizenz151,96 €"
+    "26.03.2026Strom231,15 €"
+    "27.03.2026Wartung Server310,34 €"
+    "28.03.2026LSTelefon389,53 €"
+    "29.03.2026Miete Büro468,72 €"
+    "30.03.2026Porto547,91 €"
+    "Summe8.155,95 €"
+    "Alle Beträge in Euro, Lastschriften mit LS."
+    "PositionErläuterung"
+    "KontoführungGebühr 1: Der Beleg wurde geprüft, der Kostenstelle 100 zugeordnet und mit dem Vertrag abgestimmt."
+    "Gebühr 2: Der Beleg wurde geprüft, der Kostenstelle 107 zugeordnet und mit dem Vertrag abgestimmt."
+    "Gebühr 3: Der Beleg wurde geprüft, der Kostenstelle 114 zugeordnet und mit dem Vertrag abgestimmt."
+    "ZinsenZins 1: Der Beleg wurde geprüft, der Kostenstelle 100 zugeordnet und mit dem Vertrag abgestimmt. Zins 2:"
+    "Der Beleg wurde geprüft, der Kostenstelle 107 zugeordnet und mit dem Vertrag abgestimmt. Zins 3: Der"
+    "Beleg wurde geprüft, der Kostenstelle 114 zugeordnet und mit dem Vertrag abgestimmt. Zins 4: Der Beleg"
+    "wurde geprüft, der Kostenstelle 121 zugeordnet und mit dem Vertrag abgestimmt. Zins 5: Der Beleg wurde"
+    "geprüft, der Kostenstelle 128 zugeordnet und mit dem Vertrag abgestimmt. Zins 6: Der Beleg wurde"
+    "geprüft, der Kostenstelle 135 zugeordnet und mit dem Vertrag abgestimmt. Zins 7: Der Beleg wurde"
+    "geprüft, der Kostenstelle 142 zugeordnet und mit dem Vertrag abgestimmt. Zins 8: Der Beleg wurde"
+    "geprüft, der Kostenstelle 149 zugeordnet und mit dem Vertrag abgestimmt. Zins 9: Der Beleg wurde"
+    "geprüft, der Kostenstelle 156 zugeordnet und mit dem Vertrag abgestimmt. Zins 10: Der Beleg wurde"
+    "geprüft, der Kostenstelle 163 zugeordnet und mit dem Vertrag abgestimmt. Zins 11: Der Beleg wurde"
+    "geprüft, der Kostenstelle 170 zugeordnet und mit dem Vertrag abgestimmt. Zins 12: Der Beleg wurde"
+    "geprüft, der Kostenstelle 177 zugeordnet und mit dem Vertrag abgestimmt. Zins 13: Der Beleg wurde"
+    "geprüft, der Kostenstelle 184 zugeordnet und mit dem Vertrag abgestimmt. Zins 14: Der Beleg wurde"
+    "geprüft, der Kostenstelle 191 zugeordnet und mit dem Vertrag abgestimmt. Zins 15: Der Beleg wurde"
+    "geprüft, der Kostenstelle 198 zugeordnet und mit dem Vertrag abgestimmt. Zins 16: Der Beleg wurde"
+    "geprüft, der Kostenstelle 205 zugeordnet und mit dem Vertrag abgestimmt. Zins 17: Der Beleg wurde"
+    "geprüft, der Kostenstelle 212 zugeordnet und mit dem Vertrag abgestimmt. Zins 18: Der Beleg wurde"
+    "geprüft, der Kostenstelle 219 zugeordnet und mit dem Vertrag abgestimmt. Zins 19: Der Beleg wurde"
+    "geprüft, der Kostenstelle 226 zugeordnet und mit dem Vertrag abgestimmt. Zins 20: Der Beleg wurde"
+    "geprüft, der Kostenstelle 233 zugeordnet und mit dem Vertrag abgestimmt. Zins 21: Der Beleg wurde"
+    "geprüft, der Kostenstelle 240 zugeordnet und mit dem Vertrag abgestimmt. Zins 22: Der Beleg wurde"
+    "geprüft, der Kostenstelle 247 zugeordnet und mit dem Vertrag abgestimmt. Zins 23: Der Beleg wurde"
+page 4
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 595.28 841.89]
+  /Resources
+    /Font
+      - @1
+      - @3
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "AnhangSeite 4"
+    "PositionErläuterung"
+    "geprüft, der Kostenstelle 254 zugeordnet und mit dem Vertrag abgestimmt. Zins 24: Der Beleg wurde"
+    "geprüft, der Kostenstelle 261 zugeordnet und mit dem Vertrag abgestimmt. Zins 25: Der Beleg wurde"
+    "geprüft, der Kostenstelle 268 zugeordnet und mit dem Vertrag abgestimmt. Zins 26: Der Beleg wurde"
+    "geprüft, der Kostenstelle 275 zugeordnet und mit dem Vertrag abgestimmt. Zins 27: Der Beleg wurde"
+    "geprüft, der Kostenstelle 282 zugeordnet und mit dem Vertrag abgestimmt. Zins 28: Der Beleg wurde"
+    "geprüft, der Kostenstelle 289 zugeordnet und mit dem Vertrag abgestimmt. Zins 29: Der Beleg wurde"
+    "geprüft, der Kostenstelle 296 zugeordnet und mit dem Vertrag abgestimmt. Zins 30: Der Beleg wurde"
+    "geprüft, der Kostenstelle 303 zugeordnet und mit dem Vertrag abgestimmt. Zins 31: Der Beleg wurde"
+    "geprüft, der Kostenstelle 310 zugeordnet und mit dem Vertrag abgestimmt. Zins 32: Der Beleg wurde"
+    "geprüft, der Kostenstelle 317 zugeordnet und mit dem Vertrag abgestimmt. Zins 33: Der Beleg wurde"
+    "geprüft, der Kostenstelle 324 zugeordnet und mit dem Vertrag abgestimmt. Zins 34: Der Beleg wurde"
+    "geprüft, der Kostenstelle 331 zugeordnet und mit dem Vertrag abgestimmt. Zins 35: Der Beleg wurde"
+    "geprüft, der Kostenstelle 338 zugeordnet und mit dem Vertrag abgestimmt. Zins 36: Der Beleg wurde"
+    "geprüft, der Kostenstelle 345 zugeordnet und mit dem Vertrag abgestimmt. Zins 37: Der Beleg wurde"
+    "geprüft, der Kostenstelle 352 zugeordnet und mit dem Vertrag abgestimmt. Zins 38: Der Beleg wurde"
+    "geprüft, der Kostenstelle 359 zugeordnet und mit dem Vertrag abgestimmt. Zins 39: Der Beleg wurde"
+    "geprüft, der Kostenstelle 366 zugeordnet und mit dem Vertrag abgestimmt. Zins 40: Der Beleg wurde"
+    "geprüft, der Kostenstelle 373 zugeordnet und mit dem Vertrag abgestimmt."
+    "VereinbarungKlausel 1: Der Beleg wurde geprüft, der Kostenstelle 100 zugeordnet und mit dem Vertrag abgestimmt."
+    "Klausel 2: Der Beleg wurde geprüft, der Kostenstelle 107 zugeordnet und mit dem Vertrag abgestimmt."
+    "Klausel 3: Der Beleg wurde geprüft, der Kostenstelle 114 zugeordnet und mit dem Vertrag abgestimmt."
+    "Klausel 4: Der Beleg wurde geprüft, der Kostenstelle 121 zugeordnet und mit dem Vertrag abgestimmt."
+    "Klausel 5: Der Beleg wurde geprüft, der Kostenstelle 128 zugeordnet und mit dem Vertrag abgestimmt."
+    "Klausel 6: Der Beleg wurde geprüft, der Kostenstelle 135 zugeordnet und mit dem Vertrag abgestimmt."
+    "Klausel 7: Der Beleg wurde geprüft, der Kostenstelle 142 zugeordnet und mit dem Vertrag abgestimmt."
+    "Klausel 8: Der Beleg wurde geprüft, der Kostenstelle 149 zugeordnet und mit dem Vertrag abgestimmt."
+    "Klausel 9: Der Beleg wurde geprüft, der Kostenstelle 156 zugeordnet und mit dem Vertrag abgestimmt."
+    "Klausel 10: Der Beleg wurde geprüft, der Kostenstelle 163 zugeordnet und mit dem Vertrag abgestimmt."
+    "Klausel 11: Der Beleg wurde geprüft, der Kostenstelle 170 zugeordnet und mit dem Vertrag abgestimmt."
+    "Klausel 12: Der Beleg wurde geprüft, der Kostenstelle 177 zugeordnet und mit dem Vertrag abgestimmt."
+    "KündigungFrist 1: Der Beleg wurde geprüft, der Kostenstelle 100 zugeordnet und mit dem Vertrag abgestimmt. Frist 2:"
+    "Der Beleg wurde geprüft, der Kostenstelle 107 zugeordnet und mit dem Vertrag abgestimmt. Frist 3: Der"
+    "Beleg wurde geprüft, der Kostenstelle 114 zugeordnet und mit dem Vertrag abgestimmt. Frist 4: Der Beleg"
+    "wurde geprüft, der Kostenstelle 121 zugeordnet und mit dem Vertrag abgestimmt. Frist 5: Der Beleg wurde"
+    "geprüft, der Kostenstelle 128 zugeordnet und mit dem Vertrag abgestimmt. Frist 6: Der Beleg wurde"
+    "geprüft, der Kostenstelle 135 zugeordnet und mit dem Vertrag abgestimmt. Frist 7: Der Beleg wurde"
+    "geprüft, der Kostenstelle 142 zugeordnet und mit dem Vertrag abgestimmt. Frist 8: Der Beleg wurde"
+    "geprüft, der Kostenstelle 149 zugeordnet und mit dem Vertrag abgestimmt. Frist 9: Der Beleg wurde"
+    "geprüft, der Kostenstelle 156 zugeordnet und mit dem Vertrag abgestimmt. Frist 10: Der Beleg wurde"
+    "geprüft, der Kostenstelle 163 zugeordnet und mit dem Vertrag abgestimmt. Frist 11: Der Beleg wurde"
+    "geprüft, der Kostenstelle 170 zugeordnet und mit dem Vertrag abgestimmt. Frist 12: Der Beleg wurde"
+    "geprüft, der Kostenstelle 177 zugeordnet und mit dem Vertrag abgestimmt. Frist 13: Der Beleg wurde"
+    "geprüft, der Kostenstelle 184 zugeordnet und mit dem Vertrag abgestimmt. Frist 14: Der Beleg wurde"
+    "geprüft, der Kostenstelle 191 zugeordnet und mit dem Vertrag abgestimmt. Frist 15: Der Beleg wurde"
+    "geprüft, der Kostenstelle 198 zugeordnet und mit dem Vertrag abgestimmt. Frist 16: Der Beleg wurde"
+    "geprüft, der Kostenstelle 205 zugeordnet und mit dem Vertrag abgestimmt. Frist 17: Der Beleg wurde"
+    "geprüft, der Kostenstelle 212 zugeordnet und mit dem Vertrag abgestimmt. Frist 18: Der Beleg wurde"
+    "geprüft, der Kostenstelle 219 zugeordnet und mit dem Vertrag abgestimmt. Frist 19: Der Beleg wurde"
+    "geprüft, der Kostenstelle 226 zugeordnet und mit dem Vertrag abgestimmt. Frist 20: Der Beleg wurde"
+    "geprüft, der Kostenstelle 233 zugeordnet und mit dem Vertrag abgestimmt. Frist 21: Der Beleg wurde"
+    "geprüft, der Kostenstelle 240 zugeordnet und mit dem Vertrag abgestimmt. Frist 22: Der Beleg wurde"
+    "geprüft, der Kostenstelle 247 zugeordnet und mit dem Vertrag abgestimmt. Frist 23: Der Beleg wurde"
+    "geprüft, der Kostenstelle 254 zugeordnet und mit dem Vertrag abgestimmt. Frist 24: Der Beleg wurde"
+    "geprüft, der Kostenstelle 261 zugeordnet und mit dem Vertrag abgestimmt. Frist 25: Der Beleg wurde"
+    "geprüft, der Kostenstelle 268 zugeordnet und mit dem Vertrag abgestimmt. Frist 26: Der Beleg wurde"
+    "geprüft, der Kostenstelle 275 zugeordnet und mit dem Vertrag abgestimmt. Frist 27: Der Beleg wurde"
+    "geprüft, der Kostenstelle 282 zugeordnet und mit dem Vertrag abgestimmt. Frist 28: Der Beleg wurde"
+    "geprüft, der Kostenstelle 289 zugeordnet und mit dem Vertrag abgestimmt. Frist 29: Der Beleg wurde"
+    "geprüft, der Kostenstelle 296 zugeordnet und mit dem Vertrag abgestimmt. Frist 30: Der Beleg wurde"
+    "geprüft, der Kostenstelle 303 zugeordnet und mit dem Vertrag abgestimmt."

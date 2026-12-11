@@ -1,17 +1,17 @@
 //! AcroForm field and widget dictionaries, including their initial appearance.
 
-use krilla::annotation::Annotation;
-use krilla::color::rgb;
-use krilla::form::{FieldTree, FormField, kind, variable_text::VariableAppearance};
-use krilla::geom::{PathBuilder, Rect};
-use krilla::page::Page;
-use krilla::paint::{Fill, Stroke};
-use krilla::stream::Stream;
-use krilla::surface::Surface;
-use krilla::tagging::Identifier;
+use super::geom::{PathBuilder, Rect};
+use rentnerpdf_pdf::Page;
+use rentnerpdf_pdf::Stream;
+use rentnerpdf_pdf::Surface;
+use rentnerpdf_pdf::annotation::Annotation;
+use rentnerpdf_pdf::form::{FieldTree, FormField, kind, variable_text::VariableAppearance};
+use rentnerpdf_pdf::rgb;
+use rentnerpdf_pdf::tagging::Identifier;
+use rentnerpdf_pdf::{Fill, Stroke};
 
 use super::draw_glyph_run;
-use super::vector::{Fonts, rect_path};
+use super::vector::Fonts;
 use crate::display::Fill as TextFill;
 use crate::error::{Error, ErrorCode};
 use crate::ir::FormField as Field;
@@ -125,7 +125,7 @@ pub(super) fn widget(
                 }
                 inner.end_variable_text();
             });
-            let widget = field.new_widget(rect, stream);
+            let widget = field.new_widget(rect.to_pdf(), stream);
             Ok(Widget::Text(field, widget.into()))
         }
         Field::Checkbox { checked, .. } => {
@@ -148,7 +148,7 @@ pub(super) fn widget(
                     inner.draw_path(&path);
                 }
             });
-            let widget = field.new_widget(rect, off, on);
+            let widget = field.new_widget(rect.to_pdf(), off, on);
             Ok(Widget::Checkbox(field, widget.into()))
         }
     }
@@ -160,8 +160,8 @@ fn appearance(
     draw: impl FnOnce(&mut Surface<'_>),
 ) -> Stream {
     let mut builder = surface.stream_builder();
-    let mut inner = builder.surface_with_bbox(bounds);
-    if let Some(path) = rect_path(bounds) {
+    let mut inner = builder.surface_with_bbox(bounds.to_pdf());
+    if let Some(path) = bounds.path() {
         inner.set_fill(Some(Fill {
             paint: rgb::Color::white().into(),
             ..Default::default()

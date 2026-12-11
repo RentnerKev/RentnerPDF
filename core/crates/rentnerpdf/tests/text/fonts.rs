@@ -345,7 +345,7 @@ fn font_with_contourless_glyphs() -> Vec<u8> {
 
 #[test]
 fn fonts_with_contourless_glyphs_that_carry_points_are_refused() {
-    // Found by the `font` fuzz target (Phase 7c): krilla's font parser
+    // Found by the `font` fuzz target (Phase 7c): the PDF writer's font parser
     // (read-fonts 0.41) indexed past an empty buffer for such a glyph while
     // writing the PDF.
     let error = Engine::new(EngineOptions {
@@ -360,8 +360,8 @@ fn fonts_with_contourless_glyphs_that_carry_points_are_refused() {
 
 #[test]
 fn fonts_without_units_per_em_are_refused() {
-    // Found by the `font` fuzz target (Phase 7c): krilla divided by the
-    // units per em for the font descriptor and unwrapped the result.
+    // Found by the `font` fuzz target (Phase 7c): the PDF writer divided by the
+    // units per em for the font descriptor.
     let mut font = noto_sans("NotoSans-Regular.ttf");
     let count = usize::from(u16::from_be_bytes([font[4], font[5]]));
     let head = (0..count)
@@ -454,7 +454,7 @@ fn assert_refused(case: &str, font: Vec<u8>, problem: &str) {
 
 #[test]
 fn fonts_whose_name_table_the_pdf_writer_cannot_subset_are_refused() {
-    // Found by the `font` fuzz target: subsetter 0.2.6, krilla's font
+    // Found by the `font` fuzz target: subsetter 0.2.6, the font
     // subsetter before the in-tree one, added a record's string offset and
     // length in 16 bits, which overflowed for a string ending beyond 64 KiB
     // (a panic with overflow checks while the PDF was written, a failed
@@ -535,7 +535,7 @@ fn name_records_the_pdf_writer_drops_are_not_checked() {
 
 #[test]
 fn glyph_ids_beyond_16_bits_draw_notdef_instead_of_panicking() {
-    // Found by the `font` fuzz target (Phase 7c): krilla unwrapped the
+    // Found by the `font` fuzz target (Phase 7c): the PDF writer unwrapped the
     // conversion of the glyph id to 16 bits while writing the font.
     let engine = Engine::new(EngineOptions {
         fonts: vec![font_with_wide_glyph_ids()],

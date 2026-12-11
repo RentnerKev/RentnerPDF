@@ -1,0 +1,372 @@
+data-table: 193 pages, PDF 1.7
+info
+  /Title "Journal 2026"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "de-DE"
+  /Outlines
+    /Type /Outlines
+    /Count 1
+    /First
+      -
+        /Dest [page 1 /XYZ 42.52 807.874 0]
+        /Title "Journal 2026"
+page 1
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 595.28 841.89]
+  /Resources
+    /Font
+      - @1
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 5 bytes, FNV-1a ac3fdb08a1c000f7
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [-74 -240 904 921]
+              /FontFile2 stream
+                data 4752 bytes, FNV-1a ae8c261bda9c50b4
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [84 items, FNV-1a de87d6c89ac97d04]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      - @2
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 7 bytes, FNV-1a 7654364f2e7c102d
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 917 908]
+              /FontFile2 stream
+                data 5716 bytes, FNV-1a 2dcdc7b601a4d710
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [135 items, FNV-1a 9a31ad106a3f5ecd]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Journal 2026"
+    "Nr.DatumBuchungstextBetrag"
+    "101.01.2026Miete Büro-600,00 €"
+    "202.01.2026Porto-520,81 €"
+    "303.01.2026Wartung Server-441,62 €"
+    "404.01.2026Hosting-362,43 €"
+    "505.01.2026Telefon-283,24 €"
+    "606.01.2026Übertrag Kasse-204,05 €"
+    "707.01.2026Gutschrift-124,86 €"
+    "808.01.2026Strom-45,67 €"
+    "909.01.2026Fortbildung33,52 €"
+    "1010.01.2026Lizenz112,71 €"
+    "1111.01.2026Bürobedarf191,90 €"
+    "1212.01.2026Reisekosten271,09 €"
+    "1313.01.2026Miete Büro350,28 €"
+    "1414.01.2026Porto"
+    "1515.01.2026Wartung Server508,66 €"
+    "1616.01.2026Hosting587,85 €"
+    "1717.01.2026Telefon667,04 €"
+    "1818.01.2026Übertrag Kasse746,23 €"
+    "1919.01.2026Gutschrift825,42 €"
+    "2020.01.2026Strom904,61 €"
+    "2121.01.2026Fortbildung983,80 €"
+    "2222.01.2026Lizenz1.062,99 €"
+    "2323.01.2026Bürobedarf1.142,18 €"
+    "2424.01.2026Reisekosten1.221,37 €"
+    "2525.01.2026Miete Büro1.300,56 €"
+    "2626.01.2026Porto1.379,75 €"
+    "2727.01.2026Wartung Server-541,06 €"
+    "2828.01.2026Hosting-461,87 €"
+    "2901.02.2026Telefon-382,68 €"
+    "3002.02.2026Übertrag Kasse-303,49 €"
+    "3103.02.2026Gutschrift-224,30 €"
+    "3204.02.2026Strom-145,11 €"
+    "3305.02.2026Fortbildung-65,92 €"
+    "3406.02.2026Lizenz13,27 €"
+    "3507.02.2026Bürobedarf92,46 €"
+    "3608.02.2026Reisekosten171,65 €"
+    "3709.02.2026Miete Büro250,84 €"
+    "3810.02.2026Porto330,03 €"
+    "3911.02.2026Wartung Server409,22 €"
+    "4012.02.2026Hosting488,41 €"
+    "4113.02.2026Telefon567,60 €"
+    "4214.02.2026Übertrag Kasse646,79 €"
+    "4315.02.2026Gutschrift725,98 €"
+    "4416.02.2026Strom805,17 €"
+    "4517.02.2026Fortbildung884,36 €"
+    "4618.02.2026Lizenz963,55 €"
+    "4719.02.2026Bürobedarf1.042,74 €"
+    "4820.02.2026Reisekosten1.121,93 €"
+    "4921.02.2026Miete Büro1.201,12 €"
+    "5022.02.2026Porto1.280,31 €"
+    "5123.02.2026Wartung Server1.359,50 €"
+    "Übertrag19.937,78 €"
+page 2
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 595.28 841.89]
+  /Resources
+    /Font
+      - @1
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Nr.DatumBuchungstextBetrag"
+    "Übertrag19.937,78 €"
+    "5224.02.2026Hosting-561,31 €"
+    "5325.02.2026Telefon-482,12 €"
+    "5426.02.2026Übertrag Kasse-402,93 €"
+    "5527.02.2026Gutschrift-323,74 €"
+    "5628.02.2026Strom-244,55 €"
+    "5701.03.2026Fortbildung-165,36 €"
+    "5802.03.2026Lizenz-86,17 €"
+    "5903.03.2026Bürobedarf-6,98 €"
+    "6004.03.2026Reisekosten72,21 €"
+    "6105.03.2026Miete Büro151,40 €"
+    "6206.03.2026Porto230,59 €"
+    "6307.03.2026Wartung Server309,78 €"
+    "6408.03.2026Hosting388,97 €"
+    "6509.03.2026Telefon468,16 €"
+    "6610.03.2026Übertrag Kasse547,35 €"
+    "6711.03.2026Gutschrift626,54 €"
+    "6812.03.2026Strom705,73 €"
+    "6913.03.2026Fortbildung784,92 €"
+    "7014.03.2026Lizenz864,11 €"
+    "7115.03.2026Bürobedarf943,30 €"
+    "7216.03.2026Reisekosten1.022,49 €"
+    "7317.03.2026Miete Büro1.101,68 €"
+    "7418.03.2026Porto1.180,87 €"
+    "7519.03.2026Wartung Server1.260,06 €"
+    "7620.03.2026Hosting1.339,25 €"
+    "7721.03.2026Telefon-581,56 €"
+    "7822.03.2026Übertrag Kasse-502,37 €"
+    "7923.03.2026Gutschrift-423,18 €"
+    "8024.03.2026Strom-343,99 €"
+    "8125.03.2026Fortbildung-264,80 €"
+    "8226.03.2026Lizenz-185,61 €"
+    "8327.03.2026Bürobedarf-106,42 €"
+    "8428.03.2026Reisekosten-27,23 €"
+    "8501.04.2026Miete Büro51,96 €"
+    "8602.04.2026Porto131,15 €"
+    "8703.04.2026Wartung Server210,34 €"
+    "8804.04.2026Hosting289,53 €"
+    "8905.04.2026Telefon368,72 €"
+    "9006.04.2026Übertrag Kasse447,91 €"
+    "9107.04.2026Gutschrift527,10 €"
+    "9208.04.2026Strom606,29 €"
+    "9309.04.2026Fortbildung685,48 €"
+    "9410.04.2026Lizenz764,67 €"
+    "9511.04.2026Bürobedarf843,86 €"
+    "9612.04.2026Reisekosten923,05 €"
+    "9713.04.2026Miete Büro1.002,24 €"
+    "9814.04.2026Porto1.081,43 €"
+    "9915.04.2026Wartung Server1.160,62 €"
+    "10016.04.2026Hosting1.239,81 €"
+    "10117.04.2026Telefon1.319,00 €"
+    "10218.04.2026Übertrag Kasse1.398,19 €"
+    "10319.04.2026Gutschrift-522,62 €"
+    "Übertrag39.755,60 €"
+page 97
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 595.28 841.89]
+  /Resources
+    /Font
+      - @1
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Nr.DatumBuchungstextBetrag"
+    "Übertrag1.972.529,93 €"
+    "499208.11.2026Reisekosten637,29 €"
+    "499309.11.2026Miete Büro716,48 €"
+    "499410.11.2026Porto795,67 €"
+    "499511.11.2026Wartung Server874,86 €"
+    "499612.11.2026Hosting954,05 €"
+    "499713.11.2026Telefon1.033,24 €"
+    "499814.11.2026Übertrag Kasse1.112,43 €"
+    "499915.11.2026Gutschrift1.191,62 €"
+    "500016.11.2026Strom1.270,81 €"
+    "500117.11.2026Fortbildung1.350,00 €"
+    "500218.11.2026Lizenz-570,81 €"
+    "500319.11.2026Bürobedarf-491,62 €"
+    "500420.11.2026Reisekosten-412,43 €"
+    "500521.11.2026Miete Büro-333,24 €"
+    "500622.11.2026Porto-254,05 €"
+    "500723.11.2026Wartung Server-174,86 €"
+    "500824.11.2026Hosting-95,67 €"
+    "500925.11.2026Telefon-16,48 €"
+    "501026.11.2026Übertrag Kasse62,71 €"
+    "501127.11.2026Gutschrift141,90 €"
+    "501228.11.2026Strom221,09 €"
+    "501301.12.2026Fortbildung300,28 €"
+    "501402.12.2026Lizenz379,47 €"
+    "501503.12.2026Bürobedarf458,66 €"
+    "501604.12.2026Reisekosten537,85 €"
+    "501705.12.2026Miete Büro617,04 €"
+    "501806.12.2026Porto696,23 €"
+    "501907.12.2026Wartung Server775,42 €"
+    "502008.12.2026Hosting854,61 €"
+    "502109.12.2026Telefon933,80 €"
+    "502210.12.2026Übertrag Kasse1.012,99 €"
+    "502311.12.2026Gutschrift1.092,18 €"
+    "502412.12.2026Strom1.171,37 €"
+    "502513.12.2026Fortbildung1.250,56 €"
+    "502614.12.2026Lizenz1.329,75 €"
+    "502715.12.2026Bürobedarf-591,06 €"
+    "502816.12.2026Reisekosten-511,87 €"
+    "502917.12.2026Miete Büro-432,68 €"
+    "503018.12.2026Porto-353,49 €"
+    "503119.12.2026Wartung Server-274,30 €"
+    "503220.12.2026Hosting-195,11 €"
+    "503321.12.2026Telefon-115,92 €"
+    "503422.12.2026Übertrag Kasse-36,73 €"
+    "503523.12.2026Gutschrift42,46 €"
+    "503624.12.2026Strom121,65 €"
+    "503725.12.2026Fortbildung200,84 €"
+    "503826.12.2026Lizenz280,03 €"
+    "503927.12.2026Bürobedarf359,22 €"
+    "504028.12.2026Reisekosten438,41 €"
+    "504101.01.2026Miete Büro517,60 €"
+    "504202.01.2026Porto596,79 €"
+    "504303.01.2026Wartung Server675,98 €"
+    "Übertrag1.992.674,95 €"
+page 192
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 595.28 841.89]
+  /Resources
+    /Font
+      - @1
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Nr.DatumBuchungstextBetrag"
+    "Übertrag3.928.806,65 €"
+    "993220.07.2026Strom-164,11 €"
+    "993321.07.2026Fortbildung-84,92 €"
+    "993422.07.2026Lizenz-5,73 €"
+    "993523.07.2026Bürobedarf73,46 €"
+    "993624.07.2026Reisekosten152,65 €"
+    "993725.07.2026Miete Büro231,84 €"
+    "993826.07.2026Porto311,03 €"
+    "993927.07.2026Wartung Server390,22 €"
+    "994028.07.2026Hosting469,41 €"
+    "994101.08.2026Telefon548,60 €"
+    "994202.08.2026Übertrag Kasse627,79 €"
+    "994303.08.2026Gutschrift706,98 €"
+    "994404.08.2026Strom786,17 €"
+    "994505.08.2026Fortbildung865,36 €"
+    "994606.08.2026Lizenz944,55 €"
+    "994707.08.2026Bürobedarf1.023,74 €"
+    "994808.08.2026Reisekosten1.102,93 €"
+    "994909.08.2026Miete Büro1.182,12 €"
+    "995010.08.2026Porto1.261,31 €"
+    "995111.08.2026Wartung Server1.340,50 €"
+    "995212.08.2026Hosting-580,31 €"
+    "995313.08.2026Telefon-501,12 €"
+    "995414.08.2026Übertrag Kasse-421,93 €"
+    "995515.08.2026Gutschrift-342,74 €"
+    "995616.08.2026Strom-263,55 €"
+    "995717.08.2026Fortbildung-184,36 €"
+    "995818.08.2026Lizenz-105,17 €"
+    "995919.08.2026Bürobedarf-25,98 €"
+    "996020.08.2026Reisekosten53,21 €"
+    "996121.08.2026Miete Büro132,40 €"
+    "996222.08.2026Porto211,59 €"
+    "996323.08.2026Wartung Server290,78 €"
+    "996424.08.2026Hosting369,97 €"
+    "996525.08.2026Telefon449,16 €"
+    "996626.08.2026Übertrag Kasse528,35 €"
+    "996727.08.2026Gutschrift607,54 €"
+    "996828.08.2026Strom686,73 €"
+    "996901.09.2026Fortbildung765,92 €"
+    "997002.09.2026Lizenz845,11 €"
+    "997103.09.2026Bürobedarf924,30 €"
+    "997204.09.2026Reisekosten1.003,49 €"
+    "997305.09.2026Miete Büro1.082,68 €"
+    "997406.09.2026Porto1.161,87 €"
+    "997507.09.2026Wartung Server1.241,06 €"
+    "997608.09.2026Hosting1.320,25 €"
+    "997709.09.2026Telefon1.399,44 €"
+    "997810.09.2026Übertrag Kasse-521,37 €"
+    "997911.09.2026Gutschrift-442,18 €"
+    "998012.09.2026Strom-362,99 €"
+    "998113.09.2026Fortbildung-283,80 €"
+    "998214.09.2026Lizenz-204,61 €"
+    "998315.09.2026Bürobedarf-125,42 €"
+    "Übertrag3.949.278,87 €"
+page 193
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 595.28 841.89]
+  /Resources
+    /Font
+      - @1
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Nr.DatumBuchungstextBetrag"
+    "Übertrag3.949.278,87 €"
+    "998416.09.2026Reisekosten-46,23 €"
+    "998517.09.2026Miete Büro32,96 €"
+    "998618.09.2026Porto112,15 €"
+    "998719.09.2026Wartung Server191,34 €"
+    "998820.09.2026Hosting270,53 €"
+    "998921.09.2026Telefon349,72 €"
+    "999022.09.2026Übertrag Kasse428,91 €"
+    "999123.09.2026Gutschrift508,10 €"
+    "999224.09.2026Strom587,29 €"
+    "999325.09.2026Fortbildung666,48 €"
+    "999426.09.2026Lizenz745,67 €"
+    "999527.09.2026Bürobedarf824,86 €"
+    "999628.09.2026Reisekosten904,05 €"
+    "999701.10.2026Miete Büro983,24 €"
+    "999802.10.2026Porto1.062,43 €"
+    "999903.10.2026Wartung Server1.141,62 €"
+    "1000004.10.2026Hosting1.220,81 €"
+    "Summe3.959.262,80 €"
+shown pages: 1, 2, 97, 192, 193; the others hash to FNV-1a 617fe64586336f6c

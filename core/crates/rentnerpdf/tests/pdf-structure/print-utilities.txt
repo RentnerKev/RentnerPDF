@@ -1,0 +1,205 @@
+print-utilities: 2 pages, PDF 1.7
+info
+  /Title "Print utilities"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "en"
+  /Outlines
+    /Type /Outlines
+    /Count 1
+    /First
+      -
+        /Count -6
+        /Dest [page 1 /XYZ 34.016 561.264 0]
+        /First
+          -
+            /Dest [page 1 /XYZ 34.016 531.264 0]
+            /Title "Rounded corners and border styles"
+          -
+            /Dest [page 1 /XYZ 34.016 427.014 0]
+            /Title "Overflow"
+          -
+            /Dest [page 1 /XYZ 34.016 364.764 0]
+            /Title "Text decoration"
+          -
+            /Dest [page 1 /XYZ 34.016 257.514 0]
+            /Title "Numeric variants"
+          -
+            /Dest [page 1 /XYZ 34.016 174.264 0]
+            /Title "SVG transform"
+          -
+            /Dest [page 1 /XYZ 34.016 77.821 0]
+            /Title "Clip across a page break"
+        /Title "Print utilities"
+page 1
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /Font
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 5 bytes, FNV-1a ac3fdc08a1c002aa
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -13 967 761]
+              /FontFile2 stream
+                data 4440 bytes, FNV-1a 6f1c3a199b99746e
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [120 items, FNV-1a 6d9c5481759a48b3]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      - @1
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 11 bytes, FNV-1a 661535df711d6959
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [-191 -240 854 853]
+              /FontFile2 stream
+                data 7880 bytes, FNV-1a ede5ccd989edec8c
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [162 items, FNV-1a aa14f172b6608791]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+    /XObject
+      - stream
+        /Type /XObject
+        /Subtype /Image
+        /BitsPerComponent 8
+        /ColorSpace /DeviceRGB
+        /Height 24
+        /Width 32
+        encoded data [DctDecode] 1121 bytes, FNV-1a f47367cc62854632
+  text
+    "Print utilities"
+    "ROUNDED CORNERS AND BORDER STYLES"
+    "rounded-lg bg-teal-100rounded-xl border-2 border-teal-700rounded-tl-2xl rounded-br-2xlborder border-gray-500"
+    "rounded-lg border-4 border-t-"
+    "red-600 border-r-green-600"
+    "border-b-blue-600 border-l-"
+    "amber-500"
+    "border-2 border-dashed"
+    "border-orange-600"
+    "rounded-lg border-2 border-"
+    "dotted border-sky-700"
+    "border-4 border-double"
+    "border-gray-800"
+    "rounded-full border-2 border-"
+    "dashed border-fuchsia-600"
+    "OVERFLOW"
+    "This text is longer than its"
+    "box. Lines below the padding"
+    "box are clipped, and so are"
+    "the parts outside the"
+    "rounded corners of the box."
+    "absolute"
+    "TEXT DECORATION"
+    "Underlined text that wraps:"
+    "every line gets its own"
+    "underline, as wide as the line."
+    "Struck through: 129.00 €"
+    "Overline"
+    "A red underline on dark text"
+    "A box underlines its texts;"
+    "no-underline cannot remove it."
+    "In-flow text is underlined,"
+    "an absolute box is not."
+    "NUMERIC VARIANTS"
+    "proportional-nums"
+    "1,111.11"
+    "8,808.08"
+    "10,000.00"
+    "0.10"
+    "tabular-nums"
+    "1,111.11"
+    "8,808.08"
+    "10,000.00"
+    "0.10"
+    "slashed-zero: 1000"
+    "diagonal-fractions: 1/2 3/4"
+    "oldstyle-nums: 1234567890"
+    "combined: 1000.10"
+    "SVG TRANSFORM"
+    "attributeCSS rule winsstyle wins"
+    "CLIP ACROSS A PAGE BREAK"
+page 2
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /Font
+      - @1
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "1. A box with overflow-hidden keeps clipping when it continues on the next page: each"
+    "part is clipped to its own padding box, and the rounded corners belong to the first and"
+    "the last part only."
+    "2. A box with overflow-hidden keeps clipping when it continues on the next page: each"
+    "part is clipped to its own padding box, and the rounded corners belong to the first and"
+    "the last part only."
+    "3. A box with overflow-hidden keeps clipping when it continues on the next page: each"
+    "part is clipped to its own padding box, and the rounded corners belong to the first and"
+    "the last part only."
+    "4. A box with overflow-hidden keeps clipping when it continues on the next page: each"
+    "part is clipped to its own padding box, and the rounded corners belong to the first and"
+    "the last part only."
+    "5. A box with overflow-hidden keeps clipping when it continues on the next page: each"
+    "part is clipped to its own padding box, and the rounded corners belong to the first and"
+    "the last part only."
+    "6. A box with overflow-hidden keeps clipping when it continues on the next page: each"
+    "part is clipped to its own padding box, and the rounded corners belong to the first and"
+    "the last part only."
+    "7. A box with overflow-hidden keeps clipping when it continues on the next page: each"
+    "part is clipped to its own padding box, and the rounded corners belong to the first and"
+    "the last part only."
+    "8. A box with overflow-hidden keeps clipping when it continues on the next page: each"
+    "part is clipped to its own padding box, and the rounded corners belong to the first and"
+    "the last part only."

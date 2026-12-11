@@ -1,6 +1,6 @@
 //! PDF assets: existing documents whose pages serve as letterheads
 //! (stationery) behind page content, embedded as form XObjects through
-//! Krilla's page importer. Only the page's own content and
+//! the PDF output's page importer. Only the page's own content and
 //! resources are copied; its annotations and the source's structure,
 //! outline and metadata are not.
 //!
@@ -14,10 +14,10 @@ pub(crate) mod flatten;
 
 use std::sync::{Arc, OnceLock};
 
-use krilla::pdf::PdfDocument;
-use krilla::pdf::syntax::{self, ParseWork, Pdf, Refusal};
 #[cfg(feature = "letterhead-redraw")]
-use krilla::pdf::typed;
+use hayro_syntax as typed;
+use rentnerpdf_pdf::PdfDocument;
+use rentnerpdf_pdf::syntax::{self, ParseWork, Pdf, Refusal};
 
 use crate::error::{Error, ErrorCode};
 

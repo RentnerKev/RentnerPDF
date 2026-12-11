@@ -1,0 +1,610 @@
+inline-text: 2 pages, PDF 1.7
+info
+  /Title "Privacy policy"
+  /Author "Muster GmbH"
+  /Creator "RentnerPDF corpus"
+  /Producer "RentnerPDF (version)"
+  /CreationDate 2026-12-01T09:00:00+01:00
+  /ModDate 2026-12-01T09:00:00+01:00
+catalog
+  /Type /Catalog
+  /Lang "en"
+  /MarkInfo
+    /Marked true
+    /Suspects false
+  /Metadata stream
+    /Type /Metadata
+    /Subtype /XML
+    xmp
+      <?xpacket begin="﻿" id="W5M0MpCehiHzreSzNTczkc9d"?>
+      <x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="RentnerPDF">
+        <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+          <rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:pdf="http://ns.adobe.com/pdf/1.3/" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/" xmlns:xmpTPg="http://ns.adobe.com/xap/1.0/t/pg/">
+            <dc:title>
+              <rdf:Alt>
+                <rdf:li xml:lang="x-default">Privacy policy</rdf:li>
+              </rdf:Alt>
+            </dc:title>
+            <dc:creator>
+              <rdf:Seq>
+                <rdf:li>Muster GmbH</rdf:li>
+              </rdf:Seq>
+            </dc:creator>
+            <xmp:CreatorTool>RentnerPDF corpus</xmp:CreatorTool>
+            <pdf:Producer>RentnerPDF (version)</pdf:Producer>
+            <dc:language>
+              <rdf:Bag>
+                <rdf:li>en</rdf:li>
+              </rdf:Bag>
+            </dc:language>
+            <xmp:ModifyDate>2026-12-01T09:00:00+01:00</xmp:ModifyDate>
+            <xmp:CreateDate>2026-12-01T09:00:00+01:00</xmp:CreateDate>
+            <xmpTPg:NPages>2</xmpTPg:NPages>
+            <dc:format>application/pdf</dc:format>
+            <xmpMM:InstanceID>(file ID)</xmpMM:InstanceID>
+            <xmpMM:DocumentID>(file ID)</xmpMM:DocumentID>
+            <xmpMM:RenditionClass>proof</xmpMM:RenditionClass>
+            <pdf:PDFVersion>1.7</pdf:PDFVersion>
+          </rdf:Description>
+        </rdf:RDF>
+      </x:xmpmeta>
+      <?xpacket end="r"?>
+  /Names
+    /Dests
+      /Names ["rights" @1 [page 2 /XYZ 28.346 357.904 0]]
+  /Outlines
+    /Type /Outlines
+    /Count 1
+    /First
+      -
+        /Count -1
+        /Dest [page 1 /XYZ 28.346 391.654 0]
+        /First
+          -
+            /Dest @1
+            /Title "Your rights"
+        /Title "Privacy policy"
+  /StructTreeRoot
+    /Type /StructTreeRoot
+    /K
+      -
+        /Type /StructElem
+        /S /Document
+        /K
+          -
+            /Type /StructElem
+            /S /H1
+            /K [0]
+            /Pg page 1
+            /T "Privacy policy"
+          -
+            /Type /StructElem
+            /S /P
+            /K
+              - 1
+              -
+                /Type /StructElem
+                /S /Strong
+                /K [2]
+                /Pg page 1
+              - 3
+              -
+                /Type /StructElem
+                /S /Link
+                /Alt "privacy@example.com"
+                /K
+                  - 4
+                  -
+                    /Type /OBJR
+                    /Obj @2
+                      /Type /Annot
+                      /Subtype /Link
+                      /A
+                        /Type /Action
+                        /S /URI
+                        /URI "mailto:privacy@example.com"
+                      /Border [0 0 0]
+                      /Contents "privacy@example.com"
+                      /F 4
+                      /Rect [28.346 342.904 123.188 355.279]
+                      /StructParent 0
+                    /Pg page 1
+                /Pg page 1
+              - 5
+              -
+                /Type /StructElem
+                /S /Code
+                /K [6]
+                /Pg page 1
+              - 7
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K
+              - 8
+              -
+                /Type /StructElem
+                /S /Em
+                /K [9]
+                /Pg page 1
+              - 10
+              -
+                /Type /StructElem
+                /S /Span
+                /K [11]
+                /Pg page 1
+              - 12
+              -
+                /Type /StructElem
+                /S /Span
+                /K [13]
+                /Lang "de"
+                /Pg page 1
+              - 14
+              -
+                /Type /StructElem
+                /S /Span
+                /K [15]
+                /Pg page 1
+              - 16
+              -
+                /Type /StructElem
+                /S /Span
+                /K [17]
+                /Pg page 1
+              - 18
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /L
+            /A
+              -
+                /ListNumbering /Disc
+                /O /List
+            /K
+              -
+                /Type /StructElem
+                /S /LI
+                /K
+                  -
+                    /Type /StructElem
+                    /S /Lbl
+                    /K [19]
+                    /Pg page 1
+                  -
+                    /Type /StructElem
+                    /S /LBody
+                    /K
+                      -
+                        /Type /StructElem
+                        /S /P
+                        /K
+                          -
+                            /Type /StructElem
+                            /S /Strong
+                            /K [20]
+                            /Pg page 1
+                          - 21
+                          -
+                            /Type /StructElem
+                            /S /Link
+                            /Alt "section on your rights"
+                            /K
+                              - 22
+                              -
+                                /Type /StructElem
+                                /S /Em
+                                /K [23]
+                                /Pg page 1
+                              -
+                                /Type /OBJR
+                                /Obj @3
+                                  /Type /Annot
+                                  /Subtype /Link
+                                  /Border [0 0 0]
+                                  /Contents "section on your rights"
+                                  /Dest @1
+                                  /F 4
+                                  /Rect [110.288 263.529 201.116 275.904]
+                                  /StructParent 1
+                                /Pg page 1
+                            /Pg page 1
+                          - 24
+                        /Pg page 1
+              -
+                /Type /StructElem
+                /S /LI
+                /K
+                  -
+                    /Type /StructElem
+                    /S /Lbl
+                    /K [25]
+                    /Pg page 1
+                  -
+                    /Type /StructElem
+                    /S /LBody
+                    /K
+                      -
+                        /Type /StructElem
+                        /S /P
+                        /K
+                          -
+                            /Type /StructElem
+                            /S /Strong
+                            /K [26]
+                            /Pg page 1
+                          - 27
+                          -
+                            /Type /StructElem
+                            /S /Link
+                            /Alt "the summary פרטיות ומידע in Hebrew"
+                            /K
+                              - 28
+                              -
+                                /Type /StructElem
+                                /S /Span
+                                /K [29]
+                                /Lang "he"
+                                /Pg page 1
+                              - 30
+                              -
+                                /Type /OBJR
+                                /Obj @4
+                                  /Type /Annot
+                                  /Subtype /Link
+                                  /A
+                                    /Type /Action
+                                    /S /URI
+                                    /URI "https://example.com/he"
+                                  /Border [0 0 0]
+                                  /Contents "the summary פרטיות ומידע in Hebrew"
+                                  /F 4
+                                  /Rect [77.285 248.154 232.292 260.529]
+                                  /StructParent 2
+                                /Pg page 1
+                            /Pg page 1
+                          - 31
+                        /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [32]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [33]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [34]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [35]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K
+              - 36
+              -
+                /Type /StructElem
+                /S /Link
+                /Alt "the archived full text of this policy with all annexes, the history of its changes and the contact details of the data protection officer in every country"
+                /K
+                  - 37
+                  - 38
+                  - 39
+                  -
+                    /Type /MCR
+                    /MCID 0
+                    /Pg page 2
+                  -
+                    /Type /OBJR
+                    /Obj @5
+                      /Type /Annot
+                      /Subtype /Link
+                      /A @6
+                        /Type /Action
+                        /S /URI
+                        /URI "https://example.com/privacy/full-text"
+                      /Border [0 0 0]
+                      /Contents "the archived full text of this policy with all annexes, the history of its changes and the contact details of the data protection officer in every country"
+                      /F 4
+                      /Rect [140.774 57.279 255.776 69.654]
+                      /StructParent 3
+                    /Pg page 1
+                  -
+                    /Type /OBJR
+                    /Obj @7
+                      /Type /Annot
+                      /Subtype /Link
+                      /A @6
+                      /Border [0 0 0]
+                      /Contents "the archived full text of this policy with all annexes, the history of its changes and the contact details of the data protection officer in every country"
+                      /F 4
+                      /Rect [28.346 44.904 268.583 57.279]
+                      /StructParent 4
+                    /Pg page 1
+                  -
+                    /Type /OBJR
+                    /Obj @8
+                      /Type /Annot
+                      /Subtype /Link
+                      /A @6
+                      /Border [0 0 0]
+                      /Contents "the archived full text of this policy with all annexes, the history of its changes and the contact details of the data protection officer in every country"
+                      /F 4
+                      /Rect [28.346 32.529 248.981 44.904]
+                      /StructParent 5
+                    /Pg page 1
+                  -
+                    /Type /OBJR
+                    /Obj @9
+                      /Type /Annot
+                      /Subtype /Link
+                      /A @6
+                      /Border [0 0 0]
+                      /Contents "the archived full text of this policy with all annexes, the history of its changes and the contact details of the data protection officer in every country"
+                      /F 4
+                      /Rect [28.346 379.279 60.791 391.654]
+                      /StructParent 7
+                    /Pg page 2
+                /Pg page 1
+              -
+                /Type /MCR
+                /MCID 1
+                /Pg page 2
+              -
+                /Type /MCR
+                /MCID 2
+                /Pg page 2
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /H2
+            /K [3]
+            /Pg page 2
+            /T "Your rights"
+          -
+            /Type /StructElem
+            /S /P
+            /K
+              - 4
+              -
+                /Type /StructElem
+                /S /Strong
+                /K [5]
+                /Pg page 2
+              - 6
+              -
+                /Type /StructElem
+                /S /Link
+                /Alt "+49 000 000000"
+                /K
+                  - 7
+                  -
+                    /Type /OBJR
+                    /Obj @10
+                      /Type /Annot
+                      /Subtype /Link
+                      /A
+                        /Type /Action
+                        /S /URI
+                        /URI "tel:+49000000000"
+                      /Border [0 0 0]
+                      /Contents "+49 000 000000"
+                      /F 4
+                      /Rect [150.161 327.529 216.617 339.904]
+                      /StructParent 8
+                    /Pg page 2
+                /Pg page 2
+              - 8
+              - 9
+            /Pg page 2
+        /Lang "en"
+    /ParentTree 10 entries
+    /ParentTreeNextKey 10
+    /RoleMap
+      /Datetime /Span
+      /Em /Span
+      /Strong /Span
+      /Terms /Part
+      /Title /P
+page 1
+  /Type /Page
+  /Annots [@2 @3 @4 @5 @7 @8]
+  /Contents content
+  /MediaBox [0 0 298 420]
+  /Resources
+    /Font
+      - @11
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 4 bytes, FNV-1a 994f6f653e2a2d6c
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 846 761]
+              /FontFile2 stream
+                data 3832 bytes, FNV-1a 71cbb8574e5c3535
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [81 items, FNV-1a 5bc5518af49c8bd5]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Italic
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Italic
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 4 bytes, FNV-1a 994f6f653e2a2d6c
+              /CapHeight 714
+              /Descent -293
+              /Flags 131140
+              /FontBBox [-112 -240 690 765]
+              /FontFile2 stream
+                data 3952 bytes, FNV-1a d1670c653b96b3ba
+              /FontName /SUBSET+NotoSans-Italic
+              /ItalicAngle -12
+              /StemV 95.4
+            /W [81 items, FNV-1a 4660adafb4a0a749]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      - @12
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 8 bytes, FNV-1a 8cf51b8bfca389f0
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 917 765]
+              /FontFile2 stream
+                data 6220 bytes, FNV-1a 2162d96524b3fb04
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [165 items, FNV-1a d3a86cef549043ff]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSansHebrew-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSansHebrew-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1068
+              /CIDSet stream
+                data 2 bytes, FNV-1a 0a99e607b6f678aa
+              /CapHeight 714
+              /Descent -292
+              /Flags 131076
+              /FontBBox [35 -292 621 1068]
+              /FontFile2 stream
+                data 2456 bytes, FNV-1a 7c2b66fbbae0adc9
+              /FontName /SUBSET+NotoSansHebrew-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [0 0 500 1 1 685 2 2 301 3 3 295 4 4 634 5 5 523 6 6 601 7 7 593 8 8 542 9 9 660]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  /StructParents 6
+  /Tabs /S
+  text
+    "Privacy policy"
+    "Please review our Privacy Policy or contact"
+    "privacy@example.com and pass the --export flag."
+    "We keep your data only as long as needed and delete it"
+    "after 30 days. Requests in German are welcome:"
+    "Auskunft nach Art. 15 DSGVO. This sentence is no longer"
+    "part of the policy, and DEFINED TERMS stand out."
+    "•Access: read the section on your rights."
+    "•Hebrew: the summary פרטיות ומידע in Hebrew."
+    "Clause 1. This placeholder text stands in for the body of"
+    "a privacy policy; it only fills the page, so that the"
+    "paragraph with the long link starts near its bottom."
+    "Clause 2. This placeholder text stands in for the body of"
+    "a privacy policy; it only fills the page, so that the"
+    "paragraph with the long link starts near its bottom."
+    "Clause 3. This placeholder text stands in for the body of"
+    "a privacy policy; it only fills the page, so that the"
+    "paragraph with the long link starts near its bottom."
+    "Clause 4. This placeholder text stands in for the body of"
+    "a privacy policy; it only fills the page, so that the"
+    "paragraph with the long link starts near its bottom."
+    "The full text is available as the archived full text of this"
+    "policy with all annexes, the history of its changes and the"
+    "contact details of the data protection officer in every"
+page 2
+  /Type /Page
+  /Annots [@9 @10]
+  /Contents content
+  /MediaBox [0 0 298 420]
+  /Resources
+    /Font
+      - @11
+      - @12
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  /StructParents 9
+  /Tabs /S
+  text
+    "country, linked over several lines and a page break."
+    "Older versions stay available on request."
+    "Your rights"
+    "You read this on page 2. Call +49 000 000000 for"
+    "anything else."

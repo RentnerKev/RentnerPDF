@@ -1,0 +1,305 @@
+s6-complex-scripts: 1 page, PDF 1.7
+info
+  /Title "S6 complex scripts"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "en"
+  /Outlines
+    /Type /Outlines
+    /Count 1
+    /First
+      -
+        /Count -5
+        /Dest [page 1 /XYZ 42.52 799.37 0]
+        /First
+          -
+            /Dest [page 1 /XYZ 42.52 759.245 0]
+            /Title "Arabic with vowel marks"
+          -
+            /Dest [page 1 /XYZ 42.52 706.438 0]
+            /Title "Hebrew with points"
+          -
+            /Dest [page 1 /XYZ 42.52 656.188 0]
+            /Title "Devanagari"
+          -
+            /Dest [page 1 /XYZ 42.52 587.482 0]
+            /Title "Thai in a narrow column"
+          -
+            /Dest [page 1 /XYZ 42.52 463.282 0]
+            /Title "Chinese in a narrow column"
+        /Title "Complex scripts"
+page 1
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 595.28 841.89]
+  /Resources
+    /Font
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoNaskhArabic-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoNaskhArabic-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 4 bytes, FNV-1a 994f77653e2a3b04
+              /CapHeight 0
+              /Descent -634
+              /Flags 131076
+              /FontBBox [-20 -305 704 1056]
+              /FontFile2 stream
+                data 4536 bytes, FNV-1a 7324db3290e811e0
+              /FontName /SUBSET+NotoNaskhArabic-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [60 items, FNV-1a 168ae6c9b694aac7]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 4 bytes, FNV-1a 994f7f653e2a489c
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 904 761]
+              /FontFile2 stream
+                data 3612 bytes, FNV-1a 6ce3267f3ff1a85b
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [81 items, FNV-1a e9df5b2c2b53372d]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 1 bytes, FNV-1a af646d4c8602e2ef
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [31 -129 505 714]
+              /FontFile2 stream
+                data 1632 bytes, FNV-1a e0080bb96725453d
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [0 0 600 1 1 260 2 3 268]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSansDevanagari-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSansDevanagari-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 896
+              /CIDSet stream
+                data 6 bytes, FNV-1a 708538aad943f822
+              /CapHeight 622
+              /Descent -408
+              /Flags 131076
+              /FontBBox [-456 -288 1037 896]
+              /FontFile2 stream
+                data 6516 bytes, FNV-1a 1ef49a52c5ef3402
+              /FontName /SUBSET+NotoSansDevanagari-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [102 items, FNV-1a dcdadd19624c6f2a]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSansHebrew-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSansHebrew-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1068
+              /CIDSet stream
+                data 2 bytes, FNV-1a 0a9a2607b6f6e56a
+              /CapHeight 714
+              /Descent -292
+              /Flags 131076
+              /FontBBox [34 -292 665 1068]
+              /FontFile2 stream
+                data 2300 bytes, FNV-1a 7b519a2cc0b438b3
+              /FontName /SUBSET+NotoSansHebrew-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [0 0 500 3 3 730 4 4 522 6 6 301 7 7 684 8 8 593]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSansSC-Regular-Identity-H
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType0
+            /BaseFont /SUBSET+NotoSansSC-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 880
+              /CIDSet stream
+                data 6 bytes, FNV-1a 70850caad943ad5e
+              /CapHeight 733
+              /Descent -120
+              /Flags 131076
+              /FontBBox [21 -120 977 880]
+              /FontFile3 stream
+                /Subtype /CIDFontType0C
+                data 6881 bytes, FNV-1a c442b325b0bc0afd
+              /FontName /SUBSET+NotoSansSC-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [0 40 1000]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSansThai-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSansThai-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1061
+              /CIDSet stream
+                data 5 bytes, FNV-1a ac3fbf08a1bfd163
+              /CapHeight 714
+              /Descent -450
+              /Flags 131076
+              /FontBBox [-514 -265 654 846]
+              /FontFile2 stream
+                data 4376 bytes, FNV-1a 7634eba2d424daae
+              /FontName /SUBSET+NotoSansThai-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [78 items, FNV-1a 8595f39b8fbbaff5]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Complex scripts"
+    "Arabic with vowel marks"
+    "م\u{64e}ر\u{652}ح\u{64e}ب\u{64b}ا ب\u{650}ك\u{64f}م\u{652} ف\u{650}ي ال\u{652}م\u{64e}ك\u{652}ت\u{64e}ب\u{64e}ة\u{650} ال\u{652}ج\u{64e}د\u{650}يد\u{64e}ة\u{650}"
+    "Hebrew with points"
+    "ש\u{5b8}\u{5c1}לו\u{5b9}ם עו\u{5b9}ל\u{5b8}ם"
+    "Devanagari"
+    "नमस\u{94d}त\u{947} द\u{941}निया। हिन\u{94d}दी म\u{947}\u{902} स\u{902}य\u{941}क\u{94d}ताक\u{94d}षर क\u{94d}ष, त\u{94d}र, ज\u{94d}ञ और श\u{94d}र ज\u{941}ड\u{93c}त\u{947} ह\u{948}\u{902}; इ की मात\u{94d}रा कि और लि म\u{947}\u{902} व\u{94d}य\u{902}जन स\u{947} पहल\u{947} लिखी जाती ह\u{948}। धर\u{94d}म"
+    "और कार\u{94d}य म\u{947}\u{902} र\u{947}फ\u{93c} दिखता ह\u{948}।"
+    "Thai in a narrow column"
+    "ภาษาไทยไม\u{e48}ม\u{e35}การเว\u{e49}น"
+    "วรรคระหว\u{e48}างคำแต\u{e48}ต\u{e31}ด"
+    "บรรท\u{e31}ดตามพจนาน\u{e38}กรม"
+    "ได\u{e49}ถ\u{e39}กต\u{e49}อง สว\u{e31}สด\u{e35}คร\u{e31}บย\u{e34}นด\u{e35}"
+    "ต\u{e49}อนร\u{e31}บ"
+    "Chinese in a narrow column"
+    "汉字排版：中文没有"
+    "空格，每个字之间都"
+    "可以换行，但标点符"
+    "号不能出现在行首。"
+    "简体中文支持测试文"
+    "档。"

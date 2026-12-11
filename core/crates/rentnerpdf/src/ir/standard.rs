@@ -4,8 +4,8 @@
 
 use crate::decode::wire::{wire_keyword, wire_struct};
 
-/// A standard the PDF conforms to. krilla validates the document while
-/// writing it; content the standard forbids fails the render with
+/// A standard the PDF conforms to. The PDF output validates the document
+/// while writing it; content the standard forbids fails the render with
 /// `STANDARD_VIOLATION` instead of producing an invalid file.
 ///
 /// PDF/A writes an output intent with an embedded sRGB ICC profile and

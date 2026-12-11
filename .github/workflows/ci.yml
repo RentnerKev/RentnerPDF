@@ -76,13 +76,13 @@ jobs:
               # --all-features includes the `typescript` IR generator.
               run: |
                   cargo clippy --locked --workspace --all-targets --all-features
-                  cargo clippy --locked -p krilla --lib --tests
+                  cargo clippy --locked -p hayro-syntax@0.9.0 --lib --tests
 
             - name: Test
               working-directory: core
               run: |
                   cargo test --locked --workspace --features rentnerpdf/letterhead-redraw
-                  cargo test --locked -p krilla --lib
+                  cargo test --locked -p hayro-syntax@0.9.0 --lib
 
             - name: Compare optional Dutch hyphenation patterns
               working-directory: core

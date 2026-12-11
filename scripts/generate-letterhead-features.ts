@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 // `sh` and as patterns, filled and stroked), colored and uncolored tiling
 // patterns, an RGB image, a gray image with a soft mask, a stencil mask and
 // a Type 3 font. Documents with a standard draw letterheads again with
-// krilla (core/crates/rentnerpdf/src/pdf/letterhead.rs); the letterhead
+// the PDF writer (core/crates/rentnerpdf/src/pdf/letterhead.rs); the letterhead
 // tests compare that with the embedded page, and `scripts/validate-pdf.ts`
 // checks it with veraPDF. Run `bun scripts/generate-letterhead-features.ts`
 // only to change it deliberately.

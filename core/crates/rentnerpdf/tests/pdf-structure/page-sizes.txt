@@ -1,0 +1,179 @@
+page-sizes: 6 pages, PDF 1.7
+info
+  /Title "Page sizes"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "en"
+  /Outlines
+    /Type /Outlines
+    /Count 4
+    /First
+      -
+        /Dest [page 1 /XYZ 38.846 556.434 0]
+        /Title "A5 portrait"
+      -
+        /Dest [page 2 /XYZ 38.846 380.684 0]
+        /Title "A5 landscape"
+      -
+        /Dest [page 3 /XYZ 82.5 727.5 0]
+        /Title "US Letter"
+      -
+        /Dest [page 4 /XYZ 22.5 177.5 0]
+        /Title "300 × 200 pt"
+page 1
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /Font
+      - @1
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 4 bytes, FNV-1a 994f73653e2a3438
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 904 765]
+              /FontFile2 stream
+                data 3972 bytes, FNV-1a aec243bc755fa18d
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [81 items, FNV-1a 1ae8b1388d3a95fa]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      - @2
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 6 bytes, FNV-1a 70854caad9441a1e
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 854 765]
+              /FontFile2 stream
+                data 4912 bytes, FNV-1a 95405556009e6e06
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [108 items, FNV-1a fab266e86bcecc8b]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "A5 portrait"
+    "419.53 × 595.28 pt, padding 10mm, bg-sky-50"
+page 2
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 595.28 419.53]
+  /Resources
+    /Font
+      - @1
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "A5 landscape"
+    "595.28 × 419.53 pt, orientation landscape"
+page 3
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 612 792]
+  /Resources
+    /Font
+      - @1
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "US Letter"
+    "612 × 792 pt, padding 1in × 0.75in"
+page 4
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 300 200]
+  /Resources
+    /Font
+      - @1
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "300 × 200 pt"
+    "Explicit size in points"
+page 5
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 300 200]
+  /Resources
+    /Font
+      - @1
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Continues on a second page of the same size"
+    "Line 1 of a template that overflows its page."
+    "Line 2 of a template that overflows its page."
+    "Line 3 of a template that overflows its page."
+    "Line 4 of a template that overflows its page."
+    "Line 5 of a template that overflows its page."
+    "Line 6 of a template that overflows its page."
+    "Line 7 of a template that overflows its page."
+    "Line 8 of a template that overflows its page."
+    "Line 9 of a template that overflows its page."
+    "Line 10 of a template that overflows its page."
+    "Line 11 of a template that overflows its page."
+    "Line 12 of a template that overflows its page."
+    "Line 13 of a template that overflows its page."
+page 6
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 300 200]
+  /Resources
+    /Font
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Line 14 of a template that overflows its page."
+    "Line 15 of a template that overflows its page."
+    "Line 16 of a template that overflows its page."
+    "Line 17 of a template that overflows its page."
+    "Line 18 of a template that overflows its page."
+    "Line 19 of a template that overflows its page."
+    "Line 20 of a template that overflows its page."

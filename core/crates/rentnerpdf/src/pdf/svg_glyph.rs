@@ -1,4 +1,4 @@
-//! Runs krilla's SVG glyph callback through the engine's bounded SVG converter.
+//! Runs the PDF output's SVG glyph callback through the engine's bounded SVG converter.
 
 mod gzip;
 
@@ -7,9 +7,9 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ops::Range;
 
-use krilla::color::rgb;
-use krilla::surface::Surface;
-use krilla::text::GlyphId;
+use rentnerpdf_pdf::Surface;
+use rentnerpdf_pdf::rgb;
+use rentnerpdf_pdf::text::GlyphId;
 
 use super::vector;
 use crate::assets::Assets;
@@ -26,7 +26,7 @@ const MAX_SVG_GLYPH_BYTES: usize = 64 * 1024 * 1024;
 const MAX_CACHE_BYTES: usize = 16 * 1024 * 1024;
 
 thread_local! {
-    // The pinned krilla calls the hook synchronously on the render thread.
+    // The PDF output calls the hook synchronously on the render thread.
     // Its signature is a function pointer with no field for caller state.
     static GLYPHS: RefCell<Option<State>> = const { RefCell::new(None) };
 }
@@ -61,7 +61,7 @@ impl Scope {
     }
 
     /// The callback returns `None` for fallback. Report a hard error after
-    /// krilla returns, because its callback has no `Result` variant.
+    /// the PDF output returns, because its callback has no `Result` variant.
     pub(super) fn check(&self) -> Result<(), Error> {
         GLYPHS.with_borrow_mut(|slot| {
             slot.as_mut()

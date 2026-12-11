@@ -130,8 +130,8 @@ pub(super) enum GlyphColor {
 pub(crate) struct Face {
     pub(super) latin1_coverage: [u64; 4],
     pub(crate) shaper: Font,
-    pub(crate) pdf: krilla::text::Font,
-    pdf_instances: RwLock<Vec<(Variation, krilla::text::Font)>>,
+    pub(crate) pdf: rentnerpdf_pdf::text::Font,
+    pdf_instances: RwLock<Vec<(Variation, rentnerpdf_pdf::text::Font)>>,
     /// The font file, shared with both views (and with SVG text).
     data: Arc<Vec<u8>>,
     pub(crate) units_per_em: f32,
@@ -259,7 +259,7 @@ impl FontRegistry {
                 "its name table has a non-ASCII PostScript name"
             )));
         }
-        let pdf = krilla::text::Font::new(krilla::Data::from(Arc::clone(&data)), 0)
+        let pdf = rentnerpdf_pdf::text::Font::new(rentnerpdf_pdf::Data::from(Arc::clone(&data)), 0)
             .ok_or_else(invalid)?;
         let face = Face::new(shaper, pdf, data, color);
         let key = face.info.family.to_ascii_lowercase();
@@ -288,7 +288,7 @@ impl FontRegistry {
         self.faces.iter().map(|face| &face.info)
     }
 
-    /// Byte addresses that identify eligible fonts in krilla's SVG callback,
+    /// Byte addresses that identify eligible fonts in the PDF output's SVG callback,
     /// which receives a slice of the same shared bytes but no font handle.
     pub(crate) fn svg_glyph_sources(&self) -> Vec<Range<usize>> {
         self.faces
@@ -302,15 +302,15 @@ impl FontRegistry {
     }
 
     /// The PDF writer's font for an instance; a variable font at another
-    /// position than its default gets a font of its own, which krilla
+    /// position than its default gets a font of its own, which the PDF output
     /// instances when it subsets.
-    pub(crate) fn pdf_font(&self, instance: &FontInstance) -> Option<krilla::text::Font> {
+    pub(crate) fn pdf_font(&self, instance: &FontInstance) -> Option<rentnerpdf_pdf::text::Font> {
         const MAX_INSTANCES: usize = 16;
         let face = self.face(instance.id)?;
         if instance.variation.is_default() {
             return Some(face.pdf.clone());
         }
-        let cached = |instances: &[(Variation, krilla::text::Font)]| {
+        let cached = |instances: &[(Variation, rentnerpdf_pdf::text::Font)]| {
             instances
                 .iter()
                 .find(|(variation, _)| variation == &instance.variation)
@@ -324,14 +324,14 @@ impl FontRegistry {
         ) {
             return Some(font);
         }
-        let coordinates: Vec<(krilla::text::Tag, f32)> = instance
+        let coordinates: Vec<(rentnerpdf_pdf::text::Tag, f32)> = instance
             .variation
             .values()
             .iter()
-            .map(|value| (krilla::text::Tag::new(&value.tag), value.value))
+            .map(|value| (rentnerpdf_pdf::text::Tag::new(&value.tag), value.value))
             .collect();
-        let font = krilla::text::Font::new_variable(
-            krilla::Data::from(Arc::clone(&face.data)),
+        let font = rentnerpdf_pdf::text::Font::new_variable(
+            rentnerpdf_pdf::Data::from(Arc::clone(&face.data)),
             0,
             &coordinates,
         )?;
@@ -353,7 +353,7 @@ impl FontRegistry {
 impl Face {
     fn new(
         shaper: Font,
-        pdf: krilla::text::Font,
+        pdf: rentnerpdf_pdf::text::Font,
         data: Arc<Vec<u8>>,
         color: (GlyphColor, bool),
     ) -> Self {

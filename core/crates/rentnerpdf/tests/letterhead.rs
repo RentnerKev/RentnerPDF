@@ -102,7 +102,7 @@ fn pages_with_shared_resources() -> Vec<u8> {
     let tree = format!(
         "<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2/MediaBox[0 0 200 200]/Resources{inherited}>>"
     );
-    let mark = krilla::deflate::encode_zlib(b"1 0 0 rg 0 0 10 10 re f");
+    let mark = rentnerpdf_pdf::deflate::encode_zlib(b"1 0 0 rg 0 0 10 10 re f");
     pdf_of(&[
         b"<</Type/Catalog/Pages 2 0 R>>".to_vec(),
         tree.into_bytes(),
@@ -122,38 +122,67 @@ fn pages_with_shared_resources() -> Vec<u8> {
 fn imported_pages_keep_the_order_and_share_reachable_objects() {
     use std::sync::Arc;
 
-    use krilla::Document;
-    use krilla::pdf::typed::object::{MaybeRef, Object, Stream};
-    use krilla::pdf::{PdfDocument, syntax::Pdf};
+    use hayro_syntax::object::{Dict, MaybeRef, Object, Rect, Stream};
+    use rentnerpdf_pdf::geometry::Size;
+    use rentnerpdf_pdf::{Document, PageSettings};
+    use rentnerpdf_pdf::{PdfDocument, syntax::Pdf};
 
     let source = PdfDocument::new(Arc::new(
         Pdf::new(pages_with_shared_resources()).expect("source pages"),
     ));
     let mut document = Document::new();
-    document.embed_pdf_pages(&source, &[1, 0, 1]);
-    let imported = krilla::pdf::typed::Pdf::new(document.finish().expect("import pages"))
-        .expect("imported PDF");
+    // The sizes of page 1 and page 0 after their crop box and rotation.
+    for (index, size) in [(1, (80.0, 140.0)), (0, (50.0, 100.0)), (1, (80.0, 140.0))] {
+        let mut page =
+            document.start_page_with(PageSettings::from_wh(size.0, size.1).expect("page size"));
+        let mut surface = page.surface();
+        surface.draw_pdf_page(&source, Size::new(size.0, size.1), index);
+        surface.finish();
+        page.finish();
+    }
+    let imported =
+        hayro_syntax::Pdf::new(document.finish().expect("import pages")).expect("imported PDF");
     let pages = imported.pages();
     assert_eq!(pages.len(), 3);
-    let (first, middle, last) = (&pages[0], &pages[1], &pages[2]);
+    let forms: Vec<_> = pages
+        .iter()
+        .map(|page| {
+            let objects = &page.resources().x_objects;
+            let name = objects.keys().next().expect("a form on the page");
+            (
+                objects.get_ref(&name).expect("form reference"),
+                objects.get::<Stream<'_>>(&name).expect("form"),
+            )
+        })
+        .collect();
 
-    assert_eq!(first.render_dimensions(), (80.0, 140.0));
-    assert_eq!(middle.render_dimensions(), (50.0, 100.0));
-    assert_eq!(last.render_dimensions(), first.render_dimensions());
-    assert_ne!(first.raw().obj_id(), last.raw().obj_id());
-    assert_eq!(
-        first.raw().get_ref(b"Contents"),
-        last.raw().get_ref(b"Contents")
-    );
-    let group = first.raw().get_ref(b"Group").expect("transparency group");
-    assert_eq!(middle.raw().get_ref(b"Group"), Some(group));
-    assert_eq!(last.raw().get_ref(b"Group"), Some(group));
+    // The page is a form, drawn in its page order; the same page is one form.
+    let [(first_ref, first), (middle_ref, middle), (last_ref, last)] = &forms[..] else {
+        panic!("three pages");
+    };
+    assert_eq!(first_ref, last_ref);
+    assert_ne!(first_ref, middle_ref);
+    let bbox = |form: &Stream<'_>| {
+        let crop = form.dict().get::<Rect>(b"BBox").expect("bounding box");
+        [crop.x0, crop.y0, crop.x1, crop.y1]
+    };
+    assert_eq!(bbox(first), bbox(last));
+    assert_ne!(bbox(first), bbox(middle));
 
-    let mark = first.resources().x_objects.get_ref(b"Mark").expect("form");
-    for page in [first, middle, last] {
-        let objects = &page.resources().x_objects;
-        assert_eq!(objects.get_ref(b"Mark"), Some(mark));
-        assert_eq!(objects.get_ref(b"Alias"), Some(mark));
+    // Both pages inherit one resource dictionary and one transparency group.
+    let group = first.dict().get_ref(b"Group").expect("transparency group");
+    assert_eq!(middle.dict().get_ref(b"Group"), Some(group));
+    fn mark<'a>(form: &Stream<'a>) -> Dict<'a> {
+        form.dict()
+            .get::<Dict<'_>>(b"Resources")
+            .and_then(|resources| resources.get::<Dict<'_>>(b"XObject"))
+            .expect("form resources")
+    }
+    let mark_ref = mark(first).get_ref(b"Mark").expect("form");
+    for form in [first, middle, last] {
+        let objects = mark(form);
+        assert_eq!(objects.get_ref(b"Mark"), Some(mark_ref));
+        assert_eq!(objects.get_ref(b"Alias"), Some(mark_ref));
         assert!(matches!(
             objects.get_raw::<Object<'_>>(b"Absent"),
             Some(MaybeRef::NotRef(Object::Null(_)))
@@ -161,11 +190,11 @@ fn imported_pages_keep_the_order_and_share_reachable_objects() {
     }
     let stream = imported
         .xref()
-        .get::<Stream<'_>>(mark.into())
+        .get::<Stream<'_>>(mark_ref.into())
         .expect("imported form");
     assert_eq!(
         stream.filters().as_slice(),
-        [krilla::pdf::typed::Filter::FlateDecode]
+        [hayro_syntax::Filter::FlateDecode]
     );
     assert_eq!(
         stream.decoded().expect("form content").as_ref(),
@@ -175,8 +204,8 @@ fn imported_pages_keep_the_order_and_share_reachable_objects() {
 
 #[test]
 fn the_letterhead_form_keeps_the_selected_pages_crop_and_resources() {
-    use krilla::pdf::typed::Pdf;
-    use krilla::pdf::typed::object::{Dict, Rect, Stream};
+    use hayro_syntax::Pdf;
+    use hayro_syntax::object::{Dict, Rect, Stream};
 
     let bytes = render(
         &document(r#"{"asset":0,"page":1}"#, 1),
@@ -220,8 +249,8 @@ fn encrypted_letterheads_are_refused_by_the_engine_and_pdf_reader() {
     encrypted.splice(at..at, b"/Encrypt<</Filter/Standard>>".iter().copied());
 
     assert!(matches!(
-        krilla::pdf::typed::Pdf::new(encrypted.clone()),
-        Err(krilla::pdf::typed::LoadPdfError::Encrypted)
+        hayro_syntax::Pdf::new(encrypted.clone()),
+        Err(hayro_syntax::LoadPdfError::Encrypted)
     ));
     let error =
         render(&document(r#"{"asset":0}"#, 1), vec![encrypted]).expect_err("encrypted letterhead");
@@ -383,8 +412,7 @@ fn a_hand_built_letterhead_is_embedded() {
 
 #[test]
 fn malformed_letterheads_found_by_fuzzing_do_not_panic() {
-    // Found by the `letterhead` fuzz target: hayro-syntax 0.7 (krilla's
-    // pinned hayro revision) accepted dictionary entries and array items
+    // Found by the `letterhead` fuzz target: hayro-syntax 0.7 accepted dictionary entries and array items
     // while skipping that it could not read later, and unwrapped them
     // while copying the page.
     for name in ["fuzz-dictionary-entry", "fuzz-array-item"] {

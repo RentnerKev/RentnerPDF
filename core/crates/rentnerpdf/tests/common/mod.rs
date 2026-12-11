@@ -2,13 +2,15 @@
 // Each test binary uses a different subset of the helpers.
 #![allow(dead_code)]
 
+pub mod digest;
 pub mod extract;
 pub mod pdf;
 pub mod raster;
+pub mod structure;
 
 use std::path::PathBuf;
 
-use krilla::pdf::typed::object::{FromBytes, Stream};
+use hayro_syntax::object::{FromBytes, Stream};
 use rentnerpdf::{
     CacheOptions, Engine, EngineOptions, Error, ErrorCode, FontFallbackRule, RenderInput,
     ThemeOptions, ThemeStylesheet, Threads,
@@ -295,7 +297,7 @@ pub fn assert_error(error: &Error, code: ErrorCode, path: &str) {
     assert_eq!(error.path(), Some(path), "{error}");
 }
 
-/// Number of page objects (`/Type/Page`, not `/Pages` or `/PageLabel`); krilla
+/// Number of page objects (`/Type/Page`, not `/Pages` or `/PageLabel`); the PDF writer
 /// writes compact, uncompressed object dictionaries.
 pub fn page_count(pdf: &[u8]) -> usize {
     let text = String::from_utf8_lossy(pdf);
@@ -407,7 +409,7 @@ pub fn streams(pdf: &[u8]) -> Vec<String> {
     out
 }
 
-/// The non-empty content streams of the pages, in page order; krilla starts
+/// The non-empty content streams of the pages, in page order; the PDF writer starts
 /// each with `q` and the y-flip transform.
 pub fn page_contents(pdf: &[u8]) -> Vec<String> {
     streams(pdf)
@@ -417,7 +419,7 @@ pub fn page_contents(pdf: &[u8]) -> Vec<String> {
 }
 
 /// [`page_contents`] for tagged documents: their content streams start with
-/// marked content instead of krilla's y-flip, so the y-flip may come later.
+/// marked content instead of the y-flip, so the y-flip may come later.
 pub fn tagged_page_contents(pdf: &[u8]) -> Vec<String> {
     streams(pdf)
         .into_iter()

@@ -15,7 +15,7 @@ mod table;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 
-use krilla::tagging::ListNumbering;
+use rentnerpdf_pdf::tagging::ListNumbering;
 
 use super::inline::InlineTagKind;
 use super::text::TextLeaf;

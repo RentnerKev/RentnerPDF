@@ -1,0 +1,261 @@
+graphics: 1 page, PDF 1.7
+info
+  /Title "Graphics on stationery"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "en"
+  /Outlines
+    /Type /Outlines
+    /Count 1
+    /First
+      -
+        /Count -5
+        /Dest [page 1 /XYZ 70.866 714.331 0]
+        /First
+          -
+            /Dest [page 1 /XYZ 70.866 681.331 0]
+            /Title "SVG chart"
+          -
+            /Dest [page 1 /XYZ 70.866 478.252 0]
+            /Title "SVG in boxes of another shape"
+          -
+            /Dest [page 1 /XYZ 70.866 383.752 0]
+            /Title "object-fit"
+          -
+            /Dest [page 1 /XYZ 70.866 295.252 0]
+            /Title "object-position with object-none"
+          -
+            /Dest [page 1 /XYZ 70.866 221.752 0]
+            /Title "Alpha, GIF and WebP"
+        /Title "Graphics on stationery"
+page 1
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 595.28 841.89]
+  /Resources
+    /Font
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 5 bytes, FNV-1a ac3fdf08a1c007c3
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [-53 -240 967 765]
+              /FontFile2 stream
+                data 4176 bytes, FNV-1a 19e55be0635c6a35
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [105 items, FNV-1a 50ebb3849361bafc]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 5 bytes, FNV-1a ac3fdb08a1c000f7
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [-78 -240 917 765]
+              /FontFile2 stream
+                data 4528 bytes, FNV-1a ec71cf52c499f617
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [114 items, FNV-1a 6c680b26a26d506d]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /Pattern
+      -
+        /Type /Pattern
+        /Matrix [42.52 0 0 -113.386 325.984 631.985]
+        /PatternType 2
+        /Shading @1
+          /AntiAlias false
+          /ColorSpace /DeviceRGB
+          /Coords [0 0 0 1]
+          /Extend [true true]
+          /Function
+            /C0 [0.145 0.388 0.922]
+            /C1 [0.576 0.773 0.992]
+            /Domain [0 1]
+            /FunctionType 2
+            /N 1
+            /Range [0 1 0 1 0 1]
+          /ShadingType 2
+      -
+        /Type /Pattern
+        /Matrix [42.52 0 0 -56.693 113.386 575.292]
+        /PatternType 2
+        /Shading @1
+      -
+        /Type /Pattern
+        /Matrix [42.52 0 0 -70.866 255.118 589.465]
+        /PatternType 2
+        /Shading @1
+      -
+        /Type /Pattern
+        /Matrix [42.52 0 0 -92.126 184.252 610.725]
+        /PatternType 2
+        /Shading @1
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+    /XObject
+      - stream
+        /Type /XObject
+        /Subtype /Form
+        /BBox [0 0 595.28 841.89]
+        /Matrix [1 0 0 1 0 0]
+        /Resources
+          /Font
+            -
+              /Type /Font
+              /Subtype /Type0
+              /BaseFont /SUBSET+NotoSans-Regular
+              /DescendantFonts
+                -
+                  /Type /Font
+                  /Subtype /CIDFontType2
+                  /BaseFont /SUBSET+NotoSans-Regular
+                  /CIDSystemInfo
+                    /Ordering "Identity"
+                    /Registry "Adobe"
+                    /Supplement 0
+                  /CIDToGIDMap /Identity
+                  /DW 0
+                  /FontDescriptor
+                    /Type /FontDescriptor
+                    /Ascent 1069
+                    /CIDSet stream
+                      data 6 bytes, FNV-1a 708536aad943f4bc
+                    /CapHeight 714
+                    /Descent -293
+                    /Flags 131076
+                    /FontBBox [0 -240 854 765]
+                    /FontFile2 stream
+                      data 5516 bytes, FNV-1a 91cfb147ac8bf365
+                    /FontName /SUBSET+NotoSans-Regular
+                    /ItalicAngle 0
+                    /StemV 95.4
+                  /W [123 items, FNV-1a 68eae9ffbb84a58e]
+              /Encoding /Identity-H
+              /ToUnicode stream
+                /Type /CMap
+                /WMode 0
+                cmap
+        content
+      - stream
+        /Type /XObject
+        /Subtype /Image
+        /BitsPerComponent 8
+        /ColorSpace /DeviceRGB
+        /Height 12
+        /Width 24
+        data 864 bytes, FNV-1a ccf0653a064dd542
+      - stream
+        /Type /XObject
+        /Subtype /Image
+        /BitsPerComponent 8
+        /ColorSpace /DeviceRGB
+        /Height 16
+        /Width 16
+        data 768 bytes, FNV-1a 638cf6eddd95abfd
+      - stream
+        /Type /XObject
+        /Subtype /Image
+        /BitsPerComponent 8
+        /ColorSpace /DeviceRGB
+        /Height 20
+        /SMask stream
+          /Type /XObject
+          /Subtype /Image
+          /BitsPerComponent 8
+          /ColorSpace /DeviceGray
+          /Height 20
+          /Width 20
+          data 400 bytes, FNV-1a 0eeb856886b19115
+        /Width 20
+        data 1200 bytes, FNV-1a 6242c199c574ab30
+      - stream
+        /Type /XObject
+        /Subtype /Image
+        /BitsPerComponent 8
+        /ColorSpace /DeviceRGB
+        /Height 20
+        /Width 40
+        data 2400 bytes, FNV-1a e32722ace3b0bbbf
+      - stream
+        /Type /XObject
+        /Subtype /Image
+        /BitsPerComponent 8
+        /ColorSpace /DeviceRGB
+        /Height 24
+        /Width 32
+        encoded data [DctDecode] 1121 bytes, FNV-1a f47367cc62854632
+  text
+    "Muster GmbH"
+    "Beispielstraße 1"
+    "12345 Musterstadt"
+    "Muster GmbH · Geschäftsführung: N. N."
+    "Amtsgericht Musterstadt HRB 00000"
+    "Beispielbank"
+    "IBAN DE00 0000 0000 0000 0000 00"
+    "info@example.com"
+    "www.example.com"
+    "Graphics on stationery"
+    "SVG chart"
+    "Quarterly revenue"
+    "SVG in boxes of another shape"
+    "SAMPLE"
+    "preserveAspectRatio"
+    "SAMPLE"
+    "object-left"
+    "SAMPLE"
+    "object-cover object-top"
+    "SAMPLE"
+    "object-fill"
+    "object-fit"
+    "object-fillobject-containobject-coverobject-noneobject-scale-down"
+    "object-position with object-none"
+    "top-lefttoptop-rightleftcenterrightbottom-leftbottombottom-right"
+    "Alpha, GIF and WebP"
+    "PNG alpha on amberGIF, first frameWebPJPEG, object-cover"

@@ -1,16 +1,14 @@
-//! Checks for what krilla's older font stack cannot handle (Phase 7 review,
+//! Checks for what the PDF output's font stack cannot handle (Phase 7 review,
 //! found by the `font` fuzz target), so such fonts are refused at
-//! registration instead of making krilla panic or fail while it writes the
-//! PDF:
+//! registration instead of failing while the PDF output writes the PDF:
 //!
-//! - read-fonts 0.41, which krilla uses through skrifa 0.44, indexes past
+//! - read-fonts 0.41, which the PDF output uses through skrifa 0.44, indexes past
 //!   an empty buffer when a simple glyph has no contours but point data
 //!   follows its instructions;
-//! - krilla divides by the units per em for the font descriptor and
-//!   unwraps the result, so a value of 0 panics. OpenType allows 16 to
-//!   16,384;
-//! - krilla's in-tree subsetter (`text::subset`, which replaced subsetter
-//!   0.2.6) rewrites the `name` table and fails the render on records or
+//! - the PDF output divides by the units per em for the font descriptor,
+//!   so a value of 0 must not reach it. OpenType allows 16 to 16,384;
+//! - the in-tree subsetter (`rentnerpdf_pdf::text::subset`, which replaced
+//!   subsetter 0.2.6) rewrites the `name` table and fails the render on records or
 //!   strings outside the table, and on a kept string's start, the record
 //!   count or the storage offset beyond 16 bits. Strings that end beyond
 //!   64 KiB, which overflowed subsetter 0.2.6, stay refused.
@@ -53,7 +51,7 @@ impl<'a> TableDirectory<'a> {
         self.record_data(record)
     }
 
-    /// Face preference plus eligibility for the SVG callback. Krilla tries
+    /// Face preference plus eligibility for the SVG callback. The PDF output tries
     /// SVG before bitmaps, so preserve existing bitmap glyphs in mixed faces.
     pub(super) fn glyph_color(&self) -> (GlyphColor, bool) {
         let mut colr = false;

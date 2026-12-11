@@ -1,5 +1,5 @@
 # Header tokens for the `image` target: the signatures, chunks and markers
-# the header readers walk before krilla decodes (src/assets/raster/header.rs).
+# the header readers walk before the image decoders run (src/assets/raster/header.rs).
 "\x89PNG\x0d\x0a\x1a\x0a"
 "\x00\x00\x00\x0dIHDR"
 "IDAT"
