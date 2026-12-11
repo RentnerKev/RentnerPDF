@@ -230,7 +230,6 @@ dependencies = [
 name = "rentnerpdf-interpret"
 version = "1.2.1"
 dependencies = [
- "bitflags",
  "rentnerpdf-pdf",
  "skrifa",
 ]
@@ -239,7 +238,6 @@ dependencies = [
 name = "rentnerpdf-pdf"
 version = "1.2.1"
 dependencies = [
- "bitflags",
  "skrifa",
 ]
 
