@@ -38,7 +38,6 @@ interface EngineReceipt extends CargoEngineInputs {
 
 interface AssetLicense {
     file: string
-    feature?: string
     glyphListHeader?: boolean
 }
 
@@ -49,9 +48,6 @@ const licenseFilename =
 
 // Some crates distribute separate license texts for data embedded in their code.
 const embeddedAssetLicenses: Readonly<Record<string, AssetLicense>> = {
-    'hayro-cmap': { file: 'assets/LICENSE.txt', feature: 'embed-cmaps' },
-    'hayro-font': { file: 'assets/LICENSE_FOXIT', feature: 'embed-fonts' },
-    'hayro-jpeg2000': { file: 'assets/LICENSE.txt' },
     'rentnerpdf-interpret': { file: 'assets/CGATS_LICENSE.txt' },
     'rentnerpdf-pdf': { file: 'icc/LICENSE' },
     'read-fonts': { file: 'data/glyphlist.txt', glyphListHeader: true },
@@ -334,11 +330,7 @@ export function appendEngineNotices(
             })
         for (const { crate, features } of crates) {
             const local = workspace.has(crate.id)
-            const asset = embeddedAssetLicenses[crate.name]
-            const assetLicense =
-                asset && (!asset.feature || features.includes(asset.feature))
-                    ? asset
-                    : undefined
+            const assetLicense = embeddedAssetLicenses[crate.name]
             const licenseKey = assetLicense
                 ? `${crate.id}\n${assetLicense.file}`
                 : crate.id

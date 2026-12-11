@@ -10,9 +10,9 @@
 //! - [`font`]: PDF fonts, their embedded font programs and glyphs.
 //! - [`color`], [`shading`], [`pattern`]: colour spaces, shadings and patterns.
 //!
-//! The interpreter, its typed views, its font loader and its JPEG 2000 decoder are adapted
-//! from [Hayro](https://github.com/LaurenzV/hayro) (MIT OR Apache-2.0, Copyright (c) Laurenz
-//! Stampfl), see `THIRD_PARTY_NOTICES.md`.
+//! The interpreter, its typed views, its font loader, its CMap parser and its CCITT, JBIG2
+//! and JPEG 2000 decoders are adapted from [Hayro](https://github.com/LaurenzV/hayro)
+//! (MIT OR Apache-2.0, Copyright (c) The Hayro Authors), see `THIRD_PARTY_NOTICES.md`.
 
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]

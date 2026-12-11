@@ -10,7 +10,7 @@ The PDF interpreter of the native letterhead redraw is maintained in the `rentne
 
 ## PDF interpreter adapted from Hayro
 
-The PDF interpreter in `rentnerpdf-interpret` (`core/crates/rentnerpdf-interpret`) is adapted from [Hayro](https://github.com/LaurenzV/hayro/tree/3f3825c3e50bb41ed6ec6c3f4b6007978bd13def) (`hayro-interpret`, `hayro-syntax` and `hayro-font`), which is distributed under MIT OR Apache-2.0. The native PDF/A and PDF/UA letterhead redraw interprets the letterhead page with it. Its typed object views read through the document index, page tree and stream filters of `rentnerpdf-pdf`, which the ordinary importer uses too. RentnerPDF uses it under the MIT license:
+The PDF interpreter in `rentnerpdf-interpret` (`core/crates/rentnerpdf-interpret`) is adapted from [Hayro](https://github.com/LaurenzV/hayro/tree/3f3825c3e50bb41ed6ec6c3f4b6007978bd13def) (`hayro-interpret`, `hayro-syntax` and `hayro-font`), its CMap parser and image codecs from the Hayro crates `hayro-cmap` 0.1.2, `hayro-postscript` 0.2.0, `hayro-ccitt` 0.6.0, `hayro-jbig2` 0.5.0 and `hayro-jpeg2000` 0.6.0. They are distributed under MIT OR Apache-2.0. The native PDF/A and PDF/UA letterhead redraw interprets the letterhead page with it. Its typed object views read through the document index, page tree and stream filters of `rentnerpdf-pdf`, which the ordinary importer uses too. RentnerPDF uses it under the MIT license:
 
 ```text
 Copyright (c) The Hayro Authors
