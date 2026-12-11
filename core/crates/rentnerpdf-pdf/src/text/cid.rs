@@ -8,14 +8,11 @@
 use std::hash::Hash;
 use std::sync::Arc;
 
-use skrifa::MetadataProvider;
-use skrifa::instance::{LocationRef, Size};
-use skrifa::outline::DrawSettings;
 use skrifa::raw::tables::cff::Cff;
 use skrifa::raw::{TableProvider, TopLevelTable};
 
 use super::font::{Font, FontSubset};
-use super::outline::OutlineBuilder;
+use super::outline::{GlyphOutlines, OutlineBuilder};
 use super::subset::{GlyphRemapper, SubsetFont, subset};
 use super::{CidIdentifier, FontIdentifier, GlyphId, PDF_UNITS_PER_EM};
 use crate::configure::ValidationError;
@@ -443,14 +440,14 @@ pub(crate) fn truncate(text: &str, max: usize) -> &str {
 
 /// Subsets a font: the font program, the box around all glyph outlines and the glyph count.
 fn subset_font(font: &Font, glyph_remapper: &GlyphRemapper) -> Result<FontSubset, String> {
-    let font_ref = font
-        .font_ref()
-        .ok_or_else(|| "font cannot be read".to_string())?;
-    let outline_glyphs = font_ref.outline_glyphs();
-    let glyph_metrics = font.glyph_metrics(&font_ref);
+    let cannot_read = || "font cannot be read".to_string();
+    let font_ref = font.font_ref().ok_or_else(cannot_read)?;
+    let tables = font.tables().ok_or_else(cannot_read)?;
+    let outline_glyphs = GlyphOutlines::new(font).ok_or_else(cannot_read)?;
+    let glyph_metrics = tables.glyph_metrics(font.location());
     let source = SubsetFont::new(
         &font_ref,
-        font.location_ref(),
+        font.location(),
         &outline_glyphs,
         &glyph_metrics,
         font.num_glyphs(),
@@ -464,7 +461,9 @@ fn subset_font(font: &Font, glyph_remapper: &GlyphRemapper) -> Result<FontSubset
     let subset_ref = subset_font
         .font_ref()
         .ok_or_else(|| "failed to subset font".to_string())?;
-    let subset_outlines = subset_ref.outline_glyphs();
+    // The subset is at its default location, where it is drawn.
+    let subset_outlines =
+        GlyphOutlines::new(&subset_font).ok_or_else(|| "failed to subset font".to_string())?;
     let is_cff = subset_ref.cff().is_ok();
     let mut bbox: Option<Bounds> = None;
     for glyph in 0..subset_font.num_glyphs() {
@@ -490,18 +489,15 @@ fn subset_font(font: &Font, glyph_remapper: &GlyphRemapper) -> Result<FontSubset
 
 /// The box around the outline of a glyph of a subset.
 fn glyph_bbox(
-    outline_glyphs: &skrifa::OutlineGlyphCollection<'_>,
+    outline_glyphs: &GlyphOutlines<'_>,
     is_cff: bool,
     glyph: u32,
 ) -> Result<Option<Bounds>, String> {
-    let Some(outline) = outline_glyphs.get(skrifa::GlyphId::new(glyph)) else {
+    let Some(outline) = outline_glyphs.get(GlyphId::new(glyph)) else {
         return Ok(None);
     };
     let mut builder = OutlineBuilder::new();
-    let drawn = outline.draw(
-        DrawSettings::unhinted(Size::unscaled(), LocationRef::default()),
-        &mut builder,
-    );
+    let drawn = outline.draw(&mut builder);
     if let Err(error) = drawn {
         // The subset of a CFF font keeps the original subroutines, so the charstrings must
         // still resolve with the font dictionary that is written.

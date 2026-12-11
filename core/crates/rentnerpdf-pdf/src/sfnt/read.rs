@@ -99,3 +99,37 @@ impl<'a> Records<'a> {
         self.bytes.chunks_exact(self.size.max(1))
     }
 }
+
+/// A reading position in font data, with the semantics of `read-fonts`'
+/// cursor: every read moves the position, also one that fails.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Cursor<'a> {
+    data: &'a [u8],
+    pos: usize,
+}
+
+impl<'a> Cursor<'a> {
+    pub(crate) fn new(data: &'a [u8]) -> Self {
+        Self { data, pos: 0 }
+    }
+
+    /// The scalar at the position, which moves past it.
+    pub(crate) fn read<T: Scalar>(&mut self) -> Option<T> {
+        let value = read(self.data, self.pos);
+        self.advance(T::SIZE);
+        value
+    }
+
+    /// The next `len` bytes, all or none, and the position moves past them;
+    /// a length that overflows moves nothing.
+    pub(crate) fn read_bytes(&mut self, len: usize) -> Option<&'a [u8]> {
+        let end = self.pos.checked_add(len)?;
+        let bytes = self.data.get(self.pos..end);
+        self.advance(len);
+        bytes
+    }
+
+    pub(crate) fn advance(&mut self, len: usize) {
+        self.pos = self.pos.saturating_add(len);
+    }
+}

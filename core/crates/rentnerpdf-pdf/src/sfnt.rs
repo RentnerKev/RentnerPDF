@@ -3,36 +3,53 @@
 //! read.
 //!
 //! The reader follows the reading model of fontations' `read-fonts` and the
-//! font metadata of `skrifa`, which it replaces (#269), so that fonts read the
-//! same way, malformed ones included:
+//! font metadata, unhinted TrueType outlines, variation locations and metrics
+//! of `skrifa`, which it replaces (#269), so that fonts read the same way,
+//! malformed ones included:
 //! - Opening a font checks the table directory, and reading a table checks
 //!   the table's fixed header.
 //! - Every read is bounded. An array that a font declares longer than its
 //!   table reads as empty, and a field past the end reads as absent.
 
 mod attributes;
+mod avar;
 mod cmap;
+mod fixed;
+mod fvar;
+mod glyf;
+mod gvar;
 mod head;
 mod hhea;
 mod hmtx;
+mod hvar;
 mod maxp;
+mod metrics;
+mod mvar;
 mod name;
 mod os2;
+mod outline;
 mod post;
 pub(crate) mod read;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod variation_tests;
+mod variations;
 
 use std::fmt::{self, Display, Formatter};
 
 pub use attributes::{Attributes, Style};
 pub use cmap::{Cmap, CmapSubtable, EncodingRecord, PlatformId};
+pub use fixed::{F2Dot14, Fixed};
+pub use fvar::Location;
 pub use head::Head;
 pub use hhea::Hhea;
 pub use hmtx::Hmtx;
 pub use maxp::Maxp;
+pub use metrics::{BoundingBox, Decoration, GlyphMetrics, Metrics};
 pub use name::{Name, NameRecord, NameString, POSTSCRIPT_NAME, mac_roman_decode, mac_roman_encode};
 pub use os2::Os2;
+pub use outline::{DrawError, GlyfOutline, GlyfOutlines};
 pub use post::{Post, STANDARD_GLYPH_NAMES};
 
 pub use crate::text::{GlyphId, Tag};
@@ -242,6 +259,42 @@ impl<'a> FontRef<'a> {
     /// The number of glyphs that `maxp` states, or 0 without one.
     pub fn num_glyphs(&self) -> u32 {
         self.maxp().map_or(0, |maxp| u32::from(maxp.num_glyphs()))
+    }
+
+    /// The location of the user coordinates of `settings` (an axis tag and
+    /// a value, such as `wght` and 700) in the design space of the font:
+    /// one normalized coordinate per axis of `fvar`, mapped by `avar`.
+    /// Values are clamped to the axis range; a setting applies to every
+    /// axis with its tag, and a later setting for an axis wins. Without
+    /// `fvar` the location has no coordinates.
+    pub fn location(&self, settings: impl IntoIterator<Item = (Tag, f32)>) -> Location {
+        let fvar = self
+            .table_data(Tag::new(b"fvar"))
+            .and_then(|data| fvar::Fvar::read(data).ok());
+        let avar = self
+            .table_data(Tag::new(b"avar"))
+            .and_then(|data| avar::Avar::read(data).ok());
+        fvar::location(fvar, avar, settings)
+    }
+
+    /// The metrics of the font at `location`, in font units.
+    pub fn metrics(&self, location: &Location) -> Metrics {
+        Metrics::new(self, location)
+    }
+
+    /// The advance widths and left side bearings of the glyphs at
+    /// `location`, in font units.
+    pub fn glyph_metrics<'l>(&self, location: &'l Location) -> GlyphMetrics<'l>
+    where
+        'a: 'l,
+    {
+        GlyphMetrics::new(self, location)
+    }
+
+    /// The TrueType outlines of the font: `None` if it lacks a `head`,
+    /// `loca`, `glyf` or `hmtx` (with `hhea`) table that can be read.
+    pub fn glyf_outlines(&self) -> Option<GlyfOutlines<'a>> {
+        GlyfOutlines::new(self)
     }
 
     /// The strings of the `name` table with the name ID `name_id`, in
