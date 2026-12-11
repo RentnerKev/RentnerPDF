@@ -241,10 +241,7 @@ pub fn subset(font: &SubsetFont<'_>, glyphs: &GlyphRemapper) -> Result<Vec<u8>, 
         .add(b"name", name_table(required(font, b"name", "name")?)?);
 
     if let Some(table) = source.table_data(Tag::new(b"post")) {
-        let mut post = table
-            .get(..32)
-            .ok_or(Error::Table("post"))?
-            .to_vec();
+        let mut post = table.get(..32).ok_or(Error::Table("post"))?.to_vec();
         post[..4].copy_from_slice(&0x0003_0000_u32.to_be_bytes());
         builder.add(b"post", post);
     }

@@ -20,12 +20,12 @@ use std::sync::Once;
 use skrifa::FontRef as RawFont;
 use skrifa::instance::{LocationRef, Size};
 use skrifa::outline::{DrawError, DrawSettings, OutlineGlyphCollection, OutlineGlyphFormat};
-use skrifa::raw::{ReadError, TableProvider};
 use skrifa::raw::ps::cff::{CffFontRef, Subfont as RawSubfont};
 use skrifa::raw::ps::error::Error as RawError;
 use skrifa::raw::ps::string::Sid as RawSid;
 use skrifa::raw::ps::type1::Type1Font as RawType1Font;
 use skrifa::raw::types::GlyphId as RawGlyphId;
+use skrifa::raw::{ReadError, TableProvider};
 
 use super::fixed::Fixed;
 use super::{CffFont, CffOutlines, Error, GlyphId, Sid, Subfont, Type1Font};
@@ -599,7 +599,10 @@ fn cff_table_detection_matches_read_fonts() {
             let raw = RawFont::new(data).unwrap();
             let tables = FontRef::new(data).unwrap();
             if let Some(expected) = reference(mutated, || (raw.cff().is_ok(), raw.cff2().is_ok())) {
-                assert_eq!(expected, (super::has_cff(&tables), super::has_cff2(&tables)));
+                assert_eq!(
+                    expected,
+                    (super::has_cff(&tables), super::has_cff2(&tables))
+                );
             }
         };
         compare(font, false);
