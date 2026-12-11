@@ -1,7 +1,7 @@
+use crate::codec::jpx::{ColorSpace, DecoderContext, Image};
 use crate::syntax::bit_reader::BitWriter;
 use crate::syntax::filter::FilterResult;
 use crate::syntax::object::stream::{ImageColorSpace, ImageData, ImageDecodeParams};
-use hayro_jpeg2000::{ColorSpace, DecodeSettings};
 use std::borrow::Cow;
 use std::vec;
 
@@ -19,13 +19,9 @@ impl ImageColorSpace {
 pub(crate) fn decode(data: &[u8], params: &ImageDecodeParams) -> Option<FilterResult<'static>> {
     use crate::syntax::object::stream::ImageColorSpace;
 
-    let settings = DecodeSettings {
-        resolve_palette_indices: false,
-        strict: false,
-        target_resolution: params.target_dimension,
-    };
-
-    let image = hayro_jpeg2000::Image::new(data, &settings).ok()?;
+    // Palette indices stay unresolved and malformed input is decoded leniently, which the
+    // in-tree decoder always does.
+    let image = Image::new(data, params.target_dimension).ok()?;
 
     let width = image.width();
     let height = image.height();
@@ -36,12 +32,11 @@ pub(crate) fn decode(data: &[u8], params: &ImageDecodeParams) -> Option<FilterRe
     };
     let cs = match image.color_space() {
         ColorSpace::Gray => ImageColorSpace::Gray,
-        ColorSpace::RGB => ImageColorSpace::Rgb,
-        ColorSpace::CMYK => ImageColorSpace::Cmyk,
+        ColorSpace::Rgb => ImageColorSpace::Rgb,
+        ColorSpace::Cmyk => ImageColorSpace::Cmyk,
         ColorSpace::Unknown { num_channels } => ImageColorSpace::Unknown(*num_channels),
         ColorSpace::Icc {
             num_channels: num_components,
-            ..
         } => match num_components {
             1 => ImageColorSpace::Gray,
             3 => ImageColorSpace::Rgb,
@@ -50,7 +45,7 @@ pub(crate) fn decode(data: &[u8], params: &ImageDecodeParams) -> Option<FilterRe
         },
     };
     let has_alpha = image.has_alpha();
-    let mut decoder_context = hayro_jpeg2000::DecoderContext::default();
+    let mut decoder_context = DecoderContext::default();
     let bitmap = image.decode(&mut decoder_context).ok()?.data_u8();
 
     let (mut data, mut alpha) = if !has_alpha {

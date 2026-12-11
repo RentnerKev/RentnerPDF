@@ -10,14 +10,15 @@
 //! - [`font`]: PDF fonts, their embedded font programs and glyphs.
 //! - [`color`], [`shading`], [`pattern`]: colour spaces, shadings and patterns.
 //!
-//! The interpreter, its typed views and its font loader are adapted from
-//! [Hayro](https://github.com/LaurenzV/hayro) (MIT OR Apache-2.0, Copyright (c) Laurenz
+//! The interpreter, its typed views, its font loader and its JPEG 2000 decoder are adapted
+//! from [Hayro](https://github.com/LaurenzV/hayro) (MIT OR Apache-2.0, Copyright (c) Laurenz
 //! Stampfl), see `THIRD_PARTY_NOTICES.md`.
 
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
 mod cache;
+mod codec;
 mod context;
 mod convert;
 mod device;
