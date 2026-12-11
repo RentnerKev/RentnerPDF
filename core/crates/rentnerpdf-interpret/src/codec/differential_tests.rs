@@ -359,7 +359,7 @@ fn compare_jbig2(name: &str, data: &[u8], params: &Dict<'_>, tally: &mut Tally) 
         Ok::<_, String>(DecodedPage {
             width: bitmap.width(),
             height: bitmap.height(),
-            samples: bitmap.data_u8(),
+            samples: bitmap.data_u8().map_err(|e| format!("{e:?}"))?,
             packed: pack_rows(bitmap.rows(), bitmap.width()),
         })
     })();

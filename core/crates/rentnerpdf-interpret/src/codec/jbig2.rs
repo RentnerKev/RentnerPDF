@@ -154,10 +154,16 @@ impl PageBitmap {
         self.bitmap.data.chunks_exact(self.bitmap.stride as usize)
     }
 
-    /// Return the pixels as 8-bit samples, with black as 0 and white as 255.
-    pub(crate) fn data_u8(&self) -> Vec<u8> {
+    /// Return the pixels as 8-bit samples, with black as 0 and white as 255, unless they
+    /// need more memory than a page decode may hold: eight times the page bitmap.
+    pub(crate) fn data_u8(&self) -> Result<Vec<u8>> {
         let width = self.width() as usize;
-        let mut buf = vec![0xFF; width * self.height() as usize];
+        let len = u8_samples(self.width(), self.height())?;
+
+        let mut buf = Vec::new();
+        buf.try_reserve_exact(len)
+            .map_err(|_| DecodeError::MemoryLimitExceeded)?;
+        buf.resize(len, 0xFF);
 
         for (row, out) in self.rows().zip(buf.chunks_exact_mut(width)) {
             for (word, out) in row.iter().zip(out.chunks_mut(32)) {
@@ -173,8 +179,17 @@ impl PageBitmap {
             }
         }
 
-        buf
+        Ok(buf)
     }
+}
+
+// The number of 8-bit samples of a page, within the memory limit, which is below
+// `isize::MAX` on every target.
+fn u8_samples(width: u32, height: u32) -> Result<usize> {
+    (width as usize)
+        .checked_mul(height as usize)
+        .filter(|&len| len <= MEMORY_LIMIT)
+        .ok_or(DecodeError::MemoryLimitExceeded)
 }
 
 // The 8-bit samples of the eight pixels in a byte of a bitmap row.
@@ -784,6 +799,16 @@ mod tests {
 
         let page = Page::new_embedded(&data, None).unwrap();
         assert_eq!(page.decode().err(), Some(TOO_MANY_INSTANCES));
+    }
+
+    // The largest page has 2^32 pixels, a quarter of the memory limit as a bitmap, but four
+    // times the limit as 8-bit samples, and more than a 32-bit target can address.
+    #[test]
+    fn u8_samples_are_bounded_by_the_memory_limit() {
+        assert_eq!(u8_samples(1 << 15, 1 << 15), Ok(MEMORY_LIMIT));
+        let exceeded = Err(DecodeError::MemoryLimitExceeded);
+        assert_eq!(u8_samples(1 << 15, (1 << 15) + 1), exceeded);
+        assert_eq!(u8_samples(u16::MAX.into(), u16::MAX.into()), exceeded);
     }
 
     #[test]

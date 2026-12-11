@@ -14,41 +14,32 @@ pub(crate) fn decode(
     params: &Dict<'_>,
     image_params: &ImageDecodeParams,
 ) -> Option<FilterResult<'static>> {
-    let globals = params
-        .get::<Stream<'_>>(JBIG2_GLOBALS)
-        .and_then(|g| g.decoded_data().ok());
+    // The dictionaries of the globals and the page are freed before the output is allocated.
+    let bitmap = {
+        let globals = params
+            .get::<Stream<'_>>(JBIG2_GLOBALS)
+            .and_then(|g| g.decoded_data().ok());
 
-    let globals = globals
-        .map(|globals| Globals::new(&globals))
-        .transpose()
-        .ok()?;
-    let page = Page::new_embedded(data, globals.as_ref()).ok()?;
-    let bitmap = page.decode().ok()?;
+        let globals = globals
+            .map(|globals| Globals::new(&globals))
+            .transpose()
+            .ok()?;
+        let page = Page::new_embedded(data, globals.as_ref()).ok()?;
+        page.decode().ok()?
+    };
 
     // Whenever possible (if we don't have an indexed color space), we convert
     // the data as 8-bit instead of 1-bit, so that it can be easier converted
-    // into an RGBA8 image.
-
-    // We need to invert the color because JBIG2 uses black = 1 and
-    // white = 0, but PDF uses the opposite.
-    let (decoded, bpc) = if image_params.is_indexed {
-        let width = bitmap.width() as usize;
-        let row_bytes = width.div_ceil(8);
-        let mut packed = Vec::with_capacity(row_bytes * bitmap.height() as usize);
-        // Images are padded to the byte boundary after each row, with zero bits.
-        let padding_mask = !0_u8 << ((8 - width % 8) % 8);
-
-        for row in bitmap.rows() {
-            packed.extend(row_bytes_of(row, row_bytes).map(|byte| !byte));
-
-            if let Some(last) = packed.last_mut() {
-                *last &= padding_mask;
-            }
-        }
-
-        (packed, 1)
+    // into an RGBA8 image. Pages too large for 8-bit samples stay 1-bit.
+    let samples = if image_params.is_indexed {
+        None
     } else {
-        (bitmap.data_u8(), 8)
+        bitmap.data_u8().ok()
+    };
+
+    let (decoded, bpc) = match samples {
+        Some(samples) => (samples, 8),
+        None => (pack_rows(bitmap.rows(), bitmap.width())?, 1),
     };
 
     Some(FilterResult {
@@ -63,7 +54,54 @@ pub(crate) fn decode(
     })
 }
 
-/// The first `len` bytes of a bitmap row stored as big-endian words.
-fn row_bytes_of(row: &[u32], len: usize) -> impl Iterator<Item = u8> + '_ {
-    row.iter().flat_map(|word| word.to_be_bytes()).take(len)
+/// The pixels as 1-bit samples, inverted because JBIG2 uses black = 1 and white = 0, but
+/// PDF uses the opposite. Rows are padded to the byte boundary with zero bits.
+fn pack_rows<'a>(rows: impl ExactSizeIterator<Item = &'a [u32]>, width: u32) -> Option<Vec<u8>> {
+    let width = width as usize;
+    let row_bytes = width.div_ceil(8);
+    let (full_words, last_bytes) = (row_bytes / 4, row_bytes % 4);
+    let padding_mask = !0_u8 << ((8 - width % 8) % 8);
+
+    let mut packed = Vec::new();
+    packed
+        .try_reserve_exact(row_bytes.checked_mul(rows.len())?)
+        .ok()?;
+
+    for row in rows {
+        for word in row.iter().take(full_words) {
+            packed.extend_from_slice(&(!word).to_be_bytes());
+        }
+
+        if let Some(word) = row.get(full_words).filter(|_| last_bytes != 0) {
+            packed.extend_from_slice(&(!word).to_be_bytes()[..last_bytes]);
+        }
+
+        if let Some(last) = packed.last_mut() {
+            *last &= padding_mask;
+        }
+    }
+
+    Some(packed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn packed(rows: &[u32], stride: usize, width: u32) -> Vec<u8> {
+        pack_rows(rows.chunks_exact(stride), width).unwrap()
+    }
+
+    #[test]
+    fn rows_are_inverted_and_padded() {
+        assert_eq!(packed(&[0xF00F_0000, 0x0000_0000], 1, 12), [0x0F, 0xF0, 0xFF, 0xF0]);
+        assert_eq!(packed(&[0x0000_0001], 1, 32), [0xFF, 0xFF, 0xFF, 0xFE]);
+    }
+
+    #[test]
+    fn rows_end_inside_a_word() {
+        let rows = [0xFFFF_FFFF, 0x8000_0000];
+        assert_eq!(packed(&rows, 2, 40), [0x00, 0x00, 0x00, 0x00, 0x7F]);
+        assert_eq!(packed(&rows, 2, 33), [0x00, 0x00, 0x00, 0x00, 0x00]);
+    }
 }
