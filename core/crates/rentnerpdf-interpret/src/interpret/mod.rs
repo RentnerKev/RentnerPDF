@@ -19,7 +19,7 @@ use crate::syntax::page::{Page, Resources};
 use crate::util::RectExt;
 use crate::x_object::{FormXObject, ImageXObject, XObject};
 use bitflags::bitflags;
-use rustc_hash::FxHashMap;
+use rentnerpdf_pdf::FxHashMap;
 use std::sync::Arc;
 
 pub(crate) mod path;

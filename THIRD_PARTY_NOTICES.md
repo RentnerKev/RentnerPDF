@@ -4,7 +4,7 @@ RentnerPDF is MIT-licensed (see [LICENSE](LICENSE)). `@rentnerkev/pdf` ships thi
 
 Each assembled engine tarball appends the Cargo dependency and license notices for the engine it contains.
 
-RentnerPDF's PDF reader, serializer, DEFLATE codec, interpreter geometry, image decoders and PDF output are maintained in the `rentnerpdf-pdf` crate (`core/crates/rentnerpdf-pdf`) under the project's [MIT license](LICENSE). The PDF output is adapted from krilla 0.8.2 (MIT OR Apache-2.0, Copyright (c) 2024 Laurenz Stampfl): it keeps krilla's drawing interface, validation rules, content hashing and font embedding on RentnerPDF's own writer and geometry. [krilla's license](#pdf-output-adapted-from-krilla) The writer's formatting of PDF reals adapts the `f32` path of Ryū (Apache-2.0 OR BSL-1.0, Copyright 2018 Ulf Adams). [Ryū's license](#real-number-formatting-adapted-from-ryu)
+RentnerPDF's PDF reader, serializer, DEFLATE codec, interpreter geometry, image decoders and PDF output are maintained in the `rentnerpdf-pdf` crate (`core/crates/rentnerpdf-pdf`) under the project's [MIT license](LICENSE). The PDF output is adapted from krilla 0.8.2 (MIT OR Apache-2.0, Copyright (c) 2024 Laurenz Stampfl): it keeps krilla's drawing interface, validation rules, content hashing and font embedding on RentnerPDF's own writer and geometry. [krilla's license](#pdf-output-adapted-from-krilla) The writer's formatting of PDF reals adapts the `f32` path of Ryū (Apache-2.0 OR BSL-1.0, Copyright 2018 Ulf Adams). [Ryū's license](#real-number-formatting-adapted-from-ryu) Its hash maps use FxHash, adapted from `rustc-hash` (Apache-2.0 OR MIT, The Rust Project Developers). [rustc-hash's license](#fxhash-adapted-from-rustc-hash)
 
 The PDF interpreter of the native letterhead redraw is maintained in the `rentnerpdf-interpret` crate (`core/crates/rentnerpdf-interpret`) under the project's MIT license. It is adapted from Hayro (MIT OR Apache-2.0, Copyright (c) The Hayro Authors). [Hayro's license](#pdf-interpreter-adapted-from-hayro)
 
@@ -91,6 +91,38 @@ FITNESS FOR A PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT. IN NO EVENT
 SHALL THE COPYRIGHT HOLDERS OR ANYONE DISTRIBUTING THE SOFTWARE BE LIABLE
 FOR ANY DAMAGES OR OTHER LIABILITY, WHETHER IN CONTRACT, TORT OR OTHERWISE,
 ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+```
+
+## FxHash adapted from rustc-hash
+
+The hash maps of `rentnerpdf-pdf` and `rentnerpdf-interpret` use FxHash in `rentnerpdf-pdf` (`src/hash/fx.rs`), adapted from [`rustc-hash`](https://github.com/rust-lang/rustc-hash) 2.1.4, which is distributed under Apache-2.0 OR MIT. RentnerPDF uses it under the MIT license:
+
+```text
+Copyright (c) The Rust Project Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 

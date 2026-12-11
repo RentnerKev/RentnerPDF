@@ -10,7 +10,7 @@ use crate::syntax::object::Dict;
 use crate::syntax::object::Stream;
 use crate::syntax::object::dict::keys::{CHAR_PROCS, FONT_MATRIX, RESOURCES};
 use crate::util::hash128;
-use rustc_hash::FxHashMap;
+use rentnerpdf_pdf::FxHashMap;
 use std::rc::Rc;
 
 /// A glyph of a Type 3 font, defined by a content stream of the font.

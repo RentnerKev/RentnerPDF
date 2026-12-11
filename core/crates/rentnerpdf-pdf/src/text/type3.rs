@@ -4,7 +4,7 @@
 //! A Type 3 font has at most 256 glyphs, so a font that needs more is split into several
 //! Type 3 fonts, which `Type3FontMapper` keeps together.
 
-use rustc_hash::FxHashMap;
+use crate::FxHashMap;
 
 use super::cid::{CMAP_NAME, CmapEntry, IDENTITY_H, SYSTEM_INFO, truncate, write_cmap_entry};
 use super::font::Font;

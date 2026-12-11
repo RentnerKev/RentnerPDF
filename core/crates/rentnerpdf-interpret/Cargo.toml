@@ -13,7 +13,6 @@ publish = false
 [dependencies]
 bitflags = "2"
 rentnerpdf-pdf.workspace = true
-rustc-hash = "2.1.1"
 skrifa.workspace = true
 
 [dev-dependencies]

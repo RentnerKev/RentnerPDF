@@ -10,7 +10,7 @@ use crate::pdf_font::{FontLoader, ProgramLoader};
 use crate::syntax::object::Dict;
 use crate::syntax::object::Stream;
 use crate::syntax::object::dict::keys::{FONT_DESC, FONT_FILE, FONT_FILE3};
-use rustc_hash::FxHashMap;
+use rentnerpdf_pdf::FxHashMap;
 
 #[derive(Debug)]
 pub(crate) struct Type1Font(Kind, Option<CMap>);

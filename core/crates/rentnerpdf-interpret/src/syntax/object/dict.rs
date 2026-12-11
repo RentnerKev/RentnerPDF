@@ -8,7 +8,7 @@ use crate::syntax::reader::Reader;
 use crate::syntax::reader::{Readable, ReaderContext, ReaderExt, Skippable};
 use core::fmt::{Debug, Display, Formatter};
 use core::ops::Deref;
-use rustc_hash::FxHashMap;
+use rentnerpdf_pdf::FxHashMap;
 use std::format;
 use std::sync::Arc;
 
@@ -244,7 +244,7 @@ fn read_inner<'a>(
     // 1) Make dictionaries easily cloneable without wrapping in Arc.
     // 2) Maybe have an efficient per-document allocator pool for hashmaps
     // that can be reused.
-    let mut offsets = FxHashMap::with_capacity_and_hasher(8, rustc_hash::FxBuildHasher);
+    let mut offsets = FxHashMap::with_capacity_and_hasher(8, rentnerpdf_pdf::FxBuildHasher);
 
     let data = parse_dict_with(
         r,
