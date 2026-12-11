@@ -117,7 +117,9 @@ pub use document::Document;
 pub use embedded_pdf::{PdfDocument, PdfError};
 pub use error::{Error, LimitError, Result};
 pub use graphic::Graphic;
-pub use hash::{SipHasher13, stable_hash_base64};
+pub use hash::{
+    FxBuildHasher, FxHashMap, FxHashSet, FxHasher, SipHasher13, stable_hash_base64,
+};
 pub use icc::IccProfile;
 pub use image::{BitsPerComponent, CustomImage, Image, ImageColorspace, ImageEmbedding};
 pub use mask::{Mask, MaskType};

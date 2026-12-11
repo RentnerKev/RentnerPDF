@@ -19,7 +19,7 @@ use bitflags::bitflags;
 use cmap::CMap;
 use outline::OutlineFont;
 use program::FontProgram;
-use rustc_hash::FxHashMap;
+use rentnerpdf_pdf::FxHashMap;
 use std::borrow::Cow;
 use std::cell::RefCell;
 use std::fmt::Debug;

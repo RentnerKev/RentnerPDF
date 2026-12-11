@@ -11,7 +11,7 @@ use crate::pdf_font::{
 use crate::syntax::object::Dict;
 use crate::syntax::object::Name;
 use crate::syntax::object::dict::keys::{BASE_FONT, FONT_DESC, FONT_WEIGHT, ITALIC_ANGLE};
-use rustc_hash::FxHashMap;
+use rentnerpdf_pdf::FxHashMap;
 
 /// The 14 standard fonts of PDF.
 #[derive(Copy, Clone, Debug, Hash)]

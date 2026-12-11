@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use rustc_hash::FxHashMap;
+use crate::FxHashMap;
 
 use super::cid::CidFont;
 use super::font::Font;

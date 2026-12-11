@@ -1,4 +1,4 @@
-use rustc_hash::FxHashMap;
+use crate::FxHashMap;
 
 use super::{u16_at, u32_at};
 
