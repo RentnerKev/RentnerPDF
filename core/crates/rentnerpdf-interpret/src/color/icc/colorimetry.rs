@@ -9,6 +9,13 @@ pub(super) type Matrix3 = [[f64; 3]; 3];
 /// The D50 illuminant of the ICC profile connection space (ICC.1, 7.2.16).
 pub(super) const D50: [f64; 3] = [0.9642, 1.0, 0.8249];
 
+pub(super) const IDENTITY: Matrix3 = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+
+/// The smallest Bradford cone response [`bradford`] accepts for a white point with Y = 1.
+/// Physical white points stay far above it (illuminant A has a smallest response of about
+/// 0.34); smaller or negative responses would divide by zero or flip signs.
+const MIN_CONE_RESPONSE: f64 = 1e-3;
+
 /// The D65 white point of sRGB as chromaticity (IEC 61966-2-1).
 const D65_XY: (f64, f64) = (0.3127, 0.3290);
 
@@ -78,10 +85,29 @@ fn xy_to_xyz((x, y): (f64, f64)) -> [f64; 3] {
 }
 
 /// The Bradford matrix that adapts XYZ values relative to `source` white to `destination`
-/// white.
-pub(super) fn bradford(source: [f64; 3], destination: [f64; 3]) -> Matrix3 {
+/// white, both with Y = 1. `None` when a cone response of either white is not above
+/// [`MIN_CONE_RESPONSE`] or the matrix is not finite.
+pub(super) fn bradford(source: [f64; 3], destination: [f64; 3]) -> Option<Matrix3> {
     let source_cone = apply(&BRADFORD, source);
     let destination_cone = apply(&BRADFORD, destination);
+    // NaN fails the comparison as well.
+    if !source_cone
+        .iter()
+        .chain(&destination_cone)
+        .all(|cone| *cone > MIN_CONE_RESPONSE)
+    {
+        return None;
+    }
+    let matrix = cone_adaptation(source_cone, destination_cone);
+    matrix
+        .iter()
+        .flatten()
+        .all(|value| value.is_finite())
+        .then_some(matrix)
+}
+
+/// The Bradford adaptation between whites with the given (non-zero) cone responses.
+fn cone_adaptation(source_cone: [f64; 3], destination_cone: [f64; 3]) -> Matrix3 {
     let mut scale = [[0.0; 3]; 3];
     for (channel, row) in scale.iter_mut().enumerate() {
         row[channel] = destination_cone[channel] / source_cone[channel];
@@ -97,7 +123,9 @@ fn linear_srgb_to_xyz_d50() -> Matrix3 {
     let d65 = xy_to_xyz(D65_XY);
     let scale = apply(&invert(&columns), d65);
     let to_xyz_d65 = columns.map(|row| core::array::from_fn(|column| row[column] * scale[column]));
-    multiply(&bradford(d65, D50), &to_xyz_d65)
+    // D65 and D50 have cone responses of about 0.8 to 1.
+    let adaptation = cone_adaptation(apply(&BRADFORD, d65), apply(&BRADFORD, D50));
+    multiply(&adaptation, &to_xyz_d65)
 }
 
 /// PCS XYZ (D50) to linear sRGB.
@@ -222,10 +250,29 @@ mod tests {
     #[test]
     fn bradford_maps_the_source_white_to_the_destination_white() {
         let d65 = xy_to_xyz(D65_XY);
-        let adapted = apply(&bradford(d65, D50), d65);
+        let adapted = apply(&bradford(d65, D50).expect("D65 adapts"), d65);
         for (value, expected) in adapted.iter().zip(D50) {
             assert!((value - expected).abs() < 1e-9, "{adapted:?}");
         }
+    }
+
+    #[test]
+    fn bradford_rejects_whites_without_positive_cone_responses() {
+        // Positive whites whose first, second or third cone response is negative, one
+        // whose third response is zero within rounding, and non-finite values.
+        for white in [
+            [0.01, 1.0, 5.0],
+            [5.0, 1.0, 0.01],
+            [0.01, 1.0, 0.01],
+            [0.0, 1.0, 0.066_53],
+            [f64::NAN, 1.0, 1.0],
+            [f64::INFINITY, 1.0, 1.0],
+        ] {
+            assert!(bradford(white, D50).is_none(), "{white:?}");
+            assert!(bradford(D50, white).is_none(), "{white:?}");
+        }
+        let adapted = bradford([3.0, 1.0, 15.0], D50).expect("a valid but extreme white");
+        assert!(adapted.iter().flatten().all(|value| value.is_finite()));
     }
 
     #[test]

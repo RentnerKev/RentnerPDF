@@ -328,11 +328,10 @@ impl ColorSpace {
             ColorSpaceType::ICCBased(i) => vec![(0.0, 1.0); i.number_components()],
             ColorSpaceType::CalGray(_) => vec![(0.0, 1.0)],
             ColorSpaceType::CalRgb(_) => vec![(0.0, 1.0), (0.0, 1.0), (0.0, 1.0)],
-            ColorSpaceType::Lab(l) => vec![
-                (0.0, 100.0),
-                (l.range[0], l.range[1]),
-                (l.range[2], l.range[3]),
-            ],
+            ColorSpaceType::Lab(l) => {
+                let [a_min, a_max, b_min, b_max] = l.range();
+                vec![(0.0, 100.0), (a_min, a_max), (b_min, b_max)]
+            }
             ColorSpaceType::Indexed(_) => vec![(0.0, 2.0_f32.powf(n) - 1.0)],
             ColorSpaceType::Separation(_) => vec![(0.0, 1.0)],
             ColorSpaceType::DeviceN(d) => vec![(0.0, 1.0); d.num_components as usize],

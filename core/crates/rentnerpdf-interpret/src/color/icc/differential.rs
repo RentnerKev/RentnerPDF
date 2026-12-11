@@ -435,7 +435,8 @@ fn bundled_profiles_match_moxcms() {
 }
 
 /// The profile moxcms converted PDF `/Lab` colours with (the former `assets/LAB.icc`):
-/// Lab data and PCS, `AToB0` with identity B curves only. moxcms ignored the white point.
+/// Lab data and PCS, `AToB0` with identity B curves only. moxcms ignored the white point
+/// and `/Range`.
 fn lab_identity_profile() -> Vec<u8> {
     let mut a2b0 = b"mAB \0\0\0\0".to_vec();
     a2b0.extend_from_slice(&[3, 3, 0, 0]);
@@ -448,6 +449,10 @@ fn lab_identity_profile() -> Vec<u8> {
 }
 
 const D50_WHITE: [f32; 3] = [0.9642, 1.0, 0.8249];
+
+/// The whole 8-bit a*/b* range. `LabTransform` clamps a* and b* to `/Range` and moxcms
+/// did not, so the comparisons use a range that clamps nothing.
+const FULL_RANGE: [f32; 4] = [-128.0, 127.0, -128.0, 127.0];
 
 /// An 8-bit PDF `/Lab` colour as L*a*b*.
 fn decode_lab([l, a, b]: [u8; 3]) -> [f32; 3] {
@@ -496,7 +501,7 @@ fn pdf_lab_matches_moxcms_on_its_grid() {
     let fixed = convert(&oracle.convert);
     let float = convert(&oracle.convert_float);
 
-    let d50 = LabTransform::new(D50_WHITE);
+    let d50 = LabTransform::new(D50_WHITE, FULL_RANGE);
     let grid = Grid::sample(3, 33, |value| {
         let lab = [
             value[0] * 100.0,
@@ -544,7 +549,7 @@ fn pdf_lab_matches_moxcms_on_its_grid() {
         ("E", [1.0, 1.0, 1.0]),
     ] {
         let mut ours = vec![0; input.len()];
-        LabTransform::new(white)
+        LabTransform::new(white, FULL_RANGE)
             .convert(&input, &mut ours)
             .expect("converts");
         for (oracle, theirs) in [("fixed", &fixed), ("float", &float)] {

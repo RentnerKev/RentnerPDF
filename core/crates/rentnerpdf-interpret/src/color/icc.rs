@@ -14,7 +14,7 @@ mod lut;
 mod profile;
 mod transform;
 
-pub(super) use self::transform::LabTransform;
+pub(super) use self::transform::{DEFAULT_LAB_RANGE, LabTransform};
 
 use self::profile::{DataColorSpace, Profile};
 use self::transform::Transform;

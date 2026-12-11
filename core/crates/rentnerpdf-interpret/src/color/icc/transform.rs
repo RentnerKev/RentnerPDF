@@ -6,8 +6,8 @@
 //! clipped to the sRGB gamut, like moxcms and LittleCMS with their defaults.
 
 use super::colorimetry::{
-    D50, Matrix3, SrgbEncoder, bradford, lab_to_xyz, multiply, srgb_encode, srgb_encode_u8, to_f32,
-    xyz_d50_to_linear_srgb,
+    D50, IDENTITY, Matrix3, SrgbEncoder, bradford, lab_to_xyz, multiply, srgb_encode,
+    srgb_encode_u8, to_f32, xyz_d50_to_linear_srgb,
 };
 use super::curve::Curve;
 use super::grid::Grid;
@@ -177,32 +177,53 @@ impl MatrixShaper {
     }
 }
 
-/// PDF `/Lab` colours (ISO 32000-1 8.6.5.4) to sRGB: L*a*b* relative to the colour
+/// The default `/Range` of `/Lab`: a* and b* in -100..=100.
+pub(in crate::color) const DEFAULT_LAB_RANGE: [f32; 4] = [-100.0, 100.0, -100.0, 100.0];
+
+/// PDF `/Lab` colours (ISO 32000-2 8.6.5.4) to sRGB: L*a*b* relative to the colour
 /// space's white point, adapted to the D50 PCS white with Bradford, then to sRGB.
 #[derive(Debug, Clone)]
 pub(in crate::color) struct LabTransform {
     white: [f32; 3],
     /// XYZ relative to `white` to linear sRGB.
     matrix: [[f32; 3]; 3],
+    /// `[a_min a_max b_min b_max]`, finite and ordered.
+    range: [f32; 4],
 }
 
 impl LabTransform {
-    pub(in crate::color) fn new(white_point: [f32; 3]) -> Self {
-        let white = if white_point
-            .iter()
-            .all(|value| value.is_finite() && *value > 0.0)
-        {
-            white_point.map(f64::from)
-        } else {
-            D50
-        };
+    /// A transform for the `/WhitePoint` and `/Range` of a `/Lab` colour space.
+    ///
+    /// ISO 32000-2 requires a white point with positive X and Z and Y = 1. Whites with a
+    /// positive Y are normalised to Y = 1, which leaves the result unchanged because Lab is
+    /// relative to the white. Invalid whites, and whites Bradford cannot adapt, fall back
+    /// to D50. A range that is not finite or has a minimum above its maximum falls back to
+    /// the default.
+    pub(in crate::color) fn new(white_point: [f32; 3], range: [f32; 4]) -> Self {
+        let adapted = normalised_white(white_point)
+            .and_then(|white| Some((white, bradford(white, D50)?)));
+        let (white, adaptation) = adapted.unwrap_or((D50, IDENTITY));
+        let range_is_valid = range.iter().all(|value| value.is_finite())
+            && range[0] <= range[1]
+            && range[2] <= range[3];
         Self {
             white: white.map(|value| value as f32),
-            matrix: to_f32(&multiply(xyz_d50_to_linear_srgb(), &bradford(white, D50))),
+            matrix: to_f32(&multiply(xyz_d50_to_linear_srgb(), &adaptation)),
+            range: if range_is_valid {
+                range
+            } else {
+                DEFAULT_LAB_RANGE
+            },
         }
     }
 
-    /// Converts pixels of L* (0..=100 as 0..=255), a* and b* (-128..=127 as 0..=255).
+    /// The valid range of a* and b*: `[a_min a_max b_min b_max]`.
+    pub(in crate::color) fn range(&self) -> [f32; 4] {
+        self.range
+    }
+
+    /// Converts pixels of L* (0..=100 as 0..=255), a* and b* (-128..=127 as 0..=255). a*
+    /// and b* outside the range are clamped to it.
     pub(in crate::color) fn convert(&self, input: &[u8], output: &mut [u8]) -> Option<()> {
         if !same_pixel_count(input, 3, output) {
             return None;
@@ -232,10 +253,12 @@ impl LabTransform {
 
     #[inline]
     fn eval(&self, [l, a, b]: [u8; 3], encoder: &SrgbEncoder) -> [u8; 3] {
+        let [a_min, a_max, b_min, b_max] = self.range;
+        // `max`/`min` instead of `clamp`, which panics on unordered bounds.
         let lab = [
             f32::from(l) * (100.0 / 255.0),
-            f32::from(a) - 128.0,
-            f32::from(b) - 128.0,
+            (f32::from(a) - 128.0).max(a_min).min(a_max),
+            (f32::from(b) - 128.0).max(b_min).min(b_max),
         ];
         self.to_linear_srgb(lab).map(|value| encoder.encode(value))
     }
@@ -246,6 +269,18 @@ impl LabTransform {
         let xyz = lab_to_xyz(lab, self.white);
         self.matrix.map(|row| dot(row, xyz))
     }
+}
+
+/// A `/WhitePoint` with finite and positive values, scaled to Y = 1.
+fn normalised_white(white_point: [f32; 3]) -> Option<[f64; 3]> {
+    if !white_point
+        .iter()
+        .all(|value| value.is_finite() && *value > 0.0)
+    {
+        return None;
+    }
+    let [x, y, z] = white_point.map(f64::from);
+    Some([x / y, 1.0, z / y])
 }
 
 /// PCS XYZ to sRGB values in 0..=1, clipped to the gamut.
@@ -359,7 +394,7 @@ mod tests {
             [1.0, 1.0, 1.0],
             [0.0; 3],
         ] {
-            let lab = LabTransform::new(white);
+            let lab = LabTransform::new(white, DEFAULT_LAB_RANGE);
             let mut output = [0; 6];
             lab.convert(&[255, 128, 128, 0, 128, 128], &mut output)
                 .expect("converts");
@@ -367,9 +402,129 @@ mod tests {
         }
         // L* = 50 is sRGB 119 (linear luminance 0.1842).
         let mut gray = [128, 128, 128];
-        LabTransform::new([0.9505, 1.0, 1.089])
+        LabTransform::new([0.9505, 1.0, 1.089], DEFAULT_LAB_RANGE)
             .convert_in_place(&mut gray)
             .expect("converts");
         assert_eq!(gray, [119, 119, 119]);
+    }
+
+    /// Chromatic samples across the 8-bit Lab encoding.
+    fn lab_samples() -> Vec<u8> {
+        let levels = [0, 40, 100, 128, 160, 220, 255];
+        let mut samples = Vec::new();
+        for l in levels {
+            for a in levels {
+                for b in levels {
+                    samples.extend_from_slice(&[l, a, b]);
+                }
+            }
+        }
+        samples
+    }
+
+    fn lab_convert(white: [f32; 3], range: [f32; 4], input: &[u8]) -> Vec<u8> {
+        let mut output = vec![0; input.len()];
+        LabTransform::new(white, range)
+            .convert(input, &mut output)
+            .expect("converts");
+        output
+    }
+
+    #[test]
+    fn lab_degenerate_white_points_fall_back_to_d50() {
+        let samples = lab_samples();
+        let d50 = lab_convert([0.9642, 1.0, 0.8249], DEFAULT_LAB_RANGE, &samples);
+        // Positive whites with a zero or negative Bradford cone response, whites that
+        // violate ISO 32000-2 (X or Z not positive) and non-finite ones.
+        for white in [
+            [0.01, 1.0, 5.0],
+            [5.0, 1.0, 0.01],
+            [0.01, 1.0, 0.01],
+            [f32::MAX, 1.0, f32::MAX],
+            [0.0, 1.0, 0.5],
+            [0.9505, 1.0, -1.089],
+            [0.9505, 0.0, 1.089],
+            [f32::NAN, 1.0, 1.0],
+            [f32::INFINITY, 1.0, 1.0],
+        ] {
+            let transform = LabTransform::new(white, DEFAULT_LAB_RANGE);
+            assert!(
+                transform.matrix.iter().flatten().all(|value| value.is_finite()),
+                "{white:?}"
+            );
+            assert_eq!(
+                lab_convert(white, DEFAULT_LAB_RANGE, &samples),
+                d50,
+                "{white:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn lab_white_points_are_normalised_to_unit_luminance() {
+        let samples = lab_samples();
+        let d65 = [0.9505, 1.0, 1.089];
+        let expected = lab_convert(d65, DEFAULT_LAB_RANGE, &samples);
+        // Scaling by a power of two is exact.
+        assert_eq!(
+            lab_convert(d65.map(|value| value * 2.0), DEFAULT_LAB_RANGE, &samples),
+            expected
+        );
+        for scale in [1e-20, 1e20] {
+            let scaled = lab_convert(d65.map(|value| value * scale), DEFAULT_LAB_RANGE, &samples);
+            for (scaled, expected) in scaled.iter().zip(&expected) {
+                assert!(scaled.abs_diff(*expected) <= 1, "{scale}");
+            }
+        }
+    }
+
+    #[test]
+    fn lab_clamps_a_and_b_to_the_range() {
+        let white = [0.9642, 1.0, 0.8249];
+        let range = [-20.0, 20.0, -10.0, 10.0];
+        // a* = 100 clamps to 20 (byte 148), b* = -100 clamps to -10 (byte 118).
+        assert_eq!(
+            lab_convert(white, range, &[160, 228, 28]),
+            lab_convert(white, range, &[160, 148, 118])
+        );
+        assert_ne!(
+            lab_convert(white, range, &[160, 148, 118]),
+            lab_convert(white, range, &[160, 128, 128])
+        );
+        // Within the range nothing changes.
+        let inside = [160, 138, 123];
+        assert_eq!(
+            lab_convert(white, range, &inside),
+            lab_convert(white, [-128.0, 127.0, -128.0, 127.0], &inside)
+        );
+        // The default range clamps a* = 127 to 100.
+        assert_eq!(
+            lab_convert(white, DEFAULT_LAB_RANGE, &[160, 255, 128]),
+            lab_convert(white, DEFAULT_LAB_RANGE, &[160, 228, 128])
+        );
+    }
+
+    #[test]
+    fn invalid_lab_ranges_fall_back_to_the_default() {
+        let white = [0.9642, 1.0, 0.8249];
+        for range in [
+            [10.0, -10.0, -100.0, 100.0],
+            [-100.0, 100.0, 5.0, 4.0],
+            [f32::NAN, 100.0, -100.0, 100.0],
+            [-100.0, f32::INFINITY, -100.0, 100.0],
+        ] {
+            assert_eq!(
+                LabTransform::new(white, range).range(),
+                DEFAULT_LAB_RANGE,
+                "{range:?}"
+            );
+        }
+        // An empty range is valid: a* and b* are constant.
+        let constant = [5.0, 5.0, -5.0, -5.0];
+        assert_eq!(LabTransform::new(white, constant).range(), constant);
+        assert_eq!(
+            lab_convert(white, constant, &[160, 0, 255]),
+            lab_convert(white, constant, &[160, 133, 123])
+        );
     }
 }
