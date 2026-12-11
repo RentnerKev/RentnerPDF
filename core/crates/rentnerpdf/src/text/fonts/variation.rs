@@ -13,8 +13,11 @@ use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 use harfrust::Font;
+use harfrust::font::NormalizedCoord;
+use rentnerpdf_pdf::sfnt::{FontRef, Tag};
 
 use super::super::style::{FontStyle, ParagraphStyle};
+use super::Face;
 
 /// The CSS oblique angle without an explicit angle: 14 degrees, which is
 /// `slnt = -14` (positive `slnt` leans left).
@@ -50,11 +53,10 @@ impl Axis {
 }
 
 /// The axes of a face; empty for a static font.
-pub(crate) fn axes(font: &Font) -> Vec<Axis> {
-    font.axes()
-        .iter()
+pub(super) fn axes(font: &FontRef<'_>) -> Vec<Axis> {
+    font.variation_axes()
         .map(|axis| Axis {
-            tag: axis.tag().to_be_bytes(),
+            tag: *axis.tag().get(),
             min: axis.min_value(),
             default: axis.default_value(),
             max: axis.max_value(),
@@ -156,18 +158,30 @@ impl Variation {
         Self(Some(Arc::from(values)))
     }
 
-    /// The instance of `font` at these positions, for shaping.
-    pub(crate) fn instance(&self, font: &Font) -> Font {
+    /// The shared SFNT reader normalizes the variation for shaping and embedding.
+    pub(crate) fn instance(&self, face: &Face) -> Font {
+        let font = &face.shaper;
         if self.is_default() {
             return font.clone();
         }
+        let Ok(tables) = FontRef::from_index(&face.data, 0) else {
+            return font.clone();
+        };
+        let location = tables.location(self.table_coordinates());
         font.instance_builder()
-            .variations(
-                self.values()
+            .normalized_coords(
+                location
+                    .coords()
                     .iter()
-                    .map(|value| (harfrust::Tag::new(&value.tag), value.value)),
+                    .map(|coord| NormalizedCoord::from_bits(coord.to_bits())),
             )
             .build()
+    }
+
+    pub(super) fn table_coordinates(&self) -> impl Iterator<Item = (Tag, f32)> + '_ {
+        self.values()
+            .iter()
+            .map(|value| (Tag::new(&value.tag), value.value))
     }
 }
 
@@ -263,5 +277,65 @@ mod tests {
         assert!(!normal(&[axis(SLANT, -20.0, -5.0, -5.0)]));
         assert!(!normal(&[axis(ITALIC, 1.0, 1.0, 1.0)]));
         assert!(!normal(&[]));
+    }
+
+    #[test]
+    #[allow(clippy::expect_used, reason = "the licensed variable fonts register")]
+    fn shaping_locations_match_harfrust_at_varied_instances() {
+        use super::super::{FontOrigin, FontRegistry};
+        use std::sync::Arc;
+
+        let fixtures = [
+            include_bytes!("../../../../../../fixtures/fonts/OpenSans-Variable-Subset.ttf")
+                .as_slice(),
+            include_bytes!("../../../../../../fixtures/fonts/fontations/Amstelvar-avar2.A.ttf")
+                .as_slice(),
+        ];
+        let mut registry = FontRegistry::default();
+        for bytes in fixtures {
+            let id = registry
+                .register(bytes.to_vec(), FontOrigin::User)
+                .expect("licensed font fixture");
+            let face = registry.face(id).expect("registered variable face");
+            let expected_axes = face
+                .shaper
+                .axes()
+                .iter()
+                .map(|axis| {
+                    super::Axis {
+                        tag: axis.tag().to_be_bytes(),
+                        min: axis.min_value(),
+                        default: axis.default_value(),
+                        max: axis.max_value(),
+                    }
+                })
+                .collect::<Vec<_>>();
+            assert!(!expected_axes.is_empty());
+            assert_eq!(face.axes, expected_axes);
+            for fraction in [0.0, 0.1, 0.3, 0.5, 0.9, 1.0] {
+                let variation = Variation(Some(Arc::from_iter(face.axes.iter().map(|axis| {
+                    AxisValue {
+                        tag: axis.tag,
+                        value: axis.min + fraction * (axis.max - axis.min),
+                    }
+                }))));
+                let expected = face
+                    .shaper
+                    .instance_builder()
+                    .variations(
+                        variation
+                            .values()
+                            .iter()
+                            .map(|value| (harfrust::Tag::new(&value.tag), value.value)),
+                    )
+                    .build();
+                let actual = variation.instance(face);
+                assert_eq!(
+                    actual.normalized_coords(),
+                    expected.normalized_coords(),
+                    "axis fraction {fraction}"
+                );
+            }
+        }
     }
 }

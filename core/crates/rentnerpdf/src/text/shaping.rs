@@ -803,13 +803,13 @@ fn shape_with_harfrust(
     {
         instances.entry(font.clone()).or_insert_with(|| {
             *font_bytes += face.data_len();
-            font.variation.instance(&face.shaper)
+            font.variation.instance(face)
         })
     } else {
         match instances.get(font) {
             Some(instance) => instance,
             None => {
-                uncached_instance = font.variation.instance(&face.shaper);
+                uncached_instance = font.variation.instance(face);
                 &uncached_instance
             }
         }

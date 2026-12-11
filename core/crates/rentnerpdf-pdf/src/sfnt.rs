@@ -41,7 +41,7 @@ use std::fmt::{self, Display, Formatter};
 pub use attributes::{Attributes, Style};
 pub use cmap::{Cmap, CmapSubtable, EncodingRecord, PlatformId};
 pub use fixed::{F2Dot14, Fixed};
-pub use fvar::Location;
+pub use fvar::{Axis as VariationAxis, Location};
 pub use head::Head;
 pub use hhea::Hhea;
 pub use hmtx::Hmtx;
@@ -261,6 +261,11 @@ impl<'a> FontRef<'a> {
         self.maxp().map_or(0, |maxp| u32::from(maxp.num_glyphs()))
     }
 
+    /// Variation axes in font order. Static fonts have no axes.
+    pub fn variation_axes(&self) -> impl Iterator<Item = VariationAxis> + 'a {
+        self.fvar().into_iter().flat_map(fvar::Fvar::axes)
+    }
+
     /// The location of the user coordinates of `settings` (an axis tag and
     /// a value, such as `wght` and 700) in the design space of the font:
     /// one normalized coordinate per axis of `fvar`, mapped by `avar`.
@@ -268,13 +273,15 @@ impl<'a> FontRef<'a> {
     /// axis with its tag, and a later setting for an axis wins. Without
     /// `fvar` the location has no coordinates.
     pub fn location(&self, settings: impl IntoIterator<Item = (Tag, f32)>) -> Location {
-        let fvar = self
-            .table_data(Tag::new(b"fvar"))
-            .and_then(|data| fvar::Fvar::read(data).ok());
         let avar = self
             .table_data(Tag::new(b"avar"))
             .and_then(|data| avar::Avar::read(data).ok());
-        fvar::location(fvar, avar, settings)
+        fvar::location(self.fvar(), avar, settings)
+    }
+
+    fn fvar(&self) -> Option<fvar::Fvar<'a>> {
+        self.table_data(Tag::new(b"fvar"))
+            .and_then(|data| fvar::Fvar::read(data).ok())
     }
 
     /// The metrics of the font at `location`, in font units.

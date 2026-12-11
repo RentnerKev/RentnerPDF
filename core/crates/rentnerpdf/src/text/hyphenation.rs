@@ -206,7 +206,7 @@ pub(super) fn hyphen_character(fonts: &FontRegistry, font: &FontInstance) -> Opt
         face.shaper.glyph_metrics().h_advance(id)
     } else {
         // In whole font units, as shaping the instance measures it.
-        let instance = font.variation.instance(&face.shaper);
+        let instance = font.variation.instance(face);
         ShaperFont::new(&instance).glyph_h_advance(id) as f32
     };
     Some((
