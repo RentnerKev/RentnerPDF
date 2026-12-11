@@ -43,6 +43,13 @@ jobs:
               uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
               with:
                   bun-version: 1.4.5
+            - name: Install pinned Rust toolchain for the release gate
+              if: inputs.release
+              working-directory: core
+              run: rustup toolchain install
+            - name: Check production dependencies
+              if: inputs.release
+              run: bun --no-env-file .github/scripts/ci/production-dependencies.ts
             - name: Audit resolved locked dependencies
               run: bun audit --audit-level=high
             # The harness and the fixtures are neither shipped nor used to

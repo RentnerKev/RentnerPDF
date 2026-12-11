@@ -11,7 +11,7 @@ import type {
     RootManifest,
 } from './Types/packages.types.ts'
 
-const nativeTargets: readonly NativeTarget[] = [
+export const nativeTargets: readonly NativeTarget[] = [
     {
         triple: 'x86_64-pc-windows-msvc',
         name: 'win32-x64-msvc',
