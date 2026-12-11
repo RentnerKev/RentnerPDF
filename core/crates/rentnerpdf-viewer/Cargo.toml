@@ -1,0 +1,17 @@
+[package]
+name = "rentnerpdf-viewer"
+description = "PDF page rasterization for the RentnerPDF viewer"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]
+rentnerpdf-interpret.workspace = true
+rentnerpdf-pdf.workspace = true
+
+[lints]
+workspace = true
