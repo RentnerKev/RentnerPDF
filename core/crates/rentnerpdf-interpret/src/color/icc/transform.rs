@@ -11,7 +11,7 @@ use super::colorimetry::{
 };
 use super::curve::Curve;
 use super::grid::Grid;
-use super::profile::{DataColorSpace, DeviceToPcs, Profile};
+use super::profile::{DataColorSpace, DeviceToPcs, Pcs, Profile};
 
 /// Grid points per input of sampled three- and four-channel transforms; the sizes moxcms
 /// samples its 8-bit LUT transforms with.
@@ -51,7 +51,9 @@ impl Transform {
     pub(super) fn new(profile: &Profile) -> Self {
         let channels = profile.color_space.channels();
         let kind = match &profile.device_to_pcs {
-            DeviceToPcs::GrayTrc(curve) => Kind::Gray(Box::new(GrayTables::from_trc(curve))),
+            DeviceToPcs::GrayTrc(curve) => {
+                Kind::Gray(Box::new(GrayTables::from_trc(curve, profile.pcs)))
+            }
             DeviceToPcs::MatrixShaper { curves, colorants } => {
                 Kind::MatrixShaper(Box::new(MatrixShaper::new(curves, colorants)))
             }
@@ -140,9 +142,17 @@ impl Transform {
 }
 
 impl GrayTables {
-    /// A gray TRC maps to luminance; gray stays neutral in sRGB.
-    fn from_trc(curve: &Curve) -> Self {
-        let luma = core::array::from_fn(|value| srgb_encode_u8(curve.eval(value as f32 / 255.0)));
+    /// A gray TRC maps to the luminance Y with PCSXYZ and to the lightness L* with PCSLAB
+    /// (ICC.1 grayTRCTag; LittleCMS reads it the same way). Gray stays neutral in sRGB.
+    fn from_trc(curve: &Curve, pcs: Pcs) -> Self {
+        let luma = core::array::from_fn(|value| {
+            let connection = curve.eval(value as f32 / 255.0);
+            let luminance = match pcs {
+                Pcs::Xyz => connection,
+                Pcs::Lab => lab_to_xyz([connection * 100.0, 0.0, 0.0], [1.0; 3])[1],
+            };
+            srgb_encode_u8(luminance)
+        });
         Self {
             rgb: luma.map(|value| [value; 3]),
             luma: Some(luma),
@@ -383,6 +393,18 @@ mod tests {
         transform.to_luma(&mut luma).expect("converts");
         assert_eq!(luma, [0, 188, 255]);
         assert!(transform.convert_in_place(&mut [0, 0, 0]).is_none());
+    }
+
+    #[test]
+    fn gray_trc_of_a_lab_pcs_profile_is_lightness() {
+        let data = build_profile(b"GRAY", b"Lab ", &[(b"kTRC", curv(&[]))]);
+        let transform = transform(&data);
+        // L* = 50.2 is sRGB 119, as for PDF `/Lab`.
+        let output = convert(&transform, &[0, 128, 255]);
+        assert_eq!(output, [0, 0, 0, 119, 119, 119, 255, 255, 255]);
+        let mut luma = [0, 128, 255];
+        transform.to_luma(&mut luma).expect("converts");
+        assert_eq!(luma, [0, 119, 255]);
     }
 
     /// A gray profile with a two-node `mft2` `AToB0` from L* = 0 to L* = 100, with a* of
