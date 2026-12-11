@@ -4,10 +4,9 @@
 
 use std::borrow::Cow;
 
-use xmlwriter::{Indent, Options, XmlWriter};
-
 use super::custom::build_xmp_namespace;
 use super::predefined::predefined_struct_type;
+use super::xml::XmlWriter;
 use super::xmp::{Namespace, Schema, SimpleType, StructType, ValueType};
 
 const UI_NAMESPACE: &str = "http://ns.iso.org/iso-16684-2/xmp-schema-ui-info/1.0";
@@ -30,11 +29,7 @@ pub(crate) fn relax_ng_schema(
     }
 
     let mut grammar = Grammar {
-        w: XmlWriter::new(Options {
-            use_single_quote: false,
-            indent: Indent::None,
-            attributes_indent: Indent::None,
-        }),
+        w: XmlWriter::new(None),
         simple_types: Vec::new(),
         struct_types: Vec::new(),
         language_alternative: false,
@@ -42,24 +37,20 @@ pub(crate) fn relax_ng_schema(
         ui: ui_prefix(&namespaces),
     };
 
-    grammar.w.write_declaration();
+    grammar.w.declaration();
     grammar.w.start_element("grammar");
     grammar
         .w
-        .write_attribute("xmlns", "http://relaxng.org/ns/structure/1.0");
+        .attribute("xmlns", "http://relaxng.org/ns/structure/1.0");
     grammar
         .w
-        .write_attribute("xmlns:rdf", "http://www.w3.org/1999/02/22-rdf-syntax-ns#");
+        .attribute("xmlns:rdf", "http://www.w3.org/1999/02/22-rdf-syntax-ns#");
     let ui = grammar.ui.clone();
-    grammar
-        .w
-        .write_attribute(&format!("xmlns:{ui}"), UI_NAMESPACE);
+    grammar.w.attribute(&format!("xmlns:{ui}"), UI_NAMESPACE);
     for (prefix, uri) in &namespaces {
-        grammar
-            .w
-            .write_attribute(&format!("xmlns:{prefix}"), &escape(uri));
+        grammar.w.attribute(&format!("xmlns:{prefix}"), uri);
     }
-    grammar.w.write_attribute(
+    grammar.w.attribute(
         "datatypeLibrary",
         "http://www.w3.org/2001/XMLSchema-datatypes",
     );
@@ -71,10 +62,10 @@ pub(crate) fn relax_ng_schema(
 
     grammar.element("start", |g| {
         g.element("element", |g| {
-            g.w.write_attribute("name", "rdf:RDF");
+            g.w.attribute("name", "rdf:RDF");
             g.element("element", |g| {
-                g.w.write_attribute("name", "rdf:Description");
-                g.element("attribute", |g| g.w.write_attribute("name", "rdf:about"));
+                g.w.attribute("name", "rdf:Description");
+                g.element("attribute", |g| g.w.attribute("name", "rdf:about"));
                 g.interleave(schemas.len() + orphans.len(), |g| {
                     for schema in schemas {
                         g.reference(&schema_define(&schema.namespace));
@@ -117,14 +108,14 @@ impl<'a> Grammar<'a> {
 
     fn define(&mut self, name: &str, f: impl FnOnce(&mut Self)) {
         self.element("define", |g| {
-            g.w.write_attribute("name", &escape(name));
-            g.w.write_attribute("combine", "choice");
+            g.w.attribute("name", name);
+            g.w.attribute("combine", "choice");
             f(g);
         });
     }
 
     fn reference(&mut self, name: &str) {
-        self.element("ref", |g| g.w.write_attribute("name", &escape(name)));
+        self.element("ref", |g| g.w.attribute("name", name));
     }
 
     /// An `interleave` of the `len` patterns written by `f`, or
@@ -149,7 +140,7 @@ impl<'a> Grammar<'a> {
     /// Specification Part 1, section 7.5).
     fn resource(&mut self, f: impl FnOnce(&mut Self)) {
         self.element("attribute", |g| {
-            g.w.write_attribute("name", "rdf:resource");
+            g.w.attribute("name", "rdf:resource");
             f(g);
         });
     }
@@ -162,7 +153,7 @@ impl<'a> Grammar<'a> {
         self.any = true;
         self.optional(true, |g| {
             g.element("element", |g| {
-                g.w.write_attribute("name", &escape(&format!("{prefix}:{name}")));
+                g.w.attribute("name", &format!("{prefix}:{name}"));
                 g.reference("Any");
             });
         });
@@ -170,13 +161,13 @@ impl<'a> Grammar<'a> {
 
     fn ui_info(&mut self, label: &str, description: Option<&str>) {
         self.element(&format!("{}:label", self.ui), |g| {
-            g.w.write_attribute("xml:lang", "x-default");
-            g.w.write_attribute("value", &escape(label));
+            g.w.attribute("xml:lang", "x-default");
+            g.w.attribute("value", label);
         });
         if let Some(description) = description {
             self.element(&format!("{}:description", self.ui), |g| {
-                g.w.write_attribute("xml:lang", "x-default");
-                g.w.write_attribute("value", &escape(description));
+                g.w.attribute("xml:lang", "x-default");
+                g.w.attribute("value", description);
             });
         }
     }
@@ -204,7 +195,7 @@ impl<'a> Grammar<'a> {
         for desc in &schema.properties {
             self.define(&format!("{prefix}.{}", desc.name), |g| {
                 g.element("element", |g| {
-                    g.w.write_attribute("name", &escape(&format!("{prefix}:{}", desc.name)));
+                    g.w.attribute("name", &format!("{prefix}:{}", desc.name));
                     g.value_type(&desc.value_type);
                     g.element(&format!("{}:property", g.ui), |g| {
                         g.ui_info(&desc.name, Some(&desc.description))
@@ -226,7 +217,7 @@ impl<'a> Grammar<'a> {
                 let choice = |g: &mut Self| {
                     g.element("choice", |g| {
                         for value in values {
-                            g.element("value", |g| g.w.write_text(&escape(value)));
+                            g.element("value", |g| g.w.text(value));
                         }
                     })
                 };
@@ -248,7 +239,7 @@ impl<'a> Grammar<'a> {
                 None => {
                     self.any = true;
                     self.element("element", |g| {
-                        g.w.write_attribute("name", "rdf:Description");
+                        g.w.attribute("name", "rdf:Description");
                         g.reference("Any");
                     });
                 }
@@ -259,10 +250,10 @@ impl<'a> Grammar<'a> {
 
     fn array(&mut self, kind: &str, item: &'a ValueType) {
         self.element("element", |g| {
-            g.w.write_attribute("name", kind);
+            g.w.attribute("name", kind);
             g.element("zeroOrMore", |g| {
                 g.element("element", |g| {
-                    g.w.write_attribute("name", "rdf:li");
+                    g.w.attribute("name", "rdf:li");
                     g.value_type(item);
                 });
             });
@@ -284,9 +275,9 @@ impl<'a> Grammar<'a> {
         self.element("choice", |g| {
             g.reference(name);
             g.element("element", |g| {
-                g.w.write_attribute("name", "rdf:Description");
+                g.w.attribute("name", "rdf:Description");
                 g.element("element", |g| {
-                    g.w.write_attribute("name", "rdf:value");
+                    g.w.attribute("name", "rdf:value");
                     g.reference(name);
                 });
                 g.element("zeroOrMore", |g| {
@@ -310,15 +301,12 @@ impl<'a> Grammar<'a> {
             self.define(&format!("{name}.QValue"), |g| g.qualified(&base));
             self.define(&base, |g| {
                 g.element("element", |g| {
-                    g.w.write_attribute("name", "rdf:Description");
+                    g.w.attribute("name", "rdf:Description");
                     g.interleave(ty.fields.len(), |g| {
                         for field in &ty.fields {
                             g.optional(!field.required, |g| {
                                 g.element("element", |g| {
-                                    g.w.write_attribute(
-                                        "name",
-                                        &escape(&format!("{prefix}:{}", field.name)),
-                                    );
+                                    g.w.attribute("name", &format!("{prefix}:{}", field.name));
                                     g.value_type(&field.value_type);
                                 });
                             });
@@ -336,11 +324,11 @@ impl<'a> Grammar<'a> {
             });
             self.define(&base, |g| match simple_type_data(ty) {
                 Some((data_type, pattern)) => g.element("data", |g| {
-                    g.w.write_attribute("type", data_type);
+                    g.w.attribute("type", data_type);
                     if let Some(pattern) = pattern {
                         g.element("param", |g| {
-                            g.w.write_attribute("name", "pattern");
-                            g.w.write_text(pattern);
+                            g.w.attribute("name", "pattern");
+                            g.w.text(pattern);
                         });
                     }
                 }),
@@ -370,22 +358,22 @@ impl<'a> Grammar<'a> {
             });
         }
 
-        self.w.end_document()
+        self.w.finish()
     }
 
     fn array_of_language_tagged_text(&mut self) {
         self.element("element", |g| {
-            g.w.write_attribute("name", "rdf:Alt");
+            g.w.attribute("name", "rdf:Alt");
             g.element("zeroOrMore", |g| {
                 g.element("element", |g| {
-                    g.w.write_attribute("name", "rdf:li");
+                    g.w.attribute("name", "rdf:li");
                     g.element("attribute", |g| {
-                        g.w.write_attribute("name", "xml:lang");
+                        g.w.attribute("name", "xml:lang");
                         g.element("data", |g| {
-                            g.w.write_attribute("type", "string");
+                            g.w.attribute("type", "string");
                             g.element("param", |g| {
-                                g.w.write_attribute("name", "pattern");
-                                g.w.write_text("x-default|([a-zA-Z]+(-[a-zA-Z0-9]+)*)");
+                                g.w.attribute("name", "pattern");
+                                g.w.text("x-default|([a-zA-Z]+(-[a-zA-Z0-9]+)*)");
                             });
                         });
                     });
@@ -484,14 +472,4 @@ fn simple_type_data(ty: SimpleType) -> Option<(&'static str, Option<&'static str
         | SimpleType::Part
         | SimpleType::XPath => None,
     }
-}
-
-/// Escapes what xmlwriter doesn't: it only escapes quotes in attribute values
-/// and `<` in text.
-fn escape(text: &str) -> Cow<'_, str> {
-    if !text.contains(['&', '<']) {
-        return text.into();
-    }
-
-    text.replace('&', "&amp;").replace('<', "&lt;").into()
 }
