@@ -166,7 +166,7 @@ impl<'a> ImageXObject<'a> {
             soft_mask = None;
         }
 
-        device.push_transparency_group(
+        device.push_image_group(
             context.fill_paint().alpha,
             std::mem::take(&mut soft_mask),
             blend_mode,

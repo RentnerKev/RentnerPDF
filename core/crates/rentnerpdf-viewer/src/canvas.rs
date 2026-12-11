@@ -12,6 +12,9 @@ use rentnerpdf_pdf::geometry::{Affine, BezPath, Point, Rect, Stroke, stroke};
 use crate::raster::{self, Budget};
 use crate::{Error, MAX_PIXELS};
 
+mod blend;
+use blend::{multiply_alpha, paint_pixel};
+
 const MAX_LAYER_BYTES: usize = 128 * 1024 * 1024;
 const MAX_STACK_DEPTH: usize = 64;
 
@@ -19,12 +22,16 @@ pub(super) struct Canvas<'a> {
     size: (usize, usize),
     pixels: usize,
     layers: Vec<Vec<[u8; 4]>>,
-    // A group of opacity 1 with normal blending is a pass-through since
-    // source-over is associative. Other supported groups need their own pixels.
-    groups: Vec<Option<u8>>,
+    groups: Vec<Group>,
     clips: Vec<Vec<u8>>,
     budget: Budget<'a>,
     error: Option<Error>,
+}
+
+struct Group {
+    // A group of opacity 1 with normal blending is a pass-through.
+    layer: Option<(u8, BlendMode)>,
+    form: bool,
 }
 
 impl<'a> Canvas<'a> {
@@ -91,14 +98,15 @@ impl<'a> Canvas<'a> {
         if matches!(mode, DrawMode::Invisible) {
             return Ok(());
         }
-        supported(props.blend_mode, props.soft_mask.is_some())?;
+        self.check_blending(props.blend_mode, props.soft_mask.is_some())?;
         let rgba = solid(&props.paint)?;
+        let blend = props.blend_mode;
         match mode {
-            DrawMode::Fill(rule) => self.fill(path, props.transform, *rule, rgba),
-            DrawMode::Stroke(style) => self.stroke(path, props.transform, style, rgba),
+            DrawMode::Fill(rule) => self.fill(path, props.transform, *rule, rgba, blend),
+            DrawMode::Stroke(style) => self.stroke(path, props.transform, style, rgba, blend),
             DrawMode::FillAndStroke(rule, style) => {
-                self.fill(path, props.transform, *rule, rgba)?;
-                self.stroke(path, props.transform, style, rgba)
+                self.fill(path, props.transform, *rule, rgba, blend)?;
+                self.stroke(path, props.transform, style, rgba, blend)
             }
             DrawMode::Invisible => Ok(()),
         }
@@ -110,6 +118,7 @@ impl<'a> Canvas<'a> {
         transform: Affine,
         rule: FillRule,
         rgba: [u8; 4],
+        blend: BlendMode,
     ) -> Result<(), Error> {
         if rgba[3] == 0 {
             return Ok(());
@@ -123,7 +132,7 @@ impl<'a> Canvas<'a> {
             self.size,
             &mut self.budget,
             |index, coverage| {
-                paint_pixel(&mut layer[index], rgba, with_clip(clip, index, coverage));
+                paint_pixel(&mut layer[index], rgba, with_clip(clip, index, coverage), blend);
             },
         )
     }
@@ -134,6 +143,7 @@ impl<'a> Canvas<'a> {
         transform: Affine,
         style: &StrokeProps,
         rgba: [u8; 4],
+        blend: BlendMode,
     ) -> Result<(), Error> {
         let [a, b, c, d, ..] = transform.as_coeffs();
         let scale = a.hypot(b).max(c.hypot(d));
@@ -156,7 +166,7 @@ impl<'a> Canvas<'a> {
             );
         self.budget.charge(path.elements().len())?;
         let outline = stroke(path.iter(), &style, 0.125 / scale);
-        self.fill(&outline, transform, FillRule::NonZero, rgba)
+        self.fill(&outline, transform, FillRule::NonZero, rgba, blend)
     }
 
     fn clip(&mut self, clip_path: &ClipPath) -> Result<(), Error> {
@@ -176,22 +186,39 @@ impl<'a> Canvas<'a> {
         Ok(())
     }
 
-    fn open_group(&mut self, opacity: f32, masked: bool, mode: BlendMode) -> Result<(), Error> {
-        supported(mode, masked)?;
-        self.reserve_stack_bytes(if opacity == 1.0 { 0 } else { 4 })?;
-        if opacity == 1.0 {
-            self.groups.push(None);
-        } else {
-            self.budget.charge(self.pixels)?;
-            self.layers.push(vec![[0; 4]; self.pixels]);
-            self.groups
-                .push(Some((opacity.clamp(0.0, 1.0) * 255.0).round() as u8));
+    fn check_blending(&self, mode: BlendMode, masked: bool) -> Result<(), Error> {
+        // The form hook does not describe isolation or knockout. Blending
+        // within one needs those properties to select the correct backdrop.
+        if masked || (mode != BlendMode::Normal && self.groups.iter().any(|group| group.form)) {
+            return Err(Error::UnsupportedContent);
         }
         Ok(())
     }
 
+    fn open_group(
+        &mut self,
+        opacity: f32,
+        masked: bool,
+        mode: BlendMode,
+        form: bool,
+    ) -> Result<(), Error> {
+        self.check_blending(mode, masked)?;
+        let passthrough = opacity == 1.0 && mode == BlendMode::Normal;
+        self.reserve_stack_bytes(if passthrough { 0 } else { 4 })?;
+        let layer = if passthrough {
+            None
+        } else {
+            self.budget.charge(self.pixels)?;
+            self.layers.push(vec![[0; 4]; self.pixels]);
+            Some(((opacity.clamp(0.0, 1.0) * 255.0).round() as u8, mode))
+        };
+        self.groups.push(Group { layer, form });
+        Ok(())
+    }
+
     fn close_group(&mut self) -> Result<(), Error> {
-        let Some(opacity) = self.groups.pop().ok_or(Error::InvalidPdf)? else {
+        let group = self.groups.pop().ok_or(Error::InvalidPdf)?;
+        let Some((opacity, blend)) = group.layer else {
             return Ok(());
         };
         self.budget.charge(self.pixels)?;
@@ -203,14 +230,14 @@ impl<'a> Canvas<'a> {
         {
             self.budget.check_cancel()?;
             for (dest, &source) in row.iter_mut().zip(over) {
-                paint_pixel(dest, source, opacity);
+                paint_pixel(dest, source, opacity, blend);
             }
         }
         Ok(())
     }
 
     fn image(&mut self, image: Image<'_, '_>, props: ImageDrawProps<'_>) -> Result<(), Error> {
-        supported(props.blend_mode, props.soft_mask.is_some())?;
+        self.check_blending(props.blend_mode, props.soft_mask.is_some())?;
         let (width, height) = (image.width(), image.height());
         if width == 0 || height == 0 {
             return Ok(());
@@ -228,7 +255,7 @@ impl<'a> Canvas<'a> {
                 let mut decoded = None;
                 image.with_rgba(|pixels, alpha| decoded = Some((pixels, alpha)), Some(hint));
                 let (image, alpha) = decoded.ok_or(Error::InvalidPdf)?;
-                self.draw_samples(rect, props.transform, |u, v| {
+                self.draw_samples(rect, props.transform, props.blend_mode, |u, v| {
                     let index = sample_index(u, v, image.width(), image.height())?;
                     let channels = match &image {
                         ImageData::Rgb(rgb) => {
@@ -256,7 +283,7 @@ impl<'a> Canvas<'a> {
                 );
                 let (mask, paint) = decoded.ok_or(Error::InvalidPdf)?;
                 let rgba = paint?;
-                self.draw_samples(rect, props.transform, |u, v| {
+                self.draw_samples(rect, props.transform, props.blend_mode, |u, v| {
                     let mask = *mask
                         .data
                         .get(sample_index(u, v, mask.width, mask.height)?)?;
@@ -271,6 +298,7 @@ impl<'a> Canvas<'a> {
         &mut self,
         rect: Rect,
         transform: Affine,
+        blend: BlendMode,
         mut sample: impl FnMut(f64, f64) -> Option<[u8; 4]>,
     ) -> Result<(), Error> {
         let determinant = transform.determinant();
@@ -295,7 +323,7 @@ impl<'a> Canvas<'a> {
                     && let Some(src) = sample(u, v)
                 {
                     let index = y * self.size.0 + x;
-                    paint_pixel(&mut layer[index], src, with_clip(clip, index, 255));
+                    paint_pixel(&mut layer[index], src, with_clip(clip, index, 255), blend);
                 }
             }
         }
@@ -331,7 +359,18 @@ impl<'pdf> Device<'pdf> for Canvas<'_> {
         mode: BlendMode,
     ) {
         if self.ready() {
-            let result = self.open_group(opacity, mask.is_some(), mode);
+            if mode != BlendMode::Normal {
+                self.record(Err(Error::UnsupportedContent));
+                return;
+            }
+            let result = self.open_group(opacity, mask.is_some(), mode, true);
+            self.record(result);
+        }
+    }
+
+    fn push_image_group(&mut self, opacity: f32, mask: Option<SoftMask<'pdf>>, mode: BlendMode) {
+        if self.ready() {
+            let result = self.open_group(opacity, mask.is_some(), mode, false);
             self.record(result);
         }
     }
@@ -368,6 +407,10 @@ impl<'pdf> Device<'pdf> for Canvas<'_> {
                     path.extend(glyph.transform() * outline);
                 }
                 Glyph::Type3(type3) => {
+                    if props.blend_mode != BlendMode::Normal || props.soft_mask.is_some() {
+                        self.record(Err(Error::UnsupportedContent));
+                        return;
+                    }
                     type3.interpret(self, props.transform, glyph.transform(), &props.paint);
                 }
             }
@@ -383,14 +426,6 @@ impl<'pdf> Device<'pdf> for Canvas<'_> {
             let result = self.image(image, props);
             self.record(result);
         }
-    }
-}
-
-fn supported(blend: BlendMode, masked: bool) -> Result<(), Error> {
-    if blend == BlendMode::Normal && !masked {
-        Ok(())
-    } else {
-        Err(Error::UnsupportedContent)
     }
 }
 
@@ -412,23 +447,4 @@ fn sample_index(u: f64, v: f64, width: u32, height: u32) -> Option<usize> {
 
 fn with_clip(clip: Option<&Vec<u8>>, index: usize, coverage: u8) -> u8 {
     clip.map_or(coverage, |mask| multiply_alpha(coverage, mask[index]))
-}
-
-fn multiply_alpha(first: u8, second: u8) -> u8 {
-    ((u16::from(first) * u16::from(second) + 127) / 255) as u8
-}
-
-fn paint_pixel(target: &mut [u8; 4], source: [u8; 4], coverage: u8) {
-    let alpha = multiply_alpha(source[3], coverage);
-    if alpha == 0 {
-        return;
-    }
-    let remaining = multiply_alpha(target[3], 255 - alpha);
-    let total = u16::from(alpha) + u16::from(remaining);
-    for channel in 0..3 {
-        let premultiplied = u16::from(source[channel]) * u16::from(alpha)
-            + u16::from(target[channel]) * u16::from(remaining);
-        target[channel] = ((premultiplied + total / 2) / total) as u8;
-    }
-    target[3] = total as u8;
 }
