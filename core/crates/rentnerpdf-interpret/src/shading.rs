@@ -531,31 +531,12 @@ impl TensorProductPatch {
         let mut x = 0.0;
         let mut y = 0.0;
 
-        fn idx(i: usize, j: usize) -> usize {
-            match (i, j) {
-                (0, 0) => 0,
-                (0, 1) => 1,
-                (0, 2) => 2,
-                (0, 3) => 3,
-                (1, 0) => 11,
-                (1, 1) => 12,
-                (1, 2) => 13,
-                (1, 3) => 4,
-                (2, 0) => 10,
-                (2, 1) => 15,
-                (2, 2) => 14,
-                (2, 3) => 5,
-                (3, 0) => 9,
-                (3, 1) => 8,
-                (3, 2) => 7,
-                (3, 3) => 6,
-                _ => panic!("Invalid index"),
-            }
-        }
+        // The control point of the patch's row i and column j: the stream
+        // order runs around the border first, then through the inner four.
+        const INDEX: [[usize; 4]; 4] = [[0, 1, 2, 3], [11, 12, 13, 4], [10, 15, 14, 5], [9, 8, 7, 6]];
 
-        for i in 0..4 {
-            for j in 0..4 {
-                let control_point_idx = idx(i, j);
+        for (i, row) in INDEX.iter().enumerate() {
+            for (j, &control_point_idx) in row.iter().enumerate() {
                 let basis = Self::bernstein(i, u) * Self::bernstein(j, v);
 
                 x += self.control_points[control_point_idx].x * basis;
@@ -977,21 +958,12 @@ where
 
                 copy_patch_control_points(flag, prev_points, &mut control_points);
 
-                match flag {
-                    1 => {
-                        colors[0] = prev_colors[1].clone();
-                        colors[1] = prev_colors[2].clone();
-                    }
-                    2 => {
-                        colors[0] = prev_colors[2].clone();
-                        colors[1] = prev_colors[3].clone();
-                    }
-                    3 => {
-                        colors[0] = prev_colors[3].clone();
-                        colors[1] = prev_colors[0].clone();
-                    }
-                    _ => unreachable!(),
-                }
+                // The shared edge's corner colours: flag 1 starts at the
+                // previous patch's second corner, 2 at its third, 3 at its
+                // fourth (wrapping to the first).
+                let first = flag as usize;
+                colors[0] = prev_colors[first].clone();
+                colors[1] = prev_colors[(first + 1) % 4].clone();
 
                 for i in 4..control_points_count {
                     control_points[i] = helpers.read_point(&mut reader)?;

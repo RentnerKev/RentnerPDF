@@ -2,7 +2,7 @@
 
 use crate::syntax::object::macros::object;
 use crate::syntax::object::r#ref::MaybeRef;
-use crate::syntax::object::{FromBytes, Number, Object, ObjectLike};
+use crate::syntax::object::{Number, Object, ObjectLike};
 use crate::syntax::reader::Reader;
 use crate::syntax::reader::{Readable, ReaderContext, ReaderExt, Skippable};
 use crate::syntax::trivia::is_regular_character;
@@ -108,7 +108,10 @@ impl Skippable for Array<'_> {
 
 impl Default for Array<'_> {
     fn default() -> Self {
-        Self::from_bytes(b"[]").unwrap()
+        Self {
+            data: &[],
+            ctx: ReaderContext::dummy(),
+        }
     }
 }
 
