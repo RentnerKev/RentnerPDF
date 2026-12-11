@@ -285,6 +285,15 @@ impl CffBuilder {
 /// An OpenType font with the `CFF ` table `cff` and the tables that CFF
 /// outlines need.
 fn sfnt(cff: &[u8], units_per_em: u16, advances: &[u16]) -> Vec<u8> {
+    sfnt_with_outline_tag(b"CFF ", cff, units_per_em, advances)
+}
+
+fn sfnt_with_outline_tag(
+    outline_tag: &[u8; 4],
+    cff: &[u8],
+    units_per_em: u16,
+    advances: &[u16],
+) -> Vec<u8> {
     let mut head = vec![0; 54];
     head[..4].copy_from_slice(&0x0001_0000_u32.to_be_bytes());
     head[12..16].copy_from_slice(&0x5F0F_3CF5_u32.to_be_bytes());
@@ -299,7 +308,7 @@ fn sfnt(cff: &[u8], units_per_em: u16, advances: &[u16]) -> Vec<u8> {
     let mut maxp = 0x0000_5000_u32.to_be_bytes().to_vec();
     maxp.extend(u16::try_from(advances.len()).unwrap().to_be_bytes());
     let tables: [(&[u8; 4], &[u8]); 5] = [
-        (b"CFF ", cff),
+        (outline_tag, cff),
         (b"head", &head),
         (b"hhea", &hhea),
         (b"hmtx", &hmtx),
@@ -319,6 +328,91 @@ fn sfnt(cff: &[u8], units_per_em: u16, advances: &[u16]) -> Vec<u8> {
         data.resize(data.len().next_multiple_of(4), 0);
     }
     data
+}
+
+/// A miniature CFF2 font with two variation regions, a Private DICT that
+/// selects a region set, and charstrings that blend and call a subroutine.
+fn cff2() -> Vec<u8> {
+    // Two variation data subtables (offsets 16 and 24), each addressing
+    // one region. The region list at offset 32 describes one axis, with
+    // peaks at +1 and -1.
+    let store: [u8; 48] = [
+        0, 1, 0, 0, 0, 32, 0, 2, 0, 0, 0, 16, 0, 0, 0, 24, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0,
+        1, 0, 1, 0, 1, 0, 2, 0, 0, 64, 0, 64, 0, 192, 0, 192, 0, 0, 0,
+    ];
+    let private = [140, 22]; // 1 vsindex
+    let index2 = |items: &[Vec<u8>]| [vec![0, 0], index(items)].concat();
+    let globals = index2(&[type2("0 50 30 1 blend rlineto return")]);
+    let glyphs = index2(&[
+        type2("0 vsindex 10 20 1 blend 5 rmoveto 39 0 rlineto 1 vsindex -107 callgsubr"),
+        type2("5 7 rmoveto -107 callgsubr 5 0 rlineto"),
+    ]);
+    let top_size = 23; // CharStrings, VarStore, and the Private DICT range.
+    let glyphs_at = 5 + top_size + globals.len();
+    let store_at = glyphs_at + glyphs.len();
+    let private_at = store_at + 2 + store.len();
+    let mut table = vec![2, 0, 5, 0, top_size as u8];
+    table.extend(int(glyphs_at));
+    table.push(17);
+    table.extend(int(store_at));
+    table.push(24);
+    table.extend(int(private.len()));
+    table.extend(int(private_at));
+    table.push(18);
+    table.extend(globals);
+    table.extend(glyphs);
+    table.extend(u16::try_from(store.len()).unwrap().to_be_bytes());
+    table.extend(store);
+    table.extend(private);
+    table
+}
+
+#[test]
+fn cff2_instances_draw_as_with_skrifa() {
+    let synthetic = sfnt_with_outline_tag(b"CFF2", &cff2(), 1000, &[500, 530]);
+    assert_eq!(compare_cff2(&synthetic), 2);
+    let cantarell =
+        include_bytes!("../../../../../../fixtures/fonts/fontations/cantarell_vf_trimmed.ttf");
+    assert!(compare_cff2(cantarell) > 0);
+}
+
+fn compare_cff2(data: &[u8]) -> u32 {
+    use super::{RawFont, RawGlyphId, compare_drawing, draw_error};
+    use crate::ps::CffOutlines;
+    use crate::sfnt::{F2Dot14, FontRef};
+    use skrifa::instance::{LocationRef, NormalizedCoord, Size};
+    use skrifa::outline::{DrawSettings, OutlineGlyphCollection, OutlineGlyphFormat};
+
+    let expected_font = RawFont::new(data).unwrap();
+    let expected =
+        OutlineGlyphCollection::with_format(&expected_font, OutlineGlyphFormat::Cff2).unwrap();
+    let font = FontRef::new(data).unwrap();
+    let outlines = CffOutlines::new(&font).unwrap();
+    for coord in [-16384, -8192, 0, 4096, 16384] {
+        let expected_coords = [NormalizedCoord::from_bits(coord)];
+        let coords = [F2Dot14::from_bits(coord)];
+        for glyph in 0..outlines.glyph_count() {
+            let expected_glyph = expected.get(RawGlyphId::new(glyph)).unwrap();
+            for size in SIZES {
+                let settings = DrawSettings::unhinted(
+                    size.map_or_else(Size::unscaled, Size::new),
+                    LocationRef::new(&expected_coords),
+                );
+                compare_drawing(
+                    false,
+                    &|| format!("CFF2 glyph {glyph}, coordinate {coord}, size {size:?}"),
+                    |pen| {
+                        expected_glyph
+                            .draw(settings, pen)
+                            .map(|metrics| metrics.advance_width)
+                    },
+                    draw_error,
+                    |pen| outlines.draw_at(GlyphId::new(glyph), size, &coords, pen),
+                );
+            }
+        }
+    }
+    outlines.glyph_count()
 }
 
 /// Encrypts eexec or charstring data with the key `seed`.
