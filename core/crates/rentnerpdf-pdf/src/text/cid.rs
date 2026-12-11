@@ -8,9 +8,6 @@
 use std::hash::Hash;
 use std::sync::Arc;
 
-use skrifa::raw::tables::cff::Cff;
-use skrifa::raw::{TableProvider, TopLevelTable};
-
 use super::font::{Font, FontSubset};
 use super::outline::{GlyphOutlines, OutlineBuilder};
 use super::subset::{GlyphRemapper, SubsetFont, subset};
@@ -20,7 +17,9 @@ use crate::deflate::encode_zlib;
 use crate::error::Error;
 use crate::hash::stable_hash128;
 use crate::matrix::Bounds;
+use crate::ps;
 use crate::serialize::{Section, Serializer};
+use crate::sfnt::Tag;
 use crate::surface::Location;
 use crate::writer::types::{CidFontType, FontFlags, SystemInfo, UnicodeCmap, WMode};
 use crate::writer::{Finish, Name, Ref, Str};
@@ -235,13 +234,13 @@ impl CidFont {
         let cid_set_ref = ser.new_ref();
         let data_ref = ser.new_ref();
 
-        let font_ref = self
+        let tables = self
             .font
-            .font_ref()
+            .tables()
             .ok_or_else(|| Error::Font(self.font.clone(), "font cannot be read".to_string()))?;
-        let is_glyf = font_ref.glyf().is_ok();
-        let is_cff = font_ref.cff().is_ok();
-        let is_cff2 = font_ref.cff2().is_ok();
+        let is_glyf = tables.table_data(Tag::new(b"glyf")).is_some();
+        let is_cff = ps::has_cff(&tables);
+        let is_cff2 = ps::has_cff2(&tables);
         if !is_glyf && !is_cff && !is_cff2 {
             return Err(Error::Font(
                 self.font.clone(),
@@ -256,7 +255,7 @@ impl CidFont {
         // "for Restricted License embedding to take effect, the Embedding permissions
         // sub-field must have the value 2 (that is, only bit 1 is set)". Hence the check is
         // `fsType & 0xF == 2` and not `fsType & 2 != 0`.
-        let os2 = self.font.tables().and_then(|tables| tables.os2().ok());
+        let os2 = tables.os2().ok();
         if os2.is_some_and(|os2| os2.fs_type() & 0xF == 2) {
             ser.register_validation_error(ValidationError::RestrictedLicense(self.font.clone()));
         }
@@ -441,12 +440,11 @@ pub(crate) fn truncate(text: &str, max: usize) -> &str {
 /// Subsets a font: the font program, the box around all glyph outlines and the glyph count.
 fn subset_font(font: &Font, glyph_remapper: &GlyphRemapper) -> Result<FontSubset, String> {
     let cannot_read = || "font cannot be read".to_string();
-    let font_ref = font.font_ref().ok_or_else(cannot_read)?;
     let tables = font.tables().ok_or_else(cannot_read)?;
     let outline_glyphs = GlyphOutlines::new(font).ok_or_else(cannot_read)?;
     let glyph_metrics = tables.glyph_metrics(font.location());
     let source = SubsetFont::new(
-        &font_ref,
+        &tables,
         font.location(),
         &outline_glyphs,
         &glyph_metrics,
@@ -458,13 +456,13 @@ fn subset_font(font: &Font, glyph_remapper: &GlyphRemapper) -> Result<FontSubset
         Font::new(Arc::new(data).into(), 0).ok_or_else(|| "failed to subset font".to_string())?;
     let global_bbox = subset_font.bbox();
 
-    let subset_ref = subset_font
-        .font_ref()
+    let subset_tables = subset_font
+        .tables()
         .ok_or_else(|| "failed to subset font".to_string())?;
     // The subset is at its default location, where it is drawn.
     let subset_outlines =
         GlyphOutlines::new(&subset_font).ok_or_else(|| "failed to subset font".to_string())?;
-    let is_cff = subset_ref.cff().is_ok();
+    let is_cff = ps::has_cff(&subset_tables);
     let mut bbox: Option<Bounds> = None;
     for glyph in 0..subset_font.num_glyphs() {
         if let Some(glyph_bbox) = glyph_bbox(&subset_outlines, is_cff, glyph)? {
@@ -477,9 +475,9 @@ fn subset_font(font: &Font, glyph_remapper: &GlyphRemapper) -> Result<FontSubset
 
     // The standalone CFF program is embedded when the subset has one.
     let sfnt = subset_font.font_data();
-    let program = subset_ref
-        .data_for_tag(Cff::TAG)
-        .map_or(sfnt.as_ref(), |cff| cff.as_bytes());
+    let program = subset_tables
+        .table_data(Tag::new(b"CFF "))
+        .unwrap_or(sfnt.as_ref());
     Ok(FontSubset {
         deflated: encode_zlib(program),
         bbox: bbox.unwrap_or(global_bbox),

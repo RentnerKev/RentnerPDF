@@ -37,6 +37,19 @@ pub use type1::{Type1Encoding, Type1Font};
 
 pub use crate::sfnt::GlyphId;
 
+/// Whether the OpenType font has a readable CFF table, before interpreting
+/// its dictionaries or glyph programs.
+pub(crate) fn has_cff(font: &crate::sfnt::FontRef<'_>) -> bool {
+    font.table_data(crate::sfnt::Tag::new(b"CFF "))
+        .is_some_and(|table| index::CffTable::read(table).is_ok())
+}
+
+/// Whether the OpenType font has a readable CFF2 header and global subroutines.
+pub(crate) fn has_cff2(font: &crate::sfnt::FontRef<'_>) -> bool {
+    font.table_data(crate::sfnt::Tag::new(b"CFF2"))
+        .is_some_and(|table| index::cff2_header(table).is_ok())
+}
+
 /// Why a PostScript font cannot be read or a glyph cannot be drawn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Error {
