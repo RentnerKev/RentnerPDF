@@ -1,9 +1,9 @@
 use crate::codec::ccitt::{self, DecodeSettings, Decoder, EncodingMode};
+use crate::syntax::object::Dict;
 use crate::syntax::object::dict::keys::{
     BLACK_IS_1, COLUMNS, ENCODED_BYTE_ALIGN, END_OF_BLOCK, END_OF_LINE, K, ROWS,
 };
 use crate::syntax::object::stream::{FilterResult, ImageColorSpace, ImageData, ImageDecodeParams};
-use crate::syntax::object::Dict;
 use std::borrow::Cow;
 use std::vec;
 
@@ -219,9 +219,9 @@ fn fill_short<T: Copy>(slice: &mut [T], value: T) {
 #[cfg(test)]
 mod tests {
     use super::decode;
+    use crate::syntax::object::FromBytes;
     use crate::syntax::object::dict::Dict;
     use crate::syntax::object::stream::ImageDecodeParams;
-    use crate::syntax::object::FromBytes;
 
     #[test]
     fn issue1258() {

@@ -1,8 +1,8 @@
 use crate::CacheKey;
 use crate::color::Color;
-use crate::syntax::object::Stream;
 use crate::kurbo::{Affine, BezPath, Cap, Join};
 use crate::pattern::Pattern;
+use crate::syntax::object::Stream;
 use crate::util::hash128;
 use crate::x_object::ImageXObject;
 use crate::x_object::soft_mask::SoftMask;

@@ -1,7 +1,7 @@
 //! Reading bytes and PDF objects from data.
 
 use crate::syntax::object::ObjectIdentifier;
-use crate::syntax::trivia::{is_white_space_character, Comment};
+use crate::syntax::trivia::{Comment, is_white_space_character};
 use crate::syntax::xref::XRef;
 use std::sync::Arc;
 

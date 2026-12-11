@@ -86,7 +86,8 @@ const fn precedes(a: &[u8], b: &[u8]) -> bool {
 mod tests {
     use super::SortedMap;
 
-    static NAMES: SortedMap<&'static str, u8> = SortedMap::by_name(&[("A", 1), ("AE", 2), ("a", 3)]);
+    static NAMES: SortedMap<&'static str, u8> =
+        SortedMap::by_name(&[("A", 1), ("AE", 2), ("a", 3)]);
 
     #[test]
     fn finds_present_keys_only() {

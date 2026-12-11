@@ -6,8 +6,8 @@
 //! clipped to the sRGB gamut, like moxcms and LittleCMS with their defaults.
 
 use super::colorimetry::{
-    D50, Matrix3, SrgbEncoder, bradford, lab_to_xyz, multiply, srgb_encode, srgb_encode_u8,
-    to_f32, xyz_d50_to_linear_srgb,
+    D50, Matrix3, SrgbEncoder, bradford, lab_to_xyz, multiply, srgb_encode, srgb_encode_u8, to_f32,
+    xyz_d50_to_linear_srgb,
 };
 use super::curve::Curve;
 use super::grid::Grid;
@@ -139,9 +139,7 @@ impl Transform {
 impl GrayTables {
     /// A gray TRC maps to luminance; gray stays neutral in sRGB.
     fn from_trc(curve: &Curve) -> Self {
-        let luma = core::array::from_fn(|value| {
-            srgb_encode_u8(curve.eval(value as f32 / 255.0))
-        });
+        let luma = core::array::from_fn(|value| srgb_encode_u8(curve.eval(value as f32 / 255.0)));
         Self {
             rgb: luma.map(|value| [value; 3]),
             luma,
@@ -254,7 +252,8 @@ impl LabTransform {
 fn xyz_to_srgb(xyz: [f32; 3]) -> [f32; 3] {
     let matrix = xyz_d50_to_linear_srgb();
     matrix.map(|row| {
-        let linear = row[0] * f64::from(xyz[0]) + row[1] * f64::from(xyz[1]) + row[2] * f64::from(xyz[2]);
+        let linear =
+            row[0] * f64::from(xyz[0]) + row[1] * f64::from(xyz[1]) + row[2] * f64::from(xyz[2]);
         srgb_encode(linear as f32)
     })
 }
@@ -288,10 +287,7 @@ mod tests {
 
     #[test]
     fn srgb_matrix_shaper_is_close_to_identity() {
-        let srgb = para(
-            3,
-            &[2.4, 1.0 / 1.055, 0.055 / 1.055, 1.0 / 12.92, 0.04045],
-        );
+        let srgb = para(3, &[2.4, 1.0 / 1.055, 0.055 / 1.055, 1.0 / 12.92, 0.04045]);
         let data = build_profile(
             b"RGB ",
             b"XYZ ",
@@ -305,7 +301,13 @@ mod tests {
             ],
         );
         let transform = transform(&data);
-        for pixel in [[0, 0, 0], [255, 255, 255], [255, 0, 0], [12, 130, 250], [128, 128, 128]] {
+        for pixel in [
+            [0, 0, 0],
+            [255, 255, 255],
+            [255, 0, 0],
+            [12, 130, 250],
+            [128, 128, 128],
+        ] {
             let output = convert(&transform, &pixel);
             for (output, input) in output.iter().zip(pixel) {
                 assert!(output.abs_diff(input) <= 1, "{pixel:?} -> {output:?}");
@@ -351,7 +353,12 @@ mod tests {
 
     #[test]
     fn lab_white_maps_to_srgb_white_for_any_white_point() {
-        for white in [[0.9642, 1.0, 0.8249], [0.9505, 1.0, 1.089], [1.0, 1.0, 1.0], [0.0; 3]] {
+        for white in [
+            [0.9642, 1.0, 0.8249],
+            [0.9505, 1.0, 1.089],
+            [1.0, 1.0, 1.0],
+            [0.0; 3],
+        ] {
             let lab = LabTransform::new(white);
             let mut output = [0; 6];
             lab.convert(&[255, 128, 128, 0, 128, 128], &mut output)

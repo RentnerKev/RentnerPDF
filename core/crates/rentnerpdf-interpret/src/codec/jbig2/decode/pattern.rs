@@ -3,10 +3,10 @@
 
 use super::{AdaptiveTemplatePixel, Template, generic};
 use crate::codec::jbig2::DecodeState;
-use crate::codec::mq::{ArithmeticDecoder, ArithmeticDecoderContext};
 use crate::codec::jbig2::bitmap::{Bitmap, WORD_BITS, Word};
 use crate::codec::jbig2::error::{OverflowError, ParseError, Result};
 use crate::codec::jbig2::reader::Reader;
+use crate::codec::mq::{ArithmeticDecoder, ArithmeticDecoderContext};
 
 pub(crate) fn decode(
     header: &PatternDictionaryHeader<'_>,

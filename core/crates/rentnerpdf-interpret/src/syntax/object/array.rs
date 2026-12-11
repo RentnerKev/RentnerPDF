@@ -297,8 +297,8 @@ impl<'a, T: ObjectLike<'a>> ObjectLike<'a> for Vec<T> {}
 
 #[cfg(test)]
 mod tests {
-    use crate::syntax::object::r#ref::{MaybeRef, ObjRef};
     use crate::syntax::object::Object;
+    use crate::syntax::object::r#ref::{MaybeRef, ObjRef};
     use crate::syntax::object::{Array, FromBytes};
     use crate::syntax::reader::Reader;
     use crate::syntax::reader::{ReaderContext, ReaderExt};

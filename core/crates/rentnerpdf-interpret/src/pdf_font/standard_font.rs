@@ -1,16 +1,16 @@
 use crate::pdf_font::GlyphId;
 use crate::pdf_font::ProgramLoader;
+use crate::pdf_font::cmap::BfString;
 use crate::pdf_font::generated::{glyph_names, metrics, standard, symbol, zapf_dings};
-use crate::syntax::object::Dict;
-use crate::syntax::object::Name;
-use crate::syntax::object::dict::keys::{BASE_FONT, FONT_DESC, FONT_WEIGHT, ITALIC_ANGLE};
 use crate::pdf_font::program::FontProgram;
 use crate::pdf_font::true_type::{Width, read_encoding, read_widths};
 use crate::pdf_font::{
     Encoding, FontQuery, glyph_name_to_unicode, normalized_glyph_name, stretch_factor,
     strip_subset_prefix,
 };
-use crate::pdf_font::cmap::BfString;
+use crate::syntax::object::Dict;
+use crate::syntax::object::Name;
+use crate::syntax::object::dict::keys::{BASE_FONT, FONT_DESC, FONT_WEIGHT, ITALIC_ANGLE};
 use rustc_hash::FxHashMap;
 
 /// The 14 standard fonts of PDF.

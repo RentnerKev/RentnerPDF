@@ -12,14 +12,14 @@ use std::fmt::Debug;
 use std::path::{Path, PathBuf};
 
 use crate::codec::{ccitt, jbig2};
+use crate::syntax::Pdf;
 use crate::syntax::filter::Filter;
 use crate::syntax::object::dict::keys::{
-    COLUMNS, DECODE_PARMS, DP, ENCODED_BYTE_ALIGN, END_OF_BLOCK, END_OF_LINE, F, FILTER, H,
-    HEIGHT, JBIG2_GLOBALS, K, ROWS,
+    COLUMNS, DECODE_PARMS, DP, ENCODED_BYTE_ALIGN, END_OF_BLOCK, END_OF_LINE, F, FILTER, H, HEIGHT,
+    JBIG2_GLOBALS, K, ROWS,
 };
 use crate::syntax::object::stream::ImageDecodeParams;
 use crate::syntax::object::{Array, Dict, Name, Object, Stream};
-use crate::syntax::Pdf;
 
 const CORPUS_VAR: &str = "RENTNERPDF_CODEC_CORPUS";
 

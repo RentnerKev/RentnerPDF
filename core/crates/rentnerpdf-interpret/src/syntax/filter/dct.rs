@@ -1,8 +1,8 @@
 mod jpeg;
 
+use crate::syntax::object::Dict;
 use crate::syntax::object::dict::keys::COLOR_TRANSFORM;
 use crate::syntax::object::stream::{FilterResult, ImageColorSpace, ImageData, ImageDecodeParams};
-use crate::syntax::object::Dict;
 use std::borrow::Cow;
 
 pub(crate) fn decode(

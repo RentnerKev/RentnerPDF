@@ -21,7 +21,9 @@ pub(super) enum DataColorSpace {
     Lab,
     /// Other colour spaces with three or four channels, such as `CMY ` or `4CLR`; they
     /// can only be converted through an `AToB0` tag.
-    Other { channels: usize },
+    Other {
+        channels: usize,
+    },
 }
 
 impl DataColorSpace {

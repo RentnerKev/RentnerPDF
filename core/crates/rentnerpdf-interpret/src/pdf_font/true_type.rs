@@ -1,19 +1,19 @@
 use crate::pdf_font::FontLoader;
 use crate::pdf_font::GlyphId;
+use crate::pdf_font::cmap::{BfString, CMap};
 use crate::pdf_font::generated::{glyph_names, mac_os_roman, mac_roman, standard};
-use crate::syntax::object::Array;
-use crate::syntax::object::Dict;
-use crate::syntax::object::Name;
-use crate::syntax::object::Object;
-use crate::syntax::object::Stream;
-use crate::syntax::object::dict::keys::*;
 use crate::pdf_font::program::{CmapPlatform, CmapSubtable, FontProgram, ProgramKind};
 use crate::pdf_font::standard_font::{StandardFont, StandardKind, select_standard_font};
 use crate::pdf_font::{
     Encoding, FallbackFontQuery, FontFlags, glyph_name_to_unicode, read_to_unicode,
     unicode_from_name,
 };
-use crate::pdf_font::cmap::{BfString, CMap};
+use crate::syntax::object::Array;
+use crate::syntax::object::Dict;
+use crate::syntax::object::Name;
+use crate::syntax::object::Object;
+use crate::syntax::object::Stream;
+use crate::syntax::object::dict::keys::*;
 use rustc_hash::FxHashMap;
 use std::ops::Deref;
 

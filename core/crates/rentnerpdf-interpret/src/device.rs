@@ -1,6 +1,6 @@
 use crate::font::GlyphRun;
-use crate::syntax::object::Dict;
 use crate::kurbo::{BezPath, Rect, Shape};
+use crate::syntax::object::Dict;
 use crate::x_object::soft_mask::SoftMask;
 use crate::{BlendMode, ClipPath, FillRule, Image};
 use crate::{DrawMode, DrawProps, ImageDrawProps};

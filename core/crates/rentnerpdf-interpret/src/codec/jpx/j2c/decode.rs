@@ -63,11 +63,7 @@ pub(crate) struct DecoderContext<'a> {
 }
 
 impl DecoderContext<'_> {
-    fn reset(
-        &mut self,
-        header: &Header,
-        initial_tile: &Tile<'_>,
-    ) -> Result<()> {
+    fn reset(&mut self, header: &Header, initial_tile: &Tile<'_>) -> Result<()> {
         self.tile_decode_context.reset();
         self.storage.reset();
 
@@ -259,13 +255,7 @@ fn decode_component_tile_bit_planes<'a>(
         let sub_band_iter = tile_composition.sub_band_iter(resolution, &storage.decompositions);
 
         for sub_band_idx in sub_band_iter {
-            decode_sub_band_bitplanes(
-                sub_band_idx,
-                resolution,
-                component_info,
-                tile_ctx,
-                storage,
-            )?;
+            decode_sub_band_bitplanes(sub_band_idx, resolution, component_info, tile_ctx, storage)?;
         }
     }
 
@@ -302,7 +292,8 @@ fn decode_sub_band_bitplanes(
                 component_info.size_info.precision as u16 + log_gain
             };
 
-            crate::codec::jpx::math::pow2i(r_b as i32 - exponent as i32) * (1.0 + (mantissa as f32) / 2048.0)
+            crate::codec::jpx::math::pow2i(r_b as i32 - exponent as i32)
+                * (1.0 + (mantissa as f32) / 2048.0)
         }
     };
 

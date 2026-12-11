@@ -99,7 +99,9 @@ fn read_token<'a>(r: &mut Reader<'a>) -> Option<Token<'a>> {
     match r.peek_byte()? {
         b'(' => string::read_literal(r).map(|data| Token::String(PsString::Literal(data))),
         b'<' => match r.peek_bytes(2) {
-            Some(b"<~") => string::read_ascii85(r).map(|data| Token::String(PsString::Ascii85(data))),
+            Some(b"<~") => {
+                string::read_ascii85(r).map(|data| Token::String(PsString::Ascii85(data)))
+            }
             Some(b"<<") => read_delimiter(r, 2),
             _ => string::read_hex(r).map(|data| Token::String(PsString::Hex(data))),
         },
@@ -390,7 +392,10 @@ mod tests {
     #[test]
     fn literal_strings() {
         assert_eq!(decode_one(b"()"), Some(b"".to_vec()));
-        assert_eq!(decode_one(b"(Hi (()) there)"), Some(b"Hi (()) there".to_vec()));
+        assert_eq!(
+            decode_one(b"(Hi (()) there)"),
+            Some(b"Hi (()) there".to_vec())
+        );
         assert_eq!(
             decode_one(b"(\\n\\r\\t\\b\\f\\\\\\(\\)\\q)"),
             Some(b"\n\r\t\x08\x0c\\()q".to_vec())
@@ -399,7 +404,10 @@ mod tests {
         // Octal values above 255 produce no byte.
         assert_eq!(decode_one(b"(a\\777b)"), Some(b"ab".to_vec()));
         assert_eq!(decode_one(b"(\\0539)"), Some(b"+9".to_vec()));
-        assert_eq!(decode_one(b"(Hi \\\r\n\nthere)"), Some(b"Hi there".to_vec()));
+        assert_eq!(
+            decode_one(b"(Hi \\\r\n\nthere)"),
+            Some(b"Hi there".to_vec())
+        );
         assert_eq!(decode_one(b"(a\r\n\rb)"), Some(b"a\nb".to_vec()));
     }
 

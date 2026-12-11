@@ -94,7 +94,10 @@ fn metadata() {
     );
 
     let vertical = parse(b"/WMode 1 def").expect("valid CMap");
-    assert_eq!(vertical.metadata().writing_mode, Some(WritingMode::Vertical));
+    assert_eq!(
+        vertical.metadata().writing_mode,
+        Some(WritingMode::Vertical)
+    );
 
     // A later invalid definition replaces an earlier valid one.
     let invalid = parse(b"/WMode 1 def /WMode 2 def").expect("valid CMap");
@@ -108,10 +111,9 @@ fn metadata() {
 #[test]
 fn cid_system_info_variants() {
     // Dictionary syntax, an unknown ordering and a registry written as a name.
-    let cmap = parse(
-        b"/CIDSystemInfo << /Registry /ABCDEF+SimSun /Ordering (UCS) /Supplement 3 >> def",
-    )
-    .expect("valid CMap");
+    let cmap =
+        parse(b"/CIDSystemInfo << /Registry /ABCDEF+SimSun /Ordering (UCS) /Supplement 3 >> def")
+            .expect("valid CMap");
     assert_eq!(
         cmap.metadata().character_collection,
         Some(CharacterCollection {
@@ -191,7 +193,11 @@ fn malformed_codespace_invalidates_the_cmap() {
         b"<00>",
     ] {
         let data = [b"1 begincodespacerange ", ranges, b" endcodespacerange"].concat();
-        assert!(parse(&data).is_none(), "{:?}", String::from_utf8_lossy(ranges));
+        assert!(
+            parse(&data).is_none(),
+            "{:?}",
+            String::from_utf8_lossy(ranges)
+        );
     }
 
     assert!(parse(b"1 begincodespacerange <0000> <FFFF> endcodespacerange").is_some());
@@ -272,7 +278,11 @@ fn bf_range_array_must_match_the_range() {
         b"<01> <02> /A",
     ] {
         let data = [b"1 beginbfrange ", ranges, b" endbfrange"].concat();
-        assert!(parse(&data).is_none(), "{:?}", String::from_utf8_lossy(ranges));
+        assert!(
+            parse(&data).is_none(),
+            "{:?}",
+            String::from_utf8_lossy(ranges)
+        );
     }
 
     // An empty array fits a reversed range.
@@ -383,7 +393,10 @@ fn usecmap_depth_is_limited() {
             .map(|level| {
                 let name = format!("L{level}").into_bytes();
                 let data = if level + 1 < len {
-                    format!("/L{} usecmap 1 begincidchar <{level:02X}> {level} endcidchar", level + 1)
+                    format!(
+                        "/L{} usecmap 1 begincidchar <{level:02X}> {level} endcidchar",
+                        level + 1
+                    )
                 } else {
                     format!("1 begincidchar <{level:02X}> {level} endcidchar")
                 };

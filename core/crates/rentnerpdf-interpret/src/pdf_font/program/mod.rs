@@ -41,7 +41,10 @@ enum Format {
     Sfnt(u32),
     /// The font at `index` of the CFF data in `range`: a standalone CFF file,
     /// or the `CFF ` table of an SFNT that lacks the tables to read it as one.
-    Cff { range: Range<usize>, index: u32 },
+    Cff {
+        range: Range<usize>,
+        index: u32,
+    },
     Type1(Box<Type1Font>),
 }
 
@@ -211,7 +214,9 @@ impl FontProgram {
             0.0
         } else {
             let index = (glyph.to_u32() as usize).min(metrics.len() - 1);
-            metrics.get(index).map_or(0.0, |metric| f32::from(metric.advance()))
+            metrics
+                .get(index)
+                .map_or(0.0, |metric| f32::from(metric.advance()))
         };
 
         Some(advance * UNITS_PER_EM / f32::from(units_per_em))
@@ -223,10 +228,7 @@ impl FontProgram {
         let raw = glyph.to_raw();
         match &self.0.format {
             Format::Sfnt(_) => {
-                if let Some(outline) = self
-                    .sfnt()
-                    .and_then(|font| font.outline_glyphs().get(raw))
-                {
+                if let Some(outline) = self.sfnt().and_then(|font| font.outline_glyphs().get(raw)) {
                     let settings =
                         DrawSettings::unhinted(Size::new(UNITS_PER_EM), LocationRef::default());
                     let _ = outline.draw(settings, &mut path);
@@ -484,7 +486,8 @@ fn cff_table(font: &FontRef<'_>, bytes: &[u8]) -> Option<Range<usize>> {
 
 /// Whether `data` is a Type 1 font, as PFA or PFB.
 fn is_type1(data: &[u8]) -> bool {
-    let check = |data: &[u8]| data.starts_with(b"%!PS-AdobeFont") || data.starts_with(b"%!FontType");
+    let check =
+        |data: &[u8]| data.starts_with(b"%!PS-AdobeFont") || data.starts_with(b"%!FontType");
     check(data) || data.get(6..).is_some_and(check)
 }
 

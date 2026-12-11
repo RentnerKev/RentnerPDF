@@ -9,7 +9,7 @@ use crate::syntax::object::Object;
 use crate::syntax::object::Stream;
 use core::fmt::{Display, Formatter};
 
-use crate::syntax::content::macros::{op0, op1, op2, op3, op4, op6, op_all, op_impl};
+use crate::syntax::content::macros::{op_all, op_impl, op0, op1, op2, op3, op4, op6};
 
 include!("ops_generated.rs");
 
@@ -17,10 +17,7 @@ include!("ops_generated.rs");
 
 fn parse_named_color<'b, 'a>(
     objects: &'b [Object<'a>],
-) -> Option<(
-    Vec<Number>,
-    Option<&'b Name<'a>>,
-)> {
+) -> Option<(Vec<Number>, Option<&'b Name<'a>>)> {
     let mut nums = vec![];
     let mut name = None;
 
@@ -64,10 +61,7 @@ fn fmt_named_color(
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct StrokeColorNamed<'b, 'a>(
-    pub Vec<Number>,
-    pub Option<&'b Name<'a>>,
-);
+pub struct StrokeColorNamed<'b, 'a>(pub Vec<Number>, pub Option<&'b Name<'a>>);
 
 impl Display for StrokeColorNamed<'_, '_> {
     fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
@@ -86,10 +80,7 @@ op_impl!(
 );
 
 #[derive(Debug, PartialEq, Clone)]
-pub struct NonStrokeColorNamed<'b, 'a>(
-    pub Vec<Number>,
-    pub Option<&'b Name<'a>>,
-);
+pub struct NonStrokeColorNamed<'b, 'a>(pub Vec<Number>, pub Option<&'b Name<'a>>);
 
 impl Display for NonStrokeColorNamed<'_, '_> {
     fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
@@ -109,12 +100,12 @@ op_impl!(
 
 #[cfg(test)]
 mod tests {
+    use crate::syntax::content::TypedIter;
     use crate::syntax::content::ops::{
         BeginMarkedContentWithProperties, ClosePath, EndMarkedContent, FillPathNonZero, LineTo,
         MarkedContentPointWithProperties, MoveTo, NonStrokeColorDeviceRgb, NonStrokeColorNamed,
         SetGraphicsState, StrokeColorNamed, Transform, TypedInstruction,
     };
-    use crate::syntax::content::TypedIter;
     use crate::syntax::object::Name;
     use crate::syntax::object::Number;
     use crate::syntax::object::Object;

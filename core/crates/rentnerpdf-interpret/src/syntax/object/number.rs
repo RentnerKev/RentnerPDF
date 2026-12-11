@@ -558,9 +558,11 @@ mod tests {
 
     #[test]
     fn real_failing() {
-        assert!(Reader::new("+abc".as_bytes())
-            .read_without_context::<f32>()
-            .is_none());
+        assert!(
+            Reader::new("+abc".as_bytes())
+                .read_without_context::<f32>()
+                .is_none()
+        );
     }
 
     #[test]

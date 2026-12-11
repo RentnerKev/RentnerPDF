@@ -10,7 +10,6 @@ use super::{
 };
 use super::{RegionBitmap, generic_refinement};
 use crate::codec::jbig2::DecodeState;
-use crate::codec::mq::{ArithmeticDecoder, ArithmeticDecoderContext};
 use crate::codec::jbig2::bitmap::Bitmap;
 use crate::codec::jbig2::error::{
     HuffmanError, OverflowError, ParseError, Result, SymbolError, bail,
@@ -23,6 +22,7 @@ use crate::codec::jbig2::integer_decoder::IntegerDecoder;
 use crate::codec::jbig2::memory::MemoryBudget;
 use crate::codec::jbig2::reader::Reader;
 use crate::codec::jbig2::symbol_id_decoder::SymbolIdDecoder;
+use crate::codec::mq::{ArithmeticDecoder, ArithmeticDecoderContext};
 
 pub(crate) fn decode(
     header: &TextRegionHeader<'_>,
@@ -39,13 +39,7 @@ pub(crate) fn decode(
         &mut scratch.budget,
     )?;
 
-    decode_into(
-        header,
-        symbols,
-        referred_tables,
-        &mut bitmap,
-        scratch,
-    )?;
+    decode_into(header, symbols, referred_tables, &mut bitmap, scratch)?;
 
     Ok(RegionBitmap {
         bitmap,
@@ -183,9 +177,8 @@ pub(crate) fn decode_with(
 
             let symbol_id = ctx.read_symbol_id()?;
 
-            let symbol_bitmap = decode_symbol_instance_bitmap(
-                &mut ctx, symbols, header, symbol_id, budget,
-            )?;
+            let symbol_bitmap =
+                decode_symbol_instance_bitmap(&mut ctx, symbols, header, symbol_id, budget)?;
 
             let symbol_bitmap_ref: &Bitmap = match &symbol_bitmap {
                 SymbolBitmap::Reference(idx) => match symbols.get(*idx) {
@@ -244,12 +237,7 @@ pub(crate) fn decode_with(
                 }
             };
 
-            region.combine(
-                symbol_bitmap_ref,
-                x,
-                y,
-                header.flags.combination_operator,
-            );
+            region.combine(symbol_bitmap_ref, x, y, header.flags.combination_operator);
 
             if let SymbolBitmap::Owned(bitmap) = &symbol_bitmap {
                 budget.release(bitmap.memory_size());
@@ -890,10 +878,7 @@ fn parse_text_region_huffman_flags(reader: &mut Reader<'_>) -> Result<TextRegion
     })
 }
 
-pub(crate) fn parse<'a>(
-    reader: &mut Reader<'a>,
-    num_symbols: u32,
-) -> Result<TextRegionHeader<'a>> {
+pub(crate) fn parse<'a>(reader: &mut Reader<'a>, num_symbols: u32) -> Result<TextRegionHeader<'a>> {
     let region_info = parse_region_segment_info(reader)?;
     let flags = parse_text_region_flags(reader)?;
     let huffman_flags = if flags.use_huffman {

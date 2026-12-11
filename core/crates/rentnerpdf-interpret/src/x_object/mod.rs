@@ -11,12 +11,12 @@ use crate::cache::Cache;
 use crate::color::ColorSpace;
 use crate::context::Context;
 use crate::device::Device;
+use crate::interpret::state::ActiveTransferFunction;
 use crate::syntax::object::Dict;
 use crate::syntax::object::Name;
 use crate::syntax::object::Stream;
 use crate::syntax::object::dict::keys::*;
 use crate::syntax::page::Resources;
-use crate::interpret::state::ActiveTransferFunction;
 use std::ops::Deref;
 
 pub(crate) enum XObject<'a> {

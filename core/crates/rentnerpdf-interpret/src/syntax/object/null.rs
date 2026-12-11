@@ -1,7 +1,7 @@
 //! The null object.
 
-use crate::syntax::object::macros::object;
 use crate::syntax::object::Object;
+use crate::syntax::object::macros::object;
 use crate::syntax::reader::Reader;
 use crate::syntax::reader::{Readable, ReaderContext, Skippable};
 use crate::syntax::trivia::is_regular_character;
@@ -58,8 +58,10 @@ mod tests {
 
     #[test]
     fn null_trailing() {
-        assert!(Reader::new("nullabs".as_bytes())
-            .read_without_context::<Null>()
-            .is_none());
+        assert!(
+            Reader::new("nullabs".as_bytes())
+                .read_without_context::<Null>()
+                .is_none()
+        );
     }
 }

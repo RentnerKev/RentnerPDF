@@ -36,14 +36,14 @@ pub mod ops;
 use crate::syntax::content::ops::TypedInstruction;
 use crate::syntax::object;
 use crate::syntax::object::dict::InlineImageDict;
-use crate::syntax::object::name::{skip_name_like, Name};
+use crate::syntax::object::name::{Name, skip_name_like};
 use crate::syntax::object::{Array, Number, Object, Stream};
 use crate::syntax::reader::Reader;
 use crate::syntax::reader::{Readable, ReaderContext, ReaderExt, Skippable};
 use crate::syntax::trivia::{is_regular_character, is_white_space_character};
+use crate::syntax::util::find_needle;
 use core::fmt::{Debug, Display, Formatter};
 use core::ops::Deref;
-use crate::syntax::util::find_needle;
 
 // `scn` with 32 DeviceN components and a pattern name.
 const OPERANDS_THRESHOLD: usize = 33;
@@ -766,12 +766,12 @@ mod macros {
 
     pub(crate) use display_op;
     pub(crate) use display_variadic_op;
+    pub(crate) use op_all;
+    pub(crate) use op_impl;
     pub(crate) use op0;
     pub(crate) use op1;
     pub(crate) use op2;
     pub(crate) use op3;
     pub(crate) use op4;
     pub(crate) use op6;
-    pub(crate) use op_all;
-    pub(crate) use op_impl;
 }

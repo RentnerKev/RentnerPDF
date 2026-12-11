@@ -1,12 +1,12 @@
 use super::xobject_oc;
 use crate::context::Context;
 use crate::device::Device;
+use crate::kurbo::{Affine, Rect, Shape};
 use crate::syntax::content::TypedIter;
 use crate::syntax::object::Dict;
 use crate::syntax::object::Stream;
 use crate::syntax::object::dict::keys::*;
 use crate::syntax::page::Resources;
-use crate::kurbo::{Affine, Rect, Shape};
 use crate::{ClipPath, FillRule, interpret};
 use std::borrow::Cow;
 

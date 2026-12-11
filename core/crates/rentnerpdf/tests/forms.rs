@@ -1,8 +1,8 @@
 mod common;
 
+use rentnerpdf::ErrorCode;
 use rentnerpdf_interpret::syntax::Pdf;
 use rentnerpdf_interpret::syntax::object::{Array, Dict, Name, Stream, String as PdfString};
-use rentnerpdf::ErrorCode;
 use serde_json::{Value, json};
 
 fn document() -> Value {

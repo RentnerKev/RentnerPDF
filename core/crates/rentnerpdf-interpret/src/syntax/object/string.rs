@@ -1,8 +1,8 @@
 //! Strings.
 
 use crate::syntax::filter::ascii_hex;
-use crate::syntax::object::macros::object;
 use crate::syntax::object::Object;
+use crate::syntax::object::macros::object;
 use crate::syntax::reader::Reader;
 use crate::syntax::reader::{Readable, ReaderContext, ReaderExt, Skippable};
 use crate::syntax::trivia::is_white_space_character;
@@ -348,16 +348,20 @@ mod tests {
 
     #[test]
     fn hex_string_invalid_1() {
-        assert!(Reader::new(b"<")
-            .read_without_context::<String<'_>>()
-            .is_none());
+        assert!(
+            Reader::new(b"<")
+                .read_without_context::<String<'_>>()
+                .is_none()
+        );
     }
 
     #[test]
     fn hex_string_invalid_2() {
-        assert!(Reader::new(b"34AD")
-            .read_without_context::<String<'_>>()
-            .is_none());
+        assert!(
+            Reader::new(b"34AD")
+                .read_without_context::<String<'_>>()
+                .is_none()
+        );
     }
 
     #[test]
@@ -384,9 +388,11 @@ mod tests {
 
     #[test]
     fn literal_string_2() {
-        assert!(Reader::new(b"(Hi \\777)")
-            .read_without_context::<String<'_>>()
-            .is_some());
+        assert!(
+            Reader::new(b"(Hi \\777)")
+                .read_without_context::<String<'_>>()
+                .is_some()
+        );
     }
 
     #[test]

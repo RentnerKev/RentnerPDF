@@ -1,12 +1,12 @@
 use crate::context::Context;
 use crate::device::Device;
 use crate::font::{GlyphRun, Type3Glyph, UNITS_PER_EM};
+use crate::interpret::state::TextState;
+use crate::kurbo::{Affine, BezPath};
 use crate::syntax::content::TypedIter;
 use crate::syntax::content::ops::TypedInstruction;
 use crate::syntax::object::dict::keys::RESOURCES;
 use crate::syntax::page::Resources;
-use crate::interpret::state::TextState;
-use crate::kurbo::{Affine, BezPath};
 use crate::x_object::soft_mask::SoftMask;
 use crate::{BlendMode, interpret};
 use crate::{ClipPath, DrawMode, DrawProps, ImageDrawProps};

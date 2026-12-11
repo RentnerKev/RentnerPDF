@@ -5,6 +5,9 @@ use crate::color::{Color, ColorSpace};
 use crate::context::{Context, InterpreterCache};
 use crate::device::Device;
 use crate::font::GlyphRun;
+use crate::interpret::state::{ActiveTransferFunction, State};
+use crate::kurbo::{Affine, BezPath, Rect, Shape};
+use crate::shading::Shading;
 use crate::syntax::content::TypedIter;
 use crate::syntax::object::Dict;
 use crate::syntax::object::Stream;
@@ -14,9 +17,6 @@ use crate::syntax::object::dict::keys::{
 use crate::syntax::object::{Object, dict_or_stream};
 use crate::syntax::page::Resources;
 use crate::syntax::xref::XRef;
-use crate::interpret::state::{ActiveTransferFunction, State};
-use crate::kurbo::{Affine, BezPath, Rect, Shape};
-use crate::shading::Shading;
 use crate::util::{Float32Ext, RectExt, hash128};
 use crate::x_object::soft_mask::SoftMask;
 use crate::{BlendMode, CacheKey, ClipPath, DrawMode, DrawProps, Image, ImageDrawProps};
@@ -162,9 +162,7 @@ impl<'a> TilingPattern<'a> {
         let cache_key = stream.cache_key();
         let dict = stream.dict();
 
-        let bbox = dict
-            .get::<crate::syntax::object::Rect>(BBOX)?
-            .to_kurbo();
+        let bbox = dict.get::<crate::syntax::object::Rect>(BBOX)?.to_kurbo();
         let x_step = dict.get::<f32>(X_STEP)?;
         let y_step = dict.get::<f32>(Y_STEP)?;
 

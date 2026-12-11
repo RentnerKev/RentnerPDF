@@ -1,12 +1,12 @@
 use crate::context::Context;
 use crate::device::Device;
+use crate::font::WritingMode;
 use crate::font::{Glyph, GlyphRun, PositionedGlyph, UNITS_PER_EM, get_glyph};
-use crate::syntax::object;
-use crate::syntax::page::Resources;
 use crate::interpret::state::TextStateFont;
 use crate::kurbo::{Affine, BezPath};
+use crate::syntax::object;
+use crate::syntax::page::Resources;
 use crate::{DrawMode, FillRule};
-use crate::font::WritingMode;
 
 pub(crate) fn show_text_string<'a>(
     ctx: &mut Context<'a>,

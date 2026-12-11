@@ -1,7 +1,5 @@
 use crate::pdf_font::GlyphId;
-use crate::syntax::object::Dict;
-use crate::syntax::object::Stream;
-use crate::syntax::object::dict::keys::{FONT_DESC, FONT_FILE, FONT_FILE3};
+use crate::pdf_font::cmap::{BfString, CMap};
 use crate::pdf_font::program::FontProgram;
 use crate::pdf_font::standard_font::{StandardFont, StandardKind, select_standard_font};
 use crate::pdf_font::true_type::{Width, read_encoding, read_widths};
@@ -9,7 +7,9 @@ use crate::pdf_font::{
     Encoding, FallbackFontQuery, glyph_name_to_unicode, normalized_glyph_name, read_to_unicode,
 };
 use crate::pdf_font::{FontLoader, ProgramLoader};
-use crate::pdf_font::cmap::{BfString, CMap};
+use crate::syntax::object::Dict;
+use crate::syntax::object::Stream;
+use crate::syntax::object::dict::keys::{FONT_DESC, FONT_FILE, FONT_FILE3};
 use rustc_hash::FxHashMap;
 
 #[derive(Debug)]

@@ -3,10 +3,10 @@
 use crate::context::Context;
 use crate::context::InterpreterCache;
 use crate::device::Device;
-use crate::syntax::page::Resources;
-use crate::syntax::xref::XRef;
 use crate::interpret::state::State;
 use crate::kurbo::{Affine, Rect};
+use crate::syntax::page::Resources;
+use crate::syntax::xref::XRef;
 use crate::util::hash128;
 use crate::{CacheKey, InterpreterSettings, Paint};
 use std::ops::Deref;

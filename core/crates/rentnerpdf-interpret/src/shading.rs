@@ -6,6 +6,7 @@ use crate::CacheKey;
 use crate::cache::Cache;
 use crate::color::{ColorComponents, ColorSpace};
 use crate::function::{Function, interpolate};
+use crate::kurbo::{Affine, BezPath, CubicBez, ParamCurve, Point, Shape};
 use crate::syntax::bit_reader::BitReader;
 use crate::syntax::object::Array;
 use crate::syntax::object::Dict;
@@ -16,7 +17,6 @@ use crate::syntax::object::dict::keys::{
     BACKGROUND, BBOX, BITS_PER_COMPONENT, BITS_PER_COORDINATE, BITS_PER_FLAG, COLORSPACE, COORDS,
     DECODE, DOMAIN, EXTEND, FUNCTION, MATRIX, SHADING_TYPE, VERTICES_PER_ROW,
 };
-use crate::kurbo::{Affine, BezPath, CubicBez, ParamCurve, Point, Shape};
 use crate::util::{Float32Ext, PointExt, RectExt};
 use std::sync::Arc;
 

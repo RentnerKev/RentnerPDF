@@ -8,10 +8,10 @@ mod jpx;
 
 use rentnerpdf_pdf::syntax;
 
-use crate::syntax::object::dict::keys::*;
-use crate::syntax::object::stream::{DecodeFailure, FilterResult, ImageDecodeParams};
 use crate::syntax::object::Dict;
 use crate::syntax::object::Name;
+use crate::syntax::object::dict::keys::*;
+use crate::syntax::object::stream::{DecodeFailure, FilterResult, ImageDecodeParams};
 use core::ops::Deref;
 
 /// A data filter.

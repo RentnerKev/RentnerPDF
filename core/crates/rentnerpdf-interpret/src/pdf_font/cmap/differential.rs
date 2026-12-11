@@ -186,7 +186,11 @@ fn cmap_streams(path: &Path) -> Option<Vec<Vec<u8>>> {
                 Object::Stream(stream) => stream.decoded_data().ok().map(|data| data.into_owned()),
                 _ => None,
             })
-            .filter(|data| MARKERS.iter().any(|marker| find_needle(data, marker).is_some()))
+            .filter(|data| {
+                MARKERS
+                    .iter()
+                    .any(|marker| find_needle(data, marker).is_some())
+            })
             .collect();
 
         Some(streams)
@@ -230,7 +234,11 @@ fn compare(
         ));
     }
 
-    let expected_collection = theirs.metadata().character_collection.as_ref().map(collection);
+    let expected_collection = theirs
+        .metadata()
+        .character_collection
+        .as_ref()
+        .map(collection);
     if ours.metadata().character_collection != expected_collection {
         differences.push(format!(
             "{label}: character collection {:?} instead of {expected_collection:?}",

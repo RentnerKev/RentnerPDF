@@ -2,17 +2,17 @@ use crate::cache::{Cache, CacheKey};
 use crate::color::{Color, ColorSpace};
 use crate::convert::convert_transform;
 use crate::font::{FontCache, PositionedGlyph, StandardFont};
-use crate::syntax::content::ops::Transform;
-use crate::syntax::object::Dict;
-use crate::syntax::object::Name;
-use crate::syntax::page::Resources;
-use crate::syntax::xref::XRef;
 use crate::interpret::stack::StateStack;
 use crate::interpret::state::{
     ClipType, CompositingState, PaintData, PaintState, State, TextState, TextStateFont,
 };
 use crate::kurbo::{Affine, BezPath, PathEl, Point, Rect, Shape};
 use crate::ocg::OcgState;
+use crate::syntax::content::ops::Transform;
+use crate::syntax::object::Dict;
+use crate::syntax::object::Name;
+use crate::syntax::page::Resources;
+use crate::syntax::xref::XRef;
 use crate::util::{BezPathExt, Float64Ext};
 use crate::{
     ClipPath, Device, DrawProps, FillRule, InterpreterSettings, InterpreterWarning, Paint,

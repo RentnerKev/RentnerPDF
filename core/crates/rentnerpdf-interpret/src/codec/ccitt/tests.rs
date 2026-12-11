@@ -15,7 +15,11 @@ impl Decoder for Rows {
 
 /// Packs a string of `0` and `1` MSB-first into bytes, padding the last byte with zeros.
 fn bits(code: &str) -> Vec<u8> {
-    let bits: Vec<u8> = code.bytes().filter(|b| *b != b' ').map(|b| b - b'0').collect();
+    let bits: Vec<u8> = code
+        .bytes()
+        .filter(|b| *b != b' ')
+        .map(|b| b - b'0')
+        .collect();
 
     bits.chunks(8)
         .map(|chunk| {
@@ -56,19 +60,21 @@ fn group3_1d_row() {
 
 #[test]
 fn group3_1d_recovers_at_the_next_eol() {
-    let data = bits(&[
-        EOL,
-        // White 2 (0111), black 6 (0010).
-        "0111 0010",
-        EOL,
-        // Not a white code: the row is damaged and filled with white.
-        "000000001",
-        EOL,
-        // White 0 (00110101), black 8 (000101).
-        "00110101 000101",
-        &EOL.repeat(6),
-    ]
-    .concat());
+    let data = bits(
+        &[
+            EOL,
+            // White 2 (0111), black 6 (0010).
+            "0111 0010",
+            EOL,
+            // Not a white code: the row is damaged and filled with white.
+            "000000001",
+            EOL,
+            // White 0 (00110101), black 8 (000101).
+            "00110101 000101",
+            &EOL.repeat(6),
+        ]
+        .concat(),
+    );
     let (result, rows) = run(&data, &settings(8, 0, EncodingMode::Group3_1D));
 
     assert_eq!(result, Ok(18));
@@ -78,16 +84,18 @@ fn group3_1d_recovers_at_the_next_eol() {
 #[test]
 fn group3_2d_rows_with_rtc() {
     let rtc = [EOL, "1"].concat().repeat(6);
-    let data = bits(&[
-        EOL,
-        // Tag bit 1: a 1D row of white 2 (0111) and black 6 (0010).
-        "1 0111 0010",
-        EOL,
-        // Tag bit 0: a 2D row of two vertical V0 modes (1) copies the reference row.
-        "0 1 1",
-        &rtc,
-    ]
-    .concat());
+    let data = bits(
+        &[
+            EOL,
+            // Tag bit 1: a 1D row of white 2 (0111) and black 6 (0010).
+            "1 0111 0010",
+            EOL,
+            // Tag bit 0: a 2D row of two vertical V0 modes (1) copies the reference row.
+            "0 1 1",
+            &rtc,
+        ]
+        .concat(),
+    );
     let (result, rows) = run(&data, &settings(8, 0, EncodingMode::Group3_2D));
 
     assert_eq!(result, Ok(15));
@@ -96,16 +104,18 @@ fn group3_2d_rows_with_rtc() {
 
 #[test]
 fn group4_rows_with_eofb() {
-    let data = bits(&[
-        // V0 (1) against the all-white reference row: an all-white row.
-        "1",
-        // Horizontal (001) with white 2 (0111) and black 4 (011), then V0 (1).
-        "001 0111 011 1",
-        // EOFB.
-        EOL,
-        EOL,
-    ]
-    .concat());
+    let data = bits(
+        &[
+            // V0 (1) against the all-white reference row: an all-white row.
+            "1",
+            // Horizontal (001) with white 2 (0111) and black 4 (011), then V0 (1).
+            "001 0111 011 1",
+            // EOFB.
+            EOL,
+            EOL,
+        ]
+        .concat(),
+    );
     let (result, rows) = run(&data, &settings(8, 0, EncodingMode::Group4));
 
     assert_eq!(result, Ok(5));

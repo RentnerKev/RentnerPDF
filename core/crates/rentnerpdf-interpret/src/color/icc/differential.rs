@@ -279,13 +279,16 @@ fn class(profile: &Profile) -> String {
 fn describe(data: &[u8]) -> String {
     let text = |range: std::ops::Range<usize>| {
         data.get(range)
-            .map(|bytes| String::from_utf8_lossy(bytes).trim_end_matches('\0').to_string())
+            .map(|bytes| {
+                String::from_utf8_lossy(bytes)
+                    .trim_end_matches('\0')
+                    .to_string()
+            })
             .unwrap_or_default()
     };
-    let count = data
-        .get(128..132)
-        .map_or(0, |bytes| u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
-        as usize;
+    let count = data.get(128..132).map_or(0, |bytes| {
+        u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
+    }) as usize;
     let a2b0 = (0..count.min(256))
         .map(|index| 132 + 12 * index)
         .find(|entry| data.get(*entry..entry + 4) == Some(b"A2B0".as_slice()))
@@ -393,7 +396,10 @@ impl Report {
         for (label, list) in [
             ("accepted only by ours", &self.only_ours),
             ("accepted only by moxcms", &self.only_theirs),
-            ("max difference > 2 against the former transforms", &self.outliers),
+            (
+                "max difference > 2 against the former transforms",
+                &self.outliers,
+            ),
         ] {
             println!("{label}: {}", list.len());
             for line in list {
@@ -626,9 +632,7 @@ fn collect_profiles(directory: &std::path::Path, corpus: &mut Corpus) {
             if data.get(36..40) == Some(b"acsp".as_slice()) {
                 let id = stream.obj_id();
                 let name = format!("{file} {} {}", id.obj_number, id.gen_number);
-                corpus
-                    .profiles
-                    .push((name, data.into_owned(), channels));
+                corpus.profiles.push((name, data.into_owned(), channels));
             }
         }
     }
@@ -660,5 +664,8 @@ fn corpus_profiles_match_moxcms() {
         seen.len()
     );
     report.print("corpus profiles");
-    assert!(!corpus.profiles.is_empty(), "no ICC profiles found in {directories}");
+    assert!(
+        !corpus.profiles.is_empty(),
+        "no ICC profiles found in {directories}"
+    );
 }

@@ -49,13 +49,24 @@ pub(super) fn to_f32(m: &Matrix3) -> [[f32; 3]; 3] {
 /// Inverts a matrix by its adjugate. Only called with the well-conditioned constant
 /// matrices of this module; a singular matrix yields non-finite entries.
 fn invert(m: &Matrix3) -> Matrix3 {
-    let cofactor = |r0: usize, r1: usize, c0: usize, c1: usize| {
-        m[r0][c0] * m[r1][c1] - m[r0][c1] * m[r1][c0]
-    };
+    let cofactor =
+        |r0: usize, r1: usize, c0: usize, c1: usize| m[r0][c0] * m[r1][c1] - m[r0][c1] * m[r1][c0];
     let adjugate = [
-        [cofactor(1, 2, 1, 2), -cofactor(0, 2, 1, 2), cofactor(0, 1, 1, 2)],
-        [-cofactor(1, 2, 0, 2), cofactor(0, 2, 0, 2), -cofactor(0, 1, 0, 2)],
-        [cofactor(1, 2, 0, 1), -cofactor(0, 2, 0, 1), cofactor(0, 1, 0, 1)],
+        [
+            cofactor(1, 2, 1, 2),
+            -cofactor(0, 2, 1, 2),
+            cofactor(0, 1, 1, 2),
+        ],
+        [
+            -cofactor(1, 2, 0, 2),
+            cofactor(0, 2, 0, 2),
+            -cofactor(0, 1, 0, 2),
+        ],
+        [
+            cofactor(1, 2, 0, 1),
+            -cofactor(0, 2, 0, 1),
+            cofactor(0, 1, 0, 1),
+        ],
     ];
     let determinant =
         m[0][0] * adjugate[0][0] + m[0][1] * adjugate[1][0] + m[0][2] * adjugate[2][0];
@@ -250,7 +261,10 @@ mod tests {
             let linear = step as f32 / 4096.0;
             let exact = srgb_encode(linear) * 255.0;
             let tabled = encoder.encode(linear) as f32;
-            assert!((exact - tabled).abs() <= 0.6, "{linear}: {exact} vs {tabled}");
+            assert!(
+                (exact - tabled).abs() <= 0.6,
+                "{linear}: {exact} vs {tabled}"
+            );
         }
     }
 }

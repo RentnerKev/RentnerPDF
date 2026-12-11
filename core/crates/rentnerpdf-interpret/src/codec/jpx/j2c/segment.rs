@@ -71,10 +71,10 @@ fn parse_packet<'a>(
 
     let zero_length = header_reader.read_bits_with_stuffing(1)? == 0;
 
-        // B.10.3 Zero length packet
-        // "The first bit in the packet header denotes whether the packet has a length of zero
-        // (empty packet). The value 0 indicates a zero length; no code-blocks are included in this
-        // case. The value 1 indicates a non-zero length."
+    // B.10.3 Zero length packet
+    // "The first bit in the packet header denotes whether the packet has a length of zero
+    // (empty packet). The value 0 indicates a zero length; no code-blocks are included in this
+    // case. The value 1 indicates a non-zero length."
     if !zero_length {
         for sub_band in sub_band_iter.clone() {
             resolve_segments(
@@ -95,7 +95,7 @@ fn parse_packet<'a>(
         return None;
     }
 
-        // Now read the packet body.
+    // Now read the packet body.
     let body_reader = tile_part.body();
 
     if !zero_length {

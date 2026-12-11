@@ -79,7 +79,12 @@ where
                 read_cid_chars(&mut scanner, &mut buf, &mut cid_ranges, b"endcidchar")?;
             }
             b"beginnotdefrange" => {
-                read_cid_ranges(&mut scanner, &mut buf, &mut notdef_ranges, b"endnotdefrange")?;
+                read_cid_ranges(
+                    &mut scanner,
+                    &mut buf,
+                    &mut notdef_ranges,
+                    b"endnotdefrange",
+                )?;
             }
             b"beginnotdefchar" => {
                 read_cid_chars(&mut scanner, &mut buf, &mut notdef_ranges, b"endnotdefchar")?;
@@ -342,7 +347,11 @@ fn code_from_bytes(bytes: &[u8]) -> Option<u32> {
         return None;
     }
 
-    Some(bytes.iter().fold(0, |code, &byte| code << 8 | u32::from(byte)))
+    Some(
+        bytes
+            .iter()
+            .fold(0, |code, &byte| code << 8 | u32::from(byte)),
+    )
 }
 
 /// Whether the token is the executable name `operator`.

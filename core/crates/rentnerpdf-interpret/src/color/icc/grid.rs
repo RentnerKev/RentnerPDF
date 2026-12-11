@@ -120,12 +120,20 @@ mod tests {
         let grid = Grid::sample(4, 3, |input| {
             [input[0] * input[3], input[1], (input[2] + input[3]) / 2.0]
         });
-        for pixel in [[0, 0, 0, 0], [255, 255, 255, 255], [10, 20, 30, 40], [200, 3, 128, 255]] {
+        for pixel in [
+            [0, 0, 0, 0],
+            [255, 255, 255, 255],
+            [10, 20, 30, 40],
+            [200, 3, 128, 255],
+        ] {
             let [c, m, y, k] = pixel.map(|value| f32::from(value) / 255.0);
             let expected = [c * k, m, (y + k) / 2.0].map(|value| (value * 255.0 + 0.5) as u8);
             let actual = grid.eval(&pixel);
             for (actual, expected) in actual.iter().zip(expected) {
-                assert!(actual.abs_diff(expected) <= 1, "{pixel:?}: {actual} vs {expected}");
+                assert!(
+                    actual.abs_diff(expected) <= 1,
+                    "{pixel:?}: {actual} vs {expected}"
+                );
             }
         }
     }

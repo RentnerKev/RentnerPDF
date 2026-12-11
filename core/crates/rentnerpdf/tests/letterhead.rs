@@ -140,8 +140,8 @@ fn imported_pages_keep_the_order_and_share_reachable_objects() {
         surface.finish();
         page.finish();
     }
-    let imported =
-        rentnerpdf_interpret::syntax::Pdf::new(document.finish().expect("import pages")).expect("imported PDF");
+    let imported = rentnerpdf_interpret::syntax::Pdf::new(document.finish().expect("import pages"))
+        .expect("imported PDF");
     let pages = imported.pages();
     assert_eq!(pages.len(), 3);
     let forms: Vec<_> = pages

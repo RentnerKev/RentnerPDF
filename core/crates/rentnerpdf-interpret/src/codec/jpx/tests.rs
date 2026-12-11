@@ -40,7 +40,10 @@ fn synthetic_reversible_images_match_upstream() {
         tally.decoded > SYNTHETIC_CASES as usize / 2,
         "too few generated images decode: {tally}"
     );
-    assert!(tally.varied > 0, "no generated image has varying samples: {tally}");
+    assert!(
+        tally.varied > 0,
+        "no generated image has varying samples: {tally}"
+    );
 }
 
 #[test]
@@ -61,7 +64,11 @@ fn corpus_matches_upstream() {
     };
 
     let mut files = Vec::new();
-    for directory in directories.split(';').map(str::trim).filter(|d| !d.is_empty()) {
+    for directory in directories
+        .split(';')
+        .map(str::trim)
+        .filter(|d| !d.is_empty())
+    {
         collect_files(Path::new(directory), &mut files);
     }
     files.sort();
@@ -117,7 +124,11 @@ struct Samples {
 
 impl fmt::Debug for Samples {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let depths = self.components.iter().map(|(depth, _)| *depth).collect::<Vec<_>>();
+        let depths = self
+            .components
+            .iter()
+            .map(|(depth, _)| *depth)
+            .collect::<Vec<_>>();
         write!(
             f,
             "{} components with bit depths {depths:?}, {} interleaved bytes",
@@ -157,7 +168,12 @@ fn decode_in_tree(data: &[u8], target_resolution: Option<(u32, u32)>) -> Outcome
                     components: decoded
                         .components()
                         .iter()
-                        .map(|c| (c.bit_depth, c.samples().iter().map(|v| v.to_bits()).collect()))
+                        .map(|c| {
+                            (
+                                c.bit_depth,
+                                c.samples().iter().map(|v| v.to_bits()).collect(),
+                            )
+                        })
                         .collect(),
                     interleaved: decoded.data_u8(),
                 },
@@ -196,7 +212,12 @@ fn decode_upstream(data: &[u8], target_resolution: Option<(u32, u32)>) -> Outcom
                     components: decoded
                         .components()
                         .iter()
-                        .map(|c| (c.bit_depth(), c.samples().iter().map(|v| v.to_bits()).collect()))
+                        .map(|c| {
+                            (
+                                c.bit_depth(),
+                                c.samples().iter().map(|v| v.to_bits()).collect(),
+                            )
+                        })
                         .collect(),
                     interleaved: decoded.data_u8().unwrap_or_default(),
                 },
@@ -247,7 +268,12 @@ impl Tally {
         assert!(
             self.mismatches.is_empty(),
             "the in-tree JPEG 2000 decoder disagrees with upstream on {what}: {self}\n{}",
-            self.mismatches.iter().take(20).cloned().collect::<Vec<_>>().join("\n")
+            self.mismatches
+                .iter()
+                .take(20)
+                .cloned()
+                .collect::<Vec<_>>()
+                .join("\n")
         );
     }
 }
@@ -267,7 +293,11 @@ impl fmt::Display for Tally {
             self.mismatches.len()
         )?;
         if self.pdfs > 0 {
-            write!(f, "; {} PDFs, {} unreadable", self.pdfs, self.unreadable_pdfs)?;
+            write!(
+                f,
+                "; {} PDFs, {} unreadable",
+                self.pdfs, self.unreadable_pdfs
+            )?;
         }
         Ok(())
     }
@@ -294,9 +324,10 @@ fn compare(
     tally.runs += 1;
 
     if in_tree != upstream {
-        tally
-            .mismatches
-            .push(format!("{label}: {}", describe_difference(&in_tree, &upstream)));
+        tally.mismatches.push(format!(
+            "{label}: {}",
+            describe_difference(&in_tree, &upstream)
+        ));
         return None;
     }
 
@@ -539,7 +570,14 @@ fn synthetic_image(rng: &mut Rng, family: Family) -> (String, Vec<u8>) {
     let alpha = !matches!(wrapper, Wrapper::Raw | Wrapper::Palette(_)) && rng.chance(25);
     let num_components = colour_components + usize::from(alpha);
 
-    let precision = rng.range(if matches!(wrapper, Wrapper::CieLab) { 4 } else { 1 }, 12) as u8;
+    let precision = rng.range(
+        if matches!(wrapper, Wrapper::CieLab) {
+            4
+        } else {
+            1
+        },
+        12,
+    ) as u8;
     let mut components = vec![
         Component {
             precision,
@@ -692,7 +730,10 @@ fn codestream(rng: &mut Rng, components: &[Component], reversible: bool, mct: bo
     } else if rng.chance(30) {
         put_u16(&mut out, 5);
         out.push((guard_bits << 5) | 1);
-        put_u16(&mut out, (u16::from(precision) << 11) | rng.range(0, 2047) as u16);
+        put_u16(
+            &mut out,
+            (u16::from(precision) << 11) | rng.range(0, 2047) as u16,
+        );
     } else {
         put_u16(&mut out, 3 + 2 * (1 + 3 * u16::from(levels)));
         out.push((guard_bits << 5) | 2);

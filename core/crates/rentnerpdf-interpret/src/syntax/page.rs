@@ -3,12 +3,12 @@
 use rentnerpdf_pdf::syntax;
 
 use crate::syntax::content::{TypedIter, UntypedIter};
-use crate::syntax::object::dict::keys::*;
 use crate::syntax::object::Dict;
 use crate::syntax::object::Name;
 use crate::syntax::object::Object;
 use crate::syntax::object::Rect;
 use crate::syntax::object::Stream;
+use crate::syntax::object::dict::keys::*;
 use crate::syntax::reader::ReaderContext;
 use crate::syntax::transform::Transform;
 use crate::syntax::xref::XRef;
@@ -76,7 +76,10 @@ pub struct Page<'a> {
 impl<'a> Page<'a> {
     pub(super) fn from_xref(xref: &'a XRef, index: usize) -> Option<Self> {
         let source = xref.imported()?.pages().get(index)?;
-        Some(Self::from_imported(source, &ReaderContext::new(xref, false)))
+        Some(Self::from_imported(
+            source,
+            &ReaderContext::new(xref, false),
+        ))
     }
 
     fn from_imported(source: &'a syntax::Page, ctx: &ReaderContext<'a>) -> Self {
@@ -91,7 +94,15 @@ impl<'a> Page<'a> {
             Dict::from_imported(source, &context)
         };
         let rect = |r: syntax::Rect| Rect::new(r.x0, r.y0, r.x1, r.y1);
-        let [states, shadings, patterns, objects, colors, fonts, properties] = source.resources();
+        let [
+            states,
+            shadings,
+            patterns,
+            objects,
+            colors,
+            fonts,
+            properties,
+        ] = source.resources();
         let resources = Resources {
             ext_g_states: typed_dict(states),
             shadings: typed_dict(shadings),

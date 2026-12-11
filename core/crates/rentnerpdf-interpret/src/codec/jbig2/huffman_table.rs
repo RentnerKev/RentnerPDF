@@ -86,7 +86,8 @@ impl HuffmanTable {
             node_index = match nodes[node_index as usize].get_child(!bit) {
                 Some(idx) => idx.get(),
                 None => {
-                    let new_idx = NonZeroU32::new(nodes.len() as u32).ok_or(HuffmanError::InvalidCode)?;
+                    let new_idx =
+                        NonZeroU32::new(nodes.len() as u32).ok_or(HuffmanError::InvalidCode)?;
                     nodes.push(HuffmanNode::new_intermediate());
                     nodes[node_index as usize].set_child(!bit, new_idx)?;
                     new_idx.get()
@@ -334,7 +335,11 @@ mod tests {
 
     /// Packs a string of `0` and `1` MSB-first into bytes, padding the last byte with zeros.
     fn bits(code: &str) -> Vec<u8> {
-        let bits: Vec<u8> = code.bytes().filter(|b| *b != b' ').map(|b| b - b'0').collect();
+        let bits: Vec<u8> = code
+            .bytes()
+            .filter(|b| *b != b' ')
+            .map(|b| b - b'0')
+            .collect();
 
         bits.chunks(8)
             .map(|chunk| {
@@ -355,7 +360,10 @@ mod tests {
         assert_eq!(decode(&TABLE_B1, "0 0101"), Ok(Some(5)));
         assert_eq!(decode(&TABLE_B1, "10 00000001"), Ok(Some(17)));
         assert_eq!(decode(&TABLE_B1, "110 1111111111111111"), Ok(Some(65807)));
-        assert_eq!(decode(&TABLE_B1, &format!("111 {:032b}", 7)), Ok(Some(65815)));
+        assert_eq!(
+            decode(&TABLE_B1, &format!("111 {:032b}", 7)),
+            Ok(Some(65815))
+        );
     }
 
     // The lines of table B.15, whose codes the prefix code assignment reproduces.

@@ -215,9 +215,7 @@ fn read_tables(
     let samples = read_samples(data, offset, channels.checked_mul(entries)?, width)?;
     let curves = samples
         .chunks_exact(entries)
-        .map(|table| {
-            Curve::from_samples(table.iter().map(|v| f32::from(*v) / 65535.0).collect())
-        })
+        .map(|table| Curve::from_samples(table.iter().map(|v| f32::from(*v) / 65535.0).collect()))
         .collect::<Option<Vec<_>>>()?;
     Some((curves, offset + samples.len() * width.bytes()))
 }

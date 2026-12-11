@@ -2,8 +2,8 @@
 
 use std::sync::{Arc, OnceLock};
 
-use rentnerpdf_pdf::syntax::object::ObjRef;
 use rentnerpdf_pdf::syntax::Pdf as ImportedPdf;
+use rentnerpdf_pdf::syntax::object::ObjRef;
 
 use crate::syntax::metadata::Metadata;
 use crate::syntax::object::{self, DateTime, Dict, Object, ObjectIdentifier, ObjectLike};

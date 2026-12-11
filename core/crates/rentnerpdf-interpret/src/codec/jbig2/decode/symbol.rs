@@ -4,7 +4,6 @@
 
 use std::sync::Arc;
 
-use crate::codec::mq::{ArithmeticDecoder, ArithmeticDecoderContext};
 use crate::codec::jbig2::bitmap::{Bitmap, WORD_BITS};
 use crate::codec::jbig2::decode::generic::{decode_bitmap_mmr, parse_adaptive_template_pixels};
 use crate::codec::jbig2::decode::text::{
@@ -25,6 +24,7 @@ use crate::codec::jbig2::huffman_table::{
 use crate::codec::jbig2::integer_decoder::IntegerDecoder;
 use crate::codec::jbig2::memory::MemoryBudget;
 use crate::codec::jbig2::reader::Reader;
+use crate::codec::mq::{ArithmeticDecoder, ArithmeticDecoderContext};
 
 pub(crate) const MAX_SYMBOLS: u32 = 1 << 20;
 

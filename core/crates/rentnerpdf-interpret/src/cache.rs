@@ -1,6 +1,6 @@
+use crate::kurbo::{Affine, Rect};
 use crate::syntax::object::{Array, Dict, MaybeRef, Name, Null, ObjRef, Object, Stream};
 use crate::syntax::page::Resources;
-use crate::kurbo::{Affine, Rect};
 use crate::util::hash128;
 use rustc_hash::FxHashMap;
 use std::any::Any;

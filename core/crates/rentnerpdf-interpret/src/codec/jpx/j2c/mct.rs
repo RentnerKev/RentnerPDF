@@ -33,7 +33,12 @@ pub(crate) fn apply_inverse(
     }
 
     // The buffers are padded to a multiple of the lanes, so the chunks cover every sample.
-    apply_inner(transform, &mut s0.container, &mut s1.container, &mut s2.container);
+    apply_inner(
+        transform,
+        &mut s0.container,
+        &mut s1.container,
+        &mut s2.container,
+    );
 
     Ok(())
 }

@@ -59,8 +59,7 @@ pub(crate) fn parse(data: &[u8], mut target_resolution: Option<(u32, u32)>) -> R
 
                 // Read child boxes within JP2 Header box
                 while !jp2h_reader.at_end() {
-                    let child_box =
-                        r#box::read(&mut jp2h_reader).ok_or(FormatError::InvalidBox)?;
+                    let child_box = r#box::read(&mut jp2h_reader).ok_or(FormatError::InvalidBox)?;
 
                     match child_box.box_type {
                         r#box::CHANNEL_DEFINITION => {

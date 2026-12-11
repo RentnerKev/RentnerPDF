@@ -1,8 +1,8 @@
 //! Names.
 
 use crate::syntax::filter::ascii_hex::decode_hex_digit;
-use crate::syntax::object::macros::object;
 use crate::syntax::object::Object;
+use crate::syntax::object::macros::object;
 use crate::syntax::reader::Reader;
 use crate::syntax::reader::{Readable, ReaderContext, Skippable};
 use crate::syntax::trivia::is_regular_character;
@@ -206,9 +206,11 @@ mod tests {
 
     #[test]
     fn name_2() {
-        assert!(Reader::new("dfg".as_bytes())
-            .read_without_context::<Name<'_>>()
-            .is_none());
+        assert!(
+            Reader::new("dfg".as_bytes())
+                .read_without_context::<Name<'_>>()
+                .is_none()
+        );
     }
 
     #[test]

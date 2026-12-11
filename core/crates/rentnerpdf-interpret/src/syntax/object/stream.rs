@@ -1,16 +1,16 @@
 //! Streams.
 
 use crate::syntax::filter::Filter;
-use crate::syntax::object::dict::keys::{DECODE_PARMS, DP, F, FILTER, LENGTH};
 use crate::syntax::object::Dict;
 use crate::syntax::object::Name;
+use crate::syntax::object::dict::keys::{DECODE_PARMS, DP, F, FILTER, LENGTH};
 use crate::syntax::object::{Array, ObjectIdentifier};
 use crate::syntax::object::{Object, ObjectLike, ObjectRefLike};
 use crate::syntax::reader::Reader;
 use crate::syntax::reader::{Readable, ReaderContext, ReaderExt, Skippable};
 use crate::syntax::trivia::is_white_space_character;
-use core::fmt::{Debug, Display, Formatter};
 use crate::syntax::util::find_needle;
+use core::fmt::{Debug, Display, Formatter};
 use std::borrow::Cow;
 
 struct FiltersAndParams<'a> {
@@ -408,7 +408,11 @@ mod tests {
             .unwrap();
 
         assert_eq!(stream.data, b"abc");
-        assert!(stream.dict().contains_key(crate::syntax::object::dict::keys::F));
+        assert!(
+            stream
+                .dict()
+                .contains_key(crate::syntax::object::dict::keys::F)
+        );
         assert!(stream.decoded().is_err());
     }
 

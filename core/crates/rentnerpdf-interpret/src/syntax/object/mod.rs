@@ -3,12 +3,12 @@
 pub use crate::syntax::object::array::Array;
 pub use crate::syntax::object::date::DateTime;
 pub use crate::syntax::object::dict::Dict;
-use crate::syntax::object::name::skip_name_like;
 pub use crate::syntax::object::name::Name;
+use crate::syntax::object::name::skip_name_like;
 pub use crate::syntax::object::null::Null;
 pub use crate::syntax::object::number::Number;
-pub use crate::syntax::object::r#ref::{MaybeRef, ObjRef};
 pub use crate::syntax::object::rect::Rect;
+pub use crate::syntax::object::r#ref::{MaybeRef, ObjRef};
 pub use crate::syntax::object::stream::Stream;
 pub use crate::syntax::object::string::String;
 use crate::syntax::reader::Reader;

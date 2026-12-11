@@ -5,10 +5,10 @@ use crate::cache::Cache;
 use crate::color::ColorSpace;
 use crate::context::Context;
 use crate::device::Device;
-use crate::syntax::object::dict::keys::*;
-use crate::syntax::object::{Name, Object, Stream};
 use crate::interpret::state::ActiveTransferFunction;
 use crate::kurbo::Affine;
+use crate::syntax::object::dict::keys::*;
+use crate::syntax::object::{Name, Object, Stream};
 use crate::{BlendMode, CacheKey, Image, ImageDrawProps, RasterImage, StencilImage};
 
 #[derive(Clone)]

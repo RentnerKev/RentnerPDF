@@ -1,4 +1,4 @@
-use super::{grow, Block, Component, Quantization};
+use super::{Block, Component, Quantization, grow};
 
 #[derive(Default)]
 pub(super) struct Plane {

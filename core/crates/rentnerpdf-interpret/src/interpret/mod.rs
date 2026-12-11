@@ -3,11 +3,6 @@ use crate::color::ColorSpace;
 use crate::context::Context;
 use crate::convert::{convert_line_cap, convert_line_join};
 use crate::device::Device;
-use crate::syntax::content::TypedIter;
-use crate::syntax::content::ops::TypedInstruction;
-use crate::syntax::object::dict::keys::{ANNOTS, AP, AS, F, N, OC, RECT};
-use crate::syntax::object::{Array, Dict, Name, Object, Rect, Stream, dict_or_stream};
-use crate::syntax::page::{Page, Resources};
 use crate::interpret::path::{
     close_path, end_path, fill_path, fill_path_impl, fill_stroke_path, stroke_path,
 };
@@ -16,6 +11,11 @@ use crate::interpret::text::TextRenderingMode;
 use crate::kurbo::{Affine, Point, Shape};
 use crate::pattern::{Pattern, ShadingPattern};
 use crate::shading::Shading;
+use crate::syntax::content::TypedIter;
+use crate::syntax::content::ops::TypedInstruction;
+use crate::syntax::object::dict::keys::{ANNOTS, AP, AS, F, N, OC, RECT};
+use crate::syntax::object::{Array, Dict, Name, Object, Rect, Stream, dict_or_stream};
+use crate::syntax::page::{Page, Resources};
 use crate::util::RectExt;
 use crate::x_object::{FormXObject, ImageXObject, XObject};
 use bitflags::bitflags;
@@ -216,8 +216,7 @@ pub fn interpret<'a>(
             TypedInstruction::SaveState(_) => context.save_state(),
             TypedInstruction::StrokeColorDeviceRgb(s) => {
                 context.stroke_paint_mut().color_space = ColorSpace::device_rgb();
-                context.stroke_paint_mut().color =
-                    vec![s.0.as_f32(), s.1.as_f32(), s.2.as_f32()];
+                context.stroke_paint_mut().color = vec![s.0.as_f32(), s.1.as_f32(), s.2.as_f32()];
                 context.stroke_paint_mut().pattern = None;
             }
             TypedInstruction::StrokeColorDeviceGray(s) => {
@@ -299,8 +298,7 @@ pub fn interpret<'a>(
             }
             TypedInstruction::NonStrokeColorDeviceRgb(s) => {
                 context.fill_paint_mut().color_space = ColorSpace::device_rgb();
-                context.fill_paint_mut().color =
-                    vec![s.0.as_f32(), s.1.as_f32(), s.2.as_f32()];
+                context.fill_paint_mut().color = vec![s.0.as_f32(), s.1.as_f32(), s.2.as_f32()];
                 context.fill_paint_mut().pattern = None;
             }
             TypedInstruction::NonStrokeColorCmyk(s) => {

@@ -136,7 +136,10 @@ impl<'a> Image<'a> {
     }
 }
 
-fn resolve_alpha_and_color_space(boxes: &ImageBoxes, header: &Header) -> Result<(ColorSpace, bool)> {
+fn resolve_alpha_and_color_space(
+    boxes: &ImageBoxes,
+    header: &Header,
+) -> Result<(ColorSpace, bool)> {
     let num_components = header.component_infos.len();
 
     let mut has_alpha = false;
@@ -258,10 +261,8 @@ fn convert_color_space(
     boxes: &ImageBoxes,
     bit_depth: u8,
 ) -> Result<()> {
-    if let Some(jp2::colr::ColorSpace::Enumerated(e)) = &boxes
-        .color_specification
-        .as_ref()
-        .map(|i| &i.color_space)
+    if let Some(jp2::colr::ColorSpace::Enumerated(e)) =
+        &boxes.color_specification.as_ref().map(|i| &i.color_space)
     {
         match e {
             EnumeratedColorspace::Sycc => sycc_to_rgb(components, bit_depth)?,

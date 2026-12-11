@@ -6,12 +6,12 @@
 //! or, in the bypass mode, as raw bits. The result is a magnitude and sign per coefficient
 //! plus how many bitplanes of it were decoded.
 
-use crate::codec::mq::{ArithmeticDecoder, ArithmeticDecoderContext};
 use super::build::{CodeBlock, SubBandType};
 use super::codestream::CodeBlockStyle;
 use super::decode::{DecompositionStorage, TileDecodeContext};
 use crate::codec::jpx::error::{DecodingError, Result};
 use crate::codec::jpx::reader::BitReader;
+use crate::codec::mq::{ArithmeticDecoder, ArithmeticDecoderContext};
 
 /// Decode the layers of the given code block into coefficients.
 ///
@@ -25,12 +25,9 @@ pub(crate) fn decode(
     tile_ctx: &mut TileDecodeContext,
     storage: &DecompositionStorage<'_>,
 ) -> Result<()> {
-    tile_ctx.bit_plane_decode_context.reset(
-        code_block,
-        sub_band_type,
-        style,
-        total_bitplanes,
-    );
+    tile_ctx
+        .bit_plane_decode_context
+        .reset(code_block, sub_band_type, style, total_bitplanes);
     tile_ctx.bit_plane_decode_buffers.reset();
 
     decode_inner(

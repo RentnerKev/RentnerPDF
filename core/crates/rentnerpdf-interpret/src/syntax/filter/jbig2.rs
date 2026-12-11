@@ -1,8 +1,8 @@
 use crate::codec::jbig2::{Globals, Page};
-use crate::syntax::object::dict::keys::JBIG2_GLOBALS;
-use crate::syntax::object::stream::{FilterResult, ImageColorSpace, ImageData, ImageDecodeParams};
 use crate::syntax::object::Dict;
 use crate::syntax::object::Stream;
+use crate::syntax::object::dict::keys::JBIG2_GLOBALS;
+use crate::syntax::object::stream::{FilterResult, ImageColorSpace, ImageData, ImageDecodeParams};
 use std::borrow::Cow;
 
 /// Decode JBIG2 data from a PDF stream.

@@ -1,19 +1,19 @@
 //! PDF fonts: font dictionaries with their embedded font programs, mapping character
 //! codes to glyphs and drawing the outlines of those glyphs.
 
+use crate::kurbo::{BezPath, Vec2};
 use crate::pdf_font::cid::Type0Font;
 use crate::pdf_font::generated::{
     glyph_names, mac_expert, mac_os_roman, mac_roman, standard, tex_glyph_names, win_ansi,
     zapf_dings,
 };
+use crate::pdf_font::true_type::TrueTypeFont;
+use crate::pdf_font::type1::Type1Font;
+use crate::pdf_font::util::{CacheKey, hash128};
 use crate::syntax::object::Name;
 use crate::syntax::object::dict::keys::SUBTYPE;
 use crate::syntax::object::dict::keys::*;
 use crate::syntax::object::{Dict, Stream};
-use crate::kurbo::{BezPath, Vec2};
-use crate::pdf_font::true_type::TrueTypeFont;
-use crate::pdf_font::type1::Type1Font;
-use crate::pdf_font::util::{CacheKey, hash128};
 use bitflags::bitflags;
 use cmap::CMap;
 use outline::OutlineFont;

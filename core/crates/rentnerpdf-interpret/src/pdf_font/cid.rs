@@ -1,20 +1,20 @@
+use crate::kurbo::Vec2;
 use crate::pdf_font::CMapResolverFn;
 use crate::pdf_font::FontLoader;
 use crate::pdf_font::GlyphId;
+use crate::pdf_font::cmap::{
+    BfString, CMap, CMapName, CharacterCollection, CidFamily, WritingMode,
+};
 use crate::pdf_font::generated::glyph_names;
+use crate::pdf_font::program::{FontProgram, ProgramKind};
+use crate::pdf_font::standard_font::select_standard_font;
+use crate::pdf_font::{FallbackFontQuery, FontQuery, read_to_unicode, stretch_factor};
 use crate::syntax::object;
 use crate::syntax::object::Dict;
 use crate::syntax::object::Name;
 use crate::syntax::object::Stream;
 use crate::syntax::object::dict::keys::*;
 use crate::syntax::object::{Array, Object};
-use crate::kurbo::Vec2;
-use crate::pdf_font::program::{FontProgram, ProgramKind};
-use crate::pdf_font::standard_font::select_standard_font;
-use crate::pdf_font::{FallbackFontQuery, FontQuery, read_to_unicode, stretch_factor};
-use crate::pdf_font::cmap::{
-    BfString, CMap, CMapName, CharacterCollection, CidFamily, WritingMode,
-};
 use rustc_hash::FxHashMap;
 use std::ops::Deref;
 

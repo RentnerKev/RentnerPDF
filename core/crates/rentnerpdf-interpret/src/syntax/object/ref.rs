@@ -194,16 +194,20 @@ mod tests {
 
     #[test]
     fn ref_invalid_1() {
-        assert!(Reader::new("256 R".as_bytes())
-            .read_without_context::<ObjRef>()
-            .is_none());
+        assert!(
+            Reader::new("256 R".as_bytes())
+                .read_without_context::<ObjRef>()
+                .is_none()
+        );
     }
 
     #[test]
     fn ref_invalid_2() {
-        assert!(Reader::new("256 257".as_bytes())
-            .read_without_context::<ObjRef>()
-            .is_none());
+        assert!(
+            Reader::new("256 257".as_bytes())
+                .read_without_context::<ObjRef>()
+                .is_none()
+        );
     }
 
     #[test]
@@ -225,9 +229,11 @@ mod tests {
     #[test]
     fn ref_invalid_object_number() {
         for input in ["4294967296 0 R", "-1 0 R"] {
-            assert!(Reader::new(input.as_bytes())
-                .read_without_context::<ObjRef>()
-                .is_none());
+            assert!(
+                Reader::new(input.as_bytes())
+                    .read_without_context::<ObjRef>()
+                    .is_none()
+            );
         }
     }
 }

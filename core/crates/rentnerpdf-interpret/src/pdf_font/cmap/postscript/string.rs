@@ -155,7 +155,11 @@ fn decode_ascii85(data: &[u8], out: &mut Vec<u8>) -> Option<()> {
     let mut group = [0_u8; 5];
     let mut len = 0;
 
-    for byte in data.iter().copied().filter(|&b| !is_white_space_character(b)) {
+    for byte in data
+        .iter()
+        .copied()
+        .filter(|&b| !is_white_space_character(b))
+    {
         match byte {
             b'!'..=b'u' => {
                 group[len] = byte;

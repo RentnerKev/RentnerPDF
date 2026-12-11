@@ -1069,21 +1069,26 @@ mod tests {
             .unwrap();
         assert_eq!(dict.len(), 6);
         assert!(dict.get::<Name<'_>>(Name::new_unescaped(b"Type")).is_some());
-        assert!(dict
-            .get::<Name<'_>>(Name::new_unescaped(b"Subtype"))
-            .is_some());
-        assert!(dict
-            .get::<Number>(Name::new_unescaped(b"Version"))
-            .is_some());
-        assert!(dict
-            .get::<i32>(Name::new_unescaped(b"IntegerItem"))
-            .is_some());
-        assert!(dict
-            .get::<string::String<'_>>(Name::new_unescaped(b"StringItem"))
-            .is_some());
-        assert!(dict
-            .get::<Dict<'_>>(Name::new_unescaped(b"Subdictionary"))
-            .is_some());
+        assert!(
+            dict.get::<Name<'_>>(Name::new_unescaped(b"Subtype"))
+                .is_some()
+        );
+        assert!(
+            dict.get::<Number>(Name::new_unescaped(b"Version"))
+                .is_some()
+        );
+        assert!(
+            dict.get::<i32>(Name::new_unescaped(b"IntegerItem"))
+                .is_some()
+        );
+        assert!(
+            dict.get::<string::String<'_>>(Name::new_unescaped(b"StringItem"))
+                .is_some()
+        );
+        assert!(
+            dict.get::<Dict<'_>>(Name::new_unescaped(b"Subdictionary"))
+                .is_some()
+        );
     }
 
     #[test]
