@@ -11,8 +11,9 @@
 //! `;`) and is skipped without it. Run it with `--nocapture` to see the report.
 
 use super::colorimetry::srgb_encode;
-use super::curve::tests::para;
+use super::curve::tests::{curv, para};
 use super::grid::Grid;
+use super::lut::tests::{lut8, lut16};
 use super::profile::tests::build_profile;
 use super::profile::{DataColorSpace, DeviceToPcs, Profile};
 use super::{ICCProfile, LabTransform};
@@ -432,6 +433,134 @@ fn bundled_profiles_match_moxcms() {
         assert!(float.max_diff() <= 1, "{name}: {comparison:?}");
     }
     report.print("bundled profiles");
+}
+
+/// PCS XYZ nodes of a gamma 2.2 RGB space with the sRGB colorants, on a grid of `points`.
+fn rgb_xyz_node(points: usize) -> impl Fn(&[usize]) -> [u16; 3] {
+    const COLORANTS: [[f64; 3]; 3] = [
+        [0.4361, 0.3851, 0.1431],
+        [0.2225, 0.7169, 0.0606],
+        [0.0139, 0.0971, 0.7141],
+    ];
+    move |node| {
+        let rgb = [node[0], node[1], node[2]].map(|v| (v as f64 / (points - 1) as f64).powf(2.2));
+        COLORANTS.map(|row| {
+            let xyz: f64 = row.iter().zip(rgb).map(|(c, v)| c * v).sum();
+            (xyz * 32768.0).round() as u16
+        })
+    }
+}
+
+/// Legacy (`mft2`) PCS Lab nodes of a simple CMYK printing model, on a grid of `points`.
+fn cmyk_lab_node(points: usize) -> impl Fn(&[usize]) -> [u16; 3] {
+    move |node| {
+        let [c, m, y, k] = [node[0], node[1], node[2], node[3]].map(|v| v as f64 / (points - 1) as f64);
+        let lightness = (1.0 - k) * (1.0 - 0.35 * c) * (1.0 - 0.3 * m) * (1.0 - 0.1 * y);
+        let a = 0x8000 as f64 + 0x2800 as f64 * (m - 0.6 * c);
+        let b = 0x8000 as f64 + 0x2800 as f64 * (y - 0.5 * c - 0.2 * m);
+        [lightness * 65280.0, a, b].map(|value| value.round() as u16)
+    }
+}
+
+/// A version 4 `mAB ` RGB tag: gamma 2 A curves, a 5-point CLUT of [`rgb_xyz_node`] and
+/// B curves stored as three-entry `curv` tables, each 18 bytes padded to 20.
+fn mab_rgb_tag() -> Vec<u8> {
+    let mut body = Vec::new();
+    let b_offset = 32 + body.len();
+    for table in [[0, 0x7000, 0xffff], [0, 0x8000, 0xffff], [0, 0x9000, 0xffff]] {
+        body.extend_from_slice(&curv(&table));
+        body.extend_from_slice(&[0; 2]);
+    }
+    let clut_offset = 32 + body.len();
+    let mut grid = [0u8; 20];
+    grid[..3].fill(5);
+    grid[16] = 2;
+    body.extend_from_slice(&grid);
+    let node = rgb_xyz_node(5);
+    for index in 0..125usize {
+        for value in node(&[index / 25, (index / 5) % 5, index % 5]) {
+            body.extend_from_slice(&value.to_be_bytes());
+        }
+    }
+    // The CLUT is padded to four bytes as well.
+    body.resize(body.len().next_multiple_of(4), 0);
+    let a_offset = 32 + body.len();
+    for _ in 0..3 {
+        body.extend_from_slice(&para(0, &[2.0]));
+    }
+    let mut tag = b"mAB \0\0\0\0".to_vec();
+    tag.extend_from_slice(&[3, 3, 0, 0]);
+    for offset in [b_offset, 0, 0, clut_offset, a_offset] {
+        tag.extend_from_slice(&(offset as u32).to_be_bytes());
+    }
+    tag.extend_from_slice(&body);
+    tag
+}
+
+/// Synthetic LUT profiles of every supported tag type, compared like the bundled ones.
+/// moxcms keys the legacy Lab encoding on the profile version rather than the tag type
+/// (ICC.1: always for `mft2`, never for `mft1`), so `mft2` is tested in version 2 profiles
+/// and `mft1`/`mAB ` in version 4 ones, where both read the tags alike.
+#[test]
+fn synthetic_profiles_match_moxcms() {
+    let version = |mut data: Vec<u8>, major: u8| {
+        data[8] = major;
+        data[9] = if major == 2 { 0x10 } else { 0x20 };
+        data
+    };
+    let a2b0 = |space: &[u8; 4], pcs: &[u8; 4], tag: Vec<u8>, major: u8| {
+        version(build_profile(space, pcs, &[(b"A2B0", tag)]), major)
+    };
+    let profiles = [
+        ("mft1 RGB XYZ v4", a2b0(b"RGB ", b"XYZ ", lut8(3, 9, rgb_xyz_node(9)), 4), 3),
+        ("mft2 RGB XYZ v2", a2b0(b"RGB ", b"XYZ ", lut16(3, 9, rgb_xyz_node(9)), 2), 3),
+        ("mft2 CMYK Lab v2", a2b0(b"CMYK", b"Lab ", lut16(4, 5, cmyk_lab_node(5)), 2), 4),
+        ("mAB RGB XYZ v4", a2b0(b"RGB ", b"XYZ ", mab_rgb_tag(), 4), 3),
+    ];
+    let mut report = Report::default();
+    for (name, data, channels) in &profiles {
+        let Some(comparison) = report.add(name, data, *channels) else {
+            report.print("synthetic profiles");
+            panic!("{name}: not accepted by both");
+        };
+        assert!(comparison.max_diff() <= 3, "{name}: {comparison:?}");
+        // The steep dark end of the synthetic gamma 2.2 nodes leaves up to 2 levels
+        // between the two sampled grids.
+        let float = comparison.path("float").expect("moxcms converts in float");
+        assert!(float.max_diff() <= 2, "{name}: {comparison:?}");
+    }
+    report.print("synthetic profiles");
+
+    // `mft2` with Lab device values: ICC.1 and LittleCMS read them in the legacy encoding
+    // of the table (0xFF00 is L* = 100), moxcms reads them unscaled, which moves L* by up
+    // to 0.4 and a*/b* by up to 0.5 and changes clipped colours a lot. So an identity
+    // `mft2` is compared with the identity `mAB ` instead, which both engines agree on.
+    let lab_identity = |node: &[usize]| [node[0], node[1], node[2]].map(|v| (v * 0xffff) as u16);
+    let legacy = a2b0(b"Lab ", b"Lab ", lut16(3, 2, lab_identity), 2);
+    let input = samples(3);
+    let convert = |data: &[u8]| {
+        let mut output = vec![0; input.len()];
+        ICCProfile::new(data, 3)
+            .expect("profile parses")
+            .convert(&input, &mut output)
+            .expect("converts");
+        output
+    };
+    let (stats, worst) = compare_pixels(
+        &input,
+        &convert(&legacy),
+        &convert(&lab_identity_profile()),
+        3,
+    );
+    println!(
+        "mft2 Lab Lab v2 against the identity mAB: max {:?}, {:.2} % > 1, worst {:?} -> {:?}, mAB {:?}",
+        stats.max,
+        percent(stats.above_one, stats.samples),
+        worst.input,
+        worst.ours,
+        worst.theirs
+    );
+    assert!(stats.max_diff() <= 1, "{stats:?} {worst:?}");
 }
 
 /// The profile moxcms converted PDF `/Lab` colours with (the former `assets/LAB.icc`):
