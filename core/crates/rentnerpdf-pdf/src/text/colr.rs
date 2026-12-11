@@ -4,16 +4,15 @@
 //! (a broken paint graph) and what was already written to the surface cannot be taken back.
 //! Only a glyph that converted completely is drawn.
 
-use skrifa::MetadataProvider;
-use skrifa::color::{Brush, ColorPainter, ColorStop, CompositeMode};
-use skrifa::instance::Size as FontSize;
-use skrifa::outline::DrawSettings;
-use skrifa::raw::types::BoundingBox;
-use skrifa::{FontRef, OutlineGlyphCollection};
+mod gradient;
+mod paint;
+mod tables;
+#[cfg(test)]
+mod tests;
 
 use super::GlyphId;
 use super::font::Font;
-use super::outline::{OutlineBuilder, OutlinePath};
+use super::outline::{GlyphOutlines, OutlineBuilder, OutlinePath};
 use crate::blend::BlendMode;
 use crate::color::rgb;
 use crate::mask::{Mask, MaskType};
@@ -22,12 +21,22 @@ use crate::num::NormalizedF32;
 use crate::paint::{
     Fill, FillRule, LinearGradient, RadialGradient, SpreadMethod, Stop, SweepGradient,
 };
+use crate::pen::OutlinePen;
+use crate::sfnt::FontRef;
 use crate::surface::Surface;
+
+use paint::{Brush, ColorStop, CompositeMode, Extend};
+use tables::{Colr, Palette};
+
+pub(super) fn has_colr_table(font: &FontRef<'_>) -> bool {
+    Colr::new(font).is_some()
+}
 
 /// Whether the font has a colour glyph for the glyph.
 pub(crate) fn has_colr_data(font: &Font, glyph: GlyphId) -> bool {
-    font.font_ref()
-        .is_some_and(|font_ref| font_ref.color_glyphs().get(glyph.to_skrifa()).is_some())
+    font.tables()
+        .and_then(|tables| Colr::new(&tables)?.root(glyph))
+        .is_some()
 }
 
 /// Draws a `COLR` glyph; `None` if the font has none for the glyph or it is broken.
@@ -37,12 +46,21 @@ pub(crate) fn draw_glyph(
     glyph: GlyphId,
     surface: &mut Surface<'_>,
 ) -> Option<()> {
-    let font_ref = font.font_ref()?;
-    let colr_glyphs = font_ref.color_glyphs();
-    let colr_glyph = colr_glyphs.get(glyph.to_skrifa())?;
-
-    let mut builder = ColrBuilder::new(font, &font_ref, context_color);
-    colr_glyph.paint(font.location_ref(), &mut builder).ok()?;
+    let tables = font.tables()?;
+    let colr = Colr::new(&tables)?;
+    let root = colr.root(glyph)?;
+    let mut builder = ColrBuilder::new(
+        GlyphOutlines::new(font)?,
+        Palette::new(&tables),
+        context_color,
+    );
+    paint::paint(
+        colr,
+        root,
+        glyph,
+        font.location().effective_coords(),
+        &mut builder,
+    )?;
     let (instructions, bounds) = builder.finish()?;
     let Some(bounds) = bounds.filter(|rect| !is_empty(rect)) else {
         return Some(());
@@ -187,6 +205,7 @@ fn interpret_masked(
 }
 
 /// A bytecode instruction for drawing a colour glyph.
+#[cfg_attr(test, derive(Debug))]
 enum Instruction {
     Layer(CompositeMode, Vec<Instruction>),
     Composite {
@@ -219,19 +238,18 @@ fn to_blend_mode(mode: CompositeMode) -> Option<BlendMode> {
     }
 }
 
-fn to_spread_method(extend: skrifa::color::Extend) -> SpreadMethod {
+fn to_spread_method(extend: Extend) -> SpreadMethod {
     match extend {
-        skrifa::color::Extend::Repeat => SpreadMethod::Repeat,
-        skrifa::color::Extend::Reflect => SpreadMethod::Reflect,
-        skrifa::color::Extend::Pad | skrifa::color::Extend::Unknown => SpreadMethod::Pad,
+        Extend::Repeat => SpreadMethod::Repeat,
+        Extend::Reflect => SpreadMethod::Reflect,
+        Extend::Pad | Extend::Unknown => SpreadMethod::Pad,
     }
 }
 
 /// Converts the paint graph of a glyph into instructions.
 struct ColrBuilder<'a> {
-    font: &'a Font,
-    font_ref: &'a FontRef<'a>,
-    outline_glyphs: OutlineGlyphCollection<'a>,
+    palette: Option<Palette<'a>>,
+    outline_glyphs: GlyphOutlines<'a>,
     context_color: rgb::Color,
     clips: Vec<Vec<OutlinePath>>,
     stack: Vec<(Vec<Instruction>, bool)>,
@@ -242,11 +260,14 @@ struct ColrBuilder<'a> {
 }
 
 impl<'a> ColrBuilder<'a> {
-    fn new(font: &'a Font, font_ref: &'a FontRef<'a>, context_color: rgb::Color) -> Self {
+    fn new(
+        outline_glyphs: GlyphOutlines<'a>,
+        palette: Option<Palette<'a>>,
+        context_color: rgb::Color,
+    ) -> Self {
         Self {
-            font,
-            font_ref,
-            outline_glyphs: font_ref.outline_glyphs(),
+            palette,
+            outline_glyphs,
             context_color,
             stack: vec![(vec![], true)],
             bounds: None,
@@ -294,12 +315,10 @@ impl<'a> ColrBuilder<'a> {
     ) -> Option<(rgb::Color, NormalizedF32)> {
         let alpha = alpha.clamp(0.0, 1.0);
         if palette_index != u16::MAX {
-            let palettes = self.font_ref.color_palettes();
-            let palette = palettes.get(0)?;
-            let color = palette.colors().get(usize::from(palette_index))?;
+            let [r, g, b, a] = self.palette.as_ref()?.rgba(palette_index)?;
             Some((
-                rgb::Color::new(color.red, color.green, color.blue),
-                NormalizedF32::new(alpha * f32::from(color.alpha) / 255.0)?,
+                rgb::Color::new(r, g, b),
+                NormalizedF32::new(alpha * f32::from(a) / 255.0)?,
             ))
         } else {
             Some((self.context_color, NormalizedF32::new(alpha)?))
@@ -412,22 +431,12 @@ impl<'a> ColrBuilder<'a> {
             }
         })
     }
-}
-
-impl ColorPainter for ColrBuilder<'_> {
-    fn push_transform(&mut self, transform: skrifa::color::Transform) {
+    fn push_transform(&mut self, transform: Matrix) {
         let Some(last) = self.transforms.last() else {
             self.error = true;
             return;
         };
-        let new = last.pre_concat(Matrix::from_row(
-            transform.xx,
-            transform.yx,
-            transform.xy,
-            transform.yy,
-            transform.dx,
-            transform.dy,
-        ));
+        let new = last.pre_concat(transform);
         self.transforms.push(new);
     }
 
@@ -437,16 +446,13 @@ impl ColorPainter for ColrBuilder<'_> {
         }
     }
 
-    fn push_clip_glyph(&mut self, glyph_id: skrifa::GlyphId) {
+    fn push_clip_glyph(&mut self, glyph_id: GlyphId) {
         let mut builder = OutlineBuilder::new();
         let Some(outline) = self.outline_glyphs.get(glyph_id) else {
             self.error = true;
             return;
         };
-        let drawn = outline.draw(
-            DrawSettings::unhinted(FontSize::unscaled(), self.font.location_ref()),
-            &mut builder,
-        );
+        let drawn = outline.draw(&mut builder);
         if drawn.is_err() {
             self.error = true;
             return;
@@ -461,13 +467,12 @@ impl ColorPainter for ColrBuilder<'_> {
         self.push_clip(path);
     }
 
-    fn push_clip_box(&mut self, clip_box: BoundingBox<f32>) {
-        use skrifa::outline::OutlinePen;
+    fn push_clip_box(&mut self, clip_box: Bounds) {
         let mut builder = OutlineBuilder::new();
-        builder.move_to(clip_box.x_min, clip_box.y_min);
-        builder.line_to(clip_box.x_min, clip_box.y_max);
-        builder.line_to(clip_box.x_max, clip_box.y_max);
-        builder.line_to(clip_box.x_max, clip_box.y_min);
+        builder.move_to(clip_box.left, clip_box.top);
+        builder.line_to(clip_box.left, clip_box.bottom);
+        builder.line_to(clip_box.right, clip_box.bottom);
+        builder.line_to(clip_box.right, clip_box.top);
         builder.close();
         let Some(path) = builder
             .finish()
@@ -521,8 +526,7 @@ impl ColorPainter for ColrBuilder<'_> {
             self.error = true;
             return;
         };
-        // How skrifa handles composite operations: everything is wrapped in a `SrcOver`
-        // base layer.
+        // Composite operations wrap both operands in a SrcOver base layer.
         *parent_bounded = match composite {
             CompositeMode::Clear => true,
             CompositeMode::Src | CompositeMode::SrcOut => bounded,
