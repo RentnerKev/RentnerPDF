@@ -10,6 +10,7 @@ mod extension_schema;
 mod predefined;
 mod relax_ng;
 pub mod writer;
+mod xml;
 pub mod xmp;
 
 use self::writer::{Namespace as XmpNamespace, RdfCollectionType, XmpWriter};

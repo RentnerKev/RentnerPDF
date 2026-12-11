@@ -1,5 +1,5 @@
 {
-    "bitflags@2": "#268 and #270 remove the flags used by harfrust, the PDF writer and the interpreter.",
+    "bitflags@2": "#268 removes the flags used by harfrust.",
     "bytemuck@1": "#268 and #269 remove the font readers and shaping code that use bytemuck.",
     "bytemuck_derive@1": "#268 and #269 remove bytemuck's derive macros.",
     "core_maths@0.1": "#268 removes the math support used by harfrust and its font reader.",
@@ -19,7 +19,6 @@
     "syn@3": "#268 and #269 remove the derive macros that use syn 3.",
     "synstructure@0.14": "#268 removes the yoke and zerofrom derive macros that use synstructure.",
     "unicode-ident@1": "#268 and #269 remove the macro tooling that reads Unicode identifiers.",
-    "xmlwriter@0.1": "#275 replaces the writer for XMP and RELAX NG metadata.",
     "yoke-derive@0.8": "#268 removes the derive macros of the yoke crate used by read-fonts.",
     "yoke@0.8": "#268 removes the yoke dependency of harfrust and read-fonts.",
     "zerofrom-derive@0.1": "#268 removes the derive macros of the zerofrom crate used by yoke.",

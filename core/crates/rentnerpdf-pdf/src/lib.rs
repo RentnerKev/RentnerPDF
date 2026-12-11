@@ -76,6 +76,8 @@ mod embedded_pdf;
 #[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod error;
 #[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod flags;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod graphic;
 #[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod graphics_state;
