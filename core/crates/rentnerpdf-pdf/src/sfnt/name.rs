@@ -60,7 +60,10 @@ impl<'a> Name<'a> {
     pub fn english_or_first(self, name_id: u16) -> Option<NameString<'a>> {
         let mut best = None;
         for record in self.records().filter(|record| record.name_id == name_id) {
-            let Some(name) = self.string(&record).filter(|name| name.encoding != Encoding::Unknown) else {
+            let Some(name) = self
+                .string(&record)
+                .filter(|name| name.encoding != Encoding::Unknown)
+            else {
                 continue;
             };
             let rank = self.language_rank(&record);
@@ -173,13 +176,26 @@ mod tests {
             } else {
                 strings.extend(text.encode_utf16().flat_map(u16::to_be_bytes));
             }
-            add_words(&[platform, encoding, language, 1, (strings.len() - offset) as u16, offset as u16]);
+            add_words(&[
+                platform,
+                encoding,
+                language,
+                1,
+                (strings.len() - offset) as u16,
+                offset as u16,
+            ]);
         }
         add_words(&[1, 10, strings.len() as u16]);
         table.extend(strings);
         let tag_offset = table.len();
         table.extend("en-US".encode_utf16().flat_map(u16::to_be_bytes));
-        let preferred = |data: &[u8]| Name::read(data).unwrap().english_or_first(1).unwrap().to_string();
+        let preferred = |data: &[u8]| {
+            Name::read(data)
+                .unwrap()
+                .english_or_first(1)
+                .unwrap()
+                .to_string()
+        };
         assert_eq!(preferred(&table), "US English");
         table.truncate(tag_offset);
         table.extend("de-DE".encode_utf16().flat_map(u16::to_be_bytes));

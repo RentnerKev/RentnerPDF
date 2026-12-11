@@ -358,7 +358,10 @@ impl Face {
         let os2 = tables.os2().ok();
         let post = tables.post().ok();
         let typo_line = os2.map(|os2| (os2.s_typo_ascender(), os2.s_typo_descender()));
-        let hhea_line = tables.hhea().ok().map(|hhea| (hhea.ascender(), hhea.descender()));
+        let hhea_line = tables
+            .hhea()
+            .ok()
+            .map(|hhea| (hhea.ascender(), hhea.descender()));
         let line = if os2.is_some_and(|os2| os2.fs_selection() & Os2::USE_TYPO_METRICS != 0) {
             typo_line.or(hhea_line)
         } else {
@@ -371,13 +374,21 @@ impl Face {
             .filter(|&units| checks::UNITS_PER_EM.contains(&usize::from(units)))
             .map_or(1000.0, f32::from);
         let (ascent, descent) = line.map_or((0.8, 0.2), |(ascent, descent)| {
-            (f32::from(ascent).abs() / units_per_em, f32::from(descent).abs() / units_per_em)
+            (
+                f32::from(ascent).abs() / units_per_em,
+                f32::from(descent).abs() / units_per_em,
+            )
         });
         let decoration = |(offset, thickness): (i16, i16)| {
-            (thickness > 0).then_some((f32::from(offset) / units_per_em, f32::from(thickness) / units_per_em))
+            (thickness > 0).then_some((
+                f32::from(offset) / units_per_em,
+                f32::from(thickness) / units_per_em,
+            ))
         };
-        let underline = post.and_then(|post| decoration((post.underline_position(), post.underline_thickness())));
-        let strikeout = os2.and_then(|os2| decoration((os2.y_strikeout_position(), os2.y_strikeout_size())));
+        let underline = post
+            .and_then(|post| decoration((post.underline_position(), post.underline_thickness())));
+        let strikeout =
+            os2.and_then(|os2| decoration((os2.y_strikeout_position(), os2.y_strikeout_size())));
         let attributes = Attributes::new(tables);
         // usWeightClass is 1–1000; clamp broken fonts into CSS's range.
         let weight = attributes.weight.round().clamp(1.0, 1000.0) as u16;
@@ -476,18 +487,21 @@ mod tests {
     #[test]
     #[allow(clippy::expect_used, reason = "the licensed font fixtures register")]
     fn default_face_metadata_matches_the_original_reader() {
-        use harfrust::font::{attribute::Style, name::NameId};
         use super::FontStyle;
+        use harfrust::font::{attribute::Style, name::NameId};
 
         let fixtures = [
             include_bytes!("../../../../../web/src/fonts/NotoSans-Regular.ttf").as_slice(),
             include_bytes!("../../../../../fixtures/fonts/NotoSansCJKjp-Subset.otf").as_slice(),
-            include_bytes!("../../../../../fixtures/fonts/NotoSansDevanagari-Subset.ttf").as_slice(),
+            include_bytes!("../../../../../fixtures/fonts/NotoSansDevanagari-Subset.ttf")
+                .as_slice(),
             include_bytes!("../../../../../fixtures/fonts/OpenSans-Variable-Subset.ttf").as_slice(),
         ];
         let mut registry = FontRegistry::default();
         for bytes in fixtures {
-            let id = registry.register(bytes.to_vec(), FontOrigin::User).expect("font fixture");
+            let id = registry
+                .register(bytes.to_vec(), FontOrigin::User)
+                .expect("font fixture");
             let face = registry.face(id).expect("registered face");
             let font = &face.shaper;
             let attributes = font.default_attributes();
@@ -511,7 +525,10 @@ mod tests {
                 metrics.hhea_line.or(metrics.typo_line)
             };
             let (ascent, descent) = selected_line.map_or((0.8, 0.2), |line| {
-                (line.ascender.to_f32() / advance, line.descender.to_f32().abs() / advance)
+                (
+                    line.ascender.to_f32() / advance,
+                    line.descender.to_f32().abs() / advance,
+                )
             });
             let decoration = |line: harfrust::font::metrics::Decoration| {
                 let thickness = line.thickness.to_f64() as f32 / advance;
@@ -520,12 +537,18 @@ mod tests {
             let style_metrics = font.style_metrics();
             assert_eq!(face.info.family(), family);
             assert_eq!(face.info.style(), style);
-            assert_eq!(face.info.weight(), attributes.weight.value().clamp(1.0, 1000.0) as u16);
+            assert_eq!(
+                face.info.weight(),
+                attributes.weight.value().clamp(1.0, 1000.0) as u16
+            );
             assert_eq!(face.info.stretch(), attributes.width.percentage());
             assert_eq!(face.units_per_em, advance);
             assert_eq!((face.ascent, face.descent), (ascent, descent));
             assert_eq!(face.underline, style_metrics.underline.and_then(decoration));
-            assert_eq!(face.strikeout, style_metrics.strike_through.and_then(decoration));
+            assert_eq!(
+                face.strikeout,
+                style_metrics.strike_through.and_then(decoration)
+            );
         }
     }
 
