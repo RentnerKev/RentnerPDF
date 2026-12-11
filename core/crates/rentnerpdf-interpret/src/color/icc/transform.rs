@@ -35,8 +35,9 @@ enum Kind {
 #[derive(Debug)]
 struct GrayTables {
     rgb: [[u8; 3]; 256],
-    /// Gray encoded with the sRGB transfer function.
-    luma: [u8; 256],
+    /// Gray encoded with the sRGB transfer function; `None` when some gray values map to
+    /// colours, which a gray image cannot hold.
+    luma: Option<[u8; 256]>,
 }
 
 #[derive(Debug)]
@@ -124,13 +125,15 @@ impl Transform {
         Some(())
     }
 
-    /// Converts gray values in place to gray with the sRGB transfer function.
+    /// Converts gray values in place to gray with the sRGB transfer function. `None`, with
+    /// `data` unchanged, for profiles that are not gray or map gray values to colours.
     pub(super) fn to_luma(&self, data: &mut [u8]) -> Option<()> {
         let Kind::Gray(tables) = &self.kind else {
             return None;
         };
+        let luma = tables.luma.as_ref()?;
         for value in data {
-            *value = tables.luma[usize::from(*value)];
+            *value = luma[usize::from(*value)];
         }
         Some(())
     }
@@ -142,17 +145,21 @@ impl GrayTables {
         let luma = core::array::from_fn(|value| srgb_encode_u8(curve.eval(value as f32 / 255.0)));
         Self {
             rgb: luma.map(|value| [value; 3]),
-            luma,
+            luma: Some(luma),
         }
     }
 
-    /// A gray LUT maps to PCS XYZ; luma is its luminance relative to the PCS white.
+    /// A gray LUT maps to PCS colours, which need not be neutral. Only when all 256 are
+    /// neutral in sRGB can gray images keep one channel.
     fn from_xyz(to_xyz: impl Fn(&[f32]) -> [f32; 3]) -> Self {
-        let xyz: [[f32; 3]; 256] = core::array::from_fn(|value| to_xyz(&[value as f32 / 255.0]));
-        Self {
-            rgb: xyz.map(|xyz| xyz_to_srgb(xyz).map(|value| (value * 255.0 + 0.5) as u8)),
-            luma: xyz.map(|xyz| srgb_encode_u8(xyz[1] / D50[1] as f32)),
-        }
+        let rgb: [[u8; 3]; 256] = core::array::from_fn(|value| {
+            xyz_to_srgb(to_xyz(&[value as f32 / 255.0])).map(|value| (value * 255.0 + 0.5) as u8)
+        });
+        let luma = rgb
+            .iter()
+            .all(|[r, g, b]| r == g && g == b)
+            .then(|| rgb.map(|[gray, _, _]| gray));
+        Self { rgb, luma }
     }
 }
 
@@ -308,6 +315,7 @@ fn same_pixel_count(input: &[u8], channels: usize, output: &[u8]) -> bool {
 mod tests {
     use super::*;
     use crate::color::icc::curve::tests::{curv, para};
+    use crate::color::icc::lut::tests::lut16;
     use crate::color::icc::profile::tests::{build_profile, matrix_shaper_profile, xyz_tag};
 
     fn transform(data: &[u8]) -> Transform {
@@ -375,6 +383,44 @@ mod tests {
         transform.to_luma(&mut luma).expect("converts");
         assert_eq!(luma, [0, 188, 255]);
         assert!(transform.convert_in_place(&mut [0, 0, 0]).is_none());
+    }
+
+    /// A gray profile with a two-node `mft2` `AToB0` from L* = 0 to L* = 100, with a* of
+    /// `a_white` (legacy encoding) at white.
+    fn gray_lut_profile(a_white: u16) -> Vec<u8> {
+        let a2b0 = lut16(1, 2, |node| match node[0] {
+            0 => [0, 0x8000, 0x8000],
+            _ => [0xff00, a_white, 0x8000],
+        });
+        build_profile(b"GRAY", b"Lab ", &[(b"A2B0", a2b0)])
+    }
+
+    #[test]
+    fn neutral_gray_lut_converts_to_neutral_rgb_and_luma() {
+        let transform = transform(&gray_lut_profile(0x8000));
+        let input: Vec<u8> = (0..=255).collect();
+        let rgb = convert(&transform, &input);
+        let mut luma = input.clone();
+        transform.to_luma(&mut luma).expect("neutral gray has luma");
+        for (pixel, luma) in rgb.as_chunks::<3>().0.iter().zip(&luma) {
+            assert_eq!(*pixel, [*luma; 3]);
+        }
+        // L* = 0, 50.2 and 100: sRGB 0, 119 (linear 0.1842 for L* = 50) and 255.
+        assert_eq!([luma[0], luma[128], luma[255]], [0, 119, 255]);
+    }
+
+    #[test]
+    fn chromatic_gray_lut_has_no_luma() {
+        // a* = 32 at white.
+        let transform = transform(&gray_lut_profile(0xa000));
+        let rgb = convert(&transform, &[0, 255]);
+        // A positive a* takes green away.
+        assert_eq!(&rgb[..3], &[0, 0, 0]);
+        assert!(rgb[4] < rgb[3] && rgb[4] < rgb[5], "{rgb:?}");
+        // Images fall back to `convert` and keep the colour.
+        let mut data = [0, 128, 255];
+        assert!(transform.to_luma(&mut data).is_none());
+        assert_eq!(data, [0, 128, 255]);
     }
 
     #[test]

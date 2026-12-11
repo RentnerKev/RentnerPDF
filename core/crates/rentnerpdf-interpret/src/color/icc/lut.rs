@@ -335,7 +335,7 @@ fn parse_curves(tag: &[u8], offset: usize, count: usize) -> Option<Vec<Curve>> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use crate::color::icc::curve::tests::{curv, para};
 
@@ -343,17 +343,37 @@ mod tests {
         ((value * 65536.0).round() as i32).to_be_bytes()
     }
 
-    /// An `mft2` tag with identity tables around a CLUT of `points` per dimension.
-    fn lut16(inputs: usize, points: u8, node: impl Fn(&[usize]) -> [u16; 3]) -> Vec<u8> {
-        let mut tag = b"mft2\0\0\0\0".to_vec();
+    /// An `mft1` or `mft2` tag with identity tables (256 or 2 entries) around a CLUT of
+    /// `points` per dimension. `node` returns 16-bit values; `mft1` rounds them to 8 bits.
+    fn lut8_or_16(
+        width: SampleWidth,
+        inputs: usize,
+        points: u8,
+        node: impl Fn(&[usize]) -> [u16; 3],
+    ) -> Vec<u8> {
+        let push = |tag: &mut Vec<u8>, value: u16| match width {
+            SampleWidth::One => tag.push(((u32::from(value) * 255 + 32767) / 65535) as u8),
+            SampleWidth::Two => tag.extend_from_slice(&value.to_be_bytes()),
+        };
+        let (mut tag, entries) = match width {
+            SampleWidth::One => (b"mft1\0\0\0\0".to_vec(), 256u32),
+            SampleWidth::Two => (b"mft2\0\0\0\0".to_vec(), 2),
+        };
+        let identity_table = |tag: &mut Vec<u8>| {
+            for entry in 0..entries {
+                push(tag, (entry * 65535 / (entries - 1)) as u16);
+            }
+        };
         tag.extend_from_slice(&[inputs as u8, 3, points, 0]);
         for index in 0..9 {
             tag.extend_from_slice(&s15(if index % 4 == 0 { 1.0 } else { 0.0 }));
         }
-        tag.extend_from_slice(&2u16.to_be_bytes());
-        tag.extend_from_slice(&2u16.to_be_bytes());
+        if width == SampleWidth::Two {
+            tag.extend_from_slice(&2u16.to_be_bytes());
+            tag.extend_from_slice(&2u16.to_be_bytes());
+        }
         for _ in 0..inputs {
-            tag.extend_from_slice(&[0, 0, 0xff, 0xff]);
+            identity_table(&mut tag);
         }
         let nodes = usize::from(points).pow(inputs as u32);
         for index in 0..nodes {
@@ -364,13 +384,31 @@ mod tests {
                 rest /= usize::from(points);
             }
             for value in node(&coordinates) {
-                tag.extend_from_slice(&value.to_be_bytes());
+                push(&mut tag, value);
             }
         }
         for _ in 0..3 {
-            tag.extend_from_slice(&[0, 0, 0xff, 0xff]);
+            identity_table(&mut tag);
         }
         tag
+    }
+
+    /// An `mft2` tag with identity tables around a CLUT of `points` per dimension.
+    pub(in crate::color::icc) fn lut16(
+        inputs: usize,
+        points: u8,
+        node: impl Fn(&[usize]) -> [u16; 3],
+    ) -> Vec<u8> {
+        lut8_or_16(SampleWidth::Two, inputs, points, node)
+    }
+
+    /// An `mft1` tag with identity tables around a CLUT of `points` per dimension.
+    pub(in crate::color::icc) fn lut8(
+        inputs: usize,
+        points: u8,
+        node: impl Fn(&[usize]) -> [u16; 3],
+    ) -> Vec<u8> {
+        lut8_or_16(SampleWidth::One, inputs, points, node)
     }
 
     fn assert_close(actual: [f32; 3], expected: [f32; 3], tolerance: f32) {
@@ -390,6 +428,31 @@ mod tests {
         let xyz = lut.to_xyz(&[0.25, 0.5, 1.0], Pcs::Xyz, false);
         let expected = [0.25, 0.5, 1.0].map(|v: f32| v * 2.0 * 32767.0 / 65535.0 * PCS_XYZ_SCALE);
         assert_close(xyz, expected, 1e-4);
+    }
+
+    #[test]
+    fn lut8_interpolates_its_8_bit_tables_and_clut() {
+        let node = |c: &[usize]| [c[0], c[1], c[2]].map(|v| (v * 0x7fff) as u16);
+        let eight = Lut::parse(&lut8(3, 3, node), 3).expect("lut8 parses");
+        let sixteen = Lut::parse(&lut16(3, 3, node), 3).expect("lut16 parses");
+        for input in [[0.25, 0.5, 1.0], [0.0; 3], [1.0, 0.1, 0.7]] {
+            // The 8-bit nodes and tables differ by at most half a step from the 16-bit
+            // ones, scaled by the PCS XYZ encoding.
+            assert_close(
+                eight.to_xyz(&input, Pcs::Xyz, false),
+                sixteen.to_xyz(&input, Pcs::Xyz, false),
+                1.5 / 255.0 * PCS_XYZ_SCALE,
+            );
+        }
+        // mft1 has no legacy Lab encoding: 0xFF is L* = 100.
+        let white = lut8(4, 2, |_| [0xffff, 0x8080, 0x8080]);
+        let lut = Lut::parse(&white, 4).expect("lut8 parses");
+        assert!(!lut.legacy_lab);
+        assert_close(
+            lut.to_xyz(&[0.0; 4], Pcs::Lab, false),
+            D50.map(|v| v as f32),
+            1e-4,
+        );
     }
 
     #[test]
