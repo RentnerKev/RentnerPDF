@@ -144,7 +144,10 @@ impl<'a> Stream<'a> {
     /// (`DCTDecode`, `JPXDecode`, `JBIG2Decode` or `CCITTFaxDecode`). Use
     /// [`Stream::decoded_image`] for those.
     pub fn decoded_data(&self) -> Result<Cow<'a, [u8]>, DecodeFailure> {
-        if self.filters().iter().any(|filter| {
+        // Read the filters once for the check and the decoding.
+        let filters_and_params = self.filters_and_params();
+
+        if filters_and_params.filters.iter().any(|filter| {
             matches!(
                 filter,
                 Filter::DctDecode
@@ -156,13 +159,22 @@ impl<'a> Stream<'a> {
             return Err(DecodeFailure::ImageDecode);
         }
 
-        self.decoded()
+        self.decode_with(&filters_and_params, &ImageDecodeParams::default())
+            .map(|r| r.data)
     }
 
     /// Return the decoded data of the stream, and return image metadata
     /// if available.
     pub fn decoded_image(
         &self,
+        image_params: &ImageDecodeParams,
+    ) -> Result<FilterResult<'a>, DecodeFailure> {
+        self.decode_with(&self.filters_and_params(), image_params)
+    }
+
+    fn decode_with(
+        &self,
+        filters_and_params: &FiltersAndParams<'a>,
         image_params: &ImageDecodeParams,
     ) -> Result<FilterResult<'a>, DecodeFailure> {
         if matches!(
@@ -173,7 +185,6 @@ impl<'a> Stream<'a> {
         }
 
         let data = self.raw_data();
-        let filters_and_params = self.filters_and_params();
 
         let mut current: Option<FilterResult<'a>> = None;
 

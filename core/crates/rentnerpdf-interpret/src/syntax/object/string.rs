@@ -6,21 +6,77 @@ use crate::syntax::object::macros::object;
 use crate::syntax::reader::Reader;
 use crate::syntax::reader::{Readable, ReaderContext, ReaderExt, Skippable};
 use crate::syntax::trivia::is_white_space_character;
+use crate::syntax::util::ByteBuf;
 use core::borrow::Borrow;
 use core::hash::{Hash, Hasher};
 use core::ops::Deref;
 
+/// Decoded strings up to this many bytes are stored inline, without an allocation, like
+/// upstream does with a `SmallVec`: most hex strings in content streams, the glyph codes of a
+/// few characters, are this short. With its length it fits beside the capacity of a `Vec`, so
+/// a string stays as large as one.
+const INLINE_CAPACITY: usize = 15;
+
 #[derive(Clone)]
 enum StringInner<'a> {
     Borrowed(&'a [u8]),
-    Owned(Vec<u8>),
+    Decoded(DecodedBytes),
 }
 
 impl AsRef<[u8]> for StringInner<'_> {
     fn as_ref(&self) -> &[u8] {
         match self {
             Self::Borrowed(data) => data,
-            Self::Owned(data) => data,
+            Self::Decoded(data) => data.as_ref(),
+        }
+    }
+}
+
+/// The bytes of a string that had to be decoded: inline while they fit, then on the heap.
+#[derive(Clone)]
+enum DecodedBytes {
+    Inline(u8, [u8; INLINE_CAPACITY]),
+    Heap(Vec<u8>),
+}
+
+impl Default for DecodedBytes {
+    fn default() -> Self {
+        Self::Inline(0, [0; INLINE_CAPACITY])
+    }
+}
+
+impl AsRef<[u8]> for DecodedBytes {
+    fn as_ref(&self) -> &[u8] {
+        match self {
+            Self::Inline(len, bytes) => bytes.get(..usize::from(*len)).unwrap_or_default(),
+            Self::Heap(bytes) => bytes,
+        }
+    }
+}
+
+impl ByteBuf for DecodedBytes {
+    fn with_capacity(capacity: usize) -> Self {
+        if capacity <= INLINE_CAPACITY {
+            Self::default()
+        } else {
+            Self::Heap(Vec::with_capacity(capacity))
+        }
+    }
+
+    fn push(&mut self, byte: u8) {
+        match self {
+            Self::Inline(len, bytes) => {
+                if let Some(slot) = bytes.get_mut(usize::from(*len)) {
+                    *slot = byte;
+                    *len += 1;
+                } else {
+                    let mut heap = Vec::with_capacity(2 * INLINE_CAPACITY);
+                    heap.extend_from_slice(bytes);
+                    heap.push(byte);
+                    *self = Self::Heap(heap);
+                }
+            }
+            Self::Heap(bytes) => bytes.push(byte),
         }
     }
 }
@@ -46,10 +102,7 @@ impl Deref for String<'_> {
 
 impl AsRef<[u8]> for String<'_> {
     fn as_ref(&self) -> &[u8] {
-        match &self.0 {
-            StringInner::Borrowed(data) => data,
-            StringInner::Owned(data) => data,
-        }
+        self.0.as_ref()
     }
 }
 
@@ -103,7 +156,7 @@ impl Skippable for String<'_> {
 impl<'a> Readable<'a> for String<'a> {
     fn read(r: &mut Reader<'a>, _: &ReaderContext<'a>) -> Option<Self> {
         let decoded = match r.peek_byte()? {
-            b'<' => StringInner::Owned(read_hex(r)?),
+            b'<' => StringInner::Decoded(read_hex(r)?),
             b'(' => read_literal(r)?,
             _ => return None,
         };
@@ -129,7 +182,7 @@ fn skip_hex(r: &mut Reader<'_>) -> Option<()> {
     Some(())
 }
 
-fn read_hex(r: &mut Reader<'_>) -> Option<Vec<u8>> {
+fn read_hex(r: &mut Reader<'_>) -> Option<DecodedBytes> {
     let start = r.offset();
     skip_hex(r)?;
     let end = r.offset();
@@ -174,7 +227,7 @@ fn read_literal<'a>(r: &mut Reader<'a>) -> Option<StringInner<'a>> {
     }
 
     let mut r = Reader::new(data);
-    let mut result = Vec::new();
+    let mut result = DecodedBytes::default();
 
     loop {
         // An end-of-line marker appearing within a literal string
@@ -255,7 +308,7 @@ fn read_literal<'a>(r: &mut Reader<'a>) -> Option<StringInner<'a>> {
         }
     }
 
-    Some(StringInner::Owned(result))
+    Some(StringInner::Decoded(result))
 }
 
 fn is_octal_digit(byte: u8) -> bool {
@@ -408,6 +461,33 @@ mod tests {
                 .as_bytes(),
             b"\x00\x2B\x2B4\x008"
         );
+    }
+
+    #[test]
+    fn decoded_strings_inline_and_on_the_heap() {
+        // The inline variant takes no more space than the owned one did.
+        assert!(size_of::<String<'_>>() <= size_of::<Vec<u8>>());
+
+        for len in [0, 1, 14, 15, 16, 17, 40] {
+            let bytes: Vec<u8> = (0..len).map(|i| i as u8 + 0xA0).collect();
+            let hex: std::string::String = bytes.iter().map(|b| format!("{b:02X}")).collect();
+            let literal = [&b"(\\n"[..], &bytes, b")"].concat();
+
+            assert_eq!(
+                Reader::new(format!("<{hex}>").as_bytes())
+                    .read_without_context::<String<'_>>()
+                    .unwrap()
+                    .as_bytes(),
+                bytes
+            );
+            assert_eq!(
+                Reader::new(&literal)
+                    .read_without_context::<String<'_>>()
+                    .unwrap()
+                    .as_bytes(),
+                [&b"\n"[..], &bytes].concat()
+            );
+        }
     }
 
     #[test]

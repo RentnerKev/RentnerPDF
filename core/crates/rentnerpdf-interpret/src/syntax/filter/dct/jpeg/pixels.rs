@@ -237,15 +237,17 @@ pub(super) fn interleave(
     }
 
     for (y, output_row) in output.chunks_exact_mut(width * count).enumerate() {
-        let mut sources: Vec<&[u8]> = Vec::new();
-        for ((component, columns), buffer) in
-            components.iter().zip(&column_positions).zip(&mut buffers)
+        // Frames have at most 4 components, so the rows fit on the stack.
+        let mut sources: [&[u8]; 4] = [&[]; 4];
+        for (source, ((component, columns), buffer)) in sources
+            .iter_mut()
+            .zip(components.iter().zip(&column_positions).zip(&mut buffers))
         {
             let plane = &component.pixels;
             let position = Position::centered(y, component.v, max_v, plane.height);
-            sources.push(resample_row(plane, position, columns, buffer));
+            *source = resample_row(plane, position, columns, buffer);
         }
-        write_row(output_row, &sources, transform)?;
+        write_row(output_row, sources.get(..count)?, transform)?;
     }
     Some(output)
 }
