@@ -301,13 +301,11 @@ mod tests {
                 .shaper
                 .axes()
                 .iter()
-                .map(|axis| {
-                    super::Axis {
-                        tag: axis.tag().to_be_bytes(),
-                        min: axis.min_value(),
-                        default: axis.default_value(),
-                        max: axis.max_value(),
-                    }
+                .map(|axis| super::Axis {
+                    tag: axis.tag().to_be_bytes(),
+                    min: axis.min_value(),
+                    default: axis.default_value(),
+                    max: axis.max_value(),
                 })
                 .collect::<Vec<_>>();
             assert!(!expected_axes.is_empty());
