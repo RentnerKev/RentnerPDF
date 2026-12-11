@@ -10,6 +10,7 @@ mod tests;
 
 mod chunk;
 mod content;
+mod real;
 mod syntax;
 
 pub(crate) mod integer;
