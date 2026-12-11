@@ -12,9 +12,25 @@
 //! The port keeps its algorithms, its 1 GiB memory limit and its output and drops what the
 //! PDF filter does not use: `no_std` support, the SIMD paths (the scalar code computes the
 //! same values), standalone JBIG2 files, the `image` crate integration, cancellation and the
-//! strict mode, so damaged data is always decoded leniently. In place of cancellation, the
-//! port bounds the work of text regions with limits of its own. MMR-coded data is decoded
-//! with the in-tree [`ccitt`](super::ccitt) decoder.
+//! strict mode, so damaged data is always decoded leniently. MMR-coded data is decoded with
+//! the in-tree [`ccitt`](super::ccitt) decoder.
+//!
+//! In place of cancellation, the port bounds the work and memory of malformed data with
+//! limits of its own, where it deliberately departs from `hayro-jbig2`:
+//!
+//! - Text regions and the aggregated symbols of dictionaries place at most 32 instances per
+//!   byte of their data, and their instances and halftone grids pay for their pixels with
+//!   16 times the region area (`work`).
+//! - The MQ decoder is exhausted after 2^26 decisions past the end of its data.
+//! - Halftone grids pass the bitmap size check.
+//! - Exported symbol lists, arithmetic contexts, custom Huffman tables and pattern lists are
+//!   charged to the memory budget, and a page decode shares the limit with its globals.
+//! - 8-bit page samples stay within the memory limit; the PDF filter falls back to 1-bit
+//!   samples above it.
+//! - A stream holds at most 65,536 segments, and only immediate generic regions may have
+//!   an unknown length, as T.88 7.2.7 requires; other segments with one end the list.
+//!
+//! The modules:
 //!
 //! - `segment` and `page_info`: the segment headers and the page information segment.
 //! - `decode`: the region and dictionary segments (generic, refinement, text, symbol,
@@ -25,7 +41,7 @@
 //! - `bitmap` and `gray_scale`: bi-level bitmaps and their combination, and the gray-scale
 //!   images of halftone regions.
 //! - `memory` and `work`: the memory budget of a page decode and the work limits of its
-//!   text regions.
+//!   text and halftone regions.
 //! - `reader`: the byte and bit reader over segment data.
 
 mod bitmap;
