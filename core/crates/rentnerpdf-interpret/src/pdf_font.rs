@@ -9,11 +9,12 @@ use crate::pdf_font::generated::{
 };
 use crate::pdf_font::true_type::TrueTypeFont;
 use crate::pdf_font::type1::Type1Font;
-use crate::pdf_font::util::{CacheKey, hash128};
+use crate::pdf_font::util::CacheKey;
 use crate::syntax::object::Name;
 use crate::syntax::object::dict::keys::SUBTYPE;
 use crate::syntax::object::dict::keys::*;
 use crate::syntax::object::{Dict, Stream};
+use crate::util::hash128;
 use bitflags::bitflags;
 use cmap::CMap;
 use outline::OutlineFont;

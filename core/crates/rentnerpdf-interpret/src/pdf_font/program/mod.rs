@@ -5,7 +5,7 @@ use crate::kurbo::BezPath;
 use crate::pdf_font::FontData;
 use crate::pdf_font::GlyphId;
 use crate::pdf_font::UNITS_PER_EM;
-use siphasher::sip128::{Hasher128, SipHasher13};
+use crate::util::hash128;
 use skrifa::instance::{LocationRef, Size};
 use skrifa::outline::{
     DrawSettings, Engine, HintingInstance, HintingOptions, OutlineGlyphCollection,
@@ -602,7 +602,5 @@ fn from_raw(glyph: RawGlyphId) -> GlyphId {
 }
 
 pub(crate) fn content_hash(data: &[u8], index: u32) -> u128 {
-    let mut state = SipHasher13::new();
-    (data, index).hash(&mut state);
-    state.finish128().as_u128()
+    hash128(&(data, index))
 }
