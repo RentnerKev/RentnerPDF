@@ -12,8 +12,6 @@ publish = false
 
 [dependencies]
 bitflags = "2"
-hayro-ccitt = { version = "0.5.0", default-features = false }
-hayro-jbig2 = { version = "0.4.0", default-features = false, features = ["std", "simd"] }
 moxcms = { version = "0.8.1", features = ["in_place"] }
 rentnerpdf-pdf.workspace = true
 rustc-hash = "2.1.1"
@@ -21,12 +19,13 @@ siphasher = "1.0.1"
 skrifa.workspace = true
 
 [dev-dependencies]
-# The reference for the differential CMap test (`RENTNERPDF_CMAP_CORPUS`); already in the
-# tree through the engine's hayro dev-dependency.
+# The upstream releases the in-tree CMap parser and image codecs are adapted from, as
+# references for their differential tests; already in the tree through the engine's
+# `hayro` dev-dependency. The JPEG 2000 reference stays without `simd`: its scalar path is
+# the one the in-tree decoder reproduces.
+hayro-ccitt = "=0.6.0"
 hayro-cmap = { version = "=0.1.2", default-features = false }
-# The JPEG 2000 decoder in src/codec/jpx is adapted from this release; the differential
-# test (src/codec/jpx/tests.rs) compares both. Without `simd` it takes upstream's scalar
-# path, which the in-tree decoder reproduces. Already in the tree through `hayro`.
+hayro-jbig2 = { version = "=0.5.0", default-features = false, features = ["std", "simd"] }
 hayro-jpeg2000 = { version = "=0.6.0", default-features = false, features = ["std"] }
 
 [lints.rust]

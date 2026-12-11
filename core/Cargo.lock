@@ -302,12 +302,6 @@ dependencies = [
 
 [[package]]
 name = "hayro-ccitt"
-version = "0.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "adbed896e99325bc312778bb9c9c289d795d51c12775c44dd5e4352f679c7e46"
-
-[[package]]
-name = "hayro-ccitt"
 version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7386a71562102ab9cdf8c0d48b30112f0fcd44660539c6b671a1d48a91c58833"
@@ -358,22 +352,12 @@ dependencies = [
 
 [[package]]
 name = "hayro-jbig2"
-version = "0.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eb5c7f3a4eb551c2bb7fa16e268f728d4bc2a5c9b090554b8dc0ee2503fb5840"
-dependencies = [
- "fearless_simd",
- "hayro-ccitt 0.5.0",
-]
-
-[[package]]
-name = "hayro-jbig2"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6401fb0161ebf988b07b23e5b65589f130b3aa4cc812d474af5792729f468af6"
 dependencies = [
  "fearless_simd",
- "hayro-ccitt 0.6.0",
+ "hayro-ccitt",
 ]
 
 [[package]]
@@ -397,8 +381,8 @@ version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c55fe29b7de834c2dd0f248c06ac6f2d67e6943ddfecfc409bdba7d58fdc4f9e"
 dependencies = [
- "hayro-ccitt 0.6.0",
- "hayro-jbig2 0.5.0",
+ "hayro-ccitt",
+ "hayro-jbig2",
  "hayro-jpeg2000",
  "memchr",
  "miniz_oxide 0.8.9",
@@ -741,9 +725,9 @@ name = "rentnerpdf-interpret"
 version = "1.2.1"
 dependencies = [
  "bitflags",
- "hayro-ccitt 0.5.0",
+ "hayro-ccitt",
  "hayro-cmap",
- "hayro-jbig2 0.4.0",
+ "hayro-jbig2",
  "hayro-jpeg2000",
  "moxcms",
  "rentnerpdf-pdf",

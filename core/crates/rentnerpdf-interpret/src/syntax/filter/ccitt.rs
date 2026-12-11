@@ -1,9 +1,9 @@
+use crate::codec::ccitt::{self, DecodeSettings, Decoder, EncodingMode};
 use crate::syntax::object::dict::keys::{
     BLACK_IS_1, COLUMNS, ENCODED_BYTE_ALIGN, END_OF_BLOCK, END_OF_LINE, K, ROWS,
 };
 use crate::syntax::object::stream::{FilterResult, ImageColorSpace, ImageData, ImageDecodeParams};
 use crate::syntax::object::Dict;
-use hayro_ccitt::{DecodeSettings, Decoder, DecoderContext, EncodingMode};
 use std::borrow::Cow;
 use std::vec;
 
@@ -37,7 +37,6 @@ pub(crate) fn decode(
         } else {
             EncodingMode::Group3_2D
         },
-        strict: false,
     };
     // The value that pixels which are white in the encoding are written as.
     let white: u8 = if params.get::<bool>(BLACK_IS_1).unwrap_or(false) {
@@ -106,8 +105,7 @@ pub(crate) fn decode(
             last_byte_mask: 0xFF_u8 << ((8 - columns % 8) % 8),
             decoded_rows: 0,
         };
-        let mut context = DecoderContext::new(settings);
-        let result = hayro_ccitt::decode(data, &mut decoder, &mut context);
+        let result = ccitt::decode(data, &mut decoder, &settings);
 
         // If we decoded at least one row, let's be lenient and return what we got.
         // See also 0001763.pdf.
@@ -154,8 +152,7 @@ pub(crate) fn decode(
             white,
             decoded_rows: 0,
         };
-        let mut context = DecoderContext::new(settings);
-        let result = hayro_ccitt::decode(data, &mut decoder, &mut context);
+        let result = ccitt::decode(data, &mut decoder, &settings);
 
         if result.is_err() && decoder.decoded_rows == 0 {
             return None;
