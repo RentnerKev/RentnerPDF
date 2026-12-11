@@ -27,6 +27,9 @@ pub(crate) mod stack;
 pub(crate) mod state;
 pub(crate) mod text;
 
+#[cfg(test)]
+mod tests;
+
 const ANNOTATION_HIDDEN: u32 = 1 << 1;
 const ANNOTATION_NO_VIEW: u32 = 1 << 5;
 
@@ -520,12 +523,10 @@ pub fn interpret<'a>(
             TypedInstruction::TextFont(t) => {
                 let name = t.0;
 
-                // In case we are unable to resolve the font, two scenarios:
-                // 1) If the font doesn't exist in the first place in the resource dictionary,
-                // assume Helvetica (this seems to be what other PDF viewers do).
-                // 2) In case it's `None` because we were unable to resolve the font
-                // (for whatever reason), leave it as `None`. Better showing no
-                // text at all than garbage text.
+                // A font the resource dictionary lacks is assumed to be Helvetica (this
+                // seems to be what other PDF viewers do), as is one that cannot be loaded,
+                // which `resolve_font` reports. Without a fallback font the font stays
+                // unset, and showing text reports it (see `text::append_text_string`).
                 let font = if let Some(font_dict) = font_dict_cache.get(name).cloned() {
                     context.resolve_font(&font_dict)
                 } else if let Some(font_dict) = resources.get_font(name) {
@@ -538,22 +539,12 @@ pub fn interpret<'a>(
                 context.text_state_mut().font_size = t.1.as_f32();
                 context.text_state_mut().font = font;
             }
+            // Without a font, every text-showing operator assumes the fallback font, or
+            // reports the text as unsupported (see `text::append_text_string`).
             TypedInstruction::ShowText(s) => {
-                if context.text_state().font.is_none() {
-                    // Even if no explicit font was set, we try to assume Helvetica. Acrobat
-                    // seems to do the same.
-                    context.text_state_mut().font = context.fallback_font();
-                }
-
                 text::show_text_string(context, device, resources, s.0);
             }
             TypedInstruction::ShowTexts(s) => {
-                if context.text_state().font.is_none() {
-                    // Even if no explicit font was set, we try to assume Helvetica. Acrobat
-                    // seems to do the same.
-                    context.text_state_mut().font = context.fallback_font();
-                }
-
                 text::begin_glyph_run(context);
                 for obj in s.0.iter::<Object<'_>>() {
                     match obj {

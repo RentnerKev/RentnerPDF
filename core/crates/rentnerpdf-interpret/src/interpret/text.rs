@@ -6,7 +6,7 @@ use crate::interpret::state::TextStateFont;
 use crate::kurbo::{Affine, BezPath};
 use crate::syntax::object;
 use crate::syntax::page::Resources;
-use crate::{DrawMode, FillRule};
+use crate::{DrawMode, FillRule, InterpreterWarning};
 
 pub(crate) fn show_text_string<'a>(
     ctx: &mut Context<'a>,
@@ -28,17 +28,35 @@ pub(crate) fn append_text_string<'a>(
     resources: &Resources<'a>,
     text: &object::String<'_>,
 ) {
-    let Some(font) = ctx.text_state().font.clone() else {
-        return;
-    };
-
     let bytes = text.as_bytes();
+
+    let font = match ctx.text_state().font.clone() {
+        Some(font) => font,
+        None => {
+            // Even if no font was set, or one the resources lack, assume Helvetica.
+            // Acrobat seems to do the same.
+            let Some(font) = ctx.fallback_font() else {
+                // Without a fallback font the text cannot be drawn; it must not vanish
+                // unnoticed.
+                if !bytes.is_empty() {
+                    (ctx.settings.warning_sink)(InterpreterWarning::UnsupportedFont);
+                }
+                return;
+            };
+            ctx.text_state_mut().font = Some(font.clone());
+            font
+        }
+    };
 
     // In case we have a fallback font (which occurs if either no font was set at all
     // in the content stream, or an invalid one), we only want to show the glyphs
     // using Helvetica if the bytes are actually valid ASCII.
     let show_glyphs = matches!(font, TextStateFont::Font(_))
         || (matches!(font, TextStateFont::Fallback(_)) && bytes.is_ascii());
+    if !show_glyphs {
+        // Other text in the fallback font is left out, which is reported as well.
+        (ctx.settings.warning_sink)(InterpreterWarning::UnsupportedFont);
+    }
 
     let mut cur_idx = 0;
     while cur_idx < bytes.len() {
