@@ -16,9 +16,8 @@ use std::hash::{Hash, Hasher};
 
 use super::outline::GlyphOutlines;
 use crate::FxHashMap;
-use crate::sfnt::{GlyphMetrics, Location};
-use skrifa::raw::TableProvider;
-use skrifa::{FontRef, Tag};
+use crate::ps;
+use crate::sfnt::{FontRef, GlyphMetrics, Location, Tag};
 
 /// The font that is subset: its tables, the variation instance and the derived collections
 /// that the subsetter reads.
@@ -200,26 +199,26 @@ pub fn subset(font: &SubsetFont<'_>, glyphs: &GlyphRemapper) -> Result<Vec<u8>, 
     let mut hhea = required(font, b"hhea", "hhea")?.to_vec();
     let mut builder = sfnt::FontTables::default();
 
-    let (metrics, maxp) = if let Some(outlines) = source.data_for_tag(Tag::new(b"CFF ")) {
-        let cff = cff::subset(outlines.as_bytes(), &glyphs.glyphs).ok_or(Error::Cff)?;
+    let (metrics, maxp) = if let Some(outlines) = source.table_data(Tag::new(b"CFF ")) {
+        let cff = cff::subset(outlines, &glyphs.glyphs).ok_or(Error::Cff)?;
         builder.add(b"CFF ", cff);
         let mut maxp = required(font, b"maxp", "maxp")?.to_vec();
         set_u16(&mut maxp, 4, glyph_count(&glyphs)?).ok_or(Error::Table("maxp"))?;
         (copy_metrics(font, &glyphs)?, maxp)
     } else {
-        let outlines = if source.glyf().is_ok() {
+        let outlines = if source.table_data(Tag::new(b"glyf")).is_some() {
             if font.location().is_default() {
                 let outlines = glyf::copy(font, &mut glyphs)?;
                 for tag in [b"cvt ", b"fpgm", b"prep"] {
-                    if let Some(table) = source.data_for_tag(Tag::new(tag)) {
-                        builder.add(tag, table.as_bytes());
+                    if let Some(table) = source.table_data(Tag::new(tag)) {
+                        builder.add(tag, table);
                     }
                 }
                 outlines
             } else {
                 glyf::instantiate(font, &glyphs)?
             }
-        } else if source.cff2().is_ok() {
+        } else if ps::has_cff2(source) {
             glyf::instantiate(font, &glyphs)?
         } else {
             return Err(Error::Table("outline"));
@@ -241,9 +240,8 @@ pub fn subset(font: &SubsetFont<'_>, glyphs: &GlyphRemapper) -> Result<Vec<u8>, 
         .add(b"maxp", maxp)
         .add(b"name", name_table(required(font, b"name", "name")?)?);
 
-    if let Some(table) = source.data_for_tag(Tag::new(b"post")) {
+    if let Some(table) = source.table_data(Tag::new(b"post")) {
         let mut post = table
-            .as_bytes()
             .get(..32)
             .ok_or(Error::Table("post"))?
             .to_vec();
@@ -259,8 +257,7 @@ fn required<'font>(
     name: &'static str,
 ) -> Result<&'font [u8], Error> {
     font.font_ref()
-        .data_for_tag(Tag::new(tag))
-        .map(|table| table.as_bytes())
+        .table_data(Tag::new(tag))
         .ok_or(Error::Table(name))
 }
 

@@ -20,7 +20,7 @@ use std::sync::Once;
 use skrifa::FontRef as RawFont;
 use skrifa::instance::{LocationRef, Size};
 use skrifa::outline::{DrawError, DrawSettings, OutlineGlyphCollection, OutlineGlyphFormat};
-use skrifa::raw::ReadError;
+use skrifa::raw::{ReadError, TableProvider};
 use skrifa::raw::ps::cff::{CffFontRef, Subfont as RawSubfont};
 use skrifa::raw::ps::error::Error as RawError;
 use skrifa::raw::ps::string::Sid as RawSid;
@@ -583,6 +583,36 @@ fn cff_outlines_draw_as_with_skrifa() {
         .draw(GlyphId::new(1), Some(16.0), &mut pen)
         .unwrap();
     assert!(!pen.0.is_empty());
+}
+
+#[test]
+fn cff_table_detection_matches_read_fonts() {
+    let cff2 = include_bytes!("../../../../../fixtures/fonts/fontations/cantarell_vf_trimmed.ttf");
+    let mut random = Random(0x830F_54F5_69D2_A186);
+    for (font, tag) in CFF_FONTS
+        .iter()
+        .map(|&(_, font)| (font, b"CFF "))
+        .chain([(cff2.as_slice(), b"CFF2")])
+    {
+        let range = table_range(font, tag).unwrap();
+        let compare = |data: &[u8], mutated| {
+            let raw = RawFont::new(data).unwrap();
+            let tables = FontRef::new(data).unwrap();
+            if let Some(expected) = reference(mutated, || (raw.cff().is_ok(), raw.cff2().is_ok())) {
+                assert_eq!(expected, (super::has_cff(&tables), super::has_cff2(&tables)));
+            }
+        };
+        compare(font, false);
+        for _ in 0..50 {
+            let changed = mutate(&font[range.clone()], 32, &mut random);
+            let mut data = font.to_vec();
+            data[range.start..range.start + changed.len()].copy_from_slice(&changed);
+            if changed.len() < range.len() {
+                data.truncate(range.start + changed.len());
+            }
+            compare(&data, true);
+        }
+    }
 }
 
 #[test]
