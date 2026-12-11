@@ -17,11 +17,23 @@ const FONTS: [&[u8]; 4] = [
 
 fn compare_language(actual: LanguageSystem<'_>, expected: LangSys<'_>) {
     let required = expected.required_feature_index();
-    assert_eq!(actual.required_feature(), (required != u16::MAX).then_some(required));
-    assert!(actual.feature_indices().eq(expected.feature_indices().iter().map(|value| value.get())));
+    assert_eq!(
+        actual.required_feature(),
+        (required != u16::MAX).then_some(required)
+    );
+    assert!(
+        actual
+            .feature_indices()
+            .eq(expected.feature_indices().iter().map(|value| value.get()))
+    );
 }
 
-fn compare_layout(layout: Layout<'_>, scripts: ScriptList<'_>, features: FeatureList<'_>, lookups: usize) {
+fn compare_layout(
+    layout: Layout<'_>,
+    scripts: ScriptList<'_>,
+    features: FeatureList<'_>,
+    lookups: usize,
+) {
     let actual_scripts: Vec<_> = layout.scripts().collect();
     assert_eq!(actual_scripts.len(), scripts.script_records().len());
     for ((tag, actual), expected) in actual_scripts.into_iter().zip(scripts.script_records()) {
@@ -44,7 +56,12 @@ fn compare_layout(layout: Layout<'_>, scripts: ScriptList<'_>, features: Feature
         let (tag, actual) = layout.feature(index as u16).unwrap();
         assert_eq!(*tag.get(), record.feature_tag().to_be_bytes());
         let expected = record.feature(features.offset_data()).unwrap();
-        assert!(actual.lookup_indices().eq(expected.lookup_list_indices().iter().map(|value| value.get())));
+        assert!(
+            actual.lookup_indices().eq(expected
+                .lookup_list_indices()
+                .iter()
+                .map(|value| value.get()))
+        );
     }
     assert_eq!(layout.lookup_count(), lookups);
     for index in 0..lookups {
@@ -85,7 +102,10 @@ fn coverage_and_glyph_classes_match_fontations() {
         let actual = Coverage::read(&data).unwrap();
         let expected = CoverageTable::read(FontData::new(&data)).unwrap();
         for glyph in 0..12 {
-            assert_eq!(actual.index(GlyphId::new(glyph)), expected.get(skrifa::GlyphId::new(glyph)));
+            assert_eq!(
+                actual.index(GlyphId::new(glyph)),
+                expected.get(skrifa::GlyphId::new(glyph))
+            );
         }
     }
 
@@ -100,7 +120,10 @@ fn coverage_and_glyph_classes_match_fontations() {
         let mark_classes = expected.mark_attach_class_def().transpose().unwrap();
         let mark_sets = expected.mark_glyph_sets_def().transpose().unwrap();
         assert_eq!(actual.glyph_classes().is_some(), classes.is_some());
-        assert_eq!(actual.mark_attachment_classes().is_some(), mark_classes.is_some());
+        assert_eq!(
+            actual.mark_attachment_classes().is_some(),
+            mark_classes.is_some()
+        );
         for glyph in 0..font.num_glyphs() {
             let id = GlyphId::new(glyph);
             let expected_id = skrifa::GlyphId::new(glyph);
@@ -109,8 +132,12 @@ fn coverage_and_glyph_classes_match_fontations() {
                 classes.as_ref().map(|classes| classes.get(expected_id))
             );
             assert_eq!(
-                actual.mark_attachment_classes().map(|classes| classes.class(id)),
-                mark_classes.as_ref().map(|classes| classes.get(expected_id))
+                actual
+                    .mark_attachment_classes()
+                    .map(|classes| classes.class(id)),
+                mark_classes
+                    .as_ref()
+                    .map(|classes| classes.get(expected_id))
             );
             if let Some(sets) = &mark_sets {
                 for (index, coverage) in sets.coverages().iter().enumerate() {

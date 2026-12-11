@@ -67,7 +67,8 @@ impl<'a> Layout<'a> {
 
     /// The number of readable lookup offsets.
     pub fn lookup_count(self) -> usize {
-        self.lookup_offsets().map_or(0, |(_, offsets)| offsets.len())
+        self.lookup_offsets()
+            .map_or(0, |(_, offsets)| offsets.len())
     }
 
     /// The lookup at its original index in the lookup list.
@@ -199,7 +200,10 @@ impl<'a> Lookup<'a> {
     /// extension resolves to its underlying operation and a 32-bit offset.
     pub fn subtable(self, index: u16) -> Option<(u16, &'a [u8])> {
         let operation = self.lookup_type();
-        let subtable = table(self.data, usize::from(self.offsets.get(usize::from(index))?))?;
+        let subtable = table(
+            self.data,
+            usize::from(self.offsets.get(usize::from(index))?),
+        )?;
         if operation != self.extension_type {
             return Some((operation, subtable));
         }
