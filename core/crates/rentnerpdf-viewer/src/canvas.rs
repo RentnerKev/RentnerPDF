@@ -28,7 +28,12 @@ pub(super) struct Canvas<'a> {
 }
 
 impl<'a> Canvas<'a> {
-    pub(super) fn new(width: usize, height: usize, pixels: usize, cancel: Option<&'a AtomicBool>) -> Self {
+    pub(super) fn new(
+        width: usize,
+        height: usize,
+        pixels: usize,
+        cancel: Option<&'a AtomicBool>,
+    ) -> Self {
         Self {
             size: (width, height),
             pixels,
@@ -77,7 +82,12 @@ impl<'a> Canvas<'a> {
         Ok(())
     }
 
-    fn draw(&mut self, path: &BezPath, props: &DrawProps<'_>, mode: &DrawMode) -> Result<(), Error> {
+    fn draw(
+        &mut self,
+        path: &BezPath,
+        props: &DrawProps<'_>,
+        mode: &DrawMode,
+    ) -> Result<(), Error> {
         if matches!(mode, DrawMode::Invisible) {
             return Ok(());
         }
@@ -94,30 +104,56 @@ impl<'a> Canvas<'a> {
         }
     }
 
-    fn fill(&mut self, path: &BezPath, transform: Affine, rule: FillRule, rgba: [u8; 4]) -> Result<(), Error> {
+    fn fill(
+        &mut self,
+        path: &BezPath,
+        transform: Affine,
+        rule: FillRule,
+        rgba: [u8; 4],
+    ) -> Result<(), Error> {
         if rgba[3] == 0 {
             return Ok(());
         }
         let layer = self.layers.last_mut().ok_or(Error::InvalidPdf)?;
         let clip = self.clips.last();
-        raster::fill(path, transform, rule, self.size, &mut self.budget, |index, coverage| {
-            paint_pixel(&mut layer[index], rgba, with_clip(clip, index, coverage));
-        })
+        raster::fill(
+            path,
+            transform,
+            rule,
+            self.size,
+            &mut self.budget,
+            |index, coverage| {
+                paint_pixel(&mut layer[index], rgba, with_clip(clip, index, coverage));
+            },
+        )
     }
 
-    fn stroke(&mut self, path: &BezPath, transform: Affine, style: &StrokeProps, rgba: [u8; 4]) -> Result<(), Error> {
+    fn stroke(
+        &mut self,
+        path: &BezPath,
+        transform: Affine,
+        style: &StrokeProps,
+        rgba: [u8; 4],
+    ) -> Result<(), Error> {
         let [a, b, c, d, ..] = transform.as_coeffs();
         let scale = a.hypot(b).max(c.hypot(d));
         if !scale.is_finite() || scale == 0.0 {
             return Ok(());
         }
         // A PDF hairline occupies one device pixel.
-        let width = if style.line_width == 0.0 { 1.0 / scale } else { f64::from(style.line_width) };
+        let width = if style.line_width == 0.0 {
+            1.0 / scale
+        } else {
+            f64::from(style.line_width)
+        };
         let style = Stroke::new(width)
             .with_cap(style.line_cap)
             .with_join(style.line_join)
             .with_miter_limit(f64::from(style.miter_limit))
-            .with_dashes(f64::from(style.dash_offset), style.dash_array.iter().copied().map(f64::from));
+            .with_dashes(
+                f64::from(style.dash_offset),
+                style.dash_array.iter().copied().map(f64::from),
+            );
         self.budget.charge(path.elements().len())?;
         let outline = stroke(path.iter(), &style, 0.125 / scale);
         self.fill(&outline, transform, FillRule::NonZero, rgba)
@@ -129,7 +165,11 @@ impl<'a> Canvas<'a> {
         let mut mask = vec![0; self.pixels];
         let previous = self.clips.last();
         raster::fill(
-            &clip_path.path, Affine::IDENTITY, clip_path.fill, self.size, &mut self.budget,
+            &clip_path.path,
+            Affine::IDENTITY,
+            clip_path.fill,
+            self.size,
+            &mut self.budget,
             |index, coverage| mask[index] = with_clip(previous, index, coverage),
         )?;
         self.clips.push(mask);
@@ -144,7 +184,8 @@ impl<'a> Canvas<'a> {
         } else {
             self.budget.charge(self.pixels)?;
             self.layers.push(vec![[0; 4]; self.pixels]);
-            self.groups.push(Some((opacity.clamp(0.0, 1.0) * 255.0).round() as u8));
+            self.groups
+                .push(Some((opacity.clamp(0.0, 1.0) * 255.0).round() as u8));
         }
         Ok(())
     }
@@ -156,7 +197,10 @@ impl<'a> Canvas<'a> {
         self.budget.charge(self.pixels)?;
         let layer = self.layers.pop().ok_or(Error::InvalidPdf)?;
         let parent = self.layers.last_mut().ok_or(Error::InvalidPdf)?;
-        for (row, over) in parent.chunks_exact_mut(self.size.0).zip(layer.chunks_exact(self.size.0)) {
+        for (row, over) in parent
+            .chunks_exact_mut(self.size.0)
+            .zip(layer.chunks_exact(self.size.0))
+        {
             self.budget.check_cancel()?;
             for (dest, &source) in row.iter_mut().zip(over) {
                 paint_pixel(dest, source, opacity);
@@ -171,7 +215,10 @@ impl<'a> Canvas<'a> {
         if width == 0 || height == 0 {
             return Ok(());
         }
-        let pixels = (width as usize).checked_mul(height as usize).filter(|&pixels| pixels <= MAX_PIXELS).ok_or(Error::Limit)?;
+        let pixels = (width as usize)
+            .checked_mul(height as usize)
+            .filter(|&pixels| pixels <= MAX_PIXELS)
+            .ok_or(Error::Limit)?;
         self.budget.charge(pixels)?;
         let rect = Rect::new(0.0, 0.0, f64::from(width), f64::from(height));
         let area = props.transform.transform_rect_bbox(rect);
@@ -184,11 +231,17 @@ impl<'a> Canvas<'a> {
                 self.draw_samples(rect, props.transform, |u, v| {
                     let index = sample_index(u, v, image.width(), image.height())?;
                     let channels = match &image {
-                        ImageData::Rgb(rgb) => rgb.data.get(index * 3..index * 3 + 3)?.try_into().ok()?,
+                        ImageData::Rgb(rgb) => {
+                            rgb.data.get(index * 3..index * 3 + 3)?.try_into().ok()?
+                        }
                         ImageData::Luma(luma) => [*luma.data.get(index)?; 3],
                     };
                     let a = match &alpha {
-                        Some(mask) => *mask.data.get(sample_index(u, v, mask.width, mask.height)?)?,
+                        Some(mask) => {
+                            *mask
+                                .data
+                                .get(sample_index(u, v, mask.width, mask.height)?)?
+                        }
                         None => 255,
                     };
                     let [r, g, b] = channels;
@@ -197,11 +250,16 @@ impl<'a> Canvas<'a> {
             }
             Image::Stencil(image) => {
                 let mut decoded = None;
-                image.with_stencil(|mask, paint| decoded = Some((mask, solid(paint))), Some(hint));
+                image.with_stencil(
+                    |mask, paint| decoded = Some((mask, solid(paint))),
+                    Some(hint),
+                );
                 let (mask, paint) = decoded.ok_or(Error::InvalidPdf)?;
                 let rgba = paint?;
                 self.draw_samples(rect, props.transform, |u, v| {
-                    let mask = *mask.data.get(sample_index(u, v, mask.width, mask.height)?)?;
+                    let mask = *mask
+                        .data
+                        .get(sample_index(u, v, mask.width, mask.height)?)?;
                     let [r, g, b, a] = rgba;
                     Some([r, g, b, multiply_alpha(a, mask)])
                 })
@@ -210,7 +268,10 @@ impl<'a> Canvas<'a> {
     }
 
     fn draw_samples(
-        &mut self, rect: Rect, transform: Affine, mut sample: impl FnMut(f64, f64) -> Option<[u8; 4]>,
+        &mut self,
+        rect: Rect,
+        transform: Affine,
+        mut sample: impl FnMut(f64, f64) -> Option<[u8; 4]>,
     ) -> Result<(), Error> {
         let determinant = transform.determinant();
         if determinant == 0.0 || !determinant.is_finite() {
@@ -219,7 +280,8 @@ impl<'a> Canvas<'a> {
         let area = transform.transform_rect_bbox(rect);
         let x_range = raster::range([area.x0, area.x1].into_iter(), self.size.0);
         let y_range = raster::range([area.y0, area.y1].into_iter(), self.size.1);
-        self.budget.charge(x_range.len().saturating_mul(y_range.len()))?;
+        self.budget
+            .charge(x_range.len().saturating_mul(y_range.len()))?;
         let inverse = transform.inverse();
         let layer = self.layers.last_mut().ok_or(Error::InvalidPdf)?;
         let clip = self.clips.last();
@@ -228,7 +290,8 @@ impl<'a> Canvas<'a> {
             for x in x_range.clone() {
                 let point = inverse * Point::new(x as f64 + 0.5, y as f64 + 0.5);
                 let (u, v) = (point.x / rect.width(), point.y / rect.height());
-                if (0.0..1.0).contains(&u) && (0.0..1.0).contains(&v)
+                if (0.0..1.0).contains(&u)
+                    && (0.0..1.0).contains(&v)
                     && let Some(src) = sample(u, v)
                 {
                     let index = y * self.size.0 + x;
@@ -261,7 +324,12 @@ impl<'pdf> Device<'pdf> for Canvas<'_> {
         }
     }
 
-    fn push_transparency_group(&mut self, opacity: f32, mask: Option<SoftMask<'pdf>>, mode: BlendMode) {
+    fn push_transparency_group(
+        &mut self,
+        opacity: f32,
+        mask: Option<SoftMask<'pdf>>,
+        mode: BlendMode,
+    ) {
         if self.ready() {
             let result = self.open_group(opacity, mask.is_some(), mode);
             self.record(result);
@@ -275,7 +343,12 @@ impl<'pdf> Device<'pdf> for Canvas<'_> {
         }
     }
 
-    fn draw_glyph_run(&mut self, run: &GlyphRun<'_, 'pdf>, props: DrawProps<'pdf>, mode: &DrawMode) {
+    fn draw_glyph_run(
+        &mut self,
+        run: &GlyphRun<'_, 'pdf>,
+        props: DrawProps<'pdf>,
+        mode: &DrawMode,
+    ) {
         if !self.ready() || matches!(mode, DrawMode::Invisible) {
             return;
         }
