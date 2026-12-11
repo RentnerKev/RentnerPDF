@@ -20,7 +20,11 @@ fn check_both_signs(bits: u32) {
 
 #[test]
 fn examples_use_decimal_notation() {
-    let format = |value: f32| RealBuffer::default().format_finite(value).map(<[u8]>::to_vec);
+    let format = |value: f32| {
+        RealBuffer::default()
+            .format_finite(value)
+            .map(<[u8]>::to_vec)
+    };
     assert_eq!(format(0.5), Some(b"0.5".to_vec()));
     assert_eq!(format(-12.34), Some(b"-12.34".to_vec()));
     assert_eq!(format(841.89), Some(b"841.89".to_vec()));
