@@ -184,9 +184,10 @@ pub struct GlyphMetrics<'a> {
 impl<'a> GlyphMetrics<'a> {
     pub(super) fn new(font: &FontRef<'a>, location: &'a Location) -> Self {
         let table = |tag: &[u8; 4]| font.table_data(Tag::new(tag));
-        let loca = font.head().ok().and_then(|head| {
-            Loca::read(table(b"loca")?, head.index_to_loc_format() == 1).ok()
-        });
+        let loca = font
+            .head()
+            .ok()
+            .and_then(|head| Loca::read(table(b"loca")?, head.index_to_loc_format() == 1).ok());
         Self {
             glyph_count: font.num_glyphs(),
             hmtx: font.hmtx().ok(),

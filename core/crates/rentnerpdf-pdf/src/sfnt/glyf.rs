@@ -84,7 +84,12 @@ impl<'a> Glyph<'a> {
     /// The bounding box: x minimum, x maximum, y minimum and y maximum.
     pub(crate) fn bounds(&self) -> [i16; 4] {
         let data = self.data();
-        [field(data, 2), field(data, 6), field(data, 4), field(data, 8)]
+        [
+            field(data, 2),
+            field(data, 6),
+            field(data, 4),
+            field(data, 8),
+        ]
     }
 }
 
@@ -113,7 +118,9 @@ impl<'a> SimpleGlyph<'a> {
 
     /// The number of points: the last end point plus 1.
     pub(crate) fn point_count(&self) -> usize {
-        self.end_points().last().map_or(0, |last| usize::from(last) + 1)
+        self.end_points()
+            .last()
+            .map_or(0, |last| usize::from(last) + 1)
     }
 
     /// The flags and coordinates after the instructions.
@@ -331,8 +338,11 @@ impl Iterator for ComponentGlyphs<'_> {
         }
         let flags = self.cursor.read::<u16>()?;
         let glyph = self.cursor.read::<u16>()?;
-        self.cursor
-            .advance(if flags & ARG_1_AND_2_ARE_WORDS != 0 { 4 } else { 2 });
+        self.cursor.advance(if flags & ARG_1_AND_2_ARE_WORDS != 0 {
+            4
+        } else {
+            2
+        });
         if flags & WE_HAVE_A_SCALE != 0 {
             self.cursor.advance(2);
         } else if flags & WE_HAVE_AN_X_AND_Y_SCALE != 0 {

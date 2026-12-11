@@ -51,10 +51,7 @@ impl<'a> Gvar<'a> {
         let len = usize::from(count).saturating_mul(usize::from(axis_count) * 2);
         // Tuples that do not fit the table read as tuples without axes.
         Ok(match data.get(..len) {
-            Some(tuples) => SharedTuples {
-                tuples,
-                axis_count,
-            },
+            Some(tuples) => SharedTuples { tuples, axis_count },
             None => SharedTuples {
                 tuples: &[],
                 axis_count: 0,
@@ -635,7 +632,10 @@ const DELTA_RUN_COUNT_MASK: u8 = 0x3F;
 
 /// The type of the deltas of a run: its size in bytes, 0 for zeros.
 fn run_size(control: u8) -> usize {
-    match (control & DELTAS_ARE_ZERO != 0, control & DELTAS_ARE_WORDS != 0) {
+    match (
+        control & DELTAS_ARE_ZERO != 0,
+        control & DELTAS_ARE_WORDS != 0,
+    ) {
         (false, false) => 1,
         (false, true) => 2,
         (true, false) => 0,

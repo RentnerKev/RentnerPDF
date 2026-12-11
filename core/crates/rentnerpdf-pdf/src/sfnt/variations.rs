@@ -311,8 +311,8 @@ impl<'a> ItemVariationData<'a> {
         let word_delta_count: u16 = field(data, 2);
         let region_index_count: u16 = field(data, 4);
         let start = 6 + usize::from(region_index_count) * 2;
-        let len = row_len(word_delta_count, region_index_count)
-            .checked_mul(usize::from(item_count));
+        let len =
+            row_len(word_delta_count, region_index_count).checked_mul(usize::from(item_count));
         let delta_sets = len
             .and_then(|len| data.get(start..start.checked_add(len)?))
             .unwrap_or_default();
@@ -334,12 +334,10 @@ impl<'a> ItemVariationData<'a> {
             .and_then(|offset| self.delta_sets.get(offset..))
             .unwrap_or_default();
         let mut cursor = Cursor::new(row);
-        (0..self.region_index_count).map_while(move |pos| {
-            match (pos >= word_count, long_words) {
-                (true, true) | (false, false) => cursor.read::<i16>().map(i32::from),
-                (true, false) => cursor.read::<i8>().map(i32::from),
-                (false, true) => cursor.read::<i32>(),
-            }
+        (0..self.region_index_count).map_while(move |pos| match (pos >= word_count, long_words) {
+            (true, true) | (false, false) => cursor.read::<i16>().map(i32::from),
+            (true, false) => cursor.read::<i8>().map(i32::from),
+            (false, true) => cursor.read::<i32>(),
         })
     }
 }

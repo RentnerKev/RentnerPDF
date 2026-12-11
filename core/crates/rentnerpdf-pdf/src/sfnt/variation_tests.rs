@@ -109,7 +109,8 @@ impl crate::pen::OutlinePen for Recorder {
     }
 
     fn quad_to(&mut self, cx0: f32, cy0: f32, x: f32, y: f32) {
-        self.0.push(Command::Quad([cx0, cy0, x, y].map(f32::to_bits)));
+        self.0
+            .push(Command::Quad([cx0, cy0, x, y].map(f32::to_bits)));
     }
 
     fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
@@ -195,7 +196,10 @@ type MetricBits = (u16, u16, bool, Vec<Option<u32>>);
 
 fn our_metric_bits(metrics: &Metrics) -> MetricBits {
     let decoration = |line: Option<super::Decoration>| {
-        [line.map(|line| line.offset), line.map(|line| line.thickness)]
+        [
+            line.map(|line| line.offset),
+            line.map(|line| line.thickness),
+        ]
     };
     let [underline_offset, underline_thickness] = decoration(metrics.underline);
     let [strikeout_offset, strikeout_thickness] = decoration(metrics.strikeout);
@@ -228,7 +232,10 @@ fn our_metric_bits(metrics: &Metrics) -> MetricBits {
 
 fn skrifa_metric_bits(metrics: &skrifa::metrics::Metrics) -> MetricBits {
     let decoration = |line: Option<skrifa::metrics::Decoration>| {
-        [line.map(|line| line.offset), line.map(|line| line.thickness)]
+        [
+            line.map(|line| line.offset),
+            line.map(|line| line.thickness),
+        ]
     };
     let [underline_offset, underline_thickness] = decoration(metrics.underline);
     let [strikeout_offset, strikeout_thickness] = decoration(metrics.strikeout);
@@ -324,11 +331,7 @@ fn glyphs(count: u32, limit: u32, random: &mut Random) -> Vec<u32> {
 /// The location of `settings` with both readers; the normalized coordinates
 /// must be equal.
 fn location(raw: &RawFont<'_>, ours: &FontRef<'_>, settings: &Settings) -> Location {
-    let location = ours.location(
-        settings
-            .iter()
-            .map(|(tag, value)| (Tag::new(tag), *value)),
-    );
+    let location = ours.location(settings.iter().map(|(tag, value)| (Tag::new(tag), *value)));
     let expected = skrifa(|| {
         raw.axes().location(
             settings
@@ -337,8 +340,16 @@ fn location(raw: &RawFont<'_>, ours: &FontRef<'_>, settings: &Settings) -> Locat
         )
     });
     if let Some(expected) = expected {
-        let expected: Vec<i16> = expected.coords().iter().map(|coord| coord.to_bits()).collect();
-        let coords: Vec<i16> = location.coords().iter().map(|coord| coord.to_bits()).collect();
+        let expected: Vec<i16> = expected
+            .coords()
+            .iter()
+            .map(|coord| coord.to_bits())
+            .collect();
+        let coords: Vec<i16> = location
+            .coords()
+            .iter()
+            .map(|coord| coord.to_bits())
+            .collect();
         assert_eq!(expected, coords, "location of {settings:?}");
     }
     location
@@ -371,7 +382,11 @@ fn compare_metrics(
         };
         let raw_id = skrifa::GlyphId::new(glyph);
         if let Some(expected) = skrifa(|| expected.advance_width(raw_id)) {
-            assert_eq!(expected.map(f32::to_bits), advance, "advance of glyph {glyph}");
+            assert_eq!(
+                expected.map(f32::to_bits),
+                advance,
+                "advance of glyph {glyph}"
+            );
         }
         if let Some(expected) = skrifa(|| expected.left_side_bearing(raw_id)) {
             assert_eq!(
@@ -512,7 +527,13 @@ fn user_value(random: &mut Random, axis: Option<(f32, f32, f32)>) -> f32 {
         4 => max + 1.0,
         5 => 32767.998,
         6 => -32768.0,
-        7 => [f32::MAX, f32::MIN, f32::INFINITY, f32::NEG_INFINITY, f32::NAN][random.below(5)],
+        7 => [
+            f32::MAX,
+            f32::MIN,
+            f32::INFINITY,
+            f32::NEG_INFINITY,
+            f32::NAN,
+        ][random.below(5)],
         8 => [1.0e-6, -1.0e-6, 0.5 / 65536.0, -0.5 / 65536.0, 0.0][random.below(5)],
         9 => between(random, -100_000.0, 100_000.0),
         _ => {
@@ -617,5 +638,9 @@ fn mutated_variable_fonts_draw_and_measure_as_with_skrifa() {
 
 #[test]
 fn mutated_static_fonts_draw_and_measure_as_with_skrifa() {
-    compare_mutated(&MUTATED_STATIC_FONTS, 3000, &mut Random(0xD6E8_FEB8_6659_FD93));
+    compare_mutated(
+        &MUTATED_STATIC_FONTS,
+        3000,
+        &mut Random(0xD6E8_FEB8_6659_FD93),
+    );
 }

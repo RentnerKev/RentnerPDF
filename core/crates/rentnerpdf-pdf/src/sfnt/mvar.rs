@@ -1,9 +1,9 @@
 //! The `MVAR` table: variations of global metrics.
 
+use super::fixed::{F2Dot14, Fixed};
 use super::read::{Records, field};
 use super::variations::{DeltaSetIndex, ItemVariationStore};
 use super::{ReadError, Tag};
-use super::fixed::{F2Dot14, Fixed};
 
 /// The `MVAR` table.
 #[derive(Clone, Copy)]

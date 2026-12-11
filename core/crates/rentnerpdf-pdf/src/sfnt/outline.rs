@@ -225,7 +225,12 @@ impl GlyfOutline<'_> {
                 point.x = point.x - shift;
             }
         }
-        to_path(points, &flags[..point_count], &contours[..contour_count], pen)
+        to_path(
+            points,
+            &flags[..point_count],
+            &contours[..contour_count],
+            pen,
+        )
     }
 }
 
@@ -310,7 +315,10 @@ struct Loader<'o, 'a> {
 
 impl<'a> Loader<'_, 'a> {
     fn gvar(&self) -> Option<&Gvar<'a>> {
-        self.outlines.gvar.as_ref().filter(|_| !self.coords.is_empty())
+        self.outlines
+            .gvar
+            .as_ref()
+            .filter(|_| !self.coords.is_empty())
     }
 
     fn load(&mut self, glyph: Option<Glyph<'a>>, id: u32, depth: usize) -> Result<(), DrawError> {
@@ -617,7 +625,10 @@ fn to_path(
     Ok(())
 }
 
-fn draw_contour(contour: impl ExactSizeIterator<Item = ContourPoint> + Clone, pen: &mut impl OutlinePen) {
+fn draw_contour(
+    contour: impl ExactSizeIterator<Item = ContourPoint> + Clone,
+    pen: &mut impl OutlinePen,
+) {
     let mut points = contour.clone();
     let Some(first) = points.clone().next() else {
         return;

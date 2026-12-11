@@ -357,7 +357,11 @@ impl FontInfo {
         let index = tables.collection_index().unwrap_or_default();
         let location = tables.location(var_coords.iter().copied());
         let mut skrifa_location = skrifa::instance::Location::new(location.coords().len());
-        for (coord, source) in skrifa_location.coords_mut().iter_mut().zip(location.coords()) {
+        for (coord, source) in skrifa_location
+            .coords_mut()
+            .iter_mut()
+            .zip(location.coords())
+        {
             *coord = skrifa::raw::types::F2Dot14::from_bits(source.to_bits());
         }
         let data_len = tables.data().len();
