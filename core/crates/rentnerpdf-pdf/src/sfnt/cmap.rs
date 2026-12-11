@@ -1,5 +1,9 @@
 //! The `cmap` table: the mapping from character codes to glyphs.
 
+mod unicode;
+
+pub use unicode::UnicodeMap;
+
 use super::read::{Array, Records, field, read};
 use super::{GlyphId, ReadError};
 

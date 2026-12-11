@@ -45,7 +45,7 @@ pub(crate) mod variations;
 use std::fmt::{self, Display, Formatter};
 
 pub use attributes::{Attributes, Style};
-pub use cmap::{Cmap, CmapSubtable, EncodingRecord, PlatformId};
+pub use cmap::{Cmap, CmapSubtable, EncodingRecord, PlatformId, UnicodeMap};
 pub use fixed::{F2Dot14, Fixed};
 pub use fvar::{Axis as VariationAxis, Location};
 pub use head::Head;
