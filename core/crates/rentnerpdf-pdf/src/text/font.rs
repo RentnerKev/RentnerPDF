@@ -5,10 +5,9 @@ use std::hash::{Hash, Hasher};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
-use skrifa::bitmap::BitmapFormat;
 use skrifa::instance::LocationRef;
 use skrifa::raw::TableProvider;
-use skrifa::{FontRef, MetadataProvider};
+use skrifa::FontRef;
 
 use super::GlyphId;
 use super::subset::GlyphRemapper;
@@ -16,6 +15,7 @@ use crate::data::Data;
 use crate::hash::Prehashed;
 use crate::matrix::Bounds;
 use crate::sfnt;
+use crate::sfnt::{bitmap::BitmapStrikes, svg::Svg};
 
 /// A 4-byte OpenType tag, such as the name of a variation axis.
 #[derive(Copy, Debug, Clone, Eq, PartialEq, Ord, PartialOrd, Hash)]
@@ -402,7 +402,8 @@ impl FontInfo {
                 .find_map(|record| name.string(&record))
                 .map(|string| string.to_string())
         });
-        let is_apple_color_emoji = font_ref.bitmap_strikes().format() == Some(BitmapFormat::Sbix)
+        let strikes = BitmapStrikes::new(tables);
+        let is_apple_color_emoji = strikes.as_ref().is_some_and(BitmapStrikes::is_sbix)
             && tables
                 .names(sfnt::POSTSCRIPT_NAME)
                 .any(|name| name.chars().eq("AppleColorEmoji".chars()));
@@ -410,9 +411,7 @@ impl FontInfo {
         let has_glyf = tables.table_data(Tag::new(b"glyf")).is_some();
         let has_cff = font_ref.cff().is_ok();
         let has_cff2 = font_ref.cff2().is_ok();
-        let has_color_tables = font_ref.colr().is_ok()
-            || font_ref.svg().is_ok()
-            || font_ref.bitmap_strikes().format().is_some();
+        let has_color_tables = font_ref.colr().is_ok() || Svg::new(tables).is_some() || strikes.is_some();
         let is_last_resort = postscript_name.as_deref() == Some("LastResort");
 
         Some(FontInfo {
