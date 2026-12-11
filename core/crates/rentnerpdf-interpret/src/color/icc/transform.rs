@@ -219,8 +219,8 @@ impl LabTransform {
     /// to D50. A range that is not finite or has a minimum above its maximum falls back to
     /// the default.
     pub(in crate::color) fn new(white_point: [f32; 3], range: [f32; 4]) -> Self {
-        let adapted = normalised_white(white_point)
-            .and_then(|white| Some((white, bradford(white, D50)?)));
+        let adapted =
+            normalised_white(white_point).and_then(|white| Some((white, bradford(white, D50)?)));
         let (white, adaptation) = adapted.unwrap_or((D50, IDENTITY));
         let range_is_valid = range.iter().all(|value| value.is_finite())
             && range[0] <= range[1]
@@ -519,7 +519,11 @@ mod tests {
         ] {
             let transform = LabTransform::new(white, DEFAULT_LAB_RANGE);
             assert!(
-                transform.matrix.iter().flatten().all(|value| value.is_finite()),
+                transform
+                    .matrix
+                    .iter()
+                    .flatten()
+                    .all(|value| value.is_finite()),
                 "{white:?}"
             );
             assert_eq!(

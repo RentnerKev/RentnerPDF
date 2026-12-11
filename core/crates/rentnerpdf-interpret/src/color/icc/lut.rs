@@ -524,7 +524,11 @@ pub(super) mod tests {
     #[test]
     fn mab_curves_are_padded_to_four_bytes() {
         // Three-entry `curv` tables take 18 bytes, padded to 20 within the tag.
-        let tables: [[u16; 3]; 3] = [[0, 0x4000, 0xffff], [0, 0xc000, 0xffff], [0, 0x8000, 0xffff]];
+        let tables: [[u16; 3]; 3] = [
+            [0, 0x4000, 0xffff],
+            [0, 0xc000, 0xffff],
+            [0, 0x8000, 0xffff],
+        ];
         let mut tag = b"mAB \0\0\0\0".to_vec();
         tag.extend_from_slice(&[3, 3, 0, 0]);
         tag.extend_from_slice(&32u32.to_be_bytes());
@@ -537,7 +541,8 @@ pub(super) mod tests {
         }
         let lut = Lut::parse(&tag, 3).expect("mAB parses");
         let xyz = lut.to_xyz(&[0.5; 3], Pcs::Xyz, false);
-        let expected = [0x4000, 0xc000, 0x8000].map(|v: u16| f32::from(v) / 65535.0 * PCS_XYZ_SCALE);
+        let expected =
+            [0x4000, 0xc000, 0x8000].map(|v: u16| f32::from(v) / 65535.0 * PCS_XYZ_SCALE);
         assert_close(xyz, expected, 1e-4);
 
         // Without the padding the second curve starts at the wrong place.
@@ -560,7 +565,11 @@ pub(super) mod tests {
         for lab in [[50.0, 20.0, -30.0], [90.0, -60.0, 40.0], [5.0, 0.0, 0.0]] {
             let [l, a, b]: [f32; 3] = lab;
             let input = [l / 100.0, (a + 128.0) / 255.0, (b + 128.0) / 255.0];
-            assert_close(lut.to_xyz(&input, Pcs::Lab, true), lab_to_xyz(lab, d50), 1e-4);
+            assert_close(
+                lut.to_xyz(&input, Pcs::Lab, true),
+                lab_to_xyz(lab, d50),
+                1e-4,
+            );
         }
         // Read as v4 values, the input would leave the range of the table at white.
         let unscaled = lut.to_xyz(&white, Pcs::Lab, false);
