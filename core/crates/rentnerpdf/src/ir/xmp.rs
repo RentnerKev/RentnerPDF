@@ -9,7 +9,6 @@ use crate::decode::wire::{ReadError, ReadJson, Reader, wire_struct};
 /// property; PDF/A-4f and PDF/A-4e get a RELAX NG schema as an associated
 /// file instead.
 #[derive(Debug, Clone, PartialEq)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
 pub struct XmpSchema {
     /// The namespace URI, for example `https://example.com/ns/archive/1.0/`;
     /// unique in the document. The namespaces of the XMP schemas the engine
@@ -29,7 +28,6 @@ pub struct XmpSchema {
 
 /// A property of a custom XMP schema.
 #[derive(Debug, Clone, PartialEq)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
 pub struct XmpProperty {
     /// The property name, an XML name without a colon such as `recordId`;
     /// unique in its schema.
@@ -44,13 +42,20 @@ pub struct XmpProperty {
 
 /// The value of a custom XMP property.
 #[derive(Debug, Clone, PartialEq)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(untagged))]
 pub enum XmpValue {
     Text(String),
     Number(f64),
     Boolean(bool),
     List(Vec<String>),
 }
+
+#[cfg(feature = "typescript")]
+crate::typescript::union_type!(XmpValue {
+    Text,
+    Number,
+    Boolean,
+    List
+});
 
 wire_struct!(XmpSchema {
     namespace: "namespace" => required,

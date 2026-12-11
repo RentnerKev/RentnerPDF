@@ -29,31 +29,18 @@ use crate::decode::wire::{wire_keyword, wire_struct};
 /// XMP metadata. It needs `meta.title`, `meta.lang` and alt text for every
 /// image, SVG and figure that is not decorative.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 pub enum Standard {
-    #[cfg_attr(feature = "typescript", ts(rename = "pdf-a-1a"))]
     PdfA1a,
-    #[cfg_attr(feature = "typescript", ts(rename = "pdf-a-1b"))]
     PdfA1b,
-    #[cfg_attr(feature = "typescript", ts(rename = "pdf-a-2a"))]
     PdfA2a,
-    #[cfg_attr(feature = "typescript", ts(rename = "pdf-a-2b"))]
     PdfA2b,
-    #[cfg_attr(feature = "typescript", ts(rename = "pdf-a-2u"))]
     PdfA2u,
-    #[cfg_attr(feature = "typescript", ts(rename = "pdf-a-3a"))]
     PdfA3a,
-    #[cfg_attr(feature = "typescript", ts(rename = "pdf-a-3b"))]
     PdfA3b,
-    #[cfg_attr(feature = "typescript", ts(rename = "pdf-a-3u"))]
     PdfA3u,
-    #[cfg_attr(feature = "typescript", ts(rename = "pdf-a-4"))]
     PdfA4,
-    #[cfg_attr(feature = "typescript", ts(rename = "pdf-a-4f"))]
     PdfA4f,
-    #[cfg_attr(feature = "typescript", ts(rename = "pdf-a-4e"))]
     PdfA4e,
-    #[cfg_attr(feature = "typescript", ts(rename = "pdf-ua-1"))]
     PdfUa1,
 }
 
@@ -130,7 +117,6 @@ impl Standard {
 /// for example the XML of an electronic invoice (ZUGFeRD, Factur-X), the
 /// data a chart was drawn from, or the source spreadsheet.
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
 pub struct Attachment {
     /// Index of the file's bytes in the asset buffers passed next to the
     /// JSON (D-06); an attachment needs a buffer no node uses.
@@ -140,23 +126,19 @@ pub struct Attachment {
     pub name: String,
     /// MIME type, for example `text/xml` or `application/pdf`. Required by
     /// PDF/A-3 and PDF/A-4.
-    #[cfg_attr(feature = "typescript", ts(as = "_", rename = "mimeType"))]
     pub mime_type: Option<String>,
     /// A description viewers show next to the file. Required by PDF/A-3 and
     /// PDF/A-4.
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub description: Option<String>,
     /// How the file relates to the document (`/AFRelationship`); default
     /// `Unspecified`. Written in PDF/A-3 and PDF/A-4 (PDF 2.0), whose
     /// associated files carry it; other PDFs (PDF 1.7) have no associated
     /// files.
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub relationship: Option<Relationship>,
     /// The file's modification date, in the format of `meta.creationDate`.
     /// The engine never reads the clock: without it the file has no date,
     /// except in PDF/A-3 and PDF/A-4, which get the document's
     /// `creationDate`.
-    #[cfg_attr(feature = "typescript", ts(as = "_", rename = "modificationDate"))]
     pub modification_date: Option<String>,
 }
 
@@ -171,7 +153,6 @@ wire_struct!(Attachment {
 
 /// How an attachment relates to the document (ISO 32000-2, 14.13).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 pub enum Relationship {
     /// The document was created from this file.
     Source,
@@ -202,14 +183,11 @@ wire_keyword!(Relationship {
 /// It needs a PDF/A-3 standard and an attachment named
 /// `documentFileName`; the invoice XML itself comes from the caller.
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
 pub struct FacturX {
     /// The profile of the invoice XML.
-    #[cfg_attr(feature = "typescript", ts(rename = "conformanceLevel"))]
     pub conformance_level: FacturXLevel,
     /// The attachment that holds the invoice XML; default `factur-x.xml`
     /// (XRechnung in ZUGFeRD uses `xrechnung.xml`).
-    #[cfg_attr(feature = "typescript", ts(as = "_", rename = "documentFileName"))]
     pub document_file_name: Option<String>,
 }
 
@@ -233,19 +211,12 @@ impl FacturX {
 
 /// A Factur-X / ZUGFeRD profile, as written to `fx:ConformanceLevel`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 pub enum FacturXLevel {
-    #[cfg_attr(feature = "typescript", ts(rename = "MINIMUM"))]
     Minimum,
-    #[cfg_attr(feature = "typescript", ts(rename = "BASIC WL"))]
     BasicWl,
-    #[cfg_attr(feature = "typescript", ts(rename = "BASIC"))]
     Basic,
-    #[cfg_attr(feature = "typescript", ts(rename = "EN 16931"))]
     En16931,
-    #[cfg_attr(feature = "typescript", ts(rename = "EXTENDED"))]
     Extended,
-    #[cfg_attr(feature = "typescript", ts(rename = "XRECHNUNG"))]
     XRechnung,
 }
 

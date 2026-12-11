@@ -12,8 +12,8 @@ publish = false
 
 [features]
 default = ["line-break-dictionaries"]
-# Derives the TypeScript IR declarations; used by examples/generate-ir-types.rs.
-typescript = ["dep:ts-rs"]
+# Declares the IR types in TypeScript; used by examples/generate-ir-types.rs.
+typescript = []
 # Word dictionaries for line breaking in Thai, Lao, Khmer and Myanmar.
 # Both bindings keep the default, so native and WebAssembly output stay equal.
 line-break-dictionaries = []
@@ -32,7 +32,6 @@ letterhead-redraw = ["dep:rentnerpdf-interpret"]
 harfrust.workspace = true
 rentnerpdf-interpret = { workspace = true, optional = true }
 rentnerpdf-pdf.workspace = true
-ts-rs = { workspace = true, optional = true }
 
 [dev-dependencies]
 # Exercise the product's typed PDF views in the integration tests.

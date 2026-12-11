@@ -62,6 +62,10 @@ mod tagging;
 mod test_support;
 #[forbid(unsafe_code)]
 pub mod text;
+#[cfg(feature = "typescript")]
+#[doc(hidden)]
+#[forbid(unsafe_code)]
+pub mod typescript;
 #[forbid(unsafe_code)]
 mod warning;
 #[cfg(not(target_arch = "wasm32"))]

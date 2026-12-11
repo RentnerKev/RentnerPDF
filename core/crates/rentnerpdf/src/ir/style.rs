@@ -10,29 +10,35 @@ use crate::decode::wire::{ReadError, ReadJson, Reader, wire_keyword, wire_struct
 /// take `"auto"`; sizes take `"auto"`, `"min-content"`, `"max-content"`,
 /// `"fit-content"` and, for maximum sizes, `"none"`.
 #[derive(Debug, Clone, PartialEq)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(untagged))]
 pub enum StyleLength {
     Points(f32),
     Css(String),
 }
 
+#[cfg(feature = "typescript")]
+crate::typescript::union_type!(StyleLength { Points, Css });
+
 /// A line height: a number multiplies the font size (as in CSS); a string is
 /// a CSS length or `"normal"`.
 #[derive(Debug, Clone, PartialEq)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(untagged))]
 pub enum LineHeight {
     Multiplier(f32),
     Css(String),
 }
 
+#[cfg(feature = "typescript")]
+crate::typescript::union_type!(LineHeight { Multiplier, Css });
+
 /// A `font-stretch`: a number is a percentage (`75`); a string is a CSS
 /// keyword (`"condensed"`) or percentage (`"75%"`), 50 % to 200 %.
 #[derive(Debug, Clone, PartialEq)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(untagged))]
 pub enum FontStretch {
     Percent(f32),
     Css(String),
 }
+
+#[cfg(feature = "typescript")]
+crate::typescript::union_type!(FontStretch { Percent, Css });
 
 impl ReadJson for StyleLength {
     fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
@@ -82,158 +88,91 @@ fn read_style_scalar(reader: &mut Reader<'_>, name: &str) -> Result<StyleScalar,
 
 /// Typed style properties of a page, view or text node.
 #[derive(Debug, Clone, Default, PartialEq)]
-#[cfg_attr(
-    feature = "typescript",
-    derive(ts_rs::TS),
-    ts(optional_fields, rename_all = "camelCase")
-)]
 pub struct Style {
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub display: Option<Display>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub width: Option<StyleLength>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub height: Option<StyleLength>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub min_width: Option<StyleLength>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub min_height: Option<StyleLength>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub max_width: Option<StyleLength>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub max_height: Option<StyleLength>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub padding: Option<StyleLength>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub padding_top: Option<StyleLength>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub padding_right: Option<StyleLength>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub padding_bottom: Option<StyleLength>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub padding_left: Option<StyleLength>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub margin: Option<StyleLength>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub margin_top: Option<StyleLength>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub margin_right: Option<StyleLength>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub margin_bottom: Option<StyleLength>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub margin_left: Option<StyleLength>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub flex_direction: Option<FlexDirection>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub flex_wrap: Option<FlexWrap>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub flex_grow: Option<f32>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub flex_shrink: Option<f32>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub flex_basis: Option<StyleLength>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub align_items: Option<AlignItems>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub align_self: Option<AlignSelf>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub justify_content: Option<JustifyContent>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub gap: Option<StyleLength>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub row_gap: Option<StyleLength>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub column_gap: Option<StyleLength>,
     /// A CSS track list, for example `"30mm 1fr auto"` or `"repeat(3, 1fr)"`.
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub grid_template_columns: Option<String>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub grid_template_rows: Option<String>,
     /// A CSS color: hex, `rgb()`, `hsl()`, `oklch()`, `oklab()`,
     /// `color-mix()` or a basic named color.
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub background_color: Option<String>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub border_width: Option<StyleLength>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub border_color: Option<String>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub border_style: Option<BorderStyle>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub border_radius: Option<StyleLength>,
     /// 0 to 1.
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub opacity: Option<f32>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub color: Option<String>,
     /// A CSS font family list, for example `"Inter, sans-serif"`.
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub font_family: Option<String>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub font_size: Option<StyleLength>,
     /// 1 to 1000; 400 is normal, 700 bold.
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub font_weight: Option<u16>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub font_style: Option<FontStyle>,
     /// Which missing outline font faces may be synthesized. Inherits from
     /// the parent and defaults to `"none"`.
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub font_synthesis: Option<FontSynthesis>,
     /// Width of the face: condensed or expanded faces, the `wdth` axis of
     /// variable fonts.
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub font_stretch: Option<FontStretch>,
     /// Axis positions of variable fonts as CSS `font-variation-settings`,
     /// for example `"'wght' 650, 'GRAD' 50"`, or `"normal"`.
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub font_variation_settings: Option<String>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub line_height: Option<LineHeight>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub letter_spacing: Option<StyleLength>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub text_align: Option<TextAlign>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub text_decoration: Option<TextDecoration>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub text_transform: Option<TextTransform>,
     /// How spaces, tabs and line feeds collapse and whether lines wrap.
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub white_space: Option<WhiteSpace>,
     /// Where lines may break within words.
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub word_break: Option<WordBreak>,
     /// Whether a word may break to prevent overflow.
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub overflow_wrap: Option<OverflowWrap>,
     /// Where words may be hyphenated; `auto` uses the patterns of the
     /// node's `lang`.
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub hyphens: Option<Hyphens>,
     /// How lines are chosen: `pretty` breaks the whole paragraph at once
     /// (Knuth–Plass), `balance` evens out the line lengths.
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub text_wrap_style: Option<TextWrapStyle>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub break_before: Option<BreakBetween>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub break_after: Option<BreakBetween>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub break_inside: Option<BreakInside>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub widows: Option<u16>,
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub orphans: Option<u16>,
     /// How an image fills its content box.
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub object_fit: Option<ObjectFit>,
     /// Where an image sits in its content box when it does not fill it.
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub object_position: Option<ObjectPosition>,
     /// Vertical alignment of a table cell's content (rows pass theirs to
     /// their cells); cells default to `middle`, as in HTML.
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub vertical_align: Option<VerticalAlign>,
 }
 
@@ -359,11 +298,6 @@ impl Style {
 
 /// `object-fit` of an image.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    feature = "typescript",
-    derive(ts_rs::TS),
-    ts(rename_all = "kebab-case")
-)]
 pub enum ObjectFit {
     Fill,
     Contain,
@@ -382,25 +316,15 @@ wire_keyword!(ObjectFit {
 
 /// `object-position` keywords, as Tailwind's `object-*` position utilities.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 pub enum ObjectPosition {
-    #[cfg_attr(feature = "typescript", ts(rename = "center"))]
     Center,
-    #[cfg_attr(feature = "typescript", ts(rename = "top"))]
     Top,
-    #[cfg_attr(feature = "typescript", ts(rename = "bottom"))]
     Bottom,
-    #[cfg_attr(feature = "typescript", ts(rename = "left"))]
     Left,
-    #[cfg_attr(feature = "typescript", ts(rename = "right"))]
     Right,
-    #[cfg_attr(feature = "typescript", ts(rename = "top left"))]
     TopLeft,
-    #[cfg_attr(feature = "typescript", ts(rename = "top right"))]
     TopRight,
-    #[cfg_attr(feature = "typescript", ts(rename = "bottom left"))]
     BottomLeft,
-    #[cfg_attr(feature = "typescript", ts(rename = "bottom right"))]
     BottomRight,
 }
 
@@ -417,11 +341,6 @@ wire_keyword!(ObjectPosition {
 });
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    feature = "typescript",
-    derive(ts_rs::TS),
-    ts(rename_all = "kebab-case")
-)]
 pub enum Display {
     Block,
     Inline,
@@ -445,11 +364,6 @@ wire_keyword!(Display {
 });
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    feature = "typescript",
-    derive(ts_rs::TS),
-    ts(rename_all = "kebab-case")
-)]
 pub enum FlexDirection {
     Row,
     RowReverse,
@@ -465,11 +379,6 @@ wire_keyword!(FlexDirection {
 });
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    feature = "typescript",
-    derive(ts_rs::TS),
-    ts(rename_all = "kebab-case")
-)]
 pub enum FlexWrap {
     Nowrap,
     Wrap,
@@ -483,11 +392,6 @@ wire_keyword!(FlexWrap {
 });
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    feature = "typescript",
-    derive(ts_rs::TS),
-    ts(rename_all = "kebab-case")
-)]
 pub enum AlignItems {
     Start,
     End,
@@ -509,11 +413,6 @@ wire_keyword!(AlignItems {
 });
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    feature = "typescript",
-    derive(ts_rs::TS),
-    ts(rename_all = "kebab-case")
-)]
 pub enum AlignSelf {
     Auto,
     Start,
@@ -537,11 +436,6 @@ wire_keyword!(AlignSelf {
 });
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    feature = "typescript",
-    derive(ts_rs::TS),
-    ts(rename_all = "kebab-case")
-)]
 pub enum JustifyContent {
     Normal,
     Start,
@@ -569,11 +463,6 @@ wire_keyword!(JustifyContent {
 });
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    feature = "typescript",
-    derive(ts_rs::TS),
-    ts(rename_all = "kebab-case")
-)]
 pub enum BorderStyle {
     Solid,
     Dashed,
@@ -593,11 +482,6 @@ wire_keyword!(BorderStyle {
 });
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    feature = "typescript",
-    derive(ts_rs::TS),
-    ts(rename_all = "kebab-case")
-)]
 pub enum FontStyle {
     Normal,
     Italic,
@@ -610,17 +494,11 @@ wire_keyword!(FontStyle {
 
 /// Synthetic bold and oblique allowed for missing faces.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    feature = "typescript",
-    derive(ts_rs::TS),
-    ts(rename_all = "lowercase")
-)]
 pub enum FontSynthesis {
     #[default]
     None,
     Weight,
     Style,
-    #[cfg_attr(feature = "typescript", ts(rename = "weight style"))]
     WeightStyle,
 }
 
@@ -642,11 +520,6 @@ impl FontSynthesis {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    feature = "typescript",
-    derive(ts_rs::TS),
-    ts(rename_all = "kebab-case")
-)]
 pub enum TextAlign {
     Left,
     Center,
@@ -669,11 +542,6 @@ wire_keyword!(TextAlign {
 /// bottom of the row; the other keywords align it like `baseline`, which
 /// is the top for now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    feature = "typescript",
-    derive(ts_rs::TS),
-    ts(rename_all = "kebab-case")
-)]
 pub enum VerticalAlign {
     Baseline,
     Top,
@@ -698,11 +566,6 @@ wire_keyword!(VerticalAlign {
 
 /// The line of `text-decoration` (`text-decoration-line`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    feature = "typescript",
-    derive(ts_rs::TS),
-    ts(rename_all = "kebab-case")
-)]
 pub enum TextDecoration {
     None,
     Underline,
@@ -718,11 +581,6 @@ wire_keyword!(TextDecoration {
 });
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    feature = "typescript",
-    derive(ts_rs::TS),
-    ts(rename_all = "kebab-case")
-)]
 pub enum TextTransform {
     None,
     Uppercase,
@@ -740,14 +598,8 @@ wire_keyword!(TextTransform {
 /// `white-space` controls how white space collapses and whether lines wrap.
 /// RentnerPDF's initial value is `pre-line`: a line feed starts a new line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[cfg_attr(
-    feature = "typescript",
-    derive(ts_rs::TS),
-    ts(rename_all = "kebab-case")
-)]
 pub enum WhiteSpace {
     Normal,
-    #[cfg_attr(feature = "typescript", ts(rename = "nowrap"))]
     NoWrap,
     Pre,
     PreLine,
@@ -766,11 +618,6 @@ wire_keyword!(WhiteSpace {
 
 /// `word-break` controls the ordinary break opportunities within words.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(
-    feature = "typescript",
-    derive(ts_rs::TS),
-    ts(rename_all = "kebab-case")
-)]
 pub enum WordBreak {
     #[default]
     Normal,
@@ -786,11 +633,6 @@ wire_keyword!(WordBreak {
 
 /// `overflow-wrap` controls emergency breaks in words that would overflow.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(
-    feature = "typescript",
-    derive(ts_rs::TS),
-    ts(rename_all = "kebab-case")
-)]
 pub enum OverflowWrap {
     #[default]
     Normal,
@@ -807,11 +649,6 @@ wire_keyword!(OverflowWrap {
 /// `hyphens`: `manual` (the default) breaks only at soft hyphens (U+00AD),
 /// `none` not even there.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    feature = "typescript",
-    derive(ts_rs::TS),
-    ts(rename_all = "kebab-case")
-)]
 pub enum Hyphens {
     None,
     Manual,
@@ -826,11 +663,6 @@ wire_keyword!(Hyphens {
 
 /// `text-wrap-style`; `auto` (the default) breaks greedily.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    feature = "typescript",
-    derive(ts_rs::TS),
-    ts(rename_all = "kebab-case")
-)]
 pub enum TextWrapStyle {
     Auto,
     Balance,
@@ -845,11 +677,6 @@ wire_keyword!(TextWrapStyle {
 
 /// `break-before` / `break-after` (CSS Fragmentation 3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    feature = "typescript",
-    derive(ts_rs::TS),
-    ts(rename_all = "kebab-case")
-)]
 pub enum BreakBetween {
     Auto,
     Avoid,
@@ -873,11 +700,6 @@ wire_keyword!(BreakBetween {
 });
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    feature = "typescript",
-    derive(ts_rs::TS),
-    ts(rename_all = "kebab-case")
-)]
 pub enum BreakInside {
     Auto,
     Avoid,

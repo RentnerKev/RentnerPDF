@@ -2,11 +2,6 @@ use crate::decode::wire::{ReadError, ReadJson, Reader, wire_keyword, wire_struct
 
 /// One interactive widget, positioned on a physical output page after pagination.
 #[derive(Debug, Clone, PartialEq)]
-#[cfg_attr(
-    feature = "typescript",
-    derive(ts_rs::TS),
-    ts(tag = "type", rename_all = "camelCase")
-)]
 pub enum FormField {
     /// Single-line editable text. The initial value is also the reset value.
     Text {
@@ -14,7 +9,6 @@ pub enum FormField {
         label: String,
         page: u32,
         rect: FormRect,
-        #[cfg_attr(feature = "typescript", ts(as = "Option<String>", optional))]
         value: String,
     },
     /// A two-state checkbox. Its initial state is also the reset state.
@@ -23,10 +17,15 @@ pub enum FormField {
         label: String,
         page: u32,
         rect: FormRect,
-        #[cfg_attr(feature = "typescript", ts(as = "Option<bool>", optional))]
         checked: bool,
     },
 }
+
+#[cfg(feature = "typescript")]
+crate::typescript::union_type!(FormField {
+    Text: "type" = "text" => TextField,
+    Checkbox: "type" = "checkbox" => CheckboxField,
+});
 
 impl FormField {
     pub(crate) fn placement(&self) -> (&str, &str, u32, FormRect) {
@@ -51,7 +50,6 @@ impl FormField {
 
 /// Rectangle in PDF points measured from the top left of the physical page.
 #[derive(Debug, Clone, Copy, PartialEq)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 pub struct FormRect {
     pub x: f32,
     pub y: f32,

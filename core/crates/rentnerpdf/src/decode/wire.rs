@@ -693,6 +693,35 @@ macro_rules! wire_struct {
                 })
             }
         }
+
+        #[cfg(feature = "typescript")]
+        impl $crate::typescript::TypeScript for $type {
+            fn reference() -> String {
+                stringify!($type).to_owned()
+            }
+        }
+
+        #[cfg(feature = "typescript")]
+        impl $crate::typescript::Object for $type {
+            fn members() -> Result<String, String> {
+                let mut members = String::new();
+                $($crate::typescript::member(
+                    &mut members,
+                    (stringify!($type), stringify!($field)),
+                    $name,
+                    stringify!($mode) != "required",
+                    |value: &Self| &value.$field,
+                )?;)*
+                Ok(members)
+            }
+        }
+
+        #[cfg(feature = "typescript")]
+        impl $crate::typescript::Declaration for $type {
+            fn declaration() -> Result<String, String> {
+                $crate::typescript::object::<Self>(stringify!($type))
+            }
+        }
     };
 }
 macro_rules! wire_field {
@@ -738,6 +767,24 @@ macro_rules! wire_keyword {
                 reader: &mut $crate::decode::wire::Reader<'_>,
             ) -> Result<Self, $crate::decode::wire::ReadError> {
                 $crate::decode::wire::read_keyword(reader)
+            }
+        }
+
+        #[cfg(feature = "typescript")]
+        impl $crate::typescript::TypeScript for $type {
+            fn reference() -> String {
+                stringify!($type).to_owned()
+            }
+        }
+
+        #[cfg(feature = "typescript")]
+        impl $crate::typescript::Declaration for $type {
+            fn declaration() -> Result<String, String> {
+                // Every variant needs a keyword.
+                const _: fn(&$type) = |value| match value {
+                    $($type::$variant)|+ => {}
+                };
+                Ok($crate::typescript::keywords(stringify!($type), &[$($name),+]))
             }
         }
     };

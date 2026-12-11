@@ -18,19 +18,12 @@ use super::{Letterhead, Node, Page};
 /// `even`, then the template itself; `null` removes the template's header,
 /// footer or letterhead on those pages.
 #[derive(Debug, Clone, Default, PartialEq)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 pub struct PageVariant {
     /// The header of these pages; `null` for none.
-    #[cfg_attr(feature = "typescript", ts(as = "Option<Option<Node>>", optional))]
     pub header: Override<Box<Node>>,
     /// The footer of these pages; `null` for none.
-    #[cfg_attr(feature = "typescript", ts(as = "Option<Option<Node>>", optional))]
     pub footer: Override<Box<Node>>,
     /// The letterhead of these pages; `null` for none.
-    #[cfg_attr(
-        feature = "typescript",
-        ts(as = "Option<Option<Letterhead>>", optional)
-    )]
     pub letterhead: Override<Letterhead>,
 }
 
@@ -48,6 +41,18 @@ pub enum Override<T> {
     Unset,
     Remove,
     Set(T),
+}
+
+// The IR omits an unset value and writes `null` to remove it.
+#[cfg(feature = "typescript")]
+impl<T: crate::typescript::TypeScript> crate::typescript::TypeScript for Override<T> {
+    fn reference() -> String {
+        // Every variant needs a type.
+        const _: fn(&Override<()>) = |value| match value {
+            Override::Unset | Override::Remove | Override::Set(()) => {}
+        };
+        format!("{} | null", T::reference())
+    }
 }
 
 impl<T> Override<T> {
@@ -77,15 +82,12 @@ impl<T: ReadJson> ReadJson for Override<T> {
 
 /// Page numbers of a template's pages.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(optional_fields))]
 pub struct PageNumbering {
     /// The number of the template's first page; without it, numbering
     /// continues from the previous page. From 1.
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub start: Option<u32>,
     /// How `pageNumber` placeholders and the PDF page labels write the
     /// numbers; default decimal.
-    #[cfg_attr(feature = "typescript", ts(as = "_"))]
     pub format: Option<PageNumberFormat>,
 }
 
