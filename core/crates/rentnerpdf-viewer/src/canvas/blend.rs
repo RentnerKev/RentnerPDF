@@ -27,23 +27,32 @@ pub(super) fn paint_pixel(
         blended_source([red, green, blue], source, target_alpha, mode)
     };
     for (backdrop, source) in target[..3].iter_mut().zip(source) {
-        let premultiplied = u16::from(source) * u16::from(alpha)
-            + u16::from(*backdrop) * u16::from(remaining);
+        let premultiplied =
+            u16::from(source) * u16::from(alpha) + u16::from(*backdrop) * u16::from(remaining);
         *backdrop = ((premultiplied + total / 2) / total) as u8;
     }
     target[3] = total as u8;
 }
 
-fn blended_source(backdrop: [u8; 3], source: [u8; 3], backdrop_alpha: u8, mode: BlendMode) -> [u8; 3] {
+fn blended_source(
+    backdrop: [u8; 3],
+    source: [u8; 3],
+    backdrop_alpha: u8,
+    mode: BlendMode,
+) -> [u8; 3] {
     let unit = |byte: u8| f32::from(byte) / 255.0;
     let backdrop = backdrop.map(unit);
     let source = source.map(unit);
     let opacity = unit(backdrop_alpha);
     let mixed = match mode {
-        BlendMode::Hue => set_luminosity(set_saturation(source, saturation(backdrop)), luminosity(backdrop)),
-        BlendMode::Saturation => {
-            set_luminosity(set_saturation(backdrop, saturation(source)), luminosity(backdrop))
-        }
+        BlendMode::Hue => set_luminosity(
+            set_saturation(source, saturation(backdrop)),
+            luminosity(backdrop),
+        ),
+        BlendMode::Saturation => set_luminosity(
+            set_saturation(backdrop, saturation(source)),
+            luminosity(backdrop),
+        ),
         BlendMode::Color => set_luminosity(source, luminosity(backdrop)),
         BlendMode::Luminosity => set_luminosity(backdrop, luminosity(source)),
         _ => [

@@ -132,7 +132,12 @@ impl<'a> Canvas<'a> {
             self.size,
             &mut self.budget,
             |index, coverage| {
-                paint_pixel(&mut layer[index], rgba, with_clip(clip, index, coverage), blend);
+                paint_pixel(
+                    &mut layer[index],
+                    rgba,
+                    with_clip(clip, index, coverage),
+                    blend,
+                );
             },
         )
     }
