@@ -49,6 +49,7 @@ use crate::geometry::Rect;
 use crate::matrix::Bounds;
 use crate::page::page_root_transform;
 use crate::serialize::{Section, Serializer};
+use crate::writer::integer::IntegerBuffer;
 use crate::writer::types::{StructRole, StructRole2};
 use crate::writer::writers::{PropertyList, StructElement};
 use crate::writer::{Chunk, Finish, Name, Ref, Str, TextStr};
@@ -608,7 +609,7 @@ impl TagGroup {
             // two apart.
             let mut id = Vec::with_capacity(12);
             id.extend_from_slice(b"Note ");
-            id.extend_from_slice(itoa::Buffer::new().format(state.note_id).as_bytes());
+            id.extend_from_slice(IntegerBuffer::default().format_unsigned(state.note_id));
             element.id(Str(&id));
             note_id = Some(TagId(id));
             state.note_id += 1;

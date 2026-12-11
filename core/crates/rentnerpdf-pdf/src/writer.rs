@@ -12,6 +12,8 @@ mod chunk;
 mod content;
 mod syntax;
 
+pub(crate) mod integer;
+
 pub mod types;
 pub mod writers;
 

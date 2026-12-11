@@ -1,3 +1,4 @@
+use super::integer::IntegerBuffer;
 use super::syntax::End;
 use super::types::{ColorSpaceOperand, LineCapStyle, LineJoinStyle, TextRenderingMode};
 use super::writers::PropertyList;
@@ -351,8 +352,8 @@ fn format_fast_f32<'a>(value: f32, out: &mut Buf, dst: &'a mut [u8; 24]) -> Opti
         return None;
     }
     if value.fract() == 0.0 && value >= i32::MIN as f32 && value < 2_147_483_648.0 {
-        let mut buf = itoa::Buffer::new();
-        let bytes = buf.format(value as i32).as_bytes();
+        let mut number = IntegerBuffer::default();
+        let bytes = number.format_signed(value as i32);
         let len = bytes.len();
         dst.get_mut(..len)?.copy_from_slice(bytes);
         return Some(&dst[..len]);

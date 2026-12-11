@@ -12,7 +12,6 @@ publish = false
 
 [dependencies]
 bitflags = "2"
-itoa = "1"
 ryu = "1"
 # Hashes of the objects the output writes once and shares.
 siphasher = "1.0.1"
@@ -24,6 +23,8 @@ skrifa.workspace = true
 xmlwriter = "0.1.0"
 
 [dev-dependencies]
+# Reference for the PDF writer's integer formatting tests.
+itoa = "=1.0.19"
 # The visual suite's reference stroker, compared with `geometry::stroke`.
 kurbo = "=0.13.1"
 
