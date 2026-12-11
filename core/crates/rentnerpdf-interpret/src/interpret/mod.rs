@@ -18,7 +18,6 @@ use crate::syntax::object::{Array, Dict, Name, Object, Rect, Stream, dict_or_str
 use crate::syntax::page::{Page, Resources};
 use crate::util::RectExt;
 use crate::x_object::{FormXObject, ImageXObject, XObject};
-use bitflags::bitflags;
 use rustc_hash::FxHashMap;
 use std::sync::Arc;
 
@@ -74,9 +73,9 @@ impl Default for InterpreterSettings {
     }
 }
 
-bitflags! {
+rentnerpdf_pdf::flags! {
     /// The parts of a page that should be rendered.
-    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    #[derive(Clone, Copy, PartialEq, Eq)]
     pub struct RenderContent: u8 {
         /// The content stream of the page.
         const PAGE = 1 << 0;

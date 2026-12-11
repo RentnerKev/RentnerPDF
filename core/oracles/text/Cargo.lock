@@ -395,7 +395,6 @@ dependencies = [
 name = "rentnerpdf-pdf"
 version = "1.2.1"
 dependencies = [
- "bitflags",
  "rustc-hash",
  "skrifa",
  "xmlwriter",

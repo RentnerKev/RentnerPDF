@@ -724,7 +724,6 @@ dependencies = [
 name = "rentnerpdf-interpret"
 version = "1.2.1"
 dependencies = [
- "bitflags",
  "hayro-ccitt",
  "hayro-cmap",
  "hayro-jbig2",
@@ -739,7 +738,6 @@ dependencies = [
 name = "rentnerpdf-pdf"
 version = "1.2.1"
 dependencies = [
- "bitflags",
  "itoa",
  "kurbo",
  "rustc-hash",

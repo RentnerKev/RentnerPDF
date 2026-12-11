@@ -1,5 +1,5 @@
 {
-    "bitflags@2": "#268 and #270 remove the flags used by harfrust, the PDF writer and the interpreter.",
+    "bitflags@2": "#268 removes the flags used by harfrust.",
     "bytemuck@1": "#268 and #269 remove the font readers and shaping code that use bytemuck.",
     "bytemuck_derive@1": "#268 and #269 remove bytemuck's derive macros.",
     "core_maths@0.1": "#268 removes the math support used by harfrust and its font reader.",

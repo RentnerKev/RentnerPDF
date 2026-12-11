@@ -15,7 +15,6 @@ use crate::syntax::object::dict::keys::SUBTYPE;
 use crate::syntax::object::dict::keys::*;
 use crate::syntax::object::{Dict, Stream};
 use crate::util::hash128;
-use bitflags::bitflags;
 use cmap::CMap;
 use outline::OutlineFont;
 use program::FontProgram;
@@ -600,9 +599,8 @@ impl Encoding {
     }
 }
 
-bitflags! {
+rentnerpdf_pdf::flags! {
     /// Bitflags describing various characteristics of fonts.
-    #[derive(Debug)]
     pub(crate) struct FontFlags: u32 {
         const FIXED_PITCH = 1 << 0;
         const SERIF = 1 << 1;

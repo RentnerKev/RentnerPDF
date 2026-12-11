@@ -352,8 +352,8 @@ impl<T: Primitive> Primitive for Sides<T> {
 
 macro_rules! pdf_flags {
     ($name:ident { $($variant:ident = $value:expr),+ $(,)? }) => {
-        bitflags::bitflags! {
-            #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+        crate::flags! {
+            #[derive(Clone, Copy, Default, PartialEq, Eq)]
             pub struct $name: u32 {
                 $(const $variant = $value;)+
             }
