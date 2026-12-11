@@ -43,17 +43,17 @@ const TABLES: [&[u8; 4]; 8] = [
 ];
 
 /// A xorshift generator, seeded so that failures reproduce.
-struct Random(u64);
+pub(super) struct Random(pub(super) u64);
 
 impl Random {
-    fn below(&mut self, bound: usize) -> usize {
+    pub(super) fn below(&mut self, bound: usize) -> usize {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
         (self.0 % bound.max(1) as u64) as usize
     }
 
-    fn byte(&mut self) -> u8 {
+    pub(super) fn byte(&mut self) -> u8 {
         // Bias towards the values that bound checks trip over.
         match self.below(4) {
             0 => 0,
@@ -429,7 +429,7 @@ fn compare_cmap(raw: &RawFont<'_>, ours: &FontRef<'_>, codes: &[u32]) {
 }
 
 /// The tables of `data` as (offset, length) in the file, by tag.
-fn table_ranges(data: &[u8]) -> Vec<([u8; 4], usize, usize)> {
+pub(super) fn table_ranges(data: &[u8]) -> Vec<([u8; 4], usize, usize)> {
     let count = usize::from(u16::from_be_bytes([data[4], data[5]]));
     (0..count)
         .filter_map(|index| {

@@ -57,6 +57,8 @@ pub mod geometry;
 pub mod image;
 pub mod import;
 #[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+pub mod pen;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 pub mod sfnt;
 pub mod syntax;
 // The typed writers are named after the PDF keys and operators they write.
