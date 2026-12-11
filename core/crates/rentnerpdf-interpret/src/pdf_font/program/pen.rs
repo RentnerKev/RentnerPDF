@@ -1,6 +1,8 @@
 use crate::kurbo::BezPath;
-use skrifa::outline::OutlinePen;
 
+/// Collects an outline as a path. skrifa draws SFNT outlines and
+/// `rentnerpdf_pdf::ps` CFF and Type 1 outlines, each through its own pen
+/// trait.
 pub(crate) struct OutlinePath(BezPath);
 
 impl OutlinePath {
@@ -13,7 +15,7 @@ impl OutlinePath {
     }
 }
 
-impl OutlinePen for OutlinePath {
+impl OutlinePath {
     #[inline]
     fn move_to(&mut self, x: f32, y: f32) {
         self.0.move_to((x, y));
@@ -47,3 +49,36 @@ impl OutlinePen for OutlinePath {
         }
     }
 }
+
+macro_rules! impl_pen {
+    ($($pen:path),+) => {$(
+        impl $pen for OutlinePath {
+            #[inline]
+            fn move_to(&mut self, x: f32, y: f32) {
+                OutlinePath::move_to(self, x, y);
+            }
+
+            #[inline]
+            fn line_to(&mut self, x: f32, y: f32) {
+                OutlinePath::line_to(self, x, y);
+            }
+
+            #[inline]
+            fn quad_to(&mut self, cx: f32, cy: f32, x: f32, y: f32) {
+                OutlinePath::quad_to(self, cx, cy, x, y);
+            }
+
+            #[inline]
+            fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
+                OutlinePath::curve_to(self, cx0, cy0, cx1, cy1, x, y);
+            }
+
+            #[inline]
+            fn close(&mut self) {
+                OutlinePath::close(self);
+            }
+        }
+    )+};
+}
+
+impl_pen!(skrifa::outline::OutlinePen, rentnerpdf_pdf::pen::OutlinePen);
