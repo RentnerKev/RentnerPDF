@@ -101,6 +101,12 @@ fn extension_lookup_uses_wide_offsets_and_has_no_recursion() {
     data[30..32].copy_from_slice(&7_u16.to_be_bytes());
     let layout = Layout::read(&data, 7).unwrap();
     assert!(layout.lookup(0).unwrap().subtable(0).is_none());
+    // An offset just past the payload provides no subtable.
+    data[30..32].copy_from_slice(&4_u16.to_be_bytes());
+    let end_offset = (data.len() - 28) as u32;
+    data[32..36].copy_from_slice(&end_offset.to_be_bytes());
+    let layout = Layout::read(&data, 7).unwrap();
+    assert!(layout.lookup(0).unwrap().subtable(0).is_none());
     // A truncated directory retains the header but has no readable lookups.
     let layout = Layout::read(&data[..16], 7).unwrap();
     assert_eq!(layout.lookup_count(), 0);

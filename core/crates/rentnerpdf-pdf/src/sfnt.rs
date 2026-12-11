@@ -11,6 +11,8 @@
 //! - Every read is bounded. An array that a font declares longer than its
 //!   table reads as empty, and a field past the end reads as absent.
 
+pub mod layout;
+
 mod attributes;
 mod avar;
 mod cmap;
@@ -22,7 +24,6 @@ mod head;
 mod hhea;
 mod hmtx;
 mod hvar;
-pub mod layout;
 mod maxp;
 mod metrics;
 mod mvar;

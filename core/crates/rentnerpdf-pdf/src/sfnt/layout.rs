@@ -213,7 +213,7 @@ impl<'a> Lookup<'a> {
 }
 
 fn table(data: &[u8], offset: usize) -> Option<&[u8]> {
-    if offset == 0 {
+    if offset == 0 || offset >= data.len() {
         return None;
     }
     data.get(offset..)
