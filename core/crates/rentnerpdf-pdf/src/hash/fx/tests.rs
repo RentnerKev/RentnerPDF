@@ -18,7 +18,15 @@ fn xorshift(state: &mut u64) -> u64 {
 
 #[test]
 fn integers_match_rustc_hash() {
-    for value in [0, 1, 100, u64::MAX, u64::MAX - 1, 1 << 63, 0x0123_4567_89ab_cdef] {
+    for value in [
+        0,
+        1,
+        100,
+        u64::MAX,
+        u64::MAX - 1,
+        1 << 63,
+        0x0123_4567_89ab_cdef,
+    ] {
         check(&(value as u8));
         check(&(value as u16));
         check(&(value as u32));
@@ -50,7 +58,15 @@ fn byte_strings_of_every_length_match_rustc_hash() {
         check(&bytes[..len]);
         check(&bytes[bytes.len() - len..]);
     }
-    for name in ["", "F1", "Type", "CharProcs", "a.sc", "uni00E4", "ExtGState"] {
+    for name in [
+        "",
+        "F1",
+        "Type",
+        "CharProcs",
+        "a.sc",
+        "uni00E4",
+        "ExtGState",
+    ] {
         check(name);
         check(&name.to_owned());
         check(&(name, 3_u32));
