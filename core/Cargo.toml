@@ -1,7 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/rentnerpdf", "crates/rentnerpdf-pdf"]
-exclude = ["vendor/hayro-font", "vendor/hayro-interpret", "vendor/hayro-syntax"]
+members = ["crates/rentnerpdf", "crates/rentnerpdf-interpret", "crates/rentnerpdf-pdf"]
 
 [workspace.package]
 version = "1.2.1"
@@ -25,19 +24,14 @@ rentnerpdf-pdf = { path = "crates/rentnerpdf-pdf" }
 # Letterheads in documents with a standard (PDF/A, PDF/UA): the output does not
 # embed PDF pages there, so the engine interprets the page and draws it
 # again with the output's own drawing API, which validates it. Only the
-# native binding links it (rentnerpdf's `letterhead-redraw` feature): it
-# uses the typed PDF views of hayro-syntax and native image codecs. The interpreter
-# matches the visual suite's upstream Hayro version. The engine passes
-# resolvers that find nothing: `embed-fonts` would substitute fonts the
-# letterhead does not embed, which changes its look and which PDF/A
-# forbids in the source, so such letterheads are refused instead;
-# `embed-cmaps` would add the predefined CJK CMaps (Identity-H and
-# Identity-V are built into hayro-font), so letterheads whose fonts use
-# another predefined CMap are refused like a font that is not embedded.
-hayro-interpret = { path = "vendor/hayro-interpret", default-features = false }
-# Typed views over rentnerpdf-pdf's reader for the interpreter, adapted from
-# hayro-syntax 0.9. The visual suite's `hayro::hayro_syntax` is upstream 0.10.
-hayro-syntax = { path = "vendor/hayro-syntax" }
+# native binding links it (rentnerpdf's `letterhead-redraw` feature); the
+# viewer shares the interpreter. Fonts that are not embedded and predefined
+# CMaps other than Identity-H and Identity-V are not substituted: such
+# letterheads are refused, which PDF/A requires of the source anyway.
+rentnerpdf-interpret = { path = "crates/rentnerpdf-interpret" }
+# Font tables, outlines and the PostScript font parsers, shared by the output's
+# fonts and the font programs of interpreted letterheads.
+skrifa = "0.44.0"
 # Generates the TypeScript IR types from the Rust types (D-06); `typescript` feature only.
 ts-rs = { version = "12.0.1", default-features = false }
 

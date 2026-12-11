@@ -2,7 +2,7 @@
 //! codec, the geometry shared by the PDF interpreter and glyph outlines, and the high-level
 //! PDF output (documents, pages and drawing) that the engine writes its files with.
 //!
-//! The engine and the vendored Hayro interpreter build on this crate, so a
+//! The engine and the PDF interpreter (`rentnerpdf-interpret`) build on this crate, so a
 //! document is read, compressed and measured by one implementation.
 //!
 //! # Output

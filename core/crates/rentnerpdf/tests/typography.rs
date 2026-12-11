@@ -559,11 +559,12 @@ fn an_embedded_cff_subset_starts_its_top_dict_with_ros() {
 }
 
 fn embedded_font_program(output: Vec<u8>, entry: &[u8]) -> Vec<u8> {
-    use hayro_syntax::Pdf;
-    use hayro_syntax::object::{Array, Dict, Stream};
+    use rentnerpdf_interpret::syntax::Pdf;
+    use rentnerpdf_interpret::syntax::object::{Array, Dict, Stream};
 
     let pdf = Pdf::new(output).expect("PDF syntax");
-    let fonts = &pdf.pages()[0].resources().fonts;
+    let page = pdf.page(0).expect("first page");
+    let fonts = &page.resources().fonts;
     let subset = fonts
         .keys()
         .find_map(|name| {

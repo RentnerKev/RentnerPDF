@@ -1,12 +1,12 @@
 //! Bounded PDF syntax scans used by both the object reader and its budget: how far a reader advances
 //! from a position, and the few values the work model looks at.
 //!
-//! Extents are upper bounds of what hayro-syntax examines. Tokens follow its
+//! Extents are upper bounds of what the interpreter examines. Tokens follow its
 //! rules exactly (white space, comments, literal strings with escapes, hex
-//! strings, names), and a scan stops only where hayro-syntax must have
+//! strings, names), and a scan stops only where the interpreter must have
 //! stopped too: at the end of the object, at the end of the data, at
 //! delimiters no object can start with (`)`, `{`, `}`, a lone `>`, a
-//! closing bracket of the wrong kind). Where hayro-syntax is stricter (keys that
+//! closing bracket of the wrong kind). Where the interpreter is stricter (keys that
 //! are not names, malformed numbers or keywords), it fails earlier, so the
 //! extent is never too small.
 //!
@@ -145,7 +145,7 @@ impl<'a> Span<'a> {
         Ok(position)
     }
 
-    /// How far hayro-syntax reads the object at `start` (no trivia before
+    /// How far the interpreter reads the object at `start` (no trivia before
     /// it): the end of a complete object or where reading fails.
     pub(super) fn object(self, start: usize) -> Result<Outcome, Refusal> {
         self.object_work(start).map(|(outcome, _)| outcome)
@@ -236,7 +236,7 @@ impl<'a> Span<'a> {
                     failed @ Outcome::Failed(_) => return Ok((failed, depth)),
                 },
                 b'/' => position = self.regular(position + 1)?,
-                // No object starts with these; hayro-syntax's name-like
+                // No object starts with these; the interpreter's name-like
                 // fallback needs at least one regular character.
                 b')' | b'{' | b'}' | b'>' | b']' | b'%' => {
                     return Ok((Outcome::Failed(position), depth));
@@ -394,7 +394,7 @@ impl<'a> Span<'a> {
     /// The top-level entries of the dictionary at `start` (at its `<<`)
     /// whose keys `keep` selects, with the spans of their values, and how
     /// reading it ended. A key given twice keeps its last value, like
-    /// hayro-syntax's offset map.
+    /// the interpreter's offset map.
     pub(super) fn dict(
         self,
         start: usize,
@@ -411,7 +411,7 @@ impl<'a> Span<'a> {
                 return Ok((entries, Outcome::Done(position + 2)));
             }
             if byte != b'/' {
-                // hayro-syntax skips what is not a key.
+                // The interpreter skips what is not a key.
                 match self.object(position)? {
                     Outcome::Done(after) => {
                         position = after;
@@ -502,7 +502,7 @@ pub(super) enum Value {
 }
 
 impl Value {
-    /// The integer hayro-syntax reads from a number (integral values only).
+    /// The integer the interpreter reads from a number (integral values only).
     pub(super) fn integer(&self) -> Option<i64> {
         match self {
             // Integral and within ±2^53, so the conversion is exact.

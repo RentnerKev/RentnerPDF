@@ -10,11 +10,11 @@ pub mod structure;
 
 use std::path::PathBuf;
 
-use hayro_syntax::object::{FromBytes, Stream};
 use rentnerpdf::{
     CacheOptions, Engine, EngineOptions, Error, ErrorCode, FontFallbackRule, RenderInput,
     ThemeOptions, ThemeStylesheet, Threads,
 };
+use rentnerpdf_interpret::syntax::object::{FromBytes, Stream};
 
 fn read(path: PathBuf) -> Vec<u8> {
     std::fs::read(&path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()))

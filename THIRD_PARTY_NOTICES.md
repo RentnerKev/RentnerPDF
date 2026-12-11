@@ -6,9 +6,33 @@ Each assembled engine tarball appends the Cargo dependency and license notices f
 
 RentnerPDF's PDF reader, serializer, DEFLATE codec, interpreter geometry, image decoders and PDF output are maintained in the `rentnerpdf-pdf` crate (`core/crates/rentnerpdf-pdf`) under the project's [MIT license](LICENSE). The PDF output is adapted from krilla 0.8.2 (MIT OR Apache-2.0, Copyright (c) 2024 Laurenz Stampfl): it keeps krilla's drawing interface, validation rules, content hashing and font embedding on RentnerPDF's own writer and geometry. [krilla's license](#pdf-output-adapted-from-krilla)
 
-## Hayro interpreter compatibility
+The PDF interpreter of the native letterhead redraw is maintained in the `rentnerpdf-interpret` crate (`core/crates/rentnerpdf-interpret`) under the project's MIT license. It is adapted from Hayro (MIT OR Apache-2.0, Copyright (c) The Hayro Authors). [Hayro's license](#pdf-interpreter-adapted-from-hayro)
 
-The native PDF/A and PDF/UA letterhead redraw uses Hayro 0.9.0. The vendored interpreter and font loader use the typed PDF operations, object views and image interfaces of the vendored `hayro-syntax` (`core/vendor/hayro-syntax`). It reads through the document index, page tree and stream filters of `rentnerpdf-pdf`, which the ordinary importer uses too. The Hayro runtime sources and the adapted `hayro-syntax` are distributed under Apache-2.0 OR MIT. [Hayro source at the vendored revision](https://github.com/LaurenzV/hayro/tree/3f3825c3e50bb41ed6ec6c3f4b6007978bd13def) · [MIT license](core/vendor/hayro-interpret/LICENSE-MIT) · [Apache license](core/vendor/hayro-interpret/LICENSE-APACHE)
+## PDF interpreter adapted from Hayro
+
+The PDF interpreter in `rentnerpdf-interpret` (`core/crates/rentnerpdf-interpret`) is adapted from [Hayro](https://github.com/LaurenzV/hayro/tree/3f3825c3e50bb41ed6ec6c3f4b6007978bd13def) (`hayro-interpret`, `hayro-syntax` and `hayro-font`), its CMap parser and image codecs from the Hayro crates `hayro-cmap` 0.1.2, `hayro-postscript` 0.2.0, `hayro-ccitt` 0.6.0, `hayro-jbig2` 0.5.0 and `hayro-jpeg2000` 0.6.0. They are distributed under MIT OR Apache-2.0. The native PDF/A and PDF/UA letterhead redraw interprets the letterhead page with it. Its typed object views read through the document index, page tree and stream filters of `rentnerpdf-pdf`, which the ordinary importer uses too. RentnerPDF uses it under the MIT license:
+
+```text
+Copyright (c) The Hayro Authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ## PDF output adapted from krilla
 
@@ -273,6 +297,8 @@ PDF/A output (`standard="pdf-a-…"`, Phase 5) embeds an sRGB ICC profile as its
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Source  | [saucecontrol/Compact-ICC-Profiles](https://github.com/saucecontrol/Compact-ICC-Profiles), as vendored by [krilla](https://github.com/LaurenzV/krilla) |
 | License | CC0 1.0 Universal (public domain dedication); no attribution required, listed here for provenance                                                      |
+
+The PDF interpreter (`core/crates/rentnerpdf-interpret/assets/`) compiles a compact CMYK profile, `CGATS001Compat-v2-micro.icc` from the same collection, into the native engine. It converts the DeviceCMYK colors of redrawn letterheads to sRGB and is available under CC0 1.0 Universal (`CGATS_LICENSE.txt`).
 
 ## Test fonts (repository only)
 

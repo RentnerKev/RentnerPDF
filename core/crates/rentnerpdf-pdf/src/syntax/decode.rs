@@ -18,7 +18,7 @@ const CHUNK: usize = 32 * 1024;
 /// Hard limit on the number of filters applied to a decoded stream.
 const MAX_STAGES: usize = 32;
 
-/// A stream filter hayro-syntax knows.
+/// A stream filter the interpreter knows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Filter {
     /// Hexadecimal ASCII data.
@@ -33,13 +33,13 @@ pub enum Filter {
     RunLength,
     /// A crypt filter handled by the import encryption policy.
     Crypt,
-    /// `DCTDecode`, `JPXDecode`, `JBIG2Decode`, `CCITTFaxDecode`: hayro-syntax
+    /// `DCTDecode`, `JPXDecode`, `JBIG2Decode`, `CCITTFaxDecode`: the interpreter
     /// does not decode streams with them where the budget applies.
     Image,
 }
 
 impl Filter {
-    /// The filter a name selects, with the abbreviations hayro-syntax reads.
+    /// The filter a name selects, with the abbreviations the interpreter reads.
     pub(super) fn from_name(name: &[u8]) -> Option<Self> {
         Some(match name {
             b"ASCIIHexDecode" | b"AHx" => Self::AsciiHex,
@@ -68,7 +68,7 @@ impl Filter {
     }
 }
 
-/// `/DecodeParms` of a Flate or LZW filter, typed like hayro-syntax reads
+/// `/DecodeParms` of a Flate or LZW filter, typed like the interpreter reads
 /// them: values that do not fit fall back to the defaults.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Params {
@@ -97,7 +97,7 @@ impl Default for Params {
 }
 
 impl Params {
-    /// The row a predictor allocates, in bytes; `None` where hayro-syntax's
+    /// The row a predictor allocates, in bytes; `None` where the interpreter's
     /// arithmetic overflows or the row is beyond [`MAX_PREDICTOR_ROW`].
     pub(super) fn predictor_row(self) -> Option<usize> {
         if self.predictor == 1 {
@@ -133,7 +133,7 @@ impl From<Exceeded> for Refusal {
     }
 }
 
-/// Whether hayro-syntax hands the data out as it is: no filters, or only
+/// Whether the interpreter hands the data out as it is: no filters, or only
 /// decryption.
 pub(super) fn is_copy(chain: &[(Filter, Params)]) -> bool {
     match chain.split_first() {
@@ -236,7 +236,7 @@ pub(super) fn measure(
     Ok(())
 }
 
-/// Packed pairs are the same in hayro's native and WASM ASCIIHex decoders.
+/// Packed pairs are the same in the native and WASM ASCIIHex decoders.
 /// Anything else, including a tight budget, uses the measured replay path.
 fn packed_hex(raw: &[u8], remaining: u64) -> Option<Vec<u8>> {
     let digits = raw.strip_suffix(b">").unwrap_or(raw);
@@ -288,7 +288,7 @@ fn measure_filter(
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Stop {
     Exceeded,
-    /// The data is malformed in a way hayro-syntax may read differently.
+    /// The data is malformed in a way the interpreter may read differently.
     Irregular,
 }
 
@@ -394,7 +394,7 @@ struct Ascii85 {
 }
 
 impl Ascii85 {
-    /// Decodes a complete or final group; `false` where hayro-syntax fails.
+    /// Decodes a complete or final group; `false` where the interpreter fails.
     fn flush(&mut self, out: &mut Out, emit: &mut Emit<'_>) -> Result<bool, Stop> {
         let length = self.length;
         if length == 0 {
@@ -515,7 +515,7 @@ impl Stage for RunLength {
     }
 }
 
-/// `LZWDecode` with hayro-syntax's table: codes of 9 to 12 bits, at most
+/// `LZWDecode` with the interpreter's table: codes of 9 to 12 bits, at most
 /// 4,096 entries, `EarlyChange`; invalid codes fail.
 struct Lzw {
     early_change: bool,
@@ -611,7 +611,7 @@ impl Lzw {
         true
     }
 
-    /// Handles one code; `false` where hayro-syntax stops.
+    /// Handles one code; `false` where the interpreter stops.
     fn code(&mut self, code: u16, out: &mut Out, emit: &mut Emit<'_>) -> Result<bool, Stop> {
         match code {
             LZW_CLEAR => {
@@ -718,7 +718,7 @@ mod tests {
             assert_eq!(Some(decoded), expected);
             assert_eq!(meter.used(), work);
         }
-        // Unpacked, odd and terminated inputs keep hayro's decoding behavior.
+        // Unpacked, odd and terminated inputs keep the interpreter's decoding behavior.
         for raw in [b"00 7a".as_slice(), b"7", b"00>FF"] {
             assert!(packed_hex(raw, u64::MAX).is_none());
         }

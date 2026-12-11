@@ -32,9 +32,9 @@ use super::decode::{self, Refusal};
 use super::lexer::{Entry, Item, Outcome, Span, Value, starts_object_number};
 use super::meter::{Exceeded, Meter};
 
-/// Memory of a `Page` in hayro-syntax's page list, with its resources.
+/// Memory of a `Page` in the interpreter's page list, with its resources.
 const PAGE_BYTES: u64 = 1024;
-/// Memory of an entry in hayro-syntax's cross-reference map (and ours).
+/// Memory of an entry in the interpreter's cross-reference map (and ours).
 const XREF_ENTRY_BYTES: u64 = 48;
 /// Memory of an entry in an object stream's offset table.
 const MEMBER_BYTES: u64 = 24;
@@ -71,7 +71,7 @@ const KEYS: &[&[u8]] = &[
     b"First",
 ];
 
-/// The resource categories hayro-syntax's `Resources::new` reads for every
+/// The resource categories the interpreter's `Resources::new` reads for every
 /// page.
 const RESOURCE_KEYS: &[&[u8]] = &[
     b"ExtGState",
@@ -90,12 +90,12 @@ fn keep(key: &[u8]) -> Option<&'static [u8]> {
         .find(|&known| known == key)
 }
 
-/// The work hayro-syntax can spend on `data`, at most `cap`.
+/// The work the interpreter can spend on `data`, at most `cap`.
 ///
 /// # Errors
 ///
 /// [`Refusal::Budget`] beyond `cap`, [`Refusal::Predictor`] for stream
-/// parameters that abort hayro-syntax.
+/// parameters that abort the interpreter.
 pub fn parse_work(data: &[u8], cap: u64) -> Result<ParseWork, Refusal> {
     let mut model = Model {
         meter: Meter::new(cap),
@@ -486,7 +486,7 @@ impl Model<'_> {
         Ok((entries, meter.used()))
     }
 
-    /// Stream data, then the cross-reference and object streams hayro-syntax
+    /// Stream data, then the cross-reference and object streams the interpreter
     /// decodes while it parses.
     fn streams(&mut self) -> Result<(), Refusal> {
         let streams = self.stream_definitions();
@@ -566,7 +566,7 @@ impl Model<'_> {
     }
 
     /// Where a stream's data can end: at a `/Length` that is followed by
-    /// `endstream`, else at the next `endstream` (hayro-syntax's fallback).
+    /// `endstream`, else at the next `endstream` (the interpreter's fallback).
     fn stream_extent(&mut self, number: u32, index: usize) -> Result<(), Refusal> {
         let Some(def) = self.def(number, index) else {
             return Ok(());
@@ -635,7 +635,7 @@ impl Model<'_> {
         Ok(())
     }
 
-    /// Decodes cross-reference and object streams before hayro can load them.
+    /// Decodes cross-reference and object streams before the interpreter can load them.
     /// The dummy context in a cross-reference stream sees only direct values.
     /// An object stream can also be loaded once its length reference resolves.
     fn decode(&mut self, def: Def, object_stream: bool) -> Result<Vec<Vec<u8>>, Refusal> {
@@ -678,7 +678,7 @@ impl Model<'_> {
     }
 
     /// A cross-reference stream: decoded when `/W` and `/Size` are direct
-    /// values hayro-syntax accepts; its entries are recorded.
+    /// values the interpreter accepts; its entries are recorded.
     fn xref_stream(&mut self, number: u32, index: usize) -> Result<(), Refusal> {
         let Some(def) = self.def(number, index) else {
             return Ok(());
@@ -805,7 +805,7 @@ impl Model<'_> {
         Ok(())
     }
 
-    /// The offset table of an object stream, read like hayro-syntax does.
+    /// The offset table of an object stream, read like the interpreter does.
     fn members_of(&mut self, buffer: usize, count: u64, first: usize) -> Result<(), Refusal> {
         let mut position = 0;
         let mut last = None;
@@ -879,7 +879,7 @@ impl Model<'_> {
         Ok(costs)
     }
 
-    /// Lookups of every entry and definition: hayro-syntax reads each one
+    /// Lookups of every entry and definition: the interpreter reads each one
     /// when the page tree cannot be read (`new_brute_force`) and while it
     /// copies the letterhead page's objects.
     fn lookups(&mut self, costs: &HashMap<u32, u64>) -> Result<(), Refusal> {
@@ -921,7 +921,7 @@ impl Model<'_> {
         Ok(bodies)
     }
 
-    /// The page tree: every node and page hayro-syntax can visit, each with
+    /// The page tree: every node and page the interpreter can visit, each with
     /// its lookups, attributes and resources. Pages without resources of
     /// their own count with the largest resources any page-tree node has.
     fn page_tree(&mut self, costs: &HashMap<u32, u64>) -> Result<(), Refusal> {

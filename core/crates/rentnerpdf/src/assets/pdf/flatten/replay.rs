@@ -6,8 +6,8 @@ use std::mem::size_of_val;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, Ordering};
 
-use hayro_interpret::color::{AlphaColor, Color};
-use hayro_interpret::{BlendMode, ClipPath, Device, DrawMode, DrawProps, Paint};
+use rentnerpdf_interpret::color::{AlphaColor, Color};
+use rentnerpdf_interpret::{BlendMode, ClipPath, Device, DrawMode, DrawProps, Paint};
 use rentnerpdf_pdf::geometry::{Affine, BezPath};
 
 const DISABLED: u8 = 0;

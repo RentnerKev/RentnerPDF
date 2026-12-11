@@ -1,9 +1,9 @@
 //! Validate the samples and encoded streams produced by the raster codecs.
 mod common;
 
-use hayro_syntax::Pdf;
-use hayro_syntax::object::{Name, Object, Stream};
 use rentnerpdf::{ErrorCode, ImageEmbedding, RenderInput, RenderOutput};
+use rentnerpdf_interpret::syntax::Pdf;
+use rentnerpdf_interpret::syntax::object::{Name, Object, Stream};
 use rentnerpdf_pdf::deflate::encode_zlib;
 
 const RGB_PROFILE: &[u8] = include_bytes!("../../rentnerpdf-pdf/icc/sRGB-v4.icc");

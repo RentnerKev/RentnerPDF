@@ -14,10 +14,10 @@ use common::{
 };
 use hayro::RenderCache;
 use hayro::hayro_syntax::Pdf;
-use hayro_syntax as typed;
-use hayro_syntax::object::Stream;
-use hayro_syntax::object::stream::{DecodeFailure, ImageData, ImageDecodeParams};
 use rentnerpdf::{ErrorCode, RenderInput};
+use rentnerpdf_interpret::syntax as typed;
+use rentnerpdf_interpret::syntax::object::Stream;
+use rentnerpdf_interpret::syntax::object::stream::{DecodeFailure, ImageData, ImageDecodeParams};
 
 const META: &str =
     r#""meta":{"title":"Letter","lang":"en","creationDate":"2026-12-01T09:30:00+01:00"}"#;

@@ -122,7 +122,7 @@ fn pages_with_shared_resources() -> Vec<u8> {
 fn imported_pages_keep_the_order_and_share_reachable_objects() {
     use std::sync::Arc;
 
-    use hayro_syntax::object::{Dict, MaybeRef, Object, Rect, Stream};
+    use rentnerpdf_interpret::syntax::object::{Dict, MaybeRef, Object, Rect, Stream};
     use rentnerpdf_pdf::geometry::Size;
     use rentnerpdf_pdf::{Document, PageSettings};
     use rentnerpdf_pdf::{PdfDocument, syntax::Pdf};
@@ -140,8 +140,8 @@ fn imported_pages_keep_the_order_and_share_reachable_objects() {
         surface.finish();
         page.finish();
     }
-    let imported =
-        hayro_syntax::Pdf::new(document.finish().expect("import pages")).expect("imported PDF");
+    let imported = rentnerpdf_interpret::syntax::Pdf::new(document.finish().expect("import pages"))
+        .expect("imported PDF");
     let pages = imported.pages();
     assert_eq!(pages.len(), 3);
     let forms: Vec<_> = pages
@@ -194,7 +194,7 @@ fn imported_pages_keep_the_order_and_share_reachable_objects() {
         .expect("imported form");
     assert_eq!(
         stream.filters().as_slice(),
-        [hayro_syntax::Filter::FlateDecode]
+        [rentnerpdf_interpret::syntax::Filter::FlateDecode]
     );
     assert_eq!(
         stream.decoded().expect("form content").as_ref(),
@@ -204,8 +204,8 @@ fn imported_pages_keep_the_order_and_share_reachable_objects() {
 
 #[test]
 fn the_letterhead_form_keeps_the_selected_pages_crop_and_resources() {
-    use hayro_syntax::Pdf;
-    use hayro_syntax::object::{Dict, Rect, Stream};
+    use rentnerpdf_interpret::syntax::Pdf;
+    use rentnerpdf_interpret::syntax::object::{Dict, Rect, Stream};
 
     let bytes = render(
         &document(r#"{"asset":0,"page":1}"#, 1),
@@ -213,7 +213,8 @@ fn the_letterhead_form_keeps_the_selected_pages_crop_and_resources() {
     )
     .expect("render with second page as letterhead");
     let pdf = Pdf::new(bytes).expect("rendered PDF");
-    let objects = &pdf.pages()[0].resources().x_objects;
+    let page = pdf.page(0).expect("first page");
+    let objects = &page.resources().x_objects;
     let (form, resources) = objects
         .keys()
         .filter_map(|name| objects.get::<Stream<'_>>(&name))
@@ -249,8 +250,8 @@ fn encrypted_letterheads_are_refused_by_the_engine_and_pdf_reader() {
     encrypted.splice(at..at, b"/Encrypt<</Filter/Standard>>".iter().copied());
 
     assert!(matches!(
-        hayro_syntax::Pdf::new(encrypted.clone()),
-        Err(hayro_syntax::LoadPdfError::Encrypted)
+        rentnerpdf_interpret::syntax::Pdf::new(encrypted.clone()),
+        Err(rentnerpdf_interpret::syntax::LoadPdfError::Encrypted)
     ));
     let error =
         render(&document(r#"{"asset":0}"#, 1), vec![encrypted]).expect_err("encrypted letterhead");
