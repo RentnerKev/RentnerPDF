@@ -50,7 +50,12 @@ pub enum XmpValue {
 }
 
 #[cfg(feature = "typescript")]
-crate::typescript::union_type!(XmpValue { Text, Number, Boolean, List });
+crate::typescript::union_type!(XmpValue {
+    Text,
+    Number,
+    Boolean,
+    List
+});
 
 wire_struct!(XmpSchema {
     namespace: "namespace" => required,

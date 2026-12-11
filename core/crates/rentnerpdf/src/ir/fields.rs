@@ -95,7 +95,11 @@ pub enum TextPart {
 }
 
 #[cfg(feature = "typescript")]
-crate::typescript::union_type!(TextPart { Text, Field, Span: "t" = "span" });
+crate::typescript::union_type!(TextPart {
+    Text,
+    Field,
+    Span: "t" = "span"
+});
 
 /// Styled or linked text within the same paragraph as its surrounding text.
 #[derive(Debug, Clone, Default, PartialEq)]
