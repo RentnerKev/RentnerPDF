@@ -50,9 +50,12 @@ impl ICCProfile {
         if parsed.color_space.channels() != number_components {
             return None;
         }
-        let is_srgb = profile
-            .get(52..56)
-            .is_some_and(|device_model| device_model == SRGB_MARKER);
+        // The device model alone does not make a profile sRGB: some gray or CMYK profiles
+        // carry it as well.
+        let is_srgb = parsed.color_space == DataColorSpace::Rgb
+            && profile
+                .get(52..56)
+                .is_some_and(|device_model| device_model == SRGB_MARKER);
 
         Some(Self(Arc::new(ICCColorRepr {
             number_components,
@@ -66,8 +69,8 @@ impl ICCProfile {
         self.0.number_components
     }
 
-    /// Whether the profile's device model is `sRGB`; such colour spaces are treated as
-    /// DeviceRGB.
+    /// Whether this is an RGB profile with the device model `sRGB`; such colour spaces are
+    /// treated as DeviceRGB.
     pub(super) fn is_srgb(&self) -> bool {
         self.0.is_srgb
     }
@@ -91,7 +94,8 @@ impl ToRgb for ICCProfile {
 
     fn convert_in_place(&self, input: &mut [u8]) -> Option<()> {
         if self.is_srgb() {
-            return Some(());
+            // sRGB to sRGB leaves whole RGB pixels unchanged.
+            return (self.0.number_components == 3 && input.len().is_multiple_of(3)).then_some(());
         }
         self.transform().convert_in_place(input)
     }
@@ -100,5 +104,56 @@ impl ToRgb for ICCProfile {
 impl ToLuma for ICCProfile {
     fn to_luma(&self, input: &mut [u8]) -> Option<()> {
         self.transform().to_luma(input)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use self::curve::tests::curv;
+    use self::profile::tests::{build_profile, matrix_shaper_profile};
+
+    const CGATS: &[u8] = include_bytes!("../../assets/CGATS001Compat-v2-micro.icc");
+
+    fn with_device_model(mut data: Vec<u8>, model: &[u8; 4]) -> Vec<u8> {
+        data[52..56].copy_from_slice(model);
+        data
+    }
+
+    fn srgb_rgb_profile() -> ICCProfile {
+        ICCProfile::new(&with_device_model(matrix_shaper_profile(), b"sRGB"), 3)
+            .expect("profile parses")
+    }
+
+    #[test]
+    fn only_rgb_profiles_with_the_srgb_device_model_are_srgb() {
+        assert!(srgb_rgb_profile().is_srgb());
+        let rgb = ICCProfile::new(&matrix_shaper_profile(), 3).expect("profile parses");
+        assert!(!rgb.is_srgb());
+
+        let gray = build_profile(b"GRAY", b"XYZ ", &[(b"kTRC", curv(&[0x0100]))]);
+        let gray = ICCProfile::new(&with_device_model(gray, b"sRGB"), 1).expect("gray parses");
+        assert!(!gray.is_srgb());
+        // Gray still converts through its TRC.
+        let mut luma = [128];
+        gray.to_luma(&mut luma).expect("converts");
+        assert_eq!(luma, [188]);
+        assert!(gray.convert_in_place(&mut [128]).is_none());
+
+        let cmyk = with_device_model(CGATS.to_vec(), b"sRGB");
+        let cmyk = ICCProfile::new(&cmyk, 4).expect("CMYK parses");
+        assert!(!cmyk.is_srgb());
+        let mut output = [0; 3];
+        cmyk.convert(&[0, 0, 0, 255], &mut output).expect("converts");
+        assert!(output.iter().all(|value| *value < 64), "{output:?}");
+    }
+
+    #[test]
+    fn srgb_profiles_keep_whole_rgb_pixels_in_place() {
+        let srgb = srgb_rgb_profile();
+        let mut pixels = [1, 2, 3, 4, 5, 6];
+        srgb.convert_in_place(&mut pixels).expect("converts");
+        assert_eq!(pixels, [1, 2, 3, 4, 5, 6]);
+        assert!(srgb.convert_in_place(&mut [0; 4]).is_none());
     }
 }
