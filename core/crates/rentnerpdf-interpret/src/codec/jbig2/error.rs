@@ -56,8 +56,12 @@ pub(crate) enum SegmentError {
     InvalidReference,
     /// Missing end marker for unknown-length region.
     MissingEndMarker,
+    /// A segment other than an immediate generic region has an unknown length.
+    InvalidUnknownLength,
     /// Missing required pattern dictionary.
     MissingPatternDictionary,
+    /// A stream holds more segments than the decoder accepts.
+    TooManySegments,
 }
 
 /// Errors related to Huffman decoding.

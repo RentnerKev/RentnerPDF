@@ -90,8 +90,13 @@ pub(crate) struct Segment<'a> {
     pub(crate) data: &'a [u8],
 }
 
+/// The most segments a stream may hold. Their headers are parsed before the memory budget of
+/// a decode exists; pages hold a few segments per stripe or text line.
+const MAX_SEGMENTS: usize = 1 << 16;
+
 /// Parse segments, each header followed by its data, until the end of the data or an end
-/// of file segment. Truncated data ends the list after the last complete segment.
+/// of file segment. Truncated data ends the list after the last complete segment, and so
+/// does a segment whose end can't be found.
 pub(crate) fn parse_segments_sequential<'a>(
     reader: &mut Reader<'a>,
     segments: &mut Vec<Segment<'a>>,
@@ -101,9 +106,16 @@ pub(crate) fn parse_segments_sequential<'a>(
             break;
         }
 
+        if segments.len() >= MAX_SEGMENTS {
+            bail!(SegmentError::TooManySegments);
+        }
+
         let segment = match parse_segment(reader) {
             Ok(segment) => segment,
-            Err(DecodeError::Parse(ParseError::UnexpectedEof)) => break,
+            Err(
+                DecodeError::Parse(ParseError::UnexpectedEof)
+                | DecodeError::Segment(SegmentError::InvalidUnknownLength),
+            ) => break,
             Err(e) => return Err(e),
         };
 
@@ -207,9 +219,13 @@ pub(crate) fn parse_segment_data<'a>(
         reader
             .read_bytes(len as usize)
             .ok_or(ParseError::UnexpectedEof)?
-    } else {
+    } else if header.segment_type == SegmentType::ImmediateGenericRegion {
         let len = scan_for_immediate_generic_region_size(reader)?;
         reader.read_bytes(len).ok_or(ParseError::UnexpectedEof)?
+    } else {
+        // T.88 7.2.7 allows the unknown length for immediate generic regions only; the
+        // end of other segments is unknown.
+        bail!(SegmentError::InvalidUnknownLength);
     };
 
     Ok(Segment { header, data })
@@ -249,6 +265,54 @@ fn scan_for_immediate_generic_region_size(reader: &Reader<'_>) -> Result<usize> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // A segment header on page 1 with a one-byte number and no referred segments.
+    fn header(number: u8, segment_type: u8, data_length: u32) -> Vec<u8> {
+        let mut header = vec![0, 0, 0, number, segment_type, 0, 1];
+        header.extend_from_slice(&data_length.to_be_bytes());
+        header
+    }
+
+    fn parse(data: &[u8]) -> Result<Vec<Segment<'_>>> {
+        let mut segments = Vec::new();
+        parse_segments_sequential(&mut Reader::new(data), &mut segments)?;
+        Ok(segments)
+    }
+
+    #[test]
+    fn streams_hold_a_bounded_number_of_segments() {
+        let profiles = header(0, 52, 0);
+        assert_eq!(parse(&profiles.repeat(MAX_SEGMENTS)).unwrap().len(), MAX_SEGMENTS);
+
+        let error = parse(&profiles.repeat(MAX_SEGMENTS + 1)).err();
+        assert_eq!(error, Some(DecodeError::Segment(SegmentError::TooManySegments)));
+    }
+
+    // An MMR-coded immediate generic region whose data ends with the end marker `00 00` and
+    // the row count.
+    #[test]
+    fn immediate_generic_regions_may_have_an_unknown_length() {
+        let mut data = header(1, 38, u32::MAX);
+        data.extend_from_slice(&[0; 17]);
+        data.extend_from_slice(&[0x01, 0xAB, 0x00, 0x00, 0, 0, 0, 1]);
+
+        let segments = parse(&data).unwrap();
+        assert_eq!(segments.len(), 1);
+        assert_eq!(segments[0].data.len(), 25);
+    }
+
+    // The end of other segments with an unknown length can't be found, so the list ends
+    // before them.
+    #[test]
+    fn other_segments_with_an_unknown_length_end_the_list() {
+        let mut data = header(0, 52, 0);
+        data.extend(header(1, 6, u32::MAX));
+        data.extend_from_slice(&[0; 32]);
+
+        let segments = parse(&data).unwrap();
+        assert_eq!(segments.len(), 1);
+        assert_eq!(segments[0].header.segment_type, SegmentType::Profiles);
+    }
 
     // The first segment header example of T.88.
     #[test]

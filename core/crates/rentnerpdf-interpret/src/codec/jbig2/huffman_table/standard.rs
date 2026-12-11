@@ -10,8 +10,9 @@ use super::{HuffmanNode, HuffmanTable, LeafData};
 type N = HuffmanNode;
 type L = LeafData;
 
+// Only evaluated in the static tables, where a zero fails to compile.
 const fn nz(n: u32) -> NonZeroU32 {
-    NonZeroU32::new(n).unwrap()
+    NonZeroU32::MIN.saturating_add(n - 1)
 }
 
 /// Table B.1.

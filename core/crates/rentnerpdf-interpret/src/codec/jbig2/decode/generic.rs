@@ -126,9 +126,11 @@ pub(crate) fn parse<'a>(
     let mut data = reader.tail().ok_or(ParseError::UnexpectedEof)?;
 
     if had_unknown_length {
-        // Length has already been validated during segment parsing.
-        let (head, tail) = data.split_at(data.len() - 4);
-        let row_count = u32::from_be_bytes(tail.try_into().unwrap());
+        // The segment parser found the end marker and the row count that follows it.
+        let (head, row_count) = data
+            .split_last_chunk::<4>()
+            .ok_or(ParseError::UnexpectedEof)?;
+        let row_count = u32::from_be_bytes(*row_count);
 
         if row_count > region_info.height {
             bail!(RegionError::InvalidDimension);

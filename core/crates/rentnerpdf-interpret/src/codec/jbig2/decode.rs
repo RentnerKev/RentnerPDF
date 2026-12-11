@@ -62,8 +62,7 @@ impl Template {
             0 => Self::Template0,
             1 => Self::Template1,
             2 => Self::Template2,
-            3 => Self::Template3,
-            _ => unreachable!(),
+            _ => Self::Template3,
         }
     }
 

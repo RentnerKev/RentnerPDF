@@ -4,7 +4,8 @@
 #[derive(Debug, Clone)]
 pub(crate) struct Reader<'a> {
     data: &'a [u8],
-    cur_pos: usize,
+    /// The position in bits, which a `usize` can't hold for large data on 32-bit targets.
+    cur_pos: u64,
 }
 
 impl<'a> Reader<'a> {
@@ -18,7 +19,7 @@ impl<'a> Reader<'a> {
         let bit_pos = self.bit_pos();
 
         if !bit_pos.is_multiple_of(8) {
-            self.cur_pos += 8 - bit_pos;
+            self.cur_pos += u64::from(8 - bit_pos);
         }
     }
 
@@ -37,7 +38,7 @@ impl<'a> Reader<'a> {
         debug_assert_eq!(self.bit_pos(), 0);
 
         let bytes = self.peek_bytes(len)?;
-        self.cur_pos += len * 8;
+        self.cur_pos += bytes.len() as u64 * 8;
 
         Some(bytes)
     }
@@ -93,7 +94,7 @@ impl<'a> Reader<'a> {
     #[inline(always)]
     pub(crate) fn read_bit(&mut self) -> Option<u8> {
         let byte = self.cur_byte()?;
-        let shift = 7 - (self.bit_pos());
+        let shift = 7 - self.bit_pos();
         self.cur_pos += 1;
         Some((byte >> shift) & 1)
     }
@@ -109,7 +110,7 @@ impl<'a> Reader<'a> {
             let bit_offset = self.bit_pos();
             let byte = self.cur_byte()? as u32;
 
-            let available = (8 - bit_offset) as u8;
+            let available = 8 - bit_offset;
             let take = remaining.min(available);
 
             let shift = available - take;
@@ -117,7 +118,7 @@ impl<'a> Reader<'a> {
             let bits = (byte >> shift) & mask;
 
             value = (value << take) | bits;
-            self.cur_pos += take as usize;
+            self.cur_pos += u64::from(take);
             remaining -= take;
         }
 
@@ -126,7 +127,8 @@ impl<'a> Reader<'a> {
 
     #[inline(always)]
     pub(crate) fn byte_pos(&self) -> usize {
-        self.cur_pos >> 3
+        // At most the length of the data.
+        usize::try_from(self.cur_pos >> 3).unwrap_or(usize::MAX)
     }
 
     #[inline(always)]
@@ -135,7 +137,7 @@ impl<'a> Reader<'a> {
     }
 
     #[inline(always)]
-    fn bit_pos(&self) -> usize {
-        self.cur_pos & 7
+    fn bit_pos(&self) -> u8 {
+        (self.cur_pos & 7) as u8
     }
 }

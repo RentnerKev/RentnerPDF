@@ -796,12 +796,11 @@ pub(crate) enum ReferenceCorner {
 
 impl ReferenceCorner {
     fn from_byte(value: u8) -> Self {
-        match value {
+        match value & 0x03 {
             0 => Self::BottomLeft,
             1 => Self::TopLeft,
             2 => Self::BottomRight,
-            3 => Self::TopRight,
-            _ => unreachable!(),
+            _ => Self::TopRight,
         }
     }
 }

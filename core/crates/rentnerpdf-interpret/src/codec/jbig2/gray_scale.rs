@@ -43,7 +43,7 @@ fn decode_mmr(
 
     let mut offset = 0;
     decode_bitplanes(width, height, bits_per_pixel, budget, |_, bitplane| {
-        offset += decode_bitmap_mmr(bitplane, &data[offset..]);
+        offset += decode_bitmap_mmr(bitplane, data.get(offset..).unwrap_or_default());
 
         Ok(())
     })
