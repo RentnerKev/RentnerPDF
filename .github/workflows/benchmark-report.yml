@@ -1,20 +1,14 @@
 name: Benchmark report
 
-# Measure the release candidate and reuse its predecessor's published results.
-# The report is uploaded for a maintainer to review and commit.
+# Temporary branch only (PR #260): compare the Krilla-free engine with the
+# published v1.2.1. Both versions of each scenario group run on one
+# GitHub-hosted Linux runner, so every pair shares its CPU.
 
 on:
-    schedule:
-        - cron: '17 3 * * 1'
     workflow_dispatch:
-    pull_request:
-        branches: [main]
-        types: [labeled]
 
-# Each label is its own group: every labeled event starts a run, and one
-# for another label must not cancel a measurement in progress.
 concurrency:
-    group: benchmark-report-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event.label.name }}
+    group: benchmark-report-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
     cancel-in-progress: true
 
 permissions:
@@ -31,7 +25,6 @@ env:
 
 jobs:
     select:
-        if: github.event_name != 'pull_request' || github.event.label.name == 'benchmark-report'
         name: Select benchmark revisions
         runs-on: ubuntu-latest
         timeout-minutes: 10
@@ -51,22 +44,11 @@ jobs:
                   bun-version: ${{ env.BUN_VERSION }}
                   no-cache: true
 
-            - name: Read published releases
-              env:
-                  GH_TOKEN: ${{ github.token }}
-              run: gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/benchmark-releases.json"
-
-            - name: Resolve the candidate and published baseline
+            - name: Resolve benchmark commits
               id: revisions
               shell: bash
               run: |
-                  candidate_version=$(jq -er 'select(.name == "@rentnerkev/pdf") | .version | strings' package.json)
-                  if git rev-parse --verify --quiet "refs/tags/v$candidate_version^{commit}" >/dev/null; then
-                      echo "::notice::This version already has a release tag."
-                      exit 0
-                  fi
-                  baseline_tag=$(bun --no-env-file .github/scripts/ci/benchmark-baseline.ts package.json "$RUNNER_TEMP/benchmark-releases.json")
-                  [[ "$baseline_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+                  baseline_tag=v1.2.1
                   git fetch --no-tags origin \
                       'refs/heads/main:refs/remotes/origin/main' \
                       "refs/tags/$baseline_tag:refs/tags/$baseline_tag"
@@ -81,17 +63,31 @@ jobs:
                   printf 'baseline-sha=%s\n' "$baseline_sha" >> "$GITHUB_OUTPUT"
 
     build:
-        name: Build candidate benchmark engines
+        name: Build ${{ matrix.variant }} benchmark engines
         needs: select
-        if: needs.select.outputs.baseline-sha != ''
         runs-on: ubuntu-latest
         timeout-minutes: 45
+        strategy:
+            fail-fast: false
+            matrix:
+                variant: [baseline, candidate]
         steps:
             - name: Checkout candidate
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   ref: ${{ env.CANDIDATE_SHA }}
                   persist-credentials: false
+
+            - name: Switch to the verified baseline commit
+              if: matrix.variant == 'baseline'
+              shell: bash
+              env:
+                  BASELINE_SHA: ${{ needs.select.outputs.baseline-sha }}
+              run: |
+                  [[ "$BASELINE_SHA" =~ ^[a-f0-9]{40}$ ]]
+                  git fetch --no-tags --depth=1 origin "$BASELINE_SHA"
+                  [[ "$(git rev-parse --verify 'FETCH_HEAD^{commit}')" == "$BASELINE_SHA" ]]
+                  git checkout --detach "$BASELINE_SHA"
 
             - name: Set up Node.js
               uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -128,14 +124,14 @@ jobs:
             - name: Upload the engines
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
-                  name: benchmark-build-candidate
+                  name: benchmark-build-${{ matrix.variant }}
                   path: ${{ runner.temp }}/benchmark-engines.tar
                   if-no-files-found: error
                   retention-days: 7
 
     measure:
         name: Measure ${{ matrix.group }}
-        needs: build
+        needs: [select, build]
         runs-on: ubuntu-latest
         timeout-minutes: 350
         strategy:
@@ -167,6 +163,15 @@ jobs:
                   path: candidate
                   persist-credentials: false
 
+            - name: Add a worktree for the verified baseline commit
+              env:
+                  BASELINE_SHA: ${{ needs.select.outputs.baseline-sha }}
+              run: |
+                  [[ "$BASELINE_SHA" =~ ^[a-f0-9]{40}$ ]]
+                  git -C candidate fetch --no-tags --depth=1 origin "$BASELINE_SHA"
+                  [[ "$(git -C candidate rev-parse --verify 'FETCH_HEAD^{commit}')" == "$BASELINE_SHA" ]]
+                  git -C candidate worktree add --detach "$GITHUB_WORKSPACE/baseline" "$BASELINE_SHA"
+
             - name: Set up Node.js
               uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:
@@ -188,93 +193,50 @@ jobs:
                   sudo apt-get update
                   sudo apt-get install --yes --no-install-recommends qpdf
 
-            - name: Download the immutable candidate engines
+            - name: Download the immutable engine builds
               uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
               with:
-                  name: benchmark-build-candidate
-                  path: ${{ runner.temp }}/benchmark-build
+                  pattern: benchmark-build-*
+                  path: ${{ runner.temp }}/benchmark-builds
+                  merge-multiple: false
                   digest-mismatch: error
 
-            - name: Prepare the candidate benchmark harness
-              working-directory: candidate
+            - name: Prepare both revisions with the candidate benchmark harness
               run: |
-                  tar -xf "$RUNNER_TEMP/benchmark-build/benchmark-engines.tar"
-                  bun install --frozen-lockfile --ignore-scripts
-                  bun install --cwd benchmarks --frozen-lockfile --ignore-scripts
+                  rm -rf -- baseline/benchmarks baseline/fixtures/fonts
+                  git -C candidate archive HEAD benchmarks fixtures/fonts | tar -xf - -C baseline
+                  for variant in baseline candidate; do
+                      tar -xf "$RUNNER_TEMP/benchmark-builds/benchmark-build-$variant/benchmark-engines.tar" -C "$variant"
+                      bun install --cwd "$variant" --frozen-lockfile --ignore-scripts
+                      bun install --cwd "$variant/benchmarks" --frozen-lockfile --ignore-scripts
+                  done
 
-            - name: Measure the RentnerPDF candidate
+            - name: Measure baseline and candidate sequentially
+              # Keep failed records and attempt both variants. The harness
+              # writes partial results after every completed record.
               timeout-minutes: 320
-              working-directory: candidate/benchmarks
               env:
+                  GROUP: ${{ matrix.group }}
                   SCENARIOS: ${{ matrix.scenarios }}
               run: |
-                  results="$RUNNER_TEMP/benchmark-results"
-                  mkdir -p "$results"
-                  bun run bench --scenario "$SCENARIOS" --runtime bun,node \
-                      --library rentnerpdf,rentnerpdf-wasm --out "$results/candidate.json"
-                  jq -e --arg scenarios "$SCENARIOS" \
-                      '(.records | length) == ($scenarios | split(",") | length * 4)' \
-                      "$results/candidate.json" > /dev/null
+                  pair="$RUNNER_TEMP/benchmark-pair"
+                  mkdir -p "$pair"
+                  for variant in baseline candidate; do
+                      if ! (cd "$variant/benchmarks" && bun run bench \
+                          --scenario "$SCENARIOS" --runtime bun,node \
+                          --library rentnerpdf,rentnerpdf-wasm --out "$pair/$variant.json"); then
+                          echo "::warning::Some $GROUP $variant runs reported errors or gate failures; see the results."
+                      fi
+                  done
+                  jq -es --arg scenarios "$SCENARIOS" \
+                      'length == 2 and all(.[]; (.records | length) == ($scenarios | split(",") | length * 4))' \
+                      "$pair/baseline.json" "$pair/candidate.json" > /dev/null
 
             - name: Upload the raw benchmark results
               if: ${{ !cancelled() }}
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: benchmark-results-${{ matrix.group }}
-                  path: ${{ runner.temp }}/benchmark-results/candidate.json
-                  if-no-files-found: error
-                  retention-days: 90
-
-    publish:
-        name: Assemble benchmark report
-        needs: [select, measure]
-        runs-on: ubuntu-latest
-        timeout-minutes: 15
-        steps:
-            - name: Checkout candidate
-              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  ref: ${{ env.CANDIDATE_SHA }}
-                  persist-credentials: false
-
-            - name: Set up Bun
-              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-              with:
-                  bun-version: ${{ env.BUN_VERSION }}
-                  no-cache: true
-
-            - name: Install harness dependencies
-              working-directory: benchmarks
-              run: bun install --frozen-lockfile --ignore-scripts
-
-            - name: Download the candidate measurements
-              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-              with:
-                  pattern: benchmark-results-*
-                  path: ${{ runner.temp }}/benchmark-results
-                  merge-multiple: false
-                  digest-mismatch: error
-
-            - name: Generate the release comparison
-              shell: bash
-              env:
-                  BASELINE_SHA: ${{ needs.select.outputs.baseline-sha }}
-              run: |
-                  [[ "$BASELINE_SHA" =~ ^[a-f0-9]{40}$ ]]
-                  git fetch --no-tags --depth=1 origin "$BASELINE_SHA"
-                  [[ "$(git rev-parse --verify 'FETCH_HEAD^{commit}')" == "$BASELINE_SHA" ]]
-                  baseline="$RUNNER_TEMP/published-benchmark-results.json"
-                  git show "$BASELINE_SHA:docs/benchmark-results.json" > "$baseline"
-                  bun run bench:publish "$RUNNER_TEMP"/benchmark-results/* \
-                      --published-baseline "$baseline" --readme "$GITHUB_WORKSPACE/README.md"
-
-            - name: Upload the report
-              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-              with:
-                  name: benchmark-report
-                  path: |
-                      README.md
-                      docs/benchmarks.md
-                      docs/benchmark-results.json
+                  path: ${{ runner.temp }}/benchmark-pair/*.json
                   if-no-files-found: error
                   retention-days: 90
