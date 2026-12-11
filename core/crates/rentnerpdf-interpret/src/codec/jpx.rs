@@ -215,8 +215,7 @@ fn resolve_alpha_and_color_space(
     // In `usize`: the channels of an unknown colour space and alpha can exceed `u8`.
     let num_channels = usize::from(color_space.num_channels());
 
-    if boxes.palette.is_none() && actual_num_components != num_channels + usize::from(has_alpha)
-    {
+    if boxes.palette.is_none() && actual_num_components != num_channels + usize::from(has_alpha) {
         if actual_num_components == num_channels + 1 && !has_alpha {
             // Treat one extra component as alpha (OpenJPEG test orb-blue10-lin-j2k).
             has_alpha = true;
@@ -298,10 +297,7 @@ impl DecodedImage<'_> {
     /// Every component is scaled from its own bit depth to 8 bits and rounded, as in
     /// upstream's `data_u8`; alpha is taken from its component instead of being split off the
     /// interleaved samples. `None` if the components differ in size.
-    pub(crate) fn color_and_alpha_u8(
-        &self,
-        has_alpha: bool,
-    ) -> Option<(Vec<u8>, Option<Vec<u8>>)> {
+    pub(crate) fn color_and_alpha_u8(&self, has_alpha: bool) -> Option<(Vec<u8>, Option<Vec<u8>>)> {
         let (color, alpha) = if has_alpha {
             let (alpha, color) = self.components.split_last()?;
 

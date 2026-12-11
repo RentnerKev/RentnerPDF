@@ -78,8 +78,7 @@ fn build_decompositions(
          -> Result<usize> {
             let sub_band_rect = resolution_tile.sub_band_rect(sub_band_type);
 
-            let precincts =
-                build_precincts(resolution_tile, sub_band_rect, tile, storage, budget)?;
+            let precincts = build_precincts(resolution_tile, sub_band_rect, tile, storage, budget)?;
 
             // No need to allocate coefficients for skipped resolution levels.
             let added_coefficients = if resolution_tile.resolution < decoded_resolutions {

@@ -224,7 +224,10 @@ mod tests {
     fn powers_of_two_match_upstreams_shifts_and_do_not_overflow() {
         for exp in 0..32 {
             assert_eq!(pow2i(exp).to_bits(), ((1_u32 << exp) as f32).to_bits());
-            assert_eq!(pow2i(-exp).to_bits(), (1.0 / (1_u32 << exp) as f32).to_bits());
+            assert_eq!(
+                pow2i(-exp).to_bits(),
+                (1.0 / (1_u32 << exp) as f32).to_bits()
+            );
         }
         assert_eq!(pow2i(32), 4_294_967_296.0);
         assert_eq!(pow2i(33), 8_589_934_592.0);

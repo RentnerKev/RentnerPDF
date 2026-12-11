@@ -542,7 +542,8 @@ fn store<'a>(
         // upstream's 32-bit products overflow at the end of the grid.
         let image_width = u64::from(header.size_data.image_width());
         let image_height = u64::from(header.size_data.image_height());
-        let (image_x_offset, image_y_offset) = (u64::from(image_x_offset), u64::from(image_y_offset));
+        let (image_x_offset, image_y_offset) =
+            (u64::from(image_x_offset), u64::from(image_y_offset));
         let (scale_x, scale_y) = (u64::from(scale_x), u64::from(scale_y));
 
         let x_shrink_factor = u64::from(header.size_data.x_shrink_factor);
@@ -587,7 +588,8 @@ fn store<'a>(
                     {
                         // Inside the image, whose sample count fits into `usize`.
                         let pos = ((y_position - image_y_offset) * image_width
-                            + (x_position - image_x_offset)) as usize;
+                            + (x_position - image_x_offset))
+                            as usize;
 
                         if let Some(value) = channel_data.container.get_mut(pos) {
                             *value = sample;

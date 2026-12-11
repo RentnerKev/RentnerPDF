@@ -50,7 +50,10 @@ fn more_tiles_than_tile_parts_can_address_are_rejected() {
         .tile_size(1, 1)
         .tile_part(0, vec![], vec![])
         .build();
-    assert!(Image::new(&data, None).is_ok(), "65535 tiles are addressable");
+    assert!(
+        Image::new(&data, None).is_ok(),
+        "65535 tiles are addressable"
+    );
 }
 
 #[test]
@@ -323,8 +326,7 @@ fn chroma_of_another_precision_is_converted_at_its_own_precision() {
 fn any_icc_profiles_give_the_number_of_channels() {
     // Upstream ignores `colr` method 3 and takes the four components for CMYK.
     let codestream = Builder::new(4, 4).components(4).build();
-    let decoded =
-        decode(&jp2(&codestream, &[ihdr(4, 8), colr_icc(3, b"RGB ")])).expect("decodes");
+    let decoded = decode(&jp2(&codestream, &[ihdr(4, 8), colr_icc(3, b"RGB ")])).expect("decodes");
 
     assert_eq!(decoded.color_space, ColorSpace::Icc { num_channels: 3 });
     assert!(decoded.has_alpha);

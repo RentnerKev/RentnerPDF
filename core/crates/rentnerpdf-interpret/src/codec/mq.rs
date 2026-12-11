@@ -349,7 +349,10 @@ mod tests {
         }
 
         // The first marker comes from INITDEC, which leaves a single bit to read.
-        assert!(decisions_per_marker[2] > 1 << 17, "{decisions_per_marker:?}");
+        assert!(
+            decisions_per_marker[2] > 1 << 17,
+            "{decisions_per_marker:?}"
+        );
     }
 
     #[test]

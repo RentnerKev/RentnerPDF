@@ -125,7 +125,9 @@ impl<'a> IteratorInput<'a> {
 
         component_tiles
             .get(component_idx as usize)
-            .map_or(0, |tile| ResolutionTile::new(*tile, resolution).num_precincts())
+            .map_or(0, |tile| {
+                ResolutionTile::new(*tile, resolution).num_precincts()
+            })
     }
 
     /// The number of precincts in the bounds, which position progressions sort upfront.

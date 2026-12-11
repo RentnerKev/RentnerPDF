@@ -94,7 +94,9 @@ fn area(width: u32, height: u32) -> u64 {
 // The size of the part of a `width` × `height` bitmap drawn at (x, y) that lands in `region`.
 fn visible_size(region: &Bitmap, x: i64, y: i64, width: u32, height: u32) -> (u32, u32) {
     let span = |start: i64, length: u32, limit: u32| {
-        let end = start.saturating_add(i64::from(length)).min(i64::from(limit));
+        let end = start
+            .saturating_add(i64::from(length))
+            .min(i64::from(limit));
         let visible = end.saturating_sub(start.max(0)).max(0);
         u32::try_from(visible).unwrap_or(limit)
     };
@@ -158,6 +160,9 @@ mod tests {
         assert_eq!(visible_size(&region, -4, 0, 4, 4), (0, 4));
         let (far, near) = (i32::MAX.into(), i32::MIN.into());
         assert_eq!(visible_size(&region, far, near, u32::MAX, u32::MAX), (0, 5));
-        assert_eq!(visible_size(&region, i64::MAX, i64::MIN, u32::MAX, u32::MAX), (0, 0));
+        assert_eq!(
+            visible_size(&region, i64::MAX, i64::MIN, u32::MAX, u32::MAX),
+            (0, 0)
+        );
     }
 }

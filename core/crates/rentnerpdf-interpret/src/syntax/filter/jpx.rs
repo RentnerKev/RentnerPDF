@@ -197,7 +197,10 @@ mod tests {
         let result = decode(&codestream, &params(Some(255), false)).expect("decodes");
         let image = result.image_data.expect("image data");
 
-        assert!(matches!(image.color_space, Some(ImageColorSpace::Unknown(255))));
+        assert!(matches!(
+            image.color_space,
+            Some(ImageColorSpace::Unknown(255))
+        ));
         assert_eq!(result.data.len(), 255 * 2);
         assert_eq!(image.alpha.expect("alpha").len(), 2);
     }

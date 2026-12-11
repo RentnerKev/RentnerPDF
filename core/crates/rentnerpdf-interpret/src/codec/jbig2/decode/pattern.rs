@@ -66,7 +66,9 @@ pub(crate) fn decode(
         )?;
     }
 
-    scratch.budget.charge_array::<Bitmap>(num_patterns as usize)?;
+    scratch
+        .budget
+        .charge_array::<Bitmap>(num_patterns as usize)?;
     let mut patterns = Vec::with_capacity(num_patterns as usize);
 
     let src_stride = collective_bitmap.stride;

@@ -7,8 +7,8 @@
 
 use super::postscript::{Scanner, Token};
 use super::{
-    BfRange, CMap, CMapName, CharacterCollection, CidFamily, CidRange, CidRanges, Metadata,
-    Ranges, WritingMode,
+    BfRange, CMap, CMapName, CharacterCollection, CidFamily, CidRange, CidRanges, Metadata, Ranges,
+    WritingMode,
 };
 
 /// How many CMaps a `usecmap` chain may contain.

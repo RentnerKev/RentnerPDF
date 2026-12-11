@@ -209,14 +209,7 @@ fn filter_2d_inner(
         return;
     }
 
-    interleave_and_filter_horizontal(
-        input,
-        coefficients,
-        decomposition,
-        transform,
-        storage,
-        rows,
-    );
+    interleave_and_filter_horizontal(input, coefficients, decomposition, transform, storage, rows);
     filter_vertical(coefficients, decomposition.rect, transform);
 }
 
@@ -247,13 +240,8 @@ fn interleave_and_filter_horizontal(
     // See Figure F.8.
     let num_low = (u1.div_ceil(2) - u0.div_ceil(2)) as usize;
     let num_high = (u1 / 2 - u0 / 2) as usize;
-    let mut filter = HorizontalFilter::new(
-        transform,
-        u0.is_multiple_of(2),
-        num_low,
-        num_high,
-        rows,
-    );
+    let mut filter =
+        HorizontalFilter::new(transform, u0.is_multiple_of(2), num_low, num_high, rows);
 
     let (first_low_row, first_high_row) = if v0.is_multiple_of(2) { (0, 1) } else { (1, 0) };
     filter.filter_rows(

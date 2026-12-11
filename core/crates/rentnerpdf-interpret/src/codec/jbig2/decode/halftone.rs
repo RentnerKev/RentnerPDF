@@ -50,11 +50,8 @@ pub(crate) fn decode_into(
     // costs its visible pixels: a one-pattern dictionary codes no gray-scale data, so the
     // grid is not bounded by the data.
     let grid = &header.grid_position_and_size;
-    let mut work = PixelAllowance::for_region(
-        htreg.width,
-        htreg.height,
-        RegionError::TooManyPatternPixels,
-    );
+    let mut work =
+        PixelAllowance::for_region(htreg.width, htreg.height, RegionError::TooManyPatternPixels);
     work.take(grid.width, grid.height)?;
 
     let skip_bitmap = if header.flags.enable_skip {

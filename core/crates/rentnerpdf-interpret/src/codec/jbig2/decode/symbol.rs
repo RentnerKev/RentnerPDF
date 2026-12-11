@@ -180,8 +180,7 @@ pub(crate) struct RetainedContexts {
 
 impl RetainedContexts {
     fn memory_size(&self) -> usize {
-        size_of_val(self.generic_region.as_slice())
-            + size_of_val(self.refinement_region.as_slice())
+        size_of_val(self.generic_region.as_slice()) + size_of_val(self.refinement_region.as_slice())
     }
 }
 
@@ -485,7 +484,8 @@ impl<'a> ArithmeticContext<'a> {
         let (generic_region_contexts, refinement_region_contexts) = if flags.bitmap_context_used {
             let ctx = input_contexts.ok_or(SymbolError::Invalid)?;
 
-            if ctx.template != flags.template || ctx.refinement_template != flags.refinement_template
+            if ctx.template != flags.template
+                || ctx.refinement_template != flags.refinement_template
             {
                 bail!(SymbolError::Invalid);
             }
@@ -507,9 +507,8 @@ impl<'a> ArithmeticContext<'a> {
                 0
             };
 
-            budget.charge_array::<ArithmeticDecoderContext>(
-                num_contexts + num_refinement_contexts,
-            )?;
+            budget
+                .charge_array::<ArithmeticDecoderContext>(num_contexts + num_refinement_contexts)?;
             (
                 vec![ArithmeticDecoderContext::default(); num_contexts],
                 vec![ArithmeticDecoderContext::default(); num_refinement_contexts],

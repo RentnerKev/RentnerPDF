@@ -285,9 +285,9 @@ fn read_literal<'a>(r: &mut Reader<'a>) -> Option<StringInner<'a>> {
 
                     // High-order overflow is ignored (ISO 32000-2, 7.3.4.2), so `\777` is
                     // 0xFF, as in other readers; upstream drops such a byte.
-                    let value = bytes.iter().fold(0_u16, |value, digit| {
-                        (value << 3) | u16::from(digit - b'0')
-                    });
+                    let value = bytes
+                        .iter()
+                        .fold(0_u16, |value, digit| (value << 3) | u16::from(digit - b'0'));
                     result.push(value as u8);
                 } else {
                     match next {

@@ -3,8 +3,7 @@ use crate::kurbo::Rect;
 use crate::syntax::Pdf;
 use crate::util::TransformExt;
 use crate::{
-    Context, DummyDevice, InterpreterCache, InterpreterSettings, InterpreterWarning,
-    interpret_page,
+    Context, DummyDevice, InterpreterCache, InterpreterSettings, InterpreterWarning, interpret_page,
 };
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -73,7 +72,10 @@ fn text_without_a_font_is_reported() {
     }
 
     // Nothing is lost without text.
-    assert_eq!(unsupported_fonts("BT /F1 12 Tf () Tj [-20] TJ ET", false), 0);
+    assert_eq!(
+        unsupported_fonts("BT /F1 12 Tf () Tj [-20] TJ ET", false),
+        0
+    );
 }
 
 #[test]

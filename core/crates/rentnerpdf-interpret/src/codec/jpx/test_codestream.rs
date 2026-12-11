@@ -156,16 +156,7 @@ impl Builder {
         put_u16(&mut out, 0xFF51);
         put_u16(&mut out, 38 + 3 * self.components);
         put_u16(&mut out, 0);
-        for value in [
-            self.width,
-            self.height,
-            0,
-            0,
-            tile_width,
-            tile_height,
-            0,
-            0,
-        ] {
+        for value in [self.width, self.height, 0, 0, tile_width, tile_height, 0, 0] {
             put_u32(&mut out, value);
         }
         put_u16(&mut out, self.components);
@@ -287,7 +278,10 @@ pub(crate) fn palette(entries: u16, columns: u8) -> [(&'static [u8; 4], Vec<u8>)
     put_u16(&mut pclr, entries);
     pclr.push(columns);
     pclr.extend(std::iter::repeat_n(7, usize::from(columns)));
-    pclr.extend(std::iter::repeat_n(0x80, usize::from(entries) * usize::from(columns)));
+    pclr.extend(std::iter::repeat_n(
+        0x80,
+        usize::from(entries) * usize::from(columns),
+    ));
 
     let mut cmap = Vec::new();
     for column in 0..columns {

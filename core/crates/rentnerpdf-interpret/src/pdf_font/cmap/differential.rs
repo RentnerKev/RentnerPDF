@@ -267,7 +267,8 @@ fn compare(
         let span = irregular.partition_point(|&(_, last)| last < code);
         if irregular.get(span).is_some_and(|&(first, _)| first <= code) {
             stats.irregular_codes += 1;
-            let differs = ours.lookup_bf_string(code) != theirs.lookup_bf_string(code).map(bf_string)
+            let differs = ours.lookup_bf_string(code)
+                != theirs.lookup_bf_string(code).map(bf_string)
                 || (0..=5).any(|byte_len| {
                     ours.lookup_cid_code(code, byte_len) != theirs.lookup_cid_code(code, byte_len)
                 });
@@ -309,7 +310,12 @@ fn codes(ours: &CMap, theirs: &hayro_cmap::CMap, all_codes: bool) -> BTreeSet<u3
 
     let mut bounds = Vec::new();
     for cmap in ours.chain() {
-        for ranges in cmap.cid_ranges.by_len.iter().chain(&cmap.notdef_ranges.by_len) {
+        for ranges in cmap
+            .cid_ranges
+            .by_len
+            .iter()
+            .chain(&cmap.notdef_ranges.by_len)
+        {
             bounds.extend(ranges.entries.iter().map(CodeRange::bounds));
         }
 
@@ -353,7 +359,12 @@ fn irregular_spans(cmap: &CMap) -> Vec<(u32, u32)> {
 
     let mut spans = Vec::new();
     for cmap in cmap.chain() {
-        for ranges in cmap.cid_ranges.by_len.iter().chain(&cmap.notdef_ranges.by_len) {
+        for ranges in cmap
+            .cid_ranges
+            .by_len
+            .iter()
+            .chain(&cmap.notdef_ranges.by_len)
+        {
             spans.extend(irregular(ranges).into_iter().flatten());
         }
         spans.extend(irregular(&cmap.bf_entries).into_iter().flatten());

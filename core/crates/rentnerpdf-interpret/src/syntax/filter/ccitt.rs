@@ -98,10 +98,7 @@ fn decode_with_limit(
         let (mut decoded, height) = decoder.output.finish(&result, rows)?;
 
         // Missing rows of a known height get the zero padding bits of decoded rows.
-        for row in decoded
-            .chunks_exact_mut(stride)
-            .skip(decoded_rows as usize)
-        {
+        for row in decoded.chunks_exact_mut(stride).skip(decoded_rows as usize) {
             if let Some(last) = row.last_mut() {
                 *last &= last_byte_mask;
             }
@@ -197,12 +194,7 @@ impl Output {
                 let max_len = usize::try_from(self.max_rows)
                     .ok()?
                     .checked_mul(self.row_len)?;
-                let target = self
-                    .data
-                    .capacity()
-                    .saturating_mul(2)
-                    .min(max_len)
-                    .max(end);
+                let target = self.data.capacity().saturating_mul(2).min(max_len).max(end);
                 self.data.try_reserve_exact(target - self.data.len()).ok()?;
             }
 
@@ -410,7 +402,14 @@ mod tests {
     fn takes_rows_up_to_the_limit_when_the_data_ends_there() {
         // Two rows, the second all black: horizontal mode (001) with white 0 (00110101) and
         // black 8 (000101), then EOFB.
-        let data = [0b1001_0011, 0b0101_0001, 0b0100_0000, 0b0000_0100, 0b0000_0000, 0b0100_0000];
+        let data = [
+            0b1001_0011,
+            0b0101_0001,
+            0b0100_0000,
+            0b0000_0100,
+            0b0000_0000,
+            0b0100_0000,
+        ];
 
         let [luma, packed] = decode_both(&data, b"<< /K -1 /Columns 8 >>", 16);
         let (luma, packed) = (luma.unwrap(), packed.unwrap());
@@ -433,14 +432,23 @@ mod tests {
 
         let [luma, packed] = decode_both(&data, b"<< /K -1 /Columns 12 /Rows 4 >>", MAX_PIXELS);
         let (luma, packed) = (luma.unwrap(), packed.unwrap());
-        assert_eq!(luma.data.as_ref(), [[0; 12], [0xFF; 12], [0xFF; 12], [0xFF; 12]].concat());
-        assert_eq!(packed.data.as_ref(), [0, 0, 0xFF, 0xF0, 0xFF, 0xF0, 0xFF, 0xF0]);
+        assert_eq!(
+            luma.data.as_ref(),
+            [[0; 12], [0xFF; 12], [0xFF; 12], [0xFF; 12]].concat()
+        );
+        assert_eq!(
+            packed.data.as_ref(),
+            [0, 0, 0xFF, 0xF0, 0xFF, 0xF0, 0xFF, 0xF0]
+        );
         assert_eq!((height(&luma), height(&packed)), (4, 4));
     }
 
     #[test]
     fn fails_without_decoded_rows() {
-        for params in [&b"<< /K -1 /Columns 8 /Rows 4 >>"[..], b"<< /K -1 /Columns 8 >>"] {
+        for params in [
+            &b"<< /K -1 /Columns 8 /Rows 4 >>"[..],
+            b"<< /K -1 /Columns 8 >>",
+        ] {
             // Empty data, and data that starts with an EOFB.
             let inputs: [&[u8]; 2] = [&[], &[0x00, 0x10, 0x01]];
 

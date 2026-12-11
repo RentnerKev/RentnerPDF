@@ -376,8 +376,8 @@ fn read_tile_part_header<'a>(
             }
             markers::COC => {
                 reader.read_marker()?;
-                let (component_index, coc) = codestream::coc_marker(reader, csiz)
-                    .ok_or(MarkerError::ParseFailure("COC"))?;
+                let (component_index, coc) =
+                    codestream::coc_marker(reader, csiz).ok_or(MarkerError::ParseFailure("COC"))?;
                 overrides.cocs.push((component(component_index)?, coc));
             }
             markers::QCD => {
@@ -387,8 +387,8 @@ fn read_tile_part_header<'a>(
             }
             markers::QCC => {
                 reader.read_marker()?;
-                let (component_index, qcc) = codestream::qcc_marker(reader, csiz)
-                    .ok_or(MarkerError::ParseFailure("QCC"))?;
+                let (component_index, qcc) =
+                    codestream::qcc_marker(reader, csiz).ok_or(MarkerError::ParseFailure("QCC"))?;
                 overrides.qccs.push((component(component_index)?, qcc));
             }
             markers::EOC => return Ok(true),
@@ -402,8 +402,8 @@ fn read_tile_part_header<'a>(
             }
             markers::RGN => {
                 reader.read_marker()?;
-                let (component_index, roi_shift) = codestream::rgn_marker(reader, csiz)
-                    .ok_or(MarkerError::ParseFailure("RGN"))?;
+                let (component_index, roi_shift) =
+                    codestream::rgn_marker(reader, csiz).ok_or(MarkerError::ParseFailure("RGN"))?;
                 overrides
                     .roi_shifts
                     .push((component(component_index)?, roi_shift));

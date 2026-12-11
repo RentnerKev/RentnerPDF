@@ -28,10 +28,10 @@
 //! differently.
 
 use super::jp2::ImageBoxes;
-use super::jp2::cdef::{ChannelAssociation, ChannelType};
 use super::jp2::r#box::{
     CHANNEL_DEFINITION, COLOUR_SPECIFICATION, CONTIGUOUS_CODESTREAM, JP2_HEADER, PALETTE,
 };
+use super::jp2::cdef::{ChannelAssociation, ChannelType};
 use super::reader::BitReader;
 use super::{CODESTREAM_MAGIC, ColorSpace, DecoderContext, Image, JP2_MAGIC, j2c, jp2};
 use crate::syntax::Pdf;
@@ -563,8 +563,9 @@ impl Features {
             && let Some(cdef) = boxes.channel_definition
         {
             let definitions = &cdef.channel_definitions;
-            let is_opacity =
-                |definition: &jp2::cdef::ChannelDefinition| definition.channel_type == ChannelType::Opacity;
+            let is_opacity = |definition: &jp2::cdef::ChannelDefinition| {
+                definition.channel_type == ChannelType::Opacity
+            };
             features.non_canonical_channel_definitions = definitions.len() != infos.len()
                 || definitions.iter().any(|definition| {
                     is_opacity(definition)

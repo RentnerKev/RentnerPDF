@@ -776,10 +776,16 @@ mod tests {
         // Bold from the force-bold flag or the weight, even when the name does not say so.
         let force_bold = query(b"<< /BaseFont /Serif /FontDescriptor << /Flags 262146 >> >>");
         assert!(force_bold.is_bold && force_bold.is_serif);
-        assert!(matches!(force_bold.pick_standard_font(), StandardFont::TimesBold));
+        assert!(matches!(
+            force_bold.pick_standard_font(),
+            StandardFont::TimesBold
+        ));
         let heavy = query(b"<< /BaseFont /Sans /FontDescriptor << /FontWeight 700 >> >>");
         assert!(heavy.is_bold);
-        assert!(matches!(heavy.pick_standard_font(), StandardFont::HelveticaBold));
+        assert!(matches!(
+            heavy.pick_standard_font(),
+            StandardFont::HelveticaBold
+        ));
 
         // Without a descriptor only the PostScript name tells.
         let named = query(b"<< /BaseFont /Sans-BoldItalic /FontName /Ignored >>");

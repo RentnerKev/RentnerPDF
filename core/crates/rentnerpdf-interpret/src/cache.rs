@@ -41,11 +41,14 @@ impl Cache {
             Entry::Vacant(_) => {
                 drop(locked);
                 let val = f();
-                self.0.lock().unwrap_or_else(PoisonError::into_inner).insert(
-                    id,
-                    val.clone()
-                        .map(|val| Box::new(val) as Box<dyn Any + Send + Sync>),
-                );
+                self.0
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .insert(
+                        id,
+                        val.clone()
+                            .map(|val| Box::new(val) as Box<dyn Any + Send + Sync>),
+                    );
 
                 val
             }

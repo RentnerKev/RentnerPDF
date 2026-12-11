@@ -533,7 +533,8 @@ impl TensorProductPatch {
 
         // The control point of the patch's row i and column j: the stream
         // order runs around the border first, then through the inner four.
-        const INDEX: [[usize; 4]; 4] = [[0, 1, 2, 3], [11, 12, 13, 4], [10, 15, 14, 5], [9, 8, 7, 6]];
+        const INDEX: [[usize; 4]; 4] =
+            [[0, 1, 2, 3], [11, 12, 13, 4], [10, 15, 14, 5], [9, 8, 7, 6]];
 
         for (i, row) in INDEX.iter().enumerate() {
             for (j, &control_point_idx) in row.iter().enumerate() {

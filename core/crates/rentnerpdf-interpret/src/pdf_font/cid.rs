@@ -501,10 +501,7 @@ mod tests {
 
     fn widths(array: &[u8]) -> Vec<(u32, f32)> {
         let array = Array::from_bytes(array).expect("valid array");
-        let mut widths: Vec<_> = read_widths(&array)
-            .expect("widths")
-            .into_iter()
-            .collect();
+        let mut widths: Vec<_> = read_widths(&array).expect("widths").into_iter().collect();
         widths.sort_by_key(|&(cid, _)| cid);
         widths
     }
@@ -541,7 +538,10 @@ mod tests {
 
         let array = Array::from_bytes(b"[0 4294967295 1 2 3 0 [4 5 6]]").expect("valid array");
         let vertical = read_widths2(&array).expect("vertical metrics");
-        assert_eq!(vertical.len(), usize::try_from(MAX_CID).expect("CID count") + 1);
+        assert_eq!(
+            vertical.len(),
+            usize::try_from(MAX_CID).expect("CID count") + 1
+        );
         assert_eq!(vertical.get(&0), Some(&[4.0, 5.0, 6.0]));
         assert_eq!(vertical.get(&1), Some(&[1.0, 2.0, 3.0]));
     }

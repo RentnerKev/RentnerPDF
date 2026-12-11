@@ -753,7 +753,14 @@ mod tests {
 
     // An embedded segment with a one-byte number on page 1.
     fn segment(number: u8, segment_type: u8, referred_to: &[u8], data: &[u8]) -> Vec<u8> {
-        let mut segment = vec![0, 0, 0, number, segment_type, (referred_to.len() as u8) << 5];
+        let mut segment = vec![
+            0,
+            0,
+            0,
+            number,
+            segment_type,
+            (referred_to.len() as u8) << 5,
+        ];
         segment.extend_from_slice(referred_to);
         segment.push(1);
         segment.extend_from_slice(&(data.len() as u32).to_be_bytes());
@@ -838,7 +845,9 @@ mod tests {
     // instances (`111` and 32 bits in table B.1) into its only symbol of height 1 and width 1.
     #[test]
     fn aggregated_instances_are_bounded_by_the_dictionary_data() {
-        let dictionary = [0x10, 0x03, 0, 0, 0, 1, 0, 0, 0, 1, 0x5C, 0x58, 0x32, 0xFD, 0xC0];
+        let dictionary = [
+            0x10, 0x03, 0, 0, 0, 1, 0, 0, 0, 1, 0x5C, 0x58, 0x32, 0xFD, 0xC0,
+        ];
         let mut data = segment(0, 48, &[], &PAGE_INFORMATION);
         data.extend(segment(1, 0, &[], &dictionary));
 

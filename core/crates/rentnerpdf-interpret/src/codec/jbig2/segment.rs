@@ -282,10 +282,16 @@ mod tests {
     #[test]
     fn streams_hold_a_bounded_number_of_segments() {
         let profiles = header(0, 52, 0);
-        assert_eq!(parse(&profiles.repeat(MAX_SEGMENTS)).unwrap().len(), MAX_SEGMENTS);
+        assert_eq!(
+            parse(&profiles.repeat(MAX_SEGMENTS)).unwrap().len(),
+            MAX_SEGMENTS
+        );
 
         let error = parse(&profiles.repeat(MAX_SEGMENTS + 1)).err();
-        assert_eq!(error, Some(DecodeError::Segment(SegmentError::TooManySegments)));
+        assert_eq!(
+            error,
+            Some(DecodeError::Segment(SegmentError::TooManySegments))
+        );
     }
 
     // An MMR-coded immediate generic region whose data ends with the end marker `00 00` and

@@ -133,8 +133,11 @@ pub(crate) fn decode_with(
     budget: &mut MemoryBudget,
 ) -> Result<()> {
     instances.take(header.num_instances)?;
-    let mut pixels =
-        PixelAllowance::for_region(region.width, region.height, SymbolError::TooManyInstancePixels);
+    let mut pixels = PixelAllowance::for_region(
+        region.width,
+        region.height,
+        SymbolError::TooManyInstancePixels,
+    );
     let strip_size = header.strip_size();
 
     let mut strip_t = ctx

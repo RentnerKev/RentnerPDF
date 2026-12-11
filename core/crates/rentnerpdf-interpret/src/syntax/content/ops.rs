@@ -356,7 +356,10 @@ f
                 other => panic!("unexpected instruction: {other:?}"),
             }
 
-            assert!(matches!(iter.next(), Some(TypedInstruction::RestoreState(_))));
+            assert!(matches!(
+                iter.next(),
+                Some(TypedInstruction::RestoreState(_))
+            ));
             assert!(iter.next().is_none());
         }
     }

@@ -426,7 +426,9 @@ fn usecmap_depth_is_limited() {
 #[test]
 fn usecmap_reads_are_limited_in_total() {
     // `T0` uses `T1` twice, which uses `T2` twice and so on: 2^16 reads without a limit.
-    let names: Vec<Vec<u8>> = (0..16).map(|level| format!("T{level}").into_bytes()).collect();
+    let names: Vec<Vec<u8>> = (0..16)
+        .map(|level| format!("T{level}").into_bytes())
+        .collect();
     let data: Vec<Vec<u8>> = (0..16)
         .map(|level| {
             if level + 1 < 16 {
@@ -531,7 +533,11 @@ fn range_index_matches_a_plain_search() {
             let first = next(300);
             let last = if next(8) == 0 {
                 // Inverted, or reaching the largest code.
-                if round % 2 == 0 { first.saturating_sub(1 + next(5)) } else { u32::MAX }
+                if round % 2 == 0 {
+                    first.saturating_sub(1 + next(5))
+                } else {
+                    u32::MAX
+                }
             } else {
                 first + next(60)
             };

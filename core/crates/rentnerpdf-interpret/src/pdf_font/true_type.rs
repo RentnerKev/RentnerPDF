@@ -384,8 +384,7 @@ mod tests {
 
     #[test]
     fn widths_cover_the_single_byte_codes() {
-        let last =
-            widths(b"<< /FirstChar 254 /LastChar 257 /Widths [1 2 3 4] >>").expect("widths");
+        let last = widths(b"<< /FirstChar 254 /LastChar 257 /Widths [1 2 3 4] >>").expect("widths");
         assert_eq!(last.len(), 256);
         assert_eq!(last[253], None);
         assert_eq!(last[254..], [Some(1.0), Some(2.0)]);

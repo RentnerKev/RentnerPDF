@@ -229,10 +229,7 @@ impl FontProgram {
                 let Some(outline) = outlines.get(raw) else {
                     return BezPath::new();
                 };
-                let hinting = self
-                    .0
-                    .hinting
-                    .get_or_init(|| hinting_instance(&outlines));
+                let hinting = self.0.hinting.get_or_init(|| hinting_instance(&outlines));
                 let hinted = hinting.as_ref().is_some_and(|instance| {
                     outline
                         .draw(DrawSettings::hinted(instance, false), &mut path)

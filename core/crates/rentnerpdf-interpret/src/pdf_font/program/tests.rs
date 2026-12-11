@@ -1,16 +1,18 @@
 use super::{FontProgram, ProgramKind};
 use crate::kurbo::Shape;
 use crate::pdf_font::GlyphId;
+use skrifa::Tag;
 use skrifa::raw::tables::post::DEFAULT_GLYPH_NAMES;
 use skrifa::raw::types::GlyphId16;
-use skrifa::Tag;
 use skrifa::raw::{FontRef, TableProvider};
 use std::sync::Arc;
 
 /// A glyf-based SFNT font.
-const TRUE_TYPE: &[u8] = include_bytes!("../../../../../../fixtures/fonts/NotoSansHebrew-Regular.ttf");
+const TRUE_TYPE: &[u8] =
+    include_bytes!("../../../../../../fixtures/fonts/NotoSansHebrew-Regular.ttf");
 /// A CFF-based SFNT font with a CID-keyed `CFF ` table.
-const OPEN_TYPE_CFF: &[u8] = include_bytes!("../../../../../../fixtures/fonts/NotoSansCJKjp-Subset.otf");
+const OPEN_TYPE_CFF: &[u8] =
+    include_bytes!("../../../../../../fixtures/fonts/NotoSansCJKjp-Subset.otf");
 
 fn program(data: Vec<u8>) -> Option<FontProgram> {
     FontProgram::new(Arc::new(data), 0)
@@ -22,7 +24,11 @@ fn rebuild(data: &[u8], edit: impl Fn(Tag, &mut Vec<u8>) -> bool) -> Vec<u8> {
     let mut tables = Vec::new();
     for record in font.table_directory.table_records() {
         let tag = record.tag();
-        let mut table = font.table_data(tag).expect("table data").as_bytes().to_vec();
+        let mut table = font
+            .table_data(tag)
+            .expect("table data")
+            .as_bytes()
+            .to_vec();
         if edit(tag, &mut table) {
             tables.push((tag, table));
         }
@@ -31,7 +37,11 @@ fn rebuild(data: &[u8], edit: impl Fn(Tag, &mut Vec<u8>) -> bool) -> Vec<u8> {
     let header_len = 12 + 16 * tables.len();
     let mut out = Vec::new();
     out.extend_from_slice(&font.table_directory.sfnt_version().to_be_bytes());
-    out.extend_from_slice(&u16::try_from(tables.len()).expect("table count").to_be_bytes());
+    out.extend_from_slice(
+        &u16::try_from(tables.len())
+            .expect("table count")
+            .to_be_bytes(),
+    );
     // Search range, entry selector and range shift are not read.
     out.extend_from_slice(&[0; 6]);
     let mut body = Vec::new();
@@ -87,7 +97,12 @@ fn cff_fonts_without_metrics_fall_back_to_the_cff_table() {
     let expected = complete.outline(glyph).bounding_box();
 
     // skrifa reads `CFF ` outlines of an SFNT only with `head`, `hhea` and `hmtx`.
-    for dropped in [&[b"hmtx"][..], &[b"hhea"], &[b"head"], &[b"hmtx", b"hhea", b"head"]] {
+    for dropped in [
+        &[b"hmtx"][..],
+        &[b"hhea"],
+        &[b"head"],
+        &[b"hmtx", b"hhea", b"head"],
+    ] {
         let program = program(without(OPEN_TYPE_CFF, dropped)).expect("font with a CFF table");
         assert_eq!(program.kind(), ProgramKind::Cff, "without {dropped:?}");
 
@@ -98,7 +113,10 @@ fn cff_fonts_without_metrics_fall_back_to_the_cff_table() {
             (actual.x1, expected.x1),
             (actual.y1, expected.y1),
         ] {
-            assert!((a - e).abs() < 0.5, "without {dropped:?}: {actual:?} instead of {expected:?}");
+            assert!(
+                (a - e).abs() < 0.5,
+                "without {dropped:?}: {actual:?} instead of {expected:?}"
+            );
         }
     }
 }
@@ -107,7 +125,13 @@ fn cff_fonts_without_metrics_fall_back_to_the_cff_table() {
 fn fonts_without_readable_outlines_are_rejected() {
     // skrifa reads `glyf` outlines only with `head`, `hhea` and `hmtx`; without a `CFF `
     // table to fall back to, the text would be drawn empty.
-    for dropped in [&[b"hmtx"][..], &[b"hhea"], &[b"head"], &[b"glyf"], &[b"loca"]] {
+    for dropped in [
+        &[b"hmtx"][..],
+        &[b"hhea"],
+        &[b"head"],
+        &[b"glyf"],
+        &[b"loca"],
+    ] {
         assert!(
             program(without(TRUE_TYPE, dropped)).is_none(),
             "without {dropped:?}"
@@ -170,6 +194,9 @@ fn glyph_names_come_from_the_post_table() {
     }
 
     // Names from the string data as well as standard Macintosh names.
-    assert!(named > DEFAULT_GLYPH_NAMES.len() / 4, "{named} named glyphs");
+    assert!(
+        named > DEFAULT_GLYPH_NAMES.len() / 4,
+        "{named} named glyphs"
+    );
     assert_eq!(program.glyph_by_name("no such glyph"), None);
 }
