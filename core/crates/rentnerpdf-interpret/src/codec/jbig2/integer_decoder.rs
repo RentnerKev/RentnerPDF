@@ -4,14 +4,15 @@
 use crate::codec::mq::{ArithmeticDecoder, ArithmeticDecoderContext};
 
 pub(crate) struct IntegerDecoder {
-    contexts: Vec<ArithmeticDecoderContext>,
+    // Text regions use nine of these, so they are kept inline rather than on the heap.
+    contexts: [ArithmeticDecoderContext; 512],
 }
 
 impl IntegerDecoder {
     #[inline(always)]
     pub(crate) fn new() -> Self {
         Self {
-            contexts: vec![ArithmeticDecoderContext::default(); 512],
+            contexts: [ArithmeticDecoderContext::default(); 512],
         }
     }
 

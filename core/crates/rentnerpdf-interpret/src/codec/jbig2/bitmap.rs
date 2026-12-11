@@ -119,6 +119,24 @@ impl Bitmap {
 
     /// Combine `other` into this bitmap at (`x`, `y`) with `operator`, clipped to this bitmap.
     pub(crate) fn combine(&mut self, other: &Self, x: i32, y: i32, operator: CombinationOperator) {
+        // One loop per operator, so the operator isn't matched per word.
+        match operator {
+            CombinationOperator::Or => self.combine_with(other, x, y, |dest, src| dest | src),
+            CombinationOperator::And => self.combine_with(other, x, y, |dest, src| dest & src),
+            CombinationOperator::Xor => self.combine_with(other, x, y, |dest, src| dest ^ src),
+            CombinationOperator::Xnor => self.combine_with(other, x, y, |dest, src| !(dest ^ src)),
+            CombinationOperator::Replace => self.combine_with(other, x, y, |_, src| src),
+        }
+    }
+
+    #[inline(always)]
+    fn combine_with(
+        &mut self,
+        other: &Self,
+        x: i32,
+        y: i32,
+        operator: impl Fn(Word, Word) -> Word,
+    ) {
         let dest_x_start = x.max(0);
         let dest_x_end = x.saturating_add(other.width as i32).min(self.width as i32);
 
@@ -173,13 +191,7 @@ impl Bitmap {
                 let dest_idx = (dest_y * self.stride + word_idx) as usize;
                 let dest_word = self.data[dest_idx];
 
-                let result = match operator {
-                    CombinationOperator::Or => dest_word | src_aligned,
-                    CombinationOperator::And => dest_word & src_aligned,
-                    CombinationOperator::Xor => dest_word ^ src_aligned,
-                    CombinationOperator::Xnor => !(dest_word ^ src_aligned),
-                    CombinationOperator::Replace => src_aligned,
-                };
+                let result = operator(dest_word, src_aligned);
 
                 self.data[dest_idx] = (dest_word & !mask) | (result & mask);
             }

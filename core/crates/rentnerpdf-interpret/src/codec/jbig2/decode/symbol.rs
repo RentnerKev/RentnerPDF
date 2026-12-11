@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use crate::codec::jbig2::bitmap::{Bitmap, WORD_BITS};
+use crate::codec::jbig2::bitmap::{Bitmap, WORD_BITS, WORD_BYTES, Word};
 use crate::codec::jbig2::decode::generic::{decode_bitmap_mmr, parse_adaptive_template_pixels};
 use crate::codec::jbig2::decode::text::{
     DecodeContext, ReferenceCorner, SymbolBitmaps, TextRegionContexts, TextRegionFlags,
@@ -615,16 +615,28 @@ fn decode_height_class_collective_bitmap(ctx: &mut SymbolDecodeContext<'_>) -> R
             .ok_or(ParseError::UnexpectedEof)?;
 
         let mut bitmap = Bitmap::new(ctx.total_width, ctx.height_class_height, ctx.budget)?;
+        let stride = bitmap.stride as usize;
+        // Bits past the width stay zero.
+        let trailing = ctx.total_width % WORD_BITS;
+        let last_mask: Word = if trailing == 0 {
+            !0
+        } else {
+            !0 << (WORD_BITS - trailing)
+        };
 
-        for y in 0..ctx.height_class_height {
-            let row = &data[y as usize * row_bytes..][..row_bytes];
-            for (byte_x, byte) in row.iter().enumerate() {
-                for bit in 0..8 {
-                    let x = byte_x as u32 * 8 + bit;
-                    if x < ctx.total_width {
-                        let pixel = (byte >> (7 - bit)) & 1;
-                        bitmap.set_pixel(x, y, pixel);
-                    }
+        if row_bytes > 0 {
+            for (row, words) in data
+                .chunks_exact(row_bytes)
+                .zip(bitmap.data.chunks_exact_mut(stride))
+            {
+                for (word, bytes) in words.iter_mut().zip(row.chunks(WORD_BYTES as usize)) {
+                    let mut be_bytes = [0; WORD_BYTES as usize];
+                    be_bytes[..bytes.len()].copy_from_slice(bytes);
+                    *word = Word::from_be_bytes(be_bytes);
+                }
+
+                if let Some(last) = words.last_mut() {
+                    *last &= last_mask;
                 }
             }
         }
@@ -864,12 +876,9 @@ mod tests {
 
     const REEXPORTED: usize = 1000;
 
-    // A Huffman-coded dictionary without new symbols that exports its 1000 input symbols:
-    // the export runs 0 (`00000` in table B.1) and 1000 (`110` and 728 in 16 bits).
-    fn reexport(budget: &mut MemoryBudget) -> Result<SymbolDictionary> {
-        let symbol = Arc::new(Bitmap::new(1, 1, &mut MemoryBudget::new(usize::MAX))?);
-        let input = vec![&symbol; REEXPORTED];
-        let header = SymbolDictionaryHeader {
+    // A Huffman-coded dictionary with the standard tables and without refinements.
+    fn huffman_header(exported: u32, new: u32, data: &[u8]) -> SymbolDictionaryHeader<'_> {
+        SymbolDictionaryHeader {
             flags: SymbolDictionaryFlags {
                 use_huffman: true,
                 use_refagg: false,
@@ -884,12 +893,44 @@ mod tests {
             },
             adaptive_template_pixels: [AdaptiveTemplatePixel::default(); 4],
             refinement_at_pixels: Vec::new(),
-            num_exported_symbols: REEXPORTED as u32,
-            num_new_symbols: 0,
-            data: &[0x06, 0x02, 0xD8],
-        };
+            num_exported_symbols: exported,
+            num_new_symbols: new,
+            data,
+        }
+    }
+
+    // A dictionary without new symbols that exports its 1000 input symbols: the export runs
+    // 0 (`00000` in table B.1) and 1000 (`110` and 728 in 16 bits).
+    fn reexport(budget: &mut MemoryBudget) -> Result<SymbolDictionary> {
+        let symbol = Arc::new(Bitmap::new(1, 1, &mut MemoryBudget::new(usize::MAX))?);
+        let input = vec![&symbol; REEXPORTED];
+        let header = huffman_header(REEXPORTED as u32, 0, &[0x06, 0x02, 0xD8]);
 
         decode(&header, &input, &[], None, budget)
+    }
+
+    fn rows(bitmap: &Bitmap) -> Vec<String> {
+        (0..bitmap.height)
+            .map(|y| {
+                (0..bitmap.width)
+                    .map(|x| char::from(b'0' + bitmap.get_pixel(x, y)))
+                    .collect()
+            })
+            .collect()
+    }
+
+    // Two symbols of height 2 (`10` in table B.4) and widths 5 and 7 (`1110010` and `110` in
+    // B.2, then `111111`), whose uncompressed collective bitmap (`00000` in B.1) has two
+    // rows of 12 pixels with set padding bits; both are exported (runs 0 and 2 in B.1).
+    #[test]
+    fn uncompressed_collective_bitmaps_are_cut_into_symbols() {
+        let data = [0xB9, 0x6F, 0xC0, 0x8C, 0x10, 0x73, 0xEF, 0x00, 0x80];
+        let header = huffman_header(2, 2, &data);
+
+        let dictionary = decode(&header, &[], &[], None, &mut MemoryBudget::new(usize::MAX));
+        let symbols = dictionary.unwrap().exported_symbols;
+        assert_eq!(rows(&symbols[0]), ["10001", "01110"]);
+        assert_eq!(rows(&symbols[1]), ["1000001", "0111110"]);
     }
 
     // Dictionaries that re-export the symbols of the dictionaries they refer to hold a list

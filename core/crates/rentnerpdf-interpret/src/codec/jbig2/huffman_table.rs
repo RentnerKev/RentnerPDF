@@ -48,33 +48,44 @@ impl HuffmanTable {
         Ok(self.decode(reader)?.ok_or(HuffmanError::UnexpectedOob)?)
     }
 
-    /// Build a table from its lines, assigning the prefix codes as Annex B describes.
+    /// Build a table from its lines, assigning the prefix codes as Annex B describes: by
+    /// prefix length, and in table order within a length.
     pub(crate) fn build(lines: &[TableLine]) -> Result<Self> {
         let max_prefix_length = lines.iter().map(|l| l.prefix_length).max().unwrap_or(0);
+
+        // A counting sort of the lines by prefix length; lines of length 0 get no code.
+        let mut starts = [0_usize; 257];
+        for line in lines {
+            starts[usize::from(line.prefix_length) + 1] += 1;
+        }
+        for length in 1..starts.len() {
+            starts[length] += starts[length - 1];
+        }
+        let mut by_length = vec![0_usize; lines.len()];
+        let mut next = starts;
+        for (index, line) in lines.iter().enumerate() {
+            let slot = &mut next[usize::from(line.prefix_length)];
+            by_length[*slot] = index;
+            *slot += 1;
+        }
 
         let mut nodes = vec![HuffmanNode::new_intermediate()];
 
         // Prefix lengths go up to 255, so codes are bit vectors; `None` once a code overflows its length.
         let mut current_code = Some(Vec::with_capacity(max_prefix_length as usize));
 
-        for current_length in 1..=max_prefix_length {
-            if let Some(code) = &mut current_code {
-                code.push(false);
-            }
+        for &index in &by_length[starts[1]..] {
+            let line = &lines[index];
+            let code = current_code.as_mut().ok_or(HuffmanError::InvalidCode)?;
+            code.resize(usize::from(line.prefix_length), false);
+            Self::insert_code(&mut nodes, code, line)?;
 
-            for line in lines {
-                if line.prefix_length == current_length {
-                    let code = current_code.as_mut().ok_or(HuffmanError::InvalidCode)?;
-                    Self::insert_code(&mut nodes, code, line)?;
-
-                    match code.iter().rposition(|&bit| !bit) {
-                        Some(i) => {
-                            code[i] = true;
-                            code[i + 1..].fill(false);
-                        }
-                        None => current_code = None,
-                    }
+            match code.iter().rposition(|&bit| !bit) {
+                Some(i) => {
+                    code[i] = true;
+                    code[i + 1..].fill(false);
                 }
+                None => current_code = None,
             }
         }
 
