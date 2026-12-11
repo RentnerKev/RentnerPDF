@@ -155,6 +155,15 @@ updates:
           # rasterizer, pinned for the visual baselines) uses; it moves with
           # a hayro update.
           - dependency-name: fearless_simd
+          # Dev-dependencies pinned as references of the interpreter's
+          # differential tests: the upstream releases its CMap parser and image
+          # codecs are adapted from, and the colour management library its ICC
+          # engine replaced. The tests compare against exactly these versions.
+          - dependency-name: hayro-ccitt
+          - dependency-name: hayro-cmap
+          - dependency-name: hayro-jbig2
+          - dependency-name: hayro-jpeg2000
+          - dependency-name: moxcms
       groups:
           routine-updates:
               applies-to: version-updates
