@@ -1,15 +1,13 @@
 mod simple;
 
-use skrifa::GlyphId;
-use skrifa::instance::Size;
-use skrifa::outline::{DrawSettings, OutlinePen};
-
 use super::SubsetFont;
 use super::{
     Error, GlyphRemapper, Metric, copy_metrics, glyph_count, i16_at, required, set_u16, u16_at,
     u32_at,
 };
 use crate::geometry::{BezPath, CubicBez, PathEl, Point};
+use crate::pen::OutlinePen;
+use crate::text::GlyphId;
 
 pub(super) struct Outlines {
     pub(super) glyf: Vec<u8>,
@@ -124,12 +122,7 @@ pub(super) fn instantiate(
         let glyph_id = GlyphId::new(u32::from(id));
         let mut path = Outline::default();
         if let Some(glyph) = font.outline_glyphs().get(glyph_id) {
-            glyph
-                .draw(
-                    DrawSettings::unhinted(Size::unscaled(), font.location_ref()),
-                    &mut path,
-                )
-                .map_err(|_| Error::Glyph(id))?;
+            glyph.draw(&mut path).map_err(|_| Error::Glyph(id))?;
         }
         let advance = font
             .glyph_metrics()
@@ -245,5 +238,27 @@ impl OutlinePen for Outline {
     fn close(&mut self) {
         self.path.close_path();
         self.current = self.start;
+    }
+}
+
+impl skrifa::outline::OutlinePen for Outline {
+    fn move_to(&mut self, x: f32, y: f32) {
+        OutlinePen::move_to(self, x, y);
+    }
+
+    fn line_to(&mut self, x: f32, y: f32) {
+        OutlinePen::line_to(self, x, y);
+    }
+
+    fn quad_to(&mut self, cx0: f32, cy0: f32, x: f32, y: f32) {
+        OutlinePen::quad_to(self, cx0, cy0, x, y);
+    }
+
+    fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
+        OutlinePen::curve_to(self, cx0, cy0, cx1, cy1, x, y);
+    }
+
+    fn close(&mut self) {
+        OutlinePen::close(self);
     }
 }

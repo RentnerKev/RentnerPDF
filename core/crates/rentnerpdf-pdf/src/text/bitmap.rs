@@ -28,9 +28,8 @@ fn bitmap_glyph<'a>(font_ref: &skrifa::FontRef<'a>, glyph: GlyphId) -> Option<Bi
 /// Draws a bitmap glyph as an image.
 pub(crate) fn draw_glyph(font: &Font, glyph: GlyphId, surface: &mut Surface<'_>) -> Option<()> {
     let font_ref = font.font_ref()?;
-    let metrics = font_ref.metrics(FontSize::unscaled(), font.location_ref());
     let bitmap_glyph = bitmap_glyph(&font_ref, glyph)?;
-    let upem = f32::from(metrics.units_per_em);
+    let upem = font.units_per_em();
 
     match bitmap_glyph.data {
         BitmapData::Png(data) => {

@@ -14,19 +14,19 @@ use std::borrow::Cow;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 
+use super::outline::GlyphOutlines;
 use crate::FxHashMap;
-use skrifa::instance::LocationRef;
-use skrifa::metrics::GlyphMetrics;
+use crate::sfnt::{GlyphMetrics, Location};
 use skrifa::raw::TableProvider;
-use skrifa::{FontRef, OutlineGlyphCollection, Tag};
+use skrifa::{FontRef, Tag};
 
 /// The font that is subset: its tables, the variation instance and the derived collections
 /// that the subsetter reads.
 #[derive(Clone, Copy)]
 pub struct SubsetFont<'a> {
     font_ref: &'a FontRef<'a>,
-    location: LocationRef<'a>,
-    outline_glyphs: &'a OutlineGlyphCollection<'a>,
+    location: &'a Location,
+    outline_glyphs: &'a GlyphOutlines<'a>,
     glyph_metrics: &'a GlyphMetrics<'a>,
     num_glyphs: u32,
 }
@@ -34,10 +34,10 @@ pub struct SubsetFont<'a> {
 impl<'a> SubsetFont<'a> {
     /// The font with the number of its glyphs; `location` is the variation instance, the
     /// default location for a font that is not variable.
-    pub fn new(
+    pub(crate) fn new(
         font_ref: &'a FontRef<'a>,
-        location: LocationRef<'a>,
-        outline_glyphs: &'a OutlineGlyphCollection<'a>,
+        location: &'a Location,
+        outline_glyphs: &'a GlyphOutlines<'a>,
         glyph_metrics: &'a GlyphMetrics<'a>,
         num_glyphs: u32,
     ) -> Self {
@@ -54,11 +54,11 @@ impl<'a> SubsetFont<'a> {
         self.font_ref
     }
 
-    fn location_ref(&self) -> LocationRef<'a> {
+    fn location(&self) -> &'a Location {
         self.location
     }
 
-    fn outline_glyphs(&self) -> &'a OutlineGlyphCollection<'a> {
+    fn outline_glyphs(&self) -> &'a GlyphOutlines<'a> {
         self.outline_glyphs
     }
 
@@ -208,7 +208,7 @@ pub fn subset(font: &SubsetFont<'_>, glyphs: &GlyphRemapper) -> Result<Vec<u8>, 
         (copy_metrics(font, &glyphs)?, maxp)
     } else {
         let outlines = if source.glyf().is_ok() {
-            if font.location_ref().is_default() {
+            if font.location().is_default() {
                 let outlines = glyf::copy(font, &mut glyphs)?;
                 for tag in [b"cvt ", b"fpgm", b"prep"] {
                     if let Some(table) = source.data_for_tag(Tag::new(tag)) {

@@ -6,8 +6,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use skrifa::bitmap::BitmapFormat;
-use skrifa::instance::{Location, LocationRef, Size};
-use skrifa::metrics::GlyphMetrics;
+use skrifa::instance::LocationRef;
 use skrifa::raw::TableProvider;
 use skrifa::{FontRef, MetadataProvider};
 
@@ -247,8 +246,15 @@ impl Font {
         self.0.font_info.global_bbox
     }
 
+    /// The location of the font in its design space.
+    pub(crate) fn location(&self) -> &sfnt::Location {
+        &self.0.font_info.location
+    }
+
+    /// The location of the font for the readers that are still `skrifa`'s (colour, SVG and
+    /// CFF glyphs).
     pub(crate) fn location_ref(&self) -> LocationRef<'_> {
-        (&self.0.font_info.location).into()
+        (&self.0.font_info.skrifa_location).into()
     }
 
     /// The font tables. Reading the table directory again is cheap; it cannot fail for a
@@ -297,14 +303,9 @@ impl Font {
     }
 
     pub(super) fn read_advance_width(&self, glyph_id: GlyphId) -> Option<f32> {
-        let font_ref = self.font_ref()?;
-        let metrics = font_ref.glyph_metrics(Size::unscaled(), self.location_ref());
-        metrics.advance_width(glyph_id.to_skrifa())
-    }
-
-    /// The advance widths of all glyphs in font units, `None` where the font has none.
-    pub(crate) fn glyph_metrics<'a>(&'a self, font_ref: &FontRef<'a>) -> GlyphMetrics<'a> {
-        font_ref.glyph_metrics(Size::unscaled(), self.location_ref())
+        self.tables()?
+            .glyph_metrics(self.location())
+            .advance_width(glyph_id)
     }
 }
 
@@ -325,7 +326,9 @@ pub(crate) struct FontInfo {
     data_len: usize,
     // `location` derives from `var_coords`, which is kept so that equal fonts compare equal.
     var_coords: Vec<(Tag, FiniteF32)>,
-    location: Location,
+    location: sfnt::Location,
+    /// The same location for `skrifa`.
+    skrifa_location: skrifa::instance::Location,
     units_per_em: u16,
     global_bbox: Bounds,
     num_glyphs: u32,
@@ -352,16 +355,20 @@ impl FontInfo {
         var_coords: &[(Tag, f32)],
     ) -> Option<Self> {
         let index = tables.collection_index().unwrap_or_default();
-        let location = font_ref.axes().location(
-            var_coords
-                .iter()
-                .map(|(tag, value)| (skrifa::Tag::new(tag.get()), *value)),
-        );
+        let location = tables.location(var_coords.iter().copied());
+        let mut skrifa_location = skrifa::instance::Location::new(location.coords().len());
+        for (coord, source) in skrifa_location
+            .coords_mut()
+            .iter_mut()
+            .zip(location.coords())
+        {
+            *coord = skrifa::raw::types::F2Dot14::from_bits(source.to_bits());
+        }
         let data_len = tables.data().len();
         let checksum = tables.head().ok()?.checksum_adjustment();
         let num_glyphs = tables.num_glyphs();
 
-        let metrics = font_ref.metrics(Size::unscaled(), &location);
+        let metrics = tables.metrics(&location);
         let os_2 = tables.os2().ok();
         let ascent = FiniteF32::new(
             os_2.as_ref()
@@ -400,7 +407,7 @@ impl FontInfo {
                 .names(sfnt::POSTSCRIPT_NAME)
                 .any(|name| name.chars().eq("AppleColorEmoji".chars()));
 
-        let has_glyf = font_ref.glyf().is_ok();
+        let has_glyf = tables.table_data(Tag::new(b"glyf")).is_some();
         let has_cff = font_ref.cff().is_ok();
         let has_cff2 = font_ref.cff2().is_ok();
         let has_color_tables = font_ref.colr().is_ok()
@@ -417,6 +424,7 @@ impl FontInfo {
                 .map(|(tag, value)| (*tag, FiniteF32::new(*value).unwrap_or(FiniteF32(0.0))))
                 .collect(),
             location,
+            skrifa_location,
             num_glyphs,
             units_per_em,
             postscript_name,
