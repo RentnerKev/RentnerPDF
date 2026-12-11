@@ -59,7 +59,11 @@ fn all_partitions_through_two_words_match_the_reference() {
                 }
             }
             actual.write(&input[start..]);
-            assert_eq!(actual.finish128(), expected, "{length} bytes, mask {boundaries}");
+            assert_eq!(
+                actual.finish128(),
+                expected,
+                "{length} bytes, mask {boundaries}"
+            );
         }
     }
 }
@@ -85,14 +89,22 @@ fn random_messages_match_at_every_split_and_across_repeated_writes() {
             actual.write(&message[..split]);
             actual.write(&[]);
             actual.write(&message[split..]);
-            assert_eq!(actual.finish128(), expected, "sample {sample}, split {split}");
+            assert_eq!(
+                actual.finish128(),
+                expected,
+                "sample {sample}, split {split}"
+            );
         }
         for width in 1..=17 {
             let mut actual = SipHasher13::with_keys(key0, key1);
             for chunk in message.chunks(width) {
                 actual.write(chunk);
             }
-            assert_eq!(actual.finish128(), expected, "sample {sample}, width {width}");
+            assert_eq!(
+                actual.finish128(),
+                expected,
+                "sample {sample}, width {width}"
+            );
         }
     }
 }
@@ -101,7 +113,13 @@ fn random_messages_match_at_every_split_and_across_repeated_writes() {
 fn typed_hashes_and_writes_after_finish_match_the_reference() {
     fn write_values(hasher: &mut impl Hasher) {
         "font program".hash(hasher);
-        (0xa5_u8, 0x4321_u16, 0x8765_4321_u32, 0x1122_3344_5566_7788_u64).hash(hasher);
+        (
+            0xa5_u8,
+            0x4321_u16,
+            0x8765_4321_u32,
+            0x1122_3344_5566_7788_u64,
+        )
+            .hash(hasher);
         (31_usize, -7_i8, -1234_i16, i32::MIN, i64::MIN).hash(hasher);
         (isize::MIN, u128::MAX, i128::MIN, &[0x71_u8, 0x23, 0xd4][..]).hash(hasher);
     }

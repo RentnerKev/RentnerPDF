@@ -48,11 +48,7 @@ impl SipHasher13 {
         let free = 8 - pending;
         if bytes >= free {
             self.state.compress(self.tail);
-            self.tail = if bytes == free {
-                0
-            } else {
-                word >> (free * 8)
-            };
+            self.tail = if bytes == free { 0 } else { word >> (free * 8) };
         }
     }
 
