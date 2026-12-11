@@ -29,7 +29,8 @@ pub(super) struct Transform {
 enum Kind {
     Gray(Box<GrayTables>),
     MatrixShaper(Box<MatrixShaper>),
-    Grid(Box<Grid>),
+    Grid3(Box<Grid<3>>),
+    Grid4(Box<Grid<4>>),
 }
 
 #[derive(Debug)]
@@ -60,16 +61,12 @@ impl Transform {
             DeviceToPcs::Lut(lut) => {
                 let lab_input = profile.color_space == DataColorSpace::Lab;
                 let to_xyz = |input: &[f32]| lut.to_xyz(input, profile.pcs, lab_input);
-                let points = if channels == 3 {
-                    GRID_POINTS_3
-                } else {
-                    GRID_POINTS_4
-                };
+                let to_srgb = |input: &[f32]| xyz_to_srgb(to_xyz(input));
+                // Data colour spaces have one, three or four channels.
                 match channels {
                     1 => Kind::Gray(Box::new(GrayTables::from_xyz(to_xyz))),
-                    _ => Kind::Grid(Box::new(Grid::sample(channels, points, |input| {
-                        xyz_to_srgb(to_xyz(input))
-                    }))),
+                    3 => Kind::Grid3(Box::new(Grid::sample(GRID_POINTS_3, to_srgb))),
+                    _ => Kind::Grid4(Box::new(Grid::sample(GRID_POINTS_4, to_srgb))),
                 }
             }
         };
@@ -95,9 +92,14 @@ impl Transform {
                     *output = matrix_shaper.eval(*pixel, encoder);
                 }
             }
-            Kind::Grid(grid) => {
-                for (pixel, output) in input.chunks_exact(self.channels).zip(output) {
-                    *output = grid.eval(pixel);
+            Kind::Grid3(grid) => {
+                for (pixel, output) in input.as_chunks::<3>().0.iter().zip(output) {
+                    *output = grid.eval(*pixel);
+                }
+            }
+            Kind::Grid4(grid) => {
+                for (pixel, output) in input.as_chunks::<4>().0.iter().zip(output) {
+                    *output = grid.eval(*pixel);
                 }
             }
         }
@@ -117,12 +119,12 @@ impl Transform {
                     *pixel = matrix_shaper.eval(*pixel, encoder);
                 }
             }
-            Kind::Grid(grid) => {
+            Kind::Grid3(grid) => {
                 for pixel in pixels {
-                    *pixel = grid.eval(pixel);
+                    *pixel = grid.eval(*pixel);
                 }
             }
-            Kind::Gray(_) => return None,
+            Kind::Gray(_) | Kind::Grid4(_) => return None,
         }
         Some(())
     }

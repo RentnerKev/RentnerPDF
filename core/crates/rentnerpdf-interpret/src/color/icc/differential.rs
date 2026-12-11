@@ -631,7 +631,7 @@ fn pdf_lab_matches_moxcms_on_its_grid() {
     let float = convert(&oracle.convert_float);
 
     let d50 = LabTransform::new(D50_WHITE, FULL_RANGE);
-    let grid = Grid::sample(3, 33, |value| {
+    let grid = Grid::<3>::sample(33, |value| {
         let lab = [
             value[0] * 100.0,
             value[1] * 255.0 - 128.0,
@@ -643,7 +643,7 @@ fn pdf_lab_matches_moxcms_on_its_grid() {
         .as_chunks::<3>()
         .0
         .iter()
-        .flat_map(|pixel| grid.eval(pixel))
+        .flat_map(|pixel| grid.eval(*pixel))
         .collect();
     let (stats, worst) = compare_pixels(&input, &sampled, &float, 3);
     println!("\n== PDF /Lab against moxcms with the identity Lab profile");
