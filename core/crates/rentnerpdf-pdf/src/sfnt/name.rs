@@ -47,10 +47,7 @@ impl<'a> Name<'a> {
     /// The string of `record`; `None` if it lies outside the table.
     pub fn string(&self, record: &NameRecord) -> Option<NameString<'a>> {
         let storage: u16 = field(self.data, 4);
-        let strings = self
-            .data
-            .get(usize::from(storage)..)
-            .unwrap_or_default();
+        let strings = self.data.get(usize::from(storage)..).unwrap_or_default();
         let start = usize::from(record.offset);
         let bytes = strings.get(start..start + usize::from(record.length))?;
         let encoding = match (record.platform_id, record.encoding_id) {

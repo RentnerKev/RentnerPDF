@@ -105,7 +105,11 @@ fn compare_font(raw: &RawFont<'_>, ours: &FontRef<'_>, codes: &[u32], all_glyph_
     assert_eq!(raw_tags, tags);
     // A mutated table count can declare thousands of tables: a sample of
     // them is looked up.
-    for tag in tags.iter().take(64).chain([b"none", b"\0\0\0\0", b"\xFF\xFF\xFF\xFF"]) {
+    for tag in tags
+        .iter()
+        .take(64)
+        .chain([b"none", b"\0\0\0\0", b"\xFF\xFF\xFF\xFF"])
+    {
         assert_eq!(
             raw.table_data(RawTag::new(tag)).map(|data| data.as_bytes()),
             ours.table_data(Tag::new(tag)),
@@ -197,7 +201,10 @@ fn compare_maxp(raw: &RawFont<'_>, ours: &FontRef<'_>) {
     let (Ok(raw), Ok(ours)) = (raw, ours) else {
         return;
     };
-    assert_eq!(u32::from_be_bytes(raw.version().to_be_bytes()), ours.version());
+    assert_eq!(
+        u32::from_be_bytes(raw.version().to_be_bytes()),
+        ours.version()
+    );
     assert_eq!(raw.num_glyphs(), ours.num_glyphs());
 }
 
@@ -254,7 +261,10 @@ fn compare_post(raw: &RawFont<'_>, ours: &FontRef<'_>, all_glyph_names: bool) {
     let (Ok(raw), Ok(ours)) = (raw, ours) else {
         return;
     };
-    assert_eq!(u32::from_be_bytes(raw.version().to_be_bytes()), ours.version());
+    assert_eq!(
+        u32::from_be_bytes(raw.version().to_be_bytes()),
+        ours.version()
+    );
     assert_eq!(raw.italic_angle().to_bits(), ours.italic_angle());
     assert_eq!(
         [
@@ -285,8 +295,7 @@ fn compare_post(raw: &RawFont<'_>, ours: &FontRef<'_>, all_glyph_names: bool) {
     }
     // `Post::glyph_name` walks the strings for each glyph, so the many
     // mutated fonts compare a sample.
-    let glyphs = (0..=u16::MAX)
-        .filter(|&glyph| all_glyph_names || !(300..0xFFF0).contains(&glyph));
+    let glyphs = (0..=u16::MAX).filter(|&glyph| all_glyph_names || !(300..0xFFF0).contains(&glyph));
     for glyph in glyphs {
         assert_eq!(
             raw.glyph_name(GlyphId16::new(glyph)),
@@ -370,19 +379,25 @@ fn compare_cmap(raw: &RawFont<'_>, ours: &FontRef<'_>, codes: &[u32]) {
     let records: Vec<_> = ours.encoding_records().collect();
     assert_eq!(raw.encoding_records().len(), records.len());
     for (expected, record) in raw.encoding_records().iter().zip(&records) {
-        assert_eq!(platform(expected.platform_id()), our_platform(record.platform_id));
+        assert_eq!(
+            platform(expected.platform_id()),
+            our_platform(record.platform_id)
+        );
         assert_eq!(expected.encoding_id(), record.encoding_id);
-        let subtable = expected.subtable(raw.offset_data()).ok().filter(|subtable| {
-            matches!(
-                subtable,
-                RawSubtable::Format0(_)
-                    | RawSubtable::Format4(_)
-                    | RawSubtable::Format6(_)
-                    | RawSubtable::Format10(_)
-                    | RawSubtable::Format12(_)
-                    | RawSubtable::Format13(_)
-            )
-        });
+        let subtable = expected
+            .subtable(raw.offset_data())
+            .ok()
+            .filter(|subtable| {
+                matches!(
+                    subtable,
+                    RawSubtable::Format0(_)
+                        | RawSubtable::Format4(_)
+                        | RawSubtable::Format6(_)
+                        | RawSubtable::Format10(_)
+                        | RawSubtable::Format12(_)
+                        | RawSubtable::Format13(_)
+                )
+            });
         let ours_subtable = ours.subtable(record).ok();
         assert_eq!(subtable.is_some(), ours_subtable.is_some());
         if let (Some(subtable), Some(ours_subtable)) = (subtable, ours_subtable) {
@@ -435,12 +450,14 @@ fn collection(fonts: &[&[u8]]) -> Vec<u8> {
     data.resize(offsets_at + 4 * fonts.len(), 0);
     for (index, font) in fonts.iter().enumerate() {
         let base = data.len();
-        data[offsets_at + 4 * index..][..4].copy_from_slice(&u32::try_from(base).unwrap().to_be_bytes());
+        data[offsets_at + 4 * index..][..4]
+            .copy_from_slice(&u32::try_from(base).unwrap().to_be_bytes());
         data.extend_from_slice(font);
         for (table, _) in table_ranges(font).iter().enumerate() {
             let at = base + 12 + 16 * table + 8;
             let offset = u32::from_be_bytes(data[at..at + 4].try_into().unwrap());
-            data[at..at + 4].copy_from_slice(&(offset + u32::try_from(base).unwrap()).to_be_bytes());
+            data[at..at + 4]
+                .copy_from_slice(&(offset + u32::try_from(base).unwrap()).to_be_bytes());
         }
         data.resize(data.len().next_multiple_of(4), 0);
     }
@@ -517,7 +534,11 @@ fn collections_read_as_with_read_fonts() {
     }
     let font = FontRef::from_index(&data, 2).unwrap();
     assert_eq!(font.collection_index(), Some(2));
-    let units_per_em = FontRef::new(FONTS[15].1).unwrap().head().unwrap().units_per_em();
+    let units_per_em = FontRef::new(FONTS[15].1)
+        .unwrap()
+        .head()
+        .unwrap()
+        .units_per_em();
     assert_eq!(font.head().unwrap().units_per_em(), units_per_em);
 
     // A single font has only index 0, and other data no font.
@@ -606,7 +627,8 @@ fn random_cmap_subtables_map_as_with_read_fonts() {
                 }
             }
         }
-        let (platform, encoding) = [(3, 0), (3, 1), (3, 10), (0, 3), (1, 0), (0, 6)][random.below(6)];
+        let (platform, encoding) =
+            [(3, 0), (3, 1), (3, 10), (0, 3), (1, 0), (0, 6)][random.below(6)];
         let data = cmap_font(&subtable, platform, encoding);
         let codes: Vec<u32> = (0..0x400)
             .chain((0..300).map(|_| random.below(0x2_0000) as u32))
@@ -631,6 +653,10 @@ fn mac_roman_matches_read_fonts() {
         assert_eq!(MacRomanMapping.decode(byte), mac_roman_decode(byte));
     }
     for char in (0..0x1_1000).filter_map(char::from_u32) {
-        assert_eq!(MacRomanMapping.encode(char), mac_roman_encode(char), "{char:?}");
+        assert_eq!(
+            MacRomanMapping.encode(char),
+            mac_roman_encode(char),
+            "{char:?}"
+        );
     }
 }

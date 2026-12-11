@@ -88,7 +88,11 @@ impl<'a> Post<'a> {
             let len = usize::from(*data.first()?);
             let name = data.get(1..=len)?;
             data = data.get(len + 1..).unwrap_or_default();
-            Some(name.is_ascii().then(|| std::str::from_utf8(name).ok()).flatten())
+            Some(
+                name.is_ascii()
+                    .then(|| std::str::from_utf8(name).ok())
+                    .flatten(),
+            )
         })
     }
 

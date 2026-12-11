@@ -7,15 +7,15 @@ use crate::pdf_font::FontData;
 use crate::pdf_font::GlyphId;
 use crate::pdf_font::UNITS_PER_EM;
 use crate::util::hash128;
+use rentnerpdf_pdf::sfnt::{self, PlatformId, Post, STANDARD_GLYPH_NAMES};
 use skrifa::instance::{LocationRef, Size};
 use skrifa::outline::{
     DrawSettings, Engine, HintingInstance, HintingOptions, OutlineGlyphCollection,
     OutlineGlyphFormat, Target,
 };
+use skrifa::raw::FontRef;
 use skrifa::raw::ps::cff::CffFontRef;
 use skrifa::raw::ps::type1::Type1Font;
-use rentnerpdf_pdf::sfnt::{self, PlatformId, Post, STANDARD_GLYPH_NAMES};
-use skrifa::raw::FontRef;
 use skrifa::raw::types::GlyphId as RawGlyphId;
 use skrifa::{MetadataProvider, Tag};
 use std::fmt::{Debug, Formatter};

@@ -31,9 +31,7 @@ pub use head::Head;
 pub use hhea::Hhea;
 pub use hmtx::Hmtx;
 pub use maxp::Maxp;
-pub use name::{
-    Name, NameRecord, NameString, POSTSCRIPT_NAME, mac_roman_decode, mac_roman_encode,
-};
+pub use name::{Name, NameRecord, NameString, POSTSCRIPT_NAME, mac_roman_decode, mac_roman_encode};
 pub use os2::Os2;
 pub use post::{Post, STANDARD_GLYPH_NAMES};
 
@@ -112,9 +110,7 @@ impl<'a> FontRef<'a> {
                 let offset = offsets
                     .get(index as usize)
                     .ok_or(ReadError::InvalidCollectionIndex(index))?;
-                let directory = data
-                    .get(offset as usize..)
-                    .ok_or(ReadError::OutOfBounds)?;
+                let directory = data.get(offset as usize..).ok_or(ReadError::OutOfBounds)?;
                 Self::with_directory(data, directory, Some(index))
             }
             None => {
