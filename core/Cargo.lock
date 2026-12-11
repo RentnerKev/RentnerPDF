@@ -746,6 +746,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "rentnerpdf-viewer"
+version = "1.2.1"
+dependencies = [
+ "rentnerpdf-interpret",
+ "rentnerpdf-pdf",
+]
+
+[[package]]
 name = "rustc-hash"
 version = "2.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
