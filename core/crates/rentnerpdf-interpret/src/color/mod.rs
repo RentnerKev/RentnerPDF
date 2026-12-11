@@ -355,9 +355,7 @@ impl ColorSpace {
             ColorSpaceType::ICCBased(i) => vec![(0.0, 1.0); i.number_components()],
             ColorSpaceType::CalGray(_) => vec![(0.0, 1.0)],
             ColorSpaceType::CalRgb(_) => vec![(0.0, 1.0); 3],
-            ColorSpaceType::Lab(_) => {
-                vec![(0.0, 100.0), (-128.0, 127.0), (-128.0, 127.0)]
-            }
+            ColorSpaceType::Lab(_) => LAB_RANGES.to_vec(),
             ColorSpaceType::Indexed(i) => vec![(0.0, i.hival() as f32)],
             ColorSpaceType::Separation(_) => vec![(0.0, 1.0)],
             ColorSpaceType::Pattern(pattern) => pattern.color_space().component_ranges(),
@@ -388,9 +386,7 @@ impl ColorSpace {
         }
 
         let ranges = match self.0.as_ref() {
-            ColorSpaceType::ICCBased(icc) if icc.is_lab() => {
-                vec![(0.0, 100.0), (-128.0, 127.0), (-128.0, 127.0)]
-            }
+            ColorSpaceType::ICCBased(icc) if icc.is_lab() => LAB_RANGES.to_vec(),
             _ => self.component_ranges(),
         };
         encode_components(&input, &ranges)
@@ -402,12 +398,13 @@ impl ColorSpace {
             ColorSpaceType::DeviceCmyk(_) => vec![0.0, 0.0, 0.0, 1.0],
             ColorSpaceType::DeviceGray(_) => vec![0.0],
             ColorSpaceType::DeviceRgb(_) => vec![0.0, 0.0, 0.0],
-            ColorSpaceType::ICCBased(icc) => match icc.number_components() {
-                1 => vec![0.0],
-                3 => vec![0.0, 0.0, 0.0],
-                4 => vec![0.0, 0.0, 0.0, 1.0],
-                _ => unreachable!(),
-            },
+            ColorSpaceType::ICCBased(icc) => {
+                let count = icc.number_components();
+                let initial = icc_initial_color(count);
+                (0..count)
+                    .map(|index| initial.get(index).copied().unwrap_or(0.0))
+                    .collect()
+            }
             ColorSpaceType::CalGray(_) => vec![0.0],
             ColorSpaceType::CalRgb(_) => vec![0.0, 0.0, 0.0],
             ColorSpaceType::Lab(_) => vec![0.0, 0.0, 0.0],
@@ -466,6 +463,17 @@ impl ColorSpace {
                     AlphaColor::BLACK
                 }
             }
+            // Like `to_alpha_color`, without the allocations of `encode_values`.
+            ColorSpaceType::ICCBased(icc) => {
+                let count = icc.number_components();
+                let ranges = if icc.is_lab() {
+                    &LAB_RANGES[..]
+                } else {
+                    UNIT_RANGES.get(..count).unwrap_or(&UNIT_RANGES)
+                };
+                encode_and_convert(icc, c, ranges, &icc_initial_color(count), alpha)
+            }
+            ColorSpaceType::Lab(lab) => encode_and_convert(lab, c, &LAB_RANGES, &[0.0; 3], alpha),
             _ => self.to_alpha_color(c, opacity).unwrap_or(AlphaColor::BLACK),
         }
     }
@@ -621,14 +629,98 @@ pub(crate) trait ToLuma {
     fn to_luma(&self, input: &mut [u8]) -> Option<()>;
 }
 
+/// The most components [`encode_and_convert`] handles.
+const MAX_FAST_COMPONENTS: usize = 4;
+
+/// The ranges of components that `encode_values` maps from 0..=1.
+const UNIT_RANGES: [(f32, f32); MAX_FAST_COMPONENTS] = [(0.0, 1.0); MAX_FAST_COMPONENTS];
+
+/// The ranges `encode_values` maps L*, a* and b* from, for `/Lab` and ICC-based Lab.
+const LAB_RANGES: [(f32, f32); 3] = [(0.0, 100.0), (-128.0, 127.0), (-128.0, 127.0)];
+
+/// The initial colour of an ICC-based space with `count` components: black, which is
+/// K = 1 with four components.
+fn icc_initial_color(count: usize) -> [f32; MAX_FAST_COMPONENTS] {
+    if count == 4 {
+        [0.0, 0.0, 0.0, 1.0]
+    } else {
+        [0.0; MAX_FAST_COMPONENTS]
+    }
+}
+
+/// `to_alpha_color` for a colour space with one component per range (at most
+/// [`MAX_FAST_COMPONENTS`]), encoded like `encode_values` on the stack: missing components
+/// come from `initial`, extra ones are ignored.
+#[inline]
+fn encode_and_convert(
+    space: &impl ToRgb,
+    input: &[f32],
+    ranges: &[(f32, f32)],
+    initial: &[f32],
+    alpha: u8,
+) -> AlphaColor {
+    let mut encoded = [0; MAX_FAST_COMPONENTS];
+    let count = ranges.len().min(MAX_FAST_COMPONENTS);
+    for (index, (byte, range)) in encoded.iter_mut().zip(ranges).enumerate() {
+        let value = input.get(index).or(initial.get(index)).copied();
+        *byte = encode_component(value.unwrap_or(0.0), *range);
+    }
+    let mut output = [0; 3];
+    match space.convert(&encoded[..count], &mut output) {
+        Some(()) => AlphaColor::from_rgba8(output[0], output[1], output[2], alpha),
+        None => AlphaColor::BLACK,
+    }
+}
+
+#[inline]
+fn encode_component(value: f32, (min, max): (f32, f32)) -> u8 {
+    (((value - min) / (max - min)) * 255.0 + 0.5) as u8
+}
+
 #[inline]
 fn encode_components(input: &[f32], ranges: &[(f32, f32)]) -> Vec<u8> {
     input
         .iter()
         .enumerate()
-        .map(|(index, value)| {
-            let (min, max) = ranges[index % ranges.len()];
-            (((*value - min) / (max - min)) * 255.0 + 0.5) as u8
-        })
+        .map(|(index, value)| encode_component(*value, ranges[index % ranges.len()]))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::syntax::object::FromBytes;
+
+    #[test]
+    fn to_rgba_matches_the_allocating_conversion() {
+        let lab = b"<< /WhitePoint [0.9505 1 1.089] /Range [-60 50 -40 90] >>";
+        let lab = Lab::new(&Dict::from_bytes(lab).expect("dict parses")).expect("Lab");
+        let spaces = icc::tests::sample_profiles()
+            .map(ColorSpaceType::ICCBased)
+            .into_iter()
+            .chain([ColorSpaceType::Lab(lab)])
+            .map(|space| ColorSpace(Arc::new(space)));
+        let inputs: [&[f32]; 10] = [
+            &[],
+            &[0.3],
+            &[0.2, 0.9],
+            &[0.1, 0.5, 0.7],
+            &[0.6, 0.2, 0.4, 0.3],
+            &[0.6, 0.2, 0.4, 0.3, 0.9],
+            &[-0.5, 1.5, 0.5, 2.0],
+            &[55.0, -20.0, 70.0],
+            &[100.0, -128.0, 127.0],
+            &[f32::NAN, 0.5, 0.5],
+        ];
+        for space in spaces {
+            for input in inputs {
+                let fast = space.to_rgba(input, 0.6).to_rgba8();
+                let allocating = space
+                    .to_alpha_color(input, 0.6)
+                    .unwrap_or(AlphaColor::BLACK)
+                    .to_rgba8();
+                assert_eq!(fast, allocating, "{space:?} {input:?}");
+            }
+        }
+    }
 }

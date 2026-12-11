@@ -16,6 +16,7 @@ use super::grid::Grid;
 use super::lut::tests::{lut8, lut16};
 use super::profile::tests::build_profile;
 use super::profile::{DataColorSpace, DeviceToPcs, Profile};
+use super::tests::lab_identity_profile;
 use super::{ICCProfile, LabTransform};
 use crate::color::{ToLuma, ToRgb};
 use crate::syntax::object::Object;
@@ -454,7 +455,8 @@ fn rgb_xyz_node(points: usize) -> impl Fn(&[usize]) -> [u16; 3] {
 /// Legacy (`mft2`) PCS Lab nodes of a simple CMYK printing model, on a grid of `points`.
 fn cmyk_lab_node(points: usize) -> impl Fn(&[usize]) -> [u16; 3] {
     move |node| {
-        let [c, m, y, k] = [node[0], node[1], node[2], node[3]].map(|v| v as f64 / (points - 1) as f64);
+        let [c, m, y, k] =
+            [node[0], node[1], node[2], node[3]].map(|v| v as f64 / (points - 1) as f64);
         let lightness = (1.0 - k) * (1.0 - 0.35 * c) * (1.0 - 0.3 * m) * (1.0 - 0.1 * y);
         let a = 0x8000 as f64 + 0x2800 as f64 * (m - 0.6 * c);
         let b = 0x8000 as f64 + 0x2800 as f64 * (y - 0.5 * c - 0.2 * m);
@@ -467,7 +469,11 @@ fn cmyk_lab_node(points: usize) -> impl Fn(&[usize]) -> [u16; 3] {
 fn mab_rgb_tag() -> Vec<u8> {
     let mut body = Vec::new();
     let b_offset = 32 + body.len();
-    for table in [[0, 0x7000, 0xffff], [0, 0x8000, 0xffff], [0, 0x9000, 0xffff]] {
+    for table in [
+        [0, 0x7000, 0xffff],
+        [0, 0x8000, 0xffff],
+        [0, 0x9000, 0xffff],
+    ] {
         body.extend_from_slice(&curv(&table));
         body.extend_from_slice(&[0; 2]);
     }
@@ -512,10 +518,26 @@ fn synthetic_profiles_match_moxcms() {
         version(build_profile(space, pcs, &[(b"A2B0", tag)]), major)
     };
     let profiles = [
-        ("mft1 RGB XYZ v4", a2b0(b"RGB ", b"XYZ ", lut8(3, 9, rgb_xyz_node(9)), 4), 3),
-        ("mft2 RGB XYZ v2", a2b0(b"RGB ", b"XYZ ", lut16(3, 9, rgb_xyz_node(9)), 2), 3),
-        ("mft2 CMYK Lab v2", a2b0(b"CMYK", b"Lab ", lut16(4, 5, cmyk_lab_node(5)), 2), 4),
-        ("mAB RGB XYZ v4", a2b0(b"RGB ", b"XYZ ", mab_rgb_tag(), 4), 3),
+        (
+            "mft1 RGB XYZ v4",
+            a2b0(b"RGB ", b"XYZ ", lut8(3, 9, rgb_xyz_node(9)), 4),
+            3,
+        ),
+        (
+            "mft2 RGB XYZ v2",
+            a2b0(b"RGB ", b"XYZ ", lut16(3, 9, rgb_xyz_node(9)), 2),
+            3,
+        ),
+        (
+            "mft2 CMYK Lab v2",
+            a2b0(b"CMYK", b"Lab ", lut16(4, 5, cmyk_lab_node(5)), 2),
+            4,
+        ),
+        (
+            "mAB RGB XYZ v4",
+            a2b0(b"RGB ", b"XYZ ", mab_rgb_tag(), 4),
+            3,
+        ),
     ];
     let mut report = Report::default();
     for (name, data, channels) in &profiles {
@@ -561,20 +583,6 @@ fn synthetic_profiles_match_moxcms() {
         worst.theirs
     );
     assert!(stats.max_diff() <= 1, "{stats:?} {worst:?}");
-}
-
-/// The profile moxcms converted PDF `/Lab` colours with (the former `assets/LAB.icc`):
-/// Lab data and PCS, `AToB0` with identity B curves only. moxcms ignored the white point
-/// and `/Range`.
-fn lab_identity_profile() -> Vec<u8> {
-    let mut a2b0 = b"mAB \0\0\0\0".to_vec();
-    a2b0.extend_from_slice(&[3, 3, 0, 0]);
-    a2b0.extend_from_slice(&32u32.to_be_bytes());
-    a2b0.extend_from_slice(&[0; 16]);
-    for _ in 0..3 {
-        a2b0.extend_from_slice(&para(0, &[1.0]));
-    }
-    build_profile(b"Lab ", b"Lab ", &[(b"A2B0", a2b0)])
 }
 
 const D50_WHITE: [f32; 3] = [0.9642, 1.0, 0.8249];

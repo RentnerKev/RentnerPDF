@@ -123,12 +123,37 @@ impl ToLuma for ICCProfile {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use self::curve::tests::curv;
+pub(super) mod tests {
+    use self::curve::tests::{curv, para};
     use self::profile::tests::{build_profile, matrix_shaper_profile};
+    use super::*;
 
     const CGATS: &[u8] = include_bytes!("../../assets/CGATS001Compat-v2-micro.icc");
+
+    /// The profile moxcms converted PDF `/Lab` colours with (the former `assets/LAB.icc`):
+    /// Lab data and PCS, `AToB0` with identity B curves only. moxcms ignored the white
+    /// point and `/Range`.
+    pub(in crate::color) fn lab_identity_profile() -> Vec<u8> {
+        let mut a2b0 = b"mAB \0\0\0\0".to_vec();
+        a2b0.extend_from_slice(&[3, 3, 0, 0]);
+        a2b0.extend_from_slice(&32u32.to_be_bytes());
+        a2b0.extend_from_slice(&[0; 16]);
+        for _ in 0..3 {
+            a2b0.extend_from_slice(&para(0, &[1.0]));
+        }
+        build_profile(b"Lab ", b"Lab ", &[(b"A2B0", a2b0)])
+    }
+
+    /// A gray TRC, an RGB matrix/TRC, a CMYK `AToB0` and a Lab `AToB0` profile.
+    pub(in crate::color) fn sample_profiles() -> [ICCProfile; 4] {
+        let gray = build_profile(b"GRAY", b"XYZ ", &[(b"kTRC", curv(&[0x0100]))]);
+        [
+            ICCProfile::new(&gray, 1).expect("gray parses"),
+            ICCProfile::new(&matrix_shaper_profile(), 3).expect("RGB parses"),
+            ICCProfile::new(CGATS, 4).expect("CMYK parses"),
+            ICCProfile::new(&lab_identity_profile(), 3).expect("Lab parses"),
+        ]
+    }
 
     fn with_device_model(mut data: Vec<u8>, model: &[u8; 4]) -> Vec<u8> {
         data[52..56].copy_from_slice(model);
@@ -159,7 +184,8 @@ mod tests {
         let cmyk = ICCProfile::new(&cmyk, 4).expect("CMYK parses");
         assert!(!cmyk.is_srgb());
         let mut output = [0; 3];
-        cmyk.convert(&[0, 0, 0, 255], &mut output).expect("converts");
+        cmyk.convert(&[0, 0, 0, 255], &mut output)
+            .expect("converts");
         assert!(output.iter().all(|value| *value < 64), "{output:?}");
     }
 
@@ -181,7 +207,8 @@ mod tests {
         assert!(!holds_profile(&cmyk));
         // Later conversions use the transform alone.
         let mut second = [0; 3];
-        cmyk.convert(&[0, 255, 0, 0], &mut second).expect("converts");
+        cmyk.convert(&[0, 255, 0, 0], &mut second)
+            .expect("converts");
         assert_eq!(first, second);
         // Replaced by DeviceRGB, sRGB profiles never build a transform.
         let srgb = srgb_rgb_profile();
