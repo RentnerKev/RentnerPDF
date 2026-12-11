@@ -102,9 +102,9 @@ op_impl!(
 mod tests {
     use crate::syntax::content::TypedIter;
     use crate::syntax::content::ops::{
-        BeginMarkedContentWithProperties, ClosePath, EndMarkedContent, FillPathNonZero, LineTo,
-        MarkedContentPointWithProperties, MoveTo, NonStrokeColorDeviceRgb, NonStrokeColorNamed,
-        SetGraphicsState, StrokeColorNamed, Transform, TypedInstruction,
+        BeginMarkedContentWithProperties, ClosePath, EndMarkedContent, FillPathNonZero,
+        InlineImage, LineTo, MarkedContentPointWithProperties, MoveTo, NonStrokeColorDeviceRgb,
+        NonStrokeColorNamed, SetGraphicsState, StrokeColorNamed, Transform, TypedInstruction,
     };
     use crate::syntax::object::Name;
     use crate::syntax::object::Number;
@@ -337,5 +337,27 @@ f
             Some(TypedInstruction::EndMarkedContent(EndMarkedContent))
         ));
         assert!(iter.next().is_none());
+    }
+
+    #[test]
+    fn inline_image_data_ending_in_ei() {
+        // The image data `xEI` ends in the bytes of `EI`, and the real `EI` follows at once.
+        // Data `xEIx` has an `EI` followed by a regular character, so it is no end either.
+        for (input, data) in [
+            (&b"BI /W 3 /H 1 /BPC 8 /CS /G ID xEIEI Q"[..], &b"xEI"[..]),
+            (b"BI /W 4 /H 1 /BPC 8 /CS /G ID xEIx EI Q", b"xEIx "),
+        ] {
+            let mut iter = TypedIter::new(input);
+
+            match iter.next() {
+                Some(TypedInstruction::InlineImage(InlineImage(stream))) => {
+                    assert_eq!(stream.raw_data().as_ref(), data);
+                }
+                other => panic!("unexpected instruction: {other:?}"),
+            }
+
+            assert!(matches!(iter.next(), Some(TypedInstruction::RestoreState(_))));
+            assert!(iter.next().is_none());
+        }
     }
 }

@@ -230,11 +230,12 @@ fn read_literal<'a>(r: &mut Reader<'a>) -> Option<StringInner<'a>> {
                         _ => [b'0', b'0', next],
                     };
 
-                    let str = core::str::from_utf8(&bytes).unwrap();
-
-                    if let Ok(num) = u8::from_str_radix(str, 8) {
-                        result.push(num);
-                    }
+                    // High-order overflow is ignored (ISO 32000-2, 7.3.4.2), so `\777` is
+                    // 0xFF, as in other readers; upstream drops such a byte.
+                    let value = bytes.iter().fold(0_u16, |value, digit| {
+                        (value << 3) | u16::from(digit - b'0')
+                    });
+                    result.push(value as u8);
                 } else {
                     match next {
                         b'n' => result.push(0xA),
@@ -388,10 +389,24 @@ mod tests {
 
     #[test]
     fn literal_string_2() {
-        assert!(
+        assert_eq!(
             Reader::new(b"(Hi \\777)")
                 .read_without_context::<String<'_>>()
-                .is_some()
+                .unwrap()
+                .as_bytes(),
+            b"Hi \xFF"
+        );
+    }
+
+    #[test]
+    fn literal_string_octal_escapes() {
+        // One to three digits; high-order overflow is ignored.
+        assert_eq!(
+            Reader::new(b"(\\0\\53\\0534\\400\\8)")
+                .read_without_context::<String<'_>>()
+                .unwrap()
+                .as_bytes(),
+            b"\x00\x2B\x2B4\x008"
         );
     }
 

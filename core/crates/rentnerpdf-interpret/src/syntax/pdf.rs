@@ -87,7 +87,8 @@ impl Pdf {
 
     /// Return the number of pages of the PDF file.
     pub fn page_count(&self) -> usize {
-        self.imported().pages().len()
+        // Every constructor attaches a document; only `XRef::dummy` has none.
+        self.xref.imported().map_or(0, |pdf| pdf.pages().len())
     }
 
     /// Return a typed view of the page at `index`.
@@ -98,11 +99,6 @@ impl Pdf {
     /// Return the xref of the PDF file.
     pub fn xref(&self) -> &XRef {
         &self.xref
-    }
-
-    fn imported(&self) -> &ImportedPdf {
-        // `from_imported` is the only constructor and always attaches a document.
-        self.xref.imported().expect("document attached")
     }
 
     /// Return the metadata in the document information dictionary of the document.

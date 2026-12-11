@@ -135,10 +135,10 @@ impl<'a> UntypedIter<'a> {
         self.stack.clear();
 
         let operator = read_instruction(&mut self.reader, &mut self.stack)?;
-        self.operator = Some(operator);
+        let operator = self.operator.insert(operator);
         Some(Instruction {
             operands: &self.stack,
-            operator: self.operator.as_ref().unwrap(),
+            operator,
         })
     }
 }
@@ -227,11 +227,13 @@ fn read_inline_image<'a>(r: &mut Reader<'a>, stack: &mut Stack<'a>) -> Option<()
         r.read_bytes(pos)?;
 
         if r.peek_bytes(2) == Some(b"EI") {
-            // If the following character is not a whitespace character, then we are in a ASCII-85 stream.
+            // An `EI` followed by something other than white space is part of the image data,
+            // for example of an ASCII85 stream. Skip only the `EI`: the next byte can start the
+            // real one, as in `EIEI` (upstream skips 3 bytes and misses it).
             if r.peek_bytes(3)
                 .is_some_and(|b| !is_white_space_character(b[2]))
             {
-                r.read_bytes(3)?;
+                r.read_bytes(2)?;
 
                 continue;
             }
