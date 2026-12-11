@@ -15,15 +15,18 @@ pub mod layout;
 
 mod attributes;
 mod avar;
+pub(crate) mod bitmap;
 mod cmap;
 mod fixed;
 mod fvar;
 mod glyf;
+#[cfg(test)]
+mod glyph_image_tests;
 mod gvar;
 mod head;
 mod hhea;
 mod hmtx;
-mod hvar;
+pub(crate) mod hvar;
 mod maxp;
 mod metrics;
 mod mvar;
@@ -32,11 +35,12 @@ mod os2;
 mod outline;
 mod post;
 pub(crate) mod read;
+pub(crate) mod svg;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod variation_tests;
-mod variations;
+pub(crate) mod variations;
 
 use std::fmt::{self, Display, Formatter};
 

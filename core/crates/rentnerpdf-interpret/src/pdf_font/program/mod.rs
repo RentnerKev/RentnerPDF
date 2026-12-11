@@ -7,7 +7,7 @@ use crate::pdf_font::FontData;
 use crate::pdf_font::GlyphId;
 use crate::pdf_font::UNITS_PER_EM;
 use crate::util::hash128;
-use rentnerpdf_pdf::ps::{self, CffFont, Type1Font};
+use rentnerpdf_pdf::ps::{self, CffFont, CffOutlines, Type1Font};
 use rentnerpdf_pdf::sfnt::{self, PlatformId, Post, STANDARD_GLYPH_NAMES};
 use skrifa::instance::{LocationRef, Size};
 use skrifa::outline::{
@@ -209,6 +209,19 @@ impl FontProgram {
                     return BezPath::new();
                 };
                 let outlines = font.outline_glyphs();
+                if matches!(
+                    outlines.format(),
+                    Some(OutlineGlyphFormat::Cff | OutlineGlyphFormat::Cff2)
+                ) && let Some(tables) = self.tables()
+                    && let Some(cff) = CffOutlines::new(&tables)
+                {
+                    let _ = cff.draw(
+                        ps::GlyphId::new(glyph.to_u32()),
+                        Some(UNITS_PER_EM),
+                        &mut path,
+                    );
+                    return path.take();
+                }
                 let Some(outline) = outlines.get(raw) else {
                     return BezPath::new();
                 };
