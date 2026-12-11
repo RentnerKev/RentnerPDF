@@ -3,6 +3,7 @@
 #
 # - markup, ir_json: the React path's markup and the IR JSON
 # - svg, image, letterhead, font: asset and font bytes
+# - letterhead_redraw: letterhead PDFs through the PDF/A redraw's interpreter
 # - theme: theme CSS; channel: the columnar channel's buffers
 # - fields: metadata, attachments, standards and link fields (structured)
 #
@@ -26,7 +27,9 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4.13"
-rentnerpdf = { path = "../crates/rentnerpdf" }
+# `letterhead-redraw` as in the native packages: the redraw interprets
+# letterhead pages under a standard.
+rentnerpdf = { path = "../crates/rentnerpdf", features = ["letterhead-redraw"] }
 # Builds the structured documents of the `fields` target; the engine's version.
 serde_json = "1.0.157"
 
@@ -65,6 +68,12 @@ bench = false
 [[bin]]
 name = "letterhead"
 path = "fuzz_targets/letterhead.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "letterhead_redraw"
+path = "fuzz_targets/letterhead_redraw.rs"
 test = false
 doc = false
 bench = false
