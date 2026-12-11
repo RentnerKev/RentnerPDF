@@ -1,4 +1,4 @@
-//! Hayro's typed object access over the RentnerPDF document index.
+//! Typed object access over the RentnerPDF document index.
 
 use std::sync::{Arc, OnceLock};
 
@@ -13,7 +13,7 @@ fn id(reference: ObjRef) -> ObjectIdentifier {
     ObjectIdentifier::new(reference.obj_number, reference.generation)
 }
 
-/// Hayro-compatible access to the objects of an imported PDF.
+/// Typed access to the objects of an imported PDF.
 #[derive(Clone, Default)]
 pub struct XRef(Option<Arc<Document>>);
 

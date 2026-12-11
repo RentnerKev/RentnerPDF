@@ -16,7 +16,7 @@ use super::model::ParseWork;
 /// # Errors
 ///
 /// [`Refusal::Budget`] beyond `cap`, [`Refusal::Predictor`] for stream
-/// parameters that abort hayro-syntax.
+/// parameters that abort the interpreter's stream decoding.
 pub fn content_work(
     pdf: &Pdf,
     index: usize,
@@ -90,7 +90,7 @@ fn measure(stream: &Stream, meter: &mut Meter) -> Result<(), Refusal> {
     Ok(())
 }
 
-/// The filters and parameters hayro-syntax reads from a stream dictionary.
+/// The filters and parameters the interpreter reads from a stream dictionary.
 pub(super) fn chain(dict: &Dict, meter: &mut Meter) -> Result<Vec<(Filter, Params)>, Refusal> {
     let name = dict
         .get::<Vec<u8>>(b"F")

@@ -39,57 +39,22 @@ pub type WarningSinkFn = Arc<dyn Fn(InterpreterWarning) + Send + Sync>;
 #[derive(Clone)]
 /// Settings that should be applied during the interpretation process.
 pub struct InterpreterSettings {
-    /// Nearly every PDF contains text. In most cases, PDF files embed the fonts they use, and
-    /// hayro can therefore read the font files and do all the processing needed. However, there
-    /// are two problems:
-    /// - Fonts don't _have_ to be embedded, it's possible that the PDF file only defines the basic
-    ///   metadata of the font, like its name, but relies on the PDF processor to find that font
-    ///   in its environment.
-    /// - The PDF specification requires a list of 14 fonts that should always be available to a
-    ///   PDF processor. These include:
-    ///   - Times New Roman (Normal, Bold, Italic, `BoldItalic`)
-    ///   - Courier (Normal, Bold, Italic, `BoldItalic`)
-    ///   - Helvetica (Normal, Bold, Italic, `BoldItalic`)
-    ///   - `ZapfDingBats`
-    ///   - Symbol
+    /// Supplies the programs of fonts the PDF does not embed: the 14 standard fonts and any
+    /// other font the file only names.
     ///
-    /// Because of this, if any of the above situations occurs, this callback will be called, which
-    /// expects the data of an appropriate font to be returned, if available. If no such font is
-    /// provided, the text will most likely fail to render.
-    ///
-    /// For the font data, there are two different formats that are accepted:
-    /// - Any valid TTF/OTF font.
-    /// - A valid CFF font program.
-    ///
-    /// The following recommendations are given for the implementation of this callback function.
-    ///
-    /// For the standard fonts, in case the original fonts are available on the system, you should
-    /// just return those. Otherwise, for Helvetica, Courier and Times New Roman, the best alternative
-    /// are the corresponding fonts of the [Liberation font family](https://github.com/liberationfonts/liberation-fonts).
-    /// If you prefer smaller fonts, you can use the [Foxit CFF fonts](https://github.com/LaurenzV/hayro/tree/master/assets/standard_fonts),
-    /// which are much smaller but are missing glyphs for certain scripts.
-    ///
-    /// For the `Symbol` and `ZapfDingBats` fonts, you should also prefer the system fonts, and if
-    /// not available to you, you can, similarly to above, use the corresponding fonts from Foxit.
-    ///
-    /// If you don't want having to deal with this, you can just enable the `embed-fonts` feature
-    /// and use the default implementation of the callback.
+    /// The callback receives a [`FontQuery`](crate::font::FontQuery) and returns the data of
+    /// an SFNT (TrueType or OpenType), bare CFF or Type 1 font program with its index in a
+    /// collection. The interpreter bundles no fonts: without a program, text in such a font
+    /// is not drawn and [`InterpreterWarning::UnsupportedFont`] is reported.
     pub font_resolver: FontResolverFn,
-    /// A callback for resolving cmaps that aren't embedded.
+    /// Supplies predefined CMaps by name, for fonts whose encoding names one other than
+    /// `Identity-H` and `Identity-V`.
     ///
-    /// When the PDF requires using a cmap that is not directly embedded in the PDF,
-    /// this callback will be called to attempt fetching the data of the file.
-    ///
-    /// When the `embed-cmaps` feature is enabled, this uses `load_embedded`
-    /// method from `hayro-cmap` by default, which embeds the cmap files for
-    /// all 61 predefined cmaps
-    /// that the PDF specification requires to be readily available on a system.
-    /// Otherwise, you can implement your custom logic for lazily fetching the
-    /// data. If you are fine not supporting such PDFs, you can simply pass a closure
-    /// that always returns `None`.
+    /// The interpreter bundles no predefined CMaps; return `None` to leave such fonts
+    /// undrawn.
     pub cmap_resolver: CMapResolverFn,
-    /// In certain cases, `hayro` will emit a warning in case an issue was encountered while interpreting
-    /// the PDF file. Providing a callback allows you to catch those warnings and handle them, if desired.
+    /// Receives the warnings the interpreter reports about content it cannot draw as the
+    /// file specifies.
     pub warning_sink: WarningSinkFn,
     /// Which parts of a page should be rendered.
     pub render_content: RenderContent,

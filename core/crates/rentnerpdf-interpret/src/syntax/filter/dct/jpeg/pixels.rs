@@ -300,7 +300,7 @@ fn write_row(output: &mut [u8], sources: &[&[u8]], transform: Transform) -> Opti
                 .zip(y.iter().zip(*cb).zip(*cr).zip(*k))
             {
                 let [r, g, b] = ycbcr_to_rgb(y, cb, cr);
-                // Hayro applies the PDF Decode array to the encoded black sample.
+                // The Decode array applies to the encoded black sample.
                 *out = [255 - r, 255 - g, 255 - b, k];
             }
         }
