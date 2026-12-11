@@ -730,7 +730,6 @@ dependencies = [
  "hayro-jpeg2000",
  "moxcms",
  "rentnerpdf-pdf",
- "rustc-hash",
  "skrifa 0.44.0",
 ]
 

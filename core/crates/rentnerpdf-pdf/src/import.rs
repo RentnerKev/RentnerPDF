@@ -6,7 +6,7 @@
 #![allow(missing_docs)]
 use std::collections::hash_map::Entry;
 
-use rustc_hash::FxHashMap;
+use crate::FxHashMap;
 
 use crate::deflate::encode_zlib;
 use crate::syntax::object::{Array, Dict, MaybeRef, ObjRef, Object, Stream};

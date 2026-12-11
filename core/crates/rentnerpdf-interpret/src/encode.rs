@@ -7,7 +7,7 @@ use crate::kurbo::{Affine, Point, Rect};
 use crate::pattern::ShadingPattern;
 use crate::shading::{ShadingFunction, ShadingType, Triangle};
 use crate::util::x_y_advances;
-use rustc_hash::FxHashMap;
+use rentnerpdf_pdf::FxHashMap;
 use std::sync::Arc;
 
 /// A shading pattern that was encoded so it can be sampled.

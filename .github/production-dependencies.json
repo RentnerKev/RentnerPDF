@@ -12,7 +12,6 @@
     "quote@1": "#268, #269 and #276 remove the derive macros that use quote.",
     "read-fonts@0.41 (https://github.com/googlefonts/fontations?rev=81cd26741b1e12d378849c1c744ec01754cc4ae3#81cd2674)": "#269 replaces the font reader currently used by skrifa.",
     "read-fonts@0.47": "#268 removes the font reader currently used by harfrust.",
-    "rustc-hash@2": "#273 replaces deterministic hash maps in the PDF reader and interpreter.",
     "skrifa@0.44": "#269 replaces the font reading and glyph access shared by the engine and interpreter.",
     "smallvec@1": "#268 removes smallvec from the harfrust and read-fonts graph.",
     "spin@0.12": "#268 removes spin from the harfrust graph.",

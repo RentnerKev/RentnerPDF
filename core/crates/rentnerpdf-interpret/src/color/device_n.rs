@@ -2,7 +2,7 @@ use super::{ColorSpace, ToRgb, U8Lookup};
 use crate::cache::Cache;
 use crate::function::{Function, MAX_COMPONENTS};
 use crate::syntax::object::{Array, Name, Object};
-use rustc_hash::FxHashMap;
+use rentnerpdf_pdf::FxHashMap;
 
 const MAX_CACHED_COLORS: usize = 1 << 18;
 

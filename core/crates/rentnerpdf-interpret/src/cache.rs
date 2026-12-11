@@ -2,7 +2,7 @@ use crate::kurbo::{Affine, Rect};
 use crate::syntax::object::{Array, Dict, MaybeRef, Name, Null, ObjRef, Object, Stream};
 use crate::syntax::page::Resources;
 use crate::util::hash128;
-use rustc_hash::FxHashMap;
+use rentnerpdf_pdf::FxHashMap;
 use std::any::Any;
 use std::collections::hash_map::Entry;
 use std::sync::{Arc, Mutex, PoisonError};

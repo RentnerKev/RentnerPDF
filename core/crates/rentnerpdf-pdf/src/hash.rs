@@ -5,8 +5,10 @@ use std::fmt::{self, Debug};
 use std::hash::{Hash, Hasher};
 use std::ops::Deref;
 
+mod fx;
 mod siphash;
 
+pub use fx::{FxBuildHasher, FxHashMap, FxHashSet, FxHasher};
 pub use siphash::SipHasher13;
 
 /// A 128-bit SipHash of a value and its type.

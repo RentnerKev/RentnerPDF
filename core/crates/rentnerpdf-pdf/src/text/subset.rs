@@ -14,7 +14,7 @@ use std::borrow::Cow;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 
-use rustc_hash::FxHashMap;
+use crate::FxHashMap;
 use skrifa::instance::LocationRef;
 use skrifa::metrics::GlyphMetrics;
 use skrifa::raw::TableProvider;

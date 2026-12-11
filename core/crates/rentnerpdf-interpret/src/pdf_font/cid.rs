@@ -15,7 +15,7 @@ use crate::syntax::object::Name;
 use crate::syntax::object::Stream;
 use crate::syntax::object::dict::keys::*;
 use crate::syntax::object::{Array, Object};
-use rustc_hash::FxHashMap;
+use rentnerpdf_pdf::FxHashMap;
 use std::ops::Deref;
 
 #[derive(Debug)]
