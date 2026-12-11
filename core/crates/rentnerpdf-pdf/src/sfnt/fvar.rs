@@ -33,7 +33,7 @@ impl<'a> Fvar<'a> {
 
     /// The axis records: all of them, or none if they do not fit the table
     /// (the axis size of the header is not used).
-    fn axes(self) -> impl ExactSizeIterator<Item = Axis> + 'a {
+    pub(super) fn axes(self) -> impl ExactSizeIterator<Item = Axis> + 'a {
         let offset: u16 = field(self.0, 4);
         let data = match offset {
             0 => &[],
@@ -122,9 +122,9 @@ fn round_f64_to_i32(value: f64) -> i32 {
     }
 }
 
-/// A variation axis.
-#[derive(Clone, Copy)]
-struct Axis {
+/// A variation axis and its range in user coordinates.
+#[derive(Clone, Copy, Debug)]
+pub struct Axis {
     tag: Tag,
     min: Fixed,
     default: Fixed,
@@ -132,6 +132,26 @@ struct Axis {
 }
 
 impl Axis {
+    /// The four-byte axis tag.
+    pub fn tag(&self) -> Tag {
+        self.tag
+    }
+
+    /// The minimum coordinate.
+    pub fn min_value(&self) -> f32 {
+        self.min.to_f32()
+    }
+
+    /// The default coordinate.
+    pub fn default_value(&self) -> f32 {
+        self.default.to_f32()
+    }
+
+    /// The maximum coordinate.
+    pub fn max_value(&self) -> f32 {
+        self.max.to_f32()
+    }
+
     /// The user coordinate `value` normalized to the range from -1 to 1:
     /// clamped to the axis range and scaled on either side of the default.
     fn normalize(&self, value: Fixed) -> Fixed {

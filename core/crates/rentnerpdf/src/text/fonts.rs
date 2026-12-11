@@ -320,12 +320,7 @@ impl FontRegistry {
         ) {
             return Some(font);
         }
-        let coordinates: Vec<(rentnerpdf_pdf::text::Tag, f32)> = instance
-            .variation
-            .values()
-            .iter()
-            .map(|value| (rentnerpdf_pdf::text::Tag::new(&value.tag), value.value))
-            .collect();
+        let coordinates: Vec<_> = instance.variation.table_coordinates().collect();
         let font = rentnerpdf_pdf::text::Font::new_variable(
             rentnerpdf_pdf::Data::from(Arc::clone(&face.data)),
             0,
@@ -398,7 +393,7 @@ impl Face {
             Style::Oblique(_) => FontStyle::Oblique,
         };
         let stretch = attributes.stretch * 100.0;
-        let axes = variation::axes(&shaper);
+        let axes = variation::axes(tables);
         let capabilities = Capabilities::new(f32::from(weight), stretch, style, &axes);
         let info = FaceInfo {
             family: family_name(tables),
