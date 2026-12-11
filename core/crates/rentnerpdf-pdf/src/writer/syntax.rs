@@ -3,6 +3,7 @@ use std::ops::{Deref, DerefMut};
 
 use super::Filter;
 use super::integer::IntegerBuffer;
+use super::real::RealBuffer;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Settings {
@@ -220,16 +221,15 @@ impl Primitive for f32 {
             (*self as i32).write_to(out);
         } else {
             out.limits.real = out.limits.real.max(self.abs());
-            let mut short = ryu::Buffer::new();
-            let text = short.format_finite(*self);
-            if text.as_bytes().contains(&b'e') {
-                // PDF reals use decimal notation. Display expands exponents.
+            if let Some(text) = RealBuffer::default().format_finite(*self) {
+                out.token(text);
+            } else {
+                // PDF reals use decimal notation. Display expands what Ryū
+                // would write with an exponent.
                 if out.bytes.last().is_some_and(|&last| regular(last)) {
                     out.bytes.push(b' ');
                 }
                 let _ = write!(out.bytes, "{self}");
-            } else {
-                out.token(text.as_bytes());
             }
         }
     }

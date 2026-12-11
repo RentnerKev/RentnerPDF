@@ -1,4 +1,5 @@
 use super::integer::IntegerBuffer;
+use super::real::RealBuffer;
 use super::syntax::End;
 use super::types::{ColorSpaceOperand, LineCapStyle, LineJoinStyle, TextRenderingMode};
 use super::writers::PropertyList;
@@ -358,11 +359,8 @@ fn format_fast_f32<'a>(value: f32, out: &mut Buf, dst: &'a mut [u8; 24]) -> Opti
         dst.get_mut(..len)?.copy_from_slice(bytes);
         return Some(&dst[..len]);
     }
-    let mut short = ryu::Buffer::new();
-    let bytes = short.format_finite(value).as_bytes();
-    if bytes.contains(&b'e') {
-        return None;
-    }
+    let mut real = RealBuffer::default();
+    let bytes = real.format_finite(value)?;
     let len = bytes.len();
     dst.get_mut(..len)?.copy_from_slice(bytes);
     out.record_real(value.abs());
