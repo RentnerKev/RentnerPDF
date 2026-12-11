@@ -4,7 +4,6 @@
 
 use std::borrow::Cow;
 
-
 use super::custom::build_xmp_namespace;
 use super::predefined::predefined_struct_type;
 use super::xml::XmlWriter;
@@ -47,13 +46,9 @@ pub(crate) fn relax_ng_schema(
         .w
         .attribute("xmlns:rdf", "http://www.w3.org/1999/02/22-rdf-syntax-ns#");
     let ui = grammar.ui.clone();
-    grammar
-        .w
-        .attribute(&format!("xmlns:{ui}"), UI_NAMESPACE);
+    grammar.w.attribute(&format!("xmlns:{ui}"), UI_NAMESPACE);
     for (prefix, uri) in &namespaces {
-        grammar
-            .w
-            .attribute(&format!("xmlns:{prefix}"), uri);
+        grammar.w.attribute(&format!("xmlns:{prefix}"), uri);
     }
     grammar.w.attribute(
         "datatypeLibrary",
@@ -311,10 +306,7 @@ impl<'a> Grammar<'a> {
                         for field in &ty.fields {
                             g.optional(!field.required, |g| {
                                 g.element("element", |g| {
-                                    g.w.attribute(
-                                        "name",
-                                        &format!("{prefix}:{}", field.name),
-                                    );
+                                    g.w.attribute("name", &format!("{prefix}:{}", field.name));
                                     g.value_type(&field.value_type);
                                 });
                             });

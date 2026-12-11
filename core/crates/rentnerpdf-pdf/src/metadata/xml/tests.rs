@@ -96,7 +96,10 @@ const RELAX_NG: &[Op<'static>] = &[
     Op::Start("grammar"),
     Op::Attribute("xmlns", "http://relaxng.org/ns/structure/1.0"),
     Op::Attribute("xmlns:ex", "http://example.com/ex?a=1&b=2"),
-    Op::Attribute("datatypeLibrary", "http://www.w3.org/2001/XMLSchema-datatypes"),
+    Op::Attribute(
+        "datatypeLibrary",
+        "http://www.w3.org/2001/XMLSchema-datatypes",
+    ),
     Op::Start("start"),
     Op::Start("element"),
     Op::Attribute("name", "rdf:RDF"),
@@ -166,7 +169,14 @@ fn relax_ng_now_escapes_like_xmp() {
 #[test]
 fn random_documents_match_xmlwriter() {
     const NAMES: [&str; 5] = ["a", "rdf:li", "ex:Field", "dc:title", "x:xmpmeta"];
-    const VALUES: [&str; 6] = ["", "plain", "a & b", "<tag>", "\"quoted\"", "line\nbreak\ttab"];
+    const VALUES: [&str; 6] = [
+        "",
+        "plain",
+        "a & b",
+        "<tag>",
+        "\"quoted\"",
+        "line\nbreak\ttab",
+    ];
 
     let mut state = 0x2545_f491_4f6c_dd1d_u64;
     let mut next = |bound: usize| {
@@ -187,7 +197,10 @@ fn random_documents_match_xmlwriter() {
                     can_add_attributes = true;
                 }
                 1 if can_add_attributes => {
-                    ops.push(Op::Attribute(NAMES[next(NAMES.len())], VALUES[next(VALUES.len())]));
+                    ops.push(Op::Attribute(
+                        NAMES[next(NAMES.len())],
+                        VALUES[next(VALUES.len())],
+                    ));
                 }
                 2 if depth > 0 => {
                     ops.push(Op::Text(VALUES[next(VALUES.len())]));

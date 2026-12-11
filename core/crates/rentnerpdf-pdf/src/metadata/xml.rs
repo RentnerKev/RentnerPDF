@@ -65,7 +65,10 @@ impl XmlWriter {
 
     /// Adds an attribute to the element just started.
     pub(super) fn attribute(&mut self, name: &str, value: &str) {
-        debug_assert!(self.state == State::Attributes, "attributes follow start_element");
+        debug_assert!(
+            self.state == State::Attributes,
+            "attributes follow start_element"
+        );
         self.out.push(' ');
         self.out.push_str(name);
         self.out.push_str("=\"");
