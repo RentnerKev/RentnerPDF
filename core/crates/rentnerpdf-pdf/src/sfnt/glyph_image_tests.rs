@@ -34,16 +34,27 @@ fn bitmap_and_svg_glyphs_match_the_reference() {
         for glyph in 0..=font.num_glyphs() {
             let id = GlyphId::new(glyph);
             let expected_id = skrifa::GlyphId::new(glyph);
-            let expected_png = expected_strikes.glyph_for_size(Size::unscaled(), expected_id)
+            let expected_png = expected_strikes
+                .glyph_for_size(Size::unscaled(), expected_id)
                 .filter(|glyph| matches!(glyph.data, BitmapData::Png(_)));
             let png = strikes.as_ref().and_then(|strikes| strikes.png_glyph(id));
-            assert_eq!(png.is_some(), expected_png.is_some(), "bitmap glyph {glyph}");
+            assert_eq!(
+                png.is_some(),
+                expected_png.is_some(),
+                "bitmap glyph {glyph}"
+            );
             if let (Some(png), Some(expected)) = (png, expected_png)
                 && let BitmapData::Png(bytes) = expected.data
             {
                 assert_eq!(png.data, bytes);
-                assert_eq!(png.bottom_left, expected.placement_origin == Origin::BottomLeft);
-                assert_eq!((png.bearing_x, png.bearing_y), (expected.bearing_x, expected.bearing_y));
+                assert_eq!(
+                    png.bottom_left,
+                    expected.placement_origin == Origin::BottomLeft
+                );
+                assert_eq!(
+                    (png.bearing_x, png.bearing_y),
+                    (expected.bearing_x, expected.bearing_y)
+                );
                 assert_eq!(
                     (png.inner_bearing_x, png.inner_bearing_y),
                     (expected.inner_bearing_x, expected.inner_bearing_y)
@@ -52,7 +63,9 @@ fn bitmap_and_svg_glyphs_match_the_reference() {
                 matched += 1;
             }
             let bytes = svg.as_ref().and_then(|svg| svg.glyph_data(id));
-            let expected_bytes = expected_svg.as_ref().and_then(|svg| svg.glyph_data(expected_id).ok().flatten());
+            let expected_bytes = expected_svg
+                .as_ref()
+                .and_then(|svg| svg.glyph_data(expected_id).ok().flatten());
             assert_eq!(bytes, expected_bytes, "SVG glyph {glyph}");
             matched += usize::from(bytes.is_some());
         }

@@ -210,7 +210,11 @@ impl Iterator for Entries<'_> {
                     let Some(blend) = &mut self.blend else {
                         return Some(Err(Error::MissingBlendState));
                     };
-                    if let Err(error) = self.stack.get_i32(0).and_then(|index| blend.select(index as u16)) {
+                    if let Err(error) = self
+                        .stack
+                        .get_i32(0)
+                        .and_then(|index| blend.select(index as u16))
+                    {
                         return Some(Err(error));
                     }
                 }

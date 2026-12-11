@@ -379,7 +379,11 @@ fn decrypt(bytes: impl Iterator<Item = u8>, mut seed: u32) -> impl Iterator<Item
     bytes.map(move |byte| {
         let byte = u32::from(byte);
         let plain = byte ^ (seed >> 8);
-        seed = byte.wrapping_add(seed).wrapping_mul(52845).wrapping_add(22719) & 0xFFFF;
+        seed = byte
+            .wrapping_add(seed)
+            .wrapping_mul(52845)
+            .wrapping_add(22719)
+            & 0xFFFF;
         plain as u8
     })
 }
@@ -462,7 +466,9 @@ impl Charstrings {
     }
 
     fn name(&self, index: u32) -> Option<&str> {
-        let name = self.names.get(self.index.get(index as usize)?.name.clone())?;
+        let name = self
+            .names
+            .get(self.index.get(index as usize)?.name.clone())?;
         std::str::from_utf8(name).ok()
     }
 
@@ -474,9 +480,8 @@ impl Charstrings {
         let start = self.data.len();
         if len_iv >= 0 {
             // Encrypted, after `len_iv` random bytes.
-            self.data.extend(
-                decrypt(data.iter().copied(), CHARSTRING_SEED).skip(len_iv as usize),
-            );
+            self.data
+                .extend(decrypt(data.iter().copied(), CHARSTRING_SEED).skip(len_iv as usize));
         } else {
             self.data.extend_from_slice(data);
         }
@@ -858,9 +863,9 @@ impl<'a> Parser<'a> {
             }
             let start = subrs.data.len();
             if len_iv >= 0 {
-                subrs.data.extend(
-                    decrypt(data.iter().copied(), CHARSTRING_SEED).skip(len_iv as usize),
-                );
+                subrs
+                    .data
+                    .extend(decrypt(data.iter().copied(), CHARSTRING_SEED).skip(len_iv as usize));
             } else {
                 subrs.data.extend_from_slice(data);
             }
@@ -994,7 +999,9 @@ impl<'a> Parser<'a> {
             Token::Raw(b"StandardEncoding") => {
                 Some(RawEncoding::Predefined(PredefinedEncoding::Standard))
             }
-            Token::Raw(b"ExpertEncoding") => Some(RawEncoding::Predefined(PredefinedEncoding::Expert)),
+            Token::Raw(b"ExpertEncoding") => {
+                Some(RawEncoding::Predefined(PredefinedEncoding::Expert))
+            }
             Token::Raw(b"ISOLatin1Encoding") => {
                 Some(RawEncoding::Predefined(PredefinedEncoding::IsoLatin1))
             }
@@ -1059,7 +1066,11 @@ fn decode_int(bytes: &[u8]) -> Option<i64> {
     if let Some(hash) = s.find('#')
         && (hash == 1 || hash == 2)
     {
-        let radix = s.get(..hash)?.parse::<u32>().ok().filter(|radix| (2..=36).contains(radix))?;
+        let radix = s
+            .get(..hash)?
+            .parse::<u32>()
+            .ok()
+            .filter(|radix| (2..=36).contains(radix))?;
         return i64::from_str_radix(s.get(hash + 1..)?, radix).ok();
     }
     s.parse::<i64>().ok()

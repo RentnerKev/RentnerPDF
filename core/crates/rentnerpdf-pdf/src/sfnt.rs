@@ -18,9 +18,9 @@ mod cmap;
 mod fixed;
 mod fvar;
 mod glyf;
-mod gvar;
 #[cfg(test)]
 mod glyph_image_tests;
+mod gvar;
 mod head;
 mod hhea;
 mod hmtx;
@@ -32,8 +32,8 @@ mod name;
 mod os2;
 mod outline;
 mod post;
-pub(crate) mod svg;
 pub(crate) mod read;
+pub(crate) mod svg;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

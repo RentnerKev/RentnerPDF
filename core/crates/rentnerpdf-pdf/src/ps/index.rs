@@ -161,17 +161,13 @@ impl<'a> CffTable<'a> {
         let header_size = usize::from(data[2]).max(4);
         let data = data.get(header_size..).unwrap_or_default();
         let names = IndexData::read(data, false)?;
-        let data = data
-            .get(names.cff1_size()?..)
-            .ok_or(Error::OutOfBounds)?;
+        let data = data.get(names.cff1_size()?..).ok_or(Error::OutOfBounds)?;
         let top_dicts = IndexData::read(data, false)?;
         let data = data
             .get(top_dicts.cff1_size()?..)
             .ok_or(Error::OutOfBounds)?;
         let strings = IndexData::read(data, false)?;
-        let data = data
-            .get(strings.cff1_size()?..)
-            .ok_or(Error::OutOfBounds)?;
+        let data = data.get(strings.cff1_size()?..).ok_or(Error::OutOfBounds)?;
         let global_subrs = IndexData::read(data, false)?;
         Ok(Self {
             top_dicts,
