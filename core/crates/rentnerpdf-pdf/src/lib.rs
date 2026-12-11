@@ -49,6 +49,8 @@ pub mod metadata;
 #[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 pub mod outline;
 #[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+pub mod ps;
+#[deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 pub mod tagging;
 // The geometry follows kurbo's vocabulary, which documents these types.
 #[allow(missing_docs)]
