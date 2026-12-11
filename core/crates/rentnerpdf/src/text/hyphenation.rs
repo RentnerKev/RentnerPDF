@@ -195,12 +195,10 @@ pub(super) fn is_soft_hyphen(text: &str, cluster: &Cluster) -> bool {
 /// hyphen glyph.
 pub(super) fn hyphen_character(fonts: &FontRegistry, font: &FontInstance) -> Option<(char, Glyph)> {
     let face = fonts.face(font.id)?;
-    let charmap = face.shaper.charmap();
     let (character, id) = HYPHENS.iter().find_map(|&c| {
-        charmap
-            .map_unicode(c)
+        face.glyph_for(c)
             .filter(|id| id.to_u32() <= u32::from(u16::MAX))
-            .map(|id| (c, id))
+            .map(|id| (c, harfrust::GlyphId::new(id.to_u32())))
     })?;
     let advance = if font.variation.is_default() {
         face.shaper.glyph_metrics().h_advance(id)

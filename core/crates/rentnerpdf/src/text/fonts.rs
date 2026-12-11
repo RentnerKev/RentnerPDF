@@ -19,7 +19,7 @@ use std::ops::Range;
 use std::sync::{Arc, PoisonError, RwLock};
 
 use harfrust::Font;
-use rentnerpdf_pdf::sfnt::{Attributes, FontRef, Os2, POSTSCRIPT_NAME, Style};
+use rentnerpdf_pdf::sfnt::{Attributes, FontRef, GlyphId, Os2, POSTSCRIPT_NAME, Style, UnicodeMap};
 
 use super::style::FontStyle;
 use crate::error::{Error, ErrorCode};
@@ -130,6 +130,7 @@ pub(crate) struct Face {
     pub(super) latin1_coverage: [u64; 4],
     pub(crate) shaper: Font,
     pub(crate) pdf: rentnerpdf_pdf::text::Font,
+    charmap: UnicodeMap,
     pdf_instances: RwLock<Vec<(Variation, rentnerpdf_pdf::text::Font)>>,
     /// The font file, shared with both views (and with SVG text).
     data: Arc<Vec<u8>>,
@@ -253,11 +254,12 @@ impl FontRegistry {
                 "its name table has a non-ASCII PostScript name"
             )));
         }
-        let pdf = rentnerpdf_pdf::text::Font::new(rentnerpdf_pdf::Data::from(Arc::clone(&data)), 0)
-            .ok_or_else(invalid)?;
+        let pdf_data = rentnerpdf_pdf::Data::from(Arc::clone(&data));
+        let charmap = UnicodeMap::new(pdf_data.clone(), 0).map_err(|_| invalid())?;
+        let pdf = rentnerpdf_pdf::text::Font::new(pdf_data, 0).ok_or_else(invalid)?;
         let shared: Arc<dyn AsRef<[u8]> + Send + Sync> = data.clone();
         let shaper = Font::new(shared, 0).ok_or_else(invalid)?;
-        let face = Face::new(shaper, pdf, &sfnt, Arc::clone(&data), color);
+        let face = Face::new(shaper, pdf, charmap, &sfnt, Arc::clone(&data), color);
         let key = face.info.family.to_ascii_lowercase();
         match self
             .families
@@ -345,6 +347,7 @@ impl Face {
     fn new(
         shaper: Font,
         pdf: rentnerpdf_pdf::text::Font,
+        charmap: UnicodeMap,
         tables: &FontRef<'_>,
         data: Arc<Vec<u8>>,
         color: (GlyphColor, bool),
@@ -404,10 +407,9 @@ impl Face {
             color: color != GlyphColor::None,
         };
         let latin1_coverage = {
-            let charmap = shaper.charmap();
             let mut bits = [0_u64; 4];
             for index in 0..=u8::MAX {
-                if charmap.map_unicode(char::from(index)).is_some() {
+                if charmap.map(char::from(index)).is_some() {
                     bits[usize::from(index) / 64] |= 1_u64 << (index % 64);
                 }
             }
@@ -417,6 +419,7 @@ impl Face {
             latin1_coverage,
             shaper,
             pdf,
+            charmap,
             pdf_instances: RwLock::default(),
             data,
             units_per_em,
@@ -450,14 +453,15 @@ impl Face {
             let index = c as usize;
             return self.latin1_coverage[index / 64] & (1_u64 << (index % 64)) != 0;
         }
-        self.shaper.charmap().map_unicode(c).is_some()
+        self.charmap.map(c).is_some()
     }
 
     pub(crate) fn covers_variant(&self, base: char, selector: char) -> bool {
-        self.shaper
-            .charmap()
-            .map_unicode_variant(base, selector)
-            .is_some()
+        self.charmap.map_variant(base, selector).is_some()
+    }
+
+    pub(super) fn glyph_for(&self, character: char) -> Option<GlyphId> {
+        self.charmap.map(character)
     }
 }
 
@@ -584,10 +588,13 @@ mod tests {
 
     #[test]
     #[allow(clippy::expect_used, reason = "both font fixtures register")]
-    fn entire_latin1_range_matches_the_original_character_map() {
+    fn coverage_matches_the_original_character_map() {
         let fixtures = [
             include_bytes!("../../../../../web/src/fonts/NotoSans-Regular.ttf").as_slice(),
             include_bytes!("../../../../../fixtures/fonts/NotoSansDevanagari-Subset.ttf")
+                .as_slice(),
+            include_bytes!("../../../../../fixtures/fonts/NotoSansCJKjp-Subset.otf").as_slice(),
+            include_bytes!("../../../../../fixtures/fonts/NotoColorEmoji-CBDT-Subset.ttf")
                 .as_slice(),
         ];
         let mut registry = FontRegistry::default();
@@ -604,6 +611,21 @@ mod tests {
                     original.map_unicode(c).is_some(),
                     "{c:?}"
                 );
+            }
+            for (code, glyph) in original.unicodes() {
+                if let Some(character) = char::from_u32(code) {
+                    assert_eq!(face.glyph_for(character).map(|id| id.to_u32()), Some(glyph.to_u32()));
+                }
+            }
+            for (code, selector, glyph) in original.unicode_variants() {
+                if let (Some(character), Some(selector)) =
+                    (char::from_u32(code), char::from_u32(selector))
+                {
+                    assert_eq!(
+                        face.charmap.map_variant(character, selector).map(|id| id.to_u32()),
+                        Some(glyph.to_u32())
+                    );
+                }
             }
         }
     }
