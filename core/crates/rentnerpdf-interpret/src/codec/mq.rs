@@ -1,20 +1,27 @@
-//! The MQ arithmetic decoder (ISO/IEC 15444-1, Annex C), adapted from `hayro-jpeg2000`'s
-//! `j2c::arithmetic_decoder` module. It turns the codeword segments of a code-block and a
-//! context label per symbol into the decoded bits.
+//! The MQ arithmetic decoder shared by JBIG2 (ITU-T T.88, Annex E) and JPEG 2000
+//! (ISO/IEC 15444-1, Annex C), with its probability estimation table.
+//!
+//! INITDEC, BYTEIN and DECODE follow the software conventions variant of T.88 Annex G.
+//! Adapted from `hayro-jbig2` and `hayro-jpeg2000`, which carry the same decoder.
 
-// INITDEC, BYTEIN and DECODE follow the T.88 Annex G variant.
+/// Decodes bits from MQ-coded data, one context label per bit.
 pub(crate) struct ArithmeticDecoder<'a> {
-    /// The underlying encoded data.
+    /// The coded data.
     data: &'a [u8],
-    /// The C-register (see Table C.1).
+    /// The C register (T.88 Table E.1).
     c: u32,
-    /// The A-register (see Table C.1).
+    /// The A register (T.88 Table E.1).
     a: u32,
-    /// The pointer to the current byte.
+    /// The position of the current byte.
     base_pointer: u32,
-    /// The bit shift counter.
+    /// The bits left in the current byte (CT).
     shift_count: u32,
+    /// How often BYTEIN met the end-of-data marker.
+    markers_seen: u32,
 }
+
+// Encoders may trim trailing 0xFF 0x7F pairs, so valid data can hit the end marker many times.
+const MAX_MARKERS: u32 = 65_536;
 
 impl<'a> ArithmeticDecoder<'a> {
     pub(crate) fn new(data: &'a [u8]) -> Self {
@@ -24,6 +31,7 @@ impl<'a> ArithmeticDecoder<'a> {
             a: 0,
             base_pointer: 0,
             shift_count: 0,
+            markers_seen: 0,
         };
 
         decoder.initialize();
@@ -31,15 +39,20 @@ impl<'a> ArithmeticDecoder<'a> {
         decoder
     }
 
-    /// Read the next bit using the given context label.
+    /// Whether the decoder has read past the end of its data for long enough that the rest
+    /// of a region can only be garbage.
+    #[inline(always)]
+    pub(crate) fn is_exhausted(&self) -> bool {
+        self.markers_seen > MAX_MARKERS
+    }
+
+    /// Decodes the next bit with `context`.
     #[inline(always)]
     pub(crate) fn read_bit(&mut self, context: &mut ArithmeticDecoderContext) -> u32 {
         self.decode(context)
     }
 
-    /// The INITDEC procedure from C.3.5.
-    ///
-    /// We use the version from Annex G in <https://www.itu.int/rec/T-REC-T.88-201808-I>.
+    // INITDEC.
     fn initialize(&mut self) {
         self.c = ((self.current_byte() as u32) ^ 0xff) << 16;
         self.read_byte();
@@ -49,9 +62,7 @@ impl<'a> ArithmeticDecoder<'a> {
         self.a = 0x8000;
     }
 
-    /// The BYTEIN procedure from C.3.4.
-    ///
-    /// We use the version from Annex G from <https://www.itu.int/rec/T-REC-T.88-201808-I>.
+    // BYTEIN.
     #[inline(always)]
     fn read_byte(&mut self) {
         if self.current_byte() == 0xff {
@@ -59,6 +70,7 @@ impl<'a> ArithmeticDecoder<'a> {
 
             if b1 > 0x8f {
                 self.shift_count = 8;
+                self.markers_seen = self.markers_seen.saturating_add(1);
             } else {
                 self.base_pointer += 1;
                 self.c = self
@@ -77,10 +89,9 @@ impl<'a> ArithmeticDecoder<'a> {
         }
     }
 
-    /// The RENORMD procedure from C.3.3.
+    // RENORMD, shifting as many bits at once as the buffered byte allows.
     #[inline(always)]
     fn renormalize(&mut self) {
-        // Optimization: Batch shifts.
         while self.a & 0x8000 == 0 {
             if self.shift_count == 0 {
                 self.read_byte();
@@ -94,47 +105,8 @@ impl<'a> ArithmeticDecoder<'a> {
         }
     }
 
-    /// The `LPS_EXCHANGE` procedure from C.3.2.
-    #[inline(always)]
-    #[allow(unused, reason = "for reference")]
-    fn exchange_lps(&mut self, context: &mut ArithmeticDecoderContext, qe_entry: &QeData) -> u32 {
-        let cond = (self.a < qe_entry.qe) as u32;
-        let inv_cond = 1 - cond;
-
-        self.a = qe_entry.qe;
-        // d = if cond { mps } else { 1 - mps }
-        let d = context.mps() ^ inv_cond;
-        // flip mps only when !cond && switch
-        context.xor_mps(inv_cond & (qe_entry.switch as u32));
-        // index = if cond { nmps } else { nlps }
-        let cond_u8 = cond as u8;
-        let inv_cond_u8 = inv_cond as u8;
-        context.set_index(cond_u8 * qe_entry.nmps + inv_cond_u8 * qe_entry.nlps);
-
-        d
-    }
-
-    /// The `MPS_EXCHANGE` procedure from C.3.2.
-    #[inline(always)]
-    #[allow(unused, reason = "for reference")]
-    fn exchange_mps(&mut self, context: &mut ArithmeticDecoderContext, qe_entry: &QeData) -> u32 {
-        // Branchless version, shows better performance.
-        let cond = (self.a < qe_entry.qe) as u32;
-        let inv_cond = 1 - cond;
-        // d = if cond { 1 - mps } else { mps }
-        let d = context.mps() ^ cond;
-        // flip mps only when cond && switch
-        context.xor_mps(cond & (qe_entry.switch as u32));
-        // index = if cond { nlps } else { nmps }
-        let cond_u8 = cond as u8;
-        let inv_cond_u8 = inv_cond as u8;
-        context.set_index(cond_u8 * qe_entry.nlps + inv_cond_u8 * qe_entry.nmps);
-        d
-    }
-
-    /// The DECODE procedure from C.3.2.
-    ///
-    /// We use the version from Annex G from <https://www.itu.int/rec/T-REC-T.88-201808-I>.
+    // DECODE, with the MPS and LPS exchanges written without branches: an LPS swaps the
+    // roles of `cond` in MPS_EXCHANGE, so both are XOR-ed with `is_lps`.
     #[inline(always)]
     pub(crate) fn decode(&mut self, context: &mut ArithmeticDecoderContext) -> u32 {
         let qe_entry = &QE_TABLE[context.index() as usize];
@@ -145,44 +117,20 @@ impl<'a> ArithmeticDecoder<'a> {
             return context.mps();
         }
 
-        // Unified branchless MPS_EXCHANGE / LPS_EXCHANGE.
-        //
-        // Compare with exchange_mps and exchange_lps above — the only
-        // difference between them is that LPS flips the role of cond:
-        //   exchange_mps: d = mps ^ cond,       flip when cond,      index = cond*nlps + inv*nmps
-        //   exchange_lps: d = mps ^ inv_cond,   flip when inv_cond,  index = cond*nmps + inv*nlps
-        //
-        // This is equivalent to XOR-ing cond with is_lps, so we can handle
-        // both paths with a single branchless computation.
-        //
-        // As can be seen above, renormalization is always performed.
         let is_lps = ((self.c >> 16) >= self.a) as u32;
 
-        // LPS: C -= A << 16 (no-op when MPS).
-        let lps_mask = is_lps.wrapping_neg(); // 0xFFFF_FFFF if LPS, 0 if MPS
+        let lps_mask = is_lps.wrapping_neg();
         self.c -= (self.a << 16) & lps_mask;
 
-        // Same condition as in exchange_mps / exchange_lps.
         let cond = (self.a < qe_entry.qe) as u32;
 
-        // LPS: a = qe (no-op when MPS, a stays as a - qe).
         self.a = (self.a & !lps_mask) | (qe_entry.qe & lps_mask);
 
-        // exchange_mps: d = mps ^ cond       →  cond ^ 0
-        // exchange_lps: d = mps ^ inv_cond   →  cond ^ 1
-        // unified:      d = mps ^ (cond ^ is_lps)
         let d = context.mps() ^ cond ^ is_lps;
 
-        // exchange_mps: flip mps when cond & switch       →  (cond ^ 0) & switch
-        // exchange_lps: flip mps when inv_cond & switch   →  (cond ^ 1) & switch
-        // unified:      flip mps when (cond ^ is_lps) & switch
         context.xor_mps((cond ^ is_lps) & (qe_entry.switch as u32));
 
-        // exchange_mps: index = cond * nlps + inv_cond * nmps
-        // exchange_lps: index = cond * nmps + inv_cond * nlps  (swapped)
-        // unified: the result is always exactly nmps or nlps —
-        //          pick nlps when (cond ^ is_lps) == 1, nmps otherwise.
-        let pick_nlps = ((cond ^ is_lps) as u8).wrapping_neg(); // 0xFF or 0x00
+        let pick_nlps = ((cond ^ is_lps) as u8).wrapping_neg();
         context.set_index(qe_entry.nmps ^ ((qe_entry.nmps ^ qe_entry.nlps) & pick_nlps));
 
         self.renormalize();
@@ -190,16 +138,27 @@ impl<'a> ArithmeticDecoder<'a> {
         d
     }
 
+    // Decodes `count` MPS at once if none would renormalize; otherwise decodes nothing and returns false.
+    #[inline(always)]
+    pub(crate) fn decode_mps_run(&mut self, context: ArithmeticDecoderContext, count: u32) -> bool {
+        let total_qe = QE_TABLE[context.index() as usize].qe * count;
+        let floor = ((self.c >> 16) + 1).max(0x8000);
+
+        if self.a >= floor + total_qe {
+            self.a -= total_qe;
+            true
+        } else {
+            false
+        }
+    }
+
+    // Past the end of the data, the decoder reads 0xFF bytes; JPEG 2000 requires this for
+    // code-blocks whose coding passes end before all their symbols are decoded.
     #[inline(always)]
     fn current_byte(&self) -> u8 {
         self.data
             .get(self.base_pointer as usize)
             .copied()
-            // "The number of bytes corresponding to the coding passes is
-            // specified in the packet header. Often at that point there are
-            // more symbols to be decoded. Therefore, the decoder shall extend
-            // the input bit stream to the arithmetic coder with 0xFF bytes,
-            // as necessary, until all symbols have been decoded."
             .unwrap_or(0xFF)
     }
 
@@ -212,11 +171,8 @@ impl<'a> ArithmeticDecoder<'a> {
     }
 }
 
-// Previously, we stored the context as 2 u32's, but doing it with a bit-packed
-// u8 seems to be slightly better (though it doesn't make that huge of a
-// difference).
-/// Bits 0-6 = index (0-46).
-/// Bit 7 = mps (0 or 1).
+/// The state of a context: the index into the probability table in the low seven bits and
+/// the more probable symbol in the high bit.
 #[derive(Copy, Clone, Debug, Default)]
 pub(crate) struct ArithmeticDecoderContext(u8);
 
@@ -241,11 +197,13 @@ impl ArithmeticDecoderContext {
         self.0 ^= ((val & 1) << 7) as u8;
     }
 
+    /// Resets the context to index 0 with MPS 0.
     #[inline(always)]
     pub(crate) fn reset(&mut self) {
         self.0 = 0;
     }
 
+    /// Resets the context to `index` with MPS 0.
     #[inline(always)]
     pub(crate) fn reset_with_index(&mut self, index: u8) {
         self.0 = index;
@@ -275,7 +233,7 @@ macro_rules! qe {
     };
 }
 
-/// QE values and associated data from Table C.2.
+// Table E.1: Qe, NMPS, NLPS and SWITCH per index.
 #[rustfmt::skip]
 static QE_TABLE: [QeData; 47] = qe!(
     0x5601, 1, 1, true,
@@ -326,3 +284,37 @@ static QE_TABLE: [QeData; 47] = qe!(
     0x0001, 45, 43, false,
     0x5601, 46, 46, false,
 );
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // The test sequence for the arithmetic coder of T.88 Annex H.2: 256 bits coded with a
+    // single context.
+    #[test]
+    fn annex_h2_test_sequence() {
+        const ENCODED: [u8; 30] = [
+            0x84, 0xC7, 0x3B, 0xFC, 0xE1, 0xA1, 0x43, 0x04, 0x02, 0x20, 0x00, 0x00, 0x41, 0x0D,
+            0xBB, 0x86, 0xF4, 0x31, 0x7F, 0xFF, 0x88, 0xFF, 0x37, 0x47, 0x1A, 0xDB, 0x6A, 0xDF,
+            0xFF, 0xAC,
+        ];
+        const DECODED: [u8; 32] = [
+            0x00, 0x02, 0x00, 0x51, 0x00, 0x00, 0x00, 0xC0, 0x03, 0x52, 0x87, 0x2A, 0xAA, 0xAA,
+            0xAA, 0xAA, 0x82, 0xC0, 0x20, 0x00, 0xFC, 0xD7, 0x9E, 0xF6, 0xBF, 0x7F, 0xED, 0x90,
+            0x4F, 0x46, 0xA3, 0xBF,
+        ];
+
+        let mut decoder = ArithmeticDecoder::new(&ENCODED);
+        let mut context = ArithmeticDecoderContext::default();
+        let mut decoded = [0_u8; 32];
+
+        for byte in &mut decoded {
+            for bit in (0..8).rev() {
+                *byte |= (decoder.decode(&mut context) as u8) << bit;
+            }
+        }
+
+        assert_eq!(decoded, DECODED);
+        assert!(!decoder.is_exhausted());
+    }
+}

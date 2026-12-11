@@ -18,14 +18,14 @@
 //! - `segment` and `page_info`: the segment headers and the page information segment.
 //! - `decode`: the region and dictionary segments (generic, refinement, text, symbol,
 //!   pattern and halftone).
-//! - `arithmetic_decoder`, `integer_decoder`, `symbol_id_decoder` and `huffman_table`: the
-//!   entropy decoders of Annex E and Annex A, and the standard Huffman tables of Annex B.
+//! - `integer_decoder`, `symbol_id_decoder` and `huffman_table`: the arithmetic-coded
+//!   integers and symbol IDs of Annex A over the shared [MQ decoder](super::mq), and the
+//!   standard Huffman tables of Annex B.
 //! - `bitmap` and `gray_scale`: bi-level bitmaps and their combination, and the gray-scale
 //!   images of halftone regions.
 //! - `memory`: the memory budget of a page decode.
 //! - `reader`: the byte and bit reader over segment data.
 
-mod arithmetic_decoder;
 mod bitmap;
 mod decode;
 mod error;
@@ -41,7 +41,7 @@ mod symbol_id_decoder;
 use std::ops::ControlFlow;
 use std::sync::Arc;
 
-use arithmetic_decoder::ArithmeticDecoderContext;
+use crate::codec::mq::ArithmeticDecoderContext;
 use bitmap::Bitmap;
 use decode::pattern::PatternDictionary;
 use decode::symbol::{MAX_SYMBOLS, SymbolDictionary};

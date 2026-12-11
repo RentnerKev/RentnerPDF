@@ -7,10 +7,12 @@
 //! - [`ccitt`]: CCITT Group 3 and Group 4 fax data (`CCITTFaxDecode`), from `hayro-ccitt`.
 //! - [`jbig2`]: JBIG2 pages embedded in PDF streams (`JBIG2Decode`), from `hayro-jbig2`.
 //! - [`jpx`]: JPEG 2000 images and codestreams (`JPXDecode`), from `hayro-jpeg2000`.
+//! - [`mq`]: the MQ arithmetic decoder that JBIG2 and JPEG 2000 share.
 
 pub(crate) mod ccitt;
 pub(crate) mod jbig2;
 pub(crate) mod jpx;
+mod mq;
 
 #[cfg(test)]
 mod differential_tests;

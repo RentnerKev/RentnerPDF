@@ -3,7 +3,7 @@
 
 use super::{AdaptiveTemplatePixel, Template, generic};
 use crate::codec::jbig2::DecodeState;
-use crate::codec::jbig2::arithmetic_decoder::{ArithmeticDecoder, ArithmeticDecoderContext};
+use crate::codec::mq::{ArithmeticDecoder, ArithmeticDecoderContext};
 use crate::codec::jbig2::bitmap::{Bitmap, WORD_BITS, Word};
 use crate::codec::jbig2::error::{OverflowError, ParseError, Result};
 use crate::codec::jbig2::reader::Reader;

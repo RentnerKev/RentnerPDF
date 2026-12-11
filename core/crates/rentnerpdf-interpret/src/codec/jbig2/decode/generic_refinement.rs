@@ -6,7 +6,7 @@ use super::{
     parse_refinement_at_pixels, parse_region_segment_info,
 };
 use crate::codec::jbig2::DecodeState;
-use crate::codec::jbig2::arithmetic_decoder::{ArithmeticDecoder, ArithmeticDecoderContext};
+use crate::codec::mq::{ArithmeticDecoder, ArithmeticDecoderContext};
 use crate::codec::jbig2::bitmap::{Bitmap, MAX_DIMENSION, WORD_BITS, WORD_SHIFT, Word};
 use crate::codec::jbig2::decode::generic::ContextGatherer;
 use crate::codec::jbig2::error::{OverflowError, ParseError, RegionError, Result, bail};

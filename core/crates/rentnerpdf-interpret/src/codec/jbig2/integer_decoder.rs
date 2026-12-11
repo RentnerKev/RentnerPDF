@@ -1,7 +1,7 @@
 //! The arithmetic integer decoding procedure of T.88 Annex A (the IAx decoders), which
 //! returns `None` for the out-of-band value.
 
-use crate::codec::jbig2::arithmetic_decoder::{ArithmeticDecoder, ArithmeticDecoderContext};
+use crate::codec::mq::{ArithmeticDecoder, ArithmeticDecoderContext};
 
 pub(crate) struct IntegerDecoder {
     contexts: Vec<ArithmeticDecoderContext>,

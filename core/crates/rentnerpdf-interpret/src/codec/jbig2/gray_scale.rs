@@ -2,7 +2,7 @@
 //! decoded with MMR or with generic region decoding.
 
 use crate::codec::jbig2::DecodeState;
-use crate::codec::jbig2::arithmetic_decoder::{ArithmeticDecoder, ArithmeticDecoderContext};
+use crate::codec::mq::{ArithmeticDecoder, ArithmeticDecoderContext};
 use crate::codec::jbig2::bitmap::{Bitmap, MAX_DIMENSION};
 use crate::codec::jbig2::decode::generic::{ContextGatherer, decode_bitmap_mmr};
 use crate::codec::jbig2::decode::{AdaptiveTemplatePixel, Template};

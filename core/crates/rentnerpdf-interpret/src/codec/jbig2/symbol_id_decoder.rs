@@ -1,6 +1,6 @@
 //! The arithmetic symbol ID decoding procedure of T.88 Annex A (IAID).
 
-use crate::codec::jbig2::arithmetic_decoder::{ArithmeticDecoder, ArithmeticDecoderContext};
+use crate::codec::mq::{ArithmeticDecoder, ArithmeticDecoderContext};
 
 pub(crate) struct SymbolIdDecoder {
     contexts: Vec<ArithmeticDecoderContext>,

@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use crate::codec::jbig2::arithmetic_decoder::{ArithmeticDecoder, ArithmeticDecoderContext};
+use crate::codec::mq::{ArithmeticDecoder, ArithmeticDecoderContext};
 use crate::codec::jbig2::bitmap::{Bitmap, WORD_BITS};
 use crate::codec::jbig2::decode::generic::{decode_bitmap_mmr, parse_adaptive_template_pixels};
 use crate::codec::jbig2::decode::text::{

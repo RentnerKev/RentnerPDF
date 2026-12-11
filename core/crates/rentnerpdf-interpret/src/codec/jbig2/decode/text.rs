@@ -10,7 +10,7 @@ use super::{
 };
 use super::{RegionBitmap, generic_refinement};
 use crate::codec::jbig2::DecodeState;
-use crate::codec::jbig2::arithmetic_decoder::{ArithmeticDecoder, ArithmeticDecoderContext};
+use crate::codec::mq::{ArithmeticDecoder, ArithmeticDecoderContext};
 use crate::codec::jbig2::bitmap::Bitmap;
 use crate::codec::jbig2::error::{
     HuffmanError, OverflowError, ParseError, Result, SymbolError, bail,

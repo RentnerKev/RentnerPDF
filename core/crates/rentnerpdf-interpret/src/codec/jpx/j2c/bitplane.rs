@@ -6,7 +6,7 @@
 //! or, in the bypass mode, as raw bits. The result is a magnitude and sign per coefficient
 //! plus how many bitplanes of it were decoded.
 
-use super::arithmetic_decoder::{ArithmeticDecoder, ArithmeticDecoderContext};
+use crate::codec::mq::{ArithmeticDecoder, ArithmeticDecoderContext};
 use super::build::{CodeBlock, SubBandType};
 use super::codestream::CodeBlockStyle;
 use super::decode::{DecompositionStorage, TileDecodeContext};

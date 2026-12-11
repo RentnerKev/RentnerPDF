@@ -6,11 +6,11 @@
 //! - [`build`]: the sub-bands, precincts and code-blocks of each tile.
 //! - [`progression`] and [`segment`]: the packet order and the packet headers, with
 //!   [`tag_tree`] for code-block inclusion and zero bitplanes.
-//! - [`bitplane`] and [`arithmetic_decoder`]: the coefficients of each code-block.
+//! - [`bitplane`]: the coefficients of each code-block, over the shared
+//!   [MQ decoder](crate::codec::mq).
 //! - [`decode`]: dequantisation and storing the components; [`idwt`] and [`mct`] are the
 //!   inverse wavelet and multi-component transforms.
 
-mod arithmetic_decoder;
 mod bitplane;
 mod build;
 mod codestream;
