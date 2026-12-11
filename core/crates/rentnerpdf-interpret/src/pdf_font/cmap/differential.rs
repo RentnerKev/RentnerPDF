@@ -6,8 +6,13 @@
 //! lookups of its codes. Without the variable it does nothing:
 //!
 //! `cargo test -p rentnerpdf-interpret cmap::differential -- --nocapture`
+//!
+//! Codes covered by ranges of a list with overlapping or inverted ranges are not
+//! compared, only counted: there, Hayro's result depends on its binary search, while
+//! [`Ranges`](super::Ranges) lets the range defined last map the code. The unit tests
+//! check those lookups against a plain search instead.
 
-use super::{BfString, CMap, CharacterCollection, CidFamily, WritingMode};
+use super::{BfString, CMap, CharacterCollection, CidFamily, CodeRange, Ranges, WritingMode};
 use crate::syntax::Pdf;
 use crate::syntax::object::Object;
 use crate::syntax::util::find_needle;
@@ -56,6 +61,10 @@ struct Stats {
     with_base: Pass,
     mutated: Pass,
     lookups: u64,
+    /// Codes not compared because irregular ranges cover them.
+    irregular_codes: u64,
+    /// Those of them that Hayro maps differently.
+    irregular_differences: u64,
     differences: Vec<String>,
 }
 
@@ -131,7 +140,8 @@ fn matches_hayro_cmap_on_corpus() {
     eprintln!(
         "CMap differential: {} PDFs ({} unreadable), {} CMap streams, {} unique CMaps\n\
          by both parsers: originals {}; with a usecmap base {}; mutated copies {}\n\
-         {} lookups compared, {} differences",
+         {} lookups compared, {} differences; {} codes in overlapping or inverted ranges \
+         skipped, {} of them mapped differently",
         stats.files,
         stats.unreadable_files,
         stats.streams,
@@ -141,6 +151,8 @@ fn matches_hayro_cmap_on_corpus() {
         stats.mutated,
         stats.lookups,
         stats.differences.len(),
+        stats.irregular_codes,
+        stats.irregular_differences,
     );
 
     assert!(stats.cmaps > 0, "the corpus contains no CMaps");
@@ -246,9 +258,21 @@ fn compare(
         ));
     }
 
+    let irregular = irregular_spans(&ours);
     for code in codes(&ours, &theirs, all_codes) {
         if differences.len() >= MAX_DIFFERENCES_PER_PARSE {
             break;
+        }
+
+        let span = irregular.partition_point(|&(_, last)| last < code);
+        if irregular.get(span).is_some_and(|&(first, _)| first <= code) {
+            stats.irregular_codes += 1;
+            let differs = ours.lookup_bf_string(code) != theirs.lookup_bf_string(code).map(bf_string)
+                || (0..=5).any(|byte_len| {
+                    ours.lookup_cid_code(code, byte_len) != theirs.lookup_cid_code(code, byte_len)
+                });
+            stats.irregular_differences += u64::from(differs);
+            continue;
         }
 
         stats.lookups += 1;
@@ -285,14 +309,11 @@ fn codes(ours: &CMap, theirs: &hayro_cmap::CMap, all_codes: bool) -> BTreeSet<u3
 
     let mut bounds = Vec::new();
     for cmap in ours.chain() {
-        for byte_len in 1..=4 {
-            for ranges in [&cmap.cid_ranges, &cmap.notdef_ranges] {
-                let ranges = ranges.get(byte_len).unwrap_or_default();
-                bounds.extend(ranges.iter().map(|range| (range.start, range.end)));
-            }
+        for ranges in cmap.cid_ranges.by_len.iter().chain(&cmap.notdef_ranges.by_len) {
+            bounds.extend(ranges.entries.iter().map(CodeRange::bounds));
         }
 
-        bounds.extend(cmap.bf_entries.iter().map(|entry| (entry.start, entry.end)));
+        bounds.extend(cmap.bf_entries.entries.iter().map(CodeRange::bounds));
     }
 
     for (start, end) in bounds {
@@ -316,6 +337,42 @@ fn codes(ours: &CMap, theirs: &hayro_cmap::CMap, all_codes: bool) -> BTreeSet<u3
     }
 
     codes
+}
+
+/// The codes, as disjoint spans sorted by code, that the ranges of lists with
+/// overlapping or inverted ranges cover, in `cmap` and the CMaps it uses.
+fn irregular_spans(cmap: &CMap) -> Vec<(u32, u32)> {
+    fn irregular<T: CodeRange>(ranges: &Ranges<T>) -> Option<Vec<(u32, u32)>> {
+        let mut bounds: Vec<_> = ranges.entries.iter().map(CodeRange::bounds).collect();
+        bounds.sort_unstable();
+        let inverted = bounds.iter().any(|&(first, last)| first > last);
+        let overlapping = bounds.windows(2).any(|pair| pair[1].0 <= pair[0].1);
+
+        (inverted || overlapping).then_some(bounds)
+    }
+
+    let mut spans = Vec::new();
+    for cmap in cmap.chain() {
+        for ranges in cmap.cid_ranges.by_len.iter().chain(&cmap.notdef_ranges.by_len) {
+            spans.extend(irregular(ranges).into_iter().flatten());
+        }
+        spans.extend(irregular(&cmap.bf_entries).into_iter().flatten());
+    }
+
+    spans.retain(|&(first, last)| first <= last);
+    spans.sort_unstable();
+
+    let mut merged: Vec<(u32, u32)> = Vec::new();
+    for (first, last) in spans {
+        match merged.last_mut() {
+            Some(previous) if first <= previous.1.saturating_add(1) => {
+                previous.1 = previous.1.max(last);
+            }
+            _ => merged.push((first, last)),
+        }
+    }
+
+    merged
 }
 
 /// At most [`MAX_CODES_PER_RANGE`] codes spread evenly over `low..=high`, with `high`.

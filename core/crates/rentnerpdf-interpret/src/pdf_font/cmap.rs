@@ -20,7 +20,7 @@ pub(crate) use metadata::Metadata;
 pub use metadata::{CharacterCollection, CidFamily, WritingMode};
 pub use name::CMapName;
 
-use core::cmp::Ordering;
+use std::collections::BTreeMap;
 
 /// A Unicode value decoded from a CMap.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,7 +37,7 @@ pub(crate) struct CMap {
     metadata: Metadata,
     cid_ranges: CidRanges,
     notdef_ranges: CidRanges,
-    bf_entries: Vec<BfRange>,
+    bf_entries: Ranges<BfRange>,
     base: Option<Box<Self>>,
 }
 
@@ -49,7 +49,8 @@ impl CMap {
         data: &[u8],
         get_cmap: impl Fn(CMapName<'_>) -> Option<&'a [u8]>,
     ) -> Option<Self> {
-        parse::parse(data, &get_cmap, 0)
+        let mut budget = parse::MAX_CMAPS;
+        parse::parse(data, &get_cmap, 0, &mut budget)
     }
 
     /// The predefined `Identity-H` CMap.
@@ -73,6 +74,7 @@ impl CMap {
                 cid_start: 0,
             },
         );
+        cid_ranges.index();
 
         Self {
             metadata: Metadata {
@@ -84,7 +86,7 @@ impl CMap {
             },
             cid_ranges,
             notdef_ranges: CidRanges::default(),
-            bf_entries: Vec::new(),
+            bf_entries: Ranges::default(),
             base: None,
         }
     }
@@ -101,13 +103,13 @@ impl CMap {
     /// last. Codespace ranges are deliberately not checked, matching Acrobat.
     pub(crate) fn lookup_cid_code(&self, code: u32, byte_len: u8) -> Option<u32> {
         for cmap in self.chain() {
-            if let Some(range) = find_in_ranges(cmap.cid_ranges.get(byte_len)?, code) {
+            if let Some(range) = cmap.cid_ranges.get(byte_len)?.find(code) {
                 return range.cid_start.checked_add(code - range.start);
             }
         }
 
         for cmap in self.chain() {
-            if let Some(range) = find_in_ranges(cmap.notdef_ranges.get(byte_len)?, code) {
+            if let Some(range) = cmap.notdef_ranges.get(byte_len)?.find(code) {
                 return Some(range.cid_start);
             }
         }
@@ -123,7 +125,7 @@ impl CMap {
 
     /// Look up the Unicode value of a character code (or, in a `UCS2` CMap, of a CID).
     pub(crate) fn lookup_bf_string(&self, code: u32) -> Option<BfString> {
-        match find_in_ranges(&self.bf_entries, code) {
+        match self.bf_entries.find(code) {
             Some(entry) => entry.lookup(code),
             None => self.base.as_ref()?.lookup_bf_string(code),
         }
@@ -131,7 +133,7 @@ impl CMap {
 
     /// Look up a bf string in this CMap only, without the CMaps it uses.
     fn lookup_own_bf_string(&self, code: u32) -> Option<BfString> {
-        find_in_ranges(&self.bf_entries, code)?.lookup(code)
+        self.bf_entries.find(code)?.lookup(code)
     }
 
     /// This CMap followed by the CMaps it uses.
@@ -148,10 +150,10 @@ struct CidRange {
     cid_start: u32,
 }
 
-/// CID ranges by the byte length (1 to 4) of their codes, each sorted by first code.
+/// CID ranges by the byte length (1 to 4) of their codes.
 #[derive(Debug, Clone, Default)]
 struct CidRanges {
-    by_len: [Vec<CidRange>; 4],
+    by_len: [Ranges<CidRange>; 4],
 }
 
 impl CidRanges {
@@ -166,15 +168,16 @@ impl CidRanges {
     }
 
     /// The ranges of codes of `byte_len` bytes; `None` for lengths other than 1 to 4.
-    fn get(&self, byte_len: u8) -> Option<&[CidRange]> {
+    fn get(&self, byte_len: u8) -> Option<&Ranges<CidRange>> {
         let index = usize::from(byte_len).checked_sub(1)?;
 
-        self.by_len.get(index).map(Vec::as_slice)
+        self.by_len.get(index)
     }
 
-    fn sort(&mut self) {
+    /// Index the ranges once all of them are read.
+    fn index(&mut self) {
         for ranges in &mut self.by_len {
-            ranges.sort_by_key(|range| range.start);
+            ranges.index();
         }
     }
 }
@@ -218,7 +221,7 @@ fn decode_utf16(units: &[u16]) -> Option<BfString> {
     }
 }
 
-/// A sorted list entry with an inclusive range of codes.
+/// An entry with an inclusive range of codes.
 trait CodeRange {
     fn bounds(&self) -> (u32, u32);
 }
@@ -235,24 +238,110 @@ impl CodeRange for BfRange {
     }
 }
 
-/// Binary search for a range that contains `code` in ranges sorted by their first code.
+/// Ranges of codes in the order the CMap defines them, indexed by code.
 ///
-/// Overlapping ranges are not merged: which of them matches depends on the search, the
-/// same way as in Hayro.
-fn find_in_ranges<T: CodeRange>(ranges: &[T], code: u32) -> Option<&T> {
-    let index = ranges
-        .binary_search_by(|range| {
-            let (start, end) = range.bounds();
+/// Where ranges overlap, the one defined last maps the codes they share, as in
+/// pdf.js and MuPDF; a range whose first code comes after its last one maps
+/// nothing. This deliberately deviates from Hayro, which binary searches the
+/// ranges sorted by first code: there, overlapping or inverted ranges make the
+/// result depend on the search, which can miss even codes that a single range
+/// contains. CMaps without such ranges map the same either way.
+#[derive(Debug, Clone)]
+struct Ranges<T> {
+    entries: Vec<T>,
+    /// Disjoint code spans sorted by code, each with the entry that maps it.
+    segments: Vec<Segment>,
+}
 
-            if code < start {
-                Ordering::Greater
-            } else if code > end {
-                Ordering::Less
-            } else {
-                Ordering::Equal
+#[derive(Debug, Clone, Copy)]
+struct Segment {
+    first: u32,
+    last: u32,
+    entry: usize,
+}
+
+impl<T> Default for Ranges<T> {
+    fn default() -> Self {
+        Self {
+            entries: Vec::new(),
+            segments: Vec::new(),
+        }
+    }
+}
+
+impl<T: CodeRange> Ranges<T> {
+    /// Add a range; it is found only after [`Self::index`].
+    fn push(&mut self, entry: T) {
+        self.entries.push(entry);
+    }
+
+    /// Index the ranges once all of them are read: walking them from the last
+    /// defined, each one maps the codes that no later one covers.
+    fn index(&mut self) {
+        // The spans covered so far by first code, disjoint.
+        let mut covered = BTreeMap::<u32, u32>::new();
+        let mut segments = Vec::with_capacity(self.entries.len());
+
+        for (entry, range) in self.entries.iter().enumerate().rev() {
+            let (first, last) = range.bounds();
+            if first > last {
+                continue;
             }
-        })
-        .ok()?;
 
-    ranges.get(index)
+            // The first code not yet covered; `None` once the codes are exhausted.
+            let mut next = Some(first);
+            let mut span = (first, last);
+
+            // A covered span that starts before the range and reaches into it.
+            if let Some((&start, &end)) = covered.range(..first).next_back()
+                && end >= first
+            {
+                covered.remove(&start);
+                next = end.checked_add(1);
+                span = (start, end.max(last));
+            }
+
+            // Covered spans that start within the range.
+            while let Some((&start, &end)) = covered.range(first..=last).next() {
+                covered.remove(&start);
+                if let Some(code) = next
+                    && code < start
+                {
+                    segments.push(Segment {
+                        first: code,
+                        last: start - 1,
+                        entry,
+                    });
+                }
+                next = end.checked_add(1);
+                span.1 = span.1.max(end);
+            }
+
+            if let Some(code) = next
+                && code <= last
+            {
+                segments.push(Segment {
+                    first: code,
+                    last,
+                    entry,
+                });
+            }
+
+            covered.insert(span.0, span.1);
+        }
+
+        segments.sort_unstable_by_key(|segment| segment.first);
+        self.segments = segments;
+    }
+
+    /// The range that maps `code`.
+    fn find(&self, code: u32) -> Option<&T> {
+        let index = self.segments.partition_point(|segment| segment.last < code);
+        let segment = self
+            .segments
+            .get(index)
+            .filter(|segment| segment.first <= code)?;
+
+        self.entries.get(segment.entry)
+    }
 }

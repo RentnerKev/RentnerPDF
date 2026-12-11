@@ -424,6 +424,143 @@ fn usecmap_depth_is_limited() {
 }
 
 #[test]
+fn usecmap_reads_are_limited_in_total() {
+    // `T0` uses `T1` twice, which uses `T2` twice and so on: 2^16 reads without a limit.
+    let names: Vec<Vec<u8>> = (0..16).map(|level| format!("T{level}").into_bytes()).collect();
+    let data: Vec<Vec<u8>> = (0..16)
+        .map(|level| {
+            if level + 1 < 16 {
+                format!("/T{0} usecmap /T{0} usecmap", level + 1).into_bytes()
+            } else {
+                b"1 begincidchar <01> 1 endcidchar".to_vec()
+            }
+        })
+        .collect();
+    let files: Vec<(&[u8], &[u8])> = names
+        .iter()
+        .zip(&data)
+        .map(|(name, data)| (name.as_slice(), data.as_slice()))
+        .collect();
+    assert!(CMap::parse(&data[0], resolver(&files)).is_none());
+
+    // A CMap may still use another one several times, as long as the total stays small.
+    let base: &[u8] = b"1 begincidchar <01> 1 endcidchar";
+    let files: &[(&[u8], &[u8])] = &[(b"Base", base)];
+    let repeated = b"/Base usecmap ".repeat(31);
+    assert_eq!(
+        CMap::parse(&repeated, resolver(files)).and_then(|cmap| cmap.lookup_cid_code(1, 1)),
+        Some(1)
+    );
+    assert!(CMap::parse(&b"/Base usecmap ".repeat(32), resolver(files)).is_none());
+}
+
+#[test]
+fn later_ranges_win_where_ranges_overlap() {
+    let cmap = parse_body(
+        br#"
+2 begincidrange
+<0000> <00FF> 1000
+<0010> <0010> 7
+endcidrange
+1 begincidrange
+<0020> <0030> 500
+endcidrange
+1 begincidchar
+<0025> 9
+endcidchar
+2 beginbfrange
+<0000> <00FF> <0041>
+<0005> <0006> <0061>
+endbfrange
+1 beginbfchar
+<0005> <005A>
+endbfchar
+"#,
+    );
+
+    // Codes only the enclosing range maps are found next to the nested ones.
+    assert_eq!(cmap.lookup_cid_code(0x0050, 2), Some(1080));
+    assert_eq!(cmap.lookup_cid_code(0x0010, 2), Some(7));
+    assert_eq!(cmap.lookup_cid_code(0x0011, 2), Some(1017));
+    // The range defined later maps the codes it shares with an earlier one.
+    assert_eq!(cmap.lookup_cid_code(0x0021, 2), Some(501));
+    assert_eq!(cmap.lookup_cid_code(0x0025, 2), Some(9));
+    assert_eq!(cmap.lookup_cid_code(0x0031, 2), Some(1049));
+
+    assert_eq!(cmap.lookup_bf_string(0x0004), char('E'));
+    assert_eq!(cmap.lookup_bf_string(0x0005), char('Z'));
+    assert_eq!(cmap.lookup_bf_string(0x0006), char('b'));
+    assert_eq!(cmap.lookup_bf_string(0x0050), char('\u{0091}'));
+}
+
+#[test]
+fn inverted_ranges_map_nothing() {
+    let cmap = parse_body(
+        br#"
+2 begincidrange
+<0000> <0100> 0
+<0080> <0010> 900
+endcidrange
+1 beginbfrange
+<0050> <0040> <0041>
+endbfrange
+"#,
+    );
+
+    assert_eq!(cmap.lookup_cid_code(0x0090, 2), Some(0x90));
+    assert_eq!(cmap.lookup_cid_code(0x0080, 2), Some(0x80));
+    assert_eq!(cmap.lookup_cid_code(0x0045, 2), Some(0x45));
+    assert_eq!(cmap.lookup_bf_string(0x0045), None);
+}
+
+#[test]
+fn range_index_matches_a_plain_search() {
+    // xorshift64, seeded.
+    let mut state = 0x2545_F491_4F6C_DD1D_u64;
+    let mut next = |bound: u32| {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        u32::try_from(state % u64::from(bound)).unwrap_or_default()
+    };
+
+    for round in 0..200 {
+        let mut ranges = super::Ranges::default();
+        let count = 1 + next(40);
+        for _ in 0..count {
+            let first = next(300);
+            let last = if next(8) == 0 {
+                // Inverted, or reaching the largest code.
+                if round % 2 == 0 { first.saturating_sub(1 + next(5)) } else { u32::MAX }
+            } else {
+                first + next(60)
+            };
+            ranges.push(super::CidRange {
+                start: first,
+                end: last,
+                cid_start: 0,
+            });
+        }
+        ranges.index();
+
+        for code in (0..400).chain([u32::MAX - 1, u32::MAX]) {
+            // The last defined range that contains the code.
+            let expected = ranges
+                .entries
+                .iter()
+                .rposition(|range| range.start <= code && code <= range.end);
+            let actual = ranges.find(code).map(|found| {
+                ranges
+                    .entries
+                    .iter()
+                    .position(|range| std::ptr::eq(range, found))
+            });
+            assert_eq!(actual, expected.map(Some), "round {round}, code {code}");
+        }
+    }
+}
+
+#[test]
 fn malformed_tokens() {
     // Errors in the metadata values are ignored where the value would be read.
     let unterminated = parse(b"1 begincidchar <01> 1 endcidchar /Registry (Adobe").expect("valid");

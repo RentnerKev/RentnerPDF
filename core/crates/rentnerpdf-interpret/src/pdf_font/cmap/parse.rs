@@ -8,26 +8,32 @@
 use super::postscript::{Scanner, Token};
 use super::{
     BfRange, CMap, CMapName, CharacterCollection, CidFamily, CidRange, CidRanges, Metadata,
-    WritingMode,
+    Ranges, WritingMode,
 };
 
 /// How many CMaps a `usecmap` chain may contain.
 const MAX_NESTING_DEPTH: u32 = 16;
 
+/// How many CMaps one [`CMap::parse`] may read in all. The depth alone does not bound
+/// the work: a CMap may use others several times, each of which may do the same.
+pub(super) const MAX_CMAPS: u32 = 32;
+
 /// Parse a CMap at `depth` in a `usecmap` chain, resolving the CMaps it uses with `get_cmap`.
-pub(super) fn parse<'a, F>(data: &[u8], get_cmap: &F, depth: u32) -> Option<CMap>
+/// Each CMap read takes one from `budget`.
+pub(super) fn parse<'a, F>(data: &[u8], get_cmap: &F, depth: u32, budget: &mut u32) -> Option<CMap>
 where
     F: Fn(CMapName<'_>) -> Option<&'a [u8]>,
 {
     if depth >= MAX_NESTING_DEPTH {
         return None;
     }
+    *budget = budget.checked_sub(1)?;
 
     let mut scanner = Scanner::new(data);
     let mut buf = Vec::new();
     let mut cid_ranges = CidRanges::default();
     let mut notdef_ranges = CidRanges::default();
-    let mut bf_entries = Vec::new();
+    let mut bf_entries = Ranges::default();
     let mut base = None;
 
     let mut registry = None;
@@ -102,15 +108,15 @@ where
                 }
 
                 let data = get_cmap(CMapName::from_bytes(operand.as_bytes()))?;
-                base = Some(Box::new(parse(data, get_cmap, depth + 1)?));
+                base = Some(Box::new(parse(data, get_cmap, depth + 1, budget)?));
             }
             _ => {}
         }
     }
 
-    cid_ranges.sort();
-    notdef_ranges.sort();
-    bf_entries.sort_by_key(|entry| entry.start);
+    cid_ranges.index();
+    notdef_ranges.index();
+    bf_entries.index();
 
     // An incomplete CIDSystemInfo (PDFJS-3323) is ignored.
     let character_collection = match (registry, ordering, supplement) {
@@ -227,7 +233,7 @@ fn read_cid_chars(
 fn read_bf_chars(
     scanner: &mut Scanner<'_>,
     buf: &mut Vec<u8>,
-    entries: &mut Vec<BfRange>,
+    entries: &mut Ranges<BfRange>,
 ) -> Option<()> {
     loop {
         let token = scanner.next_token()?;
@@ -255,7 +261,7 @@ fn read_bf_chars(
 fn read_bf_ranges(
     scanner: &mut Scanner<'_>,
     buf: &mut Vec<u8>,
-    entries: &mut Vec<BfRange>,
+    entries: &mut Ranges<BfRange>,
 ) -> Option<()> {
     loop {
         let token = scanner.next_token()?;

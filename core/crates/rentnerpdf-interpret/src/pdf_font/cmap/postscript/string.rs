@@ -80,6 +80,14 @@ pub(super) fn read_ascii85<'a>(r: &mut Reader<'a>) -> Option<&'a [u8]> {
     r.range(start..end)
 }
 
+/// Decode the body of a literal string.
+///
+/// Two details follow Hayro rather than the PostScript Language Reference (3rd ed.,
+/// 3.2.2), so that both decode every string the same way: a run of end-of-line
+/// characters, such as `\r\n\r`, reads as one line feed where the reference reads one
+/// per end-of-line marker, and a backslash skips the whole run instead of one marker.
+/// CMaps write their codes and destinations as hexadecimal strings, so this does not
+/// change any mapping in practice. Octal escapes are in [`read_octal_escape`].
 fn decode_literal(data: &[u8], out: &mut Vec<u8>) -> Option<()> {
     let mut r = Reader::new(data);
 
@@ -110,7 +118,8 @@ fn decode_literal(data: &[u8], out: &mut Vec<u8>) -> Option<()> {
 }
 
 /// Read up to two more digits of an octal escape that starts with `first`. Values above
-/// 255 produce no byte.
+/// 255 produce no byte, as in Hayro and in the literal strings of the PDF syntax
+/// (`crate::syntax`); the PostScript reference keeps the low eight bits instead.
 fn read_octal_escape(r: &mut Reader<'_>, first: u8) -> Option<u8> {
     let mut value = u16::from(first - b'0');
 
@@ -150,8 +159,13 @@ fn decode_hex(data: &[u8], out: &mut Vec<u8>) -> Option<()> {
 
 /// Decode ASCII base-85 data, ignoring white space. The data ends before the `~` of the
 /// end marker.
+///
+/// A `z` inside a group, an error by the PostScript reference, ends the partial group
+/// and then stands for four zero bytes: Hayro and the `ASCII85Decode` filters of
+/// `rentnerpdf-pdf` accept it the same way.
 fn decode_ascii85(data: &[u8], out: &mut Vec<u8>) -> Option<()> {
-    out.reserve(data.len() * 4 / 5);
+    // Five digits make four bytes; dividing first cannot overflow.
+    out.reserve(data.len() / 5 * 4);
     let mut group = [0_u8; 5];
     let mut len = 0;
 
