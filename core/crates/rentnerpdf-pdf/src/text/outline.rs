@@ -4,16 +4,125 @@
 //! output has always used (a second move replaces the first, a drawing command after a close
 //! starts at the last move, a path of one move is empty), because the coordinates that are
 //! written are the single-precision results rounded to three decimals.
+//!
+//! [`GlyphOutlines`] reads the outlines of a font: TrueType (`glyf`) outlines with the
+//! first-party reader of [`sfnt`], CFF and CFF2 outlines through `skrifa` until they have a
+//! reader of their own. A font with a `VARC` table and `glyf` outlines is drawn from `glyf`;
+//! `skrifa` preferred `VARC`.
+
+use std::fmt::{self, Display, Formatter};
 
 use skrifa::MetadataProvider;
-use skrifa::instance::Size;
-use skrifa::outline::{DrawSettings, OutlinePen};
+use skrifa::instance::{LocationRef, Size};
+use skrifa::outline::DrawSettings;
 
 use super::GlyphId;
 use super::font::Font;
 use crate::geometry::{BezPath, Point};
 use crate::matrix::{Bounds, Matrix};
+use crate::pen::OutlinePen;
+use crate::sfnt;
 use crate::surface::Surface;
+
+/// The outlines of the glyphs of a font at a location.
+pub(crate) enum GlyphOutlines<'a> {
+    /// TrueType outlines.
+    Glyf(sfnt::GlyfOutlines<'a>, &'a sfnt::Location),
+    /// CFF and CFF2 outlines, or none.
+    Skrifa(
+        Box<skrifa::outline::OutlineGlyphCollection<'a>>,
+        LocationRef<'a>,
+    ),
+}
+
+impl<'a> GlyphOutlines<'a> {
+    /// The outlines of the font at its location; `None` only if the font cannot be read
+    /// again.
+    pub(crate) fn new(font: &'a Font) -> Option<Self> {
+        let outlines = match font.tables()?.glyf_outlines() {
+            Some(outlines) => Self::Glyf(outlines, font.location()),
+            None => Self::Skrifa(
+                Box::new(font.font_ref()?.outline_glyphs()),
+                font.location_ref(),
+            ),
+        };
+        Some(outlines)
+    }
+
+    /// The outline of a glyph; `None` for a glyph without one.
+    pub(crate) fn get(&self, glyph: GlyphId) -> Option<OutlineGlyph<'a>> {
+        Some(match self {
+            Self::Glyf(outlines, location) => OutlineGlyph::Glyf(outlines.get(glyph)?, location),
+            Self::Skrifa(outlines, location) => {
+                OutlineGlyph::Skrifa(Box::new(outlines.get(glyph.to_skrifa())?), *location)
+            }
+        })
+    }
+}
+
+/// The outline of a glyph at a location.
+pub(crate) enum OutlineGlyph<'a> {
+    Glyf(sfnt::GlyfOutline<'a>, &'a sfnt::Location),
+    Skrifa(Box<skrifa::outline::OutlineGlyph<'a>>, LocationRef<'a>),
+}
+
+impl OutlineGlyph<'_> {
+    /// Draws the outline in font units, unhinted. A failure can follow commands that were
+    /// drawn already.
+    pub(crate) fn draw(&self, pen: &mut impl OutlinePen) -> Result<(), DrawError> {
+        match self {
+            Self::Glyf(outline, location) => outline.draw(location, pen).map_err(DrawError::Glyf),
+            Self::Skrifa(outline, location) => outline
+                .draw(
+                    DrawSettings::unhinted(Size::unscaled(), *location),
+                    &mut SkrifaPen(pen),
+                )
+                .map(|_| ())
+                .map_err(DrawError::Skrifa),
+        }
+    }
+}
+
+/// Why an outline cannot be drawn.
+#[derive(Debug)]
+pub(crate) enum DrawError {
+    Glyf(sfnt::DrawError),
+    Skrifa(skrifa::outline::DrawError),
+}
+
+impl Display for DrawError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Glyf(error) => error.fmt(f),
+            Self::Skrifa(error) => error.fmt(f),
+        }
+    }
+}
+
+/// A pen as `skrifa` draws with it.
+struct SkrifaPen<'p, P>(&'p mut P);
+
+impl<P: OutlinePen> skrifa::outline::OutlinePen for SkrifaPen<'_, P> {
+    fn move_to(&mut self, x: f32, y: f32) {
+        self.0.move_to(x, y);
+    }
+
+    fn line_to(&mut self, x: f32, y: f32) {
+        self.0.line_to(x, y);
+    }
+
+    fn quad_to(&mut self, cx0: f32, cy0: f32, x: f32, y: f32) {
+        self.0.quad_to(cx0, cy0, x, y);
+    }
+
+    fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
+        self.0.curve_to(cx0, cy0, cx1, cy1, x, y);
+    }
+
+    fn close(&mut self) {
+        self.0.close();
+    }
+}
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Seg {
@@ -208,18 +317,35 @@ impl OutlinePen for OutlineBuilder {
     }
 }
 
+/// `skrifa` draws colour glyphs with the same builder.
+impl skrifa::outline::OutlinePen for OutlineBuilder {
+    fn move_to(&mut self, x: f32, y: f32) {
+        OutlinePen::move_to(self, x, y);
+    }
+
+    fn line_to(&mut self, x: f32, y: f32) {
+        OutlinePen::line_to(self, x, y);
+    }
+
+    fn quad_to(&mut self, cx0: f32, cy0: f32, x: f32, y: f32) {
+        OutlinePen::quad_to(self, cx0, cy0, x, y);
+    }
+
+    fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
+        OutlinePen::curve_to(self, cx0, cy0, cx1, cy1, x, y);
+    }
+
+    fn close(&mut self) {
+        OutlinePen::close(self);
+    }
+}
+
 /// The outline of a glyph in font units at the location of the font.
 pub(crate) fn glyph_path(font: &Font, glyph: GlyphId) -> Option<OutlinePath> {
-    let font_ref = font.font_ref()?;
-    let outline_glyphs = font_ref.outline_glyphs();
+    let outlines = GlyphOutlines::new(font)?;
     let mut builder = OutlineBuilder::new();
-    if let Some(outline) = outline_glyphs.get(glyph.to_skrifa()) {
-        outline
-            .draw(
-                DrawSettings::unhinted(Size::unscaled(), font.location_ref()),
-                &mut builder,
-            )
-            .ok()?;
+    if let Some(outline) = outlines.get(glyph) {
+        outline.draw(&mut builder).ok()?;
     }
     builder.finish()
 }
