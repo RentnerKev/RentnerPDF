@@ -4,7 +4,7 @@
 //! the rest of the document ([`flatten`] explains the approach and its
 //! load-time survey).
 //!
-//! hayro-interpret reads the page and calls [`Painter`] for every drawing
+//! `rentnerpdf-interpret` reads the page and calls [`Painter`] for every drawing
 //! operation in the page's device space: points, origin top left, y down,
 //! the same space as the output's surfaces. Paths, clip paths and glyph
 //! outlines are drawn as paths (text becomes shapes); colors become 8-bit
@@ -19,11 +19,11 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use hayro_interpret::color::Color;
-use hayro_interpret::font::{Glyph, GlyphRun};
-use hayro_interpret::gradient::{SvgGradient, SvgGradientKind};
-use hayro_interpret::pattern::{Pattern, TilingPattern};
-use hayro_interpret::{
+use rentnerpdf_interpret::color::Color;
+use rentnerpdf_interpret::font::{Glyph, GlyphRun};
+use rentnerpdf_interpret::gradient::{SvgGradient, SvgGradientKind};
+use rentnerpdf_interpret::pattern::{Pattern, TilingPattern};
+use rentnerpdf_interpret::{
     BlendMode, CacheKey, ClipPath, Device, DrawMode, DrawProps, FillRule, Image, ImageData,
     ImageDrawProps, LumaData, MaskType, Paint, SoftMask, StrokeProps,
 };
@@ -132,7 +132,7 @@ fn redraw(
     painter.finish();
     inner.finish();
     let stream = builder.finish();
-    // The load-time survey refuses pages with fonts hayro cannot load; a
+    // The load-time survey refuses pages with fonts the interpreter cannot load; a
     // report here means the file reads differently now.
     if reports.font {
         return Err(flatten::Problem::Font.error(standard));
@@ -171,7 +171,7 @@ enum Resolved {
     /// A paint of the PDF output in the element's space, with an opacity.
     Paint(PdfPaint, NormalizedF32),
     /// A shading sampled into a texture, drawn clipped to the shape.
-    Texture(hayro_interpret::encode::ShadingTexture),
+    Texture(rentnerpdf_interpret::encode::ShadingTexture),
 }
 
 /// The device that draws onto a PDF surface. Every drawing operation
@@ -458,7 +458,7 @@ impl<'p, 's> Painter<'p, 's> {
         &mut self,
         outline: &BezPath,
         rule: FillRule,
-        texture: hayro_interpret::encode::ShadingTexture,
+        texture: rentnerpdf_interpret::encode::ShadingTexture,
     ) {
         let Some(clip) = pdf_path(outline) else {
             return;

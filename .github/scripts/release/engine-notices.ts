@@ -51,8 +51,8 @@ const licenseFilename =
 const embeddedAssetLicenses: Readonly<Record<string, AssetLicense>> = {
     'hayro-cmap': { file: 'assets/LICENSE.txt', feature: 'embed-cmaps' },
     'hayro-font': { file: 'assets/LICENSE_FOXIT', feature: 'embed-fonts' },
-    'hayro-interpret': { file: 'assets/CGATS_LICENSE.txt' },
     'hayro-jpeg2000': { file: 'assets/LICENSE.txt' },
+    'rentnerpdf-interpret': { file: 'assets/CGATS_LICENSE.txt' },
     'rentnerpdf-pdf': { file: 'icc/LICENSE' },
     'read-fonts': { file: 'data/glyphlist.txt', glyphListHeader: true },
 }

@@ -2,14 +2,14 @@
 //! does not embed pages of other PDFs there, because it cannot check what they
 //! contain. Instead, the PDF writer draws the page again with the output's own
 //! drawing API (`crate::pdf::letterhead`), and the output validates it like the
-//! rest of the document. hayro-interpret reads the page and passes its
+//! rest of the document. `rentnerpdf-interpret` reads the page and passes its
 //! content to a device: paths, glyph outlines (text becomes shapes),
 //! images converted to sRGB, gradients, patterns and masks.
 //!
 //! Before anything is drawn, [`survey`] walks the page with a device that
 //! only counts what the redraw writes: path elements against the letterhead
 //! budget (`maxLetterheadParseBytes`) and image and shading pixels against
-//! the image budgets. It also notes fonts hayro cannot load, because
+//! the image budgets. It also notes fonts the interpreter cannot load, because
 //! their text would be missing from the redrawn page.
 //!
 //! This module holds what the survey and the writer share, so both make
@@ -25,18 +25,18 @@ use std::collections::HashSet;
 use std::ops::RangeInclusive;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use hayro_interpret::encode::{EncodedShadingPattern, EncodedShadingType, texture_dimensions};
-use hayro_interpret::font::{Glyph, GlyphRun};
-use hayro_interpret::gradient::SvgGradient;
-use hayro_interpret::pattern::{Pattern, TilingPattern};
-use hayro_interpret::util::TransformExt;
-use hayro_interpret::{
+use rentnerpdf_interpret::encode::{EncodedShadingPattern, EncodedShadingType, texture_dimensions};
+use rentnerpdf_interpret::font::{Glyph, GlyphRun};
+use rentnerpdf_interpret::gradient::SvgGradient;
+use rentnerpdf_interpret::pattern::{Pattern, TilingPattern};
+use rentnerpdf_interpret::util::TransformExt;
+use rentnerpdf_interpret::{
     BlendMode, CacheKey, ClipPath, Context, Device, DrawMode, DrawProps, Image, ImageDrawProps,
     InterpreterCache, InterpreterSettings, InterpreterWarning, Paint, RenderContent, SoftMask,
     interpret_page,
 };
 
-use hayro_syntax::Pdf;
+use rentnerpdf_interpret::syntax::Pdf;
 use rentnerpdf_pdf::geometry::{Affine, BezPath, Rect, Shape};
 
 use crate::error::{Error, ErrorCode};
@@ -63,7 +63,7 @@ pub(crate) fn page_box(width: f32, height: f32) -> Rect {
     Rect::new(0.0, 0.0, f64::from(width), f64::from(height))
 }
 
-/// What hayro reported while it interpreted a page.
+/// What the interpreter reported while it interpreted a page.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct Reports {
     /// A font could not be loaded; its text is missing.

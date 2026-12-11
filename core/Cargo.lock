@@ -293,7 +293,7 @@ dependencies = [
  "ab_glyph_rasterizer",
  "bytemuck",
  "fearless_simd",
- "hayro-interpret 0.10.0",
+ "hayro-interpret",
  "kurbo",
  "pic-scale",
  "rustc-hash",
@@ -324,47 +324,18 @@ dependencies = [
 
 [[package]]
 name = "hayro-font"
-version = "0.5.0"
-dependencies = [
- "bitflags",
- "hayro-cmap",
- "hayro-syntax 0.9.0",
- "phf",
- "rentnerpdf-pdf",
- "rustc-hash",
- "siphasher",
- "skrifa 0.49.0",
-]
-
-[[package]]
-name = "hayro-font"
 version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7280853684e279fa21a972f6d7da39df7a4833a055c27fa5af95412b721a6c08"
 dependencies = [
  "bitflags",
  "hayro-cmap",
- "hayro-syntax 0.10.0",
+ "hayro-syntax",
  "kurbo",
  "phf",
  "rustc-hash",
  "siphasher",
  "skrifa 0.50.0",
-]
-
-[[package]]
-name = "hayro-interpret"
-version = "0.9.0"
-dependencies = [
- "bitflags",
- "hayro-cmap",
- "hayro-font 0.5.0",
- "hayro-syntax 0.9.0",
- "moxcms",
- "rentnerpdf-pdf",
- "rustc-hash",
- "siphasher",
- "smallvec",
 ]
 
 [[package]]
@@ -375,9 +346,9 @@ checksum = "dfbe7770c59913e595be4ac3b3b05b1330d3dd9a36506f79aa38f6d42bf87d5b"
 dependencies = [
  "bitflags",
  "hayro-cmap",
- "hayro-font 0.6.0",
+ "hayro-font",
  "hayro-postscript",
- "hayro-syntax 0.10.0",
+ "hayro-syntax",
  "kurbo",
  "moxcms",
  "rustc-hash",
@@ -428,20 +399,6 @@ name = "hayro-postscript"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bc2d80da85f31c3fdc0366431f44cfd645a9da1e242ed1f4a61f213d9765660f"
-
-[[package]]
-name = "hayro-syntax"
-version = "0.9.0"
-dependencies = [
- "hayro-ccitt 0.5.0",
- "hayro-jbig2 0.4.0",
- "hayro-jpeg2000 0.5.0",
- "memchr",
- "rentnerpdf-pdf",
- "rustc-hash",
- "smallvec",
- "yoke",
-]
 
 [[package]]
 name = "hayro-syntax"
@@ -776,18 +733,37 @@ dependencies = [
  "fearless_simd",
  "harfrust",
  "hayro",
- "hayro-interpret 0.9.0",
- "hayro-syntax 0.9.0",
  "hypher",
  "imagesize",
  "kurbo",
  "png",
  "proptest",
+ "rentnerpdf-interpret",
  "rentnerpdf-pdf",
  "serde",
  "serde_json",
  "ts-rs",
  "unicode-bidi",
+]
+
+[[package]]
+name = "rentnerpdf-interpret"
+version = "1.2.1"
+dependencies = [
+ "bitflags",
+ "hayro-ccitt 0.5.0",
+ "hayro-cmap",
+ "hayro-jbig2 0.4.0",
+ "hayro-jpeg2000 0.5.0",
+ "memchr",
+ "moxcms",
+ "phf",
+ "rentnerpdf-pdf",
+ "rustc-hash",
+ "siphasher",
+ "skrifa 0.49.0",
+ "smallvec",
+ "yoke",
 ]
 
 [[package]]
