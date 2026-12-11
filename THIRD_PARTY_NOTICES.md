@@ -162,6 +162,8 @@ The PostScript font reader (`src/ps.rs` and `src/ps/`) adapts CFF and Type 1 rea
 
 The bitmap and SVG glyph readers (`src/sfnt/bitmap.rs` and `src/sfnt/svg.rs`) adapt the corresponding tables from `read-fonts` 0.41 and the bitmap strike selection and placement from `skrifa` 0.44.
 
+The colour glyph reader (`src/text/colr/`) follows COLR and CPAL table reading from `read-fonts` 0.41 and paint traversal, variation resolution and gradient normalization from `skrifa` 0.44.
+
 ## Unicode character data and segmentation
 
 The engines embed tables generated from the [Unicode 18.0.0 Character Database](https://www.unicode.org/Public/18.0.0/ucd/) under Unicode License V3.
@@ -423,6 +425,7 @@ The PostScript tests use unchanged font files from fontations' `font-test-data/t
 | `fontations/NotoSansJP-Regular.subset.otf` | Noto Sans CJK JP (subset) | © 2014-2021 Adobe | `fontations/OFL.txt` |
 | `fontations/material_icons_subset.ttf`, `fontations/material_icons_subset_matrix.ttf` | Google Material Icons (one-glyph subsets) | Copyright 2019-2023 Google LLC | `fontations/Apache-2.0.txt` |
 | `fontations/cantarell_vf_trimmed.ttf` | [Cantarell](https://cantarell.gnome.org/) (variable CFF2 subset) | Copyright 2019 The Cantarell Project Authors | `fontations/OFL-Cantarell.txt` |
+| `fontations/test_glyphs-glyf_colr_1_variable.ttf` | Fontations' variable COLR test font, adapted from [Google Color Fonts](https://github.com/googlefonts/color-fonts) | Google and Fontations contributors | `Apache-2.0-color-fonts.txt`, `fontations/LICENSE-MIT.txt` |
 
 `fontations/` holds small fonts from fontations' `font-test-data` (revision `81cd26741b1e12d378849c1c744ec01754cc4ae3`) for the differential tests of the TrueType outline, variation and metrics reader. The files are unchanged copies from `font-test-data/test_data/ttf/` at that revision.
 

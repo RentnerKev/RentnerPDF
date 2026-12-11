@@ -411,7 +411,7 @@ impl FontInfo {
         let has_glyf = tables.table_data(Tag::new(b"glyf")).is_some();
         let has_cff = font_ref.cff().is_ok();
         let has_cff2 = font_ref.cff2().is_ok();
-        let has_color_tables = font_ref.colr().is_ok() || Svg::new(tables).is_some() || strikes.is_some();
+        let has_color_tables = super::colr::has_colr_table(tables) || Svg::new(tables).is_some() || strikes.is_some();
         let is_last_resort = postscript_name.as_deref() == Some("LastResort");
 
         Some(FontInfo {

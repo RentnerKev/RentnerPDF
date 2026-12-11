@@ -335,29 +335,6 @@ impl OutlinePen for OutlineBuilder {
     }
 }
 
-/// `skrifa` draws colour glyphs with the same builder.
-impl skrifa::outline::OutlinePen for OutlineBuilder {
-    fn move_to(&mut self, x: f32, y: f32) {
-        OutlinePen::move_to(self, x, y);
-    }
-
-    fn line_to(&mut self, x: f32, y: f32) {
-        OutlinePen::line_to(self, x, y);
-    }
-
-    fn quad_to(&mut self, cx0: f32, cy0: f32, x: f32, y: f32) {
-        OutlinePen::quad_to(self, cx0, cy0, x, y);
-    }
-
-    fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
-        OutlinePen::curve_to(self, cx0, cy0, cx1, cy1, x, y);
-    }
-
-    fn close(&mut self) {
-        OutlinePen::close(self);
-    }
-}
-
 /// The outline of a glyph in font units at the location of the font.
 pub(crate) fn glyph_path(font: &Font, glyph: GlyphId) -> Option<OutlinePath> {
     let outlines = GlyphOutlines::new(font)?;
