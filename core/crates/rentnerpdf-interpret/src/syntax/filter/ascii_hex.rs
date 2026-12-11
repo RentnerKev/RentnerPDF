@@ -1,4 +1,5 @@
-// Keep in sync with `hayro-postscript/src/string/ascii_hex.rs`.
+// The CMap tokenizer (`pdf_font::cmap`) decodes PostScript hex strings with
+// `decode_hex_digit` as well.
 
 use crate::syntax::trivia::is_white_space_character;
 use crate::syntax::util::ByteBuf;

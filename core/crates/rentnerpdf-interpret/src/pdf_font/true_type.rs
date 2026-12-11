@@ -13,7 +13,7 @@ use crate::pdf_font::{
     Encoding, FallbackFontQuery, FontFlags, glyph_name_to_unicode, read_to_unicode,
     unicode_from_name,
 };
-use hayro_cmap::{BfString, CMap};
+use crate::pdf_font::cmap::{BfString, CMap};
 use rustc_hash::FxHashMap;
 use std::ops::Deref;
 

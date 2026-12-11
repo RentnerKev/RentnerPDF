@@ -2,7 +2,7 @@ use crate::pdf_font::cid::Type0Font;
 use crate::pdf_font::program::FontProgram;
 use crate::pdf_font::true_type::TrueTypeFont;
 use crate::pdf_font::type1::Type1Font;
-use hayro_cmap::BfString;
+use crate::pdf_font::cmap::BfString;
 use std::rc::Rc;
 
 #[derive(Debug, Clone)]

@@ -10,7 +10,7 @@ use crate::pdf_font::{
     Encoding, FontQuery, glyph_name_to_unicode, normalized_glyph_name, stretch_factor,
     strip_subset_prefix,
 };
-use hayro_cmap::BfString;
+use crate::pdf_font::cmap::BfString;
 use rustc_hash::FxHashMap;
 
 /// The 14 standard fonts of PDF.

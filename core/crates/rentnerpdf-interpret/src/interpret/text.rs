@@ -6,7 +6,7 @@ use crate::syntax::page::Resources;
 use crate::interpret::state::TextStateFont;
 use crate::kurbo::{Affine, BezPath};
 use crate::{DrawMode, FillRule};
-use hayro_cmap::WritingMode;
+use crate::font::WritingMode;
 
 pub(crate) fn show_text_string<'a>(
     ctx: &mut Context<'a>,

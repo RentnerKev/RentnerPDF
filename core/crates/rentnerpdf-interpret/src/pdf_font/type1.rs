@@ -9,7 +9,7 @@ use crate::pdf_font::{
     Encoding, FallbackFontQuery, glyph_name_to_unicode, normalized_glyph_name, read_to_unicode,
 };
 use crate::pdf_font::{FontLoader, ProgramLoader};
-use hayro_cmap::{BfString, CMap};
+use crate::pdf_font::cmap::{BfString, CMap};
 use rustc_hash::FxHashMap;
 
 #[derive(Debug)]

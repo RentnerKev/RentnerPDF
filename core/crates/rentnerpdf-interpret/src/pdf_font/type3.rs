@@ -6,7 +6,7 @@ use crate::kurbo::Affine;
 use crate::pdf_font::true_type::{Width, read_encoding, read_widths};
 use crate::pdf_font::util::{CacheKey, hash128};
 use crate::pdf_font::{CMapResolverFn, Encoding, UNITS_PER_EM, glyph_name_to_unicode, read_to_unicode};
-use hayro_cmap::{BfString, CMap};
+use crate::pdf_font::cmap::{BfString, CMap};
 use rustc_hash::FxHashMap;
 use std::rc::Rc;
 

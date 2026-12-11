@@ -15,7 +15,7 @@ use crate::pdf_font::true_type::TrueTypeFont;
 use crate::pdf_font::type1::Type1Font;
 use crate::pdf_font::util::{CacheKey, hash128};
 use bitflags::bitflags;
-use hayro_cmap::{BfString, CMap, CMapName, CharacterCollection};
+use cmap::CMap;
 use outline::OutlineFont;
 use program::FontProgram;
 use rustc_hash::FxHashMap;
@@ -27,6 +27,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 mod cid;
+mod cmap;
 mod generated;
 mod outline;
 mod program;
@@ -36,6 +37,7 @@ mod type1;
 mod type3;
 mod util;
 
+pub use cmap::{BfString, CMapName, CharacterCollection, CidFamily, WritingMode};
 pub use standard_font::StandardFont;
 pub use type3::{Type3Font, Type3Glyph};
 
@@ -744,8 +746,7 @@ pub(crate) fn normalized_glyph_name(mut name: &str) -> &str {
 
 #[cfg(test)]
 mod tests {
-    use super::glyph_name_to_unicode;
-    use hayro_cmap::BfString;
+    use super::{BfString, glyph_name_to_unicode};
 
     fn map(name: &str) -> Option<String> {
         glyph_name_to_unicode(name, false).map(|unicode| match unicode {

@@ -12,7 +12,9 @@ use crate::kurbo::Vec2;
 use crate::pdf_font::program::{FontProgram, ProgramKind};
 use crate::pdf_font::standard_font::select_standard_font;
 use crate::pdf_font::{FallbackFontQuery, FontQuery, read_to_unicode, stretch_factor};
-use hayro_cmap::{BfString, CMap, CharacterCollection, CidFamily, WritingMode};
+use crate::pdf_font::cmap::{
+    BfString, CMap, CMapName, CharacterCollection, CidFamily, WritingMode,
+};
 use rustc_hash::FxHashMap;
 use std::ops::Deref;
 
@@ -424,10 +426,10 @@ fn read_encoding(object: &Object<'_>, cmap_resolver: &CMapResolverFn) -> Option<
     // TODO: Support fetching CMaps referenced via `usecmap` in the PDF.
     match object {
         Object::Name(n) => {
-            let cmap_type = hayro_cmap::CMapName::from_bytes(n.deref());
+            let cmap_type = CMapName::from_bytes(n.deref());
             match cmap_type {
-                hayro_cmap::CMapName::IdentityH => Some(CMap::identity_h()),
-                hayro_cmap::CMapName::IdentityV => Some(CMap::identity_v()),
+                CMapName::IdentityH => Some(CMap::identity_h()),
+                CMapName::IdentityV => Some(CMap::identity_v()),
                 _ => {
                     let data = (cmap_resolver)(cmap_type)?;
                     let resolver = cmap_resolver.clone();

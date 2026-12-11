@@ -9,14 +9,13 @@ use crate::interpret::state::State;
 use crate::kurbo::{Affine, Rect};
 use crate::util::hash128;
 use crate::{CacheKey, InterpreterSettings, Paint};
-use hayro_cmap::{BfString, WritingMode};
 use std::ops::Deref;
 
 mod type3;
 
 pub use crate::pdf_font::{
-    FallbackFontQuery, FontData, FontQuery, FontStretch, GlyphId, GlyphIdentifier, OutlineGlyph,
-    StandardFont,
+    BfString, CMapName, CharacterCollection, CidFamily, FallbackFontQuery, FontData, FontQuery,
+    FontStretch, GlyphId, GlyphIdentifier, OutlineGlyph, StandardFont, WritingMode,
 };
 pub(crate) use crate::pdf_font::{Font, FontCache, FontGlyph, UNITS_PER_EM};
 
