@@ -164,11 +164,12 @@ impl<'a> Font<'a> {
 
     /// Read the next character code from a string, returning the code and its length.
     pub fn read_code(&self, bytes: &[u8], offset: usize) -> (u32, usize) {
+        let byte = || (bytes.get(offset).map_or(0, |&byte| u32::from(byte)), 1);
         match &self.0 {
-            FontType::Type1(_) => (bytes[offset] as u32, 1),
-            FontType::TrueType(_) => (bytes[offset] as u32, 1),
+            FontType::Type1(_) => byte(),
+            FontType::TrueType(_) => byte(),
             FontType::Type0(t) => t.read_code(bytes, offset),
-            FontType::Type3(_) => (bytes[offset] as u32, 1),
+            FontType::Type3(_) => byte(),
         }
     }
 
@@ -390,7 +391,8 @@ impl FallbackFontQuery {
         };
 
         if let Some(descriptor) = dict.get::<Dict<'_>>(FONT_DESC) {
-            data.font_name = dict
+            // `/FontName` is an entry of the font descriptor (ISO 32000-2, table 120).
+            data.font_name = descriptor
                 .get::<Name<'_>>(FONT_NAME)
                 .map(|n| strip_subset_prefix(n.as_str()).to_string());
             data.font_family = descriptor
@@ -406,10 +408,14 @@ impl FallbackFontQuery {
                 .get::<u32>(FLAGS)
                 .map(FontFlags::from_bits_truncate)
             {
+                data.is_fixed_pitch = flags.contains(FontFlags::FIXED_PITCH);
                 data.is_serif = flags.contains(FontFlags::SERIF);
                 data.is_italic = flags.contains(FontFlags::ITALIC);
                 data.is_small_cap = flags.contains(FontFlags::SMALL_CAP);
+                data.is_bold = flags.contains(FontFlags::FORCE_BOLD);
             }
+            // Weights of 700 and above are bold (ISO 32000-2, table 120).
+            data.is_bold |= data.font_weight >= 700;
         }
 
         data.is_italic |= data
@@ -609,9 +615,12 @@ bitflags! {
     }
 }
 
+/// The horizontal scale that stretches a glyph of `actual_width` to the
+/// `expected_width` the PDF states, or 1 where no finite scale exists.
 pub(crate) fn stretch_factor(expected_width: f32, actual_width: f32) -> f64 {
-    if actual_width != 0.0 && actual_width != expected_width {
-        f64::from(expected_width / actual_width)
+    let factor = expected_width / actual_width;
+    if actual_width != 0.0 && actual_width != expected_width && factor.is_finite() {
+        f64::from(factor)
     } else {
         1.0
     }
@@ -746,7 +755,46 @@ pub(crate) fn normalized_glyph_name(mut name: &str) -> &str {
 
 #[cfg(test)]
 mod tests {
-    use super::{BfString, glyph_name_to_unicode};
+    use super::{BfString, FallbackFontQuery, StandardFont, glyph_name_to_unicode, stretch_factor};
+    use crate::syntax::object::{Dict, FromBytes};
+
+    fn query(dict: &[u8]) -> FallbackFontQuery {
+        FallbackFontQuery::new(&Dict::from_bytes(dict).expect("valid dictionary"))
+    }
+
+    #[test]
+    fn fallback_queries_read_the_font_descriptor() {
+        let plain = query(
+            b"<< /BaseFont /ABCDEF+Mono /FontDescriptor << /FontName /ABCDEF+MonoFont \
+              /Flags 1 /FontWeight 400 >> >>",
+        );
+        assert_eq!(plain.post_script_name.as_deref(), Some("Mono"));
+        assert_eq!(plain.font_name.as_deref(), Some("MonoFont"));
+        assert!(plain.is_fixed_pitch && !plain.is_bold);
+        assert!(matches!(plain.pick_standard_font(), StandardFont::Courier));
+
+        // Bold from the force-bold flag or the weight, even when the name does not say so.
+        let force_bold = query(b"<< /BaseFont /Serif /FontDescriptor << /Flags 262146 >> >>");
+        assert!(force_bold.is_bold && force_bold.is_serif);
+        assert!(matches!(force_bold.pick_standard_font(), StandardFont::TimesBold));
+        let heavy = query(b"<< /BaseFont /Sans /FontDescriptor << /FontWeight 700 >> >>");
+        assert!(heavy.is_bold);
+        assert!(matches!(heavy.pick_standard_font(), StandardFont::HelveticaBold));
+
+        // Without a descriptor only the PostScript name tells.
+        let named = query(b"<< /BaseFont /Sans-BoldItalic /FontName /Ignored >>");
+        assert_eq!(named.font_name, None);
+        assert!(named.is_bold && named.is_italic && !named.is_fixed_pitch);
+    }
+
+    #[test]
+    fn stretch_factors_stay_finite() {
+        assert_eq!(stretch_factor(500.0, 250.0), 2.0);
+        assert_eq!(stretch_factor(500.0, 500.0), 1.0);
+        assert_eq!(stretch_factor(500.0, 0.0), 1.0);
+        assert_eq!(stretch_factor(f32::MAX, 0.5), 1.0);
+        assert_eq!(stretch_factor(f32::NAN, 500.0), 1.0);
+    }
 
     fn map(name: &str) -> Option<String> {
         glyph_name_to_unicode(name, false).map(|unicode| match unicode {

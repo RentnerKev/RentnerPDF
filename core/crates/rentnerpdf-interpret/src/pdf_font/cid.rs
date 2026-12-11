@@ -173,25 +173,7 @@ impl Type0Font {
     /// by first getting its Unicode and then looking up the codepoint in the
     /// font's cmap.
     fn map_via_unicode(&self, key: u32) -> Option<GlyphId> {
-        let to_unicode = self.to_unicode.as_ref()?;
-
-        let character = to_unicode
-            .lookup_bf_string(key)
-            .or_else(|| {
-                for len in 0..4 {
-                    if let Some(code) = to_unicode.lookup_cid_code(key, len)
-                        && let Some(code) = char::from_u32(code)
-                    {
-                        return Some(BfString::Char(code));
-                    }
-                }
-
-                None
-            })
-            .and_then(|bf| match bf {
-                BfString::Char(c) => Some(c),
-                BfString::String(_) => None,
-            })?;
+        let character = unicode_char(self.to_unicode.as_ref()?, key)?;
 
         match self.program.kind() {
             ProgramKind::Sfnt => self.program.cmap_glyph(character),
@@ -250,13 +232,13 @@ impl Type0Font {
 
     pub(crate) fn read_code(&self, bytes: &[u8], offset: usize) -> (u32, usize) {
         let mut code = 0_u32;
-        let remaining = bytes.len() - offset;
+        let rest = bytes.get(offset..).unwrap_or_default();
 
-        for n in 0..4.min(remaining) {
-            code = (code << 8) | bytes[offset + n] as u32;
+        for (len, &byte) in (1..=4_u8).zip(rest) {
+            code = (code << 8) | u32::from(byte);
 
-            if self.encoding.lookup_cid_code(code, (n + 1) as u8).is_some() {
-                return (code, n + 1);
+            if self.encoding.lookup_cid_code(code, len).is_some() {
+                return (code, usize::from(len));
             }
         }
 
@@ -364,52 +346,118 @@ fn load_program(descriptor: &Dict<'_>, loader: &FontLoader<'_>) -> Option<FontPr
     loader.programs.load(&stream)
 }
 
+/// The single character `to_unicode` maps a character code (or CID) to.
+fn unicode_char(to_unicode: &CMap, key: u32) -> Option<char> {
+    to_unicode
+        .lookup_bf_string(key)
+        .or_else(|| {
+            // Codes are one to four bytes long, as in `code_to_cid`.
+            (1..=4).find_map(|len| {
+                to_unicode
+                    .lookup_cid_code(key, len)
+                    .and_then(char::from_u32)
+                    .map(BfString::Char)
+            })
+        })
+        .and_then(|bf| match bf {
+            BfString::Char(c) => Some(c),
+            BfString::String(_) => None,
+        })
+}
+
+/// The largest CID (ISO 32000-2, annex C).
+const MAX_CID: u32 = u16::MAX as u32;
+
+/// The number of CID metrics a font may define in total, counting each CID of
+/// a range: twice the number of CIDs, which a valid font does not reach even
+/// when some of its definitions overlap. It bounds the work of fonts that
+/// define the same CIDs over and over.
+const MAX_METRICS: u32 = 2 * (MAX_CID + 1);
+
+/// Metrics by CID, read from a `/W` or `/W2` array.
+struct CidMetrics<T> {
+    map: FxHashMap<u32, T>,
+    budget: u32,
+}
+
+impl<T: Copy> CidMetrics<T> {
+    fn new() -> Self {
+        Self {
+            map: FxHashMap::default(),
+            budget: MAX_METRICS,
+        }
+    }
+
+    /// Define the metrics of `first..=last`, of the CIDs that exist. Returns
+    /// `false` once the budget is spent.
+    fn insert_range(&mut self, first: u32, last: u32, metrics: T) -> bool {
+        let last = last.min(MAX_CID);
+        let Some(count) = last.checked_sub(first).map(|span| span + 1) else {
+            return true;
+        };
+        let Some(budget) = self.budget.checked_sub(count) else {
+            return false;
+        };
+        self.budget = budget;
+        for cid in first..=last {
+            self.map.insert(cid, metrics);
+        }
+        true
+    }
+
+    /// Define the metrics of `cid`. Returns `false` once the CIDs or the budget
+    /// are exhausted.
+    fn insert(&mut self, cid: u32, metrics: T) -> bool {
+        self.insert_range(cid, cid, metrics) && cid < MAX_CID
+    }
+}
+
 fn read_widths(arr: &Array<'_>) -> Option<FxHashMap<u32, f32>> {
-    let mut map = FxHashMap::default();
+    let mut metrics = CidMetrics::new();
     let mut iter = arr.flex_iter();
 
     loop {
-        if let Some((mut first, range)) = iter.next::<(u32, Array<'_>)>() {
-            for width in range.iter::<f32>() {
-                map.insert(first, width);
-                first = first.checked_add(1)?;
+        if let Some((first, range)) = iter.next::<(u32, Array<'_>)>() {
+            for (cid, width) in (first..=MAX_CID).zip(range.iter::<f32>()) {
+                if !metrics.insert(cid, width) {
+                    break;
+                }
             }
-        } else if let Some((first, second, width)) = iter.next::<(u32, u32, f32)>() {
-            for i in first..=second {
-                map.insert(i, width);
-            }
+        } else if let Some((first, last, width)) = iter.next::<(u32, u32, f32)>() {
+            metrics.insert_range(first, last, width);
         } else {
             break;
         }
     }
 
-    Some(map)
+    Some(metrics.map)
 }
 
 fn read_widths2(arr: &Array<'_>) -> Option<FxHashMap<u32, [f32; 3]>> {
-    let mut map = FxHashMap::default();
+    let mut metrics = CidMetrics::new();
     let mut iter = arr.flex_iter();
 
     loop {
-        if let Some((mut first, range)) = iter.next::<(u32, Array<'_>)>() {
+        if let Some((first, range)) = iter.next::<(u32, Array<'_>)>() {
             let mut iter = range.iter::<f32>();
+            let mut cid = first;
 
             while let Some(w) = iter.next() {
                 let v1 = iter.next()?;
                 let v2 = iter.next()?;
-                map.insert(first, [w, v1, v2]);
-                first = first.checked_add(1)?;
+                if !metrics.insert(cid, [w, v1, v2]) {
+                    break;
+                }
+                cid += 1;
             }
-        } else if let Some((first, second, w, v1, v2)) = iter.next::<(u32, u32, f32, f32, f32)>() {
-            for i in first..=second {
-                map.insert(i, [w, v1, v2]);
-            }
+        } else if let Some((first, last, w, v1, v2)) = iter.next::<(u32, u32, f32, f32, f32)>() {
+            metrics.insert_range(first, last, [w, v1, v2]);
         } else {
             break;
         }
     }
 
-    Some(map)
+    Some(metrics.map)
 }
 
 fn read_cid_system_info(descendant_font: &Dict<'_>) -> Option<CharacterCollection> {
@@ -443,5 +491,74 @@ fn read_encoding(object: &Object<'_>, cmap_resolver: &CMapResolverFn) -> Option<
             CMap::parse(&decoded, move |n| (resolver)(n))
         }
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CMap, MAX_CID, read_widths, read_widths2, unicode_char};
+    use crate::syntax::object::{Array, FromBytes};
+
+    fn widths(array: &[u8]) -> Vec<(u32, f32)> {
+        let array = Array::from_bytes(array).expect("valid array");
+        let mut widths: Vec<_> = read_widths(&array)
+            .expect("widths")
+            .into_iter()
+            .collect();
+        widths.sort_by_key(|&(cid, _)| cid);
+        widths
+    }
+
+    #[test]
+    fn widths_by_cid() {
+        assert_eq!(
+            widths(b"[1 [100 200] 5 6 300 6 [400]]"),
+            [(1, 100.0), (2, 200.0), (5, 300.0), (6, 400.0)]
+        );
+        // An inverted range defines nothing.
+        assert_eq!(widths(b"[6 5 300]"), []);
+    }
+
+    #[test]
+    fn width_ranges_stop_at_the_largest_cid() {
+        let all = widths(b"[0 4294967295 500 65534 [1 2 3] 4294967295 [4]]");
+        assert_eq!(all.len(), usize::try_from(MAX_CID).expect("CID count") + 1);
+        assert_eq!(all[65533], (65533, 500.0));
+        assert_eq!(all[65534..], [(65534, 1.0), (65535, 2.0)]);
+    }
+
+    #[test]
+    fn repeated_width_ranges_exhaust_the_budget() {
+        let mut repeated = b"[".to_vec();
+        for width in 1..=1000 {
+            repeated.extend_from_slice(format!("0 65535 {width} ").as_bytes());
+        }
+        repeated.extend_from_slice(b"7 [9]]");
+        let kept = widths(&repeated);
+        // Two whole ranges fit; the later ones are skipped.
+        assert_eq!(kept.len(), usize::try_from(MAX_CID).expect("CID count") + 1);
+        assert!(kept.iter().all(|&(_, width)| width == 2.0));
+
+        let array = Array::from_bytes(b"[0 4294967295 1 2 3 0 [4 5 6]]").expect("valid array");
+        let vertical = read_widths2(&array).expect("vertical metrics");
+        assert_eq!(vertical.len(), usize::try_from(MAX_CID).expect("CID count") + 1);
+        assert_eq!(vertical.get(&0), Some(&[4.0, 5.0, 6.0]));
+        assert_eq!(vertical.get(&1), Some(&[1.0, 2.0, 3.0]));
+    }
+
+    #[test]
+    fn unicode_of_four_byte_codes() {
+        let cmap = CMap::parse(
+            b"/CIDInit /ProcSet findresource begin 12 dict begin begincmap
+            1 begincodespacerange <00000000> <FFFFFFFF> endcodespacerange
+            1 begincidrange <00010000> <000100FF> 65 endcidrange
+            1 beginbfchar <00000002> <0043> endbfchar
+            endcmap CMapName currentdict /CMap defineresource pop end end",
+            |_| None,
+        )
+        .expect("valid CMap");
+        assert_eq!(unicode_char(&cmap, 0x0001_0001), Some('B'));
+        assert_eq!(unicode_char(&cmap, 0x0000_0002), Some('C'));
+        assert_eq!(unicode_char(&cmap, 0x0002_0000), None);
     }
 }

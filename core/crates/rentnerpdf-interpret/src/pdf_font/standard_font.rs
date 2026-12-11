@@ -177,8 +177,11 @@ impl StandardKind {
             .and_then(|c| {
                 self.program.glyph_by_name(c).or_else(|| {
                     // If the font doesn't have a POST table, try to map via unicode instead.
-                    glyph_names::get(c)
-                        .and_then(|c| c.chars().next())
+                    // The names of ZapfDingbats (`a1` to `a191`) are not in the AGL.
+                    matches!(self.base_font, StandardFont::ZapfDingBats)
+                        .then(|| zapf_dings::glyph_name_to_unicode(c))
+                        .flatten()
+                        .or_else(|| glyph_names::get(c).and_then(|c| c.chars().next()))
                         .and_then(|c| self.program.cmap_glyph(c))
                 })
             })

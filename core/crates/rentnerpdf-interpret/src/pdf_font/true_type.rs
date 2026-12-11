@@ -134,7 +134,10 @@ impl EmbeddedKind {
     fn new(dict: &Dict<'_>, loader: &FontLoader<'_>) -> Option<Self> {
         let descriptor = dict.get::<Dict<'_>>(FONT_DESC).unwrap_or_default();
 
-        let font_flags = descriptor.get::<u32>(FLAGS).and_then(FontFlags::from_bits);
+        // Writers set reserved bits too; they must not hide the bits that are defined.
+        let font_flags = descriptor
+            .get::<u32>(FLAGS)
+            .map(FontFlags::from_bits_truncate);
 
         let (widths, missing_width) = read_widths(dict, &descriptor)?;
         let (encoding, differences) = read_encoding(dict);
@@ -278,6 +281,9 @@ pub(crate) enum Width {
     Missing,
 }
 
+/// The widths of the single-byte codes of a simple font, indexed by code, and
+/// its missing width. The list is empty without `/FirstChar`, `/LastChar` and
+/// `/Widths`.
 pub(crate) fn read_widths(dict: &Dict<'_>, descriptor: &Dict<'_>) -> Option<(Vec<Width>, f32)> {
     let mut widths = Vec::new();
 
@@ -289,16 +295,10 @@ pub(crate) fn read_widths(dict: &Dict<'_>, descriptor: &Dict<'_>) -> Option<(Vec
     if let (Some(fc), Some(lc), Some(w)) = (first_char, last_char, widths_arr) {
         let iter = w.iter::<f32>().take(lc.checked_sub(fc)?.checked_add(1)?);
 
-        for _ in 0..fc {
-            widths.push(Width::Missing);
-        }
-
-        for w in iter {
-            widths.push(Width::Value(w));
-        }
-
-        while widths.len() <= (u8::MAX as usize) + 1 {
-            widths.push(Width::Missing);
+        // Only the 256 codes exist, whatever range the font states.
+        widths = vec![Width::Missing; usize::from(u8::MAX) + 1];
+        for (slot, w) in widths.iter_mut().skip(fc).zip(iter) {
+            *slot = Width::Value(w);
         }
     }
 
@@ -336,7 +336,7 @@ pub(crate) fn read_encoding(dict: &Dict<'_>) -> (Encoding, FxHashMap<u8, String>
                         if let Ok(code) = code.try_into() {
                             map.insert(code, name.as_str().to_string());
                         }
-                        code += 1;
+                        code = code.saturating_add(1);
                     }
                     _ => {}
                 }
@@ -361,4 +361,55 @@ fn glyph_num_string(s: &str) -> Option<u32> {
     }
 
     s[1..].parse::<u32>().ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Width, read_encoding, read_widths};
+    use crate::syntax::object::{Dict, FromBytes};
+
+    fn widths(dict: &[u8]) -> Option<Vec<Option<f32>>> {
+        let dict = Dict::from_bytes(dict).expect("valid dictionary");
+        let (widths, _) = read_widths(&dict, &Dict::default())?;
+        Some(
+            widths
+                .into_iter()
+                .map(|width| match width {
+                    Width::Value(width) => Some(width),
+                    Width::Missing => None,
+                })
+                .collect(),
+        )
+    }
+
+    #[test]
+    fn widths_cover_the_single_byte_codes() {
+        let last =
+            widths(b"<< /FirstChar 254 /LastChar 257 /Widths [1 2 3 4] >>").expect("widths");
+        assert_eq!(last.len(), 256);
+        assert_eq!(last[253], None);
+        assert_eq!(last[254..], [Some(1.0), Some(2.0)]);
+
+        assert_eq!(widths(b"<< /FirstChar 2 /LastChar 1 /Widths [1] >>"), None);
+        assert_eq!(widths(b"<< /FirstChar 2 /Widths [1] >>"), Some(Vec::new()));
+    }
+
+    #[test]
+    fn huge_first_codes_allocate_nothing() {
+        let none = widths(b"<< /FirstChar 1000000000000 /LastChar 1000000000001 /Widths [1 2] >>")
+            .expect("widths");
+        assert!(none.iter().all(Option::is_none));
+    }
+
+    #[test]
+    fn differences_saturate_at_the_largest_code() {
+        let dict = Dict::from_bytes(
+            b"<< /Encoding << /Differences [9223372036854775807 /a /b 65 /A /B] >> >>",
+        )
+        .expect("valid dictionary");
+        let (_, differences) = read_encoding(&dict);
+        assert_eq!(differences.len(), 2);
+        assert_eq!(differences.get(&65).map(String::as_str), Some("A"));
+        assert_eq!(differences.get(&66).map(String::as_str), Some("B"));
+    }
 }
