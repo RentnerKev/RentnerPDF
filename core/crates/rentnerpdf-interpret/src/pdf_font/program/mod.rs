@@ -7,12 +7,16 @@ use crate::pdf_font::GlyphId;
 use crate::pdf_font::UNITS_PER_EM;
 use siphasher::sip128::{Hasher128, SipHasher13};
 use skrifa::instance::{LocationRef, Size};
-use skrifa::outline::DrawSettings;
+use skrifa::outline::{
+    DrawSettings, Engine, HintingInstance, HintingOptions, OutlineGlyphCollection,
+    OutlineGlyphFormat, Target,
+};
 use skrifa::raw::ps::cff::CffFontRef;
 use skrifa::raw::ps::type1::Type1Font;
 use skrifa::raw::tables::cmap::{CmapSubtable as RawSubtable, PlatformId};
 use skrifa::raw::tables::name::MacRomanMapping;
-use skrifa::raw::types::{GlyphId as RawGlyphId, GlyphId16, Version16Dot16};
+use skrifa::raw::tables::post::DEFAULT_GLYPH_NAMES;
+use skrifa::raw::types::{GlyphId as RawGlyphId, Version16Dot16};
 use skrifa::raw::{FontRef, TableProvider};
 use skrifa::{MetadataProvider, Tag};
 use std::fmt::{Debug, Formatter};
@@ -21,10 +25,18 @@ use std::ops::Range;
 use std::sync::{Arc, OnceLock};
 
 mod pen;
+#[cfg(test)]
+mod tests;
 
 use pen::OutlinePath;
 
 /// A parsed font program, shared by every PDF font that uses it.
+///
+/// The parsers of skrifa borrow the program's bytes, so the program keeps only
+/// the bytes and reads them again for each glyph; reading the table directory
+/// and the headers costs little next to drawing an outline. What is expensive
+/// to derive and owns its data is computed once and kept: the glyph name and
+/// CID indexes and the hinting instance of fonts that need their instructions.
 #[derive(Clone)]
 pub(crate) struct FontProgram(Arc<Inner>);
 
@@ -34,6 +46,7 @@ struct Inner {
     format: Format,
     names: OnceLock<NameIndex>,
     cids: OnceLock<Box<[u16]>>,
+    hinting: OnceLock<Option<HintingInstance>>,
 }
 
 enum Format {
@@ -52,31 +65,7 @@ impl FontProgram {
     pub(crate) fn new(data: FontData, index: u32) -> Option<Self> {
         let bytes = data.as_ref().as_ref();
         let format = if let Ok(font) = FontRef::from_index(bytes, index) {
-            // OpenType fonts embedded in PDFs sometimes only contain the tables needed for
-            // their CFF outlines and lack `maxp`, which tells the number of glyphs.
-            if let Some(range) = font
-                .maxp()
-                .map_or(0, |maxp| maxp.num_glyphs())
-                .eq(&0)
-                .then(|| cff_table(&font, bytes))
-                .flatten()
-            {
-                Format::Cff { range, index: 0 }
-            } else {
-                // Reject fonts with an invalid post table version, fixes pdf.js issue 9462.
-                if font.post().is_ok_and(|post| {
-                    ![
-                        Version16Dot16::VERSION_1_0,
-                        Version16Dot16::VERSION_2_0,
-                        Version16Dot16::VERSION_2_5,
-                        Version16Dot16::VERSION_3_0,
-                    ]
-                    .contains(&post.version())
-                }) {
-                    return None;
-                }
-                Format::Sfnt(index)
-            }
+            sfnt_format(&font, bytes, index)?
         } else if is_type1(bytes) {
             Format::Type1(Box::new(Type1Font::new(bytes).ok()?))
         } else {
@@ -91,6 +80,7 @@ impl FontProgram {
             format,
             names: OnceLock::new(),
             cids: OnceLock::new(),
+            hinting: OnceLock::new(),
         })))
     }
 
@@ -201,10 +191,14 @@ impl FontProgram {
     }
 
     /// The advance width the `hmtx` table states for `glyph`, scaled to
-    /// [`UNITS_PER_EM`]. Only SFNT programs have one.
+    /// [`UNITS_PER_EM`]. Only SFNT programs with a units-per-em value have one.
     pub(crate) fn advance_width(&self, glyph: GlyphId) -> Option<f32> {
         let font = self.sfnt()?;
-        let units_per_em = font.head().map_or(0, |head| head.units_per_em());
+        let units_per_em = font
+            .head()
+            .ok()
+            .map(|head| head.units_per_em())
+            .filter(|&units| units != 0)?;
         let num_glyphs = font.maxp().map_or(0, |maxp| u32::from(maxp.num_glyphs()));
         let metrics = font.hmtx().map(|hmtx| hmtx.h_metrics()).unwrap_or_default();
         let advance = if metrics.is_empty() {
@@ -228,7 +222,24 @@ impl FontProgram {
         let raw = glyph.to_raw();
         match &self.0.format {
             Format::Sfnt(_) => {
-                if let Some(outline) = self.sfnt().and_then(|font| font.outline_glyphs().get(raw)) {
+                let Some(font) = self.sfnt() else {
+                    return BezPath::new();
+                };
+                let outlines = font.outline_glyphs();
+                let Some(outline) = outlines.get(raw) else {
+                    return BezPath::new();
+                };
+                let hinting = self
+                    .0
+                    .hinting
+                    .get_or_init(|| hinting_instance(&outlines));
+                let hinted = hinting.as_ref().is_some_and(|instance| {
+                    outline
+                        .draw(DrawSettings::hinted(instance, false), &mut path)
+                        .is_ok()
+                });
+                if !hinted {
+                    path = OutlinePath::new();
                     let settings =
                         DrawSettings::unhinted(Size::new(UNITS_PER_EM), LocationRef::default());
                     let _ = outline.draw(settings, &mut path);
@@ -330,11 +341,15 @@ impl FontProgram {
             let Some(charset) = cff.charset() else {
                 return;
             };
-            for glyph in 0..num_glyphs {
-                let name = charset
-                    .string_id(RawGlyphId::new(glyph))
-                    .ok()
-                    .and_then(|sid| cff.string(sid))
+            // Iterating walks the ranges of charset formats 1 and 2 once, where looking up
+            // each glyph scans them from the start.
+            for (glyph, sid) in charset.iter() {
+                let glyph = glyph.to_u32();
+                if glyph >= num_glyphs {
+                    break;
+                }
+                let name = cff
+                    .string(sid)
                     .and_then(|bytes| std::str::from_utf8(bytes).ok());
                 visit(glyph, name);
             }
@@ -353,10 +368,33 @@ impl FontProgram {
                     .filter(|post| post.num_names() != 0);
                 match post {
                     Some(post) => {
+                        // `Post::glyph_name` walks the string data up to the name for each
+                        // glyph; the names are read once instead.
+                        let strings: Vec<Option<&str>> = post
+                            .string_data()
+                            .map(|data| {
+                                data.iter()
+                                    .map(|name| name.ok().map(|name| name.as_str()))
+                                    .collect()
+                            })
+                            .unwrap_or_default();
+                        let indices = post.glyph_name_index().unwrap_or_default();
+                        let version = post.version();
                         for glyph in 0..num_glyphs {
-                            let name = GlyphId16::try_from(RawGlyphId::new(glyph))
-                                .ok()
-                                .and_then(|id| post.glyph_name(id));
+                            let glyph_index = glyph as usize;
+                            let name = if version == Version16Dot16::VERSION_1_0 {
+                                DEFAULT_GLYPH_NAMES.get(glyph_index).copied()
+                            } else {
+                                // Version 2.0, the only other one with names: indices past
+                                // the standard Macintosh names point into the string data.
+                                indices.get(glyph_index).and_then(|index| {
+                                    let index = usize::from(index.get());
+                                    match index.checked_sub(DEFAULT_GLYPH_NAMES.len()) {
+                                        Some(string) => strings.get(string).copied().flatten(),
+                                        None => DEFAULT_GLYPH_NAMES.get(index).copied(),
+                                    }
+                                })
+                            };
                             visit(glyph, name);
                         }
                     }
@@ -469,6 +507,72 @@ fn cff_glyph_name<'a>(cff: &CffFontRef<'a>, glyph: RawGlyphId) -> Option<&'a str
 
     let sid = cff.charset()?.string_id(glyph).ok()?;
     std::str::from_utf8(cff.string(sid)?).ok()
+}
+
+/// How to read the SFNT font `font` at `index` of `bytes`: as an SFNT, or through
+/// its bare `CFF ` table when skrifa cannot read its outlines.
+///
+/// OpenType fonts embedded in PDFs sometimes only contain the tables needed for
+/// their CFF outlines: they lack `maxp`, which tells the number of glyphs, or
+/// the `head`, `hhea` and `hmtx` tables, without which skrifa reads neither
+/// `glyf` nor `CFF ` outlines. A font without outlines either way is rejected,
+/// so that its text is reported as missing instead of being drawn empty.
+fn sfnt_format(font: &FontRef<'_>, bytes: &[u8], index: u32) -> Option<Format> {
+    let has_glyph_count = font.maxp().is_ok_and(|maxp| maxp.num_glyphs() != 0);
+    let has_outlines = font.outline_glyphs().format().is_some();
+    if !(has_glyph_count && has_outlines)
+        && let Some(range) = cff_table(font, bytes).filter(|range| {
+            bytes
+                .get(range.clone())
+                .is_some_and(|cff| CffFontRef::new_cff(cff, 0, None).is_ok())
+        })
+    {
+        return Some(Format::Cff { range, index: 0 });
+    }
+
+    if !has_outlines {
+        return None;
+    }
+
+    // Reject fonts with an invalid post table version, fixes pdf.js issue 9462.
+    if font.post().is_ok_and(|post| {
+        ![
+            Version16Dot16::VERSION_1_0,
+            Version16Dot16::VERSION_2_0,
+            Version16Dot16::VERSION_2_5,
+            Version16Dot16::VERSION_3_0,
+        ]
+        .contains(&post.version())
+    }) {
+        return None;
+    }
+
+    Some(Format::Sfnt(index))
+}
+
+/// The instance that runs the TrueType instructions of a font that needs them
+/// to assemble its glyphs, such as MingLiU and DFKai-SB (FreeType's "tricky"
+/// fonts); `None` for other fonts, which are drawn unhinted.
+///
+/// The check reads the `name` table and checksums the instruction tables, so
+/// it runs once per program, as does the instance's setup.
+fn hinting_instance(outlines: &OutlineGlyphCollection<'_>) -> Option<HintingInstance> {
+    if outlines.format() != Some(OutlineGlyphFormat::Glyf) || !outlines.require_interpreter() {
+        return None;
+    }
+
+    // The settings skrifa prescribes for such fonts.
+    let options = HintingOptions {
+        engine: Engine::Interpreter,
+        target: Target::Mono,
+    };
+    HintingInstance::new(
+        outlines,
+        Size::new(UNITS_PER_EM),
+        LocationRef::default(),
+        options,
+    )
+    .ok()
 }
 
 /// The byte range of the `CFF ` table of `font` within `bytes`.
