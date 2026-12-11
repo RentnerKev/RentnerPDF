@@ -49,6 +49,10 @@ mod math;
 mod reader;
 
 #[cfg(test)]
+mod edge_tests;
+#[cfg(test)]
+pub(crate) mod test_codestream;
+#[cfg(test)]
 mod tests;
 
 use self::error::{ColorError, FormatError, Result, ValidationError, bail, err};
