@@ -39,7 +39,10 @@ fn debug_names_flags_like_bitflags() {
     assert_eq!(format!("{:?}", Sample::A), "Sample(A)");
     // A multi-bit flag whose bits earlier flags cover is not listed again.
     assert_eq!(format!("{:?}", Sample::AB), "Sample(A | B)");
-    assert_eq!(format!("{:?}", Sample::B | Sample::HIGH), "Sample(B | HIGH)");
+    assert_eq!(
+        format!("{:?}", Sample::B | Sample::HIGH),
+        "Sample(B | HIGH)"
+    );
     assert_eq!(format!("{:?}", Sample(0b1001)), "Sample(A | 0x8)");
     assert_eq!(format!("{:?}", Sample(0b1000)), "Sample(0x8)");
 }
