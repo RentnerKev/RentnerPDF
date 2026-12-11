@@ -160,6 +160,8 @@ DEALINGS IN THE SOFTWARE.
 
 The PostScript font reader (`src/ps.rs` and `src/ps/`) adapts CFF and Type 1 reading, charstring evaluation, and the standard CFF strings, encodings and charsets from `read-fonts` 0.41, plus unhinted CFF and CFF2 outlines from `skrifa` 0.44. The pen in `src/pen.rs` follows the `OutlinePen` interface.
 
+The bitmap and SVG glyph readers (`src/sfnt/bitmap.rs` and `src/sfnt/svg.rs`) adapt the corresponding tables from `read-fonts` 0.41 and the bitmap strike selection and placement from `skrifa` 0.44.
+
 ## Unicode character data and segmentation
 
 The engines embed tables generated from the [Unicode 18.0.0 Character Database](https://www.unicode.org/Public/18.0.0/ucd/) under Unicode License V3.
