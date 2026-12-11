@@ -186,7 +186,10 @@ export function readAssetLicense(
     const text = readSourceLicense(directory, checkout, assetLicense.file)
     if (!text.trim())
         throw new Error(`Empty license text for ${packageLabel(crate)}`)
-    return [assetLicense.file, text]
+    return [
+        assetLicense.file,
+        assetLicense.glyphListHeader ? glyphListLicense(text) : text,
+    ]
 }
 
 export function readLicenseFiles(
@@ -351,7 +354,11 @@ export function appendEngineNotices(
                     ? [
                           '[LICENSE](LICENSE)',
                           ...(assetLicense
-                              ? [textLink(readAssetLicense(crate, assetLicense))]
+                              ? [
+                                    textLink(
+                                        readAssetLicense(crate, assetLicense),
+                                    ),
+                                ]
                               : []),
                       ].join(', ')
                     : readLicenseFiles(crate, assetLicense)

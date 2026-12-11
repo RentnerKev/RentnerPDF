@@ -88,6 +88,16 @@ test('reads the license of data that a workspace crate embeds', () => {
             text,
         ])
 
+        writeFileSync(
+            join(directory, 'icc', 'glyphlist.txt'),
+            '# Glyph list license\n# Name: AGL\nA;0041\n',
+        )
+        expect(
+            readAssetLicense(crate, {
+                file: 'icc/glyphlist.txt',
+                glyphListHeader: true,
+            }),
+        ).toEqual(['icc/glyphlist.txt', 'Glyph list license'])
         writeFileSync(join(directory, 'icc', 'LICENSE'), ' \n')
         expect(() => readAssetLicense(crate, { file: 'icc/LICENSE' })).toThrow(
             'Empty license text',
