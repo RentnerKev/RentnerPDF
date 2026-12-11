@@ -52,8 +52,11 @@ impl Bitmap {
         check_size(width, height)?;
 
         let stride = width.div_ceil(WORD_BITS);
-        let len = stride as usize * height as usize;
-        budget.charge(Self::memory_size_for(len))?;
+        let len = (stride as usize)
+            .checked_mul(height as usize)
+            .ok_or(OverflowError::BitmapDimension)?;
+        budget.charge_array::<Word>(len)?;
+        budget.charge(size_of::<Self>())?;
 
         let default_word: Word = if default_pixel { !0 } else { 0 };
         let data = vec![default_word; len];
@@ -73,12 +76,9 @@ impl Bitmap {
         Ok(bitmap)
     }
 
+    /// The bytes [`Bitmap::new_with`] charged for this bitmap.
     pub(crate) fn memory_size(&self) -> usize {
-        Self::memory_size_for(self.data.len())
-    }
-
-    fn memory_size_for(words: usize) -> usize {
-        words * WORD_BYTES as usize + size_of::<Self>()
+        size_of_val(self.data.as_slice()) + size_of::<Self>()
     }
 
     fn clear_padding(&mut self) {

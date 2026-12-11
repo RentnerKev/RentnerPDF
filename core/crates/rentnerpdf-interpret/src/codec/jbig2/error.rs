@@ -82,6 +82,9 @@ pub(crate) enum RegionError {
     InvalidCombinationOperator,
     /// Region with invalid dimension.
     InvalidDimension,
+    /// The grid cells of a halftone region and the patterns drawn into them cover its area
+    /// too many times.
+    TooManyPatternPixels,
 }
 
 /// Errors related to template configuration.

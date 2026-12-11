@@ -35,6 +35,14 @@ impl MemoryBudget {
         }
     }
 
+    /// Charges an array of `len` values of `T`, before it is allocated.
+    pub(crate) fn charge_array<T>(&mut self, len: usize) -> Result<()> {
+        match len.checked_mul(size_of::<T>()) {
+            Some(bytes) => self.charge(bytes),
+            None => bail!(DecodeError::MemoryLimitExceeded),
+        }
+    }
+
     pub(crate) fn release(&mut self, bytes: usize) {
         self.segment = self.segment.saturating_sub(bytes);
     }
@@ -71,6 +79,18 @@ mod tests {
         budget.end_segment();
         assert!(budget.charge(60).is_err());
         budget.charge(40).unwrap();
+    }
+
+    #[test]
+    fn arrays_are_charged_by_their_size() {
+        let mut budget = MemoryBudget::new(100);
+        budget.charge_array::<u32>(25).unwrap();
+        assert!(budget.charge_array::<u8>(1).is_err());
+        budget.end_segment();
+        assert_eq!(
+            budget.charge_array::<u64>(usize::MAX),
+            Err(DecodeError::MemoryLimitExceeded)
+        );
     }
 
     #[test]

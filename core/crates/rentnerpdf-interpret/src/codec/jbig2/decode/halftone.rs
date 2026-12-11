@@ -5,11 +5,12 @@ use super::RegionBitmap;
 use super::pattern::PatternDictionary;
 use super::{CombinationOperator, RegionSegmentInfo, Template, parse_region_segment_info};
 use crate::codec::jbig2::DecodeState;
-use crate::codec::jbig2::bitmap::{Bitmap, MAX_DIMENSION, WORD_BITS};
-use crate::codec::jbig2::error::{OverflowError, ParseError, Result, bail};
+use crate::codec::jbig2::bitmap::{Bitmap, WORD_BITS, check_size};
+use crate::codec::jbig2::error::{OverflowError, ParseError, RegionError, Result};
 use crate::codec::jbig2::gray_scale::{GrayScaleImage, GrayScaleParams, decode_gray_scale_image};
 use crate::codec::jbig2::memory::MemoryBudget;
 use crate::codec::jbig2::reader::Reader;
+use crate::codec::jbig2::work::PixelAllowance;
 
 pub(crate) fn decode(
     header: &HalftoneRegionHeader<'_>,
@@ -41,6 +42,21 @@ pub(crate) fn decode_into(
     htreg: &mut Bitmap,
     ctx: &mut DecodeState,
 ) -> Result<()> {
+    if htreg.width == 0 || htreg.height == 0 {
+        return Ok(());
+    }
+
+    // Every grid cell costs a pixel of work, visited or drawn, and every pattern drawn
+    // costs its visible pixels: a one-pattern dictionary codes no gray-scale data, so the
+    // grid is not bounded by the data.
+    let grid = &header.grid_position_and_size;
+    let mut work = PixelAllowance::for_region(
+        htreg.width,
+        htreg.height,
+        RegionError::TooManyPatternPixels,
+    );
+    work.take(grid.width, grid.height)?;
+
     let skip_bitmap = if header.flags.enable_skip {
         Some(compute_skip_bitmap(
             header,
@@ -67,7 +83,7 @@ pub(crate) fn decode_into(
     };
     let gi = decode_gray_scale_image(header.data, &gs_params, ctx)?;
 
-    render_patterns(htreg, &gi, header, pattern_dict, &mut ctx.budget)?;
+    render_patterns(htreg, &gi, header, pattern_dict, &mut work, &mut ctx.budget)?;
 
     Ok(())
 }
@@ -93,9 +109,8 @@ pub(crate) fn parse<'a>(reader: &mut Reader<'a>) -> Result<HalftoneRegionHeader<
     let grid_width = reader.read_u32().ok_or(ParseError::UnexpectedEof)?;
     let grid_height = reader.read_u32().ok_or(ParseError::UnexpectedEof)?;
 
-    if grid_width > MAX_DIMENSION || grid_height > MAX_DIMENSION {
-        bail!(OverflowError::GridDimension);
-    }
+    // The gray-scale image has a bitplane of the grid size.
+    check_size(grid_width, grid_height).map_err(|_| OverflowError::GridDimension)?;
 
     let grid_horizontal_offset = reader.read_i32().ok_or(ParseError::UnexpectedEof)?;
     let grid_vertical_offset = reader.read_i32().ok_or(ParseError::UnexpectedEof)?;
@@ -208,10 +223,10 @@ fn compute_skip_bitmap(
     let grid = &header.grid_position_and_size;
 
     let stride = grid.width.div_ceil(32);
-    let len = stride
-        .checked_mul(grid.height)
-        .ok_or(OverflowError::BitmapDimension)? as usize;
-    budget.charge(len * size_of::<u32>())?;
+    let len = (stride as usize)
+        .checked_mul(grid.height as usize)
+        .ok_or(OverflowError::BitmapDimension)?;
+    budget.charge_array::<u32>(len)?;
     let mut hskip = vec![0_u32; len];
     let mut coords = GridCoords::new(grid, &header.grid_vector);
 
@@ -245,6 +260,7 @@ fn render_patterns(
     gi: &GrayScaleImage,
     header: &HalftoneRegionHeader<'_>,
     pattern_dict: &PatternDictionary,
+    work: &mut PixelAllowance,
     budget: &mut MemoryBudget,
 ) -> Result<()> {
     let grid = &header.grid_position_and_size;
@@ -286,8 +302,9 @@ fn render_patterns(
     }
 
     let mut coords = GridCoords::new(grid, &header.grid_vector);
-    budget.charge(grid.width as usize * size_of::<u32>())?;
+    budget.charge_array::<u32>(grid.width as usize)?;
     let mut gray_values = vec![0; grid.width as usize];
+    let last_pattern = num_patterns.saturating_sub(1);
 
     for m_g in 0..grid.height {
         gi.row_values(m_g, &mut gray_values);
@@ -297,14 +314,17 @@ fn render_patterns(
             let gray_value = gray_value as usize;
 
             // Out-of-range gray values select the last pattern.
-            let pattern_index = gray_value.min(num_patterns - 1);
-
-            let pattern = &pattern_dict.patterns[pattern_index];
+            let Some(pattern) = pattern_dict.patterns.get(gray_value.min(last_pattern)) else {
+                coords.advance_col();
+                continue;
+            };
 
             if lies_outside(x, y, pattern_dict, region) {
                 coords.advance_col();
                 continue;
             }
+
+            work.take_visible(region, x, y, pw, ph)?;
 
             if pw <= WORD_BITS
                 && x >= 0

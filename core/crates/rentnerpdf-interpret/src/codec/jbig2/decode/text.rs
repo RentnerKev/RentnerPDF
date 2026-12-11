@@ -133,7 +133,8 @@ pub(crate) fn decode_with(
     budget: &mut MemoryBudget,
 ) -> Result<()> {
     instances.take(header.num_instances)?;
-    let mut pixels = PixelAllowance::for_region(region.width, region.height);
+    let mut pixels =
+        PixelAllowance::for_region(region.width, region.height, SymbolError::TooManyInstancePixels);
     let strip_size = header.strip_size();
 
     let mut strip_t = ctx
@@ -254,9 +255,13 @@ pub(crate) fn decode_with(
                 }
             };
 
-            let (visible_width, visible_height) =
-                visible_size(region, x, y, symbol_bitmap_ref.width, symbol_bitmap_ref.height);
-            pixels.take(visible_width, visible_height)?;
+            pixels.take_visible(
+                region,
+                x.into(),
+                y.into(),
+                symbol_bitmap_ref.width,
+                symbol_bitmap_ref.height,
+            )?;
             region.combine(symbol_bitmap_ref, x, y, header.flags.combination_operator);
 
             if let SymbolBitmap::Owned(bitmap) = &symbol_bitmap {
@@ -284,16 +289,6 @@ pub(crate) fn decode_with(
     }
 
     Ok(())
-}
-
-// The size of the part of a `width` × `height` bitmap drawn at (x, y) that lands in `region`.
-fn visible_size(region: &Bitmap, x: i32, y: i32, width: u32, height: u32) -> (u32, u32) {
-    let span = |start: i32, length: u32, limit: u32| {
-        let end = (i64::from(start) + i64::from(length)).min(i64::from(limit));
-        (end - i64::from(start).max(0)).max(0) as u32
-    };
-
-    (span(x, width, region.width), span(y, height, region.height))
 }
 
 pub(crate) struct TextRegionContexts {
@@ -1121,16 +1116,5 @@ mod tests {
         let error = decode_region(&region(1, 1, true, 2, &data)).err();
         assert_eq!(error, Some(TOO_MANY_PIXELS));
         assert!(decode_region(&region(2, 2, true, 2, &data)).is_ok());
-    }
-
-    #[test]
-    fn only_visible_pixels_are_drawn() {
-        let region = Bitmap::new(10, 5, &mut MemoryBudget::new(usize::MAX)).unwrap();
-        assert_eq!(visible_size(&region, 0, 0, 4, 4), (4, 4));
-        assert_eq!(visible_size(&region, 8, 3, 4, 4), (2, 2));
-        assert_eq!(visible_size(&region, -2, -3, 4, 4), (2, 1));
-        assert_eq!(visible_size(&region, 10, 5, 4, 4), (0, 0));
-        assert_eq!(visible_size(&region, -4, 0, 4, 4), (0, 4));
-        assert_eq!(visible_size(&region, i32::MAX, i32::MIN, u32::MAX, u32::MAX), (0, 5));
     }
 }

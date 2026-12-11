@@ -676,7 +676,7 @@ fn page_bitmap_area(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use error::SymbolError;
+    use error::{RegionError, SymbolError};
 
     const TOO_MANY_INSTANCES: DecodeError = DecodeError::Symbol(SymbolError::TooManyInstances);
     const TOO_MANY_PIXELS: DecodeError = DecodeError::Symbol(SymbolError::TooManyInstancePixels);
@@ -713,6 +713,23 @@ mod tests {
         let mut page = segment(0, 48, &[], &PAGE_INFORMATION);
         page.extend(segment(1, 0, &[], &DOT_DICTIONARY));
         page.extend(segment(2, 6, &[1], &region));
+        page
+    }
+
+    // A page whose immediate halftone region covers it with a grid of one-pixel cells, which
+    // all draw the only pattern of the dictionary: a white 1 × 1 pattern, MMR-coded.
+    fn halftone_page(grid_width: u32, grid_height: u32) -> Vec<u8> {
+        let mut region = PAGE_INFORMATION[..8].to_vec();
+        region.extend_from_slice(&[0; 9]);
+        region.push(0x01);
+        region.extend_from_slice(&grid_width.to_be_bytes());
+        region.extend_from_slice(&grid_height.to_be_bytes());
+        region.extend_from_slice(&[0; 8]);
+        region.extend_from_slice(&[0x01, 0x00, 0x00, 0x00]);
+
+        let mut page = segment(0, 48, &[], &PAGE_INFORMATION);
+        page.extend(segment(1, 16, &[], &[0x01, 1, 1, 0, 0, 0, 0]));
+        page.extend(segment(2, 22, &[1], &region));
         page
     }
 
@@ -767,5 +784,27 @@ mod tests {
 
         let page = Page::new_embedded(&data, None).unwrap();
         assert_eq!(page.decode().err(), Some(TOO_MANY_INSTANCES));
+    }
+
+    #[test]
+    fn halftone_grids_that_tile_the_region_are_drawn() {
+        let results = segment_results(&halftone_page(32, 32));
+        assert!(results.iter().all(Result::is_ok));
+    }
+
+    // A one-pattern dictionary codes no gray-scale data, so only the region pays for the
+    // grid: without the limit, its 2^32 cells are visited one by one.
+    #[test]
+    fn halftone_grids_are_bounded_by_the_region_area() {
+        let results = segment_results(&halftone_page(u16::MAX.into(), u16::MAX.into()));
+        let error = DecodeError::Region(RegionError::TooManyPatternPixels);
+        assert_eq!(results[2], Err(error));
+    }
+
+    #[test]
+    fn halftone_grids_are_bounded_like_bitmaps() {
+        let results = segment_results(&halftone_page(1 << 22, 1 << 22));
+        let error = DecodeError::Overflow(OverflowError::GridDimension);
+        assert_eq!(results[2], Err(error));
     }
 }
