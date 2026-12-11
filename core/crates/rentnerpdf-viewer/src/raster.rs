@@ -20,7 +20,10 @@ pub(super) struct Budget<'a> {
 
 impl<'a> Budget<'a> {
     pub(super) fn new(cancel: Option<&'a AtomicBool>) -> Self {
-        Self { remaining: MAX_RASTER_WORK, cancel }
+        Self {
+            remaining: MAX_RASTER_WORK,
+            cancel,
+        }
     }
 
     pub(super) fn charge(&mut self, work: usize) -> Result<(), Error> {
@@ -56,8 +59,14 @@ pub(super) fn fill(
     if edges.is_empty() {
         return Ok(());
     }
-    let x_range = range(edges.iter().flat_map(|edge| [edge.top.x, edge.bottom.x]), size.0);
-    let y_range = range(edges.iter().flat_map(|edge| [edge.top.y, edge.bottom.y]), size.1);
+    let x_range = range(
+        edges.iter().flat_map(|edge| [edge.top.x, edge.bottom.x]),
+        size.0,
+    );
+    let y_range = range(
+        edges.iter().flat_map(|edge| [edge.top.y, edge.bottom.y]),
+        size.1,
+    );
     if x_range.is_empty() || y_range.is_empty() {
         return Ok(());
     }
@@ -145,12 +154,23 @@ fn edges(path: &BezPath, transform: Affine, budget: &mut Budget<'_>) -> Result<V
                     }
                     PathEl::QuadTo(control, point) => {
                         let deviation = second_difference(previous, control, point);
-                        flatten(&mut edges, QuadBez::new(previous, control, point), deviation, budget)?;
+                        flatten(
+                            &mut edges,
+                            QuadBez::new(previous, control, point),
+                            deviation,
+                            budget,
+                        )?;
                         point
                     }
                     PathEl::CurveTo(a, b, point) => {
-                        let deviation = second_difference(previous, a, b).max(second_difference(a, b, point));
-                        flatten(&mut edges, CubicBez::new(previous, a, b, point), deviation, budget)?;
+                        let deviation =
+                            second_difference(previous, a, b).max(second_difference(a, b, point));
+                        flatten(
+                            &mut edges,
+                            CubicBez::new(previous, a, b, point),
+                            deviation,
+                            budget,
+                        )?;
                         point
                     }
                     PathEl::ClosePath => {
@@ -176,7 +196,11 @@ fn edge(edges: &mut Vec<Edge>, a: Point, b: Point) -> Result<(), Error> {
         return Err(Error::Limit);
     }
     let (top, bottom, winding) = if a.y < b.y { (a, b, 1) } else { (b, a, -1) };
-    edges.push(Edge { top, bottom, winding });
+    edges.push(Edge {
+        top,
+        bottom,
+        winding,
+    });
     Ok(())
 }
 
@@ -187,7 +211,10 @@ fn second_difference(a: Point, b: Point, c: Point) -> f64 {
 }
 
 fn flatten(
-    edges: &mut Vec<Edge>, curve: impl ParamCurve, deviation: f64, budget: &mut Budget<'_>,
+    edges: &mut Vec<Edge>,
+    curve: impl ParamCurve,
+    deviation: f64,
+    budget: &mut Budget<'_>,
 ) -> Result<(), Error> {
     // The cubic second derivative is at most six times this deviation.
     // For N segments, the chord error is at most 6*deviation/(8*N*N).

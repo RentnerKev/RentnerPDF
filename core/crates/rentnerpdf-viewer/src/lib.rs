@@ -8,9 +8,13 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use rentnerpdf_interpret::syntax::{LoadPdfError, Pdf};
-use rentnerpdf_interpret::{Context, InterpreterCache, InterpreterSettings, TransformExt, interpret_page};
+use rentnerpdf_interpret::{
+    Context, InterpreterCache, InterpreterSettings, TransformExt, interpret_page,
+};
 use rentnerpdf_pdf::geometry::{Affine, Rect};
-use rentnerpdf_pdf::syntax::{LoadPdfError as IndexError, ParseWork, Pdf as IndexedPdf, content_work, parse_work};
+use rentnerpdf_pdf::syntax::{
+    LoadPdfError as IndexError, ParseWork, Pdf as IndexedPdf, content_work, parse_work,
+};
 
 const MAX_FILE_BYTES: usize = 128 * 1024 * 1024;
 const MAX_PAGE_WORK: u64 = 256 * 1024 * 1024;
@@ -31,7 +35,10 @@ impl Document {
     }
 
     /// Open an unencrypted PDF with application-provided font and CMap resolvers.
-    pub fn open_with_settings(bytes: Vec<u8>, settings: InterpreterSettings) -> Result<Self, Error> {
+    pub fn open_with_settings(
+        bytes: Vec<u8>,
+        settings: InterpreterSettings,
+    ) -> Result<Self, Error> {
         if bytes.len() > MAX_FILE_BYTES {
             return Err(Error::Limit);
         }
@@ -44,7 +51,12 @@ impl Document {
             LoadPdfError::Invalid => Error::InvalidPdf,
             LoadPdfError::Encrypted => Error::EncryptedPdf,
         })?;
-        Ok(Self { indexed, pdf, parse, settings })
+        Ok(Self {
+            indexed,
+            pdf,
+            parse,
+            settings,
+        })
     }
 
     /// Number of pages in document order.
@@ -56,7 +68,12 @@ impl Document {
     ///
     /// An optional flag cancels raster work as soon as the renderer observes
     /// it. Each call owns its frame and leaves the document ready to retry.
-    pub fn render_page(&self, index: usize, scale: f64, cancel: Option<&AtomicBool>) -> Result<Frame, Error> {
+    pub fn render_page(
+        &self,
+        index: usize,
+        scale: f64,
+        cancel: Option<&AtomicBool>,
+    ) -> Result<Frame, Error> {
         if cancel.is_some_and(|flag| flag.load(Ordering::Relaxed)) {
             return Err(Error::Cancelled);
         }
@@ -67,8 +84,12 @@ impl Document {
         let (width, height) = indexed.render_dimensions();
         let width = pixel_length(width, scale)?;
         let height = pixel_length(height, scale)?;
-        let pixels = width.checked_mul(height).filter(|&pixels| pixels <= MAX_PIXELS).ok_or(Error::Limit)?;
-        content_work(&self.indexed, index, MAX_PAGE_WORK, &self.parse, true).map_err(|_| Error::Limit)?;
+        let pixels = width
+            .checked_mul(height)
+            .filter(|&pixels| pixels <= MAX_PIXELS)
+            .ok_or(Error::Limit)?;
+        content_work(&self.indexed, index, MAX_PAGE_WORK, &self.parse, true)
+            .map_err(|_| Error::Limit)?;
         let page = self.pdf.page(index).ok_or(Error::InvalidPdf)?;
         let mut canvas = canvas::Canvas::new(width, height, pixels, cancel);
         let mut context = Context::new(
