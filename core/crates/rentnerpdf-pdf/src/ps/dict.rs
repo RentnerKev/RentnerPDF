@@ -6,6 +6,7 @@
 use std::ops::Range;
 
 use super::Error;
+use super::blend::BlendState;
 use super::cursor::Cursor;
 use super::fixed::Fixed;
 use super::num::{self, Bcd};
@@ -42,6 +43,7 @@ enum IntegerOperator {
     FdArrayOffset,
     FdSelectOffset,
     SubrsOffset,
+    VariationStoreOffset,
     Other,
 }
 
@@ -56,9 +58,9 @@ impl Operator {
     fn from_opcode(opcode: u8) -> Option<Self> {
         use IntegerOperator as I;
         Some(match opcode {
-            // version, Notice, FullName, FamilyName, Weight, UniqueID,
-            // VariationStoreOffset (CFF2).
-            0..=4 | 13 | 24 => Self::Integer(I::Other),
+            // version, Notice, FullName, FamilyName, Weight, UniqueID.
+            0..=4 | 13 => Self::Integer(I::Other),
+            24 => Self::Integer(I::VariationStoreOffset),
             5 => Self::FontBbox,
             14 => Self::Ignored,
             15 => Self::Integer(I::Charset),
@@ -146,30 +148,35 @@ pub(crate) enum Entry {
     Ros,
     DefaultWidthX(Fixed),
     NominalWidthX(Fixed),
+    VariationStoreOffset(usize),
+    VariationStoreIndex(u16),
     /// Any other entry.
     Other,
 }
 
 /// The entries of a DICT, each with its operands, or the error that parsing
 /// one gave. Iteration goes on after an error, as read-fonts' does.
-///
-/// CFF2's `blend` and `vsindex` give [`Error::MissingBlendState`]: they need
-/// the variation store, which a later CFF2 reader passes here.
 pub(crate) struct Entries<'a> {
     data: &'a [u8],
     cursor: Cursor<'a>,
     stack: Stack,
     last_bcd: Option<Bcd>,
+    blend: Option<BlendState<'a>>,
     /// The position after the last entry, where a FontMatrix is read again.
     entry_position: usize,
 }
 
 pub(crate) fn entries(data: &[u8]) -> Entries<'_> {
+    entries_with_blend(data, None)
+}
+
+pub(super) fn entries_with_blend<'a>(data: &'a [u8], blend: Option<BlendState<'a>>) -> Entries<'a> {
     Entries {
         data,
         cursor: Cursor::new(data),
         stack: Stack::new(),
         last_bcd: None,
+        blend,
         entry_position: 0,
     }
 }
@@ -199,9 +206,26 @@ impl Iterator for Entries<'_> {
                 Err(error) => return Some(Err(error)),
             };
             match operator {
-                // The operands stay on the stack.
-                Operator::VariationStoreIndex | Operator::Blend => {
-                    return Some(Err(Error::MissingBlendState));
+                Operator::VariationStoreIndex => {
+                    let Some(blend) = &mut self.blend else {
+                        return Some(Err(Error::MissingBlendState));
+                    };
+                    if let Err(error) = self
+                        .stack
+                        .get_i32(0)
+                        .and_then(|index| blend.select(index as u16))
+                    {
+                        return Some(Err(error));
+                    }
+                }
+                Operator::Blend => {
+                    let Some(blend) = &self.blend else {
+                        return Some(Err(Error::MissingBlendState));
+                    };
+                    if let Err(error) = self.stack.apply_blend(blend) {
+                        return Some(Err(error));
+                    }
+                    continue;
                 }
                 Operator::BlueScale => {
                     // FreeType reads a real BlueScale scaled by 1000 for precision.
@@ -244,6 +268,7 @@ fn parse_entry(operator: Operator, stack: &mut Stack) -> Result<Entry, Error> {
                 IntegerOperator::FdArrayOffset => Entry::FdArrayOffset(value),
                 IntegerOperator::FdSelectOffset => Entry::FdSelectOffset(value),
                 IntegerOperator::SubrsOffset => Entry::SubrsOffset(value),
+                IntegerOperator::VariationStoreOffset => Entry::VariationStoreOffset(value),
                 IntegerOperator::Other => Entry::Other,
             }
         }
@@ -276,6 +301,7 @@ fn parse_entry(operator: Operator, stack: &mut Stack) -> Result<Entry, Error> {
         }
         Operator::FontBbox | Operator::Ignored => Entry::Other,
         // Handled by the iterator.
-        Operator::FontMatrix | Operator::VariationStoreIndex | Operator::Blend => Entry::Other,
+        Operator::VariationStoreIndex => Entry::VariationStoreIndex(stack.pop_i32()? as u16),
+        Operator::FontMatrix | Operator::Blend => Entry::Other,
     })
 }

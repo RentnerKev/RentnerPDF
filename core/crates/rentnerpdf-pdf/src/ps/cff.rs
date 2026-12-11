@@ -31,12 +31,12 @@ impl<'a> CffFont<'a> {
         let cff = CffTable::read(data)?;
         let top_dict_data = cff.top_dicts.get(index as usize)?;
         u16::try_from(index).map_err(|_| Error::OutOfBounds)?;
-        let top_dict = TopDict::new(data, top_dict_data, Index::Format1(cff.strings))?;
+        let top_dict = TopDict::new(data, top_dict_data, Index::Objects(cff.strings))?;
         let upem = top_dict.matrix.map_or(1000, |matrix| matrix.scale);
         Ok(Self {
             data,
             upem,
-            global_subrs: Index::Format1(cff.global_subrs),
+            global_subrs: Index::Objects(cff.global_subrs),
             top_dict,
         })
     }
@@ -130,12 +130,12 @@ impl<'a> CffFont<'a> {
         let charstrings = &self.top_dict.charstrings;
         let charstring = charstrings.get(glyph.to_u32() as usize)?;
         let context = CffContext {
-            data: self.data,
+            cff1_data: Some(self.data),
             charstrings,
             global_subrs: &self.global_subrs,
             subrs: &subrs,
         };
-        let width = match charstring::draw(&context, charstring, transform, pen)? {
+        let width = match charstring::draw(&context, charstring, transform, None, pen)? {
             Some(width) => Some(width + subfont.nominal_width),
             None => subfont.default_width,
         };
@@ -470,7 +470,7 @@ impl FontDict {
 /// The charstrings that a CFF charstring can call.
 pub(crate) struct CffContext<'a> {
     /// The CFF data, for the charset of `seac`.
-    pub(crate) data: &'a [u8],
+    pub(crate) cff1_data: Option<&'a [u8]>,
     pub(crate) charstrings: &'a Index<'a>,
     pub(crate) global_subrs: &'a Index<'a>,
     pub(crate) subrs: &'a Index<'a>,
@@ -484,8 +484,9 @@ impl Context for CffContext<'_> {
     fn seac_components(&self, base_code: i32, accent_code: i32) -> Result<[&[u8]; 2], Error> {
         // As read-fonts does, the charset is read again, from the first
         // Top DICT; ISOAdobe if it has none.
-        let cff = CffTable::read(self.data)?;
-        let charset = match first_charset(&cff, self.data)? {
+        let data = self.cff1_data.ok_or(Error::MissingCharset)?;
+        let cff = CffTable::read(data)?;
+        let charset = match first_charset(&cff, data)? {
             Some(charset) => Some(charset),
             None => Charset::new(&[], 0, self.charstrings.count()).ok(),
         }
@@ -525,7 +526,7 @@ fn first_charset<'a>(cff: &CffTable<'a>, data: &'a [u8]) -> Result<Option<Charse
             Ok(Entry::Charset(offset)) => charset_offset = Some(offset),
             Ok(Entry::CharstringsOffset(offset)) => {
                 let index = data.get(offset..).ok_or(Error::OutOfBounds)?;
-                num_glyphs = Some(u32::from(super::index::Index1::read(index)?.count()));
+                num_glyphs = Some(super::index::IndexData::read(index, false)?.count());
             }
             Ok(Entry::Ros) => return Ok(None),
             _ => {}
