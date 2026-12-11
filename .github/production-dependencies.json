@@ -35,7 +35,6 @@
         "allFeaturesOnly": "#276 replaces TypeScript IR generation."
     },
     "unicode-ident@1": "#268, #269 and #276 remove the macro tooling that reads Unicode identifiers.",
-    "xmlwriter@0.1": "#275 replaces the writer for XMP and RELAX NG metadata.",
     "yoke-derive@0.8": "#268 removes the derive macros of the yoke crate used by read-fonts.",
     "yoke@0.8": "#268 removes the yoke dependency of harfrust and read-fonts.",
     "zerofrom-derive@0.1": "#268 removes the derive macros of the zerofrom crate used by yoke.",

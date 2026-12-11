@@ -1,9 +1,8 @@
 //! RDF/XML serialization for RentnerPDF's XMP metadata packets.
 
-use std::borrow::Cow;
 use std::collections::BTreeMap;
 
-use xmlwriter::{Indent, Options, XmlWriter};
+use super::xml::XmlWriter;
 
 const PACKET_START: &str = "<?xpacket begin=\"\u{feff}\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>";
 const PACKET_END: &str = "<?xpacket end=\"r\"?>";
@@ -107,22 +106,14 @@ impl XmpWriter {
     /// The packet, wrapped in the `xpacket` processing instructions.
     pub fn finish(self) -> String {
         let newline = if self.pretty { "\n" } else { "" };
-        let mut xml = XmlWriter::new(Options {
-            use_single_quote: false,
-            indent: if self.pretty {
-                Indent::Spaces(2)
-            } else {
-                Indent::None
-            },
-            attributes_indent: Indent::None,
-        });
+        let mut xml = XmlWriter::new(self.pretty.then_some(2));
         xml.start_element("x:xmpmeta");
-        xml.write_attribute("xmlns:x", "adobe:ns:meta/");
-        xml.write_attribute("x:xmptk", "RentnerPDF");
+        xml.attribute("xmlns:x", "adobe:ns:meta/");
+        xml.attribute("x:xmptk", "RentnerPDF");
         xml.start_element("rdf:RDF");
-        xml.write_attribute("xmlns:rdf", Namespace::RDF.url());
+        xml.attribute("xmlns:rdf", Namespace::RDF.url());
         xml.start_element("rdf:Description");
-        xml.write_attribute("rdf:about", "");
+        xml.attribute("rdf:about", "");
 
         let mut namespaces = BTreeMap::new();
         for element in &self.properties {
@@ -130,17 +121,17 @@ impl XmpWriter {
         }
         for (prefix, uri) in namespaces {
             if prefix != Namespace::RDF.prefix() {
-                xml.write_attribute(&format!("xmlns:{prefix}"), &escape(uri, true));
+                xml.attribute(&format!("xmlns:{prefix}"), uri);
             }
         }
         for element in &self.properties {
             element.write(&mut xml);
         }
 
-        // XMLWriter closes the remaining wrappers when finishing the document.
+        // Finishing closes the remaining wrappers.
         format!(
             "{PACKET_START}{newline}{}{newline}{PACKET_END}",
-            xml.end_document()
+            xml.finish()
         )
     }
 }
@@ -167,10 +158,10 @@ impl Node {
     fn write(&self, xml: &mut XmlWriter) {
         xml.start_element(&self.name);
         for (name, value) in &self.attributes {
-            xml.write_attribute(name, &escape(value, true));
+            xml.attribute(name, value);
         }
         if let Some(value) = &self.text {
-            xml.write_text(&escape(value, false));
+            xml.text(value);
         }
         for child in &self.children {
             child.write(xml);
@@ -275,40 +266,4 @@ impl Struct<'_> {
     pub fn element(&mut self, name: &str, namespace: Namespace<'_>) -> Element<'_> {
         add_property(&mut self.0.children, name, namespace)
     }
-}
-
-fn escape(value: &str, attribute: bool) -> Cow<'_, str> {
-    fn replacement(char: char, attribute: bool) -> Option<&'static str> {
-        match char {
-            '&' => Some("&amp;"),
-            '<' => Some("&lt;"),
-            '>' => Some("&gt;"),
-            '"' if attribute => Some("&quot;"),
-            '\t' if attribute => Some("&#x9;"),
-            '\n' if attribute => Some("&#xA;"),
-            '\r' => Some("&#xD;"),
-            '\0'..='\u{8}' | '\u{b}' | '\u{c}' | '\u{e}'..='\u{1f}' | '\u{fffe}' | '\u{ffff}' => {
-                Some("\u{fffd}")
-            }
-            _ => None,
-        }
-    }
-
-    let Some((first, _)) = value
-        .char_indices()
-        .find(|&(_, c)| replacement(c, attribute).is_some())
-    else {
-        return Cow::Borrowed(value);
-    };
-
-    let mut escaped = String::with_capacity(value.len());
-    escaped.push_str(&value[..first]);
-    for c in value[first..].chars() {
-        if let Some(entity) = replacement(c, attribute) {
-            escaped.push_str(entity);
-        } else {
-            escaped.push(c);
-        }
-    }
-    Cow::Owned(escaped)
 }
