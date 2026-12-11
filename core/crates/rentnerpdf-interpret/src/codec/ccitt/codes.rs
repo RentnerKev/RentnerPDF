@@ -113,17 +113,27 @@ impl BitReader<'_> {
     }
 
     // The number of zero bits before the next one bit, and the reader positioned after that
-    // one bit, or `None` if the data ends first.
+    // one bit, or `None` if the data ends first (callers then ignore the count).
+    //
+    // Upstream reads bit by bit; counting 32 bits at once gives the same result, as the
+    // buffer holds zeros past the end of the data, so a one bit in it is always data.
     fn zero_run(&self) -> (usize, Option<Self>) {
         let mut reader = self.clone();
         let mut zeros = 0;
 
         loop {
-            match reader.read_bit() {
-                Ok(0) => zeros += 1,
-                Ok(_) => return (zeros, Some(reader)),
-                Err(_) => return (zeros, None),
+            let run = reader.peek_u32().leading_zeros() as usize;
+
+            if run < 32 {
+                let after = reader.consume(run + 1).ok().map(|()| reader);
+                return (zeros + run, after);
             }
+
+            if reader.consume(32).is_err() {
+                return (zeros, None);
+            }
+
+            zeros += 32;
         }
     }
 }

@@ -26,6 +26,10 @@ pub(crate) fn decode(
             break;
         }
 
+        if decoder.is_full() {
+            return Err(DecodeError::LimitExceeded);
+        }
+
         if let Err(e) = decode_2d_line(ctx, reader) {
             // Keep a partially decoded row, filled up with white.
             if ctx.pixels_decoded > 0 {

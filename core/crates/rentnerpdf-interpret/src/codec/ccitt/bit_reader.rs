@@ -5,10 +5,12 @@ use super::{DecodeError, Result};
 #[derive(Debug, Clone)]
 pub(crate) struct BitReader<'a> {
     data: &'a [u8],
-    bit_offset: usize,
+    // Bit positions are `u64`, unlike upstream's `usize`: eight times the length of the data
+    // overflows `usize` on 32-bit targets from 512 MiB on.
+    bit_offset: u64,
     // Next bit in the MSB; at least 32 valid bits, zero past the end of the data.
     buffer: u64,
-    limit: usize,
+    limit: u64,
 }
 
 impl<'a> BitReader<'a> {
@@ -39,7 +41,7 @@ impl<'a> BitReader<'a> {
 
     #[inline(always)]
     pub(crate) fn consume(&mut self, num_bits: usize) -> Result<()> {
-        let bit_offset = self.bit_offset + num_bits;
+        let bit_offset = self.bit_offset + num_bits as u64;
 
         if bit_offset > self.limit {
             return self.consume_slow(bit_offset);
@@ -68,12 +70,13 @@ impl<'a> BitReader<'a> {
 
     #[inline(always)]
     pub(crate) fn byte_pos(&self) -> usize {
-        self.bit_offset >> 3
+        // The offset never passes the end of the data, so the byte position fits.
+        (self.bit_offset >> 3) as usize
     }
 
     #[inline(always)]
-    fn consume_slow(&mut self, bit_offset: usize) -> Result<()> {
-        let end = self.data.len() * 8;
+    fn consume_slow(&mut self, bit_offset: u64) -> Result<()> {
+        let end = self.end();
         self.bit_offset = bit_offset.min(end);
         self.refill();
 
@@ -86,7 +89,13 @@ impl<'a> BitReader<'a> {
 
     #[inline(always)]
     fn bit_pos(&self) -> usize {
-        self.bit_offset & 7
+        (self.bit_offset & 7) as usize
+    }
+
+    // The bit offset of the end of the data.
+    #[inline(always)]
+    fn end(&self) -> u64 {
+        self.data.len() as u64 * 8
     }
 
     #[inline(always)]
@@ -106,6 +115,6 @@ impl<'a> BitReader<'a> {
 
         self.buffer = word << self.bit_pos();
         // Refill once fewer than 32 buffered bits remain.
-        self.limit = (byte_pos * 8 + 32).min(self.data.len() * 8);
+        self.limit = (byte_pos as u64 * 8 + 32).min(self.end());
     }
 }

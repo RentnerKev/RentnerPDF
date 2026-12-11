@@ -95,7 +95,9 @@ impl<'a> DecoderContext<'a> {
 
     #[inline(always)]
     fn update_b(&mut self) {
-        let min_idx = self.a0().map_or(0, |a| a + 1);
+        // Upstream adds without a check, which overflows once a row of `u32::MAX` columns is
+        // complete. `a0` is then the end of the row, so the row ends whatever the search finds.
+        let min_idx = self.a0().map_or(0, |a| a.saturating_add(1));
         let mut idx = self.ref_pos as usize;
 
         while self.ref_changes.get(idx).is_some_and(|&c| c < min_idx) {

@@ -13,6 +13,20 @@ impl Decoder for Rows {
     }
 }
 
+/// Takes at most `.1` rows.
+struct CappedRows(Vec<Vec<u32>>, usize);
+
+impl Decoder for CappedRows {
+    fn push_row(&mut self, changes: &[u32]) {
+        assert!(self.0.len() < self.1, "a row past the limit");
+        self.0.push(changes.to_vec());
+    }
+
+    fn is_full(&self) -> bool {
+        self.0.len() >= self.1
+    }
+}
+
 /// Packs a string of `0` and `1` MSB-first into bytes, padding the last byte with zeros.
 fn bits(code: &str) -> Vec<u8> {
     let bits: Vec<u8> = code
@@ -138,4 +152,85 @@ fn zero_columns() {
 
     assert_eq!(result, Ok(0));
     assert!(rows.is_empty());
+}
+
+#[test]
+fn group3_eol_after_long_fill() {
+    // T.4 allows fill bits before an EOL: here 40 zeros, more than one 32-bit look-ahead.
+    let data = bits(
+        &[
+            &"0".repeat(29),
+            EOL,
+            // White 2 (0111), black 6 (0010).
+            "0111 0010",
+            &EOL.repeat(6),
+        ]
+        .concat(),
+    );
+    let (result, rows) = run(&data, &settings(8, 0, EncodingMode::Group3_1D));
+
+    assert!(result.is_ok());
+    assert_eq!(rows, [vec![2]]);
+}
+
+#[test]
+fn group4_full_width_rows_at_u32_max_columns() {
+    // Pass mode (0001) and V0 (1) against the all-white reference row each complete a row of
+    // `u32::MAX` pixels, after which the reference line search must not overflow.
+    let data = bits("0001 1");
+    let (result, rows) = run(&data, &settings(u32::MAX, 2, EncodingMode::Group4));
+
+    assert_eq!(result, Ok(1));
+    assert_eq!(rows, [vec![], vec![]]);
+
+    // A horizontal mode (001) with white 2 (0111) and black 4 (011), then V0 to the end.
+    let data = bits("001 0111 011 1");
+    let (result, rows) = run(&data, &settings(u32::MAX, 1, EncodingMode::Group4));
+
+    assert_eq!(result, Ok(2));
+    assert_eq!(rows, [vec![2, 6]]);
+}
+
+#[test]
+fn sink_limit_stops_unknown_rows() {
+    // Every bit is a V0 row: 32 rows, of which the sink takes 3.
+    for encoding in [EncodingMode::Group4, EncodingMode::Group3_2D] {
+        let mut rows = CappedRows(Vec::new(), 3);
+        let data = match encoding {
+            EncodingMode::Group4 => vec![0xFF; 4],
+            // Tag bit 0 before each 2D row.
+            _ => bits(&"01".repeat(16)),
+        };
+        let result = decode(&data, &mut rows, &settings(1728, 0, encoding));
+
+        assert_eq!(result, Err(DecodeError::LimitExceeded), "{encoding:?}");
+        assert_eq!(rows.0.len(), 3, "{encoding:?}");
+    }
+
+    // White 8 (10011) per 1D row.
+    let mut rows = CappedRows(Vec::new(), 3);
+    let data = bits(&"10011".repeat(8));
+    let result = decode(&data, &mut rows, &settings(8, 0, EncodingMode::Group3_1D));
+
+    assert_eq!(result, Err(DecodeError::LimitExceeded));
+    assert_eq!(rows.0.len(), 3);
+}
+
+#[test]
+fn sink_limit_allows_data_that_ends_there() {
+    // Two V0 rows and an EOFB.
+    let mut rows = CappedRows(Vec::new(), 2);
+    let data = bits(&["1 1", EOL, EOL].concat());
+    let result = decode(&data, &mut rows, &settings(8, 0, EncodingMode::Group4));
+
+    assert!(result.is_ok());
+    assert_eq!(rows.0, [vec![], vec![]]);
+
+    // Two 1D rows of white 8 (10011) and an RTC.
+    let mut rows = CappedRows(Vec::new(), 2);
+    let data = bits(&[EOL, "10011", EOL, "10011", &EOL.repeat(6)].concat());
+    let result = decode(&data, &mut rows, &settings(8, 0, EncodingMode::Group3_1D));
+
+    assert!(result.is_ok());
+    assert_eq!(rows.0, [vec![], vec![]]);
 }

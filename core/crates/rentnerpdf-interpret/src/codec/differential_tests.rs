@@ -272,9 +272,11 @@ impl hayro_ccitt::Decoder for Rows {
 }
 
 fn compare_ccitt(name: &str, data: &[u8], params: &Dict<'_>, height: u32, tally: &mut Tally) {
-    // The same settings as the `CCITTFaxDecode` filter.
+    // The same settings as the `CCITTFaxDecode` filter. Its output limit stops the in-tree
+    // codec only through `Decoder::is_full`, which `Rows` leaves at its default, so both codecs
+    // must decode the same rows from every stream.
     let k = params.get::<i32>(K).unwrap_or(0);
-    let columns = params.get::<usize>(COLUMNS).unwrap_or(1728) as u32;
+    let columns = params.get::<u32>(COLUMNS).unwrap_or(1728);
     let rows = if height > 0 {
         height
     } else {

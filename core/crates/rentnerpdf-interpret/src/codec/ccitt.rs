@@ -8,7 +8,13 @@
 //! Adapted from `hayro-ccitt` 0.6.0 (Apache-2.0 OR MIT, Copyright (c) The Hayro Authors).
 //! The port keeps its algorithm and output and drops what the PDF filters do not use:
 //! `no_std` support, cancellation and the strict mode, so damaged data is always decoded
-//! leniently.
+//! leniently. It deviates from upstream only where upstream can overflow or run without
+//! bound; with the default [`Decoder::is_full`] it decodes the same rows:
+//!
+//! - A [`Decoder`] can refuse further rows with [`Decoder::is_full`], which stops decoding
+//!   with [`DecodeError::LimitExceeded`]; this bounds the output of data without a row count.
+//! - Bit positions are `u64`, so data beyond 512 MiB does not overflow them on 32-bit targets.
+//! - The reference line search saturates instead of overflowing at `columns == u32::MAX`.
 //!
 //! - `bit_reader`: the buffered MSB-first bit reader.
 //! - `codes`: reading run lengths, 2D modes and EOL markers.
@@ -57,6 +63,13 @@ pub(crate) fn decode(
 pub(crate) trait Decoder {
     /// Push a row as the ascending positions where its color changes, starting from white.
     fn push_row(&mut self, changes: &[u32]);
+
+    /// Whether the sink takes no further row. It is asked before each row while the data
+    /// continues; if it answers `true`, decoding stops with [`DecodeError::LimitExceeded`].
+    /// The default takes every row, like upstream.
+    fn is_full(&self) -> bool {
+        false
+    }
 }
 
 /// Settings to apply during decoding.
@@ -96,6 +109,8 @@ pub(crate) enum DecodeError {
     InvalidCode,
     /// Arithmetic overflow in run length or position calculation.
     Overflow,
+    /// The [`Decoder`] took no further row, see [`Decoder::is_full`].
+    LimitExceeded,
 }
 
 /// The result type of decoding.
