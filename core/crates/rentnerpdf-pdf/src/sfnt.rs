@@ -22,6 +22,7 @@ mod head;
 mod hhea;
 mod hmtx;
 mod hvar;
+pub mod layout;
 mod maxp;
 mod metrics;
 mod mvar;
