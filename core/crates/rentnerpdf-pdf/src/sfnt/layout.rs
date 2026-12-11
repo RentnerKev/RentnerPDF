@@ -4,6 +4,9 @@
 use super::read::{Array, Records, field, read};
 use super::{FontRef, ReadError, Tag};
 
+mod glyphs;
+pub use glyphs::{ClassDefinition, Coverage, GlyphDefinitions};
+
 #[cfg(test)]
 mod tests;
 

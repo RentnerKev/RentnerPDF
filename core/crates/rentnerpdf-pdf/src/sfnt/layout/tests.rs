@@ -1,9 +1,19 @@
 #![allow(clippy::unwrap_used, reason = "known OpenType test fixtures")]
 
-use skrifa::raw::tables::layout::{FeatureList, LangSys, ScriptList};
-use skrifa::raw::{FontRef as ReferenceFont, TableProvider};
+use skrifa::raw::tables::layout::{CoverageTable, FeatureList, LangSys, ScriptList};
+use skrifa::raw::tables::variations::DeltaSetIndex;
+use skrifa::raw::types::F2Dot14;
+use skrifa::raw::{FontData, FontRead, FontRef as ReferenceFont, TableProvider};
 
-use super::{FontRef, LanguageSystem, Layout};
+use super::{Coverage, FontRef, LanguageSystem, Layout, Tag};
+use crate::sfnt::GlyphId;
+
+const FONTS: [&[u8]; 4] = [
+    include_bytes!("../../../../../../web/src/fonts/NotoSans-Regular.ttf").as_slice(),
+    include_bytes!("../../../../../../fixtures/fonts/NotoNaskhArabic-Regular.ttf").as_slice(),
+    include_bytes!("../../../../../../fixtures/fonts/NotoSansDevanagari-Subset.ttf").as_slice(),
+    include_bytes!("../../../../../../fixtures/fonts/NotoSansCJKjp-Subset.otf").as_slice(),
+];
 
 fn compare_language(actual: LanguageSystem<'_>, expected: LangSys<'_>) {
     let required = expected.required_feature_index();
@@ -47,13 +57,7 @@ fn compare_layout(layout: Layout<'_>, scripts: ScriptList<'_>, features: Feature
 
 #[test]
 fn layout_directories_match_fontations() {
-    let fonts = [
-        include_bytes!("../../../../../../web/src/fonts/NotoSans-Regular.ttf").as_slice(),
-        include_bytes!("../../../../../../fixtures/fonts/NotoNaskhArabic-Regular.ttf").as_slice(),
-        include_bytes!("../../../../../../fixtures/fonts/NotoSansDevanagari-Subset.ttf").as_slice(),
-        include_bytes!("../../../../../../fixtures/fonts/NotoSansCJKjp-Subset.otf").as_slice(),
-    ];
-    for data in fonts {
+    for data in FONTS {
         let font = FontRef::new(data).unwrap();
         let reference = ReferenceFont::new(data).unwrap();
         let gsub = reference.gsub().unwrap();
@@ -72,6 +76,89 @@ fn layout_directories_match_fontations() {
             );
         }
     }
+}
+
+#[test]
+fn coverage_and_glyph_classes_match_fontations() {
+    for words in [&[1_u16, 3, 5, 6, 9][..], &[2, 2, 5, 6, 0, 9, 9, 2][..]] {
+        let data: Vec<u8> = words.iter().flat_map(|word| word.to_be_bytes()).collect();
+        let actual = Coverage::read(&data).unwrap();
+        let expected = CoverageTable::read(FontData::new(&data)).unwrap();
+        for glyph in 0..12 {
+            assert_eq!(actual.index(GlyphId::new(glyph)), expected.get(skrifa::GlyphId::new(glyph)));
+        }
+    }
+
+    let mut compared = 0;
+    for data in FONTS {
+        let font = FontRef::new(data).unwrap();
+        let reference = ReferenceFont::new(data).unwrap();
+        let (Ok(actual), Ok(expected)) = (font.gdef(), reference.gdef()) else {
+            continue;
+        };
+        let classes = expected.glyph_class_def().transpose().unwrap();
+        let mark_classes = expected.mark_attach_class_def().transpose().unwrap();
+        let mark_sets = expected.mark_glyph_sets_def().transpose().unwrap();
+        assert_eq!(actual.glyph_classes().is_some(), classes.is_some());
+        assert_eq!(actual.mark_attachment_classes().is_some(), mark_classes.is_some());
+        for glyph in 0..font.num_glyphs() {
+            let id = GlyphId::new(glyph);
+            let expected_id = skrifa::GlyphId::new(glyph);
+            assert_eq!(
+                actual.glyph_classes().map(|classes| classes.class(id)),
+                classes.as_ref().map(|classes| classes.get(expected_id))
+            );
+            assert_eq!(
+                actual.mark_attachment_classes().map(|classes| classes.class(id)),
+                mark_classes.as_ref().map(|classes| classes.get(expected_id))
+            );
+            if let Some(sets) = &mark_sets {
+                for (index, coverage) in sets.coverages().iter().enumerate() {
+                    let coverage = coverage.unwrap();
+                    assert_eq!(
+                        actual.mark_filtering_set(index as u16).unwrap().index(id),
+                        coverage.get(expected_id)
+                    );
+                }
+            }
+            compared += 1;
+        }
+    }
+    assert!(compared > 100);
+}
+
+#[test]
+fn positioning_variation_offsets_match_fontations() {
+    let data = include_bytes!("../../../../../../fixtures/fonts/fontations/Amstelvar-avar2.A.ttf");
+    let font = FontRef::new(data).unwrap();
+    let reference = ReferenceFont::new(data).unwrap();
+    let actual = font.gdef().unwrap();
+    let reference = reference.gdef().unwrap();
+    let store = reference.item_var_store().unwrap().unwrap();
+    let mut compared = 0;
+    for value in [127.0, 400.0, 830.0] {
+        let location = font.location([(Tag::new(b"wght"), value)]);
+        let coords: Vec<_> = location
+            .coords()
+            .iter()
+            .map(|coord| F2Dot14::from_bits(coord.to_bits()))
+            .collect();
+        for (outer, data) in store.item_variation_data().iter().enumerate() {
+            let Some(Ok(data)) = data else {
+                continue;
+            };
+            for inner in 0..data.item_count().min(64) {
+                let outer = outer as u16;
+                let index = DeltaSetIndex { outer, inner };
+                assert_eq!(
+                    actual.variation_delta(outer, inner, &location),
+                    store.compute_delta(index, &coords).ok()
+                );
+                compared += 1;
+            }
+        }
+    }
+    assert!(compared > 0);
 }
 
 #[test]
