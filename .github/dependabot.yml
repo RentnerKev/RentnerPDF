@@ -155,9 +155,6 @@ updates:
           # rasterizer, pinned for the visual baselines) uses; it moves with
           # a hayro update.
           - dependency-name: fearless_simd
-          # krilla still uses base64 0.22. Revisit when krilla 0.9 can share the newer version.
-          - dependency-name: base64
-            versions: ['>= 0.23.0']
       groups:
           routine-updates:
               applies-to: version-updates

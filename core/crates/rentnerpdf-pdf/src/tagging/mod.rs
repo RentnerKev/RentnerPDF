@@ -1053,7 +1053,7 @@ impl Serializer {
                 }
                 Namespace::Custom => {
                     let mut ns = chunk.namespace(self.custom_ns_ref);
-                    ns.ns(TextStr("https://github.com/LaurenzV/krilla"));
+                    ns.ns(TextStr("https://github.com/RentnerKev/RentnerPDF"));
                     // Custom structure elements.
                     ns.role_map_ns()
                         .to_pdf_2_0(Name(b"Datetime"), StructRole2::Span, self.ssn_ref)

@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/rentnerpdf", "crates/rentnerpdf-pdf"]
-exclude = ["vendor/krilla", "vendor/hayro-font", "vendor/hayro-interpret", "vendor/hayro-syntax"]
+exclude = ["vendor/hayro-font", "vendor/hayro-interpret", "vendor/hayro-syntax"]
 
 [workspace.package]
 version = "1.2.1"

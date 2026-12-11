@@ -1,4 +1,4 @@
-//! The content of a letterhead page as Krilla imports it. The importer decodes
+//! The content of a letterhead page as the page importer reads it. It decodes
 //! every stream of the page's `/Contents` (a stream listed twice is decoded
 //! twice) and compresses the result again. The decoded bytes are measured
 //! with the budget's decoders before that happens.

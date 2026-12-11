@@ -4,11 +4,39 @@ RentnerPDF is MIT-licensed (see [LICENSE](LICENSE)). `@rentnerkev/pdf` ships thi
 
 Each assembled engine tarball appends the Cargo dependency and license notices for the engine it contains.
 
-RentnerPDF's PDF reader, serializer, DEFLATE codec, interpreter geometry, image decoders and PDF output are maintained in the `rentnerpdf-pdf` crate (`core/crates/rentnerpdf-pdf`) under the project's [MIT license](LICENSE). The PDF output is adapted from krilla 0.8.2 (MIT OR Apache-2.0, Copyright (c) 2024 Laurenz Stampfl): it keeps krilla's drawing interface, validation rules, content hashing and font embedding on RentnerPDF's own writer and geometry. [krilla's MIT license](core/vendor/krilla/LICENSE_MIT)
+RentnerPDF's PDF reader, serializer, DEFLATE codec, interpreter geometry, image decoders and PDF output are maintained in the `rentnerpdf-pdf` crate (`core/crates/rentnerpdf-pdf`) under the project's [MIT license](LICENSE). The PDF output is adapted from krilla 0.8.2 (MIT OR Apache-2.0, Copyright (c) 2024 Laurenz Stampfl): it keeps krilla's drawing interface, validation rules, content hashing and font embedding on RentnerPDF's own writer and geometry. [krilla's license](#pdf-output-adapted-from-krilla)
 
 ## Hayro interpreter compatibility
 
 The native PDF/A and PDF/UA letterhead redraw uses Hayro 0.9.0. The vendored interpreter and font loader use the typed PDF operations, object views and image interfaces of the vendored `hayro-syntax` (`core/vendor/hayro-syntax`). It reads through the document index, page tree and stream filters of `rentnerpdf-pdf`, which the ordinary importer uses too. The Hayro runtime sources and the adapted `hayro-syntax` are distributed under Apache-2.0 OR MIT. [Hayro source at the vendored revision](https://github.com/LaurenzV/hayro/tree/3f3825c3e50bb41ed6ec6c3f4b6007978bd13def) · [MIT license](core/vendor/hayro-interpret/LICENSE-MIT) · [Apache license](core/vendor/hayro-interpret/LICENSE-APACHE)
+
+## PDF output adapted from krilla
+
+The PDF output in `rentnerpdf-pdf` (documents, drawing, fonts, tagging, navigation, forms, embedded files, metadata and validation) is adapted from [krilla 0.8.2](https://github.com/LaurenzV/krilla/tree/e750d27eeb5c5f2ce534209fd90b3206c522d39e), which is distributed under MIT OR Apache-2.0. RentnerPDF uses it under the MIT license:
+
+```text
+MIT License
+
+Copyright (c) 2024 Laurenz Stampfl
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ## Unicode character data and segmentation
 
