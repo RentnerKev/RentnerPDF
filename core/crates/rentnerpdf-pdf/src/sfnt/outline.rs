@@ -551,7 +551,11 @@ impl<'a> Loader<'_, 'a> {
             if have_transform {
                 let scaled = self.scale.is_some();
                 let to_matrix_units = |value: F26Dot6| {
-                    Fixed::from_bits(if scaled { value.to_bits() } else { value.to_i32() })
+                    Fixed::from_bits(if scaled {
+                        value.to_bits()
+                    } else {
+                        value.to_i32()
+                    })
                 };
                 let from_matrix_units = |value: Fixed| {
                     if scaled {
