@@ -16,6 +16,19 @@
 
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
+// Pages come from untrusted documents: malformed input must end in an error or a
+// lenient result, never in a panic. Tests may unwrap.
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::unreachable,
+        clippy::todo,
+        clippy::unimplemented
+    )
+)]
 
 mod cache;
 mod codec;
