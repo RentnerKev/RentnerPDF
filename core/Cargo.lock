@@ -732,7 +732,6 @@ dependencies = [
  "moxcms",
  "rentnerpdf-pdf",
  "rustc-hash",
- "siphasher",
  "skrifa 0.44.0",
 ]
 

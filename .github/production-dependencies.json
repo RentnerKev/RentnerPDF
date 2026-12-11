@@ -14,7 +14,6 @@
     "read-fonts@0.47": "#268 removes the font reader currently used by harfrust.",
     "rustc-hash@2": "#273 replaces deterministic hash maps in the PDF reader and interpreter.",
     "ryu@1": "#272 replaces real-number formatting in the PDF writer.",
-    "siphasher@1": "#274 replaces the 128-bit hash used to identify PDF objects and fonts.",
     "skrifa@0.44": "#269 replaces the font reading and glyph access shared by the engine and interpreter.",
     "smallvec@1": "#268 removes smallvec from the harfrust and read-fonts graph.",
     "spin@0.12": "#268 removes spin from the harfrust graph.",

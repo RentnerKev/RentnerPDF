@@ -5,7 +5,9 @@ use std::fmt::{self, Debug};
 use std::hash::{Hash, Hasher};
 use std::ops::Deref;
 
-use siphasher::sip128::{Hasher128, SipHasher13};
+mod siphash;
+
+pub use siphash::SipHasher13;
 
 /// A 128-bit SipHash of a value and its type.
 pub(crate) trait SipHashable {
@@ -20,7 +22,7 @@ where
         let mut state = SipHasher13::new();
         self.type_id().hash(&mut state);
         self.hash(&mut state);
-        state.finish128().as_u128()
+        state.finish128()
     }
 }
 
@@ -94,7 +96,7 @@ pub(crate) fn stable_hash128<T: Hash + ?Sized>(value: &T) -> u128 {
 
     let mut state = StableHasher(SipHasher13::new());
     value.hash(&mut state);
-    state.0.finish128().as_u128()
+    state.0.finish128()
 }
 
 /// The stable hash as 24 base64 characters, the form of the two halves of the file ID.

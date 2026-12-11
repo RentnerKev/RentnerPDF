@@ -1,7 +1,7 @@
 //! A number of utility methods.
 
 use crate::kurbo::{BezPath, PathEl, Rect};
-use siphasher::sip128::{Hasher128, SipHasher13};
+use rentnerpdf_pdf::SipHasher13;
 use std::hash::Hash;
 use std::ops::Sub;
 
@@ -98,7 +98,7 @@ impl PointExt for crate::kurbo::Point {
 pub(crate) fn hash128<T: Hash + ?Sized>(value: &T) -> u128 {
     let mut state = SipHasher13::new();
     value.hash(&mut state);
-    state.finish128().as_u128()
+    state.finish128()
 }
 
 pub(crate) trait BezPathExt {
