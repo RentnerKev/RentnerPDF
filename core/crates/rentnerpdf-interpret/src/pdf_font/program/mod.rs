@@ -1,12 +1,13 @@
 //! The font programs PDF fonts embed: SFNT (TrueType and OpenType), bare CFF
-//! and Type 1. The SFNT tables are read with `rentnerpdf_pdf::sfnt`, the
-//! outlines with skrifa and the PostScript parsers of read-fonts.
+//! and Type 1. The SFNT tables are read with `rentnerpdf_pdf::sfnt`, CFF and
+//! Type 1 programs with `rentnerpdf_pdf::ps`, and SFNT outlines with skrifa.
 
 use crate::kurbo::BezPath;
 use crate::pdf_font::FontData;
 use crate::pdf_font::GlyphId;
 use crate::pdf_font::UNITS_PER_EM;
 use crate::util::hash128;
+use rentnerpdf_pdf::ps::{self, CffFont, Type1Font};
 use rentnerpdf_pdf::sfnt::{self, PlatformId, Post, STANDARD_GLYPH_NAMES};
 use skrifa::instance::{LocationRef, Size};
 use skrifa::outline::{
@@ -14,9 +15,6 @@ use skrifa::outline::{
     OutlineGlyphFormat, Target,
 };
 use skrifa::raw::FontRef;
-use skrifa::raw::ps::cff::CffFontRef;
-use skrifa::raw::ps::type1::Type1Font;
-use skrifa::raw::types::GlyphId as RawGlyphId;
 use skrifa::{MetadataProvider, Tag};
 use std::fmt::{Debug, Formatter};
 use std::hash::{Hash, Hasher};
@@ -31,8 +29,8 @@ use pen::OutlinePath;
 
 /// A parsed font program, shared by every PDF font that uses it.
 ///
-/// The parsers of skrifa borrow the program's bytes, so the program keeps only
-/// the bytes and reads them again for each glyph; reading the table directory
+/// The parsers borrow the program's bytes, so the program keeps only the bytes
+/// and reads them again for each glyph; reading the table directory
 /// and the headers costs little next to drawing an outline. What is expensive
 /// to derive and owns its data is computed once and kept: the glyph name and
 /// CID indexes and the hinting instance of fonts that need their instructions.
@@ -69,7 +67,7 @@ impl FontProgram {
             Format::Type1(Box::new(Type1Font::new(bytes).ok()?))
         } else {
             let range = 0..bytes.len();
-            CffFontRef::new_cff(bytes, index, None).ok()?;
+            CffFont::new(bytes, index).ok()?;
             Format::Cff { range, index }
         };
 
@@ -204,9 +202,9 @@ impl FontProgram {
     /// The outline of `glyph`, in a [`UNITS_PER_EM`] em square.
     pub(crate) fn outline(&self, glyph: GlyphId) -> BezPath {
         let mut path = OutlinePath::new();
-        let raw = glyph.to_raw();
         match &self.0.format {
             Format::Sfnt(_) => {
+                let raw = glyph.to_raw();
                 let Some(font) = self.sfnt() else {
                     return BezPath::new();
                 };
@@ -228,16 +226,18 @@ impl FontProgram {
                 }
             }
             Format::Cff { .. } => {
+                let glyph = ps::GlyphId::new(glyph.to_u32());
                 if let Some(cff) = self.cff()
                     && let Some(subfont) = cff
-                        .subfont_index(raw)
-                        .and_then(|index| cff.subfont(index, &[]).ok())
+                        .subfont_index(glyph)
+                        .and_then(|index| cff.subfont(index).ok())
                 {
-                    let _ = cff.draw(&subfont, raw, &[], Some(UNITS_PER_EM), &mut path);
+                    let _ = cff.draw(&subfont, glyph, Some(UNITS_PER_EM), &mut path);
                 }
             }
             Format::Type1(font) => {
-                let _ = font.draw(raw, Some(UNITS_PER_EM), &mut path);
+                let glyph = ps::GlyphId::new(glyph.to_u32());
+                let _ = font.draw(glyph, Some(UNITS_PER_EM), &mut path);
             }
         }
 
@@ -264,15 +264,15 @@ impl FontProgram {
     }
 
     /// The CFF outlines: the program itself, or the `CFF ` table of an SFNT.
-    fn cff(&self) -> Option<CffFontRef<'_>> {
+    fn cff(&self) -> Option<CffFont<'_>> {
         match &self.0.format {
             Format::Cff { range, index } => {
-                CffFontRef::new_cff(self.bytes().get(range.clone())?, *index, None).ok()
+                CffFont::new(self.bytes().get(range.clone())?, *index).ok()
             }
             Format::Sfnt(_) => {
                 let font = self.sfnt()?;
                 let range = cff_table(&font, self.bytes())?;
-                CffFontRef::new_cff(self.bytes().get(range)?, 0, None).ok()
+                CffFont::new(self.bytes().get(range)?, 0).ok()
             }
             Format::Type1(_) => None,
         }
@@ -344,7 +344,7 @@ impl FontProgram {
         match &self.0.format {
             Format::Type1(font) => {
                 for glyph in 0..num_glyphs {
-                    visit(glyph, font.glyph_name(RawGlyphId::new(glyph)));
+                    visit(glyph, font.glyph_name(ps::GlyphId::new(glyph)));
                 }
             }
             Format::Cff { .. } => cff_names(&mut visit),
@@ -479,7 +479,7 @@ impl NameIndex {
     }
 }
 
-fn cff_glyph_name<'a>(cff: &CffFontRef<'a>, glyph: RawGlyphId) -> Option<&'a str> {
+fn cff_glyph_name<'a>(cff: &CffFont<'a>, glyph: ps::GlyphId) -> Option<&'a str> {
     if cff.is_cid() {
         return None;
     }
@@ -504,7 +504,7 @@ fn sfnt_format(font: &FontRef<'_>, bytes: &[u8], index: u32) -> Option<Format> {
         && let Some(range) = cff_table(font, bytes).filter(|range| {
             bytes
                 .get(range.clone())
-                .is_some_and(|cff| CffFontRef::new_cff(cff, 0, None).is_ok())
+                .is_some_and(|cff| CffFont::new(cff, 0).is_ok())
         })
     {
         return Some(Format::Cff { range, index: 0 });
@@ -583,7 +583,7 @@ fn mapped(glyph: Option<sfnt::GlyphId>) -> Option<GlyphId> {
         .map(GlyphId::new)
 }
 
-fn from_raw(glyph: RawGlyphId) -> GlyphId {
+fn from_raw(glyph: ps::GlyphId) -> GlyphId {
     GlyphId::new(glyph.to_u32())
 }
 

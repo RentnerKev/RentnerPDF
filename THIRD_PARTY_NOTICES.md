@@ -158,6 +158,8 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
+The PostScript font reader (`src/ps.rs` and `src/ps/`) adapts CFF and Type 1 reading, charstring evaluation, and the standard CFF strings, encodings and charsets from `read-fonts` 0.41, plus unhinted CFF outlines from `skrifa` 0.44. The pen in `src/pen.rs` follows the `OutlinePen` interface.
+
 ## Unicode character data and segmentation
 
 The engines embed tables generated from the [Unicode 18.0.0 Character Database](https://www.unicode.org/Public/18.0.0/ucd/) under Unicode License V3.
@@ -410,5 +412,13 @@ The test suites use these repository-only fonts from `fixtures/fonts/`. Sources,
 | `NotoColorEmoji-COLRv1-Subset.ttf`, `NotoColorEmoji-CBDT-Subset.ttf`                    | Noto Color Emoji 2.051 (subsets)                  | Copyright 2022 Google Inc.                   | `OFL-NotoColorEmoji.txt`                                 |
 | `NotoEmoji-sbix-Subset.ttf`, `NotoEmoji-SVG-Subset.ttf`                                 | Google Color Fonts builds of Noto Emoji (subsets) | Copyright 2013 Google, Inc.                  | `Apache-2.0-color-fonts.txt`, `NOTICE-NotoEmoji-SVG.txt` |
 | `OpenSans-Variable-Subset.ttf`                                                          | Open Sans, `wdth` and `wght` axes (subset)        | Copyright 2020 The Open Sans Project Authors | `OFL-OpenSans.txt`                                       |
+The PostScript tests use unchanged font files from fontations' `font-test-data/test_data/ttf/` and `font-test-data/test_data/type1/` at revision `81cd26741b1e12d378849c1c744ec01754cc4ae3`.
+
+| File | Font | Copyright | License file |
+| --- | --- | --- | --- |
+| `fontations/notoserif-regular.subset.pfa`, `fontations/notoserif-regular.subset.pfb` | Noto Serif Regular 2.007 as Type 1 (subsets) | Copyright 2015-2021 Google LLC | `fontations/OFL.txt` |
+| `fontations/noto_serif_display_trimmed.ttf`, `fontations/charstring_path_ops.ttf` | Noto Serif Display, CFF (subsets) | Copyright 2022 The Noto Project Authors | `fontations/OFL.txt` |
+| `fontations/NotoSansJP-Regular.subset.otf` | Noto Sans CJK JP (subset) | © 2014-2021 Adobe | `fontations/OFL.txt` |
+| `fontations/material_icons_subset.ttf`, `fontations/material_icons_subset_matrix.ttf` | Google Material Icons (one-glyph subsets) | Copyright 2019-2023 Google LLC | `fontations/Apache-2.0.txt` |
 
 "Noto" is a trademark of Google LLC.
