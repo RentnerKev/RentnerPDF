@@ -144,7 +144,7 @@ impl Type1Font {
             .charstrings
             .get(glyph.to_u32())
             .ok_or(Error::OutOfBounds)?;
-        let width = charstring::draw(self, charstring, transform, pen)?;
+        let width = charstring::draw(self, charstring, transform, None, pen)?;
         Ok(width.map(|width| transform.transform_h_metric(width).to_f32().max(0.0)))
     }
 }

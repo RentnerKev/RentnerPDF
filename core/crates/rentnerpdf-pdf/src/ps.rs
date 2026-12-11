@@ -1,5 +1,5 @@
-//! A reader for PostScript fonts: CFF (version 1), alone as PDFs embed it or
-//! as the `CFF ` table of an OpenType font, and Type 1 in PFA or PFB form.
+//! A reader for PostScript fonts: standalone CFF, OpenType CFF and CFF2,
+//! and Type 1 in PFA or PFB form.
 //!
 //! The reader follows fontations' `read-fonts` (its `ps` module) and the CFF
 //! outlines of `skrifa`, which it replaces (#269), so that fonts read and
@@ -8,11 +8,8 @@
 //!   formats, rounding and quirks, and outlines are drawn unhinted.
 //! - Arithmetic on malformed values wraps as read-fonts' does in release
 //!   builds, so no input panics.
-//!
-//! CFF2 (`blend`, `vsindex` and the variation store) is not read yet: its
-//! operators fail with [`Error::MissingBlendState`], where a CFF2 reader
-//! will pass the blend state of a variation instance.
 
+mod blend;
 mod cff;
 mod charset;
 mod charstring;
@@ -74,6 +71,8 @@ pub enum Error {
     /// A CFF2 operator (`blend` or `vsindex`) is used without a variation
     /// store.
     MissingBlendState,
+    /// A CFF2 operator selects variation data that the font does not provide.
+    InvalidVariationStoreIndex(u16),
     /// A CID-keyed font lacks its Font DICT INDEX.
     MissingFdArray,
     /// A Font DICT lacks its Private DICT.
@@ -109,7 +108,10 @@ impl Display for Error {
             }
             Self::CharstringWorkLimitExceeded => f.write_str("charstring work limit exceeded"),
             Self::MissingSubroutines => f.write_str("the font has no global subroutines"),
-            Self::MissingBlendState => f.write_str("CFF2 blending is not supported"),
+            Self::MissingBlendState => f.write_str("the charstring has no variation store"),
+            Self::InvalidVariationStoreIndex(index) => {
+                write!(f, "invalid CFF2 variation store index {index}")
+            }
             Self::MissingFdArray => f.write_str("a CID-keyed font lacks its FDArray"),
             Self::MissingPrivateDict => f.write_str("a Font DICT lacks its Private DICT"),
             Self::MissingCharstrings => f.write_str("the font has no charstrings"),
