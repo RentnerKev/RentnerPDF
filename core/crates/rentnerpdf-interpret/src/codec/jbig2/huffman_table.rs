@@ -7,6 +7,7 @@ use std::num::NonZeroU32;
 use std::sync::Arc;
 
 use crate::codec::jbig2::error::{HuffmanError, ParseError, Result};
+use crate::codec::jbig2::memory::MemoryBudget;
 use crate::codec::jbig2::reader::Reader;
 
 pub(crate) use standard::{
@@ -27,6 +28,14 @@ impl HuffmanTable {
         match self {
             Self::Standard(nodes) => nodes,
             Self::Custom(nodes) => nodes,
+        }
+    }
+
+    /// The bytes a table holds beyond its handle: the nodes of a custom table.
+    pub(crate) fn memory_size(&self) -> usize {
+        match self {
+            Self::Standard(_) => 0,
+            Self::Custom(nodes) => size_of_val(&**nodes),
         }
     }
 
@@ -105,8 +114,8 @@ impl HuffmanTable {
         Ok(())
     }
 
-    /// Read the table of a table segment.
-    pub(crate) fn read_custom(reader: &mut Reader<'_>) -> Result<Self> {
+    /// Read the table of a table segment, charging its lines and nodes to `budget`.
+    pub(crate) fn read_custom(reader: &mut Reader<'_>, budget: &mut MemoryBudget) -> Result<Self> {
         let flags = reader.read_byte().ok_or(ParseError::UnexpectedEof)?;
 
         let has_out_of_band = (flags & 1) != 0;
@@ -128,6 +137,7 @@ impl HuffmanTable {
                 .read_bits(range_length_bits)
                 .ok_or(HuffmanError::InvalidCode)? as u8;
 
+            budget.charge(size_of::<TableLine>())?;
             lines.push(TableLine::new(
                 current_range_low,
                 prefix_length,
@@ -168,7 +178,11 @@ impl HuffmanTable {
             ));
         }
 
-        Self::build(&lines)
+        // The lines charged above bound the nodes, which are charged once they are built.
+        let table = Self::build(&lines)?;
+        budget.charge(table.memory_size())?;
+
+        Ok(table)
     }
 }
 

@@ -38,9 +38,10 @@ pub(crate) fn decode(
 ) -> Result<SymbolDictionary> {
     let num_new_symbols = header.num_new_symbols;
     let capacity = (num_new_symbols as usize).min(header.data.len());
+    let a_ctx = ArithmeticContext::new(header.data, header, input_contexts, budget)?;
 
     let mut ctx = SymbolDecodeContext {
-        a_ctx: ArithmeticContext::new(header.data, header, input_contexts)?,
+        a_ctx,
         h_ctx: HuffmanContext::new(header.data, header, referred_tables)?,
         symbols: Symbols::new(input_symbols, capacity),
         instances: InstanceAllowance::for_data(header.data),
@@ -148,14 +149,17 @@ pub(crate) fn decode(
     }
 
     let exported = export_symbols(&mut ctx)?;
+    ctx.budget.retain(size_of_val(exported.as_slice()));
 
     let retained_contexts = if ctx.header.flags.bitmap_context_retained {
-        Some(RetainedContexts {
+        let contexts = RetainedContexts {
             template: ctx.header.flags.template,
             refinement_template: ctx.header.flags.refinement_template,
             generic_region: ctx.a_ctx.generic_region_contexts,
             refinement_region: ctx.a_ctx.refinement_region_contexts,
-        })
+        };
+        ctx.budget.retain(contexts.memory_size());
+        Some(contexts)
     } else {
         None
     };
@@ -172,6 +176,13 @@ pub(crate) struct RetainedContexts {
     pub(crate) refinement_template: RefinementTemplate,
     pub(crate) generic_region: Vec<ArithmeticDecoderContext>,
     pub(crate) refinement_region: Vec<ArithmeticDecoderContext>,
+}
+
+impl RetainedContexts {
+    fn memory_size(&self) -> usize {
+        size_of_val(self.generic_region.as_slice())
+            + size_of_val(self.refinement_region.as_slice())
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -461,6 +472,7 @@ impl<'a> ArithmeticContext<'a> {
         data: &'a [u8],
         header: &SymbolDictionaryHeader<'_>,
         input_contexts: Option<&RetainedContexts>,
+        budget: &mut MemoryBudget,
     ) -> Result<Self> {
         let decoder = ArithmeticDecoder::new(data);
 
@@ -469,27 +481,40 @@ impl<'a> ArithmeticContext<'a> {
         let export_run_length_decoder = IntegerDecoder::new();
         let aggregation_instance_count_decoder = IntegerDecoder::new();
 
-        let (generic_region_contexts, refinement_region_contexts) =
-            if header.flags.bitmap_context_used {
-                let ctx = input_contexts.ok_or(SymbolError::Invalid)?;
+        let flags = &header.flags;
+        let (generic_region_contexts, refinement_region_contexts) = if flags.bitmap_context_used {
+            let ctx = input_contexts.ok_or(SymbolError::Invalid)?;
 
-                if ctx.template != header.flags.template
-                    || ctx.refinement_template != header.flags.refinement_template
-                {
-                    bail!(SymbolError::Invalid);
-                }
+            if ctx.template != flags.template || ctx.refinement_template != flags.refinement_template
+            {
+                bail!(SymbolError::Invalid);
+            }
 
-                (ctx.generic_region.clone(), ctx.refinement_region.clone())
+            budget.charge(ctx.memory_size())?;
+            (ctx.generic_region.clone(), ctx.refinement_region.clone())
+        } else {
+            // Huffman coding codes symbol bitmaps with MMR or uncompressed, and only
+            // refinements use the refinement contexts; retained contexts have both.
+            let retained = flags.bitmap_context_retained;
+            let num_contexts = if !flags.use_huffman || retained {
+                1 << flags.template.context_bits()
             } else {
-                let template = header.flags.template;
-                let num_contexts = 1 << template.context_bits();
-                let refinement_template = header.flags.refinement_template;
-                let num_refinement_contexts = 1 << refinement_template.context_bits();
-                (
-                    vec![ArithmeticDecoderContext::default(); num_contexts],
-                    vec![ArithmeticDecoderContext::default(); num_refinement_contexts],
-                )
+                0
             };
+            let num_refinement_contexts = if flags.use_refagg || retained {
+                1 << flags.refinement_template.context_bits()
+            } else {
+                0
+            };
+
+            budget.charge_array::<ArithmeticDecoderContext>(
+                num_contexts + num_refinement_contexts,
+            )?;
+            (
+                vec![ArithmeticDecoderContext::default(); num_contexts],
+                vec![ArithmeticDecoderContext::default(); num_refinement_contexts],
+            )
+        };
 
         Ok(Self {
             decoder,
@@ -672,8 +697,9 @@ fn export_symbols(ctx: &mut SymbolDecodeContext<'_>) -> Result<Vec<Arc<Bitmap>>>
 
         u32::try_from(value).map_err(|_| HuffmanError::InvalidCode.into())
     };
-    let mut exported =
-        Vec::with_capacity(ctx.header.num_exported_symbols.min(total_symbols) as usize);
+    let num_exported = ctx.header.num_exported_symbols.min(total_symbols) as usize;
+    ctx.budget.charge_array::<Arc<Bitmap>>(num_exported)?;
+    let mut exported = Vec::with_capacity(num_exported);
     let mut index: u32 = 0;
     let mut should_export = false;
     let mut remaining_runs = total_symbols.saturating_mul(2).saturating_add(2);
@@ -688,6 +714,10 @@ fn export_symbols(ctx: &mut SymbolDecodeContext<'_>) -> Result<Vec<Arc<Bitmap>>>
         }
 
         if should_export {
+            if exported.len() + (run_length as usize) > num_exported {
+                bail!(SymbolError::NoSymbols);
+            }
+
             for symbol_idx in index..end_index {
                 let symbol = ctx
                     .symbols
@@ -825,4 +855,56 @@ pub(crate) fn parse<'a>(reader: &mut Reader<'a>) -> Result<SymbolDictionaryHeade
         num_new_symbols,
         data,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::codec::jbig2::error::DecodeError;
+
+    const REEXPORTED: usize = 1000;
+
+    // A Huffman-coded dictionary without new symbols that exports its 1000 input symbols:
+    // the export runs 0 (`00000` in table B.1) and 1000 (`110` and 728 in 16 bits).
+    fn reexport(budget: &mut MemoryBudget) -> Result<SymbolDictionary> {
+        let symbol = Arc::new(Bitmap::new(1, 1, &mut MemoryBudget::new(usize::MAX))?);
+        let input = vec![&symbol; REEXPORTED];
+        let header = SymbolDictionaryHeader {
+            flags: SymbolDictionaryFlags {
+                use_huffman: true,
+                use_refagg: false,
+                delta_height_table: HuffmanTableSelection::TableB4,
+                delta_width_table: HuffmanTableSelection::TableB2,
+                collective_bitmap_size_table: HuffmanTableSelection::TableB1,
+                aggregate_instance_table: HuffmanTableSelection::TableB1,
+                bitmap_context_used: false,
+                bitmap_context_retained: false,
+                template: Template::Template0,
+                refinement_template: RefinementTemplate::Template0,
+            },
+            adaptive_template_pixels: [AdaptiveTemplatePixel::default(); 4],
+            refinement_at_pixels: Vec::new(),
+            num_exported_symbols: REEXPORTED as u32,
+            num_new_symbols: 0,
+            data: &[0x06, 0x02, 0xD8],
+        };
+
+        decode(&header, &input, &[], None, budget)
+    }
+
+    // Dictionaries that re-export the symbols of the dictionaries they refer to hold a list
+    // of them each, which the page budget pays for.
+    #[test]
+    fn reexported_symbols_are_charged_and_retained() {
+        let list = REEXPORTED * size_of::<Arc<Bitmap>>();
+
+        let mut budget = MemoryBudget::new(list - 1);
+        let error = reexport(&mut budget).err();
+        assert_eq!(error, Some(DecodeError::MemoryLimitExceeded));
+
+        let mut budget = MemoryBudget::new(list);
+        let dictionary = reexport(&mut budget).unwrap();
+        assert_eq!(dictionary.exported_symbols.len(), REEXPORTED);
+        assert_eq!(budget.retained(), list);
+    }
 }

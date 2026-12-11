@@ -78,6 +78,8 @@ impl DecodeState {
 /// Decoded global segments shared by embedded pages.
 pub(crate) struct Globals {
     dictionaries: Dictionaries,
+    /// The bytes the dictionaries hold, which count against the limit of every page decode.
+    memory: usize,
 }
 
 impl Globals {
@@ -93,9 +95,13 @@ impl Globals {
 
         for seg in &segments {
             decode_dictionary_segment(seg, &mut dictionaries, None, &mut state)?;
+            state.budget.end_segment();
         }
 
-        Ok(Self { dictionaries })
+        Ok(Self {
+            dictionaries,
+            memory: state.budget.retained(),
+        })
     }
 }
 
@@ -263,6 +269,10 @@ fn decode_segments(
     size: PageSize,
 ) -> Result<Bitmap> {
     let mut state = DecodeState::new();
+    let globals_memory = globals.map_or(0, |globals| globals.memory);
+    state.budget.charge(globals_memory)?;
+    state.budget.retain(globals_memory);
+
     let mut page_bitmap = Bitmap::new_with(
         size.width,
         size.height,
@@ -317,8 +327,8 @@ fn decode_segment(
                 let region = generic::decode(&header, state)?;
                 page_bitmap.combine(
                     &region.bitmap,
-                    region.bitmap.x_location as i32,
-                    region.bitmap.y_location as i32,
+                    location(region.bitmap.x_location),
+                    location(region.bitmap.y_location),
                     region.combination_operator,
                 );
             }
@@ -336,9 +346,11 @@ fn decode_segment(
             decode_dictionary_segment(seg, &mut page_state.dictionaries, globals, state)?;
         }
         SegmentType::ImmediateTextRegion | SegmentType::ImmediateLosslessTextRegion => {
-            let (symbols, referred_tables) = page_state
-                .dictionaries
-                .get_symbols_and_tables(&seg.header.referred_to_segments, globals)?;
+            let (symbols, referred_tables) = page_state.dictionaries.get_symbols_and_tables(
+                &seg.header.referred_to_segments,
+                globals,
+                &mut state.budget,
+            )?;
 
             let header = text::parse(&mut reader, symbols.len() as u32)?;
 
@@ -352,17 +364,19 @@ fn decode_segment(
                 let region = text::decode(&header, &symbols, &referred_tables, state)?;
                 page_bitmap.combine(
                     &region.bitmap,
-                    region.bitmap.x_location as i32,
-                    region.bitmap.y_location as i32,
+                    location(region.bitmap.x_location),
+                    location(region.bitmap.y_location),
                     region.combination_operator,
                 );
             }
             page_state.page_pristine = false;
         }
         SegmentType::IntermediateTextRegion => {
-            let (symbols, referred_tables) = page_state
-                .dictionaries
-                .get_symbols_and_tables(&seg.header.referred_to_segments, globals)?;
+            let (symbols, referred_tables) = page_state.dictionaries.get_symbols_and_tables(
+                &seg.header.referred_to_segments,
+                globals,
+                &mut state.budget,
+            )?;
 
             let header = text::parse(&mut reader, symbols.len() as u32)?;
             let region = text::decode(&header, &symbols, &referred_tables, state)?;
@@ -388,8 +402,8 @@ fn decode_segment(
                 let region = halftone::decode(&header, pattern_dict, state)?;
                 page_bitmap.combine(
                     &region.bitmap,
-                    region.bitmap.x_location as i32,
-                    region.bitmap.y_location as i32,
+                    location(region.bitmap.x_location),
+                    location(region.bitmap.y_location),
                     region.combination_operator,
                 );
             }
@@ -446,8 +460,8 @@ fn decode_segment(
                 let region = generic_refinement::decode(&header, reference, state)?;
                 page_bitmap.combine(
                     &region.bitmap,
-                    region.bitmap.x_location as i32,
-                    region.bitmap.y_location as i32,
+                    location(region.bitmap.x_location),
+                    location(region.bitmap.y_location),
                     region.combination_operator,
                 );
             }
@@ -481,8 +495,11 @@ fn decode_dictionary_segment(
             dictionaries.store_pattern_dictionary(seg.header.segment_number, dictionary);
         }
         SegmentType::SymbolDictionary => {
-            let (input_symbols, referred_tables) =
-                dictionaries.get_symbols_and_tables(&seg.header.referred_to_segments, globals)?;
+            let (input_symbols, referred_tables) = dictionaries.get_symbols_and_tables(
+                &seg.header.referred_to_segments,
+                globals,
+                &mut state.budget,
+            )?;
 
             let retained_contexts = seg
                 .header
@@ -503,7 +520,8 @@ fn decode_dictionary_segment(
             dictionaries.store_symbol_dictionary(seg.header.segment_number, dictionary);
         }
         SegmentType::Tables => {
-            let table = HuffmanTable::read_custom(&mut reader)?;
+            let table = HuffmanTable::read_custom(&mut reader, &mut state.budget)?;
+            state.budget.retain(table.memory_size());
             dictionaries.store_huffman_table(seg.header.segment_number, table);
         }
         _ => {}
@@ -632,23 +650,29 @@ impl Dictionaries {
     }
 
     // The symbols of the referred symbol dictionaries and the referred Huffman tables, in
-    // reference order; other references are ignored.
+    // reference order; other references are ignored. A segment may refer to a dictionary
+    // more than once, which repeats its symbols up to `MAX_SYMBOLS`; the tables share
+    // their nodes.
     fn get_symbols_and_tables<'a>(
         &'a self,
         referred_segments: &[u32],
         globals: Option<&'a Globals>,
+        budget: &mut MemoryBudget,
     ) -> Result<(Vec<&'a Arc<Bitmap>>, Vec<HuffmanTable>)> {
         let mut symbols = Vec::new();
         let mut tables = Vec::new();
 
         for &num in referred_segments {
             if let Some(dictionary) = self.get_symbol_dictionary(num, globals) {
-                if symbols.len() + dictionary.exported_symbols.len() > MAX_SYMBOLS as usize {
+                let exported = &dictionary.exported_symbols;
+                if symbols.len() + exported.len() > MAX_SYMBOLS as usize {
                     bail!(OverflowError::SymbolCount);
                 }
 
-                symbols.extend(dictionary.exported_symbols.iter());
+                budget.charge_array::<&Arc<Bitmap>>(exported.len())?;
+                symbols.extend(exported.iter());
             } else if let Some(table) = self.get_huffman_table(num, globals) {
+                budget.charge_array::<HuffmanTable>(1)?;
                 tables.push(table.clone());
             }
         }
@@ -662,6 +686,11 @@ fn find<T>(entries: &[(u32, T)], segment_number: u32) -> Option<&T> {
         .binary_search_by_key(&segment_number, |(num, _)| *num)
         .ok()
         .map(|idx| &entries[idx].1)
+}
+
+// The page coordinate of a region location; locations past `i32::MAX` lie off every page.
+fn location(value: u32) -> i32 {
+    i32::try_from(value).unwrap_or(i32::MAX)
 }
 
 // A copy of the page area that a refinement region without a referred region refines.
@@ -680,8 +709,8 @@ fn page_bitmap_area(
     )?;
     area.combine(
         page,
-        -i32::try_from(region_info.x_location).unwrap_or(i32::MAX),
-        -i32::try_from(region_info.y_location).unwrap_or(i32::MAX),
+        -location(region_info.x_location),
+        -location(region_info.y_location),
         CombinationOperator::Replace,
     );
 
@@ -809,6 +838,28 @@ mod tests {
         let exceeded = Err(DecodeError::MemoryLimitExceeded);
         assert_eq!(u8_samples(1 << 15, (1 << 15) + 1), exceeded);
         assert_eq!(u8_samples(u16::MAX.into(), u16::MAX.into()), exceeded);
+    }
+
+    // The page decode charges the memory the dictionaries of the globals hold, so a page and
+    // its globals share one limit.
+    #[test]
+    fn pages_pay_for_their_globals() {
+        let mut globals_data = segment(1, 0, &[], &DOT_DICTIONARY);
+        globals_data.extend(segment(2, 0, &[], &DOT_DICTIONARY));
+        let globals = Globals::new(&globals_data).unwrap();
+        let dictionary = size_of::<Arc<Bitmap>>() + size_of::<Bitmap>() + size_of::<u32>();
+        assert_eq!(globals.memory, 2 * dictionary);
+
+        let data = text_page(0x0010, 0, &[]);
+        let page = Page::new_embedded(&data, Some(&globals)).unwrap();
+        assert!(page.decode().is_ok());
+
+        let globals = Globals {
+            dictionaries: Dictionaries::default(),
+            memory: MEMORY_LIMIT,
+        };
+        let page = Page::new_embedded(&data, Some(&globals)).unwrap();
+        assert_eq!(page.decode().err(), Some(DecodeError::MemoryLimitExceeded));
     }
 
     #[test]

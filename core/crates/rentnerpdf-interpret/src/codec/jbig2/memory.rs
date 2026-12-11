@@ -43,6 +43,11 @@ impl MemoryBudget {
         }
     }
 
+    /// The bytes retained beyond the segments that charged them.
+    pub(crate) fn retained(&self) -> usize {
+        self.retained
+    }
+
     pub(crate) fn release(&mut self, bytes: usize) {
         self.segment = self.segment.saturating_sub(bytes);
     }
