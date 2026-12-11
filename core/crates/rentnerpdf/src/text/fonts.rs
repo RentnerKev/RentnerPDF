@@ -614,7 +614,10 @@ mod tests {
             }
             for (code, glyph) in original.unicodes() {
                 if let Some(character) = char::from_u32(code) {
-                    assert_eq!(face.glyph_for(character).map(|id| id.to_u32()), Some(glyph.to_u32()));
+                    assert_eq!(
+                        face.glyph_for(character).map(|id| id.to_u32()),
+                        Some(glyph.to_u32())
+                    );
                 }
             }
             for (code, selector, glyph) in original.unicode_variants() {
@@ -622,7 +625,9 @@ mod tests {
                     (char::from_u32(code), char::from_u32(selector))
                 {
                     assert_eq!(
-                        face.charmap.map_variant(character, selector).map(|id| id.to_u32()),
+                        face.charmap
+                            .map_variant(character, selector)
+                            .map(|id| id.to_u32()),
                         Some(glyph.to_u32())
                     );
                 }

@@ -8,7 +8,13 @@ fn push_u24(out: &mut Vec<u8>, value: u32) {
 
 fn nominal(first: u16, glyphs: &[u16]) -> Vec<u8> {
     let mut data = Vec::new();
-    for value in [6, 10 + glyphs.len() as u16 * 2, 0, first, glyphs.len() as u16] {
+    for value in [
+        6,
+        10 + glyphs.len() as u16 * 2,
+        0,
+        first,
+        glyphs.len() as u16,
+    ] {
         data.extend_from_slice(&value.to_be_bytes());
     }
     for glyph in glyphs {
