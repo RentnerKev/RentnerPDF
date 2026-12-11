@@ -1,11 +1,11 @@
-//! Unhinted TrueType (`glyf`) outlines at a variation location, drawn as
-//! `skrifa` draws them with `DrawSettings::unhinted(Size::unscaled(), ..)`.
+//! Unhinted TrueType (`glyf`) outlines in font or pixel units at a variation
+//! location, following the FreeType-style scaler in skrifa.
 //!
 //! The loader follows `skrifa`'s FreeType-style scaler: a first pass over
 //! the glyph and its components sizes the point, contour, flag and delta
-//! buffers, a second pass loads the points in 26.6 with the `gvar` deltas of
-//! each glyph (rounded to font units) and the component transforms and
-//! offsets, and the contours are converted to path commands as FreeType's
+//! buffers, a second pass loads the points in 26.6 with each glyph's `gvar`
+//! deltas and component transforms and offsets, and the contours are
+//! converted to path commands as FreeType's
 //! `FT_Outline_Decompose` does. The buffers have the sizes and the reuse of
 //! `skrifa`'s, so that malformed glyphs draw the same as well.
 //!
@@ -32,6 +32,7 @@ use super::glyf::{
     WE_HAVE_AN_X_AND_Y_SCALE,
 };
 use super::gvar::{Gvar, SimpleGlyphPoints, composite_glyph_deltas, simple_glyph_deltas};
+use super::hvar::Hvar;
 use super::{FontRef, GlyphId, Hmtx, Location, ReadError, Tag};
 use crate::pen::OutlinePen;
 
@@ -52,6 +53,8 @@ pub struct GlyfOutlines<'a> {
     glyf: &'a [u8],
     hmtx: Hmtx<'a>,
     gvar: Option<Gvar<'a>>,
+    units_per_em: u16,
+    has_hvar: bool,
     /// The typographic ascender and descender of `OS/2`, which place the
     /// vertical phantom points.
     vertical_metrics: [i16; 2],
@@ -69,6 +72,10 @@ impl<'a> GlyfOutlines<'a> {
         let gvar = font
             .table_data(Tag::new(b"gvar"))
             .and_then(|data| Gvar::read(data).ok());
+        let has_hvar = gvar.is_some()
+            && font
+                .table_data(Tag::new(b"HVAR"))
+                .is_some_and(|data| Hvar::read(data).is_ok());
         let vertical_metrics = font
             .os2()
             .map(|os2| [os2.s_typo_ascender(), os2.s_typo_descender()])
@@ -78,6 +85,8 @@ impl<'a> GlyfOutlines<'a> {
             glyf,
             hmtx,
             gvar,
+            units_per_em: head.units_per_em(),
+            has_hvar,
             vertical_metrics,
         })
     }
@@ -183,6 +192,30 @@ impl GlyfOutline<'_> {
     /// Draws the outline at `location` in font units, unhinted. A failure
     /// can follow commands that were drawn already.
     pub fn draw(&self, location: &Location, pen: &mut impl OutlinePen) -> Result<(), DrawError> {
+        self.draw_at_size(location, None, pen)
+    }
+
+    /// Draws the unhinted outline at `location` and `ppem` pixels per em.
+    /// A font with zero units per em is drawn in font units.
+    pub fn draw_scaled(
+        &self,
+        location: &Location,
+        ppem: f32,
+        pen: &mut impl OutlinePen,
+    ) -> Result<(), DrawError> {
+        let units_per_em = self.outlines.units_per_em;
+        let scale = (units_per_em != 0).then(|| {
+            Fixed::from_bits((ppem * 64.0) as i32) / Fixed::from_bits(i32::from(units_per_em))
+        });
+        self.draw_at_size(location, scale, pen)
+    }
+
+    fn draw_at_size(
+        &self,
+        location: &Location,
+        scale: Option<Fixed>,
+        pen: &mut impl OutlinePen,
+    ) -> Result<(), DrawError> {
         let glyph = GlyphId::new(self.id);
         if self.sizes.points > MAX_POINTS || self.sizes.contours > MAX_POINTS {
             return Err(DrawError::TooManyPoints(glyph));
@@ -192,6 +225,7 @@ impl GlyfOutline<'_> {
         let mut loader = Loader {
             outlines: &self.outlines,
             coords: location.effective_coords(),
+            scale,
             scaled: vec![Point::default(); self.sizes.points],
             unscaled: vec![Point::default(); self.sizes.max_simple_points],
             deltas: vec![Point::default(); delta_len(self.sizes.max_simple_points)],
@@ -297,7 +331,9 @@ impl From<ReadError> for DrawError {
 struct Loader<'o, 'a> {
     outlines: &'o GlyfOutlines<'a>,
     coords: &'o [F2Dot14],
-    /// The points of the outline in 26.6, which hold font units.
+    /// Multiplies font units into the raw bits of 26.6 pixel coordinates.
+    scale: Option<Fixed>,
+    /// Outline points in 26.6 font or pixel units.
     scaled: Vec<Point<F26Dot6>>,
     /// The points of the simple glyph being loaded, with its phantom points.
     unscaled: Vec<Point<i32>>,
@@ -362,7 +398,7 @@ impl<'a> Loader<'_, 'a> {
                 unscaled[1] = add_rounded(unscaled[1], deltas[1]);
             }
         }
-        self.phantom = unscaled.map(|point| point.map(F26Dot6::from_i32));
+        self.phantom = unscaled.map(|point| point.map(|value| scale_units(value, self.scale)));
     }
 
     fn load_simple(&mut self, glyph: SimpleGlyph<'a>, id: u32) -> Result<(), DrawError> {
@@ -373,6 +409,8 @@ impl<'a> Loader<'_, 'a> {
         let point_range = points_start..points_start + with_phantom;
         let coords = self.coords;
         let gvar = self.gvar().copied();
+        let scale = self.scale;
+        let has_hvar = self.outlines.has_hvar;
         let Self {
             scaled,
             unscaled,
@@ -423,14 +461,35 @@ impl<'a> Loader<'_, 'a> {
             have_deltas =
                 simple_glyph_deltas(&gvar, id, coords, points, iup_buffer, deltas).is_ok();
         }
-        if have_deltas {
-            // The deltas are rounded to font units.
-            for (point, delta) in unscaled.iter_mut().zip(deltas.iter()) {
-                *point = add_rounded(*point, *delta);
+        if let (Some(scale), true) = (scale, have_deltas) {
+            for (index, ((point, unscaled), delta)) in scaled
+                .iter_mut()
+                .zip(unscaled.iter())
+                .zip(deltas.iter())
+                .enumerate()
+            {
+                // With HVAR, FreeType rounds the phantom deltas to whole font units.
+                let delta = if has_hvar && index >= point_count {
+                    delta.map(|value| F26Dot6::from_i32(value.to_i32()))
+                } else {
+                    delta.map(Fixed::to_f26dot6)
+                };
+                let varied = unscaled.map(F26Dot6::from_i32) + delta;
+                // The input already has six fraction bits, so remove that shift after scaling.
+                *point = varied.map(|value| {
+                    let scaled = scale_units(value.to_bits(), Some(scale));
+                    F26Dot6::from_bits(scaled.to_i32())
+                });
             }
-        }
-        for (point, unscaled) in scaled.iter_mut().zip(unscaled.iter()) {
-            *point = unscaled.map(F26Dot6::from_i32);
+        } else {
+            if have_deltas {
+                for (point, delta) in unscaled.iter_mut().zip(deltas.iter()) {
+                    *point = add_rounded(*point, *delta);
+                }
+            }
+            for (point, unscaled) in scaled.iter_mut().zip(unscaled.iter()) {
+                *point = unscaled.map(|value| scale_units(value, scale));
+            }
         }
         self.phantom.copy_from_slice(&scaled[point_count..]);
         if points_start != 0 {
@@ -467,7 +526,7 @@ impl<'a> Loader<'_, 'a> {
             self.component_delta_count += count;
         }
         for phantom in &mut self.phantom {
-            *phantom = phantom.map(|c| F26Dot6::from_i32(c.to_bits()));
+            *phantom = phantom.map(|value| scale_units(value.to_bits(), self.scale));
         }
         for (i, component) in glyph.components().enumerate() {
             // A component sets the phantom points; they stay only with
@@ -490,11 +549,26 @@ impl<'a> Loader<'_, 'a> {
                 & (WE_HAVE_A_SCALE | WE_HAVE_AN_X_AND_Y_SCALE | WE_HAVE_A_TWO_BY_TWO)
                 != 0;
             if have_transform {
+                let scaled = self.scale.is_some();
+                let to_matrix_units = |value: F26Dot6| {
+                    Fixed::from_bits(if scaled {
+                        value.to_bits()
+                    } else {
+                        value.to_i32()
+                    })
+                };
+                let from_matrix_units = |value: Fixed| {
+                    if scaled {
+                        F26Dot6::from_bits(value.to_bits())
+                    } else {
+                        F26Dot6::from_i32(value.to_bits())
+                    }
+                };
                 for point in &mut self.scaled[start..end] {
-                    let unscaled = point.map(|c| Fixed::from_bits(c.to_i32()));
-                    let x = unscaled.x * xx + unscaled.y * xy;
-                    let y = unscaled.x * yx + unscaled.y * yy;
-                    *point = Point::new(x, y).map(|c| F26Dot6::from_i32(c.to_bits()));
+                    let input = point.map(to_matrix_units);
+                    let x = input.x * xx + input.y * xy;
+                    let y = input.x * yx + input.y * yy;
+                    *point = Point::new(x, y).map(from_matrix_units);
                 }
             }
             let offset = match component.anchor {
@@ -517,7 +591,7 @@ impl<'a> Loader<'_, 'a> {
                         x = x.wrapping_add(delta.x.to_i32());
                         y = y.wrapping_add(delta.y.to_i32());
                     }
-                    Point::new(x, y).map(F26Dot6::from_i32)
+                    Point::new(x, y).map(|value| scale_units(value, self.scale))
                 }
                 Anchor::Point { base, component } => {
                     let invalid = |point| DrawError::InvalidAnchorPoint(GlyphId::new(id), point);
@@ -542,6 +616,13 @@ impl<'a> Loader<'_, 'a> {
             self.component_delta_count = delta_base;
         }
         Ok(())
+    }
+}
+
+fn scale_units(value: i32, scale: Option<Fixed>) -> F26Dot6 {
+    match scale {
+        Some(scale) => F26Dot6::from_bits((Fixed::from_bits(value) * scale).to_bits()),
+        None => F26Dot6::from_i32(value),
     }
 }
 
