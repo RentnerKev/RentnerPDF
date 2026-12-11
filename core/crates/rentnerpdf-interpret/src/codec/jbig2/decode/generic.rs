@@ -4,7 +4,7 @@
 use super::{
     AdaptiveTemplatePixel, RegionBitmap, RegionSegmentInfo, Template, parse_region_segment_info,
 };
-use crate::codec::ccitt;
+use crate::codec::ccitt::{self, fill_short};
 use crate::codec::jbig2::DecodeState;
 use crate::codec::jbig2::bitmap::{Bitmap, WORD_BITS, WORD_BYTES, WORD_SHIFT, Word};
 use crate::codec::jbig2::error::{ParseError, RegionError, Result, TemplateError, bail};
@@ -271,34 +271,6 @@ pub(crate) fn decode_bitmap_mmr(bitmap: &mut Bitmap, data: &[u8]) -> usize {
     };
 
     ccitt::decode(data, &mut decoder, &settings).unwrap_or(data.len())
-}
-
-#[inline(always)]
-fn fill_short<T: Copy>(slice: &mut [T], value: T) {
-    let len = slice.len();
-
-    // Overlapping fixed-size stores beat a `memset` call for the short spans that dominate.
-    match len {
-        0 => {}
-        1..4 => {
-            slice[0] = value;
-            slice[len / 2] = value;
-            slice[len - 1] = value;
-        }
-        4..8 => {
-            slice[..4].copy_from_slice(&[value; 4]);
-            slice[len - 4..].copy_from_slice(&[value; 4]);
-        }
-        8..16 => {
-            slice[..8].copy_from_slice(&[value; 8]);
-            slice[len - 8..].copy_from_slice(&[value; 8]);
-        }
-        16..=32 => {
-            slice[..16].copy_from_slice(&[value; 16]);
-            slice[len - 16..].copy_from_slice(&[value; 16]);
-        }
-        _ => slice.fill(value),
-    }
 }
 
 // Generics produced much slower code here than this macro.

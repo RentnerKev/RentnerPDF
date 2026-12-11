@@ -72,6 +72,37 @@ pub(crate) trait Decoder {
     }
 }
 
+/// Fills `slice` with `value`, as the decoded rows' color spans need it.
+///
+/// Most spans are short, and for them a `memset` call costs more than the stores themselves.
+/// Overlapping fixed-size stores cover every length up to 32.
+#[inline(always)]
+pub(crate) fn fill_short<T: Copy>(slice: &mut [T], value: T) {
+    let len = slice.len();
+
+    match len {
+        0 => {}
+        1..4 => {
+            slice[0] = value;
+            slice[len / 2] = value;
+            slice[len - 1] = value;
+        }
+        4..8 => {
+            slice[..4].copy_from_slice(&[value; 4]);
+            slice[len - 4..].copy_from_slice(&[value; 4]);
+        }
+        8..16 => {
+            slice[..8].copy_from_slice(&[value; 8]);
+            slice[len - 8..].copy_from_slice(&[value; 8]);
+        }
+        16..=32 => {
+            slice[..16].copy_from_slice(&[value; 16]);
+            slice[len - 16..].copy_from_slice(&[value; 16]);
+        }
+        _ => slice.fill(value),
+    }
+}
+
 /// Settings to apply during decoding.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct DecodeSettings {

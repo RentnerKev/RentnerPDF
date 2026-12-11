@@ -1,4 +1,4 @@
-use crate::codec::ccitt::{self, DecodeError, DecodeSettings, Decoder, EncodingMode};
+use crate::codec::ccitt::{self, DecodeError, DecodeSettings, Decoder, EncodingMode, fill_short};
 use crate::syntax::object::Dict;
 use crate::syntax::object::dict::keys::{
     BLACK_IS_1, COLUMNS, ENCODED_BYTE_ALIGN, END_OF_BLOCK, END_OF_LINE, K, ROWS,
@@ -300,36 +300,6 @@ fn black_spans(changes: &[u32], columns: u32) -> impl Iterator<Item = (usize, us
         let end = span.get(1).copied().unwrap_or(columns);
         (span[0] as usize, end as usize)
     })
-}
-
-#[inline(always)]
-fn fill_short<T: Copy>(slice: &mut [T], value: T) {
-    let len = slice.len();
-
-    // Most spans are short, and for them a `memset` call costs more than the
-    // stores themselves. Overlapping fixed-size stores cover every length up
-    // to 32.
-    match len {
-        0 => {}
-        1..4 => {
-            slice[0] = value;
-            slice[len / 2] = value;
-            slice[len - 1] = value;
-        }
-        4..8 => {
-            slice[..4].copy_from_slice(&[value; 4]);
-            slice[len - 4..].copy_from_slice(&[value; 4]);
-        }
-        8..16 => {
-            slice[..8].copy_from_slice(&[value; 8]);
-            slice[len - 8..].copy_from_slice(&[value; 8]);
-        }
-        16..=32 => {
-            slice[..16].copy_from_slice(&[value; 16]);
-            slice[len - 16..].copy_from_slice(&[value; 16]);
-        }
-        _ => slice.fill(value),
-    }
 }
 
 #[cfg(test)]
