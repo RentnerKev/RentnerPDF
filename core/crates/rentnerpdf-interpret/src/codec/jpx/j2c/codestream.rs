@@ -4,12 +4,19 @@
 
 use super::bitplane::BITPLANE_BIT_SIZE;
 use super::build::SubBandType;
-use crate::codec::jpx::error::{MarkerError, Result, ValidationError, bail, err};
+use crate::codec::jpx::error::{
+    LimitError, MarkerError, Result, TileError, ValidationError, bail, err,
+};
 use crate::codec::jpx::reader::BitReader;
 
 const MAX_LAYER_COUNT: u8 = 32;
 const MAX_RESOLUTION_COUNT: u8 = 32;
 const MAX_PRECINCT_EXPONENT: u8 = 31;
+/// Tile-part headers address tiles 0 to 65534 (A.4.2, `Isot`).
+const MAX_TILE_COUNT: u32 = 65535;
+/// One step size for the LL band and three per decomposition level (Table A.27); further
+/// entries are never read.
+const MAX_STEP_SIZE_COUNT: usize = 1 + 3 * MAX_RESOLUTION_COUNT as usize;
 
 #[derive(Debug)]
 pub(crate) struct Header {
@@ -39,7 +46,18 @@ pub(crate) fn read_header<'a>(
     }
 
     let mut size_data = size_marker(reader)?;
-    size_data.num_tiles()?;
+
+    // Upstream accepts more tiles, but no tile-part can refer to them; creating them would
+    // only cost memory.
+    if size_data.num_tiles()? > MAX_TILE_COUNT {
+        bail!(LimitError::TooManyTiles);
+    }
+
+    // Uniform subsampling can leave no sample of the image area (B-2), which upstream decodes
+    // into an empty image.
+    if size_data.image_width() == 0 || size_data.image_height() == 0 {
+        bail!(ValidationError::InvalidDimensions);
+    }
 
     let mut cod = None;
     let mut qcd = None;
@@ -106,7 +124,8 @@ pub(crate) fn read_header<'a>(
             }
             markers::CRG => {
                 reader.read_marker()?;
-                skip_marker_segment(reader);
+                // Upstream ignores a truncated segment and reads on in the middle of it.
+                skip_marker_segment(reader).ok_or(MarkerError::ParseFailure("CRG"))?;
             }
             (0x30..=0x3F) => {
                 // "All markers with the marker code between 0xFF30 and 0xFF3F
@@ -131,11 +150,7 @@ pub(crate) fn read_header<'a>(
             size_info: *csi,
             coding_style: cod_components[idx]
                 .clone()
-                .map(|mut c| {
-                    c.flags.raw |= cod.component_parameters.flags.raw;
-
-                    c
-                })
+                .map(|coc| coc.with_flags_of(&cod.component_parameters))
                 .unwrap_or(cod.component_parameters.clone()),
             quantization_info: qcd_components[idx].clone().unwrap_or(qcd.clone()),
             roi_shift: roi_shifts[idx],
@@ -149,7 +164,7 @@ pub(crate) fn read_header<'a>(
         .iter()
         .map(|c| c.num_resolution_levels())
         .min()
-        .unwrap();
+        .unwrap_or(1);
     let skipped_resolution_levels =
         if let Some((target_width, target_height)) = target_resolution {
             let width_log = size_data
@@ -290,6 +305,15 @@ impl ComponentInfo {
     pub(crate) fn code_block_style(&self) -> CodeBlockStyle {
         self.coding_style.parameters.code_block_style
     }
+
+    /// The bytes of the parameters on the heap, which a copy allocates again.
+    pub(crate) fn heap_size(&self) -> u64 {
+        let precinct_exponents =
+            self.coding_style.parameters.precinct_exponents.len() * size_of::<(u8, u8)>();
+        let step_sizes = self.quantization_info.step_sizes.len() * size_of::<StepSize>();
+
+        (precinct_exponents + step_sizes) as u64
+    }
 }
 
 /// Progression order (Table A.16).
@@ -378,6 +402,11 @@ pub(crate) struct CodeBlockStyle {
 }
 
 impl CodeBlockStyle {
+    /// Whether all coding passes of a code-block form one arithmetically coded segment.
+    pub(crate) fn is_normal_mode(&self) -> bool {
+        !self.selective_arithmetic_coding_bypass && !self.termination_on_each_pass
+    }
+
     fn from_u8(value: u8) -> Self {
         Self {
             selective_arithmetic_coding_bypass: (value & 0x01) != 0,
@@ -439,6 +468,17 @@ pub(crate) struct CodingStyleDefault {
 pub(crate) struct CodingStyleComponent {
     pub(crate) flags: CodingStyleFlags,
     pub(crate) parameters: CodingStyleParameters,
+}
+
+impl CodingStyleComponent {
+    /// The coding style of a COC marker under the given COD marker. `Scoc` only signals
+    /// precincts; the SOP and EPH flags come from the COD marker (Tables A.13 and A.23).
+    /// Upstream combines both flags with a bitwise or instead, which differs only for COC
+    /// markers with reserved bits set.
+    pub(crate) fn with_flags_of(mut self, cod: &CodingStyleComponent) -> Self {
+        self.flags.raw = (cod.flags.raw & !0x01) | (self.flags.raw & 0x01);
+        self
+    }
 }
 
 /// Shared parameters between the COC and COD marker (A.6.1 and A.6.2).
@@ -527,11 +567,11 @@ impl SizeData {
         Ok(tile_count)
     }
 
-    fn x_divisor(&self) -> u64 {
+    pub(crate) fn x_divisor(&self) -> u64 {
         u64::from(self.x_shrink_factor) * u64::from(self.x_resolution_shrink_factor)
     }
 
-    fn y_divisor(&self) -> u64 {
+    pub(crate) fn y_divisor(&self) -> u64 {
         u64::from(self.y_shrink_factor) * u64::from(self.y_resolution_shrink_factor)
     }
 
@@ -585,7 +625,7 @@ fn size_marker(reader: &mut BitReader<'_>) -> Result<SizeData> {
     if size_data.tile_x_offset > size_data.image_area_x_offset
         || size_data.tile_y_offset > size_data.image_area_y_offset
     {
-        bail!(crate::codec::jpx::error::TileError::InvalidOffsets);
+        bail!(TileError::InvalidOffsets);
     }
 
     // Also, the tile size plus the tile offset shall be greater than the image area offset.
@@ -594,15 +634,15 @@ fn size_marker(reader: &mut BitReader<'_>) -> Result<SizeData> {
     if size_data
         .tile_x_offset
         .checked_add(size_data.tile_width)
-        .ok_or(crate::codec::jpx::error::TileError::InvalidOffsets)?
+        .ok_or(TileError::InvalidOffsets)?
         <= size_data.image_area_x_offset
         || size_data
             .tile_y_offset
             .checked_add(size_data.tile_height)
-            .ok_or(crate::codec::jpx::error::TileError::InvalidOffsets)?
+            .ok_or(TileError::InvalidOffsets)?
             <= size_data.image_area_y_offset
     {
-        bail!(crate::codec::jpx::error::TileError::InvalidOffsets);
+        bail!(TileError::InvalidOffsets);
     }
 
     for comp in &size_data.component_sizes {
@@ -949,11 +989,18 @@ pub(crate) fn qcc_marker(reader: &mut BitReader<'_>, csiz: u16) -> Option<(u16, 
     Some((component_index, parameters))
 }
 
+/// The step sizes of a QCD or QCC marker segment (Table A.30).
+///
+/// Unlike upstream, the step sizes are read from the `remaining_bytes` of the segment only and
+/// a length that does not fit the quantization style fails, so a wrong length cannot shift
+/// the markers that follow. Step sizes beyond the 97 that 32 decomposition levels can use are
+/// skipped instead of copied into every component.
 fn quantization_parameters(
     reader: &mut BitReader<'_>,
     quantization_style: QuantizationStyle,
     remaining_bytes: usize,
 ) -> Option<QuantizationInfo> {
+    let mut reader = BitReader::new(reader.read_bytes(remaining_bytes)?);
     let mut step_sizes = Vec::new();
 
     let irreversible = |val: u16| {
@@ -966,7 +1013,7 @@ fn quantization_parameters(
     match quantization_style {
         QuantizationStyle::NoQuantization => {
             // 8 bits per band (5 bits exponent, 3 bits reserved)
-            for _ in 0..remaining_bytes {
+            for _ in 0..remaining_bytes.min(MAX_STEP_SIZE_COUNT) {
                 let value = reader.read_byte()? as u16;
                 step_sizes.push(StepSize {
                     // Unused.
@@ -976,12 +1023,20 @@ fn quantization_parameters(
             }
         }
         QuantizationStyle::ScalarDerived => {
+            if remaining_bytes != 2 {
+                return None;
+            }
+
             let value = reader.read_u16()?;
             step_sizes.push(irreversible(value));
         }
         QuantizationStyle::ScalarExpounded => {
+            if !remaining_bytes.is_multiple_of(2) {
+                return None;
+            }
+
             let num_bands = remaining_bytes / 2;
-            for _ in 0..num_bands {
+            for _ in 0..num_bands.min(MAX_STEP_SIZE_COUNT) {
                 let value = reader.read_u16()?;
 
                 step_sizes.push(irreversible(value));

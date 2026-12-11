@@ -17,6 +17,20 @@ pub(crate) enum DecodeError {
     Decoding(DecodingError),
     /// Errors related to color space and component handling.
     Color(ColorError),
+    /// Limits of the in-tree decoder that upstream does not have.
+    Limit(LimitError),
+}
+
+/// Limits that keep malformed images from exhausting memory or corrupting samples. Upstream
+/// has none of them, so the differential tests count these errors as deliberate deviations.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LimitError {
+    /// Decoding would need more memory than the decoder's budget.
+    MemoryLimitExceeded,
+    /// The image has more tiles than tile-part headers can address (A.4.2).
+    TooManyTiles,
+    /// A code-block has more magnitude bitplanes than its coefficients can hold.
+    TooManyMagnitudeBitplanes,
 }
 
 /// Errors related to JP2 file format and box parsing.
@@ -124,6 +138,19 @@ impl fmt::Display for DecodeError {
             Self::Validation(e) => write!(f, "{e}"),
             Self::Decoding(e) => write!(f, "{e}"),
             Self::Color(e) => write!(f, "{e}"),
+            Self::Limit(e) => write!(f, "{e}"),
+        }
+    }
+}
+
+impl fmt::Display for LimitError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::MemoryLimitExceeded => write!(f, "decoding needs too much memory"),
+            Self::TooManyTiles => write!(f, "image has more tiles than can be addressed"),
+            Self::TooManyMagnitudeBitplanes => {
+                write!(f, "code-block has more magnitude bitplanes than supported")
+            }
         }
     }
 }
@@ -221,6 +248,13 @@ impl std::error::Error for TileError {}
 impl std::error::Error for ValidationError {}
 impl std::error::Error for DecodingError {}
 impl std::error::Error for ColorError {}
+impl std::error::Error for LimitError {}
+
+impl From<LimitError> for DecodeError {
+    fn from(e: LimitError) -> Self {
+        Self::Limit(e)
+    }
+}
 
 impl From<FormatError> for DecodeError {
     fn from(e: FormatError) -> Self {

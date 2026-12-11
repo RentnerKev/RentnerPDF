@@ -2,7 +2,7 @@
 //! of ISO/IEC 15444-2, M.11.7.2), adapted from `hayro-jpeg2000`'s `jp2::colr` module.
 
 use crate::codec::jpx::error::{FormatError, Result};
-use crate::codec::jpx::jp2::ImageBoxes;
+use crate::codec::jpx::jp2::{ImageBoxes, icc};
 use crate::codec::jpx::reader::BitReader;
 
 pub(crate) fn parse(boxes: &mut ImageBoxes, data: &[u8]) -> Result<()> {
@@ -25,10 +25,18 @@ pub(crate) fn parse(boxes: &mut ImageBoxes, data: &[u8]) -> Result<()> {
                     .ok_or(FormatError::InvalidBox)?,
             )
         }
-        2 => {
-            let profile_data = reader.tail().ok_or(FormatError::InvalidBox)?.to_vec();
-            ColorSpace::Icc(profile_data)
-        }
+        2 => ColorSpace::Icc {
+            num_channels: icc::num_channels(reader.tail().ok_or(FormatError::InvalidBox)?),
+        },
+        // "Any ICC" profiles (ISO/IEC 15444-2, M.11.7.2) share the layout of restricted ones.
+        // Upstream ignores them, which loses the number of channels; a profile without a
+        // known colour space signature is still ignored.
+        3 => match reader.tail().and_then(icc::num_channels) {
+            Some(num_channels) => ColorSpace::Icc {
+                num_channels: Some(num_channels),
+            },
+            None => ColorSpace::Unknown,
+        },
         _ => ColorSpace::Unknown,
     };
 
@@ -47,7 +55,11 @@ pub(crate) struct ColorSpecificationBox {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ColorSpace {
     Enumerated(EnumeratedColorspace),
-    Icc(Vec<u8>),
+    /// An embedded ICC profile, of which only the number of channels is kept; `None` if its
+    /// colour space signature is unknown.
+    Icc {
+        num_channels: Option<u8>,
+    },
     Unknown,
 }
 

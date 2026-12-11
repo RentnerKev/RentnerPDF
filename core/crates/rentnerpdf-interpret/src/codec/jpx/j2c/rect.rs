@@ -14,23 +14,25 @@ impl IntRect {
         Self { x0, y0, x1, y1 }
     }
 
+    // Saturates at the end of the reference grid; upstream overflows there.
     pub(crate) fn from_xywh(x: u32, y: u32, w: u32, h: u32) -> Self {
         Self {
             x0: x,
             y0: y,
-            x1: x + w,
-            y1: y + h,
+            x1: x.saturating_add(w),
+            y1: y.saturating_add(h),
         }
     }
 
+    // An inverted rectangle (a code-block area outside its sub-band) is empty.
     pub(crate) fn width(&self) -> u32 {
         // See B-11.
-        self.x1 - self.x0
+        self.x1.saturating_sub(self.x0)
     }
 
     pub(crate) fn height(&self) -> u32 {
         // See B-11.
-        self.y1 - self.y0
+        self.y1.saturating_sub(self.y0)
     }
 
     pub(crate) fn area(&self) -> u64 {

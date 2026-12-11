@@ -98,11 +98,11 @@ pub(crate) fn parse(data: &[u8], mut target_resolution: Option<(u32, u32)>) -> R
         }
     }
 
-    let image_boxes = image_boxes.ok_or(FormatError::InvalidBox)?;
+    let mut image_boxes = image_boxes.ok_or(FormatError::InvalidBox)?;
     let parsed_codestream = parsed_codestream.ok_or(FormatError::MissingCodestream)?;
 
     let (color_space, has_alpha) =
-        resolve_alpha_and_color_space(&image_boxes, &parsed_codestream.header)?;
+        resolve_alpha_and_color_space(&mut image_boxes, &parsed_codestream.header)?;
 
     Ok(Image {
         codestream: parsed_codestream.data,

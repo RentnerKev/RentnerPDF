@@ -2,27 +2,33 @@
 //! adapted from `hayro-jpeg2000`'s `j2c::build` module.
 
 use super::decode::{DecompositionStorage, TileDecompositions};
+use super::memory::MemoryBudget;
 use super::rect::IntRect;
-use super::tag_tree::TagTree;
+use super::tag_tree::{TagNode, TagTree};
 use super::tile::{ResolutionTile, Tile};
-use crate::codec::jpx::error::{DecodingError, Result, ValidationError};
+use crate::codec::jpx::error::{DecodingError, Result, ValidationError, bail};
 use std::iter;
 use std::ops::Range;
 
 /// Build and allocate all necessary structures to process the code-blocks
 /// for a specific tile. Also parses the segments for each code-block.
+///
+/// Everything is charged to the budget before it is allocated: the precinct and code-block
+/// counts follow from header fields and are not bounded by the size of the data.
 pub(crate) fn build(
     tile: &Tile<'_>,
     storage: &mut DecompositionStorage<'_>,
     skipped_resolution_levels: u8,
+    budget: &mut MemoryBudget,
 ) -> Result<()> {
-    build_decompositions(tile, storage, skipped_resolution_levels)
+    build_decompositions(tile, storage, skipped_resolution_levels, budget)
 }
 
 fn build_decompositions(
     tile: &Tile<'_>,
     storage: &mut DecompositionStorage<'_>,
     skipped_resolution_levels: u8,
+    budget: &mut MemoryBudget,
 ) -> Result<()> {
     let mut component_samples = vec![];
 
@@ -35,12 +41,19 @@ fn build_decompositions(
             .filter(|r| *r > 0)
             .ok_or(ValidationError::InvalidComponentMetadata)?;
         let top_resolution = ResolutionTile::new(component_tile, decoded_resolutions - 1);
-        component_samples.push(
-            usize::try_from(top_resolution.rect.area())
-                .map_err(|_| ValidationError::ImageTooLarge)?,
-        );
+        component_samples.push(top_resolution.rect.area());
+
+        let resolutions = u64::from(component_tile.component_info.num_resolution_levels());
+        budget.charge::<[SubBand; 3]>(resolutions)?;
+        budget.charge::<Decomposition>(resolutions)?;
     }
     let max_coefficients = component_samples.iter().copied().max().unwrap_or(0);
+
+    // The coefficients of a tile-component, and the output and scratch buffers of the inverse
+    // wavelet transform, which hold at most as many samples.
+    budget.charge::<f32>(max_coefficients.saturating_mul(3))?;
+    let max_coefficients =
+        usize::try_from(max_coefficients).map_err(|_| ValidationError::ImageTooLarge)?;
 
     if storage.coefficients.is_empty() {
         // Fast path that requests pre-zeroed memory from the OS where available.
@@ -51,18 +64,22 @@ fn build_decompositions(
 
     for (component_idx, component_tile) in tile.component_tiles().enumerate() {
         let mut coefficient_counter = 0_usize;
-        let decoded_resolutions =
-            component_tile.component_info.num_resolution_levels() - skipped_resolution_levels;
+        let decoded_resolutions = component_tile
+            .component_info
+            .num_resolution_levels()
+            .saturating_sub(skipped_resolution_levels);
         let d_start = storage.decompositions.len();
         let mut resolution_tiles = component_tile.resolution_tiles();
 
         let mut build_sub_band = |sub_band_type: SubBandType,
                                   resolution_tile: &ResolutionTile<'_>,
-                                  storage: &mut DecompositionStorage<'_>|
+                                  storage: &mut DecompositionStorage<'_>,
+                                  budget: &mut MemoryBudget|
          -> Result<usize> {
             let sub_band_rect = resolution_tile.sub_band_rect(sub_band_type);
 
-            let precincts = build_precincts(resolution_tile, sub_band_rect, tile, storage)?;
+            let precincts =
+                build_precincts(resolution_tile, sub_band_rect, tile, storage, budget)?;
 
             // No need to allocate coefficients for skipped resolution levels.
             let added_coefficients = if resolution_tile.resolution < decoded_resolutions {
@@ -88,15 +105,18 @@ fn build_decompositions(
         };
 
         // Resolution 0 always is the LL sub-band.
-        let ll_resolution_tile = resolution_tiles.next().unwrap();
-        let first_ll_sub_band = build_sub_band(SubBandType::LowLow, &ll_resolution_tile, storage)?;
+        let ll_resolution_tile = resolution_tiles
+            .next()
+            .ok_or(ValidationError::InvalidComponentMetadata)?;
+        let first_ll_sub_band =
+            build_sub_band(SubBandType::LowLow, &ll_resolution_tile, storage, budget)?;
 
         for resolution_tile in resolution_tiles {
             let decomposition = Decomposition {
                 sub_bands: [
-                    build_sub_band(SubBandType::HighLow, &resolution_tile, storage)?,
-                    build_sub_band(SubBandType::LowHigh, &resolution_tile, storage)?,
-                    build_sub_band(SubBandType::HighHigh, &resolution_tile, storage)?,
+                    build_sub_band(SubBandType::HighLow, &resolution_tile, storage, budget)?,
+                    build_sub_band(SubBandType::LowHigh, &resolution_tile, storage, budget)?,
+                    build_sub_band(SubBandType::HighHigh, &resolution_tile, storage, budget)?,
                 ],
                 rect: resolution_tile.rect,
             };
@@ -112,7 +132,11 @@ fn build_decompositions(
             coefficient_count: coefficient_counter,
         });
 
-        assert_eq!(coefficient_counter, component_samples[component_idx]);
+        // The sub-bands of the decoded resolutions tile the top resolution. Upstream asserts
+        // this; the coefficient buffer is only sized for that many samples.
+        if Some(&(coefficient_counter as u64)) != component_samples.get(component_idx) {
+            bail!(ValidationError::InvalidComponentMetadata);
+        }
     }
 
     Ok(())
@@ -123,8 +147,11 @@ fn build_precincts(
     sub_band_rect: IntRect,
     tile: &Tile<'_>,
     storage: &mut DecompositionStorage<'_>,
+    budget: &mut MemoryBudget,
 ) -> Result<Range<usize>> {
     let start = storage.precincts.len();
+
+    budget.charge::<Precinct>(resolution_tile.num_precincts())?;
 
     for precinct_data in resolution_tile
         .precincts()
@@ -139,8 +166,13 @@ fn build_precincts(
         // to the width/height of a code block.
         let cb_x0 = (u32::max(precinct_rect.x0, sub_band_rect.x0) / cb_width) * cb_width;
         let cb_y0 = (u32::max(precinct_rect.y0, sub_band_rect.y0) / cb_height) * cb_height;
-        let cb_x1 = (u32::min(precinct_rect.x1, sub_band_rect.x1).div_ceil(cb_width)) * cb_width;
-        let cb_y1 = (u32::min(precinct_rect.y1, sub_band_rect.y1).div_ceil(cb_height)) * cb_height;
+        // Saturates at the end of the reference grid, where upstream overflows.
+        let cb_x1 = u32::min(precinct_rect.x1, sub_band_rect.x1)
+            .checked_next_multiple_of(cb_width)
+            .unwrap_or(u32::MAX);
+        let cb_y1 = u32::min(precinct_rect.y1, sub_band_rect.y1)
+            .checked_next_multiple_of(cb_height)
+            .unwrap_or(u32::MAX);
 
         let code_block_area = IntRect::from_ltrb(cb_x0, cb_y0, cb_x1, cb_y1);
 
@@ -156,6 +188,13 @@ fn build_precincts(
         } else {
             code_block_area.height() / cb_height
         };
+
+        let code_blocks = u64::from(code_blocks_x) * u64::from(code_blocks_y);
+        budget.charge::<CodeBlock>(code_blocks)?;
+        budget.charge::<Layer>(code_blocks.saturating_mul(u64::from(tile.num_layers)))?;
+        budget.charge::<TagNode>(
+            TagTree::node_count(code_blocks_x, code_blocks_y).saturating_mul(2),
+        )?;
 
         let blocks = build_code_blocks(
             code_block_area,
@@ -230,10 +269,10 @@ fn build_code_blocks(
                 non_empty_layer_count: 0,
             });
 
-            x += code_block_width;
+            x = x.saturating_add(code_block_width);
         }
 
-        y += code_block_height;
+        y = y.saturating_add(code_block_height);
     }
 
     let end = storage.code_blocks.len();
@@ -298,7 +337,7 @@ pub(crate) struct CodeBlock {
 
 pub(crate) struct Segment<'a> {
     pub(crate) idx: u8,
-    pub(crate) coding_pases: u8,
+    pub(crate) coding_passes: u8,
     pub(crate) data_length: u32,
     pub(crate) data: &'a [u8],
 }

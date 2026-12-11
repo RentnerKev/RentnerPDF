@@ -10,6 +10,7 @@
 //!   [MQ decoder](crate::codec::mq).
 //! - [`decode`]: dequantisation and storing the components; [`idwt`] and [`mct`] are the
 //!   inverse wavelet and multi-component transforms.
+//! - [`memory`]: the budget for everything whose size follows from header fields.
 
 mod bitplane;
 mod build;
@@ -17,6 +18,7 @@ mod codestream;
 mod decode;
 mod idwt;
 mod mct;
+mod memory;
 mod progression;
 mod rect;
 mod segment;
@@ -54,8 +56,13 @@ impl ComponentData {
     }
 }
 
-/// Parse a raw codestream; its colour space follows from its number of components.
-pub(crate) fn parse(stream: &[u8], target_resolution: Option<(u32, u32)>) -> Result<Image<'_>> {
+/// Parse a raw codestream. Its colour space has the given number of channels, plus alpha for
+/// one more component, or otherwise follows from its number of components.
+pub(crate) fn parse(
+    stream: &[u8],
+    target_resolution: Option<(u32, u32)>,
+    color_channels: Option<u8>,
+) -> Result<Image<'_>> {
     let parsed_codestream = parse_raw(stream, target_resolution)?;
     let header = &parsed_codestream.header;
     let mut boxes = ImageBoxes::default();
@@ -76,18 +83,39 @@ pub(crate) fn parse(stream: &[u8], target_resolution: Option<(u32, u32)>) -> Res
         }
     );
 
-    let cs = if header.component_infos.len() < 3 {
-        ColorSpace::Enumerated(EnumeratedColorspace::Greyscale)
-    } else if has_subsampled_chroma {
-        ColorSpace::Enumerated(EnumeratedColorspace::Sycc)
+    let (color_space, has_alpha) = if let Some(channels) = color_channels {
+        // Upstream's `from_codestream` skips the sYCC conversion; three channels of subsampled
+        // chroma are still converted here, as without a channel count.
+        if channels == 3 && has_subsampled_chroma {
+            boxes.color_specification = Some(ColorSpecificationBox {
+                color_space: ColorSpace::Enumerated(EnumeratedColorspace::Sycc),
+            });
+        }
+
+        let color_space = match channels {
+            1 => crate::codec::jpx::ColorSpace::Gray,
+            3 => crate::codec::jpx::ColorSpace::Rgb,
+            4 => crate::codec::jpx::ColorSpace::Cmyk,
+            num_channels => crate::codec::jpx::ColorSpace::Unknown { num_channels },
+        };
+
+        (
+            color_space,
+            header.component_infos.len() == usize::from(channels) + 1,
+        )
     } else {
-        ColorSpace::Enumerated(EnumeratedColorspace::Srgb)
+        let cs = if header.component_infos.len() < 3 {
+            ColorSpace::Enumerated(EnumeratedColorspace::Greyscale)
+        } else if has_subsampled_chroma {
+            ColorSpace::Enumerated(EnumeratedColorspace::Sycc)
+        } else {
+            ColorSpace::Enumerated(EnumeratedColorspace::Srgb)
+        };
+
+        boxes.color_specification = Some(ColorSpecificationBox { color_space: cs });
+
+        resolve_alpha_and_color_space(&mut boxes, &parsed_codestream.header)?
     };
-
-    boxes.color_specification = Some(ColorSpecificationBox { color_space: cs });
-
-    let (color_space, has_alpha) =
-        resolve_alpha_and_color_space(&boxes, &parsed_codestream.header)?;
 
     Ok(Image {
         codestream: parsed_codestream.data,

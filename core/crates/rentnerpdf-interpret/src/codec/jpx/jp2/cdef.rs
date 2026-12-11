@@ -55,6 +55,20 @@ pub(crate) struct ChannelDefinition {
     pub(crate) association: ChannelAssociation,
 }
 
+impl ChannelDefinition {
+    /// The sort key of the channel in the decoded image: colours in the order of their
+    /// association, then opacity and channels of the whole image.
+    ///
+    /// Upstream sorts opacity by its association as well, so opacity for a single colour
+    /// channel ends up between the colours.
+    pub(crate) fn order(&self) -> u16 {
+        match (self.channel_type, self.association) {
+            (ChannelType::Colour, ChannelAssociation::Colour(colour)) => colour,
+            (ChannelType::Opacity, _) | (_, ChannelAssociation::WholeImage) => u16::MAX,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ChannelType {
     Colour,

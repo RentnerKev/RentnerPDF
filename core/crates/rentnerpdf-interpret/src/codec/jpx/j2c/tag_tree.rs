@@ -63,9 +63,11 @@ impl TagNode {
     fn build(width: u32, height: u32, level: u16, nodes: &mut Vec<Self>) -> Self {
         let mut tag = Self::new(width, height, level);
 
-        if level == 0 {
-            // We reached the leaf node.
-            assert!(width <= 1 && height <= 1);
+        // We reached the leaf node, or a node that doesn't exist. All descendants of an empty
+        // node are empty too and never stored, so building them would only cost time:
+        // upstream recurses into them, exponentially in the number of levels.
+        if level == 0 || width == 0 || height == 0 {
+            debug_assert!(level > 0 || (width <= 1 && height <= 1));
 
             return tag;
         }
@@ -118,7 +120,7 @@ fn read_tag_node(
     max_val: u32,
     nodes: &mut [TagNode],
 ) -> Option<u32> {
-    let node = &mut nodes[node_idx];
+    let node = nodes.get_mut(node_idx)?;
 
     if !node.initialized {
         let mut val = u32::max(parent_val, node.value);
@@ -134,13 +136,11 @@ fn read_tag_node(
             // highest level) is larger than the current value and a 1 bit
             // means that the minimum (or the value in the case of the
             // highest level) is equal to the current value."
-            match reader.read_bits_with_stuffing(1)? {
-                0 => val += 1,
-                1 => {
-                    node.initialized = true;
-                    break;
-                }
-                _ => unreachable!(),
+            if reader.read_bits_with_stuffing(1)? == 0 {
+                val += 1;
+            } else {
+                node.initialized = true;
+                break;
             }
         }
 
@@ -200,13 +200,8 @@ pub(crate) struct TagTree {
 
 impl TagTree {
     pub(crate) fn new(width: u32, height: u32, nodes: &mut Vec<TagNode>) -> Self {
-        // Calculate how many levels the tree has in total.
-        let level = u32::max(
-            width.next_power_of_two().ilog2(),
-            height.next_power_of_two().ilog2(),
-        );
-
-        let node = TagNode::build(width, height, level as u16, nodes);
+        let level = Self::levels(width, height);
+        let node = TagNode::build(width, height, level, nodes);
         let idx = nodes.len();
         nodes.push(node);
 
@@ -215,6 +210,30 @@ impl TagTree {
             width,
             height,
         }
+    }
+
+    /// The number of nodes [`TagTree::new`] stores for a tree of this size.
+    pub(crate) fn node_count(width: u32, height: u32) -> u64 {
+        // Every level halves the area; the root is stored even for an empty tree.
+        let levels = Self::levels(width, height);
+        let (mut width, mut height) = (u64::from(width), u64::from(height));
+        let mut count = 0;
+
+        for _ in 0..levels {
+            count += width * height;
+            width = width.div_ceil(2);
+            height = height.div_ceil(2);
+        }
+
+        count + 1
+    }
+
+    /// The number of levels below the root.
+    fn levels(width: u32, height: u32) -> u16 {
+        u32::max(
+            width.next_power_of_two().ilog2(),
+            height.next_power_of_two().ilog2(),
+        ) as u16
     }
 
     pub(crate) fn read(
@@ -228,5 +247,27 @@ impl TagTree {
         debug_assert!(x < self.width && y < self.height);
 
         read_tag_node(self.root, x, y, reader, 0, max_val, nodes)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_degenerate_tree_is_built_in_linear_time() {
+        // Upstream visits about 4^20 empty nodes for this tree.
+        let mut nodes = Vec::new();
+        TagTree::new(1, 1 << 20, &mut nodes);
+        assert_eq!(nodes.len() as u64, TagTree::node_count(1, 1 << 20));
+    }
+
+    #[test]
+    fn node_counts_match_the_built_trees() {
+        for (width, height) in [(0, 0), (0, 5), (1, 1), (2, 3), (7, 1), (13, 9), (64, 64)] {
+            let mut nodes = Vec::new();
+            TagTree::new(width, height, &mut nodes);
+            assert_eq!(TagTree::node_count(width, height), nodes.len() as u64);
+        }
     }
 }

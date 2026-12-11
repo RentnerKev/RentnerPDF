@@ -19,12 +19,26 @@
 //!   `.jp2`, `.j2k`, `.j2c`, `.jpx`, `.jpf` and `.jpc` files directly, and every stream of a
 //!   PDF whose filter chain ends in `JPXDecode`. Run it like the ignored test, preferably with
 //!   `--release`.
+//!
+//! Raw codestreams are also decoded with a channel count, as the PDF filter does
+//! (`Image::from_codestream`). A panic of the in-tree decoder always fails a test. Where the
+//! decoders differ on purpose (see the module documentation of `codec::jpx`), the run counts
+//! as a deliberate deviation, by its reason: upstream panics, a resource limit or a malformed
+//! marker segment rejects the input, or the input has a feature the in-tree decoder handles
+//! differently.
 
-use super::{ColorSpace, DecoderContext, Image};
+use super::jp2::ImageBoxes;
+use super::jp2::cdef::{ChannelAssociation, ChannelType};
+use super::jp2::r#box::{
+    CHANNEL_DEFINITION, COLOUR_SPECIFICATION, CONTIGUOUS_CODESTREAM, JP2_HEADER, PALETTE,
+};
+use super::reader::BitReader;
+use super::{CODESTREAM_MAGIC, ColorSpace, DecoderContext, Image, JP2_MAGIC, j2c, jp2};
 use crate::syntax::Pdf;
 use crate::syntax::filter::Filter;
 use crate::syntax::object::stream::ImageDecodeParams;
 use crate::syntax::object::{Dict, Object};
+use std::collections::BTreeMap;
 use std::fmt;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
@@ -146,9 +160,17 @@ impl Samples {
     }
 }
 
-fn decode_in_tree(data: &[u8], target_resolution: Option<(u32, u32)>) -> Outcome {
+fn decode_in_tree(
+    data: &[u8],
+    target_resolution: Option<(u32, u32)>,
+    channels: Option<u8>,
+) -> Outcome {
     catch_unwind(AssertUnwindSafe(|| {
-        let image = match Image::new(data, target_resolution) {
+        let image = match channels {
+            Some(channels) => Image::from_codestream(data, channels, target_resolution),
+            None => Image::new(data, target_resolution),
+        };
+        let image = match image {
             Ok(image) => image,
             Err(error) => return Outcome::Rejected(error.to_string()),
         };
@@ -175,7 +197,7 @@ fn decode_in_tree(data: &[u8], target_resolution: Option<(u32, u32)>) -> Outcome
                             )
                         })
                         .collect(),
-                    interleaved: decoded.data_u8(),
+                    interleaved: decoded.data_u8().unwrap_or_default(),
                 },
             ),
             Err(error) => Outcome::Failed(header, error.to_string()),
@@ -184,7 +206,11 @@ fn decode_in_tree(data: &[u8], target_resolution: Option<(u32, u32)>) -> Outcome
     .unwrap_or(Outcome::Panicked)
 }
 
-fn decode_upstream(data: &[u8], target_resolution: Option<(u32, u32)>) -> Outcome {
+fn decode_upstream(
+    data: &[u8],
+    target_resolution: Option<(u32, u32)>,
+    channels: Option<u8>,
+) -> Outcome {
     catch_unwind(AssertUnwindSafe(|| {
         let settings = hayro_jpeg2000::DecodeSettings {
             resolve_palette_indices: false,
@@ -192,7 +218,11 @@ fn decode_upstream(data: &[u8], target_resolution: Option<(u32, u32)>) -> Outcom
             target_resolution,
             cancel: None,
         };
-        let image = match hayro_jpeg2000::Image::new(data, &settings) {
+        let image = match channels {
+            Some(channels) => hayro_jpeg2000::Image::from_codestream(data, channels, &settings),
+            None => hayro_jpeg2000::Image::new(data, &settings),
+        };
+        let image = match image {
             Ok(image) => image,
             Err(error) => return Outcome::Rejected(error.to_string()),
         };
@@ -255,8 +285,10 @@ struct Tally {
     varied: usize,
     /// Runs both decoders rejected or failed identically.
     failed: usize,
-    /// Runs on which both decoders panicked.
+    /// Runs on which the in-tree decoder panicked; each is also a mismatch.
     panicked: usize,
+    /// Runs on which the decoders differ on purpose, by reason.
+    deviations: BTreeMap<&'static str, usize>,
     pdfs: usize,
     /// PDFs that could not be opened (or whose parser panicked).
     unreadable_pdfs: usize,
@@ -265,6 +297,10 @@ struct Tally {
 
 impl Tally {
     fn assert_agreement(&self, what: &str) {
+        assert_eq!(
+            self.panicked, 0,
+            "the in-tree JPEG 2000 decoder panicked on {what}: {self}"
+        );
         assert!(
             self.mismatches.is_empty(),
             "the in-tree JPEG 2000 decoder disagrees with upstream on {what}: {self}\n{}",
@@ -283,12 +319,14 @@ impl fmt::Display for Tally {
         write!(
             f,
             "{} inputs, {} runs: {} decoded identically ({} with varying samples), {} failed \
-             identically, {} panicked in both, {} mismatches",
+             identically, {} deliberate deviations {:?}, {} in-tree panics, {} mismatches",
             self.inputs,
             self.runs,
             self.decoded,
             self.varied,
             self.failed,
+            self.deviations.values().sum::<usize>(),
+            self.deviations,
             self.panicked,
             self.mismatches.len()
         )?;
@@ -304,31 +342,85 @@ impl fmt::Display for Tally {
 }
 
 /// Compare both decoders at full resolution and, if the image decodes, at a third of its size.
+/// Raw codestreams are also compared with their components as colour channels, and with the
+/// last one as alpha.
 fn compare_at_two_resolutions(label: &str, data: &[u8], tally: &mut Tally) {
     tally.inputs += 1;
-    if let Some((width, height)) = compare(label, data, None, tally) {
-        let target = ((width / 3).max(1), (height / 3).max(1));
-        compare(&format!("{label} at {target:?}"), data, Some(target), tally);
+    let features = Features::of(data);
+
+    let components = data
+        .starts_with(CODESTREAM_MAGIC)
+        .then(|| j2c::parse_raw(data, None).ok())
+        .flatten()
+        .and_then(|codestream| u8::try_from(codestream.header.component_infos.len()).ok());
+    let channel_counts = components
+        .map(|components| vec![components, components.saturating_sub(1)])
+        .unwrap_or_default();
+
+    for channels in std::iter::once(None).chain(channel_counts.into_iter().map(Some)) {
+        let label = match channels {
+            Some(channels) => format!("{label} with {channels} channels"),
+            None => label.to_owned(),
+        };
+        if channels == Some(0) {
+            continue;
+        }
+
+        if let Some((width, height)) = compare(&label, data, None, channels, &features, tally) {
+            let target = ((width / 3).max(1), (height / 3).max(1));
+            compare(
+                &format!("{label} at {target:?}"),
+                data,
+                Some(target),
+                channels,
+                &features,
+                tally,
+            );
+        }
     }
 }
 
-/// Compare both decoders on one input and return the image size if both decoded it.
+/// Compare both decoders on one input and return the image size if the in-tree decoder
+/// decoded it, identically to upstream or with a deliberate deviation.
 fn compare(
     label: &str,
     data: &[u8],
     target_resolution: Option<(u32, u32)>,
+    channels: Option<u8>,
+    features: &Features,
     tally: &mut Tally,
 ) -> Option<(u32, u32)> {
-    let in_tree = decode_in_tree(data, target_resolution);
-    let upstream = decode_upstream(data, target_resolution);
+    let in_tree = decode_in_tree(data, target_resolution, channels);
+    let upstream = decode_upstream(data, target_resolution, channels);
     tally.runs += 1;
 
-    if in_tree != upstream {
+    if matches!(in_tree, Outcome::Panicked) {
+        tally.panicked += 1;
         tally.mismatches.push(format!(
-            "{label}: {}",
-            describe_difference(&in_tree, &upstream)
+            "{label}: the in-tree decoder panicked, upstream {upstream:?}"
         ));
         return None;
+    }
+
+    if in_tree != upstream {
+        let Some(reason) = deliberate_deviation(&in_tree, &upstream, channels, features) else {
+            tally.mismatches.push(format!(
+                "{label}: {}",
+                describe_difference(&in_tree, &upstream)
+            ));
+            return None;
+        };
+
+        *tally.deviations.entry(reason).or_default() += 1;
+        // Shown with `--nocapture`.
+        println!(
+            "deliberate deviation ({reason}) on {label}: {}",
+            describe_difference(&in_tree, &upstream)
+        );
+        return match in_tree {
+            Outcome::Decoded(header, _) => Some((header.width, header.height)),
+            _ => None,
+        };
     }
 
     match in_tree {
@@ -339,15 +431,252 @@ fn compare(
             }
             Some((header.width, header.height))
         }
-        Outcome::Panicked => {
-            tally.panicked += 1;
-            None
-        }
-        Outcome::Rejected(_) | Outcome::Failed(..) => {
+        Outcome::Rejected(_) | Outcome::Failed(..) | Outcome::Panicked => {
             tally.failed += 1;
             None
         }
     }
+}
+
+/// Errors of the in-tree decoder's resource limits, which upstream does not have.
+const LIMIT_ERRORS: [&str; 3] = [
+    "decoding needs too much memory",
+    "image has more tiles than can be addressed",
+    "code-block has more magnitude bitplanes than supported",
+];
+
+/// Errors for marker segments that upstream misreads instead of rejecting.
+const MALFORMED_MARKER_ERRORS: [&str; 3] = [
+    "failed to parse QCD marker",
+    "failed to parse QCC marker",
+    "failed to parse CRG marker",
+];
+
+/// Why the outcomes of both decoders differ on purpose, if they do.
+fn deliberate_deviation(
+    in_tree: &Outcome,
+    upstream: &Outcome,
+    channels: Option<u8>,
+    features: &Features,
+) -> Option<&'static str> {
+    if matches!(upstream, Outcome::Panicked) {
+        return Some("upstream panics");
+    }
+
+    if let Outcome::Rejected(error) | Outcome::Failed(_, error) = in_tree {
+        if LIMIT_ERRORS.contains(&error.as_str()) {
+            return Some("resource limit");
+        }
+        if MALFORMED_MARKER_ERRORS.contains(&error.as_str()) {
+            return Some("malformed marker segment");
+        }
+        if error == "invalid image dimensions"
+            && matches!(
+                upstream,
+                Outcome::Decoded(header, _) | Outcome::Failed(header, _)
+                    if header.width == 0 || header.height == 0
+            )
+        {
+            return Some("empty image");
+        }
+    }
+
+    features.deviation(channels)
+}
+
+/// What an input contains that the in-tree decoder handles differently from upstream.
+#[derive(Default)]
+struct Features {
+    /// Tile-part headers with COD or COC markers, which override all coding parameters of
+    /// their tile.
+    tile_part_coding_markers: bool,
+    /// Channel definitions that do not describe every component once, or opacity that is not
+    /// the last channel or belongs to a single colour.
+    non_canonical_channel_definitions: bool,
+    /// A `colr` box of method 3.
+    any_icc_profile: bool,
+    /// A palette for a codestream with more than one component.
+    palette_with_several_components: bool,
+    /// A converted colour encoding (sYCC, YCCK or CIELab) with components of different
+    /// precision.
+    mixed_precision_conversion: bool,
+    /// Three components with subsampled chroma, which a raw codestream decodes as sYCC.
+    subsampled_chroma: bool,
+}
+
+impl Features {
+    fn of(data: &[u8]) -> Self {
+        let mut features = Self::default();
+        let is_jp2 = data.starts_with(JP2_MAGIC);
+        let (codestream, header_boxes) = if is_jp2 {
+            jp2_parts(data)
+        } else {
+            (Some(data), Vec::new())
+        };
+        let Some(codestream) = codestream else {
+            return features;
+        };
+        let Ok(parsed) = j2c::parse_raw(codestream, None) else {
+            return features;
+        };
+        let infos = &parsed.header.component_infos;
+
+        features.tile_part_coding_markers = has_tile_part_coding_markers(codestream);
+        let subsampling = infos
+            .iter()
+            .map(|info| {
+                (
+                    info.size_info.horizontal_resolution,
+                    info.size_info.vertical_resolution,
+                )
+            })
+            .collect::<Vec<_>>();
+        features.subsampled_chroma = matches!(
+            subsampling.as_slice(),
+            [y, cb, cr] if cb == cr && cb != y && cb.0 >= y.0 && cb.1 >= y.1
+        );
+
+        let header_box = |box_type: u32| {
+            header_boxes
+                .iter()
+                .find(|(t, _)| *t == box_type)
+                .map(|(_, data)| *data)
+        };
+        let colr = header_box(COLOUR_SPECIFICATION);
+        let converted = match colr {
+            None => !is_jp2 && features.subsampled_chroma,
+            Some(colr) => {
+                colr.first() == Some(&1) && matches!(colr.get(3..7), Some([0, 0, 0, 13 | 14 | 18]))
+            }
+        };
+        let precisions_differ = infos
+            .windows(2)
+            .any(|pair| pair[0].size_info.precision != pair[1].size_info.precision);
+        features.mixed_precision_conversion = converted && precisions_differ;
+        features.any_icc_profile = colr.is_some_and(|colr| colr.first() == Some(&3));
+        features.palette_with_several_components =
+            header_box(PALETTE).is_some() && infos.len() != 1;
+
+        let mut boxes = ImageBoxes::default();
+        if let Some(cdef) = header_box(CHANNEL_DEFINITION)
+            && jp2::cdef::parse(&mut boxes, cdef).is_ok()
+            && let Some(cdef) = boxes.channel_definition
+        {
+            let definitions = &cdef.channel_definitions;
+            let is_opacity =
+                |definition: &jp2::cdef::ChannelDefinition| definition.channel_type == ChannelType::Opacity;
+            features.non_canonical_channel_definitions = definitions.len() != infos.len()
+                || definitions.iter().any(|definition| {
+                    is_opacity(definition)
+                        && definition.association != ChannelAssociation::WholeImage
+                })
+                || (definitions.iter().any(is_opacity)
+                    && !definitions.last().is_some_and(is_opacity));
+        }
+
+        features
+    }
+
+    fn deviation(&self, channels: Option<u8>) -> Option<&'static str> {
+        if self.tile_part_coding_markers {
+            Some("tile-part coding parameters")
+        } else if self.non_canonical_channel_definitions {
+            Some("non-canonical channel definitions")
+        } else if self.any_icc_profile {
+            Some("colr method 3")
+        } else if self.palette_with_several_components {
+            Some("palette with several components")
+        } else if self.mixed_precision_conversion {
+            Some("mixed precisions in a colour conversion")
+        } else if channels == Some(3) && self.subsampled_chroma {
+            Some("sYCC with a channel count")
+        } else {
+            None
+        }
+    }
+}
+
+/// The type and content of each box in the header box of a JP2 file.
+type HeaderBoxes<'a> = Vec<(u32, &'a [u8])>;
+
+/// The codestream and the header boxes of a JP2 file.
+fn jp2_parts(data: &[u8]) -> (Option<&[u8]>, HeaderBoxes<'_>) {
+    let mut reader = BitReader::new(data);
+    let mut codestream = None;
+    let mut header_boxes = Vec::new();
+
+    while !reader.at_end() {
+        let Some(current) = jp2::r#box::read(&mut reader) else {
+            break;
+        };
+
+        match current.box_type {
+            JP2_HEADER => {
+                let mut header_reader = BitReader::new(current.data);
+                while !header_reader.at_end() {
+                    let Some(child) = jp2::r#box::read(&mut header_reader) else {
+                        break;
+                    };
+                    header_boxes.push((child.box_type, child.data));
+                }
+            }
+            CONTIGUOUS_CODESTREAM => codestream = Some(current.data),
+            _ => {}
+        }
+    }
+
+    (codestream, header_boxes)
+}
+
+/// Whether a tile-part header of the codestream has a COD or COC marker.
+fn has_tile_part_coding_markers(codestream: &[u8]) -> bool {
+    let read_u16 = |position: usize| {
+        codestream
+            .get(position..position + 2)
+            .map(|bytes| u16::from_be_bytes([bytes[0], bytes[1]]))
+    };
+    let read_u32 = |position: usize| {
+        codestream
+            .get(position..position + 4)
+            .map(|bytes| u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
+    };
+
+    // After SOC, the main header's marker segments up to the first SOT.
+    let mut position = 2;
+    while let Some(marker) = read_u16(position) {
+        match marker {
+            0xFF90 => {
+                let Some(tile_part_length) = read_u32(position + 6) else {
+                    return false;
+                };
+                let start = position;
+                position += 12;
+
+                while let Some(marker) = read_u16(position) {
+                    match marker {
+                        0xFF93 => break,
+                        0xFF52 | 0xFF53 => return true,
+                        _ => match read_u16(position + 2) {
+                            Some(length) => position += 2 + usize::from(length),
+                            None => return false,
+                        },
+                    }
+                }
+
+                if tile_part_length == 0 {
+                    return false;
+                }
+                position = start + tile_part_length as usize;
+            }
+            0xFFD9 => return false,
+            _ => match read_u16(position + 2) {
+                Some(length) => position += 2 + usize::from(length),
+                None => return false,
+            },
+        }
+    }
+
+    false
 }
 
 fn describe_difference(in_tree: &Outcome, upstream: &Outcome) -> String {
@@ -454,7 +783,7 @@ fn jpx_streams(data: &[u8], tally: &mut Tally) -> Vec<Vec<u8>> {
 
 /// The generated inputs: [`Family::Reversible`] stays integer-exact, [`Family::Irreversible`]
 /// adds the floating-point transforms and colour conversions.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Family {
     Reversible,
     Irreversible,
@@ -469,7 +798,7 @@ fn run_synthetic(family: Family, seed: u64) -> Tally {
         compare_at_two_resolutions(&format!("case {case} ({description})"), &data, &mut tally);
     }
 
-    eprintln!("JPEG 2000 synthetic images: {tally}");
+    eprintln!("JPEG 2000 synthetic images ({family:?}): {tally}");
     tally
 }
 

@@ -20,13 +20,21 @@ pub(crate) fn decode(data: &[u8], params: &ImageDecodeParams) -> Option<FilterRe
     use crate::syntax::object::stream::ImageColorSpace;
 
     // Palette indices stay unresolved and malformed input is decoded leniently, which the
-    // in-tree decoder always does.
-    let image = Image::new(data, params.target_dimension).ok()?;
+    // in-tree decoder always does. A raw codestream takes its colour space from the image
+    // dictionary, like in hayro-syntax 0.10: on its own, four components would be taken for
+    // RGB with alpha even in a CMYK image.
+    let image = params
+        .num_components
+        .filter(|_| !params.is_indexed)
+        .and_then(|channels| from_codestream(data, channels, params.target_dimension))
+        .or_else(|| Image::new(data, params.target_dimension).ok())?;
 
     let width = image.width();
     let height = image.height();
+    // Palette indices keep the precision of the codestream. `BitsPerComponent` does not
+    // apply to `JPXDecode` (PDF 2.0, 8.9.5.1), and a different value would misread them.
     let bpc = if params.is_indexed {
-        params.bpc.unwrap_or(image.original_bit_depth())
+        image.original_bit_depth()
     } else {
         8
     };
@@ -44,34 +52,16 @@ pub(crate) fn decode(data: &[u8], params: &ImageDecodeParams) -> Option<FilterRe
             _ => return None,
         },
     };
-    let has_alpha = image.has_alpha();
     let mut decoder_context = DecoderContext::default();
-    let bitmap = image.decode(&mut decoder_context).ok()?.data_u8();
+    let (mut data, alpha) = image
+        .decode(&mut decoder_context)
+        .ok()?
+        .color_and_alpha_u8(image.has_alpha())?;
 
-    let (mut data, mut alpha) = if !has_alpha {
-        (bitmap, None)
-    } else {
-        // Extract the alpha channel.
-        let total_channels = cs.num_components() + 1;
-        let mut color_channels = Vec::with_capacity(
-            (bitmap.len() / total_channels as usize) * cs.num_components() as usize,
-        );
-        let mut alpha_channel = Vec::with_capacity(bitmap.len() / total_channels as usize);
-
-        for sample in bitmap.chunks_exact(total_channels as usize) {
-            let (alpha, color) = sample.split_last()?;
-            alpha_channel.push(*alpha);
-            color_channels.extend_from_slice(color);
-        }
-
-        (color_channels, Some(alpha_channel))
-    };
-
-    // The decoded image is always 8-bit, so if necessary we have to rescale
-    // ourselves.
+    // The decoded image is always 8-bit, so if necessary we have to rescale ourselves. Alpha
+    // stays 8-bit: it becomes the soft mask as it is.
     if bpc != 8 {
         data = scale(&data, bpc, cs.num_components(), width, height)?;
-        alpha = alpha.and_then(|alpha| scale(&alpha, bpc, cs.num_components(), width, height));
     }
 
     Some(FilterResult {
@@ -86,6 +76,19 @@ pub(crate) fn decode(data: &[u8], params: &ImageDecodeParams) -> Option<FilterRe
     })
 }
 
+/// Parse a raw codestream with the colour channels of the image dictionary, unless its
+/// components are not these channels with an optional alpha.
+fn from_codestream<'a>(
+    data: &'a [u8],
+    channels: u8,
+    target_dimension: Option<(u32, u32)>,
+) -> Option<Image<'a>> {
+    let image = Image::from_codestream(data, channels, target_dimension).ok()?;
+    let channels = usize::from(channels);
+
+    (image.num_components() == channels || image.num_components() == channels + 1).then_some(image)
+}
+
 fn scale(
     data: &[u8],
     bit_per_component: u8,
@@ -93,12 +96,13 @@ fn scale(
     width: u32,
     height: u32,
 ) -> Option<Vec<u8>> {
+    // Up to 32 bits, which a 32-bit sample value holds.
     if bit_per_component == 0 || bit_per_component > 32 {
         return None;
     }
 
     let div_factor = ((1 << 8) - 1) as f32;
-    let mul_factor = ((1_u32 << bit_per_component) - 1) as f32;
+    let mul_factor = ((1_u64 << bit_per_component) - 1) as f32;
 
     let bits_per_row = (width as usize)
         .checked_mul(num_components as usize)?
@@ -107,6 +111,10 @@ fn scale(
     let mut input = vec![0; input_len];
     let mut writer = BitWriter::new(&mut input, bit_per_component)?;
     let components_per_row = (num_components as usize).checked_mul(width as usize)?;
+
+    if components_per_row == 0 {
+        return None;
+    }
 
     for bytes in data.chunks_exact(components_per_row) {
         for byte in bytes {
@@ -117,8 +125,9 @@ fn scale(
         writer.align();
     }
 
-    let final_pos = writer.cur_pos();
-    input.truncate(final_pos);
+    // The writer counts bits.
+    let final_len = writer.cur_pos().div_ceil(8);
+    input.truncate(final_len);
 
     Some(input)
 }

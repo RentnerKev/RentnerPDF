@@ -3,28 +3,28 @@
 //! transforms of the first three components.
 
 use super::ComponentData;
-use super::codestream::WaveletTransform;
+use super::codestream::{ComponentInfo, WaveletTransform};
+use super::rect::IntRect;
 use crate::codec::jpx::error::{ColorError, Result, bail};
 use crate::codec::jpx::math::{F32x8, LANES};
 
 /// Apply the inverse multi-component transform, as specified in G.2 and G.3.
+///
+/// Transforms the whole image, or with `region` only the rows of that rectangle in an image
+/// of the given width, for tiles whose coding parameters differ from the others.
 pub(crate) fn apply_inverse(
     components: &mut [ComponentData],
-    component_infos: &[super::codestream::ComponentInfo],
+    component_infos: &[ComponentInfo],
+    region: Option<(IntRect, u32)>,
 ) -> Result<()> {
     // Fewer than three components cannot be transformed; they are left as they are.
-    if components.len() < 3 {
+    let ([s0, s1, s2, ..], [i0, i1, i2, ..]) = (components, component_infos) else {
         return Ok(());
-    }
+    };
 
-    let (s, _) = components.split_at_mut(3);
-    let [s0, s1, s2] = s else { unreachable!() };
+    let transform = i0.wavelet_transform();
 
-    let transform = component_infos[0].wavelet_transform();
-
-    if transform != component_infos[1].wavelet_transform()
-        || component_infos[1].wavelet_transform() != component_infos[2].wavelet_transform()
-    {
+    if transform != i1.wavelet_transform() || i1.wavelet_transform() != i2.wavelet_transform() {
         bail!(ColorError::Mct);
     }
 
@@ -32,13 +32,45 @@ pub(crate) fn apply_inverse(
         bail!(ColorError::Mct);
     }
 
-    // The buffers are padded to a multiple of the lanes, so the chunks cover every sample.
-    apply_inner(
-        transform,
-        &mut s0.container,
-        &mut s1.container,
-        &mut s2.container,
-    );
+    let Some((rect, image_width)) = region else {
+        // The buffers are padded to a multiple of the lanes, so the chunks cover every sample.
+        apply_inner(
+            transform,
+            &mut s0.container,
+            &mut s1.container,
+            &mut s2.container,
+        );
+
+        return Ok(());
+    };
+
+    // Each row of the region gets its own padded copy, so that it is transformed with the
+    // same chunked formulas as the whole image.
+    let width = rect.width() as usize;
+    let mut rows = [
+        vec![0.0; width.next_multiple_of(LANES)],
+        vec![0.0; width.next_multiple_of(LANES)],
+        vec![0.0; width.next_multiple_of(LANES)],
+    ];
+    for y in rect.y0..rect.y1 {
+        let start = y as usize * image_width as usize + rect.x0 as usize;
+        let range = start..start + width;
+        let channels = [&mut s0.container, &mut s1.container, &mut s2.container];
+
+        for (row, channel) in rows.iter_mut().zip(&channels) {
+            let Some(samples) = channel.get(range.clone()) else {
+                bail!(ColorError::Mct);
+            };
+            row[..width].copy_from_slice(samples);
+        }
+
+        let [r0, r1, r2] = &mut rows;
+        apply_inner(transform, r0, r1, r2);
+
+        for (row, channel) in rows.iter().zip(channels) {
+            channel[range.clone()].copy_from_slice(&row[..width]);
+        }
+    }
 
     Ok(())
 }

@@ -9,7 +9,7 @@
 use super::build::{CodeBlock, SubBandType};
 use super::codestream::CodeBlockStyle;
 use super::decode::{DecompositionStorage, TileDecodeContext};
-use crate::codec::jpx::error::{DecodingError, Result};
+use crate::codec::jpx::error::{DecodingError, LimitError, Result, bail};
 use crate::codec::jpx::reader::BitReader;
 use crate::codec::mq::{ArithmeticDecoder, ArithmeticDecoderContext};
 
@@ -28,7 +28,14 @@ pub(crate) fn decode(
     tile_ctx
         .bit_plane_decode_context
         .reset(code_block, sub_band_type, style, total_bitplanes);
-    tile_ctx.bit_plane_decode_buffers.reset();
+
+    // The first coding pass would set bit 31 of the magnitude, which holds the sign;
+    // upstream decodes such code-blocks with corrupted signs.
+    if code_block.number_of_coding_passes > 0
+        && u32::from(tile_ctx.bit_plane_decode_context.bitplanes) > BITPLANE_BIT_SIZE
+    {
+        bail!(LimitError::TooManyMagnitudeBitplanes);
+    }
 
     decode_inner(
         code_block,
@@ -49,8 +56,8 @@ fn decode_inner(
 ) -> Option<()> {
     bp_buffers.reset();
 
-    let mut last_segment_idx = 0;
-    let mut coding_passes = 0;
+    let mut last_segment_idx = 0_u8;
+    let mut coding_passes = 0_u8;
 
     // Build a list so that we can associate coding passes with their segments
     // and data more easily.
@@ -59,7 +66,10 @@ fn decode_inner(
             let layer_segments = &storage.segments[range.clone()];
             for segment in layer_segments {
                 if segment.idx != last_segment_idx {
-                    assert_eq!(segment.idx, last_segment_idx + 1);
+                    // Segments are numbered consecutively; upstream asserts it.
+                    if Some(segment.idx) != last_segment_idx.checked_add(1) {
+                        return None;
+                    }
 
                     bp_buffers
                         .segment_ranges
@@ -69,22 +79,22 @@ fn decode_inner(
                 }
 
                 bp_buffers.combined_layers.extend(segment.data);
-                coding_passes += segment.coding_pases;
+                coding_passes = u8::checked_add(coding_passes, segment.coding_passes)?;
             }
         }
     }
 
-    assert_eq!(coding_passes, code_block.number_of_coding_passes);
+    // The packet headers count the passes of both; upstream asserts it.
+    if coding_passes != code_block.number_of_coding_passes {
+        return None;
+    }
 
     bp_buffers
         .segment_ranges
         .push(bp_buffers.combined_layers.len());
     bp_buffers.segment_coding_passes.push(coding_passes);
 
-    let is_normal_mode =
-        !ctx.style.selective_arithmetic_coding_bypass && !ctx.style.termination_on_each_pass;
-
-    if is_normal_mode {
+    if ctx.style.is_normal_mode() {
         // Only one termination per code block, so we can just decode the
         // whole range in one single go, processing all coding passes at once.
         let mut decoder = ArithmeticDecoder::new(&bp_buffers.combined_layers);
@@ -92,7 +102,7 @@ fn decode_inner(
             .number_of_coding_passes
             .min(ctx.max_coding_passes);
 
-        if ctx.can_use_fast_path() {
+        if ctx.uses_fast_path() {
             fast_path::handle_coding_passes(0, end, ctx, &mut decoder)?;
         } else {
             handle_coding_passes(0, end, ctx, &mut decoder)?;
@@ -165,10 +175,9 @@ fn handle_coding_passes(
             1 => {
                 significance_propagation_pass(ctx, decoder)?;
             }
-            2 => {
+            _ => {
                 magnitude_refinement_pass(ctx, decoder)?;
             }
-            _ => unreachable!(),
         }
 
         if reset_context_probabilities {
@@ -423,8 +432,12 @@ impl Default for BitPlaneDecodeContext {
 }
 
 impl BitPlaneDecodeContext {
-    fn can_use_fast_path(&self) -> bool {
-        self.height.is_multiple_of(4) && !self.style.vertically_causal_context
+    /// Whether the code-block is decoded by the fast path, which tracks significances in
+    /// stripe flags instead of per-coefficient neighbor significances.
+    fn uses_fast_path(&self) -> bool {
+        self.style.is_normal_mode()
+            && self.height.is_multiple_of(4)
+            && !self.style.vertically_causal_context
     }
 
     /// Completely reset context so that it can be reused for a new code-block.
@@ -444,17 +457,9 @@ impl BitPlaneDecodeContext {
         self.coefficients
             .resize(num_coefficients, Coefficient::default());
 
-        self.neighbor_significances.clear();
-        self.neighbor_significances
-            .resize(num_coefficients, NeighborSignificances::default());
-
         self.coefficient_states.clear();
         self.coefficient_states
             .resize(num_coefficients, CoefficientState::default());
-
-        self.stripe_flags.clear();
-        self.stripe_flags
-            .resize((height.div_ceil(4) + 2) as usize * padded_width as usize, 0);
 
         self.width = width;
         self.padded_width = padded_width;
@@ -462,6 +467,17 @@ impl BitPlaneDecodeContext {
         self.sub_band_type = sub_band_type;
         self.style = *code_block_style;
         self.reset_contexts();
+
+        // Each path only reads its own significance state, so only that one is zeroed.
+        self.neighbor_significances.clear();
+        self.stripe_flags.clear();
+        if self.uses_fast_path() {
+            self.stripe_flags
+                .resize((height.div_ceil(4) + 2) as usize * padded_width as usize, 0);
+        } else {
+            self.neighbor_significances
+                .resize(num_coefficients, NeighborSignificances::default());
+        }
 
         // Lenient on files whose missing bitplanes exceed the total (upstream issue 399).
         self.bitplanes = total_bitplanes.saturating_sub(code_block.missing_bit_planes);
@@ -672,7 +688,7 @@ fn cleanup_pass(ctx: &mut BitPlaneDecodeContext, decoder: &mut impl BitDecoder) 
 
                 if bit == 1 {
                     ctx.push_magnitude_bit(*cur_pos, bit);
-                    decode_sign_bit(*cur_pos, ctx, decoder);
+                    decode_sign_bit(*cur_pos, ctx, decoder)?;
                     ctx.set_significant(*cur_pos);
                 }
             }
@@ -1057,8 +1073,7 @@ mod fast_path {
                     reset_for_next_bitplane(ctx);
                 }
                 1 => significance_propagation_pass(ctx, decoder),
-                2 => magnitude_refinement_pass(ctx, decoder),
-                _ => unreachable!(),
+                _ => magnitude_refinement_pass(ctx, decoder),
             }
 
             if reset_context_probabilities {

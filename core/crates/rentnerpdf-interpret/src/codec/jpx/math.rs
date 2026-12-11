@@ -159,12 +159,15 @@ pub(crate) fn round_to_u8(x: f32) -> u8 {
 }
 
 /// Two to the power of `exp`, also for negative exponents.
+///
+/// Built from the exponent bits, which gives upstream's values (`1 << exp` as a float, or its
+/// reciprocal) without their overflow from an exponent of 32 on.
 #[inline(always)]
 pub(crate) fn pow2i(exp: i32) -> f32 {
-    if exp >= 0 {
-        (1_u32 << exp) as f32
-    } else {
-        1.0 / (1_u32 << -exp) as f32
+    match exp {
+        -126..=127 => f32::from_bits(((exp + 127) as u32) << 23),
+        128.. => f32::INFINITY,
+        _ => 0.0,
     }
 }
 
@@ -177,11 +180,11 @@ pub(crate) struct PaddedBuffer {
 }
 
 impl PaddedBuffer {
-    /// A buffer of `original_len` zeros plus the padding.
-    pub(crate) fn zeros(original_len: usize) -> Self {
-        let padded_len = Self::padded_len(original_len);
+    /// A buffer of `original_len` zeros plus the padding, or `None` if its length overflows.
+    pub(crate) fn zeros(original_len: usize) -> Option<Self> {
+        let padded_len = Self::padded_len(original_len)?;
         let data = vec![0.0; padded_len];
-        Self { data, original_len }
+        Some(Self { data, original_len })
     }
 
     /// The samples without the padding.
@@ -190,10 +193,10 @@ impl PaddedBuffer {
     }
 
     // Always adds padding, a full chunk if `original_len` is already a multiple of the lanes.
-    fn padded_len(original_len: usize) -> usize {
+    pub(crate) fn padded_len(original_len: usize) -> Option<usize> {
         let remainder = original_len % LANES;
         let padding = LANES - remainder;
-        original_len + padding
+        original_len.checked_add(padding)
     }
 }
 
@@ -210,5 +213,29 @@ impl DerefMut for PaddedBuffer {
     #[inline]
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.data
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn powers_of_two_match_upstreams_shifts_and_do_not_overflow() {
+        for exp in 0..32 {
+            assert_eq!(pow2i(exp).to_bits(), ((1_u32 << exp) as f32).to_bits());
+            assert_eq!(pow2i(-exp).to_bits(), (1.0 / (1_u32 << exp) as f32).to_bits());
+        }
+        assert_eq!(pow2i(32), 4_294_967_296.0);
+        assert_eq!(pow2i(33), 8_589_934_592.0);
+        assert_eq!(pow2i(i32::MAX), f32::INFINITY);
+        assert_eq!(pow2i(i32::MIN), 0.0);
+    }
+
+    #[test]
+    fn padded_lengths_do_not_overflow() {
+        assert_eq!(PaddedBuffer::padded_len(0), Some(LANES));
+        assert_eq!(PaddedBuffer::padded_len(9), Some(16));
+        assert_eq!(PaddedBuffer::padded_len(usize::MAX), None);
     }
 }

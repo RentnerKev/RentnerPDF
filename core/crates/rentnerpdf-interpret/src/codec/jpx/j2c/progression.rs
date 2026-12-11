@@ -5,16 +5,19 @@
 use std::collections::BTreeSet;
 
 use super::codestream::{Header, ProgressionOrder};
+use super::memory::MemoryBudget;
 use super::tile::{ComponentTile, ResolutionTile, Tile};
 use crate::codec::jpx::error::{DecodingError, Result};
 use std::cmp::Ordering;
 use std::iter;
 
+/// A packet. Components are counted in 16 bits: a codestream can have up to 16384 of them,
+/// which upstream truncates to eight bits, losing all packets of images with 256 components.
 #[derive(Default, Copy, Clone, Debug, PartialEq, Hash, Eq, PartialOrd, Ord)]
 pub(crate) struct ProgressionData {
     pub(crate) layer_num: u8,
     pub(crate) resolution: u8,
-    pub(crate) component: u8,
+    pub(crate) component: u16,
     pub(crate) precinct: u64,
 }
 
@@ -22,19 +25,19 @@ pub(crate) struct IteratorInput<'a> {
     layers: (u8, u8),
     tile: &'a Tile<'a>,
     resolutions: (u8, u8),
-    components: (u8, u8),
+    components: (u16, u16),
 }
 
 impl<'a> IteratorInput<'a> {
     pub(crate) fn new(tile: &'a Tile<'a>) -> Self {
-        Self::new_with_custom_bounds(tile, (0, u8::MAX), (0, u8::MAX), (0, u8::MAX))
+        Self::new_with_custom_bounds(tile, (0, u8::MAX), (0, u8::MAX), (0, u16::MAX))
     }
 
     pub(crate) fn new_with_custom_bounds(
         tile: &'a Tile<'a>,
         mut resolutions: (u8, u8),
         mut layers: (u8, u8),
-        mut components: (u8, u8),
+        mut components: (u16, u16),
     ) -> Self {
         let max_resolution = tile
             .component_infos
@@ -43,7 +46,8 @@ impl<'a> IteratorInput<'a> {
             .max()
             .unwrap_or(0);
         let max_layer = tile.num_layers;
-        let max_component = tile.component_infos.len() as u8;
+        // At most 16384 components (Table A.9).
+        let max_component = u16::try_from(tile.component_infos.len()).unwrap_or(u16::MAX);
 
         // Make sure we don't exceed what's actually possible
         resolutions.1 = resolutions.1.min(max_resolution);
@@ -74,17 +78,22 @@ impl<'a> IteratorInput<'a> {
         self.resolutions.1
     }
 
-    fn max_resolution(&self, component_idx: u8) -> u8 {
+    fn max_resolution(&self, component_idx: u16) -> u8 {
         self.total_max_resolution()
             // `resolutions.1` is the maximum over all components.
-            .min(self.tile.component_infos[component_idx as usize].num_resolution_levels())
+            .min(
+                self.tile
+                    .component_infos
+                    .get(component_idx as usize)
+                    .map_or(0, |c| c.num_resolution_levels()),
+            )
     }
 
-    fn min_comp(&self) -> u8 {
+    fn min_comp(&self) -> u16 {
         self.components.0
     }
 
-    fn max_comp(&self) -> u8 {
+    fn max_comp(&self) -> u16 {
         self.components.1
     }
 
@@ -107,22 +116,43 @@ impl<'a> IteratorInput<'a> {
     fn num_precincts(
         &self,
         component_tiles: &[ComponentTile<'a>],
-        component_idx: u8,
+        component_idx: u16,
         resolution: u8,
     ) -> u64 {
         if component_idx >= self.max_comp() || resolution >= self.max_resolution(component_idx) {
             return 0;
         }
 
-        ResolutionTile::new(component_tiles[component_idx as usize], resolution).num_precincts()
+        component_tiles
+            .get(component_idx as usize)
+            .map_or(0, |tile| ResolutionTile::new(*tile, resolution).num_precincts())
+    }
+
+    /// The number of precincts in the bounds, which position progressions sort upfront.
+    fn total_precincts(&self) -> u64 {
+        let component_tiles = self.component_tiles();
+
+        (self.min_comp()..self.max_comp())
+            .flat_map(|component| {
+                (self.min_resolution()..self.max_resolution(component))
+                    .map(move |resolution| (component, resolution))
+            })
+            .map(|(component, resolution)| {
+                self.num_precincts(&component_tiles, component, resolution)
+            })
+            .fold(0_u64, u64::saturating_add)
     }
 }
 
 /// Create the iterator that yields the packets of the tile in codestream order,
 /// taking progression order changes into account (B.12.3).
+///
+/// The packets of position progressions are sorted upfront, and progression order changes
+/// remember every packet they emit; both are charged to the budget.
 pub(crate) fn progression_iterator<'a>(
     tile: &'a Tile<'a>,
     header: &Header,
+    budget: &mut MemoryBudget,
 ) -> Result<Box<dyn Iterator<Item = ProgressionData> + 'a>> {
     let progression_changes = if tile.progression_changes.is_empty() {
         &header.progression_changes
@@ -131,7 +161,10 @@ pub(crate) fn progression_iterator<'a>(
     };
 
     if progression_changes.is_empty() {
-        return progression_order_iterator(IteratorInput::new(tile), tile.progression_order);
+        let input = IteratorInput::new(tile);
+        charge_sorted_precincts(&input, tile.progression_order, budget)?;
+
+        return progression_order_iterator(input, tile.progression_order);
     }
 
     let clamp = |value: u16| u8::try_from(value).unwrap_or(u8::MAX);
@@ -143,12 +176,20 @@ pub(crate) fn progression_iterator<'a>(
                 tile,
                 (change.resolution_start, change.resolution_end),
                 (0, clamp(change.layer_end)),
-                (clamp(change.component_start), clamp(change.component_end)),
+                (change.component_start, change.component_end),
             );
+            charge_sorted_precincts(&input, change.progression_order, budget)?;
 
             progression_order_iterator(input, change.progression_order)
         })
         .collect::<Result<Vec<_>>>()?;
+
+    // Every packet of the tile can end up in the set below: an entry per layer and precinct,
+    // with roughly twice the size of an entry for the nodes of the tree.
+    let packets = IteratorInput::new(tile)
+        .total_precincts()
+        .saturating_mul(u64::from(tile.num_layers));
+    budget.charge::<[ProgressionData; 2]>(packets)?;
 
     // Skip packets already emitted by an earlier progression change.
     let mut included = BTreeSet::new();
@@ -289,13 +330,29 @@ pub(crate) fn resolution_layer_component_position_progression<'a>(
     })
 }
 
-// Note that the order of fields here is important!
 struct PrecinctStore {
     resolution: u8,
     precinct_y: u32,
     precinct_x: u32,
-    component_idx: u8,
+    component_idx: u16,
     precinct_idx: u64,
+}
+
+/// Charge the precincts that a position progression collects and sorts upfront.
+fn charge_sorted_precincts(
+    input: &IteratorInput<'_>,
+    progression_order: ProgressionOrder,
+    budget: &mut MemoryBudget,
+) -> Result<()> {
+    match progression_order {
+        ProgressionOrder::LayerResolutionComponentPosition
+        | ProgressionOrder::ResolutionLayerComponentPosition => Ok(()),
+        ProgressionOrder::ResolutionPositionComponentLayer
+        | ProgressionOrder::PositionComponentResolutionLayer
+        | ProgressionOrder::ComponentPositionResolutionLayer => {
+            budget.charge::<PrecinctStore>(input.total_precincts())
+        }
+    }
 }
 
 fn position_progression_common<'a>(
@@ -306,7 +363,7 @@ fn position_progression_common<'a>(
     let mut elements = vec![];
 
     for component_idx in input.min_comp()..input.max_comp() {
-        let component_tile = component_tiles[component_idx as usize];
+        let component_tile = *component_tiles.get(component_idx as usize)?;
 
         for resolution in input.min_resolution()..input.max_resolution(component_idx) {
             let resolution_tile = ResolutionTile::new(component_tile, resolution);

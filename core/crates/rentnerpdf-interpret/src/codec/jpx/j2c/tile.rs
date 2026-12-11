@@ -3,12 +3,15 @@
 
 use super::build::{PrecinctData, SubBandType};
 use super::codestream::{
-    ComponentInfo, Header, ProgressionChange, ProgressionOrder, markers, skip_marker_segment,
+    CodingStyleComponent, CodingStyleDefault, ComponentInfo, Header, ProgressionChange,
+    ProgressionOrder, QuantizationInfo, markers, skip_marker_segment,
 };
+use super::memory::MemoryBudget;
 use super::rect::IntRect;
 use crate::codec::jpx::error::{MarkerError, Result, TileError, ValidationError, bail};
 use crate::codec::jpx::j2c::codestream;
 use crate::codec::jpx::reader::BitReader;
+use std::borrow::Cow;
 
 /// A single tile in the image.
 #[derive(Clone, Debug)]
@@ -17,9 +20,9 @@ pub(crate) struct Tile<'a> {
     /// constituent codeblocks.
     pub(crate) tile_parts: Vec<TilePart<'a>>,
     /// Parameters for each component. In most cases, those are directly
-    /// inherited from the main header. But in some cases, individual tiles
-    /// might override them.
-    pub(crate) component_infos: Vec<ComponentInfo>,
+    /// inherited from the main header and borrowed from it. But in some cases,
+    /// individual tiles might override them.
+    pub(crate) component_infos: Cow<'a, [ComponentInfo]>,
     /// The rectangle making up the area of the tile. `x1` and `y1` are
     /// exclusive.
     pub(crate) rect: IntRect,
@@ -56,7 +59,9 @@ impl<'a> TilePart<'a> {
         match self {
             TilePart::Merged(m) => &mut m.data,
             TilePart::Separated(s) => {
-                if s.headers[s.active_header_reader].at_end()
+                // Skip every exhausted header, including empty PPT segments; upstream skips
+                // only one and then ends the tile-part early.
+                while s.headers[s.active_header_reader].at_end()
                     && s.headers.len() - 1 > s.active_header_reader
                 {
                     s.active_header_reader += 1;
@@ -76,7 +81,7 @@ impl<'a> TilePart<'a> {
 }
 
 impl<'a> Tile<'a> {
-    fn new(idx: u32, header: &Header) -> Self {
+    fn new(idx: u32, header: &'a Header) -> Self {
         let rect = {
             let size_data = &header.size_data;
 
@@ -115,7 +120,7 @@ impl<'a> Tile<'a> {
             // By default, each tile inherits the settings from the main
             // header. When parsing the tile parts, some of these settings
             // might be overridden.
-            component_infos: header.component_infos.clone(),
+            component_infos: Cow::Borrowed(&header.component_infos),
             progression_order: header.global_coding_style.progression_order,
             progression_changes: vec![],
             mct: header.global_coding_style.mct,
@@ -134,23 +139,107 @@ impl<'a> Tile<'a> {
 pub(crate) fn parse<'a>(
     reader: &mut BitReader<'a>,
     main_header: &'a Header,
+    budget: &mut MemoryBudget,
 ) -> Result<Vec<Tile<'a>>> {
     let tile_count = main_header.size_data.num_tiles()?;
+    budget.retain::<Tile<'_>>(u64::from(tile_count))?;
     let mut tiles = (0..tile_count)
         .map(|idx| Tile::new(idx, main_header))
         .collect::<Vec<_>>();
 
     let mut tile_part_idx = 0;
 
-    parse_tile_part(reader, main_header, &mut tiles, tile_part_idx)?;
+    parse_tile_part(reader, main_header, &mut tiles, tile_part_idx, budget)?;
     tile_part_idx += 1;
 
     while reader.peek_marker() == Some(markers::SOT) {
-        parse_tile_part(reader, main_header, &mut tiles, tile_part_idx)?;
+        parse_tile_part(reader, main_header, &mut tiles, tile_part_idx, budget)?;
         tile_part_idx += 1;
     }
 
     Ok(tiles)
+}
+
+/// The coding style, quantization and region of interest markers of a tile-part header.
+///
+/// They are applied once the header is read, in the precedence of A.6: the COD marker of a
+/// tile before its COC markers and its QCD marker before its QCC markers, whatever their
+/// order in the header. Upstream applies each marker as it comes, so there a COD marker after
+/// a COC marker overrides it.
+#[derive(Default)]
+struct TileOverrides {
+    cod: Option<CodingStyleDefault>,
+    cocs: Vec<(usize, CodingStyleComponent)>,
+    qcd: Option<QuantizationInfo>,
+    qccs: Vec<(usize, QuantizationInfo)>,
+    roi_shifts: Vec<(usize, u8)>,
+}
+
+impl TileOverrides {
+    fn apply(
+        self,
+        tile: &mut Tile<'_>,
+        main_header: &Header,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        if self.cod.is_none()
+            && self.cocs.is_empty()
+            && self.qcd.is_none()
+            && self.qccs.is_empty()
+            && self.roi_shifts.is_empty()
+        {
+            return Ok(());
+        }
+
+        if let Cow::Borrowed(infos) = &tile.component_infos {
+            // The tile gets its own copy of the parameters of every component.
+            budget.retain::<ComponentInfo>(infos.len() as u64)?;
+            budget.retain::<u8>(infos.iter().map(ComponentInfo::heap_size).sum())?;
+        }
+        let infos = tile.component_infos.to_mut();
+
+        if let Some(cod) = &self.cod {
+            tile.mct = cod.mct;
+            tile.num_layers = cod.num_layers;
+            tile.progression_order = cod.progression_order;
+
+            // The COD marker of a tile replaces all coding parameters of the main header,
+            // including the SOP and EPH flags, which upstream combines with a bitwise or.
+            for component in infos.iter_mut() {
+                component.coding_style = cod.component_parameters.clone();
+            }
+        }
+
+        let cod = self
+            .cod
+            .as_ref()
+            .unwrap_or(&main_header.global_coding_style);
+        for (component_index, coc) in self.cocs {
+            if let Some(info) = infos.get_mut(component_index) {
+                info.coding_style = coc.with_flags_of(&cod.component_parameters);
+            }
+        }
+
+        if let Some(qcd) = &self.qcd {
+            for component_info in infos.iter_mut() {
+                component_info.quantization_info = qcd.clone();
+            }
+        }
+
+        for (component_index, qcc) in self.qccs {
+            if let Some(info) = infos.get_mut(component_index) {
+                info.quantization_info = qcc;
+            }
+        }
+
+        for (component_index, roi_shift) in self.roi_shifts {
+            if let Some(info) = infos.get_mut(component_index) {
+                info.roi_shift = roi_shift;
+            }
+        }
+
+        Ok(())
+    }
 }
 
 fn parse_tile_part<'a>(
@@ -158,6 +247,7 @@ fn parse_tile_part<'a>(
     main_header: &'a Header,
     tiles: &mut [Tile<'a>],
     tile_part_idx: usize,
+    budget: &mut MemoryBudget,
 ) -> Result<()> {
     if reader.read_marker()? != markers::SOT {
         bail!(MarkerError::Expected("SOT"));
@@ -180,119 +270,25 @@ fn parse_tile_part<'a>(
 
     let start = reader.offset();
 
-    let tile = &mut tiles[tile_part_header.tile_index as usize];
-    let num_components = tile.component_infos.len();
+    let tile = tiles
+        .get_mut(tile_part_header.tile_index as usize)
+        .ok_or(TileError::InvalidIndex)?;
 
     let mut ppt_headers = vec![];
+    let mut overrides = TileOverrides::default();
 
-    loop {
-        // Some files have tile-parts without an SOD marker.
-        if reader.offset() - start >= data_len {
-            return Ok(());
-        }
+    let has_data = read_tile_part_header(
+        reader,
+        main_header,
+        start..start.saturating_add(data_len),
+        tile,
+        &mut overrides,
+        &mut ppt_headers,
+    )?;
+    overrides.apply(tile, main_header, budget)?;
 
-        let Some(marker) = reader.peek_marker() else {
-            return Ok(());
-        };
-
-        match marker {
-            markers::SOD => {
-                reader.read_marker()?;
-                break;
-            }
-            // COD, COC, QCD and QCC should only be used in the _first_
-            // tile-part header, if they appear at all.
-            markers::COD => {
-                reader.read_marker()?;
-                let cod = codestream::cod_marker(reader).ok_or(MarkerError::ParseFailure("COD"))?;
-
-                tile.mct = cod.mct;
-                tile.num_layers = cod.num_layers;
-                tile.progression_order = cod.progression_order;
-
-                for component in &mut tile.component_infos {
-                    component.coding_style.flags.raw |= cod.component_parameters.flags.raw;
-                    component.coding_style.parameters = cod.component_parameters.clone().parameters;
-                }
-            }
-            markers::COC => {
-                reader.read_marker()?;
-
-                let (component_index, coc) = codestream::coc_marker(reader, num_components as u16)
-                    .ok_or(MarkerError::ParseFailure("COC"))?;
-
-                let old = tile
-                    .component_infos
-                    .get_mut(component_index as usize)
-                    .ok_or(ValidationError::InvalidComponentMetadata)?;
-
-                old.coding_style.parameters = coc.parameters;
-                old.coding_style.flags.raw |= coc.flags.raw;
-            }
-            markers::QCD => {
-                reader.read_marker()?;
-                let qcd = codestream::qcd_marker(reader).ok_or(MarkerError::ParseFailure("QCD"))?;
-
-                for component_info in &mut tile.component_infos {
-                    component_info.quantization_info = qcd.clone();
-                }
-            }
-            markers::QCC => {
-                reader.read_marker()?;
-                let (component_index, qcc) = codestream::qcc_marker(reader, num_components as u16)
-                    .ok_or(MarkerError::ParseFailure("QCC"))?;
-
-                tile.component_infos
-                    .get_mut(component_index as usize)
-                    .ok_or(ValidationError::InvalidComponentMetadata)?
-                    .quantization_info = qcc.clone();
-            }
-            markers::EOC => break,
-            markers::PPT => {
-                if !main_header.ppm_packets.is_empty() {
-                    bail!(TileError::PpmPptConflict);
-                }
-
-                reader.read_marker()?;
-                ppt_headers.push(ppt_marker(reader).ok_or(MarkerError::ParseFailure("PPT"))?);
-            }
-            markers::RGN => {
-                reader.read_marker()?;
-                let (component_index, roi_shift) =
-                    codestream::rgn_marker(reader, num_components as u16)
-                        .ok_or(MarkerError::ParseFailure("RGN"))?;
-
-                tile.component_infos
-                    .get_mut(component_index as usize)
-                    .ok_or(ValidationError::InvalidComponentMetadata)?
-                    .roi_shift = roi_shift;
-            }
-            markers::POC => {
-                reader.read_marker()?;
-                tile.progression_changes.extend(
-                    codestream::poc_marker(reader, num_components as u16)
-                        .ok_or(MarkerError::ParseFailure("POC"))?,
-                );
-            }
-            markers::PLT => {
-                // Can be inferred ourselves.
-                reader.read_marker()?;
-                skip_marker_segment(reader).ok_or(MarkerError::ParseFailure("PLT"))?;
-            }
-            markers::COM => {
-                reader.read_marker()?;
-                skip_marker_segment(reader).ok_or(MarkerError::ParseFailure("COM"))?;
-            }
-            (0x30..=0x3F) => {
-                // "All markers with the marker code between 0xFF30 and 0xFF3F
-                // have no marker segment parameters. They shall be skipped by
-                // the decoder."
-                reader.read_marker()?;
-            }
-            _ => {
-                bail!(MarkerError::Unsupported);
-            }
-        }
+    if !has_data {
+        return Ok(());
     }
 
     let remaining_bytes = if let Some(len) = data_len.checked_sub(reader.offset() - start) {
@@ -333,6 +329,111 @@ fn parse_tile_part<'a>(
     tile.tile_parts.push(tile_part);
 
     Ok(())
+}
+
+/// Read the markers of a tile-part header, which spans `range` of the codestream, up to its
+/// SOD marker. Returns whether the tile-part continues with data.
+fn read_tile_part_header<'a>(
+    reader: &mut BitReader<'a>,
+    main_header: &Header,
+    range: std::ops::Range<usize>,
+    tile: &mut Tile<'a>,
+    overrides: &mut TileOverrides,
+    ppt_headers: &mut Vec<PptMarkerData<'a>>,
+) -> Result<bool> {
+    let num_components = tile.component_infos.len();
+    let csiz = num_components as u16;
+    let component = |index: u16| {
+        let index = usize::from(index);
+        if index < num_components {
+            Ok(index)
+        } else {
+            Err(ValidationError::InvalidComponentMetadata)
+        }
+    };
+
+    loop {
+        // Some files have tile-parts without an SOD marker.
+        if reader.offset() >= range.end {
+            return Ok(false);
+        }
+
+        let Some(marker) = reader.peek_marker() else {
+            return Ok(false);
+        };
+
+        match marker {
+            markers::SOD => {
+                reader.read_marker()?;
+                return Ok(true);
+            }
+            // COD, COC, QCD and QCC should only be used in the _first_
+            // tile-part header, if they appear at all.
+            markers::COD => {
+                reader.read_marker()?;
+                let cod = codestream::cod_marker(reader).ok_or(MarkerError::ParseFailure("COD"))?;
+                overrides.cod = Some(cod);
+            }
+            markers::COC => {
+                reader.read_marker()?;
+                let (component_index, coc) = codestream::coc_marker(reader, csiz)
+                    .ok_or(MarkerError::ParseFailure("COC"))?;
+                overrides.cocs.push((component(component_index)?, coc));
+            }
+            markers::QCD => {
+                reader.read_marker()?;
+                let qcd = codestream::qcd_marker(reader).ok_or(MarkerError::ParseFailure("QCD"))?;
+                overrides.qcd = Some(qcd);
+            }
+            markers::QCC => {
+                reader.read_marker()?;
+                let (component_index, qcc) = codestream::qcc_marker(reader, csiz)
+                    .ok_or(MarkerError::ParseFailure("QCC"))?;
+                overrides.qccs.push((component(component_index)?, qcc));
+            }
+            markers::EOC => return Ok(true),
+            markers::PPT => {
+                if !main_header.ppm_packets.is_empty() {
+                    bail!(TileError::PpmPptConflict);
+                }
+
+                reader.read_marker()?;
+                ppt_headers.push(ppt_marker(reader).ok_or(MarkerError::ParseFailure("PPT"))?);
+            }
+            markers::RGN => {
+                reader.read_marker()?;
+                let (component_index, roi_shift) = codestream::rgn_marker(reader, csiz)
+                    .ok_or(MarkerError::ParseFailure("RGN"))?;
+                overrides
+                    .roi_shifts
+                    .push((component(component_index)?, roi_shift));
+            }
+            markers::POC => {
+                reader.read_marker()?;
+                tile.progression_changes.extend(
+                    codestream::poc_marker(reader, csiz).ok_or(MarkerError::ParseFailure("POC"))?,
+                );
+            }
+            markers::PLT => {
+                // Can be inferred ourselves.
+                reader.read_marker()?;
+                skip_marker_segment(reader).ok_or(MarkerError::ParseFailure("PLT"))?;
+            }
+            markers::COM => {
+                reader.read_marker()?;
+                skip_marker_segment(reader).ok_or(MarkerError::ParseFailure("COM"))?;
+            }
+            (0x30..=0x3F) => {
+                // "All markers with the marker code between 0xFF30 and 0xFF3F
+                // have no marker segment parameters. They shall be skipped by
+                // the decoder."
+                reader.read_marker()?;
+            }
+            _ => {
+                bail!(MarkerError::Unsupported);
+            }
+        }
+    }
 }
 
 /// A tile, instantiated to a specific component.
@@ -402,7 +503,8 @@ pub(crate) struct ResolutionTile<'a> {
 
 impl<'a> ResolutionTile<'a> {
     pub(crate) fn new(component_tile: ComponentTile<'a>, resolution: u8) -> Self {
-        assert!(
+        // The callers only ask for resolutions the component has.
+        debug_assert!(
             component_tile
                 .component_info
                 .coding_style
@@ -418,15 +520,13 @@ impl<'a> ResolutionTile<'a> {
                 .coding_style
                 .parameters
                 .num_decomposition_levels;
+            // At most 32 decomposition levels, so the shift fits.
+            let divisor = 1_u64 << n_l.saturating_sub(resolution);
 
-            let tx0 = (component_tile.rect.x0 as u64)
-                .div_ceil(2_u64.pow(n_l as u32 - resolution as u32)) as u32;
-            let ty0 = (component_tile.rect.y0 as u64)
-                .div_ceil(2_u64.pow(n_l as u32 - resolution as u32)) as u32;
-            let tx1 = (component_tile.rect.x1 as u64)
-                .div_ceil(2_u64.pow(n_l as u32 - resolution as u32)) as u32;
-            let ty1 = (component_tile.rect.y1 as u64)
-                .div_ceil(2_u64.pow(n_l as u32 - resolution as u32)) as u32;
+            let tx0 = (component_tile.rect.x0 as u64).div_ceil(divisor) as u32;
+            let ty0 = (component_tile.rect.y0 as u64).div_ceil(divisor) as u32;
+            let tx1 = (component_tile.rect.x1 as u64).div_ceil(divisor) as u32;
+            let ty1 = (component_tile.rect.y1 as u64).div_ceil(divisor) as u32;
 
             IntRect::from_ltrb(tx0, ty0, tx1, ty1)
         };
@@ -449,7 +549,7 @@ impl<'a> ResolutionTile<'a> {
                     .coding_style
                     .parameters
                     .num_decomposition_levels
-                    - (resolution - 1)
+                    .saturating_sub(resolution - 1)
             }
         };
 
@@ -464,7 +564,7 @@ impl<'a> ResolutionTile<'a> {
     pub(crate) fn sub_band_rect(&self, sub_band_type: SubBandType) -> IntRect {
         // This is the only permissible sub-band type for the given resolution.
         if self.resolution == 0 {
-            assert_eq!(sub_band_type, SubBandType::LowLow);
+            debug_assert_eq!(sub_band_type, SubBandType::LowLow);
         }
 
         let xo_b = if matches!(sub_band_type, SubBandType::HighLow | SubBandType::HighHigh) {
@@ -585,7 +685,7 @@ impl<'a> ResolutionTile<'a> {
             .component_tile
             .component_info
             .num_decomposition_levels()
-            - self.resolution;
+            .checked_sub(self.resolution)?;
 
         let x_stride =
             1_u32.checked_shl(self.precinct_exponent_x().checked_add(nl_minus_r)? as u32)?;
@@ -617,26 +717,36 @@ impl<'a> ResolutionTile<'a> {
         // The second part of the condition in the formula in B.12.1.3. If it
         // is divisible, then we can't take the x/y position of the tile
         // as the start of the precinct, but instead have to advance to the
-        // next multiple.
+        // next multiple. Computed in 64 bits, where upstream's 32-bit product
+        // overflows (with the same divisibility, as the stride is a power of two).
         if !r_x.is_multiple_of(precinct_x_step)
-            && (self.rect.x0 * (1 << nl_minus_r)).is_multiple_of(x_stride)
+            && (u64::from(self.rect.x0) << nl_minus_r).is_multiple_of(u64::from(x_stride))
         {
             r_x = r_x.checked_next_multiple_of(precinct_x_step)?;
         }
 
         // Same as above.
         if !r_y.is_multiple_of(precinct_y_step)
-            && (self.rect.y0 * (1 << nl_minus_r)).is_multiple_of(y_stride)
+            && (u64::from(self.rect.y0) << nl_minus_r).is_multiple_of(u64::from(y_stride))
         {
             r_y = r_y.checked_next_multiple_of(precinct_y_step)?;
         }
 
+        // The next aligned position. Saturates at the end of the reference grid, which only
+        // the position after the last precinct can reach.
+        let next = |position: u32, step: u32| {
+            position
+                .saturating_add(1)
+                .checked_next_multiple_of(step)
+                .unwrap_or(u32::MAX)
+        };
+
         let iter = (0..num_precincts_y).flat_map(move |y| {
-            let y0 = y * ppy_pow2 + y_start;
+            let y0 = y.saturating_mul(ppy_pow2).saturating_add(y_start);
             let mut r_x = r_x;
 
             let res = (0..num_precincts_x).map(move |x| {
-                let x0 = x * ppx_pow2 + x_start;
+                let x0 = x.saturating_mul(ppx_pow2).saturating_add(x_start);
 
                 let data = PrecinctData {
                     r_x,
@@ -648,13 +758,13 @@ impl<'a> ResolutionTile<'a> {
                 // If r_x is already aligned, we simply step by `precinct_x_step`.
                 // Otherwise (can only be the case for precincts in the first
                 // row or column), align to the next multiple.
-                r_x = (r_x + 1).next_multiple_of(precinct_x_step);
+                r_x = next(r_x, precinct_x_step);
 
                 data
             });
 
             // Same as for r_x.
-            r_y = (r_y + 1).next_multiple_of(precinct_y_step);
+            r_y = next(r_y, precinct_y_step);
 
             res
         });
@@ -672,7 +782,7 @@ impl<'a> ResolutionTile<'a> {
             .code_block_width;
 
         let xcb = if self.resolution > 0 {
-            u8::min(xcb, self.precinct_exponent_x() - 1)
+            u8::min(xcb, self.precinct_exponent_x().saturating_sub(1))
         } else {
             u8::min(xcb, self.precinct_exponent_x())
         };
@@ -690,7 +800,7 @@ impl<'a> ResolutionTile<'a> {
             .code_block_height;
 
         let ycb = if self.resolution > 0 {
-            u8::min(ycb, self.precinct_exponent_y() - 1)
+            u8::min(ycb, self.precinct_exponent_y().saturating_sub(1))
         } else {
             u8::min(ycb, self.precinct_exponent_y())
         };

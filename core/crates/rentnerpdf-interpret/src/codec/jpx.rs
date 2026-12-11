@@ -26,6 +26,21 @@
 //! Like upstream, the decoder converts some colour encodings itself, after the inverse
 //! transforms: sYCC to RGB, YCCK to CMYK, and CIELab values to the normalised ranges of a Lab
 //! ICC profile (reported as a three-channel ICC colour space).
+//!
+//! Deliberate deviations from upstream, which the differential tests account for:
+//!
+//! - Resources are bounded: a memory budget for everything sized by header fields, at most
+//!   65535 tiles, and no more magnitude bitplanes than a coefficient can hold
+//!   ([`error::LimitError`]).
+//! - Malformed headers that upstream misreads fail or are ignored instead: QCD/QCC markers
+//!   of the wrong length, truncated CRG markers, empty images and channel definitions that
+//!   do not describe every component once.
+//! - Tile-part headers override all coding parameters of their tile, as A.6 requires, and
+//!   the multi-component transform follows the parameters of each tile.
+//! - Opacity channels go last whatever their association; colour components of a precision
+//!   other than the first are converted at their own precision; `colr` boxes of method 3
+//!   (any ICC profile, ISO/IEC 15444-2) are read like method 2.
+//! - Images with a palette must have a single component, the palette index.
 
 mod error;
 mod j2c;
@@ -39,9 +54,8 @@ mod tests;
 use self::error::{ColorError, FormatError, Result, ValidationError, bail, err};
 use self::j2c::Header;
 use self::jp2::ImageBoxes;
-use self::jp2::cdef::{ChannelAssociation, ChannelType};
+use self::jp2::cdef::ChannelType;
 use self::jp2::colr::{CieLab, EnumeratedColorspace};
-use self::jp2::icc::ICCMetadata;
 use self::math::{F32x8, LANES};
 
 pub(crate) use self::j2c::{ComponentData, DecoderContext};
@@ -67,7 +81,24 @@ impl<'a> Image<'a> {
         if data.starts_with(JP2_MAGIC) {
             jp2::parse(data, target_resolution)
         } else if data.starts_with(CODESTREAM_MAGIC) {
-            j2c::parse(data, target_resolution)
+            j2c::parse(data, target_resolution, None)
+        } else {
+            err!(FormatError::InvalidSignature)
+        }
+    }
+
+    /// Parse the main header of a raw codestream whose colour space has the given number of
+    /// channels, as a PDF image dictionary specifies it. One more component is alpha.
+    ///
+    /// Like upstream's `Image::from_codestream`, except that three components with
+    /// subsampled chroma are still converted from sYCC, as [`Image::new`] does.
+    pub(crate) fn from_codestream(
+        data: &'a [u8],
+        color_channels: u8,
+        target_resolution: Option<(u32, u32)>,
+    ) -> Result<Self> {
+        if data.starts_with(CODESTREAM_MAGIC) {
+            j2c::parse(data, target_resolution, Some(color_channels))
         } else {
             err!(FormatError::InvalidSignature)
         }
@@ -83,6 +114,11 @@ impl<'a> Image<'a> {
         &self.color_space
     }
 
+    /// The number of components in the codestream.
+    pub(crate) fn num_components(&self) -> usize {
+        self.header.component_infos.len()
+    }
+
     /// The width of the decoded image, after skipping resolution levels.
     pub(crate) fn width(&self) -> u32 {
         self.header.size_data.image_width()
@@ -95,8 +131,12 @@ impl<'a> Image<'a> {
 
     /// The bit depth of the first component in the codestream.
     pub(crate) fn original_bit_depth(&self) -> u8 {
-        // Assumes all components share the same precision.
-        self.header.component_infos[0].size_info.precision
+        // Assumes all components share the same precision. A codestream has at least one
+        // component.
+        self.header
+            .component_infos
+            .first()
+            .map_or(0, |info| info.size_info.precision)
     }
 
     /// Decode the image into the buffers of `decoder_context`.
@@ -108,27 +148,17 @@ impl<'a> Image<'a> {
         let decoded_components = &mut decoder_context.channel_data;
 
         if let Some(cdef) = &self.boxes.channel_definition {
-            // Assumes each component is referenced only once.
-            // TODO: Move the components instead of cloning them.
-            let mut components = decoded_components
-                .iter()
-                .cloned()
-                .zip(
-                    cdef.channel_definitions
-                        .iter()
-                        .map(|c| match c.association {
-                            ChannelAssociation::WholeImage => u16::MAX,
-                            ChannelAssociation::Colour(c) => c,
-                        }),
-                )
+            // The channel definitions cover each component once, which
+            // `resolve_alpha_and_color_space` checked.
+            let mut components = std::mem::take(decoded_components)
+                .into_iter()
+                .zip(cdef.channel_definitions.iter().map(|c| c.order()))
                 .collect::<Vec<_>>();
             components.sort_by_key(|c1| c1.1);
             *decoded_components = components.into_iter().map(|c| c.0).collect();
         }
 
-        // Assumes all components share the same bit depth.
-        let bit_depth = decoded_components[0].bit_depth;
-        convert_color_space(decoded_components, &self.boxes, bit_depth)?;
+        convert_color_space(decoded_components, &self.boxes)?;
 
         Ok(DecodedImage {
             components: decoded_components,
@@ -136,34 +166,54 @@ impl<'a> Image<'a> {
     }
 }
 
+/// Derive the colour space of the decoded image and whether its last component is alpha.
+///
+/// Drops channel definitions that do not describe each component once (I.5.3.6 requires a
+/// complete list); upstream applies them partially, which can drop or misplace components.
 fn resolve_alpha_and_color_space(
-    boxes: &ImageBoxes,
+    boxes: &mut ImageBoxes,
     header: &Header,
 ) -> Result<(ColorSpace, bool)> {
     let num_components = header.component_infos.len();
 
+    boxes.channel_definition = boxes
+        .channel_definition
+        .take()
+        .filter(|cdef| cdef.channel_definitions.len() == num_components);
+
     let mut has_alpha = false;
 
     if let Some(cdef) = &boxes.channel_definition {
-        let last = cdef.channel_definitions.last().unwrap();
-        has_alpha = last.channel_type == ChannelType::Opacity;
+        // The channel that the reordering in `Image::decode` puts last. Upstream checks the
+        // last channel in codestream order, which misses opacity that is not last there.
+        has_alpha = cdef
+            .channel_definitions
+            .iter()
+            .max_by_key(|c| c.order())
+            .is_some_and(|last| last.channel_type == ChannelType::Opacity);
     }
 
     let mut color_space = get_color_space(boxes, num_components)?;
 
     // Palette indices are returned unresolved, as a single gray component.
     if boxes.palette.is_some() {
+        // Further components, such as alpha next to the index, would be interleaved with the
+        // index; upstream returns them as a gray image of the wrong size.
+        if num_components != 1 {
+            bail!(FormatError::Unsupported);
+        }
+
         has_alpha = false;
         color_space = ColorSpace::Gray;
     }
 
     let actual_num_components = header.component_infos.len();
+    // In `usize`: the channels of an unknown colour space and alpha can exceed `u8`.
+    let num_channels = usize::from(color_space.num_channels());
 
-    if boxes.palette.is_none()
-        && actual_num_components
-            != (color_space.num_channels() + if has_alpha { 1 } else { 0 }) as usize
+    if boxes.palette.is_none() && actual_num_components != num_channels + usize::from(has_alpha)
     {
-        if actual_num_components == color_space.num_channels() as usize + 1 && !has_alpha {
+        if actual_num_components == num_channels + 1 && !has_alpha {
             // Treat one extra component as alpha (OpenJPEG test orb-blue10-lin-j2k).
             has_alpha = true;
         } else if actual_num_components == 1 || (actual_num_components == 2 && has_alpha) {
@@ -232,42 +282,83 @@ impl DecodedImage<'_> {
         self.components
     }
 
-    /// Return the decoded image as interleaved 8-bit samples.
+    /// Return all components as interleaved 8-bit samples, like upstream's `data_u8`.
+    #[cfg(test)]
+    pub(crate) fn data_u8(&self) -> Option<Vec<u8>> {
+        interleave_u8(self.components)
+    }
+
+    /// Return the colour components as interleaved 8-bit samples and, if the image has
+    /// alpha, the last component separately.
     ///
-    /// Every component is scaled from its own bit depth to 8 bits and rounded. Upstream
-    /// splits this loop into SIMD blocks for up to four components of the same bit depth; the
-    /// scalar form computes the same values.
-    pub(crate) fn data_u8(&self) -> Vec<u8> {
-        let components = self.components;
-        let mut buf = vec![0; components[0].samples().len() * components.len()];
+    /// Every component is scaled from its own bit depth to 8 bits and rounded, as in
+    /// upstream's `data_u8`; alpha is taken from its component instead of being split off the
+    /// interleaved samples. `None` if the components differ in size.
+    pub(crate) fn color_and_alpha_u8(
+        &self,
+        has_alpha: bool,
+    ) -> Option<(Vec<u8>, Option<Vec<u8>>)> {
+        let (color, alpha) = if has_alpha {
+            let (alpha, color) = self.components.split_last()?;
 
-        let scales = components
-            .iter()
-            .map(|c| 255.0 / ((1_u32 << c.bit_depth) - 1) as f32)
-            .collect::<Vec<_>>();
+            (color, Some(alpha))
+        } else {
+            (self.components, None)
+        };
 
-        for (sample, pixel) in buf.chunks_exact_mut(components.len()).enumerate() {
-            for ((value, component), scale) in pixel.iter_mut().zip(components).zip(&scales) {
-                *value = math::round_to_u8(component.container[sample] * scale);
-            }
-        }
+        let alpha = match alpha {
+            Some(alpha) => Some(interleave_u8(std::slice::from_ref(alpha))?),
+            None => None,
+        };
 
-        buf
+        Some((interleave_u8(color)?, alpha))
     }
 }
 
-fn convert_color_space(
-    components: &mut [ComponentData],
-    boxes: &ImageBoxes,
-    bit_depth: u8,
-) -> Result<()> {
+/// Interleave the components as 8-bit samples.
+///
+/// Upstream splits this loop into SIMD blocks for up to four components of the same bit
+/// depth; the scalar form computes the same values.
+fn interleave_u8(components: &[ComponentData]) -> Option<Vec<u8>> {
+    let sample_count = components.first()?.samples().len();
+    if components
+        .iter()
+        .any(|component| component.samples().len() != sample_count)
+    {
+        return None;
+    }
+
+    let mut buf = vec![0; sample_count.checked_mul(components.len())?];
+
+    for (channel, component) in components.iter().enumerate() {
+        let outputs = buf[channel..].iter_mut().step_by(components.len());
+        let samples = component.samples();
+
+        if component.bit_depth == 8 {
+            // The scale is exactly 1.0, so the multiplication can be skipped.
+            for (value, sample) in outputs.zip(samples) {
+                *value = math::round_to_u8(*sample);
+            }
+        } else {
+            let scale = 255.0 / ((1_u64 << component.bit_depth) - 1) as f32;
+
+            for (value, sample) in outputs.zip(samples) {
+                *value = math::round_to_u8(sample * scale);
+            }
+        }
+    }
+
+    Some(buf)
+}
+
+fn convert_color_space(components: &mut [ComponentData], boxes: &ImageBoxes) -> Result<()> {
     if let Some(jp2::colr::ColorSpace::Enumerated(e)) =
         &boxes.color_specification.as_ref().map(|i| &i.color_space)
     {
         match e {
-            EnumeratedColorspace::Sycc => sycc_to_rgb(components, bit_depth)?,
-            EnumeratedColorspace::CieLab(cielab) => cielab_to_rgb(components, bit_depth, cielab)?,
-            EnumeratedColorspace::Ycck => ycck_to_cmyk(components, bit_depth)?,
+            EnumeratedColorspace::Sycc => sycc_to_rgb(components)?,
+            EnumeratedColorspace::CieLab(cielab) => cielab_to_rgb(components, cielab)?,
+            EnumeratedColorspace::Ycck => ycck_to_cmyk(components)?,
             _ => {}
         }
     }
@@ -294,16 +385,13 @@ fn get_color_space(boxes: &ImageBoxes, num_components: usize) -> Result<ColorSpa
             EnumeratedColorspace::CieLab(_) => ColorSpace::Icc { num_channels: 3 },
             _ => bail!(FormatError::Unsupported),
         },
-        jp2::colr::ColorSpace::Icc(icc) => {
-            if let Some(metadata) = ICCMetadata::from_data(icc) {
-                ColorSpace::Icc {
-                    num_channels: metadata.color_space.num_components(),
-                }
-            } else {
-                // Fall back to RGB for unparseable profiles (OpenJPEG test orb-blue10-lin-jp2).
-                ColorSpace::Rgb
-            }
-        }
+        jp2::colr::ColorSpace::Icc { num_channels } => match num_channels {
+            Some(num_channels) => ColorSpace::Icc {
+                num_channels: *num_channels,
+            },
+            // Fall back to RGB for unparseable profiles (OpenJPEG test orb-blue10-lin-jp2).
+            None => ColorSpace::Rgb,
+        },
         jp2::colr::ColorSpace::Unknown => match num_components {
             1 => ColorSpace::Gray,
             3 => ColorSpace::Rgb,
@@ -318,19 +406,41 @@ fn get_color_space(boxes: &ImageBoxes, num_components: usize) -> Result<ColorSpa
     Ok(cs)
 }
 
-#[inline(always)]
-fn cielab_to_rgb(components: &mut [ComponentData], bit_depth: u8, lab: &CieLab) -> Result<()> {
-    let (head, _) = components
-        .split_at_mut_checked(3)
-        .ok_or(ColorError::LabConversionFailed)?;
+/// `2^bits - 1` as a float, without the overflow of a 32-bit shift.
+fn max_sample(bits: u8) -> f32 {
+    ((1_u64 << bits.min(63)) - 1) as f32
+}
 
-    let [l, a, b] = head else {
-        unreachable!();
+/// Bring chroma samples to the precision of luma, keeping them centred.
+///
+/// Upstream applies the offsets and limits of the first component to all three, so chroma of
+/// another precision is decoded wrongly there.
+fn match_chroma_precision(chroma: &mut ComponentData, bit_depth: u8) {
+    if chroma.bit_depth == bit_depth {
+        return;
+    }
+
+    let from = (1_u64 << chroma.bit_depth.saturating_sub(1)) as f32;
+    let to = (1_u64 << bit_depth.saturating_sub(1)) as f32;
+    let factor = math::pow2i(i32::from(bit_depth) - i32::from(chroma.bit_depth));
+
+    for sample in chroma.container.iter_mut() {
+        *sample = (*sample - from) * factor + to;
+    }
+
+    chroma.bit_depth = bit_depth;
+}
+
+#[inline(always)]
+fn cielab_to_rgb(components: &mut [ComponentData], lab: &CieLab) -> Result<()> {
+    let [l, a, b, ..] = components else {
+        bail!(ColorError::LabConversionFailed);
     };
 
     let prec0 = l.bit_depth;
     let prec1 = a.bit_depth;
     let prec2 = b.bit_depth;
+    let bit_depth = prec0;
 
     // Prevent underflows/divisions by zero further below.
     if prec0 < 4 || prec1 < 4 || prec2 < 4 {
@@ -341,27 +451,28 @@ fn cielab_to_rgb(components: &mut [ComponentData], bit_depth: u8, lab: &CieLab) 
     let ra = lab.ra.unwrap_or(170);
     let rb = lab.rb.unwrap_or(200);
     let ol = lab.ol.unwrap_or(0);
-    let oa = lab.oa.unwrap_or(1 << (bit_depth - 1));
-    let ob = lab
-        .ob
-        .unwrap_or((1 << (bit_depth - 2)) + (1 << (bit_depth - 3)));
+    // The default offsets follow the precision of their own component (M.11.7.4.1);
+    // upstream takes the precision of L.
+    let oa = lab.oa.unwrap_or(1 << (prec1 - 1));
+    let ob = lab.ob.unwrap_or((1 << (prec2 - 2)) + (1 << (prec2 - 3)));
 
-    // Copied from OpenJPEG.
-    let min_l = -(rl as f32 * ol as f32) / ((1 << prec0) - 1) as f32;
+    // Copied from OpenJPEG. The divisors are computed in 64 bits, where upstream's 32-bit
+    // shift overflows for a precision of 31 (with the same float in release builds).
+    let divisor_l = max_sample(prec0);
+    let divisor_a = max_sample(prec1);
+    let divisor_b = max_sample(prec2);
+
+    let min_l = -(rl as f32 * ol as f32) / divisor_l;
     let max_l = min_l + rl as f32;
-    let min_a = -(ra as f32 * oa as f32) / ((1 << prec1) - 1) as f32;
+    let min_a = -(ra as f32 * oa as f32) / divisor_a;
     let max_a = min_a + ra as f32;
-    let min_b = -(rb as f32 * ob as f32) / ((1 << prec2) - 1) as f32;
+    let min_b = -(rb as f32 * ob as f32) / divisor_b;
     let max_b = min_b + rb as f32;
 
-    let bit_max = (1_u32 << bit_depth) - 1;
+    let bit_max = max_sample(bit_depth);
 
-    let divisor_l = ((1 << prec0) - 1) as f32;
-    let divisor_a = ((1 << prec1) - 1) as f32;
-    let divisor_b = ((1 << prec2) - 1) as f32;
-
-    let scale_l_final = bit_max as f32 / 100.0;
-    let scale_ab_final = bit_max as f32 / 255.0;
+    let scale_l_final = bit_max / 100.0;
+    let scale_ab_final = bit_max / 255.0;
 
     let l_offset = min_l * scale_l_final;
     let l_scale = (max_l - min_l) / divisor_l * scale_l_final;
@@ -395,14 +506,21 @@ fn cielab_to_rgb(components: &mut [ComponentData], bit_depth: u8, lab: &CieLab) 
         b_v.mul_add(b_scale_v, b_offset_v).store(b_chunk);
     }
 
+    // All three are now in the range of L.
+    a.bit_depth = bit_depth;
+    b.bit_depth = bit_depth;
+
     Ok(())
 }
 
 #[inline(always)]
-fn ycck_to_cmyk(components: &mut [ComponentData], bit_depth: u8) -> Result<()> {
-    sycc_to_rgb(components, bit_depth)?;
+fn ycck_to_cmyk(components: &mut [ComponentData]) -> Result<()> {
+    sycc_to_rgb(components)?;
 
-    let max_value = ((1_u32 << bit_depth) - 1) as f32;
+    let Some(first) = components.first() else {
+        bail!(ColorError::SyccConversionFailed);
+    };
+    let max_value = max_sample(first.bit_depth);
     let max_v = F32x8::splat(max_value);
 
     for component in components.iter_mut().take(3) {
@@ -418,17 +536,17 @@ fn ycck_to_cmyk(components: &mut [ComponentData], bit_depth: u8) -> Result<()> {
     Ok(())
 }
 
-fn sycc_to_rgb(components: &mut [ComponentData], bit_depth: u8) -> Result<()> {
-    let offset = (1_u32 << (bit_depth as u32 - 1)) as f32;
-    let max_value = ((1_u32 << bit_depth as u32) - 1) as f32;
-
-    let (head, _) = components
-        .split_at_mut_checked(3)
-        .ok_or(ColorError::SyccConversionFailed)?;
-
-    let [y, cb, cr] = head else {
-        unreachable!();
+fn sycc_to_rgb(components: &mut [ComponentData]) -> Result<()> {
+    let [y, cb, cr, ..] = components else {
+        bail!(ColorError::SyccConversionFailed);
     };
+
+    let bit_depth = y.bit_depth;
+    match_chroma_precision(cb, bit_depth);
+    match_chroma_precision(cr, bit_depth);
+
+    let offset = (1_u64 << bit_depth.saturating_sub(1)) as f32;
+    let max_value = max_sample(bit_depth);
 
     let offset_v = F32x8::splat(offset);
     let max_v = F32x8::splat(max_value);

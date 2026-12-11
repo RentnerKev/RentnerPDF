@@ -68,20 +68,19 @@ pub(crate) fn apply(
     // Due to the fact that the output from the previous iteration might be
     // used as the input of the next, we need two separate buffers, which
     // are continuously swapped.
-    let (scratch_buf, output) = (&mut tile_ctx.idwt_scratch_buffer, &mut tile_ctx.idwt_output);
+    let (scratch_buf, output, rows) = (
+        &mut tile_ctx.idwt_scratch_buffer,
+        &mut tile_ctx.idwt_output,
+        &mut tile_ctx.idwt_rows,
+    );
 
-    let estimate_buffer_size = |decomposition: &Decomposition| {
-        let total_width = decomposition.rect.width() as usize;
-        let total_height = decomposition.rect.height() as usize;
-
-        let min = total_width * total_height;
-        // Sub-bands can be offset by one sample.
-        let max = (total_width + 1) * (total_height + 1);
-
-        (min, max)
+    // The rectangle of a decomposition is exactly the size of its output; upstream reserves
+    // one more row and column.
+    let buffer_size = |decomposition: &Decomposition| {
+        decomposition.rect.width() as usize * decomposition.rect.height() as usize
     };
 
-    if decompositions.is_empty() {
+    let (Some(first), Some(last)) = (decompositions.first(), decompositions.last()) else {
         // Single decomposition, just copy the coefficients from the sub-band.
         output.coefficients.clear();
         output
@@ -91,24 +90,19 @@ pub(crate) fn apply(
         output.rect = ll_sub_band.rect;
 
         return;
-    }
+    };
 
     // The coefficient array will always be the one that holds the coefficients
     // from the highest decomposition. Therefore, reserve as much.
-    let (s_min, s_max) = estimate_buffer_size(decompositions.last().unwrap());
-    if output.coefficients.len() < s_min {
-        output
-            .coefficients
-            .reserve_exact(s_max - output.coefficients.len());
-    }
+    let size = buffer_size(last);
+    output
+        .coefficients
+        .reserve_exact(size.saturating_sub(output.coefficients.len()));
 
-    if decompositions.len() > 1 {
+    if let [.., second_to_last, _] = decompositions {
         // The scratch buffer never holds more than the second-to-last decomposition.
-        let (s_min, s_max) = estimate_buffer_size(&decompositions[decompositions.len() - 2]);
-
-        if scratch_buf.len() < s_min {
-            scratch_buf.reserve_exact(s_max - scratch_buf.len());
-        }
+        let size = buffer_size(second_to_last);
+        scratch_buf.reserve_exact(size.saturating_sub(scratch_buf.len()));
     }
 
     // Start with the buffer that makes the last decomposition land in `coefficients`.
@@ -121,9 +115,10 @@ pub(crate) fn apply(
         } else {
             &mut output.coefficients
         },
-        &decompositions[0],
+        first,
         transform,
         storage,
+        rows,
     );
 
     for decomposition in decompositions.iter().skip(1) {
@@ -136,6 +131,7 @@ pub(crate) fn apply(
                 decomposition,
                 transform,
                 storage,
+                rows,
             )
         } else {
             filter_2d(
@@ -144,11 +140,20 @@ pub(crate) fn apply(
                 decomposition,
                 transform,
                 storage,
+                rows,
             )
         };
     }
 
     output.rect = temp_output.rect;
+}
+
+/// The low-pass and high-pass samples of a row, with one sample of padding on each side,
+/// reused for every row of every tile instead of being allocated per decomposition.
+#[derive(Default)]
+pub(crate) struct RowBuffers {
+    low: Vec<f32>,
+    high: Vec<f32>,
 }
 
 struct IDWTInput<'a> {
@@ -175,8 +180,9 @@ fn filter_2d(
     decomposition: &Decomposition,
     transform: WaveletTransform,
     storage: &DecompositionStorage<'_>,
+    rows: &mut RowBuffers,
 ) -> IDWTTempOutput {
-    filter_2d_inner(input, coefficients, decomposition, transform, storage);
+    filter_2d_inner(input, coefficients, decomposition, transform, storage, rows);
 
     IDWTTempOutput {
         rect: decomposition.rect,
@@ -190,22 +196,27 @@ fn filter_2d_inner(
     decomposition: &Decomposition,
     transform: WaveletTransform,
     storage: &DecompositionStorage<'_>,
+    rows: &mut RowBuffers,
 ) {
     let width = decomposition.rect.width() as usize;
     let height = decomposition.rect.height() as usize;
 
-    // Just a sanity check. We should have allocated enough upfront before
-    // starting the IDWT.
-    assert!(coefficients.capacity() >= width * height);
-
-    // No clearing needed: interleaving overwrites every sample.
+    // No clearing needed: interleaving overwrites every sample. The buffer
+    // was reserved upfront, so this does not reallocate.
     coefficients.resize(width * height, 0.0);
 
     if width == 0 || height == 0 {
         return;
     }
 
-    interleave_and_filter_horizontal(input, coefficients, decomposition, transform, storage);
+    interleave_and_filter_horizontal(
+        input,
+        coefficients,
+        decomposition,
+        transform,
+        storage,
+        rows,
+    );
     filter_vertical(coefficients, decomposition.rect, transform);
 }
 
@@ -218,6 +229,7 @@ fn interleave_and_filter_horizontal(
     decomposition: &Decomposition,
     transform: WaveletTransform,
     storage: &DecompositionStorage<'_>,
+    rows: &mut RowBuffers,
 ) {
     let IntRect {
         x0: u0,
@@ -235,7 +247,13 @@ fn interleave_and_filter_horizontal(
     // See Figure F.8.
     let num_low = (u1.div_ceil(2) - u0.div_ceil(2)) as usize;
     let num_high = (u1 / 2 - u0 / 2) as usize;
-    let mut filter = HorizontalFilter::new(transform, u0.is_multiple_of(2), num_low, num_high);
+    let mut filter = HorizontalFilter::new(
+        transform,
+        u0.is_multiple_of(2),
+        num_low,
+        num_high,
+        rows,
+    );
 
     let (first_low_row, first_high_row) = if v0.is_multiple_of(2) { (0, 1) } else { (1, 0) };
     filter.filter_rows(
@@ -258,33 +276,44 @@ fn interleave_and_filter_horizontal(
 
 /// Filters rows with the `1D_SR` procedure from F.3.6 while their low-pass and high-pass samples
 /// are still separate, and interleaves them afterward.
-struct HorizontalFilter {
+struct HorizontalFilter<'a> {
     transform: WaveletTransform,
     low_first: bool,
     num_low: usize,
     num_high: usize,
-    low: Vec<f32>,
-    high: Vec<f32>,
+    low: &'a mut [f32],
+    high: &'a mut [f32],
 }
 
-impl HorizontalFilter {
-    fn new(transform: WaveletTransform, low_first: bool, num_low: usize, num_high: usize) -> Self {
+impl<'a> HorizontalFilter<'a> {
+    fn new(
+        transform: WaveletTransform,
+        low_first: bool,
+        num_low: usize,
+        num_high: usize,
+        rows: &'a mut RowBuffers,
+    ) -> Self {
+        // Stale samples are harmless: each row overwrites the samples, and every lifting step
+        // writes the padding before it reads it.
+        rows.low.resize(rows.low.len().max(num_low + 2), 0.0);
+        rows.high.resize(rows.high.len().max(num_high + 2), 0.0);
+
         Self {
             transform,
             low_first,
             num_low,
             num_high,
-            low: vec![0.0; num_low + 2],
-            high: vec![0.0; num_high + 2],
+            low: &mut rows.low[..num_low + 2],
+            high: &mut rows.high[..num_high + 2],
         }
     }
 
     #[inline(always)]
-    fn filter_rows<'a>(
+    fn filter_rows<'r>(
         &mut self,
         low_band: &[f32],
         high_band: &[f32],
-        rows: impl Iterator<Item = &'a mut [f32]>,
+        rows: impl Iterator<Item = &'r mut [f32]>,
     ) {
         for (v, row) in rows.enumerate() {
             self.low[1..=self.num_low]
@@ -306,7 +335,7 @@ impl HorizontalFilter {
     }
 }
 
-impl Lifting for HorizontalFilter {
+impl Lifting for HorizontalFilter<'_> {
     #[inline(always)]
     fn num_samples(&self) -> usize {
         self.num_low + self.num_high
@@ -329,7 +358,7 @@ impl Lifting for HorizontalFilter {
         f_scalar: impl Fn(f32, f32, f32) -> f32,
     ) {
         let offset = usize::from(self.low_first);
-        lift_band(&mut self.low, &mut self.high, offset, f_chunk, f_scalar);
+        lift_band(self.low, self.high, offset, f_chunk, f_scalar);
     }
 
     #[inline(always)]
@@ -339,7 +368,7 @@ impl Lifting for HorizontalFilter {
         f_scalar: impl Fn(f32, f32, f32) -> f32,
     ) {
         let offset = usize::from(!self.low_first);
-        lift_band(&mut self.high, &mut self.low, offset, f_chunk, f_scalar);
+        lift_band(self.high, self.low, offset, f_chunk, f_scalar);
     }
 }
 

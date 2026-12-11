@@ -8,42 +8,44 @@ use super::codestream::markers::{EPH, SOP};
 use super::decode::DecompositionStorage;
 use super::progression::ProgressionData;
 use super::tile::{Tile, TilePart};
+use crate::codec::jpx::error::{LimitError, Result, bail};
 use crate::codec::jpx::reader::BitReader;
 
 pub(crate) const MAX_BITPLANE_COUNT: u8 = 32;
 
+/// Read the packets of all tile-parts of a tile.
+///
+/// A malformed packet ends its tile-part; the packets read before it are kept. Fails only
+/// when the tile has more than `max_segments` codeword segments, which the memory budget
+/// cannot hold.
 pub(crate) fn parse<'a, 'b>(
     tile: &'b Tile<'a>,
     mut progression_iterator: Box<dyn Iterator<Item = ProgressionData> + '_>,
     storage: &mut DecompositionStorage<'a>,
-) {
+    max_segments: usize,
+) -> Result<()> {
     for tile_part in &tile.tile_parts {
-        // A malformed packet ends its tile-part; the packets read before it are kept.
-        let _ = parse_inner(
-            tile_part.clone(),
-            &mut progression_iterator,
-            &tile.component_infos,
-            storage,
-        );
-    }
-}
+        let mut tile_part = tile_part.clone();
 
-fn parse_inner<'a>(
-    mut tile_part: TilePart<'a>,
-    progression_iterator: &mut dyn Iterator<Item = ProgressionData>,
-    component_infos: &[ComponentInfo],
-    storage: &mut DecompositionStorage<'a>,
-) -> Option<()> {
-    while !tile_part.header().at_end() {
-        parse_packet(
-            &mut tile_part,
-            progression_iterator,
-            component_infos,
-            storage,
-        )?;
+        while !tile_part.header().at_end() {
+            if parse_packet(
+                &mut tile_part,
+                &mut progression_iterator,
+                &tile.component_infos,
+                storage,
+            )
+            .is_none()
+            {
+                break;
+            }
+
+            if storage.segments.len() > max_segments {
+                bail!(LimitError::MemoryLimitExceeded);
+            }
+        }
     }
 
-    Some(())
+    Ok(())
 }
 
 fn parse_packet<'a>(
@@ -54,8 +56,10 @@ fn parse_packet<'a>(
 ) -> Option<()> {
     let progression_data = progression_iterator.next()?;
     let resolution = progression_data.resolution;
-    let component_info = &component_infos[progression_data.component as usize];
-    let tile_decompositions = &mut storage.tile_decompositions[progression_data.component as usize];
+    let component_info = component_infos.get(progression_data.component as usize)?;
+    let tile_decompositions = storage
+        .tile_decompositions
+        .get_mut(progression_data.component as usize)?;
     let sub_band_iter = tile_decompositions.sub_band_iter(resolution, &storage.decompositions);
 
     let body_reader = tile_part.body();
@@ -189,13 +193,16 @@ fn resolve_segments(
         // value of P is coded in the packet header with a separate tag tree for every
         // precinct, in the same manner as the code block inclusion information."
         if included_first_time {
-            code_block.missing_bit_planes = precinct.zero_bitplane_tree.read(
+            // More missing bitplanes than a code-block can have make the packet malformed;
+            // upstream truncates the count to eight bits.
+            code_block.missing_bit_planes = u8::try_from(precinct.zero_bitplane_tree.read(
                 code_block.x_idx,
                 code_block.y_idx,
                 reader,
                 u32::MAX,
                 &mut storage.tag_tree_nodes,
-            )? as u8;
+            )?)
+            .ok()?;
         }
 
         code_block.has_been_included |= is_included;
@@ -204,38 +211,38 @@ fn resolve_segments(
         // "The number of coding passes included in this packet from each code-block is
         // identified in the packet header using the codewords shown in Table B.4. This
         // table provides for the possibility of signalling up to 164 coding passes."
-        let added_coding_passes = if reader.peak_bits_with_stuffing(9) == Some(0x1ff) {
+        let added_coding_passes = if reader.peek_bits_with_stuffing(9) == Some(0x1ff) {
             reader.read_bits_with_stuffing(9)?;
             reader.read_bits_with_stuffing(7)? + 37
-        } else if reader.peak_bits_with_stuffing(4) == Some(0x0f) {
+        } else if reader.peek_bits_with_stuffing(4) == Some(0x0f) {
             reader.read_bits_with_stuffing(4)?;
             reader.read_bits_with_stuffing(5)? + 6
-        } else if reader.peak_bits_with_stuffing(4) == Some(0b1110) {
+        } else if reader.peek_bits_with_stuffing(4) == Some(0b1110) {
             reader.read_bits_with_stuffing(4)?;
             5
-        } else if reader.peak_bits_with_stuffing(4) == Some(0b1101) {
+        } else if reader.peek_bits_with_stuffing(4) == Some(0b1101) {
             reader.read_bits_with_stuffing(4)?;
             4
-        } else if reader.peak_bits_with_stuffing(4) == Some(0b1100) {
+        } else if reader.peek_bits_with_stuffing(4) == Some(0b1100) {
             reader.read_bits_with_stuffing(4)?;
             3
-        } else if reader.peak_bits_with_stuffing(2) == Some(0b10) {
+        } else if reader.peek_bits_with_stuffing(2) == Some(0b10) {
             reader.read_bits_with_stuffing(2)?;
             2
-        } else if reader.peak_bits_with_stuffing(1) == Some(0) {
+        } else if reader.peek_bits_with_stuffing(1) == Some(0) {
             reader.read_bits_with_stuffing(1)?;
             1
         } else {
             return None;
         } as u8;
 
-        let mut k = 0;
+        let mut k = 0_u32;
 
         while reader.read_bits_with_stuffing(1)? == 1 {
             k += 1;
         }
 
-        code_block.l_block += k;
+        code_block.l_block = code_block.l_block.saturating_add(k);
 
         let previous_layers_passes = code_block.number_of_coding_passes;
         let cumulative_passes = previous_layers_passes.checked_add(added_coding_passes)?;
@@ -266,7 +273,8 @@ fn resolve_segments(
 
         let mut push_segment = |segment: u8, coding_passes_for_segment: u8| {
             let length = {
-                assert!(coding_passes_for_segment > 0);
+                // Only called for segments with coding passes.
+                debug_assert!(coding_passes_for_segment > 0);
 
                 // "A codeword segment is the number of bytes contributed to a packet by a
                 // code-block. The length of a codeword segment is represented by a binary number of length:
@@ -279,14 +287,17 @@ fn resolve_segments(
                 // zero, the value of Lblock is incremented by k. While Lblock can only increase,
                 // the number of bits used to signal the length of the code-block contribution can
                 // increase or decrease depending on the number of coding passes included."
-                let length_bits = code_block.l_block + coding_passes_for_segment.ilog2();
-                reader.read_bits_with_stuffing(length_bits as u8)
+                // Segment lengths have at most 32 bits; upstream truncates longer ones.
+                let length_bits = code_block
+                    .l_block
+                    .saturating_add(coding_passes_for_segment.checked_ilog2()?);
+                reader.read_bits_with_stuffing(u8::try_from(length_bits).ok()?)
             }?;
 
             storage.segments.push(Segment {
                 idx: segment,
                 data_length: length,
-                coding_pases: coding_passes_for_segment,
+                coding_passes: coding_passes_for_segment,
                 // Will be set later.
                 data: &[],
             });

@@ -2,12 +2,13 @@
 //! `hayro-jpeg2000`'s `reader` module.
 
 use crate::codec::jpx::error::{MarkerError, Result, bail};
-use std::fmt::Debug;
 
 #[derive(Debug, Clone)]
 pub(crate) struct BitReader<'a> {
     data: &'a [u8],
-    cur_pos: usize,
+    /// The position in bits. A `u64`, so that it cannot overflow for data of 512 MiB and more
+    /// on 32-bit targets.
+    cur_pos: u64,
 }
 
 impl<'a> BitReader<'a> {
@@ -21,7 +22,7 @@ impl<'a> BitReader<'a> {
         let bit_pos = self.bit_pos();
 
         if !bit_pos.is_multiple_of(8) {
-            self.cur_pos += 8 - bit_pos;
+            self.cur_pos += (8 - bit_pos) as u64;
         }
     }
 
@@ -32,7 +33,7 @@ impl<'a> BitReader<'a> {
 
     #[inline]
     pub(crate) fn jump_to_end(&mut self) {
-        self.cur_pos = self.data.len() * 8;
+        self.cur_pos = self.data.len() as u64 * 8;
     }
 
     #[inline]
@@ -50,7 +51,7 @@ impl<'a> BitReader<'a> {
         debug_assert_eq!(self.bit_pos(), 0);
 
         let bytes = self.peek_bytes(len)?;
-        self.cur_pos += len * 8;
+        self.cur_pos += len as u64 * 8;
 
         Some(bytes)
     }
@@ -116,18 +117,25 @@ impl<'a> BitReader<'a> {
 
     #[inline]
     pub(crate) fn byte_pos(&self) -> usize {
-        self.cur_pos / 8
+        // At most the length of the data, so the value fits.
+        (self.cur_pos / 8) as usize
     }
 
     #[inline]
     pub(crate) fn bit_pos(&self) -> usize {
-        self.cur_pos % 8
+        (self.cur_pos % 8) as usize
     }
 
     /// Like the normal `read_bits` method, but accounts for stuffing bits
     /// in addition.
+    ///
+    /// Fails for more than 32 bits, which upstream silently truncates.
     #[inline]
     pub(crate) fn read_bits_with_stuffing(&mut self, bit_size: u8) -> Option<u32> {
+        if bit_size > 32 {
+            return None;
+        }
+
         let mut bit = 0;
 
         for _ in 0..bit_size {
@@ -146,7 +154,7 @@ impl<'a> BitReader<'a> {
     pub(crate) fn needs_to_read_stuff_bit(&mut self) -> bool {
         // B.10.1: "If the value of the byte is 0xFF, the next byte includes an extra zero bit
         // stuffed into the MSB."
-        self.bit_pos() == 7 && self.data[self.byte_pos()] == 0xff
+        self.bit_pos() == 7 && self.data.get(self.byte_pos()) == Some(&0xff)
     }
 
     #[inline]
@@ -161,7 +169,7 @@ impl<'a> BitReader<'a> {
     }
 
     #[inline]
-    pub(crate) fn peak_bits_with_stuffing(&mut self, bit_size: u8) -> Option<u32> {
+    pub(crate) fn peek_bits_with_stuffing(&mut self, bit_size: u8) -> Option<u32> {
         self.clone().read_bits_with_stuffing(bit_size)
     }
 
@@ -171,12 +179,35 @@ impl<'a> BitReader<'a> {
             bail!(MarkerError::Invalid);
         }
 
-        self.read_byte().unwrap();
+        self.read_byte().ok_or(MarkerError::Invalid)?;
         Ok(self.read_byte().ok_or(MarkerError::Invalid)?)
     }
 
     #[inline]
     pub(crate) fn peek_marker(&mut self) -> Option<u8> {
         self.clone().read_marker().ok()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_of_more_than_32_bits_fail() {
+        let data = [0x12; 8];
+        let mut reader = BitReader::new(&data);
+        assert_eq!(reader.read_bits_with_stuffing(33), None);
+        assert_eq!(reader.read_bits_with_stuffing(32), Some(0x1212_1212));
+    }
+
+    #[test]
+    fn a_stuffing_check_at_the_end_does_not_panic() {
+        let mut reader = BitReader::new(&[0xff]);
+        assert_eq!(reader.read_bits_with_stuffing(7), Some(0x7f));
+        assert!(reader.needs_to_read_stuff_bit());
+        assert_eq!(reader.read_bits_with_stuffing(2), None);
+        reader.jump_to_end();
+        assert!(!reader.needs_to_read_stuff_bit());
     }
 }

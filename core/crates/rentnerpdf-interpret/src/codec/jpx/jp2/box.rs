@@ -44,7 +44,9 @@ pub(crate) fn read<'a>(reader: &mut BitReader<'a>) -> Option<Jp2Box<'a>> {
         // fields.
         1 => {
             let xl_box = reader.read_u64()?.checked_sub(16)?;
-            read_data(reader, xl_box as usize)?
+            // A length beyond the address space exceeds the file, also on 32-bit targets,
+            // where the cast would truncate it.
+            read_data(reader, usize::try_from(xl_box).unwrap_or(usize::MAX))?
         }
         // This field specifies the length of the box, stored as a 4-byte big-endian unsigned integer.
         // This value includes all of the fields of the box, including the length and type.
