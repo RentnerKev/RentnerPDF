@@ -298,7 +298,7 @@ PDF/A output (`standard="pdf-a-…"`, Phase 5) embeds an sRGB ICC profile as its
 | Source  | [saucecontrol/Compact-ICC-Profiles](https://github.com/saucecontrol/Compact-ICC-Profiles), as vendored by [krilla](https://github.com/LaurenzV/krilla) |
 | License | CC0 1.0 Universal (public domain dedication); no attribution required, listed here for provenance                                                      |
 
-The PDF interpreter (`core/crates/rentnerpdf-interpret/assets/`) compiles a compact CMYK profile, `CGATS001Compat-v2-micro.icc` from the same collection, and `LAB.icc`, generated with LCMS2, into the native engine. They convert the DeviceCMYK and Lab colors of redrawn letterheads to sRGB. Both are available under CC0 1.0 Universal (`CGATS_LICENSE.txt`).
+The PDF interpreter (`core/crates/rentnerpdf-interpret/assets/`) compiles a compact CMYK profile, `CGATS001Compat-v2-micro.icc` from the same collection, into the native engine. It converts the DeviceCMYK colors of redrawn letterheads to sRGB and is available under CC0 1.0 Universal (`CGATS_LICENSE.txt`).
 
 ## Test fonts (repository only)
 

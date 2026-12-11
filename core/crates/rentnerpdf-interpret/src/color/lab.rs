@@ -1,44 +1,39 @@
 use super::ToRgb;
-use super::icc::ICCProfile;
+use super::icc::LabTransform;
 use crate::syntax::object::Dict;
 use crate::syntax::object::dict::keys::{BLACK_POINT, RANGE, WHITE_POINT};
-use moxcms::{ColorProfile, Xyzd};
 
 #[derive(Debug, Clone)]
 pub(crate) struct Lab {
     pub(super) range: [f32; 4],
-    profile: ICCProfile,
+    transform: LabTransform,
 }
 
 impl Lab {
     pub(super) fn new(dict: &Dict<'_>) -> Option<Self> {
-        let white_point = dict.get::<[f32; 3]>(WHITE_POINT).unwrap_or([1.0, 1.0, 1.0]);
+        // `/WhitePoint` is required; without it, assume the D50 white of the ICC PCS.
+        let white_point = dict
+            .get::<[f32; 3]>(WHITE_POINT)
+            .unwrap_or([0.9642, 1.0, 0.8249]);
         // Not sure how this should be used.
         let _black_point = dict.get::<[f32; 3]>(BLACK_POINT).unwrap_or([0.0, 0.0, 0.0]);
         let range = dict
             .get::<[f32; 4]>(RANGE)
             .unwrap_or([-100.0, 100.0, -100.0, 100.0]);
 
-        let mut profile =
-            ColorProfile::new_from_slice(include_bytes!("../../assets/LAB.icc")).ok()?;
-        profile.white_point = Xyzd::new(
-            white_point[0] as f64,
-            white_point[1] as f64,
-            white_point[2] as f64,
-        );
-
-        let profile = ICCProfile::new_from_src_profile(profile, false, 3)?;
-
-        Some(Self { range, profile })
+        Some(Self {
+            range,
+            transform: LabTransform::new(white_point),
+        })
     }
 }
 
 impl ToRgb for Lab {
     fn convert(&self, input: &[u8], output: &mut [u8]) -> Option<()> {
-        self.profile.convert(input, output)
+        self.transform.convert(input, output)
     }
 
     fn convert_in_place(&self, input: &mut [u8]) -> Option<()> {
-        self.profile.convert_in_place(input)
+        self.transform.convert_in_place(input)
     }
 }
