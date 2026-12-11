@@ -487,7 +487,7 @@ for await (const result of engine.renderMany(
 
 **Experimental:** exempt from SemVer in 1.x until promoted; the chunks stay, but when they arrive may change.
 
-`renderToStream()` returns the PDF as a `ReadableStream` of 64 KiB chunks; cancelling the stream cancels the render. The engine writes the whole document before the first chunk, because the PDF writer (krilla) keeps the document until it is finished; writing pages into the stream while they are rendered is planned after 1.0.
+`renderToStream()` returns the PDF as a `ReadableStream` of 64 KiB chunks; cancelling the stream cancels the render. The engine writes the whole document before the first chunk, because the PDF writer keeps the document until it is finished; writing pages into the stream while they are rendered is planned after 1.0.
 
 <!-- snippet: web/src/tests/docs/usage/engine.tsx#stream -->
 

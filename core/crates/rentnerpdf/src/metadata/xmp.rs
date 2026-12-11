@@ -1,20 +1,22 @@
-//! Custom XMP schemas (`meta.xmp`): checked while decoding, so the krilla
+//! Custom XMP schemas (`meta.xmp`): checked while decoding, so the PDF
 //! writer never meets a name or namespace it refuses, and written with
-//! krilla's custom XMP API, which also writes the PDF/A extension schema
+//! the output's custom XMP API, which also writes the PDF/A extension schema
 //! (PDF/A-1 to PDF/A-3) or the RELAX NG schema (PDF/A-4f and PDF/A-4e)
 //! from the property descriptions.
 
 use std::collections::HashSet;
 
-use krilla::metadata::Metadata;
-use krilla::metadata::xmp::{Namespace, PropertyDescription, Schema, SimpleType, Value, ValueType};
+use rentnerpdf_pdf::metadata::Metadata;
+use rentnerpdf_pdf::metadata::xmp::{
+    Namespace, PropertyDescription, Schema, SimpleType, Value, ValueType,
+};
 
 use super::{FACTUR_X_URI, is_forbidden_in_xml};
 use crate::error::{Error, invalid};
 use crate::ir::{XmpSchema, XmpValue};
 use crate::xml_name::{is_name_char, is_name_start};
 
-/// The namespaces krilla writes itself, as prefix and URI: the schemas of
+/// The namespaces the PDF output writes itself, as prefix and URI: the schemas of
 /// the XMP specification, PDF/A, PDF/UA and PDF/X, and Factur-X.
 const RESERVED: &[(&str, &str)] = &[
     ("rdf", "http://www.w3.org/1999/02/22-rdf-syntax-ns#"),
@@ -191,7 +193,7 @@ pub(super) fn add(mut metadata: Metadata, schemas: &[XmpSchema]) -> Metadata {
     metadata
 }
 
-/// The krilla value of a property and its XMP value type.
+/// The PDF output's value of a property and its XMP value type.
 fn value(value: &XmpValue) -> (Value, ValueType) {
     // Whole numbers up to 2^53 are exact in an f64, so the cast keeps them.
     const MAX_EXACT: f64 = 9_007_199_254_740_992.0;

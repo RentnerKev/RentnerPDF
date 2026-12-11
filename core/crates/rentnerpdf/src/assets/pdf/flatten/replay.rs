@@ -1,5 +1,5 @@
 //! A bounded recording of the first page's solid paths and outlines. Only
-//! owned drawing operations cross documents. The target's krilla surface
+//! owned drawing operations cross documents. The target's PDF surface
 //! still creates all resources, applies its standard and records locations.
 
 use std::mem::size_of_val;

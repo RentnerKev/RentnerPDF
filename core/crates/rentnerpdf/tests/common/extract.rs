@@ -97,7 +97,7 @@ impl Extractor {
 }
 
 /// A PDF text string: UTF-16BE with a byte order mark, else PDFDocEncoding
-/// (read as Latin-1, which covers what krilla writes without a mark).
+/// (read as Latin-1, which covers what the PDF writer writes without a mark).
 fn text_string(string: &PdfString<'_>) -> String {
     let bytes = string.as_bytes();
     match bytes.strip_prefix(&[0xFE, 0xFF]) {

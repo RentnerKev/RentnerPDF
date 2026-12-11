@@ -5,7 +5,7 @@
 //!
 //! Layout gives every box the [`Role`] of its node (`layout/structure`
 //! builds the structure tree from them) and the writer turns that tree into
-//! krilla's tag tree. Untagged documents skip all of it.
+//! the PDF output's tag tree. Untagged documents skip all of it.
 
 use std::collections::HashSet;
 use std::fmt::Display;

@@ -1,6 +1,6 @@
-//! Letterheads in documents with a standard. krilla does not embed pages of
+//! Letterheads in documents with a standard. The PDF writer does not embed pages of
 //! other PDFs in PDF/A or PDF/UA, so the engine draws the page again with
-//! krilla's drawing API (`src/pdf/letterhead.rs`). Both outputs are
+//! its drawing API (`src/pdf/letterhead.rs`). Both outputs are
 //! rasterized with hayro and compared: the redrawn page must look like the
 //! embedded one. veraPDF validates the redrawn pages in CI
 //! (`scripts/validate-pdf.ts`).

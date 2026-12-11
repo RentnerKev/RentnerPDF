@@ -120,7 +120,7 @@ fn right_to_left_lines_are_written_as_reversed_words() {
         .expect("s6-bidi");
     let pdf = engine.render(document.input()).expect("render");
     let contents = common::page_contents(&pdf).concat();
-    // krilla marks right-to-left words (glyphs in paint order) as
+    // The PDF writer marks right-to-left words (glyphs in paint order) as
     // `/ReversedChars` and multi-glyph clusters with `/ActualText`.
     assert!(contents.contains("/ReversedChars BMC"));
 }
@@ -416,7 +416,7 @@ fn bitmap_and_vector_color_emoji_render_and_extract() {
             .render_detailed(one_text("Launch 🚀 party 🎉", "").as_bytes())
             .expect("render");
         assert!(output.warnings.is_empty(), "{font}: {:?}", output.warnings);
-        // krilla draws color glyphs as Type 3 glyphs.
+        // The PDF writer draws color glyphs as Type 3 glyphs.
         assert!(common::contains(&output.pdf, "/Type3"), "{font}");
         assert_eq!(lines(&output.pdf), ["Launch 🚀 party 🎉"], "{font}");
     }

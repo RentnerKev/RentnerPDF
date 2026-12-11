@@ -32,7 +32,6 @@ letterhead-redraw = ["dep:hayro-interpret", "dep:hayro-syntax"]
 harfrust.workspace = true
 hayro-interpret = { workspace = true, optional = true }
 hayro-syntax = { workspace = true, optional = true }
-krilla.workspace = true
 rentnerpdf-pdf.workspace = true
 ts-rs = { workspace = true, optional = true }
 

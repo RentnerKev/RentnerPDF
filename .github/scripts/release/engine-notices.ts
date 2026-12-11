@@ -53,7 +53,7 @@ const embeddedAssetLicenses: Readonly<Record<string, AssetLicense>> = {
     'hayro-font': { file: 'assets/LICENSE_FOXIT', feature: 'embed-fonts' },
     'hayro-interpret': { file: 'assets/CGATS_LICENSE.txt' },
     'hayro-jpeg2000': { file: 'assets/LICENSE.txt' },
-    krilla: { file: 'icc/LICENSE' },
+    'rentnerpdf-pdf': { file: 'icc/LICENSE' },
     'read-fonts': { file: 'data/glyphlist.txt', glyphListHeader: true },
 }
 
@@ -161,10 +161,10 @@ function readSourceLicense(
     return readFileSync(real, 'utf8')
 }
 
-export function readLicenseFiles(
-    crate: CargoPackage,
-    assetLicense?: AssetLicense,
-): [name: string, text: string][] {
+function licenseSource(crate: CargoPackage): {
+    directory: string
+    checkout: string | undefined
+} {
     const directory = realpathSync(dirname(crate.manifest_path))
     const checkout = crate.source?.startsWith('git+')
         ? realpathSync(
@@ -174,6 +174,26 @@ export function readLicenseFiles(
               }).trimEnd(),
           )
         : undefined
+    return { directory, checkout }
+}
+
+// The license of data a workspace crate embeds, next to its own LICENSE.
+export function readAssetLicense(
+    crate: CargoPackage,
+    assetLicense: AssetLicense,
+): [name: string, text: string] {
+    const { directory, checkout } = licenseSource(crate)
+    const text = readSourceLicense(directory, checkout, assetLicense.file)
+    if (!text.trim())
+        throw new Error(`Empty license text for ${packageLabel(crate)}`)
+    return [assetLicense.file, text]
+}
+
+export function readLicenseFiles(
+    crate: CargoPackage,
+    assetLicense?: AssetLicense,
+): [name: string, text: string][] {
+    const { directory, checkout } = licenseSource(crate)
     const readLicense = (file: string) =>
         readSourceLicense(directory, checkout, file)
     const names = new Set(
@@ -321,18 +341,21 @@ export function appendEngineNotices(
                 : crate.id
             let links = licenses.get(licenseKey)
             if (links === undefined) {
+                const textLink = ([name, text]: [string, string]) => {
+                    const normalized = text.replaceAll('\r\n', '\n').trimEnd()
+                    const number = texts.get(normalized) ?? texts.size + 1
+                    texts.set(normalized, number)
+                    return `[${name}](#cargo-license-text-${number})`
+                }
                 links = local
-                    ? '[LICENSE](LICENSE)'
+                    ? [
+                          '[LICENSE](LICENSE)',
+                          ...(assetLicense
+                              ? [textLink(readAssetLicense(crate, assetLicense))]
+                              : []),
+                      ].join(', ')
                     : readLicenseFiles(crate, assetLicense)
-                          .map(([name, text]) => {
-                              const normalized = text
-                                  .replaceAll('\r\n', '\n')
-                                  .trimEnd()
-                              const number =
-                                  texts.get(normalized) ?? texts.size + 1
-                              texts.set(normalized, number)
-                              return `[${name}](#cargo-license-text-${number})`
-                          })
+                          .map(textLink)
                           .join(', ')
                 licenses.set(licenseKey, links)
             }

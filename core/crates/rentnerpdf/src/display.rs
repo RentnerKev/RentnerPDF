@@ -7,7 +7,7 @@ mod vector;
 use std::sync::Arc;
 
 pub(crate) use glyphs::{GlyphRunRef, PackedGlyphRun, PageGlyphs};
-use krilla::tagging::ListNumbering;
+use rentnerpdf_pdf::tagging::ListNumbering;
 
 pub(crate) use vector::{
     Affine, Clip as VectorClip, Drawing, FillRule, Gradient, GradientKind,
@@ -101,8 +101,8 @@ pub(crate) struct MarkSpan {
     pub(crate) mark: Mark,
 }
 
-/// The structure tree of a tagged document (D-20: written by krilla as
-/// its tag tree). Elements reference their content by [`ContentKey`]; the
+/// The structure tree of a tagged document (D-20: written as the
+/// PDF tag tree). Elements reference their content by [`ContentKey`]; the
 /// writer collects the marked content of each key in paint order.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct Structure {

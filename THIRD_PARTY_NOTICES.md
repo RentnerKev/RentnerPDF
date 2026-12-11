@@ -1,6 +1,6 @@
 # Third-party notices
 
-RentnerPDF is MIT-licensed (see [LICENSE](LICENSE)). `@rentnerkev/pdf` ships this notice, the Noto Sans files and the WebAssembly engine. The native platform packages ship this notice and their respective native engine. The engines include Tailwind's default theme, hyphenation patterns, tiny-skia-path and the sRGB ICC profiles of PDF/A output intents. Each third-party component is distributed under its own license.
+RentnerPDF is MIT-licensed (see [LICENSE](LICENSE)). `@rentnerkev/pdf` ships this notice, the Noto Sans files and the WebAssembly engine. The native platform packages ship this notice and their respective native engine. The engines include Tailwind's default theme, hyphenation patterns and the sRGB ICC profiles of PDF/A output intents. Each third-party component is distributed under its own license.
 
 Each assembled engine tarball appends the Cargo dependency and license notices for the engine it contains.
 
@@ -239,49 +239,12 @@ The optional Cargo feature `hyphenation-dutch` builds and embeds `hyph-nl.tex` (
 
 ## sRGB ICC profiles
 
-PDF/A output (`standard="pdf-a-…"`, Phase 5) embeds an sRGB ICC profile as its output intent and for its colors. The profiles come with krilla (`crates/krilla/icc/` at the pinned revision `e750d27`), which compiles them into the engine: `sRGB-v4.icc` (PDF 1.7 and later, used for PDF/A-2, PDF/A-3 and PDF/A-4) and `sRGB-v2-magic.icc` (PDF 1.4, used for PDF/A-1), with the matching grey profiles.
+PDF/A output (`standard="pdf-a-…"`, Phase 5) embeds an sRGB ICC profile as its output intent and for its colors. The `rentnerpdf-pdf` crate compiles the profiles (`core/crates/rentnerpdf-pdf/icc/`) into the engine: `sRGB-v4.icc` (PDF 1.7 and later, used for PDF/A-2, PDF/A-3 and PDF/A-4) and `sRGB-v2-magic.icc` (PDF 1.4, used for PDF/A-1), with the matching grey profiles.
 
 | Item    | Value                                                                                                                                                  |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Source  | [saucecontrol/Compact-ICC-Profiles](https://github.com/saucecontrol/Compact-ICC-Profiles), as vendored by [krilla](https://github.com/LaurenzV/krilla) |
 | License | CC0 1.0 Universal (public domain dedication); no attribution required, listed here for provenance                                                      |
-
-## tiny-skia-path
-
-The engine compiles in [tiny-skia-path](https://github.com/linebender/tiny-skia) 0.12.0 (BSD-3-Clause) through krilla, which uses it for path geometry.
-
-```text
-Copyright (c) 2011 Google Inc. All rights reserved.
-Copyright (c) 2020 Yevhenii Reizner All rights reserved.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are
-met:
-
-  * Redistributions of source code must retain the above copyright
-    notice, this list of conditions and the following disclaimer.
-
-  * Redistributions in binary form must reproduce the above copyright
-    notice, this list of conditions and the following disclaimer in
-    the documentation and/or other materials provided with the
-    distribution.
-
-  * Neither the name of the copyright holder nor the names of its
-    contributors may be used to endorse or promote products derived
-    from this software without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
-"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
-LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
-A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
-OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
-SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
-DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
-THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-```
 
 ## Test fonts (repository only)
 

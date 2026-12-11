@@ -14,14 +14,13 @@ publish = false
 bitflags = "2"
 itoa = "1"
 ryu = "1"
-# Hashes of the objects the output writes once and shares; the same version as Krilla.
+# Hashes of the objects the output writes once and shares.
 siphasher = "1.0.1"
 # The page importer's reference tables.
 rustc-hash = "2.1.1"
-# Font metrics, outlines, colour glyph tables and the tables the subsetter reads; the same
-# version as Krilla, which the engine still uses next to this crate.
+# Font metrics, outlines, colour glyph tables and the tables the subsetter reads.
 skrifa = "0.44.0"
-# Writes the XMP packet; the same version as Krilla.
+# Writes the XMP packet.
 xmlwriter = "0.1.0"
 
 [dev-dependencies]

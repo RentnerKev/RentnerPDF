@@ -483,7 +483,7 @@ fn earlier_png_decode_failure_precedes_later_pixel_limit() {
         r#"{"t":"image","asset":0},{"t":"image","asset":1},{"t":"image","asset":2}"#,
     );
     let mut broken = alpha_png(64);
-    broken[29] ^= 0xFF; // Invalid IHDR CRC, before Krilla reads the pixel data.
+    broken[29] ^= 0xFF; // Invalid IHDR CRC, before the PDF writer reads the pixel data.
     let error = engine
         .render(RenderInput::new(json.as_bytes()).with_assets(vec![
             alpha_png(64),

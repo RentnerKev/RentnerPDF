@@ -172,10 +172,10 @@ impl ImageDiagnostic {
     pub(crate) fn from_image(
         page_index: usize,
         path: &str,
-        image: &krilla::image::Image,
+        image: &rentnerpdf_pdf::image::Image,
         placement: (f64, f64),
     ) -> Option<Self> {
-        use krilla::image::ImageEmbedding as PdfEmbedding;
+        use rentnerpdf_pdf::image::ImageEmbedding as PdfEmbedding;
 
         let (width_px, height_px) = image.size();
         let dpi_x = f64::from(width_px) * 72.0 / placement.0;

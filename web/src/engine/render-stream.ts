@@ -1,5 +1,5 @@
-// `Engine.renderToStream`: the PDF as a `ReadableStream` of chunks. krilla
-// writes the whole document before it returns (D-11), so the render
+// `Engine.renderToStream`: the PDF as a `ReadableStream` of chunks. The PDF
+// writer writes the whole document before it returns (D-11), so the render
 // finishes before the first chunk; the stream hands out the finished bytes
 // in chunks without copying them. Writing pages into the stream while they
 // are rendered is planned after 1.0.

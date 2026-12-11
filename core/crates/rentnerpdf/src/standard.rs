@@ -1,6 +1,6 @@
 //! Output standards (PDF/A-1 to PDF/A-4 and PDF/UA-1, Phase 5): what a
 //! selected standard requires of the document before anything is laid out,
-//! krilla's configuration, and krilla's validation errors as
+//! the PDF output's configuration, and its validation errors as
 //! `STANDARD_VIOLATION` with an IR path. The requirements of PDF/UA-1 and
 //! the accessible PDF/A levels (title, language, alt text) are checked with
 //! the tagging (`crate::tagging`).
@@ -9,8 +9,8 @@
 //!
 //! - A creation date is required: PDF/A records it in the XMP history, and
 //!   the engine never reads the clock.
-//! - Letterheads are drawn again with krilla's drawing API instead of
-//!   embedded (`crate::pdf::letterhead`): krilla cannot verify another
+//! - Letterheads are drawn again with the output's drawing API instead of
+//!   embedded (`crate::pdf::letterhead`): the output cannot verify another
 //!   PDF's content, but validates the redrawn page like the rest. Their
 //!   text becomes shapes, so a letterhead whose fonts are not embedded is
 //!   refused when it is loaded (`crate::assets::flatten`).
@@ -24,14 +24,14 @@
 //! - PDF/UA-1 needs PDF 1.7 features (table header scopes, header and
 //!   footer artifacts), so it cannot be combined with PDF/A-1 (PDF 1.4) or
 //!   PDF/A-4 (PDF 2.0).
-//! - What krilla finds while writing (a character without a glyph, a font
+//! - What the PDF output finds while writing (a character without a glyph, a font
 //!   whose license forbids embedding, an SVG gradient that needs
 //!   PostScript, strings beyond the PDF limits) fails the render too. The
 //!   engine never writes a file that claims a conformance it lacks.
 
-use krilla::configure::{Accessibility, Archival, ConfigurationBuilder, ValidationError};
-use krilla::embed::EmbedError;
-use krilla::surface::Location;
+use rentnerpdf_pdf::Location;
+use rentnerpdf_pdf::configure::{Accessibility, Archival, ConfigurationBuilder, ValidationError};
+use rentnerpdf_pdf::embed::EmbedError;
 
 use crate::error::{Error, ErrorCode};
 use crate::ir::{Attachment, Document, Relationship, Standard};
@@ -224,9 +224,9 @@ fn violation(message: impl Into<String>, path: impl Into<String>) -> Error {
     Error::new(ErrorCode::StandardViolation, message).at(path)
 }
 
-/// krilla's serialize settings for the document's standards; the default
+/// The PDF output's serialize settings for the document's standards; the default
 /// settings without one, so other documents keep their bytes.
-pub(crate) fn settings(standards: &[Standard]) -> Result<krilla::SerializeSettings, Error> {
+pub(crate) fn settings(standards: &[Standard]) -> Result<rentnerpdf_pdf::SerializeSettings, Error> {
     let mut builder = ConfigurationBuilder::new();
     for standard in standards {
         builder = match standard {
@@ -244,21 +244,21 @@ pub(crate) fn settings(standards: &[Standard]) -> Result<krilla::SerializeSettin
             Standard::PdfUa1 => builder.with_accessibility_validator(Accessibility::UA1),
         };
     }
-    // `validate` refuses the combinations krilla cannot configure.
+    // `validate` refuses the combinations the PDF output cannot configure.
     let configuration = builder.finish().map_err(|error| {
         Error::new(
             ErrorCode::Internal,
             format!("the standards cannot be combined: {error:?}"),
         )
     })?;
-    Ok(krilla::SerializeSettings {
+    Ok(rentnerpdf_pdf::SerializeSettings {
         configuration,
-        ..krilla::SerializeSettings::default()
+        ..rentnerpdf_pdf::SerializeSettings::default()
     })
 }
 
-/// krilla's first validation error as a `STANDARD_VIOLATION`; `at` maps a
-/// krilla location to the IR path it was set for.
+/// The PDF output's first validation error as a `STANDARD_VIOLATION`; `at` maps a
+/// output location to the IR path it was set for.
 pub(crate) fn violation_error<'a>(
     error: Option<&ValidationError>,
     at: impl Fn(&Option<Location>) -> Option<&'a str>,
@@ -266,7 +266,7 @@ pub(crate) fn violation_error<'a>(
     let Some(error) = error else {
         return Error::new(
             ErrorCode::Internal,
-            "krilla reported a validation failure without an error",
+            "the PDF output reported a validation failure without an error",
         );
     };
     let (message, location) = match error {

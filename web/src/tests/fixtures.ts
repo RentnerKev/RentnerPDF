@@ -205,6 +205,6 @@ export function fixtureDocument(name: string, directory = 'ir'): DocumentInput {
 export const pdfText = (pdf: Uint8Array): string =>
     new TextDecoder('latin1').decode(pdf)
 
-/** Number of page objects of a PDF written by krilla (not `/Pages` or `/PageLabel`). */
+/** Number of page objects of a PDF written by the PDF writer (not `/Pages` or `/PageLabel`). */
 export const pageCount = (pdf: Uint8Array): number =>
     pdfText(pdf).match(/\/Type\/Page(?![A-Za-z])/g)?.length ?? 0

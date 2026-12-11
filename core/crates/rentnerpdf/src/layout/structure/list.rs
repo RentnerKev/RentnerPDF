@@ -1,6 +1,6 @@
 //! List numbering inferred from the labels of the list's own items.
 
-use krilla::tagging::ListNumbering;
+use rentnerpdf_pdf::tagging::ListNumbering;
 
 use super::super::fields::format_number;
 use crate::display::{Element, ElementKind, Kid};

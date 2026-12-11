@@ -1,6 +1,6 @@
 //! Custom XMP metadata (`meta.xmp`): the properties in the XMP packet, the
 //! PDF/A extension schema that describes them, and the checks that keep
-//! krilla's XMP writer from refusing a document at the end of a render.
+//! the PDF writer's XMP output from refusing a document at the end of a render.
 mod common;
 
 use common::{assert_error, contains, engine};

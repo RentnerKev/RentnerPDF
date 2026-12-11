@@ -1,5 +1,5 @@
 //! Raster image assets (PNG, JPEG, GIF, WebP): format sniffing, the engine's
-//! own header readers with the check against the pixel limit, and krilla's
+//! own header readers with the check against the pixel limit, and the PDF output's
 //! decoders must never panic or fail with an internal error (seeds:
 //! `fixtures/images`, dictionary: `dictionaries/image.dict`). Every input
 //! reaches the header readers first.

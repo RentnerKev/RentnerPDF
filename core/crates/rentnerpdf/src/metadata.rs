@@ -6,8 +6,8 @@
 //! The engine never reads the clock: without `creationDate` the PDF has no
 //! date, so the same input always gives the same bytes.
 
-use krilla::metadata::xmp::{Namespace, PropertyDescription, Schema, SimpleType};
-use krilla::metadata::{DateTime, Metadata};
+use rentnerpdf_pdf::metadata::xmp::{Namespace, PropertyDescription, Schema, SimpleType};
+use rentnerpdf_pdf::metadata::{DateTime, Metadata};
 
 use crate::error::{Error, ErrorCode};
 use crate::ir::{FacturX, Meta};
@@ -19,7 +19,7 @@ mod xmp;
 /// (Factur-X 1.0x, ZUGFeRD 2.x).
 const FACTUR_X_URI: &str = "urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#";
 
-/// The krilla metadata of a validated document: `meta` with its custom XMP
+/// The PDF metadata of a validated document: `meta` with its custom XMP
 /// schemas and, for an electronic invoice, its Factur-X descriptor.
 pub(crate) fn metadata(meta: &Meta, factur_x: Option<&FacturX>) -> Metadata {
     let mut metadata = xmp::add(info(meta), &meta.xmp);
@@ -82,13 +82,13 @@ fn info(meta: &Meta) -> Metadata {
         metadata = metadata.creator(creator.clone());
     }
     if let Some(date) = meta.creation_date.as_deref().and_then(parse_date) {
-        metadata = metadata.creation_date(date.to_krilla());
+        metadata = metadata.creation_date(date.to_pdf());
     }
     metadata
 }
 
 /// Checks the metadata while decoding. The fields end up in the XMP packet
-/// as XML text, where control characters are not allowed; krilla writes
+/// as XML text, where control characters are not allowed; the PDF output writes
 /// the language without escaping, so it must be a well-formed tag.
 ///
 /// # Errors
@@ -97,7 +97,7 @@ fn info(meta: &Meta) -> Metadata {
 /// not `YYYY-MM-DD` with an optional time and offset, at `meta.lang` for a
 /// value that is not a BCP 47 language tag, at a text field with a control
 /// character other than tab, line feed and carriage return, and at the
-/// field of a custom XMP schema krilla would refuse.
+/// field of a custom XMP schema the PDF output would refuse.
 pub(crate) fn validate(meta: &Meta) -> Result<(), Error> {
     xmp::validate(&meta.xmp)?;
     if let Some(lang) = meta.lang.as_deref()
@@ -174,9 +174,9 @@ pub(crate) fn check_date(date: &str, field: &str, path: &str) -> Result<(), Erro
     .at(path))
 }
 
-/// A validated date field as krilla's date.
+/// A validated date field as the PDF output's date.
 pub(crate) fn date(text: &str) -> Option<DateTime> {
-    parse_date(text).map(Date::to_krilla)
+    parse_date(text).map(Date::to_pdf)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -191,8 +191,8 @@ struct Date {
 }
 
 impl Date {
-    fn to_krilla(self) -> DateTime {
-        // krilla carries the offset's sign on its hour, which has no
+    fn to_pdf(self) -> DateTime {
+        // The PDF output carries the offset's sign on its hour, which has no
         // negative zero: -00:30 would come out as +00:30. Such a date is
         // written as the same instant in UTC instead.
         let this = match self.offset {

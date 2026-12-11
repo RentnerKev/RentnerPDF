@@ -455,8 +455,8 @@ impl<'bytes> Loader<'_, 'bytes> {
     }
 
     /// Without the `letterhead-redraw` feature (the WebAssembly module), a
-    /// letterhead cannot be drawn again for a standard, and krilla refuses
-    /// every embedded PDF page under PDF/A and PDF/UA.
+    /// letterhead cannot be drawn again for a standard, and the PDF output
+    /// refuses every embedded PDF page under PDF/A and PDF/UA.
     #[cfg(not(feature = "letterhead-redraw"))]
     fn redraw(&mut self, _pdf: &PdfAsset, _page: usize, standard: &str) -> Result<(), Error> {
         Err(Error::new(

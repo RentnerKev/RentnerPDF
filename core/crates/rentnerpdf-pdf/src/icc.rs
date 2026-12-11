@@ -173,10 +173,10 @@ impl GenericIccProfile {
     }
 }
 
-const SRGB_V4_DATA: &[u8] = include_bytes!("../../../vendor/krilla/icc/sRGB-v4.icc");
-const SRGB_V2_DATA: &[u8] = include_bytes!("../../../vendor/krilla/icc/sRGB-v2-magic.icc");
-const GREY_V4_DATA: &[u8] = include_bytes!("../../../vendor/krilla/icc/sGrey-v4.icc");
-const GREY_V2_DATA: &[u8] = include_bytes!("../../../vendor/krilla/icc/sGrey-v2-magic.icc");
+const SRGB_V4_DATA: &[u8] = include_bytes!("../icc/sRGB-v4.icc");
+const SRGB_V2_DATA: &[u8] = include_bytes!("../icc/sRGB-v2-magic.icc");
+const GREY_V4_DATA: &[u8] = include_bytes!("../icc/sGrey-v4.icc");
+const GREY_V2_DATA: &[u8] = include_bytes!("../icc/sGrey-v2-magic.icc");
 
 const fn meta(major: u8, minor: u8, color_space: IccColorSpace) -> IccMetadata {
     IccMetadata {

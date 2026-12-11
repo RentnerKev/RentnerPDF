@@ -1,4 +1,4 @@
-//! Font files: registration (harfrust, skrifa through krilla), shaping and
+//! Font files: registration (harfrust, skrifa through the PDF output), shaping and
 //! subsetting a font while text is written must never panic or fail with
 //! an internal error (seeds: `fixtures/fonts`). Registration may refuse a
 //! font with `UNSUPPORTED_FONT` or `LIMIT_EXCEEDED`.

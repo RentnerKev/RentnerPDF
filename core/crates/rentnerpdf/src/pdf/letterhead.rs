@@ -1,17 +1,17 @@
-//! Letterheads in documents with a standard (PDF/A, PDF/UA-1). krilla does
-//! not embed pages of other PDFs there (`ValidationError::EmbeddedPDF`), so
-//! the page is drawn again with krilla's own drawing API and validated like
+//! Letterheads in documents with a standard (PDF/A, PDF/UA-1). The PDF output
+//! does not embed pages of other PDFs there (`ValidationError::EmbeddedPDF`), so
+//! the page is drawn again with the output's own drawing API and validated like
 //! the rest of the document ([`flatten`] explains the approach and its
 //! load-time survey).
 //!
 //! hayro-interpret reads the page and calls [`Painter`] for every drawing
 //! operation in the page's device space: points, origin top left, y down,
-//! the same space as krilla's surfaces. Paths, clip paths and glyph
+//! the same space as the output's surfaces. Paths, clip paths and glyph
 //! outlines are drawn as paths (text becomes shapes); colors become 8-bit
 //! sRGB; images are decoded to sRGB pixels; axial and radial shadings
 //! become gradients, other shadings textures of [`flatten::ShadingPlan`];
 //! tiling patterns, soft masks, blend modes and group opacity map to
-//! krilla's patterns, masks and layers.
+//! the output's patterns, masks and layers.
 //!
 //! Each page becomes one form XObject ([`Graphic`]), drawn wherever the
 //! letterhead is used, so a letterhead on every page is written once.
@@ -27,21 +27,21 @@ use hayro_interpret::{
     BlendMode, CacheKey, ClipPath, Device, DrawMode, DrawProps, FillRule, Image, ImageData,
     ImageDrawProps, LumaData, MaskType, Paint, SoftMask, StrokeProps,
 };
-use krilla::blend::BlendMode as PdfBlendMode;
-use krilla::color::rgb;
-use krilla::geom::{Path, PathBuilder, Size, Transform};
-use krilla::graphic::Graphic;
-use krilla::image::{BitsPerComponent, CustomImage, Image as PdfImage, ImageColorspace};
-use krilla::mask::{Mask, MaskType as PdfMaskType};
-use krilla::num::NormalizedF32;
-use krilla::paint::{
+use rentnerpdf_pdf::BlendMode as PdfBlendMode;
+use rentnerpdf_pdf::Graphic;
+use rentnerpdf_pdf::NormalizedF32;
+use rentnerpdf_pdf::Stream;
+use rentnerpdf_pdf::geometry::{self, Affine, BezPath, PathEl, Rect, Shape};
+use rentnerpdf_pdf::image::{BitsPerComponent, CustomImage, Image as PdfImage, ImageColorspace};
+use rentnerpdf_pdf::rgb;
+use rentnerpdf_pdf::{
     Fill as PdfFill, FillRule as PdfFillRule, LineCap, LineJoin, LinearGradient, Paint as PdfPaint,
     Pattern as PdfPattern, RadialGradient, SpreadMethod, Stop, Stroke, StrokeDash,
 };
-use krilla::stream::Stream;
-use krilla::surface::{Location, Surface};
-use rentnerpdf_pdf::geometry::{self, Affine, BezPath, PathEl, Rect, Shape};
+use rentnerpdf_pdf::{Location, Surface};
+use rentnerpdf_pdf::{Mask, MaskType as PdfMaskType};
 
+use super::geom::{PathBuilder, Size};
 use super::vector::{color, normalized};
 use crate::assets::{Assets, PdfAsset, flatten};
 use crate::cancel::CancelToken;
@@ -90,7 +90,7 @@ impl Letterheads {
                 .map_err(|error| error.at(&item.path)),
         };
         if let Ok(graphic) = &graphic {
-            surface.push_transform(&Transform::from_row(
+            surface.push_transform(&super::geom::transform(
                 item.width / width,
                 0.0,
                 0.0,
@@ -168,13 +168,13 @@ struct Layer {
 
 /// How a paint is drawn.
 enum Resolved {
-    /// A krilla paint in the element's space, with an opacity.
+    /// A paint of the PDF output in the element's space, with an opacity.
     Paint(PdfPaint, NormalizedF32),
     /// A shading sampled into a texture, drawn clipped to the shape.
     Texture(hayro_interpret::encode::ShadingTexture),
 }
 
-/// The device that draws onto a krilla surface. Every drawing operation
+/// The device that draws onto a PDF surface. Every drawing operation
 /// leaves the surface's transform as it found it, so clips and layers are
 /// pushed in device space.
 struct Painter<'p, 's> {
@@ -492,7 +492,7 @@ impl<'p, 's> Painter<'p, 's> {
             return;
         };
         self.surface.push_transform(&pdf_transform(transform));
-        self.surface.draw_image(image, size);
+        self.surface.draw_image(image, size.to_pdf());
         self.surface.pop();
     }
 
@@ -694,7 +694,7 @@ impl<'a> Device<'a> for Painter<'_, '_> {
     }
 }
 
-/// Decoded pixels as a krilla image: 8-bit RGB or gray, optionally with an
+/// Decoded pixels as an image of the PDF output: 8-bit RGB or gray, optionally with an
 /// alpha channel of the same size.
 #[derive(Clone, Hash)]
 struct Pixels {
@@ -886,7 +886,7 @@ fn stroke_outline(path: &BezPath, props: &StrokeProps, transform: Affine) -> Bez
     transform * geometry::stroke(path.iter(), &style, 0.05 / scale)
 }
 
-fn pdf_path(path: &BezPath) -> Option<Path> {
+fn pdf_path(path: &BezPath) -> Option<BezPath> {
     let point = |point: geometry::Point| (point.x as f32, point.y as f32);
     let mut builder = PathBuilder::new();
     for element in path.elements() {
@@ -913,9 +913,9 @@ fn pdf_path(path: &BezPath) -> Option<Path> {
     builder.finish()
 }
 
-fn pdf_transform(transform: Affine) -> Transform {
+fn pdf_transform(transform: Affine) -> Affine {
     let [a, b, c, d, e, f] = transform.as_coeffs();
-    Transform::from_row(a as f32, b as f32, c as f32, d as f32, e as f32, f as f32)
+    super::geom::transform(a as f32, b as f32, c as f32, d as f32, e as f32, f as f32)
 }
 
 /// 8-bit sRGB and the opacity of a color.

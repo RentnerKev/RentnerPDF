@@ -1,9 +1,9 @@
 //! Tagged PDF output: marked content for the display list's [`MarkSpan`]s
-//! and the structure tree as krilla's tag tree. krilla's serialize settings
+//! and the structure tree as the PDF output's tag tree. Its serialize settings
 //! (tagging is on by default; PDF/UA-1 adds its validator) come from
 //! [`crate::standard`].
 //!
-//! krilla requires every identifier it hands out to have exactly one parent
+//! The PDF output requires every identifier it hands out to have exactly one parent
 //! in the tag tree. The structure tree places every content key the painter
 //! marks; keys it does not place (none, by construction) are appended to the
 //! document element instead of failing the export.
@@ -12,9 +12,11 @@ use std::collections::BTreeMap;
 use std::mem;
 use std::num::{NonZeroU16, NonZeroU32};
 
-use krilla::geom::Rect;
-use krilla::surface::Surface;
-use krilla::tagging::{
+use rentnerpdf_pdf::geometry::Rect as PdfRect;
+
+use super::geom::Rect;
+use rentnerpdf_pdf::Surface;
+use rentnerpdf_pdf::tagging::{
     Artifact, ArtifactType, BBox, ContentTag, Identifier, Node, TableHeaderScope, Tag, TagGroup,
     TagId, TagKind, TagTree,
 };
@@ -23,7 +25,7 @@ use crate::display::{ArtifactKind, ContentKey, ElementKind, Kid, Mark, MarkSpan,
 use crate::ir::HeaderScope;
 use crate::tagging::StandardRole;
 
-/// The identifiers krilla returned for marked content and tagged
+/// The identifiers the PDF output returned for marked content and tagged
 /// annotations, per content key in paint order.
 #[derive(Default)]
 pub(super) struct Leaves {
@@ -109,7 +111,7 @@ pub(super) struct Marker<'a> {
     current: Option<Mark>,
     open: bool,
     /// The page box, the bounding box of background artifacts.
-    page: Option<Rect>,
+    page: Option<PdfRect>,
 }
 
 impl<'a> Marker<'a> {
@@ -118,7 +120,7 @@ impl<'a> Marker<'a> {
             spans: spans.iter().peekable(),
             current: None,
             open: false,
-            page: Rect::from_xywh(0.0, 0.0, width, height),
+            page: Rect::from_xywh(0.0, 0.0, width, height).map(Rect::to_pdf),
         }
     }
 
@@ -193,7 +195,7 @@ pub(super) fn tag_tree(structure: &Structure, leaves: Leaves, lang: Option<&str>
         builder.append(*kid, &mut tree.children);
     }
     // Content the structure does not place, so every identifier has its
-    // parent (krilla fails the export otherwise).
+    // parent (the PDF output fails the export otherwise).
     builder.leaves.append_remaining(&mut tree.children);
     tree
 }
@@ -259,7 +261,7 @@ fn span(value: u32) -> Option<NonZeroU32> {
     NonZeroU32::new(value).filter(|span| span.get() > 1)
 }
 
-/// krilla's tag for an element kind.
+/// The PDF output's tag for an element kind.
 fn tag_kind(index: usize, kind: &ElementKind, alt: Option<&str>, ids: &mut HeaderIds) -> TagKind {
     match kind {
         ElementKind::Part => Tag::Part.into(),
@@ -291,7 +293,8 @@ fn tag_kind(index: usize, kind: &ElementKind, alt: Option<&str>, ids: &mut Heade
         ElementKind::Figure(bounds) => {
             let bbox = bounds.and_then(|bounds| {
                 let [left, top, right, bottom] = bounds.edges;
-                Rect::from_ltrb(left, top, right, bottom).map(|rect| BBox::new(bounds.page, rect))
+                Rect::from_ltrb(left, top, right, bottom)
+                    .map(|rect| BBox::new(bounds.page, rect.to_pdf()))
             });
             Tag::Figure(alt.map(str::to_owned)).with_bbox(bbox).into()
         }
@@ -370,7 +373,7 @@ mod tests {
 
     #[test]
     fn leaves_keep_structure_order_and_sorted_fallback_after_growing() {
-        let mut document = krilla::Document::new();
+        let mut document = rentnerpdf_pdf::Document::new();
         let mut page = document.start_page();
         let mut surface = page.surface();
         let mut next = || {
