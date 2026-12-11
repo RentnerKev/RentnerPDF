@@ -5,10 +5,8 @@
 //! starts at the last move, a path of one move is empty), because the coordinates that are
 //! written are the single-precision results rounded to three decimals.
 //!
-//! [`GlyphOutlines`] reads the outlines of a font: TrueType (`glyf`) outlines with the
-//! first-party reader of [`sfnt`], CFF and CFF2 outlines through `skrifa` until they have a
-//! reader of their own. A font with a `VARC` table and `glyf` outlines is drawn from `glyf`;
-//! `skrifa` preferred `VARC`.
+//! [`GlyphOutlines`] reads TrueType, CFF and CFF2 outlines at the font's
+//! variation instance. Fonts with only VARC outlines use the legacy backend.
 
 use std::fmt::{self, Display, Formatter};
 
@@ -21,6 +19,7 @@ use super::font::Font;
 use crate::geometry::{BezPath, Point};
 use crate::matrix::{Bounds, Matrix};
 use crate::pen::OutlinePen;
+use crate::ps;
 use crate::sfnt;
 use crate::surface::Surface;
 
@@ -28,7 +27,9 @@ use crate::surface::Surface;
 pub(crate) enum GlyphOutlines<'a> {
     /// TrueType outlines.
     Glyf(sfnt::GlyfOutlines<'a>, &'a sfnt::Location),
-    /// CFF and CFF2 outlines, or none.
+    /// OpenType CFF or CFF2 outlines.
+    Cff(ps::CffOutlines<'a>, &'a sfnt::Location),
+    /// Remaining outline formats.
     Skrifa(
         Box<skrifa::outline::OutlineGlyphCollection<'a>>,
         LocationRef<'a>,
@@ -39,20 +40,30 @@ impl<'a> GlyphOutlines<'a> {
     /// The outlines of the font at its location; `None` only if the font cannot be read
     /// again.
     pub(crate) fn new(font: &'a Font) -> Option<Self> {
-        let outlines = match font.tables()?.glyf_outlines() {
-            Some(outlines) => Self::Glyf(outlines, font.location()),
-            None => Self::Skrifa(
+        let tables = font.tables()?;
+        let outlines = if let Some(outlines) = tables.glyf_outlines() {
+            Self::Glyf(outlines, font.location())
+        } else if let Some(outlines) = ps::CffOutlines::new(&tables) {
+            Self::Cff(outlines, font.location())
+        } else {
+            Self::Skrifa(
                 Box::new(font.font_ref()?.outline_glyphs()),
                 font.location_ref(),
-            ),
+            )
         };
         Some(outlines)
     }
 
     /// The outline of a glyph; `None` for a glyph without one.
-    pub(crate) fn get(&self, glyph: GlyphId) -> Option<OutlineGlyph<'a>> {
+    pub(crate) fn get(&self, glyph: GlyphId) -> Option<OutlineGlyph<'_>> {
         Some(match self {
             Self::Glyf(outlines, location) => OutlineGlyph::Glyf(outlines.get(glyph)?, location),
+            Self::Cff(outlines, location) => {
+                if glyph.to_u32() >= outlines.glyph_count() {
+                    return None;
+                }
+                OutlineGlyph::Cff(outlines, location, glyph)
+            }
             Self::Skrifa(outlines, location) => {
                 OutlineGlyph::Skrifa(Box::new(outlines.get(glyph.to_skrifa())?), *location)
             }
@@ -63,6 +74,7 @@ impl<'a> GlyphOutlines<'a> {
 /// The outline of a glyph at a location.
 pub(crate) enum OutlineGlyph<'a> {
     Glyf(sfnt::GlyfOutline<'a>, &'a sfnt::Location),
+    Cff(&'a ps::CffOutlines<'a>, &'a sfnt::Location, GlyphId),
     Skrifa(Box<skrifa::outline::OutlineGlyph<'a>>, LocationRef<'a>),
 }
 
@@ -72,6 +84,10 @@ impl OutlineGlyph<'_> {
     pub(crate) fn draw(&self, pen: &mut impl OutlinePen) -> Result<(), DrawError> {
         match self {
             Self::Glyf(outline, location) => outline.draw(location, pen).map_err(DrawError::Glyf),
+            Self::Cff(outlines, location, glyph) => outlines
+                .draw_at(*glyph, None, location.coords(), pen)
+                .map(|_| ())
+                .map_err(DrawError::Cff),
             Self::Skrifa(outline, location) => outline
                 .draw(
                     DrawSettings::unhinted(Size::unscaled(), *location),
@@ -87,6 +103,7 @@ impl OutlineGlyph<'_> {
 #[derive(Debug)]
 pub(crate) enum DrawError {
     Glyf(sfnt::DrawError),
+    Cff(ps::Error),
     Skrifa(skrifa::outline::DrawError),
 }
 
@@ -94,6 +111,7 @@ impl Display for DrawError {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
             Self::Glyf(error) => error.fmt(f),
+            Self::Cff(error) => error.fmt(f),
             Self::Skrifa(error) => error.fmt(f),
         }
     }

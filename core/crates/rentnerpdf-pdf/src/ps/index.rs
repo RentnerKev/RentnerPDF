@@ -9,13 +9,13 @@ pub(crate) enum Index<'a> {
     /// An INDEX of two zero bytes, which [`Index::new`] reads as empty.
     #[default]
     Empty,
-    Format1(Index1<'a>),
+    Objects(IndexData<'a>),
 }
 
-/// A non-empty INDEX of CFF version 1.
+/// The object count and 1-based offsets of a CFF or CFF2 INDEX.
 #[derive(Copy, Clone)]
-pub(crate) struct Index1<'a> {
-    count: u16,
+pub(crate) struct IndexData<'a> {
+    count: u32,
     off_size: u8,
     /// The `count + 1` offsets, or nothing if they lie past the data.
     offsets: &'a [u8],
@@ -29,13 +29,21 @@ impl<'a> Index<'a> {
         if data.len() == 2 && read::<u16>(data, 0) == Some(0) {
             return Ok(Self::Empty);
         }
-        Index1::read(data).map(Self::Format1)
+        IndexData::read(data, false).map(Self::Objects)
+    }
+
+    /// The INDEX in a CFF2 table, whose object count occupies four bytes.
+    pub(crate) fn new_cff2(data: &'a [u8]) -> Result<Self, Error> {
+        if data.len() == 4 && read::<u32>(data, 0) == Some(0) {
+            return Ok(Self::Empty);
+        }
+        IndexData::read(data, true).map(Self::Objects)
     }
 
     pub(crate) fn count(&self) -> u32 {
         match self {
             Self::Empty => 0,
-            Self::Format1(index) => u32::from(index.count),
+            Self::Objects(index) => index.count,
         }
     }
 
@@ -52,55 +60,62 @@ impl<'a> Index<'a> {
     pub(crate) fn get(&self, index: usize) -> Result<&'a [u8], Error> {
         match self {
             Self::Empty => Err(Error::OutOfBounds),
-            Self::Format1(index1) => index1.get(index),
+            Self::Objects(objects) => objects.get(index),
         }
     }
 }
 
-impl<'a> Index1<'a> {
+impl<'a> IndexData<'a> {
     /// Reads the INDEX at the start of `data`; at least the count and the
     /// offset size must be present.
-    pub(crate) fn read(data: &'a [u8]) -> Result<Self, Error> {
-        if data.len() < 3 {
-            return Err(Error::OutOfBounds);
+    pub(crate) fn read(data: &'a [u8], cff2: bool) -> Result<Self, Error> {
+        let count = if cff2 {
+            read::<u32>(data, 0)
+        } else {
+            read::<u16>(data, 0).map(u32::from)
         }
-        let count = read::<u16>(data, 0).unwrap_or_default();
-        let off_size = data[2];
-        let offsets_end = (usize::from(count) + 1)
+        .ok_or(Error::OutOfBounds)?;
+        let count_size = if cff2 { 4 } else { 2 };
+        let off_size = *data.get(count_size).ok_or(Error::OutOfBounds)?;
+        let offsets_start = count_size + 1;
+        let offsets_end = (count as usize)
+            .saturating_add(1)
             .saturating_mul(usize::from(off_size))
-            .saturating_add(3);
+            .saturating_add(offsets_start);
         Ok(Self {
             count,
             off_size,
-            offsets: data.get(3..offsets_end).unwrap_or_default(),
+            offsets: data.get(offsets_start..offsets_end).unwrap_or_default(),
             data: data.get(offsets_end..).unwrap_or_default(),
         })
     }
 
-    /// The size of the INDEX in bytes, including its last object.
-    pub(crate) fn size_in_bytes(&self) -> Result<usize, Error> {
+    /// The size of a CFF1 INDEX in bytes, including its last object.
+    fn cff1_size(&self) -> Result<usize, Error> {
         if self.count == 0 {
             // Only the count.
             return Ok(2);
         }
         let end = self
-            .offset(usize::from(self.count))
+            .offset(self.count as usize)
             .map_err(|_| Error::OutOfBounds)?;
         // Wraps where read-fonts' release build wraps, on 32-bit targets.
         Ok((3 + self.offsets.len()).wrapping_add(end))
     }
 
-    pub(crate) fn count(&self) -> u16 {
+    pub(crate) fn count(&self) -> u32 {
         self.count
     }
 
     /// The offset of the object at `index` from the start of the data.
     fn offset(&self, index: usize) -> Result<usize, Error> {
         // There are `count + 1` offsets, relative to the byte before the data.
-        if index > usize::from(self.count) {
+        if index > self.count as usize {
             return Err(Error::OutOfBounds);
         }
-        let position = index * usize::from(self.off_size);
+        let position = index
+            .checked_mul(usize::from(self.off_size))
+            .ok_or(Error::OutOfBounds)?;
         let offset = match self.off_size {
             1 => read::<u8>(self.offsets, position).map(u32::from),
             2 => read::<u16>(self.offsets, position).map(u32::from),
@@ -123,7 +138,8 @@ impl<'a> Index1<'a> {
 
     pub(crate) fn get(&self, index: usize) -> Result<&'a [u8], Error> {
         let start = self.offset(index)?;
-        let end = self.offset(index + 1)?;
+        let next = index.checked_add(1).ok_or(Error::OutOfBounds)?;
+        let end = self.offset(next)?;
         self.data.get(start..end).ok_or(Error::OutOfBounds)
     }
 }
@@ -131,9 +147,9 @@ impl<'a> Index1<'a> {
 /// The INDEXes after the header of a CFF table and its Name INDEX.
 #[derive(Copy, Clone)]
 pub(crate) struct CffTable<'a> {
-    pub(crate) top_dicts: Index1<'a>,
-    pub(crate) strings: Index1<'a>,
-    pub(crate) global_subrs: Index1<'a>,
+    pub(crate) top_dicts: IndexData<'a>,
+    pub(crate) strings: IndexData<'a>,
+    pub(crate) global_subrs: IndexData<'a>,
 }
 
 impl<'a> CffTable<'a> {
@@ -144,23 +160,29 @@ impl<'a> CffTable<'a> {
         }
         let header_size = usize::from(data[2]).max(4);
         let data = data.get(header_size..).unwrap_or_default();
-        let names = Index1::read(data)?;
+        let names = IndexData::read(data, false)?;
+        let data = data.get(names.cff1_size()?..).ok_or(Error::OutOfBounds)?;
+        let top_dicts = IndexData::read(data, false)?;
         let data = data
-            .get(names.size_in_bytes()?..)
+            .get(top_dicts.cff1_size()?..)
             .ok_or(Error::OutOfBounds)?;
-        let top_dicts = Index1::read(data)?;
-        let data = data
-            .get(top_dicts.size_in_bytes()?..)
-            .ok_or(Error::OutOfBounds)?;
-        let strings = Index1::read(data)?;
-        let data = data
-            .get(strings.size_in_bytes()?..)
-            .ok_or(Error::OutOfBounds)?;
-        let global_subrs = Index1::read(data)?;
+        let strings = IndexData::read(data, false)?;
+        let data = data.get(strings.cff1_size()?..).ok_or(Error::OutOfBounds)?;
+        let global_subrs = IndexData::read(data, false)?;
         Ok(Self {
             top_dicts,
             strings,
             global_subrs,
         })
     }
+}
+
+/// The Top DICT and global subroutines from the CFF2 header.
+pub(crate) fn cff2_header(data: &[u8]) -> Result<(&[u8], Index<'_>), Error> {
+    let length = usize::from(read::<u16>(data, 3).ok_or(Error::OutOfBounds)?);
+    let start = usize::from(data[2]).max(5);
+    let end = start + length;
+    let top = data.get(start..end).ok_or(Error::OutOfBounds)?;
+    let global_subrs = IndexData::read(data.get(end..).ok_or(Error::OutOfBounds)?, true)?;
+    Ok((top, Index::Objects(global_subrs)))
 }
