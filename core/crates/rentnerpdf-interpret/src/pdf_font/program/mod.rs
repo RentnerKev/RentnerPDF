@@ -1,71 +1,101 @@
+//! The font programs PDF fonts embed: SFNT (TrueType and OpenType), bare CFF
+//! and Type 1, read with skrifa and the PostScript parsers of read-fonts.
+
+use crate::kurbo::BezPath;
 use crate::pdf_font::FontData;
 use crate::pdf_font::GlyphId;
-use crate::kurbo::{Affine, BezPath};
-use crate::pdf_font::{HintingCache, UNITS_PER_EM};
+use crate::pdf_font::UNITS_PER_EM;
 use siphasher::sip128::{Hasher128, SipHasher13};
-use skrifa::font::Kind;
-use skrifa::raw::model::attribute::Style;
-use skrifa::raw::model::charmap::Encoding;
+use skrifa::instance::{LocationRef, Size};
+use skrifa::outline::DrawSettings;
 use skrifa::raw::ps::cff::CffFontRef;
+use skrifa::raw::ps::type1::Type1Font;
+use skrifa::raw::tables::cmap::{CmapSubtable as RawSubtable, PlatformId};
+use skrifa::raw::tables::name::MacRomanMapping;
+use skrifa::raw::types::{GlyphId as RawGlyphId, GlyphId16, Version16Dot16};
 use skrifa::raw::{FontRef, TableProvider};
-use skrifa::{
-    DrawMemory, Font, GlyphSource, GlyphSourceOrder, HintOptions, OutlineSource, RasterTarget,
-    ScalerFont, Tag,
-};
+use skrifa::{MetadataProvider, Tag};
 use std::fmt::{Debug, Formatter};
 use std::hash::{Hash, Hasher};
 use std::ops::Range;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 mod pen;
 
 use pen::OutlinePath;
 
+/// A parsed font program, shared by every PDF font that uses it.
 #[derive(Clone)]
 pub(crate) struct FontProgram(Arc<Inner>);
 
+struct Inner {
+    hash: u128,
+    data: FontData,
+    format: Format,
+    names: OnceLock<NameIndex>,
+    cids: OnceLock<Box<[u16]>>,
+}
+
+enum Format {
+    /// The font at `index` of an SFNT file or collection.
+    Sfnt(u32),
+    /// The font at `index` of the CFF data in `range`: a standalone CFF file,
+    /// or the `CFF ` table of an SFNT that lacks the tables to read it as one.
+    Cff { range: Range<usize>, index: u32 },
+    Type1(Box<Type1Font>),
+}
+
 impl FontProgram {
     pub(crate) fn new(data: FontData, index: u32) -> Option<Self> {
-        let mut font = Font::new(data.clone(), index)?;
-
-        // OpenType fonts embedded in PDFs sometimes only contain the tables needed for their
-        // CFF outlines and lack `maxp`, which skrifa needs to know the number of glyphs.
-        if matches!(font.kind(), Kind::Sfnt(..))
-            && font.num_glyphs() == 0
-            && let Some(cff) = cff_table_font(&data, index)
-        {
-            font = cff;
-        }
-
-        // Reject fonts with invalid post table version, fixes pdf.js issue 9462. Not sure
-        // if there is a better fix, for some reason skrifa accepts the font which is
-        // completely invalid.
-        if matches!(font.kind(), Kind::Sfnt(..))
-            && font.tables().post().is_ok_and(|p| {
-                !matches!(
-                    p.version().to_major_minor(),
-                    (1, 0) | (2, 0) | (2, 5) | (3, 0)
-                )
-            })
-        {
-            return None;
-        }
-
-        let scaler = ScalerFont::unhinted(font.clone(), Some(UNITS_PER_EM));
+        let bytes = data.as_ref().as_ref();
+        let format = if let Ok(font) = FontRef::from_index(bytes, index) {
+            // OpenType fonts embedded in PDFs sometimes only contain the tables needed for
+            // their CFF outlines and lack `maxp`, which tells the number of glyphs.
+            if let Some(range) = font
+                .maxp()
+                .map_or(0, |maxp| maxp.num_glyphs())
+                .eq(&0)
+                .then(|| cff_table(&font, bytes))
+                .flatten()
+            {
+                Format::Cff { range, index: 0 }
+            } else {
+                // Reject fonts with an invalid post table version, fixes pdf.js issue 9462.
+                if font.post().is_ok_and(|post| {
+                    ![
+                        Version16Dot16::VERSION_1_0,
+                        Version16Dot16::VERSION_2_0,
+                        Version16Dot16::VERSION_2_5,
+                        Version16Dot16::VERSION_3_0,
+                    ]
+                    .contains(&post.version())
+                }) {
+                    return None;
+                }
+                Format::Sfnt(index)
+            }
+        } else if is_type1(bytes) {
+            Format::Type1(Box::new(Type1Font::new(bytes).ok()?))
+        } else {
+            let range = 0..bytes.len();
+            CffFontRef::new_cff(bytes, index, None).ok()?;
+            Format::Cff { range, index }
+        };
 
         Some(Self(Arc::new(Inner {
-            hash: content_hash(data.as_ref().as_ref(), index),
+            hash: content_hash(bytes, index),
             data,
-            font,
-            scaler,
+            format,
+            names: OnceLock::new(),
+            cids: OnceLock::new(),
         })))
     }
 
     pub(crate) fn kind(&self) -> ProgramKind {
-        match self.font().kind() {
-            Kind::Sfnt(..) => ProgramKind::Sfnt,
-            Kind::Cff(..) => ProgramKind::Cff,
-            Kind::Type1(_) => ProgramKind::Type1,
+        match self.0.format {
+            Format::Sfnt(_) => ProgramKind::Sfnt,
+            Format::Cff { .. } => ProgramKind::Cff,
+            Format::Type1(_) => ProgramKind::Type1,
         }
     }
 
@@ -73,156 +103,265 @@ impl FontProgram {
         self.0.hash
     }
 
-    pub(crate) fn data(&self) -> &FontData {
-        &self.0.data
-    }
-
     pub(crate) fn has_cff_outlines(&self) -> bool {
         self.cff().is_some()
     }
 
+    /// Whether the program is a standalone CID-keyed CFF font, whose glyphs are
+    /// selected by CID.
     pub(crate) fn is_cid_keyed(&self) -> bool {
-        self.font().is_cid_keyed()
+        matches!(self.0.format, Format::Cff { .. }) && self.cff().is_some_and(|cff| cff.is_cid())
     }
 
+    /// The first glyph with the name `name`.
     pub(crate) fn glyph_by_name(&self, name: &str) -> Option<GlyphId> {
-        self.font().glyph_by_name(name).map(GlyphId::from_skrifa)
+        self.0.names.get_or_init(|| NameIndex::new(self)).get(name)
     }
 
+    /// The first glyph with the CID `cid` in a CID-keyed font.
     pub(crate) fn glyph_by_cid(&self, cid: u32) -> Option<GlyphId> {
-        self.font().glyph_by_cid(cid).map(GlyphId::from_skrifa)
+        let cids = self.0.cids.get_or_init(|| self.cid_table());
+        let glyph = *cids.get(cid as usize)?;
+        (cid == 0 || glyph != 0).then(|| GlyphId::new(u32::from(glyph)))
     }
 
     pub(crate) fn builtin_encoding_glyph(&self, code: u8) -> Option<GlyphId> {
-        let font = self.font();
-        let glyph = match font.kind() {
-            Kind::Type1(t) => t.encoding()?.map(code),
-            Kind::Cff(cff, _) => cff.encoding()?.map(code),
-            Kind::Sfnt(..) => self.cff()?.encoding()?.map(code),
+        let glyph = match &self.0.format {
+            Format::Type1(font) => font.encoding()?.map(code),
+            Format::Cff { .. } | Format::Sfnt(_) => self.cff()?.encoding()?.map(code),
         };
 
-        glyph.map(GlyphId::from_skrifa)
+        glyph.map(from_raw)
     }
 
     pub(crate) fn builtin_encoding_glyph_name(&self, code: u8) -> Option<&str> {
-        let font = self.font();
-        match font.kind() {
-            Kind::Type1(t) => t.encoding()?.glyph_name(code),
-            Kind::Cff(cff, _) => cff_glyph_name(&cff, cff.encoding()?.map(code)?),
-            Kind::Sfnt(..) => {
+        match &self.0.format {
+            Format::Type1(font) => font.encoding()?.glyph_name(code),
+            Format::Cff { .. } | Format::Sfnt(_) => {
                 let cff = self.cff()?;
-                cff_glyph_name(cff, cff.encoding()?.map(code)?)
+                cff_glyph_name(&cff, cff.encoding()?.map(code)?)
             }
         }
     }
 
+    /// The glyph the Unicode `cmap` subtable maps `c` to.
+    ///
+    /// Type 1 and CFF programs have no such table and map nothing.
     pub(crate) fn cmap_glyph(&self, c: char) -> Option<GlyphId> {
-        self.font()
-            .charmap()
-            .map_unicode(c)
-            .map(GlyphId::from_skrifa)
+        let cmap = self.sfnt()?.cmap().ok()?;
+        let (_, record, subtable) = cmap.best_subtable()?;
+        let mut code = u32::from(c);
+        // A character Mac Roman cannot encode maps to nothing.
+        if record.is_mac_roman() && code > 0x7f {
+            code = u32::from(MacRomanMapping.encode(c)?);
+        }
+        let glyph = mapped(subtable.map_codepoint(code));
+        if glyph.is_none() && record.is_symbol() && code <= 0xff {
+            return mapped(subtable.map_codepoint(0xf000 + code)).map(from_raw);
+        }
+
+        glyph.map(from_raw)
     }
 
     pub(crate) fn cmap_subtables(&self) -> Vec<CmapSubtable<'_>> {
-        let charmap = self.font().charmap();
-        charmap
-            .encodings()
-            .filter_map(|encoding| {
-                let (platform, encoding_id) = encoding.sfnt_ids()?;
+        let Some(cmap) = self.sfnt().and_then(|font| font.cmap().ok()) else {
+            return Vec::new();
+        };
+        let data = cmap.offset_data();
+        cmap.encoding_records()
+            .iter()
+            .filter_map(|record| {
+                let subtable = record.subtable(data).ok()?;
+                if !matches!(
+                    subtable,
+                    RawSubtable::Format0(_)
+                        | RawSubtable::Format4(_)
+                        | RawSubtable::Format6(_)
+                        | RawSubtable::Format10(_)
+                        | RawSubtable::Format12(_)
+                        | RawSubtable::Format13(_)
+                ) {
+                    return None;
+                }
                 Some(CmapSubtable {
-                    font: self.font(),
-                    platform: match platform {
-                        0 => CmapPlatform::Unicode,
-                        1 => CmapPlatform::Macintosh,
-                        3 => CmapPlatform::Windows,
+                    platform: match record.platform_id() {
+                        PlatformId::Unicode => CmapPlatform::Unicode,
+                        PlatformId::Macintosh => CmapPlatform::Macintosh,
+                        PlatformId::Windows => CmapPlatform::Windows,
                         _ => CmapPlatform::Other,
                     },
-                    encoding_id,
-                    encoding,
+                    encoding_id: record.encoding_id(),
+                    subtable,
                 })
             })
             .collect()
     }
 
+    /// The advance width the `hmtx` table states for `glyph`, scaled to
+    /// [`UNITS_PER_EM`]. Only SFNT programs have one.
     pub(crate) fn advance_width(&self, glyph: GlyphId) -> Option<f32> {
         let font = self.sfnt()?;
-        let advance = font.glyph_metrics().h_advance(glyph.to_skrifa());
+        let units_per_em = font.head().map_or(0, |head| head.units_per_em());
+        let num_glyphs = font.maxp().map_or(0, |maxp| u32::from(maxp.num_glyphs()));
+        let metrics = font.hmtx().map(|hmtx| hmtx.h_metrics()).unwrap_or_default();
+        let advance = if metrics.is_empty() {
+            // A font that states no widths gives every glyph half an em.
+            f32::from(units_per_em / 2)
+        } else if glyph.to_u32() >= num_glyphs {
+            0.0
+        } else {
+            let index = (glyph.to_u32() as usize).min(metrics.len() - 1);
+            metrics.get(index).map_or(0.0, |metric| f32::from(metric.advance()))
+        };
 
-        Some(advance * UNITS_PER_EM / f32::from(font.units_per_em()))
+        Some(advance * UNITS_PER_EM / f32::from(units_per_em))
     }
 
-    pub(crate) fn weight(&self) -> Option<u32> {
-        let weight = self.sfnt()?.default_attributes().weight.value().round() as u32;
-        (weight > 0).then_some(weight)
-    }
-
-    pub(crate) fn is_italic(&self) -> bool {
-        self.sfnt()
-            .is_some_and(|font| font.default_attributes().style != Style::Normal)
-    }
-
-    pub(crate) fn is_monospace(&self) -> bool {
-        self.sfnt()
-            .and_then(|font| font.style_metrics().is_fixed_pitch)
-            .unwrap_or(false)
-    }
-
-    pub(crate) fn hinted_outline(
-        &self,
-        glyph: GlyphId,
-        ppem: f32,
-        cache: &HintingCache,
-    ) -> Option<BezPath> {
-        // Fonts that need their instructions are drawn by `outline`, which runs them.
-        if self.font().is_hint_reliant() {
-            return None;
-        }
-
-        let scaler = cache.get_or_insert_with(self.content_hash(), ppem, || {
-            // Like FreeType's light hinting, TrueType outlines use the auto-hinter.
-            let options = match self.font().outline_glyphs().source() {
-                Some(OutlineSource::Glyf) => HintOptions::auto(),
-                _ => HintOptions::interpreter(),
-            };
-            let scaler = ScalerFont::hinted(
-                self.font().clone(),
-                ppem,
-                options.with_target(RasterTarget::Light),
-            );
-
-            scaler.is_hinted().then_some(scaler)
-        })?;
-
-        let mut path = OutlinePath::new();
-        scaler
-            .outline(glyph.to_skrifa())?
-            .draw(DrawMemory::Scratch, &mut path)
-            .ok()?;
-
-        Some(Affine::scale(f64::from(UNITS_PER_EM / ppem)) * path.take())
-    }
-
+    /// The outline of `glyph`, in a [`UNITS_PER_EM`] em square.
     pub(crate) fn outline(&self, glyph: GlyphId) -> BezPath {
         let mut path = OutlinePath::new();
-        if let Some(outline) = self.0.scaler.outline(glyph.to_skrifa()) {
-            let _ = outline.draw(DrawMemory::Scratch, &mut path);
+        let raw = glyph.to_raw();
+        match &self.0.format {
+            Format::Sfnt(_) => {
+                if let Some(outline) = self
+                    .sfnt()
+                    .and_then(|font| font.outline_glyphs().get(raw))
+                {
+                    let settings =
+                        DrawSettings::unhinted(Size::new(UNITS_PER_EM), LocationRef::default());
+                    let _ = outline.draw(settings, &mut path);
+                }
+            }
+            Format::Cff { .. } => {
+                if let Some(cff) = self.cff()
+                    && let Some(subfont) = cff
+                        .subfont_index(raw)
+                        .and_then(|index| cff.subfont(index, &[]).ok())
+                {
+                    let _ = cff.draw(&subfont, raw, &[], Some(UNITS_PER_EM), &mut path);
+                }
+            }
+            Format::Type1(font) => {
+                let _ = font.draw(raw, Some(UNITS_PER_EM), &mut path);
+            }
         }
 
         path.take()
     }
 
-    fn font(&self) -> &Font {
-        &self.0.font
+    fn bytes(&self) -> &[u8] {
+        self.0.data.as_ref().as_ref()
     }
 
-    fn cff(&self) -> Option<&CffFontRef<'_>> {
-        self.font()
-            .outline_glyphs_with(GlyphSourceOrder::new(&[GlyphSource::Cff]))
-            .cff_font()
+    fn sfnt(&self) -> Option<FontRef<'_>> {
+        match self.0.format {
+            Format::Sfnt(index) => FontRef::from_index(self.bytes(), index).ok(),
+            _ => None,
+        }
     }
 
-    fn sfnt(&self) -> Option<&Font> {
-        matches!(self.font().kind(), Kind::Sfnt(..)).then(|| self.font())
+    /// The CFF outlines: the program itself, or the `CFF ` table of an SFNT.
+    fn cff(&self) -> Option<CffFontRef<'_>> {
+        match &self.0.format {
+            Format::Cff { range, index } => {
+                CffFontRef::new_cff(self.bytes().get(range.clone())?, *index, None).ok()
+            }
+            Format::Sfnt(_) => {
+                let font = self.sfnt()?;
+                let range = cff_table(&font, self.bytes())?;
+                CffFontRef::new_cff(self.bytes().get(range)?, 0, None).ok()
+            }
+            Format::Type1(_) => None,
+        }
+    }
+
+    fn num_glyphs(&self) -> u32 {
+        match &self.0.format {
+            Format::Sfnt(_) => self
+                .sfnt()
+                .and_then(|font| font.maxp().ok())
+                .map_or(0, |maxp| u32::from(maxp.num_glyphs())),
+            Format::Cff { .. } => self.cff().map_or(0, |cff| cff.num_glyphs()),
+            Format::Type1(font) => font.num_glyphs(),
+        }
+    }
+
+    /// The glyph of each CID in a CID-keyed font; zero marks a CID without one.
+    fn cid_table(&self) -> Box<[u16]> {
+        let Some(cff) = self.cff().filter(|cff| self.is_cid_keyed() && cff.is_cid()) else {
+            return Box::default();
+        };
+        let Some(charset) = cff.charset() else {
+            return Box::new([0]);
+        };
+        let num_glyphs = cff.num_glyphs();
+        let cids = || {
+            charset
+                .iter()
+                .filter(move |(glyph, _)| glyph.to_u32() < num_glyphs)
+                .map(|(glyph, cid)| (glyph.to_u32() as u16, usize::from(cid.to_u16())))
+        };
+        let max_cid = cids().map(|(_, cid)| cid).max().unwrap_or(0);
+        let mut glyphs = vec![0u16; max_cid + 1];
+        // Glyph zero has CID zero, so that slot is already right and no later glyph takes it.
+        for (glyph, cid) in cids() {
+            if cid != 0 && glyphs[cid] == 0 {
+                glyphs[cid] = glyph;
+            }
+        }
+        glyphs.into_boxed_slice()
+    }
+
+    /// Calls `f` with each glyph and the name the program stores for it, in
+    /// glyph order. Glyphs without a name are skipped.
+    fn for_each_name(&self, mut f: impl FnMut(u32, &str)) {
+        let mut visit = |glyph: u32, name: Option<&str>| {
+            if let Some(name) = name.filter(|name| !name.is_empty()) {
+                f(glyph, name);
+            }
+        };
+        let num_glyphs = self.num_glyphs();
+        let cff_names = |visit: &mut dyn FnMut(u32, Option<&str>)| {
+            let Some(cff) = self.cff().filter(|cff| !cff.is_cid()) else {
+                return;
+            };
+            let Some(charset) = cff.charset() else {
+                return;
+            };
+            for glyph in 0..num_glyphs {
+                let name = charset
+                    .string_id(RawGlyphId::new(glyph))
+                    .ok()
+                    .and_then(|sid| cff.string(sid))
+                    .and_then(|bytes| std::str::from_utf8(bytes).ok());
+                visit(glyph, name);
+            }
+        };
+        match &self.0.format {
+            Format::Type1(font) => {
+                for glyph in 0..num_glyphs {
+                    visit(glyph, font.glyph_name(RawGlyphId::new(glyph)));
+                }
+            }
+            Format::Cff { .. } => cff_names(&mut visit),
+            Format::Sfnt(_) => {
+                let post = self
+                    .sfnt()
+                    .and_then(|font| font.post().ok())
+                    .filter(|post| post.num_names() != 0);
+                match post {
+                    Some(post) => {
+                        for glyph in 0..num_glyphs {
+                            let name = GlyphId16::try_from(RawGlyphId::new(glyph))
+                                .ok()
+                                .and_then(|id| post.glyph_name(id));
+                            visit(glyph, name);
+                        }
+                    }
+                    None => cff_names(&mut visit),
+                }
+            }
+        }
     }
 }
 
@@ -261,11 +400,11 @@ pub(crate) enum CmapPlatform {
     Other,
 }
 
+/// One supported subtable of an SFNT `cmap` table.
 pub(crate) struct CmapSubtable<'a> {
-    font: &'a Font,
     platform: CmapPlatform,
     encoding_id: u16,
-    encoding: Encoding,
+    subtable: RawSubtable<'a>,
 }
 
 impl CmapSubtable<'_> {
@@ -277,58 +416,85 @@ impl CmapSubtable<'_> {
         self.encoding_id
     }
 
+    /// The glyph the subtable maps `code` to, as the font stores it.
     pub(crate) fn map(&self, code: u32) -> Option<GlyphId> {
-        self.font
-            .charmap()
-            .map_code(self.encoding, code)
-            .map(GlyphId::from_skrifa)
+        mapped(self.subtable.map_codepoint(code)).map(from_raw)
     }
 }
 
-struct Inner {
-    hash: u128,
-    data: FontData,
-    font: Font,
-    scaler: ScalerFont,
+/// The glyph names of a program, sorted by name and then glyph.
+struct NameIndex {
+    names: Box<[u8]>,
+    // The byte range of a name in `names` and its glyph.
+    entries: Box<[(u32, u32, u32)]>,
 }
 
-fn cff_table_font(data: &FontData, index: u32) -> Option<Font> {
-    let bytes = data.as_ref().as_ref();
-    let record = *FontRef::from_index(bytes, index)
-        .ok()?
-        .table_directory()
+impl NameIndex {
+    fn new(program: &FontProgram) -> Self {
+        let mut names = Vec::new();
+        let mut entries = Vec::new();
+        program.for_each_name(|glyph, name| {
+            let start = names.len() as u32;
+            names.extend_from_slice(name.as_bytes());
+            entries.push((start, names.len() as u32, glyph));
+        });
+        let name = |entry: &(u32, u32, u32)| &names[entry.0 as usize..entry.1 as usize];
+        entries.sort_unstable_by(|a, b| name(a).cmp(name(b)).then(a.2.cmp(&b.2)));
+        Self {
+            names: names.into_boxed_slice(),
+            entries: entries.into_boxed_slice(),
+        }
+    }
+
+    fn get(&self, name: &str) -> Option<GlyphId> {
+        let key = name.as_bytes();
+        let index = self.entries.partition_point(|entry| self.name(entry) < key);
+        let entry = self.entries.get(index)?;
+        (self.name(entry) == key).then(|| GlyphId::new(entry.2))
+    }
+
+    fn name(&self, entry: &(u32, u32, u32)) -> &[u8] {
+        self.names
+            .get(entry.0 as usize..entry.1 as usize)
+            .unwrap_or_default()
+    }
+}
+
+fn cff_glyph_name<'a>(cff: &CffFontRef<'a>, glyph: RawGlyphId) -> Option<&'a str> {
+    if cff.is_cid() {
+        return None;
+    }
+
+    let sid = cff.charset()?.string_id(glyph).ok()?;
+    std::str::from_utf8(cff.string(sid)?).ok()
+}
+
+/// The byte range of the `CFF ` table of `font` within `bytes`.
+fn cff_table(font: &FontRef<'_>, bytes: &[u8]) -> Option<Range<usize>> {
+    let record = font
+        .table_directory
         .table_records()
         .iter()
         .find(|record| record.tag() == Tag::new(b"CFF "))?;
     let start = record.offset() as usize;
     let range = start..start.checked_add(record.length() as usize)?;
     bytes.get(range.clone())?;
-
-    let table: FontData = Arc::new(TableData {
-        font: data.clone(),
-        range,
-    });
-    Font::new(table, 0)
+    Some(range)
 }
 
-struct TableData {
-    font: FontData,
-    range: Range<usize>,
+/// Whether `data` is a Type 1 font, as PFA or PFB.
+fn is_type1(data: &[u8]) -> bool {
+    let check = |data: &[u8]| data.starts_with(b"%!PS-AdobeFont") || data.starts_with(b"%!FontType");
+    check(data) || data.get(6..).is_some_and(check)
 }
 
-impl AsRef<[u8]> for TableData {
-    fn as_ref(&self) -> &[u8] {
-        &self.font.as_ref().as_ref()[self.range.clone()]
-    }
+/// A mapping to glyph 0 is treated as unmapped.
+fn mapped(glyph: Option<RawGlyphId>) -> Option<RawGlyphId> {
+    glyph.filter(|glyph| *glyph != RawGlyphId::NOTDEF)
 }
 
-fn cff_glyph_name<'a>(cff: &CffFontRef<'a>, glyph: skrifa::GlyphId) -> Option<&'a str> {
-    if cff.is_cid() {
-        return None;
-    }
-
-    let sid = cff.charset()?.string_id(glyph)?;
-    std::str::from_utf8(cff.string(sid)?).ok()
+fn from_raw(glyph: RawGlyphId) -> GlyphId {
+    GlyphId::new(glyph.to_u32())
 }
 
 pub(crate) fn content_hash(data: &[u8], index: u32) -> u128 {

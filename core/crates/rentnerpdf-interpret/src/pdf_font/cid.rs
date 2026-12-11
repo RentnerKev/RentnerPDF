@@ -11,9 +11,7 @@ use crate::syntax::object::{Array, Object};
 use crate::kurbo::Vec2;
 use crate::pdf_font::program::{FontProgram, ProgramKind};
 use crate::pdf_font::standard_font::select_standard_font;
-use crate::pdf_font::{
-    FallbackFontQuery, FontFlags, FontQuery, read_to_unicode, stretch_factor, strip_subset_prefix,
-};
+use crate::pdf_font::{FallbackFontQuery, FontQuery, read_to_unicode, stretch_factor};
 use hayro_cmap::{BfString, CMap, CharacterCollection, CidFamily, WritingMode};
 use rustc_hash::FxHashMap;
 use std::ops::Deref;
@@ -29,10 +27,6 @@ pub(crate) struct Type0Font {
     to_unicode: Option<CMap>,
     widths2: FxHashMap<u32, [f32; 3]>,
     cid_to_gid_map: CidToGIdMap,
-    /// PostScript name from the PDF.
-    postscript_name: Option<String>,
-    /// Font flags from the font descriptor.
-    font_flags: Option<FontFlags>,
     /// Whether this font is using a fallback (non-embedded) font.
     fallback: bool,
     /// Whether the `to_unicode` map is a UCS2 `CMap` (CID-indexed) rather than
@@ -113,15 +107,6 @@ impl Type0Font {
             }
         }
 
-        let postscript_name = dict
-            .get::<Name<'_>>(BASE_FONT)
-            .map(|n| strip_subset_prefix(n.as_str()).to_string());
-
-        // Extract font flags from descriptor
-        let font_flags = font_descriptor
-            .get::<u32>(FLAGS)
-            .and_then(FontFlags::from_bits);
-
         Some(Self {
             horizontal,
             encoding: cmap,
@@ -132,8 +117,6 @@ impl Type0Font {
             widths,
             widths2,
             cid_to_gid_map,
-            postscript_name,
-            font_flags,
             fallback,
             to_unicode_is_cid_indexed,
         })
@@ -242,52 +225,6 @@ impl Type0Font {
         }
 
         1.0
-    }
-
-    pub(crate) fn font_data(&self) -> Option<crate::pdf_font::FontData> {
-        match self.program.kind() {
-            ProgramKind::Sfnt | ProgramKind::Cff => Some(self.program.data().clone()),
-            ProgramKind::Type1 => None,
-        }
-    }
-
-    /// Get the PostScript name.
-    pub(crate) fn postscript_name(&self) -> Option<&str> {
-        self.postscript_name.as_deref()
-    }
-
-    /// Get the font weight (100-900, 400=normal, 700=bold).
-    ///
-    /// Returns `None` if weight cannot be determined (CFF fonts or invalid weight).
-    pub(crate) fn weight(&self) -> Option<u32> {
-        self.program.weight()
-    }
-
-    /// Check if font is italic based on font flags or font attributes.
-    pub(crate) fn is_italic(&self) -> bool {
-        if let Some(flags) = &self.font_flags
-            && flags.contains(FontFlags::ITALIC)
-        {
-            return true;
-        }
-        self.program.is_italic()
-    }
-
-    /// Check if font is serif based on font flags.
-    pub(crate) fn is_serif(&self) -> bool {
-        self.font_flags
-            .as_ref()
-            .is_some_and(|f| f.contains(FontFlags::SERIF))
-    }
-
-    /// Check if font is monospace based on font flags or font metrics.
-    pub(crate) fn is_monospace(&self) -> bool {
-        if let Some(flags) = &self.font_flags
-            && flags.contains(FontFlags::FIXED_PITCH)
-        {
-            return true;
-        }
-        self.program.is_monospace()
     }
 
     pub(crate) fn code_advance(&self, code: u32) -> Vec2 {

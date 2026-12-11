@@ -1,7 +1,6 @@
 //! A simple bit reader and writer.
 
 use core::fmt::Debug;
-use smallvec::{smallvec, SmallVec};
 
 /// A bit reader.
 #[derive(Debug, Clone)]
@@ -273,7 +272,7 @@ impl Iterator for BitChunks<'_> {
     type Item = BitChunk;
 
     fn next(&mut self) -> Option<Self::Item> {
-        let mut bits = SmallVec::new();
+        let mut bits = Vec::new();
 
         for _ in 0..self.chunk_len {
             bits.push(self.reader.read(self.bit_size)? as u16);
@@ -286,7 +285,7 @@ impl Iterator for BitChunks<'_> {
 /// A chunk of bits.
 #[derive(Debug, Clone)]
 pub struct BitChunk {
-    bits: SmallVec<[u16; 4]>,
+    bits: Vec<u16>,
 }
 
 impl BitChunk {
@@ -298,7 +297,7 @@ impl BitChunk {
     /// Create a new bit chunk with the given value being repeated `count` times.
     pub fn new(val: u8, count: usize) -> Self {
         Self {
-            bits: smallvec![val as u16; count],
+            bits: vec![val as u16; count],
         }
     }
 
@@ -312,7 +311,7 @@ impl BitChunk {
             return None;
         }
 
-        let mut bits = SmallVec::new();
+        let mut bits = Vec::new();
 
         for _ in 0..chunk_len {
             bits.push(bit_reader.read(bit_size)? as u16);
@@ -528,11 +527,11 @@ mod tests {
     fn bit_reader_chunks() {
         let data = [0b10011000, 0b00010000];
         let mut reader = BitChunks::new(&data, 1, 3).unwrap();
-        assert_eq!(reader.next().unwrap().bits.as_ref(), &[0b1, 0b0, 0b0]);
-        assert_eq!(reader.next().unwrap().bits.as_ref(), &[0b1, 0b1, 0b0]);
-        assert_eq!(reader.next().unwrap().bits.as_ref(), &[0b0, 0b0, 0b0]);
-        assert_eq!(reader.next().unwrap().bits.as_ref(), &[0b0, 0b0, 0b1]);
-        assert_eq!(reader.next().unwrap().bits.as_ref(), &[0b0, 0b0, 0b0]);
+        assert_eq!(reader.next().unwrap().bits.as_slice(), &[0b1, 0b0, 0b0]);
+        assert_eq!(reader.next().unwrap().bits.as_slice(), &[0b1, 0b1, 0b0]);
+        assert_eq!(reader.next().unwrap().bits.as_slice(), &[0b0, 0b0, 0b0]);
+        assert_eq!(reader.next().unwrap().bits.as_slice(), &[0b0, 0b0, 0b1]);
+        assert_eq!(reader.next().unwrap().bits.as_slice(), &[0b0, 0b0, 0b0]);
     }
 
     #[test]

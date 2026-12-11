@@ -5,25 +5,6 @@ use crate::pdf_font::type1::Type1Font;
 use hayro_cmap::BfString;
 use std::rc::Rc;
 
-/// Font data and metadata for downstream use.
-#[derive(Clone)]
-pub struct OutlineFontData {
-    /// Raw font bytes (TrueType/OpenType/CFF data).
-    pub data: crate::pdf_font::FontData,
-    /// A key that identifies the font data, for deduplication.
-    pub cache_key: u128,
-    /// PostScript name (e.g., "TimesNewRomanPS-BoldMT").
-    pub postscript_name: Option<String>,
-    /// Font weight (100-900, 400=normal, 700=bold).
-    pub weight: Option<u32>,
-    /// Whether the font is italic/oblique.
-    pub is_italic: bool,
-    /// Whether the font is serif (vs sans-serif).
-    pub is_serif: bool,
-    /// Whether the font is monospace.
-    pub is_monospace: bool,
-}
-
 #[derive(Debug, Clone)]
 pub(crate) enum OutlineFont {
     Type1(Rc<Type1Font>),
@@ -64,35 +45,6 @@ impl OutlineFont {
             Self::Type1(t) => t.glyph_width(char_code as u8),
             Self::TrueType(t) => Some(t.glyph_width(char_code as u8)),
             Self::Type0(t) => Some(t.code_advance(char_code).x as f32),
-        }
-    }
-
-    /// Get raw font bytes and metadata.
-    ///
-    /// Returns None for Type1 fonts and non-embedded TrueType fonts.
-    pub(crate) fn font_data(&self) -> Option<OutlineFontData> {
-        let cache_key = self.program().content_hash();
-
-        match self {
-            Self::Type1(_) => None,
-            Self::TrueType(t) => Some(OutlineFontData {
-                data: t.font_data()?,
-                cache_key,
-                postscript_name: t.postscript_name().map(|s| s.to_string()),
-                weight: t.weight(),
-                is_italic: t.is_italic(),
-                is_serif: t.is_serif(),
-                is_monospace: t.is_monospace(),
-            }),
-            Self::Type0(t) => Some(OutlineFontData {
-                data: t.font_data()?,
-                cache_key,
-                postscript_name: t.postscript_name().map(|s| s.to_string()),
-                weight: t.weight(),
-                is_italic: t.is_italic(),
-                is_serif: t.is_serif(),
-                is_monospace: t.is_monospace(),
-            }),
         }
     }
 }

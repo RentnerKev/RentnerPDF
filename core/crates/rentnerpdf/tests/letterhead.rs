@@ -213,7 +213,8 @@ fn the_letterhead_form_keeps_the_selected_pages_crop_and_resources() {
     )
     .expect("render with second page as letterhead");
     let pdf = Pdf::new(bytes).expect("rendered PDF");
-    let objects = &pdf.pages()[0].resources().x_objects;
+    let page = pdf.page(0).expect("first page");
+    let objects = &page.resources().x_objects;
     let (form, resources) = objects
         .keys()
         .filter_map(|name| objects.get::<Stream<'_>>(&name))

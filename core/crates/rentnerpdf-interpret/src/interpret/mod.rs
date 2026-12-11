@@ -20,7 +20,6 @@ use crate::util::RectExt;
 use crate::x_object::{FormXObject, ImageXObject, XObject};
 use bitflags::bitflags;
 use rustc_hash::FxHashMap;
-use smallvec::smallvec;
 use std::sync::Arc;
 
 pub(crate) mod path;
@@ -253,18 +252,18 @@ pub fn interpret<'a>(
             TypedInstruction::StrokeColorDeviceRgb(s) => {
                 context.stroke_paint_mut().color_space = ColorSpace::device_rgb();
                 context.stroke_paint_mut().color =
-                    smallvec![s.0.as_f32(), s.1.as_f32(), s.2.as_f32()];
+                    vec![s.0.as_f32(), s.1.as_f32(), s.2.as_f32()];
                 context.stroke_paint_mut().pattern = None;
             }
             TypedInstruction::StrokeColorDeviceGray(s) => {
                 context.stroke_paint_mut().color_space = ColorSpace::device_gray();
-                context.stroke_paint_mut().color = smallvec![s.0.as_f32()];
+                context.stroke_paint_mut().color = vec![s.0.as_f32()];
                 context.stroke_paint_mut().pattern = None;
             }
             TypedInstruction::StrokeColorCmyk(s) => {
                 context.stroke_paint_mut().color_space = ColorSpace::device_cmyk();
                 context.stroke_paint_mut().color =
-                    smallvec![s.0.as_f32(), s.1.as_f32(), s.2.as_f32(), s.3.as_f32()];
+                    vec![s.0.as_f32(), s.1.as_f32(), s.2.as_f32(), s.3.as_f32()];
                 context.stroke_paint_mut().pattern = None;
             }
             TypedInstruction::LineWidth(w) => {
@@ -330,19 +329,19 @@ pub fn interpret<'a>(
             }
             TypedInstruction::NonStrokeColorDeviceGray(s) => {
                 context.fill_paint_mut().color_space = ColorSpace::device_gray();
-                context.fill_paint_mut().color = smallvec![s.0.as_f32()];
+                context.fill_paint_mut().color = vec![s.0.as_f32()];
                 context.fill_paint_mut().pattern = None;
             }
             TypedInstruction::NonStrokeColorDeviceRgb(s) => {
                 context.fill_paint_mut().color_space = ColorSpace::device_rgb();
                 context.fill_paint_mut().color =
-                    smallvec![s.0.as_f32(), s.1.as_f32(), s.2.as_f32()];
+                    vec![s.0.as_f32(), s.1.as_f32(), s.2.as_f32()];
                 context.fill_paint_mut().pattern = None;
             }
             TypedInstruction::NonStrokeColorCmyk(s) => {
                 context.fill_paint_mut().color_space = ColorSpace::device_cmyk();
                 context.fill_paint_mut().color =
-                    smallvec![s.0.as_f32(), s.1.as_f32(), s.2.as_f32(), s.3.as_f32()];
+                    vec![s.0.as_f32(), s.1.as_f32(), s.2.as_f32(), s.3.as_f32()];
                 context.fill_paint_mut().pattern = None;
             }
             TypedInstruction::LineTo(m) => {

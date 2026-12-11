@@ -13,7 +13,6 @@ use crate::interpret::state::State;
 use crate::kurbo::Affine;
 use crate::util::hash128;
 use crate::{CacheKey, InterpreterSettings};
-use smallvec::smallvec;
 use std::fmt::Debug;
 use std::hash::{Hash, Hasher};
 use std::ops::Deref;
@@ -98,14 +97,14 @@ impl<'a> SoftMask<'a> {
                 let color = dict
                     .get::<ColorComponents>(BC)
                     .map(|c| Color::new(cs, c, 1.0))
-                    .unwrap_or(Color::new(ColorSpace::device_gray(), smallvec![0.0], 1.0));
+                    .unwrap_or(Color::new(ColorSpace::device_gray(), vec![0.0], 1.0));
 
                 (MaskType::Luminosity, color)
             }
             ALPHA => (
                 MaskType::Alpha,
                 // Background color attribute should only be used with luminosity masks.
-                Color::new(ColorSpace::device_gray(), smallvec![0.0], 1.0),
+                Color::new(ColorSpace::device_gray(), vec![0.0], 1.0),
             ),
             _ => return None,
         };

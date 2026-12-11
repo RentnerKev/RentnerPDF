@@ -50,7 +50,8 @@ fn field_tree_page_annotations_and_appearances_are_linked_in_tab_order() {
         names,
         [b"person".to_vec(), b"agree".to_vec(), b"later".to_vec()]
     );
-    let page = pdf.pages()[0].raw();
+    let first = pdf.page(0).expect("first page");
+    let page = first.raw();
     let widgets = dictionaries(page, b"Annots");
     assert_eq!(name(page, b"Tabs"), "S");
     assert_eq!(widgets.len(), 2);
@@ -94,7 +95,8 @@ fn field_tree_page_annotations_and_appearances_are_linked_in_tab_order() {
             .into_owned()
     };
     assert_ne!(painted(b"Off"), painted(b"Yes"));
-    let last = &dictionaries(pdf.pages()[1].raw(), b"Annots")[0];
+    let second = pdf.page(1).expect("second page");
+    let last = &dictionaries(second.raw(), b"Annots")[0];
     assert_eq!(name(last, b"AS"), "Off");
     let tree = dict(&root, b"StructTreeRoot");
     let body = &dictionaries(&tree, b"K")[0];
@@ -122,8 +124,9 @@ fn field_coordinates_use_the_physical_overflow_page() {
     ]}]);
     let bytes = common::engine().render(input.to_string().as_str()).unwrap();
     let pdf = Pdf::new(bytes).unwrap();
-    assert!(pdf.pages().len() >= 2);
-    let widgets = dictionaries(pdf.pages()[1].raw(), b"Annots");
+    assert!(pdf.page_count() >= 2);
+    let second = pdf.page(1).expect("second page");
+    let widgets = dictionaries(second.raw(), b"Annots");
     assert_eq!(widgets.len(), 1);
     assert_eq!(string(&dict(&widgets[0], b"Parent"), b"T"), b"later");
 }
@@ -167,7 +170,8 @@ fn no_fields_preserves_bytes_and_explicitly_untagged_fields_have_no_struct_paren
     input["tagged"] = json!(false);
     let bytes = engine.render(input.to_string().as_str()).unwrap();
     let pdf = Pdf::new(bytes).unwrap();
-    let widgets = dictionaries(pdf.pages()[0].raw(), b"Annots");
+    let first = pdf.page(0).expect("first page");
+    let widgets = dictionaries(first.raw(), b"Annots");
     assert!(widgets[0].get::<i32>(b"StructParent").is_none());
     input["formFields"] = json!([]);
     let empty = engine.render(input.to_string().as_str()).unwrap();

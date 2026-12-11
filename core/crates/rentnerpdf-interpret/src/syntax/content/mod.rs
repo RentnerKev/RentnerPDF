@@ -43,12 +43,10 @@ use crate::syntax::reader::{Readable, ReaderContext, ReaderExt, Skippable};
 use crate::syntax::trivia::{is_regular_character, is_white_space_character};
 use core::fmt::{Debug, Display, Formatter};
 use core::ops::Deref;
-use memchr::memmem::find as find_needle;
-use smallvec::SmallVec;
+use crate::syntax::util::find_needle;
 
 // `scn` with 32 DeviceN components and a pattern name.
 const OPERANDS_THRESHOLD: usize = 33;
-const INLINE_COLOR_COMPONENTS: usize = 4;
 
 impl Debug for Operator<'_> {
     fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
@@ -508,11 +506,11 @@ impl<'a> Stack<'a> {
         self.as_slice().get(index).and_then(T::from_object)
     }
 
-    fn get_all<'b, T>(&'b self) -> Option<SmallVec<[T; INLINE_COLOR_COMPONENTS]>>
+    fn get_all<'b, T>(&'b self) -> Option<Vec<T>>
     where
         T: Operand<'b, 'a>,
     {
-        let mut operands = SmallVec::new();
+        let mut operands = Vec::new();
 
         for op in self.as_slice() {
             let converted = T::from_object(op)?;

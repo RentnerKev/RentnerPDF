@@ -6,7 +6,6 @@ use crate::pattern::Pattern;
 use crate::util::hash128;
 use crate::x_object::ImageXObject;
 use crate::x_object::soft_mask::SoftMask;
-use smallvec::{SmallVec, smallvec};
 
 /// A clip path.
 #[derive(Debug, Clone)]
@@ -325,7 +324,7 @@ pub struct StrokeProps {
     /// The miter limit.
     pub miter_limit: f32,
     /// The dash array.
-    pub dash_array: SmallVec<[f32; 4]>,
+    pub dash_array: Vec<f32>,
     /// The dash offset.
     pub dash_offset: f32,
 }
@@ -337,7 +336,7 @@ impl Default for StrokeProps {
             line_cap: Cap::Butt,
             line_join: Join::Miter,
             miter_limit: 10.0,
-            dash_array: smallvec![],
+            dash_array: vec![],
             dash_offset: 0.0,
         }
     }

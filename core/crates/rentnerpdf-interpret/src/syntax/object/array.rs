@@ -8,7 +8,6 @@ use crate::syntax::reader::{Readable, ReaderContext, ReaderExt, Skippable};
 use crate::syntax::trivia::is_regular_character;
 use core::fmt::{Debug, Display, Formatter};
 use core::marker::PhantomData;
-use smallvec::SmallVec;
 
 /// An array of PDF objects.
 #[derive(Clone)]
@@ -295,46 +294,6 @@ impl<'a, T: ObjectLike<'a>> Readable<'a> for Vec<T> {
 }
 
 impl<'a, T: ObjectLike<'a>> ObjectLike<'a> for Vec<T> {}
-
-impl<'a, U: ObjectLike<'a>, T: ObjectLike<'a> + smallvec::Array<Item = U>> TryFrom<Array<'a>>
-    for SmallVec<T>
-{
-    type Error = ();
-
-    fn try_from(value: Array<'a>) -> Result<Self, Self::Error> {
-        Ok(value.iter::<U>().collect())
-    }
-}
-
-impl<'a, U: ObjectLike<'a>, T: ObjectLike<'a> + smallvec::Array<Item = U>> TryFrom<Object<'a>>
-    for SmallVec<T>
-{
-    type Error = ();
-
-    fn try_from(value: Object<'a>) -> Result<Self, Self::Error> {
-        match value {
-            Object::Array(a) => a.try_into(),
-            _ => Err(()),
-        }
-    }
-}
-
-impl<'a, U: ObjectLike<'a>, T: ObjectLike<'a> + smallvec::Array<Item = U>> Readable<'a>
-    for SmallVec<T>
-{
-    fn read(r: &mut Reader<'a>, ctx: &ReaderContext<'a>) -> Option<Self> {
-        let array = Array::read(r, ctx)?;
-        array.try_into().ok()
-    }
-}
-
-impl<'a, U: ObjectLike<'a>, T: ObjectLike<'a> + smallvec::Array<Item = U>> ObjectLike<'a>
-    for SmallVec<T>
-where
-    U: Clone,
-    U: Debug,
-{
-}
 
 #[cfg(test)]
 mod tests {

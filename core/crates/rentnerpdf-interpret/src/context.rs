@@ -18,7 +18,6 @@ use crate::{
     ClipPath, Device, DrawProps, FillRule, InterpreterSettings, InterpreterWarning, Paint,
     StrokeProps,
 };
-use smallvec::smallvec;
 
 /// Maximum nesting depth for interpreting `XObject`'s/patterns/streams.
 pub(crate) const MAX_NESTED_INTERPRETATION_DEPTH: u32 = 50;
@@ -243,7 +242,7 @@ impl<'a> Context<'a> {
                 Paint::Pattern(Box::new(pattern))
             } else {
                 // Pattern was likely invalid, use transparent paint.
-                Paint::Color(Color::new(ColorSpace::device_gray(), smallvec![0.0], 0.0))
+                Paint::Color(Color::new(ColorSpace::device_gray(), vec![0.0], 0.0))
             }
         } else {
             let color = Color::new(data.color_space, data.color, data.alpha);

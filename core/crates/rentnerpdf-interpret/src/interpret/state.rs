@@ -13,7 +13,6 @@ use crate::kurbo::{Affine, BezPath, Vec2};
 use crate::pattern::Pattern;
 use crate::types::BlendMode;
 use crate::x_object::soft_mask::SoftMask;
-use smallvec::smallvec;
 use std::ops::Deref;
 
 /// A transfer function.
@@ -249,7 +248,7 @@ pub(crate) struct PaintState<'a> {
 impl Default for PaintState<'_> {
     fn default() -> Self {
         Self {
-            color: smallvec![0.0],
+            color: vec![0.0],
             pattern: None,
             color_space: ColorSpace::device_gray(),
             alpha: 1.0,

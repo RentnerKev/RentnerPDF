@@ -1,19 +1,18 @@
 //! The starting point for reading PDF files.
 
 use crate::syntax::object::Object;
-use crate::syntax::page::Pages;
+use crate::syntax::page::{Page, Pages};
 use crate::syntax::xref::XRef;
 use crate::syntax::PdfData;
 use rentnerpdf_pdf::syntax::{LoadPdfError as ImportError, Pdf as ImportedPdf};
 use std::sync::Arc;
-use yoke::Yoke;
 
 use crate::syntax::metadata::Metadata;
 
 /// A PDF file.
 pub struct Pdf {
     version: PdfVersion,
-    pages: Yoke<Pages<'static>, Box<XRef>>,
+    xref: XRef,
     data: PdfData,
 }
 
@@ -54,11 +53,8 @@ impl Pdf {
             20 => PdfVersion::Pdf20,
             _ => PdfVersion::Pdf10,
         };
-        let pages = Yoke::try_attach_to_cart(Box::new(XRef::new(imported)), |xref| {
-            Pages::from_xref(xref).ok_or(LoadPdfError::Invalid)
-        })?;
         Ok(Self {
-            pages,
+            xref: XRef::new(imported),
             version,
             data,
         })
@@ -84,14 +80,29 @@ impl Pdf {
         &self.data
     }
 
-    /// Return the pages of the PDF file.
-    pub fn pages(&self) -> &Pages<'_> {
-        self.pages.get()
+    /// Return typed views of all pages of the PDF file.
+    pub fn pages(&self) -> Pages<'_> {
+        Pages::from_xref(&self.xref)
+    }
+
+    /// Return the number of pages of the PDF file.
+    pub fn page_count(&self) -> usize {
+        self.imported().pages().len()
+    }
+
+    /// Return a typed view of the page at `index`.
+    pub fn page(&self, index: usize) -> Option<Page<'_>> {
+        Page::from_xref(&self.xref, index)
     }
 
     /// Return the xref of the PDF file.
     pub fn xref(&self) -> &XRef {
-        self.pages().xref()
+        &self.xref
+    }
+
+    fn imported(&self) -> &ImportedPdf {
+        // `from_imported` is the only constructor and always attaches a document.
+        self.xref.imported().expect("document attached")
     }
 
     /// Return the metadata in the document information dictionary of the document.

@@ -77,7 +77,7 @@ pub(crate) struct Reports {
 /// resolved: they are reported instead of being substituted.
 pub(crate) fn interpret<'a>(pdf: &'a Pdf, index: usize, device: &mut impl Device<'a>) -> Reports {
     let reports = Arc::new(Mutex::new(Reports::default()));
-    let Some(page) = pdf.pages().get(index) else {
+    let Some(page) = pdf.page(index) else {
         return Reports::default();
     };
     let sink = Arc::clone(&reports);
@@ -105,7 +105,7 @@ pub(crate) fn interpret<'a>(pdf: &'a Pdf, index: usize, device: &mut impl Device
         settings,
     );
     device.push_clip_rect(&bounds);
-    interpret_page(page, &mut context, device);
+    interpret_page(&page, &mut context, device);
     device.pop_clip();
     *reports.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -285,7 +285,7 @@ pub(crate) fn survey<'a>(
     cap: u64,
     cache: &'a ReplayCache,
 ) -> (Facts, Option<Pending<'a>>) {
-    let Some(page) = pdf.pages().get(index) else {
+    let Some(page) = pdf.page(index) else {
         return (Facts::default(), None);
     };
     let (width, height) = page.render_dimensions();

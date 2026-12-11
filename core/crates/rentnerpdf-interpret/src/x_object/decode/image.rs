@@ -6,7 +6,6 @@ use crate::syntax::object::dict::keys::*;
 use crate::interpret::state::ActiveTransferFunction;
 use crate::x_object::image::ImageXObject;
 use crate::{ImageData, LumaData, RgbData};
-use smallvec::SmallVec;
 
 pub(crate) struct DecodedImage {
     pub(crate) image: ImageData,
@@ -24,14 +23,14 @@ struct ImageDecoder<'a, 'b> {
     obj: &'a ImageXObject<'b>,
     ctx: DecodeContext<'b>,
     target_dimension: Option<(u32, u32)>,
-    color_key_mask: Option<SmallVec<[u16; 4]>>,
+    color_key_mask: Option<Vec<u16>>,
     decoded_color_key_mask: Option<LumaData>,
 }
 
 impl<'a, 'b> ImageDecoder<'a, 'b> {
     fn new(obj: &'a ImageXObject<'b>, target_dimension: Option<(u32, u32)>) -> Option<Self> {
         let ctx = decode_context(obj, target_dimension)?;
-        let color_key_mask = obj.stream.dict().get::<SmallVec<[u16; 4]>>(MASK);
+        let color_key_mask = obj.stream.dict().get::<Vec<u16>>(MASK);
 
         Some(Self {
             obj,
@@ -69,7 +68,7 @@ impl<'a, 'b> ImageDecoder<'a, 'b> {
         let inverted_component_ranges = component_ranges
             .iter()
             .map(|(min, max)| (*max, *min))
-            .collect::<SmallVec<[(f32, f32); 4]>>();
+            .collect::<Vec<(f32, f32)>>();
         let is_indexed = self.ctx.color_space.is_indexed();
 
         let direct_invert = if self.ctx.bits_per_component == 8

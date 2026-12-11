@@ -12,7 +12,6 @@ use crate::syntax::object::Array;
 use crate::syntax::object::dict::keys::*;
 use crate::syntax::object::stream::{FilterResult, ImageColorSpace, ImageDecodeParams};
 use crate::x_object::image::{ImageKind, ImageXObject};
-use smallvec::SmallVec;
 use std::iter;
 
 struct DecodeContext<'a> {
@@ -22,7 +21,7 @@ struct DecodeContext<'a> {
     scale_factors: (f32, f32),
     color_space: ColorSpace,
     bits_per_component: u8,
-    decode_arr: SmallVec<[(f32, f32); 4]>,
+    decode_arr: Vec<(f32, f32)>,
 }
 
 fn decode_context<'a>(
@@ -97,7 +96,7 @@ fn decode_context<'a>(
     let decode_arr = dict
         .get::<Array<'_>>(D)
         .or_else(|| dict.get::<Array<'_>>(DECODE))
-        .map(|a| a.iter::<(f32, f32)>().collect::<SmallVec<_>>())
+        .map(|a| a.iter::<(f32, f32)>().collect::<Vec<_>>())
         .unwrap_or(color_space.default_decode_arr(bits_per_component as f32));
 
     Some(DecodeContext {

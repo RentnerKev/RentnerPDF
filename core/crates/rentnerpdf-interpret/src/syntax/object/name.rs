@@ -10,12 +10,11 @@ use core::borrow::Borrow;
 use core::fmt::{self, Debug, Display, Formatter};
 use core::hash::{Hash, Hasher};
 use core::ops::Deref;
-use smallvec::SmallVec;
 
 #[derive(Clone)]
 enum NameInner<'a> {
     Borrowed(&'a [u8]),
-    Owned(SmallVec<[u8; 23]>),
+    Owned(Vec<u8>),
 }
 
 /// A PDF name object.
@@ -75,7 +74,7 @@ impl<'a> Name<'a> {
     pub(crate) fn from_decoded(name: std::borrow::Cow<'a, [u8]>) -> Self {
         match name {
             std::borrow::Cow::Borrowed(bytes) => Self::new_unescaped(bytes),
-            std::borrow::Cow::Owned(bytes) => Self(NameInner::Owned(SmallVec::from_vec(bytes))),
+            std::borrow::Cow::Owned(bytes) => Self(NameInner::Owned(bytes)),
         }
     }
 
@@ -98,7 +97,7 @@ impl<'a> Name<'a> {
     /// Create a new name from bytes that may contain escape sequences.
     #[inline]
     pub fn new_escaped(data: &'a [u8]) -> Option<Self> {
-        let mut result = SmallVec::new();
+        let mut result = Vec::new();
         let mut r = Reader::new(data);
 
         while let Some(b) = r.read_byte() {

@@ -29,6 +29,9 @@ rentnerpdf-pdf = { path = "crates/rentnerpdf-pdf" }
 # CMaps other than Identity-H and Identity-V are not substituted: such
 # letterheads are refused, which PDF/A requires of the source anyway.
 rentnerpdf-interpret = { path = "crates/rentnerpdf-interpret" }
+# Font tables, outlines and the PostScript font parsers, shared by the output's
+# fonts and the font programs of interpreted letterheads.
+skrifa = "0.44.0"
 # Generates the TypeScript IR types from the Rust types (D-06); `typescript` feature only.
 ts-rs = { version = "12.0.1", default-features = false }
 

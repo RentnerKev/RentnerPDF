@@ -1,5 +1,4 @@
 use super::{grow, Block, Component, Quantization};
-use smallvec::SmallVec;
 
 #[derive(Default)]
 pub(super) struct Plane {
@@ -199,7 +198,7 @@ pub(super) fn interleave(
     height: usize,
     max_h: usize,
     max_v: usize,
-    mut components: SmallVec<[Component; 4]>,
+    mut components: Vec<Component>,
     transform: Transform,
 ) -> Option<Vec<u8>> {
     let count = components.len();
@@ -207,7 +206,7 @@ pub(super) fn interleave(
         return Some(components.pop()?.pixels.data);
     }
 
-    let mut column_positions: SmallVec<[Horizontal; 4]> = SmallVec::new();
+    let mut column_positions: Vec<Horizontal> = Vec::new();
     for component in &components {
         let columns = if component.h == max_h {
             Horizontal::Unchanged
@@ -238,7 +237,7 @@ pub(super) fn interleave(
     }
 
     for (y, output_row) in output.chunks_exact_mut(width * count).enumerate() {
-        let mut sources: SmallVec<[&[u8]; 4]> = SmallVec::new();
+        let mut sources: Vec<&[u8]> = Vec::new();
         for ((component, columns), buffer) in
             components.iter().zip(&column_positions).zip(&mut buffers)
         {

@@ -3,7 +3,6 @@
 use crate::syntax::object::ObjectIdentifier;
 use crate::syntax::trivia::{is_white_space_character, Comment};
 use crate::syntax::xref::XRef;
-use smallvec::{smallvec, SmallVec};
 use std::sync::Arc;
 
 pub use crate::syntax::byte_reader::Reader;
@@ -135,7 +134,7 @@ struct ReaderContextData<'a> {
     xref: &'a XRef,
     in_content_stream: bool,
     obj_number: Option<ObjectIdentifier>,
-    parent_chain: SmallVec<[ObjectIdentifier; 8]>,
+    parent_chain: Vec<ObjectIdentifier>,
 }
 
 #[derive(Clone, Debug)]
@@ -154,7 +153,7 @@ impl<'a> ReaderContext<'a> {
             xref,
             in_content_stream,
             obj_number: None,
-            parent_chain: smallvec![],
+            parent_chain: vec![],
         })))
     }
 

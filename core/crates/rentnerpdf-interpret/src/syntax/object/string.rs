@@ -9,12 +9,11 @@ use crate::syntax::trivia::is_white_space_character;
 use core::borrow::Borrow;
 use core::hash::{Hash, Hasher};
 use core::ops::Deref;
-use smallvec::SmallVec;
 
 #[derive(Clone)]
 enum StringInner<'a> {
     Borrowed(&'a [u8]),
-    Owned(SmallVec<[u8; 23]>),
+    Owned(Vec<u8>),
 }
 
 impl AsRef<[u8]> for StringInner<'_> {
@@ -130,7 +129,7 @@ fn skip_hex(r: &mut Reader<'_>) -> Option<()> {
     Some(())
 }
 
-fn read_hex(r: &mut Reader<'_>) -> Option<SmallVec<[u8; 23]>> {
+fn read_hex(r: &mut Reader<'_>) -> Option<Vec<u8>> {
     let start = r.offset();
     skip_hex(r)?;
     let end = r.offset();
@@ -175,7 +174,7 @@ fn read_literal<'a>(r: &mut Reader<'a>) -> Option<StringInner<'a>> {
     }
 
     let mut r = Reader::new(data);
-    let mut result = SmallVec::new();
+    let mut result = Vec::new();
 
     loop {
         // An end-of-line marker appearing within a literal string

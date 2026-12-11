@@ -18,7 +18,6 @@ use crate::syntax::object::dict::keys::{
 };
 use crate::kurbo::{Affine, BezPath, CubicBez, ParamCurve, Point, Shape};
 use crate::util::{Float32Ext, PointExt, RectExt};
-use smallvec::{SmallVec, smallvec};
 use std::sync::Arc;
 
 /// The function supplied to a shading.
@@ -144,7 +143,7 @@ pub struct Shading {
     /// A clip path that should be applied to the shading.
     pub clip_path: Option<BezPath>,
     /// The background color of the shading.
-    pub background: Option<SmallVec<[f32; 4]>>,
+    pub background: Option<Vec<f32>>,
     pub(crate) mesh_bounds: Option<crate::kurbo::Rect>,
 }
 
@@ -311,7 +310,7 @@ impl Shading {
         let bbox = dict.get::<Rect>(BBOX).map(|r| r.to_kurbo());
         let background = dict
             .get::<Array<'_>>(BACKGROUND)
-            .map(|a| a.iter::<f32>().collect::<SmallVec<_>>());
+            .map(|a| a.iter::<f32>().collect::<Vec<_>>());
 
         Some(Self {
             cache_key,
@@ -374,7 +373,7 @@ impl Triangle {
     pub fn interpolate(&self, pos: Point) -> ColorComponents {
         let (u, v, w) = self.barycentric_coords(pos);
 
-        let mut result = smallvec![];
+        let mut result = vec![];
 
         for i in 0..self.p0.colors.len() {
             let c0 = self.p0.colors[i];
@@ -500,7 +499,7 @@ impl CoonsPatch {
             )
         };
 
-        let mut result = SmallVec::new();
+        let mut result = Vec::new();
         for i in 0..c0.len() {
             let val = (1.0 - u) * (1.0 - v) * c0[i] as f64
                 + u * (1.0 - v) * c3[i] as f64
@@ -584,7 +583,7 @@ impl TensorProductPatch {
             )
         };
 
-        let mut result = SmallVec::new();
+        let mut result = Vec::new();
         for i in 0..c0.len() {
             let val = (1.0 - u) * (1.0 - v) * c0[i] as f64
                 + u * (1.0 - v) * c3[i] as f64
@@ -625,11 +624,7 @@ fn read_free_form_triangles(
     let mut b = None;
     let mut c = None;
 
-    loop {
-        let Some(first) = read_single(&mut reader) else {
-            break;
-        };
-
+    while let Some(first) = read_single(&mut reader) {
         if first.flag == 0 {
             let second = read_single(&mut reader)?;
             let third = read_single(&mut reader)?;
@@ -706,7 +701,7 @@ impl InterpolationHelpers {
         has_function: bool,
         decode: &[f32],
     ) -> Option<ColorComponents> {
-        let mut colors = smallvec![];
+        let mut colors = vec![];
         if has_function {
             colors.push(self.interpolate_comp(
                 reader.read(self.bp_comp)?,
@@ -961,7 +956,7 @@ where
 
     while let Some(flag) = reader.read(bpf) {
         let mut control_points = vec![Point::ZERO; 16]; // Always allocate 16, use subset as needed.
-        let mut colors = [smallvec![], smallvec![], smallvec![], smallvec![]];
+        let mut colors = [vec![], vec![], vec![], vec![]];
 
         match flag {
             0 => {

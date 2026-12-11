@@ -5,7 +5,6 @@ mod pixels;
 
 use self::entropy::{Bits, Huffman, ScanState};
 use self::pixels::{Plane, Transform};
-use smallvec::SmallVec;
 
 type Block = [i16; 64];
 type Quantization = [u16; 64];
@@ -196,7 +195,7 @@ struct Frame {
     max_v: usize,
     mcu_cols: usize,
     mcu_rows: usize,
-    components: SmallVec<[Component; 4]>,
+    components: Vec<Component>,
 }
 
 struct Component {
@@ -231,7 +230,7 @@ impl Frame {
         if !(1..=4).contains(&count) || data.0.len() != 3 * count {
             return None;
         }
-        let mut components: SmallVec<[Component; 4]> = SmallVec::new();
+        let mut components: Vec<Component> = Vec::new();
         let mut max_h = 1;
         let mut max_v = 1;
         for _ in 0..count {
@@ -428,7 +427,7 @@ enum ScanKind {
 
 struct Scan<'a> {
     kind: ScanKind,
-    channels: SmallVec<[ScanChannel<'a>; 4]>,
+    channels: Vec<ScanChannel<'a>>,
     first: usize,
     last: usize,
     low: u8,
@@ -463,7 +462,7 @@ impl<'a> Scan<'a> {
             }
         };
 
-        let mut channels: SmallVec<[ScanChannel<'_>; 4]> = SmallVec::new();
+        let mut channels: Vec<ScanChannel<'_>> = Vec::new();
         let mut blocks_per_mcu = 0;
         for _ in 0..count {
             let id = data.byte()?;

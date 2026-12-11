@@ -15,22 +15,24 @@ use crate::syntax::xref::XRef;
 use core::ops::Deref;
 
 /// The typed pages, borrowing their dictionaries from one document index.
-#[derive(yoke::Yokeable)]
 pub struct Pages<'a> {
     pages: Vec<Page<'a>>,
     xref: &'a XRef,
 }
 
 impl<'a> Pages<'a> {
-    pub(super) fn from_xref(xref: &'a XRef) -> Option<Self> {
+    pub(super) fn from_xref(xref: &'a XRef) -> Self {
         let ctx = ReaderContext::new(xref, false);
         let pages = xref
-            .imported()?
-            .pages()
-            .iter()
-            .map(|page| Page::from_imported(page, &ctx))
-            .collect();
-        Some(Self { pages, xref })
+            .imported()
+            .map(|pdf| {
+                pdf.pages()
+                    .iter()
+                    .map(|page| Page::from_imported(page, &ctx))
+                    .collect()
+            })
+            .unwrap_or_default();
+        Self { pages, xref }
     }
 
     /// Return the xref table (of the document the pages belong to).
@@ -72,6 +74,11 @@ pub struct Page<'a> {
 }
 
 impl<'a> Page<'a> {
+    pub(super) fn from_xref(xref: &'a XRef, index: usize) -> Option<Self> {
+        let source = xref.imported()?.pages().get(index)?;
+        Some(Self::from_imported(source, &ReaderContext::new(xref, false)))
+    }
+
     fn from_imported(source: &'a syntax::Page, ctx: &ReaderContext<'a>) -> Self {
         let typed_dict = |source: &'a syntax::object::Dict| {
             let mut context = ctx.clone();

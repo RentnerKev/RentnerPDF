@@ -15,8 +15,8 @@ use std::ops::Deref;
 mod type3;
 
 pub use crate::pdf_font::{
-    FallbackFontQuery, FontData, FontQuery, FontStretch, GlyphId, GlyphIdentifier, HintingCache,
-    OutlineFontData, OutlineGlyph, StandardFont,
+    FallbackFontQuery, FontData, FontQuery, FontStretch, GlyphId, GlyphIdentifier, OutlineGlyph,
+    StandardFont,
 };
 pub(crate) use crate::pdf_font::{Font, FontCache, FontGlyph, UNITS_PER_EM};
 

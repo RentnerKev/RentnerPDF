@@ -10,13 +10,12 @@ use crate::syntax::reader::Reader;
 use crate::syntax::reader::{Readable, ReaderContext, ReaderExt, Skippable};
 use crate::syntax::trivia::is_white_space_character;
 use core::fmt::{Debug, Display, Formatter};
-use memchr::memmem::find as find_needle;
-use smallvec::SmallVec;
+use crate::syntax::util::find_needle;
 use std::borrow::Cow;
 
 struct FiltersAndParams<'a> {
-    filters: SmallVec<[Filter; 2]>,
-    params: SmallVec<[Dict<'a>; 2]>,
+    filters: Vec<Filter>,
+    params: Vec<Dict<'a>>,
 }
 
 /// A stream of arbitrary data.
@@ -57,8 +56,8 @@ impl<'a> Stream<'a> {
     }
 
     fn filters_and_params(&self) -> FiltersAndParams<'a> {
-        let mut collected_filters = SmallVec::new();
-        let mut collected_params = SmallVec::new();
+        let mut collected_filters = Vec::new();
+        let mut collected_params = Vec::new();
 
         if let Some(filter) = self
             .dict
@@ -126,7 +125,7 @@ impl<'a> Stream<'a> {
     }
 
     /// Return the filters that are applied to the stream.
-    pub fn filters(&self) -> SmallVec<[Filter; 2]> {
+    pub fn filters(&self) -> Vec<Filter> {
         self.filters_and_params().filters
     }
 

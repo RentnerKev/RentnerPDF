@@ -11,7 +11,7 @@ use crate::pdf_font::program::{CmapPlatform, CmapSubtable, FontProgram, ProgramK
 use crate::pdf_font::standard_font::{StandardFont, StandardKind, select_standard_font};
 use crate::pdf_font::{
     Encoding, FallbackFontQuery, FontFlags, glyph_name_to_unicode, read_to_unicode,
-    strip_subset_prefix, unicode_from_name,
+    unicode_from_name,
 };
 use hayro_cmap::{BfString, CMap};
 use rustc_hash::FxHashMap;
@@ -77,67 +77,6 @@ impl TrueTypeFont {
         }
     }
 
-    pub(crate) fn font_data(&self) -> Option<crate::pdf_font::FontData> {
-        match &self.kind {
-            Kind::Embedded(e) => Some(e.base_font.data().clone()),
-            Kind::Standard(_) => None,
-        }
-    }
-
-    pub(crate) fn postscript_name(&self) -> Option<&str> {
-        match &self.kind {
-            Kind::Embedded(e) => e.postscript_name.as_deref(),
-            Kind::Standard(_) => None,
-        }
-    }
-
-    pub(crate) fn weight(&self) -> Option<u32> {
-        match &self.kind {
-            Kind::Embedded(e) => e.base_font.weight(),
-            Kind::Standard(s) => Some(if s.is_bold() { 700 } else { 400 }),
-        }
-    }
-
-    pub(crate) fn is_italic(&self) -> bool {
-        match &self.kind {
-            Kind::Embedded(e) => {
-                // Check PDF font flags first
-                if let Some(flags) = &e.font_flags
-                    && flags.contains(FontFlags::ITALIC)
-                {
-                    return true;
-                }
-                e.base_font.is_italic()
-            }
-            Kind::Standard(s) => s.is_italic(),
-        }
-    }
-
-    pub(crate) fn is_serif(&self) -> bool {
-        match &self.kind {
-            Kind::Embedded(e) => e
-                .font_flags
-                .as_ref()
-                .is_some_and(|f| f.contains(FontFlags::SERIF)),
-            Kind::Standard(s) => s.is_serif(),
-        }
-    }
-
-    pub(crate) fn is_monospace(&self) -> bool {
-        match &self.kind {
-            Kind::Embedded(e) => {
-                // Check PDF font flags first
-                if let Some(flags) = &e.font_flags
-                    && flags.contains(FontFlags::FIXED_PITCH)
-                {
-                    return true;
-                }
-                e.base_font.is_monospace()
-            }
-            Kind::Standard(s) => s.is_monospace(),
-        }
-    }
-
     pub(crate) fn map_code(&self, code: u8) -> GlyphId {
         match &self.kind {
             Kind::Embedded(e) => e.map_code(code),
@@ -188,8 +127,6 @@ struct EmbeddedKind {
     encoding: Encoding,
     differences: FxHashMap<u8, String>,
     code_to_glyph: Box<[GlyphId; 256]>,
-    /// PostScript name from the PDF.
-    postscript_name: Option<String>,
     is_zapf_dingbats: bool,
 }
 
@@ -206,9 +143,6 @@ impl EmbeddedKind {
             .and_then(|stream| loader.programs.load(&stream))
             .filter(|program| program.kind() == ProgramKind::Sfnt)?;
 
-        let postscript_name = dict
-            .get::<Name<'_>>(BASE_FONT)
-            .map(|n| strip_subset_prefix(n.as_str()).to_string());
         let is_zapf_dingbats = matches!(
             select_standard_font(dict, &descriptor),
             Some((StandardFont::ZapfDingBats, _))
@@ -222,7 +156,6 @@ impl EmbeddedKind {
             font_flags,
             encoding,
             code_to_glyph: Box::new([GlyphId::NOTDEF; 256]),
-            postscript_name,
             is_zapf_dingbats,
         };
         let base_font = kind.base_font.clone();

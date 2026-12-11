@@ -1,4 +1,4 @@
-// THIS FILE IS AUTO-GENERATED, DO NOT EDIT MANUALLY
+// The typed operator set: one type per content stream operator (ISO 32000-2, Annex A).
 
 use crate::syntax::content::Operator;
 
@@ -177,11 +177,11 @@ pub struct ColorSpaceNonStroke<'b, 'a>(pub &'b Name<'a>);
 op1!(ColorSpaceNonStroke<'b, 'a>, "cs");
 
 #[derive(Debug, PartialEq, Clone)]
-pub struct StrokeColor(pub SmallVec<[Number; INLINE_COLOR_COMPONENTS]>);
+pub struct StrokeColor(pub Vec<Number>);
 op_all!(StrokeColor, "SC");
 
 #[derive(Debug, PartialEq, Clone)]
-pub struct NonStrokeColor(pub SmallVec<[Number; INLINE_COLOR_COMPONENTS]>);
+pub struct NonStrokeColor(pub Vec<Number>);
 op_all!(NonStrokeColor, "sc");
 
 #[derive(Debug, PartialEq, Clone)]

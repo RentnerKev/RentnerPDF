@@ -1,6 +1,6 @@
 //! Content stream operators.
 
-use crate::syntax::content::{Instruction, OperatorTrait, Stack, INLINE_COLOR_COMPONENTS};
+use crate::syntax::content::{Instruction, OperatorTrait, Stack};
 use crate::syntax::object;
 use crate::syntax::object::Array;
 use crate::syntax::object::Name;
@@ -8,7 +8,6 @@ use crate::syntax::object::Number;
 use crate::syntax::object::Object;
 use crate::syntax::object::Stream;
 use core::fmt::{Display, Formatter};
-use smallvec::{smallvec, SmallVec};
 
 use crate::syntax::content::macros::{op0, op1, op2, op3, op4, op6, op_all, op_impl};
 
@@ -19,10 +18,10 @@ include!("ops_generated.rs");
 fn parse_named_color<'b, 'a>(
     objects: &'b [Object<'a>],
 ) -> Option<(
-    SmallVec<[Number; INLINE_COLOR_COMPONENTS]>,
+    Vec<Number>,
     Option<&'b Name<'a>>,
 )> {
-    let mut nums = smallvec![];
+    let mut nums = vec![];
     let mut name = None;
 
     for o in objects {
@@ -66,7 +65,7 @@ fn fmt_named_color(
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct StrokeColorNamed<'b, 'a>(
-    pub SmallVec<[Number; INLINE_COLOR_COMPONENTS]>,
+    pub Vec<Number>,
     pub Option<&'b Name<'a>>,
 );
 
@@ -88,7 +87,7 @@ op_impl!(
 
 #[derive(Debug, PartialEq, Clone)]
 pub struct NonStrokeColorNamed<'b, 'a>(
-    pub SmallVec<[Number; INLINE_COLOR_COMPONENTS]>,
+    pub Vec<Number>,
     pub Option<&'b Name<'a>>,
 );
 

@@ -19,7 +19,6 @@ use hayro_cmap::{BfString, CMap, CMapName, CharacterCollection};
 use outline::OutlineFont;
 use program::FontProgram;
 use rustc_hash::FxHashMap;
-use skrifa::ScalerFont;
 use std::borrow::Cow;
 use std::cell::RefCell;
 use std::fmt::Debug;
@@ -37,7 +36,6 @@ mod type1;
 mod type3;
 mod util;
 
-pub use outline::OutlineFontData;
 pub use standard_font::StandardFont;
 pub use type3::{Type3Font, Type3Glyph};
 
@@ -73,12 +71,8 @@ impl GlyphId {
         self.0
     }
 
-    pub(crate) fn to_skrifa(self) -> skrifa::GlyphId {
+    pub(crate) fn to_raw(self) -> skrifa::GlyphId {
         skrifa::GlyphId::new(self.0)
-    }
-
-    pub(crate) fn from_skrifa(glyph: skrifa::GlyphId) -> Self {
-        Self(glyph.to_u32())
     }
 }
 
@@ -257,35 +251,6 @@ impl<'a> FontCache<'a> {
     }
 }
 
-/// A cache for hinting font programs.
-#[derive(Clone, Default)]
-pub struct HintingCache(Rc<RefCell<HintedScalers>>);
-
-impl HintingCache {
-    /// Create a new, empty cache.
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    pub(crate) fn get_or_insert_with(
-        &self,
-        program: u128,
-        ppem: f32,
-        f: impl FnOnce() -> Option<ScalerFont>,
-    ) -> Option<Rc<ScalerFont>> {
-        let key = (program, ppem.to_bits());
-
-        if let Some(scaler) = self.0.borrow().get(&key) {
-            return scaler.clone();
-        }
-
-        let scaler = f().map(Rc::new);
-        self.0.borrow_mut().insert(key, scaler.clone());
-
-        scaler
-    }
-}
-
 /// A glyph of a [`Font`].
 #[derive(Clone, Debug)]
 pub enum FontGlyph<'a> {
@@ -315,15 +280,6 @@ impl OutlineGlyph {
         }
     }
 
-    /// Return the outline of the glyph hinted at `ppem`, or `None` if its font can't be hinted.
-    pub fn hinted_outline(&self, ppem: f32, cache: &HintingCache) -> Option<BezPath> {
-        if self.hidden {
-            return Some(BezPath::new());
-        }
-
-        self.program.hinted_outline(self.id, ppem, cache)
-    }
-
     /// Return the identifier of the glyph. You can use this to calculate the cache key
     /// for the outline of the glyph.
     pub fn identifier(&self) -> GlyphIdentifier {
@@ -336,13 +292,6 @@ impl OutlineGlyph {
     /// Returns the Unicode code point for this glyph, if available.
     pub fn as_unicode(&self) -> Option<BfString> {
         self.font.char_code_to_unicode(self.char_code)
-    }
-
-    /// Get raw font bytes and metadata for downstream use.
-    ///
-    /// Returns `None` for Type1 fonts.
-    pub fn font_data(&self) -> Option<OutlineFontData> {
-        self.font.font_data()
     }
 
     /// Get the glyph ID within the font.
@@ -565,7 +514,6 @@ struct FontCacheInner<'a> {
 }
 
 type ProgramMap = RefCell<FxHashMap<u128, Option<FontProgram>>>;
-type HintedScalers = FxHashMap<(u128, u32), Option<Rc<ScalerFont>>>;
 
 pub(crate) struct FontLoader<'l> {
     pub(crate) programs: ProgramLoader<'l>,

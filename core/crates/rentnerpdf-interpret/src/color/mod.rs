@@ -29,12 +29,11 @@ use crate::syntax::object::Name;
 use crate::syntax::object::Object;
 use crate::syntax::object::Stream;
 use crate::syntax::object::dict::keys::*;
-use smallvec::{SmallVec, smallvec};
 use std::ops::Deref;
 use std::sync::{Arc, OnceLock};
 
 /// A storage for the components of colors.
-pub type ColorComponents = SmallVec<[f32; 4]>;
+pub type ColorComponents = Vec<f32>;
 
 #[derive(Clone)]
 pub(super) struct U8Lookup<T>(Arc<OnceLock<Option<Box<[T; 256]>>>>);
@@ -319,51 +318,51 @@ impl ColorSpace {
     }
 
     /// Get the default decode array for the color space.
-    pub(crate) fn default_decode_arr(&self, n: f32) -> SmallVec<[(f32, f32); 4]> {
+    pub(crate) fn default_decode_arr(&self, n: f32) -> Vec<(f32, f32)> {
         match self.0.as_ref() {
             ColorSpaceType::DeviceCmyk(_) => {
-                smallvec![(0.0, 1.0), (0.0, 1.0), (0.0, 1.0), (0.0, 1.0)]
+                vec![(0.0, 1.0), (0.0, 1.0), (0.0, 1.0), (0.0, 1.0)]
             }
-            ColorSpaceType::DeviceGray(_) => smallvec![(0.0, 1.0)],
-            ColorSpaceType::DeviceRgb(_) => smallvec![(0.0, 1.0), (0.0, 1.0), (0.0, 1.0)],
-            ColorSpaceType::ICCBased(i) => smallvec![(0.0, 1.0); i.number_components()],
-            ColorSpaceType::CalGray(_) => smallvec![(0.0, 1.0)],
-            ColorSpaceType::CalRgb(_) => smallvec![(0.0, 1.0), (0.0, 1.0), (0.0, 1.0)],
-            ColorSpaceType::Lab(l) => smallvec![
+            ColorSpaceType::DeviceGray(_) => vec![(0.0, 1.0)],
+            ColorSpaceType::DeviceRgb(_) => vec![(0.0, 1.0), (0.0, 1.0), (0.0, 1.0)],
+            ColorSpaceType::ICCBased(i) => vec![(0.0, 1.0); i.number_components()],
+            ColorSpaceType::CalGray(_) => vec![(0.0, 1.0)],
+            ColorSpaceType::CalRgb(_) => vec![(0.0, 1.0), (0.0, 1.0), (0.0, 1.0)],
+            ColorSpaceType::Lab(l) => vec![
                 (0.0, 100.0),
                 (l.range[0], l.range[1]),
                 (l.range[2], l.range[3]),
             ],
-            ColorSpaceType::Indexed(_) => smallvec![(0.0, 2.0_f32.powf(n) - 1.0)],
-            ColorSpaceType::Separation(_) => smallvec![(0.0, 1.0)],
-            ColorSpaceType::DeviceN(d) => smallvec![(0.0, 1.0); d.num_components as usize],
+            ColorSpaceType::Indexed(_) => vec![(0.0, 2.0_f32.powf(n) - 1.0)],
+            ColorSpaceType::Separation(_) => vec![(0.0, 1.0)],
+            ColorSpaceType::DeviceN(d) => vec![(0.0, 1.0); d.num_components as usize],
             // Not a valid image color space.
-            ColorSpaceType::Pattern(_) => smallvec![(0.0, 1.0)],
+            ColorSpaceType::Pattern(_) => vec![(0.0, 1.0)],
         }
     }
 
-    pub(crate) fn inverted_default_decode_arr(&self, n: f32) -> SmallVec<[(f32, f32); 4]> {
+    pub(crate) fn inverted_default_decode_arr(&self, n: f32) -> Vec<(f32, f32)> {
         self.default_decode_arr(n)
             .iter()
             .map(|(min, max)| (*max, *min))
             .collect()
     }
 
-    pub(crate) fn component_ranges(&self) -> SmallVec<[(f32, f32); 4]> {
+    pub(crate) fn component_ranges(&self) -> Vec<(f32, f32)> {
         match self.0.as_ref() {
-            ColorSpaceType::DeviceCmyk(_) => smallvec![(0.0, 1.0); 4],
-            ColorSpaceType::DeviceGray(_) => smallvec![(0.0, 1.0)],
-            ColorSpaceType::DeviceRgb(_) => smallvec![(0.0, 1.0); 3],
-            ColorSpaceType::ICCBased(i) => smallvec![(0.0, 1.0); i.number_components()],
-            ColorSpaceType::CalGray(_) => smallvec![(0.0, 1.0)],
-            ColorSpaceType::CalRgb(_) => smallvec![(0.0, 1.0); 3],
+            ColorSpaceType::DeviceCmyk(_) => vec![(0.0, 1.0); 4],
+            ColorSpaceType::DeviceGray(_) => vec![(0.0, 1.0)],
+            ColorSpaceType::DeviceRgb(_) => vec![(0.0, 1.0); 3],
+            ColorSpaceType::ICCBased(i) => vec![(0.0, 1.0); i.number_components()],
+            ColorSpaceType::CalGray(_) => vec![(0.0, 1.0)],
+            ColorSpaceType::CalRgb(_) => vec![(0.0, 1.0); 3],
             ColorSpaceType::Lab(_) => {
-                smallvec![(0.0, 100.0), (-128.0, 127.0), (-128.0, 127.0)]
+                vec![(0.0, 100.0), (-128.0, 127.0), (-128.0, 127.0)]
             }
-            ColorSpaceType::Indexed(i) => smallvec![(0.0, i.hival() as f32)],
-            ColorSpaceType::Separation(_) => smallvec![(0.0, 1.0)],
+            ColorSpaceType::Indexed(i) => vec![(0.0, i.hival() as f32)],
+            ColorSpaceType::Separation(_) => vec![(0.0, 1.0)],
             ColorSpaceType::Pattern(pattern) => pattern.color_space().component_ranges(),
-            ColorSpaceType::DeviceN(d) => smallvec![(0.0, 1.0); d.num_components as usize],
+            ColorSpaceType::DeviceN(d) => vec![(0.0, 1.0); d.num_components as usize],
         }
     }
 
@@ -372,12 +371,12 @@ impl ColorSpace {
         self.convert(&converted, output)
     }
 
-    pub(crate) fn encode_values(&self, input: &[f32]) -> SmallVec<[u8; 4]> {
+    pub(crate) fn encode_values(&self, input: &[f32]) -> Vec<u8> {
         let num_components = self.num_components() as usize;
 
         // Make sure output always has the expected size, even for invalid
         // conversions.
-        let mut input = ColorComponents::from_slice(&input[..input.len().min(num_components)]);
+        let mut input = input[..input.len().min(num_components)].to_vec();
         if input.len() < num_components {
             input.extend_from_slice(&self.initial_color()[input.len()..]);
         }
@@ -391,7 +390,7 @@ impl ColorSpace {
 
         let ranges = match self.0.as_ref() {
             ColorSpaceType::ICCBased(icc) if icc.is_lab() => {
-                smallvec![(0.0, 100.0), (-128.0, 127.0), (-128.0, 127.0)]
+                vec![(0.0, 100.0), (-128.0, 127.0), (-128.0, 127.0)]
             }
             _ => self.component_ranges(),
         };
@@ -401,22 +400,22 @@ impl ColorSpace {
     /// Get the initial color of the color space.
     pub(crate) fn initial_color(&self) -> ColorComponents {
         match self.0.as_ref() {
-            ColorSpaceType::DeviceCmyk(_) => smallvec![0.0, 0.0, 0.0, 1.0],
-            ColorSpaceType::DeviceGray(_) => smallvec![0.0],
-            ColorSpaceType::DeviceRgb(_) => smallvec![0.0, 0.0, 0.0],
+            ColorSpaceType::DeviceCmyk(_) => vec![0.0, 0.0, 0.0, 1.0],
+            ColorSpaceType::DeviceGray(_) => vec![0.0],
+            ColorSpaceType::DeviceRgb(_) => vec![0.0, 0.0, 0.0],
             ColorSpaceType::ICCBased(icc) => match icc.number_components() {
-                1 => smallvec![0.0],
-                3 => smallvec![0.0, 0.0, 0.0],
-                4 => smallvec![0.0, 0.0, 0.0, 1.0],
+                1 => vec![0.0],
+                3 => vec![0.0, 0.0, 0.0],
+                4 => vec![0.0, 0.0, 0.0, 1.0],
                 _ => unreachable!(),
             },
-            ColorSpaceType::CalGray(_) => smallvec![0.0],
-            ColorSpaceType::CalRgb(_) => smallvec![0.0, 0.0, 0.0],
-            ColorSpaceType::Lab(_) => smallvec![0.0, 0.0, 0.0],
-            ColorSpaceType::Indexed(_) => smallvec![0.0],
-            ColorSpaceType::Separation(_) => smallvec![1.0],
+            ColorSpaceType::CalGray(_) => vec![0.0],
+            ColorSpaceType::CalRgb(_) => vec![0.0, 0.0, 0.0],
+            ColorSpaceType::Lab(_) => vec![0.0, 0.0, 0.0],
+            ColorSpaceType::Indexed(_) => vec![0.0],
+            ColorSpaceType::Separation(_) => vec![1.0],
             ColorSpaceType::Pattern(pattern) => pattern.initial_color(),
-            ColorSpaceType::DeviceN(d) => smallvec![1.0; d.num_components as usize],
+            ColorSpaceType::DeviceN(d) => vec![1.0; d.num_components as usize],
         }
     }
 
@@ -603,7 +602,7 @@ impl Color {
         let c = rgba.components();
         Self {
             color_space: ColorSpace::device_rgb(),
-            components: smallvec![c[0], c[1], c[2]],
+            components: vec![c[0], c[1], c[2]],
             opacity: c[3],
         }
     }
@@ -624,7 +623,7 @@ pub(crate) trait ToLuma {
 }
 
 #[inline]
-fn encode_components(input: &[f32], ranges: &[(f32, f32)]) -> SmallVec<[u8; 4]> {
+fn encode_components(input: &[f32], ranges: &[(f32, f32)]) -> Vec<u8> {
     input
         .iter()
         .enumerate()
