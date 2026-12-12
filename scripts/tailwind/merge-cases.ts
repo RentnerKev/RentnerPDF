@@ -1,6 +1,6 @@
 /**
  * Representative class lists for the tailwind-merge equivalence check. The
- * Rust test `core/crates/rentnerpdf/src/style/tests/merge_fixture.rs` asserts
+ * Rust test `core/src/style/tests/merge_fixture.rs` asserts
  * that RentnerPDF computes the same style for the input and the merged list.
  */
 import type { MergeCase } from './Types/merge-fixture.ts'

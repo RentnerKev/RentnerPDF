@@ -132,7 +132,7 @@ function rules({ name, file, checksum }: (typeof sources)[number]): string {
 }
 
 const output = new URL(
-    '../core/crates/rentnerpdf/src/text/segmentation/tables.rs',
+    '../core/src/text/segmentation/tables.rs',
     import.meta.url,
 )
 const generated = [

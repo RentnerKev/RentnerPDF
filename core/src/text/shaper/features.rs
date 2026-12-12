@@ -1,0 +1,411 @@
+use crate::fonts::sfnt::layout::{LanguageSystem, Layout};
+use crate::fonts::sfnt::{F2Dot14, FontRef, Location};
+
+use super::scripts::{Form, ScriptKind};
+use super::{RunKey, i16_at, offset32, u16_at, u32_at};
+
+const MAX_STEPS: usize = 4096;
+
+#[derive(Clone, Copy)]
+pub(super) struct LookupStep {
+    pub(super) index: u16,
+    pub(super) stage: u8,
+    /// Zero permits every glyph. A nonzero value selects the applicable forms.
+    pub(super) forms: u16,
+}
+
+#[derive(Default)]
+pub(in crate::text) struct Plan {
+    pub(super) gsub: Vec<LookupStep>,
+    pub(super) gpos: Vec<LookupStep>,
+    pub(super) has_kern: bool,
+}
+
+impl Plan {
+    pub(in crate::text) fn new(font: &FontRef<'_>, location: &Location, key: &RunKey<'_>) -> Self {
+        let gsub = font
+            .gsub()
+            .ok()
+            .map_or_else(Vec::new, |layout| plan(layout, location, key, true).0);
+        let (gpos, has_kern) = font.gpos().ok().map_or_else(
+            || (Vec::new(), false),
+            |layout| plan(layout, location, key, false),
+        );
+        Self {
+            gsub,
+            gpos,
+            has_kern,
+        }
+    }
+}
+
+fn plan(
+    layout: Layout<'_>,
+    location: &Location,
+    key: &RunKey<'_>,
+    substitution: bool,
+) -> (Vec<LookupStep>, bool) {
+    let [new, old] = script_tags(key.script);
+    let select = |name| {
+        layout
+            .scripts()
+            .find(|(tag, _)| tag.get() == name)
+            .map(|(_, script)| script)
+    };
+    let script = select(&new)
+        .or_else(|| select(&old))
+        .or_else(|| select(b"DFLT"))
+        .or_else(|| select(b"dflt"))
+        .or_else(|| select(b"latn"));
+    let language = script.and_then(|script| {
+        let tag = key
+            .language
+            .and_then(|language| language_tag(language.as_str()));
+        tag.and_then(|tag| {
+            script
+                .languages()
+                .find_map(|(name, sys)| (name.get() == &tag).then_some(sys))
+        })
+        .or_else(|| script.default_language())
+    });
+    let variations = layout
+        .feature_variations()
+        .and_then(|data| active_variations(data, location));
+    let mut features = Vec::new();
+    if let Some(language) = language {
+        features.extend(language.feature_indices());
+        if let Some(required) = language.required_feature()
+            && !features.contains(&required)
+        {
+            features.push(required);
+        }
+    }
+    let missing_vert = key.vertical
+        && substitution
+        && !features.iter().any(|&index| {
+            layout
+                .feature(index)
+                .is_some_and(|(tag, _)| tag.get() == b"vert")
+        });
+    if missing_vert
+        && let Some(index) = (0..layout.feature_count()).find_map(|index| {
+            let index = u16::try_from(index).ok()?;
+            (layout.feature(index)?.0.get() == b"vert").then_some(index)
+        })
+    {
+        features.push(index);
+    }
+    let required = language.and_then(LanguageSystem::required_feature);
+    let kind = ScriptKind::of(key.script);
+    let mut steps = Vec::new();
+    let mut has_kern = false;
+    for index in features {
+        let Some((tag, feature)) = layout.feature(index) else {
+            continue;
+        };
+        let Some((stage, forms)) =
+            stage(*tag.get(), Some(index) == required, substitution, key, kind)
+        else {
+            continue;
+        };
+        has_kern |= !substitution && tag.get() == b"kern";
+        let alternate = variations.and_then(|data| changed_feature(data, index));
+        let mut add = |lookup| {
+            if steps.len() < MAX_STEPS {
+                steps.push(LookupStep {
+                    index: lookup,
+                    stage,
+                    forms,
+                });
+            }
+        };
+        if let Some(data) = alternate {
+            if let Some(count) = u16_at(data, 2) {
+                for j in 0..usize::from(count) {
+                    if let Some(lookup) = u16_at(data, 4 + j * 2) {
+                        add(lookup);
+                    }
+                }
+            }
+        } else {
+            for lookup in feature.lookup_indices() {
+                add(lookup);
+            }
+        }
+        if steps.len() >= MAX_STEPS {
+            break;
+        }
+    }
+    steps.sort_unstable_by_key(|step| (step.stage, step.index));
+    steps.dedup_by(|b, a| {
+        if a.stage == b.stage && a.index == b.index {
+            if a.forms == 0 || b.forms == 0 {
+                a.forms = 0;
+            } else {
+                a.forms |= b.forms;
+            }
+            true
+        } else {
+            false
+        }
+    });
+    (steps, has_kern)
+}
+
+fn stage(
+    tag: [u8; 4],
+    required: bool,
+    substitution: bool,
+    key: &RunKey<'_>,
+    kind: ScriptKind,
+) -> Option<(u8, u16)> {
+    if !substitution {
+        let common = matches!(&tag, b"abvm" | b"blwm" | b"mark" | b"mkmk" | b"dist");
+        return (required
+            || common
+            || (!key.vertical && matches!(&tag, b"kern" | b"curs"))
+            || key.numeric.features().any(|name| name == &tag))
+        .then_some((0, 0));
+    }
+    if &tag == b"rvrn" {
+        return Some((0, 0));
+    }
+    let khmer_ligature = kind == ScriptKind::Khmer && &tag == b"liga";
+    if !key.ligatures && !khmer_ligature && matches!(&tag, b"liga" | b"clig" | b"dlig" | b"hlig") {
+        return None;
+    }
+    match kind {
+        ScriptKind::Joining => {
+            let form = match &tag {
+                b"isol" => (2, Form::Isolated),
+                b"fina" | b"fin2" | b"fin3" => (3, Form::Final),
+                b"medi" | b"med2" => (4, Form::Medial),
+                b"init" => (5, Form::Initial),
+                _ => (0, Form::None),
+            };
+            if form.0 != 0 {
+                return Some((form.0, form.1.bit()));
+            }
+            if matches!(&tag, b"locl" | b"ccmp") {
+                return Some((1, 0));
+            }
+            if &tag == b"rlig" {
+                return Some((6, 0));
+            }
+        }
+        ScriptKind::Indic | ScriptKind::Universal | ScriptKind::Khmer | ScriptKind::Myanmar => {
+            match &tag {
+                b"locl" | b"ccmp" | b"nukt" | b"akhn" => return Some((1, 0)),
+                b"rphf" => return Some((2, Form::Reph.bit())),
+                b"rkrf" => return Some((3, 0)),
+                b"pref" => return Some((4, 0)),
+                b"blwf" => return Some((5, 0)),
+                b"half" => return Some((6, Form::Half.bit())),
+                b"abvf" => return Some((7, 0)),
+                b"pstf" => return Some((8, 0)),
+                b"vatu" | b"cjct" => return Some((9, 0)),
+                b"init" | b"pres" | b"abvs" | b"blws" | b"psts" | b"haln" | b"cfar" | b"isol"
+                | b"fina" | b"medi" => return Some((10, 0)),
+                _ => {}
+            }
+        }
+        ScriptKind::Hangul => {
+            let form = match &tag {
+                b"ljmo" => Form::JamoL,
+                b"vjmo" => Form::JamoV,
+                b"tjmo" => Form::JamoT,
+                _ => Form::None,
+            };
+            if form != Form::None {
+                return Some((2, form.bit()));
+            }
+        }
+        _ => {}
+    }
+    let common = matches!(&tag, b"ccmp" | b"locl" | b"rlig" | b"abvm" | b"blwm");
+    let directional = if key.vertical {
+        &tag == b"vert"
+    } else {
+        matches!(&tag, b"calt" | b"clig" | b"liga" | b"rclt" | b"dist")
+    };
+    let direction_alternate = if key.rtl {
+        matches!(&tag, b"rtla" | b"rtlm")
+    } else {
+        matches!(&tag, b"ltra" | b"ltrm")
+    };
+    (common
+        || required
+        || directional
+        || direction_alternate
+        || key.numeric.features().any(|name| name == &tag))
+    .then_some((
+        if matches!(
+            kind,
+            ScriptKind::Joining
+                | ScriptKind::Indic
+                | ScriptKind::Universal
+                | ScriptKind::Khmer
+                | ScriptKind::Myanmar
+        ) {
+            11
+        } else {
+            1
+        },
+        0,
+    ))
+}
+
+fn script_tags(script: [u8; 4]) -> [[u8; 4]; 2] {
+    match &script {
+        b"Deva" => [*b"dev2", *b"deva"],
+        b"Beng" => [*b"bng2", *b"beng"],
+        b"Gujr" => [*b"gjr2", *b"gujr"],
+        b"Guru" => [*b"gur2", *b"guru"],
+        b"Knda" => [*b"knd2", *b"knda"],
+        b"Mlym" => [*b"mlm2", *b"mlym"],
+        b"Orya" => [*b"ory2", *b"orya"],
+        b"Taml" => [*b"tml2", *b"taml"],
+        b"Telu" => [*b"tel2", *b"telu"],
+        b"Mymr" => [*b"mym2", *b"mymr"],
+        b"Hira" | b"Kana" | b"Hrkt" => [*b"kana"; 2],
+        b"Laoo" => [*b"lao "; 2],
+        b"Yiii" => [*b"yi  "; 2],
+        b"Nkoo" => [*b"nko "; 2],
+        b"Vaii" => [*b"vai "; 2],
+        b"Zyyy" | b"Zinh" | b"Zzzz" => [*b"DFLT"; 2],
+        _ => [script.map(|byte| byte.to_ascii_lowercase()); 2],
+    }
+}
+
+fn language_tag(language: &str) -> Option<[u8; 4]> {
+    let primary = language.split('-').next()?;
+    let tag = match primary {
+        "ar" => *b"ARA ",
+        "az" => *b"AZE ",
+        "bn" => *b"BEN ",
+        "bo" => *b"TIB ",
+        "cs" => *b"CSY ",
+        "da" => *b"DAN ",
+        "de" => *b"DEU ",
+        "dv" => *b"DIV ",
+        "el" => *b"ELL ",
+        "en" => *b"ENG ",
+        "es" => *b"ESP ",
+        "fa" => *b"FAR ",
+        "fi" => *b"FIN ",
+        "fr" => *b"FRA ",
+        "gu" => *b"GUJ ",
+        "he" | "iw" => *b"IWR ",
+        "hi" => *b"HIN ",
+        "hr" => *b"HRV ",
+        "hu" => *b"HUN ",
+        "hy" => *b"HYE ",
+        "id" => *b"IND ",
+        "it" => *b"ITA ",
+        "ja" => *b"JAN ",
+        "ka" => *b"KAT ",
+        "km" => *b"KHM ",
+        "kn" => *b"KAN ",
+        "ko" => *b"KOR ",
+        "lo" => *b"LAO ",
+        "ml" => *b"MAL ",
+        "mn" => *b"MNG ",
+        "mr" => *b"MAR ",
+        "ms" => *b"MLY ",
+        "my" => *b"BRM ",
+        "ne" => *b"NEP ",
+        "nl" => *b"NLD ",
+        "no" => *b"NOR ",
+        "or" => *b"ORI ",
+        "pa" => *b"PAN ",
+        "pl" => *b"PLK ",
+        "ps" => *b"PAS ",
+        "pt" => *b"PTG ",
+        "ro" => *b"ROM ",
+        "ru" => *b"RUS ",
+        "sa" => *b"SAN ",
+        "si" => *b"SNH ",
+        "sk" => *b"SKY ",
+        "sr" => *b"SRB ",
+        "sv" => *b"SVE ",
+        "ta" => *b"TAM ",
+        "te" => *b"TEL ",
+        "th" => *b"THA ",
+        "tr" => *b"TRK ",
+        "uk" => *b"UKR ",
+        "ur" => *b"URD ",
+        "vi" => *b"VIT ",
+        "yi" => *b"JII ",
+        "zh" if language.contains("-hk") || language.contains("-mo") => *b"ZHH ",
+        "zh" if language.contains("-tw") || language.contains("-hant") => *b"ZHT ",
+        "zh" => *b"ZHS ",
+        _ => {
+            let code = <[u8; 3]>::try_from(primary.as_bytes()).ok()?;
+            if !code.iter().all(u8::is_ascii_alphabetic) {
+                return None;
+            }
+            let [a, b, c] = code.map(|byte| byte.to_ascii_uppercase());
+            [a, b, c, b' ']
+        }
+    };
+    Some(tag)
+}
+
+fn active_variations<'a>(data: &'a [u8], location: &Location) -> Option<&'a [u8]> {
+    if u32_at(data, 0)? != 0x0001_0000 {
+        return None;
+    }
+    let count = u32_at(data, 4)? as usize;
+    let end = data.len().saturating_sub(8) / 8;
+    for i in 0..count.min(end).min(256) {
+        let offset = 8 + 8 * i;
+        let conditions = offset32(data, offset)?;
+        let count = usize::from(u16_at(conditions, 0)?);
+        if count <= 64
+            && (0..count).all(|i| {
+                offset32(conditions, 2 + i * 4)
+                    .is_some_and(|condition| matches_range(condition, location))
+            })
+        {
+            return offset32(data, offset + 4);
+        }
+    }
+    None
+}
+
+fn matches_range(data: &[u8], location: &Location) -> bool {
+    let coordinate = || -> Option<_> {
+        if u16_at(data, 0)? != 1 {
+            return None;
+        }
+        let axis = usize::from(u16_at(data, 2)?);
+        let value = location
+            .coords()
+            .get(axis)
+            .copied()
+            .unwrap_or(F2Dot14::ZERO)
+            .to_bits();
+        Some(value >= i16_at(data, 4)? && value <= i16_at(data, 6)?)
+    };
+    coordinate().unwrap_or(false)
+}
+
+fn changed_feature(data: &[u8], feature: u16) -> Option<&[u8]> {
+    if u32_at(data, 0)? != 0x0001_0000 {
+        return None;
+    }
+    let count = usize::from(u16_at(data, 4)?);
+    let entries = count.min(data.len().saturating_sub(6) / 6);
+    let mut left = 0;
+    let mut right = entries;
+    while left < right {
+        let middle = left + (right - left) / 2;
+        let offset = 6 + middle * 6;
+        match u16_at(data, offset)?.cmp(&feature) {
+            std::cmp::Ordering::Less => left = middle + 1,
+            std::cmp::Ordering::Greater => right = middle,
+            std::cmp::Ordering::Equal => return offset32(data, offset + 2),
+        }
+    }
+    None
+}

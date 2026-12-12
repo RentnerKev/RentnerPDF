@@ -1,0 +1,740 @@
+//! The structure tree of a tagged document, built from the final layout.
+//!
+//! Elements follow document order (box ids are pre-order), not paint order:
+//! flex and grid `order`, absolute positioning and the visual order of table
+//! sections do not change the reading order, except that a table's header
+//! rows come before its body and its footer rows after it. Elements point at
+//! their content by [`ContentKey`]: each leaf and link keeps its key as a
+//! paragraph wraps and splits across pages. Decorative subtrees, headers,
+//! footers, repeated table rows, running totals and box decoration are
+//! artifacts; the painter marks them with the flags computed here.
+
+mod list;
+mod table;
+
+use std::borrow::Cow;
+use std::collections::{BTreeMap, HashMap};
+
+use crate::pdf::tagging::ListNumbering;
+
+use super::inline::InlineTagKind;
+use super::text::TextLeaf;
+use super::tree::{BoxId, BoxKind, BoxNode, BoxTree};
+use crate::display::{ContentKey, Element, ElementKind, FigureBounds, Kid, LinkTarget, Structure};
+use crate::ir::{CellNode, HeaderScope, Node};
+use crate::tagging::{Role, StandardRole, cell_role, node_role};
+
+/// What a box's IR node says about its place in the structure tree.
+pub(crate) struct BoxTag {
+    pub(super) role: Role,
+    /// Replacement text of images, SVGs, figure views and texts.
+    pub(super) alt: Option<String>,
+    /// The node's own `lang`.
+    pub(super) lang: Option<String>,
+    /// Header cells: the cells the header applies to.
+    pub(super) scope: Option<HeaderScope>,
+}
+
+impl BoxTag {
+    pub(super) fn of(node: &Node) -> Self {
+        let (alt, lang) = match node {
+            Node::View(view) => (view.alt.clone(), view.lang.clone()),
+            Node::Text(text) => (text.alt.clone(), text.lang.clone()),
+            Node::Image(image) => (image.alt.clone(), None),
+            Node::Svg(svg) => (svg.alt.clone(), None),
+            Node::Table(table) => (None, table.lang.clone()),
+        };
+        Self {
+            role: node_role(node),
+            alt,
+            lang,
+            scope: None,
+        }
+    }
+
+    /// A table cell's tag; [`Role::Transparent`] stands for the default of
+    /// its row.
+    pub(super) fn cell(cell: &CellNode) -> Self {
+        Self {
+            role: cell_role(cell.role.as_deref()).unwrap_or(Role::Transparent),
+            alt: None,
+            lang: cell.lang.clone(),
+            scope: cell.scope,
+        }
+    }
+}
+
+/// The structure tree and what painting needs to mark content.
+pub(super) struct Tagging {
+    /// Per box: whether its content is an artifact (decorative subtrees).
+    artifact: Vec<bool>,
+    /// The alt text of every link box's annotations.
+    links: HashMap<BoxId, String>,
+    /// Figure element by the box contributing text or image content.
+    figures: HashMap<BoxId, usize>,
+    structure: Structure,
+}
+
+impl Tagging {
+    pub(super) fn is_artifact(&self, id: BoxId) -> bool {
+        self.artifact.get(id.index()).copied().unwrap_or(false)
+    }
+
+    pub(super) fn link_alt(&self, id: BoxId) -> Option<&str> {
+        self.links.get(&id).map(String::as_str)
+    }
+
+    pub(super) fn figure(&self, id: BoxId) -> Option<usize> {
+        self.figures.get(&id).copied()
+    }
+
+    pub(super) fn into_structure(
+        mut self,
+        bounds: HashMap<usize, Option<FigureBounds>>,
+        region_links: BTreeMap<ContentKey, Option<String>>,
+    ) -> Structure {
+        for (index, bounds) in bounds {
+            if let ElementKind::Figure(figure) = &mut self.structure.elements[index].kind {
+                *figure = bounds;
+            }
+        }
+        // Repeated region links use their first painted label, in box order.
+        let mut region_links: Vec<_> = region_links.into_iter().collect();
+        region_links.sort_unstable_by_key(|(key, _)| match *key {
+            ContentKey::Box(index) => (index, None),
+            ContentKey::Inline { paragraph, index } => (paragraph, Some(index)),
+        });
+        for (key, alt) in region_links {
+            self.structure
+                .roots
+                .push(Kid::Element(self.structure.elements.len()));
+            self.structure.elements.push(Element {
+                kind: ElementKind::Link,
+                lang: None,
+                alt,
+                kids: vec![Kid::Annotations(key)],
+            });
+        }
+        self.structure
+    }
+}
+
+/// The content key of box `id`.
+pub(super) fn key(id: BoxId) -> ContentKey {
+    ContentKey::Box(u32::try_from(id.index()).unwrap_or(u32::MAX))
+}
+
+/// A paragraph's stable key for an inline text leaf or link owner.
+pub(super) fn inline_key(id: BoxId, index: u32) -> ContentKey {
+    ContentKey::Inline {
+        paragraph: u32::try_from(id.index()).unwrap_or(u32::MAX),
+        index,
+    }
+}
+
+/// Builds the structure tree with the text and region links of the final pass.
+pub(super) fn build(
+    tree: &BoxTree,
+    lang: Option<&str>,
+    final_fields: Vec<(BoxId, super::fields::ResolvedText)>,
+) -> Tagging {
+    let mut builder = Builder {
+        tree,
+        final_fields: final_fields
+            .into_iter()
+            .map(|(id, field)| (id, field.text))
+            .collect(),
+        elements: Vec::new(),
+        artifact: vec![false; tree.nodes.len()],
+        links: HashMap::new(),
+        figures: HashMap::new(),
+    };
+    let scope = Scope {
+        holds_text: false,
+        graphic: None,
+        list: false,
+        list_item: false,
+        toc: false,
+        lang,
+        element_lang: lang,
+    };
+    let mut roots = Vec::new();
+    for template in &tree.templates {
+        for &child in builder.children(template.root).iter() {
+            builder.walk(child, scope, &mut roots);
+        }
+    }
+    Tagging {
+        artifact: builder.artifact,
+        links: builder.links,
+        figures: builder.figures,
+        structure: Structure {
+            elements: builder.elements,
+            roots,
+        },
+    }
+}
+
+/// The enclosing element's rules for the nodes inside it.
+#[derive(Debug, Clone, Copy)]
+struct Scope<'t> {
+    /// The element takes text content directly (cells, headings, links …).
+    holds_text: bool,
+    /// Inside a figure or formula, whose tag owns the content.
+    graphic: Option<Graphic>,
+    /// Directly inside a list: items are list items.
+    list: bool,
+    /// Directly inside a list item: labels are labels.
+    list_item: bool,
+    /// Directly inside a table of contents: linked rows are entries.
+    toc: bool,
+    /// The language in effect, from the nodes' `lang`.
+    lang: Option<&'t str>,
+    /// The language of the enclosing element.
+    element_lang: Option<&'t str>,
+}
+
+#[derive(Debug, Clone, Copy)]
+enum Graphic {
+    Figure(usize),
+    Formula,
+}
+
+impl<'t> Scope<'t> {
+    /// The scope inside a new element that has the language in effect.
+    fn inside(self, holds_text: bool) -> Self {
+        Self {
+            holds_text,
+            list: false,
+            list_item: false,
+            toc: false,
+            element_lang: self.lang,
+            ..self
+        }
+    }
+
+    /// The `lang` an element needs: the language in effect where it
+    /// differs from the enclosing element's.
+    fn element_lang(self) -> Option<String> {
+        (self.lang != self.element_lang)
+            .then_some(self.lang)
+            .flatten()
+            .map(str::to_owned)
+    }
+}
+
+struct Builder<'t> {
+    tree: &'t BoxTree,
+    final_fields: HashMap<BoxId, String>,
+    elements: Vec<Element>,
+    artifact: Vec<bool>,
+    links: HashMap<BoxId, String>,
+    figures: HashMap<BoxId, usize>,
+}
+
+impl<'t> Builder<'t> {
+    /// The children of `id` in document order (layout order sorts flex
+    /// and grid items by `order`).
+    fn children(&self, id: BoxId) -> Cow<'t, [BoxId]> {
+        children(self.tree, id)
+    }
+
+    /// The role of a box: its node's, or its kind's default.
+    fn role_of(node: &BoxNode) -> Role {
+        match (node.tag(), &node.kind) {
+            (Some(tag), _) => tag.role,
+            (None, BoxKind::Text(_)) => Role::Text,
+            (None, BoxKind::Image(_)) => Role::Figure,
+            (None, BoxKind::Table(_)) => Role::Table,
+            (None, BoxKind::Container) => Role::Transparent,
+        }
+    }
+
+    fn push(&mut self, kind: ElementKind, lang: Option<String>, alt: Option<String>) -> usize {
+        self.elements.push(Element {
+            kind,
+            lang,
+            alt,
+            kids: Vec::new(),
+        });
+        self.elements.len() - 1
+    }
+
+    fn set_kids(&mut self, element: usize, kids: Vec<Kid>) {
+        if let Some(element) = self.elements.get_mut(element) {
+            element.kids = kids;
+        }
+    }
+
+    /// An element of `kind` holding `kids`.
+    fn element(
+        &mut self,
+        kind: ElementKind,
+        lang: Option<String>,
+        alt: Option<String>,
+        kids: Vec<Kid>,
+    ) -> Kid {
+        let element = self.push(kind, lang, alt);
+        self.set_kids(element, kids);
+        Kid::Element(element)
+    }
+
+    /// Adds box `id` and its subtree to `out`.
+    fn walk(&mut self, id: BoxId, scope: Scope<'t>, out: &mut Vec<Kid>) {
+        let tree = self.tree;
+        let node = tree.node(id);
+        if node.is_hidden() {
+            return;
+        }
+        let tag = node.tag();
+        let role = Self::role_of(node);
+        if role == Role::Artifact {
+            self.artifact_subtree(id, out);
+            return;
+        }
+        let scope = Scope {
+            lang: tag.and_then(|tag| tag.lang.as_deref()).or(scope.lang),
+            ..scope
+        };
+        if let Some(target) = node.nav().and_then(|nav| nav.link.as_ref()) {
+            let alt = link_alt(self.tree, id, target, Some(&self.final_fields));
+            self.links.insert(id, alt.clone());
+            let mut kids = Vec::new();
+            let outer = match role {
+                Role::Standard(role @ (StandardRole::Reference | StandardRole::TocItem)) => {
+                    Some(role)
+                }
+                Role::Transparent if scope.toc => Some(StandardRole::TocItem),
+                _ => None,
+            };
+            let content_role = if outer.is_some() {
+                Role::Transparent
+            } else {
+                role
+            };
+            self.node(id, node, content_role, scope.inside(true), &mut kids);
+            kids.push(Kid::Annotations(key(id)));
+            let lang = if outer.is_none() {
+                scope.element_lang()
+            } else {
+                None
+            };
+            let link = self.element(ElementKind::Link, lang, Some(alt), kids);
+            if let Some(outer) = outer {
+                let alt = tag.and_then(|tag| tag.alt.clone());
+                out.push(self.element(
+                    ElementKind::Standard(outer),
+                    scope.element_lang(),
+                    alt,
+                    vec![link],
+                ));
+            } else {
+                out.push(link);
+            }
+            return;
+        }
+        self.node(id, node, role, scope, out);
+    }
+
+    /// Adds box `id` with role `role` (not an artifact) to `out`.
+    fn node(
+        &mut self,
+        id: BoxId,
+        node: &BoxNode,
+        role: Role,
+        scope: Scope<'t>,
+        out: &mut Vec<Kid>,
+    ) {
+        let alt = node.tag().and_then(|tag| tag.alt.clone());
+        match &node.kind {
+            BoxKind::Text(leaf) => self.text(id, leaf, role, alt, scope, out),
+            BoxKind::Image(_) => {
+                if scope.graphic.is_some() {
+                    self.content(id, None, scope, [Kid::Content(key(id))], out);
+                } else {
+                    let figure = self.push(ElementKind::Figure(None), scope.element_lang(), alt);
+                    self.figures.insert(id, figure);
+                    self.set_kids(figure, vec![Kid::Content(key(id))]);
+                    out.push(Kid::Element(figure));
+                }
+            }
+            BoxKind::Table(table) if role == Role::Table && scope.graphic.is_none() => {
+                self.table(table, scope, out);
+            }
+            BoxKind::Table(_) => self.transparent(id, scope, out),
+            BoxKind::Container => self.container(id, role, alt, scope, out),
+        }
+    }
+
+    /// The children of `id` as content of the enclosing element.
+    fn transparent(&mut self, id: BoxId, scope: Scope<'t>, out: &mut Vec<Kid>) {
+        for &child in self.children(id).iter() {
+            self.walk(child, scope, out);
+        }
+    }
+
+    /// Text box `id`'s content: in an element of its own or, for a text
+    /// without a role in an element that holds text, directly.
+    fn text(
+        &mut self,
+        id: BoxId,
+        leaf: &TextLeaf,
+        role: Role,
+        alt: Option<String>,
+        scope: Scope<'t>,
+        out: &mut Vec<Kid>,
+    ) {
+        let kind = match role {
+            _ if scope.graphic.is_some() => None,
+            Role::Text if scope.holds_text => None,
+            Role::Transparent => None,
+            Role::Heading(level) => Some(ElementKind::Heading {
+                level,
+                title: text_of(self.tree, id, Some(&self.final_fields)),
+            }),
+            Role::Caption => Some(ElementKind::Caption),
+            Role::BlockQuote => Some(ElementKind::BlockQuote),
+            Role::Code => Some(ElementKind::Code),
+            Role::Standard(role) => Some(ElementKind::Standard(role)),
+            Role::Label if scope.list_item => Some(self.label(id)),
+            _ => Some(ElementKind::Paragraph),
+        };
+        let content = (!leaf.inline_tags().is_empty()).then(|| {
+            let mut next = 0;
+            self.inline_siblings(id, leaf, &mut next, None, scope.lang)
+        });
+        match (kind, content) {
+            (Some(kind), content) => {
+                let content = content.unwrap_or_else(|| vec![Kid::Content(key(id))]);
+                out.push(self.element(kind, scope.element_lang(), alt, content));
+            }
+            (None, None) => {
+                self.content(id, alt, scope, [Kid::Content(key(id))], out);
+            }
+            (None, Some(content)) => {
+                self.content(id, alt, scope, content, out);
+            }
+        }
+    }
+
+    /// Reads the inline tag nodes in source preorder. The layout assigns
+    /// the same indices to all marked fragments of a leaf or link.
+    fn inline_siblings(
+        &mut self,
+        id: BoxId,
+        leaf: &TextLeaf,
+        next: &mut usize,
+        parent: Option<u32>,
+        inherited_lang: Option<&str>,
+    ) -> Vec<Kid> {
+        let mut out = Vec::new();
+        let tags = leaf.inline_tags();
+        while let Some(tag) = tags.get(*next).filter(|tag| tag.parent == parent) {
+            let Ok(index) = u32::try_from(*next) else {
+                break;
+            };
+            *next += 1;
+            let key = inline_key(id, index);
+            let kind = match tag.kind {
+                InlineTagKind::Text => {
+                    out.push(Kid::Content(key));
+                    continue;
+                }
+                InlineTagKind::Span => ElementKind::Standard(StandardRole::Span),
+                InlineTagKind::Strong => ElementKind::Standard(StandardRole::Strong),
+                InlineTagKind::Em => ElementKind::Standard(StandardRole::Em),
+                InlineTagKind::Code => ElementKind::Code,
+                InlineTagKind::Link => ElementKind::Link,
+            };
+            let lang = tag.lang.as_deref().or(inherited_lang);
+            let mut kids = self.inline_siblings(id, leaf, next, Some(index), lang);
+            let alt = if matches!(kind, ElementKind::Link) {
+                kids.push(Kid::Annotations(key));
+                leaf.inline_link_alt(index)
+            } else {
+                None
+            };
+            let lang = lang.filter(|lang| Some(*lang) != inherited_lang);
+            out.push(self.element(kind, lang.map(str::to_owned), alt, kids));
+        }
+        out
+    }
+
+    /// Box `id`'s content in the enclosing element, wrapped in a span
+    /// when the box has its own language or alt text.
+    fn content(
+        &mut self,
+        id: BoxId,
+        alt: Option<String>,
+        scope: Scope<'t>,
+        kids: impl IntoIterator<Item = Kid>,
+        out: &mut Vec<Kid>,
+    ) {
+        if let Some(Graphic::Figure(figure)) = scope.graphic {
+            self.figures.insert(id, figure);
+        }
+        let lang = scope.element_lang();
+        if lang.is_none() && alt.is_none() {
+            out.extend(kids);
+        } else {
+            out.push(self.element(
+                ElementKind::Standard(StandardRole::Span),
+                lang,
+                alt,
+                kids.into_iter().collect(),
+            ));
+        }
+    }
+
+    /// A view: an element for its role, or its children for none.
+    fn container(
+        &mut self,
+        id: BoxId,
+        role: Role,
+        alt: Option<String>,
+        scope: Scope<'t>,
+        out: &mut Vec<Kid>,
+    ) {
+        if scope.graphic.is_some() {
+            self.transparent(id, scope, out);
+            return;
+        }
+        let (kind, holds_text) = match role {
+            Role::Figure => {
+                let figure = self.push(ElementKind::Figure(None), scope.element_lang(), alt);
+                let mut kids = Vec::new();
+                let inner = Scope {
+                    graphic: Some(Graphic::Figure(figure)),
+                    ..scope.inside(true)
+                };
+                self.transparent(id, inner, &mut kids);
+                self.set_kids(figure, kids);
+                out.push(Kid::Element(figure));
+                return;
+            }
+            Role::List => {
+                let list = self.push(
+                    ElementKind::List(ListNumbering::None),
+                    scope.element_lang(),
+                    alt,
+                );
+                let mut kids = Vec::new();
+                let inner = Scope {
+                    list: true,
+                    ..scope.inside(false)
+                };
+                self.transparent(id, inner, &mut kids);
+                let kids = self.list_kids(kids);
+                let numbering = list::numbering(&self.elements, &kids);
+                self.elements[list].kind = ElementKind::List(numbering);
+                self.set_kids(list, kids);
+                out.push(Kid::Element(list));
+                return;
+            }
+            Role::ListItem if scope.list => {
+                let item = self.push(ElementKind::ListItem, scope.element_lang(), alt);
+                let mut kids = Vec::new();
+                let inner = Scope {
+                    list_item: true,
+                    ..scope.inside(false)
+                };
+                self.transparent(id, inner, &mut kids);
+                let kids = self.item_kids(kids);
+                self.set_kids(item, kids);
+                out.push(Kid::Element(item));
+                return;
+            }
+            Role::Paragraph | Role::Text => (ElementKind::Paragraph, true),
+            Role::Heading(level) => (
+                ElementKind::Heading {
+                    level,
+                    title: text_of(self.tree, id, Some(&self.final_fields)),
+                },
+                true,
+            ),
+            Role::Caption => (ElementKind::Caption, true),
+            Role::Code => (ElementKind::Code, true),
+            Role::Standard(standard) => (
+                ElementKind::Standard(standard),
+                !matches!(standard, StandardRole::Note | StandardRole::Toc),
+            ),
+            Role::Label if scope.list_item => (self.label(id), true),
+            Role::Label => (ElementKind::Paragraph, true),
+            Role::BlockQuote => (ElementKind::BlockQuote, false),
+            Role::Part => (ElementKind::Part, false),
+            Role::Section => (ElementKind::Section, false),
+            Role::Article => (ElementKind::Article, false),
+            Role::Division | Role::ListItem => (ElementKind::Division, false),
+            Role::Transparent
+            | Role::Artifact
+            | Role::Table
+            | Role::HeaderCell
+            | Role::DataCell => {
+                self.transparent(id, scope, out);
+                return;
+            }
+        };
+        let element = self.push(kind, scope.element_lang(), alt);
+        let mut kids = Vec::new();
+        let inner = Scope {
+            graphic: (role == Role::Standard(StandardRole::Formula)).then_some(Graphic::Formula),
+            toc: role == Role::Standard(StandardRole::Toc),
+            ..scope.inside(holds_text)
+        };
+        self.transparent(id, inner, &mut kids);
+        self.set_kids(element, kids);
+        out.push(Kid::Element(element));
+    }
+
+    /// A list's children as list items: anything else becomes the body of
+    /// an item of its own.
+    fn list_kids(&mut self, kids: Vec<Kid>) -> Vec<Kid> {
+        kids.into_iter()
+            .map(|kid| match kid {
+                Kid::Element(element)
+                    if self.elements.get(element).is_some_and(|element| {
+                        matches!(
+                            element.kind,
+                            ElementKind::ListItem | ElementKind::List(_) | ElementKind::Caption
+                        )
+                    }) =>
+                {
+                    kid
+                }
+                other => {
+                    let body = self.element(ElementKind::ListBody, None, None, vec![other]);
+                    self.element(ElementKind::ListItem, None, None, vec![body])
+                }
+            })
+            .collect()
+    }
+
+    /// A list item's children: labels stay, the rest goes into bodies.
+    fn item_kids(&mut self, kids: Vec<Kid>) -> Vec<Kid> {
+        let mut result = Vec::new();
+        let mut body = Vec::new();
+        for kid in kids {
+            let is_label = matches!(kid, Kid::Element(element)
+                if self.elements.get(element).is_some_and(|element| matches!(element.kind, ElementKind::Label(_))));
+            if is_label {
+                if !body.is_empty() {
+                    let kids = std::mem::take(&mut body);
+                    result.push(self.element(ElementKind::ListBody, None, None, kids));
+                }
+                result.push(kid);
+            } else {
+                body.push(kid);
+            }
+        }
+        if !body.is_empty() {
+            result.push(self.element(ElementKind::ListBody, None, None, body));
+        }
+        result
+    }
+
+    fn label(&self, id: BoxId) -> ElementKind {
+        ElementKind::Label(text_of(self.tree, id, Some(&self.final_fields)))
+    }
+
+    /// Marks the subtree of `id` as artifacts; its links get elements of
+    /// their own with only their annotations.
+    fn artifact_subtree(&mut self, id: BoxId, out: &mut Vec<Kid>) {
+        let mut stack = vec![id];
+        while let Some(current) = stack.pop() {
+            let node = self.tree.node(current);
+            if node.is_hidden() {
+                continue;
+            }
+            if let Some(flag) = self.artifact.get_mut(current.index()) {
+                *flag = true;
+            }
+            if let Some(target) = node.nav().and_then(|nav| nav.link.as_ref()) {
+                let alt = link_alt(self.tree, current, target, Some(&self.final_fields));
+                self.links.insert(current, alt.clone());
+                let annotations = vec![Kid::Annotations(key(current))];
+                out.push(self.element(ElementKind::Link, None, Some(alt), annotations));
+            }
+            if let Some(leaf) = node.text() {
+                for (index, tag) in leaf.inline_tags().iter().enumerate() {
+                    if matches!(tag.kind, InlineTagKind::Link)
+                        && let Ok(index) = u32::try_from(index)
+                    {
+                        let annotations = vec![Kid::Annotations(inline_key(current, index))];
+                        let alt = leaf.inline_link_alt(index);
+                        out.push(self.element(ElementKind::Link, None, alt, annotations));
+                    }
+                }
+            }
+            // Reversed, so the stack visits children in document order.
+            stack.extend(self.children(current).iter().rev());
+        }
+    }
+}
+/// What a link says: its text, else the alt text of its images, else its
+/// target. Region text has already been filled when the painter calls this.
+pub(super) fn link_alt(
+    tree: &BoxTree,
+    id: BoxId,
+    target: &LinkTarget,
+    fields: Option<&HashMap<BoxId, String>>,
+) -> String {
+    let text = text_of(tree, id, fields);
+    if !text.is_empty() {
+        return text;
+    }
+    let mut alts = Vec::new();
+    collect(tree, id, &mut |_, node| {
+        if matches!(node.kind, BoxKind::Image(_))
+            && let Some(alt) = node.tag().and_then(|tag| tag.alt.as_deref())
+            && !alt.trim().is_empty()
+        {
+            alts.push(alt.trim());
+        }
+    });
+    if !alts.is_empty() {
+        return alts.join(" ");
+    }
+    match target {
+        LinkTarget::Uri(uri) => uri.to_string(),
+        LinkTarget::Anchor(anchor) => format!("#{anchor}"),
+    }
+}
+
+/// The text of box `id` and its descendants, with white space collapsed.
+fn text_of(tree: &BoxTree, id: BoxId, fields: Option<&HashMap<BoxId, String>>) -> String {
+    let mut parts = Vec::new();
+    collect(tree, id, &mut |id, node| {
+        if let BoxKind::Text(leaf) = &node.kind {
+            let text = fields
+                .and_then(|fields| fields.get(&id))
+                .unwrap_or(&leaf.shaped().paragraph.text);
+            parts.extend(text.split_whitespace());
+        }
+    });
+    parts.join(" ")
+}
+
+/// Visits visible boxes in document order.
+fn collect<'t>(tree: &'t BoxTree, id: BoxId, visit: &mut impl FnMut(BoxId, &'t BoxNode)) {
+    let node = tree.node(id);
+    if node.is_hidden() {
+        return;
+    }
+    visit(id, node);
+    for &child in children(tree, id).iter() {
+        collect(tree, child, visit);
+    }
+}
+
+/// The children of `id` in document order: borrowed when layout order
+/// already is document order.
+fn children(tree: &BoxTree, id: BoxId) -> Cow<'_, [BoxId]> {
+    let children = tree.node(id).children.as_slice();
+    if children.is_sorted() {
+        Cow::Borrowed(children)
+    } else {
+        let mut children = children.to_vec();
+        children.sort_unstable();
+        Cow::Owned(children)
+    }
+}

@@ -1,0 +1,507 @@
+//! The support matrix (`docs/tailwind-support.md`), generated from the
+//! utility and variant tables and the coverage of Tailwind's class list, so
+//! the documentation cannot drift. The test fails when the committed file
+//! differs; `bun run support-matrix:update` rewrites it
+//! (`RENTNERPDF_UPDATE_SUPPORT_MATRIX=1`).
+
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+use std::path::PathBuf;
+
+use super::coverage::{CLASSES, Support, entries, family, support};
+use crate::style::StyleSystem;
+use crate::style::utilities::{Emit, FUNCTIONAL, STATIC, UNSUPPORTED};
+use crate::style::variant;
+
+/// What a class does on paper.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Status {
+    Rendered,
+    /// Parsed without a warning; layout or paint does not apply it yet.
+    Parsed,
+    Unsupported,
+    NoEffect,
+}
+
+const STATUSES: [(Status, &str); 4] = [
+    (Status::Rendered, "Rendered"),
+    (Status::Parsed, "Parsed, rendering planned"),
+    (Status::Unsupported, "Unsupported, with advice"),
+    (Status::NoEffect, "No effect on paper"),
+];
+
+fn status(system: &StyleSystem, class: &str) -> Status {
+    match support(system, class) {
+        Support::Supported
+            if system
+                .class_list(class)
+                .decls()
+                .all(|decl| decl.is_rendered()) =>
+        {
+            Status::Rendered
+        }
+        Support::Supported => Status::Parsed,
+        Support::Unsupported => Status::Unsupported,
+        Support::NoEffect => Status::NoEffect,
+        Support::Unknown => panic!("`{class}` is unknown; see coverage.rs"),
+    }
+}
+
+/// Whether a functional utility renders.
+#[derive(Debug, Clone, Copy)]
+enum Rendering {
+    Yes,
+    Planned,
+    /// Renders except for the values named.
+    Except(&'static str),
+}
+
+impl Rendering {
+    fn label(self) -> String {
+        match self {
+            Self::Yes => "rendered".to_owned(),
+            Self::Planned => "parsed, rendering planned".to_owned(),
+            Self::Except(values) => format!("rendered; {values} parsed, rendering planned"),
+        }
+    }
+}
+
+/// The accepted values of a functional utility, and whether it renders.
+fn describe(emit: Emit) -> (&'static str, Rendering) {
+    use Rendering::{Except, Planned, Yes};
+    match emit {
+        Emit::Padding(_) | Emit::Gap | Emit::GapX | Emit::GapY => (
+            "spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths",
+            Yes,
+        ),
+        Emit::Margin(_) => (
+            "spacing scale, `px`, `auto`, `--spacing-*` keys, arbitrary lengths",
+            Yes,
+        ),
+        Emit::Inset(_) => (
+            "spacing scale, fractions, `full`, `px`, `auto`, arbitrary lengths",
+            Yes,
+        ),
+        Emit::Width | Emit::Height | Emit::Size | Emit::Basis => (
+            "spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths",
+            Yes,
+        ),
+        Emit::MinWidth | Emit::MinHeight => (
+            "spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths",
+            Except("`min`, `max`, `fit`"),
+        ),
+        Emit::MaxWidth | Emit::MaxHeight => (
+            "like `w-*` without `auto`, plus `none`",
+            Except("`min`, `max`, `fit`"),
+        ),
+        Emit::Background => (
+            "theme colors, `transparent`, `current`, arbitrary colors, `/opacity`",
+            Yes,
+        ),
+        Emit::Text => (
+            "`--text-*` sizes (with `/line-height`) or colors (with `/opacity`), arbitrary values",
+            Yes,
+        ),
+        Emit::Border(_) => (
+            "bare (1px), integer px widths, arbitrary widths, colors with `/opacity`",
+            Yes,
+        ),
+        Emit::DecorationColor => ("colors with `/opacity`", Yes),
+        Emit::Font => (
+            "`--font-weight-*`, `--font-*` families, arbitrary weight or family",
+            Yes,
+        ),
+        Emit::FontStretch => (
+            "keywords (`condensed`, …), 50%–200%, arbitrary; faces and the `wdth` axis",
+            Yes,
+        ),
+        Emit::Leading => ("`--leading-*`, `none`, spacing scale, arbitrary", Yes),
+        Emit::Tracking => ("`--tracking-*`, arbitrary lengths", Yes),
+        Emit::Rounded(_) => ("bare, `--radius-*`, `none`, `full`, arbitrary", Yes),
+        Emit::GridCols | Emit::GridRows => (
+            "count, `none`, arbitrary track lists (`[30mm_1fr_auto]`)",
+            Yes,
+        ),
+        Emit::ColSpan | Emit::RowSpan => ("positive integer, `full`", Yes),
+        Emit::ColStart | Emit::ColEnd | Emit::RowStart | Emit::RowEnd => ("integer, `auto`", Yes),
+        Emit::Flex => ("non-negative number (`flex-1`), fraction (`flex-1/2`)", Yes),
+        Emit::Grow | Emit::Shrink => ("bare (1) or non-negative number", Yes),
+        Emit::Order => ("integer", Yes),
+        Emit::Opacity => ("0–100, arbitrary fraction or percent", Planned),
+        Emit::Widows | Emit::Orphans => ("positive integer (RentnerPDF print utility)", Yes),
+    }
+}
+
+fn code_list<'a>(
+    items: impl IntoIterator<Item = &'a str>,
+    wrap: impl Fn(&str) -> String,
+) -> String {
+    items
+        .into_iter()
+        .map(|item| format!("`{}`", wrap(item)))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// A Markdown table cell: pipes and emphasis markers escaped.
+fn cell(text: &str) -> String {
+    text.replace('|', "\\|").replace('*', "\\*")
+}
+
+/// The matrix without the table padding `bun fmt` adds: cells trimmed and
+/// separator rows shortened.
+fn normalize(markdown: &str) -> String {
+    markdown
+        .lines()
+        .map(|line| {
+            if !line.starts_with('|') {
+                return line.to_owned();
+            }
+            let collapsed = line.split_whitespace().collect::<Vec<_>>().join(" ");
+            let mut out = String::with_capacity(collapsed.len());
+            let mut dashes = 0usize;
+            for character in collapsed.chars() {
+                dashes = if character == '-' { dashes + 1 } else { 0 };
+                if dashes <= 3 {
+                    out.push(character);
+                }
+            }
+            out
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn coverage_section(out: &mut String, system: &StyleSystem) {
+    let header = CLASSES.lines().next().unwrap_or_default();
+    let version = header
+        .split_whitespace()
+        .nth(3)
+        .unwrap_or("unknown version");
+    let mut totals: BTreeMap<Status, usize> = BTreeMap::new();
+    let mut families: BTreeMap<&str, BTreeMap<Status, usize>> = BTreeMap::new();
+    for class in entries(CLASSES) {
+        let status = status(system, class);
+        *totals.entry(status).or_default() += 1;
+        *families
+            .entry(family(class))
+            .or_default()
+            .entry(status)
+            .or_default() += 1;
+    }
+    let all: usize = totals.values().sum();
+    let _ = writeln!(out, "## Coverage of Tailwind CSS {version}\n");
+    let _ = writeln!(
+        out,
+        "Every class Tailwind CSS IntelliSense suggests for Tailwind CSS {version} with `@rentnerkev/pdf/tailwind.css` ({all} classes, `fixtures/classname/tailwind-classes.txt`), as RentnerPDF classifies it. No class is unknown: each one renders, is parsed with rendering planned, or produces a warning with advice.\n"
+    );
+    out.push_str("| Status | Classes |\n| --- | --- |\n");
+    for (status, label) in STATUSES {
+        let _ = writeln!(
+            out,
+            "| {label} | {} |",
+            totals.get(&status).copied().unwrap_or(0)
+        );
+    }
+    out.push_str("\n### By family\n\nFamilies are the first part of the class name (`bg-red-500` → `bg`).\n\n");
+    out.push_str("| Family | Rendered | Parsed | Unsupported | No effect |\n| --- | --- | --- | --- | --- |\n");
+    for (name, counts) in &families {
+        let count = |status: Status| match counts.get(&status).copied().unwrap_or(0) {
+            0 => String::new(),
+            count => count.to_string(),
+        };
+        let _ = writeln!(
+            out,
+            "| `{}` | {} | {} | {} | {} |",
+            cell(name),
+            count(Status::Rendered),
+            count(Status::Parsed),
+            count(Status::Unsupported),
+            count(Status::NoEffect)
+        );
+    }
+    out.push('\n');
+}
+
+fn variants_section(out: &mut String) {
+    out.push_str("## Variants\n\n");
+    out.push_str("| Variants | On paper |\n| --- | --- |\n");
+    let active: Vec<&str> = [
+        "first", "last", "only", "odd", "even", "ltr", "rtl", "print",
+    ]
+    .into_iter()
+    .filter(|name| matches!(variant::classify(name), variant::VariantKind::Active(_)))
+    .collect();
+    let _ = writeln!(
+        out,
+        "| {} | Active: sibling position (`first`, `last`, `only`, `odd`, `even`), direction (`ltr`, `rtl`); `print` always matches. Stackable; variant rules follow base rules in Tailwind's order |",
+        code_list(active, |name| format!("{name}:"))
+    );
+    let _ = writeln!(
+        out,
+        "| {} | Ignored with `IGNORED_VARIANT`: interactive states never occur on paper |",
+        code_list(variant::INTERACTIVE.iter().copied(), |name| format!(
+            "{name}:"
+        ))
+    );
+    let _ = writeln!(
+        out,
+        "| {}, {} | Ignored with `IGNORED_VARIANT`: screen, media, responsive and container variants never match (maintainer decision, D-08) |",
+        code_list(variant::SCREEN.iter().copied(), |name| format!("{name}:")),
+        code_list(variant::SCREEN_PREFIXES.iter().copied(), |prefix| format!(
+            "{prefix}*:"
+        ))
+    );
+    let _ = writeln!(
+        out,
+        "| {} | Ignored with `IGNORED_VARIANT`: state variants never match |",
+        code_list(variant::STATE_PREFIXES.iter().copied(), |prefix| format!(
+            "{prefix}*:"
+        ))
+    );
+    let _ = writeln!(
+        out,
+        "| {}, {} | `UNSUPPORTED_CLASS`: structural variants with a meaning on paper, not implemented yet |",
+        code_list(variant::UNSUPPORTED.iter().copied(), |name| format!(
+            "{name}:"
+        )),
+        code_list(
+            variant::UNSUPPORTED_PREFIXES.iter().copied(),
+            |prefix| format!("{prefix}*:")
+        )
+    );
+    out.push('\n');
+}
+
+fn utilities_section(out: &mut String, system: &StyleSystem) {
+    out.push_str("## Functional utilities\n\n");
+    out.push_str("| Utility | Negative | Values | Status |\n| --- | --- | --- | --- |\n");
+    for entry in FUNCTIONAL {
+        let (values, rendering) = describe(entry.emit);
+        let _ = writeln!(
+            out,
+            "| `{}-*` | {} | {} | {} |",
+            entry.root,
+            if entry.negative { "yes" } else { "" },
+            values,
+            rendering.label()
+        );
+    }
+    let (rendered, parsed): (Vec<&str>, Vec<&str>) = STATIC
+        .iter()
+        .map(|entry| entry.name)
+        .partition(|name| status(system, name) == Status::Rendered);
+    let _ = writeln!(
+        out,
+        "\n## Static utilities\n\nRendered ({}): {}\n\nParsed, rendering planned ({}): {}\n",
+        rendered.len(),
+        code_list(rendered, str::to_owned),
+        parsed.len(),
+        code_list(parsed, str::to_owned)
+    );
+    out.push_str("## Recognized, not rendered\n\nThese Tailwind utilities produce a warning with the advice below and are ignored. `strict: true` turns `UNSUPPORTED_CLASS` into an error; `NO_EFFECT` stays a warning.\n\n");
+    out.push_str("| Prefix | Warning | Advice |\n| --- | --- | --- |\n");
+    for entry in UNSUPPORTED {
+        let _ = writeln!(
+            out,
+            "| `{}` | {} | {} |",
+            entry.prefix,
+            if entry.no_effect {
+                "`NO_EFFECT`"
+            } else {
+                "`UNSUPPORTED_CLASS`"
+            },
+            cell(entry.advice)
+        );
+    }
+    out.push('\n');
+}
+
+/// What partly supported and newly rendered classes do on paper: the
+/// details a status cannot say. Every class listed must exist.
+const NOTES: [(&[&str], &str); 13] = [
+    (
+        &["overflow-hidden", "overflow-clip"],
+        "Clip the content to the padding box, following rounded corners. A box split across pages clips each page's part.",
+    ),
+    (
+        &[
+            "rounded",
+            "rounded-t",
+            "rounded-tl",
+            "rounded-s",
+            "rounded-ss",
+        ],
+        "Round the background, the border and `overflow-hidden` clips; images are clipped to their rounded content box. Overlapping radii shrink as in CSS.",
+    ),
+    (
+        &["border-dashed", "border-dotted", "border-double"],
+        "Dashes and dots fit each side evenly, as in browsers; `border-double` needs a width of at least 3px (2.25pt), thinner borders are solid.",
+    ),
+    (
+        &[
+            "underline",
+            "overline",
+            "line-through",
+            "decoration-red-500",
+        ],
+        "Drawn with the position and thickness the font specifies. The lines reach into descendants, except absolutely positioned ones; `no-underline` on a descendant does not remove them. Decoration style, thickness and offset are unsupported.",
+    ),
+    (
+        &["tabular-nums", "slashed-zero", "diagonal-fractions"],
+        "OpenType features (`tnum`, `zero`, `frac`, …). Utilities of different groups combine and `normal-nums` resets them; fonts without a feature keep their default figures.",
+    ),
+    (
+        &[
+            "whitespace-normal",
+            "whitespace-nowrap",
+            "whitespace-pre",
+            "whitespace-pre-wrap",
+            "text-nowrap",
+        ],
+        "A line feed starts a new line by default, as with `whitespace-pre-line`; `whitespace-normal` and `whitespace-nowrap` turn it into a space, or remove it between Chinese or Japanese characters. Preserved tabs advance to the next multiple of eight characters since the last line feed. Between two inline runs, the nearest common ancestor decides whether the line may wrap.",
+    ),
+    (
+        &["whitespace-break-spaces"],
+        "Lays out like `whitespace-pre-wrap`: preserved spaces still hang at a line end and add no wrap opportunities between them.",
+    ),
+    (
+        &["truncate"],
+        "Keeps the text on one line and clips it to the padding box; the ellipsis is planned.",
+    ),
+    (
+        &["inline", "inline-block", "inline-flex", "inline-grid"],
+        "Laid out as block-level boxes (`inline-flex` and `inline-grid` as flex and grid containers); boxes do not flow within a line yet.",
+    ),
+    (
+        &["align-top", "align-middle", "align-bottom"],
+        "Align the content of table cells (`Cell`, or `Row` for its cells). Other elements have no line to align in.",
+    ),
+    (
+        &[
+            "align-baseline",
+            "align-text-top",
+            "align-text-bottom",
+            "align-sub",
+            "align-super",
+        ],
+        "Table cells align at the top; baseline alignment is planned.",
+    ),
+    (
+        &[
+            "break-before-column",
+            "break-after-column",
+            "break-inside-avoid-column",
+            "break-before-left",
+            "break-before-right",
+            "break-after-left",
+            "break-after-right",
+        ],
+        "Column breaks have no effect without a multi-column layout. `left` and `right` force a page break but add no blank page to reach a left or right page.",
+    ),
+    (
+        &[
+            "min-w-min",
+            "min-w-max",
+            "min-w-fit",
+            "max-w-min",
+            "min-h-fit",
+            "max-h-max",
+        ],
+        "Content-based minimum and maximum sizes behave as `auto` (`none` for `max-*`). `w-*`, `h-*` and `basis-*` with `min`, `max` and `fit` render.",
+    ),
+];
+
+fn notes_section(out: &mut String, system: &StyleSystem) {
+    out.push_str("## Notes\n\nWhat these classes do on paper where the status alone does not say it. Related classes of the same family behave alike (`rounded-*`, `min-h-*`, …).\n\n");
+    out.push_str("| Classes | On paper |\n| --- | --- |\n");
+    for (classes, note) in NOTES {
+        for class in classes {
+            assert!(
+                matches!(support(system, class), Support::Supported),
+                "the note names `{class}`, which is not a supported class"
+            );
+        }
+        let _ = writeln!(
+            out,
+            "| {} | {} |",
+            code_list(classes.iter().copied(), str::to_owned),
+            note
+        );
+    }
+    out.push('\n');
+}
+
+fn matrix() -> String {
+    let system = StyleSystem::new();
+    let mut out = String::from(
+        "# Tailwind support matrix\n\n\
+         <!-- Generated by `bun run support-matrix:update` from core/src/style; do not edit. CI fails when it drifts. -->\n\n\
+         RentnerPDF parses `className` with Tailwind CSS v4 semantics in Rust (D-08): units like the browser (`px` = 0.75 pt, `rem` = root font size), print units everywhere (`w-[42mm]`), arbitrary values and properties, `/opacity` and other modifiers, important (`p-4!`), negative values and \"last class wins\" per property, as with `tailwind-merge`. Theme tokens come from Tailwind's default theme, `@rentnerkev/pdf/tailwind.css` and the app theme (`themeFromCss()`, D-22).\n\n\
+         Status of a class:\n\n\
+         - **Rendered:** layout and paint apply it.\n\
+         - **Parsed, rendering planned:** accepted without a warning and part of the cascade, but layout or paint does not show its effect yet (opacity, `break-spaces`, text overflow, inline-level boxes, baseline alignment, content-based minimum and maximum sizes, column and left/right page breaks; see Notes).\n\
+         - **Unsupported, with advice:** a `UNSUPPORTED_CLASS` warning names an alternative; `strict` makes it an error.\n\
+         - **No effect on paper:** a `NO_EFFECT` warning; never an error.\n\n",
+    );
+    coverage_section(&mut out, &system);
+    variants_section(&mut out);
+    utilities_section(&mut out, &system);
+    notes_section(&mut out, &system);
+    out.push_str("## RentnerPDF print utilities\n\n`keep-with-next` (an alias of `break-after-avoid`), `widows-*`, `orphans-*` and `repeat-header`, registered for IntelliSense and browsers by `@rentnerkev/pdf/tailwind.css` and for tailwind-merge by `rentnerPdfMergeConfig` from `@rentnerkev/pdf`, next to Tailwind's `break-before-*`, `break-after-*`, `break-inside-*` and `hyphens-*`. Arbitrary properties of the same kind work too: `[orphans:3]`, `[break-inside:avoid]`.\n");
+    out
+}
+
+fn matrix_path() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../docs/tailwind-support.md")
+}
+
+#[test]
+fn word_breaking_utilities_render() {
+    let system = StyleSystem::new();
+    for class in [
+        "break-all",
+        "break-normal",
+        "break-keep",
+        "break-words",
+        "wrap-normal",
+        "wrap-break-word",
+        "wrap-anywhere",
+    ] {
+        assert_eq!(status(&system, class), Status::Rendered, "{class}");
+    }
+}
+
+#[test]
+fn white_space_utilities_render() {
+    let system = StyleSystem::new();
+    for class in [
+        "whitespace-normal",
+        "whitespace-nowrap",
+        "whitespace-pre",
+        "whitespace-pre-line",
+        "whitespace-pre-wrap",
+        "text-wrap",
+        "text-nowrap",
+    ] {
+        assert_eq!(status(&system, class), Status::Rendered, "{class}");
+    }
+    for class in ["whitespace-break-spaces", "truncate"] {
+        assert_eq!(status(&system, class), Status::Parsed, "{class}");
+    }
+}
+
+#[test]
+fn the_support_matrix_is_up_to_date() {
+    let generated = matrix();
+    let path = matrix_path();
+    if std::env::var_os("RENTNERPDF_UPDATE_SUPPORT_MATRIX").is_some() {
+        std::fs::write(&path, &generated).expect("write the support matrix");
+        return;
+    }
+    let committed = std::fs::read_to_string(&path).unwrap_or_default();
+    assert!(
+        normalize(&committed) == normalize(&generated),
+        "docs/tailwind-support.md is out of date; run `bun run support-matrix:update`"
+    );
+}

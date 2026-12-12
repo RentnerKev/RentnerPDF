@@ -159,7 +159,7 @@ const code = [
 ].join('\n')
 
 const output = new URL(
-    '../core/crates/rentnerpdf/src/text/shaper/unicode_data.rs',
+    '../core/src/text/shaper/unicode_data.rs',
     import.meta.url,
 )
 if (!check) mkdirSync(new URL('.', output), { recursive: true })

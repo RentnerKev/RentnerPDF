@@ -1,6 +1,6 @@
 # Shared test fixtures
 
-Inputs used by the Rust tests in `core/`, the TypeScript tests in `web/src/tests` and the text oracle in `core/oracles/text`.
+Inputs used by the Rust tests in `core/`, the TypeScript tests in `web/src/tests` and the text oracle in `tools/text-oracle`.
 
 | Path                                | Content                                                                                                                                                                                                                                                                          |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

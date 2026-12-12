@@ -4,13 +4,13 @@ RentnerPDF is MIT-licensed (see [LICENSE](LICENSE)). `@rentnerkev/pdf` ships thi
 
 Each assembled engine tarball appends the Cargo dependency and license notices for the engine it contains.
 
-RentnerPDF's PDF reader, serializer, DEFLATE codec, interpreter geometry, image decoders and PDF output are maintained in the `rentnerpdf-pdf` crate (`core/crates/rentnerpdf-pdf`) under the project's [MIT license](LICENSE). The PDF output is adapted from krilla 0.8.2 (MIT OR Apache-2.0, Copyright (c) 2024 Laurenz Stampfl): it keeps krilla's drawing interface, validation rules, content hashing and font embedding on RentnerPDF's own writer and geometry. [krilla's license](#pdf-output-adapted-from-krilla) The writer's formatting of PDF reals adapts the `f32` path of Ryū (Apache-2.0 OR BSL-1.0, Copyright 2018 Ulf Adams). [Ryū's license](#real-number-formatting-adapted-from-ryu) Its hash maps use FxHash, adapted from `rustc-hash` (Apache-2.0 OR MIT, The Rust Project Developers). [rustc-hash's license](#fxhash-adapted-from-rustc-hash) Its SFNT font reader follows the table reading of fontations' `read-fonts` 0.41 and the font attributes, TrueType outlines, font variations and metrics of `skrifa` 0.44 (MIT OR Apache-2.0, Copyright (c) 2019 Fontations Developers). [fontations' license](#font-reading-adapted-from-fontations)
+RentnerPDF's PDF reader, serializer, DEFLATE codec, interpreter geometry, image decoders and PDF output are maintained in `core/src/` under the project's [MIT license](LICENSE). The PDF output is adapted from krilla 0.8.2 (MIT OR Apache-2.0, Copyright (c) 2024 Laurenz Stampfl): it keeps krilla's drawing interface, validation rules, content hashing and font embedding on RentnerPDF's own writer and geometry. [krilla's license](#pdf-output-adapted-from-krilla) The writer's formatting of PDF reals adapts the `f32` path of Ryū (Apache-2.0 OR BSL-1.0, Copyright 2018 Ulf Adams). [Ryū's license](#real-number-formatting-adapted-from-ryu) Its hash maps use FxHash, adapted from `rustc-hash` (Apache-2.0 OR MIT, The Rust Project Developers). [rustc-hash's license](#fxhash-adapted-from-rustc-hash) Its SFNT font reader follows the table reading of fontations' `read-fonts` 0.41 and the font attributes, TrueType outlines, font variations and metrics of `skrifa` 0.44 (MIT OR Apache-2.0, Copyright (c) 2019 Fontations Developers). [fontations' license](#font-reading-adapted-from-fontations)
 
-The PDF interpreter of the native letterhead redraw is maintained in the `rentnerpdf-interpret` crate (`core/crates/rentnerpdf-interpret`) under the project's MIT license. It is adapted from Hayro (MIT OR Apache-2.0, Copyright (c) The Hayro Authors). [Hayro's license](#pdf-interpreter-adapted-from-hayro)
+The PDF interpreter of the native letterhead redraw is maintained in `core/src/interpreter/` under the project's MIT license. It is adapted from Hayro (MIT OR Apache-2.0, Copyright (c) The Hayro Authors). [Hayro's license](#pdf-interpreter-adapted-from-hayro)
 
 ## PDF interpreter adapted from Hayro
 
-The PDF interpreter in `rentnerpdf-interpret` (`core/crates/rentnerpdf-interpret`) is adapted from [Hayro](https://github.com/LaurenzV/hayro/tree/3f3825c3e50bb41ed6ec6c3f4b6007978bd13def) (`hayro-interpret`, `hayro-syntax` and `hayro-font`), its CMap parser and image codecs from the Hayro crates `hayro-cmap` 0.1.2, `hayro-postscript` 0.2.0, `hayro-ccitt` 0.6.0, `hayro-jbig2` 0.5.0 and `hayro-jpeg2000` 0.6.0. They are distributed under MIT OR Apache-2.0. The native PDF/A and PDF/UA letterhead redraw interprets the letterhead page with it. Its typed object views read through the document index, page tree and stream filters of `rentnerpdf-pdf`, which the ordinary importer uses too. RentnerPDF uses it under the MIT license:
+The PDF interpreter in `core/src/interpreter/` is adapted from [Hayro](https://github.com/LaurenzV/hayro/tree/3f3825c3e50bb41ed6ec6c3f4b6007978bd13def) (`hayro-interpret`, `hayro-syntax` and `hayro-font`), its CMap parser and image codecs from the Hayro crates `hayro-cmap` 0.1.2, `hayro-postscript` 0.2.0, `hayro-ccitt` 0.6.0, `hayro-jbig2` 0.5.0 and `hayro-jpeg2000` 0.6.0. They are distributed under MIT OR Apache-2.0. The native PDF/A and PDF/UA letterhead redraw interprets the letterhead page with it. Its typed object views read through the document index, page tree and stream filters of `pdf`, which the ordinary importer uses too. RentnerPDF uses it under the MIT license:
 
 ```text
 Copyright (c) The Hayro Authors
@@ -36,7 +36,7 @@ SOFTWARE.
 
 ## PDF output adapted from krilla
 
-The PDF output in `rentnerpdf-pdf` (documents, drawing, fonts, tagging, navigation, forms, embedded files, metadata and validation) is adapted from [krilla 0.8.2](https://github.com/LaurenzV/krilla/tree/e750d27eeb5c5f2ce534209fd90b3206c522d39e), which is distributed under MIT OR Apache-2.0. RentnerPDF uses it under the MIT license:
+The PDF output in `pdf` (documents, drawing, fonts, tagging, navigation, forms, embedded files, metadata and validation) is adapted from [krilla 0.8.2](https://github.com/LaurenzV/krilla/tree/e750d27eeb5c5f2ce534209fd90b3206c522d39e), which is distributed under MIT OR Apache-2.0. RentnerPDF uses it under the MIT license:
 
 ```text
 MIT License
@@ -64,7 +64,7 @@ SOFTWARE.
 
 ## Real-number formatting adapted from ryu
 
-The shortest round-trip formatting of PDF reals in `rentnerpdf-pdf` (`src/writer/real.rs`) adapts the `f32` path of [Ryū](https://github.com/ulfjack/ryu) by Ulf Adams, as ported to Rust in the [`ryu`](https://github.com/dtolnay/ryu) crate 1.0.23 by David Tolnay. Both are distributed under Apache-2.0 OR BSL-1.0. RentnerPDF uses it under the Boost Software License 1.0:
+The shortest round-trip formatting of PDF reals in `pdf` (`core/src/pdf/writer/real.rs`) adapts the `f32` path of [Ryū](https://github.com/ulfjack/ryu) by Ulf Adams, as ported to Rust in the [`ryu`](https://github.com/dtolnay/ryu) crate 1.0.23 by David Tolnay. Both are distributed under Apache-2.0 OR BSL-1.0. RentnerPDF uses it under the Boost Software License 1.0:
 
 ```text
 Copyright 2018 Ulf Adams
@@ -96,7 +96,7 @@ DEALINGS IN THE SOFTWARE.
 
 ## FxHash adapted from rustc-hash
 
-The hash maps of `rentnerpdf-pdf` and `rentnerpdf-interpret` use FxHash in `rentnerpdf-pdf` (`src/hash/fx.rs`), adapted from [`rustc-hash`](https://github.com/rust-lang/rustc-hash) 2.1.4, which is distributed under Apache-2.0 OR MIT. RentnerPDF uses it under the MIT license:
+The hash maps of `pdf` and `interpreter` use the shared FxHash implementation (`core/src/hash/fx.rs`), adapted from [`rustc-hash`](https://github.com/rust-lang/rustc-hash) 2.1.4, which is distributed under Apache-2.0 OR MIT. RentnerPDF uses it under the MIT license:
 
 ```text
 Copyright (c) The Rust Project Developers
@@ -128,7 +128,7 @@ DEALINGS IN THE SOFTWARE.
 
 ## Font reading adapted from fontations
 
-The SFNT font reader of `rentnerpdf-pdf` (`src/sfnt.rs` and `src/sfnt/`) adapts the table reading of [fontations](https://github.com/googlefonts/fontations)' `read-fonts` 0.41 and the font attributes of `skrifa` 0.44, including the standard Macintosh glyph names and the Mac Roman mapping. Its TrueType outlines, font variations and metrics adapt `skrifa` 0.44 with the `read-fonts` tables they read and the fixed-point arithmetic of `font-types`: the unhinted outline loader and its path conversion (`src/sfnt/outline.rs`, with the pen interface in `src/pen.rs`), `glyf` and `loca` (`src/sfnt/glyf.rs`), `gvar` with its interpolation of untouched points (`src/sfnt/gvar.rs`), `fvar` and `avar` locations (`src/sfnt/fvar.rs`, `src/sfnt/avar.rs`), item variation stores and delta-set index maps (`src/sfnt/variations.rs`), `HVAR` and `MVAR` (`src/sfnt/hvar.rs`, `src/sfnt/mvar.rs`), global and glyph metrics (`src/sfnt/metrics.rs`, with side bearings in `src/sfnt/hmtx.rs`) and the 16.16, 2.14 and 26.6 fixed-point types (`src/sfnt/fixed.rs`). Fontations is distributed under MIT OR Apache-2.0. RentnerPDF uses it under the MIT license:
+The SFNT font reader (`core/src/fonts/sfnt.rs` and `core/src/fonts/sfnt/`) adapts the table reading of [fontations](https://github.com/googlefonts/fontations)' `read-fonts` 0.41 and the font attributes of `skrifa` 0.44, including the standard Macintosh glyph names and the Mac Roman mapping. Its TrueType outlines, font variations and metrics adapt `skrifa` 0.44 with the `read-fonts` tables they read and the fixed-point arithmetic of `font-types`: the unhinted outline loader and its path conversion (`core/src/fonts/sfnt/outline.rs`, with the pen interface in `core/src/fonts/pen.rs`), `glyf` and `loca` (`core/src/fonts/sfnt/glyf.rs`), `gvar` with its interpolation of untouched points (`core/src/fonts/sfnt/gvar.rs`), `fvar` and `avar` locations (`core/src/fonts/sfnt/fvar.rs`, `core/src/fonts/sfnt/avar.rs`), item variation stores and delta-set index maps (`core/src/fonts/sfnt/variations.rs`), `HVAR` and `MVAR` (`core/src/fonts/sfnt/hvar.rs`, `core/src/fonts/sfnt/mvar.rs`), global and glyph metrics (`core/src/fonts/sfnt/metrics.rs`, with side bearings in `core/src/fonts/sfnt/hmtx.rs`) and the 16.16, 2.14 and 26.6 fixed-point types (`core/src/fonts/sfnt/fixed.rs`). Fontations is distributed under MIT OR Apache-2.0. RentnerPDF uses it under the MIT license:
 
 ```text
 Copyright (c) 2019 Fontations Developers
@@ -158,13 +158,13 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-The PostScript font reader (`src/ps.rs` and `src/ps/`) adapts CFF and Type 1 reading, charstring evaluation, and the standard CFF strings, encodings and charsets from `read-fonts` 0.41, plus unhinted CFF and CFF2 outlines from `skrifa` 0.44. The pen in `src/pen.rs` follows the `OutlinePen` interface.
+The PostScript font reader (`core/src/fonts/ps.rs` and `core/src/fonts/ps/`) adapts CFF and Type 1 reading, charstring evaluation, and the standard CFF strings, encodings and charsets from `read-fonts` 0.41, plus unhinted CFF and CFF2 outlines from `skrifa` 0.44. The pen in `core/src/fonts/pen.rs` follows the `OutlinePen` interface.
 
 The TrueType instruction interpreter uses the hint-dependent font names and instruction-table fingerprints listed by fontations in `skrifa` 0.44.
 
-The bitmap and SVG glyph readers (`src/sfnt/bitmap.rs` and `src/sfnt/svg.rs`) adapt the corresponding tables from `read-fonts` 0.41 and the bitmap strike selection and placement from `skrifa` 0.44.
+The bitmap and SVG glyph readers (`core/src/fonts/sfnt/bitmap.rs` and `core/src/fonts/sfnt/svg.rs`) adapt the corresponding tables from `read-fonts` 0.41 and the bitmap strike selection and placement from `skrifa` 0.44.
 
-The colour glyph reader (`src/text/colr/`) follows COLR and CPAL table reading from `read-fonts` 0.41 and paint traversal, variation resolution and gradient normalization from `skrifa` 0.44.
+The colour glyph reader (`core/src/pdf/text/colr/`) follows COLR and CPAL table reading from `read-fonts` 0.41 and paint traversal, variation resolution and gradient normalization from `skrifa` 0.44.
 
 ## Unicode character data and segmentation
 
@@ -395,7 +395,7 @@ The optional Cargo feature `hyphenation-dutch` builds and embeds `hyph-nl.tex` (
 
 ## sRGB ICC profiles
 
-PDF/A output (`standard="pdf-a-…"`, Phase 5) embeds an sRGB ICC profile as its output intent and for its colors. The `rentnerpdf-pdf` crate compiles the profiles (`core/assets/icc/`) into the engine: `sRGB-v4.icc` (PDF 1.7 and later, used for PDF/A-2, PDF/A-3 and PDF/A-4) and `sRGB-v2-magic.icc` (PDF 1.4, used for PDF/A-1), with the matching grey profiles.
+PDF/A output (`standard="pdf-a-…"`, Phase 5) embeds an sRGB ICC profile as its output intent and for its colors. The `pdf` module compiles the profiles (`core/assets/icc/`) into the engine: `sRGB-v4.icc` (PDF 1.7 and later, used for PDF/A-2, PDF/A-3 and PDF/A-4) and `sRGB-v2-magic.icc` (PDF 1.4, used for PDF/A-1), with the matching grey profiles.
 
 | Item    | Value                                                                                                                                                  |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |

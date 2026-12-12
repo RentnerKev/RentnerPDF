@@ -21,9 +21,9 @@ bun run build:native:debug
 bun run test
 ```
 
-The repository follows the hybrid layout: TypeScript under `web/src`, the Rust workspace under `core/`, and all project commands in the root `package.json`. Tests for GitHub automation live in `.github/tests`.
+The repository follows the hybrid layout: TypeScript under `web/src`, the Rust package under `core/`, and all project commands in the root `package.json`. Tests for GitHub automation live in `.github/tests`.
 
-Keep changes focused. Engine modules forbid `unsafe`. The native worker pool carries narrowly scoped exceptions for borrowed callbacks. User input must never cause a panic. Add or update tests for changed behavior. Keep build output, native binaries and local credentials out of commits. The native module is loaded by the TypeScript loader in `web/src/native/loader.ts`. The in-tree Node-API binding's TypeScript declarations live in `web/src/native/binding.generated.d.ts`. The TypeScript IR types in `web/src/ir/ir.generated.ts` come from the Rust types in `core/crates/rentnerpdf/src/ir.rs`; regenerate them with `bun run ir:generate`. Test inputs shared by Rust and TypeScript live in `fixtures/`. The bundled default font family lives in `web/src/fonts`; its files are unmodified upstream files whose URLs and SHA-256 hashes are recorded in `sources.json` and checked by the tests. Rust behavior tests live in each crate's `tests/`; the private `className` parser, cascade, color and theme algorithms in `core/crates/rentnerpdf/src/style` have colocated tests in `src/style/tests/`. Pagination internals in `src/layout` have colocated scenario and property tests in `src/layout/tests/`; CI runs 64 random documents per property, and `PROPTEST_CASES=2000 cargo test --release -p rentnerpdf --lib layout::tests::properties` (from `core/`) runs more locally. Tailwind's `theme.css` in `core/crates/rentnerpdf/assets/theme/` is embedded unchanged; update it only by copying the file of a new Tailwind release.
+Keep changes focused. Engine modules forbid `unsafe`. The native worker pool carries narrowly scoped exceptions for borrowed callbacks. User input must never cause a panic. Add or update tests for changed behavior. Keep build output, native binaries and local credentials out of commits. The native module is loaded by the TypeScript loader in `web/src/native/loader.ts`. The in-tree Node-API binding's TypeScript declarations live in `web/src/native/binding.generated.d.ts`. The TypeScript IR types in `web/src/ir/ir.generated.ts` come from the Rust types in `core/src/ir.rs`; regenerate them with `bun run ir:generate`. Test inputs shared by Rust and TypeScript live in `fixtures/`. The bundled default font family lives in `web/src/fonts`; its files are unmodified upstream files whose URLs and SHA-256 hashes are recorded in `sources.json` and checked by the tests. Rust behavior tests live in `core/tests/`; the private `className` parser, cascade, color and theme algorithms in `core/src/style` have colocated tests in `src/style/tests/`. Pagination internals in `src/layout` have colocated scenario and property tests in `src/layout/tests/`; CI runs 64 random documents per property, and `PROPTEST_CASES=2000 cargo test --release --lib layout::tests::properties` (from `core/`) runs more locally. Tailwind's `theme.css` in `core/assets/theme/` is embedded unchanged; update it only by copying the file of a new Tailwind release.
 
 ## Verification
 
@@ -43,17 +43,17 @@ bun run test:automation
 
 The documents in `web/src/tests/corpus` (written with the public JSX API, placeholder data only) are the output corpus. `bun run fixtures:generate` writes their IR to `fixtures/documents/<name>.json` and the image files a document uses to `<name>.assets.json` (images come from `fixtures/images` through `corpusImage()`), which the Rust suites read; `bun run test` fails when the committed files drift from the JSX. `bun run rust:test` runs all three suites; to run or update one:
 
-| Suite                                                                 | Run                        | Update after an intended change |
-| --------------------------------------------------------------------- | -------------------------- | ------------------------------- |
-| Display-list snapshots (`core/crates/rentnerpdf/tests/snapshots/`)    | `bun run test:snapshots`   | `bun run test:snapshots:update` |
-| Visual regression with hayro (`core/crates/rentnerpdf/tests/visual/`) | `bun run test:visual`      | `bun run test:visual:update`    |
-| Determinism (repeated renders, engines, threads)                      | `bun run test:determinism` | –                               |
+| Suite                                               | Run                        | Update after an intended change |
+| --------------------------------------------------- | -------------------------- | ------------------------------- |
+| Display-list snapshots (`core/tests/snapshots/`)    | `bun run test:snapshots`   | `bun run test:snapshots:update` |
+| Visual regression with hayro (`core/tests/visual/`) | `bun run test:visual`      | `bun run test:visual:update`    |
+| Determinism (repeated renders, engines, threads)    | `bun run test:determinism` | –                               |
 
-Every corpus engine registers the fonts in `fixtures/fonts/corpus.json` (Noto Sans first, then the script, emoji and variable fonts of the S6 typography documents `s6-*`). The text round trip (`cd core && cargo test --locked -p rentnerpdf --test typography`) extracts the text of every `s6-*` document from its PDF and compares it with the logical input; a new `s6-*` document is checked automatically.
+Every corpus engine registers the fonts in `fixtures/fonts/corpus.json` (Noto Sans first, then the script, emoji and variable fonts of the S6 typography documents `s6-*`). The text round trip (`cd core && cargo test --locked --test typography`) extracts the text of every `s6-*` document from its PDF and compares it with the logical input; a new `s6-*` document is checked automatically.
 
 The update commands set `RENTNERPDF_UPDATE_SNAPSHOTS=1` or `RENTNERPDF_UPDATE_BASELINES=1`; they rewrite only what changed and remove stale files. Review the snapshot diff and look at the new baseline PNGs before committing them. A failing visual run writes `actual`, `expected` and `diff` PNGs per page to `core/target/tmp/visual/<document>/`; CI uploads them as the `visual-diff-<os>` artifact. `cd core && cargo run --example render-documents -- <dir>` renders the corpus to PDF files for a look in real viewers.
 
-For changes to the text pipeline (`core/crates/rentnerpdf/src/text`), also run the Parley differential oracle with `cd core/oracles/text && cargo run --locked`. It compares cluster mapping, glyphs, bidi levels and line breaks with `parley_engine` on `fixtures/text/corpus.json` and runs in CI as the `text oracle` job.
+For changes to the text pipeline (`core/src/text`), also run the Parley differential oracle with `cd tools/text-oracle && cargo run --locked`. It compares cluster mapping, glyphs, bidi levels and line breaks with `parley_engine` on `fixtures/text/corpus.json` and runs in CI as the `text oracle` job.
 
 ### Guides and playground
 

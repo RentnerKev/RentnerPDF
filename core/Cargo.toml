@@ -1,55 +1,96 @@
-[workspace]
-resolver = "3"
-members = [
-    "crates/rentnerpdf",
-    "crates/rentnerpdf-interpret",
-    "crates/rentnerpdf-pdf",
-    "crates/rentnerpdf-viewer",
-]
-
-[workspace.package]
+[package]
+name = "rentnerpdf"
+description = "PDF generation, interpretation and rendering for RentnerPDF."
 version = "1.2.1"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT"
 repository = "https://github.com/RentnerKev/RentnerPDF"
 authors = ["RentnerKev"]
+publish = false
 
-[workspace.dependencies]
+[features]
+default = ["line-break-dictionaries"]
+# Declares the IR types in TypeScript; used by examples/generate-ir-types.rs.
+typescript = []
+# Word dictionaries for line breaking in Thai, Lao, Khmer and Myanmar.
+# Both bindings keep the default, so native and WebAssembly output stay equal.
+line-break-dictionaries = []
+# Dutch hyphenation patterns under LPPL 1 or later, outside the permissive
+# license policy. The maintainer kept them optional on 02.12.2026.
+# Experimental and exempt from SemVer in 1.x until promoted.
+hyphenation-dutch = []
+# Redraw letterheads for standards-compliant native documents.
+letterhead-redraw = []
+# Build the standalone page renderer, including its own WASM interface.
+viewer = []
+
+[dev-dependencies]
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 # The pinned reference shaper is used only by differential tests.
 harfrust = { version = "=0.16.2", default-features = false, features = ["libm"] }
 # Property tests for pagination (dev-dependency); without fork/timeout/bit-set.
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
-# RentnerPDF's PDF output, writer, document reader, DEFLATE codec and
-# geometry, shared by the engine and the letterhead interpreter.
-# JPEGs and opaque PNGs pass through without decoding.
-rentnerpdf-pdf = { path = "crates/rentnerpdf-pdf" }
-# Letterheads in documents with a standard (PDF/A, PDF/UA): the output does not
-# embed PDF pages there, so the engine interprets the page and draws it
-# again with the output's own drawing API, which validates it. Only the
-# native binding links it (rentnerpdf's `letterhead-redraw` feature); the
-# viewer shares the interpreter. Fonts that are not embedded and predefined
-# CMaps other than Identity-H and Identity-V are not substituted: such
-# letterheads are refused, which PDF/A requires of the source anyway.
-rentnerpdf-interpret = { path = "crates/rentnerpdf-interpret" }
-# Reference for the first-party font readers in workspace tests.
+# Reference for first-party font readers and outline tests.
 skrifa = "=0.44.0"
+
+# The image header readers are compared with imagesize, which the engine
+# used before its own readers (src/assets/raster/header/tests.rs).
+imagesize = "0.15.0"
+# The hyphenation tries are compared with hypher, which the engine used
+# before (src/text/hyphenation/patterns/tests.rs); its tries come from the
+# same pattern files.
+hypher = { version = "0.1.8", default-features = false, features = ["alloc", "dutch", "english", "french", "german", "italian", "spanish"] }
+# The bidi levels are compared with unicode-bidi, which the engine used
+# before (src/text/bidi/tests/differential.rs), with the same ICU bidi classes.
+unicode-bidi = { version = "0.3.18", default-features = false, features = ["std"] }
+# The scalar SIMD level for vello_cpu, hayro's rasterizer (tests/visual.rs), so
+# pages rasterize identically on x86-64 and ARM64; the version vello_cpu uses.
+fearless_simd = { version = "1.3.0", features = ["force_support_fallback"] }
+# Independent upstream PDF rasterizer for the visual suite (D-15).
+# Its pinned version and geometry determine the pixel baselines.
+hayro = "=0.10.0"
+kurbo = "=0.13.1"
+# Reads and writes the visual baselines; already in the tree through hayro.
+png = "0.18.1"
+hayro-ccitt = "=0.6.0"
+hayro-cmap = { version = "=0.1.2", default-features = false }
+hayro-jbig2 = { version = "=0.5.0", default-features = false, features = ["std", "simd"] }
+hayro-jpeg2000 = { version = "=0.6.0", default-features = false, features = ["std"] }
+moxcms = { version = "=0.8.1", features = ["in_place"] }
+itoa = "=1.0.19"
+ryu = "=1.0.23"
+rustc-hash = "=2.1.4"
+siphasher = "=1.0.4"
+xmlwriter = "=0.1.0"
+
+[[example]]
+name = "generate-ir-types"
+required-features = ["typescript"]
+
+# The redraw of letterheads for a standard; the native binding's feature.
+[[test]]
+name = "letterhead_redraw"
+required-features = ["letterhead-redraw"]
+
+[[test]]
+name = "viewer"
+required-features = ["viewer"]
+
+# The library enforces the panic-related lints in src/lib.rs. Its separate
+# integration tests use assertions and checked fixture setup.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(rentnerpdf_napi)', 'cfg(rentnerpdf_wasm)'] }
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
 
 [patch.crates-io]
 # Fontations #1965 handles padded empty glyphs in the 0.41 line that skrifa 0.44 uses.
 read-fonts = { git = "https://github.com/googlefonts/fontations", rev = "81cd26741b1e12d378849c1c744ec01754cc4ae3" }
-
-[workspace.lints.rust]
-unsafe_op_in_unsafe_fn = "deny"
-unused_must_use = "deny"
-
-[workspace.lints.clippy]
-all = { level = "warn", priority = -1 }
-unwrap_used = "deny"
-expect_used = "deny"
-panic = "deny"
 
 # Lean binaries (06 – Performance, principle 5; measured in 04 – Architecture,
 # "Size, Phase 4"): one optimization unit for the whole graph makes the
