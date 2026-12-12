@@ -18,7 +18,6 @@ mod variation;
 use std::ops::Range;
 use std::sync::{Arc, PoisonError, RwLock};
 
-use harfrust::Font;
 use rentnerpdf_pdf::sfnt::{Attributes, FontRef, GlyphId, Os2, POSTSCRIPT_NAME, Style, UnicodeMap};
 
 use super::style::FontStyle;
@@ -128,7 +127,6 @@ pub(super) enum GlyphColor {
 /// One parsed font: the shaping view and the PDF writer's view share the bytes.
 pub(crate) struct Face {
     pub(super) latin1_coverage: [u64; 4],
-    pub(crate) shaper: Font,
     pub(crate) pdf: rentnerpdf_pdf::text::Font,
     charmap: UnicodeMap,
     pdf_instances: RwLock<Vec<(Variation, rentnerpdf_pdf::text::Font)>>,
@@ -257,9 +255,7 @@ impl FontRegistry {
         let pdf_data = rentnerpdf_pdf::Data::from(Arc::clone(&data));
         let charmap = UnicodeMap::new(pdf_data.clone(), 0).map_err(|_| invalid())?;
         let pdf = rentnerpdf_pdf::text::Font::new(pdf_data, 0).ok_or_else(invalid)?;
-        let shared: Arc<dyn AsRef<[u8]> + Send + Sync> = data.clone();
-        let shaper = Font::new(shared, 0).ok_or_else(invalid)?;
-        let face = Face::new(shaper, pdf, charmap, &sfnt, Arc::clone(&data), color);
+        let face = Face::new(pdf, charmap, &sfnt, Arc::clone(&data), color);
         let key = face.info.family.to_ascii_lowercase();
         match self
             .families
@@ -345,7 +341,6 @@ impl FontRegistry {
 
 impl Face {
     fn new(
-        shaper: Font,
         pdf: rentnerpdf_pdf::text::Font,
         charmap: UnicodeMap,
         tables: &FontRef<'_>,
@@ -417,7 +412,6 @@ impl Face {
         };
         Self {
             latin1_coverage,
-            shaper,
             pdf,
             charmap,
             pdf_instances: RwLock::default(),
@@ -433,6 +427,20 @@ impl Face {
             axes,
             capabilities,
         }
+    }
+
+    pub(super) fn shaping_tables(&self) -> Option<FontRef<'_>> {
+        FontRef::from_index(&self.data, 0).ok()
+    }
+
+    pub(super) fn charmap(&self) -> &UnicodeMap {
+        &self.charmap
+    }
+
+    #[cfg(test)]
+    pub(super) fn reference_font(&self) -> Option<harfrust::Font> {
+        let data: Arc<dyn AsRef<[u8]> + Send + Sync> = self.data.clone();
+        harfrust::Font::new(data, 0)
     }
 
     pub(super) fn data_len(&self) -> usize {
@@ -502,7 +510,7 @@ mod tests {
                 .register(bytes.to_vec(), FontOrigin::User)
                 .expect("font fixture");
             let face = registry.face(id).expect("registered face");
-            let font = &face.shaper;
+            let font = face.reference_font().expect("reference face");
             let attributes = font.default_attributes();
             let style = match attributes.style {
                 Style::Normal => FontStyle::Normal,
@@ -603,7 +611,8 @@ mod tests {
                 .register(bytes.to_vec(), FontOrigin::User)
                 .expect("licensed font fixture");
             let face = registry.face(id).expect("newly registered face");
-            let original = face.shaper.charmap();
+            let reference = face.reference_font().expect("reference face");
+            let original = reference.charmap();
             for byte in 0..=u8::MAX {
                 let c = char::from(byte);
                 assert_eq!(

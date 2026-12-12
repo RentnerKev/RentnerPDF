@@ -10,7 +10,7 @@
 
 use std::str::FromStr;
 
-use harfrust::Language;
+use crate::text::shaper::Language;
 
 use super::{
     Bucket, Entry, Generation, Lookup, MAX_CACHED_RUN_BYTES, PaddedShard, RawGlyph, RunCache,
