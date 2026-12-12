@@ -10,7 +10,7 @@
 # A standalone test tool:
 # libFuzzer needs a nightly toolchain and sanitizer flags. Run from here,
 # with the fixtures as seeds and a dictionary where one exists:
-#   cargo +nightly fuzz run svg corpus/svg ../../fixtures/images -- -dict=dictionaries/svg.dict
+#   cargo +nightly fuzz run --fuzz-dir . svg corpus/svg ../../fixtures/images -- -dict=dictionaries/svg.dict
 # The `Fuzz` workflow lists the seeds and dictionaries of every target.
 
 [package]

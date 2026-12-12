@@ -146,7 +146,7 @@ jobs:
                   options=("-max_total_time=$((MINUTES * 60))")
                   if [ -n "$DICT" ]; then options+=("-dict=dictionaries/$DICT.dict"); fi
                   # The prebuilt CLI defaults to musl. AddressSanitizer needs the runner's GNU target.
-                  cargo "+$NIGHTLY" fuzz run --target x86_64-unknown-linux-gnu "$TARGET" "${corpora[@]}" -- "${options[@]}"
+                  cargo "+$NIGHTLY" fuzz run --fuzz-dir . --target x86_64-unknown-linux-gnu "$TARGET" "${corpora[@]}" -- "${options[@]}"
 
             - name: Check that fuzzing preserved the lockfile
               if: '!cancelled()'

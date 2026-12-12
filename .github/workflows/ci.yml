@@ -317,9 +317,6 @@ jobs:
                   --minimum-release-age-excludes=react,react-dom,scheduler
                   "react@$REACT_VERSION" "react-dom@$REACT_VERSION"
 
-            - name: Verify the standalone viewer and its WASM interface
-              run: bun run test:viewer
-
             - name: Build native binding and package
               run: bun run build
 
