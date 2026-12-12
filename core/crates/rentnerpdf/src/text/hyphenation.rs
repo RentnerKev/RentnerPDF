@@ -21,7 +21,6 @@ mod patterns;
 
 use std::ops::Range;
 
-use harfrust::ShaperFont;
 pub(crate) use options::HyphenationRules;
 use options::{CharacterLimits, is_word_mark};
 use patterns::Language;
@@ -198,15 +197,11 @@ pub(super) fn hyphen_character(fonts: &FontRegistry, font: &FontInstance) -> Opt
     let (character, id) = HYPHENS.iter().find_map(|&c| {
         face.glyph_for(c)
             .filter(|id| id.to_u32() <= u32::from(u16::MAX))
-            .map(|id| (c, harfrust::GlyphId::new(id.to_u32())))
+            .map(|id| (c, id))
     })?;
-    let advance = if font.variation.is_default() {
-        face.shaper.glyph_metrics().h_advance(id)
-    } else {
-        // In whole font units, as shaping the instance measures it.
-        let instance = font.variation.instance(face);
-        ShaperFont::new(&instance).glyph_h_advance(id) as f32
-    };
+    let tables = face.shaping_tables()?;
+    let location = font.variation.location(&tables);
+    let advance = tables.glyph_metrics(&location).advance_width(id)?;
     Some((
         character,
         Glyph {

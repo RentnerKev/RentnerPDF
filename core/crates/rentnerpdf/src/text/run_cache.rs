@@ -1,14 +1,14 @@
 //! The engine-scoped cache of shaped runs (D-11, 06 – Performance): what
-//! harfrust returns for a run of text, so a repeated label, a table value
+//! the shaper returns for a run of text, so a repeated label, a table value
 //! that occurs on many rows or the column headers of every invoice in a
 //! batch are shaped once per engine.
 //!
 //! A run's glyphs depend on the font, the direction, the script, the
 //! language, the optional ligatures (off with letter spacing), the numeric
 //! forms (`font-variant-numeric`), its text and
-//! the shaping context: harfrust keeps at most five characters before and
+//! the shaping context: the shaper uses at most five characters before and
 //! after the run ([`CONTEXT_CHARS`]). The key holds exactly these, so a
-//! cached run is the run harfrust would return: output never depends on the
+//! cached run is the run the shaper would return. Output never depends on the
 //! cache. The glyphs are kept in font units; size and letter spacing are
 //! applied by the caller.
 //!
@@ -29,7 +29,7 @@ use std::hash::{BuildHasher, BuildHasherDefault, Hasher, RandomState};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, PoisonError, RwLock};
 
-use harfrust::Language;
+use super::shaper::Language;
 
 use super::analysis::ScriptTag;
 use super::fonts::{FontId, Variation};
@@ -41,7 +41,7 @@ pub(crate) const DEFAULT_MAX_RUNS: usize = 16_384;
 /// Runs with more UTF-8 bytes are shaped every time.
 pub(super) const MAX_CACHED_RUN_BYTES: usize = 256;
 
-/// Characters of context harfrust keeps on each side of a run
+/// Characters of joining context on each side of a run
 /// (`CONTEXT_LENGTH` in its buffer, as in HarfBuzz).
 pub(super) const CONTEXT_CHARS: usize = 5;
 
@@ -83,7 +83,7 @@ fn hash_finish(mut state: u64) -> u64 {
     state ^ (state >> 31)
 }
 
-/// One glyph as harfrust returns it, in its buffer order (visual order for
+/// One glyph in the shaper's buffer order (visual order for
 /// right-to-left runs), in font units.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct RawGlyph {
@@ -95,7 +95,7 @@ pub(super) struct RawGlyph {
     pub(super) y_offset: i32,
 }
 
-/// Everything harfrust's output depends on, borrowed from the paragraph.
+/// The shaping inputs borrowed from the paragraph.
 #[derive(Clone, Copy)]
 pub(super) struct RunKey<'a> {
     pub(super) font: FontId,
@@ -470,7 +470,7 @@ impl RunCache {
         Lookup::Hit(glyphs)
     }
 
-    /// Offers the glyphs harfrust returned for a run that
+    /// Offers the glyphs the shaper returned for a run that
     /// [`RunCache::lookup`] missed with `hash`. The doorkeeper normally
     /// marks a run on the first offer and admits it on the next.
     pub(super) fn insert(&self, hash: u64, key: &RunKey<'_>, glyphs: &[RawGlyph]) {

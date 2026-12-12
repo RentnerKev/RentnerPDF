@@ -406,6 +406,16 @@ The PDF interpreter (`core/crates/rentnerpdf-interpret/assets/`) compiles a comp
 
 ## Test fonts (repository only)
 
+The `fixtures/fonts/shaping/` files are renamed subsets for the OpenType shaping comparisons. They retain the source fonts' OpenType layout features and variation axes. Each subset is distributed under the SIL Open Font License 1.1 in its accompanying file.
+
+| Fixture       | Source at Google Fonts revision `97b86ff6`                                                                             | License                   |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `Bengali.ttf` | [Noto Sans Bengali](https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notosansbengali) | `shaping/OFL-Bengali.txt` |
+| `Hangul.ttf`  | [Noto Sans KR](https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notosanskr)           | `shaping/OFL-Hangul.txt`  |
+| `Khmer.ttf`   | [Noto Sans Khmer](https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notosanskhmer)     | `shaping/OFL-Khmer.txt`   |
+| `Lao.ttf`     | [Noto Sans Lao](https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notosanslao)         | `shaping/OFL-Lao.txt`     |
+| `Myanmar.ttf` | [Noto Sans Myanmar](https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notosansmyanmar) | `shaping/OFL-Myanmar.txt` |
+
 The test suites use these repository-only fonts from `fixtures/fonts/`. Sources, the subsetting command and SHA-256 hashes are in `fixtures/fonts/sources.json`, which the test suite verifies. The subsets retain the original font names and the characters the tests use. `malformed/` holds inputs the `font` fuzz target derived from them, deliberately broken and kept as regression tests.
 
 | File                                                                                                                                                                                         | Font                                              | Copyright                                    | License file                                             |

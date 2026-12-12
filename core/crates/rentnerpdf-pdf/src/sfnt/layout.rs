@@ -57,6 +57,11 @@ impl<'a> Layout<'a> {
         })
     }
 
+    /// The number of readable feature directory entries.
+    pub fn feature_count(self) -> usize {
+        table16(self.data, 6).map_or(0, |list| tagged_records(list, 0).len())
+    }
+
     /// The feature at its original index in the feature list.
     pub fn feature(self, index: u16) -> Option<(Tag, Feature<'a>)> {
         let list = table16(self.data, 6)?;

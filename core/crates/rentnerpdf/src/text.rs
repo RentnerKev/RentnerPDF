@@ -11,7 +11,7 @@
 //! 3. `shaping`: itemization into runs of one bidi level, script and font,
 //!    with the font of every grapheme from `fallback` (the paragraph's
 //!    fallback chain, emoji presentation, missing characters), shaped with
-//!    harfrust at the variable font instance `fonts` matched.
+//!    the OpenType shaper at the variable font instance `fonts` matched.
 //! 4. `hyphenation`: soft hyphens and language-aware hyphenation points
 //!    (CSS `hyphens`).
 //! 5. `breaking`, `optimal` and `lines`: greedy, balanced or total-fit
@@ -40,6 +40,7 @@ mod paint;
 mod property;
 mod run_cache;
 mod segmentation;
+mod shaper;
 mod shaping;
 mod style;
 pub(crate) mod unicode;

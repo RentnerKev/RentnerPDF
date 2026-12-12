@@ -1,4 +1,4 @@
-//! Itemization and shaping with harfrust.
+//! Itemization and first-party OpenType shaping.
 //!
 //! The text is split into segments of one bidi level and script (and at every
 //! forced break), so every run is shaped with its own script and direction
@@ -15,7 +15,9 @@ use std::hash::BuildHasher;
 use std::ops::Range;
 use std::str::FromStr;
 
-use harfrust::{Buffer, Direction, Feature, Language, ShapeOptions, ShapePlan, ShaperFont, Tag};
+use rentnerpdf_pdf::sfnt::Location;
+
+use super::shaper::{self, Direction, Language, ShapePlan};
 
 use super::analysis::{Analysis, COMMON, ScriptTag};
 use super::fallback::Fallback;
@@ -84,13 +86,10 @@ thread_local! {
     static SHAPER: RefCell<Option<(FontSnapshot, Box<ShapingState>)>> = const { RefCell::new(None) };
 }
 
-/// Optional ligature features that can join multiple graphemes.
-const OPTIONAL_LIGATURES: [&[u8; 4]; 4] = [b"liga", b"clig", b"dlig", b"hlig"];
-
 /// Variable instances own font data and belong to the render's typesetter.
 #[derive(Default)]
 pub(super) struct FontInstances {
-    instances: HashMap<FontInstance, harfrust::Font>,
+    instances: HashMap<FontInstance, Location>,
     font_bytes: usize,
 }
 
@@ -109,7 +108,6 @@ pub(super) struct Shaper<'a> {
 #[derive(Default)]
 struct Scratch {
     plans: HashMap<u64, (OwnedPlanKey, ShapePlan)>,
-    buffer: Buffer,
     glyphs: Vec<RawGlyph>,
 }
 
@@ -197,7 +195,6 @@ impl Shaper<'_> {
             let output = shape_with(&mut state)?;
             if state.scratch.glyphs.capacity() > MAX_REUSABLE_TEXT_BYTES {
                 state.scratch.glyphs = Vec::new();
-                state.scratch.buffer = Buffer::default();
             }
             *slot.borrow_mut() = Some((snapshot, state));
             Ok(output)
@@ -568,7 +565,7 @@ fn shape_run(
     let face = face(context.fonts, font)?;
     let bytes = analysis.offsets[chars.start]..analysis.offsets[chars.end];
     let rtl = !context.vertical && segment.level % 2 == 1;
-    // harfrust keeps five characters of context on each side; the key holds
+    // Arabic joining uses five characters of context on each side. The key holds
     // the same, so a cached run is exactly what shaping would return.
     let key = RunKey {
         font: font.id,
@@ -587,7 +584,7 @@ fn shape_run(
     let glyphs: &[RawGlyph] = match &lookup {
         Lookup::Hit(glyphs) => glyphs,
         Lookup::Miss(hash) => {
-            shape_with_harfrust(context, scratch, instances, face, font, &key)?;
+            shape_font_run(scratch, instances, face, font, &key)?;
             if let Some(hash) = *hash {
                 context.runs.insert(hash, &key, &scratch.glyphs);
             }
@@ -595,7 +592,7 @@ fn shape_run(
         }
     };
 
-    // harfrust returns right-to-left glyphs in visual order; walk them in
+    // The shaper returns right-to-left glyphs in visual order. Walk them in
     // logical order and group them by cluster (a byte offset in the run).
     let count = glyphs.len();
     // Most paragraphs are a single run (table cells, labels): reserving
@@ -776,135 +773,64 @@ fn shape_run(
     Ok(())
 }
 
-/// Shapes the run of `key` with harfrust into `scratch.glyphs`, in
-/// harfrust's buffer order.
-fn shape_with_harfrust(
-    context: &RunContext<'_>,
+fn shape_font_run(
     scratch: &mut Scratch,
     fonts: &mut FontInstances,
     face: &Face,
     font: &FontInstance,
     key: &RunKey<'_>,
 ) -> Result<(), Error> {
-    let Scratch {
-        plans,
-        buffer,
-        glyphs,
-    } = scratch;
-    let FontInstances {
-        instances,
-        font_bytes,
-    } = fonts;
-    let uncached_instance;
-    let shaper: &harfrust::Font = if font.variation.is_default() {
-        &face.shaper
-    } else if instances.len() < MAX_INSTANCES
-        && face.data_len() <= MAX_INSTANCE_FONT_BYTES - *font_bytes
+    let tables = face
+        .shaping_tables()
+        .ok_or_else(|| Error::new(ErrorCode::UnsupportedFont, "invalid shaping font"))?;
+    let temporary;
+    let location = if font.variation.is_default() {
+        temporary = Location::default();
+        &temporary
+    } else if fonts.instances.len() < MAX_INSTANCES
+        && face.data_len() <= MAX_INSTANCE_FONT_BYTES - fonts.font_bytes
     {
-        instances.entry(font.clone()).or_insert_with(|| {
-            *font_bytes += face.data_len();
-            font.variation.instance(face)
+        fonts.instances.entry(font.clone()).or_insert_with(|| {
+            fonts.font_bytes += face.data_len();
+            font.variation.location(&tables)
         })
+    } else if let Some(found) = fonts.instances.get(font) {
+        found
     } else {
-        match instances.get(font) {
-            Some(instance) => instance,
-            None => {
-                uncached_instance = font.variation.instance(face);
-                &uncached_instance
-            }
-        }
+        temporary = font.variation.location(&tables);
+        &temporary
     };
-    let direction = if key.vertical {
-        Direction::TopToBottom
-    } else if key.rtl {
-        Direction::RightToLeft
-    } else {
-        Direction::LeftToRight
-    };
-    let script = harfrust::Script::from_iso15924_tag(Tag::new(&key.script));
     let plan_key = PlanKey {
         font,
-        direction,
+        direction: Direction::from(key),
         script: key.script,
-        language: context.language.as_ref(),
+        language: key.language,
         ligatures: key.ligatures,
         numeric: key.numeric,
     };
-    let make_plan = || {
-        let mut features: Vec<Feature> = key
-            .numeric
-            .features()
-            .map(|tag| Feature::new(Tag::new(tag), 1, ..))
-            .collect();
-        if !key.ligatures {
-            features.extend(OPTIONAL_LIGATURES.map(|tag| Feature::new(Tag::new(tag), 0, ..)));
-        }
-        ShapePlan::new(
-            shaper,
-            direction,
-            script,
-            context.language.as_ref(),
-            &features,
-        )
-    };
-    let uncached;
-    // Inline runs can carry a language of their own; a long one is not
-    // kept, so the reused plans stay bounded.
-    let room = plans.len() < MAX_PLANS
-        && context
+    let make_plan = || ShapePlan::new(&tables, location, key);
+    let room = scratch.plans.len() < MAX_PLANS
+        && key
             .language
-            .as_ref()
             .is_none_or(|language| language.as_str().len() <= MAX_REUSABLE_LANGUAGE_BYTES);
-    let hash = plans.hasher().hash_one(&plan_key);
-    let plan = match plans.entry(hash) {
+    let hash = scratch.plans.hasher().hash_one(&plan_key);
+    let uncached;
+    let plan = match scratch.plans.entry(hash) {
         Entry::Occupied(entry) if entry.get().0.borrowed() == plan_key => &entry.into_mut().1,
         Entry::Vacant(entry) if room => &entry.insert((plan_key.to_owned(), make_plan())).1,
-        // A hash collision always uses the same uncached path as a full cache.
         _ => {
             uncached = make_plan();
             &uncached
         }
     };
-
-    buffer.clear();
-    buffer.push_str(key.text);
-    buffer.set_pre_context(key.pre);
-    buffer.set_post_context(key.post);
-    buffer.set_direction(direction);
-    buffer.set_script(script);
-    buffer.set_language(context.language.clone());
-    harfrust::shape(
-        &ShaperFont::new(shaper),
-        buffer,
-        ShapeOptions::new().plan(Some(plan)),
+    shaper::shape(
+        &tables,
+        face.charmap(),
+        location,
+        key,
+        plan,
+        &mut scratch.glyphs,
     )
-    .map_err(|error| Error::new(ErrorCode::Internal, format!("shaping failed: {error:?}")))?;
-    glyphs.clear();
-    glyphs.extend(
-        buffer
-            .glyph_infos()
-            .iter()
-            .zip(buffer.glyph_positions())
-            .map(|(info, position)| RawGlyph {
-                // OpenType glyph ids are 16-bit, but a malformed cmap
-                // (format 12 or 13) can map to larger ones, which the PDF output
-                // cannot use: they draw the .notdef glyph instead.
-                id: if info.glyph_id > u32::from(u16::MAX) {
-                    0
-                } else {
-                    info.glyph_id
-                },
-                cluster: info.cluster,
-                advance: if key.vertical {
-                    position.y_advance.saturating_neg()
-                } else {
-                    position.x_advance
-                },
-                x_offset: position.x_offset,
-                y_offset: position.y_offset,
-            }),
-    );
-    Ok(())
 }
 
 /// Spaces that hang at a line end, unless preserved in text that does not

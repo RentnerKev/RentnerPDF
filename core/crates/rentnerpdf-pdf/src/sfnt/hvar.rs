@@ -51,6 +51,13 @@ impl<'a> Hvar<'a> {
         Ok(Fixed::from_i32(store.compute_delta(index, coords)?))
     }
 
+    /// The vertical origin adjustment when this layout is used by VVAR.
+    pub(crate) fn origin_delta(&self, glyph: u32, coords: &[F2Dot14]) -> Result<i32, ReadError> {
+        let mapping = self.mapping(20).ok_or(ReadError::NullOffset)??;
+        self.item_variation_store()?
+            .compute_delta(mapping.get(glyph)?, coords)
+    }
+
     /// The delta of the left side bearing of `glyph`; an error without a
     /// mapping.
     pub(crate) fn lsb_delta(&self, glyph: u32, coords: &[F2Dot14]) -> Result<Fixed, ReadError> {
