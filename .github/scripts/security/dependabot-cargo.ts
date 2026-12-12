@@ -12,8 +12,7 @@ import { verifiedDependabotCommits } from './dependabot-provenance.ts'
 import { isBotCommits, isPullRequest } from './dependabotValidation.ts'
 
 const oid = /^[a-f0-9]{40}$/
-const cargoPath =
-    /^core\/(?:Cargo\.lock|Cargo\.toml|crates\/[^/]+\/Cargo\.toml)$/
+const cargoPath = /^core\/Cargo\.(lock|toml)$/
 
 export function eligibleCargoPullRequest(
     event: PullRequest,

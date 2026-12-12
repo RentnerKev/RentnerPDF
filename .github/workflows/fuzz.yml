@@ -1,6 +1,6 @@
 name: Fuzz
 
-# cargo-fuzz runs of the targets in core/fuzz (07 – Security): the React
+# cargo-fuzz runs of the targets in tools/fuzz (07 – Security): the React
 # path's markup, the IR JSON, SVG, raster image, letterhead PDF (embedded
 # and redrawn under PDF/A) and font bytes, theme CSS, the columnar channel
 # and the document's string fields, each followed by a render with tight
@@ -15,6 +15,7 @@ on:
         branches: [main]
         paths:
             - core/**
+            - tools/fuzz/**
             - fixtures/**
             - web/src/fonts/**
             - .github/workflows/fuzz.yml
@@ -23,6 +24,7 @@ on:
         branches: [main]
         paths:
             - core/**
+            - tools/fuzz/**
             - fixtures/**
             - web/src/fonts/**
             - .github/workflows/fuzz.yml
@@ -58,7 +60,7 @@ jobs:
             fail-fast: false
             matrix:
                 # Seeds are fixture directories (read, never written);
-                # dictionaries live in core/fuzz/dictionaries.
+                # dictionaries live in tools/fuzz/dictionaries.
                 include:
                     - target: markup
                       seeds: ''
@@ -102,7 +104,7 @@ jobs:
             - name: Cache Cargo dependencies and build outputs
               uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
               with:
-                  workspaces: core/fuzz
+                  workspaces: tools/fuzz
                   key: ${{ env.NIGHTLY }}
                   cache-bin: false
 
@@ -117,12 +119,12 @@ jobs:
                   printf '%s\n' "$RUNNER_TEMP" >> "$GITHUB_PATH"
 
             - name: Verify the fuzz lockfile
-              working-directory: core/fuzz
+              working-directory: tools/fuzz
               # cargo-fuzz 0.13.2 does not forward --locked to Cargo.
               run: cargo "+$NIGHTLY" metadata --locked --format-version 1 > /dev/null
 
             - name: Fuzz
-              working-directory: core/fuzz
+              working-directory: tools/fuzz
               shell: bash
               env:
                   TARGET: ${{ matrix.target }}
@@ -148,14 +150,14 @@ jobs:
 
             - name: Check that fuzzing preserved the lockfile
               if: '!cancelled()'
-              run: git diff --exit-code -- core/fuzz/Cargo.lock
+              run: git diff --exit-code -- tools/fuzz/Cargo.lock
 
             - name: Upload the failing input
               if: failure()
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: fuzz-${{ matrix.target }}
-                  path: core/fuzz/artifacts
+                  path: tools/fuzz/artifacts
                   if-no-files-found: ignore
 
             - name: Upload the corpus of the campaign
@@ -163,6 +165,6 @@ jobs:
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: fuzz-corpus-${{ matrix.target }}
-                  path: core/fuzz/corpus
+                  path: tools/fuzz/corpus
                   if-no-files-found: ignore
                   retention-days: 14

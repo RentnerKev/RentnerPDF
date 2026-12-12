@@ -53,7 +53,7 @@ jobs:
               shell: bash
               run: |
                   base="$(git rev-parse HEAD^1)"
-                  changes="$(git diff --name-only "$base" HEAD -- core/Cargo.toml core/Cargo.lock ':(glob)core/crates/**/Cargo.toml')"
+                  changes="$(git diff --name-only "$base" HEAD -- core/Cargo.toml core/Cargo.lock)"
                   if [[ -n "$changes" || "$DEPENDABOT_CARGO" == true ]]; then
                     printf 'base=%s\n' "$base" >> "$GITHUB_OUTPUT"
                   fi
@@ -74,21 +74,30 @@ jobs:
             - name: Lint
               working-directory: core
               # --all-features includes the `typescript` IR generator.
-              run: cargo clippy --locked --workspace --all-targets --all-features
+              run: cargo clippy --locked --all-targets --all-features
 
             - name: Test
               working-directory: core
-              run: cargo test --locked --workspace --features rentnerpdf/letterhead-redraw
+              run: cargo test --locked --features letterhead-redraw,viewer
+
+            - name: Upload visual differences
+              if: failure()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: visual-diff-ubuntu-latest
+                  path: core/target/tmp/visual
+                  if-no-files-found: ignore
+                  retention-days: 7
 
             - name: Compare optional Dutch hyphenation patterns
               working-directory: core
-              run: cargo test --locked -p rentnerpdf --lib --features hyphenation-dutch text::hyphenation::patterns::tests
+              run: cargo test --locked --lib --features hyphenation-dutch text::hyphenation::patterns::tests
 
             - name: Refuse letterheads for standards without the redraw
-              # The workspace test enables `letterhead-redraw` explicitly.
+              # The main test suite enables `letterhead-redraw` explicitly.
               # This run checks the default feature set used by WebAssembly.
               working-directory: core
-              run: cargo test --locked -p rentnerpdf --test standards letterheads_in_standards_need_the_redraw
+              run: cargo test --locked --test standards letterheads_in_standards_need_the_redraw
 
             - name: Check bidi conformance (Unicode 18.0.0)
               # The UAX #9 conformance files of the Unicode version of ICU's
@@ -105,13 +114,13 @@ jobs:
                   done
                   echo "9af2f882a4ab50912e388f069a673b94eacd82fa6d07d20a3ff7f3c759e905aa  $RENTNERPDF_UCD_DIR/BidiTest.txt" | sha256sum --check --strict
                   echo "045b24d2c8ab066951bd32fe8c6b4de34647f72b5b1c7df0265f24ab53573e01  $RENTNERPDF_UCD_DIR/BidiCharacterTest.txt" | sha256sum --check --strict
-                  cargo test --locked -p rentnerpdf --lib conformance -- --ignored
+                  cargo test --locked --lib conformance -- --ignored
 
             - name: Check generated IR types drift
               # web/src/ir/ir.generated.ts is generated from the Rust IR types and committed.
               working-directory: core
               run: |
-                  cargo run --locked -q -p rentnerpdf --features typescript --example generate-ir-types
+                  cargo run --locked -q --features typescript --example generate-ir-types
                   git diff --exit-code -- ../web/src/ir
                   test -z "$(git ls-files --others --exclude-standard -- ../web/src/ir)"
 
@@ -119,7 +128,7 @@ jobs:
               working-directory: core
               env:
                   RUSTDOCFLAGS: -D warnings
-              run: cargo doc --locked --workspace --no-deps
+              run: cargo doc --locked --no-deps
 
     text-oracle:
         name: text oracle
@@ -138,13 +147,13 @@ jobs:
             - name: Cache Cargo dependencies and build outputs
               uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
               with:
-                  workspaces: core/oracles/text
+                  workspaces: tools/text-oracle
                   cache-bin: false
 
             - name: Compare the text pipeline with parley_engine
               # Standalone workspace (D-04): parley_engine as differential oracle on fixtures/text/corpus.json.
-              working-directory: core/oracles/text
-              run: cargo run --locked
+              working-directory: core
+              run: cargo run --locked --manifest-path ../tools/text-oracle/Cargo.toml
 
     quality:
         name: quality
@@ -188,6 +197,9 @@ jobs:
 
             - name: Build WebAssembly engine
               run: bun run build:wasm
+
+            - name: Verify the standalone viewer and its WASM interface
+              run: bun run test:viewer
 
             - name: Build native binding and package
               run: bun run build
@@ -304,6 +316,9 @@ jobs:
                   bun add --dev --exact --ignore-scripts
                   --minimum-release-age-excludes=react,react-dom,scheduler
                   "react@$REACT_VERSION" "react-dom@$REACT_VERSION"
+
+            - name: Verify the standalone viewer and its WASM interface
+              run: bun run test:viewer
 
             - name: Build native binding and package
               run: bun run build

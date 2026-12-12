@@ -87,9 +87,9 @@ jobs:
                     > "$RUNNER_TEMP/autofix-bun-paths"
                   xargs -0 -r bun --no-env-file fmt --no-script < "$RUNNER_TEMP/autofix-bun-paths"
 
-                  git ls-files -z -- 'core/**/*.rs' ':(glob,exclude)core/target/**' \
+                  git ls-files -z -- 'core/**/*.rs' 'tools/**/*.rs' ':(glob,exclude)core/target/**' \
                     > "$RUNNER_TEMP/autofix-rust-paths"
-                  (cd core && cargo fmt --all)
+                  (cd core && cargo fmt && cargo fmt --manifest-path ../tools/fuzz/Cargo.toml && cargo fmt --manifest-path ../tools/text-oracle/Cargo.toml)
 
                   cat "$RUNNER_TEMP/autofix-bun-paths" "$RUNNER_TEMP/autofix-rust-paths" \
                     > "$RUNNER_TEMP/autofix-allowed-paths"
