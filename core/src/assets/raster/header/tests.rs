@@ -49,7 +49,8 @@ fn repository() -> PathBuf {
 
 /// Raster images below `dir`, recognized by their signature.
 fn images(dir: &Path, found: &mut Vec<(PathBuf, Vec<u8>)>) {
-    for entry in std::fs::read_dir(dir).expect("directory") {
+    for entry in std::fs::read_dir(dir).unwrap_or_else(|error| panic!("{}: {error}", dir.display()))
+    {
         let path = entry.expect("entry").path();
         if path.is_dir() {
             images(&path, found);
@@ -87,14 +88,13 @@ fn png_batching_excludes_metadata_with_independent_resource_costs() {
 
 #[test]
 fn every_raster_image_of_the_repository_matches() {
-    let root = repository();
     let mut found = fixtures();
-    // The visual baselines and the README banner are larger, real PNGs.
+    // Include the larger PNGs used for releases and visual regression tests.
+    images(&repository().join(".github/assets"), &mut found);
     images(
         &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/visual"),
         &mut found,
     );
-    images(&root.join("assets"), &mut found);
     let formats: Vec<Format> = found
         .iter()
         .filter_map(|(_, bytes)| Format::sniff(bytes))
