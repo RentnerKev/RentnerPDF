@@ -32,6 +32,7 @@ use std::fmt::{self, Display, Formatter};
 
 pub use cff::{CffEncoding, CffFont, Subfont};
 pub use charset::{Charset, CharsetIter};
+pub(crate) use index::Index;
 pub use outlines::CffOutlines;
 pub use type1::{Type1Encoding, Type1Font};
 

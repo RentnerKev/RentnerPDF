@@ -1,7 +1,7 @@
 //! The font programs PDF fonts embed: SFNT (TrueType and OpenType), bare CFF
 //! and Type 1. SFNT tables and unhinted TrueType outlines use
 //! `rentnerpdf_pdf::sfnt`. CFF and Type 1 outlines use `rentnerpdf_pdf::ps`.
-//! TrueType hinting and VARC outlines use skrifa.
+//! The SFNT reader also draws variable composites and executes TrueType instructions.
 
 use crate::kurbo::BezPath;
 use crate::pdf_font::FontData;
@@ -9,14 +9,7 @@ use crate::pdf_font::GlyphId;
 use crate::pdf_font::UNITS_PER_EM;
 use crate::util::hash128;
 use rentnerpdf_pdf::ps::{self, CffFont, CffOutlines, Type1Font};
-use rentnerpdf_pdf::sfnt::{self, PlatformId, Post, STANDARD_GLYPH_NAMES};
-use skrifa::instance::{LocationRef, Size};
-use skrifa::outline::{
-    DrawSettings, Engine, HintingInstance, HintingOptions, OutlineGlyphCollection,
-    OutlineGlyphFormat, Target,
-};
-use skrifa::raw::FontRef;
-use skrifa::{MetadataProvider, Tag};
+use rentnerpdf_pdf::sfnt::{self, FontRef, Hinting, PlatformId, Post, STANDARD_GLYPH_NAMES, Tag};
 use std::fmt::{Debug, Formatter};
 use std::hash::{Hash, Hasher};
 use std::ops::Range;
@@ -44,7 +37,7 @@ struct Inner {
     format: Format,
     names: OnceLock<NameIndex>,
     cids: OnceLock<Box<[u16]>>,
-    hinting: OnceLock<Option<HintingInstance>>,
+    hinting: OnceLock<Option<Hinting>>,
 }
 
 enum Format {
@@ -204,52 +197,7 @@ impl FontProgram {
     pub(crate) fn outline(&self, glyph: GlyphId) -> BezPath {
         let mut path = OutlinePath::new();
         match &self.0.format {
-            Format::Sfnt(_) => {
-                let raw = glyph.to_raw();
-                let Some(font) = self.sfnt() else {
-                    return BezPath::new();
-                };
-                let outlines = font.outline_glyphs();
-                if matches!(
-                    outlines.format(),
-                    Some(OutlineGlyphFormat::Cff | OutlineGlyphFormat::Cff2)
-                ) && let Some(tables) = self.tables()
-                    && let Some(cff) = CffOutlines::new(&tables)
-                {
-                    let _ = cff.draw(
-                        ps::GlyphId::new(glyph.to_u32()),
-                        Some(UNITS_PER_EM),
-                        &mut path,
-                    );
-                    return path.take();
-                }
-                let hinting = self.0.hinting.get_or_init(|| hinting_instance(&outlines));
-                if let Some(instance) = hinting
-                    && let Some(outline) = outlines.get(raw)
-                    && outline
-                        .draw(DrawSettings::hinted(instance, false), &mut path)
-                        .is_ok()
-                {
-                    return path.take();
-                }
-                path = OutlinePath::new();
-                if outlines.format() == Some(OutlineGlyphFormat::Glyf)
-                    && let Some(tables) = self.tables()
-                    && let Some(glyf) = tables.glyf_outlines()
-                {
-                    if let Some(outline) = glyf.get(sfnt::GlyphId::new(glyph.to_u32())) {
-                        let _ = outline.draw_scaled(
-                            &sfnt::Location::default(),
-                            UNITS_PER_EM,
-                            &mut path,
-                        );
-                    }
-                } else if let Some(outline) = outlines.get(raw) {
-                    let settings =
-                        DrawSettings::unhinted(Size::new(UNITS_PER_EM), LocationRef::default());
-                    let _ = outline.draw(settings, &mut path);
-                }
-            }
+            Format::Sfnt(_) => return self.sfnt_outline(sfnt::GlyphId::new(glyph.to_u32())),
             Format::Cff { .. } => {
                 let glyph = ps::GlyphId::new(glyph.to_u32());
                 if let Some(cff) = self.cff()
@@ -269,15 +217,45 @@ impl FontProgram {
         path.take()
     }
 
-    fn bytes(&self) -> &[u8] {
-        self.0.data.as_ref().as_ref()
+    fn sfnt_outline(&self, glyph: sfnt::GlyphId) -> BezPath {
+        let Some(font) = self.tables() else {
+            return BezPath::new();
+        };
+        let location = sfnt::Location::default();
+        let mut path = OutlinePath::new();
+        let varc = font.varc_outlines();
+        if let Some(outline) = varc.as_ref().and_then(|outlines| outlines.get(glyph)) {
+            if outline
+                .draw(&location, Some(UNITS_PER_EM), &mut path)
+                .is_ok()
+            {
+                return path.take();
+            }
+            path = OutlinePath::new();
+        }
+        if let Some(glyf) = font.glyf_outlines() {
+            if let Some(outline) = glyf.get(glyph) {
+                if varc.is_none()
+                    && let Some(hinting) = self
+                        .0
+                        .hinting
+                        .get_or_init(|| Hinting::for_pdf(&font, UNITS_PER_EM))
+                {
+                    if outline.draw_hinted(hinting, &mut path).is_ok() {
+                        return path.take();
+                    }
+                    path = OutlinePath::new();
+                }
+                let _ = outline.draw_scaled(&location, UNITS_PER_EM, &mut path);
+            }
+        } else if let Some(cff) = CffOutlines::new(&font) {
+            let _ = cff.draw(glyph, Some(UNITS_PER_EM), &mut path);
+        }
+        path.take()
     }
 
-    fn sfnt(&self) -> Option<FontRef<'_>> {
-        match self.0.format {
-            Format::Sfnt(index) => FontRef::from_index(self.bytes(), index).ok(),
-            _ => None,
-        }
+    fn bytes(&self) -> &[u8] {
+        self.0.data.as_ref().as_ref()
     }
 
     /// The tables of an SFNT program.
@@ -295,8 +273,7 @@ impl FontProgram {
                 CffFont::new(self.bytes().get(range.clone())?, *index).ok()
             }
             Format::Sfnt(_) => {
-                let font = self.sfnt()?;
-                let range = cff_table(&font, self.bytes())?;
+                let range = self.tables()?.table_range(Tag::new(b"CFF "))?;
                 CffFont::new(self.bytes().get(range)?, 0).ok()
             }
             Format::Type1(_) => None,
@@ -514,19 +491,18 @@ fn cff_glyph_name<'a>(cff: &CffFont<'a>, glyph: ps::GlyphId) -> Option<&'a str> 
 }
 
 /// How to read the SFNT font `font` at `index` of `bytes`: as an SFNT, or through
-/// its bare `CFF ` table when skrifa cannot read its outlines.
+/// its bare `CFF ` table when the SFNT outlines cannot be read.
 ///
 /// OpenType fonts embedded in PDFs sometimes only contain the tables needed for
 /// their CFF outlines: they lack `maxp`, which tells the number of glyphs, or
-/// the `head`, `hhea` and `hmtx` tables, without which skrifa reads neither
-/// `glyf` nor `CFF ` outlines. A font without outlines either way is rejected,
+/// the `head`, `hhea` and `hmtx` tables, which the reader needs for both
+/// `glyf` and `CFF ` outlines. A font without outlines either way is rejected,
 /// so that its text is reported as missing instead of being drawn empty.
-fn sfnt_format(font: &FontRef<'_>, bytes: &[u8], index: u32) -> Option<Format> {
-    let tables = sfnt::FontRef::from_index(bytes, index).ok()?;
+fn sfnt_format(tables: &FontRef<'_>, bytes: &[u8], index: u32) -> Option<Format> {
     let has_glyph_count = tables.num_glyphs() != 0;
-    let has_outlines = font.outline_glyphs().format().is_some();
+    let has_outlines = tables.glyf_outlines().is_some() || CffOutlines::new(tables).is_some();
     if !(has_glyph_count && has_outlines)
-        && let Some(range) = cff_table(font, bytes).filter(|range| {
+        && let Some(range) = tables.table_range(Tag::new(b"CFF ")).filter(|range| {
             bytes
                 .get(range.clone())
                 .is_some_and(|cff| CffFont::new(cff, 0).is_ok())
@@ -553,44 +529,6 @@ fn sfnt_format(font: &FontRef<'_>, bytes: &[u8], index: u32) -> Option<Format> {
     }
 
     Some(Format::Sfnt(index))
-}
-
-/// The instance that runs the TrueType instructions of a font that needs them
-/// to assemble its glyphs, such as MingLiU and DFKai-SB (FreeType's "tricky"
-/// fonts); `None` for other fonts, which are drawn unhinted.
-///
-/// The check reads the `name` table and checksums the instruction tables, so
-/// it runs once per program, as does the instance's setup.
-fn hinting_instance(outlines: &OutlineGlyphCollection<'_>) -> Option<HintingInstance> {
-    if outlines.format() != Some(OutlineGlyphFormat::Glyf) || !outlines.require_interpreter() {
-        return None;
-    }
-
-    // The settings skrifa prescribes for such fonts.
-    let options = HintingOptions {
-        engine: Engine::Interpreter,
-        target: Target::Mono,
-    };
-    HintingInstance::new(
-        outlines,
-        Size::new(UNITS_PER_EM),
-        LocationRef::default(),
-        options,
-    )
-    .ok()
-}
-
-/// The byte range of the `CFF ` table of `font` within `bytes`.
-fn cff_table(font: &FontRef<'_>, bytes: &[u8]) -> Option<Range<usize>> {
-    let record = font
-        .table_directory
-        .table_records()
-        .iter()
-        .find(|record| record.tag() == Tag::new(b"CFF "))?;
-    let start = record.offset() as usize;
-    let range = start..start.checked_add(record.length() as usize)?;
-    bytes.get(range.clone())?;
-    Some(range)
 }
 
 /// Whether `data` is a Type 1 font, as PFA or PFB.

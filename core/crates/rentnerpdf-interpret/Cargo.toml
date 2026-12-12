@@ -12,9 +12,10 @@ publish = false
 
 [dependencies]
 rentnerpdf-pdf.workspace = true
-skrifa.workspace = true
 
 [dev-dependencies]
+# Reference for embedded font program tests.
+skrifa.workspace = true
 # References for the differential tests: the upstream releases the in-tree CMap parser and
 # image codecs are adapted from, and the colour management library the interpreter used
 # before its ICC engine; all already in the tree through the engine's `hayro`

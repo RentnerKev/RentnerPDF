@@ -1,8 +1,7 @@
 use crate::kurbo::BezPath;
+use rentnerpdf_pdf::pen::OutlinePen;
 
-/// Collects an outline as a path. skrifa draws SFNT outlines and
-/// `rentnerpdf_pdf::ps` CFF and Type 1 outlines, each through its own pen
-/// trait.
+/// Collects the first-party font readers' outline commands as a path.
 pub(crate) struct OutlinePath(BezPath);
 
 impl OutlinePath {
@@ -15,70 +14,32 @@ impl OutlinePath {
     }
 }
 
-impl OutlinePath {
-    #[inline]
+impl OutlinePen for OutlinePath {
     fn move_to(&mut self, x: f32, y: f32) {
         self.0.move_to((x, y));
     }
 
-    #[inline]
     fn line_to(&mut self, x: f32, y: f32) {
         if !self.0.elements().is_empty() {
             self.0.line_to((x, y));
         }
     }
 
-    #[inline]
     fn quad_to(&mut self, cx: f32, cy: f32, x: f32, y: f32) {
         if !self.0.elements().is_empty() {
             self.0.quad_to((cx, cy), (x, y));
         }
     }
 
-    #[inline]
-    fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
+    fn curve_to(&mut self, ax: f32, ay: f32, bx: f32, by: f32, x: f32, y: f32) {
         if !self.0.elements().is_empty() {
-            self.0.curve_to((cx0, cy0), (cx1, cy1), (x, y));
+            self.0.curve_to((ax, ay), (bx, by), (x, y));
         }
     }
 
-    #[inline]
     fn close(&mut self) {
         if !self.0.elements().is_empty() {
             self.0.close_path();
         }
     }
 }
-
-macro_rules! impl_pen {
-    ($($pen:path),+) => {$(
-        impl $pen for OutlinePath {
-            #[inline]
-            fn move_to(&mut self, x: f32, y: f32) {
-                OutlinePath::move_to(self, x, y);
-            }
-
-            #[inline]
-            fn line_to(&mut self, x: f32, y: f32) {
-                OutlinePath::line_to(self, x, y);
-            }
-
-            #[inline]
-            fn quad_to(&mut self, cx: f32, cy: f32, x: f32, y: f32) {
-                OutlinePath::quad_to(self, cx, cy, x, y);
-            }
-
-            #[inline]
-            fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
-                OutlinePath::curve_to(self, cx0, cy0, cx1, cy1, x, y);
-            }
-
-            #[inline]
-            fn close(&mut self) {
-                OutlinePath::close(self);
-            }
-        }
-    )+};
-}
-
-impl_pen!(skrifa::outline::OutlinePen, rentnerpdf_pdf::pen::OutlinePen);

@@ -25,6 +25,7 @@ mod glyph_image_tests;
 mod gvar;
 mod head;
 mod hhea;
+mod hinting;
 mod hmtx;
 pub(crate) mod hvar;
 mod maxp;
@@ -38,6 +39,7 @@ pub(crate) mod read;
 pub(crate) mod svg;
 #[cfg(test)]
 mod tests;
+mod varc;
 #[cfg(test)]
 mod variation_tests;
 pub(crate) mod variations;
@@ -50,6 +52,7 @@ pub use fixed::{F2Dot14, Fixed};
 pub use fvar::{Axis as VariationAxis, Location};
 pub use head::Head;
 pub use hhea::Hhea;
+pub use hinting::{HintError, Hinting};
 pub use hmtx::Hmtx;
 pub use maxp::Maxp;
 pub use metrics::{BoundingBox, Decoration, GlyphMetrics, Metrics};
@@ -57,6 +60,7 @@ pub use name::{Name, NameRecord, NameString, POSTSCRIPT_NAME, mac_roman_decode, 
 pub use os2::Os2;
 pub use outline::{DrawError, GlyfOutline, GlyfOutlines};
 pub use post::{Post, STANDARD_GLYPH_NAMES};
+pub use varc::{VarcError, VarcOutline, VarcOutlines};
 
 pub use crate::text::{GlyphId, Tag};
 
@@ -197,6 +201,11 @@ impl<'a> FontRef<'a> {
     /// The data of the table with `tag`; `None` if the font has no such
     /// table or the table lies outside the data.
     pub fn table_data(&self, tag: Tag) -> Option<&'a [u8]> {
+        self.data.get(self.table_range(tag)?)
+    }
+
+    /// The table's byte range within the source file.
+    pub fn table_range(&self, tag: Tag) -> Option<std::ops::Range<usize>> {
         let tag = *tag.get();
         let index = if self.sorted {
             binary_search(self.records, tag)
@@ -213,7 +222,8 @@ impl<'a> FontRef<'a> {
             return None;
         }
         let start = offset as usize;
-        self.data.get(start..start.checked_add(length as usize)?)
+        let end = start.checked_add(length as usize)?;
+        (end <= self.data.len()).then_some(start..end)
     }
 
     fn expect_table(&self, tag: &[u8; 4]) -> Result<&'a [u8], ReadError> {
@@ -308,6 +318,11 @@ impl<'a> FontRef<'a> {
     /// `loca`, `glyf` or `hmtx` (with `hhea`) table that can be read.
     pub fn glyf_outlines(&self) -> Option<GlyfOutlines<'a>> {
         GlyfOutlines::new(self)
+    }
+
+    /// The variable composite data and base outlines of the font.
+    pub fn varc_outlines(&self) -> Option<VarcOutlines<'a>> {
+        VarcOutlines::new(self)
     }
 
     /// The strings of the `name` table with the name ID `name_id`, in

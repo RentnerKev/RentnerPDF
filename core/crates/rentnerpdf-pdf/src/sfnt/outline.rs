@@ -27,11 +27,12 @@ use std::fmt::{self, Display, Formatter};
 
 use super::fixed::{F2Dot14, F26Dot6, Fixed, Point};
 use super::glyf::{
-    Anchor, CompositeGlyph, Glyph, Loca, SCALED_COMPONENT_OFFSET, SimpleGlyph,
+    Anchor, CompositeGlyph, Glyph, Loca, ROUND_XY_TO_GRID, SCALED_COMPONENT_OFFSET, SimpleGlyph,
     UNSCALED_COMPONENT_OFFSET, USE_MY_METRICS, WE_HAVE_A_SCALE, WE_HAVE_A_TWO_BY_TWO,
     WE_HAVE_AN_X_AND_Y_SCALE,
 };
 use super::gvar::{Gvar, SimpleGlyphPoints, composite_glyph_deltas, simple_glyph_deltas};
+use super::hinting::{HintError, Hinting, WORK_LIMIT};
 use super::hvar::Hvar;
 use super::{FontRef, GlyphId, Hmtx, Location, ReadError, Tag};
 use crate::pen::OutlinePen;
@@ -192,7 +193,7 @@ impl GlyfOutline<'_> {
     /// Draws the outline at `location` in font units, unhinted. A failure
     /// can follow commands that were drawn already.
     pub fn draw(&self, location: &Location, pen: &mut impl OutlinePen) -> Result<(), DrawError> {
-        self.draw_at_size(location, None, pen)
+        self.draw_at_size(location, None, None, pen)
     }
 
     /// Draws the unhinted outline at `location` and `ppem` pixels per em.
@@ -207,13 +208,28 @@ impl GlyfOutline<'_> {
         let scale = (units_per_em != 0).then(|| {
             Fixed::from_bits((ppem * 64.0) as i32) / Fixed::from_bits(i32::from(units_per_em))
         });
-        self.draw_at_size(location, scale, pen)
+        self.draw_at_size(location, scale, None, pen)
+    }
+
+    /// Draw at the default instance using the prepared TrueType instructions.
+    pub fn draw_hinted(
+        &self,
+        hinting: &Hinting,
+        pen: &mut impl OutlinePen,
+    ) -> Result<(), DrawError> {
+        self.draw_at_size(
+            &Location::default(),
+            Some(hinting.set_size()),
+            Some(hinting),
+            pen,
+        )
     }
 
     fn draw_at_size(
         &self,
         location: &Location,
         scale: Option<Fixed>,
+        hinting: Option<&Hinting>,
         pen: &mut impl OutlinePen,
     ) -> Result<(), DrawError> {
         let glyph = GlyphId::new(self.id);
@@ -226,6 +242,8 @@ impl GlyfOutline<'_> {
             outlines: &self.outlines,
             coords: location.effective_coords(),
             scale,
+            hinting,
+            hint_work: WORK_LIMIT,
             scaled: vec![Point::default(); self.sizes.points],
             unscaled: vec![Point::default(); self.sizes.max_simple_points],
             deltas: vec![Point::default(); delta_len(self.sizes.max_simple_points)],
@@ -287,6 +305,8 @@ pub enum DrawError {
     InsufficientMemory,
     /// A contour ends before it starts or after the last point.
     ContourOrder(usize),
+    /// A TrueType instruction could not be executed.
+    Hinting(HintError),
 }
 
 impl Display for DrawError {
@@ -312,6 +332,7 @@ impl Display for DrawError {
                 glyph.to_u32()
             ),
             Self::InsufficientMemory => f.write_str("the glyph needs more points than measured"),
+            Self::Hinting(error) => error.fmt(f),
             Self::ContourOrder(contour) => {
                 write!(f, "contour {contour} ends before it starts")
             }
@@ -333,6 +354,8 @@ struct Loader<'o, 'a> {
     coords: &'o [F2Dot14],
     /// Multiplies font units into the raw bits of 26.6 pixel coordinates.
     scale: Option<Fixed>,
+    hinting: Option<&'o Hinting>,
+    hint_work: usize,
     /// Outline points in 26.6 font or pixel units.
     scaled: Vec<Point<F26Dot6>>,
     /// The points of the simple glyph being loaded, with its phantom points.
@@ -491,6 +514,17 @@ impl<'a> Loader<'_, 'a> {
                 *point = unscaled.map(|value| scale_units(value, scale));
             }
         }
+        if let Some(hinting) = self.hinting {
+            hinting
+                .execute_outline(
+                    glyph.instructions(),
+                    scaled,
+                    flags,
+                    contours,
+                    &mut self.hint_work,
+                )
+                .map_err(DrawError::Hinting)?;
+        }
         self.phantom.copy_from_slice(&scaled[point_count..]);
         if points_start != 0 {
             // The end points of a component continue those before it.
@@ -508,6 +542,7 @@ impl<'a> Loader<'_, 'a> {
         depth: usize,
     ) -> Result<(), DrawError> {
         let point_base = self.point_count;
+        let contour_base = self.contour_count;
         let delta_base = self.component_delta_count;
         let mut have_deltas = false;
         if let Some(gvar) = self.gvar().copied() {
@@ -591,7 +626,13 @@ impl<'a> Loader<'_, 'a> {
                         x = x.wrapping_add(delta.x.to_i32());
                         y = y.wrapping_add(delta.y.to_i32());
                     }
-                    Point::new(x, y).map(|value| scale_units(value, self.scale))
+                    let offset = Point::new(x, y).map(|value| scale_units(value, self.scale));
+                    if self.hinting.is_some() && component.flags & ROUND_XY_TO_GRID != 0 {
+                        offset
+                            .map(|value| F26Dot6::from_bits(value.to_bits().wrapping_add(32) & !63))
+                    } else {
+                        offset
+                    }
                 }
                 Anchor::Point { base, component } => {
                     let invalid = |point| DrawError::InvalidAnchorPoint(GlyphId::new(id), point);
@@ -614,6 +655,36 @@ impl<'a> Loader<'_, 'a> {
         }
         if have_deltas {
             self.component_delta_count = delta_base;
+        }
+        if let Some(hinting) = self.hinting
+            && !glyph.instructions().is_empty()
+        {
+            let end = self.point_count + PHANTOM_POINT_COUNT;
+            let scaled = self
+                .scaled
+                .get_mut(point_base..end)
+                .ok_or(DrawError::InsufficientMemory)?;
+            let flags = self
+                .flags
+                .get_mut(point_base..end)
+                .ok_or(DrawError::InsufficientMemory)?;
+            let phantom_start = self.point_count - point_base;
+            scaled[phantom_start..].copy_from_slice(&self.phantom);
+            flags[phantom_start..].fill(0);
+            let contours: Vec<u16> = self.contours[contour_base..self.contour_count]
+                .iter()
+                .map(|&point| point.wrapping_sub(point_base as u16))
+                .collect();
+            hinting
+                .execute_outline(
+                    glyph.instructions(),
+                    scaled,
+                    flags,
+                    &contours,
+                    &mut self.hint_work,
+                )
+                .map_err(DrawError::Hinting)?;
+            self.phantom.copy_from_slice(&scaled[phantom_start..]);
         }
         Ok(())
     }

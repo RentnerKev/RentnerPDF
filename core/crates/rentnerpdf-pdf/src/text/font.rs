@@ -5,9 +5,8 @@ use std::hash::{Hash, Hasher};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
+#[cfg(test)]
 use skrifa::FontRef;
-use skrifa::instance::LocationRef;
-use skrifa::raw::TableProvider;
 
 use super::GlyphId;
 use super::subset::GlyphRemapper;
@@ -123,9 +122,8 @@ impl Font {
 
     /// Like [`Font::new`], at the given variation coordinates of a variable font.
     pub fn new_variable(data: Data, index: u32, variation_coords: &[(Tag, f32)]) -> Option<Self> {
-        let font_ref = FontRef::from_index(data.as_ref(), index).ok()?;
         let tables = sfnt::FontRef::from_index(data.as_ref(), index).ok()?;
-        let font_info = FontInfo::new(&font_ref, &tables, variation_coords)?;
+        let font_info = FontInfo::new(&tables, variation_coords)?;
         let color_tables = COLOR_TABLES
             .iter()
             .any(|tag| tables.table_data(Tag::new(tag)).is_some());
@@ -251,21 +249,23 @@ impl Font {
         &self.0.font_info.location
     }
 
-    /// The location of the font for the readers that are still `skrifa`'s (colour, SVG and
-    /// CFF glyphs).
-    pub(crate) fn location_ref(&self) -> LocationRef<'_> {
-        (&self.0.font_info.skrifa_location).into()
-    }
-
-    /// The font tables. Reading the table directory again is cheap; it cannot fail for a
-    /// font that was created, so `None` is only a defensive answer.
+    /// The reference font reader for differential drawing tests.
+    #[cfg(test)]
     pub(crate) fn font_ref(&self) -> Option<FontRef<'_>> {
         FontRef::from_index(self.0.font_data.as_ref(), self.0.font_info.index).ok()
     }
 
-    /// The font tables, read by [`sfnt`]; `None` only as [`Font::font_ref`] is.
+    /// The SFNT tables of the font.
     pub(crate) fn tables(&self) -> Option<sfnt::FontRef<'_>> {
         sfnt::FontRef::from_index(self.0.font_data.as_ref(), self.0.font_info.index).ok()
+    }
+
+    pub(crate) fn has_varc_glyph(&self, glyph: GlyphId) -> bool {
+        self.0.font_info.has_varc
+            && self
+                .tables()
+                .and_then(|tables| tables.varc_outlines())
+                .is_some_and(|outlines| outlines.get(glyph).is_some())
     }
 
     pub(crate) fn font_data(&self) -> &Data {
@@ -327,8 +327,7 @@ pub(crate) struct FontInfo {
     // `location` derives from `var_coords`, which is kept so that equal fonts compare equal.
     var_coords: Vec<(Tag, FiniteF32)>,
     location: sfnt::Location,
-    /// The same location for `skrifa`.
-    skrifa_location: skrifa::instance::Location,
+    has_varc: bool,
     units_per_em: u16,
     global_bbox: Bounds,
     num_glyphs: u32,
@@ -349,21 +348,9 @@ pub(crate) struct FontInfo {
 }
 
 impl FontInfo {
-    fn new(
-        font_ref: &FontRef<'_>,
-        tables: &sfnt::FontRef<'_>,
-        var_coords: &[(Tag, f32)],
-    ) -> Option<Self> {
+    fn new(tables: &sfnt::FontRef<'_>, var_coords: &[(Tag, f32)]) -> Option<Self> {
         let index = tables.collection_index().unwrap_or_default();
         let location = tables.location(var_coords.iter().copied());
-        let mut skrifa_location = skrifa::instance::Location::new(location.coords().len());
-        for (coord, source) in skrifa_location
-            .coords_mut()
-            .iter_mut()
-            .zip(location.coords())
-        {
-            *coord = skrifa::raw::types::F2Dot14::from_bits(source.to_bits());
-        }
         let data_len = tables.data().len();
         let checksum = tables.head().ok()?.checksum_adjustment();
         let num_glyphs = tables.num_glyphs();
@@ -409,8 +396,9 @@ impl FontInfo {
                 .any(|name| name.chars().eq("AppleColorEmoji".chars()));
 
         let has_glyf = tables.table_data(Tag::new(b"glyf")).is_some();
-        let has_cff = font_ref.cff().is_ok();
-        let has_cff2 = font_ref.cff2().is_ok();
+        let has_cff = crate::ps::has_cff(tables);
+        let has_cff2 = crate::ps::has_cff2(tables);
+        let has_varc = tables.table_data(Tag::new(b"VARC")).is_some();
         let has_color_tables =
             super::colr::has_colr_table(tables) || Svg::new(tables).is_some() || strikes.is_some();
         let is_last_resort = postscript_name.as_deref() == Some("LastResort");
@@ -424,7 +412,7 @@ impl FontInfo {
                 .map(|(tag, value)| (*tag, FiniteF32::new(*value).unwrap_or(FiniteF32(0.0))))
                 .collect(),
             location,
-            skrifa_location,
+            has_varc,
             num_glyphs,
             units_per_em,
             postscript_name,

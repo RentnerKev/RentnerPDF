@@ -56,14 +56,6 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
 name = "font-types"
-version = "0.12.1"
-source = "git+https://github.com/googlefonts/fontations?rev=81cd26741b1e12d378849c1c744ec01754cc4ae3#81cd26741b1e12d378849c1c744ec01754cc4ae3"
-dependencies = [
- "bytemuck",
-]
-
-[[package]]
-name = "font-types"
 version = "0.12.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "835ae9d781464a79026cde387f9cbc650c9a4909d7cf7e658b127e3c35d2f35d"
@@ -81,7 +73,7 @@ dependencies = [
  "linebender_resource_handle",
  "memmap2",
  "parlance",
- "read-fonts 0.47.0",
+ "read-fonts",
  "smallvec",
 ]
 
@@ -94,7 +86,7 @@ dependencies = [
  "bitflags",
  "bytemuck",
  "core_maths",
- "read-fonts 0.47.0",
+ "read-fonts",
  "smallvec",
  "spin",
  "yoke",
@@ -360,16 +352,6 @@ dependencies = [
 
 [[package]]
 name = "read-fonts"
-version = "0.41.0"
-source = "git+https://github.com/googlefonts/fontations?rev=81cd26741b1e12d378849c1c744ec01754cc4ae3#81cd26741b1e12d378849c1c744ec01754cc4ae3"
-dependencies = [
- "bytemuck",
- "font-types 0.12.1",
- "once_cell",
-]
-
-[[package]]
-name = "read-fonts"
 version = "0.47.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a39d2f8f681030a7bcbbcf3e8568775ac2393afd51401a2e2133ee89e3953897"
@@ -377,7 +359,7 @@ dependencies = [
  "bytemuck",
  "core_maths",
  "foldhash",
- "font-types 0.12.7",
+ "font-types",
  "once_cell",
  "smallvec",
  "yoke",
@@ -394,9 +376,6 @@ dependencies = [
 [[package]]
 name = "rentnerpdf-pdf"
 version = "1.2.1"
-dependencies = [
- "skrifa",
-]
 
 [[package]]
 name = "serde"
@@ -439,16 +418,6 @@ dependencies = [
  "serde",
  "serde_core",
  "zmij",
-]
-
-[[package]]
-name = "skrifa"
-version = "0.44.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "819ab7d62b1d3e72d9d9dea5650bac30424f9111364bb94928dbf5ecad1baa68"
-dependencies = [
- "bytemuck",
- "read-fonts 0.41.0",
 ]
 
 [[package]]

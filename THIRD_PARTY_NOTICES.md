@@ -160,6 +160,8 @@ DEALINGS IN THE SOFTWARE.
 
 The PostScript font reader (`src/ps.rs` and `src/ps/`) adapts CFF and Type 1 reading, charstring evaluation, and the standard CFF strings, encodings and charsets from `read-fonts` 0.41, plus unhinted CFF and CFF2 outlines from `skrifa` 0.44. The pen in `src/pen.rs` follows the `OutlinePen` interface.
 
+The TrueType instruction interpreter uses the hint-dependent font names and instruction-table fingerprints listed by fontations in `skrifa` 0.44.
+
 The bitmap and SVG glyph readers (`src/sfnt/bitmap.rs` and `src/sfnt/svg.rs`) adapt the corresponding tables from `read-fonts` 0.41 and the bitmap strike selection and placement from `skrifa` 0.44.
 
 The colour glyph reader (`src/text/colr/`) follows COLR and CPAL table reading from `read-fonts` 0.41 and paint traversal, variation resolution and gradient normalization from `skrifa` 0.44.
