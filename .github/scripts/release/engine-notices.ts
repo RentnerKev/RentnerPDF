@@ -48,8 +48,7 @@ const licenseFilename =
 
 // Some crates distribute separate license texts for data embedded in their code.
 const embeddedAssetLicenses: Readonly<Record<string, AssetLicense>> = {
-    'rentnerpdf-interpret': { file: 'assets/CGATS_LICENSE.txt' },
-    'rentnerpdf-pdf': { file: 'icc/LICENSE' },
+    rentnerpdf: { file: 'assets/icc/LICENSE' },
     'read-fonts': { file: 'data/glyphlist.txt', glyphListHeader: true },
 }
 
@@ -348,7 +347,16 @@ export function appendEngineNotices(
                           ...(assetLicense
                               ? [
                                     textLink(
-                                        readAssetLicense(crate, assetLicense),
+                                        readAssetLicense(
+                                            {
+                                                ...crate,
+                                                manifest_path: join(
+                                                    core,
+                                                    'Cargo.toml',
+                                                ),
+                                            },
+                                            assetLicense,
+                                        ),
                                     ),
                                 ]
                               : []),

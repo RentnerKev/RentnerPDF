@@ -12,5 +12,5 @@ fn main() {
     let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("set by Cargo"));
     println!("cargo::rerun-if-changed=build.rs");
     println!("cargo::rerun-if-changed=build/hyphenation.rs");
-    hyphenation::generate(&manifest.join("assets/hyphenation"), &out);
+    hyphenation::generate(&manifest.join("../../assets/hyphenation"), &out);
 }

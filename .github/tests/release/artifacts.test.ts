@@ -41,6 +41,7 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
         const bundle = join(tarballs, file)
         const files = [
             'README.md',
+            'banner.svg',
             'docs/usage.md',
             'LICENSE',
             thirdPartyNoticesFile,

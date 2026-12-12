@@ -26,12 +26,12 @@ pub use options::{DEFAULT_THEME_SCOPE, ThemeOptions, ThemeStylesheet};
 use source::{Origin, ThemeSource};
 
 /// Tailwind CSS v4.3.5 `theme.css` (MIT, see `assets/theme/TAILWIND-LICENSE`).
-const TAILWIND_THEME_CSS: &str = include_str!("../../assets/theme/tailwind-theme.css");
+const TAILWIND_THEME_CSS: &str = include_str!("../../../../assets/theme/tailwind-theme.css");
 /// `@rentnerkev/pdf/tailwind.css`: the same file serves editors
 /// (IntelliSense), tailwind-merge users and the engine's built-in tokens.
-pub(crate) const RENTNERPDF_TAILWIND_CSS: &str = include_str!("../../assets/theme/tailwind.css");
+pub(crate) const RENTNERPDF_TAILWIND_CSS: &str = include_str!("../../../../assets/theme/tailwind.css");
 /// Engine-only paper values for the sibling packages' `--rentner-*` tokens.
-const PAPER_TOKENS_CSS: &str = include_str!("../../assets/theme/paper-tokens.css");
+const PAPER_TOKENS_CSS: &str = include_str!("../../../../assets/theme/paper-tokens.css");
 
 /// Depth of `var()` reference chains.
 pub(crate) const MAX_VAR_DEPTH: usize = 32;

@@ -83,7 +83,11 @@ export const legalFiles = ['LICENSE', thirdPartyNoticesFile] as const
 /**
  * The main package's `/ai` entry reads these installed guides.
  */
-export const documentationFiles = ['README.md', 'docs/usage.md'] as const
+export const documentationFiles = [
+    'README.md',
+    'banner.svg',
+    'docs/usage.md',
+] as const
 
 export function nativeTarget(triple: string): NativeTarget {
     const target = nativeTargets.find((entry) => entry.triple === triple)

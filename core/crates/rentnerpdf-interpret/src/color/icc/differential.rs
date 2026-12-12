@@ -32,11 +32,11 @@ type InPlaceExecutor = Arc<dyn InPlaceTransformExecutor<u8> + Send + Sync>;
 
 const PATHS: [&str; 4] = ["convert", "float", "images", "luma"];
 
-const CGATS: &[u8] = include_bytes!("../../../assets/CGATS001Compat-v2-micro.icc");
-const SRGB_V2: &[u8] = include_bytes!("../../../../rentnerpdf-pdf/icc/sRGB-v2-magic.icc");
-const SRGB_V4: &[u8] = include_bytes!("../../../../rentnerpdf-pdf/icc/sRGB-v4.icc");
-const GREY_V2: &[u8] = include_bytes!("../../../../rentnerpdf-pdf/icc/sGrey-v2-magic.icc");
-const GREY_V4: &[u8] = include_bytes!("../../../../rentnerpdf-pdf/icc/sGrey-v4.icc");
+const CGATS: &[u8] = include_bytes!("../../../../../assets/icc/CGATS001Compat-v2-micro.icc");
+const SRGB_V2: &[u8] = include_bytes!("../../../../../assets/icc/sRGB-v2-magic.icc");
+const SRGB_V4: &[u8] = include_bytes!("../../../../../assets/icc/sRGB-v4.icc");
+const GREY_V2: &[u8] = include_bytes!("../../../../../assets/icc/sGrey-v2-magic.icc");
+const GREY_V4: &[u8] = include_bytes!("../../../../../assets/icc/sGrey-v4.icc");
 
 /// The moxcms transforms of the former `ICCProfile`, which failed where these fail, plus
 /// `convert` in floating point.

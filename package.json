@@ -17,6 +17,7 @@
     "files": [
         "dist",
         "README.md",
+        "banner.svg",
         "docs/usage.md",
         "LICENSE",
         "THIRD_PARTY_NOTICES.md"

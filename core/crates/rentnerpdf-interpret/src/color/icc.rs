@@ -128,7 +128,7 @@ pub(super) mod tests {
     use self::profile::tests::{build_profile, matrix_shaper_profile};
     use super::*;
 
-    const CGATS: &[u8] = include_bytes!("../../assets/CGATS001Compat-v2-micro.icc");
+    const CGATS: &[u8] = include_bytes!("../../../../assets/icc/CGATS001Compat-v2-micro.icc");
 
     /// The profile moxcms converted PDF `/Lab` colours with (the former `assets/LAB.icc`):
     /// Lab data and PCS, `AToB0` with identity B curves only. moxcms ignored the white

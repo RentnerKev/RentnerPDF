@@ -321,7 +321,7 @@ The default font family (D-21), shipped as unmodified files in `dist/fonts/` (so
 
 ## Tailwind CSS default theme
 
-`core/crates/rentnerpdf/assets/theme/tailwind-theme.css` is Tailwind CSS v4.3.5's `theme.css`, embedded unchanged in the engine as RentnerPDF's built-in default theme (D-22).
+`core/assets/theme/tailwind-theme.css` is Tailwind CSS v4.3.5's `theme.css`, embedded unchanged in the engine as RentnerPDF's built-in default theme (D-22).
 
 Source: <https://github.com/tailwindlabs/tailwindcss>
 
@@ -351,7 +351,7 @@ SOFTWARE.
 
 ## Hyphenation patterns
 
-The engine builds its Knuth–Liang tries from the unmodified hyph-utf8 files in `core/crates/rentnerpdf/assets/hyphenation/`. The default build embeds patterns for five languages under their respective licenses. [hyph-utf8 project](https://www.hyphenation.org/tex), [pattern files used by hypher 0.1.8](https://github.com/typst/hypher/tree/d81cc506416bffef2a75ee2dc969d4b41bc36613/patterns)
+The engine builds its Knuth–Liang tries from the unmodified hyph-utf8 files in `core/assets/hyphenation/`. The default build embeds patterns for five languages under their respective licenses. [hyph-utf8 project](https://www.hyphenation.org/tex), [pattern files used by hypher 0.1.8](https://github.com/typst/hypher/tree/d81cc506416bffef2a75ee2dc969d4b41bc36613/patterns)
 
 | Language                   | Pattern file       | Copyright                                                                    | License                               |
 | -------------------------- | ------------------ | ---------------------------------------------------------------------------- | ------------------------------------- |
@@ -395,14 +395,14 @@ The optional Cargo feature `hyphenation-dutch` builds and embeds `hyph-nl.tex` (
 
 ## sRGB ICC profiles
 
-PDF/A output (`standard="pdf-a-…"`, Phase 5) embeds an sRGB ICC profile as its output intent and for its colors. The `rentnerpdf-pdf` crate compiles the profiles (`core/crates/rentnerpdf-pdf/icc/`) into the engine: `sRGB-v4.icc` (PDF 1.7 and later, used for PDF/A-2, PDF/A-3 and PDF/A-4) and `sRGB-v2-magic.icc` (PDF 1.4, used for PDF/A-1), with the matching grey profiles.
+PDF/A output (`standard="pdf-a-…"`, Phase 5) embeds an sRGB ICC profile as its output intent and for its colors. The `rentnerpdf-pdf` crate compiles the profiles (`core/assets/icc/`) into the engine: `sRGB-v4.icc` (PDF 1.7 and later, used for PDF/A-2, PDF/A-3 and PDF/A-4) and `sRGB-v2-magic.icc` (PDF 1.4, used for PDF/A-1), with the matching grey profiles.
 
 | Item    | Value                                                                                                                                                  |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Source  | [saucecontrol/Compact-ICC-Profiles](https://github.com/saucecontrol/Compact-ICC-Profiles), as vendored by [krilla](https://github.com/LaurenzV/krilla) |
 | License | CC0 1.0 Universal (public domain dedication); no attribution required, listed here for provenance                                                      |
 
-The PDF interpreter (`core/crates/rentnerpdf-interpret/assets/`) compiles a compact CMYK profile, `CGATS001Compat-v2-micro.icc` from the same collection, into the native engine. It converts the DeviceCMYK colors of redrawn letterheads to sRGB and is available under CC0 1.0 Universal (`CGATS_LICENSE.txt`).
+The PDF interpreter (`core/assets/icc/`) compiles a compact CMYK profile, `CGATS001Compat-v2-micro.icc` from the same collection, into the native engine. It converts the DeviceCMYK colors of redrawn letterheads to sRGB and is available under CC0 1.0 Universal (`core/assets/icc/LICENSE`).
 
 ## Test fonts (repository only)
 

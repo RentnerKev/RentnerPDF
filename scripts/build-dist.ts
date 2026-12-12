@@ -173,6 +173,6 @@ cpSync(resolve(source, 'fonts'), resolve(output, 'fonts'), { recursive: true })
 
 // Ship exactly the stylesheet embedded in the engine for Tailwind and editors.
 copyFileSync(
-    resolve(root, 'core/crates/rentnerpdf/assets/theme/tailwind.css'),
+    resolve(root, 'core/assets/theme/tailwind.css'),
     resolve(output, 'tailwind.css'),
 )

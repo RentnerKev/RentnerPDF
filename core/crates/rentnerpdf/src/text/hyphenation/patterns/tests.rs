@@ -80,7 +80,7 @@ fn hypher_points(word: &str, lang: Lang, left: usize, right: usize) -> Vec<usize
 /// word-boundary dots.
 fn pattern_letters(file: &str) -> Vec<String> {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("assets/hyphenation")
+        .join("../../assets/hyphenation")
         .join(file);
     let tex = std::fs::read_to_string(path).expect("pattern file");
     let mut letters = Vec::new();

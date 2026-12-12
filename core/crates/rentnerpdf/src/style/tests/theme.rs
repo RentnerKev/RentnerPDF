@@ -86,7 +86,7 @@ fn embedded_theme_files_read_without_problems() {
 
 #[test]
 fn the_tailwind_theme_is_embedded_unchanged() {
-    let css = include_str!("../../../assets/theme/tailwind-theme.css");
+    let css = include_str!("../../../../../assets/theme/tailwind-theme.css");
     assert!(css.starts_with("@theme default {\n  --font-sans:"));
     assert!(css.contains("@theme default inline reference {"));
     let read = read_theme_css(css, &[]);
@@ -106,7 +106,7 @@ fn the_shipped_tailwind_css_only_adds_tokens() {
     assert!(read.issues.is_empty(), "{:?}", read.issues);
     assert!(read.root.is_empty() && read.scope.is_empty());
     let tailwind = read_theme_css(
-        include_str!("../../../assets/theme/tailwind-theme.css"),
+        include_str!("../../../../../assets/theme/tailwind-theme.css"),
         &[],
     );
     for op in &read.theme {

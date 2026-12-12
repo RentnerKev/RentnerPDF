@@ -15,7 +15,7 @@ impl ToRgb for DeviceCmyk {
 /// would fail like those of other unusable colour spaces instead of panicking.
 static CMYK_TRANSFORM: LazyLock<Option<ICCProfile>> = LazyLock::new(|| {
     ICCProfile::new(
-        include_bytes!("../../assets/CGATS001Compat-v2-micro.icc"),
+        include_bytes!("../../../../assets/icc/CGATS001Compat-v2-micro.icc"),
         4,
     )
 });

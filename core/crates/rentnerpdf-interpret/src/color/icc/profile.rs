@@ -438,7 +438,7 @@ pub(super) mod tests {
 
     #[test]
     fn corrupted_lut_profiles_do_not_panic() {
-        const CGATS: &[u8] = include_bytes!("../../../assets/CGATS001Compat-v2-micro.icc");
+        const CGATS: &[u8] = include_bytes!("../../../../../assets/icc/CGATS001Compat-v2-micro.icc");
         assert!(Profile::parse(CGATS).is_some());
         let mut state = 0x9e37_79b9_u32;
         for _ in 0..2000 {

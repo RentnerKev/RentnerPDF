@@ -19,13 +19,13 @@ const require = createRequire(import.meta.url)
 /** `@rentnerkev/pdf/tailwind.css` as the engine embeds it. */
 export const tailwindCssPath = resolve(
     root,
-    'core/crates/rentnerpdf/assets/theme/tailwind.css',
+    'core/assets/theme/tailwind.css',
 )
 
 /** Tailwind's `theme.css` as the engine embeds it. */
 export const embeddedThemePath = resolve(
     root,
-    'core/crates/rentnerpdf/assets/theme/tailwind-theme.css',
+    'core/assets/theme/tailwind-theme.css',
 )
 
 /** The editor entry of a project without a web frontend. */

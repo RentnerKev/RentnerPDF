@@ -6,7 +6,7 @@ use rentnerpdf_interpret::syntax::Pdf;
 use rentnerpdf_interpret::syntax::object::{Name, Object, Stream};
 use rentnerpdf_pdf::deflate::encode_zlib;
 
-const RGB_PROFILE: &[u8] = include_bytes!("../../rentnerpdf-pdf/icc/sRGB-v4.icc");
+const RGB_PROFILE: &[u8] = include_bytes!("../../../assets/icc/sRGB-v4.icc");
 
 fn render(asset: Vec<u8>) -> RenderOutput {
     let json = br#"{"v":1,"pages":[{"children":[{"t":"image","asset":0}]}]}"#;
