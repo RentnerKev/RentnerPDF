@@ -14,7 +14,7 @@ export interface Pair<T> {
     readonly candidate: T
 }
 
-export interface ReleaseBenchmarkGroup extends Pair<BenchmarkResults> {
+interface ReleaseBenchmarkGroup extends Pair<BenchmarkResults> {
     readonly comparison?: BenchmarkResults
 }
 

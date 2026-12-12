@@ -145,7 +145,7 @@ export const currentPlatform = (
 }
 
 /** One harness invocation: a scenario and runtime with the libraries it needs. */
-export interface HarnessRun {
+interface HarnessRun {
     readonly scenario: ScenarioId
     readonly runtime: Runtime
     readonly libraries: readonly LibraryId[]
@@ -208,7 +208,7 @@ const fieldValue = (
 }
 
 /** A record value from harness results; failed or ungated records count as missing. */
-export const recordValue = (
+const recordValue = (
     results: readonly BenchmarkResults[],
     metric: RecordMetric,
 ): number | undefined => {

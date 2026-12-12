@@ -31,14 +31,14 @@ const checkedLanguages: ReadonlySet<string> = new Set([
     'javascript',
 ])
 
-export interface SnippetReference {
+interface SnippetReference {
     /** File path from the repository root. */
     readonly file: string
     /** Region name; `undefined` takes the whole file. */
     readonly region: string | undefined
 }
 
-export interface CodeBlock {
+interface CodeBlock {
     /** Line of the opening fence, from 1. */
     readonly line: number
     readonly language: string
@@ -77,7 +77,7 @@ const markerOf = (line: string | undefined): CodeBlock['marker'] => {
 }
 
 /** The fenced code blocks of a Markdown document with their markers. */
-export function codeBlocks(markdown: string): CodeBlock[] {
+function codeBlocks(markdown: string): CodeBlock[] {
     const lines = markdown.split('\n')
     const blocks: CodeBlock[] = []
     let index = 0
@@ -129,10 +129,7 @@ const trimBlankLines = (lines: readonly string[]): string[] => {
  * The code a reference shows: the lines of its region (dedented), or the
  * whole file without region lines. Throws when the region is missing.
  */
-export function snippetCode(
-    source: string,
-    reference: SnippetReference,
-): string {
+function snippetCode(source: string, reference: SnippetReference): string {
     const lines = source.replaceAll('\r\n', '\n').split('\n')
     if (reference.region === undefined) {
         return trimBlankLines(
@@ -166,7 +163,7 @@ export function snippetCode(
     return trimBlankLines(dedent(body)).join('\n')
 }
 
-export interface SnippetProblem {
+interface SnippetProblem {
     readonly line: number
     readonly message: string
 }

@@ -1,5 +1,5 @@
 /** A variant as Tailwind's design system lists it. */
-export interface DesignSystemVariant {
+interface DesignSystemVariant {
     readonly name: string
     readonly isArbitrary: boolean
     readonly hasDash: boolean

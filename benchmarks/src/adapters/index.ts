@@ -161,7 +161,7 @@ export const libraries: Record<LibraryId, Library> = {
     },
 }
 
-export const competitorIds: readonly LibraryId[] = [
+const competitorIds: readonly LibraryId[] = [
     'react-pdf',
     'pdfmake',
     'pdfkit',

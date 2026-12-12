@@ -29,7 +29,7 @@ const chunk = (type: string, data: Uint8Array): Uint8Array => {
 }
 
 export type Rgb = readonly [number, number, number]
-export type Rgba = readonly [number, number, number, number]
+type Rgba = readonly [number, number, number, number]
 
 /** Encodes an opaque 8-bit RGB PNG; used to generate the benchmark logo without binary fixtures. */
 export const encodeRgbPng = (

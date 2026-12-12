@@ -23,7 +23,7 @@ export type HostName =
 /** Children as JSX passes them: one node or string, or an array of them. */
 export type Children<N> = N | string | readonly (N | string)[]
 
-export type Props<N> = Record<string, unknown> & {
+type Props<N> = Record<string, unknown> & {
     readonly children?: Children<N>
 }
 

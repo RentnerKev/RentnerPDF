@@ -22,7 +22,7 @@ import type { BrowserSelection } from '../lib/Types/playwright.types.ts'
 //   fixture app's own document file: it re-renders after changes on disk,
 //   and problems name the app's files and lines.
 
-export type PlaygroundE2eOptions = BrowserSelection
+type PlaygroundE2eOptions = BrowserSelection
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const fixture = join(root, '.github/fixtures/playground')
@@ -77,9 +77,7 @@ const fixtureFile = (source: string): boolean =>
         basename(source),
     )
 
-export async function playgroundE2e(
-    options: PlaygroundE2eOptions,
-): Promise<void> {
+async function playgroundE2e(options: PlaygroundE2eOptions): Promise<void> {
     const work = mkdtempSync(join(tmpdir(), 'rentnerpdf-playground-e2e-'))
     const env = process.env
     let site: Server<undefined> | undefined

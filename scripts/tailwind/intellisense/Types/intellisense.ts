@@ -1,4 +1,4 @@
-export interface ProbeExpectation {
+interface ProbeExpectation {
     /** Marker in the probe template where completion is requested. */
     readonly marker: string
     /** Labels that must be among the suggestions. */

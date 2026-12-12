@@ -33,7 +33,7 @@ export const isLimitName = (name: string): name is LimitName =>
     limitNames.has(name)
 
 /** The binding options derived from `EngineOptions`. */
-export interface EngineNumbers {
+interface EngineNumbers {
     readonly imageCacheBytes: number | undefined
     readonly shapedRunsMax: number | undefined
     readonly threads: number | undefined

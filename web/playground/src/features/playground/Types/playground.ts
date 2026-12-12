@@ -39,7 +39,7 @@ export type DocumentRequest =
     | { readonly kind: 'app'; readonly id: string }
 
 /** Figures of a successful render. */
-export interface RenderStats {
+interface RenderStats {
     readonly pageCount: number
     readonly bytes: number
     /**

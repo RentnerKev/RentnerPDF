@@ -138,7 +138,7 @@ export function assertReplaceable(directory: string): void {
         )
 }
 
-export function assemblePackages(options: Options): PackageIndexEntry[] {
+function assemblePackages(options: Options): PackageIndexEntry[] {
     assertInside(root, options.outDirectory)
     assertReplaceable(options.outDirectory)
     const raw: unknown = JSON.parse(

@@ -27,9 +27,9 @@ import { startLocalRegistry } from './local-registry.ts'
 // PRs use a local registry and release smoke tests can use npm. Optionally
 // runs inside a Docker image (for example Alpine/musl).
 
-export type Manager = 'npm' | 'pnpm' | 'yarn' | 'bun'
-export type Runtime = 'node' | 'bun' | 'deno'
-export type SmokeMode = 'native' | 'wasm' | 'omit-optional' | 'foreign'
+type Manager = 'npm' | 'pnpm' | 'yarn' | 'bun'
+type Runtime = 'node' | 'bun' | 'deno'
+type SmokeMode = 'native' | 'wasm' | 'omit-optional' | 'foreign'
 
 const runtimeNames: ReadonlySet<string> = new Set(['node', 'bun', 'deno'])
 
@@ -44,7 +44,7 @@ const corepackCommand = [
     'corepack',
 ]
 
-export interface SmokeOptions {
+interface SmokeOptions {
     index: string
     managers: Manager[]
     runtimes: Runtime[]
@@ -450,7 +450,7 @@ function denoResolverProbe(project: string): string {
     return probe
 }
 
-export async function consumerSmoke(options: SmokeOptions): Promise<void> {
+async function consumerSmoke(options: SmokeOptions): Promise<void> {
     const entries = parseJson(
         readFileSync(options.index, 'utf8'),
         validPackageIndex,

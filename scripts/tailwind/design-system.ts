@@ -26,7 +26,7 @@ export const embeddedThemePath = resolve(
 )
 
 /** The editor entry of a project without a web frontend. */
-export const editorEntryCss = `@import 'tailwindcss';\n@import '${tailwindCssPath.replaceAll('\\', '/')}';\n`
+const editorEntryCss = `@import 'tailwindcss';\n@import '${tailwindCssPath.replaceAll('\\', '/')}';\n`
 
 const loadStylesheet = async (
     id: string,
@@ -97,7 +97,7 @@ export const classListPath = resolve(
 )
 
 /** The installed Tailwind version, recorded with the class list. */
-export const tailwindVersion = (): string =>
+const tailwindVersion = (): string =>
     (require('tailwindcss/package.json') as { version: string }).version
 
 /** A list file: a version header, then one entry per line. */

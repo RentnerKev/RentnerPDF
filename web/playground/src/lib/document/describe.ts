@@ -14,7 +14,7 @@ const located = (problem: Problem): Pick<ProblemView, 'location'> =>
         : { location: labelLocation(problem.location) }
 
 /** The label, tone, detail lines and location of a problem. */
-export function describeProblem(problem: Problem): ProblemView {
+function describeProblem(problem: Problem): ProblemView {
     switch (problem.kind) {
         case 'syntax':
         case 'build':

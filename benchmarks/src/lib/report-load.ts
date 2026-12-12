@@ -220,7 +220,7 @@ const latency = (summary: LatencySummary | undefined): string[] => [
     formatMs(summary?.maxMs),
 ]
 
-export const concurrencySection = (records: readonly RunRecord[]): string => {
+const concurrencySection = (records: readonly RunRecord[]): string => {
     const header = [
         'Library',
         'Runtime',

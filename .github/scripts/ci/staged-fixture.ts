@@ -58,7 +58,7 @@ export interface StagedPackages {
     close(): Promise<void>
 }
 
-export interface StageOptions {
+interface StageOptions {
     /** Relay the metadata of other packages of the scope to npm. */
     readonly relayNpm?: boolean
     readonly env?: Readonly<Record<string, string>>

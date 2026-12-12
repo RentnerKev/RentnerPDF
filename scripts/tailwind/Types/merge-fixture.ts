@@ -12,7 +12,7 @@ export interface MergeCase {
 }
 
 /** A case with tailwind-merge's output. */
-export interface MergeFixtureCase extends MergeCase {
+interface MergeFixtureCase extends MergeCase {
     /** Output of plain `twMerge`. */
     readonly merged: string
     /** Output of `twMerge` extended with RentnerPDF's config and the app theme. */

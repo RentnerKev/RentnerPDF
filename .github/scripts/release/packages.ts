@@ -64,7 +64,7 @@ const packageVersion = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
 export const npmPackageName = '@rentnerkev/pdf'
 export const maxTarballBytes = 64 * 1024 * 1024
 
-export function nativePackageName(target: NativeTarget): string {
+function nativePackageName(target: NativeTarget): string {
     return `${npmPackageName}-${target.name}`
 }
 

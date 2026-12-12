@@ -53,7 +53,7 @@ export function packageModulePath(
 }
 
 /** Engine code in a client bundle and the app modules that import it. */
-export interface ClientEngineUse {
+interface ClientEngineUse {
     /** The rendered engine modules. */
     readonly engine: readonly string[]
     /** The app modules (outside the package) through which the engine is imported. */

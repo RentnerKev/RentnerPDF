@@ -202,7 +202,7 @@ const documentSection = (
 }
 
 /** Every scenario that ran, in the report's order, then S10 and S14. */
-export const scenarioSections = (records: readonly RunRecord[]): string[] => {
+const scenarioSections = (records: readonly RunRecord[]): string[] => {
     const sections = scenarioIds.map((id) => {
         const own = records.filter((record) => record.scenario === id)
         if (own.length === 0) return ''
@@ -238,7 +238,7 @@ export const librariesTable = (libraries: readonly LibraryInfo[]): string =>
     )
 
 /** Errors and every check that did not pass, informational ones included. */
-export const gateFindings = (records: readonly RunRecord[]): string => {
+const gateFindings = (records: readonly RunRecord[]): string => {
     const checks = checkRows(records)
     return checks.length === 0
         ? 'All checks passed.'
@@ -248,7 +248,7 @@ export const gateFindings = (records: readonly RunRecord[]): string => {
           )
 }
 
-export const methodLine =
+const methodLine =
     'Warm: median and p95 of renders in a warm process (mitata). Docs/s: sequential batch. Cold start: wall time of a fresh process that loads the library, sets it up and renders once. Peak RSS: `process.resourceUsage().maxRSS` of the warm process.'
 
 export const markdownReport = (results: BenchmarkResults): string => {

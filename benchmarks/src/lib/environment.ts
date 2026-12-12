@@ -25,7 +25,7 @@ export const runtimeVersions = (): Partial<Record<Runtime, string>> => {
 }
 
 /** The GitHub Actions run, when the harness runs in one. */
-export const ciRun = (
+const ciRun = (
     env: Record<string, string | undefined> = process.env,
 ): CiRun | undefined => {
     const server = env.GITHUB_SERVER_URL

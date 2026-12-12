@@ -24,7 +24,7 @@ export const stderrTail = (stderr: string, lines: number): string =>
  * runs out of memory on a large document (S11) is stopped there and
  * reported, instead of taking the runner and every other result with it.
  */
-export const childMemoryLimitBytes = (): number => Math.floor(totalmem() * 0.75)
+const childMemoryLimitBytes = (): number => Math.floor(totalmem() * 0.75)
 
 /** Resident memory of a process from `/proc` (Linux); `undefined` elsewhere. */
 export const residentBytes = (pid: number): number | undefined => {
@@ -106,7 +106,7 @@ export const runChild = (
     })
 
 /** A long-running child (the S13 server) and its first `READY <port>` line. */
-export interface ServerChild {
+interface ServerChild {
     readonly process: ChildProcess
     /** The port from the child's `READY <port>` line. */
     readonly ready: Promise<number>

@@ -7,7 +7,7 @@
 // are the IR field names in kebab case (`cellClassName` → `cell-class-name`).
 
 /** The attributes of an `rpdf-*` element, as React props. */
-export type MarkupProps = Record<string, string>
+type MarkupProps = Record<string, string>
 
 const attributeNames = new Map<string, string>()
 

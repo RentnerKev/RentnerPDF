@@ -18,7 +18,7 @@ import type { MassPlan } from '../scenarios/Types/load.ts'
 import { runJobPoint } from './job-point.ts'
 import { childScripts, outDir } from './paths.ts'
 
-export interface MassRun {
+interface MassRun {
     readonly workers: number
     readonly documents: number
 }

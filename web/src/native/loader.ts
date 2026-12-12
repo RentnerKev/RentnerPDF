@@ -5,7 +5,7 @@ import { linuxUsesMusl } from './linux-libc.ts'
 export type NativeBinding = typeof import('./binding.generated.js')
 
 /** Options for {@link loadNativeBinding}; defaults come from the running process. */
-export interface NativeLoadOptions {
+interface NativeLoadOptions {
     /** Absolute path to a `.node` file that is tried first (development override). */
     libraryPath?: string | undefined
     /** Native package platform name such as `linux-x64-gnu`; detected when omitted. */

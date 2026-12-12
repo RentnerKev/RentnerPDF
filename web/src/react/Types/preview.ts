@@ -79,7 +79,7 @@ export interface PdfRenderState extends UsePdfState {
 }
 
 /** Applies a change to the state, like React's functional `setState`. */
-export type PdfStateUpdate = (
+type PdfStateUpdate = (
     change: (state: PdfRenderState) => PdfRenderState,
 ) => void
 

@@ -159,7 +159,7 @@ function replayRegistryUpdates(
     }
 }
 
-export function syncCargoLockfiles(
+function syncCargoLockfiles(
     root: string,
     baseLockfile: string,
     checkOnly = false,

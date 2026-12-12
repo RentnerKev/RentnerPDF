@@ -24,7 +24,7 @@ const closedError = (message: string): RentnerPdfError =>
 const noop = (): void => undefined
 
 /** One call of an engine that `close()` cancels. */
-export interface EngineCall {
+interface EngineCall {
     /** Aborts with the caller's signal, or when the engine closes. */
     readonly signal: AbortSignal
     /** Ends the call; its signal no longer follows the caller's. */

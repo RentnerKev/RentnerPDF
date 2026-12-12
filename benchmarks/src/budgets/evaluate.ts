@@ -11,7 +11,7 @@ import type {
 } from './Types/budget.ts'
 
 /** A budget's tier; budgets without one run in the full run only. */
-export const tierOf = (budget: Pick<Budget, 'tier'>): BudgetTier =>
+const tierOf = (budget: Pick<Budget, 'tier'>): BudgetTier =>
     budget.tier ?? 'full'
 
 /** Whether a run of `tier` checks `budget`: the full run checks all. */
@@ -91,7 +91,7 @@ const describeLimit = (unit: Budget['unit'], limit: PlatformLimit): string => {
     return parts.join(', ')
 }
 
-export interface Evaluation {
+interface Evaluation {
     readonly file: BudgetFile
     /** The budget file of the base branch, for loosened budgets. */
     readonly base?: BudgetFile

@@ -25,7 +25,7 @@ export interface DocumentOrigin {
  * A syntax error from the transpiler, or an error of the development
  * server's build of an app file (also an unresolved import).
  */
-export interface SyntaxProblem {
+interface SyntaxProblem {
     readonly kind: 'syntax' | 'build'
     readonly message: string
     readonly location?: ProblemLocation
@@ -44,7 +44,7 @@ export interface ErrorProblem {
 }
 
 /** A render or theme warning, for example an unknown class. */
-export interface WarningProblem {
+interface WarningProblem {
     readonly kind: 'warning'
     readonly code: string
     readonly message: string
@@ -55,7 +55,7 @@ export interface WarningProblem {
 }
 
 /** A wrap diagnostic: why content moved to another page. */
-export interface DiagnosticProblem {
+interface DiagnosticProblem {
     readonly kind: 'diagnostic'
     readonly reason: string
     readonly message: string

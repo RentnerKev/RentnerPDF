@@ -1,6 +1,6 @@
-export type Align = 'left' | 'right'
+type Align = 'left' | 'right'
 
-export interface InvoiceColumn {
+interface InvoiceColumn {
     readonly header: string
     readonly align: Align
     /** Relative width; adapters map it to their own column model. */

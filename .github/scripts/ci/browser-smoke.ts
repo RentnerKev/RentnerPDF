@@ -33,7 +33,7 @@ import { outputFiles } from './traced-package.ts'
 // - and the Playwright tests of the fixture pass in Chromium and Firefox
 //   against `vite preview`: the worker engine and the React preview.
 
-export interface BrowserSmokeOptions extends BrowserSelection {
+interface BrowserSmokeOptions extends BrowserSelection {
     index: string
 }
 
@@ -50,7 +50,7 @@ export function parseBrowserOptions(
 }
 
 /** A client page the Vite plugin must reject, and the error that names it. */
-export interface GuardCase {
+interface GuardCase {
     readonly name: string
     readonly source: string
     readonly error: string
@@ -208,9 +208,7 @@ export function checkBuild(dist: string): void {
     console.log('ok: the pages hold no engine code; the render worker does')
 }
 
-export async function browserSmoke(
-    options: BrowserSmokeOptions,
-): Promise<void> {
+async function browserSmoke(options: BrowserSmokeOptions): Promise<void> {
     const staged = await stagePackages(options.index)
     const { env } = staged
     let project: string | undefined

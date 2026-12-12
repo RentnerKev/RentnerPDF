@@ -7,18 +7,18 @@ const money = new Intl.NumberFormat('de-DE', {
 })
 
 /** Formats integer minor units (cents) the same way for every adapter. */
-export const formatCents = (cents: number): string => money.format(cents / 100)
+const formatCents = (cents: number): string => money.format(cents / 100)
 
-export const lineTotalCents = (item: InvoiceItem): number =>
+const lineTotalCents = (item: InvoiceItem): number =>
     item.quantity * item.unitPriceCents
 
-export interface InvoiceTotals {
+interface InvoiceTotals {
     readonly netCents: number
     readonly vatCents: number
     readonly grossCents: number
 }
 
-export const invoiceTotals = (invoice: InvoiceData): InvoiceTotals => {
+const invoiceTotals = (invoice: InvoiceData): InvoiceTotals => {
     const netCents = invoice.items.reduce(
         (sum, item) => sum + lineTotalCents(item),
         0,

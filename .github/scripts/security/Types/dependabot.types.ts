@@ -24,7 +24,7 @@ export interface PullRequest {
     head: { sha: string; ref: string; repo: { full_name: string } }
 }
 
-export interface EligibilityArtifact {
+interface EligibilityArtifact {
     name: string
     expired: boolean
     digest: string

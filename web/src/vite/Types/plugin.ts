@@ -14,13 +14,13 @@ export interface NitroLike {
 }
 
 /** A Nitro module; Nitro 3 installs the `nitro` property of Vite plugins. */
-export interface RentnerPdfNitroModule {
+interface RentnerPdfNitroModule {
     readonly name: string
     setup(nitro: NitroLike): void
 }
 
 /** The part of Vite's resolved config the plugin reads. */
-export interface ResolvedConfigLike {
+interface ResolvedConfigLike {
     readonly command: 'build' | 'serve'
     /** The project root; error messages name modules relative to it. */
     readonly root?: string
@@ -50,7 +50,7 @@ export interface RenderedModuleLike {
 }
 
 /** A file of the generated bundle: a chunk with its modules, or an asset. */
-export type OutputFileLike =
+type OutputFileLike =
     | {
           readonly type: 'chunk'
           readonly fileName: string

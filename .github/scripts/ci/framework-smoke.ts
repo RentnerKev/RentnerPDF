@@ -36,9 +36,9 @@ import { checkTracedPackage, megabytes, outputFiles } from './traced-package.ts'
 // - and, in the fixture, the Vite plugin rejects a client page that
 //   renders with the engine.
 
-export type Preset = 'node-server' | 'bun'
+type Preset = 'node-server' | 'bun'
 
-export interface FrameworkSmokeOptions {
+interface FrameworkSmokeOptions {
     index: string
     project?: string
     presets: Preset[]
@@ -86,7 +86,7 @@ export function parseFrameworkOptions(
 export const nativeImport =
     /@rentnerkev[/+]pdf-(?:linux|win32)-[\w-]+|rentnerpdf\.[\w-]+\.node/
 
-export const engineMarkers: readonly RegExp[] = [
+const engineMarkers: readonly RegExp[] = [
     /NativeEngine/,
     /renderMarkup/,
     /rentnerpdf_wasm/,
@@ -116,7 +116,7 @@ export const presetRuntime = (preset: Preset): 'node' | 'bun' =>
  * A client page that renders on the page without
  * `rentnerPdf({ client: 'allow' })`: its build must fail and name it.
  */
-export const engineLeakRoute = `import { createEngine } from '@rentnerkev/pdf'
+const engineLeakRoute = `import { createEngine } from '@rentnerkev/pdf'
 import { createFileRoute } from '@tanstack/react-router'
 
 // Written by the consumer check: the client build must reject this page.
@@ -137,7 +137,7 @@ export const Route = createFileRoute('/engine-leak')({ component: EngineLeak })
 `
 
 /** The build error the Vite plugin reports for the engine leak page. */
-export const engineLeakError =
+const engineLeakError =
     'src/routes/engine-leak.tsx imports the RentnerPDF engine'
 
 /**
@@ -328,9 +328,7 @@ async function prepareProject(
     return { project, temporary: true, restore: keep }
 }
 
-export async function frameworkSmoke(
-    options: FrameworkSmokeOptions,
-): Promise<void> {
+async function frameworkSmoke(options: FrameworkSmokeOptions): Promise<void> {
     const staged = await stagePackages(options.index, {
         relayNpm: options.relayNpm,
         env: options.env,
