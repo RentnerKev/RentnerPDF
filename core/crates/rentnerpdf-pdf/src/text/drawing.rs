@@ -31,7 +31,8 @@ pub(crate) fn draw_color_glyph(
 /// Whether the glyph is drawn from its outline, so that it can be part of a CID font: the
 /// font has outlines and no colour glyph for it.
 pub(crate) fn should_outline(font: &Font, glyph: GlyphId) -> bool {
-    if !font.font_info().can_be_cid_font() {
+    // Only the base outline tables are embedded in CID font subsets.
+    if !font.font_info().can_be_cid_font() || font.has_varc_glyph(glyph) {
         return false;
     }
     if !font.has_color_tables() {

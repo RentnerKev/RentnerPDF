@@ -69,14 +69,6 @@ checksum = "f35b0b9b788e7109a8eb0607f5c8a13495edee3ef8e246f60f0664a7cd25b277"
 
 [[package]]
 name = "font-types"
-version = "0.12.1"
-source = "git+https://github.com/googlefonts/fontations?rev=81cd26741b1e12d378849c1c744ec01754cc4ae3#81cd26741b1e12d378849c1c744ec01754cc4ae3"
-dependencies = [
- "bytemuck",
-]
-
-[[package]]
-name = "font-types"
 version = "0.12.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "835ae9d781464a79026cde387f9cbc650c9a4909d7cf7e658b127e3c35d2f35d"
@@ -104,7 +96,7 @@ dependencies = [
  "bitflags",
  "bytemuck",
  "core_maths",
- "read-fonts 0.47.0",
+ "read-fonts",
  "smallvec",
  "spin",
  "yoke",
@@ -186,23 +178,13 @@ checksum = "985ede7b27e96936c369ba18787c9178af0ef38d130792fc88e936242a7071c4"
 
 [[package]]
 name = "read-fonts"
-version = "0.41.0"
-source = "git+https://github.com/googlefonts/fontations?rev=81cd26741b1e12d378849c1c744ec01754cc4ae3#81cd26741b1e12d378849c1c744ec01754cc4ae3"
-dependencies = [
- "bytemuck",
- "font-types 0.12.1",
- "once_cell",
-]
-
-[[package]]
-name = "read-fonts"
 version = "0.47.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a39d2f8f681030a7bcbbcf3e8568775ac2393afd51401a2e2133ee89e3953897"
 dependencies = [
  "bytemuck",
  "core_maths",
- "font-types 0.12.7",
+ "font-types",
  "once_cell",
  "smallvec",
  "yoke",
@@ -231,15 +213,11 @@ name = "rentnerpdf-interpret"
 version = "1.2.1"
 dependencies = [
  "rentnerpdf-pdf",
- "skrifa",
 ]
 
 [[package]]
 name = "rentnerpdf-pdf"
 version = "1.2.1"
-dependencies = [
- "skrifa",
-]
 
 [[package]]
 name = "serde"
@@ -288,16 +266,6 @@ name = "shlex"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
-
-[[package]]
-name = "skrifa"
-version = "0.44.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "819ab7d62b1d3e72d9d9dea5650bac30424f9111364bb94928dbf5ecad1baa68"
-dependencies = [
- "bytemuck",
- "read-fonts 0.41.0",
-]
 
 [[package]]
 name = "smallvec"

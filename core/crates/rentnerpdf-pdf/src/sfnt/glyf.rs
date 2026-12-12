@@ -123,6 +123,15 @@ impl<'a> SimpleGlyph<'a> {
             .map_or(0, |last| usize::from(last) + 1)
     }
 
+    pub(crate) fn instructions(&self) -> &'a [u8] {
+        let mut cursor = Cursor::new(self.0);
+        cursor.advance(10 + self.contour_count() * 2);
+        cursor
+            .read::<u16>()
+            .and_then(|length| cursor.read_bytes(usize::from(length)))
+            .unwrap_or_default()
+    }
+
     /// The flags and coordinates after the instructions.
     fn point_data(&self) -> &'a [u8] {
         let length_at = 10 + self.contour_count() * 2;
@@ -230,6 +239,8 @@ const ARG_1_AND_2_ARE_WORDS: u16 = 0x0001;
 const ARGS_ARE_XY_VALUES: u16 = 0x0002;
 pub(crate) const WE_HAVE_A_SCALE: u16 = 0x0008;
 const MORE_COMPONENTS: u16 = 0x0020;
+const WE_HAVE_INSTRUCTIONS: u16 = 0x0100;
+pub(crate) const ROUND_XY_TO_GRID: u16 = 0x0004;
 pub(crate) const WE_HAVE_AN_X_AND_Y_SCALE: u16 = 0x0040;
 pub(crate) const WE_HAVE_A_TWO_BY_TWO: u16 = 0x0080;
 pub(crate) const USE_MY_METRICS: u16 = 0x0200;
@@ -311,6 +322,22 @@ impl<'a> CompositeGlyph<'a> {
                 transform,
             })
         })
+    }
+
+    pub(crate) fn instructions(&self) -> &'a [u8] {
+        let mut components = self.component_glyphs();
+        let mut has_instructions = false;
+        for (_, flags) in &mut components {
+            has_instructions |= flags & WE_HAVE_INSTRUCTIONS != 0;
+        }
+        if !has_instructions || !components.done {
+            return &[];
+        }
+        components
+            .cursor
+            .read::<u16>()
+            .and_then(|count| components.cursor.read_bytes(usize::from(count)))
+            .unwrap_or_default()
     }
 
     /// The glyph id and flags of the components, without reading their

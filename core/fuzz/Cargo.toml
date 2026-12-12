@@ -33,10 +33,6 @@ rentnerpdf = { path = "../crates/rentnerpdf", features = ["letterhead-redraw"] }
 # Builds the structured documents of the `fields` target; the engine's version.
 serde_json = "1.0.157"
 
-[patch.crates-io]
-# Match the read-fonts patch in core/Cargo.toml.
-read-fonts = { git = "https://github.com/googlefonts/fontations", rev = "81cd26741b1e12d378849c1c744ec01754cc4ae3" }
-
 [[bin]]
 name = "markup"
 path = "fuzz_targets/markup.rs"

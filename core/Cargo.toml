@@ -34,9 +34,8 @@ rentnerpdf-pdf = { path = "crates/rentnerpdf-pdf" }
 # CMaps other than Identity-H and Identity-V are not substituted: such
 # letterheads are refused, which PDF/A requires of the source anyway.
 rentnerpdf-interpret = { path = "crates/rentnerpdf-interpret" }
-# Font tables, outlines and the PostScript font parsers, shared by the output's
-# fonts and the font programs of interpreted letterheads.
-skrifa = "0.44.0"
+# Reference for the first-party font readers in workspace tests.
+skrifa = "=0.44.0"
 
 [patch.crates-io]
 # Fontations #1965 handles padded empty glyphs in the 0.41 line that skrifa 0.44 uses.

@@ -129,6 +129,10 @@ impl<'a> Cursor<'a> {
         bytes
     }
 
+    pub(crate) fn has_remaining(&self) -> bool {
+        self.pos < self.data.len()
+    }
+
     pub(crate) fn advance(&mut self, len: usize) {
         self.pos = self.pos.saturating_add(len);
     }

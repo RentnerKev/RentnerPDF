@@ -160,7 +160,9 @@ enum Failure {
 fn our_failure(error: DrawError) -> Failure {
     match error {
         // `skrifa` reports decreasing end points as malformed data.
-        DrawError::Read(_) | DrawError::UnorderedContours(_) => Failure::Read,
+        DrawError::Read(_) | DrawError::UnorderedContours(_) | DrawError::Hinting(_) => {
+            Failure::Read
+        }
         DrawError::RecursionLimitExceeded(glyph) => Failure::RecursionLimit(glyph.to_u32()),
         DrawError::TooManyPoints(glyph) => Failure::TooManyPoints(glyph.to_u32()),
         DrawError::InvalidAnchorPoint(glyph, point) => {

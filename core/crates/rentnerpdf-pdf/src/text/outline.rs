@@ -5,14 +5,9 @@
 //! starts at the last move, a path of one move is empty), because the coordinates that are
 //! written are the single-precision results rounded to three decimals.
 //!
-//! [`GlyphOutlines`] reads TrueType, CFF and CFF2 outlines at the font's
-//! variation instance. Fonts with only VARC outlines use the legacy backend.
+//! Draws glyphs at their normalized variation coordinates in font units.
 
 use std::fmt::{self, Display, Formatter};
-
-use skrifa::MetadataProvider;
-use skrifa::instance::{LocationRef, Size};
-use skrifa::outline::DrawSettings;
 
 use super::GlyphId;
 use super::font::Font;
@@ -24,63 +19,56 @@ use crate::sfnt;
 use crate::surface::Surface;
 
 /// The outlines of the glyphs of a font at a location.
-pub(crate) enum GlyphOutlines<'a> {
-    /// TrueType outlines.
-    Glyf(sfnt::GlyfOutlines<'a>, &'a sfnt::Location),
-    /// OpenType CFF or CFF2 outlines.
-    Cff(ps::CffOutlines<'a>, &'a sfnt::Location),
-    /// Remaining outline formats.
-    Skrifa(
-        Box<skrifa::outline::OutlineGlyphCollection<'a>>,
-        LocationRef<'a>,
-    ),
+pub(crate) struct GlyphOutlines<'a> {
+    base: Base<'a>,
+    varc: Option<Box<sfnt::VarcOutlines<'a>>>,
+    location: &'a sfnt::Location,
+}
+
+enum Base<'a> {
+    Glyf(sfnt::GlyfOutlines<'a>),
+    Cff(Box<ps::CffOutlines<'a>>),
 }
 
 impl<'a> GlyphOutlines<'a> {
-    /// The outlines of the font at its location; `None` only if the font cannot be read
-    /// again.
+    /// The outlines of the font at its selected instance.
     pub(crate) fn new(font: &'a Font) -> Option<Self> {
         let tables = font.tables()?;
-        let outlines = if let Some(outlines) = tables.glyf_outlines() {
-            Self::Glyf(outlines, font.location())
-        } else if let Some(outlines) = ps::CffOutlines::new(&tables) {
-            Self::Cff(outlines, font.location())
+        let base = if let Some(glyf) = tables.glyf_outlines() {
+            Base::Glyf(glyf)
         } else {
-            Self::Skrifa(
-                Box::new(font.font_ref()?.outline_glyphs()),
-                font.location_ref(),
-            )
+            Base::Cff(Box::new(ps::CffOutlines::new(&tables)?))
         };
-        Some(outlines)
+        Some(Self {
+            base,
+            varc: tables.varc_outlines().map(Box::new),
+            location: font.location(),
+        })
     }
 
-    /// The outline of a glyph; `None` for a glyph without one.
-    pub(crate) fn get(&self, glyph: GlyphId) -> Option<OutlineGlyph<'_>> {
-        Some(match self {
-            Self::Glyf(outlines, location) => OutlineGlyph::Glyf(outlines.get(glyph)?, location),
-            Self::Cff(outlines, location) => {
-                if glyph.to_u32() >= outlines.glyph_count() {
-                    return None;
-                }
-                OutlineGlyph::Cff(outlines, location, glyph)
-            }
-            Self::Skrifa(outlines, location) => {
-                OutlineGlyph::Skrifa(Box::new(outlines.get(glyph.to_skrifa())?), *location)
-            }
-        })
+    /// The outline of a glyph, with a VARC record taking priority over the
+    /// base glyph from which its components draw.
+    pub(crate) fn get(&self, glyph: GlyphId) -> Option<OutlineGlyph<'_, 'a>> {
+        if let Some(outline) = self.varc.as_ref().and_then(|outlines| outlines.get(glyph)) {
+            return Some(OutlineGlyph::Varc(outline, self.location));
+        }
+        match &self.base {
+            Base::Glyf(outlines) => Some(OutlineGlyph::Glyf(outlines.get(glyph)?, self.location)),
+            Base::Cff(outlines) => (glyph.to_u32() < outlines.glyph_count())
+                .then_some(OutlineGlyph::Cff(outlines, self.location, glyph)),
+        }
     }
 }
 
 /// The outline of a glyph at a location.
-pub(crate) enum OutlineGlyph<'a> {
-    Glyf(sfnt::GlyfOutline<'a>, &'a sfnt::Location),
-    Cff(&'a ps::CffOutlines<'a>, &'a sfnt::Location, GlyphId),
-    Skrifa(Box<skrifa::outline::OutlineGlyph<'a>>, LocationRef<'a>),
+pub(crate) enum OutlineGlyph<'f, 'a> {
+    Glyf(sfnt::GlyfOutline<'a>, &'f sfnt::Location),
+    Cff(&'f ps::CffOutlines<'a>, &'f sfnt::Location, GlyphId),
+    Varc(sfnt::VarcOutline<'f, 'a>, &'f sfnt::Location),
 }
 
-impl OutlineGlyph<'_> {
-    /// Draws the outline in font units, unhinted. A failure can follow commands that were
-    /// drawn already.
+impl OutlineGlyph<'_, '_> {
+    /// Draws the outline in font units, unhinted.
     pub(crate) fn draw(&self, pen: &mut impl OutlinePen) -> Result<(), DrawError> {
         match self {
             Self::Glyf(outline, location) => outline.draw(location, pen).map_err(DrawError::Glyf),
@@ -88,23 +76,18 @@ impl OutlineGlyph<'_> {
                 .draw_at(*glyph, None, location.coords(), pen)
                 .map(|_| ())
                 .map_err(DrawError::Cff),
-            Self::Skrifa(outline, location) => outline
-                .draw(
-                    DrawSettings::unhinted(Size::unscaled(), *location),
-                    &mut SkrifaPen(pen),
-                )
-                .map(|_| ())
-                .map_err(DrawError::Skrifa),
+            Self::Varc(outline, location) => {
+                outline.draw(location, None, pen).map_err(DrawError::Varc)
+            }
         }
     }
 }
 
-/// Why an outline cannot be drawn.
 #[derive(Debug)]
 pub(crate) enum DrawError {
     Glyf(sfnt::DrawError),
     Cff(ps::Error),
-    Skrifa(skrifa::outline::DrawError),
+    Varc(sfnt::VarcError),
 }
 
 impl Display for DrawError {
@@ -112,33 +95,8 @@ impl Display for DrawError {
         match self {
             Self::Glyf(error) => error.fmt(f),
             Self::Cff(error) => error.fmt(f),
-            Self::Skrifa(error) => error.fmt(f),
+            Self::Varc(error) => error.fmt(f),
         }
-    }
-}
-
-/// A pen as `skrifa` draws with it.
-struct SkrifaPen<'p, P>(&'p mut P);
-
-impl<P: OutlinePen> skrifa::outline::OutlinePen for SkrifaPen<'_, P> {
-    fn move_to(&mut self, x: f32, y: f32) {
-        self.0.move_to(x, y);
-    }
-
-    fn line_to(&mut self, x: f32, y: f32) {
-        self.0.line_to(x, y);
-    }
-
-    fn quad_to(&mut self, cx0: f32, cy0: f32, x: f32, y: f32) {
-        self.0.quad_to(cx0, cy0, x, y);
-    }
-
-    fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
-        self.0.curve_to(cx0, cy0, cx1, cy1, x, y);
-    }
-
-    fn close(&mut self) {
-        self.0.close();
     }
 }
 

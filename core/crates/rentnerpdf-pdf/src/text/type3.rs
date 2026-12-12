@@ -265,17 +265,15 @@ impl Type3Font {
 }
 
 fn font_stretch(ratio: f32) -> FontStretch {
-    use skrifa::attribute::Stretch;
-    match Stretch::new(ratio) {
-        Stretch::ULTRA_CONDENSED => FontStretch::UltraCondensed,
-        Stretch::EXTRA_CONDENSED => FontStretch::ExtraCondensed,
-        Stretch::CONDENSED => FontStretch::Condensed,
-        Stretch::SEMI_CONDENSED => FontStretch::SemiCondensed,
-        Stretch::NORMAL => FontStretch::Normal,
-        Stretch::SEMI_EXPANDED => FontStretch::SemiExpanded,
-        Stretch::EXPANDED => FontStretch::Expanded,
-        Stretch::EXTRA_EXPANDED => FontStretch::ExtraExpanded,
-        Stretch::ULTRA_EXPANDED => FontStretch::UltraExpanded,
+    match ratio {
+        0.5 => FontStretch::UltraCondensed,
+        0.625 => FontStretch::ExtraCondensed,
+        0.75 => FontStretch::Condensed,
+        0.875 => FontStretch::SemiCondensed,
+        1.125 => FontStretch::SemiExpanded,
+        1.25 => FontStretch::Expanded,
+        1.5 => FontStretch::ExtraExpanded,
+        2.0 => FontStretch::UltraExpanded,
         _ => FontStretch::Normal,
     }
 }

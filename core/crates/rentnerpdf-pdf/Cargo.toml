@@ -10,11 +10,9 @@ authors.workspace = true
 # Internal crate of the npm package `@rentnerkev/pdf`; not published to crates.io.
 publish = false
 
-[dependencies]
-# Font metrics, outlines, colour glyph tables and the tables the subsetter reads.
-skrifa.workspace = true
-
 [dev-dependencies]
+# Reference for the first-party font reader and glyph outline tests.
+skrifa.workspace = true
 # Reference for the PDF writer's integer formatting tests.
 itoa = "=1.0.19"
 # The visual suite's reference stroker, compared with `geometry::stroke`.
