@@ -85,13 +85,17 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
         const noticesFor = (target: string, profile: string) =>
             [
                 manual,
-                '## Bundled Cargo dependencies',
+                '## Packaged engines',
                 '',
                 `| \`${target}\` | \`${profile}\` |`,
                 '',
-                '### Cargo license text 1',
+                '### ICC profile license',
                 '',
-                '    License text',
+                ...readFileSync('core/assets/icc/LICENSE', 'utf8')
+                    .replaceAll('\r\n', '\n')
+                    .trimEnd()
+                    .split('\n')
+                    .map((line) => (line ? `    ${line}` : '')),
             ].join('\n')
         const notices = noticesFor(wasmTarget, 'wasm-release')
         contents[noticePath] = notices

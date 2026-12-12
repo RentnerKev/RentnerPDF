@@ -81,7 +81,7 @@ export const thirdPartyNoticesFile = 'THIRD_PARTY_NOTICES.md'
 export const legalFiles = ['LICENSE', thirdPartyNoticesFile] as const
 
 /**
- * The main package's `/ai` entry reads these installed guides.
+ * The main package includes the guides used by `/ai` and the README banner.
  */
 export const documentationFiles = [
     'README.md',

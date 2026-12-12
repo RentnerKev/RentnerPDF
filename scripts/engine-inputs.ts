@@ -34,11 +34,7 @@ export function sha256(file: string): string {
     return createHash('sha256').update(readFileSync(file)).digest('hex')
 }
 
-export function portablePackageId(
-    core: string,
-    id: string,
-    manifest: string,
-): string {
+function portablePackageId(core: string, id: string, manifest: string): string {
     return id.startsWith('path+')
         ? `path:${relative(core, manifest).split(sep).join('/')}`
         : id

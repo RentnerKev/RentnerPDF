@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test'
-import { execFileSync } from 'node:child_process'
 import {
     mkdirSync,
     mkdtempSync,
@@ -10,99 +9,94 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
-    readAssetLicense,
-    readLicenseFiles,
-} from '../../scripts/release/engine-notices.ts'
+    wasmTarget,
+    writeCargoInputs,
+    type CargoEngineInputs,
+} from '../../../scripts/engine-inputs.ts'
+import { appendEngineNotices } from '../../scripts/release/engine-notices.ts'
 
-test('reads workspace license symlinks from a Cargo Git checkout on any host', () => {
-    const checkout = mkdtempSync(join(tmpdir(), 'rentnerpdf-git-licenses-'))
+function withBuild(
+    run: (core: string, inputs: CargoEngineInputs, binary: string) => void,
+): void {
+    const root = mkdtempSync(join(tmpdir(), 'rentnerpdf-notices-'))
     try {
-        const git = (args: string[], input?: string) =>
-            execFileSync('git', args, {
-                cwd: checkout,
-                encoding: 'utf8',
-                input,
-            }).trim()
-        git(['init', '--quiet'])
-        const directory = join(checkout, 'crates', 'sample')
-        mkdirSync(directory, { recursive: true })
-        const link = join(directory, 'LICENSE-MIT')
-        const target = '../../LICENSE-MIT'
-        const text = 'MIT License\n\nCopyright (c) Sample contributors\n'
-        writeFileSync(join(checkout, 'LICENSE-MIT'), text)
-        const setLink = (path: string) => {
-            const blob = git(['hash-object', '-w', '--stdin'], path)
-            git([
-                'update-index',
-                '--add',
-                '--cacheinfo',
-                `120000,${blob},crates/sample/LICENSE-MIT`,
-            ])
+        const core = join(root, 'core')
+        mkdirSync(join(core, 'assets/icc'), { recursive: true })
+        writeFileSync(join(core, 'Cargo.lock'), 'lock')
+        writeFileSync(join(core, 'assets/icc/LICENSE'), 'ICC text\r\n')
+        const binary = join(core, 'mock.wasm')
+        writeFileSync(binary, 'engine')
+        const inputs: CargoEngineInputs = {
+            target: wasmTarget,
+            profile: 'wasm-release',
+            crates: [['path:Cargo.toml', ['default']]],
         }
-        setLink(target)
-        // Git's core.symlinks=false checkout stores the target as a plain file.
-        writeFileSync(link, target)
-        const crate = {
-            id: 'git+https://example.com/sample#0.1.0',
-            source: 'git+https://example.com/sample#aabbcc',
-            name: 'sample',
-            version: '0.1.0',
-            manifest_path: join(directory, 'Cargo.toml'),
-            license: 'MIT',
-            license_file: null,
-        }
-        expect(readLicenseFiles(crate)).toEqual([['LICENSE-MIT', text]])
-        if (process.platform !== 'win32') {
-            rmSync(link)
-            symlinkSync(target, link)
-            expect(readLicenseFiles(crate)).toEqual([['LICENSE-MIT', text]])
-        }
-
-        setLink('../../../outside')
-        expect(() => readLicenseFiles(crate)).toThrow(
-            'outside the Cargo source checkout',
-        )
+        writeCargoInputs(core, core, inputs, binary)
+        run(core, inputs, binary)
     } finally {
-        rmSync(checkout, { recursive: true, force: true })
+        rmSync(root, { recursive: true, force: true })
     }
+}
+
+function notices(core: string, binary: string): string {
+    return appendEngineNotices(
+        'Manual notices',
+        core,
+        [{ target: wasmTarget, binary, inputsDirectory: core }],
+        true,
+    )
+}
+
+test('retains the manual notices, features and embedded ICC license', () => {
+    withBuild((core, _, binary) => {
+        const output = notices(core, binary)
+        expect(output).toStartWith('Manual notices\n\n')
+        expect(output).toContain(wasmTarget)
+        expect(output).toContain('default')
+        expect(output).toContain('### ICC profile license\n\n    ICC text\n')
+        writeFileSync(join(core, 'assets/icc/LICENSE'), ' ')
+        expect(() => notices(core, binary)).toThrow('Empty ICC license')
+    })
 })
 
-test('reads the license of data that a workspace crate embeds', () => {
-    const workspace = mkdtempSync(join(tmpdir(), 'rentnerpdf-asset-licenses-'))
-    try {
-        const directory = join(workspace, 'crates', 'sample')
-        mkdirSync(join(directory, 'icc'), { recursive: true })
-        const text = 'Profile license\n'
-        writeFileSync(join(directory, 'icc', 'LICENSE'), text)
-        const crate = {
-            id: 'path+file:///sample#0.1.0',
-            source: null,
-            name: 'sample',
-            version: '0.1.0',
-            manifest_path: join(directory, 'Cargo.toml'),
-            license: 'MIT',
-            license_file: null,
-        }
-        expect(readAssetLicense(crate, { file: 'icc/LICENSE' })).toEqual([
-            'icc/LICENSE',
-            text,
-        ])
+test('rejects a license outside the package', () => {
+    withBuild((core, _, binary) => {
+        const external = join(core, '../external')
+        mkdirSync(external)
+        writeFileSync(join(external, 'LICENSE'), 'other text')
+        const icc = join(core, 'assets/icc')
+        rmSync(icc, { recursive: true })
+        symlinkSync(external, icc, 'junction')
+        expect(() => notices(core, binary)).toThrow(
+            'outside the core directory',
+        )
+    })
+})
 
-        writeFileSync(
-            join(directory, 'icc', 'glyphlist.txt'),
-            '# Glyph list license\n# Name: AGL\nA;0041\n',
+test('rejects extra or substituted release inputs', () => {
+    withBuild((core, inputs, binary) => {
+        inputs.crates.push(['path:helper/Cargo.toml', []])
+        writeCargoInputs(core, core, inputs, binary)
+        expect(() => notices(core, binary)).toThrow(
+            'Unexpected Cargo dependencies',
         )
-        expect(
-            readAssetLicense(crate, {
-                file: 'icc/glyphlist.txt',
-                glyphListHeader: true,
-            }),
-        ).toEqual(['icc/glyphlist.txt', 'Glyph list license'])
-        writeFileSync(join(directory, 'icc', 'LICENSE'), ' \n')
-        expect(() => readAssetLicense(crate, { file: 'icc/LICENSE' })).toThrow(
-            'Empty license text',
+        inputs.crates.shift()
+        writeCargoInputs(core, core, inputs, binary)
+        expect(() => notices(core, binary)).toThrow(
+            'Unexpected Cargo dependencies',
         )
-    } finally {
-        rmSync(workspace, { recursive: true, force: true })
-    }
+    })
+})
+
+test('checks the release profile, binary and lockfile against the receipt', () => {
+    withBuild((core, inputs, binary) => {
+        writeCargoInputs(core, core, { ...inputs, profile: 'dev' }, binary)
+        expect(() => notices(core, binary)).toThrow('Cargo inputs do not match')
+        writeCargoInputs(core, core, inputs, binary)
+        writeFileSync(binary, 'other')
+        expect(() => notices(core, binary)).toThrow('Cargo inputs do not match')
+        writeCargoInputs(core, core, inputs, binary)
+        writeFileSync(join(core, 'Cargo.lock'), 'other')
+        expect(() => notices(core, binary)).toThrow('Cargo inputs do not match')
+    })
 })

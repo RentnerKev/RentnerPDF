@@ -17,10 +17,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url))
 const require = createRequire(import.meta.url)
 
 /** `@rentnerkev/pdf/tailwind.css` as the engine embeds it. */
-export const tailwindCssPath = resolve(
-    root,
-    'core/assets/theme/tailwind.css',
-)
+export const tailwindCssPath = resolve(root, 'core/assets/theme/tailwind.css')
 
 /** Tailwind's `theme.css` as the engine embeds it. */
 export const embeddedThemePath = resolve(

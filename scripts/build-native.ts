@@ -76,8 +76,6 @@ const build = spawnSync(
     zig ? 'cargo-zigbuild' : (process.env.CARGO ?? 'cargo'),
     [
         'rustc',
-        '-p',
-        'rentnerpdf',
         '--lib',
         '--crate-type',
         'cdylib',
@@ -88,11 +86,7 @@ const build = spawnSync(
             ? `${target.triple}.2.17`
             : target.triple,
         ...(debug || hasProfile ? [] : ['--release']),
-        // The former binding package had no features of its own.
-        ...args.filter(
-            (arg) =>
-                arg !== '--all-features' && arg !== '--no-default-features',
-        ),
+        ...args,
         '--locked',
         cargoMessages,
         '--',

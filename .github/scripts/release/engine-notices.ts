@@ -1,9 +1,8 @@
-import { execFileSync } from 'node:child_process'
-import { readFileSync, readdirSync, realpathSync } from 'node:fs'
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { readFileSync, realpathSync } from 'node:fs'
+import { isAbsolute, join, relative, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import {
     engineInputsSuffix,
-    portablePackageId,
     sha256,
     wasmTarget,
     type CargoEngineInputs,
@@ -16,49 +15,13 @@ interface BundledEngine {
     inputsDirectory: string
 }
 
-interface CargoPackage {
-    id: string
-    manifest_path: string
-    name: string
-    version: string
-    source: string | null
-    license: string | null
-    license_file: string | null
-}
-
-interface CargoMetadata {
-    packages: CargoPackage[]
-    workspace_members: string[]
-}
-
 interface EngineReceipt extends CargoEngineInputs {
     lockSha256: string
     binarySha256: string
 }
 
-interface AssetLicense {
-    file: string
-    glyphListHeader?: boolean
-}
-
-const appendixHeading = '## Bundled Cargo dependencies'
-const cratesIo = 'registry+https://github.com/rust-lang/crates.io-index'
-const licenseFilename =
-    /^(licen[cs]e|copying|notice|copyright|unlicense|authors)(?:$|[-_.])/i
-
-// Some crates distribute separate license texts for data embedded in their code.
-const embeddedAssetLicenses: Readonly<Record<string, AssetLicense>> = {
-    rentnerpdf: { file: 'assets/icc/LICENSE' },
-    'read-fonts': { file: 'data/glyphlist.txt', glyphListHeader: true },
-}
-
-// Published crate archives omit these repository license files. Pin each
-// fallback to the source revision recorded in the archive's .cargo_vcs_info.json.
-const missingRegistryLicenses: Readonly<
-    Record<string, readonly [string, string]>
-> = {
-    'taffy@0.16.1': ['d0ab9cf7344d702d2d24774d31e5237bde989c14', 'taffy.txt'],
-}
+const appendixHeading = '## Packaged engines'
+const licenseHeading = '### ICC profile license'
 
 function isEngineReceipt(value: unknown): value is EngineReceipt {
     return (
@@ -95,6 +58,13 @@ function readEngineInputs(
         (requireRelease && receipt.profile !== engineReleaseProfile(target))
     )
         throw new Error(`Cargo inputs do not match the ${target} engine build`)
+    if (
+        receipt.crates.length !== 1 ||
+        receipt.crates[0]?.[0] !== 'path:Cargo.toml'
+    )
+        throw new Error(
+            `Unexpected Cargo dependencies in the ${target} engine build`,
+        )
     return receipt
 }
 
@@ -102,143 +72,18 @@ function engineReleaseProfile(target: string): string {
     return target === wasmTarget ? 'wasm-release' : 'release'
 }
 
-function packageLabel(crate: CargoPackage): string {
-    return `${crate.name}@${crate.version}`
-}
-
-function glyphListLicense(text: string): string {
-    // The generated Adobe glyph lookup includes data from this file. Copy its
-    // license header before the table description and glyph mappings.
-    const headerEnd = text.indexOf('\n# Name:')
-    if (headerEnd < 0)
-        throw new Error('Missing Adobe Glyph List license header')
-    return text.slice(0, headerEnd).replace(/^# ?/gm, '')
-}
-
-function relativeLicensePath(root: string, path: string): string {
-    const name = relative(root, path)
+function iccLicense(core: string): string {
+    const path = realpathSync(join(core, 'assets/icc/LICENSE'))
+    const name = relative(realpathSync(core), path)
     if (isAbsolute(name) || name === '..' || name.startsWith(`..${sep}`))
-        throw new Error('License file is outside the Cargo source checkout')
-    return name.split(sep).join('/')
-}
-
-function readSourceLicense(
-    directory: string,
-    checkout: string | undefined,
-    name: string,
-): string {
-    let path = resolve(directory, name)
-    if (checkout) {
-        // Git can materialize symlinks as plain files on Windows. The index
-        // records their mode and the blob holds the link target on every host.
-        const git = (...args: string[]) =>
-            execFileSync('git', args, { cwd: checkout, encoding: 'utf8' })
-        const seen = new Set<string>()
-        while (true) {
-            const file = relativeLicensePath(checkout, path)
-            const entry = git(
-                '--literal-pathspecs',
-                'ls-files',
-                '--stage',
-                '--',
-                file,
-            )
-            const target = /^120000 ([0-9a-f]+) 0\t/.exec(entry)?.[1]
-            if (!target) break
-            if (seen.has(file))
-                throw new Error(`Cyclic license symlink at ${file}`)
-            seen.add(file)
-            path = resolve(dirname(path), git('cat-file', 'blob', target))
-        }
-    }
-    const real = realpathSync(path)
-    relativeLicensePath(checkout ?? directory, real)
-    return readFileSync(real, 'utf8')
-}
-
-function licenseSource(crate: CargoPackage): {
-    directory: string
-    checkout: string | undefined
-} {
-    const directory = realpathSync(dirname(crate.manifest_path))
-    const checkout = crate.source?.startsWith('git+')
-        ? realpathSync(
-              execFileSync('git', ['rev-parse', '--show-toplevel'], {
-                  cwd: directory,
-                  encoding: 'utf8',
-              }).trimEnd(),
-          )
-        : undefined
-    return { directory, checkout }
-}
-
-// The license of data a workspace crate embeds, next to its own LICENSE.
-export function readAssetLicense(
-    crate: CargoPackage,
-    assetLicense: AssetLicense,
-): [name: string, text: string] {
-    const { directory, checkout } = licenseSource(crate)
-    const text = readSourceLicense(directory, checkout, assetLicense.file)
-    if (!text.trim())
-        throw new Error(`Empty license text for ${packageLabel(crate)}`)
+        throw new Error('ICC license is outside the core directory')
+    const text = readFileSync(path, 'utf8').replaceAll('\r\n', '\n').trimEnd()
+    if (!text) throw new Error('Empty ICC license')
     return [
-        assetLicense.file,
-        assetLicense.glyphListHeader ? glyphListLicense(text) : text,
-    ]
-}
-
-export function readLicenseFiles(
-    crate: CargoPackage,
-    assetLicense?: AssetLicense,
-): [name: string, text: string][] {
-    const { directory, checkout } = licenseSource(crate)
-    const readLicense = (file: string) =>
-        readSourceLicense(directory, checkout, file)
-    const names = new Set(
-        readdirSync(directory, { withFileTypes: true })
-            .filter(
-                (entry) =>
-                    (entry.isFile() || entry.isSymbolicLink()) &&
-                    licenseFilename.test(entry.name),
-            )
-            .map((entry) => entry.name),
-    )
-    if (crate.license_file) {
-        const path = relative(directory, resolve(directory, crate.license_file))
-        names.add(path.split(sep).join('/'))
-    }
-    const documents: [string, string][] = [...names]
-        .toSorted()
-        .map((name) => [name, readLicense(name)])
-    const fallback = missingRegistryLicenses[packageLabel(crate)]
-    if (documents.length === 0 && crate.source === cratesIo && fallback) {
-        const vcs = JSON.parse(
-            readFileSync(join(directory, '.cargo_vcs_info.json'), 'utf8'),
-        ) as {
-            git?: { sha1?: string }
-        }
-        const [revision, file] = fallback
-        if (vcs.git?.sha1 === revision)
-            documents.push([
-                'LICENSE (upstream)',
-                readFileSync(
-                    new URL(`./licenses/${file}`, import.meta.url),
-                    'utf8',
-                ),
-            ])
-    }
-    if (documents.length === 0)
-        throw new Error(`Missing license text for ${packageLabel(crate)}`)
-    if (assetLicense) {
-        const text = readLicense(assetLicense.file)
-        documents.push([
-            assetLicense.file,
-            assetLicense.glyphListHeader ? glyphListLicense(text) : text,
-        ])
-    }
-    if (documents.some(([, text]) => !text.trim()))
-        throw new Error(`Empty license text for ${packageLabel(crate)}`)
-    return documents
+        licenseHeading,
+        '',
+        ...text.split('\n').map((line) => (line ? `    ${line}` : '')),
+    ].join('\n')
 }
 
 function tableCell(value: string): string {
@@ -262,135 +107,24 @@ export function appendEngineNotices(
     const builds = engines.map((engine) =>
         readEngineInputs(engine, lockSha256, requireRelease),
     )
-    // Metadata supplies license and source fields. The compiler receipts determine
-    // which crates and features appear, including separate versions of a crate.
-    const metadata = JSON.parse(
-        execFileSync(
-            'cargo',
-            ['metadata', '--locked', '--format-version', '1', '--all-features'],
-            {
-                cwd: core,
-                encoding: 'utf8',
-                stdio: ['ignore', 'pipe', 'inherit'],
-            },
-        ),
-    ) as CargoMetadata
-    const packages = new Map(
-        metadata.packages.map((crate) => [
-            portablePackageId(core, crate.id, crate.manifest_path),
-            crate,
-        ]),
-    )
-    const workspace = new Set(metadata.workspace_members)
-    const texts = new Map<string, number>()
-    const licenses = new Map<string, string>()
-    const groups = new Map<string, CargoEngineInputs[]>()
-    for (const build of builds) {
-        const key = JSON.stringify(build.crates)
-        const group = groups.get(key)
-        if (group) group.push(build)
-        else groups.set(key, [build])
-    }
     const lines = [
         appendixHeading,
         '',
-        'These are the target libraries reported by Cargo for the packaged engines, before link-time optimization.',
-        'Identical crate and feature sets share a table. License expressions are taken from the locked Cargo packages.',
-        '',
-        '### Packaged engine builds',
+        'The engines contain only the local RentnerPDF package under the [project license](LICENSE).',
         '',
         '| Cargo target | Cargo profile |',
         '| --- | --- |',
         ...builds.map(buildRow),
+        '',
+        '| Cargo target | Enabled features |',
+        '| --- | --- |',
+        ...builds.map(
+            ({ target, crates }) =>
+                `| \`${target}\` | ${tableCell(crates[0]![1].join(', ') || '—')} |`,
+        ),
+        '',
+        iccLicense(core),
     ]
-    for (const [index, group] of [...groups.values()].entries()) {
-        lines.push(
-            '',
-            `### Cargo dependency set ${index + 1}`,
-            '',
-            group.map(({ target }) => `\`${target}\``).join(', '),
-            '',
-            '| Crate | Version | Cargo source | Enabled features | Declared license | Upstream texts |',
-            '| --- | --- | --- | --- | --- | --- |',
-        )
-        const crates = group[0]!.crates
-            .map(([id, features]) => {
-                const crate = packages.get(id)
-                if (!crate)
-                    throw new Error(
-                        `Cargo build input is absent from metadata: ${id}`,
-                    )
-                return { crate, features }
-            })
-            .toSorted((left, right) => {
-                const a = packageLabel(left.crate)
-                const b = packageLabel(right.crate)
-                return a < b ? -1 : a > b ? 1 : 0
-            })
-        for (const { crate, features } of crates) {
-            const local = workspace.has(crate.id)
-            const assetLicense = embeddedAssetLicenses[crate.name]
-            const licenseKey = assetLicense
-                ? `${crate.id}\n${assetLicense.file}`
-                : crate.id
-            let links = licenses.get(licenseKey)
-            if (links === undefined) {
-                const textLink = ([name, text]: [string, string]) => {
-                    const normalized = text.replaceAll('\r\n', '\n').trimEnd()
-                    const number = texts.get(normalized) ?? texts.size + 1
-                    texts.set(normalized, number)
-                    return `[${name}](#cargo-license-text-${number})`
-                }
-                links = local
-                    ? [
-                          '[LICENSE](LICENSE)',
-                          ...(assetLicense
-                              ? [
-                                    textLink(
-                                        readAssetLicense(
-                                            {
-                                                ...crate,
-                                                manifest_path: join(
-                                                    core,
-                                                    'Cargo.toml',
-                                                ),
-                                            },
-                                            assetLicense,
-                                        ),
-                                    ),
-                                ]
-                              : []),
-                      ].join(', ')
-                    : readLicenseFiles(crate, assetLicense)
-                          .map(textLink)
-                          .join(', ')
-                licenses.set(licenseKey, links)
-            }
-            const pathSource = local
-                ? 'workspace'
-                : portablePackageId(core, crate.id, crate.manifest_path)
-            const source =
-                crate.source === cratesIo
-                    ? 'crates.io'
-                    : (crate.source ?? pathSource)
-            const cells = [
-                crate.name,
-                crate.version,
-                source,
-                features.join(', ') || '—',
-                crate.license ?? 'See upstream text',
-                links,
-            ].map(tableCell)
-            lines.push(`| ${cells.join(' | ')} |`)
-        }
-    }
-    for (const [text, number] of texts)
-        lines.push(
-            '',
-            `### Cargo license text ${number}`,
-            '',
-            ...text.split('\n').map((line) => (line ? `    ${line}` : '')),
-        )
     return `${manual}${manual.endsWith('\n') ? '\n' : '\n\n'}${lines.join('\n')}\n`
 }
 
@@ -420,6 +154,7 @@ export function verifyEngineNotices(
         throw new Error(
             'Unexpected packaged engine targets in third-party notices',
         )
-    if (!rows.has('### Cargo license text 1'))
-        throw new Error('Missing packaged Cargo license texts')
+    const core = fileURLToPath(new URL('../../../core/', import.meta.url))
+    if (!appendix.trimEnd().endsWith(iccLicense(core)))
+        throw new Error('Missing or incorrect packaged ICC license')
 }

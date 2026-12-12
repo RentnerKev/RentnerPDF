@@ -19,8 +19,6 @@ const messages = execFileSync(
         'rustc',
         '--locked',
         ...(debug ? [] : ['--profile', 'wasm-release']),
-        '-p',
-        'rentnerpdf',
         '--lib',
         '--crate-type',
         'cdylib',

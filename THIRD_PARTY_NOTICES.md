@@ -2,7 +2,7 @@
 
 RentnerPDF is MIT-licensed (see [LICENSE](LICENSE)). `@rentnerkev/pdf` ships this notice, the Noto Sans files and the WebAssembly engine. The native platform packages ship this notice and their respective native engine. The engines include Tailwind's default theme, hyphenation patterns and the sRGB ICC profiles of PDF/A output intents. Each third-party component is distributed under its own license.
 
-Each assembled engine tarball appends the Cargo dependency and license notices for the engine it contains.
+Each engine tarball includes its build profile, enabled features and the license for the embedded ICC profiles.
 
 RentnerPDF's PDF reader, serializer, DEFLATE codec, interpreter geometry, image decoders and PDF output are maintained in `core/src/` under the project's [MIT license](LICENSE). The PDF output is adapted from krilla 0.8.2 (MIT OR Apache-2.0, Copyright (c) 2024 Laurenz Stampfl): it keeps krilla's drawing interface, validation rules, content hashing and font embedding on RentnerPDF's own writer and geometry. [krilla's license](#pdf-output-adapted-from-krilla) The writer's formatting of PDF reals adapts the `f32` path of Ryū (Apache-2.0 OR BSL-1.0, Copyright 2018 Ulf Adams). [Ryū's license](#real-number-formatting-adapted-from-ryu) Its hash maps use FxHash, adapted from `rustc-hash` (Apache-2.0 OR MIT, The Rust Project Developers). [rustc-hash's license](#fxhash-adapted-from-rustc-hash) Its SFNT font reader follows the table reading of fontations' `read-fonts` 0.41 and the font attributes, TrueType outlines, font variations and metrics of `skrifa` 0.44 (MIT OR Apache-2.0, Copyright (c) 2019 Fontations Developers). [fontations' license](#font-reading-adapted-from-fontations)
 
