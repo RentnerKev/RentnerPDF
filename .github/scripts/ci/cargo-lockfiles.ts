@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 import { command, isMain, isRecord } from '../lib/runtime.ts'
 
 const productLock = 'core/Cargo.lock'
-const dependentWorkspaces = ['core/fuzz', 'core/oracles/text'] as const
+const dependentWorkspaces = ['tools/fuzz', 'tools/text-oracle'] as const
 
 interface LockedPackage {
     name: string
@@ -82,12 +82,23 @@ function registryUpdates(
     })
 }
 
-function cargo(cwd: string, args: string[], allowConflict = false): boolean {
+function cargo(
+    product: string,
+    workspace: string,
+    args: string[],
+    allowConflict = false,
+): boolean {
     const { error, status, stderr } = spawnSync(
         'cargo',
-        [...args, '--color', 'never'],
+        [
+            ...args,
+            '--manifest-path',
+            resolve(workspace, 'Cargo.toml'),
+            '--color',
+            'never',
+        ],
         {
-            cwd,
+            cwd: product,
             encoding: 'utf8',
             stdio: ['ignore', 'ignore', 'pipe'],
         },
@@ -99,10 +110,11 @@ function cargo(cwd: string, args: string[], allowConflict = false): boolean {
         /^error: failed to select a version for /m.test(stderr)
     )
         return false
-    throw new Error(`cargo ${args.join(' ')} failed in ${cwd}\n${stderr}`)
+    throw new Error(`cargo ${args.join(' ')} failed in ${workspace}\n${stderr}`)
 }
 
 function replayRegistryUpdates(
+    product: string,
     workspace: string,
     updates: RegistryUpdate[],
 ): void {
@@ -123,6 +135,7 @@ function replayRegistryUpdates(
             if (!target) return false
 
             return !cargo(
+                product,
                 workspace,
                 [
                     'update',
@@ -146,7 +159,7 @@ function replayRegistryUpdates(
     }
 }
 
-export function syncCargoLockfiles(
+function syncCargoLockfiles(
     root: string,
     baseLockfile: string,
     checkOnly = false,
@@ -168,14 +181,14 @@ export function syncCargoLockfiles(
     })
 
     const lockedMetadata = ['metadata', '--format-version', '1', '--locked']
-    cargo(product, lockedMetadata)
+    cargo(product, product, lockedMetadata)
     try {
         for (const { workspace } of workspaces) {
             // Keep the existing graph while Cargo resolves changed manifest requirements.
-            cargo(workspace, ['update', '--workspace'])
+            cargo(product, workspace, ['update', '--workspace'])
             // A lock-only update leaves those requirements unchanged, so replay its versions too.
-            replayRegistryUpdates(workspace, updates)
-            cargo(workspace, lockedMetadata)
+            replayRegistryUpdates(product, workspace, updates)
+            cargo(product, workspace, lockedMetadata)
         }
         if (checkOnly) {
             const stale = workspaces.filter(

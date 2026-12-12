@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+
+const [enginePath, viewerPath] = process.argv.slice(2)
+assert.ok(enginePath && viewerPath, 'Pass the engine and viewer WASM files')
+const engine = new WebAssembly.Module(readFileSync(enginePath))
+const viewer = new WebAssembly.Module(readFileSync(viewerPath))
+
+// Both builds come from the same library. Each must export just its own ABI.
+const names = WebAssembly.Module.exports(engine).map(({ name }) => name)
+assert.ok(names.includes('rpdf_abi_version'))
+assert.ok(!names.some((name) => name.startsWith('rpdf_viewer_')))
+assert.deepEqual(WebAssembly.Module.imports(viewer), [])
+const { exports } = new WebAssembly.Instance(viewer)
+assert.ok(
+    Object.keys(exports).every(
+        (name) => !name.startsWith('rpdf_') || name.startsWith('rpdf_viewer_'),
+    ),
+)
+function call(name: string, ...args: number[]): number {
+    const operation = exports[`rpdf_viewer_${name}`]
+    assert.equal(typeof operation, 'function')
+    return (operation as (...args: number[]) => number)(...args)
+}
+
+assert.equal(call('abi_version'), 1)
+const pdf = readFileSync('fixtures/pdf/letterhead.pdf')
+const pointer = call('input', pdf.length)
+assert.ok(pointer > 0)
+const { memory } = exports
+assert.ok(memory instanceof WebAssembly.Memory)
+new Uint8Array(memory.buffer, pointer, pdf.length).set(pdf)
+assert.equal(call('open'), 0)
+assert.equal(call('page_count'), 1)
+assert.equal(call('render', 0, 1), 0)
+const frame = call('frame_ptr')
+const length = call('frame_width') * call('frame_height') * 4
+assert.ok(frame > 0 && length > 0)
+assert.ok(
+    new Uint8Array(memory.buffer, frame, length).some((byte) => byte !== 255),
+)
+call('release_frame')
+assert.equal(call('frame_ptr'), 0)
+call('close')
+assert.equal(call('page_count'), 0)

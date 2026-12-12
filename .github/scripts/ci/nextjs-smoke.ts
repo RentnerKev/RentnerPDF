@@ -31,7 +31,7 @@ import { checkTracedPackage, megabytes, outputFiles } from './traced-package.ts'
 // - the App Router route (own JSX runtime) and the Pages Router API route
 //   (React with hooks) answer with PDFs from both engines.
 
-export interface NextjsSmokeOptions {
+interface NextjsSmokeOptions {
     index: string
 }
 
@@ -153,7 +153,7 @@ async function serveStandalone(
     )
 }
 
-export async function nextjsSmoke(options: NextjsSmokeOptions): Promise<void> {
+async function nextjsSmoke(options: NextjsSmokeOptions): Promise<void> {
     const staged = await stagePackages(options.index)
     const temporary: string[] = []
     try {

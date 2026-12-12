@@ -1,0 +1,336 @@
+//! Display list: positioned drawing operations per page, the boundary between
+//! layout and the PDF writer (D-20). Coordinates are points, origin top left.
+
+mod glyphs;
+mod vector;
+
+use std::sync::Arc;
+
+use crate::pdf::tagging::ListNumbering;
+pub(crate) use glyphs::{GlyphRunRef, PackedGlyphRun, PageGlyphs};
+
+pub(crate) use vector::{
+    Affine, Clip as VectorClip, Drawing, FillRule, Gradient, GradientKind,
+    ImageItem as VectorImage, LineCap, LineJoin, Paint, PathItem, Segment, Spread, Stop, TextItem,
+    VectorFill, VectorOp, VectorPath, VectorStroke,
+};
+
+use crate::ir::{FontSynthesis, HeaderScope, PageNumberFormat};
+use crate::tagging::StandardRole;
+use crate::text::{FontInstance, ShapedGlyph};
+
+/// A fill color: gamma-encoded sRGB channels and opacity, each `0.0..=1.0`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Fill {
+    pub(crate) r: f32,
+    pub(crate) g: f32,
+    pub(crate) b: f32,
+    pub(crate) opacity: f32,
+}
+
+#[cfg(test)]
+pub(crate) struct DisplayList {
+    pub(crate) pages: Vec<DisplayPage>,
+    /// Link destinations of nodes with an `id`, in document order.
+    pub(crate) anchors: Vec<Anchor>,
+    /// The document outline (bookmarks) in document order.
+    pub(crate) outline: Vec<OutlineEntry>,
+}
+
+#[cfg_attr(test, derive(Clone))]
+pub(crate) struct DisplayPage {
+    pub(crate) width: f32,
+    pub(crate) height: f32,
+    pub(crate) items: Vec<DisplayItem>,
+    pub(crate) glyphs: PageGlyphs,
+    /// Tagged documents: whose content the items are, as runs of items in
+    /// paint order; empty for untagged documents.
+    pub(crate) marks: Vec<MarkSpan>,
+    /// Clickable areas, written as link annotations.
+    pub(crate) links: Vec<LinkArea>,
+    /// The page's label (`/PageLabels`), when the document numbers pages.
+    pub(crate) label: Option<PageLabel>,
+}
+
+#[cfg(test)]
+impl DisplayPage {
+    pub(crate) fn glyph_runs(&self) -> impl Iterator<Item = GlyphRunRef<'_>> {
+        self.items.iter().filter_map(|item| match item {
+            DisplayItem::Glyphs(run) => Some(self.glyphs.get(run)),
+            _ => None,
+        })
+    }
+}
+
+/// A structure-tree leaf or annotation owner. Each key is stable across
+/// pages, including when a paragraph or inline link wraps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub(crate) enum ContentKey {
+    Box(u32),
+    Inline { paragraph: u32, index: u32 },
+}
+
+/// What the items of a [`MarkSpan`] are in a tagged document.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Mark {
+    /// Real content of the structure tree's leaf `key`.
+    Content(ContentKey),
+    /// Not part of the structure (pagination, decoration).
+    Artifact(ArtifactKind),
+}
+
+/// Why content is an artifact.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ArtifactKind {
+    /// Backgrounds, borders and decorative content (`role="artifact"`).
+    Layout,
+    /// The page background and its letterhead.
+    Background,
+    /// A page header.
+    Header,
+    /// A page footer.
+    Footer,
+    /// Repeated table header and footer rows and running totals.
+    Pagination,
+}
+
+/// The items from `start` up to the start of the next span carry `mark`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct MarkSpan {
+    pub(crate) start: usize,
+    pub(crate) mark: Mark,
+}
+
+/// The structure tree of a tagged document (D-20: written as the
+/// PDF tag tree). Elements reference their content by [`ContentKey`]; the
+/// writer collects the marked content of each key in paint order.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(crate) struct Structure {
+    /// Every element; [`Kid::Element`] indexes it.
+    pub(crate) elements: Vec<Element>,
+    /// The children of the document element, in reading order.
+    pub(crate) roots: Vec<Kid>,
+}
+
+/// A structure element.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Element {
+    pub(crate) kind: ElementKind,
+    /// The language of the element where it differs from its parent's.
+    pub(crate) lang: Option<String>,
+    /// Replacement text (figures, links, texts with `alt`).
+    pub(crate) alt: Option<String>,
+    /// Children in reading order.
+    pub(crate) kids: Vec<Kid>,
+}
+
+/// A child of a structure element.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Kid {
+    Element(usize),
+    /// The marked content of a box or inline text, in paint order.
+    Content(ContentKey),
+    /// The annotations of one logical link, in page order.
+    Annotations(ContentKey),
+}
+
+/// The standard structure types RentnerPDF writes.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum ElementKind {
+    Part,
+    Section,
+    Article,
+    Division,
+    BlockQuote,
+    Caption,
+    Paragraph,
+    /// `H1`–`H6` with the heading's text as title.
+    Heading {
+        level: u8,
+        title: String,
+    },
+    Code,
+    Standard(StandardRole),
+    List(ListNumbering),
+    ListItem,
+    Label(String),
+    ListBody,
+    Figure(Option<FigureBounds>),
+    Table,
+    TableHead,
+    TableBody,
+    TableFoot,
+    TableRow,
+    HeaderCell {
+        scope: HeaderScope,
+        row_span: u32,
+        col_span: u32,
+        has_id: bool,
+        headers: Option<Box<[usize]>>,
+    },
+    DataCell {
+        row_span: u32,
+        col_span: u32,
+        headers: Option<Box<[usize]>>,
+    },
+    Link,
+}
+
+/// A figure's content rectangle on a single page, in display coordinates.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct FigureBounds {
+    pub(crate) page: usize,
+    pub(crate) edges: [f32; 4],
+}
+
+/// The number a PDF viewer shows for a page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct PageLabel {
+    pub(crate) style: PageNumberFormat,
+    pub(crate) number: u64,
+}
+
+/// Where a link goes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum LinkTarget {
+    /// A URI opened by the viewer's application.
+    Uri(Arc<str>),
+    /// The anchor of the node with this `id`.
+    Anchor(Arc<str>),
+}
+
+/// A clickable rectangle of one visual fragment of a link.
+#[derive(Clone)]
+pub(crate) struct LinkArea {
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+    pub(crate) width: f32,
+    pub(crate) height: f32,
+    pub(crate) target: LinkTarget,
+    /// The logical link, whose structure element takes the annotation.
+    pub(crate) key: ContentKey,
+    /// Tagged documents: what the link says, for assistive technology.
+    pub(crate) alt: Option<String>,
+}
+
+/// The top left corner of a node's first fragment.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Position {
+    /// Index of the page in the output.
+    pub(crate) page: usize,
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+}
+
+/// A named destination: where links to `#name` jump.
+pub(crate) struct Anchor {
+    pub(crate) name: String,
+    pub(crate) position: Position,
+}
+
+/// One bookmark; entries nest by `level` in list order.
+pub(crate) struct OutlineEntry {
+    pub(crate) title: String,
+    /// From 1.
+    pub(crate) level: u8,
+    pub(crate) position: Position,
+}
+
+#[derive(Clone)]
+pub(crate) enum DisplayItem {
+    Glyphs(PackedGlyphRun),
+    Rect(FilledRect),
+    /// A filled shape: rounded backgrounds and borders.
+    Path(Box<FilledPath>),
+    /// A stroked line: dashed and dotted borders.
+    Stroke(Box<StrokedPath>),
+    Image(Box<ImageItem>),
+    PdfPage(Box<PdfPageItem>),
+    /// The items up to the matching [`DisplayItem::PopClip`] are clipped to
+    /// what the path covers (nonzero rule): `overflow: hidden`, rounded
+    /// images and the sides of rounded borders.
+    PushClip(VectorPath),
+    PopClip,
+}
+
+/// A path in page coordinates filled with one color.
+#[derive(Clone)]
+pub(crate) struct FilledPath {
+    pub(crate) path: VectorPath,
+    pub(crate) rule: FillRule,
+    pub(crate) fill: Fill,
+}
+
+/// A path in page coordinates stroked with one color.
+#[derive(Clone)]
+pub(crate) struct StrokedPath {
+    pub(crate) path: VectorPath,
+    pub(crate) width: f32,
+    pub(crate) fill: Fill,
+    pub(crate) cap: LineCap,
+    /// Dash and gap lengths (an even count) and the offset.
+    pub(crate) dash: Option<(Vec<f32>, f32)>,
+}
+
+/// A page of an embedded PDF (a letterhead) drawn at its own size.
+#[derive(Clone)]
+pub(crate) struct PdfPageItem {
+    /// Index of the PDF in the render's asset buffers.
+    pub(crate) asset: u32,
+    /// Page of the PDF, from 0.
+    pub(crate) page: u32,
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+    pub(crate) width: f32,
+    pub(crate) height: f32,
+    /// IR path of the letterhead, for errors while the PDF is written.
+    pub(crate) path: String,
+}
+
+/// A raster image scaled to `width` × `height` at `(x, y)`.
+#[derive(Clone)]
+pub(crate) struct ImageItem {
+    /// Index of the image in the render's asset buffers.
+    pub(crate) asset: u32,
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+    pub(crate) width: f32,
+    pub(crate) height: f32,
+    /// The rectangle the image is clipped to, when it extends beyond its box.
+    pub(crate) clip: Option<Clip>,
+    /// IR path of the image node, for errors while the PDF is written.
+    pub(crate) path: String,
+}
+
+/// A clipping rectangle.
+#[derive(Clone)]
+pub(crate) struct Clip {
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+    pub(crate) width: f32,
+    pub(crate) height: f32,
+}
+
+/// A filled rectangle, for example a page or box background.
+#[derive(Clone)]
+pub(crate) struct FilledRect {
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+    pub(crate) width: f32,
+    pub(crate) height: f32,
+    pub(crate) fill: Fill,
+}
+
+/// Shaped glyphs drawn from `(x, baseline)`; `text` maps them back to Unicode.
+#[derive(Clone)]
+pub(crate) struct GlyphRun {
+    /// The face, at its variable font instance.
+    pub(crate) font: FontInstance,
+    pub(crate) synthesis: FontSynthesis,
+    pub(crate) size: f32,
+    pub(crate) x: f32,
+    pub(crate) baseline: f32,
+    pub(crate) fill: Fill,
+    pub(crate) text: String,
+    pub(crate) glyphs: Vec<ShapedGlyph>,
+}

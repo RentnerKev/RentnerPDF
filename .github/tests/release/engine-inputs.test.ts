@@ -8,7 +8,7 @@ test('records the features from target artifacts even when the host builds the s
     const output = join(core, 'target', target, 'release')
     const hostDeps = join(core, 'target', 'release', 'deps')
     const binding = 'rentnerpdf'
-    const manifest = join(core, 'crates', 'rentnerpdf', 'Cargo.toml')
+    const manifest = join(core, 'Cargo.toml')
     const crate =
         'registry+https://github.com/rust-lang/crates.io-index#example@1.2.3'
     const artifact = {
@@ -55,7 +55,7 @@ test('records the features from target artifacts even when the host builds the s
         profile: 'release',
         crates: [
             [
-                'path:crates/rentnerpdf/Cargo.toml',
+                'path:Cargo.toml',
                 ['default', 'letterhead-redraw', 'line-break-dictionaries'],
             ],
             [crate, ['alpha', 'zeta']],
@@ -108,7 +108,7 @@ test('records target libraries from the build-dir layout of Cargo 1.100', () => 
         {
             ...library,
             package_id: 'path+file:///build/rentnerpdf#1.1.0',
-            manifest_path: join(core, 'crates', 'rentnerpdf', 'Cargo.toml'),
+            manifest_path: join(core, 'Cargo.toml'),
             target: { name: binding, kind: ['cdylib'] },
             filenames: [join(output, `${binding}.wasm`)],
             features: ['line-break-dictionaries', 'default'],
@@ -122,10 +122,7 @@ test('records target libraries from the build-dir layout of Cargo 1.100', () => 
         target,
         profile: 'wasm-release',
         crates: [
-            [
-                'path:crates/rentnerpdf/Cargo.toml',
-                ['default', 'line-break-dictionaries'],
-            ],
+            ['path:Cargo.toml', ['default', 'line-break-dictionaries']],
             [crate, ['std']],
         ],
     })

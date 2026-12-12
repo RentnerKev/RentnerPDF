@@ -108,7 +108,7 @@ export async function readPublicProvenance(
     return releaseProvenanceBundle(document, expected, commit)
 }
 
-export async function lookupPackage(
+async function lookupPackage(
     name: string,
     version: string,
 ): Promise<PublishedPackage | undefined> {

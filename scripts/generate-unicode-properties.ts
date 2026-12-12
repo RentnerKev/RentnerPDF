@@ -300,10 +300,7 @@ if (
 assertBinaryRange(emojiSource, 'Emoji_Modifier', '(0x1F3FB, 0x1F3FF)')
 assertBinaryRange(listSource, 'Regional_Indicator', '(0x1F1E6, 0x1F1FF)')
 
-const output = new URL(
-    '../core/crates/rentnerpdf/src/text/unicode/tables.rs',
-    import.meta.url,
-)
+const output = new URL('../core/src/text/unicode/tables.rs', import.meta.url)
 const data = [
     `// Generated from Unicode ${version} character data (Unicode-3.0, see THIRD_PARTY_NOTICES.md).`,
     '// Set RENTNERPDF_UCD_DIR to the extracted UCD directory.',

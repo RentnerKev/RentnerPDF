@@ -53,7 +53,7 @@ export function raceAbort<T>(
 }
 
 /** A signal that aborts with `signal` or after `timeoutMs` milliseconds. */
-export interface Deadline {
+interface Deadline {
     readonly signal: AbortSignal
     /** Stops the timer and the link to the outer signal. */
     clear(): void

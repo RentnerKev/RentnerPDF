@@ -26,7 +26,7 @@ interface Tarball {
     shasum: string
 }
 
-export function readTarballs(
+function readTarballs(
     entries: readonly PackageIndexEntry[],
     directory: string,
 ): Map<string, Tarball> {
@@ -45,7 +45,7 @@ export function readTarballs(
     )
 }
 
-export function packument(
+function packument(
     entries: readonly PackageIndexEntry[],
     tarballs: ReadonlyMap<string, Tarball>,
     name: string,
@@ -86,7 +86,7 @@ export function packument(
 }
 
 /** Fetches a package's metadata from elsewhere; `accept` is the client's header. */
-export type Relay = (name: string, accept: string) => Promise<Response>
+type Relay = (name: string, accept: string) => Promise<Response>
 
 /** A valid npm package name, optionally scoped (lowercase, no path tricks). */
 export const isPackageName = (name: string): boolean =>

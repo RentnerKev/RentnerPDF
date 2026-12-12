@@ -55,7 +55,7 @@ export interface WarmResult {
     readonly gcBetweenSamples: boolean
 }
 
-export type CheckStatus = 'passed' | 'failed' | 'skipped'
+type CheckStatus = 'passed' | 'failed' | 'skipped'
 
 export interface GateCheck {
     readonly name: string

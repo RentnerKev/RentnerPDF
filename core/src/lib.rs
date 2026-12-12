@@ -1,0 +1,118 @@
+//! RentnerPDF engine core.
+//!
+//! The engine turns a document description (the [IR](ir) as JSON, or the
+//! React path's [markup]) and the asset buffers it references (images) into
+//! PDF bytes: decode and validate, read
+//! image headers, style (`className` with Tailwind semantics and typed
+//! `style`), lay out into a display list, write the PDF.
+//! The Node-API and WebAssembly bindings adapt this API.
+// The persistent native worker pool contains the audited scoped callback bridge.
+#![deny(unsafe_code)]
+#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+#[forbid(unsafe_code)]
+mod assets;
+#[forbid(unsafe_code)]
+mod attachments;
+#[cfg(any(test, rentnerpdf_napi, rentnerpdf_wasm))]
+mod bindings;
+#[forbid(unsafe_code)]
+mod cancel;
+#[forbid(unsafe_code)]
+mod channel;
+#[forbid(unsafe_code)]
+mod data;
+#[forbid(unsafe_code)]
+mod decode;
+#[forbid(unsafe_code)]
+pub mod deflate;
+#[forbid(unsafe_code)]
+mod diagnostic;
+#[forbid(unsafe_code)]
+mod display;
+#[forbid(unsafe_code)]
+mod engine;
+#[forbid(unsafe_code)]
+mod error;
+#[forbid(unsafe_code)]
+mod flags;
+#[forbid(unsafe_code)]
+pub mod fonts;
+#[forbid(unsafe_code)]
+pub mod geometry;
+#[forbid(unsafe_code)]
+mod hash;
+#[cfg(any(
+    not(target_arch = "wasm32"),
+    feature = "viewer",
+    feature = "letterhead-redraw"
+))]
+pub mod interpreter;
+#[forbid(unsafe_code)]
+pub mod ir;
+#[forbid(unsafe_code)]
+mod layout;
+#[forbid(unsafe_code)]
+mod limits;
+#[forbid(unsafe_code)]
+pub mod markup;
+#[forbid(unsafe_code)]
+mod math;
+#[forbid(unsafe_code)]
+mod metadata;
+#[forbid(unsafe_code)]
+mod navigation;
+#[forbid(unsafe_code)]
+mod output;
+mod parallel;
+pub mod pdf;
+#[forbid(unsafe_code)]
+mod standard;
+#[forbid(unsafe_code)]
+mod style;
+#[forbid(unsafe_code)]
+mod svg;
+#[forbid(unsafe_code)]
+mod table;
+#[forbid(unsafe_code)]
+mod tagging;
+#[cfg(test)]
+#[forbid(unsafe_code)]
+mod test_support;
+#[forbid(unsafe_code)]
+pub mod text;
+#[cfg(feature = "typescript")]
+#[doc(hidden)]
+#[forbid(unsafe_code)]
+pub mod typescript;
+#[cfg(feature = "viewer")]
+pub mod viewer;
+#[forbid(unsafe_code)]
+mod warning;
+#[cfg(not(target_arch = "wasm32"))]
+#[forbid(unsafe_code)]
+mod workers;
+#[forbid(unsafe_code)]
+mod xml_name;
+
+pub use cancel::CancelToken;
+pub use diagnostic::{ImageDiagnostic, ImageEmbedding, WrapDiagnostic, WrapReason};
+pub use engine::{
+    CacheOptions, Engine, EngineOptions, EngineStats, FontSet, InputFormat, RenderInput,
+    RenderOutput, Threads,
+};
+pub use error::{Error, ErrorCode};
+pub use limits::Limits;
+pub use style::{DEFAULT_THEME_SCOPE, ThemeOptions, ThemeStylesheet};
+pub use text::FontFallbackRule;
+pub use warning::{Warning, WarningCode};
+
+/// Returns the version of the engine crate.
+///
+/// ```
+/// assert_eq!(rentnerpdf::engine_version(), env!("CARGO_PKG_VERSION"));
+/// ```
+#[must_use]
+pub fn engine_version() -> &'static str {
+    env!("CARGO_PKG_VERSION")
+}

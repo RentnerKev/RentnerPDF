@@ -64,7 +64,7 @@ const packageVersion = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
 export const npmPackageName = '@rentnerkev/pdf'
 export const maxTarballBytes = 64 * 1024 * 1024
 
-export function nativePackageName(target: NativeTarget): string {
+function nativePackageName(target: NativeTarget): string {
     return `${npmPackageName}-${target.name}`
 }
 
@@ -81,9 +81,13 @@ export const thirdPartyNoticesFile = 'THIRD_PARTY_NOTICES.md'
 export const legalFiles = ['LICENSE', thirdPartyNoticesFile] as const
 
 /**
- * The main package's `/ai` entry reads these installed guides.
+ * The main package includes the guides used by `/ai` and the README banner.
  */
-export const documentationFiles = ['README.md', 'docs/usage.md'] as const
+export const documentationFiles = [
+    'README.md',
+    'banner.svg',
+    'docs/usage.md',
+] as const
 
 export function nativeTarget(triple: string): NativeTarget {
     const target = nativeTargets.find((entry) => entry.triple === triple)

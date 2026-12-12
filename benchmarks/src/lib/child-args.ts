@@ -3,9 +3,9 @@ import type { LibraryId } from '../adapters/Types/adapter.ts'
 import { isDocumentScenarioId } from '../scenarios/index.ts'
 import type { DocumentScenarioId } from '../scenarios/Types/scenario.ts'
 
-export type ChildMode = 'warm' | 'once'
+type ChildMode = 'warm' | 'once'
 
-export interface ChildArgs {
+interface ChildArgs {
     readonly library: LibraryId
     readonly scenario: DocumentScenarioId
     readonly mode: ChildMode

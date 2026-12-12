@@ -42,7 +42,7 @@ export interface RecordMetric {
  * The quotient of two records measured on the same runner in one harness
  * invocation, such as RentnerPDF's time over pdfmake's.
  */
-export interface RatioMetric {
+interface RatioMetric {
     readonly kind: 'ratio'
     readonly numerator: RecordMetric
     readonly denominator: RecordMetric

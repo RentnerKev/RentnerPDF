@@ -67,7 +67,7 @@ const topics = [
     'Outlook',
 ] as const
 
-export interface TextReportShape {
+interface TextReportShape {
     readonly seed: number
     readonly chapters: number
     readonly sectionsPerChapter: number

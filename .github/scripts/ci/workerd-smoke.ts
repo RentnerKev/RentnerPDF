@@ -19,7 +19,7 @@ import { megabytes, outputFiles, type OutputFile } from './traced-package.ts'
 // - the invoice route renders two pages on the WebAssembly engine,
 // - createEngine() without fonts explains what a Worker must pass.
 
-export interface WorkerdSmokeOptions {
+interface WorkerdSmokeOptions {
     index: string
 }
 
@@ -41,7 +41,7 @@ export function parseWorkerdOptions(
 const workerSizeLimit = 64 * 1024 * 1024
 
 /** What a Worker upload holds and its size. */
-export interface WorkerUpload {
+interface WorkerUpload {
     /** The modules next to the entry, without Wrangler's content hashes. */
     readonly modules: string[]
     readonly bytes: number
@@ -139,9 +139,7 @@ async function serveWorker(
     )
 }
 
-export async function workerdSmoke(
-    options: WorkerdSmokeOptions,
-): Promise<void> {
+async function workerdSmoke(options: WorkerdSmokeOptions): Promise<void> {
     const staged = await stagePackages(options.index)
     let project: string | undefined
     try {

@@ -5,7 +5,7 @@ import {
 } from '../lib/runtime.ts'
 
 // Includes the established deps type used by Dependabot and cliff.toml.
-export const commitTypes = [
+const commitTypes = [
     'feat',
     'fix',
     'docs',

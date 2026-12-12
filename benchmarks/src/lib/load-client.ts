@@ -3,7 +3,7 @@ import { looksLikePdf } from './invoice-batch.ts'
 // The S13 load generator: closed-loop `/invoice` requests and a `/health`
 // probe against the server child, from the orchestrator's own process.
 
-export interface LoadOutcome {
+interface LoadOutcome {
     /** Complete PDFs received. */
     readonly pdfs: number
     /** Failed requests, error statuses and incomplete PDFs. */
@@ -68,7 +68,7 @@ const pause = async (ms: number): Promise<void> =>
  * Calls `/health` one request at a time, `intervalMs` apart, while
  * `active()` holds; returns the latencies.
  */
-export const healthProbe = async (
+const healthProbe = async (
     base: string,
     intervalMs: number,
     active: () => boolean,

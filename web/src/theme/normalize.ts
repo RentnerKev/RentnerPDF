@@ -20,7 +20,7 @@ const variableValue = (name: string, value: unknown): string => {
 }
 
 /** `EngineOptions.theme` and `rootFontSize` as the backends receive them. */
-export interface NormalizedTheme {
+interface NormalizedTheme {
     /** `undefined` when the built-in theme applies unchanged. */
     readonly backend: BackendTheme | undefined
     /** Warnings found while collecting the stylesheets (imports). */

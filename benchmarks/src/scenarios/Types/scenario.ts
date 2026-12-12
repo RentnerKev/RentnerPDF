@@ -10,7 +10,7 @@ export type DocumentScenarioId =
 /** Every scenario: the documents and the load scenarios S8, S9 and S13. */
 export type ScenarioId = DocumentScenarioId | LoadScenarioId
 
-export interface Party {
+interface Party {
     readonly name: string
     readonly street: string
     readonly city: string
@@ -125,7 +125,7 @@ export interface TypographyScenario extends ScenarioBase {
     readonly emoji: string
 }
 
-export interface ChartTrace {
+interface ChartTrace {
     readonly d: string
     readonly stroke: string
     readonly strokeWidth: number

@@ -25,7 +25,7 @@ import type {
 } from './Types/worker-engine.ts'
 
 /** Creates the worker's engine; tests replace it. */
-export type OpenBackend = (init: WorkerEngineInit) => Promise<Backend>
+type OpenBackend = (init: WorkerEngineInit) => Promise<Backend>
 
 /** The WebAssembly engine with the bundled fonts, loaded in this realm. */
 const openWasmBackend: OpenBackend = async ({

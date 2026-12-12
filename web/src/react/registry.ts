@@ -18,7 +18,7 @@ import type { TableColumn } from '../ir/ir.generated.ts'
 import type { AttachmentSource, SvgSource } from '../ir/Types/input.ts'
 
 /** What crosses into the engine next to the markup. */
-export interface RegisteredAssets {
+interface RegisteredAssets {
     readonly assets: Uint8Array[]
     readonly channel?: DataChannel
 }

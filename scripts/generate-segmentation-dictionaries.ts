@@ -12,7 +12,7 @@ const source = readIcuData(
 )
 const output = join(
     import.meta.dir,
-    '../core/crates/rentnerpdf/src/text/segmentation/dictionaries',
+    '../core/src/text/segmentation/dictionaries',
 )
 
 // The baked provider's language keys index these payloads in sequence.

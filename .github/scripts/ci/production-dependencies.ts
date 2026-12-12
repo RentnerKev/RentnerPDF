@@ -1,43 +1,34 @@
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { readFileSync, realpathSync } from 'node:fs'
+import { join } from 'node:path'
 import { wasmTarget } from '../../../scripts/engine-inputs.ts'
-import productionAllowlist from '../../production-dependencies.json' with { type: 'json' }
-import { isMain, isRecord, parseJson } from '../lib/runtime.ts'
+import { isMain, isRecord } from '../lib/runtime.ts'
 import { nativeTargets } from '../release/packages.ts'
-
-interface WorkspacePackage {
-    name: string
-    version: string
-    manifest_path: string
-}
 
 interface CargoGraph {
     name: string
-    package: string
     target: string
     features: string[]
 }
 
-type CargoAllowlist = Readonly<
-    Record<string, string | { allFeaturesOnly: string }>
->
-
-function isWorkspace(
-    value: unknown,
-): value is { packages: WorkspacePackage[] } {
-    return (
-        isRecord(value) &&
-        Array.isArray(value.packages) &&
-        value.packages.every(
-            (entry: unknown) =>
-                isRecord(entry) &&
-                typeof entry.name === 'string' &&
-                typeof entry.version === 'string' &&
-                typeof entry.manifest_path === 'string',
-        )
-    )
-}
+const graphs: CargoGraph[] = [
+    ...nativeTargets.map(({ triple }) => ({
+        name: `Native ${triple}`,
+        target: triple,
+        features: ['--features', 'letterhead-redraw'],
+    })),
+    { name: 'WASM engine', target: wasmTarget, features: [] },
+    {
+        name: 'WASM viewer',
+        target: wasmTarget,
+        features: ['--no-default-features', '--features', 'viewer'],
+    },
+    {
+        name: 'Engine with all features',
+        target: 'all',
+        features: ['--all-features'],
+    },
+]
 
 function cargo(core: string, args: string[]): string {
     return execFileSync('cargo', [...args, '--locked', '--color', 'never'], {
@@ -46,77 +37,6 @@ function cargo(core: string, args: string[]): string {
         maxBuffer: 10_000_000,
         stdio: ['ignore', 'pipe', 'inherit'],
     })
-}
-
-function cargoGraphs(workspace: WorkspacePackage[]): CargoGraph[] {
-    const graphs: CargoGraph[] = nativeTargets.map(({ triple }) => ({
-        name: `Native ${triple}`,
-        package: 'rentnerpdf',
-        target: triple,
-        features: ['--features', 'letterhead-redraw'],
-    }))
-    graphs.push(
-        {
-            name: 'WASM engine',
-            package: 'rentnerpdf',
-            target: wasmTarget,
-            features: [],
-        },
-        {
-            name: 'Engine with all features',
-            package: 'rentnerpdf',
-            target: 'all',
-            features: ['--all-features'],
-        },
-    )
-    // Issue #239 adds this workspace package when the viewer ships.
-    if (workspace.some(({ name }) => name === 'rentnerpdf-viewer')) {
-        graphs.push({
-            name: 'WASM viewer',
-            package: 'rentnerpdf-viewer',
-            target: wasmTarget,
-            features: [],
-        })
-    }
-    return graphs
-}
-
-function allowanceKey(name: string, version: string, source?: string): string {
-    const [major, minor, patch] = version.split(/[.+-]/)
-    let series = major ?? version
-    if (major === '0') series = minor === '0' ? `0.0.${patch}` : `0.${minor}`
-    return `${name}@${series}${source ? ` (${source})` : ''}`
-}
-
-function externalCrates(
-    tree: string,
-    workspace: Set<string>,
-): { key: string; path: string }[] {
-    const dependencies: { key: string; path: string }[] = []
-    const path: string[] = []
-    const seen = new Set<string>()
-    for (const row of tree.trimEnd().split(/\r?\n/)) {
-        const line = row.replace(/ \(\*\)$/, '').replace(/ \(proc-macro\)$/, '')
-        const match =
-            /^(\d+)\|((\S+) v(\d+\.\d+\.\d+(?:[+-]\S+)?)(?: \((.+)\))?)$/.exec(
-                line,
-            )
-        const [, depthText, id, name, version, source] = match ?? []
-        const depth = Number(depthText)
-        if (!id || !name || !version || depth > path.length)
-            throw new Error(`Unexpected cargo tree row ${row}`)
-
-        path.length = depth
-        const local = workspace.has(id)
-        path.push(local ? `${name} v${version}` : id)
-        if (local || seen.has(id)) continue
-        seen.add(id)
-        dependencies.push({
-            key: allowanceKey(name, version, source),
-            path: path.join(' -> '),
-        })
-    }
-    return dependencies
 }
 
 function npmViolations(manifest: unknown): string[] {
@@ -149,59 +69,49 @@ function npmViolations(manifest: unknown): string[] {
     return violations
 }
 
-export function checkProductionDependencies(
-    root: string,
-    allowlist: CargoAllowlist = productionAllowlist,
-): number {
+export function checkProductionDependencies(root: string): number {
     const manifest: unknown = JSON.parse(
         readFileSync(join(root, 'package.json'), 'utf8'),
     )
     const violations = npmViolations(manifest)
     const core = join(root, 'core')
-    const workspace = parseJson(
+    const metadata: unknown = JSON.parse(
         cargo(core, ['metadata', '--format-version', '1', '--no-deps']),
-        isWorkspace,
-    ).packages
-    // Cargo prints the manifest's directory for path packages. Comparing it
-    // along with the name and version keeps other sources outside the workspace.
-    const members = new Set(
-        workspace.map(
-            ({ name, version, manifest_path }) =>
-                `${name} v${version} (${dirname(manifest_path)})`,
-        ),
     )
-    const graphs = cargoGraphs(workspace)
-    const used = new Set<string>()
+    if (
+        !isRecord(metadata) ||
+        !Array.isArray(metadata.packages) ||
+        metadata.packages.length !== 1 ||
+        !isRecord(metadata.packages[0]) ||
+        metadata.packages[0].name !== 'rentnerpdf' ||
+        metadata.packages[0].manifest_path !==
+            join(realpathSync(core), 'Cargo.toml')
+    )
+        throw new Error(
+            'Expected only the rentnerpdf package at core/Cargo.toml',
+        )
+
+    // Any direct normal or build edge, including a local path, fails the gate.
     for (const graph of graphs) {
         const tree = cargo(core, [
             'tree',
-            '-p',
-            graph.package,
             '-e',
             'normal,build',
             '--target',
             graph.target,
             '--prefix',
-            'depth',
+            'none',
+            '--depth',
+            '1',
             '--format',
-            '|{p}',
+            '{p}',
             ...graph.features,
         ])
-        for (const { key, path } of externalCrates(tree, members)) {
-            const entry = allowlist[key]
-            const reason =
-                typeof entry === 'string'
-                    ? entry
-                    : graph.features.includes('--all-features')
-                      ? entry?.allFeaturesOnly
-                      : undefined
-            if (reason?.trim()) used.add(key)
-            else violations.push(`${graph.name} — ${path}`)
-        }
-    }
-    for (const key of Object.keys(allowlist)) {
-        if (!used.has(key))
-            violations.push(`Remove unused Cargo allowance ${key}`)
+        const [engine, ...dependencies] = tree.trimEnd().split(/\r?\n/)
+        if (!engine?.startsWith('rentnerpdf v'))
+            throw new Error(`Missing rentnerpdf root for ${graph.name}`)
+        for (const dependency of dependencies)
+            violations.push(`${graph.name} — ${engine} -> ${dependency}`)
     }
     if (violations.length)
         throw new Error(
@@ -211,6 +121,6 @@ export function checkProductionDependencies(
 }
 
 if (isMain(import.meta.url)) {
-    const graphs = checkProductionDependencies(process.cwd())
-    console.log(`Checked ${graphs} production Cargo graphs and package.json`)
+    const count = checkProductionDependencies(process.cwd())
+    console.log(`Checked ${count} production Cargo graphs and package.json`)
 }

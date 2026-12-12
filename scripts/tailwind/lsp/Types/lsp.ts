@@ -28,7 +28,7 @@ export interface HoverResult {
         | readonly (string | { readonly value: string })[]
 }
 
-export interface Diagnostic {
+interface Diagnostic {
     readonly message: string
     readonly code?: string | number
     readonly severity?: number

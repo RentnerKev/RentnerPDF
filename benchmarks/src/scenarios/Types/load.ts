@@ -32,7 +32,7 @@ export interface MassScenario extends LoadScenarioBase {
     readonly quick: MassPlan
 }
 
-export interface ConcurrencyPlan {
+interface ConcurrencyPlan {
     /** Renders in flight at once. */
     readonly levels: readonly number[]
     /** Renders measured per level (after the warm-up). */
@@ -48,7 +48,7 @@ export interface ConcurrencyScenario extends LoadScenarioBase {
     readonly quick: ConcurrencyPlan
 }
 
-export interface ServerPlan {
+interface ServerPlan {
     /** `/invoice` requests in flight at once. */
     readonly concurrency: number
     /** Load before the measurement starts. */

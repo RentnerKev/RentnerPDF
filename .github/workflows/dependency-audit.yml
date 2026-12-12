@@ -10,6 +10,8 @@ on:
             - '**/package.json'
             - 'core/**/Cargo.toml'
             - 'core/**/Cargo.lock'
+            - 'tools/**/Cargo.toml'
+            - 'tools/**/Cargo.lock'
             - core/deny.toml
             - .github/workflows/dependency-audit.yml
     workflow_dispatch:
@@ -87,12 +89,12 @@ jobs:
             fail-fast: false
             matrix:
                 include:
-                    # The product workspace: the engine, N-API and WebAssembly crates.
+                    # The engine, viewer and bindings share one package.
                     - workspace: core
                       shipped: true
                     # Test-only workspaces do not gate a release.
-                    - workspace: core/oracles/text
-                    - workspace: core/fuzz
+                    - workspace: tools/text-oracle
+                    - workspace: tools/fuzz
                       # libfuzzer-sys requires NCSA, outside the product license allowlist.
                       checks: advisories bans sources
         steps:

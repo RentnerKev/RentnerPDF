@@ -24,7 +24,7 @@ import { type Prerendered, prerenderMarkup } from './static.ts'
 import type { RenderToPdfOptions } from './Types/render.ts'
 
 /** A React render: the markup, its assets and the registry that collected them. */
-export interface RenderedMarkup extends EncodedMarkup {
+interface RenderedMarkup extends EncodedMarkup {
     readonly registry: RenderRegistry
 }
 

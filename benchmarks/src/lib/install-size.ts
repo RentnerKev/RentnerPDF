@@ -33,7 +33,7 @@ const readManifest = async (dir: string): Promise<Manifest> => {
 }
 
 /** `<ancestor>/node_modules/<name>` for every ancestor, nearest first (Node's lookup order). */
-export const lookupCandidates = (from: string, name: string): string[] => {
+const lookupCandidates = (from: string, name: string): string[] => {
     const candidates: string[] = []
     for (let dir = from; ; dir = dirname(dir)) {
         if (basename(dir) !== 'node_modules') {
@@ -43,7 +43,7 @@ export const lookupCandidates = (from: string, name: string): string[] => {
     }
 }
 
-export const resolvePackageDir = async (
+const resolvePackageDir = async (
     from: string,
     name: string,
 ): Promise<string | undefined> => {

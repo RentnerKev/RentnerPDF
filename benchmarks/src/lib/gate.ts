@@ -7,7 +7,7 @@ import type { Scenario } from '../scenarios/Types/scenario.ts'
 const standard14 =
     /\/BaseFont\s*\/(?:[A-Z]{6}\+)?(?:Helvetica|Times|Courier|Symbol|ZapfDingbats)\b/g
 
-export interface FontInfo {
+interface FontInfo {
     readonly embeddedFontFiles: number
     readonly standard14: readonly string[]
 }
@@ -165,7 +165,7 @@ const check = (
  * Image XObjects in the uncompressed PDF objects, soft masks included (a
  * PNG with alpha adds one), so at least one per drawn image.
  */
-export const imageCount = (bytes: Uint8Array): number =>
+const imageCount = (bytes: Uint8Array): number =>
     new TextDecoder('latin1').decode(bytes).match(/\/Subtype\s*\/Image\b/g)
         ?.length ?? 0
 
@@ -262,7 +262,7 @@ export const qpdfResult = (result: SpawnSyncReturns<string>): GateCheck => {
 }
 
 /** `qpdf --check` when qpdf is on the PATH. */
-export const qpdfCheck = (path: string): GateCheck =>
+const qpdfCheck = (path: string): GateCheck =>
     qpdfResult(
         spawnSync('qpdf', ['--check', path], {
             encoding: 'utf8',

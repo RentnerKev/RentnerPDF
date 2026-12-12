@@ -1,4 +1,4 @@
-export interface ReportSection {
+interface ReportSection {
     readonly heading: string
     readonly paragraphs: readonly string[]
 }

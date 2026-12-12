@@ -36,3 +36,4 @@ benchmarks/results/
 .github/fixtures/*/src/routeTree.gen.ts
 .github/fixtures/*/test-results/
 .github/fixtures/*/playwright-report/
+tools/text-oracle/target/

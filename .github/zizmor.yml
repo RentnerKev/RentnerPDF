@@ -14,9 +14,6 @@ rules:
             # unchanged workflow, current PR head, verified bot commits and
             # digest-bearing artifact metadata before approval and auto-merge.
             - dependabot-auto-merge.yml
-            # A successful run can start this opt-in job. Trusted main
-            # automation rechecks PR eligibility and head before commenting.
-            - dependabot-rebase.yml
     bot-conditions:
         ignore:
             # This pre-filter runs in a read-only job. The privileged follow-up

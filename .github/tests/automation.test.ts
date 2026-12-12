@@ -186,9 +186,7 @@ describe('Dependabot Cargo synchronization', () => {
     test('limits synchronization to modifications of product Cargo inputs', () => {
         expect(cargoUpdatePaths('M\0core/Cargo.lock\0')).toBe(true)
         expect(
-            cargoUpdatePaths(
-                'M\0core/Cargo.toml\0M\0core/crates/rentnerpdf/Cargo.toml\0',
-            ),
+            cargoUpdatePaths('M\0core/Cargo.toml\0M\0core/Cargo.lock\0'),
         ).toBe(true)
         expect(
             cargoUpdatePaths(
@@ -196,7 +194,7 @@ describe('Dependabot Cargo synchronization', () => {
             ),
         ).toBe(false)
         expect(
-            cargoUpdatePaths('M\0core/Cargo.lock\0M\0core/fuzz/Cargo.lock\0'),
+            cargoUpdatePaths('M\0core/Cargo.lock\0M\0tools/fuzz/Cargo.lock\0'),
         ).toBe(false)
         expect(cargoUpdatePaths('D\0core/Cargo.lock\0')).toBe(false)
         expect(cargoUpdatePaths('')).toBe(false)

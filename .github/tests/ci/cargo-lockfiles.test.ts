@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const workspaces = ['core', 'core/fuzz', 'core/oracles/text']
+const workspaces = ['core', 'tools/fuzz', 'tools/text-oracle']
 const metadata = ['metadata', '--format-version', '1', '--offline', '--locked']
 const script = fileURLToPath(
     new URL('../../scripts/ci/cargo-lockfiles.ts', import.meta.url),
@@ -106,7 +106,7 @@ function git(root: string, ...args: string[]): string {
 }
 
 function commit(root: string, message: string): string {
-    git(root, 'add', '--', 'core')
+    git(root, 'add', '--', 'core', 'tools')
     git(
         root,
         '-c',
@@ -172,15 +172,15 @@ offline = true
         )
         fixtureWorkspace(
             root,
-            'core/fuzz',
+            'tools/fuzz',
             'fixture-fuzz',
-            'fixture-core = { path = ".." }\nfixture-tool = "1"\n',
+            'fixture-core = { path = "../../core" }\nfixture-tool = "1"\n',
         )
         fixtureWorkspace(
             root,
-            'core/oracles/text',
+            'tools/text-oracle',
             'fixture-oracle',
-            'fixture-core = { path = "../.." }\nfixture-child = "=1.0.0"\n',
+            'fixture-core = { path = "../../core" }\nfixture-child = "=1.0.0"\n',
         )
 
         for (const workspace of workspaces)
@@ -228,7 +228,7 @@ offline = true
 
         const stale = sync(root, base, '--check')
         expect(stale.stderr).toContain(
-            'Synchronize core/fuzz/Cargo.lock and core/oracles/text/Cargo.lock',
+            'Synchronize tools/fuzz/Cargo.lock and tools/text-oracle/Cargo.lock',
         )
         expect(git(root, 'status', '--porcelain')).toBe('')
 
@@ -236,14 +236,14 @@ offline = true
         expect(result.stderr).toBe('')
         expect(result.status).toBe(0)
         expect(git(root, 'diff', '--name-only').split('\n')).toEqual([
-            'core/fuzz/Cargo.lock',
-            'core/oracles/text/Cargo.lock',
+            'tools/fuzz/Cargo.lock',
+            'tools/text-oracle/Cargo.lock',
         ])
 
         for (const workspace of workspaces) cargo(root, workspace, ...metadata)
         expect(lock(root, 'core')).toBe(product)
-        const fuzz = lock(root, 'core/fuzz')
-        const oracle = lock(root, 'core/oracles/text')
+        const fuzz = lock(root, 'tools/fuzz')
+        const oracle = lock(root, 'tools/text-oracle')
         expect(fuzz).toContain('name = "fixture-api"\nversion = "0.15.0"')
         expect(oracle).toContain('name = "fixture-api"\nversion = "0.15.0"')
         expect(fuzz).toContain('name = "fixture-child"\nversion = "1.0.1"')
@@ -254,8 +254,8 @@ offline = true
         const repeat = sync(root, base, '--check')
         expect(repeat.stderr).toBe('')
         expect(repeat.status).toBe(0)
-        expect(lock(root, 'core/fuzz')).toBe(fuzz)
-        expect(lock(root, 'core/oracles/text')).toBe(oracle)
+        expect(lock(root, 'tools/fuzz')).toBe(fuzz)
+        expect(lock(root, 'tools/text-oracle')).toBe(oracle)
     } finally {
         rmSync(root, { recursive: true, force: true })
     }

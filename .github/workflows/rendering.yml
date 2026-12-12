@@ -62,12 +62,14 @@ jobs:
                   workspaces: core
                   cache-bin: false
 
+            # CI already runs all three suites on Linux for pushes and pull requests.
             - name: Display-list snapshots
-              run: cargo test --locked -p rentnerpdf --lib layout::tests::snapshots
+              if: runner.os == 'Windows' || github.event_name == 'workflow_dispatch'
+              run: cargo test --locked --lib layout::tests::snapshots
 
             - name: Visual regression
-              if: ${{ !cancelled() }}
-              run: cargo test --locked -p rentnerpdf --test visual
+              if: ${{ !cancelled() && (runner.os == 'Windows' || github.event_name == 'workflow_dispatch') }}
+              run: cargo test --locked --test visual
 
             - name: Upload visual differences
               if: failure()
@@ -79,14 +81,14 @@ jobs:
                   retention-days: 7
 
             - name: Determinism within the platform
-              if: ${{ !cancelled() }}
-              run: cargo test --locked -p rentnerpdf --test determinism
+              if: ${{ !cancelled() && (runner.os == 'Windows' || github.event_name == 'workflow_dispatch') }}
+              run: cargo test --locked --test determinism
 
             # Rendered even when a suite failed, so the byte comparison still
             # shows whether the platforms agree.
             - name: Render the corpus
               if: ${{ !cancelled() }}
-              run: cargo run --locked -q -p rentnerpdf --example render-documents -- ../rendered
+              run: cargo run --locked -q --example render-documents -- ../rendered
 
             - name: Upload rendered corpus
               if: ${{ !cancelled() }}

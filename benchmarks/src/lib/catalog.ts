@@ -110,7 +110,7 @@ const files = (): string[] => [
 const COMPLETE = 'complete'
 
 /** Writes the S5 images to results/inputs/ unless they are there already. */
-export const writeCatalogImages = async (
+const writeCatalogImages = async (
     target: string = directory,
 ): Promise<void> => {
     const marker = join(target, COMPLETE)

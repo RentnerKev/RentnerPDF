@@ -16,14 +16,14 @@ const distNativeDir = join(distDir, 'native')
 const distWasmDir = join(distDir, 'wasm', 'pkg')
 const wasmDir = join(repositoryRoot, 'web', 'src', 'wasm', 'pkg')
 
-export interface WasmBuild {
+interface WasmBuild {
     /** The WebAssembly glue, `rentnerpdf_wasm.js`. */
     readonly glue: string
     /** The compiled module, `rentnerpdf_wasm_bg.wasm`. */
     readonly module: string
 }
 
-export interface LocalBuild {
+interface LocalBuild {
     /** `dist/index.js` of the root package. */
     readonly entry: string
     /** `dist/jsx-runtime.js`, exported as `@rentnerkev/pdf/jsx-runtime`. */

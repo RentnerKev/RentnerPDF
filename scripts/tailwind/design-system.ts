@@ -17,19 +17,16 @@ const root = fileURLToPath(new URL('../../', import.meta.url))
 const require = createRequire(import.meta.url)
 
 /** `@rentnerkev/pdf/tailwind.css` as the engine embeds it. */
-export const tailwindCssPath = resolve(
-    root,
-    'core/crates/rentnerpdf/assets/theme/tailwind.css',
-)
+export const tailwindCssPath = resolve(root, 'core/assets/theme/tailwind.css')
 
 /** Tailwind's `theme.css` as the engine embeds it. */
 export const embeddedThemePath = resolve(
     root,
-    'core/crates/rentnerpdf/assets/theme/tailwind-theme.css',
+    'core/assets/theme/tailwind-theme.css',
 )
 
 /** The editor entry of a project without a web frontend. */
-export const editorEntryCss = `@import 'tailwindcss';\n@import '${tailwindCssPath.replaceAll('\\', '/')}';\n`
+const editorEntryCss = `@import 'tailwindcss';\n@import '${tailwindCssPath.replaceAll('\\', '/')}';\n`
 
 const loadStylesheet = async (
     id: string,
@@ -100,7 +97,7 @@ export const classListPath = resolve(
 )
 
 /** The installed Tailwind version, recorded with the class list. */
-export const tailwindVersion = (): string =>
+const tailwindVersion = (): string =>
     (require('tailwindcss/package.json') as { version: string }).version
 
 /** A list file: a version header, then one entry per line. */

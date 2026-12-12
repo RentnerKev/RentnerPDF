@@ -1,5 +1,5 @@
 <h1 align="center">
-    <img src="assets/readme/banner.svg" alt="RentnerPDF, PDF engine for JavaScript and TypeScript" width="100%">
+    <img src="banner.svg" alt="RentnerPDF, PDF engine for JavaScript and TypeScript" width="100%">
 </h1>
 
 <p>
