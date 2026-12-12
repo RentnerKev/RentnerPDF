@@ -18,15 +18,6 @@ impl NormalizedF32 {
         (0.0..=1.0).contains(&value).then(|| Self::clean(value))
     }
 
-    /// The value limited to `0.0..=1.0`; not-a-number becomes zero.
-    pub fn new_clamped(value: f32) -> Self {
-        if value.is_nan() {
-            Self::ZERO
-        } else {
-            Self::clean(value.clamp(0.0, 1.0))
-        }
-    }
-
     /// The value.
     pub const fn get(self) -> f32 {
         self.0

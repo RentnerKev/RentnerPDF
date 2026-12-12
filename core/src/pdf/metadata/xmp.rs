@@ -239,27 +239,6 @@ impl ValueType {
     pub fn unordered_array(item: impl Into<ValueType>) -> Self {
         Self::UnorderedArray(Box::new(item.into()))
     }
-
-    /// An alternative array (`rdf:Alt`) of the given type.
-    pub fn alternative_array(item: impl Into<ValueType>) -> Self {
-        Self::AlternativeArray(Box::new(item.into()))
-    }
-
-    /// A value of the given type, typically one of `values`.
-    pub fn open_choice(
-        ty: SimpleType,
-        values: impl IntoIterator<Item = impl Into<String>>,
-    ) -> Self {
-        Self::OpenChoice(ty, values.into_iter().map(Into::into).collect())
-    }
-
-    /// One of `values`.
-    pub fn closed_choice(
-        ty: SimpleType,
-        values: impl IntoIterator<Item = impl Into<String>>,
-    ) -> Self {
-        Self::ClosedChoice(ty, values.into_iter().map(Into::into).collect())
-    }
 }
 
 impl From<SimpleType> for ValueType {

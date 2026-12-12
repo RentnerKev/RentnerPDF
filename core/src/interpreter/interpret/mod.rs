@@ -32,8 +32,6 @@ mod tests;
 const ANNOTATION_HIDDEN: u32 = 1 << 1;
 const ANNOTATION_NO_VIEW: u32 = 1 << 5;
 
-pub use state::ActiveTransferFunction;
-
 pub use crate::interpreter::pdf_font::{CMapResolverFn, FontResolverFn};
 /// A callback function for resolving warnings during interpretation.
 pub type WarningSinkFn = Arc<dyn Fn(InterpreterWarning) + Send + Sync>;

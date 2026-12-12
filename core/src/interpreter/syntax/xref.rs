@@ -56,13 +56,6 @@ impl XRef {
             .map_or(ObjectIdentifier::new(0, 0), |p| id(p.xref().root()))
     }
 
-    /// Whether the catalog declares optional content.
-    pub fn has_optional_content_groups(&self) -> bool {
-        self.get::<Dict<'_>>(self.root_id())
-            .and_then(|d| d.get::<Dict<'_>>(b"OCProperties"))
-            .is_some()
-    }
-
     pub(crate) fn metadata(&self) -> &Metadata {
         static EMPTY: OnceLock<Metadata> = OnceLock::new();
         let Some(document) = &self.0 else {

@@ -30,11 +30,12 @@ mod type1;
 
 use std::fmt::{self, Display, Formatter};
 
-pub use cff::{CffEncoding, CffFont, Subfont};
-pub use charset::{Charset, CharsetIter};
+pub use cff::CffFont;
+#[cfg(test)]
+use cff::Subfont;
 pub(crate) use index::Index;
 pub use outlines::CffOutlines;
-pub use type1::{Type1Encoding, Type1Font};
+pub use type1::Type1Font;
 
 pub use crate::fonts::sfnt::GlyphId;
 

@@ -3,7 +3,7 @@ use std::ops::{Deref, DerefMut};
 
 use super::types::*;
 use super::{
-    Array, Chunk, Date, Dict, Name, Null, Obj, Primitive, Rect, Ref, Str, Stream, TextStr, Writer,
+    Array, Chunk, Date, Dict, Name, Obj, Primitive, Rect, Ref, Str, Stream, TextStr, Writer,
 };
 
 macro_rules! dereference {
@@ -169,7 +169,6 @@ impl Pages<'_> {
 impl Page<'_> {
     fields! {
         parent(Ref) => b"Parent", media_box(Rect) => b"MediaBox", crop_box(Rect) => b"CropBox",
-        bleed_box(Rect) => b"BleedBox", trim_box(Rect) => b"TrimBox", art_box(Rect) => b"ArtBox",
         contents(Ref) => b"Contents", rotate(i32) => b"Rotate",
         struct_parents(i32) => b"StructParents", tab_order(TabOrder) => b"Tabs",
     }

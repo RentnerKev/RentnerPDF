@@ -1,6 +1,4 @@
-//! RentnerPDF's PDF layer: the object writer, the document reader, the zlib and DEFLATE
-//! codec, the geometry shared by the PDF interpreter and glyph outlines, and the high-level
-//! PDF output (documents, pages and drawing) that the engine writes its files with.
+//! PDF objects, document parsing and drawing for the engine.
 //!
 //! The engine and interpreter share the document reader and stream filters.
 //!
@@ -69,20 +67,19 @@ pub mod text;
 mod xobject;
 
 pub use blend::BlendMode;
-pub use color::{Color, cmyk, luma, rgb};
+pub use color::{luma, rgb};
 pub use document::Document;
-pub use embedded_pdf::{PdfDocument, PdfError};
-pub use error::{Error, LimitError, Result};
+pub use embedded_pdf::PdfDocument;
+pub use error::Error;
 pub use graphic::Graphic;
-pub use icc::IccProfile;
-pub use image::{BitsPerComponent, CustomImage, Image, ImageColorspace, ImageEmbedding};
+pub use image::Image;
 pub use mask::{Mask, MaskType};
 pub use num::NormalizedF32;
 pub use page::{NumberingStyle, Page, PageLabel, PageSettings};
 pub use paint::{
     Fill, FillRule, LineCap, LineJoin, LinearGradient, Paint, Pattern, RadialGradient,
-    SpreadMethod, Stop, Stroke, StrokeDash, SweepGradient,
+    SpreadMethod, Stop, Stroke, StrokeDash,
 };
 pub use serialize::SerializeSettings;
-pub use stream::{Stream, StreamBuilder};
+pub use stream::Stream;
 pub use surface::{Location, Surface};

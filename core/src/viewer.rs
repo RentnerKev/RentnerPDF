@@ -144,11 +144,6 @@ impl Frame {
     pub fn rgba(&self) -> &[u8] {
         &self.rgba
     }
-
-    /// Take ownership of the packed RGBA8 scanlines.
-    pub fn into_rgba(self) -> Vec<u8> {
-        self.rgba
-    }
 }
 
 /// Why a PDF could not be opened or a page could not be rendered.

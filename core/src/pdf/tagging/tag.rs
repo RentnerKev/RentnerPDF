@@ -527,31 +527,9 @@ impl Tag<kind::Hn> {
         self.inner.level.unwrap_or(NonZeroU16::MIN)
     }
 
-    /// Sets the level of the heading.
-    pub fn set_level(&mut self, level: NonZeroU16) {
-        self.inner.level = Some(level);
-    }
-
-    /// Sets the level of the heading.
-    pub fn with_level(mut self, level: NonZeroU16) -> Self {
-        self.set_level(level);
-        self
-    }
-
     /// The title of the heading.
     pub fn title(&self) -> Option<&str> {
         self.inner.title()
-    }
-
-    /// Sets the title of the heading.
-    pub fn set_title(&mut self, title: Option<String>) {
-        self.inner.title = title;
-    }
-
-    /// Sets the title of the heading.
-    pub fn with_title(mut self, title: Option<String>) -> Self {
-        self.set_title(title);
-        self
     }
 }
 
@@ -572,12 +550,6 @@ impl Tag<kind::L> {
     /// Sets the numbering of the list.
     pub fn set_numbering(&mut self, numbering: ListNumbering) {
         self.inner.details_mut().numbering = Some(numbering);
-    }
-
-    /// Sets the numbering of the list.
-    pub fn with_numbering(mut self, numbering: ListNumbering) -> Self {
-        self.set_numbering(numbering);
-        self
     }
 }
 
@@ -657,30 +629,6 @@ impl Tag<kind::TH> {
     pub fn set_scope(&mut self, scope: TableHeaderScope) {
         self.inner.details_mut().scope = Some(scope);
     }
-
-    /// Sets the scope of the header cell.
-    pub fn with_scope(mut self, scope: TableHeaderScope) -> Self {
-        self.set_scope(scope);
-        self
-    }
-}
-
-impl Tag<kind::Table> {
-    /// The summary of the table.
-    pub fn summary(&self) -> Option<&str> {
-        self.inner.summary()
-    }
-
-    /// Sets the summary of the table.
-    pub fn set_summary(&mut self, summary: Option<String>) {
-        self.inner.details_mut().summary = summary;
-    }
-
-    /// Sets the summary of the table.
-    pub fn with_summary(mut self, summary: Option<String>) -> Self {
-        self.set_summary(summary);
-        self
-    }
 }
 
 impl Tag<kind::Figure> {
@@ -728,16 +676,6 @@ macro_rules! size_attributes {
                 self.inner.height()
             }
 
-            /// Sets the height of the element.
-            pub fn set_height(&mut self, height: Option<f32>) {
-                self.inner.details_mut().height = height;
-            }
-
-            /// Sets the height of the element.
-            pub fn with_height(mut self, height: Option<f32>) -> Self {
-                self.set_height(height);
-                self
-            }
         }
     )+};
 }

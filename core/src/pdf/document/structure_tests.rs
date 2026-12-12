@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::geometry::{Point, Rect};
-use crate::pdf::action::{Action, LinkAction};
+use crate::pdf::action::LinkAction;
 use crate::pdf::annotation::{Annotation, LinkAnnotation, Target};
 use crate::pdf::configure::{Archival, ConfigurationBuilder};
 use crate::pdf::destination::{Destination, NamedDestination, XyzDestination};
@@ -102,7 +102,7 @@ fn navigation_is_written() {
         page.add_annotation(Annotation::new_link(
             LinkAnnotation::new(
                 Rect::new(5.0, 5.0, 20.0, 20.0),
-                Target::Action(Action::Link(LinkAction::new("https://example.com/".into()))),
+                Target::Uri(LinkAction::from_shared_uri("https://example.com/".into())),
             ),
             None,
         ));

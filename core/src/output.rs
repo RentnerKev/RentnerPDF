@@ -32,7 +32,7 @@ use crate::fonts::sfnt::GlyphId;
 use crate::pdf::Document as PdfDocument;
 use crate::pdf::Error as PdfError;
 use crate::pdf::NormalizedF32;
-use crate::pdf::action::{Action, LinkAction};
+use crate::pdf::action::LinkAction;
 use crate::pdf::annotation::{Annotation, LinkAnnotation, Target};
 use crate::pdf::destination::{Destination, NamedDestination, XyzDestination};
 use crate::pdf::outline::{Outline, OutlineNode};
@@ -664,7 +664,7 @@ impl LinkAnnotations {
             let target = match &link.target {
                 LinkTarget::Uri(uri) => {
                     let uri = crate::navigation::ascii_uri(uri);
-                    Target::Action(Action::Link(LinkAction::from_shared_uri(uri)))
+                    Target::Uri(LinkAction::from_shared_uri(uri))
                 }
                 LinkTarget::Anchor(name) => {
                     let anchor = anchors.get(name.as_ref())?;

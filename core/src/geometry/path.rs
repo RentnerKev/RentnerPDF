@@ -49,10 +49,6 @@ impl BezPath {
         Self(Vec::new())
     }
 
-    pub fn from_vec(elements: Vec<PathEl>) -> Self {
-        Self(elements)
-    }
-
     pub fn elements(&self) -> &[PathEl] {
         &self.0
     }
@@ -253,13 +249,6 @@ pub trait Shape {
         self.path_elements(tolerance).collect()
     }
 
-    fn into_path(self, tolerance: f64) -> BezPath
-    where
-        Self: Sized,
-    {
-        self.to_path(tolerance)
-    }
-
     fn bounding_box(&self) -> Rect;
 }
 
@@ -272,10 +261,6 @@ impl Shape for BezPath {
 
     fn to_path(&self, _tolerance: f64) -> BezPath {
         self.clone()
-    }
-
-    fn into_path(self, _tolerance: f64) -> BezPath {
-        self
     }
 
     fn bounding_box(&self) -> Rect {

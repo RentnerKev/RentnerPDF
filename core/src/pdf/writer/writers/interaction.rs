@@ -4,7 +4,6 @@ dictionary_writers! {
     FileSpec [b"Type" => b"Filespec"],
     EmbeddingParams [],
     Action [b"Type" => b"Action"],
-    AdditionalActions [],
     Annotation [b"Type" => b"Annot"],
     Appearance [],
     Form [],
@@ -35,25 +34,7 @@ impl EmbeddingParams<'_> {
 }
 
 impl Action<'_> {
-    fields! { action_type(ActionType) => b"S", uri(Str<'_>) => b"URI", form_flags(FormActionFlags) => b"Flags" }
-    child_fields! { file_spec => b"F": FileSpec }
-
-    pub fn fields(&mut self) -> Fields<'_> {
-        Fields(self.insert(Name(b"Fields")).array())
-    }
-}
-
-pub struct Fields<'a>(Array<'a>);
-
-impl Fields<'_> {
-    pub fn items<T: Primitive>(&mut self, values: impl IntoIterator<Item = T>) -> &mut Self {
-        self.0.items(values);
-        self
-    }
-}
-
-impl AdditionalActions<'_> {
-    child_fields! { annot_mouse_press => b"D": Action }
+    fields! { action_type(ActionType) => b"S", uri(Str<'_>) => b"URI" }
 }
 
 impl Annotation<'_> {
@@ -61,12 +42,11 @@ impl Annotation<'_> {
         subtype(AnnotationType) => b"Subtype", rect(Rect) => b"Rect",
         contents(TextStr<'_>) => b"Contents", flags(AnnotationFlags) => b"F",
         appearance_state(Name<'_>) => b"AS", struct_parent(i32) => b"StructParent",
-        highlight(HighlightEffect) => b"H", parent(Ref) => b"Parent",
+        parent(Ref) => b"Parent",
     }
     child_fields! {
-        appearance => b"AP": Appearance, action => b"A": Action, additional_actions => b"AA": AdditionalActions,
+        appearance => b"AP": Appearance, action => b"A": Action,
     }
-    array_fields! { quad_points(f32) => b"QuadPoints" }
 
     pub fn border(
         &mut self,
@@ -82,21 +62,6 @@ impl Annotation<'_> {
                 array.push().array().items(dash);
             }
         }
-        self
-    }
-
-    pub fn color_gray(&mut self, gray: f32) -> &mut Self {
-        self.pair(Name(b"C"), [gray]);
-        self
-    }
-
-    pub fn color_rgb(&mut self, red: f32, green: f32, blue: f32) -> &mut Self {
-        self.pair(Name(b"C"), [red, green, blue]);
-        self
-    }
-
-    pub fn color_cmyk(&mut self, cyan: f32, magenta: f32, yellow: f32, black: f32) -> &mut Self {
-        self.pair(Name(b"C"), [cyan, magenta, yellow, black]);
         self
     }
 }
@@ -115,16 +80,10 @@ impl<'a> AppearanceEntry<'a> {
     }
 }
 
-macro_rules! appearance_states {
-    ($($method:ident => $key:literal),+ $(,)?) => {$(
-        pub fn $method(&mut self) -> AppearanceEntry<'_> {
-            AppearanceEntry(self.insert(Name($key)))
-        }
-    )+};
-}
-
 impl Appearance<'_> {
-    appearance_states! { normal => b"N", rollover => b"R", alternate => b"D" }
+    pub fn normal(&mut self) -> AppearanceEntry<'_> {
+        AppearanceEntry(self.insert(Name(b"N")))
+    }
 }
 
 impl Form<'_> {
@@ -134,63 +93,11 @@ impl Form<'_> {
 
 impl Field<'_> {
     fields! {
-        field_type(FieldType) => b"FT", parent(Ref) => b"Parent", partial_name(TextStr<'_>) => b"T",
-        alternate_name(TextStr<'_>) => b"TU", mapping_name(TextStr<'_>) => b"TM",
-        field_flags(FieldFlags) => b"Ff", checkbox_value(CheckBoxState) => b"V",
-        checkbox_default_value(CheckBoxState) => b"DV", radio_value(Name<'_>) => b"V",
-        radio_default_value(Name<'_>) => b"DV", text_max_len(i32) => b"MaxLen", text_value(TextStr<'_>) => b"V",
-        text_default_value(TextStr<'_>) => b"DV", vartext_default_appearance(Str<'_>) => b"DA",
-        vartext_quadding(Quadding) => b"Q",
+        field_type(FieldType) => b"FT", partial_name(TextStr<'_>) => b"T",
+        alternate_name(TextStr<'_>) => b"TU", field_flags(i32) => b"Ff",
+        checkbox_value(CheckBoxState) => b"V", checkbox_default_value(CheckBoxState) => b"DV",
+        text_value(TextStr<'_>) => b"V", text_default_value(TextStr<'_>) => b"DV",
+        vartext_default_appearance(Str<'_>) => b"DA",
     }
-    array_fields! { children(Ref) => b"Kids", choice_indices(i32) => b"I" }
-
-    pub fn choice_options(&mut self) -> ChoiceOptions<'_> {
-        ChoiceOptions(self.insert(Name(b"Opt")).array())
-    }
-
-    pub fn choice_value(&mut self, value: Option<TextStr<'_>>) -> &mut Self {
-        self.choice(b"V", value)
-    }
-
-    pub fn choice_default_value(&mut self, value: Option<TextStr<'_>>) -> &mut Self {
-        self.choice(b"DV", value)
-    }
-
-    fn choice(&mut self, key: &[u8], value: Option<TextStr<'_>>) -> &mut Self {
-        match value {
-            Some(value) => self.pair(Name(key), value),
-            None => self.pair(Name(key), Null),
-        };
-        self
-    }
-
-    pub fn choice_values<'text>(
-        &mut self,
-        values: impl IntoIterator<Item = TextStr<'text>>,
-    ) -> &mut Self {
-        self.insert(Name(b"V")).array().items(values);
-        self
-    }
-
-    pub fn choice_default_values<'text>(
-        &mut self,
-        values: impl IntoIterator<Item = TextStr<'text>>,
-    ) -> &mut Self {
-        self.insert(Name(b"DV")).array().items(values);
-        self
-    }
-}
-
-pub struct ChoiceOptions<'a>(Array<'a>);
-
-impl ChoiceOptions<'_> {
-    pub fn option(&mut self, value: TextStr<'_>) -> &mut Self {
-        self.0.item(value);
-        self
-    }
-
-    pub fn export(&mut self, label: TextStr<'_>, value: TextStr<'_>) -> &mut Self {
-        self.0.item([value, label]);
-        self
-    }
+    array_fields! { children(Ref) => b"Kids" }
 }

@@ -8,7 +8,7 @@ use std::ops::Deref;
 mod fx;
 mod siphash;
 
-pub use fx::{FxBuildHasher, FxHashMap};
+pub use fx::FxHashMap;
 pub use siphash::SipHasher13;
 
 /// A 128-bit SipHash of a value and its type.

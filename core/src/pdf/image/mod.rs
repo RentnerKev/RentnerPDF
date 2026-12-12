@@ -297,17 +297,6 @@ impl Image {
         })
     }
 
-    /// Reads a JPEG file and uses the given ICC profile instead of the embedded one.
-    pub fn from_jpeg_with_icc(
-        data: Data,
-        icc_profile: Option<Data>,
-        interpolate: bool,
-    ) -> Result<Self, String> {
-        Self::read_jpeg(data, interpolate, |jpeg| {
-            icc_profile.and_then(|profile| icc_profile_of(profile.as_ref(), jpeg.color_space))
-        })
-    }
-
     fn read_jpeg(
         data: Data,
         interpolate: bool,

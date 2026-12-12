@@ -241,12 +241,6 @@ impl Rect {
         Self::new(first.x, first.y, second.x, second.y).abs()
     }
 
-    pub fn from_origin_size(origin: impl Into<Point>, size: impl Into<Size>) -> Self {
-        let origin = origin.into();
-        let size = size.into();
-        Self::from_points(origin, origin + Vec2::new(size.width, size.height))
-    }
-
     pub const fn width(&self) -> f64 {
         self.x1 - self.x0
     }
@@ -291,10 +285,6 @@ impl Rect {
         self.x0 == self.x1 || self.y0 == self.y1
     }
 
-    pub const fn contains_rect(&self, other: Self) -> bool {
-        self.x0 <= other.x0 && self.y0 <= other.y0 && other.x1 <= self.x1 && other.y1 <= self.y1
-    }
-
     pub fn contains(&self, point: impl Into<Point>) -> bool {
         let point = point.into();
         self.x0 <= point.x && point.x < self.x1 && self.y0 <= point.y && point.y < self.y1
@@ -323,10 +313,6 @@ impl Rect {
             self.x1.min(other.x1).max(left),
             self.y1.min(other.y1).max(top),
         )
-    }
-
-    pub const fn overlaps(&self, other: Self) -> bool {
-        self.x0 <= other.x1 && self.x1 >= other.x0 && self.y0 <= other.y1 && self.y1 >= other.y0
     }
 
     pub const fn abs(&self) -> Self {
@@ -428,22 +414,6 @@ impl Affine {
         self.0[4] = offset.x;
         self.0[5] = offset.y;
         self
-    }
-
-    pub fn pre_translate(self, delta: Vec2) -> Self {
-        self * Self::translate(delta)
-    }
-
-    pub fn then_translate(self, delta: Vec2) -> Self {
-        self.with_translation(self.translation() + delta)
-    }
-
-    pub fn then_scale(self, factor: f64) -> Self {
-        Self::scale(factor) * self
-    }
-
-    pub fn then_scale_non_uniform(self, x: f64, y: f64) -> Self {
-        Self::scale_non_uniform(x, y) * self
     }
 
     pub const fn determinant(self) -> f64 {

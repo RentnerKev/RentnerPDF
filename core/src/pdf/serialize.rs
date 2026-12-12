@@ -464,13 +464,13 @@ impl Serializer {
             return None;
         }
         if self.limits.real() > MAX_FLOAT {
-            return Some(LimitError::TooLargeFloat);
+            return Some(LimitError::FloatRange);
         }
         if self.limits.array_len() > ARRAY_LEN {
-            return Some(LimitError::TooLongArray);
+            return Some(LimitError::ArrayLength);
         }
         if self.limits.dict_entries() > DICT_LEN {
-            return Some(LimitError::TooLongDictionary);
+            return Some(LimitError::DictionarySize);
         }
         None
     }

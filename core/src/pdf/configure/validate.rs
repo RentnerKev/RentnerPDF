@@ -96,10 +96,6 @@ pub enum ValidationError {
     MissingTagging,
     /// An annotation has an appearance that depends on a condition.
     AnnotationHasConditionalAppearance(Option<Location>),
-    /// An action changes the document.
-    ContainsMutatingAction(Option<Location>),
-    /// An object has additional actions.
-    ContainsAdditionalActions(Option<Location>),
     /// A page of another PDF is embedded.
     EmbeddedPDF(Option<Location>),
     /// A feature needs a newer PDF version than the selected one.
@@ -560,8 +556,6 @@ impl Archival {
                 | E::ImageInterpolation(_)
                 | E::EmbeddedFile(EmbedError::Existence, _)
                 | E::AnnotationHasConditionalAppearance(_)
-                | E::ContainsMutatingAction(_)
-                | E::ContainsAdditionalActions(_)
                 | E::EmbeddedPDF(_) => true,
                 E::ContainsNotDefGlyph(..)
                 | E::NoCodepointMapping(..)
@@ -587,8 +581,6 @@ impl Archival {
                 | E::MissingDocumentDate
                 | E::ImageInterpolation(_)
                 | E::AnnotationHasConditionalAppearance(_)
-                | E::ContainsMutatingAction(_)
-                | E::ContainsAdditionalActions(_)
                 | E::EmbeddedPDF(_) => true,
                 E::EmbeddedFile(EmbedError::Existence, _) => part_2,
                 E::EmbeddedFile(..) => !part_2,
@@ -615,7 +607,6 @@ impl Archival {
                 | E::MissingDocumentDate
                 | E::ImageInterpolation(_)
                 | E::AnnotationHasConditionalAppearance(_)
-                | E::ContainsMutatingAction(_)
                 | E::EmbeddedPDF(_) => true,
                 E::EmbeddedFile(EmbedError::Existence | EmbedError::MissingDescription, _) => {
                     self == Self::A4

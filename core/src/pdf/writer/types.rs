@@ -37,48 +37,8 @@ macro_rules! int_values {
 }
 
 name_values!(Filter { FlateDecode });
-name_values!(ActionType { GoTo, Uri => b"URI", SubmitForm, ResetForm });
+name_values!(ActionType { Uri => b"URI" });
 name_values!(AnnotationType { Link, Widget });
-name_values!(HighlightEffect { Push => b"P" });
-name_values!(Placement {
-    Block,
-    Inline,
-    Before,
-    Start,
-    End
-});
-name_values!(WritingMode { LtrTtb => b"LrTb", RtlTtb => b"RlTb", TtbRtl => b"TbRl" });
-name_values!(LayoutBorderStyle {
-    None,
-    Hidden,
-    Solid,
-    Dashed,
-    Dotted,
-    Double,
-    Groove,
-    Ridge,
-    Inset,
-    Outset
-});
-name_values!(TextAlign {
-    Start,
-    Center,
-    End,
-    Justify
-});
-name_values!(BlockAlign {
-    Before,
-    Middle,
-    After,
-    Justify
-});
-name_values!(InlineAlign { Start, Center, End });
-name_values!(TextDecorationType {
-    None,
-    Underline,
-    Overline,
-    LineThrough
-});
 name_values!(ListNumbering {
     None,
     Disc,
@@ -150,9 +110,8 @@ name_values!(FontStretch {
     UltraExpanded,
 });
 int_values!(WMode { Horizontal = 0 });
-name_values!(FieldType { Button => b"Btn", Text => b"Tx", Choice => b"Ch" });
+name_values!(FieldType { Button => b"Btn", Text => b"Tx" });
 name_values!(CheckBoxState { Yes, Off });
-int_values!(Quadding { Left = 0, Center = 1, Right = 2 });
 name_values!(PageLayout {
     SinglePage,
     OneColumn,
@@ -281,38 +240,6 @@ impl StructRole2Compat {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum LineHeight {
-    Normal,
-    Auto,
-    Custom(f32),
-}
-
-impl Primitive for LineHeight {
-    fn write_to(&self, out: &mut Buf) {
-        match self {
-            Self::Normal => Name(b"Normal").write_to(out),
-            Self::Auto => Name(b"Auto").write_to(out),
-            Self::Custom(value) => value.write_to(out),
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum GlyphOrientationVertical {
-    Auto,
-    Angle(i32),
-}
-
-impl Primitive for GlyphOrientationVertical {
-    fn write_to(&self, out: &mut Buf) {
-        match self {
-            Self::Auto => Name(b"Auto").write_to(out),
-            Self::Angle(angle) => angle.write_to(out),
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ColorSpaceOperand<'a> {
     Pattern,
@@ -332,21 +259,6 @@ impl Primitive for ColorSpaceOperand<'_> {
             Self::Named(name) => *name,
         }
         .write_to(out);
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Sides<T>([T; 4]);
-
-impl<T> Sides<T> {
-    pub fn from_array(values: [T; 4]) -> Self {
-        Self(values)
-    }
-}
-
-impl<T: Primitive> Primitive for Sides<T> {
-    fn write_to(&self, out: &mut Buf) {
-        self.0.write_to(out);
     }
 }
 
@@ -375,31 +287,6 @@ pdf_flags!(FontFlags {
     ITALIC = 1 << 6,
     SMALL_CAP = 1 << 17,
 });
-pdf_flags!(FormActionFlags {
-    INCLUDE_EXCLUDE = 1,
-    EXPORT_FORMAT = 1 << 2,
-    GET_METHOD = 1 << 3,
-    XFDF = 1 << 5,
-    SUBMIT_PDF = 1 << 8,
-    EXCLUDE_F_KEY = 1 << 11,
-});
-pdf_flags!(FieldFlags {
-    READ_ONLY = 1,
-    REQUIRED = 1 << 1,
-    NO_EXPORT = 1 << 2,
-    MULTILINE = 1 << 12,
-    PASSWORD = 1 << 13,
-    NO_TOGGLE_TO_OFF = 1 << 14,
-    RADIO = 1 << 15,
-    PUSHBUTTON = 1 << 16,
-    COMBO = 1 << 17,
-    EDIT = 1 << 18,
-    MULTI_SELECT = 1 << 21,
-    DO_NOT_SPELL_CHECK = 1 << 22,
-    COMB = 1 << 24,
-    RADIOS_IN_UNISON = 1 << 25,
-});
-
 #[derive(Clone, Copy, Debug)]
 pub struct SystemInfo<'a> {
     pub registry: Str<'a>,

@@ -37,7 +37,7 @@ mod type1;
 mod type3;
 mod util;
 
-pub use cmap::{BfString, CMapName, CharacterCollection, CidFamily, WritingMode};
+pub use cmap::{BfString, CMapName, CharacterCollection, WritingMode};
 pub use standard_font::StandardFont;
 pub use type3::{Type3Font, Type3Glyph};
 

@@ -48,11 +48,11 @@ pub enum Error {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LimitError {
     /// A real number is larger than 32767.
-    TooLargeFloat,
+    FloatRange,
     /// An array has more than 8191 elements.
-    TooLongArray,
+    ArrayLength,
     /// A dictionary has more than 4095 entries.
-    TooLongDictionary,
+    DictionarySize,
 }
 
 /// The result of building a PDF.
@@ -106,11 +106,9 @@ impl std::error::Error for Error {
 impl Display for LimitError {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Self::TooLargeFloat => "a float exceeded the maximum allowed size",
-            Self::TooLongArray => "an array exceeded the maximum allowed length",
-            Self::TooLongDictionary => {
-                "a dictionary exceeded the maximum allowed number of entries"
-            }
+            Self::FloatRange => "a float exceeded the maximum allowed size",
+            Self::ArrayLength => "an array exceeded the maximum allowed length",
+            Self::DictionarySize => "a dictionary exceeded the maximum allowed number of entries",
         })
     }
 }

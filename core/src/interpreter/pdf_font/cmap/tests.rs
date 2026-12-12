@@ -46,7 +46,7 @@ fn resolver<'a>(
     move |name| {
         files
             .iter()
-            .find(|(file_name, _)| *file_name == name.to_bytes())
+            .find(|(file_name, _)| *file_name == name.as_bytes())
             .map(|(_, data)| *data)
     }
 }
@@ -77,7 +77,7 @@ fn identity_cmaps() {
     }
 
     assert_eq!(CMapName::from_bytes(b"Identity-H"), CMapName::IdentityH);
-    assert_eq!(CMapName::IdentityV.to_bytes(), b"Identity-V");
+    assert_eq!(CMapName::IdentityV.as_bytes(), b"Identity-V");
     assert_eq!(CMapName::from_bytes(b"Foo"), CMapName::Custom(b"Foo"));
 }
 

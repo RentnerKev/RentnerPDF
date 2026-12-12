@@ -9,8 +9,8 @@
 
 use std::num::NonZeroU32;
 
+use crate::geometry::Rect;
 use crate::geometry::matrix::{Bounds, Matrix};
-use crate::geometry::{Rect, Size};
 use crate::pdf::annotation::{Annotation, AnnotationType};
 use crate::pdf::configure::{ValidationError, VersionedFeature};
 use crate::pdf::content::ContentBuilder;
@@ -30,10 +30,6 @@ use crate::pdf::writer::{Chunk, Finish, Ref, TextStr};
 pub struct PageSettings {
     media_box: Rect,
     page_label: PageLabel,
-    crop_box: Option<Rect>,
-    bleed_box: Option<Rect>,
-    trim_box: Option<Rect>,
-    art_box: Option<Rect>,
 }
 
 impl Default for PageSettings {
@@ -49,10 +45,6 @@ impl PageSettings {
         Self {
             media_box,
             page_label: PageLabel::default(),
-            crop_box: None,
-            bleed_box: None,
-            trim_box: None,
-            art_box: None,
         }
     }
 
@@ -67,40 +59,6 @@ impl PageSettings {
     pub fn with_page_label(mut self, page_label: PageLabel) -> Self {
         self.page_label = page_label;
         self
-    }
-
-    /// Sets the crop box, the region the page is clipped to when displayed.
-    pub fn with_crop_box(mut self, crop_box: Option<Rect>) -> Self {
-        self.crop_box = crop_box;
-        self
-    }
-
-    /// Sets the bleed box.
-    pub fn with_bleed_box(mut self, bleed_box: Option<Rect>) -> Self {
-        self.bleed_box = bleed_box;
-        self
-    }
-
-    /// Sets the trim box.
-    pub fn with_trim_box(mut self, trim_box: Option<Rect>) -> Self {
-        self.trim_box = trim_box;
-        self
-    }
-
-    /// Sets the art box.
-    pub fn with_art_box(mut self, art_box: Option<Rect>) -> Self {
-        self.art_box = art_box;
-        self
-    }
-
-    /// The media box.
-    pub fn media_box(&self) -> Rect {
-        self.media_box
-    }
-
-    /// The size of the media box.
-    pub fn size(&self) -> Size {
-        self.media_box.size()
     }
 
     /// The height that converts surface coordinates to PDF coordinates.
@@ -134,11 +92,6 @@ impl<'a> Page<'a> {
             mcids: 0,
             annotations: Vec::new(),
         }
-    }
-
-    /// The index of the page in the document.
-    pub fn index(&self) -> usize {
-        self.index
     }
 
     /// Adds an annotation to the page.
@@ -352,21 +305,8 @@ impl InternalPage {
             self.resources.write_to(&mut page, ser);
 
             let root = page_root_transform(height);
-            let flip = |rect: Rect| Bounds::from_rect(rect).map(|b| b.transform(root).pdf_rect());
-            if let Some(media_box) = flip(self.settings.media_box) {
-                page.media_box(media_box);
-            }
-            if let Some(rect) = self.settings.crop_box.and_then(flip) {
-                page.crop_box(rect);
-            }
-            if let Some(rect) = self.settings.bleed_box.and_then(flip) {
-                page.bleed_box(rect);
-            }
-            if let Some(rect) = self.settings.trim_box.and_then(flip) {
-                page.trim_box(rect);
-            }
-            if let Some(rect) = self.settings.art_box.and_then(flip) {
-                page.art_box(rect);
+            if let Some(bounds) = Bounds::from_rect(self.settings.media_box) {
+                page.media_box(bounds.transform(root).pdf_rect());
             }
             if let Some(parent) = self.struct_parent {
                 page.struct_parents(parent);

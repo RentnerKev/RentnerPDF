@@ -4,15 +4,6 @@ pub trait ParamCurve {
     fn eval(&self, t: f64) -> Point;
 }
 
-pub trait ParamCurveNearest {
-    fn nearest(&self, point: Point, accuracy: f64) -> Nearest;
-}
-
-pub struct Nearest {
-    pub distance_sq: f64,
-    pub t: f64,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Line {
     pub p0: Point,
@@ -35,22 +26,6 @@ impl Line {
 impl ParamCurve for Line {
     fn eval(&self, t: f64) -> Point {
         self.p0.lerp(self.p1, t)
-    }
-}
-
-impl ParamCurveNearest for Line {
-    fn nearest(&self, point: Point, _accuracy: f64) -> Nearest {
-        let direction = self.p1 - self.p0;
-        let length_sq = direction.hypot2();
-        let t = if length_sq > 0.0 {
-            ((point - self.p0).dot(direction) / length_sq).clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
-        Nearest {
-            distance_sq: self.eval(t).distance_squared(point),
-            t,
-        }
     }
 }
 

@@ -13,8 +13,6 @@ impl<'a> Os2<'a> {
 
     /// `fsSelection`: italic or oblique glyphs.
     pub const ITALIC: u16 = 0x0001;
-    /// `fsSelection`: the default bold weight of the family.
-    pub const BOLD: u16 = 0x0020;
     /// `fsSelection`: glyphs drawn on a slant (version 4).
     pub const OBLIQUE: u16 = 0x0200;
     /// `fsSelection`: the typographic metrics give the line spacing.

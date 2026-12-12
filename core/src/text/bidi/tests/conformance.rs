@@ -10,7 +10,7 @@
 //! these tests with the directory in `RENTNERPDF_UCD_DIR`:
 //!
 //! ```text
-//! RENTNERPDF_UCD_DIR=/path/to/ucd cargo test -p rentnerpdf --lib conformance -- --ignored
+//! RENTNERPDF_UCD_DIR=/path/to/ucd cargo test --lib conformance -- --ignored
 //! ```
 
 use std::path::PathBuf;

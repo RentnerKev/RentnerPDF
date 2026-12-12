@@ -229,7 +229,7 @@ impl<'a> CMapName<'a> {
     }
 
     /// Return the raw bytes of the name.
-    pub fn to_bytes(&self) -> &[u8] {
+    pub fn as_bytes(&self) -> &[u8] {
         match self {
             Self::N83pvRksjH => b"83pv-RKSJ-H",
             Self::N90msRksjH => b"90ms-RKSJ-H",

@@ -47,16 +47,20 @@ pub(crate) mod variations;
 use std::fmt::{self, Display, Formatter};
 
 pub use attributes::{Attributes, Style};
-pub use cmap::{Cmap, CmapSubtable, EncodingRecord, PlatformId, UnicodeMap};
-pub use fixed::{F2Dot14, Fixed};
+pub use cmap::{Cmap, CmapSubtable, PlatformId, UnicodeMap};
+pub use fixed::F2Dot14;
 pub use fvar::{Axis as VariationAxis, Location};
 pub use head::Head;
 pub use hhea::Hhea;
-pub use hinting::{HintError, Hinting};
+pub use hinting::Hinting;
 pub use hmtx::Hmtx;
 pub use maxp::Maxp;
-pub use metrics::{BoundingBox, Decoration, GlyphMetrics, Metrics};
-pub use name::{Name, NameRecord, NameString, POSTSCRIPT_NAME, mac_roman_decode, mac_roman_encode};
+#[cfg(test)]
+use metrics::Decoration;
+pub use metrics::{GlyphMetrics, Metrics};
+#[cfg(test)]
+use name::mac_roman_decode;
+pub use name::{Name, NameString, POSTSCRIPT_NAME, mac_roman_encode};
 pub use os2::Os2;
 pub use outline::{DrawError, GlyfOutline, GlyfOutlines};
 pub use post::{Post, STANDARD_GLYPH_NAMES};
@@ -72,12 +76,6 @@ impl Tag {
     /// A tag.
     pub fn new(tag: &[u8; 4]) -> Self {
         Self(*tag)
-    }
-
-    /// A tag from a string of 4 bytes.
-    pub fn try_from_str(s: &str) -> Option<Self> {
-        let tag: [u8; 4] = s.as_bytes().try_into().ok()?;
-        Some(Self(tag))
     }
 
     /// The 4 bytes of the tag.

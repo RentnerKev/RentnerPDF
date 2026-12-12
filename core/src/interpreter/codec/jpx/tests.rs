@@ -1,5 +1,5 @@
 //! Differential tests of the JPEG 2000 decoder against `hayro-jpeg2000` 0.6.0, the release it
-//! is adapted from (a dev-dependency without its `simd` feature).
+//! is adapted from.
 //!
 //! Both decoders run on the same input with the same settings: lenient, palette indices
 //! unresolved and the same target resolution. They must agree on everything the PDF filter
@@ -8,12 +8,11 @@
 //!
 //! - [`synthetic_reversible_images_match_upstream`] runs on generated codestreams and JP2 files
 //!   that only use integer-exact arithmetic (5/3 wavelet, RCT, no colour conversion), so it
-//!   holds even when Cargo unifies the dev-dependency with the `simd` feature that the `hayro`
-//!   dev-dependency of `rentnerpdf` enables in workspace builds.
+//!   holds with the `simd` feature enabled by the `hayro` reference rasterizer.
 //! - [`synthetic_irreversible_images_match_upstream_scalar_path`] adds the 9/7 wavelet, the ICT
 //!   and the sYCC, YCCK and CIELab conversions. Upstream's SIMD path fuses multiply-adds there,
-//!   so this test is ignored and has to run without the workspace's feature unification:
-//!   `cargo test codec::jpx -- --ignored`.
+//!   so run `cargo test --lib codec::jpx -- --ignored` in an isolated copy without the
+//!   `hayro` dev-dependency. This keeps the reference decoder on its scalar path.
 //! - [`corpus_matches_upstream`] decodes real files from the directories listed in
 //!   `RENTNERPDF_CODEC_CORPUS` (separated by `;`) and is skipped when that variable is unset:
 //!   `.jp2`, `.j2k`, `.j2c`, `.jpx`, `.jpf` and `.jpc` files directly, and every stream of a
@@ -61,7 +60,7 @@ fn synthetic_reversible_images_match_upstream() {
 }
 
 #[test]
-#[ignore = "needs upstream's scalar path: cargo test codec::jpx -- --ignored"]
+#[ignore = "needs the scalar reference decoder without the hayro test rasterizer"]
 fn synthetic_irreversible_images_match_upstream_scalar_path() {
     let tally = run_synthetic(Family::Irreversible, 0x5EED_0002);
     tally.assert_agreement("synthetic irreversible images");

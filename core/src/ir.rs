@@ -100,12 +100,6 @@ impl Document {
                 .iter()
                 .any(|standard| standard.requires_tagging())
     }
-
-    /// Whether the document selects PDF/UA-1.
-    #[must_use]
-    pub fn is_pdfua(&self) -> bool {
-        self.standards.contains(&Standard::PdfUa1)
-    }
 }
 
 /// The columnar channel (D-06): the cells of all data-driven tables of a

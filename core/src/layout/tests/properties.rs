@@ -10,7 +10,7 @@
 //! CI runs 64 cases per property. Run more locally, preferably in release:
 //!
 //! ```text
-//! PROPTEST_CASES=2000 cargo test --release -p rentnerpdf --lib layout::tests::properties
+//! PROPTEST_CASES=2000 cargo test --release --lib layout::tests::properties
 //! ```
 
 use proptest::prelude::*;

@@ -2,7 +2,7 @@
 
 use crate::geometry::Rect;
 use crate::geometry::matrix::Bounds;
-use crate::pdf::action::{Action, LinkAction};
+use crate::pdf::action::LinkAction;
 use crate::pdf::configure::ValidationError;
 use crate::pdf::destination::Destination;
 use crate::pdf::error::Result;
@@ -36,12 +36,6 @@ impl Annotation {
         }
     }
 
-    /// Sets the location, which validation errors report.
-    pub fn with_location(mut self, location: Option<Location>) -> Self {
-        self.location = location;
-        self
-    }
-
     /// Writes the annotation as the object `root`.
     pub(crate) fn serialize(self, ser: &mut Serializer, root: Ref, page_height: f32) -> Result<()> {
         if self.annotation_type.can_have_alt_text()
@@ -49,35 +43,20 @@ impl Annotation {
         {
             ser.register_validation_error(ValidationError::MissingAnnotationAltText(self.location));
         }
-        let location = self.location;
         let (struct_parent, alt) = (self.struct_parent, self.alt);
-        let widget_parent = self.widget_parent;
-        match self.annotation_type {
-            AnnotationType::Link(link) => {
-                link.serialize(ser, root, page_height, location, |annotation| {
-                    if let Some(parent) = struct_parent {
-                        annotation.struct_parent(parent);
-                    }
-                    if let Some(alt) = &alt {
-                        annotation.contents(TextStr(alt));
-                    }
-                })
+        let finish = |annotation: &mut crate::pdf::writer::writers::Annotation<'_>| {
+            if let Some(parent) = struct_parent {
+                annotation.struct_parent(parent);
             }
-            AnnotationType::Widget(widget) => widget.serialize(
-                ser,
-                root,
-                page_height,
-                location,
-                widget_parent,
-                |annotation| {
-                    if let Some(parent) = struct_parent {
-                        annotation.struct_parent(parent);
-                    }
-                    if let Some(alt) = &alt {
-                        annotation.contents(TextStr(alt));
-                    }
-                },
-            ),
+            if let Some(alt) = &alt {
+                annotation.contents(TextStr(alt));
+            }
+        };
+        match self.annotation_type {
+            AnnotationType::Link(link) => link.serialize(ser, root, page_height, finish),
+            AnnotationType::Widget(widget) => {
+                widget.serialize(ser, root, page_height, self.widget_parent, finish)
+            }
         }
     }
 }
@@ -119,7 +98,7 @@ pub enum Target {
     /// A destination in the document.
     Destination(Destination),
     /// An action, for example opening a URI.
-    Action(Action),
+    Uri(LinkAction),
 }
 
 /// A link annotation: a rectangle that activates a destination or an action.
@@ -140,7 +119,7 @@ impl LinkAnnotation {
     }
 
     /// Writes the URI action of the link as an object that links with the same URI share.
-    /// Only has an effect for [`Action::Link`] targets. Use it when many links open the same
+    /// Only has an effect for [`Target::Uri`] targets. Use it when many links open the same
     /// URI, for example the links of a table of contents.
     pub fn with_shared_uri_action(mut self) -> Self {
         self.share_uri_action = true;
@@ -152,11 +131,10 @@ impl LinkAnnotation {
         ser: &mut Serializer,
         root: Ref,
         page_height: f32,
-        location: Option<Location>,
         finish: impl FnOnce(&mut crate::pdf::writer::writers::Annotation<'_>),
     ) -> Result<()> {
         let uri_action = match &self.target {
-            Target::Action(Action::Link(action)) if self.share_uri_action => {
+            Target::Uri(action) if self.share_uri_action => {
                 let action: LinkAction = action.clone();
                 Some(ser.register(action))
             }
@@ -182,11 +160,11 @@ impl LinkAnnotation {
             Target::Destination(destination) => {
                 destination.serialize(ser, annotation.insert(Name(b"Dest")))?;
             }
-            Target::Action(action) => match uri_action {
+            Target::Uri(action) => match uri_action {
                 Some(action_ref) => {
                     annotation.pair(Name(b"A"), action_ref);
                 }
-                None => action.serialize(ser, annotation.action(), location)?,
+                None => action.write(annotation.action()),
             },
         }
         // The border is invisible, so the print flag is the only difference.
@@ -214,7 +192,6 @@ enum WidgetAppearance {
 pub struct WidgetAnnotation {
     rect: Rect,
     appearance: WidgetAppearance,
-    action: Option<Action>,
 }
 
 impl WidgetAnnotation {
@@ -222,7 +199,6 @@ impl WidgetAnnotation {
         Self {
             rect,
             appearance: WidgetAppearance::Simple(Box::new(appearance)),
-            action: None,
         }
     }
 
@@ -234,19 +210,7 @@ impl WidgetAnnotation {
                 off: Box::new(off),
                 on: Box::new(on),
             },
-            action: None,
         }
-    }
-
-    /// Sets the action that a mouse press performs.
-    pub fn set_action_mouse_press(&mut self, action: Option<Action>) {
-        self.action = action;
-    }
-
-    /// Sets the action that a mouse press performs.
-    pub fn with_action_mouse_press(mut self, action: Option<Action>) -> Self {
-        self.set_action_mouse_press(action);
-        self
     }
 
     fn serialize(
@@ -254,7 +218,6 @@ impl WidgetAnnotation {
         ser: &mut Serializer,
         root: Ref,
         page_height: f32,
-        location: Option<Location>,
         parent: Option<Ref>,
         finish: impl FnOnce(&mut crate::pdf::writer::writers::Annotation<'_>),
     ) -> Result<()> {
@@ -280,14 +243,6 @@ impl WidgetAnnotation {
                 .pdf_rect()
         }) {
             annotation.rect(rect);
-        }
-        if let Some(action) = &self.action {
-            ser.register_validation_error(ValidationError::ContainsAdditionalActions(location));
-            action.serialize(
-                ser,
-                annotation.additional_actions().annot_mouse_press(),
-                location,
-            )?;
         }
         annotation.flags(AnnotationFlags::PRINT);
         match appearance {
