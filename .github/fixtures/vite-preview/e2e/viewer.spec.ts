@@ -48,7 +48,7 @@ test('opens direct layout with a loading state then displays the first page', as
     const asset = new Promise<void>((resolve) => {
         releaseAsset = resolve
     })
-    const filename = /\/[^/?]*rentnerpdf_viewer[^/?]*\.wasm(?:\?.*)?$/
+    const filename = /\/[^/?]*rentnerpdf_viewer_layout[^/?]*\.wasm(?:\?.*)?$/
     await page.context().route(filename, async (route) => {
         await asset
         await route.continue()
@@ -68,6 +68,61 @@ test('opens direct layout with a loading state then displays the first page', as
     }
     await expectRevision(page, 0)
     await expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled()
+})
+
+test('starts the PDF engine while the URL is pending and reuses each viewer module', async ({
+    page,
+}) => {
+    await openSourceFixture(page)
+    const body = await invoiceBytes(page, 0)
+    const path = '/viewer-sources/pending.pdf'
+    const assets: string[] = []
+    const context = page.context()
+    const engine = /\/rentnerpdf_viewer(?:_layout)?-[\w-]+\.wasm$/
+    context.on('request', (request) => {
+        const name = new URL(request.url()).pathname
+        if (engine.test(name))
+            assets.push(name.includes('_layout-') ? 'layout' : 'pdf')
+    })
+
+    let release: (() => void) | undefined
+    const pending = new Promise<void>((resolve) => {
+        release = resolve
+    })
+    await page.route('**' + path, async (route) => {
+        await pending
+        await route.fulfill({ contentType: 'application/pdf', body })
+    })
+    try {
+        await Promise.all([
+            page.waitForRequest('**' + path),
+            page.evaluate((url) => window.openViewerSource(url), path),
+        ])
+        await expect.poll(() => assets).toEqual(['pdf'])
+    } finally {
+        release?.()
+    }
+    await expectRevision(page, 0)
+    expect(assets).toEqual(['pdf'])
+
+    const openLayout = () =>
+        page.evaluate(() =>
+            window.openViewerSource({
+                document: {
+                    pages: [
+                        { children: [{ t: 'text', text: 'Direct layout' }] },
+                    ],
+                },
+            }),
+        )
+    const text = page.locator('[data-text-layer]').getByText('Direct layout')
+    await openLayout()
+    await expect(text).toBeVisible()
+    await openBlob(page, 1)
+    await expectRevision(page, 1)
+    await openLayout()
+    await expect(text).toBeVisible()
+    expect(assets).toEqual(['pdf', 'layout'])
 })
 
 test('opens a relative URL string and then a URL instance', async ({

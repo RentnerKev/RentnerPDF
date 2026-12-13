@@ -1,22 +1,34 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-const [enginePath, viewerPath] = process.argv.slice(2)
-assert.ok(enginePath && viewerPath, 'Pass the engine and viewer WASM files')
+const [enginePath, viewerPath, layoutPath] = process.argv.slice(2)
+assert.ok(
+    enginePath && viewerPath && layoutPath,
+    'Pass the engine, PDF and layout WASM files',
+)
 const engine = new WebAssembly.Module(readFileSync(enginePath))
 const viewer = new WebAssembly.Module(readFileSync(viewerPath))
+const layout = new WebAssembly.Module(readFileSync(layoutPath))
 
-// Both builds come from the same library. Each must export just its own ABI.
+// Each binary must export just its own entry points.
 const names = WebAssembly.Module.exports(engine).map(({ name }) => name)
 assert.ok(names.includes('rpdf_abi_version'))
 assert.ok(!names.some((name) => name.startsWith('rpdf_viewer_')))
-assert.deepEqual(WebAssembly.Module.imports(viewer), [])
+for (const module of [viewer, layout]) {
+    assert.deepEqual(WebAssembly.Module.imports(module), [])
+    const entries = WebAssembly.Module.exports(module).map(({ name }) => name)
+    assert.ok(
+        entries.every(
+            (name) =>
+                !name.startsWith('rpdf_') || name.startsWith('rpdf_viewer_'),
+        ),
+    )
+    assert.equal(entries.includes('rpdf_viewer_open'), module === viewer)
+    for (const name of ['open_layout', 'add_asset', 'add_font']) {
+        assert.equal(entries.includes('rpdf_viewer_' + name), module === layout)
+    }
+}
 const { exports } = new WebAssembly.Instance(viewer)
-assert.ok(
-    Object.keys(exports).every(
-        (name) => !name.startsWith('rpdf_') || name.startsWith('rpdf_viewer_'),
-    ),
-)
 function call(name: string, ...args: number[]): number {
     const operation = exports[`rpdf_viewer_${name}`]
     assert.equal(typeof operation, 'function')

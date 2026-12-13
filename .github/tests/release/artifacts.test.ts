@@ -9,7 +9,11 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { viewerTarget, wasmTarget } from '../../../scripts/engine-inputs.ts'
+import {
+    layoutTarget,
+    viewerTarget,
+    wasmTarget,
+} from '../../../scripts/engine-inputs.ts'
 import {
     inspectReleaseArtifacts,
     verifyReleaseArtifacts,
@@ -82,6 +86,7 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
             'dist/wasm/pkg/rentnerpdf_wasm_bg.wasm',
             'dist/wasm/pkg/rentnerpdf_viewer.js',
             'dist/wasm/pkg/rentnerpdf_viewer.wasm',
+            'dist/wasm/pkg/rentnerpdf_viewer_layout.wasm',
         ]
         const contents = Object.fromEntries(
             files.map((path) => [`package/${path}`, 'fixture']),
@@ -95,7 +100,9 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
                 '',
                 `| \`${target}\` | \`${profile}\` |`,
                 ...(target === wasmTarget
-                    ? [`| \`${viewerTarget}\` | \`${profile}\` |`]
+                    ? [viewerTarget, layoutTarget].map(
+                          (variant) => `| \`${variant}\` | \`${profile}\` |`,
+                      )
                     : []),
                 '',
                 '### ICC profile license',
@@ -162,6 +169,7 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
             'dist/wasm/pkg/rentnerpdf_wasm_bg.wasm',
             'dist/wasm/pkg/rentnerpdf_viewer.js',
             'dist/wasm/pkg/rentnerpdf_viewer.wasm',
+            'dist/wasm/pkg/rentnerpdf_viewer_layout.wasm',
             thirdPartyNoticesFile,
         ]) {
             const { [`package/${missing}`]: _missing, ...incomplete } = contents

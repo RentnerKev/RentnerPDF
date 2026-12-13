@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import {
     cargoMessages,
     collectCargoInputs,
+    layoutBinary,
     viewerBinary,
     wasmTarget,
     writeCargoInputs,
@@ -34,14 +35,27 @@ function compile(args: string[]) {
     return collectCargoInputs(core, messages)
 }
 
-// The two cdylibs have the same Cargo output name but independent ABIs.
+// Keep each cdylib in its own directory. Cargo uses the same output name.
 const engine = compile(['--', '--cfg', 'rentnerpdf_wasm'])
-const viewer = compile([
+const viewerArgs = [
     '--no-default-features',
     '--features',
     'viewer',
     '--target-dir',
+]
+// The PDF reader is on the first-page path. Optimize its release binary
+// for download and compilation size, keeping normal optimization for layout.
+const viewer = compile([
+    ...viewerArgs,
     'target/viewer',
+    ...(debug ? [] : ['--', '-Copt-level=s']),
+])
+const layout = compile([
+    ...viewerArgs,
+    'target/viewer-layout',
+    '--',
+    '--cfg',
+    'rentnerpdf_layout_viewer',
 ])
 
 async function bundle(entry: string) {
@@ -76,6 +90,7 @@ await Promise.all([
 for (const [file, inputs] of [
     ['rentnerpdf_wasm_bg.wasm', engine],
     [viewerBinary, viewer],
+    [layoutBinary, layout],
 ] as const) {
     const binary = resolve(output, file)
     copyFileSync(inputs.binary, binary)

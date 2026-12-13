@@ -12,12 +12,26 @@ import {
 
 export const wasmTarget = 'wasm32-unknown-unknown'
 export const viewerBinary = 'rentnerpdf_viewer.wasm'
+export const layoutBinary = 'rentnerpdf_viewer_layout.wasm'
 export const viewerTarget = `${wasmTarget}-viewer`
+export const layoutTarget = `${wasmTarget}-viewer-layout`
 export const cargoMessages = '--message-format=json-render-diagnostics'
-// The engine and the viewer use the same Cargo target. Give each binary
-// a distinct build receipt so both hashes and feature sets are checked.
+
+// All three builds share the Cargo target. Each binary has its own receipt.
+export function engineTarget(target: string, binary: string): string {
+    if (target !== wasmTarget) return target
+    switch (basename(binary)) {
+        case viewerBinary:
+            return viewerTarget
+        case layoutBinary:
+            return layoutTarget
+        default:
+            return target
+    }
+}
+
 export function engineInputsFile(target: string, binary: string): string {
-    return `${basename(binary) === viewerBinary ? viewerTarget : target}.cargo-inputs.json`
+    return `${engineTarget(target, binary)}.cargo-inputs.json`
 }
 const libraryKinds = new Set(['lib', 'rlib', 'staticlib', 'dylib', 'cdylib'])
 

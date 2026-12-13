@@ -6,6 +6,7 @@ export type ViewerInput = { pdf: Blob } | { layout: EncodedDocument }
 
 // Each worker owns a single document and processes one request at a time.
 export type ViewerRequest =
+    | { type: 'prepare' }
     | { type: 'open'; source: ViewerInput; cachedModule?: object }
     | { type: 'render'; index: number; scale: number }
     | { type: 'content'; index: number }

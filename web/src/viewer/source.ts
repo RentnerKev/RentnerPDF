@@ -116,8 +116,10 @@ async function readPdf(
 async function downloadPdf(
     source: string,
     signal: AbortSignal | undefined,
+    prepare?: () => void,
 ): Promise<Blob> {
     const url = resolvePdfUrl(source)
+    prepare?.()
     try {
         const response = await fetch(url.href, { signal })
         return await readPdf(response, signal)
@@ -136,11 +138,13 @@ async function downloadPdf(
 export async function snapshot(
     source: PdfSource,
     signal?: AbortSignal,
+    prepare?: () => void,
 ): Promise<ViewerInput> {
     throwIfAborted(signal)
     if (typeof source === 'string')
-        return { pdf: await downloadPdf(source, signal) }
-    if ('href' in source) return { pdf: await downloadPdf(source.href, signal) }
+        return { pdf: await downloadPdf(source, signal, prepare) }
+    if ('href' in source)
+        return { pdf: await downloadPdf(source.href, signal, prepare) }
     if ('size' in source) {
         checkSize(source.size)
         return { pdf: source }

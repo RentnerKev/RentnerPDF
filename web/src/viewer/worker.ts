@@ -1,4 +1,4 @@
-// Bundled as a dedicated module worker next to rentnerpdf_viewer.wasm.
+// Bundled as a dedicated module worker next to the two viewer binaries.
 import { defaultFontFiles, readFontFiles } from '../engine/default-fonts.ts'
 import { engineError, withEngineErrorData } from '../engine/errors.ts'
 import * as binding from '../wasm/abi.ts'
@@ -11,10 +11,6 @@ interface ViewerExports {
     readonly memory: { readonly buffer: ArrayBuffer }
     rpdf_viewer_abi_version(): number
     rpdf_viewer_input(length: number): number
-    rpdf_viewer_open(): number
-    rpdf_viewer_add_font(): number
-    rpdf_viewer_add_asset(): number
-    rpdf_viewer_open_layout(): number
     rpdf_viewer_page_count(): number
     rpdf_viewer_page_width(index: number): number
     rpdf_viewer_page_height(index: number): number
@@ -29,8 +25,18 @@ interface ViewerExports {
     rpdf_viewer_release_frame(): void
 }
 
+interface PdfExports extends ViewerExports {
+    rpdf_viewer_open(): number
+}
+
+interface LayoutExports extends ViewerExports {
+    rpdf_viewer_add_font(): number
+    rpdf_viewer_add_asset(): number
+    rpdf_viewer_open_layout(): number
+}
+
 declare const WebAssembly: {
-    Instance: new (module: object) => { exports: ViewerExports }
+    Instance: new (module: object) => { exports: PdfExports | LayoutExports }
     Module: new (bytes: ArrayBuffer) => object
 }
 declare const self: {
@@ -60,6 +66,12 @@ function withScriptQuery(url: URL): URL {
 const viewerUrl = withScriptQuery(
     new URL('./rentnerpdf_viewer.wasm', import.meta.url),
 )
+
+const layoutUrl = withScriptQuery(
+    new URL('./rentnerpdf_viewer_layout.wasm', import.meta.url),
+)
+
+let preparing: Promise<object> | undefined
 
 function loadFonts(): Promise<Uint8Array[]> {
     const files = {
@@ -132,21 +144,23 @@ function write(viewer: ViewerExports, bytes: Uint8Array): void {
     new Uint8Array(viewer.memory.buffer, ptr, bytes.byteLength).set(bytes)
 }
 
+function viewerModule(layout: boolean, cachedModule?: object): Promise<object> {
+    // The owner can return the module this worker compiled. Never interpret
+    // message data as a module URL, a response, or raw WebAssembly bytes.
+    if (cachedModule !== undefined) {
+        if (!(cachedModule instanceof WebAssembly.Module))
+            throw new TypeError('Invalid cached PDF viewer module')
+        return Promise.resolve(cachedModule)
+    }
+    return layout ? compile(layoutUrl) : (preparing ?? compile(viewerUrl))
+}
+
 async function open({
     source,
     cachedModule,
 }: Extract<ViewerRequest, { type: 'open' }>): Promise<ViewerExports> {
-    // The owner can return the module this worker compiled. Never interpret
-    // message data as a module URL, a response, or raw WebAssembly bytes.
-    if (
-        cachedModule !== undefined &&
-        !(cachedModule instanceof WebAssembly.Module)
-    )
-        throw new TypeError('Invalid cached PDF viewer module')
     const [compiled, fonts, pdf] = await Promise.all([
-        cachedModule === undefined
-            ? compile(viewerUrl)
-            : Promise.resolve(cachedModule),
+        viewerModule('layout' in source, cachedModule),
         'layout' in source ? loadFonts() : Promise.resolve([]),
         'pdf' in source ? source.pdf.arrayBuffer() : Promise.resolve(undefined),
     ])
@@ -154,6 +168,8 @@ async function open({
     if (viewer.rpdf_viewer_abi_version?.() !== 2)
         throw new Error('Incompatible RentnerPDF viewer WebAssembly interface')
     if ('layout' in source) {
+        if (!('rpdf_viewer_open_layout' in viewer))
+            throw new Error('Expected the layout viewer module')
         for (const font of fonts) {
             write(viewer, font)
             check(viewer.rpdf_viewer_add_font())
@@ -165,6 +181,8 @@ async function open({
         write(viewer, source.layout.ir)
         check(viewer.rpdf_viewer_open_layout())
     } else if (pdf) {
+        if (!('rpdf_viewer_open' in viewer))
+            throw new Error('Expected the PDF viewer module')
         write(viewer, new Uint8Array(pdf))
         check(viewer.rpdf_viewer_open())
     }
@@ -264,6 +282,13 @@ async function exportLayout({
 
 let viewer: ViewerExports | undefined
 async function answer(request: ViewerRequest): Promise<void> {
+    if (request.type === 'prepare') {
+        // Compilation can overlap a remote PDF download. Only 'open' replies
+        // to the owner, including when this speculative request failed.
+        preparing ??= compile(viewerUrl)
+        await preparing.catch(() => undefined)
+        return
+    }
     if (request.type === 'open') {
         viewer = await open(request)
         return
@@ -296,6 +321,7 @@ self.addEventListener('message', (event) => {
     )
         return
     if (
+        event.data?.type !== 'prepare' &&
         event.data?.type !== 'open' &&
         event.data?.type !== 'render' &&
         event.data?.type !== 'content' &&

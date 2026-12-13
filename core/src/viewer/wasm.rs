@@ -7,19 +7,26 @@
 
 use std::cell::RefCell;
 
-use crate::viewer::content;
-use crate::viewer::layout::MAX_LAYOUT_BUFFERS;
-use crate::viewer::{Document, Error, Frame, LayoutDocument, MAX_FILE_BYTES};
+use crate::viewer::{Error, Frame, MAX_FILE_BYTES, content};
+
+// PDF files do not need the layout engine, and direct previews do not
+// need the PDF reader. Link only the selected source into each binary.
+#[cfg(not(rentnerpdf_layout_viewer))]
+use crate::viewer::Document;
+#[cfg(rentnerpdf_layout_viewer)]
+use crate::viewer::{LayoutDocument as Document, layout::MAX_LAYOUT_BUFFERS};
 
 #[derive(Default)]
 struct Runtime {
     input: Option<Vec<u8>>,
+    #[cfg(rentnerpdf_layout_viewer)]
     layout: LayoutInputs,
-    document: Option<Source>,
+    document: Option<Document>,
     frame: Option<Frame>,
     content: Vec<u8>,
 }
 
+#[cfg(rentnerpdf_layout_viewer)]
 #[derive(Default)]
 struct LayoutInputs {
     fonts: Vec<Vec<u8>>,
@@ -27,44 +34,16 @@ struct LayoutInputs {
     bytes: usize,
 }
 
-enum Source {
-    Pdf(Document),
-    Layout(LayoutDocument),
-}
-
-impl Source {
-    fn page_count(&self) -> usize {
-        match self {
-            Self::Pdf(document) => document.page_count(),
-            Self::Layout(document) => document.page_count(),
-        }
-    }
-
-    fn page_size(&self, index: usize) -> Option<(f64, f64)> {
-        match self {
-            Self::Pdf(document) => document.page_size(index),
-            Self::Layout(document) => document.page_size(index),
-        }
-    }
-
-    fn render_page(&self, index: usize, scale: f64) -> Result<Frame, Error> {
-        match self {
-            Self::Pdf(document) => document.render_page(index, scale, None),
-            Self::Layout(document) => document.render_page(index, scale, None),
-        }
-    }
-
-    fn page_content(&self, index: usize) -> Result<Vec<u8>, Error> {
-        let content = match self {
-            Self::Pdf(document) => document.page_content(index),
-            Self::Layout(document) => document.page_content(index),
-        }?;
-        content::encode(content)
-    }
-}
-
 impl Runtime {
-    fn open(&mut self, document: Result<Source, Error>) -> u32 {
+    fn remaining_bytes(&self) -> usize {
+        #[cfg(rentnerpdf_layout_viewer)]
+        let staged = self.layout.bytes;
+        #[cfg(not(rentnerpdf_layout_viewer))]
+        let staged = 0;
+        MAX_FILE_BYTES - staged
+    }
+
+    fn open(&mut self, document: Result<Document, Error>) -> u32 {
         match document {
             Ok(document) => {
                 self.document = Some(document);
@@ -76,6 +55,7 @@ impl Runtime {
         }
     }
 
+    #[cfg(rentnerpdf_layout_viewer)]
     fn stage(&mut self, font: bool) -> u32 {
         let Some(input) = self.input.take() else {
             return Status::NoInput as u32;
@@ -144,7 +124,7 @@ pub extern "C" fn rpdf_viewer_input(len: u32) -> u32 {
         let len = len as usize;
         runtime.input = None;
         let mut input = Vec::new();
-        if len > MAX_FILE_BYTES - runtime.layout.bytes || input.try_reserve_exact(len).is_err() {
+        if len > runtime.remaining_bytes() || input.try_reserve_exact(len).is_err() {
             return 0;
         }
         if len == 0 {
@@ -158,27 +138,30 @@ pub extern "C" fn rpdf_viewer_input(len: u32) -> u32 {
     })
 }
 
+#[cfg(not(rentnerpdf_layout_viewer))]
 #[unsafe(no_mangle)]
 pub extern "C" fn rpdf_viewer_open() -> u32 {
     RUNTIME.with_borrow_mut(|runtime| {
-        runtime.layout = LayoutInputs::default();
         let Some(input) = runtime.input.take().filter(|input| !input.is_empty()) else {
             return Status::NoInput as u32;
         };
-        runtime.open(Document::open(input).map(Source::Pdf))
+        runtime.open(Document::open(input))
     })
 }
 
+#[cfg(rentnerpdf_layout_viewer)]
 #[unsafe(no_mangle)]
 pub extern "C" fn rpdf_viewer_add_font() -> u32 {
     RUNTIME.with_borrow_mut(|runtime| runtime.stage(true))
 }
 
+#[cfg(rentnerpdf_layout_viewer)]
 #[unsafe(no_mangle)]
 pub extern "C" fn rpdf_viewer_add_asset() -> u32 {
     RUNTIME.with_borrow_mut(|runtime| runtime.stage(false))
 }
 
+#[cfg(rentnerpdf_layout_viewer)]
 #[unsafe(no_mangle)]
 pub extern "C" fn rpdf_viewer_open_layout() -> u32 {
     RUNTIME.with_borrow_mut(|runtime| {
@@ -186,7 +169,7 @@ pub extern "C" fn rpdf_viewer_open_layout() -> u32 {
         let Some(input) = runtime.input.take() else {
             return Status::NoInput as u32;
         };
-        runtime.open(LayoutDocument::open(input, layout.fonts, layout.assets).map(Source::Layout))
+        runtime.open(Document::open(input, layout.fonts, layout.assets))
     })
 }
 
@@ -228,7 +211,7 @@ pub extern "C" fn rpdf_viewer_render(index: u32, scale: f64) -> u32 {
         let Some(document) = &runtime.document else {
             return Status::NoDocument as u32;
         };
-        match document.render_page(index as usize, scale) {
+        match document.render_page(index as usize, scale, None) {
             Ok(frame) => {
                 runtime.frame = Some(frame);
                 Status::Ok as u32
@@ -271,7 +254,10 @@ pub extern "C" fn rpdf_viewer_page_content(index: u32) -> u32 {
         let Some(document) = &runtime.document else {
             return Status::NoDocument as u32;
         };
-        match document.page_content(index as usize) {
+        match document
+            .page_content(index as usize)
+            .and_then(content::encode)
+        {
             Ok(content) => {
                 runtime.content = content;
                 Status::Ok as u32

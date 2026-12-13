@@ -4,6 +4,7 @@ import {
     readFileSync,
     readdirSync,
     rmSync,
+    statSync,
     writeFileSync,
 } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
@@ -209,6 +210,7 @@ export function checkBuild(dist: string): void {
         'rentnerpdf/wasm/pkg/rentnerpdf_wasm_bg.wasm',
         'rentnerpdf/wasm/pkg/rentnerpdf_viewer.js',
         'rentnerpdf/wasm/pkg/rentnerpdf_viewer.wasm',
+        'rentnerpdf/wasm/pkg/rentnerpdf_viewer_layout.wasm',
         'rentnerpdf/fonts/NotoSans-Regular.ttf',
     ].filter((path) => !existsSync(join(dist, path)))
     if (engineFiles.length > 0)
@@ -218,10 +220,20 @@ export function checkBuild(dist: string): void {
     const viewerWasm = files.find((name) =>
         /^rentnerpdf_viewer-[\w-]+\.wasm$/.test(name),
     )
-    if (viewers.length !== 1 || !viewerWasm)
-        throw new Error('Expected the bundled viewer worker and its WASM file')
+    const layoutWasm = files.find((name) =>
+        /^rentnerpdf_viewer_layout-[\w-]+\.wasm$/.test(name),
+    )
+    if (viewers.length !== 1 || !viewerWasm || !layoutWasm)
+        throw new Error('Expected the bundled viewer worker and its WASM files')
+    // Limit the bytes needed for the first page of a PDF in production.
+    if (statSync(join(assets, viewerWasm)).size > 2 * 1024 * 1024)
+        throw new Error('PDF viewer exceeds its 2 MiB WASM budget')
     const viewer = readFileSync(join(assets, viewers[0]!), 'utf8')
-    if (!viewer.includes(viewerWasm) || !viewer.includes('rpdf_viewer_open'))
+    if (
+        !viewer.includes(viewerWasm) ||
+        !viewer.includes(layoutWasm) ||
+        !viewer.includes('rpdf_viewer_open')
+    )
         throw new Error('The viewer worker does not use the bundled WASM file')
     console.log('ok: the render and viewer engines stay in their workers')
 }

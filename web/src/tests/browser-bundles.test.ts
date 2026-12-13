@@ -240,6 +240,7 @@ test('only the viewer requests automatic worker, WASM and font assets', () => {
         [
             "viewer/client.js: '../wasm/pkg/rentnerpdf_viewer.js'",
             "viewer/worker.js: './rentnerpdf_viewer.wasm'",
+            "viewer/worker.js: './rentnerpdf_viewer_layout.wasm'",
             "viewer/worker.js: './rentnerpdf_wasm_bg.wasm'",
             "viewer/worker.js: '../../fonts/NotoSans-Regular.ttf'",
             "viewer/worker.js: '../../fonts/NotoSans-Bold.ttf'",

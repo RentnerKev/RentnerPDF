@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url'
 import {
     engineInputsFile,
     sha256,
-    viewerBinary,
+    engineTarget,
+    layoutTarget,
     viewerTarget,
     wasmTarget,
     type CargoEngineInputs,
@@ -68,18 +69,21 @@ function readEngineInputs(
             `Unexpected Cargo dependencies in the ${target} engine build`,
         )
     if (target === wasmTarget) {
-        const viewer = binary.endsWith(viewerBinary)
+        const variant = engineTarget(target, binary)
+        const viewer = variant !== wasmTarget
         if (receipt.crates[0][1].includes('viewer') !== viewer)
             throw new Error(
                 'WebAssembly features do not match the packaged binary',
             )
-        if (viewer) return { ...receipt, target: viewerTarget }
+        if (viewer) return { ...receipt, target: variant }
     }
     return receipt
 }
 
 function engineReleaseProfile(target: string): string {
-    return target === wasmTarget || target === viewerTarget
+    return target === wasmTarget ||
+        target === viewerTarget ||
+        target === layoutTarget
         ? 'wasm-release'
         : 'release'
 }

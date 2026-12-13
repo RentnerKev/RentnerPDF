@@ -27,9 +27,15 @@ declare const Worker: new (
     options: { type: 'module' },
 ) => ViewerWorker
 
-// Keep only the last compiled module. Instances, document bytes and frames
-// are private to each viewer. A replacement worker needs no second download.
-let compiled: { base: string | undefined; module: object } | undefined
+// Bound the cache to one module per input kind. Each worker still owns
+// its own instance, document bytes and frames.
+type Cached = { base: string | undefined; module: object }
+const compiled: { pdf?: Cached; layout?: Cached } = {}
+
+function cachedModule(kind: keyof typeof compiled, base: string | undefined) {
+    const entry = compiled[kind]
+    return entry?.base === base ? entry?.module : undefined
+}
 
 // Keep the literal Worker and URL together. Bundlers can then emit the
 // worker and follow its own WASM and font references, including hashed URLs.
@@ -50,12 +56,7 @@ class ViewerClient {
     #reject?: (error: unknown) => void
     #source?: ViewerInput
 
-    constructor(
-        source: ViewerInput,
-        private readonly base: string | undefined,
-    ) {
-        this.#source = source
-    }
+    constructor(private readonly base: string | undefined) {}
 
     #request(
         worker: ViewerWorker,
@@ -87,8 +88,8 @@ class ViewerClient {
         })
     }
 
-    async open(): Promise<Float64Array<ArrayBuffer>> {
-        if (!this.#source) throw abortedError(undefined)
+    #start(): ViewerWorker {
+        if (this.#worker) return this.#worker
         const worker = createWorker(this.base)
         this.#worker = worker
         worker.addEventListener('error', (event) => {
@@ -104,14 +105,26 @@ class ViewerClient {
             if (worker === this.#worker)
                 this.interrupt(new Error('Cannot read PDF viewer reply'))
         })
+        return worker
+    }
+
+    // Overlap worker startup and any cold compilation with the PDF request.
+    prepare(): void {
+        const worker = this.#start()
+        if (!cachedModule('pdf', this.base))
+            worker.postMessage({ type: 'prepare' }, [])
+    }
+
+    async open(source = this.#source): Promise<Float64Array<ArrayBuffer>> {
+        if (!source) throw abortedError(undefined)
+        this.#source = source
+        const worker = this.#start()
+        const kind = 'pdf' in source ? 'pdf' : 'layout'
         try {
             const reply = await this.#request(worker, {
                 type: 'open',
-                source: this.#source,
-                cachedModule:
-                    compiled && compiled.base === this.base
-                        ? compiled.module
-                        : undefined,
+                source,
+                cachedModule: cachedModule(kind, this.base),
             })
             if (
                 reply.type !== 'opened' ||
@@ -124,7 +137,7 @@ class ViewerClient {
             )
                 throw new Error('Invalid PDF viewer page dimensions')
             if (reply.cachedModule)
-                compiled = { base: this.base, module: reply.cachedModule }
+                compiled[kind] = { base: this.base, module: reply.cachedModule }
             return reply.sizes
         } catch (error) {
             if (worker === this.#worker) this.interrupt()
@@ -219,16 +232,16 @@ export async function openPdf(
     if (!Number.isSafeInteger(cacheBytes) || cacheBytes < 0)
         throw new RangeError('cacheBytes must be a non-negative safe integer')
     const base = resolveAssetBaseUrl(assetBaseUrl)
-    const input = await snapshot(source, signal)
-    throwIfAborted(signal)
-    const client = new ViewerClient(input, base)
+    const client = new ViewerClient(base)
     const unsubscribe =
         signal &&
         subscribeAbort(signal, () =>
             client.interrupt(abortedError(signal.reason)),
         )
     try {
-        const sizes = await client.open()
+        const input = await snapshot(source, signal, () => client.prepare())
+        throwIfAborted(signal)
+        const sizes = await client.open(input)
         throwIfAborted(signal)
         return createDocument(client, sizes, cacheBytes)
     } catch (error) {

@@ -69,13 +69,15 @@ const build = (
             'rentnerpdf/wasm/pkg/rentnerpdf_wasm_bg.wasm',
             'rentnerpdf/wasm/pkg/rentnerpdf_viewer.js',
             'rentnerpdf/wasm/pkg/rentnerpdf_viewer.wasm',
+            'rentnerpdf/wasm/pkg/rentnerpdf_viewer_layout.wasm',
             'rentnerpdf/fonts/NotoSans-Regular.ttf',
             'assets/rentnerpdf_viewer-test.wasm',
+            'assets/rentnerpdf_viewer_layout-test.wasm',
         ])
             writeFileSync(join(dist, path), '')
         writeFileSync(
             join(dist, 'assets/rentnerpdf_viewer-worker.js'),
-            'rpdf_viewer_open; NotoSans; /assets/rentnerpdf_viewer-test.wasm',
+            'rpdf_viewer_open; NotoSans; /assets/rentnerpdf_viewer-test.wasm; /assets/rentnerpdf_viewer_layout-test.wasm',
         )
     }
     return {
@@ -93,6 +95,13 @@ test('requires a separate viewer worker pointing to its bundled WASM', () => {
     })
     try {
         expect(() => checkBuild(output.dist)).not.toThrow()
+        const pdfEngine = join(
+            output.dist,
+            'assets/rentnerpdf_viewer-test.wasm',
+        )
+        writeFileSync(pdfEngine, new Uint8Array(2 * 1024 * 1024 + 1))
+        expect(() => checkBuild(output.dist)).toThrow('2 MiB WASM budget')
+        writeFileSync(pdfEngine, '')
         writeFileSync(
             join(output.dist, 'assets/rentnerpdf_viewer-worker.js'),
             'rpdf_viewer_open',

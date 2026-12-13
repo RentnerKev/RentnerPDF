@@ -9,6 +9,8 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
+    layoutBinary,
+    layoutTarget,
     viewerBinary,
     viewerTarget,
     wasmTarget,
@@ -90,7 +92,7 @@ test('rejects extra or substituted release inputs', () => {
     })
 })
 
-test('checks separate Cargo receipts for the viewer and the engine', () => {
+test('checks separate Cargo receipts for PDF, layout and writer binaries', () => {
     withBuild((core, inputs, engine) => {
         const viewer = join(core, viewerBinary)
         writeFileSync(viewer, 'viewer')
@@ -105,6 +107,15 @@ test('checks separate Cargo receipts for the viewer and the engine', () => {
             },
             viewer,
         )
+        const layout = join(core, layoutBinary)
+        writeFileSync(layout, 'layout')
+        writeCargoInputs(
+            core,
+            core,
+            { ...inputs, crates: [['path:Cargo.toml', ['viewer']]] },
+            layout,
+        )
+        expect(notices(core, layout)).toContain(layoutTarget)
         expect(notices(core, engine)).toContain('default')
         expect(notices(core, viewer)).toContain(viewerTarget)
         writeFileSync(viewer, 'other')
