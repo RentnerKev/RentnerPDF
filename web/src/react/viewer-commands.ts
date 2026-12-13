@@ -11,6 +11,7 @@ type ViewerCommand =
     | 'download'
     | 'print'
     | 'fullscreen'
+    | 'sidebar'
     | 'search'
     | 'nextMatch'
     | 'previousMatch'
@@ -37,6 +38,9 @@ export function viewerToolbarOptions(
         download: options?.download ?? enabled,
         print: options?.print ?? enabled,
         fullscreen: options?.fullscreen ?? enabled,
+        sidebar: options?.sidebar ?? enabled,
+        pageMode: options?.pageMode ?? enabled,
+        theme: options?.theme ?? enabled,
     }
 }
 
@@ -73,5 +77,6 @@ export function viewerCommand(
     }
     if (key === 'r' && tools.rotate) return 'rotate'
     if (key === 'f' && tools.fullscreen) return 'fullscreen'
+    if (key === 'b' && tools.sidebar) return 'sidebar'
     return undefined
 }

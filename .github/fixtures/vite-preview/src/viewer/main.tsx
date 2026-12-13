@@ -1,5 +1,5 @@
 import { PdfPreview } from '@rentnerkev/pdf/react'
-import PdfViewer from '@rentnerkev/pdf/viewer'
+import PdfViewer, { openPdf } from '@rentnerkev/pdf/viewer'
 import { createRoot } from 'react-dom/client'
 import { pdfEngine } from '../pdf/engine.ts'
 import { query, useViewerFixture } from './Hooks/useViewerFixture.ts'
@@ -18,6 +18,9 @@ const toolbar =
 
 declare global {
     interface Window {
+        openViewerCore: typeof openPdf
+        viewerProgress?: { loaded: number; total?: number }
+        viewerChanges?: Readonly<Record<string, string>>
         hasRevision: (canvas: HTMLCanvasElement, revision: number) => boolean
         containsInvoiceColor: typeof containsColor
         createViewerBytes: (
@@ -27,6 +30,7 @@ declare global {
     }
 }
 
+window.openViewerCore = openPdf
 window.containsInvoiceColor = containsColor
 window.createViewerBytes = async (revision) =>
     (await pdfEngine()).render(viewerInvoice(false, revision))
@@ -93,6 +97,21 @@ function App() {
                 <PdfViewer
                     source={state.source}
                     toolbar={toolbar}
+                    onProgress={(progress) => {
+                        window.viewerProgress = progress
+                    }}
+                    onFormChange={(values) => {
+                        window.viewerChanges = values
+                    }}
+                    classNames={
+                        query.has('features')
+                            ? {
+                                  formText: 'custom-text',
+                                  sidebar: 'custom-sidebar',
+                                  passwordInput: 'custom-password',
+                              }
+                            : undefined
+                    }
                     fileName={query.get('fileName') ?? undefined}
                     onError={handler.onError}
                     style={previewStyle}

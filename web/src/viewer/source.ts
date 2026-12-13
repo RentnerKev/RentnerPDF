@@ -3,7 +3,13 @@ import { encodeDocument } from '../engine/encode.ts'
 import { RentnerPdfError, toRentnerPdfError } from '../engine/errors.ts'
 import { prepareInput } from '../engine/prepare.ts'
 import type { ViewerInput } from './Types/protocol.ts'
-import type { PdfSource } from './Types/viewer.ts'
+import type { OpenPdfOptions, PdfSource } from './Types/viewer.ts'
+import { blockSize, contentRange, PdfRanges, version } from './ranges.ts'
+
+interface SourceOptions {
+    readonly onProgress?: OpenPdfOptions['onProgress']
+    readonly onRanges?: (ranges: PdfRanges) => void
+}
 
 const inputLimit = 128 * 1024 * 1024
 
@@ -72,6 +78,8 @@ function cancelDownload(stream: Pick<ReadableStream, 'cancel'>): void {
 async function readPdf(
     response: Response,
     signal: AbortSignal | undefined,
+    expected?: number,
+    progress?: OpenPdfOptions['onProgress'],
 ): Promise<Blob> {
     const body = response.body
     let finished = false
@@ -82,7 +90,12 @@ async function readPdf(
                 'INVALID_DOCUMENT',
                 `PDF download failed (HTTP ${response.status})`,
             )
-        checkLimit(Number(response.headers.get('content-length')))
+        const declared = Number(response.headers.get('content-length'))
+        checkLimit(declared)
+        const total =
+            !response.headers.get('content-encoding') && declared > 0
+                ? declared
+                : undefined
         if (body === null)
             throw new RentnerPdfError('INVALID_DOCUMENT', 'empty PDF')
 
@@ -99,10 +112,26 @@ async function readPdf(
                 if (result.done) break
                 size += result.value.byteLength
                 checkLimit(size)
+                if (expected !== undefined && size > expected)
+                    throw new RentnerPdfError(
+                        'INVALID_DOCUMENT',
+                        'PDF range exceeds its declared length',
+                    )
                 chunks.push(blobPart(result.value))
+                progress?.(
+                    total && size <= total
+                        ? { loaded: size, total }
+                        : { loaded: size },
+                )
             }
             finished = true
             checkSize(size)
+            if (expected !== undefined && size !== expected)
+                throw new RentnerPdfError(
+                    'INVALID_DOCUMENT',
+                    'Incomplete PDF range',
+                )
+            if (total !== size) progress?.({ loaded: size, total: size })
             return new Blob(chunks)
         } finally {
             unsubscribe?.()
@@ -116,13 +145,60 @@ async function readPdf(
 async function downloadPdf(
     source: string,
     signal: AbortSignal | undefined,
-    prepare?: () => void,
+    prepare: (() => void) | undefined,
+    { onProgress, onRanges }: SourceOptions,
 ): Promise<Blob> {
     const url = resolvePdfUrl(source)
     prepare?.()
     try {
-        const response = await fetch(url.href, { signal })
-        return await readPdf(response, signal)
+        const useRanges = onRanges && url.protocol !== 'blob:'
+        let response = await fetch(
+            url.href,
+            useRanges
+                ? { signal, headers: { Range: `bytes=0-${blockSize - 1}` } }
+                : { signal },
+        )
+        if (useRanges && (response.status === 206 || response.status === 416)) {
+            const range = contentRange(response)
+            if (range && range.total > inputLimit) {
+                if (response.body) cancelDownload(response.body)
+                checkLimit(range.total)
+            }
+            const validator = version(response)
+            if (
+                range?.start === 0 &&
+                range.end === Math.min(blockSize, range.total) &&
+                (validator || range.end === range.total)
+            ) {
+                const head = await readPdf(response, signal, range.end)
+                if (!validator || range.end === range.total) {
+                    onProgress?.({ loaded: head.size, total: head.size })
+                    return head
+                }
+                const ranges = new PdfRanges(
+                    url.href,
+                    head,
+                    range.total,
+                    validator,
+                    readPdf,
+                    (loaded, total) => onProgress?.({ loaded, total }),
+                )
+                const first = await ranges.start(signal)
+                if (!ranges.complete) onRanges(ranges)
+                return first
+            }
+            // CORS may hide the range metadata. Use one atomic response then.
+            if (response.body) cancelDownload(response.body)
+            response = await fetch(url.href, { signal })
+        }
+        if (response.status === 206) {
+            if (response.body) cancelDownload(response.body)
+            throw new RentnerPdfError(
+                'INVALID_DOCUMENT',
+                'Unexpected partial PDF response',
+            )
+        }
+        return await readPdf(response, signal, undefined, onProgress)
     } catch (error) {
         throwIfAborted(signal)
         if (error instanceof RentnerPdfError) throw error
@@ -139,14 +215,16 @@ export async function snapshot(
     source: PdfSource,
     signal?: AbortSignal,
     prepare?: () => void,
+    options: SourceOptions = {},
 ): Promise<ViewerInput> {
     throwIfAborted(signal)
     if (typeof source === 'string')
-        return { pdf: await downloadPdf(source, signal, prepare) }
+        return { pdf: await downloadPdf(source, signal, prepare, options) }
     if ('href' in source)
-        return { pdf: await downloadPdf(source.href, signal, prepare) }
+        return { pdf: await downloadPdf(source.href, signal, prepare, options) }
     if ('size' in source) {
         checkSize(source.size)
+        options.onProgress?.({ loaded: source.size, total: source.size })
         return { pdf: source }
     }
     if (source instanceof Uint8Array || source instanceof ArrayBuffer) {
@@ -154,7 +232,9 @@ export async function snapshot(
         // Snapshot the view without detaching the caller's bytes. Workers can
         // clone the same immutable Blob when they restart.
         const bytes = source instanceof Uint8Array ? blobPart(source) : source
-        return { pdf: new Blob([bytes]) }
+        const pdf = new Blob([bytes])
+        options.onProgress?.({ loaded: pdf.size, total: pdf.size })
+        return { pdf }
     }
     const { document, locate } = await prepareInput(source.document, signal)
     throwIfAborted(signal)

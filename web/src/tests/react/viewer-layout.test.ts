@@ -1,14 +1,69 @@
 import { expect, test } from 'bun:test'
 import {
+    activeViewerPage,
     fitViewerScale,
     layoutViewerPages,
     pageInset,
     rotateViewerPage,
+    thumbnailRowHeight,
     viewerDestination,
     viewerPageAt,
     viewerScrollHeight,
+    visibleThumbnailRange,
     visibleViewerPages,
 } from '../../react/viewer-layout.ts'
+
+test('lays out mixed-size spreads and centers an unpaired final page', () => {
+    const sizes = [
+        { width: 400, height: 300 },
+        { width: 550, height: 720 },
+        { width: 490, height: 630 },
+    ]
+    const layout = layoutViewerPages(sizes, 1, 0, 'spread')
+    const [left, right, last] = layout.pages
+    if (left === undefined || right === undefined || last === undefined)
+        throw new Error('Missing fixture page')
+
+    expect(left.top).toBe(right.top)
+    expect(
+        right.centerOffset -
+            right.width / 2 -
+            (left.centerOffset + left.width / 2),
+    ).toBe(pageInset)
+    expect(last.top).toBe(right.top + right.height + pageInset)
+    expect(last.centerOffset).toBe(0)
+    expect(layout.width).toBe(1_010)
+    expect(fitViewerScale(sizes[0], 1010, 0, sizes[1])).toBe(1)
+    expect(activeViewerPage(layout, left.top, 1)).toBe(1)
+    expect(activeViewerPage(layout, left.top + left.height, 0)).toBe(1)
+    expect(activeViewerPage(layout, last.top, 1)).toBe(2)
+    expect(
+        visibleViewerPages(layout, left.top + left.height, 150, 1, 1).map(
+            ({ index }) => index,
+        ),
+    ).toEqual([1])
+})
+
+test('virtualizes the thumbnail list around its own viewport', () => {
+    expect(visibleThumbnailRange(10_000, 0, 0)).toEqual([0, 0])
+    expect(visibleThumbnailRange(10_000, -10, 2 * thumbnailRowHeight)).toEqual([
+        0, 3,
+    ])
+    expect(
+        visibleThumbnailRange(
+            10_000,
+            900 * thumbnailRowHeight,
+            3 * thumbnailRowHeight,
+        ),
+    ).toEqual([899, 904])
+    expect(
+        visibleThumbnailRange(
+            10_000,
+            9_998 * thumbnailRowHeight,
+            2 * thumbnailRowHeight,
+        ),
+    ).toEqual([9_997, 10_000])
+})
 
 test('lays out rotated sheets and maps destination points in their display space', () => {
     const sizes = [

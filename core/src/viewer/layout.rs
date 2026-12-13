@@ -9,8 +9,8 @@ use std::sync::atomic::AtomicBool;
 
 use crate::assets::{Assets, RasterImage};
 use crate::display::{
-    DisplayItem, DisplayPage, Fill, GlyphRunRef, LineCap, LineJoin, LinkTarget, Position,
-    VectorPath,
+    DisplayItem, DisplayPage, Fill, GlyphRunRef, LineCap, LineJoin, LinkTarget, OutlineEntry,
+    Position, VectorPath,
 };
 use crate::geometry::{Affine, BezPath, Cap, Join, Rect, Shape};
 use crate::interpreter::{BlendMode, ClipPath, FillRule, StrokeProps};
@@ -34,6 +34,7 @@ pub struct LayoutDocument {
     fonts: FontSet,
     assets: Assets<'static>,
     anchors: HashMap<String, Position>,
+    outline: Vec<OutlineEntry>,
 }
 
 impl LayoutDocument {
@@ -94,6 +95,12 @@ impl LayoutDocument {
                             .checked_sub(name.capacity() + size_of::<(String, Position)>())
                             .ok_or_else(display_limit)?;
                     }
+                    let outline = std::mem::take(&mut layout.outline);
+                    for entry in &outline {
+                        remaining = remaining
+                            .checked_sub(entry.title.capacity() + size_of::<OutlineEntry>())
+                            .ok_or_else(display_limit)?;
+                    }
                     layout.paint_with(text, |_, page| {
                         let bytes = page
                             .glyphs
@@ -113,6 +120,7 @@ impl LayoutDocument {
                         fonts,
                         assets,
                         anchors,
+                        outline,
                     }))
                 },
             )

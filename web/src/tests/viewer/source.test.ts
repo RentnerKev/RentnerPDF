@@ -165,3 +165,98 @@ test('aborts a fetch still waiting for HTTP headers', async () => {
         response.resolve(new Response('PDF'))
     }
 })
+
+test('reports progress with an accurate final size for unknown-length downloads', async () => {
+    const stream = new ReadableStream({
+        start(controller) {
+            controller.enqueue(Uint8Array.of(1, 2))
+            controller.enqueue(Uint8Array.of(3))
+            controller.close()
+        },
+    })
+    spyOn(globalThis, 'fetch').mockResolvedValue(new Response(stream))
+    const events: { loaded: number; total?: number }[] = []
+    await snapshot(endpoint, undefined, undefined, {
+        onProgress: (event) => events.push(event),
+    })
+    expect(events[0]?.loaded).toBeGreaterThan(0)
+    expect(events.at(-1)).toEqual({ loaded: 3, total: 3 })
+    expect(
+        events.every(
+            (item, i) => i === 0 || item.loaded >= events[i - 1]!.loaded,
+        ),
+    ).toBe(true)
+})
+
+test('falls back to a complete download if partial metadata is hidden', async () => {
+    const fetchPdf = spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(new Response('part', { status: 206 }))
+        .mockResolvedValueOnce(
+            new Response('whole', { headers: { 'Content-Length': '5' } }),
+        )
+    const onRanges = mock(() => {})
+    const onProgress = mock(() => {})
+    const input = await snapshot(endpoint, undefined, undefined, {
+        onRanges,
+        onProgress,
+    })
+    expect('pdf' in input && (await input.pdf.text())).toBe('whole')
+    expect(fetchPdf.mock.calls[0]?.[1]?.headers).toEqual({
+        Range: 'bytes=0-262143',
+    })
+    expect(fetchPdf.mock.calls[1]?.[1]?.headers).toBeUndefined()
+    expect(onRanges).not.toHaveBeenCalled()
+    expect(onProgress).toHaveBeenLastCalledWith({ loaded: 5, total: 5 })
+})
+
+const part = (first: number, total: number, etag: string) =>
+    new Response(new Uint8Array(262144), {
+        status: 206,
+        headers: {
+            'Content-Range': `bytes ${first}-${first + 262143}/${total}`,
+            ETag: etag,
+        },
+    })
+
+test('rejects excessive totals and never assembles bytes from two revisions', async () => {
+    spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(part(0, limit + 1, '"one"'))
+        .mockResolvedValueOnce(part(0, 1048576, '"two"'))
+        .mockResolvedValueOnce(part(786432, 1048576, '"three"'))
+    const onRanges = mock(() => {})
+    const open = () => snapshot(endpoint, undefined, undefined, { onRanges })
+    await expect(open()).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+    await expect(open()).rejects.toThrow('inconsistent byte range')
+    expect(onRanges).not.toHaveBeenCalled()
+})
+
+test('joins short ranges into a complete file and validates every response length', async () => {
+    const length = 262147
+    const head = () =>
+        new Response(new Uint8Array(262144), {
+            status: 206,
+            headers: {
+                ETag: '"same"',
+                'Content-Range': `bytes 0-262143/${length}`,
+            },
+        })
+    const tail = (bytes: string) =>
+        new Response(bytes, {
+            status: 206,
+            headers: {
+                ETag: '"same"',
+                'Content-Range': `bytes 262144-262146/${length}`,
+            },
+        })
+    spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(head())
+        .mockResolvedValueOnce(tail('abc'))
+        .mockResolvedValueOnce(head())
+        .mockResolvedValueOnce(tail('ab'))
+    const onRanges = mock(() => {})
+    const open = () => snapshot(endpoint, undefined, undefined, { onRanges })
+    const input = await open()
+    expect('pdf' in input && input.pdf.size).toBe(length)
+    expect(onRanges).not.toHaveBeenCalled()
+    await expect(open()).rejects.toThrow('Incomplete PDF range')
+})

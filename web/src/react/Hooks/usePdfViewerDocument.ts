@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { openPdf, type PdfViewerDocument } from '../../viewer/core.ts'
 import type { PdfViewerProps, ViewerDocumentState } from '../Types/viewer.ts'
 
@@ -8,7 +8,14 @@ export function usePdfViewerDocument(
     source: PdfViewerProps['source'],
     assetBaseUrl: string | undefined,
     onError: (error: unknown) => void,
+    password?: string,
+    onProgress?: PdfViewerProps['onProgress'],
+    rangeRequests?: boolean,
 ): ViewerDocumentState {
+    const report = useRef(onProgress)
+    useEffect(() => {
+        report.current = onProgress
+    }, [onProgress])
     const direct = typeof source !== 'string' && 'document' in source
     const input =
         typeof source === 'string'
@@ -26,8 +33,10 @@ export function usePdfViewerDocument(
                 ? { document: input }
                 : input) as PdfViewerProps['source'],
             assetBaseUrl,
+            password,
+            rangeRequests,
         }),
-        [assetBaseUrl, direct, input],
+        [assetBaseUrl, direct, input, password, rangeRequests],
     )
     const [result, setResult] = useState<{
         readonly request: typeof request
@@ -42,6 +51,33 @@ export function usePdfViewerDocument(
             try {
                 const document = await openPdf(request.source, {
                     assetBaseUrl: request.assetBaseUrl,
+                    password: request.password,
+                    rangeRequests: request.rangeRequests,
+                    onProgress(progress) {
+                        if (controller.signal.aborted) return
+                        if (!opened)
+                            setResult({
+                                request,
+                                state: { status: 'opening', progress },
+                            })
+                        report.current?.(progress)
+                    },
+                    onPassword(incorrect) {
+                        return new Promise<string>((resolve) => {
+                            setResult({
+                                request,
+                                state: {
+                                    status: 'password',
+                                    incorrect,
+                                    submit(value) {
+                                        if (controller.signal.aborted) return
+                                        setResult({ request, state: opening })
+                                        resolve(value)
+                                    },
+                                },
+                            })
+                        })
+                    },
                     signal: controller.signal,
                 })
                 if (controller.signal.aborted) {

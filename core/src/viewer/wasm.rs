@@ -19,6 +19,8 @@ use crate::viewer::{LayoutDocument as Document, layout::MAX_LAYOUT_BUFFERS};
 #[derive(Default)]
 struct Runtime {
     input: Option<Vec<u8>>,
+    #[cfg(not(rentnerpdf_layout_viewer))]
+    password: Option<Vec<u8>>,
     #[cfg(rentnerpdf_layout_viewer)]
     layout: LayoutInputs,
     document: Option<Document>,
@@ -49,6 +51,16 @@ impl Runtime {
                 self.document = Some(document);
                 self.frame = None;
                 self.content = Vec::new();
+                Status::Ok as u32
+            }
+            Err(error) => Status::from(error) as u32,
+        }
+    }
+
+    fn set_content(&mut self, result: Result<Vec<u8>, Error>) -> u32 {
+        match result {
+            Ok(content) => {
+                self.content = content;
                 Status::Ok as u32
             }
             Err(error) => Status::from(error) as u32,
@@ -112,7 +124,13 @@ impl From<Error> for Status {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn rpdf_viewer_abi_version() -> u32 {
-    2
+    3
+}
+
+// Returns and clears the first unresolved object number for range retries.
+#[unsafe(no_mangle)]
+pub extern "C" fn rpdf_viewer_take_missing() -> u32 {
+    crate::pdf::syntax::take_missing()
 }
 
 // Return zero for rejected sizes or allocation failure. The initialized
@@ -140,12 +158,51 @@ pub extern "C" fn rpdf_viewer_input(len: u32) -> u32 {
 
 #[cfg(not(rentnerpdf_layout_viewer))]
 #[unsafe(no_mangle)]
+pub extern "C" fn rpdf_viewer_password() -> u32 {
+    RUNTIME.with_borrow_mut(|runtime| {
+        runtime.password = None;
+        let Some(input) = runtime.input.take() else {
+            return Status::NoInput as u32;
+        };
+        if input.len() > 4096 {
+            return Status::Limit as u32;
+        }
+        runtime.password = Some(input);
+        Status::Ok as u32
+    })
+}
+
+#[cfg(not(rentnerpdf_layout_viewer))]
+#[unsafe(no_mangle)]
+pub extern "C" fn rpdf_viewer_is_encrypted() -> u32 {
+    RUNTIME.with_borrow(|runtime| {
+        u32::from(
+            runtime
+                .document
+                .as_ref()
+                .is_some_and(Document::is_encrypted),
+        )
+    })
+}
+
+#[cfg(not(rentnerpdf_layout_viewer))]
+#[unsafe(no_mangle)]
 pub extern "C" fn rpdf_viewer_open() -> u32 {
     RUNTIME.with_borrow_mut(|runtime| {
+        let password = runtime.password.take();
         let Some(input) = runtime.input.take().filter(|input| !input.is_empty()) else {
             return Status::NoInput as u32;
         };
-        runtime.open(Document::open(input))
+        let document = if let Some(mut bytes) = password {
+            let result = std::str::from_utf8(&bytes)
+                .map_err(|_| Error::EncryptedPdf)
+                .and_then(|value| Document::open_with_password(input, value));
+            bytes.fill(0);
+            result
+        } else {
+            Document::open(input)
+        };
+        runtime.open(document)
     })
 }
 
@@ -254,16 +311,37 @@ pub extern "C" fn rpdf_viewer_page_content(index: u32) -> u32 {
         let Some(document) = &runtime.document else {
             return Status::NoDocument as u32;
         };
-        match document
-            .page_content(index as usize)
-            .and_then(content::encode)
-        {
-            Ok(content) => {
-                runtime.content = content;
-                Status::Ok as u32
-            }
-            Err(error) => Status::from(error) as u32,
-        }
+        runtime.set_content(
+            document
+                .page_content(index as usize)
+                .and_then(content::encode),
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rpdf_viewer_outline() -> u32 {
+    RUNTIME.with_borrow_mut(|runtime| {
+        runtime.content = Vec::new();
+        let Some(document) = &runtime.document else {
+            return Status::NoDocument as u32;
+        };
+        runtime.set_content(document.outline_json())
+    })
+}
+
+#[cfg(not(rentnerpdf_layout_viewer))]
+#[unsafe(no_mangle)]
+pub extern "C" fn rpdf_viewer_fill() -> u32 {
+    RUNTIME.with_borrow_mut(|runtime| {
+        runtime.content = Vec::new();
+        let Some(document) = &runtime.document else {
+            return Status::NoDocument as u32;
+        };
+        let Some(input) = runtime.input.take() else {
+            return Status::NoInput as u32;
+        };
+        runtime.set_content(document.filled_pdf(&input))
     })
 }
 

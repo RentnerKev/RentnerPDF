@@ -6,7 +6,6 @@ import type { PdfViewerPageProps } from './Types/viewer.ts'
 
 const sheet: CSSProperties = {
     position: 'absolute',
-    left: '50%',
     transform: 'translateX(-50%)',
     overflow: 'hidden',
     display: 'grid',
@@ -28,7 +27,13 @@ export function PdfViewerPage(props: PdfViewerPageProps): ReactElement {
         <div
             {...props.part('page')}
             data-page-number={number}
-            style={{ ...sheet, top, width, height }}
+            style={{
+                ...sheet,
+                top,
+                width,
+                height,
+                left: `calc(50% + ${props.page.centerOffset}px)`,
+            }}
         >
             <div
                 style={{

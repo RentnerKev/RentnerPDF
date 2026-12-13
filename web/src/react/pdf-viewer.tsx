@@ -4,11 +4,14 @@ import { viewerCss, viewerParts } from './viewer-styles.ts'
 import { usePdfViewerLogic } from './Hooks/usePdfViewerLogic.ts'
 import type { PdfViewerProps } from './Types/viewer.ts'
 import { PdfViewerPage } from './pdf-viewer-page.tsx'
+import { ViewerOpening } from './viewer-opening.tsx'
 import { ViewerSearchBar } from './viewer-search-bar.tsx'
+import { ViewerSidebar } from './viewer-sidebar.tsx'
 import { ViewerToolbar } from './viewer-toolbar.tsx'
 
 const styles = {
     container: { display: 'flex', flexDirection: 'column', minWidth: 0 },
+    body: { display: 'flex', flex: '1 1 0%', minWidth: 0, minHeight: 0 },
     fullscreen: {
         width: '100%',
         height: '100%',
@@ -50,6 +53,8 @@ export function PdfViewer(props: PdfViewerProps): ReactElement {
             aria-label={title}
             {...part('root')}
             data-rentnerpdf-viewer={props.unstyled ? 'unstyled' : 'styled'}
+            data-pdf-theme={state.theme}
+            data-pdf-page-mode={state.pageMode}
             ref={refs.viewer}
             onKeyDown={handler.handleKeyboard}
             style={{
@@ -63,49 +68,67 @@ export function PdfViewer(props: PdfViewerProps): ReactElement {
             {state.toolbar.search && state.search.isOpen && (
                 <ViewerSearchBar part={part} search={state.search} />
             )}
-            <div
-                {...part('viewport')}
-                aria-label="PDF pages"
-                role="region"
-                tabIndex={0}
-                ref={refs.viewport}
-                style={styles.viewport}
-                onScroll={handler.handleScroll}
-            >
-                {document.status === 'ready' && pageCount > 0 ? (
-                    <div
-                        {...part('pages')}
-                        style={{
-                            position: 'relative',
-                            width: state.contentWidth,
-                            minWidth: '100%',
-                            height: state.contentHeight,
-                        }}
-                    >
-                        {state.pages.map((page) => (
-                            <PdfViewerPage
-                                key={page.index}
-                                part={part}
-                                page={page}
-                                document={document.document}
-                                rotation={state.rotation}
-                                goToPage={handler.goToPage}
-                                search={state.search}
-                                onError={handler.handleError}
-                            />
-                        ))}
-                    </div>
-                ) : document.status === 'failed' ? (
-                    <div role="alert" {...part('message', 'error')}>
-                        Could not open the PDF.
-                    </div>
-                ) : (
-                    <div role="status" {...part('message', 'loading')}>
-                        {document.status === 'opening'
-                            ? 'Opening PDF…'
-                            : 'This PDF contains no pages.'}
-                    </div>
-                )}
+            <div {...part('body')} style={styles.body}>
+                {document.status === 'ready' &&
+                    state.sidebarTab !== undefined && (
+                        <ViewerSidebar
+                            part={part}
+                            tab={state.sidebarTab}
+                            document={document.document}
+                            sizes={document.sizes}
+                            activePage={state.activePage}
+                            rotation={state.rotation}
+                            goToPage={handler.goToPage}
+                            onTab={handler.handleSidebarTab}
+                            onError={handler.handleError}
+                        />
+                    )}
+                <div
+                    {...part('viewport')}
+                    aria-label="PDF pages"
+                    role="region"
+                    tabIndex={0}
+                    ref={refs.viewport}
+                    style={styles.viewport}
+                    onScroll={handler.handleScroll}
+                >
+                    {document.status === 'ready' && pageCount > 0 ? (
+                        <div
+                            {...part('pages')}
+                            style={{
+                                position: 'relative',
+                                width: state.contentWidth,
+                                minWidth: '100%',
+                                height: state.contentHeight,
+                            }}
+                        >
+                            {state.pages.map((page) => (
+                                <PdfViewerPage
+                                    key={page.index}
+                                    part={part}
+                                    page={page}
+                                    document={document.document}
+                                    rotation={state.rotation}
+                                    goToPage={handler.goToPage}
+                                    search={state.search}
+                                    forms={state.forms}
+                                    onError={handler.handleError}
+                                />
+                            ))}
+                        </div>
+                    ) : document.status === 'failed' ? (
+                        <div role="alert" {...part('message', 'error')}>
+                            Could not open the PDF.
+                        </div>
+                    ) : document.status === 'opening' ||
+                      document.status === 'password' ? (
+                        <ViewerOpening part={part} state={document} />
+                    ) : (
+                        <div role="status" {...part('message', 'loading')}>
+                            This PDF contains no pages.
+                        </div>
+                    )}
+                </div>
             </div>
         </section>
     )

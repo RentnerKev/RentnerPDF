@@ -4,11 +4,14 @@ mod canvas;
 mod content;
 mod layout;
 mod raster;
+mod security;
 #[cfg(all(target_arch = "wasm32", target_os = "unknown", not(rentnerpdf_wasm)))]
 #[allow(unsafe_code, reason = "The viewer ABI exports unmangled symbols.")]
 mod wasm;
 
-pub use content::{LinkDestination, LinkRegion, PageContent, TextRegion};
+pub use content::{
+    FieldOption, FieldRegion, FieldType, LinkDestination, LinkRegion, PageContent, TextRegion,
+};
 pub use layout::LayoutDocument;
 
 use std::collections::HashMap;
@@ -23,7 +26,7 @@ use crate::interpreter::{
 };
 use crate::pdf::syntax::object::ObjRef;
 use crate::pdf::syntax::{
-    LoadPdfError as IndexError, ParseWork, Pdf as IndexedPdf, content_work, parse_work,
+    LoadPdfError as IndexError, ParseWork, Pdf as IndexedPdf, Refusal, content_work, parse_work,
 };
 
 const MAX_FILE_BYTES: usize = 128 * 1024 * 1024;
@@ -35,6 +38,7 @@ pub struct Document {
     indexed: Arc<IndexedPdf>,
     pdf: Pdf,
     parse: ParseWork,
+    encrypted: bool,
     settings: InterpreterSettings,
     destination_pages: OnceLock<HashMap<ObjRef, usize>>,
 }
@@ -50,14 +54,31 @@ impl Document {
         bytes: Vec<u8>,
         settings: InterpreterSettings,
     ) -> Result<Self, Error> {
-        if bytes.len() > MAX_FILE_BYTES {
-            return Err(Error::Limit);
-        }
-        let parse = parse_work(&bytes, MAX_PAGE_WORK).map_err(|_| Error::Limit)?;
-        let indexed = Arc::new(IndexedPdf::new(bytes).map_err(|error| match error {
-            IndexError::Invalid => Error::InvalidPdf,
-            IndexError::Encrypted => Error::EncryptedPdf,
-        })?);
+        Self::open_inner(bytes, settings, None)
+    }
+
+    /// Authenticate a protected PDF and open it for viewing only.
+    pub fn open_with_password(bytes: Vec<u8>, password: &str) -> Result<Self, Error> {
+        Self::open_inner(bytes, InterpreterSettings::default(), Some(password))
+    }
+
+    fn open_inner(
+        bytes: Vec<u8>,
+        settings: InterpreterSettings,
+        password: Option<&str>,
+    ) -> Result<Self, Error> {
+        let source = Arc::new(bytes);
+        let (indexed, parse, encrypted) = match Self::index(&source) {
+            Ok((indexed, parse)) => (indexed, parse, false),
+            Err(Error::EncryptedPdf) => {
+                let password = password.ok_or(Error::EncryptedPdf)?;
+                let input = Arc::try_unwrap(source).map_err(|_| Error::InvalidPdf)?;
+                let clear = Arc::new(security::decrypt(input, password)?);
+                let (indexed, parse) = Self::index(&clear)?;
+                (indexed, parse, true)
+            }
+            Err(error) => return Err(error),
+        };
         let pdf = Pdf::from_imported(Arc::clone(&indexed)).map_err(|error| match error {
             LoadPdfError::Invalid => Error::InvalidPdf,
             LoadPdfError::Encrypted => Error::EncryptedPdf,
@@ -66,9 +87,32 @@ impl Document {
             indexed,
             pdf,
             parse,
+            encrypted,
             settings,
             destination_pages: OnceLock::new(),
         })
+    }
+
+    // A previous revision can hold the encryption dictionary while the
+    // current trailer supplies the root. Both probes can detect encryption.
+    fn index(bytes: &Arc<Vec<u8>>) -> Result<(Arc<IndexedPdf>, ParseWork), Error> {
+        if bytes.len() > MAX_FILE_BYTES {
+            return Err(Error::Limit);
+        }
+        let parse = parse_work(bytes, MAX_PAGE_WORK).map_err(|error| match error {
+            Refusal::Encrypted => Error::EncryptedPdf,
+            _ => Error::Limit,
+        })?;
+        let indexed = IndexedPdf::new(Arc::clone(bytes)).map_err(|error| match error {
+            IndexError::Invalid => Error::InvalidPdf,
+            IndexError::Encrypted => Error::EncryptedPdf,
+        })?;
+        Ok((Arc::new(indexed), parse))
+    }
+
+    /// Whether this document was opened from an encrypted source.
+    pub fn is_encrypted(&self) -> bool {
+        self.encrypted
     }
 
     /// Number of pages in document order.

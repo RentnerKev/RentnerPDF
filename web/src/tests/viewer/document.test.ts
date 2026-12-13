@@ -15,15 +15,22 @@ function fixture(cacheBytes = 8) {
     )
     const renderer = {
         render,
+        encrypted: false,
+        outline: mock(() =>
+            Promise.resolve([{ title: 'Page one', page: 0, children: [] }]),
+        ),
         content: mock((_index: number) =>
             Promise.resolve({
                 text: [
                     { text: 'Invoice', x: 10, y: 15, width: 32, height: 10 },
                 ],
                 links: [],
+                fields: [],
             }),
         ),
-        file: mock(() => Promise.resolve(new Blob(['PDF']))),
+        file: mock((_values?: Readonly<Record<string, string>>) =>
+            Promise.resolve(new Blob(['PDF'])),
+        ),
         interrupt: mock(() => {}),
         close: mock(() => {}),
     }
@@ -192,9 +199,29 @@ test('a visible raster can preempt full-text search without exposing stale text'
     const content = pdf.getPageContent(1, { priority: 'background' })
     await Promise.resolve()
     await pdf.renderPage(0)
-    stale.resolve({ text: [], links: [] })
+    stale.resolve({ text: [], links: [], fields: [] })
     expect((await content).text[0]?.text).toBe('Invoice')
     expect(renderer.interrupt).toHaveBeenCalledTimes(1)
     expect(renderer.content).toHaveBeenCalledTimes(2)
     pdf.close()
+})
+
+test('serializes bookmark and file operations and snapshots pending edits', async () => {
+    const { pdf, renderer } = fixture()
+    const edits = { contact: 'Sam' }
+    const pending = pdf.getPdfBlob({ formValues: edits })
+    edits.contact = 'Pat'
+    await pending
+    expect(renderer.file).toHaveBeenCalledWith({ contact: 'Sam' })
+    expect(pdf.isEncrypted).toBe(false)
+    expect(await pdf.getOutline()).toEqual([
+        { title: 'Page one', page: 0, children: [] },
+    ])
+    await expect(
+        pdf.getOutline({ signal: AbortSignal.abort() }),
+    ).rejects.toMatchObject({ code: 'ABORTED' })
+    pdf.close()
+    await expect(pdf.getOutline()).rejects.toMatchObject({
+        code: 'ENGINE_CLOSED',
+    })
 })

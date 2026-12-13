@@ -33,6 +33,20 @@ test('disabled toolbar options also disable their shortcuts', () => {
     ).toBeUndefined()
 })
 
+test('the sidebar shortcut leaves editable viewer fields alone', () => {
+    const tools = viewerToolbarOptions(undefined)
+    expect(viewerCommand(key('b'), tools, false, false)).toBe('sidebar')
+    expect(viewerCommand(key('b'), tools, true, false)).toBeUndefined()
+    expect(
+        viewerCommand(
+            key('b'),
+            viewerToolbarOptions({ sidebar: false }),
+            false,
+            false,
+        ),
+    ).toBeUndefined()
+})
+
 test('shortcuts leave editable inputs usable while keeping find navigation available', () => {
     const tools = viewerToolbarOptions(undefined)
     expect(viewerCommand(key('Home'), tools, false, false)).toBe('firstPage')

@@ -2,6 +2,8 @@ import { abortedError, throwIfAborted } from '../engine/abort.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
 import type {
     PdfPageContent,
+    PdfFormValues,
+    PdfOutlineItem,
     PdfPageFrame,
     PdfPageOptions,
     PdfViewerDocument,
@@ -10,7 +12,9 @@ import type {
 interface PageRenderer {
     render(index: number, scale: number): Promise<PdfPageFrame>
     content(index: number): Promise<PdfPageContent>
-    file(): Promise<Blob>
+    readonly encrypted: boolean
+    outline(): Promise<readonly PdfOutlineItem[]>
+    file(values?: PdfFormValues): Promise<Blob>
     interrupt(): void
     close(): void
 }
@@ -33,6 +37,14 @@ const copy = (frame: PdfPageFrame): PdfPageFrame => ({
 function freezeContent(content: PdfPageContent): PdfPageContent {
     for (const run of content.text) Object.freeze(run)
     for (const link of content.links) Object.freeze(link)
+    for (const field of content.fields) {
+        if (field.options) {
+            for (const option of field.options) Object.freeze(option)
+            Object.freeze(field.options)
+        }
+        Object.freeze(field)
+    }
+    Object.freeze(content.fields)
     Object.freeze(content.text)
     Object.freeze(content.links)
     return Object.freeze(content)
@@ -43,6 +55,17 @@ function contentSize(content: PdfPageContent): number {
     for (const run of content.text) size += 2 * run.text.length
     for (const link of content.links)
         if ('href' in link) size += 2 * link.href.length
+    for (const field of content.fields) {
+        size +=
+            256 +
+            2 *
+                (field.name.length +
+                    field.value.length +
+                    (field.label?.length ?? 0) +
+                    (field.exportValue?.length ?? 0))
+        for (const item of field.options ?? [])
+            size += 64 + 2 * (item.label.length + item.value.length)
+    }
     return size
 }
 
@@ -187,6 +210,11 @@ export function createDocument(
 
     return {
         pageCount,
+        isEncrypted: renderer.encrypted,
+        async getOutline(options = {}) {
+            checkOpen()
+            return schedule('outline', options, () => renderer.outline())
+        },
         getPageSize(index) {
             checkPage(index)
             return { width: sizes[index * 2]!, height: sizes[index * 2 + 1]! }
@@ -203,7 +231,8 @@ export function createDocument(
         },
         async getPdfBlob(options = {}) {
             checkOpen()
-            return schedule('export', options, () => renderer.file())
+            const values = options.formValues && { ...options.formValues }
+            return schedule('export', options, () => renderer.file(values))
         },
         async renderPage(index, options = {}) {
             checkPage(index)

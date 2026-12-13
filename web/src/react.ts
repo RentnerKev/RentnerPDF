@@ -54,6 +54,9 @@ export type {
 } from './react/Types/preview.ts'
 export type {
     PdfViewerProps,
+    PdfViewerTheme,
+    PdfViewerSidebarTab,
+    PdfViewerPageMode,
     PdfViewerClassNames,
     PdfViewerPart,
     PdfViewerToolbarOptions,

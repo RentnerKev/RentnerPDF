@@ -1,4 +1,5 @@
 import type { BackendName, RenderInput } from '@rentnerkev/pdf'
+import type { PdfFormValues } from '@rentnerkev/pdf/viewer'
 import type { ChangeEvent } from 'react'
 import type { AppFileSummary } from '../../../lib/dev/Types/dev-server.ts'
 import type {
@@ -119,6 +120,7 @@ export interface PlaygroundLogicResult {
         /** The picker's value: `example:<id>` or `app:<id>`. */
         documentValue: string
         browserPreview: boolean
+        hasFormEdits: boolean
         source: string
         /** The file the editor shows. */
         file: string
@@ -138,6 +140,7 @@ export interface PlaygroundLogicResult {
     handler: {
         handleSelectDocument: (event: ChangeEvent<HTMLSelectElement>) => void
         handleSelectPreview: (event: ChangeEvent<HTMLSelectElement>) => void
+        handleFormChange: (values: PdfFormValues) => void
         handleSourceChange: (source: string) => void
         handleReset: () => void
         handleReveal: (location: LabeledLocation) => void
@@ -167,6 +170,9 @@ export interface ProblemsPanelProps {
 }
 
 export interface PreviewProps {
+    readonly hasFormEdits: boolean
+    readonly downloadName: string
+    readonly onFormChange: PlaygroundLogicResult['handler']['handleFormChange']
     readonly pdf?: Uint8Array
     readonly browserPreview: boolean
     readonly pdfUrl?: string

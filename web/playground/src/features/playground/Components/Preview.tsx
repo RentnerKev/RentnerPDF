@@ -3,15 +3,15 @@ import PdfViewer, { type PdfViewerClassNames } from '@rentnerkev/pdf/viewer'
 import type { PreviewProps } from '../Types/playground.ts'
 
 const previewClasses = {
-    root: 'h-full rounded-none border-0 bg-gray-100 text-gray-800 dark:bg-gray-950 dark:text-gray-100',
-    toolbar:
-        'gap-x-3 border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900',
-    searchBar:
-        'border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-900',
-    button: 'rounded-md border-gray-200 bg-white text-gray-700 transition-colors enabled:hover:bg-teal-50 enabled:hover:text-teal-800 focus-visible:outline-teal-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 dark:enabled:hover:bg-teal-950 dark:enabled:hover:text-teal-200',
-    input: 'rounded-md border-gray-300 bg-white focus-visible:outline-teal-600 dark:border-gray-700 dark:bg-gray-950',
-    searchButton:
-        'aria-expanded:border-teal-700 aria-expanded:text-teal-700 dark:aria-expanded:text-teal-300',
+    root: 'h-full rounded-none border-0',
+    toolbar: 'gap-x-3 bg-[var(--pdf-viewer-controls)]',
+    formField: 'focus-visible:outline-teal-600',
+    button: 'rounded-md transition-colors focus-visible:outline-teal-600',
+    input: 'rounded-md focus-visible:outline-teal-600',
+    searchButton: 'aria-expanded:border-teal-600',
+    sidebarButton: 'aria-expanded:border-teal-600',
+    thumbnailButton:
+        'aria-[current=page]:ring-1 aria-[current=page]:ring-inset aria-[current=page]:ring-teal-600',
     viewport: 'focus-visible:outline-teal-600',
     page: 'shadow-md',
     activeHighlight: 'bg-teal-400/50',
@@ -25,7 +25,15 @@ const noPdfMessage = {
     failed: 'No PDF yet. See the problems below the editor.',
 } satisfies Record<PreviewProps['status'], string>
 
-export function Preview({ pdf, pdfUrl, status, browserPreview }: PreviewProps) {
+export function Preview({
+    pdf,
+    pdfUrl,
+    status,
+    browserPreview,
+    downloadName,
+    hasFormEdits,
+    onFormChange,
+}: PreviewProps) {
     return (
         <section className="min-h-[60vh] min-w-0 bg-gray-100 lg:min-h-0 dark:bg-gray-900">
             {pdfUrl === undefined || pdf === undefined ? (
@@ -44,7 +52,11 @@ export function Preview({ pdf, pdfUrl, status, browserPreview }: PreviewProps) {
                     source={pdf}
                     title="PDF preview"
                     classNames={previewClasses}
-                    toolbar={{ download: false }}
+                    sidebar
+                    theme="auto"
+                    fileName={downloadName}
+                    onFormChange={onFormChange}
+                    toolbar={{ download: hasFormEdits }}
                 />
             )}
         </section>

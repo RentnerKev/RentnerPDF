@@ -122,6 +122,9 @@ export function usePlaygroundLogic(): PlaygroundLogicResult {
     })
     const [exampleSource, setExampleSource] = useState('')
     const [browserPreview, setBrowserPreview] = useState(false)
+    // Let the viewer export the current edits while the original link
+    // would still point to the last unedited compiler output.
+    const [editedUrl, setEditedUrl] = useState<string>()
     const [source, setSource] = useState('')
     const [file, setFile] = useState(initialExample?.file ?? 'document.tsx')
     const [reveal, setReveal] = useState<EditorReveal | undefined>(undefined)
@@ -344,6 +347,8 @@ export function usePlaygroundLogic(): PlaygroundLogicResult {
             appFiles,
             documentValue: selectionValue(selection),
             browserPreview,
+            hasFormEdits:
+                editedUrl !== undefined && editedUrl === render.pdfUrl,
             source,
             file,
             readOnly,
@@ -358,8 +363,14 @@ export function usePlaygroundLogic(): PlaygroundLogicResult {
         },
         handler: {
             handleSelectDocument,
-            handleSelectPreview: (event) =>
-                setBrowserPreview(event.target.value === 'browser'),
+            handleSelectPreview: (event) => {
+                setEditedUrl(undefined)
+                setBrowserPreview(event.target.value === 'browser')
+            },
+            handleFormChange: (values) =>
+                setEditedUrl(
+                    Object.keys(values).length ? render.pdfUrl : undefined,
+                ),
             handleSourceChange,
             handleReset,
             handleReveal,

@@ -23,7 +23,11 @@ for (const module of [viewer, layout]) {
                 !name.startsWith('rpdf_') || name.startsWith('rpdf_viewer_'),
         ),
     )
-    assert.equal(entries.includes('rpdf_viewer_open'), module === viewer)
+    assert.ok(entries.includes('rpdf_viewer_outline'))
+    assert.ok(entries.includes('rpdf_viewer_take_missing'))
+    for (const name of ['open', 'password', 'is_encrypted', 'fill']) {
+        assert.equal(entries.includes('rpdf_viewer_' + name), module === viewer)
+    }
     for (const name of ['open_layout', 'add_asset', 'add_font']) {
         assert.equal(entries.includes('rpdf_viewer_' + name), module === layout)
     }
@@ -35,7 +39,7 @@ function call(name: string, ...args: number[]): number {
     return (operation as (...args: number[]) => number)(...args)
 }
 
-assert.equal(call('abi_version'), 2)
+assert.equal(call('abi_version'), 3)
 const pdf = readFileSync('fixtures/pdf/letterhead.pdf')
 const pointer = call('input', pdf.length)
 assert.ok(pointer > 0)
@@ -43,6 +47,10 @@ const { memory } = exports
 assert.ok(memory instanceof WebAssembly.Memory)
 new Uint8Array(memory.buffer, pointer, pdf.length).set(pdf)
 assert.equal(call('open'), 0)
+assert.equal(call('is_encrypted'), 0)
+assert.equal(call('outline'), 0)
+assert.ok(call('content_len') >= 2)
+call('release_content')
 assert.equal(call('page_count'), 1)
 assert.equal(call('render', 0, 1), 0)
 const frame = call('frame_ptr')
@@ -61,8 +69,12 @@ const content = JSON.parse(
     new TextDecoder().decode(
         new Uint8Array(memory.buffer, contentPtr, contentLength),
     ),
-) as { text: unknown; links: unknown }
-assert.ok(Array.isArray(content.text) && Array.isArray(content.links))
+) as { text: unknown; links: unknown; fields: unknown }
+assert.ok(
+    Array.isArray(content.text) &&
+        Array.isArray(content.links) &&
+        Array.isArray(content.fields),
+)
 call('release_content')
 assert.equal(call('content_ptr'), 0)
 call('close')

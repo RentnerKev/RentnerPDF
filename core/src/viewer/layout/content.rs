@@ -2,10 +2,41 @@ use crate::display::{DisplayItem, LinkTarget, VectorOp};
 use crate::geometry::{Affine, Point, Rect, Vec2};
 use crate::text::{FontInstance, FontRegistry, ShapedGlyph};
 
+use super::super::content::outline::{self, OutlineNode};
 use super::super::content::{Collector, LinkDestination, PageContent, uri};
 use super::{Error, LayoutDocument};
 
 impl LayoutDocument {
+    /// Return the layout's paginated bookmarks as UTF-8 JSON.
+    pub fn outline_json(&self) -> Result<Vec<u8>, Error> {
+        let mut roots = Vec::new();
+        let mut path: Vec<(u8, OutlineNode)> = Vec::new();
+        for entry in &self.outline {
+            while path.last().is_some_and(|(level, _)| *level >= entry.level) {
+                close_outline_node(&mut path, &mut roots);
+            }
+            let page = entry.position.page;
+            let top = f64::from(entry.position.y);
+            path.push((
+                entry.level,
+                OutlineNode {
+                    title: entry.title.clone(),
+                    page: Some(page),
+                    top: self
+                        .pages
+                        .get(page)
+                        .filter(|_| top.is_finite())
+                        .map(|page| top.max(0.0).min(f64::from(page.height))),
+                    children: Vec::new(),
+                },
+            ));
+        }
+        while !path.is_empty() {
+            close_outline_node(&mut path, &mut roots);
+        }
+        outline::encode(roots)
+    }
+
     /// Extract selectable text and supported links from a zero-based layout page.
     pub fn page_content(&self, index: usize) -> Result<PageContent, Error> {
         let page = self.pages.get(index).ok_or(Error::PageNotFound)?;
@@ -61,6 +92,15 @@ impl LayoutDocument {
             }
         }
         Ok(collector.finish())
+    }
+}
+
+fn close_outline_node(path: &mut Vec<(u8, OutlineNode)>, roots: &mut Vec<OutlineNode>) {
+    if let Some((_, node)) = path.pop() {
+        match path.last_mut() {
+            Some((_, parent)) => parent.children.push(node),
+            None => roots.push(node),
+        }
     }
 }
 

@@ -16,7 +16,7 @@ export function Playground() {
                 documentValue={state.documentValue}
                 isEdited={state.isEdited}
                 renderSummary={state.renderSummary}
-                pdfUrl={state.render.pdfUrl}
+                pdfUrl={state.hasFormEdits ? undefined : state.render.pdfUrl}
                 downloadName={state.downloadName}
                 onSelectDocument={handler.handleSelectDocument}
                 browserPreview={state.browserPreview}
@@ -42,6 +42,9 @@ export function Playground() {
                 </section>
                 <Preview
                     status={state.render.status}
+                    downloadName={state.downloadName}
+                    hasFormEdits={state.hasFormEdits}
+                    onFormChange={handler.handleFormChange}
                     pdf={state.render.pdf}
                     pdfUrl={state.render.pdfUrl}
                     browserPreview={state.browserPreview}

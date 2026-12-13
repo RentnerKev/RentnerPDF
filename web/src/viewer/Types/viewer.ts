@@ -1,7 +1,7 @@
 import type { RenderInput } from '../../engine/Types/engine.ts'
 
 /**
- * An unencrypted PDF as bytes, a Blob (including a File), or an HTTP(S) or
+ * A PDF as bytes, a Blob (including a File), or an HTTP(S) or
  * blob URL. Relative URL strings resolve against the browser document.
  * The viewer accepts up to 128 MiB of PDF data. Pass `{ document }` to preview
  * a RentnerPDF document directly from layout.
@@ -14,7 +14,56 @@ export type PdfSource =
     | URL
     | { readonly document: RenderInput }
 
+/** Bytes received so far. The total is absent for an unknown-length response. */
+export interface PdfViewerProgress {
+    readonly loaded: number
+    readonly total?: number
+}
+
+export interface PdfOutlineItem {
+    readonly title: string
+    readonly page?: number
+    readonly top?: number
+    readonly children: readonly PdfOutlineItem[]
+}
+
+/** Values keyed by fully qualified AcroForm name. Buttons use their PDF export value, or an empty string when off. */
+export type PdfFormValues = Readonly<Record<string, string>>
+
+export interface PdfFormField extends PdfPageBox {
+    readonly name: string
+    readonly label?: string
+    readonly type: 'text' | 'checkbox' | 'radio' | 'select'
+    readonly value: string
+    readonly readOnly?: boolean
+    readonly required?: boolean
+    readonly multiline?: boolean
+    readonly password?: boolean
+    readonly maxLength?: number
+    readonly exportValue?: string
+    readonly editable?: boolean
+    readonly list?: boolean
+    readonly noToggleToOff?: boolean
+    readonly options?: readonly {
+        readonly label: string
+        readonly value: string
+    }[]
+}
+
+export interface PdfFileOptions {
+    readonly signal?: AbortSignal
+    /** Export edited AcroForm values. Omit to receive the original bytes. */
+    readonly formValues?: PdfFormValues
+}
+
 export interface OpenPdfOptions {
+    /** Open an encrypted PDF locally with the supplied password. */
+    readonly password?: string
+    /** Request a password, or ask for another after an incorrect attempt. */
+    readonly onPassword?: (incorrect: boolean) => string | Promise<string>
+    readonly onProgress?: (progress: PdfViewerProgress) => void
+    /** Allow incremental requests for large HTTP documents. Defaults to true. */
+    readonly rangeRequests?: boolean
     /**
      * Optional same-origin override for the packaged worker, WASM and fonts.
      * Without this option, module-aware bundlers resolve the files automatically.
@@ -63,6 +112,7 @@ export type PdfPageLink = PdfPageBox &
 export interface PdfPageContent {
     readonly text: readonly PdfTextRun[]
     readonly links: readonly PdfPageLink[]
+    readonly fields: readonly PdfFormField[]
 }
 
 /** Display dimensions in PDF points, with page rotation already applied. */
@@ -81,6 +131,9 @@ export interface PdfPageFrame {
 
 export interface PdfViewerDocument {
     readonly pageCount: number
+    readonly isEncrypted: boolean
+    /** Read bookmarks on demand. Page indices are zero-based. */
+    getOutline(options?: PdfPageOptions): Promise<readonly PdfOutlineItem[]>
     /** Page indices start at zero. */
     getPageSize(index: number): PdfPageSize
     /** Extract text and link regions independently of the raster scale. */
@@ -89,7 +142,7 @@ export interface PdfViewerDocument {
         options?: PdfPageOptions,
     ): Promise<PdfPageContent>
     /** The original file, or a PDF generated on demand from the open layout. */
-    getPdfBlob(options?: { readonly signal?: AbortSignal }): Promise<Blob>
+    getPdfBlob(options?: PdfFileOptions): Promise<Blob>
     /** Render a zero-based page. An aborted request rejects with code ABORTED. */
     renderPage(
         index: number,

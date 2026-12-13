@@ -5,12 +5,19 @@ import type {
     RefObject,
 } from 'react'
 import type {
+    PdfFormValues,
     PdfPageSize,
     PdfSource,
     PdfViewerDocument,
+    PdfViewerProgress,
 } from '../../viewer/core.ts'
 import type { ViewerPart } from '../viewer-styles.ts'
+import type { ViewerForms } from '../Hooks/useViewerForms.ts'
 import type { ViewerSearch } from '../Hooks/useViewerSearch.ts'
+
+export type PdfViewerTheme = 'auto' | 'light' | 'dark'
+export type PdfViewerPageMode = 'single' | 'spread'
+export type PdfViewerSidebarTab = 'thumbnails' | 'outline'
 
 /** Toolbar groups and their shortcuts. Omitted groups are enabled. */
 export interface PdfViewerToolbarOptions {
@@ -21,6 +28,9 @@ export interface PdfViewerToolbarOptions {
     readonly download?: boolean
     readonly print?: boolean
     readonly fullscreen?: boolean
+    readonly sidebar?: boolean
+    readonly pageMode?: boolean
+    readonly theme?: boolean
 }
 
 /** Class names for individual viewer elements. Shared and specific classes compose. */
@@ -46,6 +56,9 @@ export type PdfViewerPart =
     | 'downloadButton'
     | 'printButton'
     | 'fullscreenButton'
+    | 'sidebarButton'
+    | 'pageModeSelect'
+    | 'themeSelect'
     | 'searchBar'
     | 'searchInput'
     | 'searchStatus'
@@ -54,6 +67,20 @@ export type PdfViewerPart =
     | 'nextMatchButton'
     | 'closeSearchButton'
     | 'viewport'
+    | 'body'
+    | 'sidebar'
+    | 'sidebarTabs'
+    | 'sidebarTab'
+    | 'thumbnailList'
+    | 'thumbnailTrack'
+    | 'thumbnailButton'
+    | 'thumbnailCanvas'
+    | 'thumbnailNumber'
+    | 'outlineList'
+    | 'outlineItem'
+    | 'outlineDisclosure'
+    | 'outlineLink'
+    | 'sidebarMessage'
     | 'pages'
     | 'page'
     | 'canvas'
@@ -66,6 +93,15 @@ export type PdfViewerPart =
     | 'pageMessage'
     | 'loading'
     | 'error'
+    | 'progress'
+    | 'passwordForm'
+    | 'passwordInput'
+    | 'passwordButton'
+    | 'formField'
+    | 'formText'
+    | 'formSelect'
+    | 'formCheckbox'
+    | 'formRadio'
 
 export type PdfViewerClassNames = Readonly<
     Partial<Record<PdfViewerPart, string>>
@@ -84,6 +120,19 @@ export interface PdfViewerProps {
     readonly toolbar?: boolean | PdfViewerToolbarOptions
     /** Optional name to suggest when downloading the PDF. */
     readonly fileName?: string
+    /** The sidebar starts collapsed. Pass a tab to open it or false to hide the toggle. */
+    readonly sidebar?: boolean | PdfViewerSidebarTab
+    /** Initial continuous page arrangement. Defaults to single pages. */
+    readonly initialPageMode?: PdfViewerPageMode
+    /** Color scheme. Auto follows the user's system preference. */
+    readonly theme?: PdfViewerTheme
+    /** Initial PDF password. An unlock prompt appears when needed. */
+    readonly password?: string
+    readonly onProgress?: (progress: PdfViewerProgress) => void
+    /** Enable incremental requests for large HTTP PDFs. Defaults to true. */
+    readonly rangeRequests?: boolean
+    /** A snapshot of changed values, keyed by fully qualified form field name. */
+    readonly onFormChange?: (values: PdfFormValues) => void
     /** Tailwind or CSS classes, composed with the outer className. */
     readonly classNames?: PdfViewerClassNames
     /** Omit the built-in visual styles. Supply a height on the root. */
@@ -101,6 +150,9 @@ export interface ViewerPageLayout {
     readonly top: number
     readonly width: number
     readonly height: number
+    readonly centerOffset: number
+    readonly rowHeight: number
+    readonly rowStart: number
 }
 
 export interface ViewerPagePlacement extends ViewerPageLayout {
@@ -127,11 +179,18 @@ export interface PdfViewerPageProps {
     readonly rotation: number
     readonly goToPage: ViewerPageNavigation
     readonly search: ViewerSearch
+    readonly forms: ViewerForms
     readonly onError: (error: unknown) => void
 }
 
 export type ViewerDocumentState =
-    | { readonly status: 'opening' | 'failed' }
+    | { readonly status: 'opening'; readonly progress?: PdfViewerProgress }
+    | { readonly status: 'failed' }
+    | {
+          readonly status: 'password'
+          readonly incorrect: boolean
+          readonly submit: (password: string) => void
+      }
     | {
           readonly status: 'ready'
           readonly document: PdfViewerDocument
@@ -152,7 +211,13 @@ export interface PdfViewerLogicResult {
         readonly canZoomOut: boolean
         readonly canZoomIn: boolean
         readonly rotation: ViewerRotation
+        readonly activePage: number
+        readonly pageMode: PdfViewerPageMode
+        readonly theme: PdfViewerTheme
+        readonly sidebarTab: PdfViewerSidebarTab | undefined
+        readonly sidebarEnabled: boolean
         readonly search: ViewerSearch
+        readonly forms: ViewerForms
         readonly toolbar: Required<PdfViewerToolbarOptions>
         readonly filesBusy: boolean
         readonly canFullscreen: boolean
@@ -171,6 +236,10 @@ export interface PdfViewerLogicResult {
         readonly handleDownload: () => void
         readonly handlePrint: () => void
         readonly handleFullscreen: () => void
+        readonly handleToggleSidebar: () => void
+        readonly handleSidebarTab: (tab: PdfViewerSidebarTab) => void
+        readonly handlePageMode: (event: ChangeEvent<HTMLSelectElement>) => void
+        readonly handleTheme: (event: ChangeEvent<HTMLSelectElement>) => void
         readonly handleKeyboard: (event: KeyboardEvent<HTMLElement>) => void
         readonly goToPage: ViewerPageNavigation
         readonly handleError: (error: unknown) => void

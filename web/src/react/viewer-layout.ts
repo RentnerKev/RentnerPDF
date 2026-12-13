@@ -1,5 +1,6 @@
 import type { PdfPageSize } from '../viewer/core.ts'
 import type {
+    PdfViewerPageMode,
     ViewerLayout,
     ViewerPageLayout,
     ViewerPagePlacement,
@@ -14,6 +15,20 @@ const zoomStops = [minZoom, 0.5, 0.67, 0.8, 1, 1.25, 1.5, 2, 2.5, 3, maxZoom]
 const maxCanvasEdge = 4096
 const visiblePixelBudget = 12_000_000
 const maxPagePixels = 6_000_000
+export const thumbnailRowHeight = 136
+
+export function visibleThumbnailRange(
+    count: number,
+    scrollTop: number,
+    height: number,
+): readonly [first: number, end: number] {
+    if (height <= 0) return [0, 0]
+    const top = Math.max(0, scrollTop)
+    return [
+        Math.min(count, Math.max(0, Math.floor(top / thumbnailRowHeight) - 1)),
+        Math.min(count, Math.ceil((top + height) / thumbnailRowHeight) + 1),
+    ]
+}
 
 export function normalizeViewerScale(scale: number): number {
     return Number.isFinite(scale)
@@ -35,21 +50,60 @@ export function layoutViewerPages(
     sizes: readonly PdfPageSize[],
     scale: number,
     rotation: ViewerRotation = 0,
+    mode: PdfViewerPageMode = 'single',
 ): ViewerLayout {
     let top = pageInset
     let maxWidth = 0
     const swap = rotation === 90 || rotation === 270
-    const pages = sizes.map(({ width, height }, index) => {
-        const page = {
-            index,
-            top,
-            width: (swap ? height : width) * scale,
-            height: (swap ? width : height) * scale,
+    const pages: ViewerPageLayout[] = []
+    for (let index = 0; index < sizes.length; index += 1) {
+        const first = sizes[index]
+        if (first === undefined) break
+        const second = mode === 'spread' ? sizes[index + 1] : undefined
+        const width = (swap ? first.height : first.width) * scale
+        const height = (swap ? first.width : first.height) * scale
+        const rowStart = index
+        if (second === undefined) {
+            pages.push({
+                index,
+                top,
+                width,
+                height,
+                centerOffset: 0,
+                rowHeight: height,
+                rowStart,
+            })
+            maxWidth = Math.max(maxWidth, width)
+            top += height + pageGap
+        } else {
+            const secondWidth = (swap ? second.height : second.width) * scale
+            const secondHeight = (swap ? second.width : second.height) * scale
+            const rowHeight = Math.max(height, secondHeight)
+            pages.push(
+                {
+                    index,
+                    top,
+                    width,
+                    height,
+                    centerOffset: -(secondWidth + pageGap) / 2,
+                    rowHeight,
+                    rowStart,
+                },
+                {
+                    index: index + 1,
+                    top,
+                    width: secondWidth,
+                    height: secondHeight,
+                    centerOffset: (width + pageGap) / 2,
+                    rowHeight,
+                    rowStart,
+                },
+            )
+            maxWidth = Math.max(maxWidth, width + secondWidth + pageGap)
+            top += rowHeight + pageGap
+            index += 1
         }
-        top += page.height + pageGap
-        maxWidth = Math.max(maxWidth, page.width)
-        return page
-    })
+    }
     return {
         pages,
         width: maxWidth + 2 * pageInset,
@@ -61,13 +115,15 @@ export function fitViewerScale(
     size: PdfPageSize | undefined,
     width: number,
     rotation: ViewerRotation,
+    second?: PdfPageSize,
 ): number {
     if (size === undefined || width <= 0) return 1
+    const swap = rotation === 90 || rotation === 270
     const pageWidth =
-        rotation === 90 || rotation === 270 ? size.height : size.width
-    return normalizeViewerScale(
-        Math.min(1, (width - 2 * pageInset) / pageWidth),
-    )
+        (swap ? size.height : size.width) +
+        (second === undefined ? 0 : swap ? second.height : second.width)
+    const inset = 2 * pageInset + (second === undefined ? 0 : pageGap)
+    return normalizeViewerScale(Math.min(1, (width - inset) / pageWidth))
 }
 
 export function rotateViewerPage(rotation: ViewerRotation): ViewerRotation {
@@ -132,13 +188,33 @@ export function viewerPageAt(
     while (low < high) {
         const middle = Math.floor((low + high) / 2)
         const page = pages[middle]
-        if (page !== undefined && page.top + page.height <= offset) {
+        if (page !== undefined && page.top + page.rowHeight <= offset) {
             low = middle + 1
         } else {
             high = middle
         }
     }
-    return Math.max(0, Math.min(low, pages.length - 1))
+    return pages[Math.min(low, pages.length - 1)]?.rowStart ?? 0
+}
+
+export function activeViewerPage(
+    layout: ViewerLayout,
+    offset: number,
+    preferred?: number,
+): number {
+    const first = viewerPageAt(layout.pages, offset)
+    const selected =
+        preferred === undefined ? undefined : layout.pages[preferred]
+    if (selected?.rowStart === first && offset < selected.top + selected.height)
+        return selected.index
+
+    const page = layout.pages[first]
+    const partner = layout.pages[first + 1]
+    return page !== undefined &&
+        offset >= page.top + page.height &&
+        partner?.rowStart === first
+        ? partner.index
+        : first
 }
 
 export function viewerScrollHeight(
@@ -146,7 +222,7 @@ export function viewerScrollHeight(
     viewportHeight: number,
 ): number {
     const last = layout.pages.at(-1)
-    if (last === undefined || last.index === 0) return layout.height
+    if (last === undefined || last.rowStart === 0) return layout.height
     // Let navigation align even the last page when it fits inside the viewport.
     return Math.max(layout.height, last.top - pageInset + viewportHeight)
 }
@@ -165,7 +241,7 @@ export function visibleViewerPages(
         const page = layout.pages[index]
         if (page === undefined || (viewportHeight > 0 && page.top >= bottom))
             break
-        visible.push(page)
+        if (page.top + page.height > scrollTop) visible.push(page)
         if (viewportHeight === 0) break
     }
     // Share the display budget across a bucket of visible pages so ordinary
@@ -180,6 +256,9 @@ export function visibleViewerPages(
             top: page.top,
             width: page.width,
             height: page.height,
+            centerOffset: page.centerOffset,
+            rowHeight: page.rowHeight,
+            rowStart: page.rowStart,
             renderScale: Math.min(
                 scale * ratio,
                 Math.sqrt(pixelLimit / (width * height)),

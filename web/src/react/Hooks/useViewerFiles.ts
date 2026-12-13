@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PdfSource, PdfViewerDocument } from '../../viewer/core.ts'
+import type { ViewerForms } from './useViewerForms.ts'
 import { downloadName, downloadPdf, printPdf } from '../viewer-files.ts'
 
 export function useViewerFiles(
     pdf: PdfViewerDocument | undefined,
     source: PdfSource,
     onError: (error: unknown) => void,
-    fileName?: string,
+    fileName: string | undefined,
+    forms: ViewerForms,
 ) {
     const [busy, setBusy] = useState(false)
     const request = useRef<AbortController | undefined>(undefined)
@@ -25,7 +27,10 @@ export function useViewerFiles(
         const { signal } = controller
         setBusy(true)
         try {
-            const blob = await pdf.getPdfBlob({ signal })
+            const blob = await pdf.getPdfBlob({
+                signal,
+                formValues: forms.values,
+            })
             if (signal.aborted) return
             if (action === 'download')
                 downloadPdf(blob, downloadName(source, fileName))

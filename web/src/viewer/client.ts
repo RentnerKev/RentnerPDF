@@ -1,12 +1,14 @@
 import {
     abortedError,
     subscribeAbort,
+    raceAbort,
     throwIfAborted,
 } from '../engine/abort.ts'
 import { assetUrl, resolveAssetBaseUrl } from '../engine/asset-base.ts'
 import { toRentnerPdfError } from '../engine/errors.ts'
 import { fromWorkerError } from '../worker/protocol.ts'
 import { createDocument } from './document.ts'
+import type { PdfRanges } from './ranges.ts'
 import { snapshot } from './source.ts'
 import type {
     ViewerInput,
@@ -16,6 +18,8 @@ import type {
 } from './Types/protocol.ts'
 import type {
     OpenPdfOptions,
+    PdfFormValues,
+    PdfOutlineItem,
     PdfPageContent,
     PdfPageFrame,
     PdfSource,
@@ -50,11 +54,25 @@ function createWorker(base: string | undefined): ViewerWorker {
     )
 }
 
+export class PdfPasswordError extends Error {
+    override readonly name = 'PdfPasswordError'
+    readonly code: 'PASSWORD_REQUIRED' | 'INCORRECT_PASSWORD'
+    constructor(readonly incorrect: boolean) {
+        super(incorrect ? 'Incorrect PDF password' : 'PDF password required')
+        this.code = incorrect ? 'INCORRECT_PASSWORD' : 'PASSWORD_REQUIRED'
+    }
+}
+
 /** One synchronous WASM operation in flight. A terminated worker cannot reply to its successor. */
 class ViewerClient {
     #worker?: ViewerWorker
     #reject?: (error: unknown) => void
     #source?: ViewerInput
+    #password?: string
+    #loading?: AbortController
+    #sizes?: Float64Array
+    encrypted = false
+    ranges?: PdfRanges
 
     constructor(private readonly base: string | undefined) {}
 
@@ -75,6 +93,9 @@ class ViewerClient {
                         reject(toRentnerPdfError(fromWorkerError(data.error)))
                     } else if (
                         data?.type === 'opened' ||
+                        data?.type === 'locked' ||
+                        data?.type === 'missing' ||
+                        data?.type === 'outline' ||
                         data?.type === 'content' ||
                         data?.type === 'exported' ||
                         data?.type === 'rendered'
@@ -115,19 +136,65 @@ class ViewerClient {
             worker.postMessage({ type: 'prepare' }, [])
     }
 
-    async open(source = this.#source): Promise<Float64Array<ArrayBuffer>> {
+    async #load(id: number): Promise<ViewerInput> {
+        const controller = new AbortController()
+        const ranges = this.ranges
+        if (!ranges) throw abortedError(undefined)
+        this.#loading = controller
+        try {
+            const pdf = await ranges.load(id, controller.signal)
+            throwIfAborted(controller.signal)
+            if (ranges.complete) this.ranges = undefined
+            this.#source = { pdf }
+            return this.#source
+        } catch (error) {
+            // A missing reference may have left an empty page in the native
+            // cache. Retry against a fresh instance after a network failure.
+            if (this.#loading === controller) this.interrupt()
+            throw error
+        } finally {
+            if (this.#loading === controller) this.#loading = undefined
+        }
+    }
+
+    async open(
+        source = this.#source,
+        password = this.#password,
+    ): Promise<Float64Array<ArrayBuffer>> {
         if (!source) throw abortedError(undefined)
         this.#source = source
         const worker = this.#start()
         const kind = 'pdf' in source ? 'pdf' : 'layout'
         try {
-            const reply = await this.#request(worker, {
-                type: 'open',
-                source,
-                cachedModule: cachedModule(kind, this.base),
-            })
+            let reply: ViewerResponse
+            for (let attempt = 0; ; attempt++) {
+                // oxlint-disable-next-line no-await-in-loop -- The index identifies the next required object.
+                reply = await this.#request(worker, {
+                    type: 'open',
+                    source,
+                    password,
+                    partial: !!this.ranges,
+                    cachedModule: cachedModule(kind, this.base),
+                })
+                if (
+                    reply.type !== 'locked' &&
+                    reply.type !== 'missing' &&
+                    reply.type !== 'opened'
+                )
+                    throw new Error('Expected PDF viewer to open')
+                if (reply.cachedModule)
+                    compiled[kind] = {
+                        base: this.base,
+                        module: reply.cachedModule,
+                    }
+                if (reply.type === 'locked')
+                    throw new PdfPasswordError(password !== undefined)
+                if (reply.type === 'opened') break
+                // oxlint-disable-next-line no-await-in-loop -- Fetch only bytes needed by this open attempt.
+                source = await this.#load(attempt < 6 ? reply.id : 0)
+                if (worker !== this.#worker) throw abortedError(undefined)
+            }
             if (
-                reply.type !== 'opened' ||
                 !(reply.sizes instanceof Float64Array) ||
                 !reply.sizes.length ||
                 reply.sizes.length % 2 !== 0 ||
@@ -136,8 +203,16 @@ class ViewerClient {
                 )
             )
                 throw new Error('Invalid PDF viewer page dimensions')
-            if (reply.cachedModule)
-                compiled[kind] = { base: this.base, module: reply.cachedModule }
+            const sizes = this.#sizes
+            if (
+                sizes &&
+                (sizes.length !== reply.sizes.length ||
+                    !reply.sizes.every((size, i) => size === sizes[i]))
+            )
+                throw new Error('PDF page dimensions changed while loading')
+            this.#sizes = reply.sizes
+            this.encrypted = reply.encrypted
+            this.#password = reply.encrypted ? password : undefined
             return reply.sizes
         } catch (error) {
             if (worker === this.#worker) this.interrupt()
@@ -145,43 +220,66 @@ class ViewerClient {
         }
     }
 
-    async render(index: number, scale: number): Promise<PdfPageFrame> {
+    async #run(request: ViewerRequest): Promise<ViewerResponse> {
         if (!this.#worker) await this.open()
-        const worker = this.#worker
-        if (!worker) throw abortedError(undefined)
-        const reply = await this.#request(worker, {
-            type: 'render',
-            index,
-            scale,
-        })
+        for (let attempt = 0; ; attempt++) {
+            const worker = this.#worker
+            if (!worker) throw abortedError(undefined)
+            // oxlint-disable-next-line no-await-in-loop -- The operation must wait for all required ranges.
+            const reply = await this.#request(worker, request)
+            if (reply.type !== 'missing') return reply
+            // oxlint-disable-next-line no-await-in-loop -- A missing object can point to another remote object.
+            const source = await this.#load(attempt < 6 ? reply.id : 0)
+            if (worker !== this.#worker) throw abortedError(undefined)
+            // oxlint-disable-next-line no-await-in-loop -- Reopen before retrying the pending operation.
+            await this.open(source)
+        }
+    }
+
+    async render(index: number, scale: number): Promise<PdfPageFrame> {
+        const reply = await this.#run({ type: 'render', index, scale })
         if (reply.type !== 'rendered')
             throw new Error('Expected PDF viewer pixels')
         return reply.frame
     }
 
     async content(index: number): Promise<PdfPageContent> {
-        if (!this.#worker) await this.open()
-        if (!this.#worker) throw abortedError(undefined)
-        const reply = await this.#request(this.#worker, {
-            type: 'content',
-            index,
-        })
+        const reply = await this.#run({ type: 'content', index })
         if (reply.type !== 'content')
             throw new Error('Expected PDF page content')
         return reply.content
     }
 
-    async file(): Promise<Blob> {
+    async outline(): Promise<readonly PdfOutlineItem[]> {
+        const reply = await this.#run({ type: 'outline' })
+        if (reply.type !== 'outline') throw new Error('Expected PDF bookmarks')
+        return reply.items
+    }
+
+    async file(values?: PdfFormValues): Promise<Blob> {
+        if (this.ranges) {
+            const worker = this.#worker
+            const source = await this.#load(0)
+            if (source !== this.#source || worker !== this.#worker)
+                throw abortedError(undefined)
+            // Discard the partial index. An unchanged download does not
+            // need to parse or rasterize the rest of the document.
+            this.interrupt()
+        }
         const source = this.#source
         if (!source) throw abortedError(undefined)
-        if ('pdf' in source)
-            return source.pdf.slice(0, source.pdf.size, 'application/pdf')
-        if (!this.#worker) await this.open()
-        if (!this.#worker) throw abortedError(undefined)
-        const reply = await this.#request(this.#worker, {
-            type: 'export',
-            layout: source.layout,
-        })
+        let reply: ViewerResponse
+        if ('pdf' in source) {
+            if (!values || !Object.keys(values).length)
+                return source.pdf.slice(0, source.pdf.size, 'application/pdf')
+            if (this.encrypted)
+                throw new Error('Cannot modify encrypted PDF forms')
+            reply = await this.#run({ type: 'fill', values })
+        } else {
+            if (values && Object.keys(values).length)
+                throw new Error('Cannot modify forms on a direct layout')
+            reply = await this.#run({ type: 'export', layout: source.layout })
+        }
         if (reply.type !== 'exported') throw new Error('Expected a PDF file')
         return reply.pdf
     }
@@ -189,6 +287,7 @@ class ViewerClient {
     // No cross-origin isolation or shared memory required. Stopping the
     // worker interrupts even a synchronous raster call, unlike postMessage.
     interrupt(error: unknown = abortedError(undefined)): void {
+        this.#loading?.abort()
         const worker = this.#worker
         this.#worker = undefined
         if (!worker) return
@@ -199,6 +298,9 @@ class ViewerClient {
 
     close(): void {
         this.#source = undefined
+        this.ranges = undefined
+        this.#password = undefined
+        this.#sizes = undefined
         this.interrupt()
     }
 }
@@ -225,6 +327,10 @@ export async function openPdf(
     {
         assetBaseUrl,
         signal,
+        password,
+        onPassword,
+        onProgress,
+        rangeRequests = true,
         cacheBytes = 32 * 1024 * 1024,
     }: OpenPdfOptions = {},
 ): Promise<PdfViewerDocument> {
@@ -239,11 +345,34 @@ export async function openPdf(
             client.interrupt(abortedError(signal.reason)),
         )
     try {
-        const input = await snapshot(source, signal, () => client.prepare())
-        throwIfAborted(signal)
-        const sizes = await client.open(input)
-        throwIfAborted(signal)
-        return createDocument(client, sizes, cacheBytes)
+        const input = await snapshot(source, signal, () => client.prepare(), {
+            onProgress,
+            onRanges: rangeRequests
+                ? (ranges) => {
+                      client.ranges = ranges
+                  }
+                : undefined,
+        })
+        let supplied = password
+        for (;;) {
+            throwIfAborted(signal)
+            try {
+                // oxlint-disable-next-line no-await-in-loop -- Retry only with a password provided by the caller.
+                const sizes = await client.open(input, supplied)
+                throwIfAborted(signal)
+                return createDocument(client, sizes, cacheBytes)
+            } catch (error) {
+                throwIfAborted(signal)
+                if (!(error instanceof PdfPasswordError) || !onPassword)
+                    throw error
+                // oxlint-disable-next-line no-await-in-loop -- Keep the immutable file while awaiting the user's next input.
+                supplied = await raceAbort(
+                    Promise.resolve(onPassword(error.incorrect)),
+                    signal,
+                )
+                if (typeof supplied !== 'string') throw error
+            }
+        }
     } catch (error) {
         client.close()
         throw error

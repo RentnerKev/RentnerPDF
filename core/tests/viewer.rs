@@ -6,7 +6,7 @@
 use std::fmt::Write as _;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use rentnerpdf::viewer::{Document, Error, Frame, LayoutDocument, LinkDestination};
+use rentnerpdf::viewer::{Document, Error, FieldType, Frame, LayoutDocument, LinkDestination};
 
 fn make_pdf(pages: usize, page_box: &str, content: &str) -> Vec<u8> {
     make_pdf_with_objects(pages, page_box, content, &[])
@@ -70,6 +70,214 @@ fn make_pdf_with_catalog(
     )
     .unwrap();
     pdf.into_bytes()
+}
+
+#[test]
+fn pdf_outline_resolves_explicit_and_named_children() {
+    let pdf = Document::open(make_pdf_with_catalog(
+        2,
+        "/MediaBox [0 0 200 100]",
+        "",
+        &[
+            "<< /Type /Outlines /First 7 0 R /Last 9 0 R >>",
+            "<< /Title (Part one) /Dest [4 0 R /Fit] /First 8 0 R /Next 9 0 R >>",
+            "<< /Title <FEFF00DC006200650072> /A << /S /GoTo /D (chapter) >> >>",
+            "<< /Title (Part two) /A << /S /URI /URI (https://example.test/) >> >>",
+            "<< /Names [(chapter) [5 0 R /XYZ 0 70 null]] >>",
+        ],
+        "/Outlines 6 0 R /Names << /Dests 10 0 R >>",
+    ))
+    .unwrap();
+    let outline: serde_json::Value = serde_json::from_slice(&pdf.outline_json().unwrap()).unwrap();
+    assert_eq!(
+        outline,
+        serde_json::json!([
+            {"title":"Part one", "page":0, "children":[
+                {"title":"Über", "page":1, "top":30, "children":[]}
+            ]},
+            {"title":"Part two", "children":[]}
+        ])
+    );
+}
+
+#[test]
+fn layout_outline_retains_hierarchy_and_physical_pages() {
+    let json = br#"{"v":1,"pages":[
+        {"children":[{"t":"text","text":"Part","role":"h1"}]},
+        {"className":"pt-[16pt]","children":[{"t":"text","text":"Topic","role":"h2"}]}
+    ]}"#;
+    let fonts = vec![include_bytes!("../../web/src/fonts/NotoSans-Regular.ttf").to_vec()];
+    let doc = LayoutDocument::open(json.to_vec(), fonts, vec![]).unwrap();
+    let outline: serde_json::Value = serde_json::from_slice(&doc.outline_json().unwrap()).unwrap();
+    assert_eq!(outline[0]["title"], "Part");
+    assert_eq!(outline[0]["page"], 0);
+    assert_eq!(outline[0]["children"][0]["title"], "Topic");
+    assert_eq!(outline[0]["children"][0]["page"], 1);
+    assert_eq!(outline[0]["children"][0]["top"], 16);
+}
+
+fn acroform() -> Vec<u8> {
+    make_pdf_with_catalog(
+        1,
+        "/MediaBox [0 0 240 200] /Annots [6 0 R 8 0 R 9 0 R 10 0 R 11 0 R 12 0 R 13 0 R]",
+        "",
+        &[
+            "<< /FT /Tx /T (contact) /Parent 14 0 R /TU (Full name) /V (Before) /MaxLen 24 /Kids [6 0 R] >>",
+            "<< /Subtype /Widget /Parent 5 0 R /Rect [20 160 170 184] >>",
+            "<< /FT /Btn /Ff 49152 /T (method) /V /A /Kids [8 0 R 9 0 R] >>",
+            "<< /Subtype /Widget /Parent 7 0 R /Rect [20 130 40 150] /AS /A /AP << /N << /Off 15 0 R /A 15 0 R >> >> >>",
+            "<< /Subtype /Widget /Parent 7 0 R /Rect [60 130 80 150] /AS /Off /AP << /N << /Off 15 0 R /B 15 0 R >> >> >>",
+            "<< /Subtype /Widget /FT /Ch /T (choice) /V (Alpha) /Ff 131072 /Rect [20 100 130 120] /Opt [(Alpha) [(beta) (Beta)]] >>",
+            "<< /Subtype /Widget /FT /Tx /T (password) /V (fixed) /Ff 8192 /Rect [20 70 130 90] >>",
+            "<< /Subtype /Widget /FT /Btn /T (check) /V /Off /AS /Off /Rect [20 50 40 68] >>",
+            "<< /Subtype /Widget /FT /Tx /T (readOnly) /V (Fixed) /Ff 1 /Rect [20 20 130 42] >>",
+            "<< /T (customer) /Kids [5 0 R] >>",
+            "<< /Type /XObject /Subtype /Form /BBox [0 0 20 20] /Length 0 >>\nstream\n\nendstream",
+        ],
+        "/AcroForm << /Fields [14 0 R 7 0 R 10 0 R 11 0 R 12 0 R 13 0 R] >>",
+    )
+}
+
+fn form_updates(fields: &[(&str, &str)]) -> Vec<u8> {
+    let mut buffer = Vec::new();
+    for (name, value) in fields {
+        for item in [name, value] {
+            buffer.extend((item.len() as u32).to_le_bytes());
+            buffer.extend(item.as_bytes());
+        }
+    }
+    buffer
+}
+
+#[test]
+fn acroform_round_trips_values_widget_states_and_print_appearances() {
+    let source = acroform();
+    let pdf = Document::open(source.clone()).unwrap();
+    let content = pdf.page_content(0).unwrap();
+    let field = &content.fields[0];
+    assert_eq!(field.name, "customer.contact");
+    assert_eq!(field.label.as_deref(), Some("Full name"));
+    assert_eq!(field.max_length, Some(24));
+    assert_eq!(field.rect.y0, 16.0);
+    assert_eq!(content.fields[1].field_type, FieldType::Radio);
+    assert!(content.fields[1].no_toggle_to_off);
+    assert_eq!(content.fields[2].export_value.as_deref(), Some("B"));
+    assert_eq!(content.fields[3].options[1].label, "Beta");
+    assert!(content.fields[4].read_only && content.fields[4].password);
+    assert!(content.fields[4].value.is_empty());
+    assert!(content.fields[6].read_only);
+    for edit in [
+        ("readOnly", "different"),
+        ("password", "different"),
+        ("method", ""),
+        ("choice", "unknown"),
+        ("customer.contact", "two\nlines"),
+    ] {
+        assert!(matches!(
+            pdf.filled_pdf(&form_updates(&[edit])),
+            Err(Error::UnsupportedContent)
+        ));
+    }
+    assert!(pdf.filled_pdf(&[0, 0, 0]).is_err());
+    let filled = pdf
+        .filled_pdf(&form_updates(&[
+            ("customer.contact", "Zoë"),
+            ("method", "B"),
+            ("choice", "beta"),
+            ("check", "Yes"),
+        ]))
+        .unwrap();
+    assert!(filled.starts_with(&source));
+    let reopened = Document::open(filled.clone()).unwrap();
+    let content = reopened.page_content(0).unwrap();
+    assert_eq!(
+        content
+            .fields
+            .iter()
+            .map(|field| field.value.as_str())
+            .collect::<Vec<_>>(),
+        ["Zoë", "B", "B", "beta", "", "Yes", "Fixed"]
+    );
+    assert!(
+        content
+            .text
+            .iter()
+            .any(|region| region.text.contains("Zoë"))
+    );
+    assert!(
+        content
+            .text
+            .iter()
+            .any(|region| region.text.contains("Beta"))
+    );
+    let raw = rentnerpdf::pdf::syntax::Pdf::new(filled).unwrap();
+    use rentnerpdf::pdf::syntax::object::{Dict, ObjRef};
+    for (id, state) in [(8, &b"Off"[..]), (9, &b"B"[..]), (12, &b"Yes"[..])] {
+        let widget = raw
+            .xref()
+            .get::<Dict>(ObjRef {
+                obj_number: id,
+                generation: 0,
+            })
+            .unwrap();
+        assert_eq!(widget.get::<Vec<u8>>(b"AS").as_deref(), Some(state));
+        assert_eq!(widget.get::<i32>(b"F"), Some(4));
+    }
+    let twice = reopened
+        .filled_pdf(&form_updates(&[("check", "")]))
+        .unwrap();
+    let twice = Document::open(twice).unwrap();
+    assert_eq!(twice.page_content(0).unwrap().fields[5].value, "");
+}
+
+#[test]
+fn acroform_updates_a_source_with_a_cross_reference_stream() {
+    let classic = acroform();
+    let offset = classic
+        .windows(6)
+        .position(|bytes| bytes == b"\nxref\n")
+        .unwrap()
+        + 1;
+    let table = std::str::from_utf8(&classic[offset..]).unwrap();
+    let mut lines = table.lines().skip(1);
+    let count = lines
+        .next()
+        .unwrap()
+        .split_whitespace()
+        .nth(1)
+        .unwrap()
+        .parse::<usize>()
+        .unwrap();
+    let mut xref = Vec::new();
+    for line in lines.take(count) {
+        let mut columns = line.split_whitespace();
+        let position = columns.next().unwrap().parse::<u32>().unwrap();
+        let generation = columns.next().unwrap().parse::<u16>().unwrap();
+        xref.push(u8::from(columns.next() == Some("n")));
+        xref.extend(position.to_be_bytes());
+        xref.extend(generation.to_be_bytes());
+    }
+    xref.push(1);
+    xref.extend((offset as u32).to_be_bytes());
+    xref.extend([0, 0]);
+    let mut source = classic[..offset].to_vec();
+    source.extend(
+        format!(
+            "{count} 0 obj\n<< /Type /XRef /Size {} /Root 1 0 R /W [1 4 2] /Length {} >>\nstream\n",
+            count + 1,
+            xref.len(),
+        )
+        .as_bytes(),
+    );
+    source.extend(xref);
+    source.extend(format!("\nendstream\nendobj\nstartxref\n{offset}\n%%EOF\n").as_bytes());
+
+    let pdf = Document::open(source).unwrap();
+    let filled = pdf
+        .filled_pdf(&form_updates(&[("customer.contact", "Updated")]))
+        .unwrap();
+    let reopened = Document::open(filled).unwrap();
+    assert_eq!(reopened.page_content(0).unwrap().fields[0].value, "Updated");
 }
 
 #[test]

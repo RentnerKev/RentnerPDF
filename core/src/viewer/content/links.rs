@@ -22,10 +22,7 @@ pub(super) fn collect(
     let Some(annotations) = page.raw().get::<Array>(b"Annots") else {
         return Ok(());
     };
-    let mut resolver = Destinations {
-        document,
-        remaining: MAX_LINK_WORK,
-    };
+    let mut resolver = Destinations::new(document);
     resolver.charge(annotations.data().len())?;
     for annotation in annotations.iter::<Dict>() {
         resolver.charge(annotation.data().len())?;
@@ -49,13 +46,20 @@ fn is_link(annotation: &Dict) -> bool {
         && annotation.get::<i32>(b"F").unwrap_or(0) & ((1 << 1) | (1 << 5)) == 0
 }
 
-struct Destinations<'a> {
+pub(super) struct Destinations<'a> {
     document: &'a Document,
     remaining: usize,
 }
 
-impl Destinations<'_> {
-    fn charge(&mut self, bytes: usize) -> Result<(), Error> {
+impl<'a> Destinations<'a> {
+    pub(super) fn new(document: &'a Document) -> Self {
+        Self {
+            document,
+            remaining: MAX_LINK_WORK,
+        }
+    }
+
+    pub(super) fn charge(&mut self, bytes: usize) -> Result<(), Error> {
         self.remaining = self
             .remaining
             .checked_sub(bytes.max(1))
@@ -63,7 +67,7 @@ impl Destinations<'_> {
         Ok(())
     }
 
-    fn action(&mut self, annotation: &Dict) -> Result<Option<LinkDestination>, Error> {
+    pub(super) fn action(&mut self, annotation: &Dict) -> Result<Option<LinkDestination>, Error> {
         if let Some(action) = annotation.get::<Dict>(b"A") {
             self.charge(action.data().len())?;
             return match action.get::<Vec<u8>>(b"S").as_deref() {

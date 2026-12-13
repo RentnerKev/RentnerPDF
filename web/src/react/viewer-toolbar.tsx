@@ -59,6 +59,10 @@ interface ToolbarProps {
         | 'filesBusy'
         | 'canFullscreen'
         | 'isFullscreen'
+        | 'sidebarEnabled'
+        | 'sidebarTab'
+        | 'pageMode'
+        | 'theme'
     >
     readonly handler: Pick<
         PdfViewerLogicResult['handler'],
@@ -73,6 +77,9 @@ interface ToolbarProps {
         | 'handleDownload'
         | 'handlePrint'
         | 'handleFullscreen'
+        | 'handleToggleSidebar'
+        | 'handlePageMode'
+        | 'handleTheme'
     >
 }
 
@@ -82,12 +89,16 @@ export function ViewerToolbar({
     part,
 }: ToolbarProps): ReactElement | null {
     const { toolbar, pageCount, search, filesBusy, isFullscreen } = state
+    const showSidebarButton = toolbar.sidebar && state.sidebarEnabled
     const hasTools =
         toolbar.search ||
         toolbar.rotate ||
         toolbar.download ||
         toolbar.print ||
-        toolbar.fullscreen
+        toolbar.fullscreen ||
+        toolbar.pageMode ||
+        toolbar.theme ||
+        showSidebarButton
     if (!toolbar.navigation && !toolbar.zoom && !hasTools) return null
 
     return (
@@ -170,6 +181,19 @@ export function ViewerToolbar({
                     aria-label="PDF tools"
                     {...part('group', 'tools')}
                 >
+                    {showSidebarButton && (
+                        <ViewerButton
+                            part={part}
+                            action="sidebarButton"
+                            label="Toggle sidebar"
+                            shortcut="B"
+                            expanded={state.sidebarTab !== undefined}
+                            disabled={pageCount === 0}
+                            onClick={handler.handleToggleSidebar}
+                        >
+                            Sidebar
+                        </ViewerButton>
+                    )}
                     {toolbar.search && (
                         <ViewerButton
                             part={part}
@@ -234,6 +258,31 @@ export function ViewerToolbar({
                         >
                             {isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
                         </ViewerButton>
+                    )}
+                    {toolbar.pageMode && (
+                        <select
+                            aria-label="Page layout"
+                            title="Page layout"
+                            {...part('input', 'pageModeSelect')}
+                            value={state.pageMode}
+                            onChange={handler.handlePageMode}
+                        >
+                            <option value="single">Single page</option>
+                            <option value="spread">Two-page spread</option>
+                        </select>
+                    )}
+                    {toolbar.theme && (
+                        <select
+                            aria-label="Theme"
+                            title="Theme"
+                            {...part('input', 'themeSelect')}
+                            value={state.theme}
+                            onChange={handler.handleTheme}
+                        >
+                            <option value="auto">Auto</option>
+                            <option value="light">Light</option>
+                            <option value="dark">Dark</option>
+                        </select>
                     )}
                 </div>
             )}

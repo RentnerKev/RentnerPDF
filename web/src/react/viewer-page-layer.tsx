@@ -15,6 +15,7 @@ import type {
     PdfTextRun,
     PdfViewerDocument,
 } from '../viewer/core.ts'
+import { ViewerFields } from './viewer-fields.tsx'
 import type { PdfViewerPageProps } from './Types/viewer.ts'
 import type { PdfSearchMatch } from './viewer-search.ts'
 import { safeViewerLink } from './viewer-links.ts'
@@ -159,6 +160,7 @@ export function ViewerPageLayer({
     document,
     page,
     search,
+    forms,
     scale,
     goToPage,
     onError,
@@ -240,6 +242,12 @@ export function ViewerPageLayer({
                     />
                 )
             })}
+            <ViewerFields
+                fields={result.content.fields}
+                forms={forms}
+                part={part}
+                scale={scale}
+            />
         </>
     )
 }

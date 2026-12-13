@@ -10,6 +10,29 @@ use super::object::{
     Array, Bytes, Context, Dict, FromObject, MaybeRef, ObjRef, Object, Stream, identifier, parse,
 };
 
+// A dedicated viewer instance runs one synchronous operation at a time.
+// The host can retry it with an expanded index if an HTTP range was absent.
+// Never return a frame or metadata from a partial file after such a miss.
+#[cfg(all(
+    feature = "viewer",
+    target_arch = "wasm32",
+    target_os = "unknown",
+    not(rentnerpdf_wasm)
+))]
+thread_local! {
+    static MISSING: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(all(
+    feature = "viewer",
+    target_arch = "wasm32",
+    target_os = "unknown",
+    not(rentnerpdf_wasm)
+))]
+pub(crate) fn take_missing() -> u32 {
+    MISSING.replace(0)
+}
+
 /// A document the letterhead reader cannot open.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LoadPdfError {
@@ -54,6 +77,16 @@ pub struct Index {
     info: Option<ObjRef>,
 }
 
+/// The live xref without opening encrypted object-stream members.
+#[cfg(feature = "viewer")]
+pub(crate) struct EncryptedIndex {
+    pub(crate) index: Arc<Index>,
+    pub(crate) encryption: Dict,
+    pub(crate) encryption_ref: Option<ObjRef>,
+    pub(crate) document_id: Option<Vec<u8>>,
+    pub(crate) members: BTreeMap<u32, (u32, usize)>,
+}
+
 impl fmt::Debug for Index {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Index")
@@ -72,13 +105,85 @@ impl Index {
             .rposition(|w| w == b"startxref")
             .and_then(|pos| uint(data.data(), pos + 9).map(|(value, _)| value));
         if let Some(offset) = last {
-            match sections(&data, offset).and_then(|dir| Self::build(source.clone(), dir)) {
+            match sections(&data, offset, check_encryption)
+                .and_then(|dir| Self::build(source.clone(), dir))
+            {
                 Err(LoadPdfError::Invalid) => {}
                 result => return result,
             }
         }
         let dir = repair(&data)?;
         Self::build(source, dir)
+    }
+
+    /// Reads an encrypted directory after the caller has budgeted it. Repair
+    /// is deliberately unavailable because ciphertext is opaque to that scan.
+    #[cfg(feature = "viewer")]
+    pub(crate) fn read_encrypted(
+        source: Arc<Vec<u8>>,
+    ) -> Result<Option<EncryptedIndex>, LoadPdfError> {
+        let file = Bytes::new(source.clone());
+        let offset = source
+            .windows(9)
+            .rposition(|window| window == b"startxref")
+            .and_then(|at| uint(&source, at + 9).map(|(value, _)| value))
+            .ok_or(LoadPdfError::Invalid)?;
+        let mut encryption = None;
+        let mut document_id = None;
+        let directory = sections(&file, offset, |trailer| {
+            if encryption.is_none() && trailer.keys().any(|key| key == b"Encrypt") {
+                encryption = Some(
+                    trailer
+                        .get_raw::<Object>(b"Encrypt")
+                        .ok_or(LoadPdfError::Invalid)?,
+                );
+            }
+            if document_id.is_none()
+                && let Some(Object::String(id)) =
+                    trailer.get::<Array>(b"ID").and_then(|id| id.iter().next())
+            {
+                document_id = Some(id);
+            }
+            Ok(())
+        })?;
+        let Some(encryption) = encryption else {
+            return Ok(None);
+        };
+        let mut objects = BTreeMap::new();
+        let mut members = BTreeMap::new();
+        for (number, entry) in directory.entries {
+            match entry {
+                Entry::Free => {}
+                Entry::File { offset, generation } => {
+                    let (id, location) = file_location(&source, number, offset, generation)?;
+                    objects.insert(id, location);
+                }
+                Entry::Member { container, slot } => {
+                    members.insert(number, (container, slot));
+                }
+            }
+        }
+        let index = Arc::new(Self {
+            source,
+            objects,
+            root: directory.root.ok_or(LoadPdfError::Invalid)?,
+            info: directory.info,
+        });
+        let (encryption, encryption_ref) = match encryption {
+            MaybeRef::Ref(id) => (
+                index.get::<Dict>(id).ok_or(LoadPdfError::Invalid)?,
+                Some(id),
+            ),
+            MaybeRef::NotRef(Object::Dict(dict)) => (dict, None),
+            _ => return Err(LoadPdfError::Invalid),
+        };
+        Ok(Some(EncryptedIndex {
+            index,
+            encryption,
+            encryption_ref,
+            document_id,
+            members,
+        }))
     }
 
     fn build(source: Arc<Vec<u8>>, dir: Directory) -> Result<Arc<Self>, LoadPdfError> {
@@ -89,18 +194,8 @@ impl Index {
             match entry {
                 Entry::Free => {}
                 Entry::File { offset, generation } => {
-                    let (id, body) =
-                        identifier(&source, offset, b"obj").ok_or(LoadPdfError::Invalid)?;
-                    if id.obj_number != number || id.generation != generation {
-                        return Err(LoadPdfError::Invalid);
-                    }
-                    objects.insert(
-                        id,
-                        Location::File {
-                            header: offset,
-                            body,
-                        },
-                    );
+                    let (id, location) = file_location(&source, number, offset, generation)?;
+                    objects.insert(id, location);
                 }
                 Entry::Member { container, slot } => {
                     members.entry(container).or_default().push((number, slot));
@@ -222,10 +317,24 @@ impl Index {
         self.objects.is_empty()
     }
 
+    fn location(&self, id: ObjRef) -> Option<&Location> {
+        let location = self.objects.get(&id);
+        #[cfg(all(
+            feature = "viewer",
+            target_arch = "wasm32",
+            target_os = "unknown",
+            not(rentnerpdf_wasm)
+        ))]
+        if location.is_none() && MISSING.get() == 0 {
+            MISSING.set(id.obj_number);
+        }
+        location
+    }
+
     /// The indexed object starts here. File objects include the following bytes
     /// so the typed reader may honor indirect lengths and the endstream marker.
     pub fn body(&self, id: ObjRef) -> Option<&[u8]> {
-        match self.objects.get(&id)? {
+        match self.location(id)? {
             Location::File { body, .. } => self.source.get(*body..),
             Location::Packed { bytes, .. } => Some(bytes.data()),
         }
@@ -252,21 +361,25 @@ impl Index {
 
     /// Parses the indirect object `id` and converts it to `T`.
     pub fn get<T: FromObject>(self: &Arc<Self>, id: ObjRef) -> Option<T> {
-        let bytes = match self.objects.get(&id)? {
+        match self.get_raw(id)? {
+            MaybeRef::NotRef(value) => T::from_object(value),
+            MaybeRef::Ref(_) => None,
+        }
+    }
+
+    pub(crate) fn get_raw(self: &Arc<Self>, id: ObjRef) -> Option<MaybeRef<Object>> {
+        let bytes = match self.location(id)? {
             Location::File { body, .. } => Bytes::new(self.source.clone()).tail(*body)?,
             Location::Packed { bytes, .. } => bytes.clone(),
         };
-        match parse(
+        parse(
             bytes,
             &Context {
                 index: Some(self.clone()),
                 owner: Some(id),
             },
             true,
-        )? {
-            MaybeRef::NotRef(value) => T::from_object(value),
-            MaybeRef::Ref(_) => None,
-        }
+        )
     }
 
     pub(crate) fn integer(&self, id: ObjRef) -> Option<usize> {
@@ -281,13 +394,36 @@ impl Index {
     }
 }
 
+fn file_location(
+    source: &[u8],
+    number: u32,
+    offset: usize,
+    generation: i32,
+) -> Result<(ObjRef, Location), LoadPdfError> {
+    let (id, body) = identifier(source, offset, b"obj").ok_or(LoadPdfError::Invalid)?;
+    if id.obj_number != number || id.generation != generation {
+        return Err(LoadPdfError::Invalid);
+    }
+    Ok((
+        id,
+        Location::File {
+            header: offset,
+            body,
+        },
+    ))
+}
+
 fn uint(data: &[u8], pos: usize) -> Option<(usize, usize)> {
     let lex = Span::new(data, pos, u64::MAX);
     let (value, end) = lex.unsigned(lex.trivia(pos).ok()?).ok()??;
     Some((value.try_into().ok()?, end))
 }
 
-fn sections(file: &Bytes, mut offset: usize) -> Result<Directory, LoadPdfError> {
+fn sections(
+    file: &Bytes,
+    mut offset: usize,
+    mut inspect: impl FnMut(&Dict) -> Result<(), LoadPdfError>,
+) -> Result<Directory, LoadPdfError> {
     let mut result = Directory::default();
     let mut visited = HashSet::new();
     while visited.insert(offset) {
@@ -297,12 +433,12 @@ fn sections(file: &Bytes, mut offset: usize) -> Result<Directory, LoadPdfError> 
         } else {
             xref_stream(file, offset).ok_or(LoadPdfError::Invalid)?
         };
-        check_encryption(&trailer)?;
+        inspect(&trailer)?;
         if let Some(hybrid) = trailer.get::<usize>(b"XRefStm")
             && visited.insert(hybrid)
         {
             let (extra, trailer) = xref_stream(file, hybrid).ok_or(LoadPdfError::Invalid)?;
-            check_encryption(&trailer)?;
+            inspect(&trailer)?;
             entries.extend(extra);
         }
         for (number, entry) in entries {

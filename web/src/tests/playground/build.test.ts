@@ -65,6 +65,7 @@ describe('buildPlayground', () => {
             'fonts/OFL.txt',
             'examples/invoice.tsx',
             'examples/report.tsx',
+            'examples/form.tsx',
             'examples/data-table.tsx',
             'examples/factories.ts',
         ]) {

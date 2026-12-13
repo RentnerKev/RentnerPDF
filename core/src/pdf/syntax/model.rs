@@ -97,21 +97,29 @@ fn keep(key: &[u8]) -> Option<&'static [u8]> {
 /// [`Refusal::Budget`] beyond `cap`, [`Refusal::Predictor`] for stream
 /// parameters that abort the interpreter.
 pub fn parse_work(data: &[u8], cap: u64) -> Result<ParseWork, Refusal> {
-    let mut model = Model {
-        meter: Meter::new(cap),
-        buffers: vec![Cow::Borrowed(data)],
-        dicts: HashMap::new(),
-        defs: HashMap::new(),
-        headers: HashMap::new(),
-        xref: Vec::new(),
-        members: Vec::new(),
-        containers: HashSet::new(),
-    };
+    let mut model = Model::new(data, cap);
     let lookups = model.run()?;
     Ok(ParseWork {
         bytes: model.meter.used(),
         lookups,
     })
+}
+
+/// Bound the reads needed to open an encrypted cross-reference. Its object
+/// streams only become decodable after authentication; the reconstructed file
+/// goes through the full ordinary work model before the renderer opens it.
+#[cfg(feature = "viewer")]
+pub(crate) fn encrypted_xref_work(data: &[u8], cap: u64) -> Result<(), Refusal> {
+    let mut model = Model::new(data, cap);
+    model.meter.charge_bytes(data.len(), 2)?;
+    model.scan(true)?;
+    model.xref_tables()?;
+    model.xref_headers()?;
+    for (number, index) in model.stream_definitions() {
+        model.stream_extent(number, index)?;
+        model.xref_stream(number, index)?;
+    }
+    Ok(())
 }
 
 /// The parser's measured work and the lookup costs charged when embedding a page.
@@ -173,12 +181,25 @@ struct Model<'a> {
     containers: HashSet<u32>,
 }
 
-impl Model<'_> {
+impl<'a> Model<'a> {
+    fn new(data: &'a [u8], cap: u64) -> Self {
+        Self {
+            meter: Meter::new(cap),
+            buffers: vec![Cow::Borrowed(data)],
+            dicts: HashMap::new(),
+            defs: HashMap::new(),
+            headers: HashMap::new(),
+            xref: Vec::new(),
+            members: Vec::new(),
+            containers: HashSet::new(),
+        }
+    }
+
     fn run(&mut self) -> Result<HashMap<u32, u64>, Refusal> {
         let length = self.data(0).len();
         // Hashing, the version, the cross-reference data.
         self.meter.charge_bytes(length, 2)?;
-        self.scan()?;
+        self.scan(false)?;
         self.xref_tables()?;
         self.xref_headers()?;
         self.streams()?;
@@ -211,7 +232,7 @@ impl Model<'_> {
     }
 
     /// The repair scan as an upper bound, and the object definitions.
-    fn scan(&mut self) -> Result<(), Refusal> {
+    fn scan(&mut self, allow_encryption: bool) -> Result<(), Refusal> {
         let length = self.data(0).len();
         let mut position = 0;
         while position < length {
@@ -224,7 +245,8 @@ impl Model<'_> {
                     position,
                 };
                 let (entries, outcome) = self.dict(at)?;
-                if matches!(outcome, Outcome::Done(_))
+                if !allow_encryption
+                    && matches!(outcome, Outcome::Done(_))
                     && entries.iter().any(|entry| entry.key == b"Root")
                     && entries.iter().any(|entry| entry.key == b"Encrypt")
                 {

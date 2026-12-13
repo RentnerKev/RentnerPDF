@@ -8,20 +8,23 @@ import {
 } from 'react'
 import type {
     PdfViewerLogicResult,
+    PdfViewerPageMode,
     PdfViewerProps,
+    PdfViewerSidebarTab,
+    PdfViewerTheme,
     ViewerLayout,
     ViewerPageNavigation,
     ViewerRotation,
 } from '../Types/viewer.ts'
 import { viewerCommand, viewerToolbarOptions } from '../viewer-commands.ts'
 import {
+    activeViewerPage,
     fitViewerScale,
     layoutViewerPages,
     normalizeViewerScale,
     pageInset,
     rotateViewerPage,
     viewerDestination,
-    viewerPageAt,
     viewerPageProgress,
     viewerScrollHeight,
     viewerZoomStops,
@@ -29,6 +32,7 @@ import {
 } from '../viewer-layout.ts'
 import { usePdfViewerDocument } from './usePdfViewerDocument.ts'
 import { useViewerFiles } from './useViewerFiles.ts'
+import { useViewerForms } from './useViewerForms.ts'
 import { useViewerFullscreen } from './useViewerFullscreen.ts'
 import { useViewerSearch } from './useViewerSearch.ts'
 
@@ -61,6 +65,13 @@ export function usePdfViewerLogic({
     initialScale,
     toolbar,
     fileName,
+    sidebar,
+    initialPageMode = 'single',
+    theme: initialTheme = 'auto',
+    password,
+    onProgress,
+    rangeRequests,
+    onFormChange,
 }: PdfViewerProps): PdfViewerLogicResult {
     const viewer = useRef<HTMLElement>(null)
     const viewport = useRef<HTMLDivElement>(null)
@@ -80,11 +91,30 @@ export function usePdfViewerLogic({
             : normalizeViewerScale(initialScale),
     )
     const [pageEntry, setPageEntry] = useState<string>()
+    const [selectedPage, setSelectedPage] = useState<number>()
     const [rotation, setRotation] = useState<ViewerRotation>(0)
+    const [pageMode, setPageMode] = useState<PdfViewerPageMode>(initialPageMode)
+    const [theme, setTheme] = useState<PdfViewerTheme>(initialTheme)
+    useLayoutEffect(() => setTheme(initialTheme), [initialTheme])
+    const [sidebarState, setSidebar] = useState<{
+        open: boolean
+        tab: PdfViewerSidebarTab
+    }>(() =>
+        typeof sidebar === 'string'
+            ? { open: true, tab: sidebar }
+            : { open: false, tab: 'thumbnails' },
+    )
+    const sidebarEnabled = sidebar !== false
+    const sidebarTab =
+        sidebarEnabled && sidebarState.open ? sidebarState.tab : undefined
 
     useLayoutEffect(() => {
         reportError.current = onError
     }, [onError])
+
+    useLayoutEffect(() => {
+        setTheme(initialTheme)
+    }, [initialTheme])
 
     const handleError = useCallback((error: unknown) => {
         reportError.current?.(error)
@@ -94,22 +124,34 @@ export function usePdfViewerLogic({
         source,
         assetBaseUrl?.toString(),
         handleError,
+        password,
+        onProgress,
+        rangeRequests,
     )
     const sizes = document.status === 'ready' ? document.sizes : undefined
     // Fit narrow panes until the reader selects a zoom level. A wide pane
     // keeps the normal 1:1 scale instead of enlarging the document.
     const scale =
         selectedScale ??
-        fitViewerScale(sizes?.[0], viewportState.width, rotation)
+        fitViewerScale(
+            sizes?.[0],
+            viewportState.width,
+            rotation,
+            pageMode === 'spread' ? sizes?.[1] : undefined,
+        )
     const layout = useMemo(
         () =>
             sizes === undefined
                 ? emptyLayout
-                : layoutViewerPages(sizes, scale, rotation),
-        [scale, sizes, rotation],
+                : layoutViewerPages(sizes, scale, rotation, pageMode),
+        [scale, sizes, rotation, pageMode],
     )
     const pageCount = layout.pages.length
-    const activePage = viewerPageAt(layout.pages, viewportState.top + pageInset)
+    const activePage = activeViewerPage(
+        layout,
+        viewportState.top + pageInset,
+        selectedPage,
+    )
     const contentHeight = viewerScrollHeight(layout, viewportState.height)
     const zoom = viewerZoomStops(scale)
     const tools = viewerToolbarOptions(toolbar)
@@ -148,9 +190,10 @@ export function usePdfViewerLogic({
             previous.scale !== scale &&
             nextScroll.current === undefined
         ) {
-            const index = viewerPageAt(
-                previous.layout.pages,
+            const index = activeViewerPage(
+                previous.layout,
                 viewportState.top + pageInset,
+                selectedPage,
             )
             const oldPage = previous.layout.pages[index]
             const nextPage = layout.pages[index]
@@ -166,7 +209,7 @@ export function usePdfViewerLogic({
             }
         }
         geometry.current = { layout, scale, rotation, sizes }
-    }, [layout, scale, rotation, sizes, viewportState.top])
+    }, [layout, scale, rotation, sizes, viewportState.top, selectedPage])
 
     const goToPage = useCallback<ViewerPageNavigation>(
         (index, top, left) => {
@@ -190,7 +233,7 @@ export function usePdfViewerLogic({
             )
             element.scrollTop = page.top - pageInset + offset
 
-            const center = element.scrollWidth / 2
+            const center = element.scrollWidth / 2 + page.centerOffset
             const pageLeft = center - page.width / 2
             const targetLeft =
                 point === undefined ? center : pageLeft + point.left
@@ -205,6 +248,7 @@ export function usePdfViewerLogic({
             if (horizontalJump)
                 element.scrollLeft = targetLeft - element.clientWidth / 2
             setPageEntry(undefined)
+            setSelectedPage(index)
             handleScroll()
         },
         [handleScroll],
@@ -216,7 +260,8 @@ export function usePdfViewerLogic({
         goToPage,
         handleError,
     )
-    const files = useViewerFiles(pdf, source, handleError, fileName)
+    const forms = useViewerForms(pdf, onFormChange)
+    const files = useViewerFiles(pdf, source, handleError, fileName, forms)
     const fullscreen = useViewerFullscreen(viewer, handleError)
     const { close: resetSearch, isOpen: searchIsOpen } = search
     const closeSearch = () => {
@@ -252,6 +297,7 @@ export function usePdfViewerLogic({
         element.scrollTop = 0
         element.scrollLeft = (element.scrollWidth - element.clientWidth) / 2
         setPageEntry(undefined)
+        setSelectedPage(undefined)
         setRotation(0)
         handleScroll()
     }, [sizes, handleScroll])
@@ -280,6 +326,7 @@ export function usePdfViewerLogic({
     const changeView = (
         nextSelectedScale: number | undefined,
         nextRotation: ViewerRotation,
+        nextPageMode = pageMode,
     ) => {
         const element = viewport.current as ScrollViewport | null
         const page = layout.pages[activePage]
@@ -287,14 +334,26 @@ export function usePdfViewerLogic({
             return
         const nextScale =
             nextSelectedScale ??
-            fitViewerScale(sizes[0], element.clientWidth, nextRotation)
-        const target = layoutViewerPages(sizes, nextScale, nextRotation)
+            fitViewerScale(
+                sizes[0],
+                element.clientWidth,
+                nextRotation,
+                nextPageMode === 'spread' ? sizes[1] : undefined,
+            )
+        const target = layoutViewerPages(
+            sizes,
+            nextScale,
+            nextRotation,
+            nextPageMode,
+        )
         const nextPage = target.pages[activePage]
         if (nextPage === undefined) return
-        const rotating = rotation !== nextRotation
-        const section = rotating
-            ? 0
-            : viewerPageProgress(page, element.scrollTop)
+        const arrangementChanged =
+            rotation !== nextRotation || pageMode !== nextPageMode
+        const section =
+            rotation === nextRotation
+                ? viewerPageProgress(page, element.scrollTop)
+                : 0
         const top = Math.min(
             nextPage.top - pageInset + section * nextPage.height,
             Math.max(
@@ -305,14 +364,18 @@ export function usePdfViewerLogic({
         )
         nextScroll.current = {
             top,
-            horizontalCenter: rotating
-                ? 0.5
+            horizontalCenter: arrangementChanged
+                ? 0.5 +
+                  nextPage.centerOffset /
+                      Math.max(target.width, element.clientWidth)
                 : (element.scrollLeft + element.clientWidth / 2) /
                   Math.max(1, element.scrollWidth),
         }
         setViewportState((previous) => ({ ...previous, top }))
         setScale(nextSelectedScale)
         setRotation(nextRotation)
+        setPageMode(nextPageMode)
+        if (arrangementChanged) setSelectedPage(activePage)
     }
 
     const zoomOut = () => {
@@ -322,6 +385,13 @@ export function usePdfViewerLogic({
         if (zoom.above !== undefined) changeView(zoom.above, rotation)
     }
     const rotate = () => changeView(selectedScale, rotateViewerPage(rotation))
+    const toggleSidebar = () => {
+        if (sidebarTab !== undefined) {
+            const element = viewport.current as ScrollViewport | null
+            element?.focus({ preventScroll: true })
+        }
+        setSidebar((current) => ({ ...current, open: !current.open }))
+    }
     const previousPage = () => goToPage(activePage - 1)
     const nextPage = () => goToPage(activePage + 1)
     const handleKeyboard = (event: KeyboardEvent<HTMLElement>) => {
@@ -349,6 +419,7 @@ export function usePdfViewerLogic({
             return
         const actions = {
             fullscreen: fullscreen.available ? fullscreen.toggle : undefined,
+            sidebar: sidebarEnabled ? toggleSidebar : undefined,
             firstPage: () => goToPage(0),
             lastPage: () => goToPage(pageCount - 1),
             previousPage,
@@ -392,6 +463,11 @@ export function usePdfViewerLogic({
             canZoomOut: pageCount > 0 && zoom.below !== undefined,
             canZoomIn: pageCount > 0 && zoom.above !== undefined,
             rotation,
+            activePage,
+            pageMode,
+            theme,
+            sidebarTab,
+            sidebarEnabled,
             search: {
                 ...search,
                 close: closeSearch,
@@ -400,6 +476,7 @@ export function usePdfViewerLogic({
                 active: tools.search ? search.active : undefined,
             },
             toolbar: tools,
+            forms,
             filesBusy: files.busy,
             canFullscreen: fullscreen.available,
             isFullscreen: fullscreen.active,
@@ -431,6 +508,32 @@ export function usePdfViewerLogic({
             handleDownload: files.download,
             handlePrint: files.print,
             handleFullscreen: fullscreen.toggle,
+            handleToggleSidebar: toggleSidebar,
+            handleSidebarTab: (tab) => setSidebar({ open: true, tab }),
+            handlePageMode: (event) => {
+                const field = event.currentTarget as unknown as {
+                    readonly value: string
+                }
+                if (
+                    (field.value === 'single' || field.value === 'spread') &&
+                    field.value !== pageMode
+                ) {
+                    if (pageCount > 0)
+                        changeView(selectedScale, rotation, field.value)
+                    else setPageMode(field.value)
+                }
+            },
+            handleTheme: (event) => {
+                const field = event.currentTarget as unknown as {
+                    readonly value: string
+                }
+                if (
+                    field.value === 'auto' ||
+                    field.value === 'light' ||
+                    field.value === 'dark'
+                )
+                    setTheme(field.value)
+            },
             handleKeyboard,
             goToPage,
             handleError,

@@ -13,8 +13,10 @@ const engineModules = [
 ]
 const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 
-// Includes the interactive toolbar, text and link layers, and full-text search.
-const viewerBudget = 60 * 1024
+// Include the range client and password negotiation in both APIs. The UI
+// also ships the thumbnail/outline panel, spread layout and editable widgets.
+const viewerCoreBudget = 42 * 1024
+const viewerBudget = 84 * 1024
 
 const selections = [
     {
@@ -38,13 +40,13 @@ const selections = [
     {
         entry: 'viewer',
         symbol: 'openPdf',
-        budget: 40 * 1024,
+        budget: viewerCoreBudget,
         excluded: [...engineModules, 'viewer/worker', 'react/', 'invoice/'],
     },
     {
         entry: 'viewer/core',
         symbol: 'openPdf',
-        budget: 40 * 1024,
+        budget: viewerCoreBudget,
         excluded: [...engineModules, 'viewer/worker', 'react/', 'invoice/'],
     },
     {
