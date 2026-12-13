@@ -6,7 +6,10 @@ export const summary = (page: Page): Locator =>
     page.getByTestId('render-summary')
 
 export const preview = (page: Page): Locator =>
-    page.locator('iframe[title="PDF preview"]')
+    page.getByRole('img', { name: 'Page 1', exact: true })
+
+export const download = (page: Page): Locator =>
+    page.getByRole('link', { name: 'Download PDF' })
 
 export const problems = (page: Page): Locator =>
     page.getByRole('region', { name: 'Problems' })
@@ -31,7 +34,8 @@ export const cursorLine = (page: Page): Locator =>
 /** Waits for a rendered PDF in the preview. */
 export async function expectRendered(page: Page): Promise<void> {
     await expect(summary(page)).toHaveText(/^Rendered · \d+ pages? ·/)
-    await expect(preview(page)).toHaveAttribute('src', /^blob:/)
+    await expect(download(page)).toHaveAttribute('href', /^blob:/)
+    await expect(preview(page)).toBeVisible()
 }
 
 /** Replaces the editor's text as one input, like a paste. */

@@ -19,12 +19,12 @@ import type {
 
 export const WORKER_PROTOCOL: WorkerProtocol = 'rentnerpdf-worker/1'
 
-const requestTypes: ReadonlySet<unknown> = new Set([
+const requestTypes: ReadonlySet<unknown> = /* @__PURE__ */ new Set([
     'init',
     'render',
     'registerFont',
 ])
-const responseTypes: ReadonlySet<unknown> = new Set([
+const responseTypes: ReadonlySet<unknown> = /* @__PURE__ */ new Set([
     'ready',
     'rendered',
     'renderedDetailed',

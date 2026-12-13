@@ -210,14 +210,12 @@ function assemblePackages(options: Options): PackageIndexEntry[] {
     const core = join(root, 'core')
     const writeNotices = (
         stage: string,
-        target: string,
-        binary: string,
-        source: string,
+        engines: Parameters<typeof appendEngineNotices>[2],
     ) => {
         const notices = appendEngineNotices(
             manual,
             core,
-            [{ target, binary, inputsDirectory: dirname(source) }],
+            engines,
             options.requireAll,
         )
         writeFileSync(join(stage, thirdPartyNoticesFile), notices)
@@ -225,12 +223,18 @@ function assemblePackages(options: Options): PackageIndexEntry[] {
     if (bundledWasm.length > 0) {
         const wasm = join(directory, 'dist/wasm/pkg')
         mkdirSync(wasm, { recursive: true })
+        const engines = []
         for (const { file, source } of bundledWasm) {
             const binary = join(wasm, file)
             copyFileSync(source, binary)
             if (file.endsWith('.wasm'))
-                writeNotices(directory, wasmTarget, binary, source)
+                engines.push({
+                    target: wasmTarget,
+                    binary,
+                    inputsDirectory: dirname(source),
+                })
         }
+        writeNotices(directory, engines)
     } else writeFileSync(join(directory, thirdPartyNoticesFile), manual)
     writeManifest(directory, manifest)
     const { name, version } = raw
@@ -243,7 +247,9 @@ function assemblePackages(options: Options): PackageIndexEntry[] {
         const binary = join(stage, binaryName)
         copyFileSync(source, binary)
         copyFileSync(join(root, 'LICENSE'), join(stage, 'LICENSE'))
-        writeNotices(stage, target.triple, binary, source)
+        writeNotices(stage, [
+            { target: target.triple, binary, inputsDirectory: dirname(source) },
+        ])
         writeManifest(stage, platform)
         index.push({
             name: platform.name,

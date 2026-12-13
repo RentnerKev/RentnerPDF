@@ -35,12 +35,14 @@ pub(crate) fn should_outline(font: &Font, glyph: GlyphId) -> bool {
     if !font.font_info().can_be_cid_font() || font.has_varc_glyph(glyph) {
         return false;
     }
-    if !font.has_color_tables() {
-        return true;
-    }
-    !svg::has_svg_data(font, glyph)
-        && !colr::has_colr_data(font, glyph)
-        && !bitmap::has_bitmap_data(font, glyph)
+    !has_color_glyph(font, glyph)
+}
+
+pub(crate) fn has_color_glyph(font: &Font, glyph: GlyphId) -> bool {
+    font.has_color_tables()
+        && (svg::has_svg_data(font, glyph)
+            || colr::has_colr_data(font, glyph)
+            || bitmap::has_bitmap_data(font, glyph))
 }
 
 /// Draws a colour glyph or an outline glyph.

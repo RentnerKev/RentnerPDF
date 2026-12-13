@@ -13,6 +13,11 @@ const engineModules = [
 ]
 const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 
+// Include the range client and password negotiation in both APIs. The UI
+// also ships the thumbnail/outline panel, spread layout and editable widgets.
+const viewerCoreBudget = 42 * 1024
+const viewerBudget = 84 * 1024
+
 const selections = [
     {
         entry: 'index',
@@ -31,6 +36,46 @@ const selections = [
         symbol: 'PdfPreview',
         budget: 4 * 1024,
         excluded: [...engineModules, 'react/render', 'react/static'],
+    },
+    {
+        entry: 'viewer',
+        symbol: 'PdfViewerProvider',
+        budget: 2 * 1024,
+        excluded: [...engineModules, 'viewer/', 'react/pdf-viewer.js'],
+    },
+    {
+        entry: 'viewer',
+        symbol: 'openPdf',
+        budget: viewerCoreBudget,
+        excluded: [...engineModules, 'viewer/worker', 'react/', 'invoice/'],
+    },
+    {
+        entry: 'viewer/core',
+        symbol: 'openPdf',
+        budget: viewerCoreBudget,
+        excluded: [...engineModules, 'viewer/worker', 'react/', 'invoice/'],
+    },
+    {
+        entry: 'viewer',
+        symbol: 'default',
+        budget: viewerBudget,
+        excluded: [
+            ...engineModules,
+            'viewer/worker',
+            'react/render',
+            'react/static',
+        ],
+    },
+    {
+        entry: 'react',
+        symbol: 'PdfViewer',
+        budget: viewerBudget,
+        excluded: [
+            ...engineModules,
+            'viewer/worker',
+            'react/render',
+            'react/static',
+        ],
     },
     ...['index', 'worker'].flatMap((entry) => [
         {
@@ -138,6 +183,15 @@ for (const { entry, symbol, budget, excluded } of selections) {
         expect(code).not.toMatch(/node:(?:url|fs|module)|pathToFileURL/)
         expect(code).not.toMatch(/rentnerpdf\.(?:linux|win32)-[\w-]+\.node/)
         expect(code).not.toMatch(/@rentnerkev\/pdf-(?:linux|win32)-[\w-]+/)
+        if (
+            symbol === 'default' ||
+            symbol === 'PdfViewer' ||
+            symbol === 'openPdf'
+        ) {
+            expect(code).toContain('rentnerpdf_viewer.js')
+        } else {
+            expect(code).not.toContain('rentnerpdf_viewer')
+        }
         if (symbol === 'serveRenderWorker' || symbol === 'createEngine') {
             expect(code).toContain('rentnerpdf_wasm_bg.wasm')
             expect(code).toMatch(defaultFontAsset)
@@ -169,7 +223,7 @@ const withoutComments = (code: string): string =>
         comment.includes('@vite-ignore') ? ` ${viteIgnore} ` : ' ',
     )
 
-test('no module of the package makes bundlers copy its files into client output', () => {
+test('only the viewer requests automatic worker, WASM and font assets', () => {
     const dist = fileURLToPath(new URL('../../../dist/', import.meta.url))
     const copied = readdirSync(dist, { recursive: true, encoding: 'utf8' })
         .map((file) => file.replaceAll('\\', '/'))
@@ -190,5 +244,16 @@ test('no module of the package makes bundlers copy its files into client output'
                 .filter(([, ignored]) => ignored === undefined)
                 .map(([, , literal]) => `${file}: ${literal}`),
         )
-    expect(copied).toEqual([])
+    expect(copied.toSorted()).toEqual(
+        [
+            "viewer/client.js: '../wasm/pkg/rentnerpdf_viewer.js'",
+            "viewer/worker.js: './rentnerpdf_viewer.wasm'",
+            "viewer/worker.js: './rentnerpdf_viewer_layout.wasm'",
+            "viewer/worker.js: './rentnerpdf_wasm_bg.wasm'",
+            "viewer/worker.js: '../../fonts/NotoSans-Regular.ttf'",
+            "viewer/worker.js: '../../fonts/NotoSans-Bold.ttf'",
+            "viewer/worker.js: '../../fonts/NotoSans-Italic.ttf'",
+            "viewer/worker.js: '../../fonts/NotoSans-BoldItalic.ttf'",
+        ].toSorted(),
+    )
 })

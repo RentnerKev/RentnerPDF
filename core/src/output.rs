@@ -23,6 +23,9 @@ mod svg_glyph;
 mod tags;
 mod vector;
 
+#[cfg(feature = "viewer")]
+pub(crate) use vector::build as vector_path;
+
 use std::collections::HashMap;
 use std::num::{NonZeroU32, NonZeroU64};
 use std::ops::Range;

@@ -9,21 +9,23 @@ import type {
 } from './Types/errors.ts'
 import type { RentnerPdfWarningCode } from './Types/render-result.ts'
 
-const codes: ReadonlySet<string> = new Set<RentnerPdfErrorCode>([
-    'INVALID_DOCUMENT',
-    'FONT_NOT_FOUND',
-    'UNSUPPORTED_FONT',
-    'UNSUPPORTED_IMAGE',
-    'UNSUPPORTED_CLASS',
-    'LIMIT_EXCEEDED',
-    'INCOMPLETE_RENDER',
-    'ABORTED',
-    'STANDARD_VIOLATION',
-    'UNSUPPORTED_LETTERHEAD',
-    'INVOICE_INVALID',
-    'INTERNAL',
-    'ENGINE_CLOSED',
-])
+const codes: ReadonlySet<string> = /* @__PURE__ */ new Set<RentnerPdfErrorCode>(
+    [
+        'INVALID_DOCUMENT',
+        'FONT_NOT_FOUND',
+        'UNSUPPORTED_FONT',
+        'UNSUPPORTED_IMAGE',
+        'UNSUPPORTED_CLASS',
+        'LIMIT_EXCEEDED',
+        'INCOMPLETE_RENDER',
+        'ABORTED',
+        'STANDARD_VIOLATION',
+        'UNSUPPORTED_LETTERHEAD',
+        'INVOICE_INVALID',
+        'INTERNAL',
+        'ENGINE_CLOSED',
+    ],
+)
 
 const isCode = (value: string): value is RentnerPdfErrorCode => codes.has(value)
 

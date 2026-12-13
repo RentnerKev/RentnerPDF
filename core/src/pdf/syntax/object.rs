@@ -38,6 +38,16 @@ impl Bytes {
         })
     }
 
+    pub(crate) fn from_tail(buffer: Arc<Vec<u8>>, start: usize) -> Option<Self> {
+        if start > buffer.len() {
+            return None;
+        }
+        Some(Self {
+            range: start..buffer.len(),
+            buffer,
+        })
+    }
+
     pub(crate) fn tail(&self, start: usize) -> Option<Self> {
         self.slice(start..self.range.len())
     }
@@ -129,8 +139,10 @@ macro_rules! from_integer {
 }
 
 from_integer!(u8);
+from_integer!(u32);
 from_integer!(usize);
 from_integer!(i32);
+from_integer!(i64);
 
 impl Object {
     /// Returns the dictionary of a dictionary object.
@@ -169,6 +181,21 @@ impl Dict {
     pub(crate) fn from_bytes(data: &[u8]) -> Option<Self> {
         let bytes = Bytes::new(Arc::new(data.to_vec()));
         Self::parse(bytes, Context::default())
+    }
+
+    #[cfg(feature = "viewer")]
+    pub(crate) fn with_index(&self, index: Arc<Index>) -> Self {
+        let Some(dict) = self.0.as_ref() else {
+            return Self(None);
+        };
+        Self(Some(Arc::new(Dictionary {
+            source: dict.source.clone(),
+            fields: dict.fields.clone(),
+            context: Context {
+                index: Some(index),
+                owner: dict.context.owner,
+            },
+        })))
     }
 
     fn parse(source: Bytes, context: Context) -> Option<Self> {
@@ -240,10 +267,44 @@ impl Dict {
             .flat_map(|dict| dict.fields.keys().map(Vec::as_slice))
     }
 
+    /// Returns whether the entry under `key` is a PDF name equal to `expected`,
+    /// avoiding heap allocation for direct unescaped names.
+    pub fn name_eq(&self, key: &[u8], expected: &[u8]) -> bool {
+        let Some(dict) = self.0.as_ref() else {
+            return false;
+        };
+        let Some(range) = dict.fields.get(key) else {
+            return false;
+        };
+        let Some(raw) = dict.source.data().get(range.clone()) else {
+            return false;
+        };
+        if let Some(rest) = raw.strip_prefix(b"/")
+            && !rest.contains(&b'#')
+        {
+            return rest == expected;
+        }
+        self.get::<Vec<u8>>(key).as_deref() == Some(expected)
+    }
+
+    /// Returns every entry without resolving indirect references, iterating the
+    /// underlying map directly without repeated key lookups.
+    pub(crate) fn raw_entries(&self) -> impl Iterator<Item = (&[u8], Option<MaybeRef<Object>>)> {
+        self.0.iter().flat_map(|dict| {
+            dict.fields.iter().map(|(key, range)| {
+                let value = dict
+                    .source
+                    .slice(range.clone())
+                    .and_then(|bytes| parse(bytes, &dict.context, false));
+                (key.as_slice(), value)
+            })
+        })
+    }
+
     /// Returns every entry without resolving indirect references.
     pub fn entries(&self) -> impl Iterator<Item = (&[u8], MaybeRef<Object>)> {
-        self.keys()
-            .filter_map(|key| Some((key, self.get_raw(key)?)))
+        self.raw_entries()
+            .filter_map(|(key, value)| Some((key, value?)))
     }
 }
 

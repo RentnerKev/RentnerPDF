@@ -1,0 +1,213 @@
+import { expect, test } from 'bun:test'
+import { openPdf } from '@rentnerkev/pdf/viewer/core'
+import type {
+    ViewerRequest,
+    ViewerResponse,
+} from '../../viewer/Types/protocol.ts'
+import { fixture } from '../fixtures.ts'
+
+async function openInWorker(fields: Record<string, unknown>) {
+    const worker = new Worker(
+        new URL('../../wasm/pkg/rentnerpdf_viewer.js', import.meta.url),
+    )
+    try {
+        const reply = Promise.withResolvers<unknown>()
+        worker.addEventListener('message', (event) => reply.resolve(event.data))
+        worker.addEventListener('error', reply.reject)
+        const pdf = new Blob([new Uint8Array(fixture('pdf/letterhead.pdf'))])
+        worker.postMessage({ type: 'open', source: { pdf }, ...fields }, [])
+        return await reply.promise
+    } finally {
+        worker.terminate()
+    }
+}
+
+test('only the worker location determines which WASM file is loaded', async () => {
+    await expect(
+        openInWorker({ base: './unused/', module: new ArrayBuffer(0) }),
+    ).resolves.toMatchObject({ type: 'opened' })
+})
+
+test('the worker rejects URLs and byte buffers as cached modules', async () => {
+    const invalid = {
+        type: 'failed',
+        error: {
+            name: 'TypeError',
+            message: 'Invalid cached PDF viewer module',
+        },
+    }
+    await expect(
+        openInWorker({ cachedModule: './other.wasm' }),
+    ).resolves.toMatchObject(invalid)
+    await expect(
+        openInWorker({ cachedModule: new ArrayBuffer(0) }),
+    ).resolves.toMatchObject(invalid)
+})
+
+test('the bundled worker owns just the PDF view and reopens it after aborting a raster', async () => {
+    const bytes = fixture('pdf/letterhead.pdf')
+    const buffer = new Uint8Array(bytes.length + 20)
+    buffer.set(bytes, 10)
+    const opening = openPdf(buffer.subarray(10, -10), { cacheBytes: 0 })
+    buffer.fill(0)
+    const pdf = await opening
+    try {
+        expect(pdf.pageCount).toBe(1)
+        const controller = new AbortController()
+        const pending = pdf.renderPage(0, {
+            scale: 3,
+            signal: controller.signal,
+        })
+        await Promise.resolve()
+        controller.abort()
+        await expect(pending).rejects.toMatchObject({ code: 'ABORTED' })
+        await expect(pdf.renderPage(0, { scale: 100 })).rejects.toMatchObject({
+            code: 'LIMIT_EXCEEDED',
+        })
+        const frame = await pdf.renderPage(0)
+        expect(frame.width).toBe(Math.ceil(pdf.getPageSize(0).width))
+        expect(frame.rgba.some((value) => value !== 255)).toBe(true)
+    } finally {
+        pdf.close()
+    }
+})
+
+test('cancelling during worker restart keeps the next worker free of stale requests', async () => {
+    const first = new AbortController()
+    const restarting = new AbortController()
+    const renders: [number, number][] = []
+    let workers = 0
+    class TestWorker extends EventTarget {
+        readonly id = ++workers
+
+        postMessage(request: ViewerRequest) {
+            const reply = (data: ViewerResponse) =>
+                this.dispatchEvent(new MessageEvent('message', { data }))
+            queueMicrotask(() => {
+                if (request.type === 'open') {
+                    reply({
+                        type: 'opened',
+                        encrypted: false,
+                        sizes: new Float64Array([1, 1, 1, 1]),
+                    })
+                    if (this.id === 2) restarting.abort()
+                }
+                if (request.type === 'render') {
+                    renders.push([this.id, request.index])
+                    setTimeout(
+                        () =>
+                            reply({
+                                type: 'rendered',
+                                frame: {
+                                    width: 1,
+                                    height: 1,
+                                    rgba: new Uint8ClampedArray([
+                                        request.index,
+                                        0,
+                                        0,
+                                        255,
+                                    ]),
+                                },
+                            }),
+                        0,
+                    )
+                }
+            })
+        }
+
+        terminate() {}
+    }
+
+    const worker = globalThis.Worker
+    globalThis.Worker = TestWorker as unknown as typeof Worker
+    try {
+        const pdf = await openPdf(new Blob(['PDF']), { cacheBytes: 0 })
+        try {
+            const active = pdf.renderPage(0, { signal: first.signal })
+            await Promise.resolve()
+            first.abort()
+            await expect(active).rejects.toMatchObject({ code: 'ABORTED' })
+
+            const cancelled = pdf.renderPage(0, { signal: restarting.signal })
+            const current = pdf.renderPage(1)
+            await expect(cancelled).rejects.toMatchObject({ code: 'ABORTED' })
+            expect((await current).rgba[0]).toBe(1)
+            expect(renders).toEqual([
+                [1, 0],
+                [3, 1],
+            ])
+        } finally {
+            pdf.close()
+        }
+    } finally {
+        globalThis.Worker = worker
+    }
+})
+
+test('direct preview lays out text and SVG on mixed-size pages without opening a PDF', async () => {
+    const pdf = await openPdf({
+        document: {
+            pages: [
+                {
+                    size: { width: 120, height: 54 },
+                    children: [{ t: 'text', text: 'Invoice' }],
+                },
+                {
+                    size: { width: 64, height: 48 },
+                    children: [
+                        {
+                            t: 'svg',
+                            src: '<svg width="20" height="20" xmlns="http://www.w3.org/2000/svg"><rect fill="#00ff00" width="20" height="20"/></svg>',
+                        },
+                    ],
+                },
+            ],
+        },
+    })
+    try {
+        expect(pdf.pageCount).toBe(2)
+        expect(pdf.getPageSize(1)).toEqual({ width: 64, height: 48 })
+        const [text, graphic] = await Promise.all([
+            pdf.renderPage(0),
+            pdf.renderPage(1, { scale: 2 }),
+        ])
+        expect(text.rgba.some((value) => value !== 255)).toBe(true)
+        expect([graphic.width, graphic.height]).toEqual([128, 96])
+        expect([...graphic.rgba.subarray(0, 4)]).toEqual([0, 255, 0, 255])
+    } finally {
+        pdf.close()
+    }
+})
+
+test('the viewer returns the original PDF without another download and exports a direct layout on demand', async () => {
+    const pdf = await openPdf({
+        document: {
+            pages: [{ children: [{ t: 'text', text: 'Invoice 357' }] }],
+        },
+    })
+    try {
+        const { text } = await pdf.getPageContent(0)
+        expect(text.map((run) => run.text).join('')).toContain('Invoice')
+        const blob = await pdf.getPdfBlob()
+        expect(blob.type).toBe('application/pdf')
+        const bytes = await blob.arrayBuffer()
+        expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe('%PDF-')
+        const reopened = await openPdf(new Blob([bytes], { type: 'text/html' }))
+        try {
+            const copy = await reopened.getPdfBlob()
+            expect(copy.type).toBe('application/pdf')
+            expect(new Uint8Array(await copy.arrayBuffer())).toEqual(
+                new Uint8Array(bytes),
+            )
+            const extracted = await reopened.getPageContent(0)
+            expect(extracted.text.map((run) => run.text).join('')).toContain(
+                'Invoice',
+            )
+            expect(extracted.text[0]?.width).toBeGreaterThan(0)
+        } finally {
+            reopened.close()
+        }
+    } finally {
+        pdf.close()
+    }
+})

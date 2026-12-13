@@ -1,0 +1,121 @@
+/** @jsxImportSource react */
+import { memo, type CSSProperties, type ReactElement } from 'react'
+import { usePdfViewerPage } from './Hooks/usePdfViewerPage.ts'
+import { samePlacement } from './Hooks/useViewerViewport.ts'
+import { ViewerPageLayer } from './viewer-page-layer.tsx'
+import type { PdfViewerPageProps } from './Types/viewer.ts'
+
+const sheet: CSSProperties = {
+    position: 'absolute',
+    transform: 'translateX(-50%)',
+    overflow: 'hidden',
+    display: 'grid',
+    placeItems: 'center',
+}
+
+const status: CSSProperties = {
+    position: 'absolute',
+}
+
+function arePagePropsEqual(
+    previous: PdfViewerPageProps,
+    next: PdfViewerPageProps,
+): boolean {
+    return (
+        previous.part === next.part &&
+        previous.document === next.document &&
+        previous.rotation === next.rotation &&
+        previous.goToPage === next.goToPage &&
+        previous.matches === next.matches &&
+        previous.activeMatch === next.activeMatch &&
+        previous.formValues === next.formValues &&
+        previous.onFormChange === next.onFormChange &&
+        previous.onError === next.onError &&
+        samePlacement(previous.page, next.page)
+    )
+}
+
+export const PdfViewerPage = memo(function PdfViewerPage(
+    props: PdfViewerPageProps,
+): ReactElement {
+    const { state, refs } = usePdfViewerPage(props)
+    const { index, top, width, height, scale } = props.page
+    const number = index + 1
+    const swapped = props.rotation % 180 !== 0
+    const sheetWidth = swapped ? height : width
+    const sheetHeight = swapped ? width : height
+    return (
+        <div
+            {...props.part('page')}
+            data-page-number={number}
+            style={{
+                ...sheet,
+                top,
+                width,
+                height,
+                left: `calc(50% + ${props.page.centerOffset}px)`,
+            }}
+        >
+            <div
+                style={{
+                    position: 'absolute',
+                    width: sheetWidth,
+                    height: sheetHeight,
+                    left: '50%',
+                    top: '50%',
+                    transform:
+                        'translate(-50%, -50%) rotate(' +
+                        props.rotation +
+                        'deg)',
+                }}
+            >
+                <canvas
+                    {...props.part('canvas')}
+                    ref={refs.canvas}
+                    aria-label={`Page ${number}`}
+                    aria-hidden={!state.painted}
+                    role="img"
+                    width={0}
+                    height={0}
+                    style={{
+                        display: 'block',
+                        width: '100%',
+                        height: '100%',
+                        visibility: state.painted ? 'visible' : 'hidden',
+                    }}
+                />
+                {state.painted && (
+                    <ViewerPageLayer
+                        part={props.part}
+                        document={props.document}
+                        index={index}
+                        scale={scale}
+                        matches={props.matches}
+                        activeMatch={props.activeMatch}
+                        formValues={props.formValues}
+                        onFormChange={props.onFormChange}
+                        goToPage={props.goToPage}
+                        onError={props.onError}
+                    />
+                )}
+            </div>
+            {state.failed ? (
+                <span
+                    role="alert"
+                    {...props.part('pageMessage', 'error')}
+                    style={status}
+                >
+                    Could not render page {number}.
+                </span>
+            ) : !state.painted ? (
+                <span
+                    role="status"
+                    {...props.part('pageMessage', 'loading')}
+                    style={status}
+                >
+                    Rendering PDF…
+                </span>
+            ) : null}
+        </div>
+    )
+}, arePagePropsEqual)

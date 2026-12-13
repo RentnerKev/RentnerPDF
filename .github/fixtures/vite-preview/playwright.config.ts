@@ -5,6 +5,10 @@ import { defineConfig, devices } from '@playwright/test'
 const port = Number(process.env.PREVIEW_PORT ?? '4173')
 const origin = `http://127.0.0.1:${port}`
 
+// Playwright 1.65 misses Firefox download events on Linux and Windows,
+// even for HTTP attachments. Keep checking the real downloaded bytes.
+process.env.PLAYWRIGHT_FIREFOX_LEGACY_DOWNLOADS ??= '1'
+
 export default defineConfig({
     testDir: 'e2e',
     timeout: 60_000,
@@ -15,8 +19,21 @@ export default defineConfig({
     reporter: process.env.CI ? [['list'], ['github']] : 'list',
     use: { baseURL: origin, trace: 'retain-on-failure' },
     projects: [
-        { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-        { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+        {
+            name: 'chromium',
+            // Full Chromium includes the built-in PDF viewer used by PdfPreview.
+            use: { ...devices['Desktop Chrome'], channel: 'chromium' },
+        },
+        {
+            name: 'firefox',
+            use: {
+                ...devices['Desktop Firefox'],
+                // Playwright otherwise displays an "Open PDF" placeholder in iframes.
+                launchOptions: {
+                    firefoxUserPrefs: { 'pdfjs.disabled': false },
+                },
+            },
+        },
     ],
     webServer: {
         command: `node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port ${port} --strictPort`,

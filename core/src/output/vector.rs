@@ -277,7 +277,7 @@ fn draw_text(
     Ok(())
 }
 
-pub(super) fn build(path: &VectorPath) -> Option<BezPath> {
+pub(crate) fn build(path: &VectorPath) -> Option<BezPath> {
     let mut builder = PathBuilder::new();
     for segment in &path.segments {
         match *segment {

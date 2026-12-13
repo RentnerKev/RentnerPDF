@@ -166,6 +166,8 @@ impl Type0Font {
             // Maybe we need similar processing to CFF fonts? But since
             // Type1 fonts are invalid anyway, let's just ignore for now.
             ProgramKind::Type1 => GlyphId::new(cid),
+            #[cfg(feature = "viewer")]
+            ProgramKind::MetricsOnly => GlyphId::NOTDEF,
         }
     }
 
@@ -180,6 +182,8 @@ impl Type0Font {
             // Map the character to a glyph name via the AGL, and then look it up.
             ProgramKind::Cff | ProgramKind::Type1 => glyph_names::get_reverse(character)
                 .and_then(|name| self.program.glyph_by_name(name)),
+            #[cfg(feature = "viewer")]
+            ProgramKind::MetricsOnly => None,
         }
     }
 
@@ -246,11 +250,11 @@ impl Type0Font {
     }
 
     pub(crate) fn origin_displacement(&self, code: u32) -> Vec2 {
-        let cid = self.code_to_cid(code).unwrap_or(0);
-
         if self.is_horizontal() {
-            Vec2::default()
-        } else if let Some([_, v1, v2]) = self.widths2.get(&cid) {
+            return Vec2::default();
+        }
+        let cid = self.code_to_cid(code).unwrap_or(0);
+        if let Some([_, v1, v2]) = self.widths2.get(&cid) {
             Vec2::new(-*v1 as f64, -*v2 as f64)
         } else {
             Vec2::new(-self.horizontal_width(cid) as f64 / 2.0, -self.dw2.0 as f64)

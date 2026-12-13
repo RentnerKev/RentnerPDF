@@ -29,10 +29,16 @@
 mod tests;
 
 use std::collections::HashMap;
+#[cfg(feature = "viewer")]
+use std::collections::HashSet;
 use std::hash::{BuildHasher, Hasher};
 
 /// A [`HashMap`] with the deterministic [`FxHasher`].
 pub type FxHashMap<K, V> = HashMap<K, V, FxBuildHasher>;
+
+/// A [`HashSet`] with the deterministic [`FxHasher`].
+#[cfg(feature = "viewer")]
+pub type FxHashSet<K> = HashSet<K, FxBuildHasher>;
 
 #[cfg(target_pointer_width = "64")]
 const K: usize = 0xf135_7aea_2e62_a9c5;

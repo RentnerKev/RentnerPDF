@@ -9,6 +9,20 @@
 // The persistent native worker pool contains the audited scoped callback bridge.
 #![deny(unsafe_code)]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#![cfg_attr(
+    rentnerpdf_layout_viewer,
+    allow(
+        dead_code,
+        reason = "the layout viewer omits PDF letterhead, markup, and tagging paths"
+    )
+)]
+#![cfg_attr(
+    rentnerpdf_pdf_viewer,
+    allow(
+        dead_code,
+        reason = "the PDF viewer rejects patterns, shadings, and soft masks up front"
+    )
+)]
 
 #[forbid(unsafe_code)]
 mod assets;

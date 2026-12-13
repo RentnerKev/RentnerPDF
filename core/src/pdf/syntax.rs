@@ -24,10 +24,22 @@ use std::sync::Arc;
 pub use content::content_work;
 pub use decode::{Filter, MAX_PREDICTOR_ROW, Params as FilterParams, Refusal};
 pub use filters::stage as decode_filter;
+#[cfg(feature = "viewer")]
+pub(crate) use model::encrypted_xref_work;
 pub use model::{ParseWork, parse_work};
 pub use page::{Page, Rect};
 #[doc(hidden)]
 pub use page::{import_dict_key, import_resources};
+#[cfg(all(
+    feature = "viewer",
+    target_arch = "wasm32",
+    target_os = "unknown",
+    not(rentnerpdf_wasm),
+    not(rentnerpdf_layout_viewer)
+))]
+pub(crate) use xref::take_missing;
+#[cfg(feature = "viewer")]
+pub(crate) use xref::{EncryptedIndex, has_encryption_trailer, has_missing};
 pub use xref::{Index, LoadPdfError};
 
 /// Maximum direct PDF container nesting accepted by the page importer.

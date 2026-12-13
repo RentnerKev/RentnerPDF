@@ -10,7 +10,7 @@ use crate::viewer::Error;
 
 const SAMPLES: usize = 4;
 const MAX_CURVE_SEGMENTS: usize = 4096;
-const MAX_EDGES: usize = 1 << 18;
+pub(super) const MAX_EDGES: usize = 1 << 18;
 const MAX_RASTER_WORK: usize = 1 << 28;
 
 pub(super) struct Budget<'a> {
@@ -33,17 +33,31 @@ impl<'a> Budget<'a> {
     }
 
     pub(super) fn check_cancel(&self) -> Result<(), Error> {
-        if self.cancel.is_some_and(|flag| flag.load(Ordering::Relaxed)) {
+        if self.is_cancelled() {
             return Err(Error::Cancelled);
         }
         Ok(())
     }
+
+    pub(super) fn is_cancelled(&self) -> bool {
+        self.cancel.is_some_and(|flag| flag.load(Ordering::Relaxed))
+    }
+}
+
+#[derive(Default)]
+pub(super) struct Scratch {
+    edges: Vec<Edge>,
+    active: Vec<Edge>,
+    crossings: Vec<(f64, i32)>,
+    coverage: Vec<f64>,
 }
 
 #[derive(Clone, Copy)]
 struct Edge {
-    top: Point,
-    bottom: Point,
+    top_x: f64,
+    top_y: f64,
+    bottom_y: f64,
+    dx_dy: f64,
     winding: i32,
 }
 
@@ -51,58 +65,102 @@ pub(super) fn fill(
     path: &BezPath,
     transform: Affine,
     rule: FillRule,
-    size: (usize, usize),
+    bounds: (std::ops::Range<usize>, std::ops::Range<usize>),
+    scratch: &mut Scratch,
     budget: &mut Budget<'_>,
-    mut write: impl FnMut(usize, u8),
+    mut write: impl FnMut(usize, usize, u8),
 ) -> Result<(), Error> {
-    let edges = edges(path, transform, budget)?;
-    if edges.is_empty() {
+    let (clip_x, clip_y) = bounds;
+    if clip_x.is_empty() || clip_y.is_empty() {
         return Ok(());
     }
-    let x_range = range(
-        edges.iter().flat_map(|edge| [edge.top.x, edge.bottom.x]),
-        size.0,
-    );
-    let y_range = range(
-        edges.iter().flat_map(|edge| [edge.top.y, edge.bottom.y]),
-        size.1,
-    );
-    if x_range.is_empty() || y_range.is_empty() {
+    let y_clip = (clip_y.start as f64, clip_y.end as f64);
+    let (min_x, max_x, min_y, max_y) = edges(path, transform, y_clip, &mut scratch.edges, budget)?;
+    if scratch.edges.is_empty() {
         return Ok(());
     }
-    let edge_tests = edges.len().saturating_mul(SAMPLES);
-    let row_work = edge_tests.saturating_add(x_range.len().saturating_mul(2 * SAMPLES));
-    budget.charge(row_work.saturating_mul(y_range.len()))?;
-    let mut coverage = vec![0.0; x_range.len()];
-    let mut crossings = Vec::new();
-    for y in y_range {
+    let x_start = (min_x.floor() as usize).clamp(clip_x.start, clip_x.end);
+    let x_end = (max_x.ceil() as usize).clamp(clip_x.start, clip_x.end);
+    let y_start = (min_y.floor() as usize).clamp(clip_y.start, clip_y.end);
+    let y_end = (max_y.ceil() as usize).clamp(clip_y.start, clip_y.end);
+    if x_start >= x_end || y_start >= y_end {
+        return Ok(());
+    }
+    scratch
+        .edges
+        .sort_unstable_by(|a, b| a.top_y.total_cmp(&b.top_y));
+    let x_len = x_end - x_start;
+    if scratch.coverage.len() < x_len {
+        scratch.coverage.resize(x_len, 0.0);
+    }
+    let coverage = &mut scratch.coverage[..x_len];
+    let active = &mut scratch.active;
+    active.clear();
+    let crossings = &mut scratch.crossings;
+    let edges_slice = &scratch.edges;
+    let mut next_edge = 0usize;
+    let x_start_f = x_start as f64;
+    let x_end_f = x_end as f64;
+    let sample_step = 1.0 / SAMPLES as f64;
+    let alpha_scale = 255.0 / SAMPLES as f64;
+
+    for y in y_start..y_end {
         budget.check_cancel()?;
+        let row_top = y as f64;
+        let row_bottom = (y + 1) as f64;
+        while next_edge < edges_slice.len() && edges_slice[next_edge].top_y < row_bottom {
+            let edge = edges_slice[next_edge];
+            if edge.bottom_y > row_top {
+                active.push(edge);
+            }
+            next_edge += 1;
+        }
+        active.retain(|edge| edge.bottom_y > row_top);
+        if active.is_empty() {
+            continue;
+        }
+        let row_work = active
+            .len()
+            .saturating_mul(SAMPLES)
+            .saturating_add(x_len.saturating_mul(2 * SAMPLES));
+        budget.charge(row_work)?;
         coverage.fill(0.0);
         for sample in 0..SAMPLES {
-            let scan = y as f64 + (sample as f64 + 0.5) / SAMPLES as f64;
+            let scan = row_top + (sample as f64 + 0.5) * sample_step;
             crossings.clear();
-            for edge in &edges {
-                if edge.top.y <= scan && scan < edge.bottom.y {
-                    let t = (scan - edge.top.y) / (edge.bottom.y - edge.top.y);
-                    let x = edge.top.x * (1.0 - t) + edge.bottom.x * t;
+            for edge in active.iter() {
+                if edge.top_y <= scan && scan < edge.bottom_y {
+                    let x = edge.top_x + (scan - edge.top_y) * edge.dx_dy;
                     crossings.push((x, edge.winding));
                 }
+            }
+            if crossings.len() < 2 {
+                continue;
             }
             crossings.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
             let mut winding = 0i32;
             let mut previous = 0.0_f64;
-            for &(x, step) in &crossings {
+            for &(x, step) in crossings.iter() {
                 let inside = match rule {
                     FillRule::NonZero => winding != 0,
                     FillRule::EvenOdd => winding & 1 != 0,
                 };
                 if inside {
-                    let start = previous.max(x_range.start as f64);
-                    let end = x.min(x_range.end as f64);
+                    let start = previous.max(x_start_f);
+                    let end = x.min(x_end_f);
                     if start < end {
-                        for column in start.floor() as usize..end.ceil() as usize {
-                            let width = end.min(column as f64 + 1.0) - start.max(column as f64);
-                            coverage[column - x_range.start] += width;
+                        let first = start.floor() as usize;
+                        let last = end.ceil() as usize;
+                        if first + 1 == last {
+                            coverage[first - x_start] += end - start;
+                        } else {
+                            coverage[first - x_start] += (first as f64 + 1.0) - start;
+                            let mid_start = first + 1 - x_start;
+                            let mid_end = last - 1 - x_start;
+                            for cell in &mut coverage[mid_start..mid_end] {
+                                *cell += 1.0;
+                            }
+                            coverage[last - 1 - x_start] += end - (last - 1) as f64;
                         }
                     }
                 }
@@ -110,27 +168,38 @@ pub(super) fn fill(
                 previous = x;
             }
         }
-        let row = y * size.0 + x_range.start;
-        for (index, covered) in coverage.iter().copied().enumerate() {
-            let alpha = (covered * (255.0 / SAMPLES as f64)).round() as u8;
+        for (offset, &covered) in coverage.iter().enumerate() {
+            if covered == 0.0 {
+                continue;
+            }
+            let alpha = if covered >= SAMPLES as f64 {
+                255
+            } else {
+                (covered * alpha_scale).round() as u8
+            };
             if alpha != 0 {
-                write(row + index, alpha);
+                write(x_start + offset, y, alpha);
             }
         }
     }
     Ok(())
 }
 
-pub(super) fn range(values: impl Iterator<Item = f64>, limit: usize) -> std::ops::Range<usize> {
-    let (min, max) = values.fold((f64::INFINITY, f64::NEG_INFINITY), |(min, max), value| {
-        (min.min(value), max.max(value))
-    });
-    (min.floor() as usize).min(limit)..(max.ceil() as usize).min(limit)
-}
-
-fn edges(path: &BezPath, transform: Affine, budget: &mut Budget<'_>) -> Result<Vec<Edge>, Error> {
+fn edges(
+    path: &BezPath,
+    transform: Affine,
+    y_clip: (f64, f64),
+    edges: &mut Vec<Edge>,
+    budget: &mut Budget<'_>,
+) -> Result<(f64, f64, f64, f64), Error> {
     budget.charge(path.elements().len())?;
-    let mut edges = Vec::new();
+    edges.clear();
+    let mut bounds = (
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+    );
     let mut subpath = None;
     for segment in path.iter().map(|element| transform * element) {
         if !segment.is_finite() {
@@ -139,7 +208,7 @@ fn edges(path: &BezPath, transform: Affine, budget: &mut Budget<'_>) -> Result<V
         match segment {
             PathEl::MoveTo(point) => {
                 if let Some((first, last)) = subpath.replace((point, point)) {
-                    edge(&mut edges, last, first)?;
+                    edge(edges, &mut bounds, y_clip, last, first)?;
                 }
             }
             _ => {
@@ -149,13 +218,15 @@ fn edges(path: &BezPath, transform: Affine, budget: &mut Budget<'_>) -> Result<V
                 let previous = *last;
                 *last = match segment {
                     PathEl::LineTo(point) => {
-                        edge(&mut edges, previous, point)?;
+                        edge(edges, &mut bounds, y_clip, previous, point)?;
                         point
                     }
                     PathEl::QuadTo(control, point) => {
                         let deviation = second_difference(previous, control, point);
                         flatten(
-                            &mut edges,
+                            edges,
+                            &mut bounds,
+                            y_clip,
                             QuadBez::new(previous, control, point),
                             deviation,
                             budget,
@@ -166,7 +237,9 @@ fn edges(path: &BezPath, transform: Affine, budget: &mut Budget<'_>) -> Result<V
                         let deviation =
                             second_difference(previous, a, b).max(second_difference(a, b, point));
                         flatten(
-                            &mut edges,
+                            edges,
+                            &mut bounds,
+                            y_clip,
                             CubicBez::new(previous, a, b, point),
                             deviation,
                             budget,
@@ -174,7 +247,7 @@ fn edges(path: &BezPath, transform: Affine, budget: &mut Budget<'_>) -> Result<V
                         point
                     }
                     PathEl::ClosePath => {
-                        edge(&mut edges, previous, *first)?;
+                        edge(edges, &mut bounds, y_clip, previous, *first)?;
                         *first
                     }
                     PathEl::MoveTo(_) => return Err(Error::InvalidPdf),
@@ -183,22 +256,39 @@ fn edges(path: &BezPath, transform: Affine, budget: &mut Budget<'_>) -> Result<V
         }
     }
     if let Some((first, last)) = subpath {
-        edge(&mut edges, last, first)?;
+        edge(edges, &mut bounds, y_clip, last, first)?;
     }
-    Ok(edges)
+    Ok(bounds)
 }
 
-fn edge(edges: &mut Vec<Edge>, a: Point, b: Point) -> Result<(), Error> {
+fn edge(
+    edges: &mut Vec<Edge>,
+    bounds: &mut (f64, f64, f64, f64),
+    y_clip: (f64, f64),
+    a: Point,
+    b: Point,
+) -> Result<(), Error> {
     if a.y == b.y {
+        return Ok(());
+    }
+    let (top, bottom, winding) = if a.y < b.y { (a, b, 1) } else { (b, a, -1) };
+    if bottom.y <= y_clip.0 || top.y >= y_clip.1 {
         return Ok(());
     }
     if edges.len() == MAX_EDGES {
         return Err(Error::Limit);
     }
-    let (top, bottom, winding) = if a.y < b.y { (a, b, 1) } else { (b, a, -1) };
+    let min_x = top.x.min(bottom.x);
+    let max_x = top.x.max(bottom.x);
+    bounds.0 = bounds.0.min(min_x);
+    bounds.1 = bounds.1.max(max_x);
+    bounds.2 = bounds.2.min(top.y);
+    bounds.3 = bounds.3.max(bottom.y);
     edges.push(Edge {
-        top,
-        bottom,
+        top_x: top.x,
+        top_y: top.y,
+        bottom_y: bottom.y,
+        dx_dy: (bottom.x - top.x) / (bottom.y - top.y),
         winding,
     });
     Ok(())
@@ -212,6 +302,8 @@ fn second_difference(a: Point, b: Point, c: Point) -> f64 {
 
 fn flatten(
     edges: &mut Vec<Edge>,
+    bounds: &mut (f64, f64, f64, f64),
+    y_clip: (f64, f64),
     curve: impl ParamCurve,
     deviation: f64,
     budget: &mut Budget<'_>,
@@ -229,7 +321,7 @@ fn flatten(
         if !point.is_finite() {
             return Err(Error::InvalidPdf);
         }
-        edge(edges, previous, point)?;
+        edge(edges, bounds, y_clip, previous, point)?;
         previous = point;
     }
     Ok(())

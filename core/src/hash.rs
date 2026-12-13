@@ -9,6 +9,8 @@ mod fx;
 mod siphash;
 
 pub use fx::FxHashMap;
+#[cfg(feature = "viewer")]
+pub use fx::FxHashSet;
 pub use siphash::SipHasher13;
 
 /// A 128-bit SipHash of a value and its type.

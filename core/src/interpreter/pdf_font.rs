@@ -210,6 +210,16 @@ impl<'a> FontCache<'a> {
         Self::default()
     }
 
+    #[cfg(feature = "viewer")]
+    pub(crate) fn with_shared(programs: SharedProgramCache, allow_metrics_only: bool) -> Self {
+        Self(Rc::new(FontCacheInner {
+            fonts: RefCell::default(),
+            standard_fonts: RefCell::default(),
+            programs,
+            allow_metrics_only,
+        }))
+    }
+
     /// Return the font described by a font dictionary.
     pub fn font(
         &self,
@@ -239,13 +249,24 @@ impl<'a> FontCache<'a> {
         font: StandardFont,
         font_resolver: &FontResolverFn,
     ) -> Option<Font<'a>> {
-        Font::new_standard(font, &self.program_loader(font_resolver))
+        let key = font as u8;
+        if let Some(cached) = self.0.standard_fonts.borrow().get(&key) {
+            return cached.clone();
+        }
+        let resolved = Font::new_standard(font, &self.program_loader(font_resolver));
+        self.0
+            .standard_fonts
+            .borrow_mut()
+            .insert(key, resolved.clone());
+        resolved
     }
 
     fn program_loader<'l>(&'l self, font_resolver: &'l FontResolverFn) -> ProgramLoader<'l> {
         ProgramLoader {
             font_resolver,
             cache: &self.0.programs,
+            #[cfg(feature = "viewer")]
+            allow_metrics_only: self.0.allow_metrics_only,
         }
     }
 }
@@ -286,6 +307,11 @@ impl OutlineGlyph {
             program: self.program.clone(),
             glyph: (!self.hidden).then_some(self.id),
         }
+    }
+
+    #[cfg(feature = "viewer")]
+    pub(crate) fn outline_key(&self) -> Option<(u128, u32)> {
+        (!self.hidden).then(|| (self.program.content_hash(), self.id.to_u32()))
     }
 
     /// Returns the Unicode code point for this glyph, if available.
@@ -511,13 +537,17 @@ impl FontStretch {
     }
 }
 
+#[derive(Clone, Default)]
+pub(crate) struct SharedProgramCache(Arc<std::sync::Mutex<FxHashMap<u128, Option<FontProgram>>>>);
+
 #[derive(Default)]
 struct FontCacheInner<'a> {
     fonts: RefCell<FxHashMap<u128, Option<Font<'a>>>>,
-    programs: ProgramMap,
+    standard_fonts: RefCell<FxHashMap<u8, Option<Font<'a>>>>,
+    programs: SharedProgramCache,
+    #[cfg(feature = "viewer")]
+    allow_metrics_only: bool,
 }
-
-type ProgramMap = RefCell<FxHashMap<u128, Option<FontProgram>>>;
 
 pub(crate) struct FontLoader<'l> {
     pub(crate) programs: ProgramLoader<'l>,
@@ -526,7 +556,9 @@ pub(crate) struct FontLoader<'l> {
 
 pub(crate) struct ProgramLoader<'l> {
     font_resolver: &'l FontResolverFn,
-    cache: &'l ProgramMap,
+    cache: &'l SharedProgramCache,
+    #[cfg(feature = "viewer")]
+    allow_metrics_only: bool,
 }
 
 impl ProgramLoader<'_> {
@@ -541,10 +573,12 @@ impl ProgramLoader<'_> {
     pub(crate) fn resolve(&self, query: &FontQuery) -> Option<FontProgram> {
         let key = hash128(&("resolved font program", query));
 
-        self.get_or_insert_with(key, || {
-            let (data, index) = (self.font_resolver)(query)?;
-            FontProgram::new(data, index)
-        })
+        let program = self.get_or_insert_with(key, || {
+            (self.font_resolver)(query).and_then(|(data, index)| FontProgram::new(data, index))
+        });
+        #[cfg(feature = "viewer")]
+        let program = program.or_else(|| self.allow_metrics_only.then(FontProgram::metrics_only));
+        program
     }
 
     fn get_or_insert_with(
@@ -552,12 +586,23 @@ impl ProgramLoader<'_> {
         key: u128,
         f: impl FnOnce() -> Option<FontProgram>,
     ) -> Option<FontProgram> {
-        if let Some(program) = self.cache.borrow().get(&key) {
-            return program.clone();
+        {
+            let locked = self
+                .cache
+                .0
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if let Some(program) = locked.get(&key) {
+                return program.clone();
+            }
         }
 
         let program = f();
-        self.cache.borrow_mut().insert(key, program.clone());
+        self.cache
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(key, program.clone());
 
         program
     }
@@ -638,6 +683,22 @@ pub(crate) fn strip_subset_prefix(name: &str) -> &str {
 /// extended by glyph names used in the Computer Modern and AMS fonts.
 pub(crate) fn glyph_name_to_unicode(name: &str, is_zapf_dingbats: bool) -> Option<BfString> {
     let base = name.split('.').next().unwrap_or_default();
+    if !base.contains('_') {
+        if let Some(c) = is_zapf_dingbats
+            .then(|| zapf_dings::glyph_name_to_unicode(base))
+            .flatten()
+        {
+            return Some(BfString::Char(c));
+        }
+        if let Some(unicode_str) = glyph_names::get(base).or_else(|| tex_glyph_names::get(base)) {
+            return bf_string_from_str(unicode_str);
+        }
+        if let Some(unicode_str) = uni_component(base) {
+            return bf_string_from_str(&unicode_str);
+        }
+        return u_component(base).map(BfString::Char);
+    }
+
     let mut out = String::new();
 
     for component in base.split('_') {

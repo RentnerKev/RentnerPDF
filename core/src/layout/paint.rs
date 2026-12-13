@@ -220,7 +220,7 @@ pub(super) fn paint(
     facts: &Facts,
     text: TextContext<'_>,
     tags: Option<Tagging>,
-    emit: &mut dyn FnMut(usize, &DisplayPage),
+    emit: &mut dyn FnMut(usize, &mut DisplayPage) -> Result<(), Error>,
 ) -> Result<Option<Structure>, Error> {
     const ITEM_CAPACITY: usize = 4_096;
     let mut regions = RegionCache::default();
@@ -317,7 +317,7 @@ pub(super) fn paint(
                 style: facts.format,
                 number: facts.number,
             });
-        let display = DisplayPage {
+        let mut display = DisplayPage {
             width: template.width,
             height: template.height,
             items: painter.items,
@@ -326,7 +326,7 @@ pub(super) fn paint(
             links: painter.links,
             label,
         };
-        emit(index, &display);
+        emit(index, &mut display)?;
         items = display.items;
         items.clear();
         if items.capacity() > ITEM_CAPACITY {

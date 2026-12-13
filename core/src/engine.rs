@@ -15,11 +15,13 @@ pub use fonts::FontSet;
 
 use crate::assets::{self, AssetCache};
 use crate::cancel::CancelToken;
-use crate::decode::{decode, decode_markup};
+use crate::decode::decode;
+#[cfg(not(rentnerpdf_layout_viewer))]
+use crate::decode::decode_markup;
 use crate::diagnostic::{ImageDiagnostic, WrapDiagnostic};
 use crate::error::{Error, ErrorCode};
 use crate::ir::DataChannel;
-use crate::layout::prepare;
+use crate::layout::{Prepared, prepare};
 use crate::limits::Limits;
 use crate::output::{WriteDocInfo, write};
 use crate::parallel::Parallel;
@@ -647,6 +649,48 @@ impl Engine {
         assets: Vec<Cow<'a, [u8]>>,
         diagnose_images: bool,
     ) -> Result<RenderOutput, Error> {
+        self.with_layout(
+            input,
+            assets,
+            false,
+            |mut output, text, parallel, assets, document, mut warnings| {
+                warnings.append(&mut output.warnings);
+                let page_count = output.page_count();
+                let diagnostics = std::mem::take(&mut output.diagnostics);
+                let mut image_diagnostics = Vec::new();
+                let pdf = write(
+                    output,
+                    text,
+                    parallel,
+                    &assets,
+                    &WriteDocInfo::from(document),
+                    diagnose_images.then_some(&mut image_diagnostics),
+                )?;
+                Ok(RenderOutput {
+                    pdf,
+                    page_count,
+                    warnings,
+                    diagnostics,
+                    image_diagnostics,
+                })
+            },
+        )
+    }
+
+    pub(crate) fn with_layout<'a, T>(
+        &self,
+        input: RenderInput<'a>,
+        assets: Vec<Cow<'a, [u8]>>,
+        preview: bool,
+        finish: impl FnOnce(
+            Prepared,
+            TextContext<'_>,
+            Parallel<'_>,
+            assets::Assets<'a>,
+            crate::ir::Document,
+            Vec<Warning>,
+        ) -> Result<T, Error>,
+    ) -> Result<T, Error> {
         let RenderInput {
             ir,
             format,
@@ -676,15 +720,36 @@ impl Engine {
                 ));
             }
             InputFormat::Json => decode(&ir, &assets, &self.limits)?,
+            #[cfg(not(rentnerpdf_layout_viewer))]
             InputFormat::Markup => decode_markup(&ir, channel, &assets, &self.limits)?,
+            #[cfg(rentnerpdf_layout_viewer)]
+            InputFormat::Markup => {
+                return Err(Error::new(
+                    ErrorCode::InvalidDocument,
+                    "markup input is unsupported in layout preview",
+                ));
+            }
         };
         drop(ir);
+        if preview && !document.form_fields.is_empty() {
+            return Err(Error::new(
+                ErrorCode::UnsupportedLetterhead,
+                "form fields are unsupported in layout preview",
+            ));
+        }
         let hyphenation = document
             .hyphenation
             .as_ref()
             .map(crate::text::HyphenationRules::new)
             .transpose()?;
-        let tagging_warnings = crate::tagging::check(&document, self.strict)?;
+        #[cfg(not(rentnerpdf_layout_viewer))]
+        let tagging_warnings = if preview {
+            Vec::new()
+        } else {
+            crate::tagging::check(&document, self.strict)?
+        };
+        #[cfg(rentnerpdf_layout_viewer)]
+        let tagging_warnings = Vec::new();
         cancel.check()?;
         #[cfg(not(target_arch = "wasm32"))]
         let parallel = Parallel::for_engine(self);
@@ -711,8 +776,7 @@ impl Engine {
             hyphenation: hyphenation.as_ref(),
             ..self.text_context(fonts.registry(), &cancel)
         };
-        let mut output = prepare(&document, styles, text, parallel, &assets)?;
-        let source = WriteDocInfo::from(document);
+        let output = prepare(&document, styles, text, parallel, &assets, preview)?;
         if self.strict
             && let Some(missing) = output.warnings.first()
         {
@@ -723,25 +787,7 @@ impl Engine {
             output.paint(text, |_, _| {})?;
             return Err(error);
         }
-        warnings.append(&mut output.warnings);
-        let page_count = output.page_count();
-        let diagnostics = std::mem::take(&mut output.diagnostics);
-        let mut image_diagnostics = Vec::new();
-        let pdf = write(
-            output,
-            text,
-            parallel,
-            &assets,
-            &source,
-            diagnose_images.then_some(&mut image_diagnostics),
-        )?;
-        Ok(RenderOutput {
-            pdf,
-            page_count,
-            warnings,
-            diagnostics,
-            image_diagnostics,
-        })
+        finish(output, text, parallel, assets, document, warnings)
     }
 }
 

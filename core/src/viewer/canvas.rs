@@ -1,15 +1,17 @@
 //! Device operations for the viewer's page raster.
 
+use std::ops::Range;
 use std::sync::atomic::AtomicBool;
 
-use crate::geometry::{Affine, BezPath, Point, Rect, Stroke, stroke};
-use crate::interpreter::font::{Glyph, GlyphRun};
+use crate::geometry::{Affine, BezPath, PathEl, Point, Rect, Stroke, stroke};
+use crate::hash::FxHashMap;
 use crate::interpreter::{
     BlendMode, ClipPath, Device, DrawMode, DrawProps, FillRule, Image, ImageData, ImageDrawProps,
     Paint, SoftMask, StrokeProps,
+    font::{Glyph, GlyphRun},
 };
 
-use crate::viewer::raster::{self, Budget};
+use crate::viewer::raster::{self, Budget, Scratch};
 use crate::viewer::{Error, MAX_PIXELS};
 
 mod blend;
@@ -17,13 +19,173 @@ use blend::{multiply_alpha, paint_pixel};
 
 const MAX_LAYER_BYTES: usize = 128 * 1024 * 1024;
 const MAX_STACK_DEPTH: usize = 64;
+const MAX_CACHED_GLYPHS: usize = 2048;
+
+#[derive(Clone, Copy)]
+struct PixelRect {
+    x0: usize,
+    y0: usize,
+    x1: usize,
+    y1: usize,
+}
+
+impl PixelRect {
+    fn full(size: (usize, usize)) -> Self {
+        Self {
+            x0: 0,
+            y0: 0,
+            x1: size.0,
+            y1: size.1,
+        }
+    }
+
+    fn from_rect(rect: Rect, size: (usize, usize)) -> Self {
+        let x0 = (rect.x0.floor() as usize).min(size.0);
+        let x1 = (rect.x1.ceil() as usize).min(size.0);
+        let y0 = (rect.y0.floor() as usize).min(size.1);
+        let y1 = (rect.y1.ceil() as usize).min(size.1);
+        if x0 >= x1 || y0 >= y1 {
+            Self {
+                x0: 0,
+                y0: 0,
+                x1: 0,
+                y1: 0,
+            }
+        } else {
+            Self { x0, y0, x1, y1 }
+        }
+    }
+
+    fn intersect(self, other: Self) -> Self {
+        let x0 = self.x0.max(other.x0);
+        let y0 = self.y0.max(other.y0);
+        let x1 = self.x1.min(other.x1);
+        let y1 = self.y1.min(other.y1);
+        if x0 >= x1 || y0 >= y1 {
+            Self {
+                x0: 0,
+                y0: 0,
+                x1: 0,
+                y1: 0,
+            }
+        } else {
+            Self { x0, y0, x1, y1 }
+        }
+    }
+
+    fn is_empty(self) -> bool {
+        self.x0 >= self.x1 || self.y0 >= self.y1
+    }
+
+    fn width(self) -> usize {
+        self.x1.saturating_sub(self.x0)
+    }
+
+    fn height(self) -> usize {
+        self.y1.saturating_sub(self.y0)
+    }
+
+    fn pixels(self) -> usize {
+        self.width().saturating_mul(self.height())
+    }
+
+    fn x_range(self) -> Range<usize> {
+        self.x0..self.x1
+    }
+
+    fn y_range(self) -> Range<usize> {
+        self.y0..self.y1
+    }
+}
+
+struct Layer {
+    bbox: PixelRect,
+    data: Vec<[u8; 4]>,
+}
+
+impl Layer {
+    #[inline]
+    fn pixel_mut(&mut self, x: usize, y: usize) -> &mut [u8; 4] {
+        let stride = self.bbox.width();
+        &mut self.data[(y - self.bbox.y0) * stride + (x - self.bbox.x0)]
+    }
+}
+
+enum Clip {
+    Rect(Rect),
+    Mask {
+        rect: Rect,
+        bbox: PixelRect,
+        data: Vec<u8>,
+    },
+    RectOverMask {
+        rect: Rect,
+        mask_index: usize,
+    },
+}
+
+impl Clip {
+    fn rect(&self) -> Rect {
+        match *self {
+            Self::Rect(rect) | Self::Mask { rect, .. } | Self::RectOverMask { rect, .. } => rect,
+        }
+    }
+
+    fn bytes(&self) -> usize {
+        match self {
+            Self::Mask { data, .. } => data.len(),
+            Self::Rect(_) | Self::RectOverMask { .. } => 0,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct ActiveClip<'a> {
+    rect: Rect,
+    mask: Option<(PixelRect, &'a [u8])>,
+}
+
+impl ActiveClip<'_> {
+    #[inline]
+    fn mask_coverage(&self, x: usize, y: usize, coverage: u8) -> u8 {
+        match self.mask {
+            Some((bbox, data)) => {
+                if x < bbox.x0 || x >= bbox.x1 || y < bbox.y0 || y >= bbox.y1 {
+                    return 0;
+                }
+                multiply_alpha(coverage, data[(y - bbox.y0) * bbox.width() + (x - bbox.x0)])
+            }
+            None => coverage,
+        }
+    }
+
+    #[inline]
+    fn coverage(&self, x: usize, y: usize, coverage: u8) -> u8 {
+        if coverage == 0 {
+            return 0;
+        }
+        let cov = self.mask_coverage(x, y, coverage);
+        if cov == 0 {
+            return 0;
+        }
+        let rx = rect_axis_coverage(self.rect.x0, self.rect.x1, x);
+        let ry = rect_axis_coverage(self.rect.y0, self.rect.y1, y);
+        if rx == 1.0 && ry == 1.0 {
+            cov
+        } else {
+            multiply_alpha(cov, (rx * ry * 255.0).round() as u8)
+        }
+    }
+}
 
 pub(super) struct Canvas<'a> {
     size: (usize, usize),
-    pixels: usize,
-    layers: Vec<Vec<[u8; 4]>>,
+    layers: Vec<Layer>,
     groups: Vec<Group>,
-    clips: Vec<Vec<u8>>,
+    clips: Vec<Clip>,
+    layer_bytes: usize,
+    scratch: Scratch,
+    glyph_cache: FxHashMap<(u128, u32), BezPath>,
     budget: Budget<'a>,
     error: Option<Error>,
 }
@@ -40,16 +202,26 @@ impl<'a> Canvas<'a> {
         height: usize,
         pixels: usize,
         cancel: Option<&'a AtomicBool>,
-    ) -> Self {
-        Self {
+    ) -> Result<Self, Error> {
+        let base_bytes = pixels.saturating_mul(4);
+        if base_bytes > MAX_LAYER_BYTES {
+            return Err(Error::Limit);
+        }
+        let data = try_vec(pixels, [255; 4])?;
+        Ok(Self {
             size: (width, height),
-            pixels,
-            layers: vec![vec![[255; 4]; pixels]],
+            layers: vec![Layer {
+                bbox: PixelRect::full((width, height)),
+                data,
+            }],
             groups: Vec::new(),
             clips: Vec::new(),
+            layer_bytes: base_bytes,
+            scratch: Scratch::default(),
+            glyph_cache: FxHashMap::default(),
             budget: Budget::new(cancel),
             error: None,
-        }
+        })
     }
 
     pub(super) fn finish(mut self) -> Result<Vec<u8>, Error> {
@@ -60,7 +232,44 @@ impl<'a> Canvas<'a> {
         if !self.groups.is_empty() || self.layers.len() != 1 {
             return Err(Error::InvalidPdf);
         }
-        Ok(self.layers.pop().ok_or(Error::InvalidPdf)?.into_flattened())
+        Ok(self
+            .layers
+            .pop()
+            .ok_or(Error::InvalidPdf)?
+            .data
+            .into_flattened())
+    }
+
+    fn full_rect(&self) -> Rect {
+        Rect::new(0.0, 0.0, self.size.0 as f64, self.size.1 as f64)
+    }
+
+    fn active_clip_rect(&self) -> Rect {
+        self.clips
+            .last()
+            .map_or_else(|| self.full_rect(), Clip::rect)
+    }
+
+    fn active_clip_pixels(&self) -> PixelRect {
+        match self.clips.last() {
+            None => PixelRect::full(self.size),
+            Some(Clip::Rect(rect)) => PixelRect::from_rect(*rect, self.size),
+            Some(Clip::Mask { bbox, .. }) => *bbox,
+            Some(Clip::RectOverMask { rect, mask_index }) => {
+                let r = PixelRect::from_rect(*rect, self.size);
+                match self.clips.get(*mask_index) {
+                    Some(Clip::Mask { bbox, .. }) => r.intersect(*bbox),
+                    _ => r,
+                }
+            }
+        }
+    }
+
+    fn reserve_bytes(&self, extra_bytes: usize) -> Result<(), Error> {
+        if self.layer_bytes.saturating_add(extra_bytes) > MAX_LAYER_BYTES {
+            return Err(Error::Limit);
+        }
+        Ok(())
     }
 
     fn ready(&mut self) -> bool {
@@ -76,17 +285,6 @@ impl<'a> Canvas<'a> {
         if self.error.is_none() {
             self.error = result.err();
         }
-    }
-
-    fn reserve_stack_bytes(&self, bytes_per_pixel: usize) -> Result<(), Error> {
-        let per_pixel = self.layers.len() * 4 + self.clips.len() + bytes_per_pixel;
-        if self.pixels.saturating_mul(per_pixel) > MAX_LAYER_BYTES
-            || self.groups.len() >= MAX_STACK_DEPTH
-            || self.clips.len() >= MAX_STACK_DEPTH
-        {
-            return Err(Error::Limit);
-        }
-        Ok(())
     }
 
     fn draw(
@@ -112,7 +310,7 @@ impl<'a> Canvas<'a> {
         }
     }
 
-    fn fill(
+    pub(super) fn fill(
         &mut self,
         path: &BezPath,
         transform: Affine,
@@ -123,26 +321,151 @@ impl<'a> Canvas<'a> {
         if rgba[3] == 0 {
             return Ok(());
         }
+        let clip_pixels = self.active_clip_pixels();
+        let layer_bbox = self.layers.last().ok_or(Error::InvalidPdf)?.bbox;
+        let bounds = clip_pixels.intersect(layer_bbox);
+        if bounds.is_empty() {
+            return Ok(());
+        }
+        let clip = active_clip(&self.clips);
         let layer = self.layers.last_mut().ok_or(Error::InvalidPdf)?;
-        let clip = self.clips.last();
         raster::fill(
             path,
             transform,
             rule,
-            self.size,
+            (bounds.x_range(), bounds.y_range()),
+            &mut self.scratch,
             &mut self.budget,
-            |index, coverage| {
-                paint_pixel(
-                    &mut layer[index],
-                    rgba,
-                    with_clip(clip, index, coverage),
-                    blend,
-                );
+            |x, y, coverage| {
+                let cov = clip.map_or(coverage, |c| c.coverage(x, y, coverage));
+                if cov != 0 {
+                    paint_pixel(layer.pixel_mut(x, y), rgba, cov, blend);
+                }
             },
         )
     }
 
-    fn stroke(
+    pub(super) fn fill_rect(
+        &mut self,
+        rect: Rect,
+        transform: Affine,
+        rgba: [u8; 4],
+        blend: BlendMode,
+    ) -> Result<(), Error> {
+        if rgba[3] == 0 {
+            return Ok(());
+        }
+        let Some(transformed) = transform_axis_aligned_rect(rect, transform) else {
+            use crate::geometry::Shape;
+            return self.fill(
+                &rect.to_path(0.0),
+                transform,
+                FillRule::NonZero,
+                rgba,
+                blend,
+            );
+        };
+        if !transformed.x0.is_finite()
+            || !transformed.y0.is_finite()
+            || !transformed.x1.is_finite()
+            || !transformed.y1.is_finite()
+        {
+            return Err(Error::InvalidPdf);
+        }
+        if transformed.x0 >= transformed.x1 || transformed.y0 >= transformed.y1 {
+            return Ok(());
+        }
+        let clip_rect = self.active_clip_rect();
+        let clipped = intersect_rects(transformed, clip_rect);
+        if clipped.x0 >= clipped.x1 || clipped.y0 >= clipped.y1 {
+            return Ok(());
+        }
+        let layer_bbox = self.layers.last().ok_or(Error::InvalidPdf)?.bbox;
+        let bounds = PixelRect::from_rect(clipped, self.size)
+            .intersect(self.active_clip_pixels())
+            .intersect(layer_bbox);
+        if bounds.is_empty() {
+            return Ok(());
+        }
+        self.budget.charge(bounds.pixels())?;
+        let mask = match self.clips.last() {
+            Some(Clip::Mask { bbox, data, .. }) => Some((*bbox, data.as_slice())),
+            Some(Clip::RectOverMask { mask_index, .. }) => match self.clips.get(*mask_index) {
+                Some(Clip::Mask { bbox, data, .. }) => Some((*bbox, data.as_slice())),
+                _ => None,
+            },
+            _ => None,
+        };
+        let layer = self.layers.last_mut().ok_or(Error::InvalidPdf)?;
+        let stride = layer.bbox.width();
+        let lx0 = layer.bbox.x0;
+        let ly0 = layer.bbox.y0;
+        let opaque_normal = rgba[3] == 255 && blend == BlendMode::Normal && mask.is_none();
+
+        if opaque_normal {
+            let ix0 = (clipped.x0.ceil() as usize).clamp(bounds.x0, bounds.x1);
+            let ix1 = (clipped.x1.floor() as usize).clamp(bounds.x0, bounds.x1);
+            let iy0 = (clipped.y0.ceil() as usize).clamp(bounds.y0, bounds.y1);
+            let iy1 = (clipped.y1.floor() as usize).clamp(bounds.y0, bounds.y1);
+            for y in bounds.y0..bounds.y1 {
+                self.budget.check_cancel()?;
+                let row_start = (y - ly0) * stride;
+                let row = &mut layer.data[row_start..row_start + stride];
+                if y >= iy0 && y < iy1 && ix0 < ix1 {
+                    for x in bounds.x0..ix0 {
+                        let cov =
+                            (rect_axis_coverage(clipped.x0, clipped.x1, x) * 255.0).round() as u8;
+                        if cov != 0 {
+                            paint_pixel(&mut row[x - lx0], rgba, cov, BlendMode::Normal);
+                        }
+                    }
+                    row[ix0 - lx0..ix1 - lx0].fill(rgba);
+                    for x in ix1..bounds.x1 {
+                        let cov =
+                            (rect_axis_coverage(clipped.x0, clipped.x1, x) * 255.0).round() as u8;
+                        if cov != 0 {
+                            paint_pixel(&mut row[x - lx0], rgba, cov, BlendMode::Normal);
+                        }
+                    }
+                } else {
+                    let ry = rect_axis_coverage(clipped.y0, clipped.y1, y);
+                    for x in bounds.x0..bounds.x1 {
+                        let rx = rect_axis_coverage(clipped.x0, clipped.x1, x);
+                        let cov = (rx * ry * 255.0).round() as u8;
+                        if cov != 0 {
+                            paint_pixel(&mut row[x - lx0], rgba, cov, BlendMode::Normal);
+                        }
+                    }
+                }
+            }
+            return Ok(());
+        }
+
+        for y in bounds.y0..bounds.y1 {
+            self.budget.check_cancel()?;
+            let ry = rect_axis_coverage(clipped.y0, clipped.y1, y);
+            let row_start = (y - ly0) * stride;
+            let row = &mut layer.data[row_start..row_start + stride];
+            for x in bounds.x0..bounds.x1 {
+                let rx = rect_axis_coverage(clipped.x0, clipped.x1, x);
+                let mut cov = if rx == 1.0 && ry == 1.0 {
+                    255
+                } else {
+                    (rx * ry * 255.0).round() as u8
+                };
+                if let Some((mbbox, mdata)) = mask {
+                    cov =
+                        multiply_alpha(cov, mdata[(y - mbbox.y0) * mbbox.width() + (x - mbbox.x0)]);
+                }
+                if cov != 0 {
+                    paint_pixel(&mut row[x - lx0], rgba, cov, blend);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn stroke(
         &mut self,
         path: &BezPath,
         transform: Affine,
@@ -150,44 +473,135 @@ impl<'a> Canvas<'a> {
         rgba: [u8; 4],
         blend: BlendMode,
     ) -> Result<(), Error> {
+        self.stroke_raw(
+            path,
+            transform,
+            style.line_width,
+            style.line_cap,
+            style.line_join,
+            style.miter_limit,
+            style.dash_offset,
+            &style.dash_array,
+            rgba,
+            blend,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn stroke_raw(
+        &mut self,
+        path: &BezPath,
+        transform: Affine,
+        line_width: f32,
+        line_cap: crate::geometry::Cap,
+        line_join: crate::geometry::Join,
+        miter_limit: f32,
+        dash_offset: f32,
+        dashes: &[f32],
+        rgba: [u8; 4],
+        blend: BlendMode,
+    ) -> Result<(), Error> {
+        if rgba[3] == 0 {
+            return Ok(());
+        }
         let [a, b, c, d, ..] = transform.as_coeffs();
         let scale = a.hypot(b).max(c.hypot(d));
         if !scale.is_finite() || scale == 0.0 {
             return Ok(());
         }
         // A PDF hairline occupies one device pixel.
-        let width = if style.line_width == 0.0 {
+        let width = if line_width == 0.0 {
             1.0 / scale
         } else {
-            f64::from(style.line_width)
+            f64::from(line_width)
         };
         let style = Stroke::new(width)
-            .with_cap(style.line_cap)
-            .with_join(style.line_join)
-            .with_miter_limit(f64::from(style.miter_limit))
+            .with_cap(line_cap)
+            .with_join(line_join)
+            .with_miter_limit(f64::from(miter_limit))
             .with_dashes(
-                f64::from(style.dash_offset),
-                style.dash_array.iter().copied().map(f64::from),
+                f64::from(dash_offset),
+                dashes.iter().copied().map(f64::from),
             );
         self.budget.charge(path.elements().len())?;
         let outline = stroke(path.iter(), &style, 0.125 / scale);
         self.fill(&outline, transform, FillRule::NonZero, rgba, blend)
     }
 
-    fn clip(&mut self, clip_path: &ClipPath) -> Result<(), Error> {
-        self.reserve_stack_bytes(1)?;
-        self.budget.charge(self.pixels)?;
-        let mut mask = vec![0; self.pixels];
-        let previous = self.clips.last();
+    pub(super) fn clip_rect(&mut self, rect: Rect) -> Result<(), Error> {
+        if self.clips.len() >= MAX_STACK_DEPTH {
+            return Err(Error::Limit);
+        }
+        if !rect.x0.is_finite()
+            || !rect.y0.is_finite()
+            || !rect.x1.is_finite()
+            || !rect.y1.is_finite()
+        {
+            return Err(Error::InvalidPdf);
+        }
+        let rect = Rect::new(
+            rect.x0.min(rect.x1),
+            rect.y0.min(rect.y1),
+            rect.x0.max(rect.x1),
+            rect.y0.max(rect.y1),
+        );
+        let intersected = intersect_rects(self.active_clip_rect(), rect);
+        let next = match self.clips.last() {
+            None | Some(Clip::Rect(_)) => Clip::Rect(intersected),
+            Some(Clip::Mask { .. }) => Clip::RectOverMask {
+                rect: intersected,
+                mask_index: self.clips.len() - 1,
+            },
+            Some(Clip::RectOverMask { mask_index, .. }) => Clip::RectOverMask {
+                rect: intersected,
+                mask_index: *mask_index,
+            },
+        };
+        self.clips.push(next);
+        Ok(())
+    }
+
+    pub(super) fn clip(&mut self, clip_path: &ClipPath) -> Result<(), Error> {
+        if let Some(rect) = axis_aligned_rect(&clip_path.path) {
+            return self.clip_rect(rect);
+        }
+        if self.clips.len() >= MAX_STACK_DEPTH {
+            return Err(Error::Limit);
+        }
+        let clip_rect = self.active_clip_rect();
+        let clip_pixels = self.active_clip_pixels();
+        let bbox = path_pixel_bounds(&clip_path.path, self.size).intersect(clip_pixels);
+        if bbox.is_empty() {
+            self.clips.push(Clip::Rect(Rect::ZERO));
+            return Ok(());
+        }
+        let mask_pixels = bbox.pixels();
+        self.reserve_bytes(mask_pixels)?;
+        self.budget.charge(mask_pixels)?;
+        let mut data = try_vec(mask_pixels, 0u8)?;
+        let stride = bbox.width();
+        let previous = active_clip(&self.clips);
         raster::fill(
             &clip_path.path,
             Affine::IDENTITY,
             clip_path.fill,
-            self.size,
+            (bbox.x_range(), bbox.y_range()),
+            &mut self.scratch,
             &mut self.budget,
-            |index, coverage| mask[index] = with_clip(previous, index, coverage),
+            |x, y, coverage| {
+                // The rectangular coverage remains separate from the path mask.
+                let cov = previous.map_or(coverage, |p| p.mask_coverage(x, y, coverage));
+                if cov != 0 {
+                    data[(y - bbox.y0) * stride + (x - bbox.x0)] = cov;
+                }
+            },
         )?;
-        self.clips.push(mask);
+        self.layer_bytes = self.layer_bytes.saturating_add(data.len());
+        self.clips.push(Clip::Mask {
+            rect: clip_rect,
+            bbox,
+            data,
+        });
         Ok(())
     }
 
@@ -200,7 +614,17 @@ impl<'a> Canvas<'a> {
         Ok(())
     }
 
-    fn open_group(
+    pub(super) fn charge(&mut self, work: usize) -> Result<(), Error> {
+        self.budget.charge(work)
+    }
+
+    pub(super) fn remove_clip(&mut self) -> Result<(), Error> {
+        let popped = self.clips.pop().ok_or(Error::InvalidPdf)?;
+        self.layer_bytes = self.layer_bytes.saturating_sub(popped.bytes());
+        Ok(())
+    }
+
+    pub(super) fn open_group(
         &mut self,
         opacity: f32,
         masked: bool,
@@ -208,37 +632,86 @@ impl<'a> Canvas<'a> {
         form: bool,
     ) -> Result<(), Error> {
         self.check_blending(mode, masked)?;
-        let passthrough = opacity == 1.0 && mode == BlendMode::Normal;
-        self.reserve_stack_bytes(if passthrough { 0 } else { 4 })?;
+        if self.groups.len() >= MAX_STACK_DEPTH {
+            return Err(Error::Limit);
+        }
+        let passthrough = opacity >= 1.0 && mode == BlendMode::Normal;
         let layer = if passthrough {
             None
         } else {
-            self.budget.charge(self.pixels)?;
-            self.layers.push(vec![[0; 4]; self.pixels]);
+            let parent_bbox = self.layers.last().ok_or(Error::InvalidPdf)?.bbox;
+            let bbox = self.active_clip_pixels().intersect(parent_bbox);
+            let pixels = bbox.pixels();
+            let extra_bytes = pixels.saturating_mul(4);
+            self.reserve_bytes(extra_bytes)?;
+            self.budget.charge(pixels)?;
+            let data = try_vec(pixels, [0; 4])?;
+            self.layer_bytes = self.layer_bytes.saturating_add(extra_bytes);
+            self.layers.push(Layer { bbox, data });
             Some(((opacity.clamp(0.0, 1.0) * 255.0).round() as u8, mode))
         };
         self.groups.push(Group { layer, form });
         Ok(())
     }
 
-    fn close_group(&mut self) -> Result<(), Error> {
+    pub(super) fn close_group(&mut self) -> Result<(), Error> {
         let group = self.groups.pop().ok_or(Error::InvalidPdf)?;
         let Some((opacity, blend)) = group.layer else {
             return Ok(());
         };
-        self.budget.charge(self.pixels)?;
         let layer = self.layers.pop().ok_or(Error::InvalidPdf)?;
+        self.layer_bytes = self
+            .layer_bytes
+            .saturating_sub(layer.data.len().saturating_mul(4));
+        if opacity == 0 || layer.bbox.is_empty() {
+            return Ok(());
+        }
         let parent = self.layers.last_mut().ok_or(Error::InvalidPdf)?;
-        for (row, over) in parent
-            .chunks_exact_mut(self.size.0)
-            .zip(layer.chunks_exact(self.size.0))
-        {
+        let overlap = layer.bbox.intersect(parent.bbox);
+        if overlap.is_empty() {
+            return Ok(());
+        }
+        self.budget.charge(overlap.pixels())?;
+        let l_stride = layer.bbox.width();
+        let p_stride = parent.bbox.width();
+        let l_dx = overlap.x0 - layer.bbox.x0;
+        let p_dx = overlap.x0 - parent.bbox.x0;
+        let width = overlap.width();
+        for y in overlap.y0..overlap.y1 {
             self.budget.check_cancel()?;
-            for (dest, &source) in row.iter_mut().zip(over) {
-                paint_pixel(dest, source, opacity, blend);
+            let l_off = (y - layer.bbox.y0) * l_stride + l_dx;
+            let p_off = (y - parent.bbox.y0) * p_stride + p_dx;
+            let src_row = &layer.data[l_off..l_off + width];
+            let dst_row = &mut parent.data[p_off..p_off + width];
+            for (dest, &source) in dst_row.iter_mut().zip(src_row) {
+                if source[3] != 0 {
+                    paint_pixel(dest, source, opacity, blend);
+                }
             }
         }
         Ok(())
+    }
+
+    fn sample_bounds(&self, rect: Rect, transform: Affine) -> Option<(PixelRect, Affine)> {
+        let rw = rect.width();
+        let rh = rect.height();
+        if !rw.is_finite() || !rh.is_finite() || rw <= 0.0 || rh <= 0.0 {
+            return None;
+        }
+        let determinant = transform.determinant();
+        if determinant == 0.0 || !determinant.is_finite() {
+            return None;
+        }
+        let area = transform.transform_rect_bbox(rect);
+        let layer_bbox = self.layers.last()?.bbox;
+        let bounds = PixelRect::from_rect(area, self.size)
+            .intersect(self.active_clip_pixels())
+            .intersect(layer_bbox);
+        if bounds.is_empty() {
+            return None;
+        }
+        let to_uv = Affine::scale_non_uniform(1.0 / rw, 1.0 / rh) * transform.inverse();
+        Some((bounds, to_uv))
     }
 
     fn image(&mut self, image: Image<'_, '_>, props: ImageDrawProps<'_>) -> Result<(), Error> {
@@ -253,6 +726,9 @@ impl<'a> Canvas<'a> {
             .ok_or(Error::Limit)?;
         self.budget.charge(pixels)?;
         let rect = Rect::new(0.0, 0.0, f64::from(width), f64::from(height));
+        let Some((bounds, to_uv)) = self.sample_bounds(rect, props.transform) else {
+            return Ok(());
+        };
         let area = props.transform.transform_rect_bbox(rect);
         let hint = (area.width().ceil() as u32, area.height().ceil() as u32);
         match image {
@@ -260,25 +736,46 @@ impl<'a> Canvas<'a> {
                 let mut decoded = None;
                 image.with_rgba(|pixels, alpha| decoded = Some((pixels, alpha)), Some(hint));
                 let (image, alpha) = decoded.ok_or(Error::InvalidPdf)?;
-                self.draw_samples(rect, props.transform, props.blend_mode, |u, v| {
-                    let index = sample_index(u, v, image.width(), image.height())?;
-                    let channels = match &image {
-                        ImageData::Rgb(rgb) => {
-                            rgb.data.get(index * 3..index * 3 + 3)?.try_into().ok()?
-                        }
-                        ImageData::Luma(luma) => [*luma.data.get(index)?; 3],
-                    };
-                    let a = match &alpha {
-                        Some(mask) => {
-                            *mask
-                                .data
-                                .get(sample_index(u, v, mask.width, mask.height)?)?
-                        }
-                        None => 255,
-                    };
-                    let [r, g, b] = channels;
-                    Some([r, g, b, a])
-                })
+                let img_w = image.width();
+                let img_h = image.height();
+                match (&image, &alpha) {
+                    (ImageData::Rgb(rgb), None) => {
+                        let data = rgb.data.as_slice();
+                        self.draw_samples(bounds, to_uv, props.blend_mode, |u, v| {
+                            let idx = sample_index(u, v, img_w, img_h)? * 3;
+                            let px = data.get(idx..idx + 3)?;
+                            Some([px[0], px[1], px[2], 255])
+                        })
+                    }
+                    (ImageData::Rgb(rgb), Some(mask)) => {
+                        let data = rgb.data.as_slice();
+                        let mdata = mask.data.as_slice();
+                        let (mw, mh) = (mask.width, mask.height);
+                        self.draw_samples(bounds, to_uv, props.blend_mode, |u, v| {
+                            let idx = sample_index(u, v, img_w, img_h)? * 3;
+                            let px = data.get(idx..idx + 3)?;
+                            let a = *mdata.get(sample_index(u, v, mw, mh)?)?;
+                            Some([px[0], px[1], px[2], a])
+                        })
+                    }
+                    (ImageData::Luma(luma), None) => {
+                        let data = luma.data.as_slice();
+                        self.draw_samples(bounds, to_uv, props.blend_mode, |u, v| {
+                            let l = *data.get(sample_index(u, v, img_w, img_h)?)?;
+                            Some([l, l, l, 255])
+                        })
+                    }
+                    (ImageData::Luma(luma), Some(mask)) => {
+                        let data = luma.data.as_slice();
+                        let mdata = mask.data.as_slice();
+                        let (mw, mh) = (mask.width, mask.height);
+                        self.draw_samples(bounds, to_uv, props.blend_mode, |u, v| {
+                            let l = *data.get(sample_index(u, v, img_w, img_h)?)?;
+                            let a = *mdata.get(sample_index(u, v, mw, mh)?)?;
+                            Some([l, l, l, a])
+                        })
+                    }
+                }
             }
             Image::Stencil(image) => {
                 let mut decoded = None;
@@ -288,12 +785,12 @@ impl<'a> Canvas<'a> {
                 );
                 let (mask, paint) = decoded.ok_or(Error::InvalidPdf)?;
                 let rgba = paint?;
-                self.draw_samples(rect, props.transform, props.blend_mode, |u, v| {
-                    let mask = *mask
-                        .data
-                        .get(sample_index(u, v, mask.width, mask.height)?)?;
-                    let [r, g, b, a] = rgba;
-                    Some([r, g, b, multiply_alpha(a, mask)])
+                let [r, g, b, a] = rgba;
+                let mdata = mask.data.as_slice();
+                let (mw, mh) = (mask.width, mask.height);
+                self.draw_samples(bounds, to_uv, props.blend_mode, |u, v| {
+                    let mask_val = *mdata.get(sample_index(u, v, mw, mh)?)?;
+                    Some([r, g, b, multiply_alpha(a, mask_val)])
                 })
             }
         }
@@ -301,47 +798,135 @@ impl<'a> Canvas<'a> {
 
     fn draw_samples(
         &mut self,
-        rect: Rect,
-        transform: Affine,
+        bounds: PixelRect,
+        to_uv: Affine,
         blend: BlendMode,
         mut sample: impl FnMut(f64, f64) -> Option<[u8; 4]>,
     ) -> Result<(), Error> {
-        let determinant = transform.determinant();
-        if determinant == 0.0 || !determinant.is_finite() {
-            return Ok(());
-        }
-        let area = transform.transform_rect_bbox(rect);
-        let x_range = raster::range([area.x0, area.x1].into_iter(), self.size.0);
-        let y_range = raster::range([area.y0, area.y1].into_iter(), self.size.1);
-        self.budget
-            .charge(x_range.len().saturating_mul(y_range.len()))?;
-        let inverse = transform.inverse();
+        self.budget.charge(bounds.pixels())?;
+        let [a, b, c, d, e, f] = to_uv.as_coeffs();
+        let clip = active_clip(&self.clips);
         let layer = self.layers.last_mut().ok_or(Error::InvalidPdf)?;
-        let clip = self.clips.last();
-        for y in y_range {
+        let stride = layer.bbox.width();
+        let lx0 = layer.bbox.x0;
+        let ly0 = layer.bbox.y0;
+        let x0f = bounds.x0 as f64 + 0.5;
+        for y in bounds.y0..bounds.y1 {
             self.budget.check_cancel()?;
-            for x in x_range.clone() {
-                let point = inverse * Point::new(x as f64 + 0.5, y as f64 + 0.5);
-                let (u, v) = (point.x / rect.width(), point.y / rect.height());
-                if (0.0..1.0).contains(&u)
-                    && (0.0..1.0).contains(&v)
-                    && let Some(src) = sample(u, v)
-                {
-                    let index = y * self.size.0 + x;
-                    paint_pixel(&mut layer[index], src, with_clip(clip, index, 255), blend);
+            let yf = y as f64 + 0.5;
+            let mut u = a * x0f + c * yf + e;
+            let mut v = b * x0f + d * yf + f;
+            let row_start = (y - ly0) * stride;
+            let row = &mut layer.data[row_start..row_start + stride];
+            if let Some(clip) = clip {
+                for x in bounds.x0..bounds.x1 {
+                    if (0.0..1.0).contains(&u) && (0.0..1.0).contains(&v) {
+                        let cov = clip.coverage(x, y, 255);
+                        if cov != 0
+                            && let Some(src) = sample(u, v)
+                        {
+                            paint_pixel(&mut row[x - lx0], src, cov, blend);
+                        }
+                    }
+                    u += a;
+                    v += b;
+                }
+            } else {
+                for x in bounds.x0..bounds.x1 {
+                    if (0.0..1.0).contains(&u)
+                        && (0.0..1.0).contains(&v)
+                        && let Some(src) = sample(u, v)
+                    {
+                        paint_pixel(&mut row[x - lx0], src, 255, blend);
+                    }
+                    u += a;
+                    v += b;
                 }
             }
         }
         Ok(())
     }
+
+    pub(super) fn draw_viewer_pixels(
+        &mut self,
+        pixels: &crate::pdf::image::ViewerPixels,
+        width: u32,
+        height: u32,
+        rect: Rect,
+        transform: Affine,
+    ) -> Result<(), Error> {
+        let count = (width as usize)
+            .checked_mul(height as usize)
+            .filter(|&count| count <= MAX_PIXELS)
+            .ok_or(Error::Limit)?;
+        self.budget.charge(count)?;
+        let Some((bounds, to_uv)) = self.sample_bounds(rect, transform) else {
+            return Ok(());
+        };
+        self.draw_samples(bounds, to_uv, BlendMode::Normal, |u, v| {
+            pixels.pixel(sample_index(u, v, width, height)?)
+        })
+    }
+
+    pub(super) fn draw_bitmap(
+        &mut self,
+        image: &crate::pdf::image::Image,
+        rect: Rect,
+        transform: Affine,
+    ) -> Result<(), Error> {
+        let (width, height) = image.size();
+        let count = (width as usize)
+            .checked_mul(height as usize)
+            .filter(|&count| count <= MAX_PIXELS)
+            .ok_or(Error::Limit)?;
+        self.budget.charge(count)?;
+        let Some((bounds, to_uv)) = self.sample_bounds(rect, transform) else {
+            return Ok(());
+        };
+        let pixels = image.viewer_pixels()?;
+        self.draw_samples(bounds, to_uv, BlendMode::Normal, |u, v| {
+            pixels.pixel(sample_index(u, v, width, height)?)
+        })
+    }
 }
 
 impl<'pdf> Device<'pdf> for Canvas<'_> {
+    fn stop_requested(&self) -> bool {
+        self.error.is_some() || self.budget.is_cancelled()
+    }
+
+    fn accept_text(&mut self, _count: usize) -> bool {
+        !self.stop_requested()
+    }
+
     fn draw_path(&mut self, path: &BezPath, props: DrawProps<'pdf>, mode: &DrawMode) {
         if self.ready() {
             let result = self.draw(path, &props, mode);
             self.record(result);
         }
+    }
+
+    fn draw_rect(&mut self, rect: &Rect, props: DrawProps<'pdf>, mode: &DrawMode) {
+        if !self.ready() || matches!(mode, DrawMode::Invisible) {
+            return;
+        }
+        let result = match mode {
+            DrawMode::Fill(_) => {
+                if let Err(err) = self.check_blending(props.blend_mode, props.soft_mask.is_some()) {
+                    Err(err)
+                } else {
+                    match solid(&props.paint) {
+                        Ok(rgba) => self.fill_rect(*rect, props.transform, rgba, props.blend_mode),
+                        Err(err) => Err(err),
+                    }
+                }
+            }
+            _ => {
+                use crate::geometry::Shape;
+                self.draw(&rect.to_path(0.1), &props, mode)
+            }
+        };
+        self.record(result);
     }
 
     fn push_clip_path(&mut self, clip_path: &ClipPath) {
@@ -351,9 +936,17 @@ impl<'pdf> Device<'pdf> for Canvas<'_> {
         }
     }
 
+    fn push_clip_rect(&mut self, rect: &Rect) {
+        if self.ready() {
+            let result = self.clip_rect(*rect);
+            self.record(result);
+        }
+    }
+
     fn pop_clip(&mut self) {
-        if self.ready() && self.clips.pop().is_none() {
-            self.record(Err(Error::InvalidPdf));
+        if self.ready() {
+            let result = self.remove_clip();
+            self.record(result);
         }
     }
 
@@ -403,13 +996,33 @@ impl<'pdf> Device<'pdf> for Canvas<'_> {
             }
             match &**glyph {
                 Glyph::Outline(outline) => {
-                    let outline = outline.outline();
-                    let charged = self.budget.charge(outline.elements().len());
-                    self.record(charged);
-                    if self.error.is_some() {
+                    let Some(key) = outline.outline_key() else {
+                        continue;
+                    };
+                    let outline_path = if let Some(cached) = self.glyph_cache.get(&key) {
+                        cached
+                    } else {
+                        let decoded = outline.outline();
+                        if self.glyph_cache.len() < MAX_CACHED_GLYPHS {
+                            self.glyph_cache.entry(key).or_insert(decoded)
+                        } else {
+                            let charged = self.budget.charge(decoded.elements().len());
+                            self.record(charged);
+                            if self.error.is_some() {
+                                return;
+                            }
+                            path.extend(glyph.transform() * decoded);
+                            continue;
+                        }
+                    };
+                    if let Err(err) = self.budget.charge(outline_path.elements().len()) {
+                        if self.error.is_none() {
+                            self.error = Some(err);
+                        }
                         return;
                     }
-                    path.extend(glyph.transform() * outline);
+                    let xform = glyph.transform();
+                    path.extend(outline_path.iter().map(|el| xform * el));
                 }
                 Glyph::Type3(type3) => {
                     if props.blend_mode != BlendMode::Normal || props.soft_mask.is_some() {
@@ -434,6 +1047,145 @@ impl<'pdf> Device<'pdf> for Canvas<'_> {
     }
 }
 
+fn active_clip(clips: &[Clip]) -> Option<ActiveClip<'_>> {
+    let clip = clips.last()?;
+    let (rect, mask) = match clip {
+        Clip::Rect(rect) => (*rect, None),
+        Clip::Mask { rect, bbox, data } => (*rect, Some((*bbox, data.as_slice()))),
+        Clip::RectOverMask { rect, mask_index } => {
+            let mask = match clips.get(*mask_index) {
+                Some(Clip::Mask { bbox, data, .. }) => Some((*bbox, data.as_slice())),
+                _ => None,
+            };
+            (*rect, mask)
+        }
+    };
+    Some(ActiveClip { rect, mask })
+}
+
+fn try_vec<T: Clone>(len: usize, value: T) -> Result<Vec<T>, Error> {
+    let mut buffer = Vec::new();
+    buffer.try_reserve_exact(len).map_err(|_| Error::Limit)?;
+    buffer.resize(len, value);
+    Ok(buffer)
+}
+
+#[inline]
+fn rect_axis_coverage(min: f64, max: f64, coord: usize) -> f64 {
+    let start = coord as f64;
+    let end = start + 1.0;
+    if min <= start && max >= end {
+        1.0
+    } else {
+        (max.min(end) - min.max(start)).clamp(0.0, 1.0)
+    }
+}
+
+fn intersect_rects(a: Rect, b: Rect) -> Rect {
+    let x0 = a.x0.max(b.x0);
+    let y0 = a.y0.max(b.y0);
+    let x1 = a.x1.min(b.x1);
+    let y1 = a.y1.min(b.y1);
+    if x0 >= x1 || y0 >= y1 {
+        Rect::ZERO
+    } else {
+        Rect::new(x0, y0, x1, y1)
+    }
+}
+
+fn transform_axis_aligned_rect(rect: Rect, transform: Affine) -> Option<Rect> {
+    let [a, b, c, d, e, f] = transform.as_coeffs();
+    if b != 0.0 || c != 0.0 {
+        return None;
+    }
+    let x0 = a * rect.x0 + e;
+    let x1 = a * rect.x1 + e;
+    let y0 = d * rect.y0 + f;
+    let y1 = d * rect.y1 + f;
+    Some(Rect::new(x0.min(x1), y0.min(y1), x0.max(x1), y0.max(y1)))
+}
+
+fn axis_aligned_rect(path: &BezPath) -> Option<Rect> {
+    let mut points = [Point::ZERO; 5];
+    let mut count = 0usize;
+    for el in path.elements() {
+        match *el {
+            PathEl::MoveTo(p) => {
+                if count != 0 {
+                    return None;
+                }
+                points[0] = p;
+                count = 1;
+            }
+            PathEl::LineTo(p) => {
+                if count == 0 || count >= 5 {
+                    return None;
+                }
+                points[count] = p;
+                count += 1;
+            }
+            PathEl::ClosePath => {
+                if count == 5 && points[4] == points[0] {
+                    count = 4;
+                }
+                if count != 4 {
+                    return None;
+                }
+            }
+            PathEl::QuadTo(..) | PathEl::CurveTo(..) => return None,
+        }
+    }
+    if count == 5 && points[4] == points[0] {
+        count = 4;
+    }
+    if count != 4 {
+        return None;
+    }
+    let [p0, p1, p2, p3] = [points[0], points[1], points[2], points[3]];
+    let horizontal_first = p0.y == p1.y && p1.x == p2.x && p2.y == p3.y && p3.x == p0.x;
+    let vertical_first = p0.x == p1.x && p1.y == p2.y && p2.x == p3.x && p3.y == p0.y;
+    if !horizontal_first && !vertical_first {
+        return None;
+    }
+    let x0 = p0.x.min(p2.x);
+    let x1 = p0.x.max(p2.x);
+    let y0 = p0.y.min(p2.y);
+    let y1 = p0.y.max(p2.y);
+    Some(Rect::new(x0, y0, x1, y1))
+}
+
+fn path_pixel_bounds(path: &BezPath, size: (usize, usize)) -> PixelRect {
+    let mut min_x = f64::INFINITY;
+    let mut max_x = f64::NEG_INFINITY;
+    let mut min_y = f64::INFINITY;
+    let mut max_y = f64::NEG_INFINITY;
+    let mut include = |p: Point| {
+        min_x = min_x.min(p.x);
+        max_x = max_x.max(p.x);
+        min_y = min_y.min(p.y);
+        max_y = max_y.max(p.y);
+    };
+    for el in path.elements() {
+        match *el {
+            PathEl::MoveTo(p) | PathEl::LineTo(p) => include(p),
+            PathEl::QuadTo(a, p) => {
+                include(a);
+                include(p);
+            }
+            PathEl::CurveTo(a, b, p) => {
+                include(a);
+                include(b);
+                include(p);
+            }
+            PathEl::ClosePath => {}
+        }
+    }
+    if !min_x.is_finite() || !max_x.is_finite() || !min_y.is_finite() || !max_y.is_finite() {
+        return PixelRect::full(size);
+    }
+    PixelRect::from_rect(Rect::new(min_x, min_y, max_x, max_y), size)
+}
+
 fn solid(paint: &Paint<'_>) -> Result<[u8; 4], Error> {
     match paint {
         Paint::Color(color) => Ok(color.to_rgba().to_rgba8()),
@@ -441,6 +1193,7 @@ fn solid(paint: &Paint<'_>) -> Result<[u8; 4], Error> {
     }
 }
 
+#[inline]
 fn sample_index(u: f64, v: f64, width: u32, height: u32) -> Option<usize> {
     if width == 0 || height == 0 {
         return None;
@@ -448,8 +1201,4 @@ fn sample_index(u: f64, v: f64, width: u32, height: u32) -> Option<usize> {
     let x = ((u * f64::from(width)) as usize).min(width as usize - 1);
     let y = ((v * f64::from(height)) as usize).min(height as usize - 1);
     y.checked_mul(width as usize)?.checked_add(x)
-}
-
-fn with_clip(clip: Option<&Vec<u8>>, index: usize, coverage: u8) -> u8 {
-    clip.map_or(coverage, |mask| multiply_alpha(coverage, mask[index]))
 }

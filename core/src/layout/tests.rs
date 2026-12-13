@@ -148,7 +148,10 @@ impl Laid {
             &self.facts,
             text,
             None,
-            &mut |_, page| pages.push(page.clone()),
+            &mut |_, page| {
+                pages.push(std::mem::take(page));
+                Ok(())
+            },
         )
         .expect("paint");
         crate::display::DisplayList {

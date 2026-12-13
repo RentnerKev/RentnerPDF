@@ -47,7 +47,11 @@ pub use standard::StandardFont;
 pub(crate) use cid::CidFont;
 pub(crate) use container::{FontContainer, PdfFont};
 pub(crate) use drawing::draw_glyph;
+#[cfg(feature = "viewer")]
+pub(crate) use drawing::has_color_glyph;
 pub(crate) use glyph::PdfGlyph;
+#[cfg(feature = "viewer")]
+pub(crate) use outline::{GlyphOutlines, OutlineBuilder};
 pub(crate) use spans::{GlyphGrouper, GlyphSpan, GlyphSpanner, use_text_spanner};
 pub(crate) use type3::ColoredGlyph;
 

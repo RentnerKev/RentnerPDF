@@ -50,9 +50,28 @@ enum Format {
         index: u32,
     },
     Type1(Box<Type1Font>),
+    #[cfg(feature = "viewer")]
+    MetricsOnly,
 }
 
 impl FontProgram {
+    #[cfg(feature = "viewer")]
+    pub(crate) fn metrics_only() -> Self {
+        static METRICS_ONLY: OnceLock<FontProgram> = OnceLock::new();
+        METRICS_ONLY
+            .get_or_init(|| {
+                Self(Arc::new(Inner {
+                    hash: hash128(&"metrics without outlines"),
+                    data: Arc::new(&[] as &[u8]),
+                    format: Format::MetricsOnly,
+                    names: OnceLock::new(),
+                    cids: OnceLock::new(),
+                    hinting: OnceLock::new(),
+                }))
+            })
+            .clone()
+    }
+
     pub(crate) fn new(data: FontData, index: u32) -> Option<Self> {
         let bytes = data.as_ref().as_ref();
         let format = if let Ok(font) = FontRef::from_index(bytes, index) {
@@ -80,6 +99,8 @@ impl FontProgram {
             Format::Sfnt(_) => ProgramKind::Sfnt,
             Format::Cff { .. } => ProgramKind::Cff,
             Format::Type1(_) => ProgramKind::Type1,
+            #[cfg(feature = "viewer")]
+            Format::MetricsOnly => ProgramKind::MetricsOnly,
         }
     }
 
@@ -113,6 +134,8 @@ impl FontProgram {
         let glyph = match &self.0.format {
             Format::Type1(font) => font.encoding()?.map(code),
             Format::Cff { .. } | Format::Sfnt(_) => self.cff()?.encoding()?.map(code),
+            #[cfg(feature = "viewer")]
+            Format::MetricsOnly => return None,
         };
 
         glyph.map(from_raw)
@@ -125,6 +148,8 @@ impl FontProgram {
                 let cff = self.cff()?;
                 cff_glyph_name(&cff, cff.encoding()?.map(code)?)
             }
+            #[cfg(feature = "viewer")]
+            Format::MetricsOnly => None,
         }
     }
 
@@ -212,6 +237,8 @@ impl FontProgram {
                 let glyph = ps::GlyphId::new(glyph.to_u32());
                 let _ = font.draw(glyph, Some(UNITS_PER_EM), &mut path);
             }
+            #[cfg(feature = "viewer")]
+            Format::MetricsOnly => {}
         }
 
         path.take()
@@ -277,6 +304,8 @@ impl FontProgram {
                 CffFont::new(self.bytes().get(range)?, 0).ok()
             }
             Format::Type1(_) => None,
+            #[cfg(feature = "viewer")]
+            Format::MetricsOnly => None,
         }
     }
 
@@ -285,6 +314,8 @@ impl FontProgram {
             Format::Sfnt(_) => self.tables().map_or(0, |font| font.num_glyphs()),
             Format::Cff { .. } => self.cff().map_or(0, |cff| cff.num_glyphs()),
             Format::Type1(font) => font.num_glyphs(),
+            #[cfg(feature = "viewer")]
+            Format::MetricsOnly => 0,
         }
     }
 
@@ -350,6 +381,8 @@ impl FontProgram {
                 }
             }
             Format::Cff { .. } => cff_names(&mut visit),
+            #[cfg(feature = "viewer")]
+            Format::MetricsOnly => {}
             Format::Sfnt(_) => {
                 let post = self
                     .tables()
@@ -411,6 +444,8 @@ pub(crate) enum ProgramKind {
     Sfnt,
     Cff,
     Type1,
+    #[cfg(feature = "viewer")]
+    MetricsOnly,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -128,7 +128,7 @@ impl<'a> ImageXObject<'a> {
         })
     }
 
-    pub(crate) fn draw<'b>(&self, context: &mut Context<'b>, device: &mut impl Device<'b>) {
+    pub(crate) fn draw<'b>(&self, context: &mut Context<'b>, device: &mut dyn Device<'b>) {
         if !context.ocg_state.is_visible() {
             return;
         }

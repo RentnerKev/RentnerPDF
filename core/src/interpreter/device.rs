@@ -1,4 +1,4 @@
-use crate::geometry::{BezPath, Rect, Shape};
+use crate::geometry::{Affine, BezPath, Rect, Shape};
 use crate::interpreter::font::GlyphRun;
 use crate::interpreter::syntax::object::Dict;
 use crate::interpreter::x_object::soft_mask::SoftMask;
@@ -41,6 +41,24 @@ pub trait Device<'a> {
         props: DrawProps<'a>,
         draw_mode: &DrawMode,
     );
+    /// Observe each text-show operation once, including invisible text.
+    #[doc(hidden)]
+    fn observe_text(&mut self, _run: &GlyphRun<'_, 'a>, _transform: Affine) {}
+    /// Accept buffered text before the interpreter positions its glyphs.
+    #[doc(hidden)]
+    fn accept_text(&mut self, _bytes: usize) -> bool {
+        true
+    }
+    /// Whether this device has collected all the output it can accept.
+    #[doc(hidden)]
+    fn stop_requested(&self) -> bool {
+        false
+    }
+    /// Whether this device only observes text and ignores all graphics/paint operations.
+    #[doc(hidden)]
+    fn is_text_only(&self) -> bool {
+        false
+    }
     /// Draw an image.
     fn draw_image(&mut self, image: Image<'a, '_>, props: ImageDrawProps<'a>);
     /// Pop the last clip path or clip rectangle from the clip stack.

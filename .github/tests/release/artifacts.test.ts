@@ -9,7 +9,11 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { wasmTarget } from '../../../scripts/engine-inputs.ts'
+import {
+    layoutTarget,
+    viewerTarget,
+    wasmTarget,
+} from '../../../scripts/engine-inputs.ts'
 import {
     inspectReleaseArtifacts,
     verifyReleaseArtifacts,
@@ -53,6 +57,10 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
             'dist/jsx-dev-runtime.d.ts',
             'dist/react.js',
             'dist/react.d.ts',
+            'dist/viewer.js',
+            'dist/viewer.d.ts',
+            'dist/viewer/core.js',
+            'dist/viewer/core.d.ts',
             'dist/signing.js',
             'dist/signing.d.ts',
             'dist/node.js',
@@ -76,6 +84,9 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
             'dist/native/binding.generated.d.ts',
             'dist/wasm/pkg/rentnerpdf_wasm.js',
             'dist/wasm/pkg/rentnerpdf_wasm_bg.wasm',
+            'dist/wasm/pkg/rentnerpdf_viewer.js',
+            'dist/wasm/pkg/rentnerpdf_viewer.wasm',
+            'dist/wasm/pkg/rentnerpdf_viewer_layout.wasm',
         ]
         const contents = Object.fromEntries(
             files.map((path) => [`package/${path}`, 'fixture']),
@@ -88,6 +99,11 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
                 '## Packaged engines',
                 '',
                 `| \`${target}\` | \`${profile}\` |`,
+                ...(target === wasmTarget
+                    ? [viewerTarget, layoutTarget].map(
+                          (variant) => `| \`${variant}\` | \`${profile}\` |`,
+                      )
+                    : []),
                 '',
                 '### ICC profile license',
                 '',
@@ -140,6 +156,10 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
             'dist/jsx-runtime.js',
             'dist/workerd.js',
             'dist/react.d.ts',
+            'dist/viewer.js',
+            'dist/viewer.d.ts',
+            'dist/viewer/core.js',
+            'dist/viewer/core.d.ts',
             'dist/signing.js',
             'dist/signing.d.ts',
             'dist/tailwind.css',
@@ -147,6 +167,9 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
             'dist/native/binding.generated.d.ts',
             'dist/wasm/pkg/rentnerpdf_wasm.js',
             'dist/wasm/pkg/rentnerpdf_wasm_bg.wasm',
+            'dist/wasm/pkg/rentnerpdf_viewer.js',
+            'dist/wasm/pkg/rentnerpdf_viewer.wasm',
+            'dist/wasm/pkg/rentnerpdf_viewer_layout.wasm',
             thirdPartyNoticesFile,
         ]) {
             const { [`package/${missing}`]: _missing, ...incomplete } = contents

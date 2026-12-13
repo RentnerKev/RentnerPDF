@@ -1,6 +1,7 @@
 // The worker checks page: each check runs the published package in this
 // browser and returns plain data for the Playwright tests in e2e/.
 import { createWorkerEngine, RentnerPdfError } from '@rentnerkev/pdf'
+import { openPdf } from '@rentnerkev/pdf/viewer/core'
 import wasmUrl from '@rentnerkev/pdf/wasm-binary?url'
 import { ASSET_BASE_URL, createPdfEngine } from '../pdf/engine.ts'
 import {
@@ -9,6 +10,8 @@ import {
     imageDocument,
     invoiceDocument,
 } from '../pdf/invoice.tsx'
+import { viewerInvoice } from '../viewer/invoice.ts'
+import { containsColor, revisionColors } from '../viewer/markers.ts'
 
 /** How a call settled, as data Playwright can read. */
 export type Outcome =
@@ -254,6 +257,65 @@ const checks = {
             }
         } finally {
             await engine.close()
+        }
+    },
+
+    async viewer() {
+        const engine = await createPdfEngine()
+        const options = { assetBaseUrl: ASSET_BASE_URL, cacheBytes: 1024 }
+        const pdf = await engine
+            .render(viewerInvoice(false))
+            .finally(() => engine.close())
+        const viewer = await openPdf(pdf, options)
+        try {
+            const pageSize = viewer.getPageSize(0)
+            const half = await viewer.renderPage(0, { scale: 0.5 })
+            const controller = new AbortController()
+            const pending = outcome(
+                viewer.renderPage(0, {
+                    scale: 2,
+                    signal: controller.signal,
+                    priority: 'background',
+                }),
+            )
+            // Let the worker request start before cancelling the rasterization.
+            await Promise.resolve()
+            controller.abort()
+            const aborted = await pending
+            const visible = await viewer.renderPage(0, { priority: 'visible' })
+            viewer.close()
+
+            const direct = await openPdf(
+                { document: viewerInvoice(false) },
+                options,
+            )
+            try {
+                const frame = await direct.renderPage(0)
+                return {
+                    pageCount: viewer.pageCount,
+                    pageSize,
+                    half: { width: half.width, height: half.height },
+                    visible: { width: visible.width, height: visible.height },
+                    rgbaBytes: visible.rgba.byteLength,
+                    marker: containsColor(visible.rgba, revisionColors[0]),
+                    callerKeptBytes: header(pdf) === '%PDF-',
+                    aborted,
+                    closed: await outcome(viewer.renderPage(0)),
+                    invalid: await outcome(
+                        openPdf(new ArrayBuffer(4), options),
+                    ),
+                    direct: {
+                        pageCount: direct.pageCount,
+                        width: frame.width,
+                        height: frame.height,
+                        marker: containsColor(frame.rgba, revisionColors[0]),
+                    },
+                }
+            } finally {
+                direct.close()
+            }
+        } finally {
+            viewer.close()
         }
     },
 }

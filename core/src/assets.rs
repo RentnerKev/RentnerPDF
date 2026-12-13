@@ -102,6 +102,16 @@ pub(crate) struct Assets<'a> {
 }
 
 impl<'a> Assets<'a> {
+    #[cfg(feature = "viewer")]
+    pub(crate) fn retain_preview_images(&mut self) {
+        self.channel = Channel::default();
+        for slot in &mut self.slots {
+            if matches!(slot, Some(Asset::File(_) | Asset::Pdf(_))) {
+                *slot = None;
+            }
+        }
+    }
+
     /// The cells of the document's data-driven tables.
     pub(crate) fn channel(&self) -> &Channel<'a> {
         &self.channel
@@ -376,6 +386,17 @@ impl<'bytes> Loader<'_, 'bytes> {
 
     /// Reads a letterhead PDF; `path` is the letterhead's IR path, where
     /// read errors point.
+    #[cfg(rentnerpdf_layout_viewer)]
+    fn letterhead(&mut self, _path: String, _letterhead: &Letterhead) -> Result<(), Error> {
+        Err(Error::new(
+            ErrorCode::UnsupportedLetterhead,
+            "letterhead PDFs are unsupported in layout preview",
+        ))
+    }
+
+    /// Reads a letterhead PDF; `path` is the letterhead's IR path, where
+    /// read errors point.
+    #[cfg(not(rentnerpdf_layout_viewer))]
     fn letterhead(&mut self, path: String, letterhead: &Letterhead) -> Result<(), Error> {
         self.prefix.clone_from(&path);
         self.path.clear();
@@ -558,12 +579,18 @@ impl<'bytes> Loader<'_, 'bytes> {
             Kind::Raster => Err(Error::new(ErrorCode::Internal, "missing raster header")),
             Kind::Svg => svg::read(&source, text, self.assets.remaining_image_pixels)
                 .map(|svg| Asset::Svg(Arc::new(svg))),
+            #[cfg(not(rentnerpdf_layout_viewer))]
             Kind::Pdf => pdf::read(
                 source,
                 self.remaining_letterhead_work,
                 context.limits.max_letterhead_parse_bytes,
             )
             .map(|pdf| Asset::Pdf(Arc::new(pdf))),
+            #[cfg(rentnerpdf_layout_viewer)]
+            Kind::Pdf => Err(Error::new(
+                ErrorCode::UnsupportedLetterhead,
+                "letterhead PDFs are unsupported in layout preview",
+            )),
             Kind::File => Ok(Asset::File(source)),
         };
         let asset = context

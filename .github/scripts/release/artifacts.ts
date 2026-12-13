@@ -10,7 +10,11 @@ import {
 } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
-import { wasmTarget } from '../../../scripts/engine-inputs.ts'
+import {
+    layoutTarget,
+    viewerTarget,
+    wasmTarget,
+} from '../../../scripts/engine-inputs.ts'
 import { readRegularDescriptor, readRegularFile } from '../lib/regularFile.ts'
 import { command, isMain, isRecord, parseJson } from '../lib/runtime.ts'
 import { verifyEngineNotices } from './engine-notices.ts'
@@ -189,7 +193,7 @@ export function inspectReleaseArtifacts(
             manifest: releasePackageManifest(manifest),
             name: manifest.name,
             engineFiles: wasmFiles.map((file) => `dist/wasm/pkg/${file}`),
-            target: wasmTarget,
+            targets: [wasmTarget, viewerTarget, layoutTarget],
         },
         ...manifest.native.targets.map((triple) => {
             const target = nativeTarget(triple)
@@ -198,7 +202,7 @@ export function inspectReleaseArtifacts(
                 manifest: platform,
                 name: platform.name,
                 engineFiles: [binaryFileName(manifest, target)],
-                target: triple,
+                targets: [triple],
             }
         }),
     ]
@@ -223,7 +227,7 @@ export function inspectReleaseArtifacts(
             tarball,
             pkg.manifest,
             pkg.engineFiles,
-            [pkg.target],
+            pkg.targets,
             pkg.name === manifest.name,
         )
         return { name: entry.name, version: entry.version, integrity, tarball }

@@ -1,5 +1,11 @@
 /** @jsxImportSource react */
+import PdfViewer, { type PdfViewerToolbarOptions } from '@rentnerkev/pdf/viewer'
+import { memo } from 'react'
+import { useBrowserPdf } from '../Hooks/useBrowserPdf.ts'
 import type { PreviewProps } from '../Types/playground.ts'
+
+const toolbarWithDownload: PdfViewerToolbarOptions = { download: true }
+const toolbarWithoutDownload: PdfViewerToolbarOptions = { download: false }
 
 const noPdfMessage = {
     idle: 'Enter a document to preview its PDF.',
@@ -9,21 +15,59 @@ const noPdfMessage = {
     failed: 'No PDF yet. See the problems below the editor.',
 } satisfies Record<PreviewProps['status'], string>
 
-export function Preview({ pdfUrl, status }: PreviewProps) {
+export const Preview = memo(function Preview({
+    pdf,
+    pdfUrl,
+    status,
+    browserPreview,
+    downloadName,
+    formValues,
+    onFormChange,
+}: PreviewProps) {
+    const snapshot = useBrowserPdf(browserPreview ? pdf : undefined, formValues)
+    const frameUrl = formValues ? snapshot?.url : pdfUrl
     return (
-        <section className="min-h-[60vh] bg-gray-100 lg:min-h-0 dark:bg-gray-900">
-            {pdfUrl === undefined ? (
+        <section className="relative min-h-[60vh] min-w-0 bg-gray-100 lg:min-h-0 dark:bg-gray-900">
+            {pdfUrl === undefined || pdf === undefined ? (
                 <p className="p-6 text-sm text-gray-500 dark:text-gray-400">
                     {noPdfMessage[status]}
                 </p>
             ) : (
-                <iframe
-                    key={pdfUrl}
-                    src={pdfUrl}
-                    title="PDF preview"
-                    className="h-full w-full border-0"
-                />
+                (!browserPreview || formValues) && (
+                    <PdfViewer
+                        source={pdf}
+                        title="PDF preview"
+                        style={
+                            browserPreview
+                                ? { visibility: 'hidden' }
+                                : undefined
+                        }
+                        sidebar
+                        fileName={downloadName}
+                        onFormChange={onFormChange}
+                        toolbar={
+                            formValues
+                                ? toolbarWithDownload
+                                : toolbarWithoutDownload
+                        }
+                    />
+                )
             )}
+            {browserPreview &&
+                pdfUrl &&
+                pdf &&
+                (frameUrl ? (
+                    <iframe
+                        key={frameUrl}
+                        src={frameUrl}
+                        title="PDF preview"
+                        className="absolute inset-0 h-full w-full border-0"
+                    />
+                ) : (
+                    <p role="status" className="absolute inset-0 p-6 text-sm">
+                        {snapshot?.error ?? 'Preparing filled PDF…'}
+                    </p>
+                ))}
         </section>
     )
-}
+})

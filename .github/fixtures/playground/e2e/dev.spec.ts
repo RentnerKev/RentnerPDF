@@ -3,8 +3,8 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import {
     cursorLine,
+    download,
     expectRendered,
-    preview,
     problems,
     revealProblem,
     sourceOf,
@@ -63,10 +63,11 @@ test('previews an app file and follows changes on disk', async ({ page }) => {
         '        <Text className="mt-4 not-a-utility">Total: {amount} EUR</Text> // warns',
         '    )',
     ])
-    const previous = (await preview(page).getAttribute('src')) ?? ''
+    const previous = (await download(page).getAttribute('href')) ?? ''
     writeFileSync(totalFile(), warned.text)
     await expect(problems(page)).toContainText('UNKNOWN_CLASS')
-    await expect(preview(page)).not.toHaveAttribute('src', previous)
+    await expect(download(page)).not.toHaveAttribute('href', previous)
+    await expectRendered(page)
     const line = warned.line('warns')
     await revealProblem(page, `${totalLabel}:${line}`)
     await expect(

@@ -2,10 +2,12 @@
 
 use crate::interpreter::BlendMode;
 
+#[inline]
 pub(super) fn multiply_alpha(first: u8, second: u8) -> u8 {
     ((u16::from(first) * u16::from(second) + 127) / 255) as u8
 }
 
+#[inline]
 pub(super) fn paint_pixel(
     target: &mut [u8; 4],
     [red, green, blue, source_alpha]: [u8; 4],
@@ -16,11 +18,33 @@ pub(super) fn paint_pixel(
     if alpha == 0 {
         return;
     }
+    #[cfg(not(rentnerpdf_layout_viewer))]
+    let is_normal = mode == BlendMode::Normal;
+    #[cfg(rentnerpdf_layout_viewer)]
+    let is_normal = {
+        let _ = mode;
+        true
+    };
+    if is_normal {
+        if alpha == 255 {
+            *target = [red, green, blue, 255];
+            return;
+        }
+        if target[3] == 255 {
+            let a = u16::from(alpha);
+            let inv = 255 - a;
+            target[0] = ((u16::from(red) * a + u16::from(target[0]) * inv + 127) / 255) as u8;
+            target[1] = ((u16::from(green) * a + u16::from(target[1]) * inv + 127) / 255) as u8;
+            target[2] = ((u16::from(blue) * a + u16::from(target[2]) * inv + 127) / 255) as u8;
+            return;
+        }
+    }
     let target_alpha = target[3];
     let source = [red, green, blue];
     let remaining = multiply_alpha(target_alpha, 255 - alpha);
     let total = u16::from(alpha) + u16::from(remaining);
-    let source = if mode == BlendMode::Normal || target_alpha == 0 {
+    #[cfg(not(rentnerpdf_layout_viewer))]
+    let source = if is_normal || target_alpha == 0 {
         source
     } else {
         let [red, green, blue, _] = *target;
@@ -34,6 +58,7 @@ pub(super) fn paint_pixel(
     target[3] = total as u8;
 }
 
+#[cfg(not(rentnerpdf_layout_viewer))]
 fn blended_source(
     backdrop: [u8; 3],
     source: [u8; 3],
@@ -69,6 +94,7 @@ fn blended_source(
     })
 }
 
+#[cfg(not(rentnerpdf_layout_viewer))]
 fn blend_channel(mode: BlendMode, backdrop: f32, source: f32) -> f32 {
     match mode {
         BlendMode::Multiply => backdrop * source,
@@ -94,6 +120,7 @@ fn blend_channel(mode: BlendMode, backdrop: f32, source: f32) -> f32 {
     }
 }
 
+#[cfg(not(rentnerpdf_layout_viewer))]
 fn hard_light(backdrop: f32, source: f32) -> f32 {
     if source <= 0.5 {
         2.0 * backdrop * source
@@ -102,6 +129,7 @@ fn hard_light(backdrop: f32, source: f32) -> f32 {
     }
 }
 
+#[cfg(not(rentnerpdf_layout_viewer))]
 fn soft_light(backdrop: f32, source: f32) -> f32 {
     if source <= 0.5 {
         backdrop - (1.0 - 2.0 * source) * backdrop * (1.0 - backdrop)
@@ -115,19 +143,23 @@ fn soft_light(backdrop: f32, source: f32) -> f32 {
     }
 }
 
+#[cfg(not(rentnerpdf_layout_viewer))]
 fn luminosity([red, green, blue]: [f32; 3]) -> f32 {
     0.30 * red + 0.59 * green + 0.11 * blue
 }
 
+#[cfg(not(rentnerpdf_layout_viewer))]
 fn saturation(color: [f32; 3]) -> f32 {
     let [min, max] = limits(color);
     max - min
 }
 
+#[cfg(not(rentnerpdf_layout_viewer))]
 fn limits([red, green, blue]: [f32; 3]) -> [f32; 2] {
     [red.min(green).min(blue), red.max(green).max(blue)]
 }
 
+#[cfg(not(rentnerpdf_layout_viewer))]
 fn set_saturation(color: [f32; 3], saturation: f32) -> [f32; 3] {
     let [min, max] = limits(color);
     if max == min {
@@ -137,6 +169,7 @@ fn set_saturation(color: [f32; 3], saturation: f32) -> [f32; 3] {
     }
 }
 
+#[cfg(not(rentnerpdf_layout_viewer))]
 fn set_luminosity(color: [f32; 3], target: f32) -> [f32; 3] {
     let adjustment = target - luminosity(color);
     let color = color.map(|channel| channel + adjustment);

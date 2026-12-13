@@ -13,6 +13,7 @@ import {
     Text,
     TotalPages,
     useContext,
+    View,
 } from '@rentnerkev/pdf'
 
 export interface Draft {
@@ -22,6 +23,8 @@ export interface Draft {
     readonly items: number
     /** How long the customer component waits for its data. */
     readonly loadMs: number
+    /** A colored mark for distinguishing revisions in browser captures. */
+    readonly marker?: string
 }
 
 interface Item {
@@ -82,6 +85,11 @@ export function invoiceDocument(draft: Draft) {
                         </Text>
                     }
                 >
+                    {draft.marker !== undefined && (
+                        <View
+                            className={`mb-2 h-[10mm] w-[100mm] bg-[${draft.marker}]`}
+                        />
+                    )}
                     <Text role="h1" className="mb-2 text-2xl font-bold">
                         Invoice {draft.number}
                     </Text>

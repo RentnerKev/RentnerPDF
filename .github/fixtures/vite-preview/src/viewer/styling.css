@@ -1,0 +1,61 @@
+@layer theme, base, components, utilities;
+
+.fixture-viewers {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+@layer utilities {
+    .fixture-root {
+        background-color: rgb(8, 47, 73);
+    }
+
+    .fixture-rounded {
+        border-radius: 20px;
+    }
+
+    .fixture-toolbar {
+        background-color: rgb(34, 57, 78);
+    }
+
+    .fixture-button {
+        background-color: rgb(190, 242, 100);
+    }
+
+    .fixture-download {
+        background-color: rgb(244, 114, 182);
+    }
+
+    .fixture-search {
+        background-color: rgb(254, 240, 138);
+    }
+
+    .fixture-viewport {
+        background-color: rgb(16, 20, 32);
+    }
+
+    .fixture-page {
+        background-color: rgb(125, 211, 252);
+    }
+
+    .fixture-canvas {
+        opacity: 0.9;
+    }
+
+    .fixture-text-layer {
+        outline: 1px solid rgb(74, 54, 94);
+    }
+
+    .fixture-link {
+        outline: 2px solid rgb(22, 163, 74);
+    }
+
+    .fixture-match {
+        background-color: rgb(254, 205, 211);
+    }
+
+    .fixture-current-match {
+        background-color: rgb(250, 204, 21);
+    }
+}

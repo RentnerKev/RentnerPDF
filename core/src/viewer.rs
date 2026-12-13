@@ -1,34 +1,53 @@
-//! A bounded PDF page renderer that shares RentnerPDF's reader and interpreter.
+//! Bounded page rendering for PDFs and RentnerPDF layouts.
 
 mod canvas;
+mod content;
+mod layout;
 mod raster;
+mod security;
 #[cfg(all(target_arch = "wasm32", target_os = "unknown", not(rentnerpdf_wasm)))]
 #[allow(unsafe_code, reason = "The viewer ABI exports unmangled symbols.")]
 mod wasm;
 
+pub use content::{
+    FieldOption, FieldRegion, FieldType, LinkDestination, LinkRegion, PageContent, TextRegion,
+};
+pub use layout::LayoutDocument;
+
 use std::fmt;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, OnceLock};
 
 use crate::geometry::{Affine, Rect};
+use crate::hash::FxHashMap;
 use crate::interpreter::syntax::{LoadPdfError, Pdf};
 use crate::interpreter::{
-    Context, InterpreterCache, InterpreterSettings, TransformExt, interpret_page,
+    Cache, Context, InterpreterCache, InterpreterSettings, SharedProgramCache, TransformExt,
+    interpret_page,
 };
+use crate::pdf::syntax::object::{Array, Dict, ObjRef, Object};
 use crate::pdf::syntax::{
-    LoadPdfError as IndexError, ParseWork, Pdf as IndexedPdf, content_work, parse_work,
+    LoadPdfError as IndexError, ParseWork, Pdf as IndexedPdf, Refusal, content_work,
+    has_encryption_trailer, has_missing, parse_work,
 };
 
 const MAX_FILE_BYTES: usize = 128 * 1024 * 1024;
 const MAX_PAGE_WORK: u64 = 256 * 1024 * 1024;
 const MAX_PIXELS: usize = 16 * 1024 * 1024;
+const WORK_UNMEASURED: u64 = u64::MAX;
 
 /// An opened PDF. The indexed source is reused across page renders.
 pub struct Document {
     indexed: Arc<IndexedPdf>,
     pdf: Pdf,
     parse: ParseWork,
+    encrypted: bool,
     settings: InterpreterSettings,
+    object_cache: Cache,
+    font_programs: SharedProgramCache,
+    page_work: Box<[AtomicU64]>,
+    has_acroform: OnceLock<bool>,
+    destination_pages: OnceLock<FxHashMap<ObjRef, usize>>,
 }
 
 impl Document {
@@ -42,29 +61,126 @@ impl Document {
         bytes: Vec<u8>,
         settings: InterpreterSettings,
     ) -> Result<Self, Error> {
+        Self::open_inner(bytes, settings, None)
+    }
+
+    /// Authenticate a protected PDF and open it for viewing only.
+    pub fn open_with_password(bytes: Vec<u8>, password: &str) -> Result<Self, Error> {
+        Self::open_inner(bytes, InterpreterSettings::default(), Some(password))
+    }
+
+    fn open_inner(
+        bytes: Vec<u8>,
+        settings: InterpreterSettings,
+        password: Option<&str>,
+    ) -> Result<Self, Error> {
         if bytes.len() > MAX_FILE_BYTES {
             return Err(Error::Limit);
         }
-        let parse = parse_work(&bytes, MAX_PAGE_WORK).map_err(|_| Error::Limit)?;
-        let indexed = Arc::new(IndexedPdf::new(bytes).map_err(|error| match error {
-            IndexError::Invalid => Error::InvalidPdf,
-            IndexError::Encrypted => Error::EncryptedPdf,
-        })?);
+        let (indexed, parse, encrypted) = if has_encryption_trailer(&bytes) {
+            let password = password.ok_or(Error::EncryptedPdf)?;
+            let clear = Arc::new(security::decrypt(bytes, password)?);
+            let (indexed, parse) = Self::index(&clear)?;
+            (indexed, parse, true)
+        } else {
+            let source = Arc::new(bytes);
+            match Self::index(&source) {
+                Ok((indexed, parse)) => (indexed, parse, false),
+                Err(Error::EncryptedPdf) => {
+                    let password = password.ok_or(Error::EncryptedPdf)?;
+                    let input = Arc::try_unwrap(source).map_err(|_| Error::InvalidPdf)?;
+                    let clear = Arc::new(security::decrypt(input, password)?);
+                    let (indexed, parse) = Self::index(&clear)?;
+                    (indexed, parse, true)
+                }
+                Err(error) => return Err(error),
+            }
+        };
         let pdf = Pdf::from_imported(Arc::clone(&indexed)).map_err(|error| match error {
             LoadPdfError::Invalid => Error::InvalidPdf,
             LoadPdfError::Encrypted => Error::EncryptedPdf,
         })?;
+        let page_work = (0..pdf.page_count())
+            .map(|_| AtomicU64::new(WORK_UNMEASURED))
+            .collect();
         Ok(Self {
             indexed,
             pdf,
             parse,
+            encrypted,
             settings,
+            object_cache: Cache::new(),
+            font_programs: SharedProgramCache::default(),
+            page_work,
+            has_acroform: OnceLock::new(),
+            destination_pages: OnceLock::new(),
         })
+    }
+
+    // A previous revision can hold the encryption dictionary while the
+    // current trailer supplies the root. Both probes can detect encryption.
+    fn index(bytes: &Arc<Vec<u8>>) -> Result<(Arc<IndexedPdf>, ParseWork), Error> {
+        if bytes.len() > MAX_FILE_BYTES {
+            return Err(Error::Limit);
+        }
+        let parse = parse_work(bytes, MAX_PAGE_WORK).map_err(|error| match error {
+            Refusal::Encrypted => Error::EncryptedPdf,
+            _ => Error::Limit,
+        })?;
+        let indexed = IndexedPdf::new(Arc::clone(bytes)).map_err(|error| match error {
+            IndexError::Invalid => Error::InvalidPdf,
+            IndexError::Encrypted => Error::EncryptedPdf,
+        })?;
+        Ok((Arc::new(indexed), parse))
+    }
+
+    pub(super) fn check_page_work(&self, index: usize, cap: u64) -> Result<(), Error> {
+        let Some(slot) = self.page_work.get(index) else {
+            return Err(Error::PageNotFound);
+        };
+        let cached = slot.load(Ordering::Relaxed);
+        if cached != WORK_UNMEASURED {
+            return if cached <= cap {
+                Ok(())
+            } else {
+                Err(Error::Limit)
+            };
+        }
+        let used =
+            content_work(&self.indexed, index, cap, &self.parse, true).map_err(|_| Error::Limit)?;
+        if !has_missing() {
+            slot.store(used, Ordering::Relaxed);
+        }
+        Ok(())
+    }
+
+    pub(super) fn has_acroform(&self) -> bool {
+        *self.has_acroform.get_or_init(|| {
+            let index = self.indexed.xref();
+            let Some(catalog) = index.get::<Dict>(index.root()) else {
+                return false;
+            };
+            let Some(form) = catalog.get::<Dict>(b"AcroForm") else {
+                return false;
+            };
+            form.get_raw::<Object>(b"XFA").is_none() && form.get::<Array>(b"Fields").is_some()
+        })
+    }
+
+    /// Whether this document was opened from an encrypted source.
+    pub fn is_encrypted(&self) -> bool {
+        self.encrypted
     }
 
     /// Number of pages in document order.
     pub fn page_count(&self) -> usize {
         self.pdf.page_count()
+    }
+
+    /// Dimensions of a zero-based page in PDF points, with rotation applied.
+    pub fn page_size(&self, index: usize) -> Option<(f64, f64)> {
+        let (width, height) = self.indexed.pages().get(index)?.render_dimensions();
+        Some((f64::from(width), f64::from(height)))
     }
 
     /// Render a zero-based page to RGBA8 at `scale` pixels per PDF point.
@@ -77,28 +193,21 @@ impl Document {
         scale: f64,
         cancel: Option<&AtomicBool>,
     ) -> Result<Frame, Error> {
-        if cancel.is_some_and(|flag| flag.load(Ordering::Relaxed)) {
-            return Err(Error::Cancelled);
-        }
-        if !scale.is_finite() || scale <= 0.0 {
-            return Err(Error::InvalidScale);
-        }
-        let indexed = self.indexed.pages().get(index).ok_or(Error::PageNotFound)?;
-        let (width, height) = indexed.render_dimensions();
-        let width = pixel_length(width, scale)?;
-        let height = pixel_length(height, scale)?;
-        let pixels = width
-            .checked_mul(height)
-            .filter(|&pixels| pixels <= MAX_PIXELS)
-            .ok_or(Error::Limit)?;
-        content_work(&self.indexed, index, MAX_PAGE_WORK, &self.parse, true)
-            .map_err(|_| Error::Limit)?;
+        check_render(scale, cancel)?;
+        let size = self.page_size(index).ok_or(Error::PageNotFound)?;
+        let (width, height, pixels) = raster_size(size, scale)?;
+        self.check_page_work(index, MAX_PAGE_WORK)?;
         let page = self.pdf.page(index).ok_or(Error::InvalidPdf)?;
-        let mut canvas = canvas::Canvas::new(width, height, pixels, cancel);
+        let mut canvas = canvas::Canvas::new(width, height, pixels, cancel)?;
+        let cache = InterpreterCache::with_shared(
+            self.object_cache.clone(),
+            self.font_programs.clone(),
+            false,
+        );
         let mut context = Context::new(
             Affine::scale(scale) * page.initial_transform(true).to_kurbo(),
             Rect::new(0.0, 0.0, width as f64, height as f64),
-            &InterpreterCache::new(),
+            &cache,
             page.xref(),
             self.settings.clone(),
         );
@@ -111,8 +220,63 @@ impl Document {
     }
 }
 
-fn pixel_length(points: f32, scale: f64) -> Result<usize, Error> {
-    let length = (f64::from(points) * scale).ceil();
+/// Overwrite sensitive key or password material without allowing LLVM dead-store elimination.
+pub(crate) fn wipe(bytes: &mut [u8]) {
+    bytes.fill(0);
+    std::hint::black_box(bytes);
+}
+
+pub(super) const UPPER_HEX: &[u8; 16] = b"0123456789ABCDEF";
+
+/// Append a PDF name token (`/Name`) with `#XX` escapes for irregular bytes.
+pub(super) fn write_pdf_name(out: &mut Vec<u8>, value: &[u8]) {
+    let is_regular = |byte: u8| {
+        matches!(byte, b'!'..=b'~')
+            && !matches!(
+                byte,
+                b'#' | b'(' | b')' | b'<' | b'>' | b'[' | b']' | b'{' | b'}' | b'/' | b'%'
+            )
+    };
+    out.push(b'/');
+    if value.iter().all(|&byte| is_regular(byte)) {
+        out.extend_from_slice(value);
+        return;
+    }
+    for &byte in value {
+        if is_regular(byte) {
+            out.push(byte);
+        } else {
+            out.extend_from_slice(&[
+                b'#',
+                UPPER_HEX[usize::from(byte >> 4)],
+                UPPER_HEX[usize::from(byte & 15)],
+            ]);
+        }
+    }
+}
+
+fn check_render(scale: f64, cancel: Option<&AtomicBool>) -> Result<(), Error> {
+    if cancel.is_some_and(|flag| flag.load(Ordering::Relaxed)) {
+        return Err(Error::Cancelled);
+    }
+    if !scale.is_finite() || scale <= 0.0 {
+        return Err(Error::InvalidScale);
+    }
+    Ok(())
+}
+
+fn raster_size(size: (f64, f64), scale: f64) -> Result<(usize, usize, usize), Error> {
+    let width = pixel_length(size.0, scale)?;
+    let height = pixel_length(size.1, scale)?;
+    let pixels = width
+        .checked_mul(height)
+        .filter(|&pixels| pixels <= MAX_PIXELS)
+        .ok_or(Error::Limit)?;
+    Ok((width, height, pixels))
+}
+
+fn pixel_length(points: f64, scale: f64) -> Result<usize, Error> {
+    let length = (points * scale).ceil();
     if length <= 0.0 || length.is_nan() {
         return Err(Error::InvalidPdf);
     }
@@ -146,12 +310,14 @@ impl Frame {
     }
 }
 
-/// Why a PDF could not be opened or a page could not be rendered.
+/// Why a document could not be opened or a page could not be rendered.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Error {
     /// The document or its page geometry is invalid.
     InvalidPdf,
+    /// The RentnerPDF layout or its input resources are invalid.
+    InvalidLayout,
     /// The document requires decryption.
     EncryptedPdf,
     /// The requested page is absent.
@@ -170,12 +336,13 @@ impl fmt::Display for Error {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
             Self::InvalidPdf => "invalid PDF",
+            Self::InvalidLayout => "invalid RentnerPDF layout",
             Self::EncryptedPdf => "encrypted PDF",
             Self::PageNotFound => "page not found",
             Self::InvalidScale => "the render scale must be positive and finite",
             Self::Limit => "PDF viewer work or memory limit exceeded",
             Self::Cancelled => "page rendering cancelled",
-            Self::UnsupportedContent => "unsupported PDF paint or compositing operation",
+            Self::UnsupportedContent => "unsupported page content, paint or compositing operation",
         })
     }
 }

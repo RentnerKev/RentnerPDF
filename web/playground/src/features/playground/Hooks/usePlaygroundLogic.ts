@@ -1,3 +1,4 @@
+import type { PdfFormValues } from '@rentnerkev/pdf/viewer'
 import {
     type ChangeEvent,
     useCallback,
@@ -121,6 +122,10 @@ export function usePlaygroundLogic(): PlaygroundLogicResult {
         id: initialExample?.id ?? '',
     })
     const [exampleSource, setExampleSource] = useState('')
+    const [browserPreview, setBrowserPreview] = useState(false)
+    // Let the viewer export the current edits while the original link
+    // would still point to the last unedited compiler output.
+    const [edits, setEdits] = useState<{ url: string; values: PdfFormValues }>()
     const [source, setSource] = useState('')
     const [file, setFile] = useState(initialExample?.file ?? 'document.tsx')
     const [reveal, setReveal] = useState<EditorReveal | undefined>(undefined)
@@ -248,42 +253,51 @@ export function usePlaygroundLogic(): PlaygroundLogicResult {
         return () => sourceRequest.current?.abort()
     }, [handleLoadApp, handleLoadExample])
 
-    const handleSelectDocument = (event: ChangeEvent<HTMLSelectElement>) => {
-        const value = event.target.value
-        if (value === selectionValue(selection)) return
-        const example = playgroundExamples.find(
-            (entry) =>
-                selectionValue({ kind: 'example', id: entry.id }) === value,
-        )
-        if (example !== undefined) {
-            handleLoadExample(example)
-            return
-        }
-        const app = appFiles.find(
-            (entry) => selectionValue({ kind: 'app', id: entry.id }) === value,
-        )
-        if (app !== undefined) handleLoadApp(app.id, app.file)
-    }
-
-    const handleSourceChange = (next: string) => {
-        editedWhileLoading.current = true
-        setSource(next)
-        if (selection.kind === 'example') {
-            handleSchedule(
-                { kind: 'source', source: next, file },
-                editorDebounceMs,
+    const handleSelectDocument = useCallback(
+        (event: ChangeEvent<HTMLSelectElement>) => {
+            const value = event.target.value
+            if (value === selectionValue(selection)) return
+            const example = playgroundExamples.find(
+                (entry) =>
+                    selectionValue({ kind: 'example', id: entry.id }) === value,
             )
-        }
-    }
+            if (example !== undefined) {
+                handleLoadExample(example)
+                return
+            }
+            const app = appFiles.find(
+                (entry) =>
+                    selectionValue({ kind: 'app', id: entry.id }) === value,
+            )
+            if (app !== undefined) handleLoadApp(app.id, app.file)
+        },
+        [selection, appFiles, handleLoadExample, handleLoadApp],
+    )
 
-    const handleReset = () => {
+    const handleSourceChange = useCallback(
+        (next: string) => {
+            editedWhileLoading.current = true
+            setSource(next)
+            if (selection.kind === 'example') {
+                handleSchedule(
+                    { kind: 'source', source: next, file },
+                    editorDebounceMs,
+                )
+            }
+        },
+        [selection.kind, file, handleSchedule],
+    )
+
+    const handleReset = useCallback(() => {
         setSource(exampleSource)
         handleSchedule({ kind: 'source', source: exampleSource, file })
-    }
+    }, [exampleSource, file, handleSchedule])
 
     // An app file's other sources load from the server, which reads only
     // the files of its bundle: not node_modules or JSON, for example.
-    const { files: appSources } = render
+    const { files: appSources, pdfUrl: renderPdfUrl } = render
+    if (edits && edits.url !== renderPdfUrl) setEdits(undefined)
+
     const canReveal = useCallback(
         (location: LabeledLocation) =>
             location.file === file ||
@@ -292,20 +306,41 @@ export function usePlaygroundLogic(): PlaygroundLogicResult {
         [appSources, file, selection.kind],
     )
 
-    const handleReveal = (location: LabeledLocation) => {
-        if (location.file === file) {
-            revealCount.current += 1
-            setReveal({
-                line: location.line,
-                ...(location.column === undefined
-                    ? {}
-                    : { column: location.column }),
-                key: revealCount.current,
-            })
-        } else if (selection.kind === 'app' && canReveal(location)) {
-            showAppSource(selection.id, location.file, location.line)
-        }
-    }
+    const handleReveal = useCallback(
+        (location: LabeledLocation) => {
+            if (location.file === file) {
+                revealCount.current += 1
+                setReveal({
+                    line: location.line,
+                    ...(location.column === undefined
+                        ? {}
+                        : { column: location.column }),
+                    key: revealCount.current,
+                })
+            } else if (selection.kind === 'app' && canReveal(location)) {
+                showAppSource(selection.id, location.file, location.line)
+            }
+        },
+        [file, selection, canReveal, showAppSource],
+    )
+
+    const handleSelectPreview = useCallback(
+        (event: ChangeEvent<HTMLSelectElement>) => {
+            setBrowserPreview(event.target.value === 'browser')
+        },
+        [],
+    )
+
+    const handleFormChange = useCallback(
+        (values: PdfFormValues) => {
+            setEdits(
+                renderPdfUrl && Object.keys(values).length
+                    ? { url: renderPdfUrl, values }
+                    : undefined,
+            )
+        },
+        [renderPdfUrl],
+    )
 
     const appFile = appFiles.find(
         (entry) => selection.kind === 'app' && entry.id === selection.id,
@@ -342,6 +377,8 @@ export function usePlaygroundLogic(): PlaygroundLogicResult {
             examples: playgroundExamples,
             appFiles,
             documentValue: selectionValue(selection),
+            browserPreview,
+            formValues: edits?.values,
             source,
             file,
             readOnly,
@@ -356,6 +393,8 @@ export function usePlaygroundLogic(): PlaygroundLogicResult {
         },
         handler: {
             handleSelectDocument,
+            handleSelectPreview,
+            handleFormChange,
             handleSourceChange,
             handleReset,
             handleReveal,

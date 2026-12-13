@@ -276,7 +276,21 @@ pub(crate) fn handle_gs<'a>(
     dict: &Dict<'a>,
     context: &mut Context<'a>,
     parent_resources: &Resources<'a>,
+    text_only: bool,
 ) {
+    if text_only {
+        if let Some(arr) = dict.get::<Array<'_>>(FONT) {
+            let mut iter = arr.iter::<Object<'_>>();
+            if let Some(font_dict) = iter.next().and_then(Object::into_dict)
+                && let Some(size) = iter.next().and_then(Object::into_number)
+            {
+                let font = context.resolve_font(&font_dict);
+                context.text_state_mut().font_size = size.as_f32();
+                context.text_state_mut().font = font;
+            }
+        }
+        return;
+    }
     for key in dict.keys() {
         handle_gs_single(dict, key.clone(), context, parent_resources);
     }

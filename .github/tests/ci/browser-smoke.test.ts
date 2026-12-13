@@ -67,9 +67,18 @@ const build = (
         for (const path of [
             'rentnerpdf/wasm/pkg/rentnerpdf_wasm.js',
             'rentnerpdf/wasm/pkg/rentnerpdf_wasm_bg.wasm',
+            'rentnerpdf/wasm/pkg/rentnerpdf_viewer.js',
+            'rentnerpdf/wasm/pkg/rentnerpdf_viewer.wasm',
+            'rentnerpdf/wasm/pkg/rentnerpdf_viewer_layout.wasm',
             'rentnerpdf/fonts/NotoSans-Regular.ttf',
+            'assets/rentnerpdf_viewer-test.wasm',
+            'assets/rentnerpdf_viewer_layout-test.wasm',
         ])
             writeFileSync(join(dist, path), '')
+        writeFileSync(
+            join(dist, 'assets/rentnerpdf_viewer-worker.js'),
+            'rpdf_viewer_open; NotoSans; /assets/rentnerpdf_viewer-test.wasm; /assets/rentnerpdf_viewer_layout-test.wasm',
+        )
     }
     return {
         dist,
@@ -77,7 +86,7 @@ const build = (
     }
 }
 
-test('accepts engine code only in the render worker', () => {
+test('requires a separate viewer worker pointing to its bundled WASM', () => {
     const output = build({
         'index-a1.js': 'usePdf()',
         // `@rentnerkev/pdf/wasm-binary?url` for `wasmModule`.
@@ -86,6 +95,22 @@ test('accepts engine code only in the render worker', () => {
     })
     try {
         expect(() => checkBuild(output.dist)).not.toThrow()
+        const pdfEngine = join(
+            output.dist,
+            'assets/rentnerpdf_viewer-test.wasm',
+        )
+        writeFileSync(pdfEngine, new Uint8Array(2 * 1024 * 1024 + 1))
+        expect(() => checkBuild(output.dist)).toThrow('2 MiB WASM budget')
+        writeFileSync(pdfEngine, '')
+        writeFileSync(
+            join(output.dist, 'assets/rentnerpdf_viewer-worker.js'),
+            'rpdf_viewer_open',
+        )
+        expect(() => checkBuild(output.dist)).toThrow(
+            'does not use the bundled WASM',
+        )
+        rmSync(join(output.dist, 'assets/rentnerpdf_viewer-test.wasm'))
+        expect(() => checkBuild(output.dist)).toThrow('bundled viewer worker')
     } finally {
         output.remove()
     }

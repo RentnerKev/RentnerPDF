@@ -6,21 +6,21 @@ use crate::interpreter::{DrawMode, FillRule, StrokeProps};
 
 pub(crate) fn fill_path<'a>(
     context: &mut Context<'a>,
-    device: &mut impl Device<'a>,
+    device: &mut dyn Device<'a>,
     fill_rule: FillRule,
 ) {
     fill_path_impl(context, device, fill_rule, None);
     end_path(context, device);
 }
 
-pub(crate) fn stroke_path<'a>(context: &mut Context<'a>, device: &mut impl Device<'a>) {
+pub(crate) fn stroke_path<'a>(context: &mut Context<'a>, device: &mut dyn Device<'a>) {
     stroke_path_impl(context, device, None);
     end_path(context, device);
 }
 
 pub(crate) fn fill_stroke_path<'a>(
     context: &mut Context<'a>,
-    device: &mut impl Device<'a>,
+    device: &mut dyn Device<'a>,
     fill_rule: FillRule,
 ) {
     fill_path_impl(context, device, fill_rule, None);
@@ -28,7 +28,7 @@ pub(crate) fn fill_stroke_path<'a>(
     end_path(context, device);
 }
 
-pub(crate) fn end_path<'a>(context: &mut Context<'a>, device: &mut impl Device<'a>) {
+pub(crate) fn end_path<'a>(context: &mut Context<'a>, device: &mut dyn Device<'a>) {
     if let Some(clip) = context.clip_mut().take()
         && !context.path().elements().is_empty()
     {
@@ -52,7 +52,7 @@ pub(crate) fn close_path(context: &mut Context<'_>) {
 
 pub(crate) fn fill_path_impl<'a>(
     context: &mut Context<'a>,
-    device: &mut impl Device<'a>,
+    device: &mut dyn Device<'a>,
     fill_rule: FillRule,
     path: Option<&BezPath>,
 ) {
@@ -104,7 +104,7 @@ pub(crate) fn fill_path_impl<'a>(
 
 pub(crate) fn stroke_path_impl<'a>(
     context: &mut Context<'a>,
-    device: &mut impl Device<'a>,
+    device: &mut dyn Device<'a>,
     path: Option<&BezPath>,
 ) {
     if !context.ocg_state.is_visible() {
