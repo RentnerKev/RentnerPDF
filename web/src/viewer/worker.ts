@@ -1,10 +1,11 @@
 // Bundled as a dedicated module worker next to rentnerpdf_viewer.wasm.
 import { defaultFontFiles, readFontFiles } from '../engine/default-fonts.ts'
-import { engineError } from '../engine/errors.ts'
+import { engineError, withEngineErrorData } from '../engine/errors.ts'
+import * as binding from '../wasm/abi.ts'
 import { compile } from '../wasm/instance.ts'
 import { toWorkerError } from '../worker/protocol.ts'
 import type { ViewerRequest, ViewerResponse } from './Types/protocol.ts'
-import type { PdfPageFrame } from './Types/viewer.ts'
+import type { PdfPageContent, PdfPageFrame } from './Types/viewer.ts'
 
 interface ViewerExports {
     readonly memory: { readonly buffer: ArrayBuffer }
@@ -17,6 +18,10 @@ interface ViewerExports {
     rpdf_viewer_page_count(): number
     rpdf_viewer_page_width(index: number): number
     rpdf_viewer_page_height(index: number): number
+    rpdf_viewer_page_content(index: number): number
+    rpdf_viewer_content_ptr(): number
+    rpdf_viewer_content_len(): number
+    rpdf_viewer_release_content(): void
     rpdf_viewer_render(index: number, scale: number): number
     rpdf_viewer_frame_width(): number
     rpdf_viewer_frame_height(): number
@@ -146,7 +151,7 @@ async function open({
         'pdf' in source ? source.pdf.arrayBuffer() : Promise.resolve(undefined),
     ])
     const viewer = new WebAssembly.Instance(compiled).exports
-    if (viewer.rpdf_viewer_abi_version?.() !== 1)
+    if (viewer.rpdf_viewer_abi_version?.() !== 2)
         throw new Error('Incompatible RentnerPDF viewer WebAssembly interface')
     if ('layout' in source) {
         for (const font of fonts) {
@@ -205,6 +210,58 @@ function render(
     }
 }
 
+function pageContent(viewer: ViewerExports, index: number): PdfPageContent {
+    check(viewer.rpdf_viewer_page_content(index))
+    try {
+        const ptr = viewer.rpdf_viewer_content_ptr() >>> 0
+        const length = viewer.rpdf_viewer_content_len() >>> 0
+        if (!ptr || !length) throw new Error('Missing PDF viewer content')
+        const bytes = new Uint8Array(viewer.memory.buffer, ptr, length)
+        return JSON.parse(new TextDecoder().decode(bytes)) as PdfPageContent
+    } finally {
+        viewer.rpdf_viewer_release_content()
+    }
+}
+
+// Only a print or download of a direct layout needs the PDF writer. Reuse
+// the immutable layout snapshot so asynchronous user components never run twice.
+async function exportLayout({
+    layout,
+}: Extract<ViewerRequest, { type: 'export' }>): Promise<Blob> {
+    const [fonts] = await Promise.all([
+        loadFonts(),
+        binding.default(
+            withScriptQuery(
+                new URL('./rentnerpdf_wasm_bg.wasm', import.meta.url),
+            ),
+        ),
+    ])
+    const values = binding.createWasmValues(binding, {
+        engineError,
+        withEngineErrorData,
+    })
+    const options = new binding.EngineOptions()
+    options.setLimit('maxInputBytes', 32 * 1024 * 1024)
+    options.setLimit('maxAssetBytes', 128 * 1024 * 1024)
+    const engine = values.instantiateEngine(
+        options,
+        fonts.map((font) => [font, true] as const),
+    )
+    try {
+        return new Blob(
+            [
+                engine.render(
+                    layout.ir,
+                    layout.assets,
+                ) as Uint8Array<ArrayBuffer>,
+            ],
+            { type: 'application/pdf' },
+        )
+    } finally {
+        engine.free()
+    }
+}
+
 let viewer: ViewerExports | undefined
 async function answer(request: ViewerRequest): Promise<void> {
     if (request.type === 'open') {
@@ -212,6 +269,20 @@ async function answer(request: ViewerRequest): Promise<void> {
         return
     }
     if (!viewer) throw new Error('PDF viewer has no open document')
+    if (request.type === 'content') {
+        self.postMessage(
+            { type: 'content', content: pageContent(viewer, request.index) },
+            [],
+        )
+        return
+    }
+    if (request.type === 'export') {
+        self.postMessage(
+            { type: 'exported', pdf: await exportLayout(request) },
+            [],
+        )
+        return
+    }
     const frame = render(viewer, request.index, request.scale)
     self.postMessage({ type: 'rendered', frame }, [frame.rgba.buffer])
 }
@@ -224,7 +295,13 @@ self.addEventListener('message', (event) => {
         (event.origin !== '' && event.origin !== script.origin)
     )
         return
-    if (event.data?.type !== 'open' && event.data?.type !== 'render') return
+    if (
+        event.data?.type !== 'open' &&
+        event.data?.type !== 'render' &&
+        event.data?.type !== 'content' &&
+        event.data?.type !== 'export'
+    )
+        return
     void answer(event.data).catch((error: unknown) => {
         self.postMessage({ type: 'failed', error: toWorkerError(error) }, [])
     })

@@ -48,6 +48,14 @@ impl<'a> InterpreterCache<'a> {
             object_cache: Cache::new(),
         }
     }
+
+    #[cfg(feature = "viewer")]
+    pub(crate) fn for_text() -> Self {
+        Self {
+            font_cache: FontCache::for_text(),
+            object_cache: Cache::new(),
+        }
+    }
 }
 
 /// A per-page interpretation context that borrows shared data from an [`InterpreterCache`].

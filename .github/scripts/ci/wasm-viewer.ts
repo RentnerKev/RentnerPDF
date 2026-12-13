@@ -23,7 +23,7 @@ function call(name: string, ...args: number[]): number {
     return (operation as (...args: number[]) => number)(...args)
 }
 
-assert.equal(call('abi_version'), 1)
+assert.equal(call('abi_version'), 2)
 const pdf = readFileSync('fixtures/pdf/letterhead.pdf')
 const pointer = call('input', pdf.length)
 assert.ok(pointer > 0)
@@ -41,5 +41,17 @@ assert.ok(
 )
 call('release_frame')
 assert.equal(call('frame_ptr'), 0)
+assert.equal(call('page_content', 0), 0)
+const contentPtr = call('content_ptr')
+const contentLength = call('content_len')
+assert.ok(contentPtr > 0 && contentLength > 0)
+const content = JSON.parse(
+    new TextDecoder().decode(
+        new Uint8Array(memory.buffer, contentPtr, contentLength),
+    ),
+) as { text: unknown; links: unknown }
+assert.ok(Array.isArray(content.text) && Array.isArray(content.links))
+call('release_content')
+assert.equal(call('content_ptr'), 0)
 call('close')
 assert.equal(call('page_count'), 0)

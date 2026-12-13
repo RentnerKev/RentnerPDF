@@ -3,6 +3,7 @@ import type {
     ViewerLayout,
     ViewerPageLayout,
     ViewerPagePlacement,
+    ViewerRotation,
 } from './Types/viewer.ts'
 
 export const pageInset = 20
@@ -33,15 +34,17 @@ export function viewerZoomStops(scale: number): {
 export function layoutViewerPages(
     sizes: readonly PdfPageSize[],
     scale: number,
+    rotation: ViewerRotation = 0,
 ): ViewerLayout {
     let top = pageInset
     let maxWidth = 0
+    const swap = rotation === 90 || rotation === 270
     const pages = sizes.map(({ width, height }, index) => {
         const page = {
             index,
             top,
-            width: width * scale,
-            height: height * scale,
+            width: (swap ? height : width) * scale,
+            height: (swap ? width : height) * scale,
         }
         top += page.height + pageGap
         maxWidth = Math.max(maxWidth, page.width)
@@ -51,6 +54,71 @@ export function layoutViewerPages(
         pages,
         width: maxWidth + 2 * pageInset,
         height: top - (pages.length === 0 ? 0 : pageGap) + pageInset,
+    }
+}
+
+export function fitViewerScale(
+    size: PdfPageSize | undefined,
+    width: number,
+    rotation: ViewerRotation,
+): number {
+    if (size === undefined || width <= 0) return 1
+    const pageWidth =
+        rotation === 90 || rotation === 270 ? size.height : size.width
+    return normalizeViewerScale(
+        Math.min(1, (width - 2 * pageInset) / pageWidth),
+    )
+}
+
+export function rotateViewerPage(rotation: ViewerRotation): ViewerRotation {
+    switch (rotation) {
+        case 0:
+            return 90
+        case 90:
+            return 180
+        case 180:
+            return 270
+        case 270:
+            return 0
+    }
+}
+
+export function viewerPageProgress(
+    page: ViewerPageLayout,
+    scrollTop: number,
+): number {
+    return Math.max(
+        0,
+        Math.min(1, (scrollTop + pageInset - page.top) / page.height),
+    )
+}
+
+/** Maps an unrotated PDF point to CSS pixels in the rotated sheet. */
+export function viewerDestination(
+    page: ViewerPageLayout,
+    scale: number,
+    rotation: ViewerRotation,
+    top: number,
+    left: number,
+): { readonly top: number; readonly left: number } {
+    const swap = rotation === 90 || rotation === 270
+    const width = swap ? page.height : page.width
+    const height = swap ? page.width : page.height
+    const x = Number.isFinite(left)
+        ? Math.min(width, Math.max(0, left * scale))
+        : 0
+    const y = Number.isFinite(top)
+        ? Math.min(height, Math.max(0, top * scale))
+        : 0
+    switch (rotation) {
+        case 0:
+            return { left: x, top: y }
+        case 90:
+            return { left: height - y, top: x }
+        case 180:
+            return { left: width - x, top: height - y }
+        case 270:
+            return { left: y, top: width - x }
     }
 }
 

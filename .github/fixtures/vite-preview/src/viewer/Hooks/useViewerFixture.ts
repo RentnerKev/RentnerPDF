@@ -7,6 +7,7 @@ import {
     useState,
 } from 'react'
 import { pdfEngine } from '../../pdf/engine.ts'
+import { interactionDocument } from '../interaction-document.tsx'
 import { viewerInvoice } from '../invoice.ts'
 
 type Mode = 'bytes' | 'iframe' | 'document' | 'invalid' | 'sources'
@@ -18,7 +19,7 @@ interface PreviewRevision {
     readonly startedAt: number
 }
 
-const query = new URLSearchParams(location.search)
+export const query = new URLSearchParams(location.search)
 const requestedMode = query.get('mode')
 const initialMode =
     requestedMode === 'iframe' ||
@@ -46,7 +47,10 @@ export function useViewerFixture() {
     const [errorCode, setErrorCode] = useState('')
     const { large, mode, revision } = preview
     const document = useMemo(
-        () => viewerInvoice(large, revision),
+        () =>
+            query.has('interactions')
+                ? interactionDocument()
+                : viewerInvoice(large, revision),
         [large, revision],
     )
     const direct = useMemo<PdfSource>(() => ({ document }), [document])

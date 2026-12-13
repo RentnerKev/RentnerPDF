@@ -166,6 +166,8 @@ impl Type0Font {
             // Maybe we need similar processing to CFF fonts? But since
             // Type1 fonts are invalid anyway, let's just ignore for now.
             ProgramKind::Type1 => GlyphId::new(cid),
+            #[cfg(feature = "viewer")]
+            ProgramKind::MetricsOnly => GlyphId::NOTDEF,
         }
     }
 
@@ -180,6 +182,8 @@ impl Type0Font {
             // Map the character to a glyph name via the AGL, and then look it up.
             ProgramKind::Cff | ProgramKind::Type1 => glyph_names::get_reverse(character)
                 .and_then(|name| self.program.glyph_by_name(name)),
+            #[cfg(feature = "viewer")]
+            ProgramKind::MetricsOnly => None,
         }
     }
 

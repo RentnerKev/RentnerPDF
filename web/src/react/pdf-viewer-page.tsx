@@ -1,14 +1,13 @@
 /** @jsxImportSource react */
 import type { CSSProperties, ReactElement } from 'react'
 import { usePdfViewerPage } from './Hooks/usePdfViewerPage.ts'
+import { ViewerPageLayer } from './viewer-page-layer.tsx'
 import type { PdfViewerPageProps } from './Types/viewer.ts'
 
 const sheet: CSSProperties = {
     position: 'absolute',
     left: '50%',
     transform: 'translateX(-50%)',
-    background: '#fff',
-    boxShadow: '0 1px 5px #17203330',
     overflow: 'hidden',
     display: 'grid',
     placeItems: 'center',
@@ -16,37 +15,72 @@ const sheet: CSSProperties = {
 
 const status: CSSProperties = {
     position: 'absolute',
-    padding: 8,
-    textAlign: 'center',
-    color: '#475569',
 }
 
 export function PdfViewerPage(props: PdfViewerPageProps): ReactElement {
     const { state, refs } = usePdfViewerPage(props)
     const { index, top, width, height } = props.page
     const number = index + 1
+    const swapped = props.rotation % 180 !== 0
+    const sheetWidth = swapped ? height : width
+    const sheetHeight = swapped ? width : height
     return (
-        <div data-page-number={number} style={{ ...sheet, top, width, height }}>
-            <canvas
-                ref={refs.canvas}
-                aria-label={`Page ${number}`}
-                aria-hidden={!state.painted}
-                role="img"
-                width={0}
-                height={0}
+        <div
+            {...props.part('page')}
+            data-page-number={number}
+            style={{ ...sheet, top, width, height }}
+        >
+            <div
                 style={{
-                    display: 'block',
-                    width: '100%',
-                    height: '100%',
-                    visibility: state.painted ? 'visible' : 'hidden',
+                    position: 'absolute',
+                    width: sheetWidth,
+                    height: sheetHeight,
+                    left: '50%',
+                    top: '50%',
+                    transform:
+                        'translate(-50%, -50%) rotate(' +
+                        props.rotation +
+                        'deg)',
                 }}
-            />
+            >
+                <canvas
+                    {...props.part('canvas')}
+                    ref={refs.canvas}
+                    aria-label={`Page ${number}`}
+                    aria-hidden={!state.painted}
+                    role="img"
+                    width={0}
+                    height={0}
+                    style={{
+                        display: 'block',
+                        width: '100%',
+                        height: '100%',
+                        visibility: state.painted ? 'visible' : 'hidden',
+                    }}
+                />
+                {state.painted && (
+                    <ViewerPageLayer
+                        {...props}
+                        scale={
+                            sheetWidth / props.document.getPageSize(index).width
+                        }
+                    />
+                )}
+            </div>
             {state.failed ? (
-                <span role="alert" style={status}>
+                <span
+                    role="alert"
+                    {...props.part('pageMessage', 'error')}
+                    style={status}
+                >
                     Could not render page {number}.
                 </span>
             ) : !state.painted ? (
-                <span role="status" style={status}>
+                <span
+                    role="status"
+                    {...props.part('pageMessage', 'loading')}
+                    style={status}
+                >
                     Rendering PDF…
                 </span>
             ) : null}

@@ -1,0 +1,86 @@
+import { expect, test } from 'bun:test'
+import { downloadName } from '../../react/viewer-files.ts'
+import { safeViewerLink } from '../../react/viewer-links.ts'
+import { findMatches, searchTerm } from '../../react/viewer-search.ts'
+
+const run = (text: string, x = 0, y = 20) => ({
+    text,
+    x,
+    y,
+    width: 10 * text.length,
+    height: 10,
+})
+
+test('finds literal text across font changes, line breaks and separately positioned words', () => {
+    const runs = [
+        run('In'),
+        run('voice', 20),
+        run('item', 80),
+        run('42 (A+B)', 0, 34),
+    ]
+    expect(
+        findMatches(runs, 2, searchTerm('INVOICE  ITEM\n42 (A+B)'), 30),
+    ).toEqual([
+        { page: 2, firstRun: 0, lastRun: 3, start: 0, end: 8, x: 0, y: 20 },
+    ])
+    expect(findMatches(runs, 2, searchTerm('item42'), 30)).toEqual([])
+})
+
+test('search preserves source offsets for ligatures, Unicode and repeated terms', () => {
+    const runs = [run('Abc ﬃ  Straße STRASSE  🚲')]
+    expect(findMatches(runs, 0, searchTerm('ffi'), 20)[0]).toMatchObject({
+        start: 4,
+        end: 5,
+    })
+    expect(
+        findMatches(runs, 0, searchTerm('straße'), 20).map((hit) => [
+            hit.start,
+            hit.end,
+        ]),
+    ).toEqual([
+        [7, 13],
+        [14, 21],
+    ])
+    expect(findMatches(runs, 0, searchTerm('🚲'), 20)[0]).toMatchObject({
+        start: 23,
+        end: 25,
+    })
+    expect(findMatches(runs, 0, searchTerm('Straße'), 1)).toHaveLength(1)
+    expect(findMatches(runs, 0, searchTerm('  '), 20)).toEqual([])
+    expect(findMatches([{ ...run('AB'), angle: 90 }], 0, 'b', 10)[0]?.y).toBe(
+        30,
+    )
+})
+
+test('PDF links only navigate to safe external schemes', () => {
+    for (const url of [
+        'https://example.test/guide',
+        'http://example.test/#item',
+        'mailto:user@example.test',
+        'tel:+4930123456',
+    ])
+        expect(safeViewerLink(url)).toBe(url)
+    for (const url of [
+        'javascript:alert(1)',
+        'data:text/html,hi',
+        'file:///c:/file',
+        '//host',
+        'https://one@two.test/',
+        'http://',
+        'https://test/\n',
+        'https:\\example.test',
+    ])
+        expect(safeViewerLink(url)).toBeUndefined()
+})
+
+test('download uses a suggested name, a File name or a clean URL path with a PDF extension', () => {
+    expect(downloadName('/docs/Invoice%201.PDF?token=abc#page=2')).toBe(
+        'Invoice 1.PDF',
+    )
+    expect(downloadName(new URL('https://example.test/report?id=3'))).toBe(
+        'document.pdf',
+    )
+    expect(downloadName(new Uint8Array([0]))).toBe('document.pdf')
+    expect(downloadName(new File(['pdf'], 'sample.pdf'))).toBe('sample.pdf')
+    expect(downloadName('invoice.pdf', 'another/name')).toBe('another_name.pdf')
+})

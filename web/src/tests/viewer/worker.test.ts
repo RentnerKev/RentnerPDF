@@ -102,3 +102,36 @@ test('direct preview lays out text and SVG on mixed-size pages without opening a
         pdf.close()
     }
 })
+
+test('the viewer returns the original PDF without another download and exports a direct layout on demand', async () => {
+    const pdf = await openPdf({
+        document: {
+            pages: [{ children: [{ t: 'text', text: 'Invoice 357' }] }],
+        },
+    })
+    try {
+        const { text } = await pdf.getPageContent(0)
+        expect(text.map((run) => run.text).join('')).toContain('Invoice')
+        const blob = await pdf.getPdfBlob()
+        expect(blob.type).toBe('application/pdf')
+        const bytes = await blob.arrayBuffer()
+        expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe('%PDF-')
+        const reopened = await openPdf(new Blob([bytes], { type: 'text/html' }))
+        try {
+            const copy = await reopened.getPdfBlob()
+            expect(copy.type).toBe('application/pdf')
+            expect(new Uint8Array(await copy.arrayBuffer())).toEqual(
+                new Uint8Array(bytes),
+            )
+            const extracted = await reopened.getPageContent(0)
+            expect(extracted.text.map((run) => run.text).join('')).toContain(
+                'Invoice',
+            )
+            expect(extracted.text[0]?.width).toBeGreaterThan(0)
+        } finally {
+            reopened.close()
+        }
+    } finally {
+        pdf.close()
+    }
+})

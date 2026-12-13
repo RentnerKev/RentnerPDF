@@ -1,6 +1,6 @@
 import type { EncodedDocument } from '../../engine/Types/backend.ts'
 import type { WorkerError } from '../../worker/Types/protocol.ts'
-import type { PdfPageFrame } from './viewer.ts'
+import type { PdfPageContent, PdfPageFrame } from './viewer.ts'
 
 export type ViewerInput = { pdf: Blob } | { layout: EncodedDocument }
 
@@ -8,6 +8,8 @@ export type ViewerInput = { pdf: Blob } | { layout: EncodedDocument }
 export type ViewerRequest =
     | { type: 'open'; source: ViewerInput; cachedModule?: object }
     | { type: 'render'; index: number; scale: number }
+    | { type: 'content'; index: number }
+    | { type: 'export'; layout: EncodedDocument }
 
 export type ViewerResponse =
     | {
@@ -16,6 +18,8 @@ export type ViewerResponse =
           cachedModule?: object
       }
     | { type: 'rendered'; frame: PdfPageFrame }
+    | { type: 'content'; content: PdfPageContent }
+    | { type: 'exported'; pdf: Blob }
     | { type: 'failed'; error: WorkerError }
 
 /** Only the dedicated worker surface used by the viewer, independent of lib.dom. */

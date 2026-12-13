@@ -15,7 +15,7 @@ pub(crate) fn show_text_string<'a>(
     text: &object::String<'_>,
 ) {
     begin_glyph_run(ctx);
-    append_text_string(ctx, resources, text);
+    append_text_string(ctx, device, resources, text);
     show_glyph_run(ctx, device);
 }
 
@@ -25,10 +25,14 @@ pub(crate) fn begin_glyph_run(ctx: &mut Context<'_>) {
 
 pub(crate) fn append_text_string<'a>(
     ctx: &mut Context<'a>,
+    device: &mut impl Device<'a>,
     resources: &Resources<'a>,
     text: &object::String<'_>,
 ) {
     let bytes = text.as_bytes();
+    if !device.accept_text(bytes.len()) {
+        return;
+    }
 
     let font = match ctx.text_state().font.clone() {
         Some(font) => font,
@@ -110,6 +114,7 @@ pub(crate) fn show_glyph_run<'a>(ctx: &mut Context<'a>, device: &mut impl Device
             glyphs: &ctx.glyph_scratch,
             writing_mode,
         };
+        device.observe_text(&run, fill_props.transform);
 
         let clip_path = if matches!(
             render_mode,

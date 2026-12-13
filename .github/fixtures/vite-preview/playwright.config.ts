@@ -5,6 +5,11 @@ import { defineConfig, devices } from '@playwright/test'
 const port = Number(process.env.PREVIEW_PORT ?? '4173')
 const origin = `http://127.0.0.1:${port}`
 
+// Playwright 1.65's Firefox interceptor misses download events on Windows,
+// including ordinary HTTP attachments. Its legacy interceptor reports them.
+if (process.platform === 'win32')
+    process.env.PLAYWRIGHT_FIREFOX_LEGACY_DOWNLOADS ??= '1'
+
 export default defineConfig({
     testDir: 'e2e',
     timeout: 60_000,

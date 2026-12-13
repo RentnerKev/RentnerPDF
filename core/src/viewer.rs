@@ -1,23 +1,27 @@
 //! Bounded page rendering for PDFs and RentnerPDF layouts.
 
 mod canvas;
+mod content;
 mod layout;
 mod raster;
 #[cfg(all(target_arch = "wasm32", target_os = "unknown", not(rentnerpdf_wasm)))]
 #[allow(unsafe_code, reason = "The viewer ABI exports unmangled symbols.")]
 mod wasm;
 
+pub use content::{LinkDestination, LinkRegion, PageContent, TextRegion};
 pub use layout::LayoutDocument;
 
+use std::collections::HashMap;
 use std::fmt;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, OnceLock};
 
 use crate::geometry::{Affine, Rect};
 use crate::interpreter::syntax::{LoadPdfError, Pdf};
 use crate::interpreter::{
     Context, InterpreterCache, InterpreterSettings, TransformExt, interpret_page,
 };
+use crate::pdf::syntax::object::ObjRef;
 use crate::pdf::syntax::{
     LoadPdfError as IndexError, ParseWork, Pdf as IndexedPdf, content_work, parse_work,
 };
@@ -32,6 +36,7 @@ pub struct Document {
     pdf: Pdf,
     parse: ParseWork,
     settings: InterpreterSettings,
+    destination_pages: OnceLock<HashMap<ObjRef, usize>>,
 }
 
 impl Document {
@@ -62,6 +67,7 @@ impl Document {
             pdf,
             parse,
             settings,
+            destination_pages: OnceLock::new(),
         })
     }
 

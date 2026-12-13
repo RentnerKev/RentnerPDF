@@ -13,6 +13,9 @@ const engineModules = [
 ]
 const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 
+// Includes the interactive toolbar, text and link layers, and full-text search.
+const viewerBudget = 60 * 1024
+
 const selections = [
     {
         entry: 'index',
@@ -47,7 +50,7 @@ const selections = [
     {
         entry: 'viewer',
         symbol: 'default',
-        budget: 52 * 1024,
+        budget: viewerBudget,
         excluded: [
             ...engineModules,
             'viewer/worker',
@@ -58,7 +61,7 @@ const selections = [
     {
         entry: 'react',
         symbol: 'PdfViewer',
-        budget: 52 * 1024,
+        budget: viewerBudget,
         excluded: [
             ...engineModules,
             'viewer/worker',
@@ -237,6 +240,7 @@ test('only the viewer requests automatic worker, WASM and font assets', () => {
         [
             "viewer/client.js: '../wasm/pkg/rentnerpdf_viewer.js'",
             "viewer/worker.js: './rentnerpdf_viewer.wasm'",
+            "viewer/worker.js: './rentnerpdf_wasm_bg.wasm'",
             "viewer/worker.js: '../../fonts/NotoSans-Regular.ttf'",
             "viewer/worker.js: '../../fonts/NotoSans-Bold.ttf'",
             "viewer/worker.js: '../../fonts/NotoSans-Italic.ttf'",

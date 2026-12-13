@@ -52,7 +52,12 @@ export type {
     UsePdfResult,
     UsePdfState,
 } from './react/Types/preview.ts'
-export type { PdfViewerProps } from './react/Types/viewer.ts'
+export type {
+    PdfViewerProps,
+    PdfViewerClassNames,
+    PdfViewerPart,
+    PdfViewerToolbarOptions,
+} from './react/Types/viewer.ts'
 export type { RenderToPdfOptions } from './react/Types/render.ts'
 export type {
     AnchorProps,

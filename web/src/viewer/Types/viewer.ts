@@ -27,13 +27,42 @@ export interface OpenPdfOptions {
     readonly cacheBytes?: number
 }
 
-export interface RenderPageOptions {
-    /** Pixels per PDF point. Defaults to 1. */
-    readonly scale?: number
+export interface PdfPageOptions {
     /** Aborts this request, including an in-flight rasterization. */
     readonly signal?: AbortSignal
     /** Visible pages take precedence over speculative work. Defaults to visible. */
     readonly priority?: 'visible' | 'background'
+}
+
+export interface RenderPageOptions extends PdfPageOptions {
+    /** Pixels per PDF point. Defaults to 1. */
+    readonly scale?: number
+}
+
+/** Unscaled PDF points relative to the top left of the displayed page. */
+export interface PdfPageBox {
+    readonly x: number
+    readonly y: number
+    readonly width: number
+    readonly height: number
+}
+
+export interface PdfTextRun extends PdfPageBox {
+    readonly text: string
+    /** Clockwise degrees about the top left of this run. */
+    readonly angle?: number
+}
+
+export type PdfPageLink = PdfPageBox &
+    (
+        | { readonly href: string }
+        | { readonly page: number; readonly top?: number }
+    )
+
+/** Selectable text in reading order and links with zero-based page destinations. */
+export interface PdfPageContent {
+    readonly text: readonly PdfTextRun[]
+    readonly links: readonly PdfPageLink[]
 }
 
 /** Display dimensions in PDF points, with page rotation already applied. */
@@ -54,6 +83,13 @@ export interface PdfViewerDocument {
     readonly pageCount: number
     /** Page indices start at zero. */
     getPageSize(index: number): PdfPageSize
+    /** Extract text and link regions independently of the raster scale. */
+    getPageContent(
+        index: number,
+        options?: PdfPageOptions,
+    ): Promise<PdfPageContent>
+    /** The original file, or a PDF generated on demand from the open layout. */
+    getPdfBlob(options?: { readonly signal?: AbortSignal }): Promise<Blob>
     /** Render a zero-based page. An aborted request rejects with code ABORTED. */
     renderPage(
         index: number,

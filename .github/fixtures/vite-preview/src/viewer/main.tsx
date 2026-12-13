@@ -2,11 +2,19 @@ import { PdfPreview } from '@rentnerkev/pdf/react'
 import PdfViewer from '@rentnerkev/pdf/viewer'
 import { createRoot } from 'react-dom/client'
 import { pdfEngine } from '../pdf/engine.ts'
-import { useViewerFixture } from './Hooks/useViewerFixture.ts'
+import { query, useViewerFixture } from './Hooks/useViewerFixture.ts'
+import { interactionDocument } from './interaction-document.tsx'
 import { viewerInvoice } from './invoice.ts'
 import { containsColor, revisionColors } from './markers.ts'
 
 const previewStyle = { width: '100%', height: 600, border: 'none' }
+const toolbarChoice = query.get('toolbar')
+const toolbar =
+    toolbarChoice === 'none'
+        ? false
+        : toolbarChoice === 'limited'
+          ? { search: false, print: false, download: false }
+          : undefined
 
 declare global {
     interface Window {
@@ -15,12 +23,15 @@ declare global {
         createViewerBytes: (
             revision: number,
         ) => Promise<Uint8Array<ArrayBuffer>>
+        createInteractionBytes: () => Promise<Uint8Array<ArrayBuffer>>
     }
 }
 
 window.containsInvoiceColor = containsColor
 window.createViewerBytes = async (revision) =>
     (await pdfEngine()).render(viewerInvoice(false, revision))
+window.createInteractionBytes = async () =>
+    (await pdfEngine()).render(interactionDocument())
 window.hasRevision = (canvas, revision) => {
     const context = canvas.getContext('2d')
     if (context === null || canvas.width === 0 || canvas.height === 0)
@@ -81,6 +92,8 @@ function App() {
             ) : (
                 <PdfViewer
                     source={state.source}
+                    toolbar={toolbar}
+                    fileName={query.get('fileName') ?? undefined}
                     onError={handler.onError}
                     style={previewStyle}
                 />

@@ -15,6 +15,15 @@ function fixture(cacheBytes = 8) {
     )
     const renderer = {
         render,
+        content: mock((_index: number) =>
+            Promise.resolve({
+                text: [
+                    { text: 'Invoice', x: 10, y: 15, width: 32, height: 10 },
+                ],
+                links: [],
+            }),
+        ),
+        file: mock(() => Promise.resolve(new Blob(['PDF']))),
         interrupt: mock(() => {}),
         close: mock(() => {}),
     }
@@ -149,4 +158,43 @@ describe('PDF viewer', () => {
         expect(renderer.render).toHaveBeenCalledTimes(4)
         expect(renderer.close).toHaveBeenCalledTimes(1)
     })
+})
+
+test('page content is immutable and shared across concurrent search and selection requests', async () => {
+    const { pdf, renderer } = fixture(1024)
+    const [a, b] = await Promise.all([
+        pdf.getPageContent(0, { priority: 'background' }),
+        pdf.getPageContent(0),
+    ])
+    expect(a).toBe(b)
+    expect(Object.isFrozen(a.text[0])).toBe(true)
+    await pdf.renderPage(0, { scale: 2 })
+    expect(await pdf.getPageContent(0)).toBe(a)
+    expect(renderer.content).toHaveBeenCalledTimes(1)
+    await expect(pdf.getPageContent(-1)).rejects.toThrow(RangeError)
+    await expect(
+        pdf.getPageContent(0, { signal: AbortSignal.abort() }),
+    ).rejects.toMatchObject({ code: 'ABORTED' })
+    pdf.close()
+    await expect(pdf.getPageContent(0)).rejects.toMatchObject({
+        code: 'ENGINE_CLOSED',
+    })
+    await expect(pdf.getPdfBlob()).rejects.toMatchObject({
+        code: 'ENGINE_CLOSED',
+    })
+})
+
+test('a visible raster can preempt full-text search without exposing stale text', async () => {
+    const { pdf, renderer } = fixture(1024)
+    const stale =
+        Promise.withResolvers<Awaited<ReturnType<typeof renderer.content>>>()
+    renderer.content.mockImplementationOnce(() => stale.promise)
+    const content = pdf.getPageContent(1, { priority: 'background' })
+    await Promise.resolve()
+    await pdf.renderPage(0)
+    stale.resolve({ text: [], links: [] })
+    expect((await content).text[0]?.text).toBe('Invoice')
+    expect(renderer.interrupt).toHaveBeenCalledTimes(1)
+    expect(renderer.content).toHaveBeenCalledTimes(2)
+    pdf.close()
 })

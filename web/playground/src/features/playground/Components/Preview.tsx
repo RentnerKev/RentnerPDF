@@ -1,6 +1,21 @@
 /** @jsxImportSource react */
-import PdfViewer from '@rentnerkev/pdf/viewer'
+import PdfViewer, { type PdfViewerClassNames } from '@rentnerkev/pdf/viewer'
 import type { PreviewProps } from '../Types/playground.ts'
+
+const previewClasses = {
+    root: 'h-full rounded-none border-0 bg-gray-100 text-gray-800 dark:bg-gray-950 dark:text-gray-100',
+    toolbar:
+        'gap-x-3 border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900',
+    searchBar:
+        'border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-900',
+    button: 'rounded-md border-gray-200 bg-white text-gray-700 transition-colors enabled:hover:bg-teal-50 enabled:hover:text-teal-800 focus-visible:outline-teal-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 dark:enabled:hover:bg-teal-950 dark:enabled:hover:text-teal-200',
+    input: 'rounded-md border-gray-300 bg-white focus-visible:outline-teal-600 dark:border-gray-700 dark:bg-gray-950',
+    searchButton:
+        'aria-expanded:border-teal-700 aria-expanded:text-teal-700 dark:aria-expanded:text-teal-300',
+    viewport: 'focus-visible:outline-teal-600',
+    page: 'shadow-md',
+    activeHighlight: 'bg-teal-400/50',
+} satisfies PdfViewerClassNames
 
 const noPdfMessage = {
     idle: 'Enter a document to preview its PDF.',
@@ -28,7 +43,8 @@ export function Preview({ pdf, pdfUrl, status, browserPreview }: PreviewProps) {
                 <PdfViewer
                     source={pdf}
                     title="PDF preview"
-                    style={{ height: '100%', border: 0, borderRadius: 0 }}
+                    classNames={previewClasses}
+                    toolbar={{ download: false }}
                 />
             )}
         </section>

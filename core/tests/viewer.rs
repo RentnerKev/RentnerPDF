@@ -6,7 +6,7 @@
 use std::fmt::Write as _;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use rentnerpdf::viewer::{Document, Error, Frame, LayoutDocument};
+use rentnerpdf::viewer::{Document, Error, Frame, LayoutDocument, LinkDestination};
 
 fn make_pdf(pages: usize, page_box: &str, content: &str) -> Vec<u8> {
     make_pdf_with_objects(pages, page_box, content, &[])
@@ -18,13 +18,23 @@ fn make_pdf_with_objects(
     content: &str,
     resources: &[&str],
 ) -> Vec<u8> {
+    make_pdf_with_catalog(pages, page_box, content, resources, "")
+}
+
+fn make_pdf_with_catalog(
+    pages: usize,
+    page_box: &str,
+    content: &str,
+    resources: &[&str],
+    catalog: &str,
+) -> Vec<u8> {
     let mut pdf = String::from("%PDF-1.7\n");
     let mut offsets = vec![0];
     let mut object = |id, data: &str| {
         offsets.push(pdf.len());
         writeln!(pdf, "{id} 0 obj\n{data}\nendobj").unwrap();
     };
-    object(1, "<< /Type /Catalog /Pages 2 0 R >>");
+    object(1, &format!("<< /Type /Catalog /Pages 2 0 R {catalog} >>"));
     let kids: String = (0..pages)
         .map(|page| format!("{} 0 R ", page + 4))
         .collect();
@@ -60,6 +70,137 @@ fn make_pdf_with_objects(
     )
     .unwrap();
     pdf.into_bytes()
+}
+
+#[test]
+fn pdf_content_maps_unicode_standard_font_spacing_and_actual_text_without_outlines() {
+    let cmap = "/CIDInit /ProcSet findresource begin 12 dict begin begincmap\n\
+        /CMapType 2 def /CMapName /ViewerTest def\n\
+        1 begincodespacerange <00> <FF> endcodespacerange\n\
+        1 beginbfchar <58> <03A9> endbfchar\nendcmap end end";
+    let cmap = format!("<< /Length {} >>\nstream\n{cmap}\nendstream", cmap.len());
+    let pdf = Document::open(make_pdf_with_objects(
+        1,
+        "/MediaBox [0 0 200 100] /Resources << /Font << /F1 5 0 R >> >>",
+        "BT /F1 12 Tf 12 70 Td [(Caf\\351) -310 (X)] TJ\n\
+        0 -18 Td /Span << /ActualText <FEFF00660069> >> BDC 3 Tr (X) Tj EMC ET",
+        &["<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding /ToUnicode 6 0 R >>", &cmap],
+    )).unwrap();
+    let content = pdf.page_content(0).unwrap();
+    assert_eq!(content.text.len(), 2);
+    assert_eq!(content.text[0].text, "Café Ω");
+    assert_eq!(content.text[1].text, "fi");
+    assert_eq!(content.text[0].rect.x0, 12.0);
+    assert!((content.text[0].rect.y0 - 20.4).abs() < 0.01);
+    assert!(content.text[0].rect.width() > 25.0);
+    assert!(content.text[1].rect.y0 > content.text[0].rect.y0);
+    assert!(matches!(pdf.page_content(1), Err(Error::PageNotFound)));
+}
+
+#[test]
+fn pdf_content_bounds_the_text_in_one_show_operation() {
+    let text = "a".repeat(200_001);
+    let pdf = Document::open(make_pdf(
+        1,
+        "/MediaBox [0 0 100 100]",
+        &format!("BT 10 70 Td ({text}) Tj ET"),
+    ))
+    .unwrap();
+    assert!(matches!(pdf.page_content(0), Err(Error::Limit)));
+}
+
+#[test]
+fn pdf_content_rotates_cropped_text_and_resolves_named_and_explicit_goto() {
+    let pdf = Document::open(make_pdf_with_catalog(
+        2,
+        "/MediaBox [0 0 200 120] /CropBox [10 20 180 100] /Rotate 90 \
+            /Resources << /Font << /F1 6 0 R >> >> /Annots [7 0 R 8 0 R 9 0 R 10 0 R 11 0 R]",
+        "BT /F1 10 Tf 20 60 Td (Title) Tj ET",
+        &[
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+            "<< /Subtype /Link /Rect [20 35 40 45] /Dest [5 0 R /XYZ 45 70 null] >>",
+            "<< /Subtype /Link /Rect [50 35 70 45] /A << /S /GoTo /D (section) >> >>",
+            "<< /Subtype /Link /Rect [80 35 100 45] /A << /S /URI /URI (https://example.test/a?b=c) >> >>",
+            "<< /Subtype /Link /Rect [110 35 130 45] /A << /S /URI /URI (javascript:alert\\(1\\)) >> >>",
+            "<< /Subtype /Link /Rect [140 35 160 45] /F 2 /Dest [5 0 R /Fit] >>",
+            "<< /Kids [<< /Limits [(section) (section)] /Names [(section) << /D [5 0 R /FitV 65] >>] >>] >>",
+        ],
+        "/Names << /Dests 12 0 R >>",
+    )).unwrap();
+    let content = pdf.page_content(0).unwrap();
+    assert_eq!(content.text[0].text, "Title");
+    assert_eq!(content.text[0].angle, 90.0);
+    assert_eq!(content.links.len(), 3);
+    assert_eq!(content.links[0].rect.x0, 15.0);
+    assert_eq!(content.links[0].rect.y0, 10.0);
+    assert!(matches!(
+        content.links[0].destination,
+        LinkDestination::Page {
+            index: 1,
+            top: Some(35.0)
+        }
+    ));
+    assert!(matches!(
+        content.links[1].destination,
+        LinkDestination::Page {
+            index: 1,
+            top: Some(55.0)
+        }
+    ));
+    assert!(matches!(
+        &content.links[2].destination,
+        LinkDestination::Uri(href) if href.as_ref() == "https://example.test/a?b=c"
+    ));
+}
+
+#[test]
+fn layout_content_keeps_unicode_positions_and_resolves_anchor_to_layout_page() {
+    let json = r##"{
+        "v":1,
+        "pages":[
+            {"size":{"width":180,"height":120},"className":"p-[12pt]","children":[
+                {"t":"view","href":"#next","children":[
+                    {"t":"text","text":"Référence suivante","className":"text-[10pt]"}
+                ]},
+                {"t":"view","href":"https://example.test/é","children":[
+                    {"t":"text","text":"Web"}
+                ]},
+                {"t":"svg","asset":0,"className":"w-[30pt] h-[20pt]"}
+            ]},
+            {"size":{"width":180,"height":120},"className":"p-[24pt]","children":[
+                {"t":"text","text":"Ziel","id":"next"}
+            ]}
+        ]
+    }"##;
+    let svg = br#"<svg xmlns="http://www.w3.org/2000/svg" width="30" height="20">
+        <text x="1" y="12" font-size="8">Logo</text>
+    </svg>"#;
+    let fonts = vec![include_bytes!("../../web/src/fonts/NotoSans-Regular.ttf").to_vec()];
+    let layout = LayoutDocument::open(json.as_bytes().to_vec(), fonts, vec![svg.to_vec()]).unwrap();
+    let content = layout.page_content(0).unwrap();
+    assert_eq!(
+        content
+            .text
+            .iter()
+            .map(|region| region.text.as_str())
+            .collect::<Vec<_>>(),
+        ["Référence suivante", "Web", "Logo"]
+    );
+    assert_eq!(content.text[0].rect.x0, 12.0);
+    assert!(content.text[0].rect.width() > 60.0);
+    assert_eq!(content.links.len(), 2);
+    assert!(matches!(
+        content.links[0].destination,
+        LinkDestination::Page {
+            index: 1,
+            top: Some(24.0)
+        }
+    ));
+    assert!(matches!(
+        &content.links[1].destination,
+        LinkDestination::Uri(href) if href.as_ref() == "https://example.test/%C3%A9"
+    ));
+    assert!(matches!(layout.page_content(2), Err(Error::PageNotFound)));
 }
 
 #[test]

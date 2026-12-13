@@ -16,6 +16,7 @@ import type {
 } from './Types/protocol.ts'
 import type {
     OpenPdfOptions,
+    PdfPageContent,
     PdfPageFrame,
     PdfSource,
     PdfViewerDocument,
@@ -73,6 +74,8 @@ class ViewerClient {
                         reject(toRentnerPdfError(fromWorkerError(data.error)))
                     } else if (
                         data?.type === 'opened' ||
+                        data?.type === 'content' ||
+                        data?.type === 'exported' ||
                         data?.type === 'rendered'
                     )
                         resolve(data)
@@ -141,6 +144,33 @@ class ViewerClient {
         if (reply.type !== 'rendered')
             throw new Error('Expected PDF viewer pixels')
         return reply.frame
+    }
+
+    async content(index: number): Promise<PdfPageContent> {
+        if (!this.#worker) await this.open()
+        if (!this.#worker) throw abortedError(undefined)
+        const reply = await this.#request(this.#worker, {
+            type: 'content',
+            index,
+        })
+        if (reply.type !== 'content')
+            throw new Error('Expected PDF page content')
+        return reply.content
+    }
+
+    async file(): Promise<Blob> {
+        const source = this.#source
+        if (!source) throw abortedError(undefined)
+        if ('pdf' in source)
+            return source.pdf.slice(0, source.pdf.size, 'application/pdf')
+        if (!this.#worker) await this.open()
+        if (!this.#worker) throw abortedError(undefined)
+        const reply = await this.#request(this.#worker, {
+            type: 'export',
+            layout: source.layout,
+        })
+        if (reply.type !== 'exported') throw new Error('Expected a PDF file')
+        return reply.pdf
     }
 
     // No cross-origin isolation or shared memory required. Stopping the

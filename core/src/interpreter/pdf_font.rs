@@ -210,6 +210,14 @@ impl<'a> FontCache<'a> {
         Self::default()
     }
 
+    #[cfg(feature = "viewer")]
+    pub(crate) fn for_text() -> Self {
+        Self(Rc::new(FontCacheInner {
+            allow_metrics_only: true,
+            ..FontCacheInner::default()
+        }))
+    }
+
     /// Return the font described by a font dictionary.
     pub fn font(
         &self,
@@ -246,6 +254,8 @@ impl<'a> FontCache<'a> {
         ProgramLoader {
             font_resolver,
             cache: &self.0.programs,
+            #[cfg(feature = "viewer")]
+            allow_metrics_only: self.0.allow_metrics_only,
         }
     }
 }
@@ -515,6 +525,8 @@ impl FontStretch {
 struct FontCacheInner<'a> {
     fonts: RefCell<FxHashMap<u128, Option<Font<'a>>>>,
     programs: ProgramMap,
+    #[cfg(feature = "viewer")]
+    allow_metrics_only: bool,
 }
 
 type ProgramMap = RefCell<FxHashMap<u128, Option<FontProgram>>>;
@@ -527,6 +539,8 @@ pub(crate) struct FontLoader<'l> {
 pub(crate) struct ProgramLoader<'l> {
     font_resolver: &'l FontResolverFn,
     cache: &'l ProgramMap,
+    #[cfg(feature = "viewer")]
+    allow_metrics_only: bool,
 }
 
 impl ProgramLoader<'_> {
@@ -542,8 +556,12 @@ impl ProgramLoader<'_> {
         let key = hash128(&("resolved font program", query));
 
         self.get_or_insert_with(key, || {
-            let (data, index) = (self.font_resolver)(query)?;
-            FontProgram::new(data, index)
+            let program =
+                (self.font_resolver)(query).and_then(|(data, index)| FontProgram::new(data, index));
+            #[cfg(feature = "viewer")]
+            let program =
+                program.or_else(|| self.allow_metrics_only.then(FontProgram::metrics_only));
+            program
         })
     }
 

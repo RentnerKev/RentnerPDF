@@ -49,6 +49,32 @@ test('renders the first example from static files', async ({ page }) => {
     expect(errors).toEqual([])
 })
 
+test('themes the viewer and searches the invoice in dark mode', async ({
+    page,
+}) => {
+    await page.emulateMedia({ colorScheme: 'light' })
+    const viewer = page.getByRole('region', { name: 'PDF preview' })
+    const toolbar = viewer.getByRole('group', { name: 'PDF toolbar' })
+    await expect(toolbar).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+    await expect(viewer).toHaveCSS('border-radius', '0px')
+    await expect(
+        toolbar.getByRole('button', { name: 'Download PDF' }),
+    ).toHaveCount(0)
+
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await expect(toolbar).not.toHaveCSS(
+        'background-color',
+        'rgb(255, 255, 255)',
+    )
+    await toolbar.getByRole('button', { name: 'Search PDF' }).click()
+    await viewer
+        .getByRole('searchbox', { name: 'Find in document' })
+        .fill('Invoice')
+    await expect(
+        viewer.locator('mark[data-current="true"]').first(),
+    ).toBeVisible()
+})
+
 test('syntax errors point at the line and column', async ({ page }) => {
     const document = sourceOf([
         ...header,

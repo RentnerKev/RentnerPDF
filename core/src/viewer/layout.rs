@@ -1,12 +1,17 @@
 //! Paint the engine's display pages with the viewer's raster operations.
 
+mod content;
 mod svg;
 
 use std::borrow::Cow;
+use std::collections::HashMap;
 use std::sync::atomic::AtomicBool;
 
 use crate::assets::{Assets, RasterImage};
-use crate::display::{DisplayItem, DisplayPage, Fill, GlyphRunRef, LineCap, LineJoin, VectorPath};
+use crate::display::{
+    DisplayItem, DisplayPage, Fill, GlyphRunRef, LineCap, LineJoin, LinkTarget, Position,
+    VectorPath,
+};
 use crate::geometry::{Affine, BezPath, Cap, Join, Rect, Shape};
 use crate::interpreter::{BlendMode, ClipPath, FillRule, StrokeProps};
 use crate::pdf::text::{GlyphOutlines, OutlineBuilder, has_color_glyph};
@@ -28,6 +33,7 @@ pub struct LayoutDocument {
     pages: Vec<DisplayPage>,
     fonts: FontSet,
     assets: Assets<'static>,
+    anchors: HashMap<String, Position>,
 }
 
 impl LayoutDocument {
@@ -69,37 +75,47 @@ impl LayoutDocument {
         let input = RenderInput::owned(json, InputFormat::Json).with_fonts(fonts.clone());
         let assets = assets.into_iter().map(Cow::Owned).collect();
         engine
-            .with_layout(input, assets, |layout, text, _, mut assets, document, _| {
-                if !document.form_fields.is_empty() {
-                    return Ok(Err(Error::UnsupportedContent));
-                }
-                drop(document);
-                let mut pages = Vec::with_capacity(layout.page_count());
-                let mut remaining = MAX_DISPLAY_BYTES;
-                layout.paint_with(text, |_, page| {
-                    let bytes = page
-                        .glyphs
-                        .prepare_for_preview()
-                        .saturating_add(item_bytes(page));
-                    remaining = remaining.checked_sub(bytes).ok_or_else(|| {
-                        crate::Error::new(
-                            ErrorCode::LimitExceeded,
-                            "layout preview display limit exceeded",
-                        )
+            .with_layout(
+                input,
+                assets,
+                |mut layout, text, _, mut assets, document, _| {
+                    if !document.form_fields.is_empty() {
+                        return Ok(Err(Error::UnsupportedContent));
+                    }
+                    drop(document);
+                    let mut pages = Vec::with_capacity(layout.page_count());
+                    let mut remaining = MAX_DISPLAY_BYTES;
+                    let anchors: HashMap<_, _> = std::mem::take(&mut layout.anchors)
+                        .into_iter()
+                        .map(|anchor| (anchor.name, anchor.position))
+                        .collect();
+                    for name in anchors.keys() {
+                        remaining = remaining
+                            .checked_sub(name.capacity() + size_of::<(String, Position)>())
+                            .ok_or_else(display_limit)?;
+                    }
+                    layout.paint_with(text, |_, page| {
+                        let bytes = page
+                            .glyphs
+                            .prepare_for_preview()
+                            .saturating_add(item_bytes(page));
+                        remaining = remaining.checked_sub(bytes).ok_or_else(display_limit)?;
+                        page.marks = Vec::new();
+                        for link in &mut page.links {
+                            link.alt = None;
+                        }
+                        pages.push(std::mem::take(page));
+                        Ok(())
                     })?;
-                    // Marks and annotations do not paint on the page.
-                    page.marks = Vec::new();
-                    page.links = Vec::new();
-                    pages.push(std::mem::take(page));
-                    Ok(())
-                })?;
-                assets.retain_preview_images();
-                Ok(Ok(Self {
-                    pages,
-                    fonts,
-                    assets,
-                }))
-            })
+                    assets.retain_preview_images();
+                    Ok(Ok(Self {
+                        pages,
+                        fonts,
+                        assets,
+                        anchors,
+                    }))
+                },
+            )
             .map_err(engine_error)?
     }
 
@@ -142,6 +158,13 @@ impl LayoutDocument {
     }
 }
 
+fn display_limit() -> crate::Error {
+    crate::Error::new(
+        ErrorCode::LimitExceeded,
+        "layout preview display limit exceeded",
+    )
+}
+
 fn engine_error(error: crate::Error) -> Error {
     match error.code() {
         ErrorCode::LimitExceeded => Error::Limit,
@@ -152,7 +175,7 @@ fn engine_error(error: crate::Error) -> Error {
 }
 
 fn item_bytes(page: &DisplayPage) -> usize {
-    use crate::display::{FilledPath, ImageItem, PdfPageItem, Segment, StrokedPath};
+    use crate::display::{FilledPath, ImageItem, LinkArea, PdfPageItem, Segment, StrokedPath};
 
     let path_bytes = |path: &VectorPath| {
         path.segments
@@ -173,11 +196,19 @@ fn item_bytes(page: &DisplayPage) -> usize {
         DisplayItem::PdfPage(item) => size_of::<PdfPageItem>().saturating_add(item.path.capacity()),
         _ => 0,
     });
-    items.fold(
+    let remaining = items.fold(
         page.items
             .capacity()
             .saturating_mul(size_of::<DisplayItem>()),
         usize::saturating_add,
+    );
+    page.links.iter().fold(
+        remaining.saturating_add(page.links.capacity().saturating_mul(size_of::<LinkArea>())),
+        |bytes, link| {
+            bytes.saturating_add(match &link.target {
+                LinkTarget::Uri(value) | LinkTarget::Anchor(value) => value.len(),
+            })
+        },
     )
 }
 

@@ -1,19 +1,24 @@
 import { abortedError, throwIfAborted } from '../engine/abort.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
-import type { PdfPageFrame, PdfViewerDocument } from './Types/viewer.ts'
+import type {
+    PdfPageContent,
+    PdfPageFrame,
+    PdfPageOptions,
+    PdfViewerDocument,
+} from './Types/viewer.ts'
 
 interface PageRenderer {
     render(index: number, scale: number): Promise<PdfPageFrame>
+    content(index: number): Promise<PdfPageContent>
+    file(): Promise<Blob>
     interrupt(): void
     close(): void
 }
 
 interface PageJob {
-    index: number
-    scale: number
     key: string
     background: boolean
-    resolve(frame: PdfPageFrame): void
+    execute(): Promise<() => void>
     reject(reason: unknown): void
     cleanup(): void
 }
@@ -23,36 +28,56 @@ const copy = (frame: PdfPageFrame): PdfPageFrame => ({
     rgba: frame.rgba.slice(),
 })
 
-/** LRU by raster bytes and entry count, including very small thumbnails. */
-class PageCache {
-    readonly #frames = new Map<string, PdfPageFrame>()
+// Text can be shared across zoom levels, selection and search. Keep the
+// cached result immutable even when accessed via the public canvas API.
+function freezeContent(content: PdfPageContent): PdfPageContent {
+    for (const run of content.text) Object.freeze(run)
+    for (const link of content.links) Object.freeze(link)
+    Object.freeze(content.text)
+    Object.freeze(content.links)
+    return Object.freeze(content)
+}
+
+function contentSize(content: PdfPageContent): number {
+    let size = (content.text.length + content.links.length) * 128
+    for (const run of content.text) size += 2 * run.text.length
+    for (const link of content.links)
+        if ('href' in link) size += 2 * link.href.length
+    return size
+}
+
+/** LRU bounded by both bytes and entry count, including empty pages. */
+class PageCache<T> {
+    readonly #entries = new Map<string, { value: T; bytes: number }>()
     #bytes = 0
 
-    constructor(private readonly limit: number) {}
+    constructor(
+        private readonly limit: number,
+        private readonly clone: (value: T) => T,
+    ) {}
 
-    read(key: string): PdfPageFrame | undefined {
-        const frame = this.#frames.get(key)
-        if (!frame) return undefined
-        this.#frames.delete(key)
-        this.#frames.set(key, frame)
-        return copy(frame)
+    read(key: string): T | undefined {
+        const entry = this.#entries.get(key)
+        if (!entry) return undefined
+        this.#entries.delete(key)
+        this.#entries.set(key, entry)
+        return this.clone(entry.value)
     }
 
-    store(key: string, frame: PdfPageFrame): void {
-        const size = frame.rgba.byteLength
-        if (size > this.limit) return
-        for (const [oldest, stored] of this.#frames) {
-            if (this.#bytes + size <= this.limit && this.#frames.size < 32)
+    store(key: string, value: T, bytes: number): void {
+        if (bytes > this.limit || !this.limit) return
+        for (const [oldest, stored] of this.#entries) {
+            if (this.#bytes + bytes <= this.limit && this.#entries.size < 32)
                 break
-            this.#frames.delete(oldest)
-            this.#bytes -= stored.rgba.byteLength
+            this.#entries.delete(oldest)
+            this.#bytes -= stored.bytes
         }
-        this.#frames.set(key, copy(frame))
-        this.#bytes += size
+        this.#entries.set(key, { value: this.clone(value), bytes })
+        this.#bytes += bytes
     }
 
     clear(): void {
-        this.#frames.clear()
+        this.#entries.clear()
         this.#bytes = 0
     }
 }
@@ -62,15 +87,22 @@ export function createDocument(
     sizes: Float64Array,
     cacheBytes: number,
 ): PdfViewerDocument {
-    const cache = new PageCache(cacheBytes)
+    const frames = new PageCache<PdfPageFrame>(cacheBytes, copy)
+    const content = new PageCache<PdfPageContent>(
+        Math.min(cacheBytes, 8 * 1024 * 1024),
+        (value) => value,
+    )
     const waiting: PageJob[] = []
     let active: { job: PageJob } | undefined
     let closed = false
     const pageCount = sizes.length / 2
 
-    const checkPage = (index: number): void => {
+    const checkOpen = (): void => {
         if (closed)
             throw new RentnerPdfError('ENGINE_CLOSED', 'PDF viewer is closed')
+    }
+    const checkPage = (index: number): void => {
+        checkOpen()
         if (!Number.isInteger(index) || index < 0 || index >= pageCount)
             throw new RangeError('PDF page index is out of range')
     }
@@ -79,10 +111,8 @@ export function createDocument(
         const attempt = { job }
         active = attempt
         try {
-            const frame = await renderer.render(job.index, job.scale)
-            if (active !== attempt) return
-            cache.store(job.key, frame)
-            job.resolve(frame)
+            const commit = await job.execute()
+            if (active === attempt) commit()
         } catch (error) {
             if (active === attempt) job.reject(error)
         } finally {
@@ -96,18 +126,63 @@ export function createDocument(
 
     function pump(): void {
         if (closed || active) return
-        while (waiting.length) {
-            const visible = waiting.findIndex((job) => !job.background)
-            const [next] = waiting.splice(Math.max(0, visible), 1)
-            if (!next) return
-            const cached = cache.read(next.key)
-            if (!cached) {
-                void run(next)
-                return
+        const visible = waiting.findIndex((job) => !job.background)
+        const [next] = waiting.splice(Math.max(0, visible), 1)
+        if (next) void run(next)
+    }
+
+    // One worker owns the document. Serialize extraction, rasterization and
+    // export, allowing a visible page to interrupt a background search.
+    function schedule<T>(
+        key: string,
+        { signal, priority }: PdfPageOptions,
+        work: () => Promise<T>,
+        cache?: PageCache<T>,
+        cost?: (value: T) => number,
+    ): Promise<T> {
+        throwIfAborted(signal)
+        const hit = cache?.read(key)
+        if (hit !== undefined) return Promise.resolve(hit)
+        return new Promise<T>((resolve, reject) => {
+            const abort = (): void => {
+                if (active?.job === job) {
+                    active = undefined
+                    renderer.interrupt()
+                    if (waiting.length) queueMicrotask(pump)
+                } else {
+                    const position = waiting.indexOf(job)
+                    if (position !== -1) waiting.splice(position, 1)
+                }
+                reject(abortedError(signal?.reason))
             }
-            next.cleanup()
-            next.resolve(cached)
-        }
+            const job: PageJob = {
+                key,
+                background: priority === 'background',
+                async execute() {
+                    const cached = cache?.read(key)
+                    if (cached !== undefined) return () => resolve(cached)
+                    const value = await work()
+                    return () => {
+                        if (cache && cost) cache.store(key, value, cost(value))
+                        resolve(value)
+                    }
+                },
+                reject,
+                cleanup: () => signal?.removeEventListener('abort', abort),
+            }
+            signal?.addEventListener('abort', abort, { once: true })
+            waiting.push(job)
+            if (
+                !job.background &&
+                active?.job.background &&
+                active.job.key !== key
+            ) {
+                waiting.unshift(active.job)
+                active = undefined
+                renderer.interrupt()
+            }
+            if (!active) queueMicrotask(pump)
+        })
     }
 
     return {
@@ -116,57 +191,34 @@ export function createDocument(
             checkPage(index)
             return { width: sizes[index * 2]!, height: sizes[index * 2 + 1]! }
         },
-        async renderPage(
-            index,
-            { scale = 1, signal, priority = 'visible' } = {},
-        ) {
+        async getPageContent(index, options = {}) {
             checkPage(index)
-            throwIfAborted(signal)
+            return schedule(
+                'content:' + index,
+                options,
+                async () => freezeContent(await renderer.content(index)),
+                content,
+                contentSize,
+            )
+        },
+        async getPdfBlob(options = {}) {
+            checkOpen()
+            return schedule('export', options, () => renderer.file())
+        },
+        async renderPage(index, options = {}) {
+            checkPage(index)
+            const { scale = 1 } = options
             if (!Number.isFinite(scale) || scale <= 0)
                 throw new RangeError(
                     'PDF page scale must be positive and finite',
                 )
-            const key = `${index}@${scale}`
-            const cached = cache.read(key)
-            if (cached) return cached
-            return new Promise<PdfPageFrame>((resolve, reject) => {
-                const abort = (): void => {
-                    if (active?.job === job) {
-                        active = undefined
-                        renderer.interrupt()
-                        // A terminated worker may never answer the old request.
-                        if (waiting.length) queueMicrotask(pump)
-                    } else {
-                        const position = waiting.indexOf(job)
-                        if (position !== -1) waiting.splice(position, 1)
-                    }
-                    reject(abortedError(signal?.reason))
-                }
-                const job: PageJob = {
-                    index,
-                    scale,
-                    key,
-                    background: priority === 'background',
-                    resolve,
-                    reject,
-                    cleanup: () => signal?.removeEventListener('abort', abort),
-                }
-                signal?.addEventListener('abort', abort, { once: true })
-                waiting.push(job)
-                // Yield an in-flight prefetch to a different visible page.
-                // Retry it later unless its own signal has since been aborted.
-                if (
-                    !job.background &&
-                    active?.job.background &&
-                    active.job.key !== key
-                ) {
-                    waiting.unshift(active.job)
-                    active = undefined
-                    renderer.interrupt()
-                }
-                // Coalesce a batch of requests before choosing the first visible page.
-                if (!active) queueMicrotask(pump)
-            })
+            return schedule(
+                index + '@' + scale,
+                options,
+                () => renderer.render(index, scale),
+                frames,
+                (frame) => frame.rgba.byteLength,
+            )
         },
         close() {
             if (closed) return
@@ -179,7 +231,8 @@ export function createDocument(
                 job.reject(abortedError(undefined))
             }
             waiting.length = 0
-            cache.clear()
+            frames.clear()
+            content.clear()
         },
     }
 }

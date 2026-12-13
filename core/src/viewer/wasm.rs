@@ -2,9 +2,12 @@
 //! only the returned input range and reads the frame pixels. The next
 //! input request, upload, open or close invalidates the input range. A render,
 //! successful open, release or close invalidates the frame range.
+//! A content request, successful open, release or close invalidates the
+//! content range.
 
 use std::cell::RefCell;
 
+use crate::viewer::content;
 use crate::viewer::layout::MAX_LAYOUT_BUFFERS;
 use crate::viewer::{Document, Error, Frame, LayoutDocument, MAX_FILE_BYTES};
 
@@ -14,6 +17,7 @@ struct Runtime {
     layout: LayoutInputs,
     document: Option<Source>,
     frame: Option<Frame>,
+    content: Vec<u8>,
 }
 
 #[derive(Default)]
@@ -49,6 +53,14 @@ impl Source {
             Self::Layout(document) => document.render_page(index, scale, None),
         }
     }
+
+    fn page_content(&self, index: usize) -> Result<Vec<u8>, Error> {
+        let content = match self {
+            Self::Pdf(document) => document.page_content(index),
+            Self::Layout(document) => document.page_content(index),
+        }?;
+        content::encode(content)
+    }
 }
 
 impl Runtime {
@@ -57,6 +69,7 @@ impl Runtime {
             Ok(document) => {
                 self.document = Some(document);
                 self.frame = None;
+                self.content = Vec::new();
                 Status::Ok as u32
             }
             Err(error) => Status::from(error) as u32,
@@ -119,7 +132,7 @@ impl From<Error> for Status {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn rpdf_viewer_abi_version() -> u32 {
-    1
+    2
 }
 
 // Return zero for rejected sizes or allocation failure. The initialized
@@ -249,6 +262,44 @@ pub extern "C" fn rpdf_viewer_frame_ptr() -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn rpdf_viewer_release_frame() {
     RUNTIME.with_borrow_mut(|runtime| runtime.frame = None);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rpdf_viewer_page_content(index: u32) -> u32 {
+    RUNTIME.with_borrow_mut(|runtime| {
+        runtime.content = Vec::new();
+        let Some(document) = &runtime.document else {
+            return Status::NoDocument as u32;
+        };
+        match document.page_content(index as usize) {
+            Ok(content) => {
+                runtime.content = content;
+                Status::Ok as u32
+            }
+            Err(error) => Status::from(error) as u32,
+        }
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rpdf_viewer_content_ptr() -> u32 {
+    RUNTIME.with_borrow(|runtime| {
+        if runtime.content.is_empty() {
+            0
+        } else {
+            runtime.content.as_ptr() as u32
+        }
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rpdf_viewer_content_len() -> u32 {
+    RUNTIME.with_borrow(|runtime| runtime.content.len() as u32)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rpdf_viewer_release_content() {
+    RUNTIME.with_borrow_mut(|runtime| runtime.content = Vec::new());
 }
 
 #[unsafe(no_mangle)]
