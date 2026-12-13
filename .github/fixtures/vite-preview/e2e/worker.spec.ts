@@ -128,3 +128,27 @@ test('wasmModule takes the module from @rentnerkev/pdf/wasm-binary?url', async (
     expect(url).toMatch(/\.wasm$/)
     expect(header).toBe('%PDF-')
 })
+
+test('opens PDF bytes and direct layout, scales pages, and cancels render work', async ({
+    page,
+}) => {
+    const result = await run(page, 'viewer')
+    expect(result).toMatchObject({
+        pageCount: 1,
+        callerKeptBytes: true,
+        marker: true,
+        aborted: { ok: false, code: 'ABORTED' },
+        closed: { ok: false, code: 'ENGINE_CLOSED' },
+        invalid: { ok: false, code: 'INVALID_DOCUMENT' },
+        direct: { pageCount: 1, marker: true },
+    })
+    expect(result.pageSize.width).toBeCloseTo(595.28, 1)
+    expect(result.pageSize.height).toBeCloseTo(841.89, 1)
+    expect(result.rgbaBytes).toBe(
+        result.visible.width * result.visible.height * 4,
+    )
+    expect(result.half.width * 2).toBeCloseTo(result.visible.width, -1)
+    expect(result.half.height * 2).toBeCloseTo(result.visible.height, -1)
+    expect(result.direct.width).toBeCloseTo(result.visible.width, -1)
+    expect(result.direct.height).toBeCloseTo(result.visible.height, -1)
+})

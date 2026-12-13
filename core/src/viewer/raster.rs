@@ -10,7 +10,7 @@ use crate::viewer::Error;
 
 const SAMPLES: usize = 4;
 const MAX_CURVE_SEGMENTS: usize = 4096;
-const MAX_EDGES: usize = 1 << 18;
+pub(super) const MAX_EDGES: usize = 1 << 18;
 const MAX_RASTER_WORK: usize = 1 << 28;
 
 pub(super) struct Budget<'a> {

@@ -6,7 +6,7 @@
 use std::fmt::Write as _;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use rentnerpdf::viewer::{Document, Error, Frame};
+use rentnerpdf::viewer::{Document, Error, Frame, LayoutDocument};
 
 fn make_pdf(pages: usize, page_box: &str, content: &str) -> Vec<u8> {
     make_pdf_with_objects(pages, page_box, content, &[])
@@ -126,12 +126,122 @@ fn reads_late_pages_and_renders_the_rotated_crop_at_scale() {
     ))
     .unwrap();
     assert_eq!(pdf.page_count(), 360);
+    assert_eq!(pdf.page_size(359), Some((30.0, 20.0)));
+    assert_eq!(pdf.page_size(360), None);
     let frame = pdf.render_page(359, 2.0, None).unwrap();
     assert_eq!((frame.width(), frame.height()), (60, 40));
     assert_eq!(pixel(&frame, 30, 20), [0, 255, 0, 255]);
     assert!(matches!(
         pdf.render_page(360, 1.0, None),
         Err(Error::PageNotFound)
+    ));
+}
+
+#[test]
+fn renders_layout_glyphs_clips_and_svg_at_more_than_one_scale() {
+    let json = br#"{
+        "v":1,
+        "pages":[
+            {"size":{"width":64,"height":64},"children":[
+                {"t":"view","className":"h-[20pt] w-[32pt] overflow-hidden rounded-[6pt] bg-red-500","children":[
+                    {"t":"view","className":"h-[30pt] w-[45pt] bg-[#0000ff]"}
+                ]},
+                {"t":"svg","asset":1,"className":"h-[16pt] w-[32pt]"},
+                {"t":"text","text":"Invoice 42","className":"text-[8pt]"}
+            ]},
+            {"size":{"width":40,"height":20},"className":"bg-[#00ff00]"}
+        ]
+    }"#;
+    let asset = br##"<svg xmlns="http://www.w3.org/2000/svg" width="32" height="16">
+        <g transform="translate(2 2)" opacity=".5">
+            <path d="M0 0h16v12H0z" fill="#ff0000"/>
+            <path d="M4 10V2" stroke="#000000" stroke-width="2"/>
+        </g>
+        <text x="20" y="12" font-size="8">A</text>
+    </svg>"##;
+    let fonts = vec![include_bytes!("../../web/src/fonts/NotoSans-Regular.ttf").to_vec()];
+    let document =
+        LayoutDocument::open(json.to_vec(), fonts, vec![vec![], asset.to_vec()]).unwrap();
+    assert_eq!(document.page_count(), 2);
+    assert_eq!(document.page_size(0), Some((64.0, 64.0)));
+    assert_eq!(document.page_size(1), Some((40.0, 20.0)));
+    assert_eq!(document.page_size(2), None);
+
+    for (scale, multiplier) in [(1.0, 1), (2.0, 2)] {
+        let frame = document.render_page(0, scale, None).unwrap();
+        assert_eq!(
+            (frame.width(), frame.height()),
+            (64 * multiplier, 64 * multiplier)
+        );
+        assert_eq!(pixel(&frame, 0, 0), [255; 4]);
+        assert_eq!(
+            pixel(&frame, 16 * multiplier, 10 * multiplier),
+            [0, 0, 255, 255]
+        );
+        assert_eq!(pixel(&frame, 33 * multiplier, 10 * multiplier), [255; 4]);
+        assert_eq!(
+            pixel(&frame, 14 * multiplier, 27 * multiplier),
+            [255, 127, 127, 255]
+        );
+        assert!(
+            (37 * multiplier..51 * multiplier)
+                .any(|y| { (0..40 * multiplier).any(|x| pixel(&frame, x, y)[0] < 128) }),
+            "shaped invoice text is visible"
+        );
+    }
+
+    let frame = document.render_page(1, 1.0, None).unwrap();
+    assert_eq!(pixel(&frame, 5, 5), [0, 255, 0, 255]);
+    assert!(matches!(
+        document.render_page(2, 1.0, None),
+        Err(Error::PageNotFound)
+    ));
+    assert!(matches!(
+        document.render_page(0, f64::NAN, None),
+        Err(Error::InvalidScale)
+    ));
+    assert!(matches!(
+        document.render_page(0, 1.0e6, None),
+        Err(Error::Limit)
+    ));
+}
+
+#[test]
+fn renders_layout_bitmaps_with_transparent_samples() {
+    let mut image = Vec::new();
+    let mut encoder = png::Encoder::new(&mut image, 2, 1);
+    encoder.set_color(png::ColorType::Rgba);
+    let mut writer = encoder.write_header().unwrap();
+    writer
+        .write_image_data(&[255, 0, 0, 255, 0, 0, 255, 128])
+        .unwrap();
+    writer.finish().unwrap();
+
+    let json = br#"{"v":1,"pages":[{"size":{"width":32,"height":20},"children":[
+        {"t":"image","asset":0,"className":"w-[28pt] h-[14pt]"}
+    ]}]}"#;
+    let document = LayoutDocument::open(json.to_vec(), vec![], vec![image]).unwrap();
+    let frame = document.render_page(0, 1.0, None).unwrap();
+    assert_eq!(pixel(&frame, 4, 5), [255, 0, 0, 255]);
+    assert_eq!(pixel(&frame, 22, 5), [127, 127, 255, 255]);
+    assert_eq!(pixel(&frame, 30, 5), [255; 4]);
+}
+
+#[test]
+fn rejects_malformed_layouts_and_unsupported_svg_paint() {
+    assert!(matches!(
+        LayoutDocument::open(b"[]".to_vec(), vec![], vec![]),
+        Err(Error::InvalidLayout)
+    ));
+    let json = br#"{"v":1,"pages":[{"children":[{"t":"svg","asset":0}]}]}"#;
+    let gradient = br#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">
+        <defs><linearGradient id="g"><stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/></linearGradient></defs>
+        <rect width="10" height="10" fill="url(#g)"/>
+    </svg>"#;
+    let document = LayoutDocument::open(json.to_vec(), vec![], vec![gradient.to_vec()]).unwrap();
+    assert!(matches!(
+        document.render_page(0, 0.5, None),
+        Err(Error::UnsupportedContent)
     ));
 }
 

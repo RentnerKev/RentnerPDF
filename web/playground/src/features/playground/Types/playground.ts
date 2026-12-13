@@ -78,6 +78,7 @@ export interface DocumentRenderState {
     /** An app file's sources the editor can show, from its latest build. */
     readonly files?: readonly string[]
     readonly stats?: RenderStats
+    readonly pdf?: Uint8Array
     /** Object URL of the latest successful PDF. */
     readonly pdfUrl?: string
 }
@@ -117,6 +118,7 @@ export interface PlaygroundLogicResult {
         appFiles: readonly AppFileSummary[]
         /** The picker's value: `example:<id>` or `app:<id>`. */
         documentValue: string
+        browserPreview: boolean
         source: string
         /** The file the editor shows. */
         file: string
@@ -135,6 +137,7 @@ export interface PlaygroundLogicResult {
     }
     handler: {
         handleSelectDocument: (event: ChangeEvent<HTMLSelectElement>) => void
+        handleSelectPreview: (event: ChangeEvent<HTMLSelectElement>) => void
         handleSourceChange: (source: string) => void
         handleReset: () => void
         handleReveal: (location: LabeledLocation) => void
@@ -151,6 +154,8 @@ export interface ToolbarProps {
     readonly pdfUrl?: string
     readonly downloadName: string
     readonly onSelectDocument: PlaygroundLogicResult['handler']['handleSelectDocument']
+    readonly browserPreview: boolean
+    readonly onSelectPreview: PlaygroundLogicResult['handler']['handleSelectPreview']
     readonly onReset: () => void
 }
 
@@ -162,6 +167,8 @@ export interface ProblemsPanelProps {
 }
 
 export interface PreviewProps {
+    readonly pdf?: Uint8Array
+    readonly browserPreview: boolean
     readonly pdfUrl?: string
     readonly status: RenderStatus
 }

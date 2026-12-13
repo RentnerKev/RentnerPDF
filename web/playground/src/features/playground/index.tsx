@@ -19,6 +19,8 @@ export function Playground() {
                 pdfUrl={state.render.pdfUrl}
                 downloadName={state.downloadName}
                 onSelectDocument={handler.handleSelectDocument}
+                browserPreview={state.browserPreview}
+                onSelectPreview={handler.handleSelectPreview}
                 onReset={handler.handleReset}
             />
             <main className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-2">
@@ -40,7 +42,9 @@ export function Playground() {
                 </section>
                 <Preview
                     status={state.render.status}
+                    pdf={state.render.pdf}
                     pdfUrl={state.render.pdfUrl}
+                    browserPreview={state.browserPreview}
                 />
             </main>
         </div>

@@ -71,6 +71,7 @@ export function useDocumentRender(): {
             ...(pdf.pdf === undefined
                 ? {}
                 : {
+                      pdf: pdf.pdf,
                       stats: {
                           pageCount: pdf.pageCount ?? 0,
                           bytes: pdf.pdf.byteLength,

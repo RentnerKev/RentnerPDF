@@ -19,7 +19,7 @@ use crate::decode::{decode, decode_markup};
 use crate::diagnostic::{ImageDiagnostic, WrapDiagnostic};
 use crate::error::{Error, ErrorCode};
 use crate::ir::DataChannel;
-use crate::layout::prepare;
+use crate::layout::{Prepared, prepare};
 use crate::limits::Limits;
 use crate::output::{WriteDocInfo, write};
 use crate::parallel::Parallel;
@@ -647,6 +647,46 @@ impl Engine {
         assets: Vec<Cow<'a, [u8]>>,
         diagnose_images: bool,
     ) -> Result<RenderOutput, Error> {
+        self.with_layout(
+            input,
+            assets,
+            |mut output, text, parallel, assets, document, mut warnings| {
+                warnings.append(&mut output.warnings);
+                let page_count = output.page_count();
+                let diagnostics = std::mem::take(&mut output.diagnostics);
+                let mut image_diagnostics = Vec::new();
+                let pdf = write(
+                    output,
+                    text,
+                    parallel,
+                    &assets,
+                    &WriteDocInfo::from(document),
+                    diagnose_images.then_some(&mut image_diagnostics),
+                )?;
+                Ok(RenderOutput {
+                    pdf,
+                    page_count,
+                    warnings,
+                    diagnostics,
+                    image_diagnostics,
+                })
+            },
+        )
+    }
+
+    pub(crate) fn with_layout<'a, T>(
+        &self,
+        input: RenderInput<'a>,
+        assets: Vec<Cow<'a, [u8]>>,
+        finish: impl FnOnce(
+            Prepared,
+            TextContext<'_>,
+            Parallel<'_>,
+            assets::Assets<'a>,
+            crate::ir::Document,
+            Vec<Warning>,
+        ) -> Result<T, Error>,
+    ) -> Result<T, Error> {
         let RenderInput {
             ir,
             format,
@@ -711,8 +751,7 @@ impl Engine {
             hyphenation: hyphenation.as_ref(),
             ..self.text_context(fonts.registry(), &cancel)
         };
-        let mut output = prepare(&document, styles, text, parallel, &assets)?;
-        let source = WriteDocInfo::from(document);
+        let output = prepare(&document, styles, text, parallel, &assets)?;
         if self.strict
             && let Some(missing) = output.warnings.first()
         {
@@ -723,25 +762,7 @@ impl Engine {
             output.paint(text, |_, _| {})?;
             return Err(error);
         }
-        warnings.append(&mut output.warnings);
-        let page_count = output.page_count();
-        let diagnostics = std::mem::take(&mut output.diagnostics);
-        let mut image_diagnostics = Vec::new();
-        let pdf = write(
-            output,
-            text,
-            parallel,
-            &assets,
-            &source,
-            diagnose_images.then_some(&mut image_diagnostics),
-        )?;
-        Ok(RenderOutput {
-            pdf,
-            page_count,
-            warnings,
-            diagnostics,
-            image_diagnostics,
-        })
+        finish(output, text, parallel, assets, document, warnings)
     }
 }
 

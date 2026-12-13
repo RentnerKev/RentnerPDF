@@ -311,6 +311,8 @@ describe('AI entry in the compiled package', () => {
             ['.', 'Document'],
             ['.', 'ir'],
             ['./react', 'renderToPdf'],
+            ['./react', 'PdfViewer'],
+            ['./viewer', 'openPdf'],
             ['./worker', 'createWorkerEngine'],
         ] as const)
             expect(

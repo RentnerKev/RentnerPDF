@@ -67,6 +67,26 @@ pub(crate) struct PageGlyphs {
 const LINEAR_INTERN_LIMIT: usize = 16;
 
 impl PageGlyphs {
+    #[cfg(feature = "viewer")]
+    pub(crate) fn prepare_for_preview(&mut self) -> usize {
+        // Interning is finished. Drawing only needs the indexed resources.
+        self.font_ids = HashMap::new();
+        self.fill_ids = HashMap::new();
+        self.text
+            .capacity()
+            .saturating_add(
+                self.glyphs
+                    .capacity()
+                    .saturating_mul(size_of::<ShapedGlyph>()),
+            )
+            .saturating_add(
+                self.fonts
+                    .capacity()
+                    .saturating_mul(size_of::<FontInstance>()),
+            )
+            .saturating_add(self.fills.capacity().saturating_mul(size_of::<Fill>()))
+    }
+
     /// Writes a glyph run directly into this page's arenas without intermediate
     /// `String`, `Vec<ShapedGlyph>`, or `Vec<GlyphRun>` heap allocations.
     #[allow(clippy::too_many_arguments)]

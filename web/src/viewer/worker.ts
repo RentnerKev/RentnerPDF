@@ -1,0 +1,167 @@
+// Bundled as a dedicated module worker next to rentnerpdf_viewer.wasm.
+import { assetUrl } from '../engine/asset-base.ts'
+import { loadDefaultFonts } from '../engine/default-fonts.ts'
+import { engineError } from '../engine/errors.ts'
+import { compile } from '../wasm/instance.ts'
+import { toWorkerError } from '../worker/protocol.ts'
+import type { ViewerRequest, ViewerResponse } from './Types/protocol.ts'
+import type { PdfPageFrame } from './Types/viewer.ts'
+
+interface ViewerExports {
+    readonly memory: { readonly buffer: ArrayBuffer }
+    rpdf_viewer_abi_version(): number
+    rpdf_viewer_input(length: number): number
+    rpdf_viewer_open(): number
+    rpdf_viewer_add_font(): number
+    rpdf_viewer_add_asset(): number
+    rpdf_viewer_open_layout(): number
+    rpdf_viewer_page_count(): number
+    rpdf_viewer_page_width(index: number): number
+    rpdf_viewer_page_height(index: number): number
+    rpdf_viewer_render(index: number, scale: number): number
+    rpdf_viewer_frame_width(): number
+    rpdf_viewer_frame_height(): number
+    rpdf_viewer_frame_ptr(): number
+    rpdf_viewer_release_frame(): void
+}
+
+declare const WebAssembly: {
+    Instance: new (module: object) => { exports: ViewerExports }
+}
+declare const self: {
+    addEventListener(
+        type: 'message',
+        handle: (event: { data: ViewerRequest }) => void,
+    ): void
+    postMessage(reply: ViewerResponse, transfer: ArrayBuffer[]): void
+}
+
+function check(status: number): void {
+    switch (status) {
+        case 0:
+            return
+        case 1:
+            throw engineError('INVALID_DOCUMENT', 'Invalid PDF')
+        case 2:
+            throw engineError(
+                'INVALID_DOCUMENT',
+                'Encrypted PDFs are not supported',
+            )
+        case 3:
+            throw new RangeError('PDF page index is out of range')
+        case 4:
+            throw new RangeError('PDF page scale must be positive and finite')
+        case 5:
+            throw engineError(
+                'LIMIT_EXCEEDED',
+                'PDF viewer work or memory limit exceeded',
+            )
+        case 6:
+            throw engineError('ABORTED', 'Page rendering cancelled')
+        case 7:
+            throw engineError(
+                'INCOMPLETE_RENDER',
+                'Unsupported PDF paint or compositing operation',
+            )
+        case 10:
+            throw engineError(
+                'INVALID_DOCUMENT',
+                'Cannot lay out the document for preview',
+            )
+        default:
+            throw engineError(
+                'INTERNAL',
+                `Unexpected PDF viewer status ${status}`,
+            )
+    }
+}
+
+function write(viewer: ViewerExports, bytes: Uint8Array): void {
+    const ptr = viewer.rpdf_viewer_input(bytes.byteLength) >>> 0
+    if (!ptr)
+        throw engineError('LIMIT_EXCEEDED', 'Cannot allocate PDF viewer input')
+    new Uint8Array(viewer.memory.buffer, ptr, bytes.byteLength).set(bytes)
+}
+
+async function open({
+    source,
+    base,
+    module,
+}: Extract<ViewerRequest, { type: 'open' }>): Promise<ViewerExports> {
+    const [compiled, fonts, pdf] = await Promise.all([
+        compile(module ?? assetUrl('wasm/pkg/rentnerpdf_viewer.wasm', base)),
+        'layout' in source ? loadDefaultFonts(base) : Promise.resolve([]),
+        'pdf' in source ? source.pdf.arrayBuffer() : Promise.resolve(undefined),
+    ])
+    const viewer = new WebAssembly.Instance(compiled).exports
+    if (viewer.rpdf_viewer_abi_version?.() !== 1)
+        throw new Error('Incompatible RentnerPDF viewer WebAssembly interface')
+    if ('layout' in source) {
+        for (const font of fonts) {
+            write(viewer, font)
+            check(viewer.rpdf_viewer_add_font())
+        }
+        for (const asset of source.layout.assets) {
+            write(viewer, asset)
+            check(viewer.rpdf_viewer_add_asset())
+        }
+        write(viewer, source.layout.ir)
+        check(viewer.rpdf_viewer_open_layout())
+    } else if (pdf) {
+        write(viewer, new Uint8Array(pdf))
+        check(viewer.rpdf_viewer_open())
+    }
+
+    const sizes = new Float64Array(viewer.rpdf_viewer_page_count() * 2)
+    for (let i = 0; i < sizes.length; i += 2) {
+        sizes[i] = viewer.rpdf_viewer_page_width(i / 2)
+        sizes[i + 1] = viewer.rpdf_viewer_page_height(i / 2)
+    }
+    self.postMessage(
+        { type: 'opened', sizes, module: module ? undefined : compiled },
+        [sizes.buffer],
+    )
+    return viewer
+}
+
+function render(
+    viewer: ViewerExports,
+    index: number,
+    scale: number,
+): PdfPageFrame {
+    check(viewer.rpdf_viewer_render(index, scale))
+    try {
+        const width = viewer.rpdf_viewer_frame_width()
+        const height = viewer.rpdf_viewer_frame_height()
+        const ptr = viewer.rpdf_viewer_frame_ptr() >>> 0
+        if (!ptr || !width || !height)
+            throw new Error('Missing PDF viewer frame')
+        // The WASM memory is not transferable. Copy the frame once, then
+        // release it before the worker takes the next request.
+        const pixels = new Uint8ClampedArray(
+            viewer.memory.buffer,
+            ptr,
+            width * height * 4,
+        )
+        return { width, height, rgba: pixels.slice() }
+    } finally {
+        viewer.rpdf_viewer_release_frame()
+    }
+}
+
+let viewer: ViewerExports | undefined
+async function answer(request: ViewerRequest): Promise<void> {
+    if (request.type === 'open') {
+        viewer = await open(request)
+        return
+    }
+    if (!viewer) throw new Error('PDF viewer has no open document')
+    const frame = render(viewer, request.index, request.scale)
+    self.postMessage({ type: 'rendered', frame }, [frame.rgba.buffer])
+}
+
+self.addEventListener('message', ({ data }) => {
+    void answer(data).catch((error: unknown) => {
+        self.postMessage({ type: 'failed', error: toWorkerError(error) }, [])
+    })
+})

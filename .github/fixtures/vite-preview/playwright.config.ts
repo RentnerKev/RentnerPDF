@@ -15,8 +15,21 @@ export default defineConfig({
     reporter: process.env.CI ? [['list'], ['github']] : 'list',
     use: { baseURL: origin, trace: 'retain-on-failure' },
     projects: [
-        { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-        { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+        {
+            name: 'chromium',
+            // Full Chromium includes the built-in PDF viewer used by PdfPreview.
+            use: { ...devices['Desktop Chrome'], channel: 'chromium' },
+        },
+        {
+            name: 'firefox',
+            use: {
+                ...devices['Desktop Firefox'],
+                // Playwright otherwise displays an "Open PDF" placeholder in iframes.
+                launchOptions: {
+                    firefoxUserPrefs: { 'pdfjs.disabled': false },
+                },
+            },
+        },
     ],
     webServer: {
         command: `node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port ${port} --strictPort`,

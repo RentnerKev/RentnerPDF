@@ -9,6 +9,8 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
+    viewerBinary,
+    viewerTarget,
     wasmTarget,
     writeCargoInputs,
     type CargoEngineInputs,
@@ -85,6 +87,28 @@ test('rejects extra or substituted release inputs', () => {
         expect(() => notices(core, binary)).toThrow(
             'Unexpected Cargo dependencies',
         )
+    })
+})
+
+test('checks separate Cargo receipts for the viewer and the engine', () => {
+    withBuild((core, inputs, engine) => {
+        const viewer = join(core, viewerBinary)
+        writeFileSync(viewer, 'viewer')
+        writeCargoInputs(core, core, inputs, viewer)
+        expect(() => notices(core, viewer)).toThrow('WebAssembly features')
+        writeCargoInputs(
+            core,
+            core,
+            {
+                ...inputs,
+                crates: [['path:Cargo.toml', ['viewer']]],
+            },
+            viewer,
+        )
+        expect(notices(core, engine)).toContain('default')
+        expect(notices(core, viewer)).toContain(viewerTarget)
+        writeFileSync(viewer, 'other')
+        expect(() => notices(core, viewer)).toThrow('Cargo inputs do not match')
     })
 })
 

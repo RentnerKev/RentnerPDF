@@ -201,6 +201,8 @@ export function checkBuild(dist: string): void {
     const engineFiles = [
         'rentnerpdf/wasm/pkg/rentnerpdf_wasm.js',
         'rentnerpdf/wasm/pkg/rentnerpdf_wasm_bg.wasm',
+        'rentnerpdf/wasm/pkg/rentnerpdf_viewer.js',
+        'rentnerpdf/wasm/pkg/rentnerpdf_viewer.wasm',
         'rentnerpdf/fonts/NotoSans-Regular.ttf',
     ].filter((path) => !existsSync(join(dist, path)))
     if (engineFiles.length > 0)

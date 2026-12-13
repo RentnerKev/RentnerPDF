@@ -11,8 +11,14 @@ import {
 } from 'node:path'
 
 export const wasmTarget = 'wasm32-unknown-unknown'
+export const viewerBinary = 'rentnerpdf_viewer.wasm'
+export const viewerTarget = `${wasmTarget}-viewer`
 export const cargoMessages = '--message-format=json-render-diagnostics'
-export const engineInputsSuffix = '.cargo-inputs.json'
+// The engine and the viewer use the same Cargo target. Give each binary
+// a distinct build receipt so both hashes and feature sets are checked.
+export function engineInputsFile(target: string, binary: string): string {
+    return `${basename(binary) === viewerBinary ? viewerTarget : target}.cargo-inputs.json`
+}
 const libraryKinds = new Set(['lib', 'rlib', 'staticlib', 'dylib', 'cdylib'])
 
 interface CompilerArtifact {
@@ -116,7 +122,7 @@ export function writeCargoInputs(
         crates,
     }
     writeFileSync(
-        join(directory, `${target}${engineInputsSuffix}`),
+        join(directory, engineInputsFile(target, binary)),
         `${JSON.stringify(receipt, null, 2)}\n`,
     )
 }

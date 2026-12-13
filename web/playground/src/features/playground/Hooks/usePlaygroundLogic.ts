@@ -121,6 +121,7 @@ export function usePlaygroundLogic(): PlaygroundLogicResult {
         id: initialExample?.id ?? '',
     })
     const [exampleSource, setExampleSource] = useState('')
+    const [browserPreview, setBrowserPreview] = useState(false)
     const [source, setSource] = useState('')
     const [file, setFile] = useState(initialExample?.file ?? 'document.tsx')
     const [reveal, setReveal] = useState<EditorReveal | undefined>(undefined)
@@ -342,6 +343,7 @@ export function usePlaygroundLogic(): PlaygroundLogicResult {
             examples: playgroundExamples,
             appFiles,
             documentValue: selectionValue(selection),
+            browserPreview,
             source,
             file,
             readOnly,
@@ -356,6 +358,8 @@ export function usePlaygroundLogic(): PlaygroundLogicResult {
         },
         handler: {
             handleSelectDocument,
+            handleSelectPreview: (event) =>
+                setBrowserPreview(event.target.value === 'browser'),
             handleSourceChange,
             handleReset,
             handleReveal,

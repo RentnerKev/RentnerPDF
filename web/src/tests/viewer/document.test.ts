@@ -1,0 +1,152 @@
+import { describe, expect, mock, test } from 'bun:test'
+import { createDocument } from '../../viewer/document.ts'
+import { openPdf, type PdfPageFrame } from '../../viewer.ts'
+
+const sizes = new Float64Array([100, 200, 300, 400, 500, 600])
+const frame = (value: number): PdfPageFrame => ({
+    width: 1,
+    height: 1,
+    rgba: new Uint8ClampedArray([value, 0, 0, 255]),
+})
+
+function fixture(cacheBytes = 8) {
+    const render = mock((index: number, _scale: number) =>
+        Promise.resolve(frame(index + 1)),
+    )
+    const renderer = {
+        render,
+        interrupt: mock(() => {}),
+        close: mock(() => {}),
+    }
+    return { pdf: createDocument(renderer, sizes, cacheBytes), renderer }
+}
+
+describe('PDF viewer', () => {
+    test('validates page index, scale and cache size before any worker operation', async () => {
+        const { pdf, renderer } = fixture()
+        expect(pdf.pageCount).toBe(3)
+        expect(pdf.getPageSize(1)).toEqual({ width: 300, height: 400 })
+        for (const index of [-1, 0.1, 3, NaN]) {
+            expect(() => pdf.getPageSize(index)).toThrow(RangeError)
+        }
+        await expect(pdf.renderPage(3)).rejects.toThrow(RangeError)
+        await expect(pdf.renderPage(0, { scale: Infinity })).rejects.toThrow(
+            RangeError,
+        )
+        await expect(pdf.renderPage(0, { scale: 0 })).rejects.toThrow(
+            RangeError,
+        )
+        await expect(
+            openPdf(new ArrayBuffer(4), { cacheBytes: -1 }),
+        ).rejects.toThrow(RangeError)
+        await expect(openPdf(new Uint8Array())).rejects.toMatchObject({
+            code: 'INVALID_DOCUMENT',
+        })
+        await expect(
+            openPdf(new ArrayBuffer(4), { signal: AbortSignal.abort() }),
+        ).rejects.toMatchObject({ code: 'ABORTED' })
+        expect(renderer.render).not.toHaveBeenCalled()
+    })
+
+    test('renders visible pages first and removes cancelled work from the queue', async () => {
+        const { pdf, renderer } = fixture()
+        const controller = new AbortController()
+        const background = pdf.renderPage(0, { priority: 'background' })
+        const stale = pdf.renderPage(1, { signal: controller.signal })
+        const visible = pdf.renderPage(2)
+        controller.abort()
+        await expect(stale).rejects.toMatchObject({ code: 'ABORTED' })
+        await Promise.all([visible, background])
+        expect(renderer.render.mock.calls).toEqual([
+            [2, 1],
+            [0, 1],
+        ])
+        expect(renderer.interrupt).not.toHaveBeenCalled()
+    })
+
+    test('cancels an active zoom, ignores its stale reply and keeps the new scale usable', async () => {
+        const { pdf, renderer } = fixture()
+        const stale = Promise.withResolvers<PdfPageFrame>()
+        renderer.render.mockImplementationOnce(() => stale.promise)
+        const controller = new AbortController()
+        const old = pdf.renderPage(0, { signal: controller.signal })
+        await Promise.resolve()
+        const next = pdf.renderPage(0, { scale: 2 })
+        controller.abort()
+        await expect(old).rejects.toMatchObject({ code: 'ABORTED' })
+        expect((await next).rgba[0]).toBe(1)
+        stale.resolve(frame(99))
+        expect((await pdf.renderPage(0)).rgba[0]).toBe(1)
+        expect(renderer.render.mock.calls).toEqual([
+            [0, 1],
+            [0, 2],
+            [0, 1],
+        ])
+        expect(renderer.interrupt).toHaveBeenCalledTimes(1)
+    })
+
+    test('preempts active background work without settling its original request twice', async () => {
+        const { pdf, renderer } = fixture()
+        const stale = Promise.withResolvers<PdfPageFrame>()
+        renderer.render.mockImplementationOnce(() => stale.promise)
+        const background = pdf.renderPage(0, { priority: 'background' })
+        await Promise.resolve()
+        const visible = pdf.renderPage(1)
+        expect((await visible).rgba[0]).toBe(2)
+        stale.resolve(frame(99))
+        expect((await background).rgba[0]).toBe(1)
+        expect(renderer.interrupt).toHaveBeenCalledTimes(1)
+        expect(renderer.render.mock.calls).toEqual([
+            [0, 1],
+            [1, 1],
+            [0, 1],
+        ])
+    })
+
+    test('evicts the least recently used scale by byte budget and protects cached pixels', async () => {
+        const { pdf, renderer } = fixture()
+        const first = await pdf.renderPage(0)
+        first.rgba.fill(0)
+        await pdf.renderPage(1)
+        const hit = await pdf.renderPage(0)
+        expect(hit.rgba[0]).toBe(1)
+        structuredClone(hit.rgba, { transfer: [hit.rgba.buffer] })
+        await pdf.renderPage(1, { scale: 2 })
+        expect((await pdf.renderPage(0)).rgba[0]).toBe(1)
+        await pdf.renderPage(1)
+        expect(renderer.render.mock.calls).toEqual([
+            [0, 1],
+            [1, 1],
+            [1, 2],
+            [1, 1],
+        ])
+        await expect(
+            pdf.renderPage(1, { signal: AbortSignal.abort() }),
+        ).rejects.toMatchObject({ code: 'ABORTED' })
+    })
+
+    test('skips oversized frames, retries a failed page and drains pending work on close', async () => {
+        const { pdf, renderer } = fixture(3)
+        renderer.render.mockRejectedValueOnce(new Error('unsupported'))
+        await expect(pdf.renderPage(0)).rejects.toThrow('unsupported')
+        await pdf.renderPage(0)
+        await pdf.renderPage(0)
+        expect(renderer.render).toHaveBeenCalledTimes(3)
+        const results = Promise.allSettled([
+            pdf.renderPage(1),
+            pdf.renderPage(2),
+        ])
+        await Promise.resolve()
+        pdf.close()
+        pdf.close()
+        expect(await results).toMatchObject([
+            { status: 'rejected', reason: { code: 'ABORTED' } },
+            { status: 'rejected', reason: { code: 'ABORTED' } },
+        ])
+        await expect(pdf.renderPage(0)).rejects.toMatchObject({
+            code: 'ENGINE_CLOSED',
+        })
+        expect(renderer.render).toHaveBeenCalledTimes(4)
+        expect(renderer.close).toHaveBeenCalledTimes(1)
+    })
+})

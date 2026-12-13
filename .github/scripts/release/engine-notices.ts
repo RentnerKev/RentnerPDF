@@ -2,8 +2,10 @@ import { readFileSync, realpathSync } from 'node:fs'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
-    engineInputsSuffix,
+    engineInputsFile,
     sha256,
+    viewerBinary,
+    viewerTarget,
     wasmTarget,
     type CargoEngineInputs,
 } from '../../../scripts/engine-inputs.ts'
@@ -49,7 +51,7 @@ function readEngineInputs(
     lockSha256: string,
     requireRelease: boolean,
 ): CargoEngineInputs {
-    const file = join(inputsDirectory, `${target}${engineInputsSuffix}`)
+    const file = join(inputsDirectory, engineInputsFile(target, binary))
     const receipt = parseJson(readFileSync(file, 'utf8'), isEngineReceipt)
     if (
         receipt.target !== target ||
@@ -65,11 +67,21 @@ function readEngineInputs(
         throw new Error(
             `Unexpected Cargo dependencies in the ${target} engine build`,
         )
+    if (target === wasmTarget) {
+        const viewer = binary.endsWith(viewerBinary)
+        if (receipt.crates[0][1].includes('viewer') !== viewer)
+            throw new Error(
+                'WebAssembly features do not match the packaged binary',
+            )
+        if (viewer) return { ...receipt, target: viewerTarget }
+    }
     return receipt
 }
 
 function engineReleaseProfile(target: string): string {
-    return target === wasmTarget ? 'wasm-release' : 'release'
+    return target === wasmTarget || target === viewerTarget
+        ? 'wasm-release'
+        : 'release'
 }
 
 function iccLicense(core: string): string {

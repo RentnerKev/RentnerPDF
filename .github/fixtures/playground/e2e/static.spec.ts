@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import {
     cursorLine,
+    download,
     editorText,
     expectRendered,
     preview,
@@ -29,12 +30,20 @@ test.beforeEach(async ({ page }) => {
 
 test('renders the first example from static files', async ({ page }) => {
     const errors = trackPageErrors(page)
-    const src = (await preview(page).getAttribute('src')) ?? ''
+    const src = (await download(page).getAttribute('href')) ?? ''
     const head = await page.evaluate(async (url) => {
         const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer())
         return new TextDecoder().decode(bytes.subarray(0, 5))
     }, src)
     expect(head).toBe('%PDF-')
+    const picker = page.getByRole('combobox', { name: 'Preview' })
+    await picker.selectOption('browser')
+    await expect(page.locator('iframe[title="PDF preview"]')).toHaveAttribute(
+        'src',
+        src,
+    )
+    await picker.selectOption('viewer')
+    await expect(preview(page)).toBeVisible()
     await expect(summary(page)).toContainText('wasm')
     await expect(problems(page)).toContainText('No errors, warnings')
     expect(errors).toEqual([])
@@ -73,7 +82,7 @@ test('engine errors point at the JSX element', async ({ page }) => {
     await revealProblem(page, `invoice.tsx:${line}`)
     await expect(cursorLine(page)).toHaveText(String(line))
     // The last PDF stays while the new source fails.
-    await expect(preview(page)).toHaveAttribute('src', /^blob:/)
+    await expect(preview(page)).toBeVisible()
 })
 
 test('thrown errors point at the line that threw', async ({ page }) => {

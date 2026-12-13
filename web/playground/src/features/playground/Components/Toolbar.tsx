@@ -10,6 +10,8 @@ export function Toolbar({
     pdfUrl,
     downloadName,
     onSelectDocument,
+    browserPreview,
+    onSelectPreview,
     onReset,
 }: ToolbarProps) {
     return (
@@ -61,22 +63,37 @@ export function Toolbar({
             >
                 Reset example
             </button>
-            <p
-                className="ml-auto text-sm text-gray-600 dark:text-gray-400"
-                aria-live="polite"
-                data-testid="render-summary"
-            >
-                {renderSummary}
-            </p>
-            {pdfUrl === undefined ? null : (
-                <a
-                    href={pdfUrl}
-                    download={downloadName}
-                    className="rounded bg-teal-700 px-3 py-1 text-sm font-medium text-white hover:bg-teal-800"
+            <label className="flex items-center gap-2 text-sm">
+                <span className="text-gray-600 dark:text-gray-400">
+                    Preview
+                </span>
+                <select
+                    value={browserPreview ? 'browser' : 'viewer'}
+                    onChange={onSelectPreview}
+                    className="rounded border border-gray-300 bg-white px-2 py-1 dark:border-gray-700 dark:bg-gray-900"
                 >
-                    Download PDF
-                </a>
-            )}
+                    <option value="viewer">RentnerPDF</option>
+                    <option value="browser">Browser</option>
+                </select>
+            </label>
+            <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-2">
+                <p
+                    className="text-sm text-gray-600 dark:text-gray-400"
+                    aria-live="polite"
+                    data-testid="render-summary"
+                >
+                    {renderSummary}
+                </p>
+                {pdfUrl === undefined ? null : (
+                    <a
+                        href={pdfUrl}
+                        download={downloadName}
+                        className="rounded bg-teal-700 px-3 py-1 text-sm font-medium text-white hover:bg-teal-800"
+                    >
+                        Download PDF
+                    </a>
+                )}
+            </div>
         </header>
     )
 }

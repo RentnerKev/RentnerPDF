@@ -112,7 +112,7 @@ impl<'a> Canvas<'a> {
         }
     }
 
-    fn fill(
+    pub(super) fn fill(
         &mut self,
         path: &BezPath,
         transform: Affine,
@@ -142,7 +142,7 @@ impl<'a> Canvas<'a> {
         )
     }
 
-    fn stroke(
+    pub(super) fn stroke(
         &mut self,
         path: &BezPath,
         transform: Affine,
@@ -174,7 +174,7 @@ impl<'a> Canvas<'a> {
         self.fill(&outline, transform, FillRule::NonZero, rgba, blend)
     }
 
-    fn clip(&mut self, clip_path: &ClipPath) -> Result<(), Error> {
+    pub(super) fn clip(&mut self, clip_path: &ClipPath) -> Result<(), Error> {
         self.reserve_stack_bytes(1)?;
         self.budget.charge(self.pixels)?;
         let mut mask = vec![0; self.pixels];
@@ -200,7 +200,15 @@ impl<'a> Canvas<'a> {
         Ok(())
     }
 
-    fn open_group(
+    pub(super) fn charge(&mut self, work: usize) -> Result<(), Error> {
+        self.budget.charge(work)
+    }
+
+    pub(super) fn remove_clip(&mut self) -> Result<(), Error> {
+        self.clips.pop().map(|_| ()).ok_or(Error::InvalidPdf)
+    }
+
+    pub(super) fn open_group(
         &mut self,
         opacity: f32,
         masked: bool,
@@ -221,7 +229,7 @@ impl<'a> Canvas<'a> {
         Ok(())
     }
 
-    fn close_group(&mut self) -> Result<(), Error> {
+    pub(super) fn close_group(&mut self) -> Result<(), Error> {
         let group = self.groups.pop().ok_or(Error::InvalidPdf)?;
         let Some((opacity, blend)) = group.layer else {
             return Ok(());
@@ -334,6 +342,24 @@ impl<'a> Canvas<'a> {
         }
         Ok(())
     }
+
+    pub(super) fn draw_bitmap(
+        &mut self,
+        image: &crate::pdf::image::Image,
+        rect: Rect,
+        transform: Affine,
+    ) -> Result<(), Error> {
+        let (width, height) = image.size();
+        let pixels = (width as usize)
+            .checked_mul(height as usize)
+            .filter(|&pixels| pixels <= MAX_PIXELS)
+            .ok_or(Error::Limit)?;
+        self.budget.charge(pixels)?;
+        let pixels = image.viewer_pixels()?;
+        self.draw_samples(rect, transform, BlendMode::Normal, |u, v| {
+            pixels.pixel(sample_index(u, v, width, height)?)
+        })
+    }
 }
 
 impl<'pdf> Device<'pdf> for Canvas<'_> {
@@ -352,8 +378,9 @@ impl<'pdf> Device<'pdf> for Canvas<'_> {
     }
 
     fn pop_clip(&mut self) {
-        if self.ready() && self.clips.pop().is_none() {
-            self.record(Err(Error::InvalidPdf));
+        if self.ready() {
+            let result = self.remove_clip();
+            self.record(result);
         }
     }
 

@@ -10,7 +10,11 @@ import {
 import type { BunPlugin } from 'bun'
 import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { wasmFiles } from '../../.github/scripts/release/packages.ts'
+import {
+    engineWasmFiles,
+    viewerWasmFiles,
+    wasmFiles,
+} from '../../.github/scripts/release/packages.ts'
 import { compileCss } from './tailwind.ts'
 import type { PlaygroundBuildOptions } from './Types/playground.ts'
 
@@ -23,6 +27,7 @@ import type { PlaygroundBuildOptions } from './Types/playground.ts'
 //                           @rentnerkev/pdf for the editor's documents
 //   lib/chunk-*.js          modules these entries share
 //   lib/pkg/                the WebAssembly engine next to the chunks
+//   wasm/pkg/               the standalone viewer worker and rasterizer
 //   fonts/                  the default fonts at ../fonts from lib/
 //   examples/               the example documents as source text
 //
@@ -132,7 +137,8 @@ async function copyStatic(outDir: string): Promise<void> {
         readdir(examples),
     ])
     await Promise.all([
-        copyInto(wasmPackage, wasmFiles, resolve(outDir, 'lib/pkg')),
+        copyInto(wasmPackage, engineWasmFiles, resolve(outDir, 'lib/pkg')),
+        copyInto(wasmPackage, viewerWasmFiles, resolve(outDir, 'wasm/pkg')),
         copyInto(fonts, fontFiles, resolve(outDir, 'fonts')),
         copyInto(examples, exampleFiles, resolve(outDir, 'examples')),
         copyInto(playground, ['index.html'], outDir),

@@ -58,6 +58,8 @@ describe('buildPlayground', () => {
             'lib/jsx-dev-runtime.js',
             'lib/pkg/rentnerpdf_wasm.js',
             'lib/pkg/rentnerpdf_wasm_bg.wasm',
+            'wasm/pkg/rentnerpdf_viewer.js',
+            'wasm/pkg/rentnerpdf_viewer.wasm',
             'fonts/NotoSans-Regular.ttf',
             'fonts/OFL.txt',
             'examples/invoice.tsx',

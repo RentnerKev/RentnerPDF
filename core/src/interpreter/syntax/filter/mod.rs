@@ -6,6 +6,9 @@ mod dct;
 mod jbig2;
 mod jpx;
 
+#[cfg(feature = "viewer")]
+pub(crate) use dct::decode_samples as jpeg_samples;
+
 use crate::pdf::syntax;
 
 use crate::interpreter::syntax::object::Dict;

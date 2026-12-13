@@ -32,6 +32,23 @@ const selections = [
         budget: 4 * 1024,
         excluded: [...engineModules, 'react/render', 'react/static'],
     },
+    {
+        entry: 'viewer',
+        symbol: 'openPdf',
+        budget: 40 * 1024,
+        excluded: [...engineModules, 'viewer/worker', 'react/', 'invoice/'],
+    },
+    {
+        entry: 'react',
+        symbol: 'PdfViewer',
+        budget: 52 * 1024,
+        excluded: [
+            ...engineModules,
+            'viewer/worker',
+            'react/render',
+            'react/static',
+        ],
+    },
     ...['index', 'worker'].flatMap((entry) => [
         {
             entry,

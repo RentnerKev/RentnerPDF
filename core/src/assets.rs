@@ -102,6 +102,16 @@ pub(crate) struct Assets<'a> {
 }
 
 impl<'a> Assets<'a> {
+    #[cfg(feature = "viewer")]
+    pub(crate) fn retain_preview_images(&mut self) {
+        self.channel = Channel::default();
+        for slot in &mut self.slots {
+            if matches!(slot, Some(Asset::File(_) | Asset::Pdf(_))) {
+                *slot = None;
+            }
+        }
+    }
+
     /// The cells of the document's data-driven tables.
     pub(crate) fn channel(&self) -> &Channel<'a> {
         &self.channel

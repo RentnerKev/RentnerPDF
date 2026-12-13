@@ -1,0 +1,30 @@
+import type { EncodedDocument } from '../../engine/Types/backend.ts'
+import type { WorkerError } from '../../worker/Types/protocol.ts'
+import type { PdfPageFrame } from './viewer.ts'
+
+export type ViewerInput = { pdf: Blob } | { layout: EncodedDocument }
+
+// Each worker owns a single document and processes one request at a time.
+export type ViewerRequest =
+    | { type: 'open'; source: ViewerInput; base: string; module?: object }
+    | { type: 'render'; index: number; scale: number }
+
+export type ViewerResponse =
+    | { type: 'opened'; sizes: Float64Array<ArrayBuffer>; module?: object }
+    | { type: 'rendered'; frame: PdfPageFrame }
+    | { type: 'failed'; error: WorkerError }
+
+/** Only the dedicated worker surface used by the viewer, independent of lib.dom. */
+export interface ViewerWorker {
+    addEventListener(
+        type: 'message',
+        handle: (event: { data: ViewerResponse }) => void,
+        options: { once: true },
+    ): void
+    addEventListener(
+        type: 'error' | 'messageerror',
+        handle: (event: { message?: string; preventDefault(): void }) => void,
+    ): void
+    postMessage(request: ViewerRequest, transfer: ArrayBuffer[]): void
+    terminate(): void
+}

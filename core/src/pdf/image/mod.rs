@@ -15,6 +15,8 @@ pub mod jpeg;
 #[allow(missing_docs)]
 pub mod parser;
 pub mod png;
+#[cfg(feature = "viewer")]
+mod viewer;
 #[allow(missing_docs)]
 pub mod webp;
 

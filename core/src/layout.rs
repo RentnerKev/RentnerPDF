@@ -107,9 +107,20 @@ impl Prepared {
     }
 
     pub(crate) fn paint(
-        mut self,
+        self,
         text: TextContext<'_>,
         mut emit: impl FnMut(usize, &DisplayPage),
+    ) -> Result<Option<Structure>, Error> {
+        self.paint_with(text, |index, page| {
+            emit(index, page);
+            Ok(())
+        })
+    }
+
+    pub(crate) fn paint_with(
+        mut self,
+        text: TextContext<'_>,
+        mut emit: impl FnMut(usize, &mut DisplayPage) -> Result<(), Error>,
     ) -> Result<Option<Structure>, Error> {
         paint(
             &mut self.tree,

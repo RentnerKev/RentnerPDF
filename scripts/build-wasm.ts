@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import {
     cargoMessages,
     collectCargoInputs,
+    viewerBinary,
     wasmTarget,
     writeCargoInputs,
 } from './engine-inputs.ts'
@@ -13,47 +14,70 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const core = resolve(root, 'core')
 const debug = process.argv.includes('--debug')
 
-const messages = execFileSync(
-    'cargo',
-    [
-        'rustc',
-        '--locked',
-        ...(debug ? [] : ['--profile', 'wasm-release']),
-        '--lib',
-        '--crate-type',
-        'cdylib',
-        '--target',
-        wasmTarget,
-        cargoMessages,
-        '--',
-        '--cfg',
-        'rentnerpdf_wasm',
-    ],
-    { cwd: core, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] },
-)
-const inputs = collectCargoInputs(core, messages)
-
-// Bundle the facade and its value adapter into the ESM loaded by every runtime.
-const result = await Bun.build({
-    entrypoints: [resolve(root, 'web/src/wasm/abi.ts')],
-    target: 'browser',
-    format: 'esm',
-})
-const [bundle] = result.outputs
-if (
-    !result.success ||
-    result.outputs.length !== 1 ||
-    bundle?.kind !== 'entry-point'
-) {
-    throw new Error('Expected one WebAssembly facade bundle', {
-        cause: result.logs,
-    })
+function compile(args: string[]) {
+    const messages = execFileSync(
+        'cargo',
+        [
+            'rustc',
+            '--locked',
+            ...(debug ? [] : ['--profile', 'wasm-release']),
+            '--lib',
+            '--crate-type',
+            'cdylib',
+            '--target',
+            wasmTarget,
+            cargoMessages,
+            ...args,
+        ],
+        { cwd: core, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] },
+    )
+    return collectCargoInputs(core, messages)
 }
 
+// The two cdylibs have the same Cargo output name but independent ABIs.
+const engine = compile(['--', '--cfg', 'rentnerpdf_wasm'])
+const viewer = compile([
+    '--no-default-features',
+    '--features',
+    'viewer',
+    '--target-dir',
+    'target/viewer',
+])
+
+async function bundle(entry: string) {
+    const result = await Bun.build({
+        entrypoints: [resolve(root, 'web/src', entry)],
+        target: 'browser',
+        format: 'esm',
+    })
+    const [file] = result.outputs
+    if (
+        !result.success ||
+        result.outputs.length !== 1 ||
+        file?.kind !== 'entry-point'
+    )
+        throw new Error(`Expected one WebAssembly bundle for ${entry}`, {
+            cause: result.logs,
+        })
+    return file
+}
+
+const [facade, worker] = await Promise.all([
+    bundle('wasm/abi.ts'),
+    bundle('viewer/worker.ts'),
+])
 const output = resolve(root, 'web/src/wasm/pkg')
-const binary = resolve(output, 'rentnerpdf_wasm_bg.wasm')
 rmSync(output, { recursive: true, force: true })
 mkdirSync(output, { recursive: true })
-await Bun.write(resolve(output, 'rentnerpdf_wasm.js'), bundle)
-copyFileSync(inputs.binary, binary)
-writeCargoInputs(core, output, inputs, binary)
+await Promise.all([
+    Bun.write(resolve(output, 'rentnerpdf_wasm.js'), facade),
+    Bun.write(resolve(output, 'rentnerpdf_viewer.js'), worker),
+])
+for (const [file, inputs] of [
+    ['rentnerpdf_wasm_bg.wasm', engine],
+    [viewerBinary, viewer],
+] as const) {
+    const binary = resolve(output, file)
+    copyFileSync(inputs.binary, binary)
+    writeCargoInputs(core, output, inputs, binary)
+}

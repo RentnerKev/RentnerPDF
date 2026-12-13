@@ -40,6 +40,10 @@
             "types": "./dist/react.d.ts",
             "import": "./dist/react.js"
         },
+        "./viewer": {
+            "types": "./dist/viewer.d.ts",
+            "import": "./dist/viewer.js"
+        },
         "./signing": {
             "types": "./dist/signing.d.ts",
             "import": "./dist/signing.js"
@@ -116,7 +120,7 @@
         "rust:test": "cd core && cargo test --locked --features letterhead-redraw,viewer",
         "rust:wasm": "cd core && cargo rustc --locked --lib --crate-type cdylib --target wasm32-unknown-unknown -- --cfg rentnerpdf_wasm",
         "rust:viewer": "cd core && cargo rustc --locked --lib --crate-type cdylib --target wasm32-unknown-unknown --no-default-features --features viewer --profile wasm-release --target-dir target/viewer",
-        "test:viewer": "bun run rust:viewer && bun .github/scripts/ci/wasm-viewer.ts web/src/wasm/pkg/rentnerpdf_wasm_bg.wasm core/target/viewer/wasm32-unknown-unknown/wasm-release/rentnerpdf.wasm",
+        "test:viewer": "bun .github/scripts/ci/wasm-viewer.ts web/src/wasm/pkg/rentnerpdf_wasm_bg.wasm web/src/wasm/pkg/rentnerpdf_viewer.wasm",
         "ir:generate": "cd core && cargo run --locked -q --features typescript --example generate-ir-types",
         "pack:check": "bun .github/scripts/release/assemble-packages.ts --native web/src/native --out packages",
         "verify": "bun run typecheck && bun run lint && bun run format:check && bun run rust:lint && bun run rust:test && bun run build:wasm && bun run test:viewer && bun run build && bun run test && bun run test:automation && bun run pack:check",

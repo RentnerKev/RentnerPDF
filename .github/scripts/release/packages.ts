@@ -1,5 +1,6 @@
 import { isRecord } from '../lib/runtime.ts'
 import { basename } from 'node:path'
+import { viewerBinary } from '../../../scripts/engine-inputs.ts'
 import type {
     NpmPackOutput,
     PackageIdentity,
@@ -55,10 +56,12 @@ export const nativeTargets: readonly NativeTarget[] = [
 ]
 
 /** WebAssembly runtime files produced by `bun run build:wasm`. */
-export const wasmFiles = [
+export const engineWasmFiles = [
     'rentnerpdf_wasm.js',
     'rentnerpdf_wasm_bg.wasm',
 ] as const
+export const viewerWasmFiles = ['rentnerpdf_viewer.js', viewerBinary] as const
+export const wasmFiles = [...engineWasmFiles, ...viewerWasmFiles] as const
 const packageVersion = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
 
 export const npmPackageName = '@rentnerkev/pdf'
