@@ -1,10 +1,10 @@
 //! A bounded incremental revision for edited fields and their widget appearances.
 
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
 use std::io::Write as _;
 
 use crate::pdf::syntax::object::{Dict, ObjRef, Stream, dictionary_fields};
+use crate::viewer::{UPPER_HEX, write_pdf_name};
 
 use super::{Document, Error, FieldType, MAX_REGION_BYTES, Reader, Widget, appearance};
 
@@ -26,17 +26,21 @@ impl Document {
         if edits.is_empty() {
             return Ok(source.as_ref().clone());
         }
-        let Some(mut reader) = Reader::new(self)? else {
+        let Some(mut reader) = Reader::for_document(self)? else {
             return Err(Error::UnsupportedContent);
         };
         let mut widgets: BTreeMap<&str, Vec<Widget>> = BTreeMap::new();
         for page in 0..self.page_count() {
-            reader.page(page, |widget| {
-                if let Some((&name, _)) = edits.get_key_value(widget.region.name.as_str()) {
-                    widgets.entry(name).or_default().push(widget);
-                }
-                Ok(())
-            })?;
+            reader.page_filtered(
+                page,
+                |name| edits.contains_key(name),
+                |widget| {
+                    if let Some((&name, _)) = edits.get_key_value(widget.region.name.as_str()) {
+                        widgets.entry(name).or_default().push(widget);
+                    }
+                    Ok(())
+                },
+            )?;
         }
         if widgets.len() != edits.len() {
             return Err(Error::UnsupportedContent);
@@ -124,19 +128,23 @@ fn fill_group(
                     .and_then(|widget| widget.on_state.as_deref())
                     .ok_or(Error::UnsupportedContent)?
             };
-            field.set(b"V", name(selected));
+            field.set(b"V", name_bytes(selected));
             for widget in widgets {
-                let patch = widget_patch(dictionaries, widget)?;
+                let patch = widget_patch(dictionaries, widget, field_ref)?;
                 let state = widget
                     .on_state
                     .as_deref()
                     .ok_or(Error::UnsupportedContent)?;
-                patch.set(b"AS", name(if state == selected { state } else { b"Off" }));
+                patch.set(
+                    b"AS",
+                    name_bytes(if state == selected { state } else { b"Off" }),
+                );
                 if !has_button_appearance(widget, state) {
                     let off = update.add(appearance::button(widget, false))?;
                     let on = update.add(appearance::button(widget, true))?;
-                    let mut normal = format!("<< /N << /Off {} 0 R ", off.obj_number).into_bytes();
-                    normal.extend(name(state));
+                    let mut normal = Vec::with_capacity(48 + state.len());
+                    let _ = write!(normal, "<< /N << /Off {} 0 R ", off.obj_number);
+                    write_pdf_name(&mut normal, state);
                     let _ = write!(normal, " {} 0 R >> >>", on.obj_number);
                     patch.set(b"AP", normal);
                 }
@@ -158,12 +166,11 @@ fn fill_group(
                 }
             }
             for widget in widgets {
-                let patch = widget_patch(dictionaries, widget)?;
+                let patch = widget_patch(dictionaries, widget, field_ref)?;
                 let appearance = update.add(appearance::text(widget, value, choice))?;
-                patch.set(
-                    b"AP",
-                    format!("<< /N {} 0 R >>", appearance.obj_number).into_bytes(),
-                );
+                let mut ap = Vec::with_capacity(28);
+                let _ = write!(ap, "<< /N {} 0 R >>", appearance.obj_number);
+                patch.set(b"AP", ap);
             }
         }
     }
@@ -183,12 +190,21 @@ fn has_button_appearance(widget: &Widget, on: &[u8]) -> bool {
 fn widget_patch<'a>(
     dictionaries: &'a mut BTreeMap<ObjRef, DictPatch>,
     widget: &Widget,
+    field_ref: ObjRef,
 ) -> Result<&'a mut DictPatch, Error> {
     let reference = widget.annotation_ref.ok_or(Error::UnsupportedContent)?;
     let patch = dictionaries
         .entry(reference)
         .or_insert_with(|| DictPatch::new(widget.annotation.clone()));
-    let flags = widget.annotation.get::<i32>(b"F").unwrap_or(0);
+    if reference != field_ref
+        && widget
+            .annotation
+            .get_raw::<crate::pdf::syntax::object::Object>(b"V")
+            .is_some()
+    {
+        patch.remove(b"V");
+    }
+    let flags = widget.annotation.get::<u32>(b"F").unwrap_or(0);
     if flags & (1 | 2 | 32) == 0 && flags & 4 == 0 {
         patch.set(b"F", (flags | 4).to_string().into_bytes());
     }
@@ -217,20 +233,32 @@ impl DictPatch {
     }
 
     fn apply(self) -> Result<Vec<u8>, Error> {
-        let mut result = b"<<".to_vec();
         let original = self.original.data();
         if original.len() > MAX_REVISION_BYTES {
             return Err(Error::Limit);
         }
+        let mut result = Vec::with_capacity(original.len().saturating_add(64));
+        result.extend_from_slice(b"<<");
+        let mut exceeded = false;
         dictionary_fields(original, |key, span| {
-            if !self.values.contains_key(key.as_ref()) {
-                pair(&mut result, &key, &original[span]);
+            if exceeded || self.values.contains_key(key.as_ref()) {
+                return;
+            }
+            pair(&mut result, &key, &original[span]);
+            if result.len() > MAX_REVISION_BYTES {
+                exceeded = true;
             }
         })
         .ok_or(Error::InvalidPdf)?;
+        if exceeded {
+            return Err(Error::Limit);
+        }
         for (key, value) in self.values {
             if let Some(value) = value {
                 pair(&mut result, key, &value);
+                if result.len() > MAX_REVISION_BYTES {
+                    return Err(Error::Limit);
+                }
             }
         }
         result.extend_from_slice(b"\n>>");
@@ -240,35 +268,30 @@ impl DictPatch {
 
 fn pair(out: &mut Vec<u8>, key: &[u8], value: &[u8]) {
     out.push(b'\n');
-    out.extend(name(key));
+    write_pdf_name(out, key);
     out.push(b' ');
     out.extend_from_slice(value);
 }
 
-fn name(value: &[u8]) -> Vec<u8> {
-    const HEX: &[u8; 16] = b"0123456789ABCDEF";
-    let mut encoded = vec![b'/'];
-    for &byte in value {
-        if (b'!'..=b'~').contains(&byte) && !b"#%()/<>[]{}".contains(&byte) {
-            encoded.push(byte);
-        } else {
-            encoded.extend([
-                b'#',
-                HEX[usize::from(byte >> 4)],
-                HEX[usize::from(byte & 15)],
-            ]);
-        }
-    }
+fn name_bytes(value: &[u8]) -> Vec<u8> {
+    let mut encoded = Vec::with_capacity(value.len() + 1);
+    write_pdf_name(&mut encoded, value);
     encoded
 }
 
 fn text(value: &str) -> Vec<u8> {
-    let mut encoded = String::from("<FEFF");
+    let mut encoded = Vec::with_capacity(value.len().saturating_mul(4).saturating_add(6));
+    encoded.extend_from_slice(b"<FEFF");
     for unit in value.encode_utf16() {
-        let _ = write!(encoded, "{unit:04X}");
+        encoded.extend_from_slice(&[
+            UPPER_HEX[usize::from((unit >> 12) & 0xf)],
+            UPPER_HEX[usize::from((unit >> 8) & 0xf)],
+            UPPER_HEX[usize::from((unit >> 4) & 0xf)],
+            UPPER_HEX[usize::from(unit & 0xf)],
+        ]);
     }
-    encoded.push('>');
-    encoded.into_bytes()
+    encoded.push(b'>');
+    encoded
 }
 
 struct Update {
@@ -276,93 +299,27 @@ struct Update {
     next: u32,
     bytes: usize,
     previous: usize,
+    is_xref_stream: bool,
     id: Option<Vec<u8>>,
 }
 
 impl Update {
     fn new(document: &Document) -> Result<Self, Error> {
-        let source = document.indexed.data();
-        let marker = source
-            .windows(9)
-            .rposition(|window| window == b"startxref")
-            .ok_or(Error::UnsupportedContent)?;
-        let previous = words(&source[marker + 9..])
-            .next()
-            .and_then(number::<usize>)
-            .ok_or(Error::UnsupportedContent)?;
-        let section = source.get(previous..marker).ok_or(Error::InvalidPdf)?;
-        let trailer = if section.starts_with(b"xref") {
-            let marker = section
-                .windows(7)
-                .position(|window| window == b"trailer")
-                .ok_or(Error::InvalidPdf)?;
-            let (start, _) = section[marker + 7..]
-                .iter()
-                .enumerate()
-                .find(|(_, byte)| !space(**byte))
-                .ok_or(Error::InvalidPdf)?;
-            let bytes = &section[marker + 7 + start..];
-            if bytes.len() > MAX_EDIT_BYTES {
-                return Err(Error::Limit);
-            }
-            Dict::from_bytes(bytes).ok_or(Error::InvalidPdf)?
-        } else {
-            let mut fields = words(section);
-            let id = ObjRef {
-                obj_number: fields
-                    .next()
-                    .and_then(number::<u32>)
-                    .ok_or(Error::InvalidPdf)?,
-                generation: fields
-                    .next()
-                    .and_then(number::<i32>)
-                    .ok_or(Error::InvalidPdf)?,
-            };
-            if fields.next() != Some(b"obj") {
-                return Err(Error::InvalidPdf);
-            }
-            let stream = document
-                .indexed
-                .xref()
-                .get::<Stream>(id)
-                .ok_or(Error::InvalidPdf)?;
-            if stream.dict().get::<Vec<u8>>(b"Type").as_deref() != Some(b"XRef") {
-                return Err(Error::InvalidPdf);
-            }
-            stream.dict().clone()
-        };
-        if trailer
-            .get_raw::<crate::pdf::syntax::object::Object>(b"Encrypt")
-            .is_some()
-        {
-            return Err(Error::EncryptedPdf);
-        }
-        let mut id = None;
-        dictionary_fields(trailer.data(), |key, span| {
-            if key.as_ref() == b"ID" && span.len() <= 4096 {
-                id = Some(trailer.data()[span].to_vec());
-            }
-        })
-        .ok_or(Error::InvalidPdf)?;
-        let max_live = document
-            .indexed
-            .xref()
-            .ids_in_file_order()
-            .into_iter()
-            .map(|reference| reference.obj_number)
-            .max()
-            .unwrap_or(0);
-        let size = trailer
-            .get::<usize>(b"Size")
-            .and_then(|size| u32::try_from(size).ok())
-            .ok_or(Error::InvalidPdf)?;
-        let next = size.max(max_live.checked_add(1).ok_or(Error::Limit)?);
+        let index = document.indexed.xref();
+        let trailer = index.trailer_info().ok_or(Error::UnsupportedContent)?;
+        let max_live = index
+            .max_obj_number()
+            .max(trailer.xref_stream_obj.unwrap_or(0));
+        let next = trailer
+            .size
+            .max(max_live.checked_add(1).ok_or(Error::Limit)?);
         Ok(Self {
             objects: BTreeMap::new(),
             next,
             bytes: 0,
-            previous,
-            id,
+            previous: trailer.xref_offset,
+            is_xref_stream: trailer.is_xref_stream,
+            id: trailer.id.clone(),
         })
     }
 
@@ -389,13 +346,22 @@ impl Update {
 
     fn finish(self, document: &Document) -> Result<Vec<u8>, Error> {
         let source = document.indexed.data();
+        let id_bytes = self.id.as_ref().map_or(0, Vec::len);
+        let trailer_headroom = id_bytes
+            .saturating_add(self.objects.len().saturating_mul(24))
+            .saturating_add(512);
         let mut output = Vec::new();
         output
-            .try_reserve_exact(source.len().saturating_add(self.bytes))
+            .try_reserve_exact(
+                source
+                    .len()
+                    .saturating_add(self.bytes)
+                    .saturating_add(trailer_headroom),
+            )
             .map_err(|_| Error::Limit)?;
         output.extend_from_slice(source);
         output.push(b'\n');
-        let mut locations = Vec::new();
+        let mut locations = Vec::with_capacity(self.objects.len());
         for (reference, body) in self.objects {
             locations.push((reference, output.len()));
             let _ = writeln!(
@@ -403,20 +369,70 @@ impl Update {
                 "{} {} obj",
                 reference.obj_number, reference.generation
             );
-            output.extend(body);
+            output.extend_from_slice(&body);
             output.extend_from_slice(b"\nendobj\n");
         }
         let xref = output.len();
-        output.extend_from_slice(b"xref\n");
-        for (reference, offset) in locations {
-            let _ = writeln!(
-                output,
-                "{} 1\n{offset:010} {:05} n ",
-                reference.obj_number, reference.generation
-            );
-        }
         let index = document.indexed.xref();
         let root = index.root();
+        if self.is_xref_stream {
+            // ISO 32000-1 §7.5.8.2: incremental updates to cross-reference-stream files
+            // must also append a cross-reference stream.
+            let xref_num = self.next;
+            let size = xref_num.checked_add(1).ok_or(Error::Limit)?;
+            let mut rows = BTreeMap::<u32, [u8; 9]>::new();
+            for (reference, offset) in locations {
+                let offset = u32::try_from(offset).map_err(|_| Error::Limit)?;
+                let generation =
+                    u32::try_from(reference.generation).map_err(|_| Error::InvalidPdf)?;
+                rows.insert(reference.obj_number, xref_row(1, offset, generation));
+            }
+            let xref_offset = u32::try_from(xref).map_err(|_| Error::Limit)?;
+            rows.insert(xref_num, xref_row(1, xref_offset, 0));
+            let _ = write!(
+                output,
+                "{xref_num} 0 obj\n<< /Type /XRef /Size {size} /Root {} {} R /Prev {}",
+                root.obj_number, root.generation, self.previous,
+            );
+            if let Some(info) = index.info() {
+                let _ = write!(output, " /Info {} {} R", info.obj_number, info.generation);
+            }
+            if let Some(id) = self.id {
+                output.extend_from_slice(b" /ID ");
+                output.extend_from_slice(&id);
+            }
+            output.extend_from_slice(b" /W [1 4 4] /Index [");
+            let mut keys = rows.keys().copied().peekable();
+            while let Some(first) = keys.next() {
+                let mut last = first;
+                while keys.peek() == last.checked_add(1).as_ref() && keys.next().is_some() {
+                    last += 1;
+                }
+                let _ = write!(output, "{first} {} ", last - first + 1);
+            }
+            let _ = write!(output, "] /Length {} >>\nstream\n", rows.len() * 9);
+            for entry in rows.values() {
+                output.extend_from_slice(entry);
+            }
+            let _ = write!(output, "\nendstream\nendobj\nstartxref\n{xref}\n%%EOF\n");
+            return Ok(output);
+        }
+        output.extend_from_slice(b"xref\n");
+        let mut cursor = 0;
+        while cursor < locations.len() {
+            let first = locations[cursor].0.obj_number;
+            let mut end = cursor + 1;
+            while end < locations.len()
+                && locations[end].0.obj_number == first.wrapping_add((end - cursor) as u32)
+            {
+                end += 1;
+            }
+            let _ = writeln!(output, "{first} {}", end - cursor);
+            for &(reference, offset) in &locations[cursor..end] {
+                let _ = writeln!(output, "{offset:010} {:05} n ", reference.generation);
+            }
+            cursor = end;
+        }
         let _ = write!(
             output,
             "trailer\n<< /Size {} /Root {} {} R /Prev {}",
@@ -427,23 +443,16 @@ impl Update {
         }
         if let Some(id) = self.id {
             output.extend_from_slice(b" /ID ");
-            output.extend(id);
+            output.extend_from_slice(&id);
         }
         let _ = write!(output, " >>\nstartxref\n{xref}\n%%EOF\n");
         Ok(output)
     }
 }
 
-fn words(bytes: &[u8]) -> impl Iterator<Item = &[u8]> {
-    bytes
-        .split(|&byte| space(byte))
-        .filter(|word| !word.is_empty())
-}
-
-fn space(byte: u8) -> bool {
-    matches!(byte, b'\0' | b'\t' | b'\n' | b'\x0c' | b'\r' | b' ')
-}
-
-fn number<T: std::str::FromStr>(bytes: &[u8]) -> Option<T> {
-    std::str::from_utf8(bytes).ok()?.parse().ok()
+fn xref_row(kind: u8, first: u32, second: u32) -> [u8; 9] {
+    let mut result = [kind; 9];
+    result[1..5].copy_from_slice(&first.to_be_bytes());
+    result[5..].copy_from_slice(&second.to_be_bytes());
+    result
 }

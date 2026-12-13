@@ -50,7 +50,7 @@ impl<'a> XObject<'a> {
         &self,
         resources: &Resources<'a>,
         context: &mut Context<'a>,
-        device: &mut impl Device<'a>,
+        device: &mut dyn Device<'a>,
     ) {
         match self {
             Self::FormXObject(form) => form.draw(resources, context, device),

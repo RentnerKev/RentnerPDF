@@ -54,6 +54,11 @@ pub trait Device<'a> {
     fn stop_requested(&self) -> bool {
         false
     }
+    /// Whether this device only observes text and ignores all graphics/paint operations.
+    #[doc(hidden)]
+    fn is_text_only(&self) -> bool {
+        false
+    }
     /// Draw an image.
     fn draw_image(&mut self, image: Image<'a, '_>, props: ImageDrawProps<'a>);
     /// Pop the last clip path or clip rectangle from the clip stack.

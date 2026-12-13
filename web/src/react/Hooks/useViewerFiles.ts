@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import {
+    useCallback,
+    useEffect,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+} from 'react'
 import type { PdfSource, PdfViewerDocument } from '../../viewer/core.ts'
 import type { ViewerForms } from './useViewerForms.ts'
 import { downloadName, downloadPdf, printPdf } from '../viewer-files.ts'
@@ -12,42 +19,63 @@ export function useViewerFiles(
 ) {
     const [busy, setBusy] = useState(false)
     const request = useRef<AbortController | undefined>(undefined)
+    const printLifecycle = useRef<AbortController | undefined>(undefined)
+    const latest = useRef({ pdf, source, onError, fileName, forms, busy })
+    useLayoutEffect(() => {
+        latest.current = { pdf, source, onError, fileName, forms, busy }
+    }, [pdf, source, onError, fileName, forms, busy])
+
     useEffect(() => {
         setBusy(false)
+        const lifecycle = new AbortController()
+        printLifecycle.current = lifecycle
         return () => {
             request.current?.abort()
             request.current = undefined
+            lifecycle.abort()
+            if (printLifecycle.current === lifecycle)
+                printLifecycle.current = undefined
         }
     }, [pdf])
-    const run = async (action: 'download' | 'print') => {
-        if (!pdf || busy) return
+
+    const run = useCallback(async (action: 'download' | 'print') => {
+        const current = latest.current
+        if (!current.pdf || current.busy) return
         request.current?.abort()
         const controller = new AbortController()
         request.current = controller
         const { signal } = controller
         setBusy(true)
         try {
-            const blob = await pdf.getPdfBlob({
+            const blob = await current.pdf.getPdfBlob({
                 signal,
-                formValues: forms.values,
+                formValues: current.forms.values,
             })
             if (signal.aborted) return
-            if (action === 'download')
-                downloadPdf(blob, downloadName(source, fileName))
-            else printPdf(blob, signal, onError)
+            if (action === 'download') {
+                downloadPdf(
+                    blob,
+                    downloadName(current.source, current.fileName),
+                )
+            } else {
+                const lifecycle = printLifecycle.current
+                if (lifecycle && !lifecycle.signal.aborted)
+                    printPdf(blob, lifecycle.signal, current.onError)
+            }
         } catch (error) {
-            if (!signal.aborted) onError(error)
+            if (!signal.aborted) current.onError(error)
         } finally {
             if (!signal.aborted) setBusy(false)
         }
-    }
-    return {
-        busy,
-        download: () => {
-            void run('download')
-        },
-        print: () => {
-            void run('print')
-        },
-    }
+    }, [])
+
+    const download = useCallback(() => {
+        void run('download')
+    }, [run])
+
+    const print = useCallback(() => {
+        void run('print')
+    }, [run])
+
+    return useMemo(() => ({ busy, download, print }), [busy, download, print])
 }

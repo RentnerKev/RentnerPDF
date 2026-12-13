@@ -149,7 +149,7 @@ impl Page {
         self.rotation
     }
 
-    fn clipped_box(&self) -> Rect {
+    pub(crate) fn clipped_box(&self) -> Rect {
         let x0 = self.crop_box.x0.max(self.media_box.x0);
         let y0 = self.crop_box.y0.max(self.media_box.y0);
         Rect {
@@ -158,6 +158,45 @@ impl Page {
             x1: self.crop_box.x1.min(self.media_box.x1).max(x0),
             y1: self.crop_box.y1.min(self.media_box.y1).max(y0),
         }
+    }
+
+    /// Returns the viewer/renderer initial affine transform for this page without
+    /// constructing interpreter resource maps.
+    #[cfg(feature = "viewer")]
+    pub(crate) fn initial_transform(&self, invert_y: bool) -> crate::geometry::Affine {
+        use crate::geometry::Affine;
+
+        let crop_box = self.clipped_box();
+        let (_, base_height) = self.base_dimensions();
+        let (width, height) = self.render_dimensions();
+        let horizontal = Affine::new([0.0, 1.0, -1.0, 0.0, 0.0, 0.0])
+            * Affine::translate((0.0, -f64::from(width)));
+        let flipped_horizontal = Affine::translate((0.0, f64::from(height)))
+            * Affine::new([0.0, -1.0, 1.0, 0.0, 0.0, 0.0]);
+        let rotation = match self.rotation {
+            90 => {
+                if invert_y {
+                    horizontal
+                } else {
+                    flipped_horizontal
+                }
+            }
+            180 => Affine::scale(-1.0) * Affine::translate((-f64::from(width), -f64::from(height))),
+            270 => {
+                if invert_y {
+                    flipped_horizontal
+                } else {
+                    horizontal
+                }
+            }
+            _ => Affine::IDENTITY,
+        };
+        let inversion = if invert_y {
+            Affine::new([1.0, 0.0, 0.0, -1.0, 0.0, f64::from(base_height)])
+        } else {
+            Affine::IDENTITY
+        };
+        rotation * inversion * Affine::translate((-crop_box.x0, -crop_box.y0))
     }
 
     /// Returns the clipped page width and height in points before rotation.
@@ -252,9 +291,12 @@ pub(crate) fn read(index: &Arc<Index>, catalog: &Dict) -> Option<Vec<Page>> {
                 _ => None,
             };
             let Some(dict) = dict else {
+                if super::xref::has_missing() {
+                    return None;
+                }
                 continue;
             };
-            if dict.get::<Vec<u8>>(b"Type").as_deref() == Some(b"Pages") {
+            if dict.name_eq(b"Type", b"Pages") {
                 if let Some(next) = Frame::new(&dict, &frame.inherited) {
                     frames.push(next);
                 }
@@ -263,6 +305,10 @@ pub(crate) fn read(index: &Arc<Index>, catalog: &Dict) -> Option<Vec<Page>> {
             }
         }
         return Some(pages);
+    }
+
+    if super::xref::has_missing() {
+        return None;
     }
 
     // Recover source order for damaged page trees with individually readable pages.

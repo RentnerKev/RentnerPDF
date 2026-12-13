@@ -65,6 +65,7 @@ export class PdfPasswordError extends Error {
 
 /** One synchronous WASM operation in flight. A terminated worker cannot reply to its successor. */
 class ViewerClient {
+    readonly #base: string | undefined
     #worker?: ViewerWorker
     #reject?: (error: unknown) => void
     #source?: ViewerInput
@@ -74,7 +75,9 @@ class ViewerClient {
     encrypted = false
     ranges?: PdfRanges
 
-    constructor(private readonly base: string | undefined) {}
+    constructor(base: string | undefined) {
+        this.#base = base
+    }
 
     #request(
         worker: ViewerWorker,
@@ -88,33 +91,29 @@ class ViewerClient {
                     if (this.#worker !== worker) return
                     this.#reject = undefined
                     if (data?.type === 'failed') {
-                        // A trap can leave Rust's instance in an unusable state.
-                        if (data.error.name === 'RuntimeError') this.interrupt()
+                        if (data.error?.name === 'RuntimeError')
+                            this.interrupt()
                         reject(toRentnerPdfError(fromWorkerError(data.error)))
-                    } else if (
-                        data?.type === 'opened' ||
-                        data?.type === 'locked' ||
-                        data?.type === 'missing' ||
-                        data?.type === 'outline' ||
-                        data?.type === 'content' ||
-                        data?.type === 'exported' ||
-                        data?.type === 'rendered'
-                    )
-                        resolve(data)
+                    } else if (typeof data?.type === 'string') resolve(data)
                     else reject(new Error('Invalid PDF viewer reply'))
                 },
                 { once: true },
             )
-            worker.postMessage(request, [])
+            try {
+                worker.postMessage(request, [])
+            } catch (error) {
+                this.interrupt(error)
+                reject(error)
+            }
         })
     }
 
     #start(): ViewerWorker {
         if (this.#worker) return this.#worker
-        const worker = createWorker(this.base)
+        const worker = createWorker(this.#base)
         this.#worker = worker
         worker.addEventListener('error', (event) => {
-            event.preventDefault()
+            event.preventDefault?.()
             if (worker === this.#worker)
                 this.interrupt(
                     new Error(
@@ -129,11 +128,16 @@ class ViewerClient {
         return worker
     }
 
-    // Overlap worker startup and any cold compilation with the PDF request.
-    prepare(): void {
+    // Overlap worker startup and cold WASM/font loading with input preparation.
+    prepare(kind: 'pdf' | 'layout' = 'pdf'): void {
         const worker = this.#start()
-        if (!cachedModule('pdf', this.base))
-            worker.postMessage({ type: 'prepare' }, [])
+        if (!cachedModule(kind, this.#base))
+            worker.postMessage(
+                kind === 'layout'
+                    ? { type: 'prepare', layout: true }
+                    : { type: 'prepare' },
+                [],
+            )
     }
 
     async #load(id: number): Promise<ViewerInput> {
@@ -174,7 +178,7 @@ class ViewerClient {
                     source,
                     password,
                     partial: !!this.ranges,
-                    cachedModule: cachedModule(kind, this.base),
+                    cachedModule: cachedModule(kind, this.#base),
                 })
                 if (
                     reply.type !== 'locked' &&
@@ -184,7 +188,7 @@ class ViewerClient {
                     throw new Error('Expected PDF viewer to open')
                 if (reply.cachedModule)
                     compiled[kind] = {
-                        base: this.base,
+                        base: this.#base,
                         module: reply.cachedModule,
                     }
                 if (reply.type === 'locked')
@@ -215,7 +219,8 @@ class ViewerClient {
             this.#password = reply.encrypted ? password : undefined
             return reply.sizes
         } catch (error) {
-            if (worker === this.#worker) this.interrupt()
+            if (worker === this.#worker && !(error instanceof PdfPasswordError))
+                this.interrupt()
             throw error
         }
     }
@@ -257,26 +262,26 @@ class ViewerClient {
     }
 
     async file(values?: PdfFormValues): Promise<Blob> {
+        const hasEdits = Boolean(values && Object.keys(values).length)
         if (this.ranges) {
             const worker = this.#worker
             const source = await this.#load(0)
             if (source !== this.#source || worker !== this.#worker)
                 throw abortedError(undefined)
-            // Discard the partial index. An unchanged download does not
-            // need to parse or rasterize the rest of the document.
-            this.interrupt()
+            if (hasEdits) await this.open(source)
+            else this.interrupt()
         }
         const source = this.#source
         if (!source) throw abortedError(undefined)
         let reply: ViewerResponse
         if ('pdf' in source) {
-            if (!values || !Object.keys(values).length)
+            if (!hasEdits)
                 return source.pdf.slice(0, source.pdf.size, 'application/pdf')
             if (this.encrypted)
                 throw new Error('Cannot modify encrypted PDF forms')
-            reply = await this.#run({ type: 'fill', values })
+            reply = await this.#run({ type: 'fill', values: values! })
         } else {
-            if (values && Object.keys(values).length)
+            if (hasEdits)
                 throw new Error('Cannot modify forms on a direct layout')
             reply = await this.#run({ type: 'export', layout: source.layout })
         }
@@ -287,7 +292,7 @@ class ViewerClient {
     // No cross-origin isolation or shared memory required. Stopping the
     // worker interrupts even a synchronous raster call, unlike postMessage.
     interrupt(error: unknown = abortedError(undefined)): void {
-        this.#loading?.abort()
+        this.#loading?.abort(error)
         const worker = this.#worker
         this.#worker = undefined
         if (!worker) return
@@ -345,14 +350,19 @@ export async function openPdf(
             client.interrupt(abortedError(signal.reason)),
         )
     try {
-        const input = await snapshot(source, signal, () => client.prepare(), {
-            onProgress,
-            onRanges: rangeRequests
-                ? (ranges) => {
-                      client.ranges = ranges
-                  }
-                : undefined,
-        })
+        const input = await snapshot(
+            source,
+            signal,
+            (kind) => client.prepare(kind),
+            {
+                onProgress,
+                onRanges: rangeRequests
+                    ? (ranges) => {
+                          client.ranges = ranges
+                      }
+                    : undefined,
+            },
+        )
         let supplied = password
         for (;;) {
             throwIfAborted(signal)

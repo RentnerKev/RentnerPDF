@@ -1,4 +1,11 @@
-import { useLayoutEffect, useState, type RefObject } from 'react'
+import {
+    useCallback,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+    type RefObject,
+} from 'react'
 
 interface FullscreenDocument {
     readonly fullscreenEnabled?: boolean
@@ -19,17 +26,19 @@ export function useViewerFullscreen(
 ) {
     const [available, setAvailable] = useState(false)
     const [active, setActive] = useState(false)
+    const availableRef = useRef(false)
 
-    useLayoutEffect(() => {
+    useEffect(() => {
         const element = viewer.current as unknown as FullscreenElement | null
         if (element === null) return
         const document = element.ownerDocument
         const update = () => {
-            setAvailable(
+            const nextAvailable =
                 document.fullscreenEnabled !== false &&
-                    document.exitFullscreen !== undefined &&
-                    element.requestFullscreen !== undefined,
-            )
+                document.exitFullscreen !== undefined &&
+                element.requestFullscreen !== undefined
+            availableRef.current = nextAvailable
+            setAvailable(nextAvailable)
             setActive(document.fullscreenElement === element)
         }
         update()
@@ -37,16 +46,19 @@ export function useViewerFullscreen(
         return () => document.removeEventListener('fullscreenchange', update)
     }, [viewer])
 
-    const toggle = () => {
+    const toggle = useCallback(() => {
         const element = viewer.current as unknown as FullscreenElement | null
-        if (element === null || !available) return
+        if (element === null || !availableRef.current) return
         const document = element.ownerDocument
         const request =
             document.fullscreenElement === element
                 ? document.exitFullscreen?.()
                 : element.requestFullscreen?.()
         void request?.catch(onError)
-    }
+    }, [viewer, onError])
 
-    return { available, active, toggle }
+    return useMemo(
+        () => ({ available, active, toggle }),
+        [available, active, toggle],
+    )
 }

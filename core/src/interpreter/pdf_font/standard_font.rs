@@ -88,20 +88,29 @@ impl StandardFont {
         name = normalized_glyph_name(name);
 
         match self {
-            Self::Helvetica => metrics::HELVETICA.get(name).copied(),
-            Self::HelveticaBold => metrics::HELVETICA_BOLD.get(name).copied(),
-            Self::HelveticaOblique => metrics::HELVETICA_OBLIQUE.get(name).copied(),
-            Self::HelveticaBoldOblique => metrics::HELVETICA_BOLD_OBLIQUE.get(name).copied(),
-            Self::Courier => metrics::COURIER.get(name).copied(),
-            Self::CourierBold => metrics::COURIER_BOLD.get(name).copied(),
-            Self::CourierOblique => metrics::COURIER_OBLIQUE.get(name).copied(),
-            Self::CourierBoldOblique => metrics::COURIER_BOLD_OBLIQUE.get(name).copied(),
-            Self::TimesRoman => metrics::TIMES_ROMAN.get(name).copied(),
-            Self::TimesBold => metrics::TIMES_BOLD.get(name).copied(),
-            Self::TimesItalic => metrics::TIMES_ITALIC.get(name).copied(),
-            Self::TimesBoldItalic => metrics::TIMES_BOLD_ITALIC.get(name).copied(),
-            Self::ZapfDingBats => metrics::ZAPF_DING_BATS.get(name).copied(),
-            Self::Symbol => metrics::SYMBOL.get(name).copied(),
+            Self::Helvetica | Self::HelveticaOblique => {
+                metrics::latin_index(name).map(|i| f32::from(metrics::HELVETICA[i]))
+            }
+            Self::HelveticaBold | Self::HelveticaBoldOblique => {
+                metrics::latin_index(name).map(|i| f32::from(metrics::HELVETICA_BOLD[i]))
+            }
+            Self::Courier | Self::CourierBold | Self::CourierOblique | Self::CourierBoldOblique => {
+                metrics::latin_index(name).map(|_| 600.0)
+            }
+            Self::TimesRoman => {
+                metrics::latin_index(name).map(|i| f32::from(metrics::TIMES_ROMAN[i]))
+            }
+            Self::TimesBold => {
+                metrics::latin_index(name).map(|i| f32::from(metrics::TIMES_BOLD[i]))
+            }
+            Self::TimesItalic => {
+                metrics::latin_index(name).map(|i| f32::from(metrics::TIMES_ITALIC[i]))
+            }
+            Self::TimesBoldItalic => {
+                metrics::latin_index(name).map(|i| f32::from(metrics::TIMES_BOLD_ITALIC[i]))
+            }
+            Self::ZapfDingBats => metrics::ZAPF_DING_BATS.get(name).copied().map(f32::from),
+            Self::Symbol => metrics::SYMBOL.get(name).copied().map(f32::from),
         }
     }
 }
@@ -153,7 +162,21 @@ impl StandardKind {
             fallback,
             encoding,
         };
-        kind.code_to_glyph = Box::new(std::array::from_fn(|code| kind.lookup_glyph(code as u8)));
+        let skip_glyphs = {
+            #[cfg(feature = "viewer")]
+            {
+                kind.program.kind()
+                    == crate::interpreter::pdf_font::program::ProgramKind::MetricsOnly
+            }
+            #[cfg(not(feature = "viewer"))]
+            {
+                false
+            }
+        };
+        if !skip_glyphs {
+            kind.code_to_glyph =
+                Box::new(std::array::from_fn(|code| kind.lookup_glyph(code as u8)));
+        }
 
         Some(kind)
     }

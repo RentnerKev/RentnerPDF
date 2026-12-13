@@ -1,0 +1,283 @@
+import {
+    useCallback,
+    useEffect,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+    type RefObject,
+} from 'react'
+import type { PdfPageSize } from '../../viewer/core.ts'
+import type {
+    PdfViewerPageMode,
+    ViewerLayout,
+    ViewerPagePlacement,
+    ViewerRotation,
+} from '../Types/viewer.ts'
+import {
+    activeViewerPage,
+    fitViewerScale,
+    layoutViewerPages,
+    pageInset,
+    viewerPageProgress,
+    viewerScrollHeight,
+    visibleViewerPages,
+} from '../viewer-layout.ts'
+
+export interface ScrollViewport {
+    scrollTop: number
+    scrollLeft: number
+    readonly scrollWidth: number
+    readonly clientWidth: number
+    readonly clientHeight: number
+    focus(options: { readonly preventScroll: boolean }): void
+}
+
+const browser = globalThis as unknown as {
+    readonly devicePixelRatio?: number
+    readonly ResizeObserver?: new (callback: () => void) => {
+        observe(element: ScrollViewport): void
+        disconnect(): void
+    }
+    addEventListener?(
+        event: 'resize',
+        callback: () => void,
+        options?: { readonly passive?: boolean },
+    ): void
+    removeEventListener?(event: 'resize', callback: () => void): void
+    requestAnimationFrame?(callback: () => void): number
+    cancelAnimationFrame?(id: number): void
+}
+
+const emptyLayout: ViewerLayout = { pages: [], width: 0, height: 0 }
+
+export function samePlacement(
+    a: ViewerPagePlacement,
+    b: ViewerPagePlacement,
+): boolean {
+    return (
+        a.index === b.index &&
+        a.top === b.top &&
+        a.width === b.width &&
+        a.height === b.height &&
+        a.centerOffset === b.centerOffset &&
+        a.scale === b.scale &&
+        a.renderScale === b.renderScale
+    )
+}
+
+export function useViewerViewport(
+    viewport: RefObject<HTMLDivElement | null>,
+    sizes: readonly PdfPageSize[] | undefined,
+    selectedScale: number | undefined,
+    rotation: ViewerRotation,
+    pageMode: PdfViewerPageMode,
+    selectedPage: number | undefined,
+    nextScroll: RefObject<
+        { top: number; horizontalCenter: number } | undefined
+    >,
+) {
+    const scrollTopRef = useRef(0)
+    const [metrics, setMetrics] = useState({ width: 0, height: 0, ratio: 1 })
+    const [settledWidth, setSettledWidth] = useState(0)
+    const [anchor, setAnchor] = useState({ top: 0, activePage: 0, sig: '' })
+
+    if (
+        metrics.width > 0 &&
+        (settledWidth === 0 || selectedScale !== undefined) &&
+        settledWidth !== metrics.width
+    )
+        setSettledWidth(metrics.width)
+
+    useEffect(() => {
+        if (
+            selectedScale !== undefined ||
+            !metrics.width ||
+            metrics.width === settledWidth
+        )
+            return
+        const id = setTimeout(() => setSettledWidth(metrics.width), 100)
+        return () => clearTimeout(id)
+    }, [metrics.width, settledWidth, selectedScale])
+
+    const fit = (w: number) =>
+        selectedScale ??
+        fitViewerScale(
+            sizes?.[0],
+            w,
+            rotation,
+            pageMode === 'spread' ? sizes?.[1] : undefined,
+        )
+    const scale = fit(metrics.width)
+    const rasterScale = fit(settledWidth || metrics.width)
+    const layout = useMemo(
+        () =>
+            sizes === undefined
+                ? emptyLayout
+                : layoutViewerPages(sizes, scale, rotation, pageMode),
+        [scale, sizes, rotation, pageMode],
+    )
+    const activePage = activeViewerPage(
+        layout,
+        anchor.top + pageInset,
+        selectedPage,
+    )
+    const contentHeight = viewerScrollHeight(layout, metrics.height)
+    const live = useRef({
+        layout,
+        scale,
+        rasterScale,
+        selectedPage,
+    })
+    useLayoutEffect(() => {
+        live.current = { layout, scale, rasterScale, selectedPage }
+    }, [layout, scale, rasterScale, selectedPage])
+
+    const geometry = useRef<{
+        layout: ViewerLayout
+        scale: number
+        rotation: ViewerRotation
+        sizes: typeof sizes
+    }>({ layout: emptyLayout, scale: 1, rotation: 0, sizes: undefined })
+
+    const pages = useMemo(
+        () =>
+            visibleViewerPages(
+                layout,
+                anchor.top,
+                metrics.height,
+                scale,
+                metrics.ratio,
+                rasterScale,
+            ),
+        [layout, anchor.top, metrics.height, scale, metrics.ratio, rasterScale],
+    )
+
+    const syncScroll = useCallback(
+        (forcedTop?: number) => {
+            const el = viewport.current as ScrollViewport | null
+            if (!el) return
+            const top = forcedTop ?? el.scrollTop
+            const width = el.clientWidth
+            const height = el.clientHeight
+            const ratio = Math.max(
+                1,
+                Math.min(2, browser.devicePixelRatio ?? 1),
+            )
+            scrollTopRef.current = top
+            setMetrics((p) =>
+                p.width === width && p.height === height && p.ratio === ratio
+                    ? p
+                    : { width, height, ratio },
+            )
+            const cur = live.current
+            const nextActive = activeViewerPage(
+                cur.layout,
+                top + pageInset,
+                cur.selectedPage,
+            )
+            const vis = visibleViewerPages(
+                cur.layout,
+                top,
+                height,
+                cur.scale,
+                ratio,
+                cur.rasterScale,
+            )
+            const sig = vis.length
+                ? `${vis[0]!.index}:${vis.at(-1)!.index}:${vis.length}:${vis[0]!.renderScale}`
+                : ''
+            setAnchor((p) =>
+                forcedTop === undefined &&
+                p.activePage === nextActive &&
+                p.sig === sig
+                    ? p
+                    : { top, activePage: nextActive, sig },
+            )
+        },
+        [viewport],
+    )
+
+    const handleScroll = useCallback(() => syncScroll(), [syncScroll])
+
+    useLayoutEffect(() => {
+        const prev = geometry.current
+        if (prev.layout === layout && prev.sizes === sizes) return
+        if (
+            prev.sizes === sizes &&
+            prev.rotation === rotation &&
+            prev.scale !== scale &&
+            !nextScroll.current
+        ) {
+            const liveTop = scrollTopRef.current
+            const idx = activeViewerPage(
+                prev.layout,
+                liveTop + pageInset,
+                selectedPage,
+            )
+            const oldPage = prev.layout.pages[idx]
+            const nextPage = layout.pages[idx]
+            if (oldPage && nextPage) {
+                nextScroll.current = {
+                    top:
+                        nextPage.top -
+                        pageInset +
+                        viewerPageProgress(oldPage, liveTop) * nextPage.height,
+                    horizontalCenter: 0.5,
+                }
+            }
+        }
+        geometry.current = { layout, scale, rotation, sizes }
+    }, [layout, scale, rotation, sizes, selectedPage, nextScroll])
+
+    useLayoutEffect(() => {
+        const el = viewport.current as ScrollViewport | null
+        if (!el) return
+        syncScroll()
+        let raf: number | undefined
+        const onResize = () => {
+            if (!browser.requestAnimationFrame) {
+                syncScroll()
+                return
+            }
+            if (raf === undefined)
+                raf = browser.requestAnimationFrame(() => {
+                    raf = undefined
+                    syncScroll()
+                })
+        }
+        const observer = browser.ResizeObserver
+            ? new browser.ResizeObserver(onResize)
+            : undefined
+        observer?.observe(el)
+        browser.addEventListener?.('resize', onResize, { passive: true })
+        return () => {
+            if (raf !== undefined) browser.cancelAnimationFrame?.(raf)
+            observer?.disconnect()
+            browser.removeEventListener?.('resize', onResize)
+        }
+    }, [viewport, syncScroll])
+
+    useLayoutEffect(() => {
+        const el = viewport.current as ScrollViewport | null
+        const scroll = nextScroll.current
+        if (!el || !scroll) return
+        nextScroll.current = undefined
+        el.scrollTop = scroll.top
+        el.scrollLeft =
+            scroll.horizontalCenter * el.scrollWidth - el.clientWidth / 2
+        syncScroll(scroll.top)
+    }, [layout, viewport, nextScroll, syncScroll])
+
+    return {
+        layout,
+        scale,
+        pages,
+        activePage,
+        contentHeight,
+        ratio: metrics.ratio,
+        geometry,
+        handleScroll,
+        syncScroll,
+    }
+}

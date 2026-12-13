@@ -1,6 +1,7 @@
 /** @jsxImportSource react */
-import type { CSSProperties, ReactElement } from 'react'
+import { memo, type CSSProperties, type ReactElement } from 'react'
 import { usePdfViewerPage } from './Hooks/usePdfViewerPage.ts'
+import { samePlacement } from './Hooks/useViewerViewport.ts'
 import { ViewerPageLayer } from './viewer-page-layer.tsx'
 import type { PdfViewerPageProps } from './Types/viewer.ts'
 
@@ -16,9 +17,29 @@ const status: CSSProperties = {
     position: 'absolute',
 }
 
-export function PdfViewerPage(props: PdfViewerPageProps): ReactElement {
+function arePagePropsEqual(
+    previous: PdfViewerPageProps,
+    next: PdfViewerPageProps,
+): boolean {
+    return (
+        previous.part === next.part &&
+        previous.document === next.document &&
+        previous.rotation === next.rotation &&
+        previous.goToPage === next.goToPage &&
+        previous.matches === next.matches &&
+        previous.activeMatch === next.activeMatch &&
+        previous.formValues === next.formValues &&
+        previous.onFormChange === next.onFormChange &&
+        previous.onError === next.onError &&
+        samePlacement(previous.page, next.page)
+    )
+}
+
+export const PdfViewerPage = memo(function PdfViewerPage(
+    props: PdfViewerPageProps,
+): ReactElement {
     const { state, refs } = usePdfViewerPage(props)
-    const { index, top, width, height } = props.page
+    const { index, top, width, height, scale } = props.page
     const number = index + 1
     const swapped = props.rotation % 180 !== 0
     const sheetWidth = swapped ? height : width
@@ -65,10 +86,16 @@ export function PdfViewerPage(props: PdfViewerPageProps): ReactElement {
                 />
                 {state.painted && (
                     <ViewerPageLayer
-                        {...props}
-                        scale={
-                            sheetWidth / props.document.getPageSize(index).width
-                        }
+                        part={props.part}
+                        document={props.document}
+                        index={index}
+                        scale={scale}
+                        matches={props.matches}
+                        activeMatch={props.activeMatch}
+                        formValues={props.formValues}
+                        onFormChange={props.onFormChange}
+                        goToPage={props.goToPage}
+                        onError={props.onError}
                     />
                 )}
             </div>
@@ -91,4 +118,4 @@ export function PdfViewerPage(props: PdfViewerPageProps): ReactElement {
             ) : null}
         </div>
     )
-}
+}, arePagePropsEqual)

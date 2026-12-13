@@ -1,13 +1,23 @@
 import { abortedError, throwIfAborted } from '../engine/abort.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
 import type {
-    PdfPageContent,
     PdfFormValues,
     PdfOutlineItem,
+    PdfPageContent,
     PdfPageFrame,
     PdfPageOptions,
     PdfViewerDocument,
+    RenderPageOptions,
 } from './Types/viewer.ts'
+
+export const renderPageView = Symbol('rentnerpdf.renderPageView')
+
+export type InternalViewerDocument = PdfViewerDocument & {
+    readonly [renderPageView]?: (
+        index: number,
+        options?: RenderPageOptions,
+    ) => Promise<PdfPageFrame>
+}
 
 interface PageRenderer {
     render(index: number, scale: number): Promise<PdfPageFrame>
@@ -19,39 +29,63 @@ interface PageRenderer {
     close(): void
 }
 
-interface PageJob {
-    key: string
-    background: boolean
-    execute(): Promise<() => void>
-    reject(reason: unknown): void
-    cleanup(): void
-}
+type Waiter<T> = readonly [
+    background: boolean,
+    readOnly: boolean,
+    resolve: (value: T) => void,
+    reject: (reason: unknown) => void,
+    cleanup: () => void,
+]
 
+type Cache<T> = readonly [
+    read: (key: string, readOnly?: boolean) => T | undefined,
+    store: (key: string, value: T, bytes: number) => boolean,
+    clear: () => void,
+]
+
+type PageJob = [
+    key: string,
+    background: boolean,
+    waiters: Waiter<unknown>[],
+    execute: () => Promise<() => void>,
+    rejectAll: (reason: unknown) => void,
+]
+
+const freeze = Object.freeze
+const freezeList = <T>(items: readonly T[]): readonly T[] => {
+    for (const item of items) freeze(item)
+    return freeze(items)
+}
 const copy = (frame: PdfPageFrame): PdfPageFrame => ({
     ...frame,
     rgba: frame.rgba.slice(),
 })
 
+function freezeOutline(
+    items: readonly PdfOutlineItem[],
+): readonly PdfOutlineItem[] {
+    for (const item of items) {
+        freezeOutline(item.children)
+        freeze(item)
+    }
+    return freeze(items)
+}
+
 // Text can be shared across zoom levels, selection and search. Keep the
 // cached result immutable even when accessed via the public canvas API.
 function freezeContent(content: PdfPageContent): PdfPageContent {
-    for (const run of content.text) Object.freeze(run)
-    for (const link of content.links) Object.freeze(link)
+    freezeList(content.text)
+    freezeList(content.links)
     for (const field of content.fields) {
-        if (field.options) {
-            for (const option of field.options) Object.freeze(option)
-            Object.freeze(field.options)
-        }
-        Object.freeze(field)
+        if (field.options) freezeList(field.options)
+        freeze(field)
     }
-    Object.freeze(content.fields)
-    Object.freeze(content.text)
-    Object.freeze(content.links)
-    return Object.freeze(content)
+    freeze(content.fields)
+    return freeze(content)
 }
 
 function contentSize(content: PdfPageContent): number {
-    let size = (content.text.length + content.links.length) * 128
+    let size = 64 + (content.text.length + content.links.length) * 128
     for (const run of content.text) size += 2 * run.text.length
     for (const link of content.links)
         if ('href' in link) size += 2 * link.href.length
@@ -70,39 +104,42 @@ function contentSize(content: PdfPageContent): number {
 }
 
 /** LRU bounded by both bytes and entry count, including empty pages. */
-class PageCache<T> {
-    readonly #entries = new Map<string, { value: T; bytes: number }>()
-    #bytes = 0
-
-    constructor(
-        private readonly limit: number,
-        private readonly clone: (value: T) => T,
-    ) {}
-
-    read(key: string): T | undefined {
-        const entry = this.#entries.get(key)
-        if (!entry) return undefined
-        this.#entries.delete(key)
-        this.#entries.set(key, entry)
-        return this.clone(entry.value)
-    }
-
-    store(key: string, value: T, bytes: number): void {
-        if (bytes > this.limit || !this.limit) return
-        for (const [oldest, stored] of this.#entries) {
-            if (this.#bytes + bytes <= this.limit && this.#entries.size < 32)
-                break
-            this.#entries.delete(oldest)
-            this.#bytes -= stored.bytes
-        }
-        this.#entries.set(key, { value: this.clone(value), bytes })
-        this.#bytes += bytes
-    }
-
-    clear(): void {
-        this.#entries.clear()
-        this.#bytes = 0
-    }
+function createCache<T>(
+    limit: number,
+    maxEntries: number,
+    clone?: (value: T) => T,
+): Cache<T> {
+    const entries = new Map<string, readonly [T, number]>()
+    let bytes = 0
+    return [
+        (key, readOnly = false) => {
+            const entry = entries.get(key)
+            if (!entry) return undefined
+            entries.delete(key)
+            entries.set(key, entry)
+            return readOnly || !clone ? entry[0] : clone(entry[0])
+        },
+        (key, value, size) => {
+            if (size > limit || !limit) return false
+            const prior = entries.get(key)
+            if (prior) {
+                entries.delete(key)
+                bytes -= prior[1]
+            }
+            for (const [oldest, stored] of entries) {
+                if (bytes + size <= limit && entries.size < maxEntries) break
+                entries.delete(oldest)
+                bytes -= stored[1]
+            }
+            entries.set(key, [value, size])
+            bytes += size
+            return true
+        },
+        () => {
+            entries.clear()
+            bytes = 0
+        },
+    ]
 }
 
 export function createDocument(
@@ -110,13 +147,17 @@ export function createDocument(
     sizes: Float64Array,
     cacheBytes: number,
 ): PdfViewerDocument {
-    const frames = new PageCache<PdfPageFrame>(cacheBytes, copy)
-    const content = new PageCache<PdfPageContent>(
+    const frames = createCache<PdfPageFrame>(cacheBytes, 128, copy)
+    const content = createCache<PdfPageContent>(
         Math.min(cacheBytes, 8 * 1024 * 1024),
-        (value) => value,
+        1024,
     )
     const waiting: PageJob[] = []
-    let active: { job: PageJob } | undefined
+    const inFlight = new Map<string, PageJob>()
+    let activeJob: PageJob | undefined
+    let activeToken = 0
+    let nextToken = 0
+    let cachedOutline: readonly PdfOutlineItem[] | undefined
     let closed = false
     const pageCount = sizes.length / 2
 
@@ -131,89 +172,173 @@ export function createDocument(
     }
 
     const run = async (job: PageJob): Promise<void> => {
-        const attempt = { job }
-        active = attempt
+        const token = ++nextToken
+        activeJob = job
+        activeToken = token
         try {
-            const commit = await job.execute()
-            if (active === attempt) commit()
-        } catch (error) {
-            if (active === attempt) job.reject(error)
-        } finally {
-            if (active === attempt) {
-                job.cleanup()
-                active = undefined
+            const commit = await job[3]()
+            if (activeToken === token) {
+                if (job[0]) inFlight.delete(job[0])
+                activeJob = undefined
+                commit()
             }
+        } catch (error) {
+            if (activeToken === token) {
+                if (job[0]) inFlight.delete(job[0])
+                activeJob = undefined
+                job[4](error)
+            }
+        } finally {
             pump()
         }
     }
 
     function pump(): void {
-        if (closed || active) return
-        const visible = waiting.findIndex((job) => !job.background)
+        if (closed || activeJob) return
+        const visible = waiting.findIndex((job) => !job[1])
         const [next] = waiting.splice(Math.max(0, visible), 1)
         if (next) void run(next)
     }
 
     // One worker owns the document. Serialize extraction, rasterization and
-    // export, allowing a visible page to interrupt a background search.
+    // export, coalescing duplicate in-flight work and letting visible pages
+    // preempt background search.
     function schedule<T>(
         key: string,
         { signal, priority }: PdfPageOptions,
         work: () => Promise<T>,
-        cache?: PageCache<T>,
+        cache?: Cache<T>,
         cost?: (value: T) => number,
+        clone?: (value: T) => T,
+        readOnly = false,
     ): Promise<T> {
         throwIfAborted(signal)
-        const hit = cache?.read(key)
+        const hit = cache?.[0](key, readOnly)
         if (hit !== undefined) return Promise.resolve(hit)
+        const background = priority === 'background'
+
         return new Promise<T>((resolve, reject) => {
+            let job = key ? inFlight.get(key) : undefined
+            const created = !job
+            if (!job) {
+                const waiters: Waiter<T>[] = []
+                const settle = (value: T, stored: boolean) => {
+                    let claimed = false
+                    for (const [, ro, res, , cleanup] of waiters.splice(0)) {
+                        cleanup()
+                        if (!clone || ro) res(value)
+                        else if (stored || claimed) res(clone(value))
+                        else {
+                            claimed = true
+                            res(value)
+                        }
+                    }
+                }
+                job = [
+                    key,
+                    background,
+                    waiters as Waiter<unknown>[],
+                    async () => {
+                        const cached = cache?.[0](key, true)
+                        if (cached !== undefined)
+                            return () => settle(cached, true)
+                        const value = await work()
+                        return () =>
+                            settle(
+                                value,
+                                Boolean(
+                                    cache &&
+                                    cost &&
+                                    cache[1](key, value, cost(value)),
+                                ),
+                            )
+                    },
+                    (reason) => {
+                        for (const [, , , rej, cleanup] of waiters.splice(0)) {
+                            cleanup()
+                            rej(reason)
+                        }
+                    },
+                ]
+                if (key) inFlight.set(key, job)
+                waiting.push(job)
+            } else if (!background) {
+                job[1] = false
+            }
+
+            const target = job
             const abort = (): void => {
-                if (active?.job === job) {
-                    active = undefined
-                    renderer.interrupt()
-                    if (waiting.length) queueMicrotask(pump)
+                const index = target[2].indexOf(waiter)
+                if (index === -1) return
+                target[2].splice(index, 1)
+                if (!target[2].length) {
+                    if (target[0]) inFlight.delete(target[0])
+                    if (activeJob === target) {
+                        activeJob = undefined
+                        activeToken++
+                        renderer.interrupt()
+                        if (waiting.length) queueMicrotask(pump)
+                    } else {
+                        const pos = waiting.indexOf(target)
+                        if (pos !== -1) waiting.splice(pos, 1)
+                    }
                 } else {
-                    const position = waiting.indexOf(job)
-                    if (position !== -1) waiting.splice(position, 1)
+                    target[1] = target[2].every((item) => item[0])
                 }
                 reject(abortedError(signal?.reason))
             }
-            const job: PageJob = {
-                key,
-                background: priority === 'background',
-                async execute() {
-                    const cached = cache?.read(key)
-                    if (cached !== undefined) return () => resolve(cached)
-                    const value = await work()
-                    return () => {
-                        if (cache && cost) cache.store(key, value, cost(value))
-                        resolve(value)
-                    }
-                },
+            const waiter: Waiter<unknown> = [
+                background,
+                readOnly,
+                resolve as (value: unknown) => void,
                 reject,
-                cleanup: () => signal?.removeEventListener('abort', abort),
-            }
+                () => signal?.removeEventListener('abort', abort),
+            ]
             signal?.addEventListener('abort', abort, { once: true })
-            waiting.push(job)
-            if (
-                !job.background &&
-                active?.job.background &&
-                active.job.key !== key
-            ) {
-                waiting.unshift(active.job)
-                active = undefined
+            target[2].push(waiter)
+            if (!target[1] && activeJob?.[1] && activeJob !== target) {
+                waiting.unshift(activeJob)
+                activeJob = undefined
+                activeToken++
                 renderer.interrupt()
+                if (!created) queueMicrotask(pump)
             }
-            if (!active) queueMicrotask(pump)
+            if (created && !activeJob) queueMicrotask(pump)
         })
     }
 
-    return {
+    const render = async (
+        index: number,
+        options: RenderPageOptions = {},
+        readOnly = false,
+    ): Promise<PdfPageFrame> => {
+        checkPage(index)
+        const { scale = 1 } = options
+        if (!Number.isFinite(scale) || scale <= 0)
+            throw new RangeError('PDF page scale must be positive and finite')
+        return schedule(
+            index + '@' + scale,
+            options,
+            () => renderer.render(index, scale),
+            frames,
+            (frame) => frame.rgba.byteLength,
+            copy,
+            readOnly,
+        )
+    }
+
+    const doc: InternalViewerDocument = {
         pageCount,
         isEncrypted: renderer.encrypted,
         async getOutline(options = {}) {
             checkOpen()
-            return schedule('outline', options, () => renderer.outline())
+            throwIfAborted(options.signal)
+            if (cachedOutline !== undefined) return cachedOutline
+            return schedule('outline', options, async () => {
+                const items = freezeOutline(await renderer.outline())
+                cachedOutline = items
+                return items
+            })
         },
         getPageSize(index) {
             checkPage(index)
@@ -227,41 +352,31 @@ export function createDocument(
                 async () => freezeContent(await renderer.content(index)),
                 content,
                 contentSize,
+                undefined,
+                true,
             )
         },
         async getPdfBlob(options = {}) {
             checkOpen()
             const values = options.formValues && { ...options.formValues }
-            return schedule('export', options, () => renderer.file(values))
+            return schedule('', options, () => renderer.file(values))
         },
-        async renderPage(index, options = {}) {
-            checkPage(index)
-            const { scale = 1 } = options
-            if (!Number.isFinite(scale) || scale <= 0)
-                throw new RangeError(
-                    'PDF page scale must be positive and finite',
-                )
-            return schedule(
-                index + '@' + scale,
-                options,
-                () => renderer.render(index, scale),
-                frames,
-                (frame) => frame.rgba.byteLength,
-            )
-        },
+        renderPage: (index, options) => render(index, options, false),
+        [renderPageView]: (index, options) => render(index, options, true),
         close() {
             if (closed) return
             closed = true
-            if (active) waiting.push(active.job)
-            active = undefined
+            if (activeJob) waiting.push(activeJob)
+            activeJob = undefined
+            activeToken++
+            inFlight.clear()
+            cachedOutline = undefined
             renderer.close()
-            for (const job of waiting) {
-                job.cleanup()
-                job.reject(abortedError(undefined))
-            }
+            for (const job of waiting) job[4](abortedError(undefined))
             waiting.length = 0
-            frames.clear()
-            content.clear()
+            frames[2]()
+            content[2]()
         },
     }
+    return doc
 }

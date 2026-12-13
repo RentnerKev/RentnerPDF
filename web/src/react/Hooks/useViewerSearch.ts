@@ -15,13 +15,18 @@ import {
 } from '../viewer-search.ts'
 
 const maxMatches = 10_000
-const empty: readonly PdfSearchMatch[] = []
+export const emptyMatches: readonly PdfSearchMatch[] = Object.freeze([])
+export const emptyMatchesByPage: ReadonlyMap<
+    number,
+    readonly PdfSearchMatch[]
+> = new Map()
 
 export interface ViewerSearch {
     readonly input: RefObject<HTMLInputElement | null>
     readonly isOpen: boolean
     readonly query: string
     readonly matches: readonly PdfSearchMatch[]
+    readonly matchesByPage: ReadonlyMap<number, readonly PdfSearchMatch[]>
     readonly active: PdfSearchMatch | undefined
     readonly status: string
     readonly setQuery: (query: string) => void
@@ -34,6 +39,7 @@ export interface ViewerSearch {
 interface Results {
     readonly request: object
     readonly matches: readonly PdfSearchMatch[]
+    readonly matchesByPage: ReadonlyMap<number, readonly PdfSearchMatch[]>
     readonly done: boolean
     readonly failed: boolean
 }
@@ -51,10 +57,14 @@ export function useViewerSearch(
     }>()
     const [results, setResults] = useState<Results>()
     const input = useRef<HTMLInputElement>(null)
-    const term = isOpen ? searchTerm(query) : ''
+    const term = useMemo(
+        () => (isOpen ? searchTerm(query) : ''),
+        [isOpen, query],
+    )
     const request = useMemo(() => ({ pdf, term }), [pdf, term])
     const current = results?.request === request ? results : undefined
-    const matches = current?.matches ?? empty
+    const matches = current?.matches ?? emptyMatches
+    const matchesByPage = current?.matchesByPage ?? emptyMatchesByPage
     const index = selection?.request === request ? selection.index : 0
     const active = matches[index]
 
@@ -73,14 +83,19 @@ export function useViewerSearch(
     }, [isOpen, focus])
 
     useEffect(() => {
-        setResults(undefined)
-        setSelection(undefined)
+        setResults((previous) =>
+            previous === undefined ? previous : undefined,
+        )
+        setSelection((previous) =>
+            previous === undefined ? previous : undefined,
+        )
         if (!request.term || !request.pdf) return
         const document = request.pdf
         const controller = new AbortController()
         const { signal } = controller
         const search = async () => {
             const found: PdfSearchMatch[] = []
+            const byPage = new Map<number, readonly PdfSearchMatch[]>()
             let failed = false
             for (
                 let page = 0;
@@ -101,11 +116,15 @@ export function useViewerSearch(
                         maxMatches - found.length,
                     )
                     const first = found.length === 0
-                    found.push(...hits)
+                    if (hits.length) {
+                        found.push(...hits)
+                        byPage.set(page, hits)
+                    }
                     if (hits.length && (first || page % 16 === 0)) {
                         setResults({
                             request,
                             matches: found.slice(),
+                            matchesByPage: new Map(byPage),
                             done: false,
                             failed,
                         })
@@ -117,7 +136,13 @@ export function useViewerSearch(
                 }
             }
             if (!signal.aborted)
-                setResults({ request, matches: found, done: true, failed })
+                setResults({
+                    request,
+                    matches: found,
+                    matchesByPage: byPage,
+                    done: true,
+                    failed,
+                })
         }
         const debounce = setTimeout(() => {
             void search()
@@ -132,35 +157,47 @@ export function useViewerSearch(
         if (active) goToPage(active.page, active.y, active.x)
     }, [active, goToPage])
 
-    const move = (step: number) => {
-        if (matches.length)
-            setSelection({
-                request,
-                index: (index + step + matches.length) % matches.length,
-            })
-    }
     let status = ''
     if (term) {
         if (matches.length)
             status =
-                String(index + 1) +
-                ' of ' +
-                String(matches.length) +
+                `${index + 1} of ${matches.length}` +
                 (matches.length === maxMatches ? '+' : '')
         else status = current?.done ? 'No matches' : 'Searching…'
         if (current?.failed) status += ' (partial)'
     }
-    return {
-        input,
+    return useMemo(() => {
+        const move = (step: number) => {
+            if (matches.length)
+                setSelection({
+                    request,
+                    index: (index + step + matches.length) % matches.length,
+                })
+        }
+        return {
+            input,
+            isOpen,
+            query,
+            matches,
+            matchesByPage,
+            active,
+            status,
+            setQuery,
+            open,
+            close,
+            next: () => move(1),
+            previous: () => move(-1),
+        }
+    }, [
         isOpen,
         query,
+        request,
+        index,
         matches,
+        matchesByPage,
         active,
         status,
-        setQuery,
         open,
         close,
-        next: () => move(1),
-        previous: () => move(-1),
-    }
+    ])
 }

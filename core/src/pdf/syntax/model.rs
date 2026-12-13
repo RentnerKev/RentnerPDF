@@ -108,13 +108,75 @@ pub fn parse_work(data: &[u8], cap: u64) -> Result<ParseWork, Refusal> {
 /// Bound the reads needed to open an encrypted cross-reference. Its object
 /// streams only become decodable after authentication; the reconstructed file
 /// goes through the full ordinary work model before the renderer opens it.
+/// Budgets only the reachable `startxref` -> `/Prev` -> `/XRefStm` chain instead
+/// of scanning opaque ciphertext throughout the file body.
 #[cfg(feature = "viewer")]
 pub(crate) fn encrypted_xref_work(data: &[u8], cap: u64) -> Result<(), Refusal> {
     let mut model = Model::new(data, cap);
-    model.meter.charge_bytes(data.len(), 2)?;
-    model.scan(true)?;
-    model.xref_tables()?;
-    model.xref_headers()?;
+    model.meter.charge_bytes(data.len(), 1)?;
+    let keyword = b"startxref";
+    let Some(pos) = data.windows(keyword.len()).rposition(|w| w == keyword) else {
+        return Ok(());
+    };
+    let span = Span::new(data, pos, model.meter.left());
+    let start = span.trivia(pos + keyword.len())?;
+    let Some((first_offset, end)) = span.unsigned(start)? else {
+        return Ok(());
+    };
+    model.meter.charge_bytes(end - pos, 1)?;
+    let mut queue = vec![first_offset];
+    let mut seen = HashSet::new();
+    while let Some(offset) = queue.pop() {
+        if !seen.insert(offset) {
+            continue;
+        }
+        let Ok(offset_usize) = usize::try_from(offset) else {
+            continue;
+        };
+        if offset_usize >= data.len() {
+            continue;
+        }
+        let span = Span::new(data, offset_usize, model.meter.left());
+        let at_pos = span.trivia(offset_usize)?;
+        model.meter.charge_bytes(at_pos - offset_usize, 1)?;
+        if data.get(at_pos..).is_some_and(|s| s.starts_with(b"xref")) {
+            let (entries, work) = model.xref_table(at_pos + 4)?;
+            model.meter.charge(work)?;
+            model.xref.extend(entries);
+            if let Some(trailer_kw) = find(data, at_pos + 4, b"trailer") {
+                let dict_pos = model
+                    .span(At {
+                        buffer: 0,
+                        position: trailer_kw + 7,
+                    })
+                    .trivia(trailer_kw + 7)?;
+                let dict_at = At {
+                    buffer: 0,
+                    position: dict_pos,
+                };
+                if data.get(dict_pos..).is_some_and(|s| s.starts_with(b"<<")) {
+                    for key in [&b"Prev"[..], b"XRefStm"] {
+                        if let Some(next) = model.integer_entry::<u64>(dict_at, key)? {
+                            queue.push(next);
+                        }
+                    }
+                }
+            }
+        } else {
+            let before = model.dicts.len();
+            model.header_at_offset(offset)?;
+            if model.dicts.len() > before {
+                let dicts: Vec<At> = model.dicts.keys().copied().collect();
+                for dict_at in dicts {
+                    for key in [&b"Prev"[..], b"XRefStm"] {
+                        if let Some(next) = model.integer_entry::<u64>(dict_at, key)? {
+                            queue.push(next);
+                        }
+                    }
+                }
+            }
+        }
+    }
     for (number, index) in model.stream_definitions() {
         model.stream_extent(number, index)?;
         model.xref_stream(number, index)?;

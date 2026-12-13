@@ -10,7 +10,7 @@ use std::sync::Arc;
 use crate::display::LinkTarget;
 use crate::geometry::Rect;
 use crate::interpreter::{Context, InterpreterCache, TransformExt, interpret_page};
-use crate::pdf::syntax::content_work;
+use crate::pdf::syntax::object::{Array, Dict, MaybeRef, Object};
 
 use super::{Document, Error};
 pub use forms::{FieldOption, FieldRegion, FieldType};
@@ -161,23 +161,75 @@ impl Document {
     /// Extract selectable text and supported links from a zero-based PDF page.
     pub fn page_content(&self, index: usize) -> Result<PageContent, Error> {
         let size = self.page_size(index).ok_or(Error::PageNotFound)?;
-        content_work(&self.indexed, index, MAX_CONTENT_WORK, &self.parse, true)
-            .map_err(|_| Error::Limit)?;
+        self.check_page_work(index, MAX_CONTENT_WORK)?;
         let page = self.pdf.page(index).ok_or(Error::InvalidPdf)?;
         let transform = page.initial_transform(true).to_kurbo();
+        let cache = InterpreterCache::with_shared(
+            self.object_cache.clone(),
+            self.font_programs.clone(),
+            true,
+        );
         let mut context = Context::new(
             transform,
             Rect::new(0.0, 0.0, size.0, size.1),
-            &InterpreterCache::for_text(),
+            &cache,
             page.xref(),
             self.settings.clone(),
         );
         let mut extractor = text::Extractor::default();
         interpret_page(&page, &mut context, &mut extractor);
         let mut collector = extractor.finish()?;
-        links::collect(self, index, transform, size, &mut collector)?;
+        let mut fields = Vec::new();
+        let indexed_page = self.indexed.pages().get(index).ok_or(Error::PageNotFound)?;
+        if let Some(annotations) = indexed_page.raw().get::<Array>(b"Annots") {
+            let mut resolver = links::Destinations::new(self);
+            resolver.charge(annotations.data().len())?;
+            let mut form_reader = if self.has_acroform() {
+                forms::Reader::for_document(self)?
+            } else {
+                None
+            };
+            if let Some(reader) = &mut form_reader {
+                reader.charge(annotations.data().len())?;
+            }
+            let xref = self.indexed.xref();
+            for value in annotations.raw_iter() {
+                let (annotation, reference) = match value {
+                    MaybeRef::Ref(reference) => {
+                        let Some(dict) = xref.get::<Dict>(reference) else {
+                            continue;
+                        };
+                        (dict, Some(reference))
+                    }
+                    MaybeRef::NotRef(Object::Dict(dict)) => (dict, None),
+                    _ => continue,
+                };
+                let len = annotation.data().len();
+                resolver.charge(len)?;
+                if annotation.name_eq(b"Subtype", b"Link") {
+                    links::collect_annotation(
+                        &annotation,
+                        transform,
+                        size,
+                        &mut resolver,
+                        &mut collector,
+                    )?;
+                } else if let Some(reader) = &mut form_reader {
+                    reader.charge(len)?;
+                    if annotation.name_eq(b"Subtype", b"Widget") {
+                        reader.collect_annotation(
+                            annotation,
+                            reference,
+                            transform,
+                            size,
+                            &mut fields,
+                        )?;
+                    }
+                }
+            }
+        }
         let mut content = collector.finish();
-        content.fields = forms::collect(self, index, transform, size)?;
+        content.fields = fields;
         Ok(content)
     }
 }
@@ -186,7 +238,16 @@ impl Document {
 pub(super) fn encode(content: PageContent) -> Result<Vec<u8>, Error> {
     use std::fmt::Write as _;
 
-    let mut json = String::from("{\"text\":[");
+    let estimate = content
+        .text
+        .len()
+        .saturating_mul(64)
+        .saturating_add(content.links.len().saturating_mul(64))
+        .saturating_add(content.fields.len().saturating_mul(128))
+        .saturating_add(64)
+        .min(MAX_JSON_BYTES);
+    let mut json = String::with_capacity(estimate);
+    json.push_str("{\"text\":[");
     for (index, region) in content.text.into_iter().enumerate() {
         if index != 0 {
             json.push(',');
@@ -214,7 +275,7 @@ pub(super) fn encode(content: PageContent) -> Result<Vec<u8>, Error> {
             }
             LinkDestination::Page { index, top } => {
                 let _ = write!(json, "{{\"page\":{index}");
-                if let Some(top) = top {
+                if let Some(top) = top.filter(|top| top.is_finite()) {
                     let _ = write!(json, ",\"top\":{top}");
                 }
             }
@@ -226,6 +287,7 @@ pub(super) fn encode(content: PageContent) -> Result<Vec<u8>, Error> {
         }
     }
     json.push_str("],\"fields\":[");
+    #[cfg(not(rentnerpdf_layout_viewer))]
     for (index, field) in content.fields.into_iter().enumerate() {
         if index != 0 {
             json.push(',');
@@ -242,7 +304,12 @@ pub(super) fn encode(content: PageContent) -> Result<Vec<u8>, Error> {
     Ok(json.into_bytes())
 }
 
-#[cfg(all(target_arch = "wasm32", target_os = "unknown", not(rentnerpdf_wasm)))]
+#[cfg(all(
+    target_arch = "wasm32",
+    target_os = "unknown",
+    not(rentnerpdf_wasm),
+    not(rentnerpdf_layout_viewer)
+))]
 fn json_field(out: &mut String, field: FieldRegion) -> Result<(), Error> {
     use std::fmt::Write as _;
 
@@ -252,14 +319,18 @@ fn json_field(out: &mut String, field: FieldRegion) -> Result<(), Error> {
         FieldType::Radio => "radio",
         FieldType::Select => "select",
     };
-    let _ = write!(out, "{{\"type\":\"{field_type}\",\"name\":");
+    out.push_str("{\"type\":\"");
+    out.push_str(field_type);
+    out.push_str("\",\"name\":");
     json_string(out, &field.name);
     out.push_str(",\"value\":");
     json_string(out, &field.value);
     json_rect(out, field.rect);
     for (key, value) in [("label", field.label), ("exportValue", field.export_value)] {
         if let Some(value) = value {
-            let _ = write!(out, ",\"{key}\":");
+            out.push_str(",\"");
+            out.push_str(key);
+            out.push_str("\":");
             json_string(out, &value);
         }
     }
@@ -273,7 +344,9 @@ fn json_field(out: &mut String, field: FieldRegion) -> Result<(), Error> {
         ("noToggleToOff", field.no_toggle_to_off),
     ] {
         if enabled {
-            let _ = write!(out, ",\"{key}\":true");
+            out.push_str(",\"");
+            out.push_str(key);
+            out.push_str("\":true");
         }
     }
     if let Some(maximum) = field.max_length {
@@ -314,17 +387,37 @@ fn json_rect(out: &mut String, rect: Rect) {
 }
 
 fn json_string(out: &mut String, text: &str) {
-    use std::fmt::Write as _;
+    const HEX: &[u8; 16] = b"0123456789abcdef";
     out.push('"');
-    for c in text.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\0'..='\u{1f}' => {
-                let _ = write!(out, "\\u{:04x}", u32::from(c));
+    let bytes = text.as_bytes();
+    let mut start = 0;
+    for (i, &byte) in bytes.iter().enumerate() {
+        if byte == b'"' || byte == b'\\' || byte < 0x20 {
+            if start < i {
+                out.push_str(&text[start..i]);
             }
-            _ => out.push(c),
+            match byte {
+                b'"' => out.push_str("\\\""),
+                b'\\' => out.push_str("\\\\"),
+                _ => {
+                    let esc = [
+                        b'\\',
+                        b'u',
+                        b'0',
+                        b'0',
+                        HEX[usize::from(byte >> 4)],
+                        HEX[usize::from(byte & 0x0f)],
+                    ];
+                    if let Ok(s) = std::str::from_utf8(&esc) {
+                        out.push_str(s);
+                    }
+                }
+            }
+            start = i + 1;
         }
+    }
+    if start < bytes.len() {
+        out.push_str(&text[start..]);
     }
     out.push('"');
 }

@@ -50,10 +50,14 @@ impl<'a> InterpreterCache<'a> {
     }
 
     #[cfg(feature = "viewer")]
-    pub(crate) fn for_text() -> Self {
+    pub(crate) fn with_shared(
+        object_cache: Cache,
+        programs: crate::interpreter::pdf_font::SharedProgramCache,
+        allow_metrics_only: bool,
+    ) -> Self {
         Self {
-            font_cache: FontCache::for_text(),
-            object_cache: Cache::new(),
+            font_cache: FontCache::with_shared(programs, allow_metrics_only),
+            object_cache,
         }
     }
 }
@@ -142,7 +146,7 @@ impl<'a> Context<'a> {
         &mut self,
         clip_path: BezPath,
         fill: FillRule,
-        device: &mut impl Device<'a>,
+        device: &mut dyn Device<'a>,
     ) {
         if let Some(clip_rect) = path_as_rect(&clip_path) {
             let cur_bbox = self.bbox();
@@ -176,7 +180,7 @@ impl<'a> Context<'a> {
         self.stack.push_clip(ClipType::Real);
     }
 
-    pub(crate) fn pop_clip(&mut self, device: &mut impl Device<'a>) {
+    pub(crate) fn pop_clip(&mut self, device: &mut dyn Device<'a>) {
         if let Some(ClipType::Real) = self.stack.pop_clip() {
             device.pop_clip();
             self.pop_bbox();
@@ -202,7 +206,7 @@ impl<'a> Context<'a> {
             .unwrap_or(Affine::IDENTITY)
     }
 
-    pub(crate) fn restore_state(&mut self, device: &mut impl Device<'a>) {
+    pub(crate) fn restore_state(&mut self, device: &mut dyn Device<'a>) {
         let Some(target_clips) = self.stack.restore_target_clips() else {
             return;
         };

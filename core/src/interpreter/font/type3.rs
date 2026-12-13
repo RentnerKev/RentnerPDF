@@ -1,14 +1,15 @@
 use crate::geometry::{Affine, BezPath};
+use crate::interpreter::BlendMode;
 use crate::interpreter::context::Context;
 use crate::interpreter::device::Device;
 use crate::interpreter::font::{GlyphRun, Type3Glyph, UNITS_PER_EM};
+use crate::interpreter::interpret::interpret_dyn;
 use crate::interpreter::interpret::state::TextState;
 use crate::interpreter::syntax::content::TypedIter;
 use crate::interpreter::syntax::content::ops::TypedInstruction;
 use crate::interpreter::syntax::object::dict::keys::RESOURCES;
 use crate::interpreter::syntax::page::Resources;
 use crate::interpreter::x_object::soft_mask::SoftMask;
-use crate::interpreter::{BlendMode, interpret};
 use crate::interpreter::{ClipPath, DrawMode, DrawProps, ImageDrawProps};
 use crate::interpreter::{Image, Paint};
 
@@ -17,7 +18,7 @@ pub(crate) fn render_glyph<'a>(
     transform: Affine,
     glyph_transform: Affine,
     paint: &Paint<'a>,
-    device: &mut impl Device<'a>,
+    device: &mut dyn Device<'a>,
 ) -> Option<()> {
     let mut state = glyph.state.clone();
     let root_transform = transform
@@ -73,21 +74,21 @@ pub(crate) fn render_glyph<'a>(
 
     if is_shape_glyph {
         let mut device = Type3ShapeGlyphDevice::new(device, paint.clone());
-        interpret(iter, resources, &mut context, &mut device);
+        interpret_dyn(iter, resources, &mut context, &mut device);
     } else {
-        interpret(iter, resources, &mut context, device);
+        interpret_dyn(iter, resources, &mut context, device);
     }
 
     Some(())
 }
 
-struct Type3ShapeGlyphDevice<'a, 'b, T: Device<'a>> {
-    inner: &'b mut T,
+struct Type3ShapeGlyphDevice<'a, 'b> {
+    inner: &'b mut dyn Device<'a>,
     paint: Paint<'a>,
 }
 
-impl<'a, 'b, T: Device<'a>> Type3ShapeGlyphDevice<'a, 'b, T> {
-    pub(crate) fn new(device: &'b mut T, paint: Paint<'a>) -> Self {
+impl<'a, 'b> Type3ShapeGlyphDevice<'a, 'b> {
+    pub(crate) fn new(device: &'b mut dyn Device<'a>, paint: Paint<'a>) -> Self {
         Self {
             inner: device,
             paint,
@@ -96,7 +97,7 @@ impl<'a, 'b, T: Device<'a>> Type3ShapeGlyphDevice<'a, 'b, T> {
 }
 
 // Only filling, stroking of paths and stencil masks are allowed.
-impl<'a, T: Device<'a>> Device<'a> for Type3ShapeGlyphDevice<'a, '_, T> {
+impl<'a> Device<'a> for Type3ShapeGlyphDevice<'a, '_> {
     fn draw_path(&mut self, path: &BezPath, props: DrawProps<'a>, draw_mode: &DrawMode) {
         let props = DrawProps {
             paint: self.paint.clone(),

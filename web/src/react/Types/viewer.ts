@@ -5,6 +5,7 @@ import type {
     RefObject,
 } from 'react'
 import type {
+    PdfFormField,
     PdfFormValues,
     PdfPageSize,
     PdfSource,
@@ -14,6 +15,7 @@ import type {
 import type { ViewerPart } from '../viewer-styles.ts'
 import type { ViewerForms } from '../Hooks/useViewerForms.ts'
 import type { ViewerSearch } from '../Hooks/useViewerSearch.ts'
+import type { PdfSearchMatch } from '../viewer-search.ts'
 
 export type PdfViewerTheme = 'auto' | 'light' | 'dark'
 export type PdfViewerPageMode = 'single' | 'spread'
@@ -156,6 +158,7 @@ export interface ViewerPageLayout {
 }
 
 export interface ViewerPagePlacement extends ViewerPageLayout {
+    readonly scale: number
     readonly renderScale: number
 }
 
@@ -178,8 +181,10 @@ export interface PdfViewerPageProps {
     readonly page: ViewerPagePlacement
     readonly rotation: number
     readonly goToPage: ViewerPageNavigation
-    readonly search: ViewerSearch
-    readonly forms: ViewerForms
+    readonly matches: readonly PdfSearchMatch[]
+    readonly activeMatch: PdfSearchMatch | undefined
+    readonly formValues: PdfFormValues
+    readonly onFormChange: (field: PdfFormField, value: string) => void
     readonly onError: (error: unknown) => void
 }
 
@@ -211,6 +216,7 @@ export interface PdfViewerLogicResult {
         readonly canZoomOut: boolean
         readonly canZoomIn: boolean
         readonly rotation: ViewerRotation
+        readonly ratio: number
         readonly activePage: number
         readonly pageMode: PdfViewerPageMode
         readonly theme: PdfViewerTheme

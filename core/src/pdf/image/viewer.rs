@@ -11,6 +11,13 @@ pub(crate) struct ViewerPixels {
 }
 
 impl ViewerPixels {
+    pub(crate) fn byte_len(&self) -> usize {
+        self.color
+            .len()
+            .saturating_add(self.alpha.as_ref().map_or(0, Vec::len))
+    }
+
+    #[inline]
     pub(crate) fn pixel(&self, index: usize) -> Option<[u8; 4]> {
         let step = self.bytes_per_sample;
         let start = index * self.channels * step;
@@ -42,7 +49,7 @@ impl Image {
             .checked_mul(height as usize)
             .ok_or(Error::Limit)?;
         let channels = usize::from(metadata.color_space.num_components());
-        let mut bytes_per_sample = 1;
+        let mut bytes_per_sample = 1usize;
         let (color, alpha) = match self.0.inner.as_ref().map_err(|_| Error::InvalidLayout)? {
             Repr::Jpeg(jpeg) => {
                 let samples = crate::interpreter::syntax::filter::jpeg_samples(
@@ -72,16 +79,40 @@ impl Image {
             }
             Repr::Sampled(samples) => {
                 bytes_per_sample = usize::from(samples.bits_per_component.as_u8() / 8);
-                let alpha = samples
-                    .alpha_channel
-                    .as_ref()
-                    .map(|bytes| inflate(bytes, pixels * bytes_per_sample))
-                    .transpose()?;
-                let color = inflate(&samples.color_channel, pixels * channels * bytes_per_sample)?;
+                #[cfg(not(rentnerpdf_layout_viewer))]
+                let (color, alpha) = {
+                    let alpha_len = pixels.checked_mul(bytes_per_sample).ok_or(Error::Limit)?;
+                    let color_len = alpha_len.checked_mul(channels).ok_or(Error::Limit)?;
+                    let alpha = samples
+                        .alpha_channel
+                        .as_ref()
+                        .map(|bytes| inflate(bytes, alpha_len))
+                        .transpose()?;
+                    let color = inflate(&samples.color_channel, color_len)?;
+                    (color, alpha)
+                };
+                #[cfg(rentnerpdf_layout_viewer)]
+                let (color, alpha) = {
+                    let alpha_len = pixels.checked_mul(bytes_per_sample).ok_or(Error::Limit)?;
+                    let alpha = match &samples.alpha_channel {
+                        Some(bytes) => {
+                            if bytes.len() != alpha_len {
+                                return Err(Error::InvalidLayout);
+                            }
+                            Some(bytes.clone())
+                        }
+                        None => None,
+                    };
+                    (samples.color_channel.clone(), alpha)
+                };
                 (color, alpha)
             }
         };
-        if color.len() != pixels * channels * bytes_per_sample {
+        let expected_color = pixels
+            .checked_mul(channels)
+            .and_then(|value| value.checked_mul(bytes_per_sample))
+            .ok_or(Error::Limit)?;
+        if color.len() != expected_color {
             return Err(Error::InvalidLayout);
         }
         Ok(ViewerPixels {
@@ -93,6 +124,7 @@ impl Image {
     }
 }
 
+#[cfg(not(rentnerpdf_layout_viewer))]
 fn inflate(data: &[u8], length: usize) -> Result<Vec<u8>, Error> {
     let mut buffer = Vec::new();
     buffer.try_reserve_exact(length).map_err(|_| Error::Limit)?;

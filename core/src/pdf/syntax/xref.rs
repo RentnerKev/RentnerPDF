@@ -17,7 +17,8 @@ use super::object::{
     feature = "viewer",
     target_arch = "wasm32",
     target_os = "unknown",
-    not(rentnerpdf_wasm)
+    not(rentnerpdf_wasm),
+    not(rentnerpdf_layout_viewer)
 ))]
 thread_local! {
     static MISSING: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
@@ -27,10 +28,33 @@ thread_local! {
     feature = "viewer",
     target_arch = "wasm32",
     target_os = "unknown",
-    not(rentnerpdf_wasm)
+    not(rentnerpdf_wasm),
+    not(rentnerpdf_layout_viewer)
 ))]
 pub(crate) fn take_missing() -> u32 {
     MISSING.replace(0)
+}
+
+#[cfg(all(
+    feature = "viewer",
+    target_arch = "wasm32",
+    target_os = "unknown",
+    not(rentnerpdf_wasm),
+    not(rentnerpdf_layout_viewer)
+))]
+pub(crate) fn has_missing() -> bool {
+    MISSING.get() != 0
+}
+
+#[cfg(not(all(
+    feature = "viewer",
+    target_arch = "wasm32",
+    target_os = "unknown",
+    not(rentnerpdf_wasm),
+    not(rentnerpdf_layout_viewer)
+)))]
+pub(crate) fn has_missing() -> bool {
+    false
 }
 
 /// A document the letterhead reader cannot open.
@@ -60,6 +84,16 @@ struct Members {
     items: Vec<Option<(u32, Bytes)>>,
 }
 
+#[cfg(feature = "viewer")]
+#[derive(Clone, Debug)]
+pub(crate) struct TrailerInfo {
+    pub(crate) xref_offset: usize,
+    pub(crate) is_xref_stream: bool,
+    pub(crate) xref_stream_obj: Option<u32>,
+    pub(crate) size: u32,
+    pub(crate) id: Option<Vec<u8>>,
+}
+
 #[derive(Default)]
 struct Directory {
     entries: BTreeMap<u32, Entry>,
@@ -67,6 +101,8 @@ struct Directory {
     info: Option<ObjRef>,
     // Object streams discovered while reconstructing a broken cross-reference.
     containers: BTreeSet<ObjRef>,
+    #[cfg(feature = "viewer")]
+    trailer: Option<TrailerInfo>,
 }
 
 /// Resolves file objects and members of compressed object streams by number and generation.
@@ -75,6 +111,8 @@ pub struct Index {
     objects: BTreeMap<ObjRef, Location>,
     root: ObjRef,
     info: Option<ObjRef>,
+    #[cfg(feature = "viewer")]
+    trailer: Option<TrailerInfo>,
 }
 
 /// The live xref without opening encrypted object-stream members.
@@ -108,7 +146,7 @@ impl Index {
             match sections(&data, offset, check_encryption)
                 .and_then(|dir| Self::build(source.clone(), dir))
             {
-                Err(LoadPdfError::Invalid) => {}
+                Err(LoadPdfError::Invalid) if !has_missing() => {}
                 result => return result,
             }
         }
@@ -168,13 +206,15 @@ impl Index {
             objects,
             root: directory.root.ok_or(LoadPdfError::Invalid)?,
             info: directory.info,
+            #[cfg(feature = "viewer")]
+            trailer: directory.trailer,
         });
         let (encryption, encryption_ref) = match encryption {
             MaybeRef::Ref(id) => (
                 index.get::<Dict>(id).ok_or(LoadPdfError::Invalid)?,
                 Some(id),
             ),
-            MaybeRef::NotRef(Object::Dict(dict)) => (dict, None),
+            MaybeRef::NotRef(Object::Dict(dict)) => (dict.with_index(Arc::clone(&index)), None),
             _ => return Err(LoadPdfError::Invalid),
         };
         Ok(Some(EncryptedIndex {
@@ -207,6 +247,8 @@ impl Index {
             objects,
             root,
             info: dir.info,
+            #[cfg(feature = "viewer")]
+            trailer: dir.trailer,
         });
         let mut packed = Vec::new();
         for (number, requests) in members {
@@ -214,20 +256,20 @@ impl Index {
                 obj_number: number,
                 generation: 0,
             };
-            if let Some(Members { header, items }) = index.unpack(id) {
+            if let Some(Members { header, mut items }) = index.unpack(id) {
                 for (number, slot) in requests {
-                    if let Some(Some((actual, bytes))) = items.get(slot)
-                        && *actual == number
+                    if let Some(slot_ref) = items.get_mut(slot)
+                        && slot_ref
+                            .as_ref()
+                            .is_some_and(|(actual, _)| *actual == number)
+                        && let Some((_, bytes)) = slot_ref.take()
                     {
                         packed.push((
                             ObjRef {
                                 obj_number: number,
                                 generation: 0,
                             },
-                            Location::Packed {
-                                header,
-                                bytes: bytes.clone(),
-                            },
+                            Location::Packed { header, bytes },
                         ));
                     }
                 }
@@ -305,7 +347,7 @@ impl Index {
     pub fn info(&self) -> Option<ObjRef> {
         self.info
     }
-    pub(super) fn source(&self) -> &Arc<Vec<u8>> {
+    pub(crate) fn source(&self) -> &Arc<Vec<u8>> {
         &self.source
     }
     /// Returns the number of indexed objects.
@@ -316,6 +358,18 @@ impl Index {
     pub fn is_empty(&self) -> bool {
         self.objects.is_empty()
     }
+    /// Returns the highest object number currently indexed, or `0` if empty.
+    #[cfg(feature = "viewer")]
+    pub(crate) fn max_obj_number(&self) -> u32 {
+        self.objects
+            .last_key_value()
+            .map_or(0, |(id, _)| id.obj_number)
+    }
+    /// Returns metadata captured from the latest cross-reference trailer, if parsed cleanly.
+    #[cfg(feature = "viewer")]
+    pub(crate) fn trailer_info(&self) -> Option<&TrailerInfo> {
+        self.trailer.as_ref()
+    }
 
     fn location(&self, id: ObjRef) -> Option<&Location> {
         let location = self.objects.get(&id);
@@ -323,7 +377,8 @@ impl Index {
             feature = "viewer",
             target_arch = "wasm32",
             target_os = "unknown",
-            not(rentnerpdf_wasm)
+            not(rentnerpdf_wasm),
+            not(rentnerpdf_layout_viewer)
         ))]
         if location.is_none() && MISSING.get() == 0 {
             MISSING.set(id.obj_number);
@@ -369,7 +424,7 @@ impl Index {
 
     pub(crate) fn get_raw(self: &Arc<Self>, id: ObjRef) -> Option<MaybeRef<Object>> {
         let bytes = match self.location(id)? {
-            Location::File { body, .. } => Bytes::new(self.source.clone()).tail(*body)?,
+            Location::File { body, .. } => Bytes::from_tail(Arc::clone(&self.source), *body)?,
             Location::Packed { bytes, .. } => bytes.clone(),
         };
         parse(
@@ -400,7 +455,9 @@ fn file_location(
     offset: usize,
     generation: i32,
 ) -> Result<(ObjRef, Location), LoadPdfError> {
-    let (id, body) = identifier(source, offset, b"obj").ok_or(LoadPdfError::Invalid)?;
+    let lex = Span::new(source, 0, u64::MAX);
+    let start = lex.trivia(offset).map_err(|_| LoadPdfError::Invalid)?;
+    let (id, body) = identifier(source, start, b"obj").ok_or(LoadPdfError::Invalid)?;
     if id.obj_number != number || id.generation != generation {
         return Err(LoadPdfError::Invalid);
     }
@@ -411,6 +468,81 @@ fn file_location(
             body,
         },
     ))
+}
+
+/// Fast bounded trailer-chain probe to detect `/Encrypt` before scanning ciphertext.
+#[cfg(feature = "viewer")]
+pub(crate) fn has_encryption_trailer(source: &[u8]) -> bool {
+    let Some(mut offset) = source
+        .windows(9)
+        .rposition(|window| window == b"startxref")
+        .and_then(|at| uint(source, at + 9).map(|(value, _)| value))
+    else {
+        return false;
+    };
+    let lex = Span::new(source, 0, u64::MAX);
+    let mut visited = HashSet::new();
+    for _ in 0..64 {
+        if !visited.insert(offset) {
+            break;
+        }
+        let Ok(start) = lex.trivia(offset) else {
+            break;
+        };
+        let Some(slice) = source.get(start..) else {
+            break;
+        };
+        let trailer = if slice.starts_with(b"xref") {
+            let Some(marker) = slice.windows(7).position(|w| w == b"trailer") else {
+                break;
+            };
+            let Ok(dict_pos) = lex.trivia(start + marker + 7) else {
+                break;
+            };
+            let Some(dict_slice) =
+                source.get(dict_pos..dict_pos.saturating_add(64 * 1024).min(source.len()))
+            else {
+                break;
+            };
+            Dict::from_bytes(dict_slice)
+        } else {
+            let Some((_, body)) = identifier(source, start, b"obj") else {
+                break;
+            };
+            let Ok(dict_pos) = lex.trivia(body) else {
+                break;
+            };
+            let Some(dict_slice) =
+                source.get(dict_pos..dict_pos.saturating_add(64 * 1024).min(source.len()))
+            else {
+                break;
+            };
+            Dict::from_bytes(dict_slice)
+        };
+        let Some(trailer) = trailer else {
+            break;
+        };
+        if trailer.keys().any(|key| key == b"Encrypt") {
+            return true;
+        }
+        if let Some(hybrid) = trailer.get::<usize>(b"XRefStm")
+            && visited.insert(hybrid)
+            && let Ok(hstart) = lex.trivia(hybrid)
+            && let Some((_, body)) = identifier(source, hstart, b"obj")
+            && let Ok(dict_pos) = lex.trivia(body)
+            && let Some(dict_slice) =
+                source.get(dict_pos..dict_pos.saturating_add(64 * 1024).min(source.len()))
+            && let Some(ht) = Dict::from_bytes(dict_slice)
+            && ht.keys().any(|key| key == b"Encrypt")
+        {
+            return true;
+        }
+        let Some(prev) = trailer.get::<usize>(b"Prev") else {
+            break;
+        };
+        offset = prev;
+    }
+    false
 }
 
 fn uint(data: &[u8], pos: usize) -> Option<(usize, usize)> {
@@ -426,23 +558,58 @@ fn sections(
 ) -> Result<Directory, LoadPdfError> {
     let mut result = Directory::default();
     let mut visited = HashSet::new();
+    let mut first_section = true;
     while visited.insert(offset) {
         let data = file.data();
-        let (mut entries, trailer) = if data.get(offset..).is_some_and(|s| s.starts_with(b"xref")) {
-            table(file, offset).ok_or(LoadPdfError::Invalid)?
+        let lex = Span::new(data, 0, u64::MAX);
+        let start = lex.trivia(offset).map_err(|_| LoadPdfError::Invalid)?;
+        let is_classic = data.get(start..).is_some_and(|s| s.starts_with(b"xref"));
+        let (mut entries, trailer, xref_stream_obj) = if is_classic {
+            let (entries, trailer) = table(file, start).ok_or(LoadPdfError::Invalid)?;
+            (entries, trailer, None)
         } else {
-            xref_stream(file, offset).ok_or(LoadPdfError::Invalid)?
+            let (entries, trailer, stream_obj) =
+                xref_stream(file, start).ok_or(LoadPdfError::Invalid)?;
+            (entries, trailer, Some(stream_obj))
         };
+        #[cfg(feature = "viewer")]
+        if first_section
+            && let Some(size) = trailer
+                .get::<usize>(b"Size")
+                .and_then(|size| u32::try_from(size).ok())
+        {
+            let mut id = None;
+            let _ = super::object::dictionary_fields(trailer.data(), |key, span| {
+                if key.as_ref() == b"ID" && span.len() <= 4096 {
+                    id = Some(trailer.data()[span].to_vec());
+                }
+            });
+            result.trailer = Some(TrailerInfo {
+                xref_offset: offset,
+                is_xref_stream: !is_classic,
+                xref_stream_obj,
+                size,
+                id,
+            });
+        }
+        #[cfg(not(feature = "viewer"))]
+        let _ = (first_section, xref_stream_obj);
+        first_section = false;
         inspect(&trailer)?;
         if let Some(hybrid) = trailer.get::<usize>(b"XRefStm")
             && visited.insert(hybrid)
         {
-            let (extra, trailer) = xref_stream(file, hybrid).ok_or(LoadPdfError::Invalid)?;
+            let hstart = lex.trivia(hybrid).map_err(|_| LoadPdfError::Invalid)?;
+            let (extra, trailer, _) = xref_stream(file, hstart).ok_or(LoadPdfError::Invalid)?;
             inspect(&trailer)?;
             entries.extend(extra);
         }
-        for (number, entry) in entries {
-            result.entries.entry(number).or_insert(entry);
+        if result.entries.is_empty() {
+            result.entries = entries;
+        } else {
+            for (number, entry) in entries {
+                result.entries.entry(number).or_insert(entry);
+            }
         }
         result.root = result.root.or_else(|| trailer.get_ref(b"Root"));
         result.info = result.info.or_else(|| trailer.get_ref(b"Info"));
@@ -483,17 +650,10 @@ fn table(file: &Bytes, start: usize) -> Option<Section> {
         pos = lex.whitespace(next).ok()?;
         for number in first..first.checked_add(count)? {
             let row = data.get(pos..pos.checked_add(20)?)?;
-            let integer = |bytes: &[u8]| {
-                std::str::from_utf8(bytes)
-                    .ok()?
-                    .trim()
-                    .parse::<usize>()
-                    .ok()
-            };
             let entry = match row[17] {
                 b'n' => Entry::File {
-                    offset: integer(&row[..10])?,
-                    generation: integer(&row[11..16])?.try_into().ok()?,
+                    offset: ascii_uint(&row[..10])?,
+                    generation: ascii_uint(&row[11..16])?.try_into().ok()?,
                 },
                 b'f' => Entry::Free,
                 _ => return None,
@@ -504,6 +664,31 @@ fn table(file: &Bytes, start: usize) -> Option<Section> {
     }
 }
 
+fn ascii_uint(bytes: &[u8]) -> Option<usize> {
+    let mut value = 0usize;
+    let mut saw_digit = false;
+    for &byte in bytes {
+        match byte {
+            b'0'..=b'9' => {
+                value = value
+                    .checked_mul(10)?
+                    .checked_add(usize::from(byte - b'0'))?;
+                saw_digit = true;
+            }
+            b' ' | b'\t' if !saw_digit => {}
+            b' ' | b'\t' => {
+                return bytes
+                    .iter()
+                    .skip_while(|&&b| b != byte)
+                    .all(|&b| matches!(b, b' ' | b'\t'))
+                    .then_some(value);
+            }
+            _ => return None,
+        }
+    }
+    saw_digit.then_some(value)
+}
+
 fn direct_uint(value: MaybeRef<Object>) -> Option<usize> {
     let MaybeRef::NotRef(value) = value else {
         return None;
@@ -511,8 +696,8 @@ fn direct_uint(value: MaybeRef<Object>) -> Option<usize> {
     usize::from_object(value)
 }
 
-fn xref_stream(file: &Bytes, offset: usize) -> Option<Section> {
-    let (_, body) = identifier(file.data(), offset, b"obj")?;
+fn xref_stream(file: &Bytes, offset: usize) -> Option<(BTreeMap<u32, Entry>, Dict, u32)> {
+    let (id, body) = identifier(file.data(), offset, b"obj")?;
     let MaybeRef::NotRef(Object::Stream(stream)) =
         parse(file.tail(body)?, &Context::default(), true)?
     else {
@@ -562,7 +747,7 @@ fn xref_stream(file: &Bytes, offset: usize) -> Option<Section> {
             entries.insert(number.try_into().ok()?, entry);
         }
     }
-    Some((entries, dict.clone()))
+    Some((entries, dict.clone(), id.obj_number))
 }
 
 fn repair(file: &Bytes) -> Result<Directory, LoadPdfError> {

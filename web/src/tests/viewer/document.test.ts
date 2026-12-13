@@ -225,3 +225,30 @@ test('serializes bookmark and file operations and snapshots pending edits', asyn
         code: 'ENGINE_CLOSED',
     })
 })
+
+test('coalesces concurrent identical renders, promotes priority, caches outline and isolates waiter aborts', async () => {
+    const { pdf, renderer } = fixture(1024)
+    const pending = Promise.withResolvers<PdfPageFrame>()
+    renderer.render.mockImplementationOnce(() => pending.promise)
+    const controller = new AbortController()
+    const first = pdf.renderPage(0, {
+        priority: 'background',
+        signal: controller.signal,
+    })
+    const second = pdf.renderPage(0, { priority: 'visible' })
+    controller.abort()
+    await expect(first).rejects.toMatchObject({ code: 'ABORTED' })
+    expect(renderer.interrupt).not.toHaveBeenCalled()
+    pending.resolve(frame(7))
+    const rendered = await second
+    expect(rendered.rgba[0]).toBe(7)
+    expect(renderer.render).toHaveBeenCalledTimes(1)
+
+    const outlineA = await pdf.getOutline()
+    const outlineB = await pdf.getOutline()
+    expect(outlineA).toBe(outlineB)
+    expect(Object.isFrozen(outlineA)).toBe(true)
+    expect(Object.isFrozen(outlineA[0])).toBe(true)
+    expect(renderer.outline).toHaveBeenCalledTimes(1)
+    pdf.close()
+})

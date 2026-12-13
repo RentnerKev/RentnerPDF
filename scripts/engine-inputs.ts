@@ -64,18 +64,22 @@ export function collectCargoInputs(
     core: string,
     messages: string,
 ): CargoEngineInputs & { binary: string } {
-    const artifacts: CompilerArtifact[] = messages
-        .split(/\r?\n/)
-        .filter((line) => line.startsWith('{'))
-        .map((line) => JSON.parse(line) as { reason: string })
-        .filter(
-            (message): message is CompilerArtifact =>
-                message.reason === 'compiler-artifact',
-        )
-    const engine = artifacts.find(
-        ({ target }) =>
-            target.name === 'rentnerpdf' && target.kind.includes('cdylib'),
-    )
+    const artifacts: CompilerArtifact[] = []
+    let engine: CompilerArtifact | undefined
+    for (const line of messages.split(/\r?\n/)) {
+        if (!line.startsWith('{')) continue
+        const message = JSON.parse(line) as { reason: string }
+        if (message.reason !== 'compiler-artifact') continue
+        const artifact = message as CompilerArtifact
+        artifacts.push(artifact)
+        if (
+            engine === undefined &&
+            artifact.target.name === 'rentnerpdf' &&
+            artifact.target.kind.includes('cdylib')
+        ) {
+            engine = artifact
+        }
+    }
     const binary = engine?.filenames.find((file) =>
         /\.(?:dll|so|dylib|wasm)$/.test(file),
     )
@@ -106,18 +110,19 @@ export function collectCargoInputs(
             artifact.package_id,
             artifact.manifest_path,
         )
-        const features = [
-            ...new Set([...(crates.get(id) ?? []), ...artifact.features]),
-        ].toSorted()
+        const existing = crates.get(id)
+        const features = existing
+            ? [...new Set([...existing, ...artifact.features])].toSorted()
+            : [...new Set(artifact.features)].toSorted()
         crates.set(id, features)
     }
     return {
         binary,
         target,
         profile,
-        crates: [...crates.keys()]
-            .toSorted()
-            .map((id) => [id, crates.get(id)!]),
+        crates: [...crates.entries()].toSorted(([a], [b]) =>
+            a < b ? -1 : a > b ? 1 : 0,
+        ),
     }
 }
 
@@ -126,12 +131,13 @@ export function writeCargoInputs(
     directory: string,
     inputs: CargoEngineInputs,
     binary: string,
+    lockSha256: string = sha256(join(core, 'Cargo.lock')),
 ): void {
     const { target, profile, crates } = inputs
     const receipt = {
         target,
         profile,
-        lockSha256: sha256(join(core, 'Cargo.lock')),
+        lockSha256,
         binarySha256: sha256(binary),
         crates,
     }

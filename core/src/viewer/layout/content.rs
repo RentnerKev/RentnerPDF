@@ -9,6 +9,9 @@ use super::{Error, LayoutDocument};
 impl LayoutDocument {
     /// Return the layout's paginated bookmarks as UTF-8 JSON.
     pub fn outline_json(&self) -> Result<Vec<u8>, Error> {
+        if self.outline.len() > outline::MAX_OUTLINE_NODES {
+            return Err(Error::Limit);
+        }
         let mut roots = Vec::new();
         let mut path: Vec<(u8, OutlineNode)> = Vec::new();
         for entry in &self.outline {
@@ -60,12 +63,13 @@ impl LayoutDocument {
                 }
                 DisplayItem::Image(image) => {
                     if let Some(svg) = self.assets.svg(image.asset) {
-                        let transform = Affine::translate((f64::from(image.x), f64::from(image.y)))
-                            * Affine::scale_non_uniform(
-                                f64::from(image.width / svg.width),
-                                f64::from(image.height / svg.height),
-                            );
-                        svg_text(&mut collector, fonts, &svg.drawing.ops, transform)?;
+                        let (sx, sy) = (image.width / svg.width, image.height / svg.height);
+                        if sx.is_normal() && sy.is_normal() {
+                            let transform =
+                                Affine::translate((f64::from(image.x), f64::from(image.y)))
+                                    * Affine::scale_non_uniform(f64::from(sx), f64::from(sy));
+                            svg_text(&mut collector, fonts, &svg.drawing.ops, transform)?;
+                        }
                     }
                 }
                 _ => {}
@@ -114,6 +118,9 @@ fn positioned_text(
     transform: Affine,
 ) -> Result<(), Error> {
     collector.charge_layout(glyphs.len())?;
+    if text.trim().is_empty() {
+        return Ok(());
+    }
     let (ascent, descent) = fonts
         .face(instance.id)
         .map_or((0.8, 0.2), |face| (face.ascent, face.descent));

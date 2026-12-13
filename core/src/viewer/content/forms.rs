@@ -3,9 +3,8 @@
 mod appearance;
 mod export;
 
-use std::collections::HashSet;
-
 use crate::geometry::{Affine, Rect};
+use crate::hash::FxHashMap;
 use crate::pdf::syntax::object::{Array, Dict, MaybeRef, ObjRef, Object};
 
 use super::links::decode_text;
@@ -15,18 +14,18 @@ const MAX_FORM_WORK: usize = 16 * 1024 * 1024;
 const MAX_WIDGETS: usize = 8192;
 const MAX_FIELD_DEPTH: usize = 32;
 const MAX_OPTIONS: usize = 4096;
-const READ_ONLY: i32 = 1;
-const REQUIRED: i32 = 1 << 1;
-const MULTILINE: i32 = 1 << 12;
-const PASSWORD: i32 = 1 << 13;
-const NO_TOGGLE_TO_OFF: i32 = 1 << 14;
-const RADIO: i32 = 1 << 15;
-const PUSH_BUTTON: i32 = 1 << 16;
-const COMBO: i32 = 1 << 17;
-const EDIT: i32 = 1 << 18;
-const FILE_SELECT: i32 = 1 << 20;
-const MULTI_SELECT: i32 = 1 << 21;
-const RICH_TEXT: i32 = 1 << 25;
+const READ_ONLY: u32 = 1;
+const REQUIRED: u32 = 1 << 1;
+const MULTILINE: u32 = 1 << 12;
+const PASSWORD: u32 = 1 << 13;
+const NO_TOGGLE_TO_OFF: u32 = 1 << 14;
+const RADIO: u32 = 1 << 15;
+const PUSH_BUTTON: u32 = 1 << 16;
+const COMBO: u32 = 1 << 17;
+const EDIT: u32 = 1 << 18;
+const FILE_SELECT: u32 = 1 << 20;
+const MULTI_SELECT: u32 = 1 << 21;
+const RICH_TEXT: u32 = 1 << 25;
 
 /// A kind of editable AcroForm widget.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -99,39 +98,15 @@ struct Widget {
 
 type FieldObject = (Dict, Option<ObjRef>);
 
-pub(super) fn collect(
-    document: &Document,
-    page: usize,
-    transform: Affine,
-    size: (f64, f64),
-) -> Result<Vec<FieldRegion>, Error> {
-    let Some(mut reader) = Reader::new(document)? else {
-        return Ok(Vec::new());
-    };
-    let mut fields = Vec::new();
-    reader.page(page, |mut widget| {
-        let flags = widget.annotation.get::<i32>(b"F").unwrap_or(0);
-        if flags & (1 | 2 | 32) == 0
-            && let Some(rect) =
-                clipped_rect(transform.transform_rect_bbox(widget.region.rect), size)
-        {
-            widget.region.rect = rect;
-            widget.region.read_only |= document.is_encrypted();
-            fields.push(widget.region);
-        }
-        Ok(())
-    })?;
-    Ok(fields)
-}
-
-struct Reader<'a> {
+pub(super) struct Reader<'a> {
     document: &'a Document,
     remaining: usize,
     widgets: usize,
+    parents: FxHashMap<ObjRef, Dict>,
 }
 
 impl<'a> Reader<'a> {
-    fn new(document: &'a Document) -> Result<Option<Self>, Error> {
+    pub(super) fn for_document(document: &'a Document) -> Result<Option<Self>, Error> {
         let index = document.indexed.xref();
         let catalog = index.get::<Dict>(index.root()).ok_or(Error::InvalidPdf)?;
         let Some(form) = catalog.get::<Dict>(b"AcroForm") else {
@@ -145,12 +120,13 @@ impl<'a> Reader<'a> {
             document,
             remaining: MAX_FORM_WORK,
             widgets: 0,
+            parents: FxHashMap::default(),
         };
         reader.charge(catalog.data().len().saturating_add(form.data().len()))?;
         Ok(Some(reader))
     }
 
-    fn charge(&mut self, bytes: usize) -> Result<(), Error> {
+    pub(super) fn charge(&mut self, bytes: usize) -> Result<(), Error> {
         self.remaining = self
             .remaining
             .checked_sub(bytes.max(1))
@@ -158,9 +134,37 @@ impl<'a> Reader<'a> {
         Ok(())
     }
 
-    fn page(
+    pub(super) fn collect_annotation(
+        &mut self,
+        annotation: Dict,
+        reference: Option<ObjRef>,
+        transform: Affine,
+        size: (f64, f64),
+        fields: &mut Vec<FieldRegion>,
+    ) -> Result<(), Error> {
+        self.widgets += 1;
+        if self.widgets > MAX_WIDGETS {
+            return Err(Error::Limit);
+        }
+        let flags = annotation.get::<u32>(b"F").unwrap_or(0);
+        if flags & (1 | 2 | 32) != 0 {
+            return Ok(());
+        }
+        if let Some(mut widget) = self.widget(annotation, reference, true, None)?
+            && let Some(rect) =
+                clipped_rect(transform.transform_rect_bbox(widget.region.rect), size)
+        {
+            widget.region.rect = rect;
+            widget.region.read_only |= self.document.is_encrypted();
+            fields.push(widget.region);
+        }
+        Ok(())
+    }
+
+    fn page_filtered(
         &mut self,
         index: usize,
+        mut keep: impl FnMut(&str) -> bool,
         mut collect: impl FnMut(Widget) -> Result<(), Error>,
     ) -> Result<(), Error> {
         let page = self
@@ -178,14 +182,14 @@ impl<'a> Reader<'a> {
                 continue;
             };
             self.charge(annotation.data().len())?;
-            if annotation.get::<Vec<u8>>(b"Subtype").as_deref() != Some(b"Widget") {
+            if !annotation.name_eq(b"Subtype", b"Widget") {
                 continue;
             }
             self.widgets += 1;
             if self.widgets > MAX_WIDGETS {
                 return Err(Error::Limit);
             }
-            if let Some(widget) = self.widget(annotation, reference)? {
+            if let Some(widget) = self.widget(annotation, reference, false, Some(&mut keep))? {
                 collect(widget)?;
             }
         }
@@ -203,14 +207,28 @@ impl<'a> Reader<'a> {
         }
     }
 
+    fn parent_dictionary(&mut self, value: MaybeRef<Object>) -> Option<FieldObject> {
+        match value {
+            MaybeRef::Ref(reference) => {
+                if let Some(cached) = self.parents.get(&reference) {
+                    return Some((cached.clone(), Some(reference)));
+                }
+                let dict = self.document.indexed.xref().get::<Dict>(reference)?;
+                self.parents.insert(reference, dict.clone());
+                Some((dict, Some(reference)))
+            }
+            MaybeRef::NotRef(Object::Dict(dict)) => Some((dict, None)),
+            _ => None,
+        }
+    }
+
     fn lineage(
         &mut self,
         annotation: Dict,
         reference: Option<ObjRef>,
     ) -> Result<Option<Vec<FieldObject>>, Error> {
-        let mut lineage = vec![(annotation, reference)];
-        let mut visited = HashSet::new();
-        visited.extend(reference);
+        let mut lineage = Vec::with_capacity(4);
+        lineage.push((annotation, reference));
         while let Some((dict, _)) = lineage.last() {
             let Some(parent) = dict.get_raw::<Object>(b"Parent") else {
                 break;
@@ -218,14 +236,14 @@ impl<'a> Reader<'a> {
             if lineage.len() >= MAX_FIELD_DEPTH {
                 return Err(Error::Limit);
             }
-            let Some((parent, reference)) = self.dictionary(parent) else {
+            let Some((parent, parent_ref)) = self.parent_dictionary(parent) else {
                 return Ok(None);
             };
-            if reference.is_some_and(|id| !visited.insert(id)) {
+            if parent_ref.is_some() && lineage.iter().any(|(_, existing)| *existing == parent_ref) {
                 return Ok(None);
             }
             self.charge(parent.data().len())?;
-            lineage.push((parent, reference));
+            lineage.push((parent, parent_ref));
         }
         Ok(Some(lineage))
     }
@@ -273,6 +291,8 @@ impl<'a> Reader<'a> {
         &mut self,
         annotation: Dict,
         annotation_ref: Option<ObjRef>,
+        include_label: bool,
+        filter: Option<&mut dyn FnMut(&str) -> bool>,
     ) -> Result<Option<Widget>, Error> {
         let Some(raw) = annotation.get::<crate::pdf::syntax::Rect>(b"Rect") else {
             return Ok(None);
@@ -285,13 +305,10 @@ impl<'a> Reader<'a> {
             return Ok(None);
         };
         let get = |key| lineage.iter().find_map(|(dict, _)| dict.get::<Object>(key));
-        let int = |key| {
-            lineage
-                .iter()
-                .find_map(|(dict, _)| dict.get::<i32>(key))
-                .unwrap_or_default()
-        };
-        let flags = int(b"Ff");
+        let flags = lineage
+            .iter()
+            .find_map(|(dict, _)| dict.get::<u32>(b"Ff"))
+            .unwrap_or(0);
         let field_type = match get(b"FT") {
             Some(Object::Name(kind)) => match kind.as_slice() {
                 b"Tx" => FieldType::Text,
@@ -320,13 +337,27 @@ impl<'a> Reader<'a> {
         if name.len() > MAX_REGION_BYTES {
             return Err(Error::Limit);
         }
-        let label = match get(b"TU") {
-            Some(label) => self.string(label)?,
-            None => None,
+        if let Some(keep) = filter
+            && !keep(&name)
+        {
+            return Ok(None);
+        }
+        let label = if include_label {
+            match get(b"TU") {
+                Some(label) => self.string(label)?,
+                None => None,
+            }
+        } else {
+            None
         };
         let button = matches!(field_type, FieldType::Checkbox | FieldType::Radio);
+        let appearance_state = if button {
+            annotation.get::<Vec<u8>>(b"AS")
+        } else {
+            None
+        };
         let on_state = if button {
-            Some(self.on_state(&annotation)?)
+            Some(self.on_state(&annotation, appearance_state.as_deref())?)
         } else {
             None
         };
@@ -341,7 +372,7 @@ impl<'a> Reader<'a> {
                 }
             }
             Some(value) => self.string(value)?.unwrap_or_default(),
-            None if button => match annotation.get::<Vec<u8>>(b"AS") {
+            None if button => match appearance_state {
                 Some(value) => button_value(&self.state(value)?),
                 None => String::new(),
             },
@@ -358,6 +389,14 @@ impl<'a> Reader<'a> {
             || (field_type == FieldType::Text && flags & (FILE_SELECT | RICH_TEXT) != 0)
             || field_ref.is_none()
             || annotation_ref.is_none();
+        let max_length = (field_type == FieldType::Text)
+            .then(|| {
+                lineage
+                    .iter()
+                    .find_map(|(dict, _)| dict.get::<usize>(b"MaxLen"))
+                    .filter(|&maximum| maximum != 0)
+            })
+            .flatten();
         Ok(Some(Widget {
             region: FieldRegion {
                 rect,
@@ -368,13 +407,7 @@ impl<'a> Reader<'a> {
                 read_only,
                 required: flags & REQUIRED != 0,
                 multiline: field_type == FieldType::Text && flags & MULTILINE != 0,
-                max_length: (field_type == FieldType::Text)
-                    .then(|| {
-                        usize::try_from(int(b"MaxLen"))
-                            .ok()
-                            .filter(|&maximum| maximum != 0)
-                    })
-                    .flatten(),
+                max_length,
                 password,
                 export_value: on_state.as_deref().map(button_value),
                 options,
@@ -393,30 +426,34 @@ impl<'a> Reader<'a> {
         }))
     }
 
-    fn on_state(&mut self, widget: &Dict) -> Result<Vec<u8>, Error> {
-        if let Some(normal) = widget
-            .get::<Dict>(b"AP")
-            .and_then(|appearance| appearance.get::<Dict>(b"N"))
-        {
-            self.charge(normal.data().len())?;
-            if let Some(value) = widget.get::<Vec<u8>>(b"AS")
-                && value != b"Off"
-                && normal.keys().any(|name| name == value)
-            {
-                return self.state(value);
-            }
-            if let Some(value) = normal
-                .keys()
-                .find(|&name| !name.is_empty() && name != b"Off")
-            {
-                return self.state(value.to_vec());
+    fn on_state(
+        &mut self,
+        widget: &Dict,
+        appearance_state: Option<&[u8]>,
+    ) -> Result<Vec<u8>, Error> {
+        if let Some(appearance) = widget.get::<Dict>(b"AP") {
+            self.charge(appearance.data().len())?;
+            if let Some(normal) = appearance.get::<Dict>(b"N") {
+                self.charge(normal.data().len())?;
+                if let Some(value) = appearance_state
+                    && !value.is_empty()
+                    && value != b"Off"
+                    && normal.keys().any(|name| name == value)
+                {
+                    return self.state(value.to_vec());
+                }
+                if let Some(value) = normal
+                    .keys()
+                    .find(|&name| !name.is_empty() && name != b"Off")
+                {
+                    return self.state(value.to_vec());
+                }
             }
         }
         self.state(
-            widget
-                .get::<Vec<u8>>(b"AS")
-                .filter(|value| value != b"Off" && !value.is_empty())
-                .unwrap_or_else(|| b"Yes".to_vec()),
+            appearance_state
+                .filter(|value| !value.is_empty() && *value != b"Off")
+                .map_or_else(|| b"Yes".to_vec(), <[u8]>::to_vec),
         )
     }
 

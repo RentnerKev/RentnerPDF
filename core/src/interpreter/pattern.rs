@@ -22,7 +22,7 @@ use crate::interpreter::x_object::soft_mask::SoftMask;
 use crate::interpreter::{
     BlendMode, CacheKey, ClipPath, DrawMode, DrawProps, Image, ImageDrawProps,
 };
-use crate::interpreter::{FillRule, InterpreterSettings, Paint, interpret};
+use crate::interpreter::{FillRule, InterpreterSettings, Paint};
 use std::fmt::{Debug, Formatter};
 use std::sync::Arc;
 
@@ -33,10 +33,30 @@ pub enum Pattern<'a> {
     Shading(ShadingPattern),
     /// A tiling pattern.
     Tiling(Box<TilingPattern<'a>>),
+    /// A validated pattern rejected by the PDF viewer without compiling shading/tiling renderers.
+    #[cfg(rentnerpdf_pdf_viewer)]
+    Unsupported(std::marker::PhantomData<&'a ()>),
 }
 
 impl<'a> Pattern<'a> {
+    #[cfg(rentnerpdf_pdf_viewer)]
+    pub(crate) fn unsupported() -> Self {
+        Self::Unsupported(std::marker::PhantomData)
+    }
+
     pub(crate) fn new(object: Object<'a>, ctx: &Context<'a>) -> Option<Self> {
+        #[cfg(rentnerpdf_pdf_viewer)]
+        {
+            let _ = ctx;
+            match object {
+                Object::Dict(dict) if dict.contains_key(SHADING) => Some(Self::unsupported()),
+                Object::Stream(stream) if stream.dict().contains_key(PAINT_TYPE) => {
+                    Some(Self::unsupported())
+                }
+                _ => None,
+            }
+        }
+        #[cfg(not(rentnerpdf_pdf_viewer))]
         match object {
             Object::Dict(dict) => Some(Self::Shading(ShadingPattern::new(
                 &dict,
@@ -57,6 +77,8 @@ impl<'a> Pattern<'a> {
                 Arc::make_mut(&mut p.shading).clip_path = transformed_clip_path;
             }
             Self::Tiling(p) => p.matrix = transform * p.matrix,
+            #[cfg(rentnerpdf_pdf_viewer)]
+            Self::Unsupported(_) => {}
         }
     }
 
@@ -64,6 +86,8 @@ impl<'a> Pattern<'a> {
         match self {
             Self::Shading(p) => p.opacity = opacity,
             Self::Tiling(p) => p.opacity = opacity,
+            #[cfg(rentnerpdf_pdf_viewer)]
+            Self::Unsupported(_) => {}
         }
     }
 
@@ -79,6 +103,8 @@ impl CacheKey for Pattern<'_> {
         match self {
             Self::Shading(p) => p.cache_key(),
             Self::Tiling(p) => p.cache_key(),
+            #[cfg(rentnerpdf_pdf_viewer)]
+            Self::Unsupported(_) => 0,
         }
     }
 }
@@ -248,7 +274,12 @@ impl<'a> TilingPattern<'a> {
         device.push_clip_path(&clip_path);
 
         if self.is_color {
-            interpret(iter, &self.resources, &mut context, device);
+            crate::interpreter::interpret::interpret_dyn(
+                iter,
+                &self.resources,
+                &mut context,
+                device,
+            );
         } else {
             let paint = if !is_stroke {
                 Paint::Color(self.non_stroking_paint.clone())
@@ -257,7 +288,12 @@ impl<'a> TilingPattern<'a> {
             };
 
             let mut device = StencilPatternDevice::new(device, paint.clone());
-            interpret(iter, &self.resources, &mut context, &mut device);
+            crate::interpreter::interpret::interpret_dyn(
+                iter,
+                &self.resources,
+                &mut context,
+                &mut device,
+            );
         }
 
         device.pop_clip();
@@ -285,13 +321,13 @@ impl CacheKey for TilingPattern<'_> {
     }
 }
 
-struct StencilPatternDevice<'a, 'b, T: Device<'a>> {
-    inner: &'b mut T,
+struct StencilPatternDevice<'a, 'b> {
+    inner: &'b mut dyn Device<'a>,
     paint: Paint<'a>,
 }
 
-impl<'a, 'b, T: Device<'a>> StencilPatternDevice<'a, 'b, T> {
-    pub(crate) fn new(device: &'b mut T, paint: Paint<'a>) -> Self {
+impl<'a, 'b> StencilPatternDevice<'a, 'b> {
+    pub(crate) fn new(device: &'b mut dyn Device<'a>, paint: Paint<'a>) -> Self {
         Self {
             inner: device,
             paint,
@@ -300,7 +336,7 @@ impl<'a, 'b, T: Device<'a>> StencilPatternDevice<'a, 'b, T> {
 }
 
 // Only filling, stroking of paths and stencil masks are allowed.
-impl<'a, T: Device<'a>> Device<'a> for StencilPatternDevice<'a, '_, T> {
+impl<'a> Device<'a> for StencilPatternDevice<'a, '_> {
     fn draw_path(&mut self, path: &BezPath, props: DrawProps<'a>, draw_mode: &DrawMode) {
         let props = DrawProps {
             paint: self.paint.clone(),

@@ -4,8 +4,8 @@ mod content;
 mod svg;
 
 use std::borrow::Cow;
-use std::collections::HashMap;
 use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex};
 
 use crate::assets::{Assets, RasterImage};
 use crate::display::{
@@ -13,8 +13,10 @@ use crate::display::{
     Position, VectorPath,
 };
 use crate::geometry::{Affine, BezPath, Cap, Join, Rect, Shape};
-use crate::interpreter::{BlendMode, ClipPath, FillRule, StrokeProps};
-use crate::pdf::text::{GlyphOutlines, OutlineBuilder, has_color_glyph};
+use crate::hash::FxHashMap;
+use crate::interpreter::{BlendMode, ClipPath, FillRule};
+use crate::pdf::image::ViewerPixels;
+use crate::pdf::text::{Font as PdfFont, GlyphOutlines, OutlineBuilder, has_color_glyph};
 use crate::text::{FontInstance, FontRegistry, ShapedGlyph};
 use crate::{
     CacheOptions, Engine, EngineOptions, ErrorCode, FontSet, InputFormat, Limits, RenderInput,
@@ -26,6 +28,14 @@ use super::{Error, Frame, MAX_FILE_BYTES, MAX_PIXELS, check_render, raster_size}
 pub(super) const MAX_LAYOUT_INPUT_BYTES: usize = 32 * 1024 * 1024;
 pub(super) const MAX_LAYOUT_BUFFERS: usize = 4096;
 const MAX_DISPLAY_BYTES: usize = 64 * 1024 * 1024;
+const MAX_DECODED_IMAGE_CACHE_BYTES: usize = 32 * 1024 * 1024;
+const MAX_CACHED_GLYPHS: usize = 2048;
+
+#[derive(Default)]
+struct DecodedImageCache {
+    bytes: usize,
+    entries: FxHashMap<u32, Arc<ViewerPixels>>,
+}
 
 /// A paginated RentnerPDF JSON layout. Its display pages and resources are
 /// reused across renders at different scales.
@@ -33,7 +43,8 @@ pub struct LayoutDocument {
     pages: Vec<DisplayPage>,
     fonts: FontSet,
     assets: Assets<'static>,
-    anchors: HashMap<String, Position>,
+    decoded_images: Mutex<DecodedImageCache>,
+    anchors: FxHashMap<String, Position>,
     outline: Vec<OutlineEntry>,
 }
 
@@ -79,6 +90,7 @@ impl LayoutDocument {
             .with_layout(
                 input,
                 assets,
+                true,
                 |mut layout, text, _, mut assets, document, _| {
                     if !document.form_fields.is_empty() {
                         return Ok(Err(Error::UnsupportedContent));
@@ -86,7 +98,7 @@ impl LayoutDocument {
                     drop(document);
                     let mut pages = Vec::with_capacity(layout.page_count());
                     let mut remaining = MAX_DISPLAY_BYTES;
-                    let anchors: HashMap<_, _> = std::mem::take(&mut layout.anchors)
+                    let anchors: FxHashMap<_, _> = std::mem::take(&mut layout.anchors)
                         .into_iter()
                         .map(|anchor| (anchor.name, anchor.position))
                         .collect();
@@ -102,15 +114,24 @@ impl LayoutDocument {
                             .ok_or_else(display_limit)?;
                     }
                     layout.paint_with(text, |_, page| {
+                        page.marks = Vec::new();
+                        for link in &mut page.links {
+                            link.alt = None;
+                        }
+                        for item in &mut page.items {
+                            match item {
+                                DisplayItem::Image(image) => image.path = String::new(),
+                                DisplayItem::PdfPage(pdf) => pdf.path = String::new(),
+                                _ => {}
+                            }
+                        }
+                        page.items.shrink_to_fit();
+                        page.links.shrink_to_fit();
                         let bytes = page
                             .glyphs
                             .prepare_for_preview()
                             .saturating_add(item_bytes(page));
                         remaining = remaining.checked_sub(bytes).ok_or_else(display_limit)?;
-                        page.marks = Vec::new();
-                        for link in &mut page.links {
-                            link.alt = None;
-                        }
                         pages.push(std::mem::take(page));
                         Ok(())
                     })?;
@@ -119,6 +140,7 @@ impl LayoutDocument {
                         pages,
                         fonts,
                         assets,
+                        decoded_images: Mutex::new(DecodedImageCache::default()),
                         anchors,
                         outline,
                     }))
@@ -153,9 +175,12 @@ impl LayoutDocument {
             error => error,
         })?;
         let mut painter = Painter {
-            canvas: Canvas::new(width, height, pixels, cancel),
+            canvas: Canvas::new(width, height, pixels, cancel)?,
             fonts: self.fonts.registry(),
             assets: &self.assets,
+            decoded_images: &self.decoded_images,
+            font_slots: FxHashMap::default(),
+            glyph_cache: FxHashMap::default(),
         };
         painter.page(page, Affine::scale(scale))?;
         Ok(Frame {
@@ -194,11 +219,9 @@ fn item_bytes(page: &DisplayPage) -> usize {
         DisplayItem::Path(item) => size_of::<FilledPath>().saturating_add(path_bytes(&item.path)),
         DisplayItem::Stroke(item) => size_of::<StrokedPath>()
             .saturating_add(path_bytes(&item.path))
-            .saturating_add(
-                item.dash
-                    .as_ref()
-                    .map_or(0, |(dashes, _)| dashes.capacity() * size_of::<f32>()),
-            ),
+            .saturating_add(item.dash.as_ref().map_or(0, |(dashes, _)| {
+                dashes.capacity().saturating_mul(size_of::<f32>())
+            })),
         DisplayItem::PushClip(path) => path_bytes(path),
         DisplayItem::Image(item) => size_of::<ImageItem>().saturating_add(item.path.capacity()),
         DisplayItem::PdfPage(item) => size_of::<PdfPageItem>().saturating_add(item.path.capacity()),
@@ -220,10 +243,19 @@ fn item_bytes(page: &DisplayPage) -> usize {
     )
 }
 
+struct CachedFont {
+    slot: u32,
+    font: PdfFont,
+    has_color_tables: bool,
+}
+
 struct Painter<'a> {
     canvas: Canvas<'a>,
     fonts: &'a FontRegistry,
     assets: &'a Assets<'static>,
+    decoded_images: &'a Mutex<DecodedImageCache>,
+    font_slots: FxHashMap<FontInstance, CachedFont>,
+    glyph_cache: FxHashMap<(u32, u32), Option<BezPath>>,
 }
 
 impl Painter<'_> {
@@ -233,13 +265,8 @@ impl Painter<'_> {
             match item {
                 DisplayItem::Rect(item) => {
                     let rect = rectangle(item.x, item.y, item.width, item.height);
-                    self.canvas.fill(
-                        &rect.to_path(0.0),
-                        transform,
-                        FillRule::NonZero,
-                        rgba(item.fill),
-                        BlendMode::Normal,
-                    )?;
+                    self.canvas
+                        .fill_rect(rect, transform, rgba(item.fill), BlendMode::Normal)?;
                 }
                 DisplayItem::Glyphs(run) => self.glyph_run(page.glyphs.get(run), transform)?,
                 DisplayItem::Path(item) => {
@@ -255,19 +282,19 @@ impl Painter<'_> {
                 }
                 DisplayItem::Stroke(item) => {
                     if let Some(path) = crate::output::vector_path(&item.path) {
-                        let (dash_array, dash_offset) = item.dash.clone().unwrap_or_default();
-                        let style = StrokeProps {
-                            line_width: item.width,
-                            line_cap: line_cap(item.cap),
-                            miter_limit: 4.0,
-                            dash_array,
-                            dash_offset,
-                            ..StrokeProps::default()
+                        let (dashes, dash_offset) = match &item.dash {
+                            Some((array, offset)) => (array.as_slice(), *offset),
+                            None => (&[][..], 0.0),
                         };
-                        self.canvas.stroke(
+                        self.canvas.stroke_raw(
                             &path,
                             transform,
-                            &style,
+                            item.width,
+                            line_cap(item.cap),
+                            Join::Miter,
+                            4.0,
+                            dash_offset,
+                            dashes,
                             rgba(item.fill),
                             BlendMode::Normal,
                         )?;
@@ -287,14 +314,19 @@ impl Painter<'_> {
             return Ok(());
         }
         if let Some(clip) = &item.clip {
-            self.canvas.clip(&ClipPath {
-                path: transform * rectangle(clip.x, clip.y, clip.width, clip.height).to_path(0.0),
-                fill: FillRule::NonZero,
-            })?;
+            let clip_rect = rectangle(clip.x, clip.y, clip.width, clip.height);
+            if let Some(rect) = axis_aligned_transformed_rect(clip_rect, transform) {
+                self.canvas.clip_rect(rect)?;
+            } else {
+                self.canvas.clip(&ClipPath {
+                    path: transform * clip_rect.to_path(0.0),
+                    fill: FillRule::NonZero,
+                })?;
+            }
         }
         let transform = transform * Affine::translate((f64::from(item.x), f64::from(item.y)));
         if let Some(image) = self.assets.raster(item.asset) {
-            self.bitmap(image, item.width, item.height, transform)?;
+            self.cached_bitmap(item.asset, image, item.width, item.height, transform)?;
         } else if let Some(image) = self.assets.svg(item.asset) {
             self.svg(image, item.width, item.height, transform)?;
         } else {
@@ -304,6 +336,44 @@ impl Painter<'_> {
             self.canvas.remove_clip()?;
         }
         Ok(())
+    }
+
+    fn cached_bitmap(
+        &mut self,
+        asset: u32,
+        image: &RasterImage,
+        width: f32,
+        height: f32,
+        transform: Affine,
+    ) -> Result<(), Error> {
+        let cached = self
+            .decoded_images
+            .lock()
+            .ok()
+            .and_then(|cache| cache.entries.get(&asset).cloned());
+        let pixels = match cached {
+            Some(pixels) => pixels,
+            None => {
+                let decoded = Arc::new(image.pdf.viewer_pixels()?);
+                let size = decoded.byte_len();
+                if size <= MAX_DECODED_IMAGE_CACHE_BYTES
+                    && let Ok(mut cache) = self.decoded_images.lock()
+                    && cache.bytes.saturating_add(size) <= MAX_DECODED_IMAGE_CACHE_BYTES
+                {
+                    cache.bytes = cache.bytes.saturating_add(size);
+                    cache.entries.insert(asset, Arc::clone(&decoded));
+                }
+                decoded
+            }
+        };
+        let (img_w, img_h) = image.pdf.size();
+        self.canvas.draw_viewer_pixels(
+            &pixels,
+            img_w,
+            img_h,
+            rectangle(0.0, 0.0, width, height),
+            transform,
+        )
     }
 
     fn bitmap(
@@ -330,8 +400,11 @@ impl Painter<'_> {
             const SHEAR: f64 = 0.249_328;
             transform *= Affine::new([1.0, 0.0, -SHEAR, 1.0, SHEAR * f64::from(run.baseline), 0.0]);
         }
-        let path = self.glyphs(run.font, run.glyphs, (run.x, run.baseline), run.size)?;
         let mut fill = rgba(run.fill);
+        if fill[3] == 0 {
+            return Ok(());
+        }
+        let path = self.glyphs(run.font, run.glyphs, (run.x, run.baseline), run.size)?;
         let bold = run.synthesis.weight();
         let grouped = bold && fill[3] < 255;
         if grouped {
@@ -342,14 +415,15 @@ impl Painter<'_> {
         self.canvas
             .fill(&path, transform, FillRule::NonZero, fill, BlendMode::Normal)?;
         if bold {
-            self.canvas.stroke(
+            self.canvas.stroke_raw(
                 &path,
                 transform,
-                &StrokeProps {
-                    line_width: run.size / 32.0,
-                    line_join: Join::Round,
-                    ..StrokeProps::default()
-                },
+                run.size / 32.0,
+                Cap::Butt,
+                Join::Round,
+                10.0,
+                0.0,
+                &[],
                 fill,
                 BlendMode::Normal,
             )?;
@@ -367,45 +441,116 @@ impl Painter<'_> {
         (mut x, baseline): (f32, f32),
         size: f32,
     ) -> Result<BezPath, Error> {
-        let font = self.fonts.pdf_font(instance).ok_or(Error::InvalidLayout)?;
-        let outlines = GlyphOutlines::new(&font).ok_or(Error::UnsupportedContent)?;
+        let (slot, font, has_color_tables) = if let Some(cached) = self.font_slots.get(instance) {
+            (cached.slot, cached.font.clone(), cached.has_color_tables)
+        } else {
+            let font = self.fonts.pdf_font(instance).ok_or(Error::InvalidLayout)?;
+            let slot = self.font_slots.len() as u32;
+            let has_color_tables = font.has_color_tables();
+            self.font_slots.insert(
+                instance.clone(),
+                CachedFont {
+                    slot,
+                    font: font.clone(),
+                    has_color_tables,
+                },
+            );
+            (slot, font, has_color_tables)
+        };
         let scale = f64::from(size / font.units_per_em());
+        let mut outlines: Option<GlyphOutlines<'_>> = None;
         let mut path = BezPath::new();
         for glyph in glyphs {
             self.canvas.charge(1)?;
-            let id = crate::fonts::sfnt::GlyphId::new(u32::from(glyph.id));
-            if has_color_glyph(&font, id) {
-                return Err(Error::UnsupportedContent);
-            }
-            if let Some(outline) = outlines.get(id) {
-                let mut pen = OutlineBuilder::new();
-                outline.draw(&mut pen).map_err(|_| Error::InvalidLayout)?;
-                if let Some(outline) = pen.finish() {
-                    let outline = outline.to_bez_path();
-                    self.canvas.charge(outline.elements().len())?;
-                    if path
-                        .elements()
-                        .len()
-                        .saturating_add(outline.elements().len())
-                        > super::raster::MAX_EDGES
-                    {
-                        return Err(Error::Limit);
-                    }
-                    let transform = Affine::new([
-                        scale,
-                        0.0,
-                        0.0,
-                        -scale,
-                        f64::from(x + glyph.x_offset * size),
-                        f64::from(baseline - glyph.y_offset * size),
-                    ]);
-                    path.extend(transform * outline);
+            let gid = u32::from(glyph.id);
+            let key = (slot, gid);
+            let outline_ref = if let Some(cached) = self.glyph_cache.get(&key) {
+                cached.as_ref()
+            } else {
+                let id = crate::fonts::sfnt::GlyphId::new(gid);
+                if has_color_tables && has_color_glyph(&font, id) {
+                    return Err(Error::UnsupportedContent);
                 }
+                let table = match &outlines {
+                    Some(table) => table,
+                    None => {
+                        outlines =
+                            Some(GlyphOutlines::new(&font).ok_or(Error::UnsupportedContent)?);
+                        outlines.as_ref().ok_or(Error::UnsupportedContent)?
+                    }
+                };
+                let decoded = if let Some(outline) = table.get(id) {
+                    let mut pen = OutlineBuilder::new();
+                    outline.draw(&mut pen).map_err(|_| Error::InvalidLayout)?;
+                    pen.finish().map(|built| built.to_bez_path())
+                } else {
+                    None
+                };
+                if self.glyph_cache.len() < MAX_CACHED_GLYPHS {
+                    self.glyph_cache.entry(key).or_insert(decoded).as_ref()
+                } else {
+                    if let Some(outline) = decoded {
+                        append_scaled_glyph(
+                            &mut self.canvas,
+                            &mut path,
+                            &outline,
+                            scale,
+                            x + glyph.x_offset * size,
+                            baseline - glyph.y_offset * size,
+                        )?;
+                    }
+                    x += glyph.advance * size;
+                    continue;
+                }
+            };
+            if let Some(outline) = outline_ref {
+                append_scaled_glyph(
+                    &mut self.canvas,
+                    &mut path,
+                    outline,
+                    scale,
+                    x + glyph.x_offset * size,
+                    baseline - glyph.y_offset * size,
+                )?;
             }
             x += glyph.advance * size;
         }
         Ok(path)
     }
+}
+
+fn append_scaled_glyph(
+    canvas: &mut Canvas<'_>,
+    path: &mut BezPath,
+    outline: &BezPath,
+    scale: f64,
+    tx: f32,
+    ty: f32,
+) -> Result<(), Error> {
+    canvas.charge(outline.elements().len())?;
+    if path
+        .elements()
+        .len()
+        .saturating_add(outline.elements().len())
+        > super::raster::MAX_EDGES
+    {
+        return Err(Error::Limit);
+    }
+    let transform = Affine::new([scale, 0.0, 0.0, -scale, f64::from(tx), f64::from(ty)]);
+    path.extend(outline.iter().map(|el| transform * el));
+    Ok(())
+}
+
+pub(super) fn axis_aligned_transformed_rect(rect: Rect, transform: Affine) -> Option<Rect> {
+    let [a, b, c, d, e, f] = transform.as_coeffs();
+    if b != 0.0 || c != 0.0 {
+        return None;
+    }
+    let x0 = a * rect.x0 + e;
+    let x1 = a * rect.x1 + e;
+    let y0 = d * rect.y0 + f;
+    let y1 = d * rect.y1 + f;
+    Some(Rect::new(x0.min(x1), y0.min(y1), x0.max(x1), y0.max(y1)))
 }
 
 fn rectangle(x: f32, y: f32, width: f32, height: f32) -> Rect {

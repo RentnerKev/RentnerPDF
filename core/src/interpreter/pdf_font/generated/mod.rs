@@ -40,21 +40,6 @@ impl<V> SortedMap<u8, V> {
     }
 }
 
-impl<V> SortedMap<char, V> {
-    /// A table keyed by Unicode scalar value.
-    pub(crate) const fn by_char(entries: &'static [(char, V)]) -> Self {
-        let mut i = 1;
-        while i < entries.len() {
-            assert!(
-                (entries[i - 1].0 as u32) < entries[i].0 as u32,
-                "characters must ascend"
-            );
-            i += 1;
-        }
-        Self(entries)
-    }
-}
-
 impl<V> SortedMap<&'static str, V> {
     /// A table keyed by glyph name, in byte order.
     pub(crate) const fn by_name(entries: &'static [(&'static str, V)]) -> Self {

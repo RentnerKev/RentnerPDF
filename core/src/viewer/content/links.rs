@@ -1,54 +1,51 @@
+use std::borrow::Cow;
+
 use crate::geometry::{Affine, Point, Rect};
-use crate::interpreter::TransformExt;
-use crate::pdf::syntax::object::{Array, Dict, MaybeRef, Object};
+use crate::hash::{FxHashMap, FxHashSet};
+use crate::pdf::syntax::object::{Array, Dict, MaybeRef, ObjRef, Object};
 
 use super::{Collector, Document, Error, LinkDestination, uri};
 
 const MAX_LINK_WORK: usize = 8 * 1024 * 1024;
 const MAX_NAME_DEPTH: usize = 32;
 
-pub(super) fn collect(
-    document: &Document,
-    index: usize,
+pub(super) fn collect_annotation(
+    annotation: &Dict,
     transform: Affine,
     size: (f64, f64),
+    resolver: &mut Destinations<'_>,
     collector: &mut Collector,
 ) -> Result<(), Error> {
-    let page = document
-        .indexed
-        .pages()
-        .get(index)
-        .ok_or(Error::PageNotFound)?;
-    let Some(annotations) = page.raw().get::<Array>(b"Annots") else {
+    // Hidden and NoView are ignored by the interpreter as well.
+    if annotation.get::<u32>(b"F").unwrap_or(0) & ((1 << 1) | (1 << 5)) != 0 {
+        return Ok(());
+    }
+    let Some(rect) = annotation.get::<crate::pdf::syntax::Rect>(b"Rect") else {
         return Ok(());
     };
-    let mut resolver = Destinations::new(document);
-    resolver.charge(annotations.data().len())?;
-    for annotation in annotations.iter::<Dict>() {
-        resolver.charge(annotation.data().len())?;
-        if !is_link(&annotation) {
-            continue;
-        }
-        let Some(rect) = annotation.get::<crate::pdf::syntax::Rect>(b"Rect") else {
-            continue;
-        };
-        let rect = transform.transform_rect_bbox(Rect::new(rect.x0, rect.y0, rect.x1, rect.y1));
-        if let Some(destination) = resolver.action(&annotation)? {
-            collector.link(rect, destination, size)?;
-        }
+    let rect = transform.transform_rect_bbox(Rect::new(rect.x0, rect.y0, rect.x1, rect.y1));
+    if let Some(destination) = resolver.action(annotation, true)? {
+        collector.link(rect, destination, size)?;
     }
     Ok(())
 }
 
-fn is_link(annotation: &Dict) -> bool {
-    // Hidden and NoView are ignored by the interpreter as well.
-    annotation.get::<Vec<u8>>(b"Subtype").as_deref() == Some(b"Link")
-        && annotation.get::<i32>(b"F").unwrap_or(0) & ((1 << 1) | (1 << 5)) == 0
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum NodeKey {
+    Ref(ObjRef),
+    Inline(usize),
+}
+
+struct CachedRoots {
+    dests: Option<Dict>,
+    name_tree: Option<(Dict, Option<ObjRef>)>,
 }
 
 pub(super) struct Destinations<'a> {
     document: &'a Document,
     remaining: usize,
+    roots: Option<CachedRoots>,
+    leaf_cache: FxHashMap<NodeKey, FxHashMap<Vec<u8>, MaybeRef<Object>>>,
 }
 
 impl<'a> Destinations<'a> {
@@ -56,6 +53,8 @@ impl<'a> Destinations<'a> {
         Self {
             document,
             remaining: MAX_LINK_WORK,
+            roots: None,
+            leaf_cache: FxHashMap::default(),
         }
     }
 
@@ -67,24 +66,28 @@ impl<'a> Destinations<'a> {
         Ok(())
     }
 
-    pub(super) fn action(&mut self, annotation: &Dict) -> Result<Option<LinkDestination>, Error> {
+    pub(super) fn action(
+        &mut self,
+        annotation: &Dict,
+        allow_uri: bool,
+    ) -> Result<Option<LinkDestination>, Error> {
         if let Some(action) = annotation.get::<Dict>(b"A") {
             self.charge(action.data().len())?;
-            return match action.get::<Vec<u8>>(b"S").as_deref() {
-                Some(b"URI") => {
-                    let Some(Object::String(href)) = action.get(b"URI") else {
-                        return Ok(None);
-                    };
-                    self.charge(href.len())?;
-                    let href = std::str::from_utf8(&href).map_or_else(
-                        |_| decode_text(&href),
-                        |uri| uri.trim_start_matches('\u{FEFF}').to_owned(),
-                    );
-                    Ok(uri(&href))
-                }
-                Some(b"GoTo") => self.destination(action.get(b"D")),
-                _ => Ok(None),
-            };
+            if allow_uri && action.name_eq(b"S", b"URI") {
+                let Some(Object::String(href)) = action.get(b"URI") else {
+                    return Ok(None);
+                };
+                self.charge(href.len())?;
+                let href: Cow<'_, str> = match std::str::from_utf8(&href) {
+                    Ok(uri_str) => Cow::Borrowed(uri_str.trim_start_matches('\u{FEFF}')),
+                    Err(_) => Cow::Owned(decode_text(&href)),
+                };
+                return Ok(uri(&href));
+            }
+            if action.name_eq(b"S", b"GoTo") {
+                return self.destination(action.get(b"D"));
+            }
+            return Ok(None);
         }
         self.destination(annotation.get(b"Dest"))
     }
@@ -134,8 +137,6 @@ impl<'a> Destinations<'a> {
                 Some(Object::Number(value)) if value.is_finite() => Some(value),
                 _ => None,
             };
-        let page = self.document.pdf.page(index)?;
-        let crop = page.intersected_crop_box();
         let (x, y) = match kind.as_slice() {
             b"XYZ" | b"FitR" => {
                 let x = coordinate(entries.next());
@@ -149,7 +150,12 @@ impl<'a> Destinations<'a> {
             b"Fit" | b"FitB" => (None, None),
             _ => return None,
         };
-        let transform = page.initial_transform(true).to_kurbo();
+        let page = self.document.indexed.pages().get(index)?;
+        if x.is_none() && y.is_none() {
+            return Some(LinkDestination::Page { index, top: None });
+        }
+        let crop = page.clipped_box();
+        let transform = page.initial_transform(true);
         let [_, b, _, d, ..] = transform.as_coeffs();
         // A 90° or 270° page measures its displayed top from the PDF x axis.
         let top = if (b != 0.0 && x.is_some()) || (d != 0.0 && y.is_some()) {
@@ -169,36 +175,67 @@ impl<'a> Destinations<'a> {
         }
     }
 
-    fn named(&mut self, name: &[u8]) -> Result<Option<Object>, Error> {
-        self.charge(name.len())?;
+    fn ensure_roots(&mut self) -> Result<(), Error> {
+        if self.roots.is_some() {
+            return Ok(());
+        }
         let index = self.document.indexed.xref();
         let Some(catalog) = index.get::<Dict>(index.root()) else {
-            return Ok(None);
+            self.roots = Some(CachedRoots {
+                dests: None,
+                name_tree: None,
+            });
+            return Ok(());
         };
         self.charge(catalog.data().len())?;
-        if let Some(destinations) = catalog.get::<Dict>(b"Dests") {
-            self.charge(destinations.data().len())?;
-            if let Some(value) = destinations.get(name) {
-                return Ok(Some(value));
-            }
+        let dests = catalog.get::<Dict>(b"Dests");
+        if let Some(d) = &dests {
+            self.charge(d.data().len())?;
         }
-        let Some(tree) = catalog
-            .get::<Dict>(b"Names")
-            .and_then(|names| names.get::<Dict>(b"Dests"))
-        else {
+        let name_tree = catalog.get::<Dict>(b"Names").and_then(|names| {
+            let reference = names.get_ref(b"Dests");
+            let dict = names.get::<Dict>(b"Dests")?;
+            Some((dict, reference))
+        });
+        self.roots = Some(CachedRoots { dests, name_tree });
+        Ok(())
+    }
+
+    fn named(&mut self, name: &[u8]) -> Result<Option<Object>, Error> {
+        self.charge(name.len())?;
+        self.ensure_roots()?;
+        if let Some(dests) = self.roots.as_ref().and_then(|r| r.dests.as_ref())
+            && let Some(value) = dests.get(name)
+        {
+            return Ok(Some(value));
+        }
+        let Some((tree, tree_ref)) = self.roots.as_ref().and_then(|r| r.name_tree.clone()) else {
             return Ok(None);
         };
-        self.name_tree(&tree, name, 0)
+        let mut visited = FxHashSet::default();
+        if let Some(reference) = tree_ref {
+            visited.insert(reference);
+        }
+        let key = tree_ref.map_or_else(
+            || NodeKey::Inline(tree.data().as_ptr() as usize),
+            NodeKey::Ref,
+        );
+        self.name_tree(&tree, key, name, 0, &mut visited)
     }
 
     fn name_tree(
         &mut self,
         node: &Dict,
+        node_key: NodeKey,
         name: &[u8],
         depth: usize,
+        visited: &mut FxHashSet<ObjRef>,
     ) -> Result<Option<Object>, Error> {
         if depth >= MAX_NAME_DEPTH {
             return Err(Error::Limit);
+        }
+        if let Some(leaf) = self.leaf_cache.get(&node_key) {
+            return Ok(leaf.get(name).cloned().and_then(|v| self.resolve(v)));
         }
         self.charge(node.data().len())?;
         if let Some(limits) = node.get::<Array>(b"Limits") {
@@ -213,20 +250,41 @@ impl<'a> Destinations<'a> {
         }
         if let Some(names) = node.get::<Array>(b"Names") {
             self.charge(names.data().len())?;
-            let mut names = names.raw_iter();
-            while let (Some(key), Some(value)) = (names.next(), names.next()) {
+            let mut map = FxHashMap::default();
+            let mut entries = names.raw_iter();
+            while let (Some(key), Some(value)) = (entries.next(), entries.next()) {
                 if let Some(Object::String(key)) = self.resolve(key) {
                     self.charge(key.len())?;
-                    if key == name {
-                        return Ok(self.resolve(value));
-                    }
+                    map.entry(key).or_insert(value);
                 }
+            }
+            let found = map.get(name).cloned().and_then(|v| self.resolve(v));
+            self.leaf_cache.insert(node_key, map);
+            if found.is_some() {
+                return Ok(found);
             }
         }
         if let Some(children) = node.get::<Array>(b"Kids") {
             self.charge(children.data().len())?;
-            for child in children.iter::<Dict>() {
-                if let Some(value) = self.name_tree(&child, name, depth + 1)? {
+            for entry in children.raw_iter() {
+                let (child, child_key) = match entry {
+                    MaybeRef::Ref(reference) => {
+                        if !visited.insert(reference) {
+                            continue;
+                        }
+                        let Some(child) = self.document.indexed.xref().get::<Dict>(reference)
+                        else {
+                            continue;
+                        };
+                        (child, NodeKey::Ref(reference))
+                    }
+                    MaybeRef::NotRef(Object::Dict(child)) => {
+                        let key = NodeKey::Inline(child.data().as_ptr() as usize);
+                        (child, key)
+                    }
+                    MaybeRef::NotRef(_) => continue,
+                };
+                if let Some(value) = self.name_tree(&child, child_key, name, depth + 1, visited)? {
                     return Ok(Some(value));
                 }
             }
@@ -237,17 +295,23 @@ impl<'a> Destinations<'a> {
 
 pub(super) fn decode_text(bytes: &[u8]) -> String {
     if let Some(utf16) = bytes.strip_prefix(&[0xFE, 0xFF]) {
-        let units = utf16
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|&pair| u16::from_be_bytes(pair));
-        return char::decode_utf16(units)
+        let (pairs, remainder) = utf16.as_chunks::<2>();
+        let units = pairs.iter().map(|&pair| u16::from_be_bytes(pair));
+        let mut out: String = char::decode_utf16(units)
             .map(|c| c.unwrap_or('\u{FFFD}'))
             .collect();
+        if !remainder.is_empty() {
+            out.push('\u{FFFD}');
+        }
+        return out;
     }
     if let Some(utf8) = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]) {
         return String::from_utf8_lossy(utf8).into_owned();
+    }
+    if bytes.iter().all(|&b| (0x20..0x7F).contains(&b))
+        && let Ok(ascii) = std::str::from_utf8(bytes)
+    {
+        return ascii.to_owned();
     }
     const ACCENTS: [char; 8] = ['˘', 'ˇ', 'ˆ', '˙', '˝', '˛', '˚', '˜'];
     const PDF_PUNCTUATION: [char; 31] = [

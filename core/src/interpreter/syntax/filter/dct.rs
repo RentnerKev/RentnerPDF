@@ -14,7 +14,10 @@ pub(crate) fn decode_samples(
     channels: u8,
     color_transform: Option<u8>,
 ) -> Option<Vec<u8>> {
-    let dimensions = (usize::try_from(size.0).ok()?, usize::try_from(size.1).ok()?);
+    let dimensions = (
+        usize::from(u16::try_from(size.0).ok()?),
+        usize::from(u16::try_from(size.1).ok()?),
+    );
     let decoded = jpeg::decode(data, dimensions, Some(channels), color_transform)?;
     (decoded.channels == usize::from(channels) && (decoded.width, decoded.height) == dimensions)
         .then_some(decoded.pixels)

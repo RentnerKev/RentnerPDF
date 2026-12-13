@@ -14,24 +14,27 @@ pub use content::{
 };
 pub use layout::LayoutDocument;
 
-use std::collections::HashMap;
 use std::fmt;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
 
 use crate::geometry::{Affine, Rect};
+use crate::hash::FxHashMap;
 use crate::interpreter::syntax::{LoadPdfError, Pdf};
 use crate::interpreter::{
-    Context, InterpreterCache, InterpreterSettings, TransformExt, interpret_page,
+    Cache, Context, InterpreterCache, InterpreterSettings, SharedProgramCache, TransformExt,
+    interpret_page,
 };
-use crate::pdf::syntax::object::ObjRef;
+use crate::pdf::syntax::object::{Array, Dict, ObjRef, Object};
 use crate::pdf::syntax::{
-    LoadPdfError as IndexError, ParseWork, Pdf as IndexedPdf, Refusal, content_work, parse_work,
+    LoadPdfError as IndexError, ParseWork, Pdf as IndexedPdf, Refusal, content_work,
+    has_encryption_trailer, has_missing, parse_work,
 };
 
 const MAX_FILE_BYTES: usize = 128 * 1024 * 1024;
 const MAX_PAGE_WORK: u64 = 256 * 1024 * 1024;
 const MAX_PIXELS: usize = 16 * 1024 * 1024;
+const WORK_UNMEASURED: u64 = u64::MAX;
 
 /// An opened PDF. The indexed source is reused across page renders.
 pub struct Document {
@@ -40,7 +43,11 @@ pub struct Document {
     parse: ParseWork,
     encrypted: bool,
     settings: InterpreterSettings,
-    destination_pages: OnceLock<HashMap<ObjRef, usize>>,
+    object_cache: Cache,
+    font_programs: SharedProgramCache,
+    page_work: Box<[AtomicU64]>,
+    has_acroform: OnceLock<bool>,
+    destination_pages: OnceLock<FxHashMap<ObjRef, usize>>,
 }
 
 impl Document {
@@ -67,28 +74,45 @@ impl Document {
         settings: InterpreterSettings,
         password: Option<&str>,
     ) -> Result<Self, Error> {
-        let source = Arc::new(bytes);
-        let (indexed, parse, encrypted) = match Self::index(&source) {
-            Ok((indexed, parse)) => (indexed, parse, false),
-            Err(Error::EncryptedPdf) => {
-                let password = password.ok_or(Error::EncryptedPdf)?;
-                let input = Arc::try_unwrap(source).map_err(|_| Error::InvalidPdf)?;
-                let clear = Arc::new(security::decrypt(input, password)?);
-                let (indexed, parse) = Self::index(&clear)?;
-                (indexed, parse, true)
+        if bytes.len() > MAX_FILE_BYTES {
+            return Err(Error::Limit);
+        }
+        let (indexed, parse, encrypted) = if has_encryption_trailer(&bytes) {
+            let password = password.ok_or(Error::EncryptedPdf)?;
+            let clear = Arc::new(security::decrypt(bytes, password)?);
+            let (indexed, parse) = Self::index(&clear)?;
+            (indexed, parse, true)
+        } else {
+            let source = Arc::new(bytes);
+            match Self::index(&source) {
+                Ok((indexed, parse)) => (indexed, parse, false),
+                Err(Error::EncryptedPdf) => {
+                    let password = password.ok_or(Error::EncryptedPdf)?;
+                    let input = Arc::try_unwrap(source).map_err(|_| Error::InvalidPdf)?;
+                    let clear = Arc::new(security::decrypt(input, password)?);
+                    let (indexed, parse) = Self::index(&clear)?;
+                    (indexed, parse, true)
+                }
+                Err(error) => return Err(error),
             }
-            Err(error) => return Err(error),
         };
         let pdf = Pdf::from_imported(Arc::clone(&indexed)).map_err(|error| match error {
             LoadPdfError::Invalid => Error::InvalidPdf,
             LoadPdfError::Encrypted => Error::EncryptedPdf,
         })?;
+        let page_work = (0..pdf.page_count())
+            .map(|_| AtomicU64::new(WORK_UNMEASURED))
+            .collect();
         Ok(Self {
             indexed,
             pdf,
             parse,
             encrypted,
             settings,
+            object_cache: Cache::new(),
+            font_programs: SharedProgramCache::default(),
+            page_work,
+            has_acroform: OnceLock::new(),
             destination_pages: OnceLock::new(),
         })
     }
@@ -108,6 +132,39 @@ impl Document {
             IndexError::Encrypted => Error::EncryptedPdf,
         })?;
         Ok((Arc::new(indexed), parse))
+    }
+
+    pub(super) fn check_page_work(&self, index: usize, cap: u64) -> Result<(), Error> {
+        let Some(slot) = self.page_work.get(index) else {
+            return Err(Error::PageNotFound);
+        };
+        let cached = slot.load(Ordering::Relaxed);
+        if cached != WORK_UNMEASURED {
+            return if cached <= cap {
+                Ok(())
+            } else {
+                Err(Error::Limit)
+            };
+        }
+        let used =
+            content_work(&self.indexed, index, cap, &self.parse, true).map_err(|_| Error::Limit)?;
+        if !has_missing() {
+            slot.store(used, Ordering::Relaxed);
+        }
+        Ok(())
+    }
+
+    pub(super) fn has_acroform(&self) -> bool {
+        *self.has_acroform.get_or_init(|| {
+            let index = self.indexed.xref();
+            let Some(catalog) = index.get::<Dict>(index.root()) else {
+                return false;
+            };
+            let Some(form) = catalog.get::<Dict>(b"AcroForm") else {
+                return false;
+            };
+            form.get_raw::<Object>(b"XFA").is_none() && form.get::<Array>(b"Fields").is_some()
+        })
     }
 
     /// Whether this document was opened from an encrypted source.
@@ -139,14 +196,18 @@ impl Document {
         check_render(scale, cancel)?;
         let size = self.page_size(index).ok_or(Error::PageNotFound)?;
         let (width, height, pixels) = raster_size(size, scale)?;
-        content_work(&self.indexed, index, MAX_PAGE_WORK, &self.parse, true)
-            .map_err(|_| Error::Limit)?;
+        self.check_page_work(index, MAX_PAGE_WORK)?;
         let page = self.pdf.page(index).ok_or(Error::InvalidPdf)?;
-        let mut canvas = canvas::Canvas::new(width, height, pixels, cancel);
+        let mut canvas = canvas::Canvas::new(width, height, pixels, cancel)?;
+        let cache = InterpreterCache::with_shared(
+            self.object_cache.clone(),
+            self.font_programs.clone(),
+            false,
+        );
         let mut context = Context::new(
             Affine::scale(scale) * page.initial_transform(true).to_kurbo(),
             Rect::new(0.0, 0.0, width as f64, height as f64),
-            &InterpreterCache::new(),
+            &cache,
             page.xref(),
             self.settings.clone(),
         );
@@ -156,6 +217,41 @@ impl Document {
             height: height as u32,
             rgba: canvas.finish()?,
         })
+    }
+}
+
+/// Overwrite sensitive key or password material without allowing LLVM dead-store elimination.
+pub(crate) fn wipe(bytes: &mut [u8]) {
+    bytes.fill(0);
+    std::hint::black_box(bytes);
+}
+
+pub(super) const UPPER_HEX: &[u8; 16] = b"0123456789ABCDEF";
+
+/// Append a PDF name token (`/Name`) with `#XX` escapes for irregular bytes.
+pub(super) fn write_pdf_name(out: &mut Vec<u8>, value: &[u8]) {
+    let is_regular = |byte: u8| {
+        matches!(byte, b'!'..=b'~')
+            && !matches!(
+                byte,
+                b'#' | b'(' | b')' | b'<' | b'>' | b'[' | b']' | b'{' | b'}' | b'/' | b'%'
+            )
+    };
+    out.push(b'/');
+    if value.iter().all(|&byte| is_regular(byte)) {
+        out.extend_from_slice(value);
+        return;
+    }
+    for &byte in value {
+        if is_regular(byte) {
+            out.push(byte);
+        } else {
+            out.extend_from_slice(&[
+                b'#',
+                UPPER_HEX[usize::from(byte >> 4)],
+                UPPER_HEX[usize::from(byte & 15)],
+            ]);
+        }
     }
 }
 

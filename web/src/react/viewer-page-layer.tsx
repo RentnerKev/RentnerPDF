@@ -1,29 +1,37 @@
 /** @jsxImportSource react */
 import {
     memo,
-    useEffect,
     useLayoutEffect,
     useMemo,
     useRef,
-    useState,
     type CSSProperties,
     type ReactElement,
     type ReactNode,
 } from 'react'
 import type {
-    PdfPageContent,
+    PdfFormField,
+    PdfFormValues,
     PdfTextRun,
     PdfViewerDocument,
 } from '../viewer/core.ts'
+import { useViewerPageContent } from './Hooks/useViewerPageContent.ts'
+import type { ViewerPageNavigation } from './Types/viewer.ts'
 import { ViewerFields } from './viewer-fields.tsx'
-import type { PdfViewerPageProps } from './Types/viewer.ts'
-import type { PdfSearchMatch } from './viewer-search.ts'
 import { safeViewerLink } from './viewer-links.ts'
+import type { PdfSearchMatch } from './viewer-search.ts'
+import type { ViewerPart, ViewerPartProps } from './viewer-styles.ts'
 
-import type { ViewerPart } from './viewer-styles.ts'
-
-interface LayerProps extends PdfViewerPageProps {
+interface LayerProps {
+    readonly part: ViewerPart
+    readonly document: PdfViewerDocument
+    readonly index: number
     readonly scale: number
+    readonly matches: readonly PdfSearchMatch[]
+    readonly activeMatch: PdfSearchMatch | undefined
+    readonly formValues: PdfFormValues
+    readonly onFormChange: (field: PdfFormField, value: string) => void
+    readonly goToPage: ViewerPageNavigation
+    readonly onError: (error: unknown) => void
 }
 
 interface TextElement {
@@ -31,13 +39,32 @@ interface TextElement {
     readonly style: { transform: string }
 }
 
+const textLayerStyle: CSSProperties = {
+    position: 'absolute',
+    inset: 0,
+    userSelect: 'text',
+    color: 'transparent',
+    lineHeight: 1,
+    fontFamily: 'sans-serif',
+    whiteSpace: 'pre',
+    letterSpacing: 'normal',
+    wordSpacing: 'normal',
+    forcedColorAdjust: 'none',
+}
+
+const markStyle: CSSProperties = { color: 'transparent' }
+
 const linkStyle: CSSProperties = {
     position: 'absolute',
     display: 'block',
 }
 
+const emptyHighlights: ReadonlyMap<number, readonly PdfSearchMatch[]> =
+    new Map()
+
 function markedText(
-    part: ViewerPart,
+    highlightPart: ViewerPartProps,
+    activeHighlightPart: ViewerPartProps,
     run: PdfTextRun,
     index: number,
     matches: readonly PdfSearchMatch[] | undefined,
@@ -55,10 +82,8 @@ function markedText(
             <mark
                 key={start}
                 data-current={current}
-                {...(current
-                    ? part('highlight', 'activeHighlight')
-                    : part('highlight'))}
-                style={{ color: 'transparent' }}
+                {...(current ? activeHighlightPart : highlightPart)}
+                style={markStyle}
             >
                 {run.text.slice(start, end)}
             </mark>,
@@ -73,22 +98,20 @@ const TextLayer = memo(function TextLayer({
     part,
     runs,
     scale,
-    page,
     matches,
     active,
 }: {
     readonly part: ViewerPart
     readonly runs: readonly PdfTextRun[]
     readonly scale: number
-    readonly page: number
     readonly matches: readonly PdfSearchMatch[]
     readonly active: PdfSearchMatch | undefined
 }): ReactElement {
     const layer = useRef<HTMLDivElement>(null)
     const highlights = useMemo(() => {
+        if (matches.length === 0) return emptyHighlights
         const grouped = new Map<number, PdfSearchMatch[]>()
         for (const match of matches) {
-            if (match.page !== page) continue
             for (let i = match.firstRun; i <= match.lastRun; i++) {
                 const items = grouped.get(i)
                 if (items) items.push(match)
@@ -96,7 +119,7 @@ const TextLayer = memo(function TextLayer({
             }
         }
         return grouped
-    }, [page, matches])
+    }, [matches])
     useLayoutEffect(() => {
         const node = layer.current as {
             children: ArrayLike<TextElement>
@@ -117,28 +140,22 @@ const TextLayer = memo(function TextLayer({
                     ')'
         })
     }, [runs, scale])
+
+    const textRunPart = part('textRun')
+    const highlightPart = part('highlight')
+    const activeHighlightPart = part('highlight', 'activeHighlight')
+
     return (
         <div
             ref={layer}
             {...part('textLayer')}
             data-text-layer=""
-            style={{
-                position: 'absolute',
-                inset: 0,
-                userSelect: 'text',
-                color: 'transparent',
-                lineHeight: 1,
-                fontFamily: 'sans-serif',
-                whiteSpace: 'pre',
-                letterSpacing: 'normal',
-                wordSpacing: 'normal',
-                forcedColorAdjust: 'none',
-            }}
+            style={textLayerStyle}
         >
             {runs.map((run, i) => (
                 <span
-                    {...part('textRun')}
                     key={i}
+                    {...textRunPart}
                     style={{
                         position: 'absolute',
                         left: run.x * scale,
@@ -148,57 +165,54 @@ const TextLayer = memo(function TextLayer({
                         transformOrigin: 'left top',
                     }}
                 >
-                    {markedText(part, run, i, highlights.get(i), active)}
+                    {markedText(
+                        highlightPart,
+                        activeHighlightPart,
+                        run,
+                        i,
+                        highlights.get(i),
+                        active,
+                    )}
                 </span>
             ))}
         </div>
     )
 })
 
-export function ViewerPageLayer({
+export const ViewerPageLayer = memo(function ViewerPageLayer({
     part,
     document,
-    page,
-    search,
-    forms,
+    index,
     scale,
+    matches,
+    activeMatch,
+    formValues,
+    onFormChange,
     goToPage,
     onError,
 }: LayerProps): ReactElement | null {
-    const { index } = page
-    const [result, setResult] = useState<{
-        pdf: PdfViewerDocument
-        index: number
-        content: PdfPageContent
-    }>()
-    useEffect(() => {
-        const controller = new AbortController()
-        const { signal } = controller
-        const extract = async () => {
-            try {
-                const content = await document.getPageContent(index, { signal })
-                if (!signal.aborted)
-                    setResult({ pdf: document, index, content })
-            } catch (error) {
-                if (!signal.aborted) onError(error)
-            }
-        }
-        void extract()
-        return () => controller.abort()
-    }, [document, index, onError])
-    if (result?.pdf !== document || result.index !== index) return null
-    const { text, links } = result.content
+    const content = useViewerPageContent(document, index, onError)
+    const links = content?.links
+    const pageCount = document.pageCount
+    const safeLinks = useMemo(
+        () =>
+            links?.map((link) =>
+                'href' in link ? safeViewerLink(link.href) : undefined,
+            ),
+        [links],
+    )
+    if (content === undefined) return null
+    const linkPart = part('link')
     return (
         <>
             <TextLayer
                 part={part}
-                runs={text}
+                runs={content.text}
                 scale={scale}
-                page={index}
-                matches={search.matches}
-                active={search.active}
+                matches={matches}
+                active={activeMatch}
             />
-            {links.map((link, i) => {
+            {content.links.map((link, i) => {
                 const style = {
                     ...linkStyle,
                     left: link.x * scale,
@@ -207,12 +221,12 @@ export function ViewerPageLayer({
                     height: link.height * scale,
                 }
                 if ('href' in link) {
-                    const href = safeViewerLink(link.href)
+                    const href = safeLinks?.[i]
                     if (!href) return null
                     return (
                         <a
-                            {...part('link')}
                             key={i}
+                            {...linkPart}
                             href={href}
                             target="_blank"
                             rel="noopener noreferrer"
@@ -225,13 +239,13 @@ export function ViewerPageLayer({
                 if (
                     !Number.isInteger(link.page) ||
                     link.page < 0 ||
-                    link.page >= document.pageCount
+                    link.page >= pageCount
                 )
                     return null
                 return (
                     <a
-                        {...part('link')}
                         key={i}
+                        {...linkPart}
                         href={'#page=' + String(link.page + 1)}
                         aria-label={'Go to page ' + String(link.page + 1)}
                         style={style}
@@ -242,12 +256,15 @@ export function ViewerPageLayer({
                     />
                 )
             })}
-            <ViewerFields
-                fields={result.content.fields}
-                forms={forms}
-                part={part}
-                scale={scale}
-            />
+            {content.fields.length > 0 && (
+                <ViewerFields
+                    fields={content.fields}
+                    values={formValues}
+                    onChange={onFormChange}
+                    part={part}
+                    scale={scale}
+                />
+            )}
         </>
     )
-}
+})

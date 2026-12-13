@@ -1,7 +1,7 @@
 use crate::assets::SvgImage;
 use crate::display::{Fill, Paint, VectorClip, VectorFill, VectorOp, VectorStroke};
 use crate::geometry::{Affine, BezPath, Shape};
-use crate::interpreter::{BlendMode, ClipPath, FillRule, StrokeProps};
+use crate::interpreter::{BlendMode, ClipPath, FillRule};
 
 use super::{Error, Painter, fill_rule, line_cap, line_join, rectangle, rgba};
 
@@ -27,10 +27,15 @@ impl Painter<'_> {
             return Ok(());
         }
         transform *= Affine::scale_non_uniform(f64::from(sx), f64::from(sy));
-        self.canvas.clip(&ClipPath {
-            path: transform * rectangle(0.0, 0.0, image.width, image.height).to_path(0.0),
-            fill: FillRule::NonZero,
-        })?;
+        let viewport = rectangle(0.0, 0.0, image.width, image.height);
+        if let Some(rect) = super::axis_aligned_transformed_rect(viewport, transform) {
+            self.canvas.clip_rect(rect)?;
+        } else {
+            self.canvas.clip(&ClipPath {
+                path: transform * viewport.to_path(0.0),
+                fill: FillRule::NonZero,
+            })?;
+        }
         let mut scopes = Vec::new();
         for op in &image.drawing.ops {
             self.canvas.charge(1)?;
@@ -65,8 +70,10 @@ impl Painter<'_> {
                     self.svg_path(&path, item.fill.as_ref(), item.stroke.as_ref(), transform)?;
                 }
                 VectorOp::Image(item) => {
-                    let offset = Affine::translate((f64::from(item.x), f64::from(item.y)));
-                    self.bitmap(&item.image, item.width, item.height, transform * offset)?;
+                    if item.width > 0.0 && item.height > 0.0 {
+                        let offset = Affine::translate((f64::from(item.x), f64::from(item.y)));
+                        self.bitmap(&item.image, item.width, item.height, transform * offset)?;
+                    }
                 }
             }
         }
@@ -93,19 +100,19 @@ impl Painter<'_> {
             )?;
         }
         if let Some(stroke) = stroke {
-            let (dash_array, dash_offset) = stroke.dash.clone().unwrap_or_default();
-            let style = StrokeProps {
-                line_width: stroke.width,
-                line_cap: line_cap(stroke.cap),
-                line_join: line_join(stroke.join),
-                miter_limit: stroke.miter_limit,
-                dash_array,
-                dash_offset,
+            let (dashes, dash_offset) = match &stroke.dash {
+                Some((array, offset)) => (array.as_slice(), *offset),
+                None => (&[][..], 0.0),
             };
-            self.canvas.stroke(
+            self.canvas.stroke_raw(
                 path,
                 transform,
-                &style,
+                stroke.width,
+                line_cap(stroke.cap),
+                line_join(stroke.join),
+                stroke.miter_limit,
+                dash_offset,
+                dashes,
                 paint_color(&stroke.paint, stroke.opacity)?,
                 BlendMode::Normal,
             )?;

@@ -140,6 +140,7 @@ pub(crate) fn prepare(
     text: TextContext<'_>,
     parallel: Parallel<'_>,
     assets: &Assets,
+    skip_tagging: bool,
 ) -> Result<Prepared, Error> {
     let Run {
         tree,
@@ -148,9 +149,14 @@ pub(crate) fn prepare(
         regions,
         final_fields,
     } = run(document, styles, text, parallel, assets)?;
-    let tags = document
-        .is_tagged()
+    #[cfg(not(rentnerpdf_layout_viewer))]
+    let tags = (!skip_tagging && document.is_tagged())
         .then(|| structure::build(&tree, document.meta.lang.as_deref(), final_fields));
+    #[cfg(rentnerpdf_layout_viewer)]
+    let tags = {
+        let _ = (skip_tagging, final_fields);
+        None
+    };
     let totals = table::shape_totals(&tree, &mut pagination, text, parallel)?;
     let (anchors, outline) =
         placements::navigation(&tree, &pagination, regions.positions, text.cancel)?;
@@ -192,7 +198,7 @@ fn layout(
     parallel: Parallel<'_>,
     assets: &Assets,
 ) -> Result<LayoutOutput, Error> {
-    let mut layout = prepare(document, styles, text, parallel, assets)?;
+    let mut layout = prepare(document, styles, text, parallel, assets, false)?;
     let anchors = std::mem::take(&mut layout.anchors);
     let outline = std::mem::take(&mut layout.outline);
     let mut pages = Vec::new();

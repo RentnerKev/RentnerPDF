@@ -1,35 +1,41 @@
 /** @jsxImportSource react */
 import {
+    memo,
     useId,
     type ReactElement,
     type CSSProperties,
     type ChangeEvent,
 } from 'react'
-import type { PdfFormField } from '../viewer/core.ts'
-import type { ViewerForms } from './Hooks/useViewerForms.ts'
+import type { PdfFormField, PdfFormValues } from '../viewer/core.ts'
 import type { ViewerPart } from './viewer-styles.ts'
 
 interface FieldProps {
     readonly fields: readonly PdfFormField[]
-    readonly forms: ViewerForms
+    readonly values: PdfFormValues
+    readonly onChange: (field: PdfFormField, value: string) => void
     readonly part: ViewerPart
     readonly scale: number
 }
 
 // Keep widgets out of the embedding application's form. Group radios by
 // this viewer layer only. Edits are shared across pages by AcroForm name.
-export function ViewerFields({
+export const ViewerFields = memo(function ViewerFields({
     fields,
-    forms,
+    values,
+    onChange,
     part,
     scale,
 }: FieldProps): ReactElement {
     const id = useId()
+    const radioPart = part('formField', 'formRadio')
+    const checkboxPart = part('formField', 'formCheckbox')
+    const selectPart = part('formField', 'formSelect')
+    const textPart = part('formField', 'formText')
     return (
         <>
             {fields.map((field, index) => {
-                const value = Object.hasOwn(forms.values, field.name)
-                    ? forms.values[field.name]!
+                const value = Object.hasOwn(values, field.name)
+                    ? values[field.name]!
                     : field.value
                 const style: CSSProperties = {
                     position: 'absolute',
@@ -55,7 +61,7 @@ export function ViewerFields({
                         | HTMLSelectElement
                     >,
                 ) =>
-                    forms.change(
+                    onChange(
                         field,
                         (e.currentTarget as unknown as { value: string }).value,
                     )
@@ -66,20 +72,17 @@ export function ViewerFields({
                         <input
                             key={index}
                             {...props}
-                            {...part(
-                                'formField',
-                                radio ? 'formRadio' : 'formCheckbox',
-                            )}
+                            {...(radio ? radioPart : checkboxPart)}
                             type={field.type}
                             name={radio ? id + field.name : undefined}
                             checked={checked}
                             onClick={
                                 radio && checked && !field.noToggleToOff
-                                    ? () => forms.change(field, '')
+                                    ? () => onChange(field, '')
                                     : undefined
                             }
                             onChange={() =>
-                                forms.change(
+                                onChange(
                                     field,
                                     checked && !radio
                                         ? ''
@@ -97,7 +100,7 @@ export function ViewerFields({
                             <span key={index}>
                                 <input
                                     {...props}
-                                    {...part('formField', 'formSelect')}
+                                    {...selectPart}
                                     list={list}
                                     value={value}
                                     onChange={change}
@@ -116,7 +119,7 @@ export function ViewerFields({
                         <select
                             key={index}
                             {...props}
-                            {...part('formField', 'formSelect')}
+                            {...selectPart}
                             value={value}
                             onChange={change}
                             size={
@@ -138,7 +141,7 @@ export function ViewerFields({
                 }
                 const text = {
                     ...props,
-                    ...part('formField', 'formText'),
+                    ...textPart,
                     value,
                     maxLength: field.maxLength,
                     onChange: change,
@@ -161,4 +164,4 @@ export function ViewerFields({
             })}
         </>
     )
-}
+})

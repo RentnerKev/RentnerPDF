@@ -46,7 +46,7 @@ export function usePdfViewerDocument(
     useEffect(() => {
         const controller = new AbortController()
         let opened: PdfViewerDocument | undefined
-        setResult(undefined)
+        setResult((previous) => (previous === undefined ? previous : undefined))
         const complete = async () => {
             try {
                 const document = await openPdf(request.source, {

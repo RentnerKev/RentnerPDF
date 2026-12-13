@@ -7,7 +7,9 @@ fn password_authenticates_the_standard_security_revisions() {
     // Independent pikepdf/qpdf test vectors include both inputs and an
     // encrypted page with a red rectangle and an encrypted URI string.
     // R5 and R6 also exercise xref and compressed object streams.
-    let corpus = std::fs::read_to_string("tests/viewer/security-vectors.tsv").unwrap();
+    let corpus_path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/viewer/security-vectors.tsv");
+    let corpus = std::fs::read_to_string(corpus_path).unwrap();
     let mut vectors = corpus.lines().skip(1);
     for expected in 2..=6 {
         let row = vectors.next().unwrap();
@@ -19,7 +21,7 @@ fn password_authenticates_the_standard_security_revisions() {
             matches!(Document::open(bytes.clone()), Err(Error::EncryptedPdf)),
             "revision {revision}"
         );
-        let incorrect = format!("{user}!");
+        let incorrect = [user, owner].concat();
         assert!(
             matches!(
                 Document::open_with_password(bytes.clone(), &incorrect),

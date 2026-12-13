@@ -272,12 +272,27 @@ fn acroform_updates_a_source_with_a_cross_reference_stream() {
     source.extend(xref);
     source.extend(format!("\nendstream\nendobj\nstartxref\n{offset}\n%%EOF\n").as_bytes());
 
+    let source_len = source.len();
     let pdf = Document::open(source).unwrap();
     let filled = pdf
         .filled_pdf(&form_updates(&[("customer.contact", "Updated")]))
         .unwrap();
+    let appended = &filled[source_len..];
+    assert!(
+        appended.windows(11).any(|window| window == b"/Type /XRef"),
+        "incremental update on an XRef-stream PDF must write an XRef stream"
+    );
+    assert!(
+        !appended.windows(6).any(|window| window == b"\nxref\n"),
+        "must not append a classic xref table to an XRef-stream PDF"
+    );
     let reopened = Document::open(filled).unwrap();
     assert_eq!(reopened.page_content(0).unwrap().fields[0].value, "Updated");
+    let twice = reopened
+        .filled_pdf(&form_updates(&[("customer.contact", "Second")]))
+        .unwrap();
+    let reopened = Document::open(twice).unwrap();
+    assert_eq!(reopened.page_content(0).unwrap().fields[0].value, "Second");
 }
 
 #[test]
@@ -692,4 +707,70 @@ fn rejects_nonnormal_form_groups() {
             Err(Error::UnsupportedContent)
         ));
     }
+}
+
+#[test]
+fn pdf_content_reverses_space_separated_clusters_and_handles_u32_flags() {
+    // ReversedChars with an explicit synthetic space gap between two words:
+    // "CBA" followed by a wide kerning gap followed by "FED" reverses to "DEF ABC".
+    let pdf = Document::open(make_pdf_with_catalog(
+        1,
+        "/MediaBox [0 0 200 100] /Resources << /Font << /F1 5 0 R >> >> /Annots [6 0 R 7 0 R]",
+        "BT /F1 10 Tf 10 70 Td /ReversedChars BMC [(CBA) -600 (FED)] TJ EMC ET",
+        &[
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+            // High-bit /F (bit 31 set, > i32::MAX) must still be parsed as u32 without hiding the link.
+            "<< /Subtype /Link /Rect [10 10 50 30] /F 2147483652 /A << /S /URI /URI (https://example.test/hi) >> >>",
+            // High-bit /Ff (bit 31 set + read-only bit 0) must still preserve the low bits.
+            "<< /Subtype /Widget /FT /Tx /T (hi) /V (ok) /Ff 2147483649 /Rect [60 10 120 30] >>",
+        ],
+        "/AcroForm << /Fields [7 0 R] >>",
+    ))
+    .unwrap();
+    let content = pdf.page_content(0).unwrap();
+    assert_eq!(content.text.len(), 1);
+    assert_eq!(content.text[0].text, "DEF ABC");
+    assert_eq!(content.links.len(), 1);
+    assert_eq!(content.fields.len(), 1);
+    assert!(content.fields[0].read_only);
+}
+
+#[test]
+fn pdf_outline_caches_large_named_destination_leaf() {
+    let mut names = String::from("<< /Names [");
+    for i in 0..300 {
+        write!(names, "(dest{i:03}) [4 0 R /XYZ 0 {} null] ", i % 100).unwrap();
+    }
+    names.push_str("] >>");
+    let mut objects: Vec<String> = Vec::new();
+    // Object 5: /Outlines root (first = 7, last = 7 + 299)
+    let first_item = 7;
+    let last_item = first_item + 299;
+    objects.push(format!(
+        "<< /Type /Outlines /First {first_item} 0 R /Last {last_item} 0 R >>"
+    ));
+    // Object 6: /Names/Dests leaf
+    objects.push(names);
+    for i in 0..300 {
+        let next = if i + 1 < 300 {
+            format!(" /Next {} 0 R", first_item + i + 1)
+        } else {
+            String::new()
+        };
+        objects.push(format!(
+            "<< /Title (Item {i}) /A << /S /GoTo /D (dest{i:03}) >>{next} >>"
+        ));
+    }
+    let refs: Vec<&str> = objects.iter().map(String::as_str).collect();
+    let pdf = Document::open(make_pdf_with_catalog(
+        1,
+        "/MediaBox [0 0 200 100]",
+        "",
+        &refs,
+        "/Outlines 5 0 R /Names << /Dests 6 0 R >>",
+    ))
+    .unwrap();
+    let outline: serde_json::Value = serde_json::from_slice(&pdf.outline_json().unwrap()).unwrap();
+    assert_eq!(outline.as_array().unwrap().len(), 300);
+    assert_eq!(outline[299]["page"], 0);
 }

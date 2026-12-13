@@ -2,13 +2,15 @@ use super::xobject_oc;
 use crate::geometry::{Affine, Rect, Shape};
 use crate::interpreter::context::Context;
 use crate::interpreter::device::Device;
+use crate::interpreter::interpret::interpret_dyn;
 use crate::interpreter::syntax::content::TypedIter;
 use crate::interpreter::syntax::object::Dict;
 use crate::interpreter::syntax::object::Stream;
 use crate::interpreter::syntax::object::dict::keys::*;
 use crate::interpreter::syntax::page::Resources;
-use crate::interpreter::{ClipPath, FillRule, interpret};
+use crate::interpreter::{ClipPath, FillRule};
 use std::borrow::Cow;
+use std::ops::Deref;
 
 pub(crate) struct FormXObject<'a> {
     pub(crate) decoded: Cow<'a, [u8]>,
@@ -20,6 +22,15 @@ pub(crate) struct FormXObject<'a> {
 }
 
 impl<'a> FormXObject<'a> {
+    pub(crate) fn new_if_form(stream: &Stream<'a>) -> Option<Self> {
+        let subtype = stream
+            .dict()
+            .get::<crate::interpreter::syntax::object::Name<'_>>(SUBTYPE)?;
+        (subtype.deref() == FORM)
+            .then(|| Self::new(stream))
+            .flatten()
+    }
+
     pub(crate) fn new(stream: &Stream<'a>) -> Option<Self> {
         let dict = stream.dict();
 
@@ -47,7 +58,7 @@ impl<'a> FormXObject<'a> {
         &self,
         resources: &Resources<'a>,
         context: &mut Context<'a>,
-        device: &mut impl Device<'a>,
+        device: &mut dyn Device<'a>,
     ) {
         if !context.ocg_state.is_visible() {
             return;
@@ -73,40 +84,45 @@ impl<'a> FormXObject<'a> {
         context.pre_concat_affine(self.matrix);
         context.push_root_transform();
 
-        if self.is_transparency_group {
-            device.push_transparency_group(
-                context.fill_paint().alpha,
-                std::mem::take(&mut context.compositing_mut().soft_mask),
-                std::mem::take(&mut context.compositing_mut().blend_mode),
-            );
+        let text_only = device.is_text_only();
+        if !text_only {
+            if self.is_transparency_group {
+                device.push_transparency_group(
+                    context.fill_paint().alpha,
+                    std::mem::take(&mut context.compositing_mut().soft_mask),
+                    std::mem::take(&mut context.compositing_mut().blend_mode),
+                );
 
-            context.fill_paint_mut().alpha = 1.0;
-            context.stroke_paint_mut().alpha = 1.0;
+                context.fill_paint_mut().alpha = 1.0;
+                context.stroke_paint_mut().alpha = 1.0;
+            }
+
+            device.push_clip_path(&ClipPath {
+                path: context.ctm()
+                    * Rect::new(
+                        self.bbox[0] as f64,
+                        self.bbox[1] as f64,
+                        self.bbox[2] as f64,
+                        self.bbox[3] as f64,
+                    )
+                    .to_path(0.1),
+                fill: FillRule::NonZero,
+            });
         }
 
-        device.push_clip_path(&ClipPath {
-            path: context.ctm()
-                * Rect::new(
-                    self.bbox[0] as f64,
-                    self.bbox[1] as f64,
-                    self.bbox[2] as f64,
-                    self.bbox[3] as f64,
-                )
-                .to_path(0.1),
-            fill: FillRule::NonZero,
-        });
-
-        interpret(
+        interpret_dyn(
             iter,
             self.resources.as_ref().unwrap_or(resources),
             context,
             device,
         );
 
-        device.pop_clip();
+        if !text_only {
+            device.pop_clip();
 
-        if self.is_transparency_group {
-            device.pop_transparency_group();
+            if self.is_transparency_group {
+                device.pop_transparency_group();
+            }
         }
 
         context.pop_root_transform();

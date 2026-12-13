@@ -1,7 +1,8 @@
 /** @jsxImportSource react */
+import { memo } from 'react'
 import type { ToolbarProps } from '../Types/playground.ts'
 
-export function Toolbar({
+export const Toolbar = memo(function Toolbar({
     examples,
     appFiles,
     documentValue,
@@ -96,4 +97,4 @@ export function Toolbar({
             </div>
         </header>
     )
-}
+})

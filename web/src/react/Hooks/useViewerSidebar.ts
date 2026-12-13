@@ -28,28 +28,39 @@ export function useViewerSidebar(
     onError: (error: unknown) => void,
 ) {
     const thumbnails = useRef<HTMLDivElement>(null)
-    const [viewport, setViewport] = useState({ top: 0, height: 0 })
+    const pageCount = document.pageCount
+    const [range, setRange] = useState<readonly [number, number]>([0, 0])
     const [outline, setOutline] = useState<{
         readonly document: PdfViewerDocument
         readonly items?: readonly PdfOutlineItem[]
     }>()
     const currentOutline = outline?.document === document ? outline : undefined
+
+    const updateRange = useCallback(
+        (scrollTop: number, clientHeight: number) => {
+            const [first, end] = visibleThumbnailRange(
+                pageCount,
+                scrollTop,
+                clientHeight,
+            )
+            setRange((current) =>
+                current[0] === first && current[1] === end
+                    ? current
+                    : [first, end],
+            )
+        },
+        [pageCount],
+    )
+
     const handleScroll = useCallback(() => {
         const element = thumbnails.current as SidebarViewport | null
         if (element === null) return
-        const top = element.scrollTop
-        const height = element.clientHeight
-        setViewport((current) =>
-            current.top === top && current.height === height
-                ? current
-                : { top, height },
-        )
-    }, [])
+        updateRange(element.scrollTop, element.clientHeight)
+    }, [updateRange])
 
     useLayoutEffect(() => {
         const element = thumbnails.current as SidebarViewport | null
         if (element === null) return
-        handleScroll()
         const observer =
             browser.ResizeObserver === undefined
                 ? undefined
@@ -61,15 +72,18 @@ export function useViewerSidebar(
     useLayoutEffect(() => {
         const element = thumbnails.current as SidebarViewport | null
         if (element === null) return
+        let scrollTop = element.scrollTop
+        const height = element.clientHeight
         const top = activePage * thumbnailRowHeight
-        if (top < element.scrollTop) element.scrollTop = top
-        else if (
-            top + thumbnailRowHeight >
-            element.scrollTop + element.clientHeight
-        )
-            element.scrollTop = top + thumbnailRowHeight - element.clientHeight
-        handleScroll()
-    }, [activePage, tab, handleScroll])
+        if (top < scrollTop) {
+            scrollTop = top
+            element.scrollTop = scrollTop
+        } else if (top + thumbnailRowHeight > scrollTop + height) {
+            scrollTop = top + thumbnailRowHeight - height
+            element.scrollTop = scrollTop
+        }
+        updateRange(scrollTop, height)
+    }, [activePage, tab, updateRange])
 
     useEffect(() => {
         if (tab !== 'outline' || currentOutline !== undefined) return
@@ -92,15 +106,10 @@ export function useViewerSidebar(
         return () => controller.abort()
     }, [document, tab, currentOutline, onError])
 
-    const [first, end] = visibleThumbnailRange(
-        document.pageCount,
-        viewport.top,
-        viewport.height,
-    )
     return {
         state: {
-            first,
-            end,
+            first: range[0],
+            end: range[1],
             outline: currentOutline,
         },
         handler: { handleScroll },

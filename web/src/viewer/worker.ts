@@ -4,7 +4,11 @@ import { engineError, withEngineErrorData } from '../engine/errors.ts'
 import * as binding from '../wasm/abi.ts'
 import { compile } from '../wasm/instance.ts'
 import { toWorkerError } from '../worker/protocol.ts'
-import type { ViewerRequest, ViewerResponse } from './Types/protocol.ts'
+import type {
+    ViewerLayoutInput,
+    ViewerRequest,
+    ViewerResponse,
+} from './Types/protocol.ts'
 import type {
     PdfPageContent,
     PdfPageFrame,
@@ -30,6 +34,7 @@ interface ViewerExports {
     rpdf_viewer_frame_height(): number
     rpdf_viewer_frame_ptr(): number
     rpdf_viewer_release_frame(): void
+    rpdf_viewer_close(): void
 }
 
 interface PdfExports extends ViewerExports {
@@ -45,26 +50,52 @@ interface LayoutExports extends ViewerExports {
     rpdf_viewer_open_layout(): number
 }
 
-declare const WebAssembly: {
-    Instance: new (module: object) => { exports: PdfExports | LayoutExports }
-    Module: new (bytes: ArrayBuffer) => object
+interface ViewerWorkerMessageEvent {
+    readonly data: unknown
+    readonly origin?: string
+    readonly source?: unknown
 }
-declare const self: {
+
+interface ViewerWorkerPort {
     addEventListener(
         type: 'message',
-        handle: (event: {
-            data: ViewerRequest
-            origin: string
-            source: unknown
-        }) => void,
+        handle: (event: ViewerWorkerMessageEvent) => void,
     ): void
     postMessage(reply: ViewerResponse, transfer: ArrayBuffer[]): void
 }
 
+declare const WebAssembly: {
+    Instance: new (module: object) => { exports: PdfExports | LayoutExports }
+    Module: new (bytes: ArrayBuffer) => object
+}
+
 // Only the dedicated worker's owner may supply documents. Never listen to
-// window.postMessage if a page accidentally imports the worker bundle.
-if ('window' in globalThis)
-    throw new Error('The PDF viewer worker requires a dedicated worker scope')
+// window, SharedWorker, or ServiceWorker scopes if accidentally imported there.
+function resolveDedicatedPort(scope: unknown): ViewerWorkerPort {
+    if (
+        'window' in globalThis ||
+        'document' in globalThis ||
+        'clients' in globalThis ||
+        'onconnect' in globalThis
+    )
+        throw new Error(
+            'The PDF viewer worker requires a dedicated worker scope',
+        )
+    if (
+        typeof scope !== 'object' ||
+        scope === null ||
+        typeof Reflect.get(scope, 'addEventListener') !== 'function' ||
+        typeof Reflect.get(scope, 'postMessage') !== 'function'
+    )
+        throw new Error(
+            'The PDF viewer worker requires a dedicated worker scope',
+        )
+    return scope as ViewerWorkerPort
+}
+
+const port = resolveDedicatedPort(globalThis)
+const utf8Encoder = new TextEncoder()
+const utf8Decoder = new TextDecoder()
 
 // These paths are relative to the shipped wasm/pkg/rentnerpdf_viewer.js.
 // Static URLs also let the application's bundler assign hashed filenames.
@@ -76,35 +107,68 @@ function withScriptQuery(url: URL): URL {
 const viewerUrl = withScriptQuery(
     new URL('./rentnerpdf_viewer.wasm', import.meta.url),
 )
-
 const layoutUrl = withScriptQuery(
     new URL('./rentnerpdf_viewer_layout.wasm', import.meta.url),
 )
+const fontUrls = {
+    'NotoSans-Regular.ttf': withScriptQuery(
+        new URL('../../fonts/NotoSans-Regular.ttf', import.meta.url),
+    ),
+    'NotoSans-Bold.ttf': withScriptQuery(
+        new URL('../../fonts/NotoSans-Bold.ttf', import.meta.url),
+    ),
+    'NotoSans-Italic.ttf': withScriptQuery(
+        new URL('../../fonts/NotoSans-Italic.ttf', import.meta.url),
+    ),
+    'NotoSans-BoldItalic.ttf': withScriptQuery(
+        new URL('../../fonts/NotoSans-BoldItalic.ttf', import.meta.url),
+    ),
+} as const
 
-let preparing: Promise<object> | undefined
+let preparingPdf: Promise<object> | undefined
+let preparingLayout: Promise<object> | undefined
+let defaultFontsPromise: Promise<Uint8Array[]> | undefined
+
+function prepareModule(layout: boolean): Promise<object> {
+    if (layout) {
+        preparingLayout ??= compile(layoutUrl).catch((error: unknown) => {
+            preparingLayout = undefined
+            throw error
+        })
+        return preparingLayout
+    }
+    preparingPdf ??= compile(viewerUrl).catch((error: unknown) => {
+        preparingPdf = undefined
+        throw error
+    })
+    return preparingPdf
+}
 
 function loadFonts(): Promise<Uint8Array[]> {
-    const files = {
-        'NotoSans-Regular.ttf': new URL(
-            '../../fonts/NotoSans-Regular.ttf',
-            import.meta.url,
-        ),
-        'NotoSans-Bold.ttf': new URL(
-            '../../fonts/NotoSans-Bold.ttf',
-            import.meta.url,
-        ),
-        'NotoSans-Italic.ttf': new URL(
-            '../../fonts/NotoSans-Italic.ttf',
-            import.meta.url,
-        ),
-        'NotoSans-BoldItalic.ttf': new URL(
-            '../../fonts/NotoSans-BoldItalic.ttf',
-            import.meta.url,
-        ),
+    defaultFontsPromise ??= readFontFiles(
+        defaultFontFiles.map((name) => fontUrls[name]),
+    ).catch((error: unknown) => {
+        defaultFontsPromise = undefined
+        throw error
+    })
+    return defaultFontsPromise
+}
+
+function readLayoutBlobs(
+    layout: ViewerLayoutInput,
+): Promise<[ArrayBuffer, ArrayBuffer[]]> {
+    return Promise.all([
+        layout.ir.arrayBuffer(),
+        Promise.all(layout.assets.map((asset) => asset.arrayBuffer())),
+    ])
+}
+
+function post(reply: ViewerResponse, transfer: ArrayBuffer[] = []): void {
+    try {
+        port.postMessage(reply, transfer)
+    } catch (error) {
+        console.error('RentnerPDF viewer worker:', error)
     }
-    return readFontFiles(
-        defaultFontFiles.map((name) => withScriptQuery(files[name])),
-    )
 }
 
 function check(status: number): void {
@@ -159,7 +223,21 @@ function viewerModule(layout: boolean, cachedModule?: object): Promise<object> {
             throw new TypeError('Invalid cached PDF viewer module')
         return Promise.resolve(cachedModule)
     }
-    return layout ? compile(layoutUrl) : (preparing ?? compile(viewerUrl))
+    return prepareModule(layout)
+}
+
+let instance: { module: object; exports: ViewerExports } | undefined
+
+function acquireInstance(compiled: object): ViewerExports {
+    if (instance?.module === compiled) {
+        instance.exports.rpdf_viewer_close()
+        return instance.exports
+    }
+    const exports = new WebAssembly.Instance(compiled).exports
+    if (exports.rpdf_viewer_abi_version?.() !== 3)
+        throw new Error('Incompatible RentnerPDF viewer WebAssembly interface')
+    instance = { module: compiled, exports }
+    return exports
 }
 
 async function open({
@@ -170,76 +248,91 @@ async function open({
 }: Extract<ViewerRequest, { type: 'open' }>): Promise<
     ViewerExports | undefined
 > {
-    const [compiled, fonts, pdf] = await Promise.all([
-        viewerModule('layout' in source, cachedModule),
-        'layout' in source ? loadFonts() : Promise.resolve([]),
-        'pdf' in source ? source.pdf.arrayBuffer() : Promise.resolve(undefined),
-    ])
-    const viewer = new WebAssembly.Instance(compiled).exports
-    if (viewer.rpdf_viewer_abi_version?.() !== 3)
-        throw new Error('Incompatible RentnerPDF viewer WebAssembly interface')
     if ('layout' in source) {
+        let [compiled, fonts, layoutBytes] = (await Promise.all([
+            viewerModule(true, cachedModule),
+            loadFonts(),
+            readLayoutBlobs(source.layout),
+        ])) as [
+            object,
+            Uint8Array[] | undefined,
+            [ArrayBuffer, ArrayBuffer[]] | undefined,
+        ]
+        const viewer = acquireInstance(compiled)
         if (!('rpdf_viewer_open_layout' in viewer))
             throw new Error('Expected the layout viewer module')
-        for (const font of fonts) {
-            write(viewer, font)
-            check(viewer.rpdf_viewer_add_font())
+        const layoutViewer = viewer as LayoutExports
+        for (const font of fonts!) {
+            write(layoutViewer, font)
+            check(layoutViewer.rpdf_viewer_add_font())
         }
-        for (const asset of source.layout.assets) {
-            write(viewer, asset)
-            check(viewer.rpdf_viewer_add_asset())
+        fonts = undefined
+        const [ir, assets] = layoutBytes!
+        for (const asset of assets) {
+            write(layoutViewer, new Uint8Array(asset))
+            check(layoutViewer.rpdf_viewer_add_asset())
         }
-        write(viewer, source.layout.ir)
-        check(viewer.rpdf_viewer_open_layout())
-    } else if (pdf) {
-        if (!('rpdf_viewer_open' in viewer))
-            throw new Error('Expected the PDF viewer module')
-        if (password !== undefined) {
-            if (password.length > 4096)
-                throw new RangeError('PDF password is too long')
-            const bytes = new TextEncoder().encode(password)
-            write(viewer, bytes)
-            bytes.fill(0)
-            check(viewer.rpdf_viewer_password())
-        }
-        write(viewer, new Uint8Array(pdf))
-        const status = viewer.rpdf_viewer_open()
-        const missing = viewer.rpdf_viewer_take_missing() >>> 0
-        if (partial && (missing || status)) {
-            self.postMessage(
-                {
-                    type: 'missing',
-                    id: missing,
-                    cachedModule: cachedModule ? undefined : compiled,
-                },
-                [],
-            )
-            return undefined
-        }
-        if (status === 2) {
-            self.postMessage(
-                {
-                    type: 'locked',
-                    cachedModule: cachedModule ? undefined : compiled,
-                },
-                [],
-            )
-            return undefined
-        }
-        check(status)
+        write(layoutViewer, new Uint8Array(ir))
+        layoutBytes = undefined
+        check(layoutViewer.rpdf_viewer_open_layout())
+        return emitOpened(layoutViewer, compiled, cachedModule)
     }
 
+    let [compiled, pdf] = (await Promise.all([
+        viewerModule(false, cachedModule),
+        source.pdf.arrayBuffer(),
+    ])) as [object, ArrayBuffer | undefined]
+    const viewer = acquireInstance(compiled)
+    if (!('rpdf_viewer_open' in viewer))
+        throw new Error('Expected the PDF viewer module')
+    const pdfViewer = viewer as PdfExports
+    if (password !== undefined) {
+        if (password.length > 4096)
+            throw new RangeError('PDF password is too long')
+        const bytes = utf8Encoder.encode(password)
+        write(pdfViewer, bytes)
+        bytes.fill(0)
+        check(pdfViewer.rpdf_viewer_password())
+    }
+    write(pdfViewer, new Uint8Array(pdf!))
+    pdf = undefined
+    const status = pdfViewer.rpdf_viewer_open()
+    const missing = pdfViewer.rpdf_viewer_take_missing() >>> 0
+    if (partial && (missing || status)) {
+        post({
+            type: 'missing',
+            id: missing,
+            cachedModule: cachedModule ? undefined : compiled,
+        })
+        return undefined
+    }
+    if (status === 2) {
+        post({
+            type: 'locked',
+            cachedModule: cachedModule ? undefined : compiled,
+        })
+        return undefined
+    }
+    check(status)
+    return emitOpened(pdfViewer, compiled, cachedModule)
+}
+
+function emitOpened(
+    viewer: ViewerExports,
+    compiled: object,
+    cachedModule: object | undefined,
+): ViewerExports {
     const sizes = new Float64Array(viewer.rpdf_viewer_page_count() * 2)
     for (let i = 0; i < sizes.length; i += 2) {
         sizes[i] = viewer.rpdf_viewer_page_width(i / 2)
         sizes[i + 1] = viewer.rpdf_viewer_page_height(i / 2)
     }
-    self.postMessage(
+    post(
         {
             type: 'opened',
             encrypted:
                 'rpdf_viewer_is_encrypted' in viewer &&
-                Boolean(viewer.rpdf_viewer_is_encrypted()),
+                Boolean((viewer as PdfExports).rpdf_viewer_is_encrypted()),
             sizes,
             cachedModule: cachedModule ? undefined : compiled,
         },
@@ -284,34 +377,42 @@ function readContent<T>(
 }
 
 function json<T>(bytes: Uint8Array): T {
-    return JSON.parse(new TextDecoder().decode(bytes)) as T
+    return JSON.parse(utf8Decoder.decode(bytes)) as T
 }
 
+const maxFormInputBytes = 1024 * 1024
+const maxFormFieldBytes = 65536
+
 // Two little-endian lengths per pair. Reserve no more than the native
-// input budget, even if an application passes an unbounded string.
+// input budget, sized tightly to the actual entries.
 function fill(viewer: ViewerExports, values: PdfFormValues): Blob {
     if (
         !('rpdf_viewer_fill' in viewer) ||
         typeof viewer.rpdf_viewer_fill !== 'function'
     )
         throw new Error('Cannot fill a direct layout')
-    const encoder = new TextEncoder()
-    const bytes = new Uint8Array(1024 * 1024)
+    const entries = Object.entries(values)
+    let estimated = 0
+    for (const [key, value] of entries) {
+        if (typeof value !== 'string')
+            throw new TypeError('Expected a PDF form string')
+        estimated += 8 + (key.length + value.length) * 3
+    }
+    const bytes = new Uint8Array(Math.min(maxFormInputBytes, estimated))
     const lengths = new DataView(bytes.buffer)
     let offset = 0
-    for (const entry of Object.entries(values)) {
+    for (const entry of entries) {
         for (const value of entry) {
-            if (typeof value !== 'string')
-                throw new TypeError('Expected a PDF form string')
-            const { read, written } = encoder.encodeInto(
+            if (offset + 4 > bytes.length)
+                throw engineError(
+                    'LIMIT_EXCEEDED',
+                    'PDF form edit limit exceeded',
+                )
+            const { read, written } = utf8Encoder.encodeInto(
                 value,
                 bytes.subarray(offset + 4),
             )
-            if (
-                read !== value.length ||
-                written > 65536 ||
-                offset + 4 > bytes.length
-            )
+            if (read !== value.length || written > maxFormFieldBytes)
                 throw engineError(
                     'LIMIT_EXCEEDED',
                     'PDF form edit limit exceeded',
@@ -321,7 +422,7 @@ function fill(viewer: ViewerExports, values: PdfFormValues): Blob {
         }
     }
     write(viewer, bytes.subarray(0, offset))
-    check(viewer.rpdf_viewer_fill())
+    check((viewer as PdfExports).rpdf_viewer_fill())
     return readContent(
         viewer,
         (data) => new Blob([data], { type: 'application/pdf' }),
@@ -333,8 +434,9 @@ function fill(viewer: ViewerExports, values: PdfFormValues): Blob {
 async function exportLayout({
     layout,
 }: Extract<ViewerRequest, { type: 'export' }>): Promise<Blob> {
-    const [fonts] = await Promise.all([
+    const [fonts, [ir, assets]] = await Promise.all([
         loadFonts(),
+        readLayoutBlobs(layout),
         binding.default(
             withScriptQuery(
                 new URL('./rentnerpdf_wasm_bg.wasm', import.meta.url),
@@ -356,8 +458,8 @@ async function exportLayout({
         return new Blob(
             [
                 engine.render(
-                    layout.ir,
-                    layout.assets,
+                    new Uint8Array(ir),
+                    assets.map((asset) => new Uint8Array(asset)),
                 ) as Uint8Array<ArrayBuffer>,
             ],
             { type: 'application/pdf' },
@@ -373,93 +475,110 @@ let partialFile = false
 function needsData(reader: ViewerExports, status: number): boolean {
     const id = reader.rpdf_viewer_take_missing() >>> 0
     if (partialFile && (id || status)) {
-        self.postMessage({ type: 'missing', id }, [])
+        post({ type: 'missing', id })
         return true
     }
     check(status)
     return false
 }
+
 async function answer(request: ViewerRequest): Promise<void> {
-    if (request.type === 'prepare') {
-        // Compilation can overlap a remote PDF download. Only 'open' replies
-        // to the owner, including when this speculative request failed.
-        preparing ??= compile(viewerUrl)
-        await preparing.catch(() => undefined)
-        return
-    }
-    if (request.type === 'open') {
-        partialFile = request.partial === true
-        viewer = await open(request)
-        return
-    }
-    if (!viewer) throw new Error('PDF viewer has no open document')
-    if (request.type === 'content') {
-        if (needsData(viewer, viewer.rpdf_viewer_page_content(request.index)))
+    switch (request.type) {
+        case 'prepare':
+            // Compilation (and font warmup for layouts) overlaps input loading.
+            // Only 'open' replies to the owner, including on speculative failure.
+            await Promise.all([
+                prepareModule(request.layout === true).catch(() => undefined),
+                request.layout === true
+                    ? loadFonts().catch(() => undefined)
+                    : undefined,
+            ])
             return
-        self.postMessage(
-            {
+        case 'open':
+            partialFile = request.partial === true
+            viewer = await open(request)
+            return
+        case 'content': {
+            if (!viewer) throw new Error('PDF viewer has no open document')
+            if (
+                needsData(
+                    viewer,
+                    viewer.rpdf_viewer_page_content(request.index),
+                )
+            )
+                return
+            post({
                 type: 'content',
                 content: readContent(viewer, json<PdfPageContent>),
-            },
-            [],
-        )
-        return
-    }
-    if (request.type === 'outline') {
-        if (needsData(viewer, viewer.rpdf_viewer_outline())) return
-        self.postMessage(
-            {
+            })
+            return
+        }
+        case 'outline': {
+            if (!viewer) throw new Error('PDF viewer has no open document')
+            if (needsData(viewer, viewer.rpdf_viewer_outline())) return
+            post({
                 type: 'outline',
                 items: readContent(viewer, json<readonly PdfOutlineItem[]>),
-            },
-            [],
-        )
-        return
+            })
+            return
+        }
+        case 'fill': {
+            if (!viewer) throw new Error('PDF viewer has no open document')
+            post({ type: 'exported', pdf: fill(viewer, request.values) })
+            return
+        }
+        case 'export': {
+            if (!viewer) throw new Error('PDF viewer has no open document')
+            post({ type: 'exported', pdf: await exportLayout(request) })
+            return
+        }
+        case 'render': {
+            if (!viewer) throw new Error('PDF viewer has no open document')
+            if (
+                needsData(
+                    viewer,
+                    viewer.rpdf_viewer_render(request.index, request.scale),
+                )
+            )
+                return
+            const frame = readFrame(viewer)
+            post({ type: 'rendered', frame }, [frame.rgba.buffer])
+            return
+        }
+        default:
+            return request satisfies never
     }
-    if (request.type === 'fill') {
-        self.postMessage(
-            { type: 'exported', pdf: fill(viewer, request.values) },
-            [],
-        )
-        return
-    }
-    if (request.type === 'export') {
-        self.postMessage(
-            { type: 'exported', pdf: await exportLayout(request) },
-            [],
-        )
-        return
-    }
-    if (
-        needsData(
-            viewer,
-            viewer.rpdf_viewer_render(request.index, request.scale),
-        )
-    )
-        return
-    const frame = readFrame(viewer)
-    self.postMessage({ type: 'rendered', frame }, [frame.rgba.buffer])
 }
 
-self.addEventListener('message', (event) => {
+function isViewerRequest(value: unknown): value is ViewerRequest {
+    if (typeof value !== 'object' || value === null) return false
+    const type: unknown = Reflect.get(value, 'type')
+    return (
+        type === 'prepare' ||
+        type === 'open' ||
+        type === 'render' ||
+        type === 'content' ||
+        type === 'fill' ||
+        type === 'outline' ||
+        type === 'export'
+    )
+}
+
+port.addEventListener('message', (event) => {
     // Dedicated worker messages normally have an empty origin and no
-    // Window/MessagePort source. Reject an unexpected sender or origin.
+    // Window/MessagePort source. Reject any unexpected sender or origin,
+    // including opaque 'null' origins.
+    if (event.source !== null && event.source !== undefined) return
     if (
-        event.source != null ||
-        (event.origin !== '' && event.origin !== script.origin)
+        event.origin !== undefined &&
+        event.origin !== '' &&
+        (script.origin === 'null' || event.origin !== script.origin)
     )
         return
-    if (
-        event.data?.type !== 'prepare' &&
-        event.data?.type !== 'open' &&
-        event.data?.type !== 'render' &&
-        event.data?.type !== 'content' &&
-        event.data?.type !== 'fill' &&
-        event.data?.type !== 'outline' &&
-        event.data?.type !== 'export'
-    )
-        return
+    if (!isViewerRequest(event.data)) return
     void answer(event.data).catch((error: unknown) => {
-        self.postMessage({ type: 'failed', error: toWorkerError(error) }, [])
+        if (error instanceof Error && error.name === 'RuntimeError')
+            instance = undefined
+        post({ type: 'failed', error: toWorkerError(error) })
     })
 })

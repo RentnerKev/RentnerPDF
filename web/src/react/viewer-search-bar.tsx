@@ -1,9 +1,9 @@
 /** @jsxImportSource react */
-import type { ViewerPart } from './viewer-styles.ts'
-import type { ReactElement } from 'react'
+import { memo, type ReactElement } from 'react'
 import type { ViewerSearch } from './Hooks/useViewerSearch.ts'
+import type { ViewerPart } from './viewer-styles.ts'
 
-export function ViewerSearchBar({
+export const ViewerSearchBar = memo(function ViewerSearchBar({
     part,
     search,
 }: {
@@ -68,4 +68,4 @@ export function ViewerSearchBar({
             </div>
         </div>
     )
-}
+})

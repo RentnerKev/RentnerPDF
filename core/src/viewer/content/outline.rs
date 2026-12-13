@@ -1,12 +1,12 @@
-use std::collections::HashSet;
 use std::fmt::Write as _;
 
+use crate::hash::FxHashSet;
 use crate::pdf::syntax::object::{Dict, ObjRef, Object};
 
 use super::links::{Destinations, decode_text};
 use super::{Document, Error, LinkDestination, MAX_REGION_BYTES, json_string};
 
-const MAX_OUTLINE_NODES: usize = 8192;
+pub(in crate::viewer) const MAX_OUTLINE_NODES: usize = 8192;
 const MAX_OUTLINE_DEPTH: usize = 48;
 const MAX_OUTLINE_BYTES: usize = 1024 * 1024;
 
@@ -28,7 +28,7 @@ impl Document {
         let mut reader = Reader {
             document: self,
             destinations: Destinations::new(self),
-            visited: HashSet::new(),
+            visited: FxHashSet::default(),
         };
         encode(reader.siblings(first, 0)?)
     }
@@ -37,7 +37,7 @@ impl Document {
 struct Reader<'a> {
     document: &'a Document,
     destinations: Destinations<'a>,
-    visited: HashSet<ObjRef>,
+    visited: FxHashSet<ObjRef>,
 }
 
 impl Reader<'_> {
@@ -69,7 +69,7 @@ impl Reader<'_> {
                 }
                 _ => String::new(),
             };
-            let (page, top) = match self.destinations.action(&dict)? {
+            let (page, top) = match self.destinations.action(&dict, false)? {
                 Some(LinkDestination::Page { index, top }) => (Some(index), top),
                 _ => (None, None),
             };
@@ -86,7 +86,7 @@ impl Reader<'_> {
 }
 
 pub(in crate::viewer) fn encode(nodes: Vec<OutlineNode>) -> Result<Vec<u8>, Error> {
-    let mut json = String::new();
+    let mut json = String::with_capacity(nodes.len().saturating_mul(64).min(MAX_OUTLINE_BYTES));
     let mut remaining = MAX_OUTLINE_NODES;
     encode_entries(&mut json, nodes, 0, &mut remaining)?;
     if json.len() > MAX_OUTLINE_BYTES {

@@ -1,5 +1,9 @@
 /** @jsxImportSource react */
-import PdfViewer, { type PdfViewerClassNames } from '@rentnerkev/pdf/viewer'
+import PdfViewer, {
+    type PdfViewerClassNames,
+    type PdfViewerToolbarOptions,
+} from '@rentnerkev/pdf/viewer'
+import { memo } from 'react'
 import type { PreviewProps } from '../Types/playground.ts'
 
 const previewClasses = {
@@ -17,6 +21,9 @@ const previewClasses = {
     activeHighlight: 'bg-teal-400/50',
 } satisfies PdfViewerClassNames
 
+const toolbarWithDownload: PdfViewerToolbarOptions = { download: true }
+const toolbarWithoutDownload: PdfViewerToolbarOptions = { download: false }
+
 const noPdfMessage = {
     idle: 'Enter a document to preview its PDF.',
     loading: 'Compiling the document…',
@@ -25,7 +32,7 @@ const noPdfMessage = {
     failed: 'No PDF yet. See the problems below the editor.',
 } satisfies Record<PreviewProps['status'], string>
 
-export function Preview({
+export const Preview = memo(function Preview({
     pdf,
     pdfUrl,
     status,
@@ -56,9 +63,13 @@ export function Preview({
                     theme="auto"
                     fileName={downloadName}
                     onFormChange={onFormChange}
-                    toolbar={{ download: hasFormEdits }}
+                    toolbar={
+                        hasFormEdits
+                            ? toolbarWithDownload
+                            : toolbarWithoutDownload
+                    }
                 />
             )}
         </section>
     )
-}
+})

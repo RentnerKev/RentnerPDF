@@ -2,6 +2,7 @@
 import { useMemo, type CSSProperties, type ReactElement } from 'react'
 import { viewerCss, viewerParts } from './viewer-styles.ts'
 import { usePdfViewerLogic } from './Hooks/usePdfViewerLogic.ts'
+import { emptyMatches } from './Hooks/useViewerSearch.ts'
 import type { PdfViewerProps } from './Types/viewer.ts'
 import { PdfViewerPage } from './pdf-viewer-page.tsx'
 import { ViewerOpening } from './viewer-opening.tsx'
@@ -78,6 +79,7 @@ export function PdfViewer(props: PdfViewerProps): ReactElement {
                             sizes={document.sizes}
                             activePage={state.activePage}
                             rotation={state.rotation}
+                            ratio={state.ratio}
                             goToPage={handler.goToPage}
                             onTab={handler.handleSidebarTab}
                             onError={handler.handleError}
@@ -110,8 +112,18 @@ export function PdfViewer(props: PdfViewerProps): ReactElement {
                                     document={document.document}
                                     rotation={state.rotation}
                                     goToPage={handler.goToPage}
-                                    search={state.search}
-                                    forms={state.forms}
+                                    matches={
+                                        state.search.matchesByPage.get(
+                                            page.index,
+                                        ) ?? emptyMatches
+                                    }
+                                    activeMatch={
+                                        state.search.active?.page === page.index
+                                            ? state.search.active
+                                            : undefined
+                                    }
+                                    formValues={state.forms.values}
+                                    onFormChange={state.forms.change}
                                     onError={handler.handleError}
                                 />
                             ))}

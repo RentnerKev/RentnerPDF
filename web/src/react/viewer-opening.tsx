@@ -1,9 +1,9 @@
 /** @jsxImportSource react */
-import { useId, useRef, type ReactElement } from 'react'
+import { memo, useId, useRef, type ReactElement } from 'react'
 import type { ViewerDocumentState } from './Types/viewer.ts'
 import type { ViewerPart } from './viewer-styles.ts'
 
-export function ViewerOpening({
+export const ViewerOpening = memo(function ViewerOpening({
     state,
     part,
 }: {
@@ -85,4 +85,4 @@ export function ViewerOpening({
             </div>
         </div>
     )
-}
+})

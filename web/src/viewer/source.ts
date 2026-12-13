@@ -13,6 +13,14 @@ interface SourceOptions {
 
 const inputLimit = 128 * 1024 * 1024
 
+const invalid = (message: string, cause?: unknown) =>
+    new RentnerPdfError(
+        'INVALID_DOCUMENT',
+        message,
+        undefined,
+        cause !== undefined ? { cause } : undefined,
+    )
+
 function checkLimit(bytes: number): void {
     if (bytes > inputLimit)
         throw new RentnerPdfError(
@@ -22,7 +30,7 @@ function checkLimit(bytes: number): void {
 }
 
 function checkSize(bytes: number): void {
-    if (bytes === 0) throw new RentnerPdfError('INVALID_DOCUMENT', 'empty PDF')
+    if (bytes === 0) throw invalid('empty PDF')
     checkLimit(bytes)
 }
 
@@ -33,8 +41,7 @@ function blobPart(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
 }
 
 function resolvePdfUrl(source: string): URL {
-    if (source.trim() === '')
-        throw new RentnerPdfError('INVALID_DOCUMENT', 'PDF URL is empty')
+    if (source.trim() === '') throw invalid('PDF URL is empty')
     const browser = globalThis as {
         readonly document?: { readonly baseURI: string }
         readonly location?: { readonly href: string }
@@ -46,27 +53,16 @@ function resolvePdfUrl(source: string): URL {
             browser.document?.baseURI ?? browser.location?.href,
         )
     } catch (cause) {
-        throw new RentnerPdfError(
-            'INVALID_DOCUMENT',
-            'PDF source must be a valid URL',
-            undefined,
-            { cause },
-        )
+        throw invalid('PDF source must be a valid URL', cause)
     }
     if (
         url.protocol !== 'https:' &&
         url.protocol !== 'http:' &&
         url.protocol !== 'blob:'
     )
-        throw new RentnerPdfError(
-            'INVALID_DOCUMENT',
-            'PDF URL must use HTTP, HTTPS, or the blob protocol',
-        )
+        throw invalid('PDF URL must use HTTP, HTTPS, or the blob protocol')
     if (url.username !== '' || url.password !== '')
-        throw new RentnerPdfError(
-            'INVALID_DOCUMENT',
-            'PDF URLs may not contain credentials',
-        )
+        throw invalid('PDF URLs may not contain credentials')
     return url
 }
 
@@ -86,18 +82,14 @@ async function readPdf(
     try {
         throwIfAborted(signal)
         if (!response.ok)
-            throw new RentnerPdfError(
-                'INVALID_DOCUMENT',
-                `PDF download failed (HTTP ${response.status})`,
-            )
+            throw invalid(`PDF download failed (HTTP ${response.status})`)
         const declared = Number(response.headers.get('content-length'))
         checkLimit(declared)
         const total =
             !response.headers.get('content-encoding') && declared > 0
                 ? declared
                 : undefined
-        if (body === null)
-            throw new RentnerPdfError('INVALID_DOCUMENT', 'empty PDF')
+        if (body === null) throw invalid('empty PDF')
 
         const reader = body.getReader()
         const unsubscribe =
@@ -113,10 +105,7 @@ async function readPdf(
                 size += result.value.byteLength
                 checkLimit(size)
                 if (expected !== undefined && size > expected)
-                    throw new RentnerPdfError(
-                        'INVALID_DOCUMENT',
-                        'PDF range exceeds its declared length',
-                    )
+                    throw invalid('PDF range exceeds its declared length')
                 chunks.push(blobPart(result.value))
                 progress?.(
                     total && size <= total
@@ -127,10 +116,7 @@ async function readPdf(
             finished = true
             checkSize(size)
             if (expected !== undefined && size !== expected)
-                throw new RentnerPdfError(
-                    'INVALID_DOCUMENT',
-                    'Incomplete PDF range',
-                )
+                throw invalid('Incomplete PDF range')
             if (total !== size) progress?.({ loaded: size, total: size })
             return new Blob(chunks)
         } finally {
@@ -145,19 +131,24 @@ async function readPdf(
 async function downloadPdf(
     source: string,
     signal: AbortSignal | undefined,
-    prepare: (() => void) | undefined,
+    prepare: ((kind: 'pdf' | 'layout') => void) | undefined,
     { onProgress, onRanges }: SourceOptions,
 ): Promise<Blob> {
     const url = resolvePdfUrl(source)
-    prepare?.()
+    prepare?.('pdf')
     try {
         const useRanges = onRanges && url.protocol !== 'blob:'
-        let response = await fetch(
-            url.href,
-            useRanges
-                ? { signal, headers: { Range: `bytes=0-${blockSize - 1}` } }
-                : { signal },
-        )
+        let response = await (useRanges
+            ? fetch(url.href, {
+                  signal,
+                  headers: { Range: `bytes=0-${blockSize - 1}` },
+              }).catch((error: unknown) => {
+                  throwIfAborted(signal)
+                  if (error instanceof TypeError)
+                      return fetch(url.href, { signal })
+                  throw error
+              })
+            : fetch(url.href, { signal }))
         if (useRanges && (response.status === 206 || response.status === 416)) {
             const range = contentRange(response)
             if (range && range.total > inputLimit) {
@@ -193,35 +184,32 @@ async function downloadPdf(
         }
         if (response.status === 206) {
             if (response.body) cancelDownload(response.body)
-            throw new RentnerPdfError(
-                'INVALID_DOCUMENT',
-                'Unexpected partial PDF response',
-            )
+            throw invalid('Unexpected partial PDF response')
         }
         return await readPdf(response, signal, undefined, onProgress)
     } catch (error) {
         throwIfAborted(signal)
         if (error instanceof RentnerPdfError) throw error
-        throw new RentnerPdfError(
-            'INVALID_DOCUMENT',
-            'Could not download the PDF',
-            undefined,
-            { cause: error },
-        )
+        throw invalid('Could not download the PDF', error)
     }
 }
 
 export async function snapshot(
     source: PdfSource,
     signal?: AbortSignal,
-    prepare?: () => void,
+    prepare?: (kind: 'pdf' | 'layout') => void,
     options: SourceOptions = {},
 ): Promise<ViewerInput> {
     throwIfAborted(signal)
-    if (typeof source === 'string')
-        return { pdf: await downloadPdf(source, signal, prepare, options) }
-    if ('href' in source)
-        return { pdf: await downloadPdf(source.href, signal, prepare, options) }
+    if (typeof source === 'string' || 'href' in source)
+        return {
+            pdf: await downloadPdf(
+                typeof source === 'string' ? source : source.href,
+                signal,
+                prepare,
+                options,
+            ),
+        }
     if ('size' in source) {
         checkSize(source.size)
         options.onProgress?.({ loaded: source.size, total: source.size })
@@ -236,11 +224,21 @@ export async function snapshot(
         options.onProgress?.({ loaded: pdf.size, total: pdf.size })
         return { pdf }
     }
+    prepare?.('layout')
     const { document, locate } = await prepareInput(source.document, signal)
     throwIfAborted(signal)
     try {
-        // Request privately owned asset views, also for subsequent restarts.
-        return { layout: encodeDocument(document, []) }
+        // Snapshot immutable Blobs once so open, worker restart, and PDF export
+        // pass zero-copy Blob handles without cloning asset bytes per message.
+        const encoded = encodeDocument(document)
+        return {
+            layout: {
+                ir: new Blob([blobPart(encoded.ir)]),
+                assets: encoded.assets.map(
+                    (asset) => new Blob([blobPart(asset)]),
+                ),
+            },
+        }
     } catch (error) {
         throw toRentnerPdfError(error, locate)
     }

@@ -1,4 +1,3 @@
-import type { EncodedDocument } from '../../engine/Types/backend.ts'
 import type { WorkerError } from '../../worker/Types/protocol.ts'
 import type {
     PdfPageContent,
@@ -7,11 +6,16 @@ import type {
     PdfFormValues,
 } from './viewer.ts'
 
-export type ViewerInput = { pdf: Blob } | { layout: EncodedDocument }
+export interface ViewerLayoutInput {
+    readonly ir: Blob
+    readonly assets: readonly Blob[]
+}
+
+export type ViewerInput = { pdf: Blob } | { layout: ViewerLayoutInput }
 
 // Each worker owns a single document and processes one request at a time.
 export type ViewerRequest =
-    | { type: 'prepare' }
+    | { type: 'prepare'; layout?: boolean }
     | {
           type: 'open'
           source: ViewerInput
@@ -23,7 +27,7 @@ export type ViewerRequest =
     | { type: 'fill'; values: PdfFormValues }
     | { type: 'render'; index: number; scale: number }
     | { type: 'content'; index: number }
-    | { type: 'export'; layout: EncodedDocument }
+    | { type: 'export'; layout: ViewerLayoutInput }
 
 export type ViewerResponse =
     | {

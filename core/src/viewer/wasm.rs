@@ -16,11 +16,21 @@ use crate::viewer::Document;
 #[cfg(rentnerpdf_layout_viewer)]
 use crate::viewer::{LayoutDocument as Document, layout::MAX_LAYOUT_BUFFERS};
 
+#[cfg(not(rentnerpdf_layout_viewer))]
+struct SecretBytes(Vec<u8>);
+
+#[cfg(not(rentnerpdf_layout_viewer))]
+impl Drop for SecretBytes {
+    fn drop(&mut self) {
+        crate::viewer::wipe(&mut self.0);
+    }
+}
+
 #[derive(Default)]
 struct Runtime {
     input: Option<Vec<u8>>,
     #[cfg(not(rentnerpdf_layout_viewer))]
-    password: Option<Vec<u8>>,
+    password: Option<SecretBytes>,
     #[cfg(rentnerpdf_layout_viewer)]
     layout: LayoutInputs,
     document: Option<Document>,
@@ -130,7 +140,20 @@ pub extern "C" fn rpdf_viewer_abi_version() -> u32 {
 // Returns and clears the first unresolved object number for range retries.
 #[unsafe(no_mangle)]
 pub extern "C" fn rpdf_viewer_take_missing() -> u32 {
-    crate::pdf::syntax::take_missing()
+    #[cfg(not(rentnerpdf_layout_viewer))]
+    {
+        crate::pdf::syntax::take_missing()
+    }
+    #[cfg(rentnerpdf_layout_viewer)]
+    {
+        0
+    }
+}
+
+#[inline]
+fn clear_missing() {
+    #[cfg(not(rentnerpdf_layout_viewer))]
+    let _ = crate::pdf::syntax::take_missing();
 }
 
 // Return zero for rejected sizes or allocation failure. The initialized
@@ -161,13 +184,14 @@ pub extern "C" fn rpdf_viewer_input(len: u32) -> u32 {
 pub extern "C" fn rpdf_viewer_password() -> u32 {
     RUNTIME.with_borrow_mut(|runtime| {
         runtime.password = None;
-        let Some(input) = runtime.input.take() else {
+        let Some(mut input) = runtime.input.take() else {
             return Status::NoInput as u32;
         };
         if input.len() > 4096 {
+            crate::viewer::wipe(&mut input);
             return Status::Limit as u32;
         }
-        runtime.password = Some(input);
+        runtime.password = Some(SecretBytes(input));
         Status::Ok as u32
     })
 }
@@ -188,17 +212,16 @@ pub extern "C" fn rpdf_viewer_is_encrypted() -> u32 {
 #[cfg(not(rentnerpdf_layout_viewer))]
 #[unsafe(no_mangle)]
 pub extern "C" fn rpdf_viewer_open() -> u32 {
+    clear_missing();
     RUNTIME.with_borrow_mut(|runtime| {
         let password = runtime.password.take();
         let Some(input) = runtime.input.take().filter(|input| !input.is_empty()) else {
             return Status::NoInput as u32;
         };
-        let document = if let Some(mut bytes) = password {
-            let result = std::str::from_utf8(&bytes)
+        let document = if let Some(secret) = password {
+            std::str::from_utf8(&secret.0)
                 .map_err(|_| Error::EncryptedPdf)
-                .and_then(|value| Document::open_with_password(input, value));
-            bytes.fill(0);
-            result
+                .and_then(|value| Document::open_with_password(input, value))
         } else {
             Document::open(input)
         };
@@ -263,6 +286,7 @@ pub extern "C" fn rpdf_viewer_page_count() -> u32 {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn rpdf_viewer_render(index: u32, scale: f64) -> u32 {
+    clear_missing();
     RUNTIME.with_borrow_mut(|runtime| {
         runtime.frame = None;
         let Some(document) = &runtime.document else {
@@ -306,6 +330,7 @@ pub extern "C" fn rpdf_viewer_release_frame() {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn rpdf_viewer_page_content(index: u32) -> u32 {
+    clear_missing();
     RUNTIME.with_borrow_mut(|runtime| {
         runtime.content = Vec::new();
         let Some(document) = &runtime.document else {
@@ -321,6 +346,7 @@ pub extern "C" fn rpdf_viewer_page_content(index: u32) -> u32 {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn rpdf_viewer_outline() -> u32 {
+    clear_missing();
     RUNTIME.with_borrow_mut(|runtime| {
         runtime.content = Vec::new();
         let Some(document) = &runtime.document else {
@@ -333,6 +359,7 @@ pub extern "C" fn rpdf_viewer_outline() -> u32 {
 #[cfg(not(rentnerpdf_layout_viewer))]
 #[unsafe(no_mangle)]
 pub extern "C" fn rpdf_viewer_fill() -> u32 {
+    clear_missing();
     RUNTIME.with_borrow_mut(|runtime| {
         runtime.content = Vec::new();
         let Some(document) = &runtime.document else {
@@ -368,5 +395,6 @@ pub extern "C" fn rpdf_viewer_release_content() {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn rpdf_viewer_close() {
+    clear_missing();
     RUNTIME.with_borrow_mut(|runtime| *runtime = Runtime::default());
 }

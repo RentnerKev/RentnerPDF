@@ -25,6 +25,7 @@ interface PrintFrame {
             handler: () => void,
             options: { once: true },
         ) => void
+        removeEventListener?: (name: string, handler: () => void) => void
     } | null
     remove(): void
 }
@@ -92,11 +93,19 @@ export function printPdf(
     frame.title = 'PDF print preview'
     frame.style.cssText =
         'position:fixed;inset:0;width:1px;height:1px;opacity:0;border:0;pointer-events:none'
+    let disposed = false
     function dispose() {
+        if (disposed) return
+        disposed = true
         clearTimeout(timeout)
         signal.removeEventListener('abort', dispose)
         frame.removeEventListener('load', print)
         frame.removeEventListener('error', failed)
+        try {
+            frame.contentWindow?.removeEventListener?.('afterprint', dispose)
+        } catch {
+            // Detached or cross-origin frame windows throw on access.
+        }
         frame.remove()
         URL.revokeObjectURL(url)
     }

@@ -72,6 +72,10 @@ impl PageGlyphs {
         // Interning is finished. Drawing only needs the indexed resources.
         self.font_ids = HashMap::new();
         self.fill_ids = HashMap::new();
+        self.text.shrink_to_fit();
+        self.glyphs.shrink_to_fit();
+        self.fonts.shrink_to_fit();
+        self.fills.shrink_to_fit();
         self.text
             .capacity()
             .saturating_add(

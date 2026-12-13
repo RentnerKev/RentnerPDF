@@ -252,42 +252,54 @@ export function usePlaygroundLogic(): PlaygroundLogicResult {
         return () => sourceRequest.current?.abort()
     }, [handleLoadApp, handleLoadExample])
 
-    const handleSelectDocument = (event: ChangeEvent<HTMLSelectElement>) => {
-        const value = event.target.value
-        if (value === selectionValue(selection)) return
-        const example = playgroundExamples.find(
-            (entry) =>
-                selectionValue({ kind: 'example', id: entry.id }) === value,
-        )
-        if (example !== undefined) {
-            handleLoadExample(example)
-            return
-        }
-        const app = appFiles.find(
-            (entry) => selectionValue({ kind: 'app', id: entry.id }) === value,
-        )
-        if (app !== undefined) handleLoadApp(app.id, app.file)
-    }
-
-    const handleSourceChange = (next: string) => {
-        editedWhileLoading.current = true
-        setSource(next)
-        if (selection.kind === 'example') {
-            handleSchedule(
-                { kind: 'source', source: next, file },
-                editorDebounceMs,
+    const handleSelectDocument = useCallback(
+        (event: ChangeEvent<HTMLSelectElement>) => {
+            const value = event.target.value
+            if (value === selectionValue(selection)) return
+            const example = playgroundExamples.find(
+                (entry) =>
+                    selectionValue({ kind: 'example', id: entry.id }) === value,
             )
-        }
-    }
+            if (example !== undefined) {
+                handleLoadExample(example)
+                return
+            }
+            const app = appFiles.find(
+                (entry) =>
+                    selectionValue({ kind: 'app', id: entry.id }) === value,
+            )
+            if (app !== undefined) handleLoadApp(app.id, app.file)
+        },
+        [selection, appFiles, handleLoadExample, handleLoadApp],
+    )
 
-    const handleReset = () => {
+    const handleSourceChange = useCallback(
+        (next: string) => {
+            editedWhileLoading.current = true
+            setSource(next)
+            if (selection.kind === 'example') {
+                handleSchedule(
+                    { kind: 'source', source: next, file },
+                    editorDebounceMs,
+                )
+            }
+        },
+        [selection.kind, file, handleSchedule],
+    )
+
+    const handleReset = useCallback(() => {
         setSource(exampleSource)
         handleSchedule({ kind: 'source', source: exampleSource, file })
-    }
+    }, [exampleSource, file, handleSchedule])
 
     // An app file's other sources load from the server, which reads only
     // the files of its bundle: not node_modules or JSON, for example.
-    const { files: appSources } = render
+    const { files: appSources, pdfUrl: renderPdfUrl } = render
+    const pdfUrlRef = useRef(renderPdfUrl)
+    useEffect(() => {
+        pdfUrlRef.current = renderPdfUrl
+    }, [renderPdfUrl])
+
     const canReveal = useCallback(
         (location: LabeledLocation) =>
             location.file === file ||
@@ -296,20 +308,40 @@ export function usePlaygroundLogic(): PlaygroundLogicResult {
         [appSources, file, selection.kind],
     )
 
-    const handleReveal = (location: LabeledLocation) => {
-        if (location.file === file) {
-            revealCount.current += 1
-            setReveal({
-                line: location.line,
-                ...(location.column === undefined
-                    ? {}
-                    : { column: location.column }),
-                key: revealCount.current,
-            })
-        } else if (selection.kind === 'app' && canReveal(location)) {
-            showAppSource(selection.id, location.file, location.line)
-        }
-    }
+    const handleReveal = useCallback(
+        (location: LabeledLocation) => {
+            if (location.file === file) {
+                revealCount.current += 1
+                setReveal({
+                    line: location.line,
+                    ...(location.column === undefined
+                        ? {}
+                        : { column: location.column }),
+                    key: revealCount.current,
+                })
+            } else if (selection.kind === 'app' && canReveal(location)) {
+                showAppSource(selection.id, location.file, location.line)
+            }
+        },
+        [file, selection, canReveal, showAppSource],
+    )
+
+    const handleSelectPreview = useCallback(
+        (event: ChangeEvent<HTMLSelectElement>) => {
+            setEditedUrl(undefined)
+            setBrowserPreview(event.target.value === 'browser')
+        },
+        [],
+    )
+
+    const handleFormChange = useCallback(
+        (values: Readonly<Record<string, string>>) => {
+            setEditedUrl(
+                Object.keys(values).length ? pdfUrlRef.current : undefined,
+            )
+        },
+        [],
+    )
 
     const appFile = appFiles.find(
         (entry) => selection.kind === 'app' && entry.id === selection.id,
@@ -363,14 +395,8 @@ export function usePlaygroundLogic(): PlaygroundLogicResult {
         },
         handler: {
             handleSelectDocument,
-            handleSelectPreview: (event) => {
-                setEditedUrl(undefined)
-                setBrowserPreview(event.target.value === 'browser')
-            },
-            handleFormChange: (values) =>
-                setEditedUrl(
-                    Object.keys(values).length ? render.pdfUrl : undefined,
-                ),
+            handleSelectPreview,
+            handleFormChange,
             handleSourceChange,
             handleReset,
             handleReveal,

@@ -57,14 +57,19 @@ enum Format {
 impl FontProgram {
     #[cfg(feature = "viewer")]
     pub(crate) fn metrics_only() -> Self {
-        Self(Arc::new(Inner {
-            hash: hash128(&"metrics without outlines"),
-            data: Arc::new(&[] as &[u8]),
-            format: Format::MetricsOnly,
-            names: OnceLock::new(),
-            cids: OnceLock::new(),
-            hinting: OnceLock::new(),
-        }))
+        static METRICS_ONLY: OnceLock<FontProgram> = OnceLock::new();
+        METRICS_ONLY
+            .get_or_init(|| {
+                Self(Arc::new(Inner {
+                    hash: hash128(&"metrics without outlines"),
+                    data: Arc::new(&[] as &[u8]),
+                    format: Format::MetricsOnly,
+                    names: OnceLock::new(),
+                    cids: OnceLock::new(),
+                    hinting: OnceLock::new(),
+                }))
+            })
+            .clone()
     }
 
     pub(crate) fn new(data: FontData, index: u32) -> Option<Self> {

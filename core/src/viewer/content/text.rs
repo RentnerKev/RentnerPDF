@@ -25,7 +25,9 @@ impl Geometry {
         let tx = Vec2::new(a, b);
         let up = Vec2::new(c, d);
         let origin = Point::new(x, y);
-        let (top, axis, width, height) = match mode {
+        let tx_len = tx.hypot();
+        let up_len = up.hypot();
+        let (top, axis, axis_len, width, height) = match mode {
             WritingMode::Horizontal => {
                 let advance = match glyph {
                     Glyph::Outline(glyph) => glyph.advance_width(),
@@ -38,18 +40,20 @@ impl Geometry {
                 (
                     origin + up * (0.8 * EM),
                     tx,
-                    tx.hypot() * advance,
-                    up.hypot() * EM,
+                    tx_len,
+                    tx_len * advance,
+                    up_len * EM,
                 )
             }
             WritingMode::Vertical => (
                 origin - tx * (0.5 * EM) + up * (0.5 * EM),
                 -up,
-                up.hypot() * EM,
-                tx.hypot() * EM,
+                up_len,
+                up_len * EM,
+                tx_len * EM,
             ),
         };
-        let tangent = axis / axis.hypot();
+        let tangent = axis / axis_len;
         (top.is_finite()
             && tangent.x.is_finite()
             && tangent.y.is_finite()
@@ -118,6 +122,9 @@ impl Line {
             && !self.text.ends_with(char::is_whitespace)
             && !text.starts_with(char::is_whitespace)
         {
+            if self.reversed {
+                self.clusters.push(self.text.len());
+            }
             self.text.push(' ');
         }
         if self.reversed {
@@ -159,6 +166,8 @@ pub(super) struct Extractor {
     collector: Collector,
     line: Option<Line>,
     marks: Vec<Mark>,
+    actual_index: Option<usize>,
+    reversed_depth: usize,
     source_bytes: usize,
     exceeded: bool,
 }
@@ -183,12 +192,10 @@ impl Extractor {
     }
 
     fn glyph(&mut self, glyph: &Glyph<'_>, geometry: Geometry) -> Result<(), Error> {
-        if let Some(Mark::Actual {
-            geometry: covered, ..
-        }) = self
-            .marks
-            .iter_mut()
-            .find(|mark| matches!(mark, Mark::Actual { .. }))
+        if let Some(index) = self.actual_index
+            && let Some(Mark::Actual {
+                geometry: covered, ..
+            }) = self.marks.get_mut(index)
         {
             if let Some(first) = covered {
                 let delta = geometry.top - first.top;
@@ -214,7 +221,7 @@ impl Extractor {
             return line.push(geometry, offset, value);
         }
         self.flush()?;
-        let reversed = self.marks.iter().any(|mark| matches!(mark, Mark::Reversed));
+        let reversed = self.reversed_depth > 0;
         let mut line = Line::new(geometry, reversed);
         line.push(geometry, 0.0, value)?;
         self.line = Some(line);
@@ -222,18 +229,37 @@ impl Extractor {
     }
 
     fn end_mark(&mut self) -> Result<(), Error> {
+        let index = self.marks.len().saturating_sub(1);
         match self.marks.pop() {
             Some(Mark::Actual {
                 text,
                 geometry: Some(geometry),
-            }) => self.collector.text(text, geometry.rect(), geometry.angle()),
-            Some(Mark::Reversed) => self.flush(),
+            }) => {
+                if self.actual_index == Some(index) {
+                    self.actual_index = None;
+                }
+                self.collector.text(text, geometry.rect(), geometry.angle())
+            }
+            Some(Mark::Actual { .. }) => {
+                if self.actual_index == Some(index) {
+                    self.actual_index = None;
+                }
+                Ok(())
+            }
+            Some(Mark::Reversed) => {
+                self.reversed_depth = self.reversed_depth.saturating_sub(1);
+                self.flush()
+            }
             _ => Ok(()),
         }
     }
 }
 
 impl<'a> Device<'a> for Extractor {
+    fn is_text_only(&self) -> bool {
+        true
+    }
+
     fn accept_text(&mut self, bytes: usize) -> bool {
         self.source_bytes = self.source_bytes.saturating_add(bytes);
         self.exceeded |= self.source_bytes > MAX_SOURCE_TEXT_BYTES;
@@ -260,15 +286,14 @@ impl<'a> Device<'a> for Extractor {
     }
 
     fn begin_marked_content(&mut self, tag: &[u8], properties: Option<&Dict<'_>>) {
+        if self.exceeded {
+            return;
+        }
         if self.marks.len() >= MAX_MARK_DEPTH {
             self.exceeded = true;
             return;
         }
-        let mark = if self
-            .marks
-            .iter()
-            .any(|mark| matches!(mark, Mark::Actual { .. }))
-        {
+        let mark = if self.actual_index.is_some() {
             Mark::Other
         } else if let Some(actual) =
             properties.and_then(|dict| dict.get::<PdfString<'_>>(b"ActualText"))
@@ -277,11 +302,13 @@ impl<'a> Device<'a> for Extractor {
                 self.exceeded = true;
                 return;
             }
+            self.actual_index = Some(self.marks.len());
             Mark::Actual {
                 text: super::links::decode_text(actual.as_bytes()),
                 geometry: None,
             }
         } else if tag == b"ReversedChars" {
+            self.reversed_depth += 1;
             Mark::Reversed
         } else {
             Mark::Other
@@ -293,13 +320,18 @@ impl<'a> Device<'a> for Extractor {
     }
 
     fn end_marked_content(&mut self) {
+        if self.exceeded {
+            return;
+        }
         if self.end_mark().is_err() {
             self.exceeded = true;
         }
     }
 
     fn draw_path(&mut self, _: &BezPath, _: DrawProps<'_>, _: &DrawMode) {}
+    fn draw_rect(&mut self, _: &Rect, _: DrawProps<'_>, _: &DrawMode) {}
     fn push_clip_path(&mut self, _: &ClipPath) {}
+    fn push_clip_rect(&mut self, _: &Rect) {}
     fn push_transparency_group(&mut self, _: f32, _: Option<SoftMask<'_>>, _: BlendMode) {}
     fn draw_glyph_run(&mut self, _: &GlyphRun<'_, '_>, _: DrawProps<'_>, _: &DrawMode) {}
     fn draw_image(&mut self, _: Image<'_, '_>, _: ImageDrawProps<'_>) {}

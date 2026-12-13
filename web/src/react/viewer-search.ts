@@ -10,6 +10,21 @@ export interface PdfSearchMatch {
     readonly y: number
 }
 
+interface FoldedPage {
+    readonly len: number
+    readonly starts: readonly number[]
+    readonly pos: readonly number[]
+    readonly text: string
+}
+
+const endSpace = /\s$/u
+const startSpace = /^\s/u
+const spaceChar = /\s/u
+const foldedCache = /* @__PURE__ */ new WeakMap<
+    readonly PdfTextRun[],
+    FoldedPage
+>()
+
 // Split words are common in PDFs (font changes, kerning and individual
 // positioning operators). Keep adjacent fragments together and make real
 // gaps and line breaks searchable as a single space.
@@ -17,34 +32,50 @@ export function runSeparator(
     previous: PdfTextRun | undefined,
     run: PdfTextRun,
 ): string {
-    if (!previous || /\s$/u.test(previous.text) || /^\s/u.test(run.text))
+    if (!previous || endSpace.test(previous.text) || startSpace.test(run.text))
         return ''
-    const angle = ((previous.angle ?? 0) * Math.PI) / 180
     const dx = run.x - previous.x
     const dy = run.y - previous.y
     const height = Math.min(previous.height, run.height)
-    if (Math.abs(dy * Math.cos(angle) - dx * Math.sin(angle)) > height * 0.55)
-        return '\n'
-    const gap = dx * Math.cos(angle) + dy * Math.sin(angle) - previous.width
+    const angle = ((previous.angle ?? 0) * Math.PI) / 180
+    const cos = angle ? Math.cos(angle) : 1
+    const sin = angle ? Math.sin(angle) : 0
+    if (Math.abs(dy * cos - dx * sin) > height * 0.55) return '\n'
+    const gap = dx * cos + dy * sin - previous.width
     return gap > height * 0.13 || gap < -height ? ' ' : ''
 }
 
-function fold(source: string, positions?: number[]): string {
+function fold(source: string, pos?: number[]): string {
     let value = ''
-    let offset = 0
     let space = false
-    for (const char of source) {
-        const whitespace = /\s/u.test(char)
-        const folded = whitespace
+    for (let i = 0; i < source.length;) {
+        const code = source.charCodeAt(i)
+        if (code < 128) {
+            const ws = code === 32 || (code >= 9 && code <= 13)
+            if (!ws || !space) {
+                value += ws
+                    ? ' '
+                    : code >= 65 && code <= 90
+                      ? String.fromCharCode(code | 32)
+                      : source[i]!
+                pos?.push(i)
+            }
+            space = ws
+            i++
+            continue
+        }
+        const step = source.codePointAt(i)! > 0xffff ? 2 : 1
+        const char = source.slice(i, i + step)
+        const ws = spaceChar.test(char)
+        const folded = ws
             ? space
                 ? ''
                 : ' '
             : char.normalize('NFKC').toLowerCase().replaceAll('ß', 'ss')
-        space = whitespace
+        space = ws
         value += folded
-        if (positions)
-            for (let i = 0; i < folded.length; i++) positions.push(offset)
-        offset += char.length
+        if (pos) for (let j = 0; j < folded.length; j++) pos.push(i)
+        i += step
     }
     return value
 }
@@ -60,26 +91,31 @@ export function findMatches(
     limit: number,
 ): PdfSearchMatch[] {
     if (!term || !runs.length || limit <= 0) return []
-    let source = ''
-    const starts = runs.map((run, i) => {
-        source += runSeparator(runs[i - 1], run)
-        const start = source.length
-        source += run.text
-        return start
-    })
-    const positions: number[] = []
-    const text = fold(source, positions)
+    let entry = foldedCache.get(runs)
+    if (!entry) {
+        let source = ''
+        const starts = runs.map((run, i) => {
+            source += runSeparator(runs[i - 1], run)
+            const start = source.length
+            source += run.text
+            return start
+        })
+        const pos: number[] = []
+        entry = { len: source.length, starts, pos, text: fold(source, pos) }
+        foldedCache.set(runs, entry)
+    }
+    const { len, starts, pos, text } = entry
     const result: PdfSearchMatch[] = []
     let cursor = 0
     let row = 0
     while (result.length < limit) {
         const found = text.indexOf(term, cursor)
         if (found === -1) break
-        const first = positions[found]!
+        const first = pos[found]!
         cursor = found + term.length
-        const last = positions[cursor - 1]!
-        while (positions[cursor] === last) cursor++
-        const end = positions[cursor] ?? source.length
+        const last = pos[cursor - 1]!
+        while (pos[cursor] === last) cursor++
+        const end = pos[cursor] ?? len
         while (row + 1 < starts.length && starts[row + 1]! <= first) row++
         const firstRun = row
         const run = runs[row]!
@@ -93,8 +129,8 @@ export function findMatches(
             lastRun: row,
             start,
             end: Math.min(runs[row]!.text.length, end - starts[row]!),
-            x: run.x + distance * Math.cos(angle),
-            y: run.y + distance * Math.sin(angle),
+            x: run.x + (angle ? distance * Math.cos(angle) : distance),
+            y: run.y + (angle ? distance * Math.sin(angle) : 0),
         })
     }
     return result

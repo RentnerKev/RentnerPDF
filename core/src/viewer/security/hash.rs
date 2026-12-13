@@ -11,37 +11,57 @@ const MD5_CONSTANTS: [u32; 64] = [
     0x6fa87e4f, 0xfe2ce6e0, 0xa3014314, 0x4e0811a1, 0xf7537e82, 0xbd3af235, 0x2ad7d2bb, 0xeb86d391,
 ];
 
-const MD5_SHIFTS: [[u32; 4]; 4] = [
+const MD5_SHIFTS: [[u8; 4]; 4] = [
     [7, 12, 17, 22],
     [5, 9, 14, 20],
     [4, 11, 16, 23],
     [6, 10, 15, 21],
 ];
 
-pub(super) fn md5(input: &[u8]) -> [u8; 16] {
-    let mut state = [0x67452301u32, 0xefcdab89, 0x98badcfe, 0x10325476];
-    let tail = padded::<64>(input, &(input.len() as u64 * 8).to_le_bytes());
-    for block in blocks(input, &tail) {
-        let words = block.as_chunks::<4>().0;
-        let [mut a, mut b, mut c, mut d] = state;
-        for (i, &constant) in MD5_CONSTANTS.iter().enumerate() {
-            let (f, word) = match i / 16 {
-                0 => ((b & c) | (!b & d), i),
-                1 => ((d & b) | (!d & c), (5 * i + 1) % 16),
-                2 => (b ^ c ^ d, (3 * i + 5) % 16),
-                _ => (c ^ (b | !d), 7 * i % 16),
-            };
+fn compress_md5(block: &[u8; 64], state: &mut [u32; 4]) {
+    let mut words = [0u32; 16];
+    for (word, &chunk) in words.iter_mut().zip(block.as_chunks::<4>().0) {
+        *word = u32::from_le_bytes(chunk);
+    }
+    let [mut a, mut b, mut c, mut d] = *state;
+    macro_rules! md5_step {
+        ($i:expr, $round:literal, $f:expr, $word:expr) => {{
             let next_b = b.wrapping_add(
-                a.wrapping_add(f)
-                    .wrapping_add(constant)
-                    .wrapping_add(u32::from_le_bytes(words[word]))
-                    .rotate_left(MD5_SHIFTS[i / 16][i % 4]),
+                a.wrapping_add($f)
+                    .wrapping_add(MD5_CONSTANTS[$i])
+                    .wrapping_add(words[$word])
+                    .rotate_left(u32::from(MD5_SHIFTS[$round][$i & 3])),
             );
             [a, b, c, d] = [d, next_b, b, c];
-        }
-        for (word, added) in state.iter_mut().zip([a, b, c, d]) {
-            *word = word.wrapping_add(added);
-        }
+        }};
+    }
+    for i in 0..16 {
+        md5_step!(i, 0, (b & c) | (!b & d), i);
+    }
+    for i in 16..32 {
+        md5_step!(i, 1, (d & b) | (!d & c), (5 * i + 1) & 15);
+    }
+    for i in 32..48 {
+        md5_step!(i, 2, b ^ c ^ d, (3 * i + 5) & 15);
+    }
+    for i in 48..64 {
+        md5_step!(i, 3, c ^ (b | !d), (7 * i) & 15);
+    }
+    state[0] = state[0].wrapping_add(a);
+    state[1] = state[1].wrapping_add(b);
+    state[2] = state[2].wrapping_add(c);
+    state[3] = state[3].wrapping_add(d);
+}
+
+pub(super) fn md5(input: &[u8]) -> [u8; 16] {
+    let mut state = [0x67452301u32, 0xefcdab89, 0x98badcfe, 0x10325476];
+    let (main, remainder) = input.as_chunks::<64>();
+    let (tail, count) = padded::<64>(remainder, &(input.len() as u64 * 8).to_le_bytes());
+    for block in main {
+        compress_md5(block, &mut state);
+    }
+    for block in &tail[..count] {
+        compress_md5(block, &mut state);
     }
     let mut digest = [0; 16];
     for (bytes, word) in digest.as_chunks_mut::<4>().0.iter_mut().zip(state) {
@@ -197,23 +217,45 @@ macro_rules! compress_sha {
     }};
 }
 
+fn compress_sha256(block: &[u8; 64], state: &mut [u32; 8]) {
+    compress_sha!(
+        block,
+        *state,
+        u32,
+        4,
+        64,
+        |i: usize| (SHA_CONSTANTS[i] >> 32) as u32,
+        [7, 18, 3],
+        [17, 19, 10],
+        [2, 13, 22],
+        [6, 11, 25]
+    );
+}
+
+fn compress_sha512(block: &[u8; 128], state: &mut [u64; 8]) {
+    compress_sha!(
+        block,
+        *state,
+        u64,
+        8,
+        80,
+        |i: usize| SHA_CONSTANTS[i],
+        [1, 8, 7],
+        [19, 61, 6],
+        [28, 34, 39],
+        [14, 18, 41]
+    );
+}
+
 pub(super) fn sha256(input: &[u8]) -> [u8; 32] {
-    let upper = |word| (word >> 32) as u32;
-    let mut state = SHA_INITIAL.map(upper);
-    let tail = padded::<64>(input, &(input.len() as u64 * 8).to_be_bytes());
-    for block in blocks(input, &tail) {
-        compress_sha!(
-            block,
-            state,
-            u32,
-            4,
-            64,
-            |i: usize| upper(SHA_CONSTANTS[i]),
-            [7, 18, 3],
-            [17, 19, 10],
-            [2, 13, 22],
-            [6, 11, 25]
-        );
+    let mut state = SHA_INITIAL.map(|word| (word >> 32) as u32);
+    let (main, remainder) = input.as_chunks::<64>();
+    let (tail, count) = padded::<64>(remainder, &(input.len() as u64 * 8).to_be_bytes());
+    for block in main {
+        compress_sha256(block, &mut state);
+    }
+    for block in &tail[..count] {
+        compress_sha256(block, &mut state);
     }
     let mut digest = [0; 32];
     for (bytes, word) in digest.as_chunks_mut::<4>().0.iter_mut().zip(state) {
@@ -224,20 +266,13 @@ pub(super) fn sha256(input: &[u8]) -> [u8; 32] {
 
 pub(super) fn sha512(input: &[u8], sha384: bool) -> [u8; 64] {
     let mut state = if sha384 { SHA_384_INITIAL } else { SHA_INITIAL };
-    let tail = padded::<128>(input, &(input.len() as u128 * 8).to_be_bytes());
-    for block in blocks(input, &tail) {
-        compress_sha!(
-            block,
-            state,
-            u64,
-            8,
-            80,
-            |i: usize| SHA_CONSTANTS[i],
-            [1, 8, 7],
-            [19, 61, 6],
-            [28, 34, 39],
-            [14, 18, 41]
-        );
+    let (main, remainder) = input.as_chunks::<128>();
+    let (tail, count) = padded::<128>(remainder, &(input.len() as u128 * 8).to_be_bytes());
+    for block in main {
+        compress_sha512(block, &mut state);
+    }
+    for block in &tail[..count] {
+        compress_sha512(block, &mut state);
     }
     let mut digest = [0; 64];
     for (bytes, word) in digest.as_chunks_mut::<8>().0.iter_mut().zip(state) {
@@ -246,26 +281,11 @@ pub(super) fn sha512(input: &[u8], sha384: bool) -> [u8; 64] {
     digest
 }
 
-fn padded<const N: usize>(input: &[u8], length: &[u8]) -> [[u8; N]; 2] {
-    let remainder = input.as_chunks::<N>().1;
+fn padded<const N: usize>(remainder: &[u8], length: &[u8]) -> ([[u8; N]; 2], usize) {
     let mut tail = [[0; N]; 2];
     tail[0][..remainder.len()].copy_from_slice(remainder);
     tail[0][remainder.len()] = 0x80;
     let index = usize::from(remainder.len() >= N - length.len());
     tail[index][N - length.len()..].copy_from_slice(length);
-    tail
-}
-
-fn blocks<'a, const N: usize>(
-    input: &'a [u8],
-    tail: &'a [[u8; N]; 2],
-) -> impl Iterator<Item = &'a [u8; N]> {
-    let (main, remainder) = input.as_chunks::<N>();
-    let length_bytes = N / 8;
-    let count = if remainder.len() >= N - length_bytes {
-        2
-    } else {
-        1
-    };
-    main.iter().chain(tail[..count].iter())
+    (tail, index + 1)
 }

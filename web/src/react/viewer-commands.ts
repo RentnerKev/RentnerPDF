@@ -1,6 +1,6 @@
 import type { PdfViewerProps, PdfViewerToolbarOptions } from './Types/viewer.ts'
 
-type ViewerCommand =
+export type ViewerCommand =
     | 'previousPage'
     | 'nextPage'
     | 'firstPage'

@@ -1,4 +1,5 @@
 import { afterEach, expect, mock, spyOn, test } from 'bun:test'
+import type { PdfRanges } from '../../viewer/ranges.ts'
 import { snapshot } from '../../viewer/source.ts'
 
 afterEach(() => mock.restore())
@@ -259,4 +260,89 @@ test('joins short ranges into a complete file and validates every response lengt
     expect('pdf' in input && input.pdf.size).toBe(length)
     expect(onRanges).not.toHaveBeenCalled()
     await expect(open()).rejects.toThrow('Incomplete PDF range')
+})
+
+test('falls back to a simple GET when a Range preflight rejects with TypeError', async () => {
+    const fetchPdf = spyOn(globalThis, 'fetch')
+        .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+        .mockResolvedValueOnce(
+            new Response('whole', { headers: { 'Content-Length': '5' } }),
+        )
+    const onRanges = mock(() => {})
+    const input = await snapshot(endpoint, undefined, undefined, { onRanges })
+    expect('pdf' in input && (await input.pdf.text())).toBe('whole')
+    expect(fetchPdf).toHaveBeenCalledTimes(2)
+    expect(fetchPdf.mock.calls[0]?.[1]?.headers).toEqual({
+        Range: 'bytes=0-262143',
+    })
+    expect(fetchPdf.mock.calls[1]?.[1]?.headers).toBeUndefined()
+    expect(onRanges).not.toHaveBeenCalled()
+})
+
+const xrefRow = (off: number) => `${String(off).padStart(10, '0')} 00000 n \n`
+
+test('opens large ranged PDFs from head and tail only, then fetches distant objects on demand', async () => {
+    const encoder = new TextEncoder()
+    const header = '%PDF-1.4\n'
+    const obj1 = '1 0 obj\n<< /Type /Catalog >>\nendobj\n'
+    const obj2 = '2 0 obj\n%' + 'a'.repeat(520 * 1024) + '\nendobj\n'
+    const obj3 = '3 0 obj\n<< /Length 0 >>\nendobj\n'
+    const obj4 = '4 0 obj\n%' + 'b'.repeat(700 * 1024) + '\nendobj\n'
+    const offset1 = header.length
+    const offset2 = offset1 + obj1.length
+    const offset3 = offset2 + obj2.length
+    const offset4 = offset3 + obj3.length
+    const xrefOffset = offset4 + obj4.length
+    const trailer =
+        'xref\n0 5\n0000000000 65535 f \n' +
+        xrefRow(offset1) +
+        xrefRow(offset2) +
+        xrefRow(offset3) +
+        xrefRow(offset4) +
+        `trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`
+    const full = encoder.encode(header + obj1 + obj2 + obj3 + obj4 + trailer)
+    let transferred = 0
+    spyOn(globalThis, 'fetch').mockImplementation(
+        Object.assign(
+            async (_url: string | URL | Request, init?: RequestInit) => {
+                const range = (
+                    init?.headers as Record<string, string> | undefined
+                )?.Range
+                const match = /^bytes=(\d+)-(\d+)$/.exec(range ?? '')
+                if (!match) throw new Error(`Unexpected range header: ${range}`)
+                const start = Number(match[1])
+                const end = Math.min(Number(match[2]), full.length - 1)
+                transferred += end - start + 1
+                return new Response(full.subarray(start, end + 1), {
+                    status: 206,
+                    headers: {
+                        ETag: '"v1"',
+                        'Content-Range': `bytes ${start}-${end}/${full.length}`,
+                    },
+                })
+            },
+            { preconnect: fetch.preconnect },
+        ),
+    )
+
+    let activeRanges: PdfRanges | undefined
+    const onRanges = mock((ranges: PdfRanges) => {
+        activeRanges = ranges
+    })
+    const input = await snapshot(endpoint, undefined, undefined, { onRanges })
+    expect('pdf' in input).toBe(true)
+    expect(transferred).toBe(512 * 1024)
+    expect(onRanges).toHaveBeenCalledTimes(1)
+    expect(activeRanges!.complete).toBe(false)
+
+    // Loading a distant object fetches only its block, not the whole file.
+    await activeRanges!.load(3, undefined)
+    expect(transferred).toBe(768 * 1024)
+    expect(activeRanges!.complete).toBe(false)
+
+    // Re-requesting an already-loaded object escalates to complete the file.
+    const completed = await activeRanges!.load(1, undefined)
+    expect(activeRanges!.complete).toBe(true)
+    expect(transferred).toBe(full.length)
+    expect(completed.size).toBe(full.length)
 })

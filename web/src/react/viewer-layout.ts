@@ -127,16 +127,7 @@ export function fitViewerScale(
 }
 
 export function rotateViewerPage(rotation: ViewerRotation): ViewerRotation {
-    switch (rotation) {
-        case 0:
-            return 90
-        case 90:
-            return 180
-        case 180:
-            return 270
-        case 270:
-            return 0
-    }
+    return ((rotation + 90) % 360) as ViewerRotation
 }
 
 export function viewerPageProgress(
@@ -233,6 +224,7 @@ export function visibleViewerPages(
     viewportHeight: number,
     scale: number,
     ratio: number,
+    rasterScale: number = scale,
 ): ViewerPagePlacement[] {
     const first = viewerPageAt(layout.pages, scrollTop)
     const bottom = scrollTop + viewportHeight
@@ -248,22 +240,19 @@ export function visibleViewerPages(
     // scrolling keeps the backing scale of neighboring large canvases stable.
     const bucket = 2 ** Math.ceil(Math.log2(Math.max(1, visible.length)))
     const pixelLimit = Math.min(maxPagePixels, visiblePixelBudget / bucket)
-    return visible.map((page) => {
+    const placements: ViewerPagePlacement[] = []
+    for (const page of visible) {
         const width = page.width / scale
         const height = page.height / scale
-        return {
-            index: page.index,
-            top: page.top,
-            width: page.width,
-            height: page.height,
-            centerOffset: page.centerOffset,
-            rowHeight: page.rowHeight,
-            rowStart: page.rowStart,
+        placements.push({
+            ...page,
+            scale,
             renderScale: Math.min(
-                scale * ratio,
+                rasterScale * ratio,
                 Math.sqrt(pixelLimit / (width * height)),
                 maxCanvasEdge / Math.max(width, height),
             ),
-        }
-    })
+        })
+    }
+    return placements
 }

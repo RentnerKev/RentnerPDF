@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import { useState, type CSSProperties, type ReactElement } from 'react'
+import { memo, useState, type CSSProperties, type ReactElement } from 'react'
 import type {
     PdfOutlineItem,
     PdfPageSize,
@@ -22,6 +22,7 @@ interface ViewerSidebarProps {
     readonly tab: PdfViewerSidebarTab
     readonly activePage: number
     readonly rotation: ViewerRotation
+    readonly ratio: number
     readonly goToPage: ViewerPageNavigation
     readonly onTab: (tab: PdfViewerSidebarTab) => void
     readonly onError: (error: unknown) => void
@@ -36,13 +37,20 @@ const sidebar: CSSProperties = {
 }
 const scroll: CSSProperties = { minHeight: 0, overflow: 'auto', flex: '1 1 0%' }
 const thumbnailSize = 100
+const thumbnailBoxStyle: CSSProperties = {
+    display: 'grid',
+    placeItems: 'center',
+    width: thumbnailSize,
+    height: thumbnailSize,
+}
 
-function ViewerThumbnail({
+const ViewerThumbnail = memo(function ViewerThumbnail({
     part,
     document,
     size,
     index,
     rotation,
+    ratio,
     current,
     onPage,
 }: {
@@ -51,11 +59,12 @@ function ViewerThumbnail({
     readonly size: PdfPageSize
     readonly index: number
     readonly rotation: ViewerRotation
+    readonly ratio: number
     readonly current: boolean
     readonly onPage: ViewerPageNavigation
 }): ReactElement {
     const scale = Math.min(1, thumbnailSize / Math.max(size.width, size.height))
-    const canvas = useViewerThumbnail(document, index, scale * 1.5)
+    const canvas = useViewerThumbnail(document, index, scale * ratio)
     return (
         <button
             type="button"
@@ -74,14 +83,7 @@ function ViewerThumbnail({
             }}
             onClick={() => onPage(index)}
         >
-            <div
-                style={{
-                    display: 'grid',
-                    placeItems: 'center',
-                    width: thumbnailSize,
-                    height: thumbnailSize,
-                }}
-            >
+            <div style={thumbnailBoxStyle}>
                 <canvas
                     {...part('thumbnailCanvas')}
                     aria-hidden="true"
@@ -98,7 +100,7 @@ function ViewerThumbnail({
             <span {...part('thumbnailNumber')}>{index + 1}</span>
         </button>
     )
-}
+})
 
 function OutlineEntry({
     item,
@@ -148,7 +150,7 @@ function OutlineEntry({
     )
 }
 
-function OutlineList({
+const OutlineList = memo(function OutlineList({
     items,
     part,
     onPage,
@@ -169,9 +171,11 @@ function OutlineList({
             ))}
         </ul>
     )
-}
+})
 
-export function ViewerSidebar(props: ViewerSidebarProps): ReactElement {
+export const ViewerSidebar = memo(function ViewerSidebar(
+    props: ViewerSidebarProps,
+): ReactElement {
     const {
         part,
         document,
@@ -179,6 +183,7 @@ export function ViewerSidebar(props: ViewerSidebarProps): ReactElement {
         tab,
         activePage,
         rotation,
+        ratio,
         goToPage,
         onTab,
         onError,
@@ -251,6 +256,7 @@ export function ViewerSidebar(props: ViewerSidebarProps): ReactElement {
                                         size={size}
                                         index={index}
                                         rotation={rotation}
+                                        ratio={ratio}
                                         current={activePage === index}
                                         onPage={goToPage}
                                     />
@@ -280,4 +286,4 @@ export function ViewerSidebar(props: ViewerSidebarProps): ReactElement {
             )}
         </aside>
     )
-}
+})

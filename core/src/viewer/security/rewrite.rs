@@ -8,8 +8,8 @@ use std::fmt::{self, Write as _};
 use crate::pdf::syntax::object::{Array, Dict, MaybeRef, ObjRef, Object, Stream};
 use crate::pdf::syntax::{EncryptedIndex, IMPORT_MAX_NESTING};
 
-use super::super::{Error, MAX_FILE_BYTES};
-use super::standard::{Cipher, Standard};
+use super::super::{Error, MAX_FILE_BYTES, UPPER_HEX, write_pdf_name};
+use super::standard::{Cipher, ObjectCipher, Standard};
 
 const MAX_OBJECTS: usize = 1 << 18;
 const MAX_FILTERS: usize = 32;
@@ -18,17 +18,23 @@ pub(super) fn plaintext(input: EncryptedIndex, security: &Standard) -> Result<Ve
     if input.index.len().saturating_add(input.members.len()) > MAX_OBJECTS {
         return Err(Error::Limit);
     }
-    let mut output = Output::default();
-    output.append(b"%PDF-1.7\n%\xb5\xb5\xb5\xb5\n")?;
+    let header = if input.index.source().starts_with(b"%PDF-2.0") {
+        b"%PDF-2.0\n%\xb5\xb5\xb5\xb5\n"
+    } else {
+        b"%PDF-1.7\n%\xb5\xb5\xb5\xb5\n"
+    };
+    let mut output = Output::with_capacity(input.index.source().len().min(MAX_FILE_BYTES))?;
+    output.append(header)?;
     let mut xref = BTreeMap::<u32, [u8; 9]>::new();
     xref.insert(0, row(0, 0, 65535));
+    let mut scratch = Vec::new();
     for id in input.index.ids_in_file_order() {
         if Some(id) == input.encryption_ref || id.obj_number == 0 {
             continue;
         }
         let object = input.index.get_raw(id).ok_or(Error::InvalidPdf)?;
         if let MaybeRef::NotRef(Object::Stream(stream)) = &object
-            && stream.dict().get::<Vec<u8>>(b"Type").as_deref() == Some(b"XRef")
+            && stream.dict().name_eq(b"Type", b"XRef")
         {
             continue;
         }
@@ -38,7 +44,12 @@ pub(super) fn plaintext(input: EncryptedIndex, security: &Standard) -> Result<Ve
             row(1, output.offset()?, u32::from(generation)),
         );
         writeln!(&mut output, "{} {} obj", id.obj_number, generation)?;
-        let writer = ObjectWriter { security, id };
+        let mut writer = ObjectWriter {
+            security,
+            id,
+            string_cipher: None,
+            scratch: &mut scratch,
+        };
         match object {
             MaybeRef::NotRef(Object::Stream(stream)) => writer.stream(&mut output, &stream)?,
             object => writer.value(&mut output, object, security.strings, 0)?,
@@ -46,7 +57,8 @@ pub(super) fn plaintext(input: EncryptedIndex, security: &Standard) -> Result<Ve
         output.append(b"\nendobj\n")?;
     }
     for (number, (container, slot)) in input.members {
-        if number == 0 || !xref.contains_key(&container) {
+        if number == 0 || container == 0 || !xref.get(&container).is_some_and(|entry| entry[0] == 1)
+        {
             return Err(Error::InvalidPdf);
         }
         let slot = u32::try_from(slot).map_err(|_| Error::Limit)?;
@@ -63,12 +75,17 @@ fn row(kind: u8, first: u32, second: u32) -> [u8; 9] {
     result
 }
 
-#[derive(Default)]
 struct Output {
     bytes: Vec<u8>,
 }
 
 impl Output {
+    fn with_capacity(capacity: usize) -> Result<Self, Error> {
+        let mut bytes = Vec::new();
+        bytes.try_reserve(capacity).map_err(|_| Error::Limit)?;
+        Ok(Self { bytes })
+    }
+
     fn reserve(&mut self, added: usize) -> Result<(), Error> {
         if self.bytes.len().saturating_add(added) > MAX_FILE_BYTES {
             return Err(Error::Limit);
@@ -87,19 +104,9 @@ impl Output {
     }
 
     fn name(&mut self, value: &[u8]) -> Result<(), Error> {
-        self.append(b"/")?;
-        for &byte in value {
-            if matches!(byte, b'!'..=b'~')
-                && !matches!(
-                    byte,
-                    b'#' | b'(' | b')' | b'<' | b'>' | b'[' | b']' | b'{' | b'}' | b'/' | b'%'
-                )
-            {
-                self.append(&[byte])?;
-            } else {
-                self.append(&[b'#', hex(byte >> 4), hex(byte & 15)])?;
-            }
-        }
+        let needed = 1usize.saturating_add(value.len().saturating_mul(3));
+        self.reserve(needed)?;
+        write_pdf_name(&mut self.bytes, value);
         Ok(())
     }
 
@@ -107,8 +114,10 @@ impl Output {
         self.reserve(value.len().saturating_mul(2).saturating_add(2))?;
         self.bytes.push(b'<');
         for &byte in value {
-            self.bytes
-                .extend_from_slice(&[hex(byte >> 4), hex(byte & 15)]);
+            self.bytes.extend_from_slice(&[
+                UPPER_HEX[usize::from(byte >> 4)],
+                UPPER_HEX[usize::from(byte & 15)],
+            ]);
         }
         self.bytes.push(b'>');
         Ok(())
@@ -146,9 +155,11 @@ impl Output {
             }
             write!(self, "{first} {} ", last - first + 1)?;
         }
-        write!(self, "] /Length {} >>\nstream\n", rows.len() * 9)?;
+        let body_len = rows.len().checked_mul(9).ok_or(Error::Limit)?;
+        write!(self, "] /Length {body_len} >>\nstream\n")?;
+        self.reserve(body_len)?;
         for entry in rows.values() {
-            self.append(entry)?;
+            self.bytes.extend_from_slice(entry);
         }
         write!(self, "\nendstream\nendobj\nstartxref\n{offset}\n%%EOF\n")?;
         Ok(())
@@ -167,18 +178,26 @@ impl From<fmt::Error> for Error {
     }
 }
 
-fn hex(nibble: u8) -> u8 {
-    b"0123456789ABCDEF"[usize::from(nibble)]
-}
-
-struct ObjectWriter<'a> {
+struct ObjectWriter<'a, 's> {
     security: &'a Standard,
     id: ObjRef,
+    string_cipher: Option<ObjectCipher<'a>>,
+    scratch: &'s mut Vec<u8>,
 }
 
-impl ObjectWriter<'_> {
+impl<'a> ObjectWriter<'a, '_> {
+    fn cached_string_cipher(&mut self) -> Result<&ObjectCipher<'a>, Error> {
+        if self.string_cipher.is_none() {
+            self.string_cipher = Some(
+                self.security
+                    .object_cipher(self.security.strings, self.id)?,
+            );
+        }
+        self.string_cipher.as_ref().ok_or(Error::InvalidPdf)
+    }
+
     fn value(
-        &self,
+        &mut self,
         output: &mut Output,
         value: MaybeRef<Object>,
         strings: Cipher,
@@ -198,10 +217,20 @@ impl ObjectWriter<'_> {
                     if strings == Cipher::Identity {
                         output.string(&value)?;
                     } else {
-                        output.string(&self.security.decode(strings, self.id, &value)?)?;
+                        if self.string_cipher.is_none() {
+                            self.string_cipher =
+                                Some(self.security.object_cipher(strings, self.id)?);
+                        }
+                        if let Some(cipher) = &self.string_cipher {
+                            cipher.decode_into(&value, self.scratch)?;
+                        }
+                        output.string(self.scratch)?;
                     }
                 }
-                Object::Array(array) => self.array(output, array.raw_iter(), strings, depth + 1)?,
+                Object::Array(array) => {
+                    let mut iter = array.raw_iter();
+                    self.array(output, &mut iter, strings, depth + 1)?;
+                }
                 Object::Dict(dict) => {
                     output.append(b"<<")?;
                     self.fields(output, &dict, &[], strings, depth + 1)?;
@@ -215,9 +244,9 @@ impl ObjectWriter<'_> {
     }
 
     fn array(
-        &self,
+        &mut self,
         output: &mut Output,
-        values: impl Iterator<Item = MaybeRef<Object>>,
+        values: &mut dyn Iterator<Item = MaybeRef<Object>>,
         strings: Cipher,
         depth: usize,
     ) -> Result<(), Error> {
@@ -230,17 +259,19 @@ impl ObjectWriter<'_> {
     }
 
     fn fields(
-        &self,
+        &mut self,
         output: &mut Output,
         dict: &Dict,
         omit: &[&[u8]],
         strings: Cipher,
         depth: usize,
     ) -> Result<(), Error> {
-        let kind = dict.get_raw::<Vec<u8>>(b"Type");
-        let signature = matches!(kind, Some(MaybeRef::NotRef(kind)) if matches!(kind.as_slice(), b"Sig" | b"DocTimeStamp"));
-        for key in dict.keys().filter(|key| !omit.contains(key)) {
-            let value = dict.get_raw(key).ok_or(Error::InvalidPdf)?;
+        let signature = dict.name_eq(b"Type", b"Sig") || dict.name_eq(b"Type", b"DocTimeStamp");
+        for (key, value) in dict.raw_entries() {
+            if omit.contains(&key) {
+                continue;
+            }
+            let value = value.ok_or(Error::InvalidPdf)?;
             output.append(b" ")?;
             output.name(key)?;
             output.append(b" ")?;
@@ -254,22 +285,33 @@ impl ObjectWriter<'_> {
         Ok(())
     }
 
-    fn stream(&self, output: &mut Output, stream: &Stream) -> Result<(), Error> {
+    fn stream(&mut self, output: &mut Output, stream: &Stream) -> Result<(), Error> {
         let dict = stream.dict();
         let explicit = explicit_filter(dict)?;
-        let kind = dict.get::<Vec<u8>>(b"Type");
-        let method = match (kind.as_deref(), explicit.as_ref()) {
-            (Some(b"Metadata"), _) if !self.security.metadata => Cipher::Identity,
-            (_, Some(crypt)) => self.security.named(&crypt.name)?,
-            (Some(b"EmbeddedFile"), _) => self.security.embedded,
-            _ => self.security.streams,
-        };
-        let decoded;
-        let bytes = if method == Cipher::Identity {
-            stream.raw_data()
+        let external = matches!(
+            dict.get::<Object>(b"F"),
+            Some(Object::String(_) | Object::Dict(_))
+        );
+        let method = if external || (!self.security.metadata && dict.name_eq(b"Type", b"Metadata"))
+        {
+            Cipher::Identity
+        } else if let Some(crypt) = explicit.as_ref() {
+            self.security.named(&crypt.name)?
+        } else if dict.name_eq(b"Type", b"EmbeddedFile") {
+            self.security.embedded
         } else {
-            decoded = self.security.decode(method, self.id, stream.raw_data())?;
-            &decoded
+            self.security.streams
+        };
+
+        let mut custom_cipher = None;
+        let plan = if method == self.security.strings {
+            self.cached_string_cipher()?
+                .plan_stream(stream.raw_data())?
+        } else {
+            let cipher = self.security.object_cipher(method, self.id)?;
+            let plan = cipher.plan_stream(stream.raw_data())?;
+            custom_cipher = Some(cipher);
+            plan
         };
 
         output.append(b"<<")?;
@@ -283,24 +325,24 @@ impl ObjectWriter<'_> {
             && !crypt.remaining.is_empty()
         {
             output.append(b" /Filter ")?;
-            self.array(
-                output,
-                crypt.remaining.into_iter(),
-                self.security.strings,
-                1,
-            )?;
+            let mut remaining = crypt.remaining.into_iter();
+            self.array(output, &mut remaining, self.security.strings, 1)?;
             if let Some(parameters) = crypt.remaining_parameters {
-                output.append(b" /DecodeParms ")?;
-                self.array(
-                    output,
-                    parameters.raw_iter().skip(1),
-                    self.security.strings,
-                    1,
-                )?;
+                let mut rest = parameters.raw_iter().skip(1).peekable();
+                if rest.peek().is_some() {
+                    output.append(b" /DecodeParms ")?;
+                    self.array(output, &mut rest, self.security.strings, 1)?;
+                }
             }
         }
-        write!(output, " /Length {} >>\nstream\n", bytes.len())?;
-        output.append(bytes)?;
+        let plain_len = plan.plain_len();
+        write!(output, " /Length {plain_len} >>\nstream\n")?;
+        output.reserve(plain_len)?;
+        if let Some(cipher) = &custom_cipher {
+            cipher.write_stream(&plan, &mut output.bytes);
+        } else if let Some(cipher) = &self.string_cipher {
+            cipher.write_stream(&plan, &mut output.bytes);
+        }
         output.append(b"\nendstream")
     }
 }

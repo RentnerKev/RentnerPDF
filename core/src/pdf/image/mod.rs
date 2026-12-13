@@ -17,6 +17,8 @@ pub mod parser;
 pub mod png;
 #[cfg(feature = "viewer")]
 mod viewer;
+#[cfg(feature = "viewer")]
+pub(crate) use viewer::ViewerPixels;
 #[allow(missing_docs)]
 pub mod webp;
 
@@ -25,6 +27,7 @@ use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 use crate::data::Data;
+#[cfg(not(rentnerpdf_layout_viewer))]
 use crate::deflate::{ZlibEncoder, encode_zlib};
 use crate::hash::SipHashable;
 use crate::pdf::color::{MaybeDeviceColorSpace, cmyk_color_space, luma, rgb};
@@ -401,6 +404,13 @@ impl Image {
                 .icc_profile()
                 .and_then(|profile| icc_profile_of(profile, color_space)),
         };
+        #[cfg(rentnerpdf_layout_viewer)]
+        let repr = Repr::Sampled(SampledRepr {
+            color_channel: image.color_channel().to_vec(),
+            alpha_channel: image.alpha_channel().map(<[u8]>::to_vec),
+            bits_per_component,
+        });
+        #[cfg(not(rentnerpdf_layout_viewer))]
         let repr = Repr::Sampled(SampledRepr {
             color_channel: encode_zlib(image.color_channel()),
             alpha_channel: image.alpha_channel().map(encode_zlib),
@@ -575,6 +585,9 @@ fn icc_profile_of(data: &[u8], color_space: ImageColorspace) -> Option<GenericIc
 }
 
 /// Compresses decoded samples, splitting off the alpha channel when a pixel is not opaque.
+/// In the layout-preview WASM build, samples stay uncompressed so the viewer skips a
+/// deflate/inflate round trip and does not link the zlib encoder.
+#[cfg(not(rentnerpdf_layout_viewer))]
 fn sampled(data: &[u8], space: SampleSpace, bits_per_component: BitsPerComponent) -> Repr {
     let (color_channel, alpha_channel) = match (space, bits_per_component) {
         (SampleSpace::Rgb | SampleSpace::Luma, _) => (encode_zlib(data), None),
@@ -590,12 +603,48 @@ fn sampled(data: &[u8], space: SampleSpace, bits_per_component: BitsPerComponent
     })
 }
 
+#[cfg(rentnerpdf_layout_viewer)]
+fn sampled(data: &[u8], space: SampleSpace, bits_per_component: BitsPerComponent) -> Repr {
+    let (color_channel, alpha_channel) = match (space, bits_per_component) {
+        (SampleSpace::Rgb | SampleSpace::Luma, _) => (data.to_vec(), None),
+        (SampleSpace::Rgba, BitsPerComponent::Eight) => split_raw_channels::<3, 1>(data),
+        (SampleSpace::Rgba, BitsPerComponent::Sixteen) => split_raw_channels::<6, 2>(data),
+        (SampleSpace::LumaAlpha, BitsPerComponent::Eight) => split_raw_channels::<1, 1>(data),
+        (SampleSpace::LumaAlpha, BitsPerComponent::Sixteen) => split_raw_channels::<2, 2>(data),
+    };
+    Repr::Sampled(SampledRepr {
+        color_channel,
+        alpha_channel,
+        bits_per_component,
+    })
+}
+
+#[cfg(rentnerpdf_layout_viewer)]
+fn split_raw_channels<const C: usize, const A: usize>(data: &[u8]) -> (Vec<u8>, Option<Vec<u8>>) {
+    let pixel = C + A;
+    let count = data.len() / pixel;
+    let translucent = data
+        .chunks_exact(pixel)
+        .any(|px| px[C..].iter().any(|&byte| byte != 255));
+    let mut colors = Vec::with_capacity(count * C);
+    let mut alphas = translucent.then(|| Vec::with_capacity(count * A));
+    for px in data.chunks_exact(pixel) {
+        colors.extend_from_slice(&px[..C]);
+        if let Some(alphas) = &mut alphas {
+            alphas.extend_from_slice(&px[C..]);
+        }
+    }
+    (colors, alphas)
+}
+
 /// One zlib stream under construction and the bytes waiting for it.
+#[cfg(not(rentnerpdf_layout_viewer))]
 struct ChannelEncoder {
     encoder: ZlibEncoder,
     buffer: Vec<u8>,
 }
 
+#[cfg(not(rentnerpdf_layout_viewer))]
 impl ChannelEncoder {
     fn new(capacity: usize) -> Self {
         Self {
@@ -612,6 +661,7 @@ impl ChannelEncoder {
 
 /// Separates interleaved pixels of `C` colour bytes and `A` alpha bytes into two zlib
 /// streams. There is no alpha stream when every alpha byte is 255.
+#[cfg(not(rentnerpdf_layout_viewer))]
 fn split_channels<const C: usize, const A: usize>(data: &[u8]) -> (Vec<u8>, Option<Vec<u8>>) {
     const BATCH_BYTES: usize = 16 * 1024;
     let pixel = C + A;

@@ -164,18 +164,19 @@ export async function buildPlayground({
     const out = resolve(outDir)
     await rm(out, { recursive: true, force: true })
     await mkdir(out, { recursive: true })
-    await buildScripts(out, dev)
-    const sources = await Promise.all(
-        [
-            ...(await sourceFiles(resolve(playground, 'src'))),
-            resolve(playground, 'index.html'),
-        ].map((file) => readFile(file, 'utf8')),
-    )
-    await writeFile(
-        resolve(out, 'app.css'),
-        await compileCss(resolve(playground, 'src/styles.css'), sources),
-    )
-    await copyStatic(out)
+    const buildCss = async () => {
+        const sources = await Promise.all(
+            [
+                ...(await sourceFiles(resolve(playground, 'src'))),
+                resolve(playground, 'index.html'),
+            ].map((file) => readFile(file, 'utf8')),
+        )
+        await writeFile(
+            resolve(out, 'app.css'),
+            await compileCss(resolve(playground, 'src/styles.css'), sources),
+        )
+    }
+    await Promise.all([buildScripts(out, dev), buildCss(), copyStatic(out)])
     const written = await readdir(out, { recursive: true, withFileTypes: true })
     return written
         .filter((entry) => entry.isFile())

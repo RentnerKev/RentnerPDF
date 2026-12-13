@@ -10,10 +10,15 @@ use crate::interpreter::interpret::path::{
 };
 use crate::interpreter::interpret::state::handle_gs;
 use crate::interpreter::interpret::text::TextRenderingMode;
-use crate::interpreter::pattern::{Pattern, ShadingPattern};
+use crate::interpreter::pattern::Pattern;
+#[cfg(not(rentnerpdf_pdf_viewer))]
+use crate::interpreter::pattern::ShadingPattern;
+#[cfg(not(rentnerpdf_pdf_viewer))]
 use crate::interpreter::shading::Shading;
 use crate::interpreter::syntax::content::TypedIter;
 use crate::interpreter::syntax::content::ops::TypedInstruction;
+#[cfg(rentnerpdf_pdf_viewer)]
+use crate::interpreter::syntax::object::dict::keys::SHADING_TYPE;
 use crate::interpreter::syntax::object::dict::keys::{ANNOTS, AP, AS, F, N, OC, RECT};
 use crate::interpreter::syntax::object::{Array, Dict, Name, Object, Rect, Stream, dict_or_stream};
 use crate::interpreter::syntax::page::{Page, Resources};
@@ -101,11 +106,15 @@ pub fn interpret_page<'a>(
     context: &mut Context<'a>,
     device: &mut impl Device<'a>,
 ) {
+    interpret_page_dyn(page, context, device);
+}
+
+fn interpret_page_dyn<'a>(page: &Page<'a>, context: &mut Context<'a>, device: &mut dyn Device<'a>) {
     let resources = page.resources();
     let render_content = context.settings.render_content;
 
     if render_content.contains(RenderContent::PAGE) {
-        interpret(page.typed_operations(), resources, context, device);
+        interpret_dyn(page.typed_operations(), resources, context, device);
     }
 
     if render_content.contains(RenderContent::ANNOTATIONS)
@@ -124,7 +133,7 @@ fn interpret_annotation<'a>(
     annot: &Dict<'a>,
     resources: &Resources<'a>,
     context: &mut Context<'a>,
-    device: &mut impl Device<'a>,
+    device: &mut dyn Device<'a>,
 ) {
     let flags = annot.get::<u32>(F).unwrap_or(0);
 
@@ -204,12 +213,22 @@ fn appearance_stream<'a>(annot: &Dict<'a>) -> Option<Stream<'a>> {
 
 /// Interpret the instructions from `ops` and render them into the device.
 pub fn interpret<'a>(
-    mut ops: TypedIter<'_>,
+    ops: TypedIter<'_>,
     resources: &Resources<'a>,
     context: &mut Context<'a>,
     device: &mut impl Device<'a>,
 ) {
+    interpret_dyn(ops, resources, context, device);
+}
+
+pub(crate) fn interpret_dyn<'a>(
+    mut ops: TypedIter<'_>,
+    resources: &Resources<'a>,
+    context: &mut Context<'a>,
+    device: &mut dyn Device<'a>,
+) {
     let num_states = context.num_states();
+    let text_only = device.is_text_only();
     let mut font_dict_cache = FxHashMap::<Name<'a>, Dict<'a>>::default();
 
     context.save_state();
@@ -219,38 +238,38 @@ pub fn interpret<'a>(
     {
         match op {
             TypedInstruction::SaveState(_) => context.save_state(),
-            TypedInstruction::StrokeColorDeviceRgb(s) => {
+            TypedInstruction::StrokeColorDeviceRgb(s) if !text_only => {
                 context.stroke_paint_mut().color_space = ColorSpace::device_rgb();
                 context.stroke_paint_mut().color = vec![s.0.as_f32(), s.1.as_f32(), s.2.as_f32()];
                 context.stroke_paint_mut().pattern = None;
             }
-            TypedInstruction::StrokeColorDeviceGray(s) => {
+            TypedInstruction::StrokeColorDeviceGray(s) if !text_only => {
                 context.stroke_paint_mut().color_space = ColorSpace::device_gray();
                 context.stroke_paint_mut().color = vec![s.0.as_f32()];
                 context.stroke_paint_mut().pattern = None;
             }
-            TypedInstruction::StrokeColorCmyk(s) => {
+            TypedInstruction::StrokeColorCmyk(s) if !text_only => {
                 context.stroke_paint_mut().color_space = ColorSpace::device_cmyk();
                 context.stroke_paint_mut().color =
                     vec![s.0.as_f32(), s.1.as_f32(), s.2.as_f32(), s.3.as_f32()];
                 context.stroke_paint_mut().pattern = None;
             }
-            TypedInstruction::LineWidth(w) => {
+            TypedInstruction::LineWidth(w) if !text_only => {
                 context.stroke_props_mut().line_width = w.0.as_f32();
             }
-            TypedInstruction::LineCap(c) => {
+            TypedInstruction::LineCap(c) if !text_only => {
                 context.stroke_props_mut().line_cap = convert_line_cap(c);
             }
-            TypedInstruction::LineJoin(j) => {
+            TypedInstruction::LineJoin(j) if !text_only => {
                 context.stroke_props_mut().line_join = convert_line_join(j);
             }
-            TypedInstruction::MiterLimit(l) => {
+            TypedInstruction::MiterLimit(l) if !text_only => {
                 context.stroke_props_mut().miter_limit = l.0.as_f32();
             }
             TypedInstruction::Transform(t) => {
                 context.pre_concat_transform(t);
             }
-            TypedInstruction::RectPath(r) => {
+            TypedInstruction::RectPath(r) if !text_only => {
                 let rect = crate::geometry::Rect::new(
                     r.0.as_f64(),
                     r.1.as_f64(),
@@ -263,56 +282,56 @@ pub fn interpret<'a>(
                 *(context.last_point_mut()) = p;
                 *(context.sub_path_start_mut()) = p;
             }
-            TypedInstruction::MoveTo(m) => {
+            TypedInstruction::MoveTo(m) if !text_only => {
                 let p = Point::new(m.0.as_f64(), m.1.as_f64());
                 *(context.last_point_mut()) = p;
                 *(context.sub_path_start_mut()) = p;
                 context.path_mut().move_to(p);
             }
-            TypedInstruction::FillPathEvenOdd(_) => {
+            TypedInstruction::FillPathEvenOdd(_) if !text_only => {
                 fill_path(context, device, FillRule::EvenOdd);
             }
-            TypedInstruction::FillPathNonZero(_) => {
+            TypedInstruction::FillPathNonZero(_) if !text_only => {
                 fill_path(context, device, FillRule::NonZero);
             }
-            TypedInstruction::FillPathNonZeroCompatibility(_) => {
+            TypedInstruction::FillPathNonZeroCompatibility(_) if !text_only => {
                 fill_path(context, device, FillRule::NonZero);
             }
-            TypedInstruction::FillAndStrokeEvenOdd(_) => {
+            TypedInstruction::FillAndStrokeEvenOdd(_) if !text_only => {
                 fill_stroke_path(context, device, FillRule::EvenOdd);
             }
-            TypedInstruction::FillAndStrokeNonZero(_) => {
+            TypedInstruction::FillAndStrokeNonZero(_) if !text_only => {
                 fill_stroke_path(context, device, FillRule::NonZero);
             }
-            TypedInstruction::CloseAndStrokePath(_) => {
+            TypedInstruction::CloseAndStrokePath(_) if !text_only => {
                 close_path(context);
                 stroke_path(context, device);
             }
-            TypedInstruction::CloseFillAndStrokeEvenOdd(_) => {
+            TypedInstruction::CloseFillAndStrokeEvenOdd(_) if !text_only => {
                 close_path(context);
                 fill_stroke_path(context, device, FillRule::EvenOdd);
             }
-            TypedInstruction::CloseFillAndStrokeNonZero(_) => {
+            TypedInstruction::CloseFillAndStrokeNonZero(_) if !text_only => {
                 close_path(context);
                 fill_stroke_path(context, device, FillRule::NonZero);
             }
-            TypedInstruction::NonStrokeColorDeviceGray(s) => {
+            TypedInstruction::NonStrokeColorDeviceGray(s) if !text_only => {
                 context.fill_paint_mut().color_space = ColorSpace::device_gray();
                 context.fill_paint_mut().color = vec![s.0.as_f32()];
                 context.fill_paint_mut().pattern = None;
             }
-            TypedInstruction::NonStrokeColorDeviceRgb(s) => {
+            TypedInstruction::NonStrokeColorDeviceRgb(s) if !text_only => {
                 context.fill_paint_mut().color_space = ColorSpace::device_rgb();
                 context.fill_paint_mut().color = vec![s.0.as_f32(), s.1.as_f32(), s.2.as_f32()];
                 context.fill_paint_mut().pattern = None;
             }
-            TypedInstruction::NonStrokeColorCmyk(s) => {
+            TypedInstruction::NonStrokeColorCmyk(s) if !text_only => {
                 context.fill_paint_mut().color_space = ColorSpace::device_cmyk();
                 context.fill_paint_mut().color =
                     vec![s.0.as_f32(), s.1.as_f32(), s.2.as_f32(), s.3.as_f32()];
                 context.fill_paint_mut().pattern = None;
             }
-            TypedInstruction::LineTo(m) => {
+            TypedInstruction::LineTo(m) if !text_only => {
                 if !context.path().elements().is_empty() {
                     let last_point = *context.last_point();
                     let mut p = Point::new(m.0.as_f64(), m.1.as_f64());
@@ -325,7 +344,7 @@ pub fn interpret<'a>(
                     context.path_mut().line_to(p);
                 }
             }
-            TypedInstruction::CubicTo(c) => {
+            TypedInstruction::CubicTo(c) if !text_only => {
                 if !context.path().elements().is_empty() {
                     let p1 = Point::new(c.0.as_f64(), c.1.as_f64());
                     let p2 = Point::new(c.2.as_f64(), c.3.as_f64());
@@ -336,7 +355,7 @@ pub fn interpret<'a>(
                     context.path_mut().curve_to(p1, p2, p3);
                 }
             }
-            TypedInstruction::CubicStartTo(c) => {
+            TypedInstruction::CubicStartTo(c) if !text_only => {
                 if !context.path().elements().is_empty() {
                     let p1 = *context.last_point();
                     let p2 = Point::new(c.0.as_f64(), c.1.as_f64());
@@ -347,7 +366,7 @@ pub fn interpret<'a>(
                     context.path_mut().curve_to(p1, p2, p3);
                 }
             }
-            TypedInstruction::CubicEndTo(c) => {
+            TypedInstruction::CubicEndTo(c) if !text_only => {
                 if !context.path().elements().is_empty() {
                     let p2 = Point::new(c.0.as_f64(), c.1.as_f64());
                     let p3 = Point::new(c.2.as_f64(), c.3.as_f64());
@@ -357,39 +376,39 @@ pub fn interpret<'a>(
                     context.path_mut().curve_to(p2, p3, p3);
                 }
             }
-            TypedInstruction::ClosePath(_) => {
+            TypedInstruction::ClosePath(_) if !text_only => {
                 close_path(context);
             }
             TypedInstruction::SetGraphicsState(gs) => {
                 if let Some(gs) = resources.get_ext_g_state(gs.0) {
-                    handle_gs(&gs, context, resources);
+                    handle_gs(&gs, context, resources, text_only);
                 }
             }
-            TypedInstruction::StrokePath(_) => {
+            TypedInstruction::StrokePath(_) if !text_only => {
                 stroke_path(context, device);
             }
-            TypedInstruction::EndPath(_) => end_path(context, device),
-            TypedInstruction::NonStrokeColor(c) => {
+            TypedInstruction::EndPath(_) if !text_only => end_path(context, device),
+            TypedInstruction::NonStrokeColor(c) if !text_only => {
                 let paint = context.fill_paint_mut();
                 paint.color = c.0.into_iter().map(|n| n.as_f32()).collect();
                 paint.pattern = None;
             }
-            TypedInstruction::StrokeColor(c) => {
+            TypedInstruction::StrokeColor(c) if !text_only => {
                 let paint = context.stroke_paint_mut();
                 paint.color = c.0.into_iter().map(|n| n.as_f32()).collect();
                 paint.pattern = None;
             }
-            TypedInstruction::ClipNonZero(_) => {
+            TypedInstruction::ClipNonZero(_) if !text_only => {
                 *(context.clip_mut()) = Some(FillRule::NonZero);
             }
-            TypedInstruction::ClipEvenOdd(_) => {
+            TypedInstruction::ClipEvenOdd(_) if !text_only => {
                 *(context.clip_mut()) = Some(FillRule::EvenOdd);
             }
             TypedInstruction::RestoreState(_) => context.restore_state(device),
             TypedInstruction::FlatnessTolerance(_) => {
                 // Ignore for now.
             }
-            TypedInstruction::ColorSpaceStroke(c) => {
+            TypedInstruction::ColorSpaceStroke(c) if !text_only => {
                 let cs = if let Some(named) = ColorSpace::new_from_name(c.0) {
                     named
                 } else {
@@ -404,7 +423,7 @@ pub fn interpret<'a>(
                 context.stroke_paint_mut().color = cs.initial_color();
                 context.stroke_paint_mut().color_space = cs;
             }
-            TypedInstruction::ColorSpaceNonStroke(c) => {
+            TypedInstruction::ColorSpaceNonStroke(c) if !text_only => {
                 let cs = if let Some(named) = ColorSpace::new_from_name(c.0) {
                     named
                 } else {
@@ -419,7 +438,7 @@ pub fn interpret<'a>(
                 context.fill_paint_mut().color = cs.initial_color();
                 context.fill_paint_mut().color_space = cs;
             }
-            TypedInstruction::DashPattern(p) => {
+            TypedInstruction::DashPattern(p) if !text_only => {
                 context.stroke_props_mut().dash_offset = p.1.as_f32();
                 // kurbo apparently cannot properly deal with offsets that are exactly 0.
                 context.stroke_props_mut().dash_array =
@@ -430,7 +449,7 @@ pub fn interpret<'a>(
             TypedInstruction::RenderingIntent(_) => {
                 // Ignore for now.
             }
-            TypedInstruction::NonStrokeColorNamed(n) => {
+            TypedInstruction::NonStrokeColorNamed(n) if !text_only => {
                 context.fill_paint_mut().color = n.0.into_iter().map(|n| n.as_f32()).collect();
                 context.fill_paint_mut().pattern = n.1.and_then(|name| {
                     resources
@@ -438,7 +457,7 @@ pub fn interpret<'a>(
                         .and_then(|d| Pattern::new(d, context))
                 });
             }
-            TypedInstruction::StrokeColorNamed(n) => {
+            TypedInstruction::StrokeColorNamed(n) if !text_only => {
                 context.stroke_paint_mut().color = n.0.into_iter().map(|n| n.as_f32()).collect();
                 context.stroke_paint_mut().pattern = n.1.and_then(|name| {
                     resources
@@ -606,6 +625,14 @@ pub fn interpret<'a>(
             }
             TypedInstruction::ShapeGlyph(_) => {}
             TypedInstruction::XObject(x) => {
+                if text_only {
+                    if let Some(stream) = resources.get_x_object(x.0)
+                        && let Some(form) = FormXObject::new_if_form(&stream)
+                    {
+                        form.draw(resources, context, device);
+                    }
+                    continue;
+                }
                 let cache = context.interpreter_cache.object_cache.clone();
                 let warning_sink = context.settings.warning_sink.clone();
                 let transfer_function = context.compositing().transfer_function.clone();
@@ -621,7 +648,7 @@ pub fn interpret<'a>(
                     x_object.draw(resources, context, device);
                 }
             }
-            TypedInstruction::InlineImage(i) => {
+            TypedInstruction::InlineImage(i) if !text_only => {
                 let warning_sink = context.settings.warning_sink.clone();
                 let transfer_function = context.compositing().transfer_function.clone();
                 let cache = context.interpreter_cache.object_cache.clone();
@@ -638,45 +665,69 @@ pub fn interpret<'a>(
             TypedInstruction::TextRise(t) => {
                 context.text_state_mut().rise = t.0.as_f32();
             }
-            TypedInstruction::Shading(s) => {
+            TypedInstruction::Shading(s) if !text_only => {
                 if !context.ocg_state.is_visible() {
                     continue;
                 }
 
-                let transfer_function = context.compositing().transfer_function.clone();
-
-                if let Some(mut shading) = resources.get_shading(s.0).and_then(|o| {
-                    let (dict, stream) = dict_or_stream(&o)?;
-                    Shading::new(dict, stream, &context.interpreter_cache.object_cache)
-                }) {
-                    // The background only applies to shading patterns, not to `sh`.
-                    shading.background = None;
-
-                    let mut bbox = context.bbox();
-                    if let Some(bounds) = shading.mesh_bounds {
-                        // Snapped outwards to whole pixels, so that the sampled texture stays
-                        // aligned with the device pixels.
-                        let bounds = context.ctm().transform_rect_bbox(bounds);
-                        bbox = bbox.intersect(bounds.expand().inflate(1.0, 1.0));
-                    }
-
+                #[cfg(rentnerpdf_pdf_viewer)]
+                if resources
+                    .get_shading(s.0)
+                    .and_then(|o| {
+                        let (dict, _) = dict_or_stream(&o)?;
+                        dict.contains_key(SHADING_TYPE).then_some(())
+                    })
+                    .is_some()
+                {
                     context.save_state();
                     context.push_root_transform();
                     let paint = context.fill_paint_mut();
-                    paint.pattern = Some(Pattern::Shading(ShadingPattern {
-                        shading: Arc::new(shading),
-                        matrix: Affine::IDENTITY,
-                        opacity: 1.0,
-                        transfer_function: transfer_function.clone(),
-                    }));
+                    paint.pattern = Some(Pattern::unsupported());
                     paint.color_space = ColorSpace::pattern();
-
-                    let bbox = bbox.to_path(0.1);
+                    let bbox = context.bbox().to_path(0.1);
                     let inverted_bbox = context.ctm().inverse() * bbox;
                     fill_path_impl(context, device, FillRule::NonZero, Some(&inverted_bbox));
-
                     context.pop_root_transform();
                     context.restore_state(device);
+                }
+
+                #[cfg(not(rentnerpdf_pdf_viewer))]
+                {
+                    let transfer_function = context.compositing().transfer_function.clone();
+
+                    if let Some(mut shading) = resources.get_shading(s.0).and_then(|o| {
+                        let (dict, stream) = dict_or_stream(&o)?;
+                        Shading::new(dict, stream, &context.interpreter_cache.object_cache)
+                    }) {
+                        // The background only applies to shading patterns, not to `sh`.
+                        shading.background = None;
+
+                        let mut bbox = context.bbox();
+                        if let Some(bounds) = shading.mesh_bounds {
+                            // Snapped outwards to whole pixels, so that the sampled texture stays
+                            // aligned with the device pixels.
+                            let bounds = context.ctm().transform_rect_bbox(bounds);
+                            bbox = bbox.intersect(bounds.expand().inflate(1.0, 1.0));
+                        }
+
+                        context.save_state();
+                        context.push_root_transform();
+                        let paint = context.fill_paint_mut();
+                        paint.pattern = Some(Pattern::Shading(ShadingPattern {
+                            shading: Arc::new(shading),
+                            matrix: Affine::IDENTITY,
+                            opacity: 1.0,
+                            transfer_function: transfer_function.clone(),
+                        }));
+                        paint.color_space = ColorSpace::pattern();
+
+                        let bbox = bbox.to_path(0.1);
+                        let inverted_bbox = context.ctm().inverse() * bbox;
+                        fill_path_impl(context, device, FillRule::NonZero, Some(&inverted_bbox));
+
+                        context.pop_root_transform();
+                        context.restore_state(device);
+                    }
                 }
             }
             TypedInstruction::BeginCompatibility(_) => {}

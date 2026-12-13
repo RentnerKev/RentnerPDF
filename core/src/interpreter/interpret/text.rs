@@ -10,7 +10,7 @@ use crate::interpreter::{DrawMode, FillRule, InterpreterWarning};
 
 pub(crate) fn show_text_string<'a>(
     ctx: &mut Context<'a>,
-    device: &mut impl Device<'a>,
+    device: &mut dyn Device<'a>,
     resources: &Resources<'a>,
     text: &object::String<'_>,
 ) {
@@ -25,7 +25,7 @@ pub(crate) fn begin_glyph_run(ctx: &mut Context<'_>) {
 
 pub(crate) fn append_text_string<'a>(
     ctx: &mut Context<'a>,
-    device: &mut impl Device<'a>,
+    device: &mut dyn Device<'a>,
     resources: &Resources<'a>,
     text: &object::String<'_>,
 ) {
@@ -93,15 +93,10 @@ pub(crate) fn next_line(ctx: &mut Context<'_>, tx: f64, ty: f64) {
     ctx.text_state_mut().text_matrix = new_matrix;
 }
 
-pub(crate) fn show_glyph_run<'a>(ctx: &mut Context<'a>, device: &mut impl Device<'a>) {
+pub(crate) fn show_glyph_run<'a>(ctx: &mut Context<'a>, device: &mut dyn Device<'a>) {
     if ctx.glyph_scratch.is_empty() {
         return;
     }
-
-    let render_mode = ctx.text_state().render_mode;
-    let stroke_props = ctx.stroke_props().clone();
-    let fill_props = ctx.draw_props(false);
-    let stroke_draw_props = ctx.draw_props(true);
 
     let writing_mode = if ctx.text_state().font_horizontal() {
         WritingMode::Horizontal
@@ -109,12 +104,25 @@ pub(crate) fn show_glyph_run<'a>(ctx: &mut Context<'a>, device: &mut impl Device
         WritingMode::Vertical
     };
 
+    if device.is_text_only() {
+        let run = GlyphRun {
+            glyphs: &ctx.glyph_scratch,
+            writing_mode,
+        };
+        device.observe_text(&run, ctx.ctm());
+        ctx.glyph_scratch.clear();
+        return;
+    }
+
+    let render_mode = ctx.text_state().render_mode;
+    let ctm = ctx.ctm();
+
     let clip_path = {
         let run = GlyphRun {
             glyphs: &ctx.glyph_scratch,
             writing_mode,
         };
-        device.observe_text(&run, fill_props.transform);
+        device.observe_text(&run, ctm);
 
         let clip_path = if matches!(
             render_mode,
@@ -133,34 +141,26 @@ pub(crate) fn show_glyph_run<'a>(ctx: &mut Context<'a>, device: &mut impl Device
         };
 
         match render_mode {
-            TextRenderingMode::Fill => {
+            TextRenderingMode::Fill | TextRenderingMode::FillAndClip => {
+                let fill_props = ctx.draw_props(false);
                 device.draw_glyph_run(&run, fill_props, &DrawMode::Fill(FillRule::NonZero));
             }
-            TextRenderingMode::Stroke => {
+            TextRenderingMode::Stroke | TextRenderingMode::StrokeAndClip => {
+                let stroke_draw_props = ctx.draw_props(true);
+                let stroke_props = ctx.stroke_props().clone();
                 device.draw_glyph_run(&run, stroke_draw_props, &DrawMode::Stroke(stroke_props));
             }
-            TextRenderingMode::FillStroke => {
+            TextRenderingMode::FillStroke | TextRenderingMode::FillAndStrokeAndClip => {
+                let fill_props = ctx.draw_props(false);
+                let stroke_draw_props = ctx.draw_props(true);
+                let stroke_props = ctx.stroke_props().clone();
                 device.draw_glyph_run(&run, fill_props, &DrawMode::Fill(FillRule::NonZero));
                 device.draw_glyph_run(&run, stroke_draw_props, &DrawMode::Stroke(stroke_props));
             }
-            TextRenderingMode::Invisible => {
+            TextRenderingMode::Invisible | TextRenderingMode::Clip => {
                 // Still call draw_glyph_run for invisible text, so that it can
                 // for example be used for text extraction.
-                device.draw_glyph_run(&run, fill_props, &DrawMode::Invisible);
-            }
-            TextRenderingMode::FillAndClip => {
-                device.draw_glyph_run(&run, fill_props, &DrawMode::Fill(FillRule::NonZero));
-            }
-            TextRenderingMode::StrokeAndClip => {
-                device.draw_glyph_run(&run, stroke_draw_props, &DrawMode::Stroke(stroke_props));
-            }
-            TextRenderingMode::FillAndStrokeAndClip => {
-                device.draw_glyph_run(&run, fill_props, &DrawMode::Fill(FillRule::NonZero));
-                device.draw_glyph_run(&run, stroke_draw_props, &DrawMode::Stroke(stroke_props));
-            }
-            TextRenderingMode::Clip => {
-                // TODO: Pass clipping-only text with its own draw mode, so that devices
-                // can tell it apart from invisible text.
+                let fill_props = ctx.draw_props(false);
                 device.draw_glyph_run(&run, fill_props, &DrawMode::Invisible);
             }
         }

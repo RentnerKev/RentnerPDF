@@ -1,8 +1,12 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import type { PdfViewerDocument } from '../../viewer/core.ts'
+import type { PdfViewerDocument, RenderPageOptions } from '../../viewer/core.ts'
+import {
+    renderPageView,
+    type InternalViewerDocument,
+} from '../../viewer/document.ts'
 import type { PdfViewerPageProps } from '../Types/viewer.ts'
 
-interface BrowserCanvas {
+export interface BrowserCanvas {
     width: number
     height: number
     getContext(
@@ -21,11 +25,37 @@ const browser = globalThis as unknown as {
     ) => object
 }
 
+export async function paintCanvasFrame(
+    document: PdfViewerDocument,
+    surface: BrowserCanvas,
+    index: number,
+    options: RenderPageOptions,
+): Promise<boolean> {
+    const internal = document as InternalViewerDocument
+    const pixels = internal[renderPageView]
+        ? await internal[renderPageView](index, options)
+        : await document.renderPage(index, options)
+    if (options.signal?.aborted) return false
+    const context = surface.getContext('2d', { alpha: false })
+    if (context === null) return false
+    const image = new browser.ImageData(
+        pixels.rgba,
+        pixels.width,
+        pixels.height,
+    )
+    if (surface.width !== pixels.width || surface.height !== pixels.height) {
+        surface.width = pixels.width
+        surface.height = pixels.height
+    }
+    context.putImageData(image, 0, 0)
+    return true
+}
+
 export function usePdfViewerPage({
     document,
     page,
     onError,
-}: PdfViewerPageProps) {
+}: Pick<PdfViewerPageProps, 'document' | 'page' | 'onError'>) {
     const { index, renderScale } = page
     const canvas = useRef<HTMLCanvasElement>(null)
     const [frame, setFrame] = useState<{
@@ -49,24 +79,14 @@ export function usePdfViewerPage({
         const controller = new AbortController()
         const paint = async () => {
             try {
-                const pixels = await document.renderPage(index, {
+                const ok = await paintCanvasFrame(document, surface, index, {
                     signal: controller.signal,
                     scale: renderScale,
                     priority: 'visible',
                 })
                 if (controller.signal.aborted) return
-                const context = surface.getContext('2d', { alpha: false })
-                if (context === null)
+                if (!ok)
                     throw new Error('Could not create a PDF canvas context')
-                const image = new browser.ImageData(
-                    pixels.rgba,
-                    pixels.width,
-                    pixels.height,
-                )
-                surface.width = 0
-                surface.height = pixels.height
-                surface.width = pixels.width
-                context.putImageData(image, 0, 0)
                 setFrame({ document, scale: renderScale, status: 'painted' })
             } catch (error) {
                 if (controller.signal.aborted) return

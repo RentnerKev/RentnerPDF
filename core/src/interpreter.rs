@@ -51,10 +51,14 @@ pub mod shading;
 pub mod syntax;
 pub mod util;
 
+#[cfg(feature = "viewer")]
+pub(crate) use cache::Cache;
 pub use cache::CacheKey;
 pub use context::*;
 pub use device::*;
 pub use interpret::*;
+#[cfg(feature = "viewer")]
+pub(crate) use pdf_font::SharedProgramCache;
 pub use types::*;
 pub use util::TransformExt;
 pub use x_object::soft_mask::*;

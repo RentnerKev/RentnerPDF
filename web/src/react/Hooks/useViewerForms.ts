@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type {
     PdfFormField,
     PdfFormValues,
@@ -7,7 +7,7 @@ import type {
 
 export interface ViewerForms {
     readonly values: PdfFormValues
-    change(field: PdfFormField, value: string): void
+    readonly change: (field: PdfFormField, value: string) => void
 }
 
 const empty: PdfFormValues = Object.freeze({})
@@ -22,16 +22,28 @@ export function useViewerForms(
     }>()
     if (edits && edits.pdf !== pdf) setEdits(undefined)
     const values = edits && edits.pdf === pdf ? edits.values : empty
-    return {
-        values,
-        change(field, value) {
+    const valuesRef = useRef(values)
+    const callbackRef = useRef(onFormChange)
+    useLayoutEffect(() => {
+        valuesRef.current = values
+    }, [values])
+    useLayoutEffect(() => {
+        callbackRef.current = onFormChange
+    }, [onFormChange])
+
+    const change = useCallback(
+        (field: PdfFormField, value: string) => {
             if (!pdf || pdf.isEncrypted || field.readOnly || field.password)
                 return
-            const next = { ...values, [field.name]: value }
+            const next = { ...valuesRef.current, [field.name]: value }
             if (value === field.value) delete next[field.name]
             Object.freeze(next)
+            valuesRef.current = next
             setEdits({ pdf, values: next })
-            onFormChange?.(next)
+            callbackRef.current?.(next)
         },
-    }
+        [pdf],
+    )
+
+    return useMemo(() => ({ values, change }), [values, change])
 }

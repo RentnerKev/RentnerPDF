@@ -26,18 +26,19 @@ export const pdfBytes = (bytes: Uint8Array): PdfBytes =>
         ? (bytes as PdfBytes)
         : new Uint8Array(bytes)
 
-const warningCodes: ReadonlySet<string> = new Set<RentnerPdfWarningCode>([
-    'UNKNOWN_CLASS',
-    'INVALID_VALUE',
-    'UNSUPPORTED_CLASS',
-    'IGNORED_VARIANT',
-    'NO_EFFECT',
-    'INVALID_THEME',
-    'UNKNOWN_ROLE',
-    'MISSING_ALT_TEXT',
-    'MISSING_GLYPH',
-    'UNSUPPORTED_SVG_FEATURE',
-])
+const warningCodes: ReadonlySet<string> =
+    /* @__PURE__ */ new Set<RentnerPdfWarningCode>([
+        'UNKNOWN_CLASS',
+        'INVALID_VALUE',
+        'UNSUPPORTED_CLASS',
+        'IGNORED_VARIANT',
+        'NO_EFFECT',
+        'INVALID_THEME',
+        'UNKNOWN_ROLE',
+        'MISSING_ALT_TEXT',
+        'MISSING_GLYPH',
+        'UNSUPPORTED_SVG_FEATURE',
+    ])
 
 export const isWarningCode = (value: string): value is RentnerPdfWarningCode =>
     warningCodes.has(value)
@@ -61,7 +62,7 @@ export const toWarning = (
     }
 }
 
-const wrapReasons: ReadonlySet<string> = new Set<WrapReason>([
+const wrapReasons: ReadonlySet<string> = /* @__PURE__ */ new Set<WrapReason>([
     'KEEP_WITH_NEXT',
     'KEEP_TOGETHER',
     'KEEP_TOGETHER_TOO_TALL',
@@ -90,11 +91,12 @@ const toDiagnostic = (
     }
 }
 
-const imageEmbeddings: ReadonlySet<string> = new Set<ImageEmbedding>([
-    'jpeg-pass-through',
-    'png-pass-through',
-    'decoded',
-])
+const imageEmbeddings: ReadonlySet<string> =
+    /* @__PURE__ */ new Set<ImageEmbedding>([
+        'jpeg-pass-through',
+        'png-pass-through',
+        'decoded',
+    ])
 
 const isImageEmbedding = (value: string): value is ImageEmbedding =>
     imageEmbeddings.has(value)
