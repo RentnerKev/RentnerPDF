@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Page, type Request, test } from '@playwright/test'
 
 const pageCanvas = (page: Page, number: number) =>
     page.getByRole('img', { name: `Page ${number}`, exact: true })
@@ -13,6 +13,34 @@ async function expectRevision(page: Page, revision: number) {
     await expect(pageCanvas(page, 1)).toBeInViewport()
 }
 
+async function openSourceFixture(page: Page) {
+    await page.goto('/viewer.html?mode=sources')
+    await expect(page.getByLabel('PDF file')).toBeVisible()
+}
+
+async function invoiceBytes(page: Page, revision: number): Promise<Buffer> {
+    return Buffer.from(
+        await page.evaluate(
+            async (index) => Array.from(await window.createViewerBytes(index)),
+            revision,
+        ),
+    )
+}
+
+async function serveInvoice(page: Page, path: string, revision: number) {
+    const body = await invoiceBytes(page, revision)
+    await page.route(`**${path}`, (route) =>
+        route.fulfill({ contentType: 'application/pdf', body }),
+    )
+}
+
+async function openBlob(page: Page, revision: number) {
+    await page.evaluate(async (index) => {
+        const bytes = await window.createViewerBytes(index)
+        window.openViewerSource(new Blob([bytes], { type: 'application/pdf' }))
+    }, revision)
+}
+
 test('opens direct layout with a loading state then displays the first page', async ({
     page,
 }) => {
@@ -20,20 +48,122 @@ test('opens direct layout with a loading state then displays the first page', as
     const asset = new Promise<void>((resolve) => {
         releaseAsset = resolve
     })
-    await page.route('**/rentnerpdf_viewer.wasm', async (route) => {
+    const filename = /\/[^/?]*rentnerpdf_viewer[^/?]*\.wasm(?:\?.*)?$/
+    await page.context().route(filename, async (route) => {
         await asset
         await route.continue()
     })
     try {
-        await page.goto('/viewer.html?mode=document', {
-            waitUntil: 'domcontentloaded',
-        })
+        await Promise.all([
+            page.context().waitForEvent('request', {
+                predicate: (request) => filename.test(request.url()),
+            }),
+            page.goto('/viewer.html?mode=document', {
+                waitUntil: 'domcontentloaded',
+            }),
+        ])
         await expect(page.getByText('Opening PDF…')).toBeVisible()
     } finally {
         releaseAsset?.()
     }
     await expectRevision(page, 0)
     await expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled()
+})
+
+test('opens a relative URL string and then a URL instance', async ({
+    page,
+}) => {
+    await openSourceFixture(page)
+    await Promise.all([
+        serveInvoice(page, '/viewer-sources/string.pdf', 0),
+        serveInvoice(page, '/viewer-sources/url.pdf', 1),
+    ])
+    await page.evaluate(() =>
+        window.openViewerSource('viewer-sources/string.pdf'),
+    )
+    await expectRevision(page, 0)
+    await page.evaluate(() =>
+        window.openViewerSource(
+            new URL('/viewer-sources/url.pdf', location.href),
+        ),
+    )
+    await expectRevision(page, 1)
+})
+
+test('opens a Blob and a PDF selected from the local file input', async ({
+    page,
+}) => {
+    await openSourceFixture(page)
+    await openBlob(page, 0)
+    await expectRevision(page, 0)
+    await page.getByLabel('PDF file').setInputFiles({
+        name: 'invoice.pdf',
+        mimeType: 'application/pdf',
+        buffer: await invoiceBytes(page, 1),
+    })
+    await expectRevision(page, 1)
+})
+
+test('reports HTTP errors and non-PDF responses and recovers with a valid source', async ({
+    page,
+}) => {
+    await openSourceFixture(page)
+    await page.route('**/viewer-sources/missing.pdf', (route) =>
+        route.fulfill({ status: 404, body: 'Not found' }),
+    )
+    await page.route('**/viewer-sources/html.pdf', (route) =>
+        route.fulfill({ contentType: 'text/html', body: '<p>Not a PDF</p>' }),
+    )
+    const expectInvalidDocument = async () => {
+        await expect(page.getByRole('alert')).toHaveText(
+            'Could not open the PDF.',
+        )
+        await expect(page.getByTestId('viewer-error')).toHaveText(
+            'INVALID_DOCUMENT',
+        )
+        await expect(pageCanvas(page, 1)).toHaveCount(0)
+    }
+
+    await page.evaluate(() =>
+        window.openViewerSource('/viewer-sources/missing.pdf'),
+    )
+    await expectInvalidDocument()
+    await openBlob(page, 0)
+    await expectRevision(page, 0)
+
+    await page.evaluate(() =>
+        window.openViewerSource('/viewer-sources/html.pdf'),
+    )
+    await expectInvalidDocument()
+    await openBlob(page, 1)
+    await expectRevision(page, 1)
+    await expect(page.getByTestId('viewer-error')).toHaveText('')
+})
+
+test('aborts an in-progress URL when the reader switches sources', async ({
+    page,
+}) => {
+    await openSourceFixture(page)
+    const slowPath = '/viewer-sources/slow.pdf'
+    const matchSlow = (request: Request) =>
+        new URL(request.url()).pathname === slowPath
+    // Keep this request pending until the viewer aborts it.
+    await page.route(`**${slowPath}`, () => undefined)
+    await serveInvoice(page, '/viewer-sources/replacement.pdf', 1)
+    await Promise.all([
+        page.waitForRequest(matchSlow),
+        page.evaluate((path) => window.openViewerSource(path), slowPath),
+    ])
+    await expect(page.getByText('Opening PDF…')).toBeVisible()
+
+    await Promise.all([
+        page.waitForEvent('requestfailed', { predicate: matchSlow }),
+        page.evaluate(() =>
+            window.openViewerSource('/viewer-sources/replacement.pdf'),
+        ),
+        expectRevision(page, 1),
+    ])
+    await expect(page.getByTestId('viewer-error')).toHaveText('')
 })
 
 test('fits a narrow viewport until the reader selects a zoom level', async ({

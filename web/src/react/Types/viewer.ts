@@ -4,12 +4,16 @@ import type {
     KeyboardEvent,
     RefObject,
 } from 'react'
-import type { PdfPageSize, PdfSource, PdfViewerDocument } from '../../viewer.ts'
+import type {
+    PdfPageSize,
+    PdfSource,
+    PdfViewerDocument,
+} from '../../viewer/core.ts'
 
 export interface PdfViewerProps {
     /** Keep this value stable while the document remains unchanged. */
     readonly source: PdfSource
-    /** Directory serving the viewer's worker and WASM assets. */
+    /** Optional override for deployments that serve the worker and WASM separately. */
     readonly assetBaseUrl?: string | URL
     /** Defaults to fitting the first page's width up to 100%. Supports 25% through 400%. */
     readonly initialScale?: number

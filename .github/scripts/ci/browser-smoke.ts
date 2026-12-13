@@ -172,15 +172,21 @@ export function checkBuild(dist: string): void {
         )
 
     const assets = join(dist, 'assets')
-    const scripts = readdirSync(assets).filter((name) => name.endsWith('.js'))
+    const files = readdirSync(assets)
+    const scripts = files.filter((name) => name.endsWith('.js'))
     const workers = scripts.filter((name) => name.startsWith('pdf.worker'))
+    const viewers = scripts.filter((name) =>
+        /^rentnerpdf_viewer-[\w-]+\.js$/.test(name),
+    )
     if (workers.length !== 1)
         throw new Error(
             `Expected one render worker chunk, found ${workers.join(', ') || 'none'}`,
         )
     const leaks = clientLeaks(
         scripts
-            .filter((name) => !workers.includes(name))
+            .filter(
+                (name) => !workers.includes(name) && !viewers.includes(name),
+            )
             .map((name) => ({
                 path: `assets/${name}`,
                 text: readFileSync(join(assets, name), 'utf8').replaceAll(
@@ -207,7 +213,17 @@ export function checkBuild(dist: string): void {
     ].filter((path) => !existsSync(join(dist, path)))
     if (engineFiles.length > 0)
         throw new Error(`The build lacks ${engineFiles.join(', ')}`)
-    console.log('ok: the pages hold no engine code; the render worker does')
+    // The viewer page uses the package defaults, while the worker API checks
+    // also exercise the explicit assetBaseUrl in rentnerpdf/ above.
+    const viewerWasm = files.find((name) =>
+        /^rentnerpdf_viewer-[\w-]+\.wasm$/.test(name),
+    )
+    if (viewers.length !== 1 || !viewerWasm)
+        throw new Error('Expected the bundled viewer worker and its WASM file')
+    const viewer = readFileSync(join(assets, viewers[0]!), 'utf8')
+    if (!viewer.includes(viewerWasm) || !viewer.includes('rpdf_viewer_open'))
+        throw new Error('The viewer worker does not use the bundled WASM file')
+    console.log('ok: the render and viewer engines stay in their workers')
 }
 
 async function browserSmoke(options: BrowserSmokeOptions): Promise<void> {

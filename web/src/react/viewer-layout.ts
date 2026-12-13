@@ -1,4 +1,4 @@
-import type { PdfPageSize } from '../viewer.ts'
+import type { PdfPageSize } from '../viewer/core.ts'
 import type {
     ViewerLayout,
     ViewerPageLayout,

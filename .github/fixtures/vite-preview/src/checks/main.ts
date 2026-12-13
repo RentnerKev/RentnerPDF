@@ -1,7 +1,7 @@
 // The worker checks page: each check runs the published package in this
 // browser and returns plain data for the Playwright tests in e2e/.
 import { createWorkerEngine, RentnerPdfError } from '@rentnerkev/pdf'
-import { openPdf } from '@rentnerkev/pdf/viewer'
+import { openPdf } from '@rentnerkev/pdf/viewer/core'
 import wasmUrl from '@rentnerkev/pdf/wasm-binary?url'
 import { ASSET_BASE_URL, createPdfEngine } from '../pdf/engine.ts'
 import {

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { openPdf, type PdfViewerDocument } from '../../viewer.ts'
+import { useEffect, useMemo, useState } from 'react'
+import { openPdf, type PdfViewerDocument } from '../../viewer/core.ts'
 import type { PdfViewerProps, ViewerDocumentState } from '../Types/viewer.ts'
 
 const opening: ViewerDocumentState = { status: 'opening' }
@@ -9,11 +9,28 @@ export function usePdfViewerDocument(
     assetBaseUrl: string | undefined,
     onError: (error: unknown) => void,
 ): ViewerDocumentState {
-    const input = 'document' in source ? source.document : source
-    const direct = 'document' in source
+    const direct = typeof source !== 'string' && 'document' in source
+    const input =
+        typeof source === 'string'
+            ? source
+            : 'href' in source
+              ? source.href
+              : direct
+                ? source.document
+                : source
+    // Key the result to this attempt so switching away and back to the same
+    // source never revives a document that a previous effect has closed.
+    const request = useMemo(
+        () => ({
+            source: (direct
+                ? { document: input }
+                : input) as PdfViewerProps['source'],
+            assetBaseUrl,
+        }),
+        [assetBaseUrl, direct, input],
+    )
     const [result, setResult] = useState<{
-        readonly input: typeof input
-        readonly assetBaseUrl: string | undefined
+        readonly request: typeof request
         readonly state: ViewerDocumentState
     }>()
 
@@ -23,12 +40,8 @@ export function usePdfViewerDocument(
         setResult(undefined)
         const complete = async () => {
             try {
-                // The input is narrowed by the byte/document split above.
-                const request = (
-                    direct ? { document: input } : input
-                ) as PdfViewerProps['source']
-                const document = await openPdf(request, {
-                    assetBaseUrl,
+                const document = await openPdf(request.source, {
+                    assetBaseUrl: request.assetBaseUrl,
                     signal: controller.signal,
                 })
                 if (controller.signal.aborted) {
@@ -41,15 +54,14 @@ export function usePdfViewerDocument(
                     (_, index) => document.getPageSize(index),
                 )
                 setResult({
-                    input,
-                    assetBaseUrl,
+                    request,
                     state: { status: 'ready', document, sizes },
                 })
             } catch (error) {
                 opened?.close()
                 opened = undefined
                 if (controller.signal.aborted) return
-                setResult({ input, assetBaseUrl, state: { status: 'failed' } })
+                setResult({ request, state: { status: 'failed' } })
                 onError(error)
             }
         }
@@ -58,10 +70,7 @@ export function usePdfViewerDocument(
             controller.abort()
             opened?.close()
         }
-    }, [input, direct, assetBaseUrl, onError])
+    }, [onError, request])
 
-    if (result?.input !== input || result.assetBaseUrl !== assetBaseUrl) {
-        return opening
-    }
-    return result.state
+    return result?.request === request ? result.state : opening
 }

@@ -1,6 +1,8 @@
-// Browser-only functionality, safe to import during server rendering.
-// The optional React component is exported from @rentnerkev/pdf/react.
-export { openPdf } from './viewer/client.ts'
+'use client'
+
+export { PdfViewer as default, PdfViewer } from './react/pdf-viewer.tsx'
+export type { PdfViewerProps } from './react/Types/viewer.ts'
+export { openPdf } from './viewer/core.ts'
 export type {
     OpenPdfOptions,
     PdfPageFrame,
@@ -8,4 +10,4 @@ export type {
     PdfSource,
     PdfViewerDocument,
     RenderPageOptions,
-} from './viewer/Types/viewer.ts'
+} from './viewer/core.ts'

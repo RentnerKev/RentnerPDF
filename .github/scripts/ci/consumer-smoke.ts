@@ -252,6 +252,8 @@ export function smokeSource(mode: SmokeMode, strict = false): string {
         ...imports,
         "import { createEngine, createWorkerEngine, serveRenderWorker } from '@rentnerkev/pdf'",
         "import * as workerAlias from '@rentnerkev/pdf/worker'",
+        "import { openPdf } from '@rentnerkev/pdf/viewer/core'",
+        "if (typeof openPdf !== 'function') throw new Error('The React-free viewer API is missing')",
         ...rootEntryCheck,
         ...(fallback
             ? [

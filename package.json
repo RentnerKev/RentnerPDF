@@ -44,6 +44,10 @@
             "types": "./dist/viewer.d.ts",
             "import": "./dist/viewer.js"
         },
+        "./viewer/core": {
+            "types": "./dist/viewer/core.d.ts",
+            "import": "./dist/viewer/core.js"
+        },
         "./signing": {
             "types": "./dist/signing.d.ts",
             "import": "./dist/signing.js"

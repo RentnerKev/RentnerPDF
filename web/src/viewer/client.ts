@@ -4,11 +4,10 @@ import {
     throwIfAborted,
 } from '../engine/abort.ts'
 import { assetUrl, resolveAssetBaseUrl } from '../engine/asset-base.ts'
-import { encodeDocument } from '../engine/encode.ts'
-import { RentnerPdfError, toRentnerPdfError } from '../engine/errors.ts'
-import { prepareInput } from '../engine/prepare.ts'
+import { toRentnerPdfError } from '../engine/errors.ts'
 import { fromWorkerError } from '../worker/protocol.ts'
 import { createDocument } from './document.ts'
+import { snapshot } from './source.ts'
 import type {
     ViewerInput,
     ViewerRequest,
@@ -29,37 +28,19 @@ declare const Worker: new (
 
 // Keep only the last compiled module. Instances, document bytes and frames
 // are private to each viewer. A replacement worker needs no second download.
-let compiled: { base: string; module: object } | undefined
+let compiled: { base: string | undefined; module: object } | undefined
 
-async function snapshot(
-    source: PdfSource,
-    signal?: AbortSignal,
-): Promise<ViewerInput> {
-    if (source instanceof Uint8Array || source instanceof ArrayBuffer) {
-        if (source.byteLength === 0)
-            throw new RentnerPdfError('INVALID_DOCUMENT', 'empty PDF')
-        if (source.byteLength > 128 * 1024 * 1024)
-            throw new RentnerPdfError(
-                'LIMIT_EXCEEDED',
-                'PDF exceeds the viewer input limit',
-            )
-        // A Blob snapshots just this view, can be cloned without copying a
-        // large file on every restart, and never detaches the caller's bytes.
-        const bytes =
-            source instanceof Uint8Array &&
-            !(source.buffer instanceof ArrayBuffer)
-                ? new Uint8Array(source)
-                : (source as ArrayBuffer | Uint8Array<ArrayBuffer>)
-        return { pdf: new Blob([bytes]) }
-    }
-    const { document, locate } = await prepareInput(source.document, signal)
-    throwIfAborted(signal)
-    try {
-        // Request privately owned asset views, also for subsequent restarts.
-        return { layout: encodeDocument(document, []) }
-    } catch (error) {
-        throw toRentnerPdfError(error, locate)
-    }
+// Keep the literal Worker and URL together. Bundlers can then emit the
+// worker and follow its own WASM and font references, including hashed URLs.
+function createWorker(base: string | undefined): ViewerWorker {
+    if (base !== undefined)
+        return new Worker(assetUrl('wasm/pkg/rentnerpdf_viewer.js', base), {
+            type: 'module',
+        })
+    return new Worker(
+        new URL('../wasm/pkg/rentnerpdf_viewer.js', import.meta.url),
+        { type: 'module' },
+    )
 }
 
 /** One synchronous WASM operation in flight. A terminated worker cannot reply to its successor. */
@@ -70,7 +51,7 @@ class ViewerClient {
 
     constructor(
         source: ViewerInput,
-        private readonly base: string,
+        private readonly base: string | undefined,
     ) {
         this.#source = source
     }
@@ -105,10 +86,7 @@ class ViewerClient {
 
     async open(): Promise<Float64Array<ArrayBuffer>> {
         if (!this.#source) throw abortedError(undefined)
-        const worker = new Worker(
-            assetUrl('wasm/pkg/rentnerpdf_viewer.js', this.base),
-            { type: 'module' },
-        )
+        const worker = createWorker(this.base)
         this.#worker = worker
         worker.addEventListener('error', (event) => {
             event.preventDefault()
@@ -128,7 +106,9 @@ class ViewerClient {
                 type: 'open',
                 source: this.#source,
                 cachedModule:
-                    compiled?.base === this.base ? compiled.module : undefined,
+                    compiled && compiled.base === this.base
+                        ? compiled.module
+                        : undefined,
             })
             if (
                 reply.type !== 'opened' ||
@@ -181,12 +161,14 @@ class ViewerClient {
 }
 
 /**
- * Opens a browser viewer backed by a dedicated Rust/WASM worker. Pass PDF
- * bytes or `{ document }` to lay out RentnerPDF input once and paint pages
+ * Opens a browser viewer backed by a dedicated Rust/WASM worker. Pass a URL,
+ * File, Blob, PDF bytes or `{ document }` to lay out RentnerPDF input once and paint pages
  * directly from the display list. Call `close()` when finished.
  *
  * ```ts
- * const pdf = await openPdf(bytes, { assetBaseUrl: '/rentnerpdf/' })
+ * import { openPdf } from '@rentnerkev/pdf/viewer/core'
+ *
+ * const pdf = await openPdf('/invoice.pdf')
  * try {
  *     const { rgba, width, height } = await pdf.renderPage(0, { scale: 1.5 })
  *     context.putImageData(new ImageData(rgba, width, height), 0, 0)
@@ -206,9 +188,7 @@ export async function openPdf(
     throwIfAborted(signal)
     if (!Number.isSafeInteger(cacheBytes) || cacheBytes < 0)
         throw new RangeError('cacheBytes must be a non-negative safe integer')
-    const base =
-        resolveAssetBaseUrl(assetBaseUrl) ??
-        new URL(/* @vite-ignore */ '../', import.meta.url).href
+    const base = resolveAssetBaseUrl(assetBaseUrl)
     const input = await snapshot(source, signal)
     throwIfAborted(signal)
     const client = new ViewerClient(input, base)

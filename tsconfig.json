@@ -30,6 +30,7 @@
             "@rentnerkev/pdf/node": ["./web/src/node.ts"],
             "@rentnerkev/pdf/react": ["./web/src/react.ts"],
             "@rentnerkev/pdf/viewer": ["./web/src/viewer.ts"],
+            "@rentnerkev/pdf/viewer/core": ["./web/src/viewer/core.ts"],
             "@rentnerkev/pdf/signing": ["./web/src/signing.ts"],
             "@rentnerkev/pdf/tailwind-merge": ["./web/src/tailwind-merge.ts"],
             "@rentnerkev/pdf/vite": ["./web/src/vite.ts"],

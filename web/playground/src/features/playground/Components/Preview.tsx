@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import { PdfViewer } from '@rentnerkev/pdf/react'
+import PdfViewer from '@rentnerkev/pdf/viewer'
 import type { PreviewProps } from '../Types/playground.ts'
 
 const noPdfMessage = {
@@ -28,7 +28,6 @@ export function Preview({ pdf, pdfUrl, status, browserPreview }: PreviewProps) {
                 <PdfViewer
                     source={pdf}
                     title="PDF preview"
-                    assetBaseUrl="./"
                     style={{ height: '100%', border: 0, borderRadius: 0 }}
                 />
             )}

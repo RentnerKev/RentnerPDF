@@ -70,8 +70,13 @@ const build = (
             'rentnerpdf/wasm/pkg/rentnerpdf_viewer.js',
             'rentnerpdf/wasm/pkg/rentnerpdf_viewer.wasm',
             'rentnerpdf/fonts/NotoSans-Regular.ttf',
+            'assets/rentnerpdf_viewer-test.wasm',
         ])
             writeFileSync(join(dist, path), '')
+        writeFileSync(
+            join(dist, 'assets/rentnerpdf_viewer-worker.js'),
+            'rpdf_viewer_open; NotoSans; /assets/rentnerpdf_viewer-test.wasm',
+        )
     }
     return {
         dist,
@@ -79,7 +84,7 @@ const build = (
     }
 }
 
-test('accepts engine code only in the render worker', () => {
+test('requires a separate viewer worker pointing to its bundled WASM', () => {
     const output = build({
         'index-a1.js': 'usePdf()',
         // `@rentnerkev/pdf/wasm-binary?url` for `wasmModule`.
@@ -88,6 +93,15 @@ test('accepts engine code only in the render worker', () => {
     })
     try {
         expect(() => checkBuild(output.dist)).not.toThrow()
+        writeFileSync(
+            join(output.dist, 'assets/rentnerpdf_viewer-worker.js'),
+            'rpdf_viewer_open',
+        )
+        expect(() => checkBuild(output.dist)).toThrow(
+            'does not use the bundled WASM',
+        )
+        rmSync(join(output.dist, 'assets/rentnerpdf_viewer-test.wasm'))
+        expect(() => checkBuild(output.dist)).toThrow('bundled viewer worker')
     } finally {
         output.remove()
     }

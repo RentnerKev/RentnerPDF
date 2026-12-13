@@ -56,10 +56,9 @@ const fontUrls = (assetBaseUrl: string | undefined): URL[] =>
               assetUrl(`fonts/${name}`, assetBaseUrl),
           )
 
-const readFonts = async (
-    assetBaseUrl: string | undefined,
-): Promise<Uint8Array[]> => {
-    const files = fontUrls(assetBaseUrl)
+export async function readFontFiles(
+    files: readonly URL[],
+): Promise<Uint8Array[]> {
     // Load the reader once and keep each file's original bytes.
     if (files[0]?.protocol === 'file:') {
         const filesystem = globalThis.process?.getBuiltinModule?.('fs')
@@ -96,13 +95,15 @@ const fontSource = (assetBaseUrl: string | undefined): string =>
 export function loadDefaultFonts(assetBaseUrl?: string): Promise<Uint8Array[]> {
     const cached = loading.get(assetBaseUrl)
     if (cached !== undefined) return cached
-    const reading = readFonts(assetBaseUrl).catch((error: unknown) => {
-        loading.delete(assetBaseUrl)
-        throw new Error(
-            `Cannot read the default fonts ${fontSource(assetBaseUrl)}, or pass createEngine({ defaultFont: false }) with your own fonts.`,
-            { cause: error },
-        )
-    })
+    const reading = readFontFiles(fontUrls(assetBaseUrl)).catch(
+        (error: unknown) => {
+            loading.delete(assetBaseUrl)
+            throw new Error(
+                `Cannot read the default fonts ${fontSource(assetBaseUrl)}, or pass createEngine({ defaultFont: false }) with your own fonts.`,
+                { cause: error },
+            )
+        },
+    )
     loading.set(assetBaseUrl, reading)
     return reading
 }

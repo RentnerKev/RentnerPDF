@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import type { PdfViewerDocument } from '../../viewer.ts'
+import type { PdfViewerDocument } from '../../viewer/core.ts'
 import type { PdfViewerPageProps } from '../Types/viewer.ts'
 
 interface BrowserCanvas {

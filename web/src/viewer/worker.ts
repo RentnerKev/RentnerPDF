@@ -1,6 +1,5 @@
 // Bundled as a dedicated module worker next to rentnerpdf_viewer.wasm.
-import { assetUrl } from '../engine/asset-base.ts'
-import { loadDefaultFonts } from '../engine/default-fonts.ts'
+import { defaultFontFiles, readFontFiles } from '../engine/default-fonts.ts'
 import { engineError } from '../engine/errors.ts'
 import { compile } from '../wasm/instance.ts'
 import { toWorkerError } from '../worker/protocol.ts'
@@ -46,11 +45,40 @@ declare const self: {
 if ('window' in globalThis)
     throw new Error('The PDF viewer worker requires a dedicated worker scope')
 
-// The worker and its assets are deployed together. Resolve both from the
-// worker script, preserving its query even when hosted under a subpath.
-const workerOrigin = new URL(import.meta.url).origin
-const viewerUrl = assetUrl('rentnerpdf_viewer.wasm', import.meta.url)
-const assetBase = assetUrl('../../', import.meta.url).href
+// These paths are relative to the shipped wasm/pkg/rentnerpdf_viewer.js.
+// Static URLs also let the application's bundler assign hashed filenames.
+const script = new URL(import.meta.url)
+function withScriptQuery(url: URL): URL {
+    if (script.search && !url.search) url.search = script.search
+    return url
+}
+const viewerUrl = withScriptQuery(
+    new URL('./rentnerpdf_viewer.wasm', import.meta.url),
+)
+
+function loadFonts(): Promise<Uint8Array[]> {
+    const files = {
+        'NotoSans-Regular.ttf': new URL(
+            '../../fonts/NotoSans-Regular.ttf',
+            import.meta.url,
+        ),
+        'NotoSans-Bold.ttf': new URL(
+            '../../fonts/NotoSans-Bold.ttf',
+            import.meta.url,
+        ),
+        'NotoSans-Italic.ttf': new URL(
+            '../../fonts/NotoSans-Italic.ttf',
+            import.meta.url,
+        ),
+        'NotoSans-BoldItalic.ttf': new URL(
+            '../../fonts/NotoSans-BoldItalic.ttf',
+            import.meta.url,
+        ),
+    }
+    return readFontFiles(
+        defaultFontFiles.map((name) => withScriptQuery(files[name])),
+    )
+}
 
 function check(status: number): void {
     switch (status) {
@@ -114,7 +142,7 @@ async function open({
         cachedModule === undefined
             ? compile(viewerUrl)
             : Promise.resolve(cachedModule),
-        'layout' in source ? loadDefaultFonts(assetBase) : Promise.resolve([]),
+        'layout' in source ? loadFonts() : Promise.resolve([]),
         'pdf' in source ? source.pdf.arrayBuffer() : Promise.resolve(undefined),
     ])
     const viewer = new WebAssembly.Instance(compiled).exports
@@ -193,7 +221,7 @@ self.addEventListener('message', (event) => {
     // Window/MessagePort source. Reject an unexpected sender or origin.
     if (
         event.source != null ||
-        (event.origin !== '' && event.origin !== workerOrigin)
+        (event.origin !== '' && event.origin !== script.origin)
     )
         return
     if (event.data?.type !== 'open' && event.data?.type !== 'render') return

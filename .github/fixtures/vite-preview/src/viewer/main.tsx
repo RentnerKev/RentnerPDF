@@ -1,7 +1,9 @@
-import { PdfPreview, PdfViewer } from '@rentnerkev/pdf/react'
+import { PdfPreview } from '@rentnerkev/pdf/react'
+import PdfViewer from '@rentnerkev/pdf/viewer'
 import { createRoot } from 'react-dom/client'
-import { ASSET_BASE_URL, pdfEngine } from '../pdf/engine.ts'
+import { pdfEngine } from '../pdf/engine.ts'
 import { useViewerFixture } from './Hooks/useViewerFixture.ts'
+import { viewerInvoice } from './invoice.ts'
 import { containsColor, revisionColors } from './markers.ts'
 
 const previewStyle = { width: '100%', height: 600, border: 'none' }
@@ -10,10 +12,15 @@ declare global {
     interface Window {
         hasRevision: (canvas: HTMLCanvasElement, revision: number) => boolean
         containsInvoiceColor: typeof containsColor
+        createViewerBytes: (
+            revision: number,
+        ) => Promise<Uint8Array<ArrayBuffer>>
     }
 }
 
 window.containsInvoiceColor = containsColor
+window.createViewerBytes = async (revision) =>
+    (await pdfEngine()).render(viewerInvoice(false, revision))
 window.hasRevision = (canvas, revision) => {
     const context = canvas.getContext('2d')
     if (context === null || canvas.width === 0 || canvas.height === 0)
@@ -41,6 +48,17 @@ function App() {
             <button type="button" onClick={handler.showInvalid}>
                 Invalid PDF
             </button>
+            {state.mode === 'sources' && (
+                <input
+                    type="file"
+                    aria-label="PDF file"
+                    accept="application/pdf"
+                    onChange={({ currentTarget }) => {
+                        const file = currentTarget.files?.[0]
+                        if (file !== undefined) handler.openSource(file)
+                    }}
+                />
+            )}
             <output data-testid="viewer-error">{state.errorCode}</output>
             {state.mode === 'iframe' ? (
                 <PdfPreview
@@ -55,10 +73,13 @@ function App() {
                     }}
                 />
             ) : state.source === undefined ? (
-                <p>Generating PDF…</p>
+                <p>
+                    {state.mode === 'sources'
+                        ? 'Choose a PDF.'
+                        : 'Generating PDF…'}
+                </p>
             ) : (
                 <PdfViewer
-                    assetBaseUrl={ASSET_BASE_URL}
                     source={state.source}
                     onError={handler.onError}
                     style={previewStyle}

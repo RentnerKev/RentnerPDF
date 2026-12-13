@@ -1,9 +1,15 @@
 import type { PdfSource } from '@rentnerkev/pdf/viewer'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+    useCallback,
+    useEffect,
+    useLayoutEffect,
+    useMemo,
+    useState,
+} from 'react'
 import { pdfEngine } from '../../pdf/engine.ts'
 import { viewerInvoice } from '../invoice.ts'
 
-type Mode = 'bytes' | 'iframe' | 'document' | 'invalid'
+type Mode = 'bytes' | 'iframe' | 'document' | 'invalid' | 'sources'
 
 interface PreviewRevision {
     readonly mode: Mode
@@ -15,10 +21,18 @@ interface PreviewRevision {
 const query = new URLSearchParams(location.search)
 const requestedMode = query.get('mode')
 const initialMode =
-    requestedMode === 'iframe' || requestedMode === 'document'
+    requestedMode === 'iframe' ||
+    requestedMode === 'document' ||
+    requestedMode === 'sources'
         ? requestedMode
         : 'bytes'
 const invalidPdf = new Uint8Array([0, 1, 2, 3])
+
+declare global {
+    interface Window {
+        openViewerSource: (source: PdfSource) => void
+    }
+}
 
 export function useViewerFixture() {
     const [preview, setPreview] = useState<PreviewRevision>({
@@ -28,6 +42,7 @@ export function useViewerFixture() {
         startedAt: 0,
     })
     const [bytes, setBytes] = useState<Uint8Array>()
+    const [externalSource, setExternalSource] = useState<PdfSource>()
     const [errorCode, setErrorCode] = useState('')
     const { large, mode, revision } = preview
     const document = useMemo(
@@ -35,8 +50,22 @@ export function useViewerFixture() {
         [large, revision],
     )
     const direct = useMemo<PdfSource>(() => ({ document }), [document])
-    const source =
-        mode === 'document' ? direct : mode === 'invalid' ? invalidPdf : bytes
+    const source = {
+        bytes,
+        document: direct,
+        iframe: undefined,
+        invalid: invalidPdf,
+        sources: externalSource,
+    }[mode]
+
+    const openSource = useCallback((supplied: PdfSource) => {
+        setErrorCode('')
+        setExternalSource(supplied)
+    }, [])
+
+    useLayoutEffect(() => {
+        window.openViewerSource = openSource
+    }, [openSource])
 
     useEffect(() => {
         if (mode !== 'bytes') return
@@ -79,6 +108,7 @@ export function useViewerFixture() {
             showSingle: () => changePreview('bytes', false),
             showLarge: () => changePreview('bytes', true),
             showInvalid: () => changePreview('invalid'),
+            openSource,
             onError,
         },
     }

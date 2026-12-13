@@ -1,14 +1,24 @@
 import type { RenderInput } from '../../engine/Types/engine.ts'
 
-/** Unencrypted PDF bytes or a RentnerPDF document to preview directly from layout. */
+/**
+ * An unencrypted PDF as bytes, a Blob (including a File), or an HTTP(S) or
+ * blob URL. Relative URL strings resolve against the browser document.
+ * The viewer accepts up to 128 MiB of PDF data. Pass `{ document }` to preview
+ * a RentnerPDF document directly from layout.
+ */
 export type PdfSource =
-    Uint8Array | ArrayBuffer | { readonly document: RenderInput }
+    | Uint8Array
+    | ArrayBuffer
+    | Blob
+    | string
+    | URL
+    | { readonly document: RenderInput }
 
 export interface OpenPdfOptions {
     /**
-     * Same-origin directory serving the package's dist/wasm/pkg and, for
-     * layout previews, dist/fonts. Relative URLs resolve against the page.
-     * Defaults to the installed package's dist directory.
+     * Optional same-origin override for the packaged worker, WASM and fonts.
+     * Without this option, module-aware bundlers resolve the files automatically.
+     * Relative overrides resolve against the page and contain wasm/pkg and fonts.
      */
     readonly assetBaseUrl?: string | URL
     /** Cancels opening, including layout and loading the worker. */

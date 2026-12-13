@@ -98,7 +98,15 @@ function ViewerButton({
     )
 }
 
-/** Displays PDF bytes or a RentnerPDF document in a scrollable canvas viewer. */
+/**
+ * Displays a PDF URL, file, byte buffer or RentnerPDF layout in a canvas viewer.
+ *
+ * ```tsx
+ * import PdfViewer from '@rentnerkev/pdf/viewer'
+ *
+ * <PdfViewer source="/invoice.pdf" />
+ * ```
+ */
 export function PdfViewer(props: PdfViewerProps): ReactElement {
     const { title = 'PDF viewer', className, style } = props
     const { state, handler, refs } = usePdfViewerLogic(props)

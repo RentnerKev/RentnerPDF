@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { openPdf } from '@rentnerkev/pdf/viewer'
+import { openPdf } from '@rentnerkev/pdf/viewer/core'
 import { fixture } from '../fixtures.ts'
 
 async function openInWorker(fields: Record<string, unknown>) {
