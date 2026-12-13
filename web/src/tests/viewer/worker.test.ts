@@ -1,5 +1,9 @@
 import { expect, test } from 'bun:test'
 import { openPdf } from '@rentnerkev/pdf/viewer/core'
+import type {
+    ViewerRequest,
+    ViewerResponse,
+} from '../../viewer/Types/protocol.ts'
 import { fixture } from '../fixtures.ts'
 
 async function openInWorker(fields: Record<string, unknown>) {
@@ -65,6 +69,78 @@ test('the bundled worker owns just the PDF view and reopens it after aborting a 
         expect(frame.rgba.some((value) => value !== 255)).toBe(true)
     } finally {
         pdf.close()
+    }
+})
+
+test('cancelling during worker restart keeps the next worker free of stale requests', async () => {
+    const first = new AbortController()
+    const restarting = new AbortController()
+    const renders: [number, number][] = []
+    let workers = 0
+    class TestWorker extends EventTarget {
+        readonly id = ++workers
+
+        postMessage(request: ViewerRequest) {
+            const reply = (data: ViewerResponse) =>
+                this.dispatchEvent(new MessageEvent('message', { data }))
+            queueMicrotask(() => {
+                if (request.type === 'open') {
+                    reply({
+                        type: 'opened',
+                        encrypted: false,
+                        sizes: new Float64Array([1, 1, 1, 1]),
+                    })
+                    if (this.id === 2) restarting.abort()
+                }
+                if (request.type === 'render') {
+                    renders.push([this.id, request.index])
+                    setTimeout(
+                        () =>
+                            reply({
+                                type: 'rendered',
+                                frame: {
+                                    width: 1,
+                                    height: 1,
+                                    rgba: new Uint8ClampedArray([
+                                        request.index,
+                                        0,
+                                        0,
+                                        255,
+                                    ]),
+                                },
+                            }),
+                        0,
+                    )
+                }
+            })
+        }
+
+        terminate() {}
+    }
+
+    const worker = globalThis.Worker
+    globalThis.Worker = TestWorker as unknown as typeof Worker
+    try {
+        const pdf = await openPdf(new Blob(['PDF']), { cacheBytes: 0 })
+        try {
+            const active = pdf.renderPage(0, { signal: first.signal })
+            await Promise.resolve()
+            first.abort()
+            await expect(active).rejects.toMatchObject({ code: 'ABORTED' })
+
+            const cancelled = pdf.renderPage(0, { signal: restarting.signal })
+            const current = pdf.renderPage(1)
+            await expect(cancelled).rejects.toMatchObject({ code: 'ABORTED' })
+            expect((await current).rgba[0]).toBe(1)
+            expect(renders).toEqual([
+                [1, 0],
+                [3, 1],
+            ])
+        } finally {
+            pdf.close()
+        }
+    } finally {
+        globalThis.Worker = worker
     }
 })
 

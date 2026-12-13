@@ -152,12 +152,12 @@ export function createDocument(
         Math.min(cacheBytes, 8 * 1024 * 1024),
         1024,
     )
+    const outline = createCache<readonly PdfOutlineItem[]>(1, 1)
     const waiting: PageJob[] = []
     const inFlight = new Map<string, PageJob>()
     let activeJob: PageJob | undefined
     let activeToken = 0
     let nextToken = 0
-    let cachedOutline: readonly PdfOutlineItem[] | undefined
     let closed = false
     const pageCount = sizes.length / 2
 
@@ -223,11 +223,12 @@ export function createDocument(
             if (!job) {
                 const waiters: Waiter<T>[] = []
                 const settle = (value: T, stored: boolean) => {
-                    let claimed = false
+                    let claimed =
+                        clone && (stored || waiters.some((waiter) => waiter[1]))
                     for (const [, ro, res, , cleanup] of waiters.splice(0)) {
                         cleanup()
                         if (!clone || ro) res(value)
-                        else if (stored || claimed) res(clone(value))
+                        else if (claimed) res(clone(value))
                         else {
                             claimed = true
                             res(value)
@@ -332,13 +333,13 @@ export function createDocument(
         isEncrypted: renderer.encrypted,
         async getOutline(options = {}) {
             checkOpen()
-            throwIfAborted(options.signal)
-            if (cachedOutline !== undefined) return cachedOutline
-            return schedule('outline', options, async () => {
-                const items = freezeOutline(await renderer.outline())
-                cachedOutline = items
-                return items
-            })
+            return schedule(
+                'outline',
+                options,
+                async () => freezeOutline(await renderer.outline()),
+                outline,
+                () => 1,
+            )
         },
         getPageSize(index) {
             checkPage(index)
@@ -370,12 +371,12 @@ export function createDocument(
             activeJob = undefined
             activeToken++
             inFlight.clear()
-            cachedOutline = undefined
             renderer.close()
             for (const job of waiting) job[4](abortedError(undefined))
             waiting.length = 0
             frames[2]()
             content[2]()
+            outline[2]()
         },
     }
     return doc

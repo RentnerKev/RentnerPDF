@@ -116,6 +116,28 @@ fn layout_outline_retains_hierarchy_and_physical_pages() {
     assert_eq!(outline[0]["children"][0]["top"], 16);
 }
 
+#[test]
+fn pdf_fit_rect_destination_uses_the_displayed_top_after_rotation() {
+    for (rotation, top) in [(0, 60.0), (90, 20.0), (180, 10.0), (270, 120.0)] {
+        let pdf = Document::open(make_pdf(
+            1,
+            &format!(
+                "/MediaBox [0 0 220 120] /CropBox [10 10 210 110] /Rotate {rotation} \
+                 /Annots [<< /Subtype /Link /Rect [20 20 40 40] \
+                 /Dest [4 0 R /FitR 30 20 90 50] >>]"
+            ),
+            "",
+        ))
+        .unwrap();
+        let content = pdf.page_content(0).unwrap();
+        let LinkDestination::Page { index, top: target } = content.links[0].destination else {
+            panic!("expected a page destination");
+        };
+        assert_eq!(index, 0);
+        assert_eq!(target, Some(top), "rotation {rotation}");
+    }
+}
+
 fn acroform() -> Vec<u8> {
     make_pdf_with_catalog(
         1,
@@ -462,6 +484,19 @@ fn renders_a_real_page_with_an_embedded_font() {
 fn pixel(frame: &Frame, x: u32, y: u32) -> [u8; 4] {
     let start = ((y * frame.width() + x) * 4) as usize;
     frame.rgba()[start..start + 4].try_into().unwrap()
+}
+
+#[test]
+fn nested_path_clip_applies_fractional_rectangle_coverage_once() {
+    let pdf = Document::open(make_pdf(
+        1,
+        "/MediaBox [0 0 10 10]",
+        "0.5 0 9 10 re W n  -10 -10 m 20 -10 l 5 30 l h W n  0 g 0 0 10 10 re f",
+    ))
+    .unwrap();
+    let frame = pdf.render_page(0, 1.0, None).unwrap();
+    assert_eq!(pixel(&frame, 0, 5), [127, 127, 127, 255]);
+    assert_eq!(pixel(&frame, 1, 5), [0, 0, 0, 255]);
 }
 
 #[test]

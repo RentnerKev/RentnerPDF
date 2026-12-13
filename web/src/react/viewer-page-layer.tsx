@@ -139,7 +139,7 @@ const TextLayer = memo(function TextLayer({
                     (run.width * scale) / width +
                     ')'
         })
-    }, [runs, scale])
+    }, [runs, scale, part])
 
     const textRunPart = part('textRun')
     const highlightPart = part('highlight')

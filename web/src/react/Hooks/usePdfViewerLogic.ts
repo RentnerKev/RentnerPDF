@@ -17,6 +17,7 @@ import type {
     ViewerRotation,
 } from '../Types/viewer.ts'
 import {
+    isComposing,
     viewerCommand,
     viewerToolbarOptions,
     type ViewerCommand,
@@ -194,7 +195,7 @@ export function usePdfViewerLogic(props: PdfViewerProps): PdfViewerLogicResult {
                 element.scrollLeft = targetLeft - element.clientWidth / 2
             setPageEntry(undefined)
             setSelectedPage(index)
-            syncScroll(nextTop)
+            syncScroll(element.scrollTop)
         },
         [geometry, syncScroll],
     )
@@ -314,6 +315,7 @@ export function usePdfViewerLogic(props: PdfViewerProps): PdfViewerLogicResult {
     const handlePageEntry = (event: ChangeEvent<HTMLInputElement>) =>
         setPageEntry(targetValue(event))
     const handlePageKey = (event: KeyboardEvent<HTMLInputElement>) => {
+        if (isComposing(event)) return
         if (event.key === 'Enter') {
             event.preventDefault()
             commitPage()
@@ -336,8 +338,7 @@ export function usePdfViewerLogic(props: PdfViewerProps): PdfViewerLogicResult {
     }
 
     const handleKeyboard = (event: KeyboardEvent<HTMLElement>) => {
-        const native = event.nativeEvent as { readonly isComposing?: boolean }
-        if (event.defaultPrevented || native.isComposing === true) return
+        if (event.defaultPrevented || isComposing(event)) return
         const target = event.target as unknown as {
             closest?(selector: string): unknown
         }

@@ -1,11 +1,4 @@
-import {
-    useCallback,
-    useEffect,
-    useLayoutEffect,
-    useMemo,
-    useRef,
-    useState,
-} from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { PdfSource, PdfViewerDocument } from '../../viewer/core.ts'
 import type { ViewerForms } from './useViewerForms.ts'
 import { downloadName, downloadPdf, printPdf } from '../viewer-files.ts'
@@ -25,7 +18,7 @@ export function useViewerFiles(
         latest.current = { pdf, source, onError, fileName, forms, busy }
     }, [pdf, source, onError, fileName, forms, busy])
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         setBusy(false)
         const lifecycle = new AbortController()
         printLifecycle.current = lifecycle

@@ -39,12 +39,12 @@ export function contentRange(
 }
 
 export function version(response: Response): string | undefined {
-    const tag = response.headers.get('etag')
-    if (tag?.startsWith('"')) return tag
-    const modified = response.headers.get('last-modified')
-    return modified && Number.isFinite(Date.parse(modified))
-        ? modified
-        : undefined
+    let validator = response.headers.get('etag')
+    if (!validator?.startsWith('"')) {
+        validator = response.headers.get('last-modified')
+        if (!validator || !Number.isFinite(Date.parse(validator))) return
+    }
+    return response.url + '\n' + validator
 }
 
 async function decodeBlob(blob: Blob): Promise<string> {

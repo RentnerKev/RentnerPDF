@@ -229,6 +229,7 @@ export const ViewerSidebar = memo(function ViewerSidebar(
             </div>
             {thumbnails ? (
                 <div
+                    key="thumbnails"
                     role="region"
                     aria-label="Page thumbnails"
                     {...part('thumbnailList')}
@@ -266,6 +267,7 @@ export const ViewerSidebar = memo(function ViewerSidebar(
                 </div>
             ) : (
                 <div
+                    key="outline"
                     role="region"
                     aria-label="PDF outline"
                     style={scroll}

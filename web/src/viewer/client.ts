@@ -79,6 +79,12 @@ class ViewerClient {
         this.#base = base
     }
 
+    #checkWorker(
+        worker: ViewerWorker | undefined,
+    ): asserts worker is ViewerWorker {
+        if (!worker || worker !== this.#worker) throw abortedError(undefined)
+    }
+
     #request(
         worker: ViewerWorker,
         request: ViewerRequest,
@@ -180,6 +186,7 @@ class ViewerClient {
                     partial: !!this.ranges,
                     cachedModule: cachedModule(kind, this.#base),
                 })
+                this.#checkWorker(worker)
                 if (
                     reply.type !== 'locked' &&
                     reply.type !== 'missing' &&
@@ -196,7 +203,7 @@ class ViewerClient {
                 if (reply.type === 'opened') break
                 // oxlint-disable-next-line no-await-in-loop -- Fetch only bytes needed by this open attempt.
                 source = await this.#load(attempt < 6 ? reply.id : 0)
-                if (worker !== this.#worker) throw abortedError(undefined)
+                this.#checkWorker(worker)
             }
             if (
                 !(reply.sizes instanceof Float64Array) ||
@@ -225,17 +232,27 @@ class ViewerClient {
         }
     }
 
-    async #run(request: ViewerRequest): Promise<ViewerResponse> {
-        if (!this.#worker) await this.open()
+    async #run(
+        request: ViewerRequest,
+        reopen = false,
+    ): Promise<ViewerResponse> {
+        let worker = this.#worker
+        if (!worker || reopen) {
+            // Pin this attempt before yielding. Cancellation can start a new
+            // worker between the open reply and the pending request.
+            const opened = this.open()
+            worker = this.#worker
+            await opened
+        }
         for (let attempt = 0; ; attempt++) {
-            const worker = this.#worker
-            if (!worker) throw abortedError(undefined)
+            this.#checkWorker(worker)
             // oxlint-disable-next-line no-await-in-loop -- The operation must wait for all required ranges.
             const reply = await this.#request(worker, request)
             if (reply.type !== 'missing') return reply
+            this.#checkWorker(worker)
             // oxlint-disable-next-line no-await-in-loop -- A missing object can point to another remote object.
             const source = await this.#load(attempt < 6 ? reply.id : 0)
-            if (worker !== this.#worker) throw abortedError(undefined)
+            this.#checkWorker(worker)
             // oxlint-disable-next-line no-await-in-loop -- Reopen before retrying the pending operation.
             await this.open(source)
         }
@@ -263,13 +280,13 @@ class ViewerClient {
 
     async file(values?: PdfFormValues): Promise<Blob> {
         const hasEdits = Boolean(values && Object.keys(values).length)
-        if (this.ranges) {
+        const partial = !!this.ranges
+        if (partial) {
             const worker = this.#worker
             const source = await this.#load(0)
             if (source !== this.#source || worker !== this.#worker)
                 throw abortedError(undefined)
-            if (hasEdits) await this.open(source)
-            else this.interrupt()
+            if (!hasEdits) this.interrupt()
         }
         const source = this.#source
         if (!source) throw abortedError(undefined)
@@ -279,7 +296,7 @@ class ViewerClient {
                 return source.pdf.slice(0, source.pdf.size, 'application/pdf')
             if (this.encrypted)
                 throw new Error('Cannot modify encrypted PDF forms')
-            reply = await this.#run({ type: 'fill', values: values! })
+            reply = await this.#run({ type: 'fill', values: values! }, partial)
         } else {
             if (hasEdits)
                 throw new Error('Cannot modify forms on a direct layout')

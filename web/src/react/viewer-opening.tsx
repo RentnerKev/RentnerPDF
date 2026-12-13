@@ -1,6 +1,7 @@
 /** @jsxImportSource react */
 import { memo, useId, useRef, type ReactElement } from 'react'
 import type { ViewerDocumentState } from './Types/viewer.ts'
+import { isComposing } from './viewer-commands.ts'
 import type { ViewerPart } from './viewer-styles.ts'
 
 export const ViewerOpening = memo(function ViewerOpening({
@@ -64,7 +65,7 @@ export const ViewerOpening = memo(function ViewerOpening({
                     aria-invalid={state.incorrect}
                     {...part('input', 'passwordInput')}
                     onKeyDown={(event) => {
-                        if (event.key === 'Enter') {
+                        if (event.key === 'Enter' && !isComposing(event)) {
                             event.preventDefault()
                             unlock()
                         }

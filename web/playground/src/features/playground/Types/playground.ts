@@ -120,7 +120,7 @@ export interface PlaygroundLogicResult {
         /** The picker's value: `example:<id>` or `app:<id>`. */
         documentValue: string
         browserPreview: boolean
-        hasFormEdits: boolean
+        formValues?: PdfFormValues
         source: string
         /** The file the editor shows. */
         file: string
@@ -170,7 +170,7 @@ export interface ProblemsPanelProps {
 }
 
 export interface PreviewProps {
-    readonly hasFormEdits: boolean
+    readonly formValues?: PdfFormValues
     readonly downloadName: string
     readonly onFormChange: PlaygroundLogicResult['handler']['handleFormChange']
     readonly pdf?: Uint8Array

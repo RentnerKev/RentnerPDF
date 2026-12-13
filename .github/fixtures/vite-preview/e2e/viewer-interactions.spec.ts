@@ -54,6 +54,57 @@ test('selects text from a painted PDF and copies it with the keyboard', async ({
     await expect(pasteTarget).toHaveValue('CopyToken42')
 })
 
+test('keeps the host form independent from viewer inputs', async ({ page }) => {
+    await openInteractionFixture(page)
+    await page.evaluate(() => {
+        const root = document.getElementById('root')!
+        const form = document.createElement('form')
+        const field = document.createElement('input')
+        field.setAttribute('aria-label', 'Invoice number')
+        form.addEventListener('submit', (event) => {
+            event.preventDefault()
+            form.dataset.submitted = field.value
+        })
+        root.before(form)
+        form.append(field, root)
+    })
+    await page.getByRole('button', { name: 'Search PDF' }).click()
+    const invoice = page.getByLabel('Invoice number')
+    await invoice.fill('42')
+    await invoice.press('Enter')
+    await expect(page.locator('form')).toHaveAttribute('data-submitted', '42')
+    expect(
+        await viewer(page)
+            .locator('input, select')
+            .evaluateAll((fields) =>
+                fields.every(
+                    (field) => (field as HTMLInputElement).form === null,
+                ),
+            ),
+    ).toBe(true)
+})
+
+test('ignores Enter while composing a page number or search term', async ({
+    page,
+}) => {
+    await openInteractionFixture(page)
+    const composing = { key: 'Enter', isComposing: true }
+    const number = page.getByLabel('Page number')
+    await number.fill('999')
+    await number.dispatchEvent('keydown', composing)
+    await expect(number).toHaveValue('999')
+    await number.press('Escape')
+    await page.getByRole('button', { name: 'Search PDF' }).click()
+    const find = page.getByRole('searchbox', { name: 'Find in document' })
+    await find.fill('spotted koala')
+    const status = page.getByRole('search').getByRole('status')
+    await expect(status).toHaveText('1 of 3')
+    await find.dispatchEvent('keydown', composing)
+    await expect(status).toHaveText('1 of 3')
+    await find.press('Enter')
+    await expect(status).toHaveText('2 of 3')
+})
+
 for (const mode of ['bytes', 'document']) {
     test(`finds and highlights matches across pages in the ${mode} viewer`, async ({
         page,

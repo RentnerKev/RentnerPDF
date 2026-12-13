@@ -137,31 +137,36 @@ impl<'a> Destinations<'a> {
                 Some(Object::Number(value)) if value.is_finite() => Some(value),
                 _ => None,
             };
+        let page = self.document.indexed.pages().get(index)?;
+        let transform = page.initial_transform(true);
+        let height = f64::from(page.render_dimensions().1);
+        let clamp_top =
+            |top: f64| (top.is_finite() && height.is_finite()).then(|| top.max(0.0).min(height));
+        if kind == b"FitR" {
+            let [left, bottom, right, top] = std::array::from_fn(|_| coordinate(entries.next()));
+            let top = match (left, bottom, right, top) {
+                (Some(left), Some(bottom), Some(right), Some(top)) => clamp_top(
+                    transform
+                        .transform_rect_bbox(Rect::new(left, bottom, right, top))
+                        .y0,
+                ),
+                _ => None,
+            };
+            return Some(LinkDestination::Page { index, top });
+        }
         let (x, y) = match kind.as_slice() {
-            b"XYZ" | b"FitR" => {
-                let x = coordinate(entries.next());
-                if kind == b"FitR" {
-                    entries.nth(1);
-                }
-                (x, coordinate(entries.next()))
-            }
+            b"XYZ" => (coordinate(entries.next()), coordinate(entries.next())),
             b"FitH" | b"FitBH" => (None, coordinate(entries.next())),
             b"FitV" | b"FitBV" => (coordinate(entries.next()), None),
             b"Fit" | b"FitB" => (None, None),
             _ => return None,
         };
-        let page = self.document.indexed.pages().get(index)?;
-        if x.is_none() && y.is_none() {
-            return Some(LinkDestination::Page { index, top: None });
-        }
         let crop = page.clipped_box();
-        let transform = page.initial_transform(true);
         let [_, b, _, d, ..] = transform.as_coeffs();
         // A 90° or 270° page measures its displayed top from the PDF x axis.
         let top = if (b != 0.0 && x.is_some()) || (d != 0.0 && y.is_some()) {
             let point = transform * Point::new(x.unwrap_or(crop.x0), y.unwrap_or(crop.y1));
-            let height = f64::from(page.render_dimensions().1);
-            (point.y.is_finite() && height.is_finite()).then(|| point.y.max(0.0).min(height))
+            clamp_top(point.y)
         } else {
             None
         };

@@ -147,11 +147,8 @@ struct ActiveClip<'a> {
 
 impl ActiveClip<'_> {
     #[inline]
-    fn coverage(&self, x: usize, y: usize, coverage: u8) -> u8 {
-        if coverage == 0 {
-            return 0;
-        }
-        let cov = match self.mask {
+    fn mask_coverage(&self, x: usize, y: usize, coverage: u8) -> u8 {
+        match self.mask {
             Some((bbox, data)) => {
                 if x < bbox.x0 || x >= bbox.x1 || y < bbox.y0 || y >= bbox.y1 {
                     return 0;
@@ -159,7 +156,15 @@ impl ActiveClip<'_> {
                 multiply_alpha(coverage, data[(y - bbox.y0) * bbox.width() + (x - bbox.x0)])
             }
             None => coverage,
-        };
+        }
+    }
+
+    #[inline]
+    fn coverage(&self, x: usize, y: usize, coverage: u8) -> u8 {
+        if coverage == 0 {
+            return 0;
+        }
+        let cov = self.mask_coverage(x, y, coverage);
         if cov == 0 {
             return 0;
         }
@@ -584,7 +589,8 @@ impl<'a> Canvas<'a> {
             &mut self.scratch,
             &mut self.budget,
             |x, y, coverage| {
-                let cov = previous.map_or(coverage, |p| p.coverage(x, y, coverage));
+                // The rectangular coverage remains separate from the path mask.
+                let cov = previous.map_or(coverage, |p| p.mask_coverage(x, y, coverage));
                 if cov != 0 {
                     data[(y - bbox.y0) * stride + (x - bbox.x0)] = cov;
                 }

@@ -237,13 +237,13 @@ export function useViewerViewport(
         let raf: number | undefined
         const onResize = () => {
             if (!browser.requestAnimationFrame) {
-                syncScroll()
+                syncScroll(el.scrollTop)
                 return
             }
             if (raf === undefined)
                 raf = browser.requestAnimationFrame(() => {
                     raf = undefined
-                    syncScroll()
+                    syncScroll(el.scrollTop)
                 })
         }
         const observer = browser.ResizeObserver
@@ -266,7 +266,7 @@ export function useViewerViewport(
         el.scrollTop = scroll.top
         el.scrollLeft =
             scroll.horizontalCenter * el.scrollWidth - el.clientWidth / 2
-        syncScroll(scroll.top)
+        syncScroll(el.scrollTop)
     }, [layout, viewport, nextScroll, syncScroll])
 
     return {

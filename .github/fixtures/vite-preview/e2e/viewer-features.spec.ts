@@ -10,20 +10,50 @@ const protectedPage = Buffer.from(
 const stream = (data: string) =>
     `<< /Length ${data.length} >>\nstream\n${data}\nendstream`
 
-function sample(padding = 0): Buffer {
-    const objects = [
+function sample(padding = 0, compact = false): Buffer {
+    return pdfFromObjects([
         '<< /Type /Catalog /Pages 2 0 R /Outlines 7 0 R /AcroForm << /Fields [9 0 R 10 0 R 11 0 R] >> >>',
-        '<< /Type /Pages /Count 2 /Kids [3 0 R 4 0 R] /MediaBox [0 0 360 720] >>',
-        '<< /Type /Page /Parent 2 0 R /Resources << >> /Contents 5 0 R /Annots [9 0 R 10 0 R 11 0 R] >>',
+        `<< /Type /Pages /Count 2 /Kids [3 0 R 4 0 R] /MediaBox [0 0 360 ${compact ? 420 : 720}] >>`,
+        `<< /Type /Page /Parent 2 0 R /Resources << >> /Contents 5 0 R /Annots [9 0 R 10 0 R 11 0 R] ${compact ? '/MediaBox [0 0 360 140]' : ''} >>`,
         '<< /Type /Page /Parent 2 0 R /Resources << >> /Contents 6 0 R >>',
         stream('0 0 1 rg 0 700 360 20 re f'),
         stream(' '.repeat(padding) + '1 0 0 rg 0 700 360 20 re f'),
         '<< /Type /Outlines /First 8 0 R /Last 8 0 R /Count 1 >>',
-        '<< /Title (Second chapter) /Parent 7 0 R /Dest [4 0 R /Fit] >>',
+        `<< /Title (Second chapter) /Parent 7 0 R /Dest [4 0 R ${compact ? '/FitH 80' : '/Fit'}] >>`,
         '<< /Type /Annot /Subtype /Widget /F 4 /FT /Tx /Rect [20 620 280 650] /T (contact) /TU (Contact) /V (Before) /MaxLen 40 >>',
         '<< /Type /Annot /Subtype /Widget /F 4 /FT /Btn /Rect [20 580 40 600] /T (agree) /TU (Agree) /V /Off /AS /Off >>',
         '<< /Type /Annot /Subtype /Widget /F 4 /FT /Ch /Ff 131072 /Rect [20 530 240 560] /T (size) /TU (Size) /Opt [(Small) (Large)] /V (Small) >>',
-    ]
+    ])
+}
+
+function sampleWithManyBookmarks(): Buffer {
+    const pageCount = 12
+    const bookmarkCount = 40
+    const children = Array.from(
+        { length: pageCount },
+        (_, index) => `${index + 5} 0 R`,
+    )
+    const firstBookmark = pageCount + 5
+    return pdfFromObjects([
+        '<< /Type /Catalog /Pages 2 0 R /Outlines 3 0 R >>',
+        `<< /Type /Pages /Count ${pageCount} /Kids [${children.join(' ')}] /MediaBox [0 0 360 720] >>`,
+        `<< /Type /Outlines /First ${firstBookmark} 0 R /Last ${firstBookmark + bookmarkCount - 1} 0 R /Count ${bookmarkCount} >>`,
+        stream('0 0 1 rg 0 700 360 20 re f'),
+        ...children.map(
+            () =>
+                '<< /Type /Page /Parent 2 0 R /Resources << >> /Contents 4 0 R >>',
+        ),
+        ...Array.from({ length: bookmarkCount }, (_, index) => {
+            const next =
+                index + 1 < bookmarkCount
+                    ? `/Next ${firstBookmark + index + 1} 0 R`
+                    : ''
+            return `<< /Title (Chapter ${index + 1}) /Parent 3 0 R /Dest [5 0 R /Fit] ${next} >>`
+        }),
+    ])
+}
+
+function pdfFromObjects(objects: readonly string[]): Buffer {
     let pdf = '%PDF-1.7\n'
     const rows = ['0000000000 65535 f \n']
     for (const [index, object] of objects.entries()) {
@@ -94,6 +124,72 @@ test('loads virtual thumbnails, follows bookmarks and preserves pages in a dark 
     expect(first!.x + first!.width).toBeLessThan(second!.x)
 })
 
+test('keeps both spread pages mounted when a bookmark cannot scroll them', async ({
+    page,
+}) => {
+    await choose(page, sample(0, true))
+    await page.getByLabel('Page layout').selectOption('spread')
+    await button(page, 'Toggle sidebar').click()
+    await button(page, 'Outline').click()
+    const pane = page.getByRole('region', { name: 'PDF pages' })
+    await expect(canvas(page, 1)).toBeInViewport()
+    await expect(canvas(page, 2)).toBeInViewport()
+    expect(await pane.evaluate((element) => element.scrollHeight)).toBe(
+        await pane.evaluate((element) => element.clientHeight),
+    )
+    await button(page, 'Second chapter').click()
+    await expect(page.getByLabel('Page number')).toHaveValue('2')
+    await expect(canvas(page, 1)).toBeInViewport()
+    await expect(canvas(page, 2)).toBeInViewport()
+})
+
+test('opens the outline at the top after scrolling page thumbnails', async ({
+    page,
+}) => {
+    await choose(page, sampleWithManyBookmarks())
+    await expect(canvas(page, 1)).toBeInViewport()
+    await button(page, 'Toggle sidebar').click()
+    await button(page, 'Outline').click()
+    await expect(button(page, 'Chapter 40')).toBeAttached()
+    await button(page, 'Thumbnails').click()
+    const pane = page.getByRole('region', { name: 'PDF pages' })
+    await pane.press('End')
+    await expect(button(page, 'Go to page 12')).toBeInViewport()
+    await button(page, 'Outline').click()
+    await expect(button(page, 'Chapter 1')).toBeInViewport()
+})
+
+test('keeps pages mounted after scrolling within a row and resizing the viewer', async ({
+    page,
+}) => {
+    await choose(page, sample())
+    await expect(canvas(page, 1)).toBeInViewport()
+    const pane = page.getByRole('region', { name: 'PDF pages' })
+    await pane.evaluate((element) => {
+        const first = element.querySelector<HTMLElement>(
+            '[data-page-number="1"]',
+        )!
+        element.scrollTop =
+            first.offsetTop + first.offsetHeight + 30 - element.clientHeight
+    })
+    await expect(canvas(page, 2)).toBeInViewport()
+    await pane.evaluate(async (element) => {
+        await new Promise<void>((resolve) => {
+            element.addEventListener('scroll', () => resolve(), { once: true })
+            element.scrollTop += 20
+        })
+        const viewer = element.closest<HTMLElement>('[data-rentnerpdf-viewer]')!
+        viewer.style.height = `${viewer.offsetHeight - 20}px`
+        // ResizeObserver schedules its viewport measurement in an animation frame.
+        await new Promise<void>((resolve) => {
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => resolve())
+            })
+        })
+    })
+    await expect(canvas(page, 2)).toBeInViewport()
+})
+
 test('persists edited fields through page virtualization and a PDF download', async ({
     page,
 }) => {
@@ -140,6 +236,8 @@ test('retries locally after a wrong password and downloads only encrypted bytes'
     await expect(password).toHaveAttribute('type', 'password')
     await expect(password).toHaveClass(/custom-password/)
     await password.fill('wrong')
+    await password.dispatchEvent('keydown', { key: 'Enter', isComposing: true })
+    await expect(password).toHaveValue('wrong')
     await password.press('Enter')
     await expect(page.getByRole('alert')).toContainText('Incorrect password')
     await expect(password).toHaveValue('')
@@ -219,6 +317,26 @@ test('paints from the first and last ranges before loading a distant content str
     await expect(canvas(page, 1)).toBeInViewport()
     expect((await download(page)).equals(pdf)).toBe(true)
     expect(transferred).toBe(pdf.length)
+    await button(page, 'Next page').click()
+    await expect(canvas(page, 2)).toBeInViewport()
+
+    // Saving edits must append to the complete file, even when only the
+    // initial ranges have been read by the worker.
+    await choose(page, sample())
+    await expect(canvas(page, 1)).toBeInViewport()
+    transferred = 0
+    await page.evaluate(() => window.openViewerSource('/partial.pdf'))
+    await expect.poll(() => transferred).toBe(512 * 1024)
+    const contact = page.getByLabel('Contact')
+    await contact.fill('Müller')
+    expect(transferred).toBe(512 * 1024)
+    const edited = await download(page)
+    expect(transferred).toBe(pdf.length)
+    expect(edited.subarray(0, pdf.length).equals(pdf)).toBe(true)
+    await choose(page, sample())
+    await expect(contact).toHaveValue('Before')
+    await choose(page, edited)
+    await expect(contact).toHaveValue('Müller')
     await button(page, 'Next page').click()
     await expect(canvas(page, 2)).toBeInViewport()
 })

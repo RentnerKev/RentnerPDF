@@ -1,3 +1,4 @@
+import type { PdfFormValues } from '@rentnerkev/pdf/viewer'
 import {
     type ChangeEvent,
     useCallback,
@@ -124,7 +125,7 @@ export function usePlaygroundLogic(): PlaygroundLogicResult {
     const [browserPreview, setBrowserPreview] = useState(false)
     // Let the viewer export the current edits while the original link
     // would still point to the last unedited compiler output.
-    const [editedUrl, setEditedUrl] = useState<string>()
+    const [edits, setEdits] = useState<{ url: string; values: PdfFormValues }>()
     const [source, setSource] = useState('')
     const [file, setFile] = useState(initialExample?.file ?? 'document.tsx')
     const [reveal, setReveal] = useState<EditorReveal | undefined>(undefined)
@@ -295,10 +296,7 @@ export function usePlaygroundLogic(): PlaygroundLogicResult {
     // An app file's other sources load from the server, which reads only
     // the files of its bundle: not node_modules or JSON, for example.
     const { files: appSources, pdfUrl: renderPdfUrl } = render
-    const pdfUrlRef = useRef(renderPdfUrl)
-    useEffect(() => {
-        pdfUrlRef.current = renderPdfUrl
-    }, [renderPdfUrl])
+    if (edits && edits.url !== renderPdfUrl) setEdits(undefined)
 
     const canReveal = useCallback(
         (location: LabeledLocation) =>
@@ -328,19 +326,20 @@ export function usePlaygroundLogic(): PlaygroundLogicResult {
 
     const handleSelectPreview = useCallback(
         (event: ChangeEvent<HTMLSelectElement>) => {
-            setEditedUrl(undefined)
             setBrowserPreview(event.target.value === 'browser')
         },
         [],
     )
 
     const handleFormChange = useCallback(
-        (values: Readonly<Record<string, string>>) => {
-            setEditedUrl(
-                Object.keys(values).length ? pdfUrlRef.current : undefined,
+        (values: PdfFormValues) => {
+            setEdits(
+                renderPdfUrl && Object.keys(values).length
+                    ? { url: renderPdfUrl, values }
+                    : undefined,
             )
         },
-        [],
+        [renderPdfUrl],
     )
 
     const appFile = appFiles.find(
@@ -379,8 +378,7 @@ export function usePlaygroundLogic(): PlaygroundLogicResult {
             appFiles,
             documentValue: selectionValue(selection),
             browserPreview,
-            hasFormEdits:
-                editedUrl !== undefined && editedUrl === render.pdfUrl,
+            formValues: edits?.values,
             source,
             file,
             readOnly,

@@ -231,6 +231,37 @@ test('rejects excessive totals and never assembles bytes from two revisions', as
     expect(onRanges).not.toHaveBeenCalled()
 })
 
+test('rejects ranges redirected to different PDF resources with the same ETag', async () => {
+    let redirects = 0
+    await using server = Bun.serve({
+        port: 0,
+        hostname: '127.0.0.1',
+        fetch(request) {
+            const url = new URL(request.url)
+            if (url.pathname === '/invoice.pdf')
+                return Response.redirect(
+                    new URL('/pdf-' + redirects++, url).href,
+                )
+            const head = request.headers.get('range') === 'bytes=0-262143'
+            return new Response(head ? new Uint8Array(262144) : 'new', {
+                status: 206,
+                headers: {
+                    ETag: '"v1"',
+                    'Content-Range': head
+                        ? 'bytes 0-262143/262147'
+                        : 'bytes 262144-262146/262147',
+                },
+            })
+        },
+    })
+    await expect(
+        snapshot(new URL('/invoice.pdf', server.url), undefined, undefined, {
+            onRanges: mock(() => {}),
+        }),
+    ).rejects.toThrow('inconsistent byte range')
+    expect(redirects).toBe(2)
+})
+
 test('joins short ranges into a complete file and validates every response length', async () => {
     const length = 262147
     const head = () =>

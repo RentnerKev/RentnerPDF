@@ -1,6 +1,7 @@
 /** @jsxImportSource react */
 import { memo, type ReactElement } from 'react'
 import type { ViewerSearch } from './Hooks/useViewerSearch.ts'
+import { isComposing } from './viewer-commands.ts'
 import type { ViewerPart } from './viewer-styles.ts'
 
 export const ViewerSearchBar = memo(function ViewerSearchBar({
@@ -15,6 +16,7 @@ export const ViewerSearchBar = memo(function ViewerSearchBar({
             <input
                 ref={search.input}
                 type="search"
+                form=""
                 aria-label="Find in document"
                 placeholder="Find in document"
                 maxLength={512}
@@ -27,7 +29,7 @@ export const ViewerSearchBar = memo(function ViewerSearchBar({
                     )
                 }
                 onKeyDown={(event) => {
-                    if (event.key === 'Enter') {
+                    if (event.key === 'Enter' && !isComposing(event)) {
                         event.preventDefault()
                         event.stopPropagation()
                         if (event.shiftKey) search.previous()

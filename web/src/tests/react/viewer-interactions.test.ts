@@ -52,6 +52,16 @@ test('search preserves source offsets for ligatures, Unicode and repeated terms'
     )
 })
 
+test('matches composed and decomposed accents while highlighting the original runs', () => {
+    const runs = [run('Mu'), run('\u0308ller Müller', 20)]
+    expect(findMatches(runs, 0, searchTerm('mü'), 10)).toMatchObject([
+        { firstRun: 0, start: 0, lastRun: 1, end: 1 },
+        { firstRun: 1, start: 6, lastRun: 1, end: 8 },
+    ])
+    expect(findMatches(runs, 0, searchTerm('MU\u0308LLER'), 10)).toHaveLength(2)
+    expect(findMatches(runs, 0, searchTerm('Muller'), 10)).toHaveLength(0)
+})
+
 test('PDF links only navigate to safe external schemes', () => {
     for (const url of [
         'https://example.test/guide',

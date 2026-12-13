@@ -168,6 +168,7 @@ export const ViewerToolbar = memo(function ViewerToolbar({
                     )}
                     <input
                         type="text"
+                        form=""
                         inputMode="numeric"
                         autoComplete="off"
                         aria-label="Page number"
@@ -246,6 +247,7 @@ export const ViewerToolbar = memo(function ViewerToolbar({
                     )}
                     {toolbar.pageMode && (
                         <select
+                            form=""
                             aria-label="Page layout"
                             title="Page layout"
                             {...part('input', 'pageModeSelect')}
@@ -258,6 +260,7 @@ export const ViewerToolbar = memo(function ViewerToolbar({
                     )}
                     {toolbar.theme && (
                         <select
+                            form=""
                             aria-label="Theme"
                             title="Theme"
                             {...part('input', 'themeSelect')}

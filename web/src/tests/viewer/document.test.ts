@@ -1,5 +1,9 @@
 import { describe, expect, mock, test } from 'bun:test'
-import { createDocument } from '../../viewer/document.ts'
+import {
+    createDocument,
+    renderPageView,
+    type InternalViewerDocument,
+} from '../../viewer/document.ts'
 import { openPdf, type PdfPageFrame } from '../../viewer.ts'
 
 const sizes = new Float64Array([100, 200, 300, 400, 500, 600])
@@ -141,6 +145,21 @@ describe('PDF viewer', () => {
         ).rejects.toMatchObject({ code: 'ABORTED' })
     })
 
+    test('keeps coalesced public pixels independent of the canvas view without a cache', async () => {
+        const { pdf, renderer } = fixture(0)
+        const view = (pdf as InternalViewerDocument)[renderPageView]!
+        const [publicFrame, canvasFrame] = await Promise.all([
+            pdf.renderPage(0),
+            view(0),
+        ])
+        structuredClone(publicFrame.rgba, {
+            transfer: [publicFrame.rgba.buffer],
+        })
+        expect(canvasFrame.rgba[0]).toBe(1)
+        expect(renderer.render).toHaveBeenCalledTimes(1)
+        pdf.close()
+    })
+
     test('skips oversized frames, retries a failed page and drains pending work on close', async () => {
         const { pdf, renderer } = fixture(3)
         renderer.render.mockRejectedValueOnce(new Error('unsupported'))
@@ -203,6 +222,29 @@ test('a visible raster can preempt full-text search without exposing stale text'
     expect((await content).text[0]?.text).toBe('Invoice')
     expect(renderer.interrupt).toHaveBeenCalledTimes(1)
     expect(renderer.content).toHaveBeenCalledTimes(2)
+    pdf.close()
+})
+
+test('a late reply from preempted bookmark extraction does not populate the cache', async () => {
+    const { pdf, renderer } = fixture()
+    const stale =
+        Promise.withResolvers<Awaited<ReturnType<typeof renderer.outline>>>()
+    renderer.outline.mockImplementationOnce(() => stale.promise)
+    const background = pdf.getOutline({ priority: 'background' })
+    await Promise.resolve()
+
+    const pixels = Promise.withResolvers<PdfPageFrame>()
+    renderer.render.mockImplementationOnce(() => pixels.promise)
+    const visible = pdf.renderPage(0)
+    await Promise.resolve()
+    stale.resolve([{ title: 'Stale', page: 0, children: [] }])
+    await Promise.resolve()
+    const current = pdf.getOutline()
+    pixels.resolve(frame(1))
+
+    const [outline] = await Promise.all([current, background, visible])
+    expect(outline[0]?.title).toBe('Page one')
+    expect(renderer.outline).toHaveBeenCalledTimes(2)
     pdf.close()
 })
 

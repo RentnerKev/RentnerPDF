@@ -193,7 +193,24 @@ test('edits the fillable example and switches to the viewer export', async ({
         page.getByRole('button', { name: 'Workshop registration' }),
     ).toBeVisible()
     await page.getByLabel('Theme', { exact: true }).selectOption('dark')
+    const picker = page.getByRole('combobox', { name: 'Preview' })
+    await picker.selectOption('browser')
+    const frame = page.locator('iframe[title="PDF preview"]')
+    await expect(frame).toBeVisible()
+    // The browser receives a snapshot containing the UTF-16BE field value "Sam".
+    expect(
+        await frame.evaluate(async (element: HTMLIFrameElement) =>
+            (await (await fetch(element.src)).text()).includes(
+                '<FEFF00530061006D>',
+            ),
+        ),
+    ).toBe(true)
+    await picker.selectOption('viewer')
+    await expect(frame).toHaveCount(0)
     await expect(name).toHaveValue('Sam')
+    await expect(page.getByLabel('Include printed materials')).toBeChecked()
+    await expect(page.getByLabel('Theme', { exact: true })).toHaveValue('dark')
+    await expect(download(page)).toHaveCount(0)
     await page
         .getByRole('combobox', { name: 'Document' })
         .selectOption('example:invoice')

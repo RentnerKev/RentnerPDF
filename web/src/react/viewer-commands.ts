@@ -17,6 +17,13 @@ export type ViewerCommand =
     | 'previousMatch'
     | 'closeSearch'
 
+export function isComposing(event: { readonly nativeEvent: unknown }): boolean {
+    return (
+        (event.nativeEvent as { readonly isComposing?: boolean })
+            .isComposing === true
+    )
+}
+
 interface Shortcut {
     readonly key: string
     readonly altKey: boolean

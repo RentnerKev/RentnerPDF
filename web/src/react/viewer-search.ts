@@ -20,6 +20,7 @@ interface FoldedPage {
 const endSpace = /\s$/u
 const startSpace = /^\s/u
 const spaceChar = /\s/u
+const marks = /\p{M}+/uy
 const foldedCache = /* @__PURE__ */ new WeakMap<
     readonly PdfTextRun[],
     FoldedPage
@@ -50,7 +51,13 @@ function fold(source: string, pos?: number[]): string {
     let space = false
     for (let i = 0; i < source.length;) {
         const code = source.charCodeAt(i)
-        if (code < 128) {
+        // Normalize combining marks with their base, even across a run boundary.
+        let next = i + (source.codePointAt(i)! > 0xffff ? 2 : 1)
+        if (source.charCodeAt(next) >= 0x300) {
+            marks.lastIndex = next
+            if (marks.test(source)) next = marks.lastIndex
+        }
+        if (code < 128 && next === i + 1) {
             const ws = code === 32 || (code >= 9 && code <= 13)
             if (!ws || !space) {
                 value += ws
@@ -64,8 +71,7 @@ function fold(source: string, pos?: number[]): string {
             i++
             continue
         }
-        const step = source.codePointAt(i)! > 0xffff ? 2 : 1
-        const char = source.slice(i, i + step)
+        const char = source.slice(i, next)
         const ws = spaceChar.test(char)
         const folded = ws
             ? space
@@ -75,7 +81,7 @@ function fold(source: string, pos?: number[]): string {
         space = ws
         value += folded
         if (pos) for (let j = 0; j < folded.length; j++) pos.push(i)
-        i += step
+        i = next
     }
     return value
 }
@@ -120,7 +126,7 @@ export function findMatches(
         const firstRun = row
         const run = runs[row]!
         const start = first - starts[row]!
-        while (row + 1 < starts.length && starts[row + 1]! <= last) row++
+        while (row + 1 < starts.length && starts[row + 1]! < end) row++
         const distance = (run.width * start) / run.text.length
         const angle = ((run.angle ?? 0) * Math.PI) / 180
         result.push({
