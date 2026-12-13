@@ -127,8 +127,7 @@ class ViewerClient {
             const reply = await this.#request(worker, {
                 type: 'open',
                 source: this.#source,
-                base: this.base,
-                module:
+                cachedModule:
                     compiled?.base === this.base ? compiled.module : undefined,
             })
             if (
@@ -141,8 +140,8 @@ class ViewerClient {
                 )
             )
                 throw new Error('Invalid PDF viewer page dimensions')
-            if (reply.module)
-                compiled = { base: this.base, module: reply.module }
+            if (reply.cachedModule)
+                compiled = { base: this.base, module: reply.cachedModule }
             return reply.sizes
         } catch (error) {
             if (worker === this.#worker) this.interrupt()

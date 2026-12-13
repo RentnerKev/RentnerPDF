@@ -2,6 +2,44 @@ import { expect, test } from 'bun:test'
 import { openPdf } from '@rentnerkev/pdf/viewer'
 import { fixture } from '../fixtures.ts'
 
+async function openInWorker(fields: Record<string, unknown>) {
+    const worker = new Worker(
+        new URL('../../wasm/pkg/rentnerpdf_viewer.js', import.meta.url),
+    )
+    try {
+        const reply = Promise.withResolvers<unknown>()
+        worker.addEventListener('message', (event) => reply.resolve(event.data))
+        worker.addEventListener('error', reply.reject)
+        const pdf = new Blob([new Uint8Array(fixture('pdf/letterhead.pdf'))])
+        worker.postMessage({ type: 'open', source: { pdf }, ...fields }, [])
+        return await reply.promise
+    } finally {
+        worker.terminate()
+    }
+}
+
+test('only the worker location determines which WASM file is loaded', async () => {
+    await expect(
+        openInWorker({ base: './unused/', module: new ArrayBuffer(0) }),
+    ).resolves.toMatchObject({ type: 'opened' })
+})
+
+test('the worker rejects URLs and byte buffers as cached modules', async () => {
+    const invalid = {
+        type: 'failed',
+        error: {
+            name: 'TypeError',
+            message: 'Invalid cached PDF viewer module',
+        },
+    }
+    await expect(
+        openInWorker({ cachedModule: './other.wasm' }),
+    ).resolves.toMatchObject(invalid)
+    await expect(
+        openInWorker({ cachedModule: new ArrayBuffer(0) }),
+    ).resolves.toMatchObject(invalid)
+})
+
 test('the bundled worker owns just the PDF view and reopens it after aborting a raster', async () => {
     const bytes = fixture('pdf/letterhead.pdf')
     const buffer = new Uint8Array(bytes.length + 20)

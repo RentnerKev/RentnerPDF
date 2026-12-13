@@ -6,11 +6,15 @@ export type ViewerInput = { pdf: Blob } | { layout: EncodedDocument }
 
 // Each worker owns a single document and processes one request at a time.
 export type ViewerRequest =
-    | { type: 'open'; source: ViewerInput; base: string; module?: object }
+    | { type: 'open'; source: ViewerInput; cachedModule?: object }
     | { type: 'render'; index: number; scale: number }
 
 export type ViewerResponse =
-    | { type: 'opened'; sizes: Float64Array<ArrayBuffer>; module?: object }
+    | {
+          type: 'opened'
+          sizes: Float64Array<ArrayBuffer>
+          cachedModule?: object
+      }
     | { type: 'rendered'; frame: PdfPageFrame }
     | { type: 'failed'; error: WorkerError }
 

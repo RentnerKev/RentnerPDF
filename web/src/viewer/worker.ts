@@ -27,14 +27,30 @@ interface ViewerExports {
 
 declare const WebAssembly: {
     Instance: new (module: object) => { exports: ViewerExports }
+    Module: new (bytes: ArrayBuffer) => object
 }
 declare const self: {
     addEventListener(
         type: 'message',
-        handle: (event: { data: ViewerRequest }) => void,
+        handle: (event: {
+            data: ViewerRequest
+            origin: string
+            source: unknown
+        }) => void,
     ): void
     postMessage(reply: ViewerResponse, transfer: ArrayBuffer[]): void
 }
+
+// Only the dedicated worker's owner may supply documents. Never listen to
+// window.postMessage if a page accidentally imports the worker bundle.
+if ('window' in globalThis)
+    throw new Error('The PDF viewer worker requires a dedicated worker scope')
+
+// The worker and its assets are deployed together. Resolve both from the
+// worker script, preserving its query even when hosted under a subpath.
+const workerOrigin = new URL(import.meta.url).origin
+const viewerUrl = assetUrl('rentnerpdf_viewer.wasm', import.meta.url)
+const assetBase = assetUrl('../../', import.meta.url).href
 
 function check(status: number): void {
     switch (status) {
@@ -85,12 +101,20 @@ function write(viewer: ViewerExports, bytes: Uint8Array): void {
 
 async function open({
     source,
-    base,
-    module,
+    cachedModule,
 }: Extract<ViewerRequest, { type: 'open' }>): Promise<ViewerExports> {
+    // The owner can return the module this worker compiled. Never interpret
+    // message data as a module URL, a response, or raw WebAssembly bytes.
+    if (
+        cachedModule !== undefined &&
+        !(cachedModule instanceof WebAssembly.Module)
+    )
+        throw new TypeError('Invalid cached PDF viewer module')
     const [compiled, fonts, pdf] = await Promise.all([
-        compile(module ?? assetUrl('wasm/pkg/rentnerpdf_viewer.wasm', base)),
-        'layout' in source ? loadDefaultFonts(base) : Promise.resolve([]),
+        cachedModule === undefined
+            ? compile(viewerUrl)
+            : Promise.resolve(cachedModule),
+        'layout' in source ? loadDefaultFonts(assetBase) : Promise.resolve([]),
         'pdf' in source ? source.pdf.arrayBuffer() : Promise.resolve(undefined),
     ])
     const viewer = new WebAssembly.Instance(compiled).exports
@@ -118,7 +142,11 @@ async function open({
         sizes[i + 1] = viewer.rpdf_viewer_page_height(i / 2)
     }
     self.postMessage(
-        { type: 'opened', sizes, module: module ? undefined : compiled },
+        {
+            type: 'opened',
+            sizes,
+            cachedModule: cachedModule ? undefined : compiled,
+        },
         [sizes.buffer],
     )
     return viewer
@@ -160,8 +188,16 @@ async function answer(request: ViewerRequest): Promise<void> {
     self.postMessage({ type: 'rendered', frame }, [frame.rgba.buffer])
 }
 
-self.addEventListener('message', ({ data }) => {
-    void answer(data).catch((error: unknown) => {
+self.addEventListener('message', (event) => {
+    // Dedicated worker messages normally have an empty origin and no
+    // Window/MessagePort source. Reject an unexpected sender or origin.
+    if (
+        event.source != null ||
+        (event.origin !== '' && event.origin !== workerOrigin)
+    )
+        return
+    if (event.data?.type !== 'open' && event.data?.type !== 'render') return
+    void answer(event.data).catch((error: unknown) => {
         self.postMessage({ type: 'failed', error: toWorkerError(error) }, [])
     })
 })
