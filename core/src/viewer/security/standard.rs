@@ -277,9 +277,14 @@ fn modern(
     };
     let mut key = required_string(dict, entry, 32)?;
     let intermediate = hash(&parameters[40..48], suffix)?;
-    Aes::new(&intermediate)
-        .ok_or(Error::InvalidPdf)?
-        .decrypt_cbc(&mut key, [0; 16]);
+    // ISO 32000-2, Algorithm 2.A. UE and OE contain two blocks without
+    // an IV prefix. The first decrypts directly (zero initial chaining
+    // value). Only the second is chained, using the original first block.
+    let aes = Aes::new(&intermediate).ok_or(Error::InvalidPdf)?;
+    let (first, second) = key.split_first_chunk_mut::<16>().ok_or(Error::InvalidPdf)?;
+    let previous = *first;
+    *first = aes.decrypt_block(previous);
+    aes.decrypt_cbc(second, previous);
 
     let proof = required_string(dict, b"Perms", 16)?;
     let proof = Aes::new(&key)
