@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
-import { useMemo, type CSSProperties, type ReactElement } from 'react'
-import { viewerCss, viewerParts } from './viewer-styles.ts'
+import type { CSSProperties, ReactElement } from 'react'
+import { viewerCss } from './viewer-styles.ts'
 import { usePdfViewerLogic } from './Hooks/usePdfViewerLogic.ts'
 import { emptyMatches } from './Hooks/useViewerSearch.ts'
 import type { PdfViewerProps } from './Types/viewer.ts'
@@ -42,18 +42,14 @@ const styles = {
  * ```
  */
 export function PdfViewer(props: PdfViewerProps): ReactElement {
-    const { title = 'PDF viewer', className, style } = props
-    const part = useMemo(
-        () => viewerParts(props.classNames, className),
-        [props.classNames, className],
-    )
+    const { title = 'PDF viewer', style } = props
     const { state, handler, refs } = usePdfViewerLogic(props)
-    const { document, pageCount } = state
+    const { document, pageCount, part, unstyled } = state
     return (
         <section
             aria-label={title}
             {...part('root')}
-            data-rentnerpdf-viewer={props.unstyled ? 'unstyled' : 'styled'}
+            data-rentnerpdf-viewer={unstyled ? 'unstyled' : 'styled'}
             data-pdf-theme={state.theme}
             data-pdf-page-mode={state.pageMode}
             ref={refs.viewer}
@@ -64,7 +60,7 @@ export function PdfViewer(props: PdfViewerProps): ReactElement {
                 ...(state.isFullscreen ? styles.fullscreen : undefined),
             }}
         >
-            {!props.unstyled && <style nonce={props.nonce}>{viewerCss}</style>}
+            {!unstyled && <style nonce={props.nonce}>{viewerCss}</style>}
             <ViewerToolbar part={part} state={state} handler={handler} />
             {state.toolbar.search && state.search.isOpen && (
                 <ViewerSearchBar part={part} search={state.search} />

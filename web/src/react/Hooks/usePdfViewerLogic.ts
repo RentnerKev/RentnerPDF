@@ -32,6 +32,8 @@ import {
     viewerScrollHeight,
     viewerZoomStops,
 } from '../viewer-layout.ts'
+import { viewerParts } from '../viewer-styles.ts'
+import { usePdfViewerAppearance } from './usePdfViewerAppearance.ts'
 import { usePdfViewerDocument } from './usePdfViewerDocument.ts'
 import { useViewerFiles } from './useViewerFiles.ts'
 import { useViewerForms } from './useViewerForms.ts'
@@ -46,21 +48,31 @@ import { useViewerViewport, type ScrollViewport } from './useViewerViewport.ts'
 const targetValue = (event: { currentTarget: unknown }) =>
     (event.currentTarget as { readonly value: string }).value
 
-export function usePdfViewerLogic({
-    source,
-    assetBaseUrl,
-    onError,
-    initialScale,
-    toolbar,
-    fileName,
-    sidebar,
-    initialPageMode = 'single',
-    theme: initialTheme = 'auto',
-    password,
-    onProgress,
-    rangeRequests,
-    onFormChange,
-}: PdfViewerProps): PdfViewerLogicResult {
+export function usePdfViewerLogic(props: PdfViewerProps): PdfViewerLogicResult {
+    const {
+        source,
+        assetBaseUrl,
+        onError,
+        initialScale,
+        toolbar,
+        fileName,
+        sidebar,
+        initialPageMode = 'single',
+        password,
+        onProgress,
+        rangeRequests,
+        onFormChange,
+        className,
+    } = props
+    const {
+        classNames,
+        theme: initialTheme = 'auto',
+        unstyled = false,
+    } = usePdfViewerAppearance(props)
+    const part = useMemo(
+        () => viewerParts(classNames, className),
+        [classNames, className],
+    )
     const viewer = useRef<HTMLElement>(null)
     const viewport = useRef<HTMLDivElement>(null)
     const reportError = useRef(onError)
@@ -387,6 +399,8 @@ export function usePdfViewerLogic({
 
     return {
         state: {
+            part,
+            unstyled,
             document,
             pages,
             contentWidth: layout.width,

@@ -2,6 +2,7 @@ import type {
     ChangeEvent,
     CSSProperties,
     KeyboardEvent,
+    ReactNode,
     RefObject,
 } from 'react'
 import type {
@@ -109,7 +110,20 @@ export type PdfViewerClassNames = Readonly<
     Partial<Record<PdfViewerPart, string>>
 >
 
-export interface PdfViewerProps {
+export interface PdfViewerAppearance {
+    /** Override individual inherited slots. An empty string clears a slot. */
+    readonly classNames?: PdfViewerClassNames
+    /** Auto follows the user's system preference and is the default. */
+    readonly theme?: PdfViewerTheme
+    /** Omit the built-in visual styles. Supply a height on the root. */
+    readonly unstyled?: boolean
+}
+
+export interface PdfViewerProviderProps extends PdfViewerAppearance {
+    readonly children: ReactNode
+}
+
+export interface PdfViewerProps extends PdfViewerAppearance {
     /** Keep this value stable while the document remains unchanged. */
     readonly source: PdfSource
     /** Optional override for deployments that serve the worker and WASM separately. */
@@ -126,8 +140,6 @@ export interface PdfViewerProps {
     readonly sidebar?: boolean | PdfViewerSidebarTab
     /** Initial continuous page arrangement. Defaults to single pages. */
     readonly initialPageMode?: PdfViewerPageMode
-    /** Color scheme. Auto follows the user's system preference. */
-    readonly theme?: PdfViewerTheme
     /** Initial PDF password. An unlock prompt appears when needed. */
     readonly password?: string
     readonly onProgress?: (progress: PdfViewerProgress) => void
@@ -135,12 +147,9 @@ export interface PdfViewerProps {
     readonly rangeRequests?: boolean
     /** A snapshot of changed values, keyed by fully qualified form field name. */
     readonly onFormChange?: (values: PdfFormValues) => void
-    /** Tailwind or CSS classes, composed with the outer className. */
-    readonly classNames?: PdfViewerClassNames
-    /** Omit the built-in visual styles. Supply a height on the root. */
-    readonly unstyled?: boolean
     /** Content Security Policy nonce for the built-in stylesheet. */
     readonly nonce?: string
+    /** Optional extra class on the outer element, combined with classNames.root. */
     readonly className?: string
     readonly style?: CSSProperties
     /** The underlying error from opening the document or painting a page. */
@@ -204,6 +213,8 @@ export type ViewerDocumentState =
 
 export interface PdfViewerLogicResult {
     readonly state: {
+        readonly part: ViewerPart
+        readonly unstyled: boolean
         readonly document: ViewerDocumentState
         readonly pages: readonly ViewerPagePlacement[]
         readonly contentWidth: number

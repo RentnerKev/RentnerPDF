@@ -7,6 +7,26 @@ async function openStyleFixture(page: Page) {
 
 const transparent = 'rgba(0, 0, 0, 0)'
 
+test('updates the provider theme without resetting the document or other viewers', async ({
+    page,
+}) => {
+    await openStyleFixture(page)
+    const viewer = page.getByRole('region', { name: 'Custom viewer' })
+    const other = page.getByRole('region', { name: 'Default viewer' })
+    const theme = viewer.getByLabel('Theme', { exact: true })
+    const number = viewer.getByLabel('Page number')
+    await expect(theme).toHaveValue('dark')
+    await viewer.getByRole('button', { name: 'Next page' }).click()
+    await expect(number).toHaveValue('2')
+
+    await page.getByRole('button', { name: 'Use light provider theme' }).click()
+    await expect(theme).toHaveValue('light')
+    await expect(viewer).toHaveAttribute('data-pdf-theme', 'light')
+    await expect(number).toHaveValue('2')
+    await expect(other).toHaveAttribute('data-pdf-theme', 'auto')
+    await expect(other.getByLabel('Page number')).toHaveValue('1')
+})
+
 test('applies per-part classes from a layered utility stylesheet', async ({
     page,
 }) => {

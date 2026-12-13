@@ -42,6 +42,7 @@ export type {
 export { renderToPdf, renderToPdfDetailed } from './react/render.ts'
 export { PdfPreview } from './react/pdf-preview.ts'
 export { PdfViewer } from './react/pdf-viewer.tsx'
+export { PdfViewerProvider } from './react/pdf-viewer-provider.tsx'
 export { usePdf } from './react/use-pdf.ts'
 export type {
     PdfPreviewProps,
@@ -54,6 +55,7 @@ export type {
 } from './react/Types/preview.ts'
 export type {
     PdfViewerProps,
+    PdfViewerProviderProps,
     PdfViewerTheme,
     PdfViewerSidebarTab,
     PdfViewerPageMode,

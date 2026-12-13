@@ -39,6 +39,12 @@ const selections = [
     },
     {
         entry: 'viewer',
+        symbol: 'PdfViewerProvider',
+        budget: 2 * 1024,
+        excluded: [...engineModules, 'viewer/', 'react/pdf-viewer.js'],
+    },
+    {
+        entry: 'viewer',
         symbol: 'openPdf',
         budget: viewerCoreBudget,
         excluded: [...engineModules, 'viewer/worker', 'react/', 'invoice/'],
