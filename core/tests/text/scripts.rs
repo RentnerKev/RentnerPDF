@@ -36,6 +36,18 @@ fn glyph_ids(paragraph: &Paragraph) -> Vec<u32> {
 }
 
 #[test]
+fn combining_mark_after_non_joiner_preserves_text_ranges() {
+    let source = "a\u{200c}\u{0301}";
+    let paragraph = layout(source, f32::INFINITY, "en");
+    let ranges: Vec<_> = paragraph
+        .clusters()
+        .iter()
+        .map(|cluster| cluster.text())
+        .collect();
+    assert_eq!(ranges, [0..1, 1..source.len()]);
+}
+
+#[test]
 fn runs_carry_their_script() {
     let paragraph = layout("Hindi हिन्दी, Thai ไทย, 中文", f32::INFINITY, "en");
     let scripts: Vec<&str> = paragraph.runs().iter().map(|run| run.script()).collect();

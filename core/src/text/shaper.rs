@@ -152,13 +152,13 @@ pub(super) fn shape(
             breaks.next();
             cluster = offset;
         }
-        if scripts::starts_cluster(kind, ch) {
+        // A non-joiner starts a shaping cluster with any following marks.
+        if ch == '\u{200C}' || scripts::starts_cluster(kind, ch) {
             cluster = offset;
         }
-        let glyph_cluster = if ch == '\u{200C}' { offset } else { cluster };
         let scalar = Scalar {
             ch,
-            cluster: glyph_cluster as u32,
+            cluster: cluster as u32,
             form: Form::None,
             syllable: 0,
         };
