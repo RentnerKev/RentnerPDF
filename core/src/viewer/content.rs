@@ -61,10 +61,12 @@ pub struct LinkRegion {
 pub enum LinkDestination {
     /// An HTTP, HTTPS, mail or telephone URI.
     Uri(Arc<str>),
-    /// An internal jump to a zero-based page, with an optional top offset in points.
+    /// An internal jump with optional offsets in displayed page coordinates.
     Page {
         /// Physical page index, starting at zero.
         index: usize,
+        /// Horizontal offset from the left of that page in viewer points.
+        left: Option<f64>,
         /// Vertical offset from the top of that page in viewer points.
         top: Option<f64>,
     },
@@ -273,8 +275,11 @@ pub(super) fn encode(content: PageContent) -> Result<Vec<u8>, Error> {
                 json.push_str("{\"href\":");
                 json_string(&mut json, &href);
             }
-            LinkDestination::Page { index, top } => {
+            LinkDestination::Page { index, left, top } => {
                 let _ = write!(json, "{{\"page\":{index}");
+                if let Some(left) = left.filter(|left| left.is_finite()) {
+                    let _ = write!(json, ",\"left\":{left}");
+                }
                 if let Some(top) = top.filter(|top| top.is_finite()) {
                     let _ = write!(json, ",\"top\":{top}");
                 }

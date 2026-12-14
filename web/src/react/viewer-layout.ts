@@ -140,32 +140,37 @@ export function viewerPageProgress(
     )
 }
 
-/** Maps an unrotated PDF point to CSS pixels in the rotated sheet. */
+/** Maps each supplied PDF coordinate to CSS pixels in the rotated sheet. */
 export function viewerDestination(
     page: ViewerPageLayout,
     scale: number,
     rotation: ViewerRotation,
-    top: number,
-    left: number,
-): { readonly top: number; readonly left: number } {
+    top: number | undefined,
+    left: number | undefined,
+): { readonly top: number | undefined; readonly left: number | undefined } {
     const swap = rotation === 90 || rotation === 270
     const width = swap ? page.height : page.width
     const height = swap ? page.width : page.height
-    const x = Number.isFinite(left)
-        ? Math.min(width, Math.max(0, left * scale))
-        : 0
-    const y = Number.isFinite(top)
-        ? Math.min(height, Math.max(0, top * scale))
-        : 0
+    const x =
+        left !== undefined && Number.isFinite(left)
+            ? Math.min(width, Math.max(0, left * scale))
+            : undefined
+    const y =
+        top !== undefined && Number.isFinite(top)
+            ? Math.min(height, Math.max(0, top * scale))
+            : undefined
     switch (rotation) {
         case 0:
             return { left: x, top: y }
         case 90:
-            return { left: height - y, top: x }
+            return { left: y === undefined ? undefined : height - y, top: x }
         case 180:
-            return { left: width - x, top: height - y }
+            return {
+                left: x === undefined ? undefined : width - x,
+                top: y === undefined ? undefined : height - y,
+            }
         case 270:
-            return { left: y, top: width - x }
+            return { left: y, top: x === undefined ? undefined : width - x }
     }
 }
 

@@ -4,7 +4,7 @@ use crate::geometry::{Affine, Point, Rect};
 use crate::hash::{FxHashMap, FxHashSet};
 use crate::pdf::syntax::object::{Array, Dict, MaybeRef, ObjRef, Object};
 
-use super::{Collector, Document, Error, LinkDestination, uri};
+use super::{Collector, Document, Error, LinkDestination, MAX_REGION_BYTES, uri};
 
 const MAX_LINK_WORK: usize = 8 * 1024 * 1024;
 const MAX_NAME_DEPTH: usize = 32;
@@ -39,6 +39,7 @@ enum NodeKey {
 struct CachedRoots {
     dests: Option<Dict>,
     name_tree: Option<(Dict, Option<ObjRef>)>,
+    base: Option<String>,
 }
 
 pub(super) struct Destinations<'a> {
@@ -82,7 +83,21 @@ impl<'a> Destinations<'a> {
                     Ok(uri_str) => Cow::Borrowed(uri_str.trim_start_matches('\u{FEFF}')),
                     Err(_) => Cow::Owned(decode_text(&href)),
                 };
-                return Ok(uri(&href));
+                let href = href.trim();
+                if href.is_empty() || href.len() > MAX_REGION_BYTES {
+                    return Ok(None);
+                }
+                // Never reinterpret a rejected scheme as a path on the base host.
+                if href.split(['/', '?', '#']).next().is_some_and(|s| s.contains(':')) {
+                    return Ok(uri(href));
+                }
+                self.ensure_roots()?;
+                let Some(base) = self.roots.as_ref().and_then(|roots| roots.base.as_deref()) else {
+                    return Ok(None);
+                };
+                let destination = relative_uri(base, href);
+                self.charge(base.len())?;
+                return Ok(destination);
             }
             if action.name_eq(b"S", b"GoTo") {
                 return self.destination(action.get(b"D"));
@@ -139,20 +154,20 @@ impl<'a> Destinations<'a> {
             };
         let page = self.document.indexed.pages().get(index)?;
         let transform = page.initial_transform(true);
-        let height = f64::from(page.render_dimensions().1);
-        let clamp_top =
-            |top: f64| (top.is_finite() && height.is_finite()).then(|| top.max(0.0).min(height));
+        let (width, height) = page.render_dimensions();
+        let bounded = |value: f64, length: f32| {
+            (value.is_finite() && length.is_finite()).then(|| value.max(0.0).min(f64::from(length)))
+        };
         if kind == b"FitR" {
             let [left, bottom, right, top] = std::array::from_fn(|_| coordinate(entries.next()));
-            let top = match (left, bottom, right, top) {
-                (Some(left), Some(bottom), Some(right), Some(top)) => clamp_top(
-                    transform
-                        .transform_rect_bbox(Rect::new(left, bottom, right, top))
-                        .y0,
-                ),
-                _ => None,
+            let (left, top) = match (left, bottom, right, top) {
+                (Some(left), Some(bottom), Some(right), Some(top)) => {
+                    let rect = transform.transform_rect_bbox(Rect::new(left, bottom, right, top));
+                    (bounded(rect.x0, width), bounded(rect.y0, height))
+                }
+                _ => (None, None),
             };
-            return Some(LinkDestination::Page { index, top });
+            return Some(LinkDestination::Page { index, left, top });
         }
         let (x, y) = match kind.as_slice() {
             b"XYZ" => (coordinate(entries.next()), coordinate(entries.next())),
@@ -162,15 +177,18 @@ impl<'a> Destinations<'a> {
             _ => return None,
         };
         let crop = page.clipped_box();
-        let [_, b, _, d, ..] = transform.as_coeffs();
-        // A 90° or 270° page measures its displayed top from the PDF x axis.
-        let top = if (b != 0.0 && x.is_some()) || (d != 0.0 && y.is_some()) {
-            let point = transform * Point::new(x.unwrap_or(crop.x0), y.unwrap_or(crop.y1));
-            clamp_top(point.y)
+        let point = transform * Point::new(x.unwrap_or(crop.x0), y.unwrap_or(crop.y1));
+        // Rotation swaps which displayed axis a null PDF operand leaves unspecified.
+        let (left, top) = if matches!(page.rotation(), 90 | 270) {
+            (y, x)
         } else {
-            None
+            (x, y)
         };
-        Some(LinkDestination::Page { index, top })
+        Some(LinkDestination::Page {
+            index,
+            left: left.and_then(|_| bounded(point.x, width)),
+            top: top.and_then(|_| bounded(point.y, height)),
+        })
     }
 
     fn resolve(&self, value: MaybeRef<Object>) -> Option<Object> {
@@ -189,6 +207,7 @@ impl<'a> Destinations<'a> {
             self.roots = Some(CachedRoots {
                 dests: None,
                 name_tree: None,
+                base: None,
             });
             return Ok(());
         };
@@ -202,7 +221,13 @@ impl<'a> Destinations<'a> {
             let dict = names.get::<Dict>(b"Dests")?;
             Some((dict, reference))
         });
-        self.roots = Some(CachedRoots { dests, name_tree });
+        let base = catalog
+            .get::<Dict>(b"URI")
+            .and_then(|dict| match dict.get::<Object>(b"Base")? {
+                Object::String(value) if value.len() <= MAX_REGION_BYTES => String::from_utf8(value).ok(),
+                _ => None,
+            });
+        self.roots = Some(CachedRoots { dests, name_tree, base });
         Ok(())
     }
 
@@ -296,6 +321,62 @@ impl<'a> Destinations<'a> {
         }
         Ok(None)
     }
+}
+
+// Resolve web references against the PDF catalog, never the embedding site's URL.
+// Only the path participates in dot-segment removal (RFC 3986 §5.2).
+fn relative_uri(base: &str, href: &str) -> Option<LinkDestination> {
+    let base = base.trim();
+    if base.contains('\\') || href.contains('\\') || base.chars().chain(href.chars()).any(char::is_control) {
+        return None;
+    }
+    let (scheme, rest) = base.split_once("://")?;
+    if !scheme.eq_ignore_ascii_case("https") && !scheme.eq_ignore_ascii_case("http") {
+        return None;
+    }
+    fn authority(s: &str) -> Option<(&str, &str)> {
+        let (host, path) = s.split_at(s.find(['/', '?', '#']).unwrap_or(s.len()));
+        (!host.is_empty() && !host.contains('@') && !host.contains(char::is_whitespace))
+            .then_some((host, path))
+    }
+    let (host, base_path) = authority(rest)?;
+    let (host, base_path, href) = match href.strip_prefix("//") {
+        Some(rest) => {
+            let (host, path) = authority(rest)?;
+            (host, "", path)
+        }
+        None => (host, base_path, href),
+    };
+    let origin = format!("{scheme}://{host}");
+    let base_path = base_path.split('#').next()?;
+    if href.starts_with('#') {
+        return uri(&format!("{origin}{base_path}{href}"));
+    }
+    let base_path = base_path.split('?').next()?;
+    let (path, suffix) = href.split_at(href.find(['?', '#']).unwrap_or(href.len()));
+    if path.is_empty() {
+        return uri(&format!("{origin}{base_path}{suffix}"));
+    }
+    let dir = if path.starts_with('/') {
+        ""
+    } else {
+        base_path.rsplit_once('/').map_or("", |(dir, _)| dir)
+    };
+    let mut segments = Vec::new();
+    let relative = path.strip_prefix('/').unwrap_or(path);
+    for segment in dir.split('/').skip(1).chain(relative.split('/')) {
+        match segment {
+            "." => {}
+            ".." => {
+                segments.pop();
+            }
+            _ => segments.push(segment),
+        }
+    }
+    if matches!(path.rsplit('/').next(), Some("." | "..")) {
+        segments.push("");
+    }
+    uri(&format!("{origin}/{}{suffix}", segments.join("/")))
 }
 
 pub(super) fn decode_text(bytes: &[u8]) -> String {

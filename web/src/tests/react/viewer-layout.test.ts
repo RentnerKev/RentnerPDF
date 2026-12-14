@@ -99,6 +99,29 @@ test('lays out rotated sheets and maps destination points in their display space
     expect(fitViewerScale(sizes[0], 600, 90)).toBe(0.8)
 })
 
+test('rotates a destination with only one coordinate without inventing the other', () => {
+    const sizes = [{ width: 400, height: 700 }]
+    const cases = [
+        { angle: 0, topOnly: [undefined, 160], leftOnly: [200, undefined] },
+        { angle: 90, topOnly: [1_240, undefined], leftOnly: [undefined, 200] },
+        { angle: 180, topOnly: [undefined, 1_240], leftOnly: [600, undefined] },
+        { angle: 270, topOnly: [160, undefined], leftOnly: [undefined, 600] },
+    ] as const
+    for (const { angle, topOnly, leftOnly } of cases) {
+        const [page] = layoutViewerPages(sizes, 2, angle).pages
+        if (page === undefined) throw new Error('Missing fixture page')
+
+        expect(viewerDestination(page, 2, angle, 80, undefined)).toEqual({
+            left: topOnly[0],
+            top: topOnly[1],
+        })
+        expect(viewerDestination(page, 2, angle, undefined, 100)).toEqual({
+            left: leftOnly[0],
+            top: leftOnly[1],
+        })
+    }
+})
+
 test('virtualizes a far-away viewport using the actual mixed page heights', () => {
     const sizes = Array.from({ length: 10_000 }, (_, index) => ({
         width: 600,

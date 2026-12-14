@@ -1,0 +1,48 @@
+%PDF-1.7
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /URI << /Base (https://example.test/guide/) >> /Outlines 7 0 R /AcroForm << /Fields [6 0 R] /DA (/F1 10 Tf 0 g) /DR << /Font << /F1 9 0 R >> >> >> >>
+endobj
+2 0 obj
+<< /Type /Pages /Count 1 /Kids [3 0 R] >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 240 200] /UserUnit 2 /Resources << /Font << /F1 9 0 R >> >> /Contents 4 0 R /Annots [5 0 R 6 0 R] >>
+endobj
+4 0 obj
+<< /Length 36 >>
+stream
+BT /F1 12 Tf 20 165 Td (Guide) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Annot /Subtype /Link /Rect [20 160 60 180] /A << /S /URI /URI (chapter.html) >> >>
+endobj
+6 0 obj
+<< /Type /Annot /Subtype /Widget /Rect [20 65 140 130] /FT /Tx /T (notes) /F 4 /Ff 4096 >>
+endobj
+7 0 obj
+<< /Type /Outlines /First 8 0 R /Last 8 0 R /Count 1 >>
+endobj
+8 0 obj
+<< /Title (Notes) /Parent 7 0 R /Dest [3 0 R /XYZ 20 130 null] >>
+endobj
+9 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000009 00000 n 
+0000000205 00000 n 
+0000000262 00000 n 
+0000000422 00000 n 
+0000000508 00000 n 
+0000000616 00000 n 
+0000000722 00000 n 
+0000000793 00000 n 
+0000000874 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R >>
+startxref
+971
+%%EOF

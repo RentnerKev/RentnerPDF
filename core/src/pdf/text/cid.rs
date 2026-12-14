@@ -222,6 +222,18 @@ impl CidFont {
         FontIdentifier::Cid(CidIdentifier(self.font.clone()))
     }
 
+    /// Serializes an embedded font independently of the rest of the output document.
+    #[cfg(feature = "viewer")]
+    pub(crate) fn form_objects(&self) -> Result<(Ref, crate::pdf::writer::Chunk), Error> {
+        let mut serializer = Serializer::new(crate::pdf::SerializeSettings::default());
+        let root = serializer.new_ref();
+        self.serialize(&mut serializer, root)?;
+        let mut objects = serializer.new_chunk();
+        objects.extend(serializer.chunk(Section::Fonts));
+        objects.extend(serializer.chunk(Section::FontStreams));
+        Ok((root, objects))
+    }
+
     /// Writes the Type 0 font, its descendant, the descriptor, the ToUnicode CMap, the
     /// `CIDSet` and the font program.
     pub(crate) fn serialize(&self, ser: &mut Serializer, root: Ref) -> Result<(), Error> {

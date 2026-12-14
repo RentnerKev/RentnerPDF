@@ -31,6 +31,8 @@ struct Runtime {
     input: Option<Vec<u8>>,
     #[cfg(not(rentnerpdf_layout_viewer))]
     password: Option<SecretBytes>,
+    #[cfg(not(rentnerpdf_layout_viewer))]
+    form_font: Option<crate::data::Data>,
     #[cfg(rentnerpdf_layout_viewer)]
     layout: LayoutInputs,
     document: Option<Document>,
@@ -115,6 +117,8 @@ enum Status {
     NoInput = 8,
     NoDocument = 9,
     InvalidLayout = 10,
+    MissingFormFont = 11,
+    MissingFormGlyph = 12,
 }
 
 impl From<Error> for Status {
@@ -128,6 +132,8 @@ impl From<Error> for Status {
             Error::Limit => Self::Limit,
             Error::Cancelled => Self::Cancelled,
             Error::UnsupportedContent => Self::UnsupportedContent,
+            Error::MissingFormFont => Self::MissingFormFont,
+            Error::MissingFormGlyph => Self::MissingFormGlyph,
         }
     }
 }
@@ -358,6 +364,21 @@ pub extern "C" fn rpdf_viewer_outline() -> u32 {
 
 #[cfg(not(rentnerpdf_layout_viewer))]
 #[unsafe(no_mangle)]
+pub extern "C" fn rpdf_viewer_form_font() -> u32 {
+    RUNTIME.with_borrow_mut(|runtime| {
+        let Some(input) = runtime.input.take() else {
+            return Status::NoInput as u32;
+        };
+        if input.is_empty() || input.len() > 2 * 1024 * 1024 {
+            return Status::Limit as u32;
+        }
+        runtime.form_font = Some(input.into());
+        Status::Ok as u32
+    })
+}
+
+#[cfg(not(rentnerpdf_layout_viewer))]
+#[unsafe(no_mangle)]
 pub extern "C" fn rpdf_viewer_fill() -> u32 {
     clear_missing();
     RUNTIME.with_borrow_mut(|runtime| {
@@ -368,7 +389,8 @@ pub extern "C" fn rpdf_viewer_fill() -> u32 {
         let Some(input) = runtime.input.take() else {
             return Status::NoInput as u32;
         };
-        runtime.set_content(document.filled_pdf(&input))
+        let output = document.filled_pdf_with_font(&input, runtime.form_font.clone());
+        runtime.set_content(output)
     })
 }
 

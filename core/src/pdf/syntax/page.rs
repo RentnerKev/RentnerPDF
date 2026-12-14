@@ -101,6 +101,7 @@ pub struct Page {
     media_box: Rect,
     crop_box: Rect,
     rotation: i32,
+    user_unit: f64,
     resources: [Dict; 7],
     content: OnceLock<Option<Vec<u8>>>,
 }
@@ -110,6 +111,11 @@ impl Page {
         let attrs = inherited.at(&raw);
         let media_box = attrs.media_box.unwrap_or(A4);
         let crop_box = attrs.crop_box.unwrap_or(media_box);
+        // UserUnit belongs to this page, unlike the inherited boxes and rotation.
+        let user_unit = raw
+            .get::<f64>(b"UserUnit")
+            .filter(|&unit| unit > 0.0 && unit <= 75_000.0)
+            .unwrap_or(1.0);
         let rotate = attrs.rotate.unwrap_or_default().rem_euclid(360);
         let rotation = if matches!(rotate, 90 | 180 | 270) {
             rotate
@@ -122,6 +128,7 @@ impl Page {
             media_box,
             crop_box,
             rotation,
+            user_unit,
             resources,
             content: OnceLock::new(),
         }
@@ -149,6 +156,10 @@ impl Page {
         self.rotation
     }
 
+    pub(crate) fn user_unit(&self) -> f64 {
+        self.user_unit
+    }
+
     pub(crate) fn clipped_box(&self) -> Rect {
         let x0 = self.crop_box.x0.max(self.media_box.x0);
         let y0 = self.crop_box.y0.max(self.media_box.y0);
@@ -162,7 +173,6 @@ impl Page {
 
     /// Returns the viewer/renderer initial affine transform for this page without
     /// constructing interpreter resource maps.
-    #[cfg(feature = "viewer")]
     pub(crate) fn initial_transform(&self, invert_y: bool) -> crate::geometry::Affine {
         use crate::geometry::Affine;
 
@@ -196,14 +206,17 @@ impl Page {
         } else {
             Affine::IDENTITY
         };
-        rotation * inversion * Affine::translate((-crop_box.x0, -crop_box.y0))
+        rotation
+            * inversion
+            * Affine::scale(self.user_unit)
+            * Affine::translate((-crop_box.x0, -crop_box.y0))
     }
 
     /// Returns the clipped page width and height in points before rotation.
     pub fn base_dimensions(&self) -> (f32, f32) {
         let rect = self.clipped_box();
-        let mut width = (rect.x1 - rect.x0) as f32;
-        let mut height = (rect.y1 - rect.y0) as f32;
+        let mut width = ((rect.x1 - rect.x0) * self.user_unit) as f32;
+        let mut height = ((rect.y1 - rect.y0) * self.user_unit) as f32;
         if width <= 1.0 / 4096.0 || height <= 1.0 / 4096.0 {
             (width, height) = (A4.x1 as f32, A4.y1 as f32);
         }
@@ -220,18 +233,9 @@ impl Page {
         }
     }
 
-    /// The form matrix translates the visible crop to the origin and applies page rotation in PDF coordinates.
+    /// Map the visible crop to rotated points in PDF coordinates.
     pub fn form_matrix(&self) -> [f32; 6] {
-        let Rect { x0, y0, .. } = self.clipped_box();
-        let (w, h) = self.render_dimensions();
-        let (w, h) = (f64::from(w), f64::from(h));
-        match self.rotation {
-            90 => [0.0, -1.0, 1.0, 0.0, -y0, h + x0],
-            180 => [-1.0, 0.0, 0.0, -1.0, w + x0, h + y0],
-            270 => [0.0, 1.0, -1.0, 0.0, w + y0, -x0],
-            _ => [1.0, 0.0, 0.0, 1.0, -x0, -y0],
-        }
-        .map(|v| v as f32)
+        self.initial_transform(false).as_coeffs().map(|v| v as f32)
     }
 
     /// Returns the decoded page content, joining multiple streams in drawing order.

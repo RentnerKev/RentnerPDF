@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { createEngine } from '@rentnerkev/pdf'
 import { openPdf } from '@rentnerkev/pdf/viewer/core'
 import type {
     ViewerRequest,
@@ -209,5 +210,92 @@ test('the viewer returns the original PDF without another download and exports a
         }
     } finally {
         pdf.close()
+    }
+})
+
+test('preserves scaled geometry, bookmarks and relative links across a form revision', async () => {
+    const pdf = await openPdf(fixture('pdf/viewer-form.pdf'))
+    try {
+        const missing = await pdf
+            .getPdfBlob({ formValues: { notes: 'Łukasz 李' } })
+            .catch((error: unknown) => error)
+        expect(missing).toMatchObject({ code: 'INCOMPLETE_RENDER' })
+        const filled = await pdf.getPdfBlob({ formValues: { notes: 'Dvořák' } })
+        const reopened = await openPdf(filled)
+        try {
+            expect(reopened.getPageSize(0)).toEqual({ width: 480, height: 400 })
+            expect(await reopened.getOutline()).toMatchObject([
+                { title: 'Notes', page: 0, left: 40, top: 140 },
+            ])
+            const content = await reopened.getPageContent(0)
+            expect(content.links).toMatchObject([
+                {
+                    href: 'https://example.test/guide/chapter.html',
+                    x: 40,
+                    y: 40,
+                    width: 80,
+                    height: 40,
+                },
+            ])
+            expect(content.fields).toMatchObject([
+                { name: 'notes', value: 'Dvořák', x: 40, y: 140 },
+            ])
+            expect(content.text.map((run) => run.text)).toContain('Dvořák')
+        } finally {
+            reopened.close()
+        }
+    } finally {
+        pdf.close()
+    }
+})
+
+test('exports Unicode widget appearances with bundled and source fonts', async () => {
+    const engine = await createEngine({
+        backend: 'wasm',
+        fonts: [fixture('fonts/NotoSansCJKjp-Subset.otf')],
+    })
+    try {
+        const bytes = await engine.render({
+            pages: [
+                {
+                    size: { width: 240, height: 200 },
+                    children: [{ t: 'text', text: '漢字' }],
+                },
+            ],
+            formFields: [
+                {
+                    type: 'text',
+                    name: 'name',
+                    label: 'Name',
+                    page: 1,
+                    rect: { x: 20, y: 110, width: 150, height: 24 },
+                },
+            ],
+        })
+        const pdf = await openPdf(bytes)
+        try {
+            const value = 'Łukasz 字'
+            const filled = await pdf.getPdfBlob({ formValues: { name: value } })
+            const reopened = await openPdf(filled)
+            try {
+                const content = await reopened.getPageContent(0)
+                expect(content.fields[0]?.value).toBe(value)
+                expect(content.text.map((run) => run.text).join('')).toContain(
+                    value,
+                )
+            } finally {
+                reopened.close()
+            }
+            await expect(
+                pdf.getPdfBlob({ formValues: { name: '🦄' } }),
+            ).rejects.toMatchObject({
+                code: 'INCOMPLETE_RENDER',
+                message: expect.stringContaining('required font embedded'),
+            })
+        } finally {
+            pdf.close()
+        }
+    } finally {
+        await engine.close()
     }
 })

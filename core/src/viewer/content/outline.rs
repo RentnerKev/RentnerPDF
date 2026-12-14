@@ -13,6 +13,7 @@ const MAX_OUTLINE_BYTES: usize = 1024 * 1024;
 pub(in crate::viewer) struct OutlineNode {
     pub(in crate::viewer) title: String,
     pub(in crate::viewer) page: Option<usize>,
+    pub(in crate::viewer) left: Option<f64>,
     pub(in crate::viewer) top: Option<f64>,
     pub(in crate::viewer) children: Vec<Self>,
 }
@@ -69,14 +70,15 @@ impl Reader<'_> {
                 }
                 _ => String::new(),
             };
-            let (page, top) = match self.destinations.action(&dict, false)? {
-                Some(LinkDestination::Page { index, top }) => (Some(index), top),
-                _ => (None, None),
+            let (page, left, top) = match self.destinations.action(&dict, false)? {
+                Some(LinkDestination::Page { index, left, top }) => (Some(index), left, top),
+                _ => (None, None, None),
             };
             let children = self.siblings(dict.get_ref(b"First"), depth + 1)?;
             result.push(OutlineNode {
                 title,
                 page,
+                left,
                 top,
                 children,
             });
@@ -117,6 +119,9 @@ fn encode_entries(
         json_string(json, &node.title);
         if let Some(page) = node.page {
             let _ = write!(json, ",\"page\":{page}");
+            if let Some(left) = node.left.filter(|left| left.is_finite()) {
+                let _ = write!(json, ",\"left\":{left}");
+            }
             if let Some(top) = node.top.filter(|top| top.is_finite()) {
                 let _ = write!(json, ",\"top\":{top}");
             }

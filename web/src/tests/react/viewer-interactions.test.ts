@@ -1,7 +1,10 @@
 import { expect, test } from 'bun:test'
+import { createEngine } from '../../index.ts'
 import { downloadName } from '../../react/viewer-files.ts'
 import { safeViewerLink } from '../../react/viewer-links.ts'
 import { findMatches, searchTerm } from '../../react/viewer-search.ts'
+import { openPdf } from '../../viewer/core.ts'
+import { corpusFonts } from '../corpus/theme.ts'
 
 const run = (text: string, x = 0, y = 20) => ({
     text,
@@ -60,6 +63,66 @@ test('matches composed and decomposed accents while highlighting the original ru
     ])
     expect(findMatches(runs, 0, searchTerm('MU\u0308LLER'), 10)).toHaveLength(2)
     expect(findMatches(runs, 0, searchTerm('Muller'), 10)).toHaveLength(0)
+})
+
+test('finds logical Arabic and Hebrew words across runs on the same line', () => {
+    const arabic = [
+        run('فات', 170),
+        run('ور', 150),
+        run('ة', 140),
+        run('اليوم', 85),
+    ]
+    expect(
+        findMatches(arabic, 0, searchTerm('فاتورة اليوم'), 10),
+    ).toMatchObject([
+        { firstRun: 0, start: 0, lastRun: 3, end: 5, x: 195, y: 20 },
+    ])
+    expect(findMatches(arabic, 0, searchTerm('فاتورةاليوم'), 10)).toEqual([])
+
+    const hebrew = [
+        { ...run('של', 20, 160), angle: 90 },
+        { ...run('ום', 20, 140), angle: 90 },
+        { ...run('עולם', 20, 95), angle: 90 },
+    ]
+    expect(findMatches(hebrew, 0, searchTerm('שלום עולם'), 10)).toMatchObject([
+        { firstRun: 0, start: 0, lastRun: 2, end: 4, x: 20, y: 175 },
+    ])
+    expect(findMatches(hebrew, 0, searchTerm('שלוםעולם'), 10)).toEqual([])
+})
+
+test('finds complete RTL words after rendering and reopening a PDF with positioned marks', async () => {
+    const texts = ['فاتورة', 'مرحبا بالعالم', 'שָׁלוֹם', 'שלום עולם']
+    const engine = await createEngine({ fonts: corpusFonts })
+    try {
+        const bytes = await engine.render({
+            pages: texts.map((text) => ({
+                children: [{ t: 'text', text, lang: text.startsWith('ש') ? 'he' : 'ar' }],
+            })),
+        })
+        const pdf = await openPdf(bytes)
+        try {
+            const pages = await Promise.all(
+                texts.map((_, index) => pdf.getPageContent(index)),
+            )
+            for (const [index, page] of pages.entries()) {
+                const term = searchTerm(texts[index]!)
+                expect(findMatches(page.text, index, term, 10)).toHaveLength(1)
+            }
+        } finally {
+            pdf.close()
+        }
+    } finally {
+        await engine.close()
+    }
+})
+
+test('matches upper-case, standard, and final Greek sigma', () => {
+    const runs = [run('ΟΣ ος οσ')]
+    expect(findMatches(runs, 0, searchTerm('ος'), 10)).toMatchObject([
+        { start: 0, end: 2 },
+        { start: 3, end: 5 },
+        { start: 6, end: 8 },
+    ])
 })
 
 test('PDF links only navigate to safe external schemes', () => {

@@ -133,7 +133,7 @@ function OutlineEntry({
                     <button
                         type="button"
                         {...part('button', 'outlineLink')}
-                        onClick={() => onPage(page, item.top)}
+                        onClick={() => onPage(page, item.top, item.left)}
                     >
                         {item.title}
                     </button>

@@ -251,7 +251,7 @@ export const ViewerPageLayer = memo(function ViewerPageLayer({
                         style={style}
                         onClick={(event) => {
                             event.preventDefault()
-                            goToPage(link.page, link.top)
+                            goToPage(link.page, link.top, link.left)
                         }}
                     />
                 )

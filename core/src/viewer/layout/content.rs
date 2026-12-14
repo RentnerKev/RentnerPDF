@@ -19,12 +19,18 @@ impl LayoutDocument {
                 close_outline_node(&mut path, &mut roots);
             }
             let page = entry.position.page;
+            let left = f64::from(entry.position.x);
             let top = f64::from(entry.position.y);
             path.push((
                 entry.level,
                 OutlineNode {
                     title: entry.title.clone(),
                     page: Some(page),
+                    left: self
+                        .pages
+                        .get(page)
+                        .filter(|_| left.is_finite())
+                        .map(|page| left.max(0.0).min(f64::from(page.width))),
                     top: self
                         .pages
                         .get(page)
@@ -79,11 +85,13 @@ impl LayoutDocument {
             let destination = match &link.target {
                 LinkTarget::Uri(href) => uri(href),
                 LinkTarget::Anchor(name) => self.anchors.get(name.as_ref()).and_then(|position| {
-                    let height = f64::from(self.pages.get(position.page)?.height);
+                    let target = self.pages.get(position.page)?;
+                    let x = f64::from(position.x);
                     let y = f64::from(position.y);
                     Some(LinkDestination::Page {
                         index: position.page,
-                        top: y.is_finite().then(|| y.max(0.0).min(height)),
+                        left: x.is_finite().then(|| x.max(0.0).min(f64::from(target.width))),
+                        top: y.is_finite().then(|| y.max(0.0).min(f64::from(target.height))),
                     })
                 }),
             };

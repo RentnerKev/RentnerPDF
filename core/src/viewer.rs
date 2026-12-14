@@ -330,6 +330,10 @@ pub enum Error {
     Cancelled,
     /// The renderer does not handle this paint or compositing operation.
     UnsupportedContent,
+    /// A filled form uses a character without an available glyph.
+    MissingFormGlyph,
+    /// The form exporter needs the packaged appearance font.
+    MissingFormFont,
 }
 
 impl fmt::Display for Error {
@@ -343,6 +347,8 @@ impl fmt::Display for Error {
             Self::Limit => "PDF viewer work or memory limit exceeded",
             Self::Cancelled => "page rendering cancelled",
             Self::UnsupportedContent => "unsupported page content, paint or compositing operation",
+            Self::MissingFormGlyph => "a PDF form character is unavailable in the document fonts and Noto Sans; use a PDF with the required font embedded",
+            Self::MissingFormFont => "load the packaged Noto Sans font to export this PDF form",
         })
     }
 }

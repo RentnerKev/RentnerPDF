@@ -162,18 +162,15 @@ export function usePdfViewerLogic(props: PdfViewerProps): PdfViewerLogicResult {
             const page = current.layout.pages[index]
             const element = viewport.current as ScrollViewport | null
             if (element === null || page === undefined) return
-            const point =
-                top === undefined && left === undefined
-                    ? undefined
-                    : viewerDestination(
-                          page,
-                          current.scale,
-                          current.rotation,
-                          top ?? 0,
-                          left ?? 0,
-                      )
+            const point = viewerDestination(
+                page,
+                current.scale,
+                current.rotation,
+                top,
+                left,
+            )
             const offset = Math.min(
-                point?.top ?? 0,
+                point.top ?? 0,
                 Math.max(0, page.height - 1),
             )
             const nextTop = page.top - pageInset + offset
@@ -182,13 +179,16 @@ export function usePdfViewerLogic(props: PdfViewerProps): PdfViewerLogicResult {
             const center = element.scrollWidth / 2 + page.centerOffset
             const pageLeft = center - page.width / 2
             const targetLeft =
-                point === undefined ? center : pageLeft + point.left
+                point.left === undefined ? center : pageLeft + point.left
             const visibleLeft = element.scrollLeft
             const visibleRight = visibleLeft + element.clientWidth
+            const visibleWidth =
+                Math.min(visibleRight, pageLeft + page.width) -
+                Math.max(visibleLeft, pageLeft)
             const horizontalJump =
-                point === undefined
-                    ? visibleRight <= pageLeft ||
-                      visibleLeft >= pageLeft + page.width
+                point.left === undefined
+                    ? visibleWidth <
+                      Math.min(page.width, element.clientWidth) / 2
                     : targetLeft < visibleLeft + pageInset ||
                       targetLeft > visibleRight - pageInset
             if (horizontalJump)
