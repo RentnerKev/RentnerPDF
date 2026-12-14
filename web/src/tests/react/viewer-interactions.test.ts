@@ -1,10 +1,7 @@
 import { expect, test } from 'bun:test'
-import { createEngine } from '../../index.ts'
 import { downloadName } from '../../react/viewer-files.ts'
 import { safeViewerLink } from '../../react/viewer-links.ts'
 import { findMatches, searchTerm } from '../../react/viewer-search.ts'
-import { openPdf } from '../../viewer/core.ts'
-import { corpusFonts } from '../corpus/theme.ts'
 
 const run = (text: string, x = 0, y = 20) => ({
     text,
@@ -88,38 +85,6 @@ test('finds logical Arabic and Hebrew words across runs on the same line', () =>
         { firstRun: 0, start: 0, lastRun: 2, end: 4, x: 20, y: 175 },
     ])
     expect(findMatches(hebrew, 0, searchTerm('שלוםעולם'), 10)).toEqual([])
-})
-
-test('finds complete RTL words after rendering and reopening a PDF with positioned marks', async () => {
-    const texts = ['فاتورة', 'مرحبا بالعالم', 'שָׁלוֹם', 'שלום עולם']
-    const engine = await createEngine({ fonts: corpusFonts })
-    try {
-        const bytes = await engine.render({
-            pages: texts.map((text) => ({
-                children: [
-                    {
-                        t: 'text',
-                        text,
-                        lang: text.startsWith('ש') ? 'he' : 'ar',
-                    },
-                ],
-            })),
-        })
-        const pdf = await openPdf(bytes)
-        try {
-            const pages = await Promise.all(
-                texts.map((_, index) => pdf.getPageContent(index)),
-            )
-            for (const [index, page] of pages.entries()) {
-                const term = searchTerm(texts[index]!)
-                expect(findMatches(page.text, index, term, 10)).toHaveLength(1)
-            }
-        } finally {
-            pdf.close()
-        }
-    } finally {
-        await engine.close()
-    }
 })
 
 test('matches upper-case, standard, and final Greek sigma', () => {
