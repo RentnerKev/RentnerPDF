@@ -61,7 +61,10 @@ export type {
     PdfViewerPageMode,
     PdfViewerClassNames,
     PdfViewerPart,
+    PdfViewerToolbarIcons,
     PdfViewerToolbarOptions,
+    PdfViewerToolbarSelectProps,
+    PdfViewerTooltipProps,
 } from './react/Types/viewer.ts'
 export type { RenderToPdfOptions } from './react/Types/render.ts'
 export type {

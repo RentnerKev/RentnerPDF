@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import {
+    choose,
     cursorLine,
     download,
     expectRendered,
@@ -44,9 +45,7 @@ test.afterEach(() => {
 test('previews an app file and follows changes on disk', async ({ page }) => {
     await page.goto('/')
     await expectRendered(page)
-    await page
-        .getByRole('combobox', { name: 'Document' })
-        .selectOption('app:src-invoice-tsx')
+    await choose(page, 'Document', 'src/invoice.tsx')
     await expectRendered(page)
     await expect(
         page.getByText('src/invoice.tsx (read-only, from disk)'),

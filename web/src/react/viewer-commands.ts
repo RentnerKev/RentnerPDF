@@ -1,5 +1,9 @@
 import type { PdfViewerProps, PdfViewerToolbarOptions } from './Types/viewer.ts'
 
+// The package also typechecks without the DOM library.
+export const targetValue = (event: { currentTarget: unknown }) =>
+    (event.currentTarget as { readonly value: string }).value
+
 export type ViewerCommand =
     | 'previousPage'
     | 'nextPage'

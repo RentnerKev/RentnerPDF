@@ -1,7 +1,10 @@
 import type {
+    AriaAttributes,
     ChangeEvent,
+    ComponentType,
     CSSProperties,
     KeyboardEvent,
+    ReactElement,
     ReactNode,
     RefObject,
 } from 'react'
@@ -34,6 +37,44 @@ export interface PdfViewerToolbarOptions {
     readonly sidebar?: boolean
     readonly pageMode?: boolean
     readonly theme?: boolean
+}
+
+/** Replaces button contents only. The viewer owns labels and shortcuts. */
+export interface PdfViewerToolbarIcons {
+    readonly previousPageButton?: ReactNode
+    readonly nextPageButton?: ReactNode
+    readonly zoomOutButton?: ReactNode
+    readonly zoomInButton?: ReactNode
+    readonly sidebarButton?: ReactNode
+    readonly searchButton?: ReactNode
+    readonly rotateButton?: ReactNode
+    readonly downloadButton?: ReactNode
+    readonly printButton?: ReactNode
+    readonly fullscreenButton?: ReactNode
+    readonly exitFullscreenButton?: ReactNode
+    readonly previousMatchButton?: ReactNode
+    readonly nextMatchButton?: ReactNode
+    readonly closeSearchButton?: ReactNode
+}
+
+/** Wrap the supplied control or link without replacing its accessible name. */
+export interface PdfViewerTooltipProps {
+    readonly children: ReactElement<AriaAttributes>
+    readonly label: string
+    readonly shortcut?: string
+    readonly disabled?: boolean
+}
+
+/** Controlled selector for the viewer toolbar. Keep its popup inside the fullscreen viewer. */
+export interface PdfViewerToolbarSelectProps {
+    readonly part: 'pageModeSelect' | 'themeSelect'
+    readonly label: string
+    readonly options: readonly {
+        readonly value: string
+        readonly label: string
+    }[]
+    readonly value: string
+    readonly onValueChange: (value: string) => void
 }
 
 /** Class names for individual viewer elements. Shared and specific classes compose. */
@@ -134,6 +175,12 @@ export interface PdfViewerProps extends PdfViewerAppearance {
     readonly title?: string
     /** Set to false to hide the toolbar and disable its shortcuts. Defaults to true. */
     readonly toolbar?: boolean | PdfViewerToolbarOptions
+    /** Omitted icons keep the built-in button contents. */
+    readonly toolbarIcons?: PdfViewerToolbarIcons
+    /** Optional replacement for the native page layout and theme selects. */
+    readonly toolbarSelect?: ComponentType<PdfViewerToolbarSelectProps>
+    /** Optional tooltip for built-in controls and external PDF links. */
+    readonly tooltip?: ComponentType<PdfViewerTooltipProps>
     /** Optional name to suggest when downloading the PDF. */
     readonly fileName?: string
     /** The sidebar starts collapsed. Pass a tab to open it or false to hide the toggle. */
@@ -255,8 +302,8 @@ export interface PdfViewerLogicResult {
         readonly handleFullscreen: () => void
         readonly handleToggleSidebar: () => void
         readonly handleSidebarTab: (tab: PdfViewerSidebarTab) => void
-        readonly handlePageMode: (event: ChangeEvent<HTMLSelectElement>) => void
-        readonly handleTheme: (event: ChangeEvent<HTMLSelectElement>) => void
+        readonly handlePageMode: (value: string) => void
+        readonly handleTheme: (value: string) => void
         readonly handleKeyboard: (event: KeyboardEvent<HTMLElement>) => void
         readonly goToPage: ViewerPageNavigation
         readonly handleError: (error: unknown) => void

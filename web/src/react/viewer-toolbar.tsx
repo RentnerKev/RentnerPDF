@@ -1,21 +1,30 @@
 /** @jsxImportSource react */
-import { memo, type ReactElement, type ReactNode } from 'react'
-import type { PdfViewerLogicResult, PdfViewerPart } from './Types/viewer.ts'
+import { memo, type ReactElement } from 'react'
+import type {
+    PdfViewerLogicResult,
+    PdfViewerProps,
+    PdfViewerToolbarIcons,
+    PdfViewerToolbarSelectProps,
+} from './Types/viewer.ts'
 import type { ViewerPart } from './viewer-styles.ts'
+import { targetValue } from './viewer-commands.ts'
+import { viewerButtons, withTooltip } from './viewer-tooltip.tsx'
 
-type ToolButton = readonly [
-    show: boolean,
-    action: PdfViewerPart,
-    label: string,
-    shortcut: string,
-    disabled: boolean,
-    onClick: () => void,
-    text: ReactNode,
-    expanded?: boolean,
-]
+const pageModes = [
+    { value: 'single', label: 'Single page' },
+    { value: 'spread', label: 'Two-page spread' },
+] as const
+
+const themes = [
+    { value: 'auto', label: 'Auto' },
+    { value: 'light', label: 'Light' },
+    { value: 'dark', label: 'Dark' },
+] as const
 
 interface ToolbarProps {
     readonly part: ViewerPart
+    readonly icons?: PdfViewerToolbarIcons
+    readonly Select?: PdfViewerProps['toolbarSelect']
     readonly state: Pick<
         PdfViewerLogicResult['state'],
         | 'toolbar'
@@ -58,95 +67,103 @@ export const ViewerToolbar = memo(function ViewerToolbar({
     state,
     handler,
     part,
+    icons,
+    Select,
 }: ToolbarProps): ReactElement | null {
     const { toolbar, pageCount, search, filesBusy, isFullscreen } = state
     const empty = pageCount === 0
-    const button = (
-        action: PdfViewerPart,
-        label: string,
-        shortcut: string,
-        disabled: boolean,
-        onClick: () => void,
-        text: ReactNode,
-        compact = false,
-        expanded?: boolean,
-    ) => (
-        <button
-            key={action}
-            type="button"
-            {...(compact
-                ? part('button', 'compactButton', action)
-                : part('button', action))}
-            disabled={disabled}
-            aria-label={label}
-            aria-keyshortcuts={shortcut}
-            aria-expanded={expanded}
-            title={label}
-            onClick={onClick}
-        >
-            {text}
-        </button>
+    const button = viewerButtons(
+        part,
+        isFullscreen
+            ? { ...icons, fullscreenButton: icons?.exitFullscreenButton }
+            : icons,
     )
-    const toolButtons: readonly ToolButton[] = [
-        [
-            toolbar.sidebar && state.sidebarEnabled,
-            'sidebarButton',
-            'Toggle sidebar',
-            'B',
-            empty,
-            handler.handleToggleSidebar,
-            'Sidebar',
-            state.sidebarTab !== undefined,
-        ],
-        [
-            toolbar.search,
-            'searchButton',
-            'Search PDF',
-            'Control+F Meta+F F3',
-            empty,
-            search.isOpen ? search.close : search.open,
-            'Search',
-            search.isOpen,
-        ],
-        [
-            toolbar.rotate,
-            'rotateButton',
-            'Rotate clockwise',
-            'R',
-            empty,
-            handler.handleRotate,
-            'Rotate',
-        ],
-        [
-            toolbar.download,
-            'downloadButton',
-            'Download PDF',
-            'Control+S Meta+S',
-            empty || filesBusy,
-            handler.handleDownload,
-            'Download',
-        ],
-        [
-            toolbar.print,
-            'printButton',
-            'Print PDF',
-            'Control+P Meta+P',
-            empty || filesBusy,
-            handler.handlePrint,
-            'Print',
-        ],
-        [
-            toolbar.fullscreen,
-            'fullscreenButton',
-            isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen',
-            'F',
-            !state.canFullscreen,
-            handler.handleFullscreen,
-            isFullscreen ? 'Exit fullscreen' : 'Fullscreen',
-        ],
+    const select = (props: PdfViewerToolbarSelectProps) =>
+        Select ? (
+            <Select {...props} />
+        ) : (
+            withTooltip(
+                part,
+                <select
+                    form=""
+                    aria-label={props.label}
+                    {...part('input', props.part)}
+                    value={props.value}
+                    onChange={(event) =>
+                        props.onValueChange(targetValue(event))
+                    }
+                >
+                    {props.options.map(({ value, label }) => (
+                        <option key={value} value={value}>
+                            {label}
+                        </option>
+                    ))}
+                </select>,
+            )
+        )
+    const toolButtons = [
+        toolbar.sidebar &&
+            state.sidebarEnabled &&
+            button(
+                'sidebarButton',
+                'Toggle sidebar',
+                'B',
+                empty,
+                handler.handleToggleSidebar,
+                'Sidebar',
+                false,
+                state.sidebarTab !== undefined,
+            ),
+        toolbar.search &&
+            button(
+                'searchButton',
+                'Search PDF',
+                'Control+F Meta+F F3',
+                empty,
+                search.isOpen ? search.close : search.open,
+                'Search',
+                false,
+                search.isOpen,
+            ),
+        toolbar.rotate &&
+            button(
+                'rotateButton',
+                'Rotate clockwise',
+                'R',
+                empty,
+                handler.handleRotate,
+                'Rotate',
+            ),
+        toolbar.download &&
+            button(
+                'downloadButton',
+                'Download PDF',
+                'Control+S Meta+S',
+                empty || filesBusy,
+                handler.handleDownload,
+                'Download',
+            ),
+        toolbar.print &&
+            button(
+                'printButton',
+                'Print PDF',
+                'Control+P Meta+P',
+                empty || filesBusy,
+                handler.handlePrint,
+                'Print',
+            ),
+        toolbar.fullscreen &&
+            button(
+                'fullscreenButton',
+                isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen',
+                'F',
+                !state.canFullscreen,
+                handler.handleFullscreen,
+                isFullscreen ? 'Exit fullscreen' : 'Fullscreen',
+            ),
     ]
     const hasTools =
-        toolbar.pageMode || toolbar.theme || toolButtons.some((b) => b[0])
+        toolbar.pageMode || toolbar.theme || toolButtons.some(Boolean)
     if (!toolbar.navigation && !toolbar.zoom && !hasTools) return null
 
     return (
@@ -222,56 +239,23 @@ export const ViewerToolbar = memo(function ViewerToolbar({
                     aria-label="PDF tools"
                     {...part('group', 'tools')}
                 >
-                    {toolButtons.map(
-                        ([
-                            show,
-                            action,
-                            label,
-                            shortcut,
-                            disabled,
-                            onClick,
-                            text,
-                            expanded,
-                        ]) =>
-                            show &&
-                            button(
-                                action,
-                                label,
-                                shortcut,
-                                disabled,
-                                onClick,
-                                text,
-                                false,
-                                expanded,
-                            ),
-                    )}
-                    {toolbar.pageMode && (
-                        <select
-                            form=""
-                            aria-label="Page layout"
-                            title="Page layout"
-                            {...part('input', 'pageModeSelect')}
-                            value={state.pageMode}
-                            onChange={handler.handlePageMode}
-                        >
-                            <option value="single">Single page</option>
-                            <option value="spread">Two-page spread</option>
-                        </select>
-                    )}
-                    {toolbar.theme && (
-                        <select
-                            form=""
-                            aria-label="Theme"
-                            title="Theme"
-                            {...part('input', 'themeSelect')}
-                            value={state.theme}
-                            onChange={handler.handleTheme}
-                        >
-                            <option value="auto">Auto</option>
-                            <option value="light">Light</option>
-                            <option value="dark">Dark</option>
-                        </select>
-                    )}
+                    {toolButtons}
+                    {toolbar.pageMode &&
+                        select({
+                            part: 'pageModeSelect',
+                            label: 'Page layout',
+                            options: pageModes,
+                            value: state.pageMode,
+                            onValueChange: handler.handlePageMode,
+                        })}
+                    {toolbar.theme &&
+                        select({
+                            part: 'themeSelect',
+                            label: 'Theme',
+                            options: themes,
+                            value: state.theme,
+                            onValueChange: handler.handleTheme,
+                        })}
                 </div>
             )}
         </div>

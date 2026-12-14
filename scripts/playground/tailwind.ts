@@ -3,8 +3,6 @@ import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
 import type { Stylesheet, TailwindCompile } from './Types/playground.ts'
 
-const require = createRequire(import.meta.url)
-
 const read = async (path: string): Promise<Stylesheet> => ({
     path,
     base: dirname(path),
@@ -39,10 +37,20 @@ export async function compileCss(
             read(
                 id.startsWith('.')
                     ? resolve(base, id)
-                    : require.resolve(
+                    : createRequire(resolve(base, 'package.json')).resolve(
                           id === 'tailwindcss' ? 'tailwindcss/index.css' : id,
                       ),
             ),
     })
-    return compiler.build(candidatesOf(sources))
+    // Tailwind's low-level compiler leaves @source discovery to its caller.
+    // The select and tooltip stylesheets point at their own compiled JS.
+    const files = compiler.sources.flatMap(({ base, pattern, negated }) =>
+        !negated && pattern === './dist/**/*.js'
+            ? [...new Bun.Glob(pattern).scanSync({ cwd: base, absolute: true })]
+            : [],
+    )
+    const components = await Promise.all(
+        files.map((path) => readFile(path, 'utf8')),
+    )
+    return compiler.build(candidatesOf([...sources, ...components]))
 }

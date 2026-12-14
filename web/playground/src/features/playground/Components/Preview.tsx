@@ -1,8 +1,46 @@
 /** @jsxImportSource react */
-import PdfViewer, { type PdfViewerToolbarOptions } from '@rentnerkev/pdf/viewer'
+import PdfViewer, {
+    type PdfViewerToolbarIcons,
+    type PdfViewerToolbarOptions,
+} from '@rentnerkev/pdf/viewer'
+import {
+    ArrowDown,
+    ArrowUp,
+    ChevronLeft,
+    ChevronRight,
+    Download,
+    Maximize,
+    Minimize,
+    Minus,
+    PanelLeft,
+    Plus,
+    Printer,
+    RotateCw,
+    Search,
+    X,
+} from 'lucide-react'
 import { memo } from 'react'
 import { useBrowserPdf } from '../Hooks/useBrowserPdf.ts'
 import type { PreviewProps } from '../Types/playground.ts'
+import { ActionTooltip } from './ActionTooltip.tsx'
+import { ToolbarSelect } from './ToolbarSelect.tsx'
+
+const toolbarIcons = {
+    previousPageButton: <ChevronLeft />,
+    nextPageButton: <ChevronRight />,
+    zoomOutButton: <Minus />,
+    zoomInButton: <Plus />,
+    sidebarButton: <PanelLeft />,
+    searchButton: <Search />,
+    rotateButton: <RotateCw />,
+    downloadButton: <Download />,
+    printButton: <Printer />,
+    fullscreenButton: <Maximize />,
+    exitFullscreenButton: <Minimize />,
+    previousMatchButton: <ArrowUp />,
+    nextMatchButton: <ArrowDown />,
+    closeSearchButton: <X />,
+} satisfies PdfViewerToolbarIcons
 
 const toolbarWithDownload: PdfViewerToolbarOptions = { download: true }
 const toolbarWithoutDownload: PdfViewerToolbarOptions = { download: false }
@@ -45,6 +83,9 @@ export const Preview = memo(function Preview({
                         sidebar
                         fileName={downloadName}
                         onFormChange={onFormChange}
+                        toolbarIcons={toolbarIcons}
+                        toolbarSelect={ToolbarSelect}
+                        tooltip={ActionTooltip}
                         toolbar={
                             formValues
                                 ? toolbarWithDownload

@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { CustomTooltip } from '@rentnerkev/tooltips'
 import type { ProblemsPanelProps } from '../Types/playground.ts'
 
 const toneClass = {
@@ -56,18 +57,24 @@ export function ProblemsPanel({
                                 <p className="break-words">{view.message}</p>
                                 {view.location ===
                                 undefined ? null : view.canReveal ? (
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            if (view.location !== undefined) {
-                                                onReveal(view.location)
-                                            }
-                                        }}
-                                        title="Show in the editor"
-                                        className="font-mono text-xs text-teal-700 underline decoration-dotted underline-offset-2 hover:text-teal-900 dark:text-teal-400 dark:hover:text-teal-200"
+                                    <CustomTooltip
+                                        content="Show in the editor"
+                                        side="top"
                                     >
-                                        {view.location.label}
-                                    </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                if (
+                                                    view.location !== undefined
+                                                ) {
+                                                    onReveal(view.location)
+                                                }
+                                            }}
+                                            className="font-mono text-xs text-teal-700 underline decoration-dotted underline-offset-2 hover:text-teal-900 dark:text-teal-400 dark:hover:text-teal-200"
+                                        >
+                                            {view.location.label}
+                                        </button>
+                                    </CustomTooltip>
                                 ) : (
                                     <p className="font-mono text-xs text-gray-500 dark:text-gray-400">
                                         {view.location.label}

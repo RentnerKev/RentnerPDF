@@ -18,6 +18,7 @@ import type {
 } from '../Types/viewer.ts'
 import {
     isComposing,
+    targetValue,
     viewerCommand,
     viewerToolbarOptions,
     type ViewerCommand,
@@ -46,9 +47,6 @@ import {
 } from './useViewerSearch.ts'
 import { useViewerViewport, type ScrollViewport } from './useViewerViewport.ts'
 
-const targetValue = (event: { currentTarget: unknown }) =>
-    (event.currentTarget as { readonly value: string }).value
-
 export function usePdfViewerLogic(props: PdfViewerProps): PdfViewerLogicResult {
     const {
         source,
@@ -64,6 +62,7 @@ export function usePdfViewerLogic(props: PdfViewerProps): PdfViewerLogicResult {
         rangeRequests,
         onFormChange,
         className,
+        tooltip,
     } = props
     const {
         classNames,
@@ -71,8 +70,8 @@ export function usePdfViewerLogic(props: PdfViewerProps): PdfViewerLogicResult {
         unstyled = false,
     } = usePdfViewerAppearance(props)
     const part = useMemo(
-        () => viewerParts(classNames, className),
-        [classNames, className],
+        () => viewerParts(classNames, className, tooltip),
+        [classNames, className, tooltip],
     )
     const viewer = useRef<HTMLElement>(null)
     const viewport = useRef<HTMLDivElement>(null)
@@ -324,15 +323,13 @@ export function usePdfViewerLogic(props: PdfViewerProps): PdfViewerLogicResult {
             setPageEntry(undefined)
         }
     }
-    const handlePageMode = (event: ChangeEvent<HTMLSelectElement>) => {
-        const value = targetValue(event)
+    const handlePageMode = (value: string) => {
         if ((value === 'single' || value === 'spread') && value !== pageMode) {
             if (pageCount > 0) changeView(selectedScale, rotation, value)
             else setPageMode(value)
         }
     }
-    const handleTheme = (event: ChangeEvent<HTMLSelectElement>) => {
-        const value = targetValue(event)
+    const handleTheme = (value: string) => {
         if (value === 'auto' || value === 'light' || value === 'dark')
             setTheme(value)
     }
@@ -349,7 +346,7 @@ export function usePdfViewerLogic(props: PdfViewerProps): PdfViewerLogicResult {
 
         const editing =
             target.closest?.(
-                'input, textarea, select, [contenteditable]:not([contenteditable="false"])',
+                'input, textarea, select, [role="combobox"], [role="listbox"], [contenteditable]:not([contenteditable="false"])',
             ) != null
         const command = viewerCommand(event, tools, editing, searchIsOpen)
         if (

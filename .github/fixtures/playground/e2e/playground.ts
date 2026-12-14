@@ -14,6 +14,21 @@ export const download = (page: Page): Locator =>
 export const problems = (page: Page): Locator =>
     page.getByRole('region', { name: 'Problems' })
 
+export async function choose(
+    page: Page,
+    name: string,
+    option: string,
+): Promise<void> {
+    const picker = page.getByRole('combobox', { name, exact: true })
+    await picker.click()
+    await page
+        .getByRole('listbox', { name, exact: true })
+        .getByRole('option', { name: option, exact: true })
+        .click()
+    await expect(picker).toHaveAttribute('aria-expanded', 'false')
+    await expect(picker).toHaveText(option)
+}
+
 const content = (page: Page): Locator => page.locator('.cm-content')
 
 /** A source file as lines, and the line number (from 1) of a marked line. */
