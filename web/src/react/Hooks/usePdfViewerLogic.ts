@@ -62,6 +62,7 @@ export function usePdfViewerLogic(props: PdfViewerProps): PdfViewerLogicResult {
         rangeRequests,
         onFormChange,
         className,
+        tooltip,
     } = props
     const {
         classNames,
@@ -69,8 +70,8 @@ export function usePdfViewerLogic(props: PdfViewerProps): PdfViewerLogicResult {
         unstyled = false,
     } = usePdfViewerAppearance(props)
     const part = useMemo(
-        () => viewerParts(classNames, className),
-        [classNames, className],
+        () => viewerParts(classNames, className, tooltip),
+        [classNames, className, tooltip],
     )
     const viewer = useRef<HTMLElement>(null)
     const viewport = useRef<HTMLDivElement>(null)

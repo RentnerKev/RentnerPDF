@@ -1,8 +1,10 @@
 import type {
+    AriaAttributes,
     ChangeEvent,
     ComponentType,
     CSSProperties,
     KeyboardEvent,
+    ReactElement,
     ReactNode,
     RefObject,
 } from 'react'
@@ -53,6 +55,14 @@ export interface PdfViewerToolbarIcons {
     readonly previousMatchButton?: ReactNode
     readonly nextMatchButton?: ReactNode
     readonly closeSearchButton?: ReactNode
+}
+
+/** Wrap the supplied control or link without replacing its accessible name. */
+export interface PdfViewerTooltipProps {
+    readonly children: ReactElement<AriaAttributes>
+    readonly label: string
+    readonly shortcut?: string
+    readonly disabled?: boolean
 }
 
 /** Controlled selector for the viewer toolbar. Keep its popup inside the fullscreen viewer. */
@@ -169,6 +179,8 @@ export interface PdfViewerProps extends PdfViewerAppearance {
     readonly toolbarIcons?: PdfViewerToolbarIcons
     /** Optional replacement for the native page layout and theme selects. */
     readonly toolbarSelect?: ComponentType<PdfViewerToolbarSelectProps>
+    /** Optional tooltip for built-in controls and external PDF links. */
+    readonly tooltip?: ComponentType<PdfViewerTooltipProps>
     /** Optional name to suggest when downloading the PDF. */
     readonly fileName?: string
     /** The sidebar starts collapsed. Pass a tab to open it or false to hide the toggle. */

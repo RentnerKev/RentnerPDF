@@ -6,6 +6,7 @@ import PdfViewer, {
     PdfViewerProvider,
     type PdfViewerProviderProps,
     type PdfViewerToolbarSelectProps,
+    type PdfViewerTooltipProps,
 } from '../../viewer.ts'
 
 function Select({ label, value, options }: PdfViewerToolbarSelectProps) {
@@ -15,6 +16,28 @@ function Select({ label, value, options }: PdfViewerToolbarSelectProps) {
         </button>
     )
 }
+
+function Tooltip({ children, label, shortcut, disabled }: PdfViewerTooltipProps) {
+    return (
+        <span data-hint={label} data-shortcut={shortcut} data-disabled={disabled}>
+            {children}
+        </span>
+    )
+}
+
+test('exposes labeled controls and shortcuts to an optional viewer tooltip', () => {
+    const customized = renderToStaticMarkup(
+        <PdfViewer source="/custom.pdf" tooltip={Tooltip} />,
+    )
+    expect(customized).toContain('data-hint="Search PDF" data-shortcut="Control+F Meta+F F3" data-disabled="true"')
+    expect(customized).toContain('aria-label="Search PDF"')
+    expect(customized).toContain('data-hint="Page layout"')
+    expect(customized).not.toContain(' title=')
+
+    const standard = renderToStaticMarkup(<PdfViewer source="/default.pdf" />)
+    expect(standard).toContain('title="Search PDF"')
+    expect(standard).toContain('title="Page layout"')
+})
 
 test('customizes toolbar contents per viewer while preserving accessible controls and defaults', () => {
     const customized = renderToStaticMarkup(

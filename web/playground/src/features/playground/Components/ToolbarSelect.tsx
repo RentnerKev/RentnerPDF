@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
-import { CustomSelect, type SelectClassNames } from '@rentnerkev/select'
+import { CustomSelect, type SelectClassNames, type SingleSelectProps } from '@rentnerkev/select'
+import { CustomTooltip } from '@rentnerkev/tooltips'
 import {
     BookOpen,
     ChartColumn,
@@ -16,6 +17,7 @@ import {
     Table2,
     type LucideIcon,
 } from 'lucide-react'
+import type { ComponentPropsWithRef } from 'react'
 import { useToolbarSelectLogic } from '../Hooks/useToolbarSelectLogic.ts'
 import type { ToolbarSelectProps } from '../Types/playground.ts'
 
@@ -59,47 +61,63 @@ const compactClasses = {
 function Choice({
     value,
     label,
-    compact,
+    labelClassName = 'whitespace-normal [overflow-wrap:anywhere]',
 }: {
     value: string
     label: string
-    compact?: boolean
+    labelClassName?: string
 }) {
     const Icon = icons[value] ?? FileCode
     return (
         <span className="flex min-w-0 items-center gap-2">
             <Icon aria-hidden="true" size={16} className="shrink-0" />
-            <span className={compact ? 'sr-only' : 'truncate'} title={label}>
-                {label}
-            </span>
+            <span className={labelClassName}>{label}</span>
         </span>
     )
 }
 
-export function ToolbarSelect(props: ToolbarSelectProps) {
-    const { state, setter } = useToolbarSelectLogic(props)
+// CustomSelect forwards ARIA attributes to its button, but its wrapper receives the tooltip events.
+function SelectTrigger({
+    select,
+    'aria-describedby': describedBy,
+    ...triggerProps
+}: ComponentPropsWithRef<'div'> & { select: SingleSelectProps }) {
     return (
-        <div
+        <div {...triggerProps}>
+            <CustomSelect {...select} aria-describedby={describedBy} />
+        </div>
+    )
+}
+
+export function ToolbarSelect(props: ToolbarSelectProps) {
+    const { state, setter, refs, handler } = useToolbarSelectLogic(props)
+    return (
+        <CustomTooltip
+            content={state.tooltip}
+            disableHoverableContent
+            open={state.tooltipOpen}
+            onOpenChange={handler.handleTooltipOpen}
+        >
+        <SelectTrigger
             ref={setter.setContainer}
-            title={state.title}
             data-pdf-part={props.part}
             className={state.compact ? 'w-13' : props.className}
-        >
-            <CustomSelect
-                aria-label={props.label}
-                value={props.value}
-                onValueChange={props.onValueChange}
-                options={props.options}
-                searchable={false}
-                controlSize="sm"
-                contentWidth="content"
-                portalContainer={state.container}
-                classNames={state.compact ? compactClasses : selectClasses}
-                renderOption={(option) => <Choice {...option} />}
-                renderValue={([option]) =>
-                    option && <Choice {...option} compact={state.compact} />
-                }
-            />
-        </div>
+            select={{
+                'aria-label': props.label,
+                triggerRef: refs.trigger,
+                value: props.value,
+                onValueChange: props.onValueChange,
+                options: props.options,
+                searchable: false,
+                controlSize: 'sm',
+                contentWidth: 'content',
+                portalContainer: state.container,
+                classNames: state.compact ? compactClasses : selectClasses,
+                renderOption: (option) => <Choice {...option} />,
+                renderValue: ([option]) =>
+                    option && <Choice {...option} labelClassName={state.compact ? 'sr-only' : 'truncate'} />,
+            }}
+        />
+        </CustomTooltip>
     )
 }

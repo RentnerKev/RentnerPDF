@@ -49,6 +49,55 @@ test('renders the first example from static files', async ({ page }) => {
     expect(errors).toEqual([])
 })
 
+test('shows accessible tooltips on both toolbars and hides them while choosing', async ({
+    page,
+}) => {
+    const viewer = page.getByRole('region', { name: 'PDF preview' })
+    const tooltip = page.getByRole('tooltip')
+    await expect(page.locator('header [title]')).toHaveCount(0)
+    await expect(viewer.locator('[title]')).toHaveCount(0)
+
+    const reset = page.getByRole('button', { name: 'Reset example' })
+    await expect(reset).toBeDisabled()
+    await reset.hover()
+    await expect(tooltip).toHaveText('Reset example')
+    await page.getByRole('combobox', { name: 'Preview' }).hover()
+    await expect(tooltip).toHaveText('Preview · RentnerPDF')
+    await page.keyboard.press('Escape')
+    await expect(tooltip).toHaveCount(0)
+
+    const documents = page.getByRole('combobox', { name: 'Document' })
+    await documents.focus()
+    await expect(tooltip).toHaveText('Document · Invoice (JSX)')
+    await expect(documents).toHaveAccessibleDescription(
+        'Document · Invoice (JSX)',
+    )
+    await documents.press('Enter')
+    await expect(page.getByRole('listbox')).toBeVisible()
+    await expect(tooltip).toHaveCount(0)
+    await page.keyboard.press('Escape')
+
+    const search = viewer.getByRole('button', { name: 'Search PDF' })
+    await search.focus()
+    await expect(tooltip).toContainText('Search PDF')
+    await expect(tooltip.locator('kbd')).toHaveText('Ctrl+F')
+    await expect(search).toHaveAttribute(
+        'aria-describedby',
+        (await tooltip.getAttribute('id')) ?? '',
+    )
+    await search.press('Escape')
+    await expect(tooltip).toHaveCount(0)
+    await expect(search).toBeFocused()
+    await expect(search).not.toHaveAttribute('aria-describedby')
+
+    const layout = viewer.getByRole('combobox', { name: 'Page layout' })
+    await layout.hover()
+    await expect(tooltip).toHaveText('Page layout · Single page')
+    await layout.click()
+    await expect(viewer.getByRole('listbox')).toBeVisible()
+    await expect(tooltip).toHaveCount(0)
+})
+
 test('navigates grouped toolbar choices and cancels without changing the document', async ({
     page,
 }) => {
@@ -82,8 +131,12 @@ test('uses the viewer selectors in fullscreen and keeps their shortcuts local', 
     await choose(page, 'Page layout', 'Two-page spread')
     await expect(viewer).toHaveAttribute('data-pdf-page-mode', 'spread')
     const theme = viewer.getByRole('combobox', { name: 'Theme' })
+    await page.keyboard.press('Tab')
+    await expect(theme).toBeFocused()
+    await expect(viewer.getByRole('tooltip')).toHaveText('Theme · Auto')
     await theme.press('Enter')
     await expect(viewer.getByRole('listbox', { name: 'Theme' })).toBeVisible()
+    await expect(viewer.getByRole('tooltip')).toHaveCount(0)
     await page.keyboard.press('End')
     await page.keyboard.press('Enter')
     await expect(viewer).toHaveAttribute('data-pdf-theme', 'dark')
@@ -92,6 +145,12 @@ test('uses the viewer selectors in fullscreen and keeps their shortcuts local', 
     await expect(
         viewer.getByRole('button', { name: 'Toggle sidebar' }),
     ).toHaveAttribute('aria-expanded', 'false')
+    await page.keyboard.press('Shift+Tab')
+    await expect(viewer.getByRole('tooltip')).toHaveText(
+        'Page layout · Two-page spread',
+    )
+    await theme.hover()
+    await expect(viewer.getByRole('tooltip')).toHaveText('Theme · Dark')
     await exit.click()
     await expect(fullscreen).toBeVisible()
 })
@@ -120,6 +179,8 @@ test('themes the viewer and searches the invoice in dark mode', async ({
     await expect(
         viewer.locator('mark[data-current="true"]').first(),
     ).toBeVisible()
+    await viewer.getByRole('button', { name: 'Next match' }).hover()
+    await expect(page.getByRole('tooltip').locator('kbd')).toHaveText('F3')
 })
 
 test('syntax errors point at the line and column', async ({ page }) => {
@@ -132,6 +193,8 @@ test('syntax errors point at the line and column', async ({ page }) => {
     const line = document.line('syntax error')
     const label = `invoice.tsx:${line}:7`
     await expect(problems(page)).toContainText('Syntax error')
+    await problems(page).getByRole('button', { name: label }).hover()
+    await expect(page.getByRole('tooltip')).toHaveText('Show in the editor')
     await revealProblem(page, label)
     await expect(cursorLine(page)).toHaveText(String(line))
     await expect(page.locator('.cm-lintRange-error')).toHaveCount(1)

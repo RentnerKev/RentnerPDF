@@ -1,4 +1,4 @@
-import type { PdfViewerClassNames, PdfViewerPart } from './Types/viewer.ts'
+import type { PdfViewerClassNames, PdfViewerPart, PdfViewerProps } from './Types/viewer.ts'
 
 export interface ViewerPartProps {
     readonly 'data-pdf-part': string
@@ -9,9 +9,10 @@ export interface ViewerPartProps {
 export function viewerParts(
     classNames?: PdfViewerClassNames,
     className?: string,
+    tooltip?: PdfViewerProps['tooltip'],
 ) {
     const cache = new Map<string, ViewerPartProps>()
-    return (...keys: PdfViewerPart[]): ViewerPartProps => {
+    function part(...keys: PdfViewerPart[]): ViewerPartProps {
         const name = keys.length === 1 ? keys[0]! : keys.join(' ')
         const cached = cache.get(name)
         if (cached !== undefined) return cached
@@ -29,6 +30,9 @@ export function viewerParts(
         cache.set(name, result)
         return result
     }
+    // The toolbar and page links share this per-viewer presentation hook.
+    part.tooltip = tooltip
+    return part
 }
 
 export type ViewerPart = ReturnType<typeof viewerParts>
@@ -76,6 +80,7 @@ const darkPalette = palette('dark', [
 ])
 
 const tokens: readonly (readonly [string, string])[] = [
+    ['¶', '[data-rentnerpdf-viewer="styled"]'],
     ['µ', 'border-bottom:1px solid ¦border)'],
     ['¤', 'border:1px solid ¦border)'],
     ['¥', 'font-variant-numeric:tabular-nums'],
@@ -96,10 +101,10 @@ const rules = (body: string) => {
 // Tailwind's utilities layer and ordinary unlayered CSS override the defaults.
 // Scope every rule to a styled viewer, including when both modes share a page.
 export const viewerCss = `@layer base{${rules(
-    `[data-rentnerpdf-viewer="styled"]{${lightPalette}height:min(70vh,640px);min-height:160px;overflow:hidden;¤;border-radius:8px;¬¦bg);color:¦text);font:14px system-ui,sans-serif;±}` +
-        `[data-rentnerpdf-viewer="styled"][data-pdf-theme="dark"]{${darkPalette}}` +
-        `@media(prefers-color-scheme:dark){[data-rentnerpdf-viewer="styled"][data-pdf-theme="auto"]{${darkPalette}}}` +
-        `:where([data-rentnerpdf-viewer="styled"]){` +
+    `¶{${lightPalette}height:min(70vh,640px);min-height:160px;overflow:hidden;¤;border-radius:8px;¬¦bg);color:¦text);font:14px system-ui,sans-serif;±}` +
+        `¶[data-pdf-theme="dark"]{${darkPalette}}` +
+        `@media(prefers-color-scheme:dark){¶[data-pdf-theme="auto"]{${darkPalette}}}` +
+        `:where(¶){` +
         `§toolbar¨,§searchBar¨{display:flex;flex-wrap:wrap;align-items:center;flex-shrink:0;gap:6px 16px;°7px 10px;¬¦surface);µ}` +
         `§toolbar¨{justify-content:center}` +
         `§searchBar¨{gap:6px;font-size:13px}` +

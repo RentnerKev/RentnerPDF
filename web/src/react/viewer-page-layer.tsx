@@ -20,6 +20,7 @@ import { ViewerFields } from './viewer-fields.tsx'
 import { safeViewerLink } from './viewer-links.ts'
 import type { PdfSearchMatch } from './viewer-search.ts'
 import type { ViewerPart, ViewerPartProps } from './viewer-styles.ts'
+import { withTooltip } from './viewer-tooltip.tsx'
 
 interface LayerProps {
     readonly part: ViewerPart
@@ -223,7 +224,8 @@ export const ViewerPageLayer = memo(function ViewerPageLayer({
                 if ('href' in link) {
                     const href = safeLinks?.[i]
                     if (!href) return null
-                    return (
+                    return withTooltip(
+                        part,
                         <a
                             key={i}
                             {...linkPart}
@@ -231,9 +233,8 @@ export const ViewerPageLayer = memo(function ViewerPageLayer({
                             target="_blank"
                             rel="noopener noreferrer"
                             aria-label={href}
-                            title={href}
                             style={style}
-                        />
+                        />,
                     )
                 }
                 if (

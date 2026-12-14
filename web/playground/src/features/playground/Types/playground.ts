@@ -4,6 +4,7 @@ import type {
     PdfViewerToolbarSelectProps,
 } from '@rentnerkev/pdf/viewer'
 import type { Option } from '@rentnerkev/select'
+import type { RefObject } from 'react'
 import type { AppFileSummary } from '../../../lib/dev/Types/dev-server.ts'
 import type {
     DocumentOrigin,
@@ -162,8 +163,11 @@ export interface ToolbarSelectLogicResult {
     state: {
         container: HTMLDivElement | null
         compact: boolean
-        title: string
+        tooltip: string
+        tooltipOpen: boolean
     }
+    refs: { trigger: RefObject<HTMLButtonElement | null> }
+    handler: { handleTooltipOpen: (open: boolean) => void }
     setter: { setContainer: (container: HTMLDivElement | null) => void }
 }
 

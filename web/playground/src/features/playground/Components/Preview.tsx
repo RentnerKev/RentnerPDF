@@ -22,6 +22,7 @@ import {
 import { memo } from 'react'
 import { useBrowserPdf } from '../Hooks/useBrowserPdf.ts'
 import type { PreviewProps } from '../Types/playground.ts'
+import { ActionTooltip } from './ActionTooltip.tsx'
 import { ToolbarSelect } from './ToolbarSelect.tsx'
 
 const toolbarIcons = {
@@ -84,6 +85,7 @@ export const Preview = memo(function Preview({
                         onFormChange={onFormChange}
                         toolbarIcons={toolbarIcons}
                         toolbarSelect={ToolbarSelect}
+                        tooltip={ActionTooltip}
                         toolbar={
                             formValues
                                 ? toolbarWithDownload

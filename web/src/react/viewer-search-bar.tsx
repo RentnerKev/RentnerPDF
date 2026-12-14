@@ -4,6 +4,7 @@ import type { ViewerSearch } from './Hooks/useViewerSearch.ts'
 import type { PdfViewerToolbarIcons } from './Types/viewer.ts'
 import { isComposing, targetValue } from './viewer-commands.ts'
 import type { ViewerPart } from './viewer-styles.ts'
+import { viewerButtons } from './viewer-tooltip.tsx'
 
 export const ViewerSearchBar = memo(function ViewerSearchBar({
     part,
@@ -14,6 +15,8 @@ export const ViewerSearchBar = memo(function ViewerSearchBar({
     readonly search: ViewerSearch
     readonly icons?: PdfViewerToolbarIcons
 }): ReactElement {
+    const button = viewerButtons(part, icons, false)
+    const empty = !search.matches.length
     return (
         <div role="search" aria-label="PDF search" {...part('searchBar')}>
             <input
@@ -39,32 +42,9 @@ export const ViewerSearchBar = memo(function ViewerSearchBar({
                 {search.status}
             </span>
             <div {...part('group', 'searchActions')}>
-                <button
-                    type="button"
-                    aria-label="Previous match"
-                    {...part('button', 'previousMatchButton')}
-                    disabled={!search.matches.length}
-                    onClick={search.previous}
-                >
-                    {icons?.previousMatchButton ?? '↑'}
-                </button>
-                <button
-                    type="button"
-                    aria-label="Next match"
-                    {...part('button', 'nextMatchButton')}
-                    disabled={!search.matches.length}
-                    onClick={search.next}
-                >
-                    {icons?.nextMatchButton ?? '↓'}
-                </button>
-                <button
-                    type="button"
-                    aria-label="Close search"
-                    {...part('button', 'closeSearchButton')}
-                    onClick={search.close}
-                >
-                    {icons?.closeSearchButton ?? '×'}
-                </button>
+                {button('previousMatchButton', 'Previous match', 'Shift+F3', empty, search.previous, '↑')}
+                {button('nextMatchButton', 'Next match', 'F3', empty, search.next, '↓')}
+                {button('closeSearchButton', 'Close search', 'Escape', false, search.close, '×')}
             </div>
         </div>
     )
