@@ -13,14 +13,14 @@ RentnerPDF is a PDF engine for JavaScript and TypeScript with a Rust core. Build
 
 ## Performance
 
-The RentnerPDF columns summarize the v1.2.1 and v1.3.0 benchmark results. Change across runs compares invoice throughput, timer drift p99 and the warm median for the two documents. The reference columns retain the published measurements for pdfmake 0.3.15 and React-PDF 4.9.2 on Node.js 24.22.3. Memory figures show peak RSS. [v1.2.1 (`21b348e`)](https://github.com/RentnerKev/RentnerPDF/commit/21b348e11bfa350432bbbba5a1f8a4d5a16dac11) · [v1.3.0 (`0dd26ab`)](https://github.com/RentnerKev/RentnerPDF/commit/0dd26ab2340694a95101b864c2c259da6ae96ea7) · [Published baseline run](https://github.com/RentnerKev/RentnerPDF/actions/runs/48531847623) · [Benchmark run](https://github.com/RentnerKev/RentnerPDF/actions/runs/49399265704) · [Reference measurements](https://github.com/RentnerKev/RentnerPDF/actions/runs/47594480591)
+The RentnerPDF columns summarize the v1.2.1 and v1.3.0 benchmark results. Change across runs compares invoice throughput, timer drift p99 and the warm median for the two documents. The reference columns retain the published measurements for pdfmake 0.3.15 and React-PDF 4.9.2 on Node.js 24.22.3. Memory figures show peak RSS. [v1.2.1 (`21b348e`)](https://github.com/RentnerKev/RentnerPDF/commit/21b348e11bfa350432bbbba5a1f8a4d5a16dac11) · [v1.3.0 (`86fd963`)](https://github.com/RentnerKev/RentnerPDF/commit/86fd9636f940eb0c50c905611927b13b779d01a8) · [Published baseline run](https://github.com/RentnerKev/RentnerPDF/actions/runs/48531847623) · [Benchmark run](https://github.com/RentnerKev/RentnerPDF/actions/runs/49404381108) · [Reference measurements](https://github.com/RentnerKev/RentnerPDF/actions/runs/47594480591)
 
 | Focus area                                          | RentnerPDF v1.2.1        | RentnerPDF v1.3.0        | Change across runs | pdfmake             | React-PDF           |
 | --------------------------------------------------- | ------------------------ | ------------------------ | ------------------ | ------------------- | ------------------- |
-| 10,000 invoices, 4 concurrent renders               | 1620.8 docs/s, 129.6 MiB | 1627.9 docs/s, 132.0 MiB | +0.4%              | 89 docs/s, 1.30 GiB | 74 docs/s, 7.37 GiB |
-| HTTP invoice server, timer drift p99                | 2.86 ms at 1896.9 PDFs/s | 1.93 ms at 2779.1 PDFs/s | -32.5%             | 198 ms at 42 PDFs/s | 280 ms at 34 PDFs/s |
-| 500-page statement, 24,000 rows with running totals | 323.7 ms, 327.1 MiB      | 305.8 ms, 320.9 MiB      | -5.5%              | Not supported       | Not supported       |
-| 100-page text report                                | 36.5 ms, 176.6 MiB       | 161.8 ms, 181.0 MiB      | +342.7%            | 707 ms, 589 MiB     | 3.02 s, 1.85 GiB    |
+| 10,000 invoices, 4 concurrent renders               | 1620.8 docs/s, 129.6 MiB | 1827.5 docs/s, 128.6 MiB | +12.8%             | 89 docs/s, 1.30 GiB | 74 docs/s, 7.37 GiB |
+| HTTP invoice server, timer drift p99                | 2.86 ms at 1896.9 PDFs/s | 1.40 ms at 3742.4 PDFs/s | -51.1%             | 198 ms at 42 PDFs/s | 280 ms at 34 PDFs/s |
+| 500-page statement, 24,000 rows with running totals | 323.7 ms, 327.1 MiB      | 336.2 ms, 314.6 MiB      | +3.9%              | Not supported       | Not supported       |
+| 100-page text report                                | 36.5 ms, 176.6 MiB       | 50.3 ms, 189.0 MiB       | +37.5%             | 707 ms, 589 MiB     | 3.02 s, 1.85 GiB    |
 
 [All scenarios, native and WebAssembly results on Node.js and Bun, raw data and reproduction steps](docs/benchmarks.md)
 

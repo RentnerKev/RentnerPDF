@@ -26,9 +26,11 @@
 
 ### Performance measurements
 
-All 48 paired measurements passed the PDF correctness checks. In separate GitHub Actions runs, native Node.js throughput for 10,000 invoices rose from 1,620.8 to 1,627.9 documents per second. The warm median for the 500-page statement fell from 323.7 to 305.8 ms.
+The OpenType shaper now reuses lookup filters, caches common glyph and kerning decisions and avoids allocating a list when the first ligature component fails to match. Both native and WebAssembly engines produced byte-identical PDFs for all nine benchmark documents before and after the optimization. [#310](https://github.com/RentnerKev/RentnerPDF/pull/310)
 
-Long text reports and large tables took more time to render. On native Node.js, the warm median rose from 36.5 to 161.8 ms for 100 pages of text, from 2.67 to 9.42 s for 5,000 pages and from 86.7 to 178.3 ms for the 10,000-row table. WebAssembly also took longer in these three scenarios. The [benchmark report](docs/benchmarks.md) includes the runner details, raw data and reproduction steps. [Performance table](README.md#performance)
+All 48 paired measurements passed the PDF correctness checks. Across separate GitHub Actions runs for v1.2.1 and v1.3.0, native Node.js throughput for 10,000 invoices rose from 1,620.8 to 1,827.5 documents per second. The warm median for the 500-page statement rose from 323.7 to 336.2 ms.
+
+Long text reports and large tables still took more time than in v1.2.1. On native Node.js, the warm median rose from 36.5 to 50.3 ms for 100 pages of text, from 2.67 to 3.79 s for 5,000 pages and from 86.7 to 148.0 ms for the 10,000-row table. WebAssembly also took longer in these three scenarios. CPU models varied between runs. The [benchmark report](docs/benchmarks.md) includes the runner details, raw data and reproduction steps. [Performance table](README.md#performance)
 
 ## v1.2.1
 
