@@ -199,10 +199,14 @@ impl Extractor {
         {
             if let Some(first) = covered {
                 let delta = geometry.top - first.top;
-                first.width = first.width.max(first.tangent.dot(delta) + geometry.width);
-                first.height = first
-                    .height
-                    .max(first.tangent.cross(delta) + geometry.height);
+                // A positioned mark can precede its base in an ActualText span.
+                // Extend both ends so the logical run also covers the base glyph.
+                let along = first.tangent.dot(delta);
+                let across = first.tangent.cross(delta);
+                let normal = Vec2::new(-first.tangent.y, first.tangent.x);
+                first.top += first.tangent * along.min(0.0) + normal * across.min(0.0);
+                first.width = first.width.max(along + geometry.width) - along.min(0.0);
+                first.height = first.height.max(across + geometry.height) - across.min(0.0);
             } else {
                 *covered = Some(geometry);
             }

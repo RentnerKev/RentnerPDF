@@ -59,6 +59,8 @@ pub use device::*;
 pub use interpret::*;
 #[cfg(feature = "viewer")]
 pub(crate) use pdf_font::SharedProgramCache;
+#[cfg(feature = "viewer")]
+pub(crate) use pdf_font::{FormCMap, helvetica_win_ansi_width};
 pub use types::*;
 pub use util::TransformExt;
 pub use x_object::soft_mask::*;

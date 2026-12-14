@@ -43,6 +43,7 @@ const CORPUS: &[Case] = &[
             "Lȩ́",
             "Auftrag 12345",
             "a\u{00AD}b",
+            "a\u{200C}\u{0301}",
         ],
     },
     Case {
@@ -63,6 +64,7 @@ const CORPUS: &[Case] = &[
             "مرحبا بالعالم",
             "السَّلَامُ عَلَيْكُمْ",
             "ب\u{200C}ب",
+            "ب\u{200C}\u{064E}ب",
             "ب\u{200D}ب",
             "لا",
             "فاتورة",
@@ -113,6 +115,28 @@ const CORPUS: &[Case] = &[
 #[test]
 fn glyphs_clusters_and_positions_match_reference() {
     compare(CORPUS);
+}
+
+#[test]
+fn language_specific_forms_match_reference() {
+    compare(&[
+        Case {
+            bytes: LATIN,
+            script: *b"Latn",
+            language: "ca-ES",
+            rtl: false,
+            vertical: false,
+            text: &["col·laboració"],
+        },
+        Case {
+            bytes: include_bytes!("../../../../web/src/fonts/NotoSans-Italic.ttf"),
+            script: *b"Cyrl",
+            language: "mk-MK",
+            rtl: false,
+            vertical: false,
+            text: &["ѓгдптш"],
+        },
+    ]);
 }
 
 fn compare(corpus: &[Case]) {

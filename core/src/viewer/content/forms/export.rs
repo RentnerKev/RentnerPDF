@@ -3,9 +3,11 @@
 use std::collections::BTreeMap;
 use std::io::Write as _;
 
+use crate::data::Data;
 use crate::pdf::syntax::object::{Dict, ObjRef, Stream, dictionary_fields};
 use crate::viewer::{UPPER_HEX, write_pdf_name};
 
+use super::fonts::Fonts;
 use super::{Document, Error, FieldType, MAX_REGION_BYTES, Reader, Widget, appearance};
 
 const MAX_EDIT_BYTES: usize = 1024 * 1024;
@@ -18,6 +20,20 @@ impl Document {
     /// The input contains repeated little-endian 32-bit lengths and UTF-8 bytes
     /// for each field name and each value, in that order.
     pub fn filled_pdf(&self, values: &[u8]) -> Result<Vec<u8>, Error> {
+        #[cfg(not(target_arch = "wasm32"))]
+        let fallback = Some(Data::from(
+            &include_bytes!("../../../../../web/src/fonts/NotoSans-Regular.ttf")[..],
+        ));
+        #[cfg(target_arch = "wasm32")]
+        let fallback = None;
+        self.filled_pdf_with_font(values, fallback)
+    }
+
+    pub(in crate::viewer) fn filled_pdf_with_font(
+        &self,
+        values: &[u8],
+        fallback: Option<Data>,
+    ) -> Result<Vec<u8>, Error> {
         if self.is_encrypted() {
             return Err(Error::UnsupportedContent);
         }
@@ -46,11 +62,13 @@ impl Document {
             return Err(Error::UnsupportedContent);
         }
         let mut update = Update::new(self)?;
+        let mut fonts = Fonts::new(self, fallback, widgets.values().flatten());
         let mut dictionaries = BTreeMap::new();
         for (name, value) in edits {
             let group = widgets.remove(name).ok_or(Error::UnsupportedContent)?;
-            fill_group(&mut update, &mut dictionaries, &group, value)?;
+            fill_group(&mut update, &mut dictionaries, &mut fonts, &group, value)?;
         }
+        fonts.finish(&mut update)?;
         for (reference, patch) in dictionaries {
             update.insert(reference, patch.apply()?)?;
         }
@@ -89,6 +107,7 @@ fn read_edits(mut bytes: &[u8]) -> Result<BTreeMap<&str, &str>, Error> {
 fn fill_group(
     update: &mut Update,
     dictionaries: &mut BTreeMap<ObjRef, DictPatch>,
+    fonts: &mut Fonts<'_>,
     widgets: &[Widget],
     value: &str,
 ) -> Result<(), Error> {
@@ -167,7 +186,8 @@ fn fill_group(
             }
             for widget in widgets {
                 let patch = widget_patch(dictionaries, widget, field_ref)?;
-                let appearance = update.add(appearance::text(widget, value, choice))?;
+                let body = appearance::text(widget, value, choice, fonts, update)?;
+                let appearance = update.add(body)?;
                 let mut ap = Vec::with_capacity(28);
                 let _ = write!(ap, "<< /N {} 0 R >>", appearance.obj_number);
                 patch.set(b"AP", ap);
@@ -294,7 +314,7 @@ fn text(value: &str) -> Vec<u8> {
     encoded
 }
 
-struct Update {
+pub(super) struct Update {
     objects: BTreeMap<ObjRef, Vec<u8>>,
     next: u32,
     bytes: usize,
@@ -323,17 +343,22 @@ impl Update {
         })
     }
 
-    fn add(&mut self, body: Vec<u8>) -> Result<ObjRef, Error> {
+    pub(super) fn reserve(&mut self) -> Result<ObjRef, Error> {
         let reference = ObjRef {
             obj_number: self.next,
             generation: 0,
         };
         self.next = self.next.checked_add(1).ok_or(Error::Limit)?;
+        Ok(reference)
+    }
+
+    pub(super) fn add(&mut self, body: Vec<u8>) -> Result<ObjRef, Error> {
+        let reference = self.reserve()?;
         self.insert(reference, body)?;
         Ok(reference)
     }
 
-    fn insert(&mut self, reference: ObjRef, body: Vec<u8>) -> Result<(), Error> {
+    pub(super) fn insert(&mut self, reference: ObjRef, body: Vec<u8>) -> Result<(), Error> {
         self.bytes = self.bytes.saturating_add(body.len() + 96);
         if self.bytes > MAX_REVISION_BYTES || !(0..=65535).contains(&reference.generation) {
             return Err(Error::Limit);

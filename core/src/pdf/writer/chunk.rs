@@ -48,6 +48,26 @@ impl Chunk {
             .map(|reference| reference.id)
     }
 
+    #[cfg(feature = "viewer")]
+    pub(crate) fn object_bodies(&self) -> impl Iterator<Item = (Ref, &[u8])> + '_ {
+        let mut headers = self
+            .buf
+            .references
+            .iter()
+            .filter(|entry| entry.header)
+            .peekable();
+        std::iter::from_fn(move || {
+            let header = headers.next()?;
+            let end = headers.peek().map_or(self.len(), |next| next.offset);
+            let body_start = header.end + b" 0 obj\n".len();
+            let body = self
+                .as_bytes()
+                .get(body_start..end)?
+                .strip_suffix(b"\nendobj\n")?;
+            Some((header.id, body))
+        })
+    }
+
     pub fn indirect(&mut self, id: Ref) -> Obj<'_> {
         self.buf.reference(id, true);
         Obj::new(&mut self.buf, self.settings, 0, End::Object)

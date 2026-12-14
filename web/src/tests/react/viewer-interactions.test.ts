@@ -62,6 +62,40 @@ test('matches composed and decomposed accents while highlighting the original ru
     expect(findMatches(runs, 0, searchTerm('Muller'), 10)).toHaveLength(0)
 })
 
+test('finds logical Arabic and Hebrew words across runs on the same line', () => {
+    const arabic = [
+        run('فات', 170),
+        run('ور', 150),
+        run('ة', 140),
+        run('اليوم', 85),
+    ]
+    expect(
+        findMatches(arabic, 0, searchTerm('فاتورة اليوم'), 10),
+    ).toMatchObject([
+        { firstRun: 0, start: 0, lastRun: 3, end: 5, x: 195, y: 20 },
+    ])
+    expect(findMatches(arabic, 0, searchTerm('فاتورةاليوم'), 10)).toEqual([])
+
+    const hebrew = [
+        { ...run('של', 20, 160), angle: 90 },
+        { ...run('ום', 20, 140), angle: 90 },
+        { ...run('עולם', 20, 95), angle: 90 },
+    ]
+    expect(findMatches(hebrew, 0, searchTerm('שלום עולם'), 10)).toMatchObject([
+        { firstRun: 0, start: 0, lastRun: 2, end: 4, x: 20, y: 175 },
+    ])
+    expect(findMatches(hebrew, 0, searchTerm('שלוםעולם'), 10)).toEqual([])
+})
+
+test('matches upper-case, standard, and final Greek sigma', () => {
+    const runs = [run('ΟΣ ος οσ')]
+    expect(findMatches(runs, 0, searchTerm('ος'), 10)).toMatchObject([
+        { start: 0, end: 2 },
+        { start: 3, end: 5 },
+        { start: 6, end: 8 },
+    ])
+})
+
 test('PDF links only navigate to safe external schemes', () => {
     for (const url of [
         'https://example.test/guide',

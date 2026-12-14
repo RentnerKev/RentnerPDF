@@ -37,9 +37,17 @@ mod type1;
 mod type3;
 mod util;
 
+#[cfg(feature = "viewer")]
+pub(crate) use cmap::CMap as FormCMap;
 pub use cmap::{BfString, CMapName, CharacterCollection, WritingMode};
 pub use standard_font::StandardFont;
 pub use type3::{Type3Font, Type3Glyph};
+
+/// The advance in PDF text units of a WinAnsi code in standard Helvetica.
+#[cfg(feature = "viewer")]
+pub(crate) fn helvetica_win_ansi_width(code: u8) -> Option<f32> {
+    StandardFont::Helvetica.get_width(win_ansi::get(code)?)
+}
 
 /// A callback function for resolving font queries.
 ///

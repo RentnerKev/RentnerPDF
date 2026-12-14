@@ -131,6 +131,18 @@ impl CMap {
         }
     }
 
+    /// Codes mapped by this CMap, including inherited mappings in the given range.
+    #[cfg(feature = "viewer")]
+    pub(crate) fn unicode_codes(&self, max_code: u32) -> impl Iterator<Item = u32> + '_ {
+        self.chain().flat_map(move |map| {
+            map.bf_entries
+                .segments
+                .iter()
+                .take_while(move |segment| segment.first <= max_code)
+                .flat_map(move |segment| segment.first..=segment.last.min(max_code))
+        })
+    }
+
     /// Look up a bf string in this CMap only, without the CMaps it uses.
     fn lookup_own_bf_string(&self, code: u32) -> Option<BfString> {
         self.bf_entries.find(code)?.lookup(code)

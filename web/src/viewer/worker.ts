@@ -41,6 +41,7 @@ interface PdfExports extends ViewerExports {
     rpdf_viewer_open(): number
     rpdf_viewer_password(): number
     rpdf_viewer_is_encrypted(): number
+    rpdf_viewer_form_font(): number
     rpdf_viewer_fill(): number
 }
 
@@ -128,6 +129,8 @@ const fontUrls = {
 let preparingPdf: Promise<object> | undefined
 let preparingLayout: Promise<object> | undefined
 let defaultFontsPromise: Promise<Uint8Array[]> | undefined
+let formFontPromise: Promise<Uint8Array[]> | undefined
+const formFontRequired = 11
 
 function prepareModule(layout: boolean): Promise<object> {
     if (layout) {
@@ -199,6 +202,16 @@ function check(status: number): void {
             throw engineError(
                 'INVALID_DOCUMENT',
                 'Cannot lay out the document for preview',
+            )
+        case formFontRequired:
+            throw engineError(
+                'INCOMPLETE_RENDER',
+                'The packaged Noto Sans font is required to export this PDF form',
+            )
+        case 12:
+            throw engineError(
+                'INCOMPLETE_RENDER',
+                'A PDF form character is unavailable in the document fonts and Noto Sans. Use a PDF with the required font embedded.',
             )
         default:
             throw engineError(
@@ -385,12 +398,16 @@ const maxFormFieldBytes = 65536
 
 // Two little-endian lengths per pair. Reserve no more than the native
 // input budget, sized tightly to the actual entries.
-function fill(viewer: ViewerExports, values: PdfFormValues): Blob {
+async function fill(
+    viewer: ViewerExports,
+    values: PdfFormValues,
+): Promise<Blob> {
     if (
         !('rpdf_viewer_fill' in viewer) ||
         typeof viewer.rpdf_viewer_fill !== 'function'
     )
         throw new Error('Cannot fill a direct layout')
+    const pdfViewer = viewer as PdfExports
     const entries = Object.entries(values)
     let estimated = 0
     for (const [key, value] of entries) {
@@ -421,8 +438,29 @@ function fill(viewer: ViewerExports, values: PdfFormValues): Blob {
             offset += 4 + written
         }
     }
-    write(viewer, bytes.subarray(0, offset))
-    check((viewer as PdfExports).rpdf_viewer_fill())
+    const edits = bytes.subarray(0, offset)
+    write(viewer, edits)
+    let status = pdfViewer.rpdf_viewer_fill()
+    if (status === formFontRequired) {
+        formFontPromise ??= (
+            defaultFontsPromise ??
+            readFontFiles([fontUrls['NotoSans-Regular.ttf']])
+        ).catch((error: unknown) => {
+            formFontPromise = undefined
+            throw error
+        })
+        const [font] = await formFontPromise
+        if (!font)
+            throw engineError(
+                'INCOMPLETE_RENDER',
+                'The packaged Noto Sans font is required to export this PDF form',
+            )
+        write(viewer, font)
+        check(pdfViewer.rpdf_viewer_form_font())
+        write(viewer, edits)
+        status = pdfViewer.rpdf_viewer_fill()
+    }
+    check(status)
     return readContent(
         viewer,
         (data) => new Blob([data], { type: 'application/pdf' }),
@@ -524,7 +562,7 @@ async function answer(request: ViewerRequest): Promise<void> {
         }
         case 'fill': {
             if (!viewer) throw new Error('PDF viewer has no open document')
-            post({ type: 'exported', pdf: fill(viewer, request.values) })
+            post({ type: 'exported', pdf: await fill(viewer, request.values) })
             return
         }
         case 'export': {

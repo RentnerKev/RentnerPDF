@@ -93,7 +93,7 @@ fn pdf_outline_resolves_explicit_and_named_children() {
         outline,
         serde_json::json!([
             {"title":"Part one", "page":0, "children":[
-                {"title":"Über", "page":1, "top":30, "children":[]}
+                {"title":"Über", "page":1, "left":0, "top":30, "children":[]}
             ]},
             {"title":"Part two", "children":[]}
         ])
@@ -117,8 +117,13 @@ fn layout_outline_retains_hierarchy_and_physical_pages() {
 }
 
 #[test]
-fn pdf_fit_rect_destination_uses_the_displayed_top_after_rotation() {
-    for (rotation, top) in [(0, 60.0), (90, 20.0), (180, 10.0), (270, 120.0)] {
+fn pdf_fit_rect_destination_uses_the_displayed_corner_after_rotation() {
+    for (rotation, left, top) in [
+        (0, 20.0, 60.0),
+        (90, 10.0, 20.0),
+        (180, 120.0, 10.0),
+        (270, 60.0, 120.0),
+    ] {
         let pdf = Document::open(make_pdf(
             1,
             &format!(
@@ -130,11 +135,150 @@ fn pdf_fit_rect_destination_uses_the_displayed_top_after_rotation() {
         ))
         .unwrap();
         let content = pdf.page_content(0).unwrap();
-        let LinkDestination::Page { index, top: target } = content.links[0].destination else {
+        let LinkDestination::Page {
+            index,
+            left: x,
+            top: y,
+        } = content.links[0].destination
+        else {
             panic!("expected a page destination");
         };
         assert_eq!(index, 0);
-        assert_eq!(target, Some(top), "rotation {rotation}");
+        assert_eq!((x, y), (Some(left), Some(top)), "rotation {rotation}");
+    }
+}
+
+#[test]
+fn user_unit_scales_the_rotated_crop_raster_widgets_and_destinations_together() {
+    let pdf = Document::open(make_pdf_with_catalog(
+        1,
+        "/MediaBox [0 0 240 200] /CropBox [10 10 210 110] /Rotate 90 /UserUnit 2 \
+         /Annots [5 0 R << /Subtype /Link /Rect [20 30 40 60] \
+         /Dest [4 0 R /XYZ null 80 null] >>]",
+        "1 0 0 rg 20 30 20 30 re f",
+        &["<< /Subtype /Widget /FT /Tx /T (name) /Rect [20 30 40 60] >>"],
+        "/AcroForm << /Fields [5 0 R] >>",
+    ))
+    .unwrap();
+    assert_eq!(pdf.page_size(0), Some((200.0, 400.0)));
+    let frame = pdf.render_page(0, 1.0, None).unwrap();
+    assert_eq!((frame.width(), frame.height()), (200, 400));
+    assert_eq!(pixel(&frame, 90, 50), [255, 0, 0, 255]);
+    assert_eq!(pixel(&frame, 101, 50), [255; 4]);
+    let content = pdf.page_content(0).unwrap();
+    let rect = content.links[0].rect;
+    assert_eq!(
+        (rect.x0, rect.y0, rect.x1, rect.y1),
+        (40.0, 20.0, 100.0, 60.0)
+    );
+    assert_eq!(content.fields[0].rect, rect);
+    assert!(matches!(
+        content.links[0].destination,
+        LinkDestination::Page {
+            index: 0,
+            left: Some(140.0),
+            top: None
+        }
+    ));
+}
+
+#[test]
+fn user_unit_accepts_fractional_points_and_keeps_raster_limits() {
+    for (unit, size) in [
+        ("0.5", (120.0, 100.0)),
+        ("2", (480.0, 400.0)),
+        ("-1", (240.0, 200.0)),
+    ] {
+        let page = format!("/MediaBox [0 0 240 200] /UserUnit {unit}");
+        let pdf = Document::open(make_pdf(1, &page, "")).unwrap();
+        assert_eq!(pdf.page_size(0), Some(size));
+    }
+    let large = Document::open(make_pdf(1, "/MediaBox [0 0 240 200] /UserUnit 75000", "")).unwrap();
+    assert!(matches!(large.render_page(0, 1.0, None), Err(Error::Limit)));
+}
+
+#[test]
+fn pdf_relative_web_links_use_the_catalog_base_and_still_filter_schemes() {
+    let actions = [
+        "chapter.html",
+        "../intro#top",
+        "/index?x=../two",
+        "?v=2",
+        "#heading",
+        "//cdn.example.test/logo",
+        "https://other.example.test/",
+        "javascript:alert",
+        "file:///tmp/document.pdf",
+        "data:text/html,test",
+    ];
+    let annotations = actions
+        .iter()
+        .map(|href| {
+            format!("<< /Subtype /Link /Rect [10 10 20 20] /A << /S /URI /URI ({href}) >> >>")
+        })
+        .collect::<String>();
+    let page = format!("/MediaBox [0 0 100 100] /Annots [{annotations}]");
+    let links = |catalog| {
+        let pdf = Document::open(make_pdf_with_catalog(1, &page, "", &[], catalog)).unwrap();
+        pdf.page_content(0)
+            .unwrap()
+            .links
+            .into_iter()
+            .map(|link| {
+                let LinkDestination::Uri(href) = link.destination else {
+                    panic!("expected a URI");
+                };
+                href.to_string()
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        links("/URI << /Base (https://example.test/guide/start.pdf?v=1#old) >>"),
+        [
+            "https://example.test/guide/chapter.html",
+            "https://example.test/intro#top",
+            "https://example.test/index?x=../two",
+            "https://example.test/guide/start.pdf?v=2",
+            "https://example.test/guide/start.pdf?v=1#heading",
+            "https://cdn.example.test/logo",
+            "https://other.example.test/",
+        ]
+    );
+    for catalog in [
+        "",
+        "/URI << /Base (file:///tmp/) >>",
+        "/URI << /Base (https://) >>",
+    ] {
+        assert_eq!(links(catalog), ["https://other.example.test/"]);
+    }
+}
+
+#[test]
+fn multiline_appearances_wrap_at_the_selected_fonts_actual_advance() {
+    let document = Document::open(make_pdf_with_catalog(
+        1,
+        "/MediaBox [0 0 240 200] /Annots [5 0 R]",
+        "",
+        &["<< /Subtype /Widget /FT /Tx /Ff 4096 /T (notes) /Rect [20 110 140 175] >>"],
+        "/AcroForm << /Fields [5 0 R] >>",
+    ))
+    .unwrap();
+    for value in ["WWWWWWWWWWWWWW", "ШШШШШШШШШШШШШШ"] {
+        let filled = document
+            .filled_pdf(&form_updates(&[("notes", value)]))
+            .unwrap();
+        let pdf = Document::open(filled).unwrap();
+        let content = pdf.page_content(0).unwrap();
+        assert_eq!(content.text.len(), 2);
+        assert!(content.text.iter().all(|line| line.rect.x1 <= 140.0));
+        assert_eq!(
+            content
+                .text
+                .iter()
+                .map(|line| line.text.as_str())
+                .collect::<String>(),
+            value
+        );
     }
 }
 
@@ -250,6 +394,129 @@ fn acroform_round_trips_values_widget_states_and_print_appearances() {
         .unwrap();
     let twice = Document::open(twice).unwrap();
     assert_eq!(twice.page_content(0).unwrap().fields[5].value, "");
+}
+
+#[test]
+fn acroform_embeds_unicode_text_and_reports_missing_form_glyphs() {
+    let document = Document::open(acroform()).unwrap();
+    let value = "Łukasz Γ";
+    let filled = document
+        .filled_pdf(&form_updates(&[("customer.contact", value)]))
+        .unwrap();
+    let reopened = Document::open(filled).unwrap();
+    let content = reopened.page_content(0).unwrap();
+    assert_eq!(content.fields[0].value, value);
+    assert!(content.text.iter().any(|run| run.text == value));
+    let frame = reopened.render_page(0, 1.0, None).unwrap();
+    assert!((22..110).any(|x| (21..34).any(|y| pixel(&frame, x, y)[0] < 64)));
+    assert!(matches!(
+        document.filled_pdf(&form_updates(&[("customer.contact", "🦄")])),
+        Err(Error::MissingFormGlyph)
+    ));
+}
+
+#[test]
+fn acroform_reuses_the_input_documents_embedded_cjk_glyphs() {
+    use rentnerpdf::{Engine, EngineOptions};
+
+    let engine = Engine::new(EngineOptions {
+        default_fonts: vec![
+            include_bytes!("../../fixtures/fonts/NotoSansCJKjp-Subset.otf").to_vec(),
+        ],
+        ..EngineOptions::default()
+    })
+    .unwrap();
+    let input = r#"{
+        "v":1,
+        "pages":[{"size":{"width":240,"height":200},"children":[{"t":"text","text":"漢字"}]}],
+        "formFields":[{"type":"text","name":"name","label":"Name","page":1,
+                       "rect":{"x":20,"y":110,"width":150,"height":24}}]
+    }"#;
+    let source = engine.render(input.as_bytes()).unwrap();
+    let document = Document::open(source).unwrap();
+    assert!(
+        document
+            .page_content(0)
+            .unwrap()
+            .text
+            .iter()
+            .any(|run| run.text == "漢字")
+    );
+    let filled = document
+        .filled_pdf(&form_updates(&[("name", "字漢")]))
+        .unwrap();
+    let reopened = Document::open(filled).unwrap();
+    let content = reopened.page_content(0).unwrap();
+    assert_eq!(content.fields[0].value, "字漢");
+    assert!(content.text.iter().any(|run| run.text == "字漢"));
+    let frame = reopened.render_page(0, 1.0, None).unwrap();
+    assert!((24..47).any(|x| (114..130).any(|y| pixel(&frame, x, y)[0] < 64)));
+}
+
+#[test]
+fn acroform_reuses_cjk_glyphs_only_embedded_in_the_existing_appearance() {
+    use rentnerpdf::pdf::syntax::object::{Array, Dict, Stream};
+    use rentnerpdf::pdf::syntax::{Pdf, import_resources};
+    use rentnerpdf::{Engine, EngineOptions};
+
+    let engine = Engine::new(EngineOptions {
+        default_fonts: vec![
+            include_bytes!("../../fixtures/fonts/NotoSansCJKjp-Subset.otf").to_vec(),
+        ],
+        ..EngineOptions::default()
+    })
+    .unwrap();
+    let input = r#"{
+        "v":1,
+        "pages":[{"size":{"width":240,"height":200}}],
+        "formFields":[{"type":"text","name":"name","label":"Name","page":1,"value":"漢字",
+                       "rect":{"x":20,"y":110,"width":150,"height":24}}]
+    }"#;
+    let source = engine.render(input.as_bytes()).unwrap();
+    let parsed = Pdf::new(source.clone()).unwrap();
+    let page = &parsed.pages()[0];
+    assert!(import_resources(page).all(|(name, fonts)| name != b"Font" || fonts.is_empty()));
+    let root = parsed.xref().get::<Dict>(parsed.xref().root()).unwrap();
+    let defaults = root
+        .get::<Dict>(b"AcroForm")
+        .and_then(|form| form.get::<Dict>(b"DR"))
+        .and_then(|resources| resources.get::<Dict>(b"Font"));
+    let has_cid_font = |fonts: &Dict| {
+        fonts.keys().any(|key| {
+            fonts
+                .get::<Dict>(key)
+                .is_some_and(|font| font.name_eq(b"Subtype", b"Type0"))
+        })
+    };
+    assert!(!defaults.as_ref().is_some_and(has_cid_font));
+    let widget = page
+        .raw()
+        .get::<Array>(b"Annots")
+        .unwrap()
+        .iter::<Dict>()
+        .next()
+        .unwrap();
+    let normal = widget
+        .get::<Dict>(b"AP")
+        .unwrap()
+        .get::<Stream>(b"N")
+        .unwrap();
+    let fonts = normal
+        .dict()
+        .get::<Dict>(b"Resources")
+        .unwrap()
+        .get::<Dict>(b"Font")
+        .unwrap();
+    assert!(has_cid_font(&fonts));
+
+    let filled = Document::open(source)
+        .unwrap()
+        .filled_pdf(&form_updates(&[("name", "字漢")]))
+        .unwrap();
+    let reopened = Document::open(filled).unwrap();
+    let content = reopened.page_content(0).unwrap();
+    assert_eq!(content.fields[0].value, "字漢");
+    assert!(content.text.iter().any(|run| run.text == "字漢"));
 }
 
 #[test]
@@ -382,6 +649,7 @@ fn pdf_content_rotates_cropped_text_and_resolves_named_and_explicit_goto() {
         content.links[0].destination,
         LinkDestination::Page {
             index: 1,
+            left: Some(50.0),
             top: Some(35.0)
         }
     ));
@@ -389,6 +657,7 @@ fn pdf_content_rotates_cropped_text_and_resolves_named_and_explicit_goto() {
         content.links[1].destination,
         LinkDestination::Page {
             index: 1,
+            left: None,
             top: Some(55.0)
         }
     ));
@@ -438,6 +707,7 @@ fn layout_content_keeps_unicode_positions_and_resolves_anchor_to_layout_page() {
         content.links[0].destination,
         LinkDestination::Page {
             index: 1,
+            left: Some(24.0),
             top: Some(24.0)
         }
     ));

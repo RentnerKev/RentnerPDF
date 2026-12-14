@@ -2,6 +2,7 @@
 
 mod appearance;
 mod export;
+mod fonts;
 
 use crate::geometry::{Affine, Rect};
 use crate::hash::FxHashMap;

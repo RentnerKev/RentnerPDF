@@ -53,6 +53,21 @@ function sampleWithManyBookmarks(): Buffer {
     ])
 }
 
+function sampleWithHorizontalDestination(): Buffer {
+    return pdfFromObjects([
+        '<< /Type /Catalog /Pages 2 0 R /Outlines 9 0 R >>',
+        '<< /Type /Pages /Count 2 /Kids [3 0 R 4 0 R] >>',
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] /Resources << >> /Contents 5 0 R /Annots [7 0 R] >>',
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 1200 1000] /Resources << >> /Contents 6 0 R /Annots [8 0 R] >>',
+        stream('0 0 1 rg 40 270 140 40 re f'),
+        stream('1 0 0 rg 940 140 20 20 re f'),
+        '<< /Type /Annot /Subtype /Link /Rect [40 270 180 310] /Dest [4 0 R /XYZ 950 150 null] >>',
+        '<< /Type /Annot /Subtype /Link /Rect [940 140 960 160] /Dest [3 0 R /Fit] >>',
+        '<< /Type /Outlines /First 10 0 R /Last 10 0 R /Count 1 >>',
+        '<< /Title (Destination) /Parent 9 0 R /Dest [4 0 R /XYZ 950 150 null] >>',
+    ])
+}
+
 function pdfFromObjects(objects: readonly string[]): Buffer {
     let pdf = '%PDF-1.7\n'
     const rows = ['0000000000 65535 f \n']
@@ -122,6 +137,83 @@ test('loads virtual thumbnails, follows bookmarks and preserves pages in a dark 
     const second = await canvas(page, 2).boundingBox()
     expect(first?.y).toEqual(second?.y)
     expect(first!.x + first!.width).toBeLessThan(second!.x)
+})
+
+async function resizePdfViewport(page: Page, width: number) {
+    const pane = page.getByRole('region', { name: 'PDF pages' })
+    await pane.evaluate((element, clientWidth) => {
+        const viewer = element.closest<HTMLElement>('[data-rentnerpdf-viewer]')!
+        const gutter =
+            element.getBoundingClientRect().width - element.clientWidth
+        viewer.style.width = `${clientWidth + gutter}px`
+    }, width)
+    await expect
+        .poll(() => pane.evaluate((element) => element.clientWidth))
+        .toBe(width)
+    return pane
+}
+
+test('reveals spread pages when navigation starts with only an edge visible', async ({
+    page,
+}) => {
+    await choose(
+        page,
+        pdfFromObjects([
+            '<< /Type /Catalog /Pages 2 0 R >>',
+            '<< /Type /Pages /Count 2 /Kids [3 0 R 4 0 R] /MediaBox [0 0 600 800] >>',
+            '<< /Type /Page /Parent 2 0 R /Resources << >> /Contents 5 0 R >>',
+            '<< /Type /Page /Parent 2 0 R /Resources << >> /Contents 5 0 R >>',
+            stream('0 0 1 rg 0 780 600 20 re f'),
+        ]),
+    )
+    await expect(canvas(page, 1)).toBeInViewport()
+    const pane = await resizePdfViewport(page, 645)
+    await expect(page.getByLabel('Zoom level')).toHaveText('100%')
+    await button(page, 'Zoom in').click()
+    await button(page, 'Zoom out').click()
+    await page.getByLabel('Page layout').selectOption('spread')
+    await expect(page.getByLabel('Zoom level')).toHaveText('100%')
+    await pane.evaluate((element) => {
+        element.scrollLeft = 0
+    })
+    await expect(canvas(page, 2)).toBeInViewport()
+    await expect(canvas(page, 2)).not.toBeInViewport({ ratio: 0.1 })
+
+    await button(page, 'Next page').click()
+    await expect(page.getByLabel('Page number')).toHaveValue('2')
+    await expect(canvas(page, 2)).toBeInViewport({ ratio: 0.4 })
+    await expect(canvas(page, 1)).not.toBeInViewport({ ratio: 0.1 })
+
+    await button(page, 'Previous page').click()
+    await expect(page.getByLabel('Page number')).toHaveValue('1')
+    await expect(canvas(page, 1)).toBeInViewport({ ratio: 0.4 })
+})
+
+test('jumps to both coordinates of an internal link on a wide page', async ({
+    page,
+}) => {
+    await choose(page, sampleWithHorizontalDestination())
+    await expect(canvas(page, 1)).toBeInViewport()
+    await resizePdfViewport(page, 500)
+    await page.getByRole('link', { name: 'Go to page 2' }).click()
+    await expect(
+        page.getByRole('link', { name: 'Go to page 1' }),
+    ).toBeInViewport({ ratio: 0.9 })
+})
+
+test('rotates both coordinates of a bookmark before jumping to its destination', async ({
+    page,
+}) => {
+    await choose(page, sampleWithHorizontalDestination())
+    await expect(canvas(page, 1)).toBeInViewport()
+    await resizePdfViewport(page, 500)
+    await button(page, 'Rotate clockwise').click()
+    await button(page, 'Toggle sidebar').click()
+    await button(page, 'Outline').click()
+    await button(page, 'Destination').click()
+    await expect(
+        page.getByRole('link', { name: 'Go to page 1' }),
+    ).toBeInViewport({ ratio: 0.9 })
 })
 
 test('keeps both spread pages mounted when a bookmark cannot scroll them', async ({

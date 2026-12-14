@@ -219,6 +219,32 @@ const part = (first: number, total: number, etag: string) =>
         },
     })
 
+test.each([undefined, 'W/"one"', '"one", "two"', '"incomplete'])(
+    'downloads one complete revision when Last-Modified is shared and the ETag is %s',
+    async (etag) => {
+        const headers = new Headers({
+            'Last-Modified': 'Mon, 14 Dec 2026 10:00:00 GMT',
+            'Content-Range': 'bytes 0-262143/262147',
+        })
+        if (etag) headers.set('ETag', etag)
+        const fetchPdf = spyOn(globalThis, 'fetch')
+            .mockResolvedValueOnce(
+                new Response(new Uint8Array(262144), { status: 206, headers }),
+            )
+            .mockResolvedValueOnce(new Response(new Uint8Array(262147).fill(1)))
+        const onRanges = mock(() => {})
+        const input = await snapshot(endpoint, undefined, undefined, {
+            onRanges,
+        })
+        expect(fetchPdf.mock.calls[1]?.[1]?.headers).toBeUndefined()
+        expect(onRanges).not.toHaveBeenCalled()
+        expect('pdf' in input && input.pdf.size).toBe(262147)
+        expect(
+            'pdf' in input && (await input.pdf.bytes()).every((b) => b === 1),
+        ).toBe(true)
+    },
+)
+
 test('rejects excessive totals and never assembles bytes from two revisions', async () => {
     spyOn(globalThis, 'fetch')
         .mockResolvedValueOnce(part(0, limit + 1, '"one"'))

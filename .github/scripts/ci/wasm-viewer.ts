@@ -25,7 +25,13 @@ for (const module of [viewer, layout]) {
     )
     assert.ok(entries.includes('rpdf_viewer_outline'))
     assert.ok(entries.includes('rpdf_viewer_take_missing'))
-    for (const name of ['open', 'password', 'is_encrypted', 'fill']) {
+    for (const name of [
+        'open',
+        'password',
+        'is_encrypted',
+        'form_font',
+        'fill',
+    ]) {
         assert.equal(entries.includes('rpdf_viewer_' + name), module === viewer)
     }
     for (const name of ['open_layout', 'add_asset', 'add_font']) {

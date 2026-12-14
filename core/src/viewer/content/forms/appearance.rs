@@ -1,16 +1,37 @@
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
 use crate::pdf::syntax::object::{Array, Dict};
 use crate::viewer::UPPER_HEX;
 
-use super::{FieldType, Widget};
+use super::export::Update;
+use super::fonts::{Fonts, Glyph, Resource};
+use super::{Error, FieldType, Widget};
 
-pub(super) fn text(widget: &Widget, value: &str, choice: Option<usize>) -> Vec<u8> {
+pub(super) fn text(
+    widget: &Widget,
+    value: &str,
+    choice: Option<usize>,
+    fonts: &mut Fonts<'_>,
+    update: &mut Update,
+) -> Result<Vec<u8>, Error> {
     let style = Style::new(widget);
     let mut content = style.background();
+    let mut resources = BTreeSet::new();
     let size = (style.height * 0.63).clamp(1.0, 12.0);
     let baseline = ((style.height - size) / 2.0 + size * 0.23).max(0.0);
     content.push_str("/Tx BMC\n");
+    let mut draw_text = |content: &mut String, value: &str, baseline, multiline| {
+        write_text(
+            content,
+            value,
+            &style,
+            (baseline, size, multiline),
+            fonts,
+            update,
+            &mut resources,
+        )
+    };
     if widget.region.list && !widget.region.options.is_empty() {
         let line_height = size * 1.18;
         let rows = ((style.height - 2.0 * style.inset) / line_height)
@@ -36,56 +57,11 @@ pub(super) fn text(widget: &Widget, value: &str, choice: Option<usize>) -> Vec<u
                     line_height,
                 );
             }
-            draw_line(
-                &mut content,
-                &option.label,
-                style.inset,
-                baseline,
-                size,
-                style.width,
-            );
+            draw_text(&mut content, &option.label, baseline, false)?;
         }
     } else if widget.region.multiline {
-        let line_height = size * 1.20;
-        let rows = ((style.height - 2.0 * style.inset) / line_height)
-            .floor()
-            .clamp(1.0, 50.0) as usize;
-        let columns = ((style.width - 2.0 * style.inset) / (size * 0.55))
-            .floor()
-            .clamp(1.0, 512.0) as usize;
-        let mut line = String::new();
-        let mut row = 0;
-        let mut count = 0;
-        let mut prev_cr = false;
-        for raw in value.chars().chain(std::iter::once('\n')) {
-            if prev_cr && raw == '\n' {
-                prev_cr = false;
-                continue;
-            }
-            prev_cr = raw == '\r';
-            let character = if raw == '\r' { '\n' } else { raw };
-            if character == '\n' || count == columns {
-                let baseline = style.height - style.inset - size - row as f64 * line_height;
-                draw_line(
-                    &mut content,
-                    &line,
-                    style.inset,
-                    baseline,
-                    size,
-                    style.width,
-                );
-                line.clear();
-                count = 0;
-                row += 1;
-                if row == rows {
-                    break;
-                }
-            }
-            if character != '\n' {
-                line.push(character);
-                count += 1;
-            }
-        }
+        let first = style.height - style.inset - size;
+        draw_text(&mut content, value, first, true)?;
     } else {
         let display = match choice {
             Some(index) => widget
@@ -95,17 +71,10 @@ pub(super) fn text(widget: &Widget, value: &str, choice: Option<usize>) -> Vec<u
                 .map_or(value, |option| option.label.as_str()),
             None => value,
         };
-        draw_line(
-            &mut content,
-            display,
-            style.inset,
-            baseline,
-            size,
-            style.width,
-        );
+        draw_text(&mut content, display, baseline, false)?;
     }
     content.push_str("EMC\nQ\n");
-    stream(widget, &content, true)
+    Ok(stream(widget, &content, &resources))
 }
 
 pub(super) fn button(widget: &Widget, selected: bool) -> Vec<u8> {
@@ -161,23 +130,24 @@ pub(super) fn button(widget: &Widget, selected: bool) -> Vec<u8> {
         }
     }
     content.push_str("Q\n");
-    stream(widget, &content, false)
+    stream(widget, &content, &BTreeSet::new())
 }
 
-fn stream(widget: &Widget, content: &str, font: bool) -> Vec<u8> {
-    let resources = if font {
-        " /Resources << /Font << /RVF << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >> >> >>"
-    } else {
-        ""
-    };
-    let mut out = String::with_capacity(content.len() + resources.len() + 128);
+fn stream(widget: &Widget, content: &str, resources: &BTreeSet<Resource>) -> Vec<u8> {
+    let mut out = String::with_capacity(content.len() + 128);
     let _ = write!(
         out,
-        "<< /Type /XObject /Subtype /Form /FormType 1 /BBox [0 0 {:.4} {:.4}]{resources} /Length {} >>\nstream\n",
-        widget.width,
-        widget.height,
-        content.len(),
+        "<< /Type /XObject /Subtype /Form /FormType 1 /BBox [0 0 {:.4} {:.4}]",
+        widget.width, widget.height,
     );
+    if !resources.is_empty() {
+        out.push_str(" /Resources << /Font << ");
+        for resource in resources {
+            resource.write_font(&mut out);
+        }
+        out.push_str(" >> >>");
+    }
+    let _ = write!(out, " /Length {} >>\nstream\n", content.len(),);
     out.push_str(content);
     out.push_str("endstream");
     out.into_bytes()
@@ -314,19 +284,133 @@ fn write_color(content: &mut String, color: Color, fill: bool) {
     content.push('\n');
 }
 
-fn draw_line(content: &mut String, value: &str, x: f64, y: f64, size: f64, width: f64) {
-    let columns = ((width - 2.0 * x) / (size * 0.29)).ceil().clamp(1.0, 512.0) as usize;
-    let _ = write!(content, "0 g BT /RVF {size:.4} Tf {x:.4} {y:.4} Td <");
-    for character in value.chars().take(columns) {
-        let byte = win_ansi(character);
-        content.push(char::from(UPPER_HEX[usize::from(byte >> 4)]));
-        content.push(char::from(UPPER_HEX[usize::from(byte & 15)]));
+fn write_text(
+    content: &mut String,
+    value: &str,
+    style: &Style,
+    (baseline, size, multiline): (f64, f64, bool),
+    fonts: &mut Fonts<'_>,
+    update: &mut Update,
+    resources: &mut BTreeSet<Resource>,
+) -> Result<(), Error> {
+    let width = style.width - 2.0 * style.inset;
+    let line_height = size * 1.20;
+    let rows = if multiline {
+        ((style.height - 2.0 * style.inset) / line_height)
+            .floor()
+            .clamp(1.0, 50.0) as usize
+    } else {
+        1
+    };
+    let standard = value
+        .chars()
+        .take(rows * 512)
+        .all(|character| win_ansi(character).is_some());
+    let mut line = Vec::new();
+    let mut used = 0.0;
+    let mut row = 0;
+    let mut chars = value.chars().peekable();
+    while let Some(c) = chars.next() {
+        let glyph = if multiline && matches!(c, '\r' | '\n') {
+            if c == '\r' {
+                chars.next_if_eq(&'\n');
+            }
+            None
+        } else {
+            let character = if matches!(c, '\t' | '\r' | '\n') {
+                ' '
+            } else {
+                c
+            };
+            let code = if standard { win_ansi(character) } else { None };
+            Some(fonts.encode(character, code, update)?)
+        };
+        let advance = glyph.as_ref().map_or(0.0, |g| g.advance * size / 1000.0);
+        // Wrap before clipping a wide glyph. Keep a hard cap for zero-width marks.
+        if glyph.is_none()
+            || line.len() == 512
+            || (multiline && !line.is_empty() && used + advance > width)
+        {
+            let y = baseline - row as f64 * line_height;
+            write_line(content, &line, style.inset, y, size, resources);
+            line.clear();
+            row += 1;
+            if row == rows {
+                return Ok(());
+            }
+            used = 0.0;
+        }
+        if let Some(glyph) = glyph {
+            used += advance;
+            line.push(glyph);
+        }
     }
-    content.push_str("> Tj ET\n");
+    if !line.is_empty() {
+        let y = baseline - row as f64 * line_height;
+        write_line(content, &line, style.inset, y, size, resources);
+    }
+    Ok(())
 }
 
-fn win_ansi(c: char) -> u8 {
-    match c {
+fn write_line(
+    content: &mut String,
+    line: &[Glyph],
+    x: f64,
+    y: f64,
+    size: f64,
+    resources: &mut BTreeSet<Resource>,
+) {
+    let _ = writeln!(content, "0 g BT {x:.4} {y:.4} Td");
+    let mut current = None;
+    let mut open = false;
+    for glyph in line {
+        let switch_font = current != Some(glyph.resource);
+        if open && (switch_font || glyph.actual_text.is_some()) {
+            content.push_str("> Tj\n");
+            open = false;
+        }
+        if switch_font {
+            resources.insert(glyph.resource);
+            glyph.resource.write_name(content);
+            let _ = writeln!(content, " {size:.4} Tf");
+            current = Some(glyph.resource);
+        }
+        if let Some(text) = glyph.actual_text {
+            content.push_str("/Span << /ActualText <FEFF");
+            for unit in text.encode_utf16(&mut [0; 2]) {
+                for byte in unit.to_be_bytes() {
+                    hex_byte(content, byte);
+                }
+            }
+            content.push_str("> >> BDC\n");
+        }
+        if !open {
+            content.push('<');
+            open = true;
+        }
+        let [high, low] = glyph.code.to_be_bytes();
+        if glyph.resource != Resource::Helvetica {
+            hex_byte(content, high);
+        }
+        hex_byte(content, low);
+        if glyph.actual_text.is_some() {
+            content.push_str("> Tj\nEMC\n");
+            open = false;
+        }
+    }
+    if open {
+        content.push_str("> Tj\n");
+    }
+    content.push_str("ET\n");
+}
+
+fn hex_byte(content: &mut String, byte: u8) {
+    content.push(char::from(UPPER_HEX[usize::from(byte >> 4)]));
+    content.push(char::from(UPPER_HEX[usize::from(byte & 15)]));
+}
+
+fn win_ansi(c: char) -> Option<u8> {
+    Some(match c {
         '\u{20}'..='\u{7e}' | '\u{a0}'..='\u{ff}' => c as u8,
         '\t' | '\r' | '\n' => b' ',
         '€' => 0x80,
@@ -356,6 +440,6 @@ fn win_ansi(c: char) -> u8 {
         'œ' => 0x9c,
         'ž' => 0x9e,
         'Ÿ' => 0x9f,
-        _ => b'?',
-    }
+        _ => return None,
+    })
 }

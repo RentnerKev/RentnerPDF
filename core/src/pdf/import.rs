@@ -97,6 +97,9 @@ impl<'pdf> PageImporter<'pdf> {
             .rotate(source.rotation())
             .parent(self.parent)
             .contents(contents);
+        if source.user_unit() != 1.0 {
+            page.pair(Name(b"UserUnit"), source.user_unit() as f32);
+        }
         self.references.group(source, &mut page)?;
         self.references.resources(source, &mut page.resources())?;
         Ok(())
