@@ -39,12 +39,11 @@ export function contentRange(
 }
 
 export function version(response: Response): string | undefined {
-    let validator = response.headers.get('etag')
-    if (!validator?.startsWith('"')) {
-        validator = response.headers.get('last-modified')
-        if (!validator || !Number.isFinite(Date.parse(validator))) return
-    }
-    return response.url + '\n' + validator
+    // Two revisions can share a Last-Modified second. Only combine partial
+    // responses with the same strong entity tag (RFC 9110 §15.3.7.3).
+    const tag = response.headers.get('etag')
+    if (tag && /^"[\x21\x23-\x7e\x80-\xff]*"$/.test(tag))
+        return response.url + '\n' + tag
 }
 
 async function decodeBlob(blob: Blob): Promise<string> {

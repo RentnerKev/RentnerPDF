@@ -178,7 +178,7 @@ async function downloadPdf(
                 if (!ranges.complete) onRanges(ranges)
                 return first
             }
-            // CORS may hide the range metadata. Use one atomic response then.
+            // Missing range metadata or a strong ETag requires a single response.
             if (response.body) cancelDownload(response.body)
             response = await fetch(url.href, { signal })
         }
