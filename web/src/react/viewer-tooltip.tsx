@@ -15,10 +15,20 @@ export function withTooltip(
     children: ReactElement<TriggerProps>,
     nativeTitle = true,
 ) {
-    const { 'aria-label': label, 'aria-keyshortcuts': shortcut, disabled } = children.props
-    if (!Tooltip) return nativeTitle ? cloneElement(children, { title: label }) : children
+    const {
+        'aria-label': label,
+        'aria-keyshortcuts': shortcut,
+        disabled,
+    } = children.props
+    if (!Tooltip)
+        return nativeTitle ? cloneElement(children, { title: label }) : children
     return (
-        <Tooltip key={children.key ?? undefined} label={label} shortcut={shortcut} disabled={disabled}>
+        <Tooltip
+            key={children.key ?? undefined}
+            label={label}
+            shortcut={shortcut}
+            disabled={disabled}
+        >
             {children}
         </Tooltip>
     )
@@ -40,8 +50,9 @@ export function viewerButtons(
         text: ReactNode,
         compact = false,
         expanded?: boolean,
-    ) => withTooltip(
-        part,
+    ) =>
+        withTooltip(
+            part,
             <button
                 key={action}
                 type="button"
@@ -56,6 +67,6 @@ export function viewerButtons(
             >
                 {icons?.[action] ?? text}
             </button>,
-        nativeTitle,
-    )
+            nativeTitle,
+        )
 }

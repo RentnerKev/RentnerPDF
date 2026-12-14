@@ -1,5 +1,9 @@
 /** @jsxImportSource react */
-import { CustomSelect, type SelectClassNames, type SingleSelectProps } from '@rentnerkev/select'
+import {
+    CustomSelect,
+    type SelectClassNames,
+    type SingleSelectProps,
+} from '@rentnerkev/select'
 import { CustomTooltip } from '@rentnerkev/tooltips'
 import {
     BookOpen,
@@ -98,26 +102,33 @@ export function ToolbarSelect(props: ToolbarSelectProps) {
             open={state.tooltipOpen}
             onOpenChange={handler.handleTooltipOpen}
         >
-        <SelectTrigger
-            ref={setter.setContainer}
-            data-pdf-part={props.part}
-            className={state.compact ? 'w-13' : props.className}
-            select={{
-                'aria-label': props.label,
-                triggerRef: refs.trigger,
-                value: props.value,
-                onValueChange: props.onValueChange,
-                options: props.options,
-                searchable: false,
-                controlSize: 'sm',
-                contentWidth: 'content',
-                portalContainer: state.container,
-                classNames: state.compact ? compactClasses : selectClasses,
-                renderOption: (option) => <Choice {...option} />,
-                renderValue: ([option]) =>
-                    option && <Choice {...option} labelClassName={state.compact ? 'sr-only' : 'truncate'} />,
-            }}
-        />
+            <SelectTrigger
+                ref={setter.setContainer}
+                data-pdf-part={props.part}
+                className={state.compact ? 'w-13' : props.className}
+                select={{
+                    'aria-label': props.label,
+                    triggerRef: refs.trigger,
+                    value: props.value,
+                    onValueChange: props.onValueChange,
+                    options: props.options,
+                    searchable: false,
+                    controlSize: 'sm',
+                    contentWidth: 'content',
+                    portalContainer: state.container,
+                    classNames: state.compact ? compactClasses : selectClasses,
+                    renderOption: (option) => <Choice {...option} />,
+                    renderValue: ([option]) =>
+                        option && (
+                            <Choice
+                                {...option}
+                                labelClassName={
+                                    state.compact ? 'sr-only' : 'truncate'
+                                }
+                            />
+                        ),
+                }}
+            />
         </CustomTooltip>
     )
 }

@@ -9,7 +9,10 @@ export function ActionTooltip({
     shortcut,
     disabled,
 }: PdfViewerTooltipProps) {
-    const key = shortcut === '=' ? '+' : shortcut?.split(' ')[0]?.replace('Control+', 'Ctrl+')
+    const key =
+        shortcut === '='
+            ? '+'
+            : shortcut?.split(' ')[0]?.replace('Control+', 'Ctrl+')
     const content = key ? (
         <span className="flex items-center gap-2">
             {label}
@@ -17,12 +20,20 @@ export function ActionTooltip({
                 {key}
             </kbd>
         </span>
-    ) : label
+    ) : (
+        label
+    )
 
     return (
-        <CustomTooltip disabledTrigger={disabled} content={content} disableHoverableContent={children.type === 'button'}>
+        <CustomTooltip
+            disabledTrigger={disabled}
+            content={content}
+            disableHoverableContent={children.type === 'button'}
+        >
             {/* The focusable disabled wrapper already exposes the button's name and role. */}
-            {disabled ? cloneElement(children, { 'aria-hidden': true }) : children}
+            {disabled
+                ? cloneElement(children, { 'aria-hidden': true })
+                : children}
         </CustomTooltip>
     )
 }

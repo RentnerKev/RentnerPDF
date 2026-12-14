@@ -17,9 +17,18 @@ function Select({ label, value, options }: PdfViewerToolbarSelectProps) {
     )
 }
 
-function Tooltip({ children, label, shortcut, disabled }: PdfViewerTooltipProps) {
+function Tooltip({
+    children,
+    label,
+    shortcut,
+    disabled,
+}: PdfViewerTooltipProps) {
     return (
-        <span data-hint={label} data-shortcut={shortcut} data-disabled={disabled}>
+        <span
+            data-hint={label}
+            data-shortcut={shortcut}
+            data-disabled={disabled}
+        >
             {children}
         </span>
     )
@@ -29,7 +38,9 @@ test('exposes labeled controls and shortcuts to an optional viewer tooltip', () 
     const customized = renderToStaticMarkup(
         <PdfViewer source="/custom.pdf" tooltip={Tooltip} />,
     )
-    expect(customized).toContain('data-hint="Search PDF" data-shortcut="Control+F Meta+F F3" data-disabled="true"')
+    expect(customized).toContain(
+        'data-hint="Search PDF" data-shortcut="Control+F Meta+F F3" data-disabled="true"',
+    )
     expect(customized).toContain('aria-label="Search PDF"')
     expect(customized).toContain('data-hint="Page layout"')
     expect(customized).not.toContain(' title=')

@@ -1,4 +1,8 @@
-import type { PdfViewerClassNames, PdfViewerPart, PdfViewerProps } from './Types/viewer.ts'
+import type {
+    PdfViewerClassNames,
+    PdfViewerPart,
+    PdfViewerProps,
+} from './Types/viewer.ts'
 
 export interface ViewerPartProps {
     readonly 'data-pdf-part': string

@@ -17,7 +17,9 @@ export function useToolbarSelectLogic({
     const selected = options.find((option) => option.value === value)
     function handleTooltipOpen(open: boolean) {
         // Focus and pointer events from the listbox bubble through the portal.
-        setTooltipOpen(open && trigger.current?.getAttribute('aria-expanded') === 'false')
+        setTooltipOpen(
+            open && trigger.current?.getAttribute('aria-expanded') === 'false',
+        )
     }
     return {
         state: {

@@ -74,80 +74,93 @@ export const ViewerToolbar = memo(function ViewerToolbar({
     const empty = pageCount === 0
     const button = viewerButtons(
         part,
-        isFullscreen ? { ...icons, fullscreenButton: icons?.exitFullscreenButton } : icons,
+        isFullscreen
+            ? { ...icons, fullscreenButton: icons?.exitFullscreenButton }
+            : icons,
     )
     const select = (props: PdfViewerToolbarSelectProps) =>
         Select ? (
             <Select {...props} />
-        ) : withTooltip(
-            part,
-            <select
-                form=""
-                aria-label={props.label}
-                {...part('input', props.part)}
-                value={props.value}
-                onChange={(event) => props.onValueChange(targetValue(event))}
-            >
-                {props.options.map(({ value, label }) => (
-                    <option key={value} value={value}>
-                        {label}
-                    </option>
-                ))}
-            </select>,
+        ) : (
+            withTooltip(
+                part,
+                <select
+                    form=""
+                    aria-label={props.label}
+                    {...part('input', props.part)}
+                    value={props.value}
+                    onChange={(event) =>
+                        props.onValueChange(targetValue(event))
+                    }
+                >
+                    {props.options.map(({ value, label }) => (
+                        <option key={value} value={value}>
+                            {label}
+                        </option>
+                    ))}
+                </select>,
+            )
         )
     const toolButtons = [
-        toolbar.sidebar && state.sidebarEnabled && button(
-            'sidebarButton',
-            'Toggle sidebar',
-            'B',
-            empty,
-            handler.handleToggleSidebar,
-            'Sidebar',
-            false,
-            state.sidebarTab !== undefined,
-        ),
-        toolbar.search && button(
-            'searchButton',
-            'Search PDF',
-            'Control+F Meta+F F3',
-            empty,
-            search.isOpen ? search.close : search.open,
-            'Search',
-            false,
-            search.isOpen,
-        ),
-        toolbar.rotate && button(
-            'rotateButton',
-            'Rotate clockwise',
-            'R',
-            empty,
-            handler.handleRotate,
-            'Rotate',
-        ),
-        toolbar.download && button(
-            'downloadButton',
-            'Download PDF',
-            'Control+S Meta+S',
-            empty || filesBusy,
-            handler.handleDownload,
-            'Download',
-        ),
-        toolbar.print && button(
-            'printButton',
-            'Print PDF',
-            'Control+P Meta+P',
-            empty || filesBusy,
-            handler.handlePrint,
-            'Print',
-        ),
-        toolbar.fullscreen && button(
-            'fullscreenButton',
-            isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen',
-            'F',
-            !state.canFullscreen,
-            handler.handleFullscreen,
-            isFullscreen ? 'Exit fullscreen' : 'Fullscreen',
-        ),
+        toolbar.sidebar &&
+            state.sidebarEnabled &&
+            button(
+                'sidebarButton',
+                'Toggle sidebar',
+                'B',
+                empty,
+                handler.handleToggleSidebar,
+                'Sidebar',
+                false,
+                state.sidebarTab !== undefined,
+            ),
+        toolbar.search &&
+            button(
+                'searchButton',
+                'Search PDF',
+                'Control+F Meta+F F3',
+                empty,
+                search.isOpen ? search.close : search.open,
+                'Search',
+                false,
+                search.isOpen,
+            ),
+        toolbar.rotate &&
+            button(
+                'rotateButton',
+                'Rotate clockwise',
+                'R',
+                empty,
+                handler.handleRotate,
+                'Rotate',
+            ),
+        toolbar.download &&
+            button(
+                'downloadButton',
+                'Download PDF',
+                'Control+S Meta+S',
+                empty || filesBusy,
+                handler.handleDownload,
+                'Download',
+            ),
+        toolbar.print &&
+            button(
+                'printButton',
+                'Print PDF',
+                'Control+P Meta+P',
+                empty || filesBusy,
+                handler.handlePrint,
+                'Print',
+            ),
+        toolbar.fullscreen &&
+            button(
+                'fullscreenButton',
+                isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen',
+                'F',
+                !state.canFullscreen,
+                handler.handleFullscreen,
+                isFullscreen ? 'Exit fullscreen' : 'Fullscreen',
+            ),
     ]
     const hasTools =
         toolbar.pageMode || toolbar.theme || toolButtons.some(Boolean)

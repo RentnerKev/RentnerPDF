@@ -7,5 +7,9 @@ function subscribe(notify: () => void) {
 
 // Portals attached to the body are hidden while the PDF viewer is fullscreen.
 export function useTooltipContainer() {
-    return useSyncExternalStore(subscribe, () => document.fullscreenElement, () => null)
+    return useSyncExternalStore(
+        subscribe,
+        () => document.fullscreenElement,
+        () => null,
+    )
 }

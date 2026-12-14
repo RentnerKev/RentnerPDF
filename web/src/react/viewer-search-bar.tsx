@@ -42,9 +42,30 @@ export const ViewerSearchBar = memo(function ViewerSearchBar({
                 {search.status}
             </span>
             <div {...part('group', 'searchActions')}>
-                {button('previousMatchButton', 'Previous match', 'Shift+F3', empty, search.previous, '↑')}
-                {button('nextMatchButton', 'Next match', 'F3', empty, search.next, '↓')}
-                {button('closeSearchButton', 'Close search', 'Escape', false, search.close, '×')}
+                {button(
+                    'previousMatchButton',
+                    'Previous match',
+                    'Shift+F3',
+                    empty,
+                    search.previous,
+                    '↑',
+                )}
+                {button(
+                    'nextMatchButton',
+                    'Next match',
+                    'F3',
+                    empty,
+                    search.next,
+                    '↓',
+                )}
+                {button(
+                    'closeSearchButton',
+                    'Close search',
+                    'Escape',
+                    false,
+                    search.close,
+                    '×',
+                )}
             </div>
         </div>
     )

@@ -8,9 +8,11 @@ import { usePlaygroundLogic } from './Hooks/usePlaygroundLogic.ts'
 import { useTooltipContainer } from './Hooks/useTooltipContainer.ts'
 
 const tooltipClasses = {
-    content: 'max-w-xs rounded-md border border-gray-700 bg-gray-900 px-2.5 py-1.5 text-xs font-medium text-white shadow-lg [overflow-wrap:anywhere]',
+    content:
+        'max-w-xs rounded-md border border-gray-700 bg-gray-900 px-2.5 py-1.5 text-xs font-medium text-white shadow-lg [overflow-wrap:anywhere]',
     arrow: 'fill-gray-900 stroke-gray-700',
-    disabledTrigger: 'shrink-0 rounded-md focus-visible:ring-(--toolbar-accent)',
+    disabledTrigger:
+        'shrink-0 rounded-md focus-visible:ring-(--toolbar-accent)',
 } satisfies TooltipClassNames
 
 export function Playground() {

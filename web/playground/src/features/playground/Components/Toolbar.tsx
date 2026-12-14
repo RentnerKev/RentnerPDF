@@ -56,15 +56,15 @@ export const Toolbar = memo(function Toolbar({
                     onValueChange={onSelectDocument}
                 />
                 <ActionTooltip label="Reset example" disabled={!isEdited}>
-                <button
-                    type="button"
-                    aria-label="Reset example"
-                    onClick={onReset}
-                    disabled={!isEdited}
-                    className="inline-flex size-9 shrink-0 items-center justify-center rounded-(--toolbar-radius) text-(--toolbar-text) transition-colors enabled:cursor-pointer enabled:hover:bg-(--toolbar-hover) focus-visible:outline-(--toolbar-accent) disabled:opacity-40"
-                >
-                    <RotateCcw aria-hidden="true" size={16} />
-                </button>
+                    <button
+                        type="button"
+                        aria-label="Reset example"
+                        onClick={onReset}
+                        disabled={!isEdited}
+                        className="inline-flex size-9 shrink-0 items-center justify-center rounded-(--toolbar-radius) text-(--toolbar-text) transition-colors enabled:cursor-pointer enabled:hover:bg-(--toolbar-hover) focus-visible:outline-(--toolbar-accent) disabled:opacity-40"
+                    >
+                        <RotateCcw aria-hidden="true" size={16} />
+                    </button>
                 </ActionTooltip>
                 <ToolbarSelect
                     label="Preview"
@@ -86,14 +86,14 @@ export const Toolbar = memo(function Toolbar({
             </p>
             {pdfUrl === undefined ? null : (
                 <ActionTooltip label="Download PDF">
-                <a
-                    href={pdfUrl}
-                    download={downloadName}
-                    className="col-start-2 row-start-1 inline-flex h-9 items-center gap-2 rounded-(--toolbar-radius) bg-teal-700 px-2.5 text-sm font-medium text-white transition-colors hover:bg-teal-800 focus-visible:outline-(--toolbar-accent) sm:col-start-3 sm:px-3"
-                >
-                    <Download aria-hidden="true" size={16} />
-                    <span className="max-sm:sr-only">Download PDF</span>
-                </a>
+                    <a
+                        href={pdfUrl}
+                        download={downloadName}
+                        className="col-start-2 row-start-1 inline-flex h-9 items-center gap-2 rounded-(--toolbar-radius) bg-teal-700 px-2.5 text-sm font-medium text-white transition-colors hover:bg-teal-800 focus-visible:outline-(--toolbar-accent) sm:col-start-3 sm:px-3"
+                    >
+                        <Download aria-hidden="true" size={16} />
+                        <span className="max-sm:sr-only">Download PDF</span>
+                    </a>
                 </ActionTooltip>
             )}
         </header>
