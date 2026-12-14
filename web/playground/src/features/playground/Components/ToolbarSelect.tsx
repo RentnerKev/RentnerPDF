@@ -46,8 +46,7 @@ const selectClasses = {
     viewport: 'p-1',
     groupLabel:
         'px-2.5 py-1.5 text-xs font-semibold tracking-wide text-(--toolbar-muted) uppercase',
-    option:
-        'min-h-9 rounded-md py-2 pl-2.5 pr-9 text-sm focus:bg-(--toolbar-hover) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--toolbar-accent) aria-selected:bg-(--toolbar-selected) aria-selected:font-medium aria-selected:text-(--toolbar-accent)',
+    option: 'min-h-9 rounded-md py-2 pl-2.5 pr-9 text-sm focus:bg-(--toolbar-hover) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--toolbar-accent) aria-selected:bg-(--toolbar-selected) aria-selected:font-medium aria-selected:text-(--toolbar-accent)',
     optionIndicator: 'right-2.5 left-auto! text-(--toolbar-accent)',
 } satisfies SelectClassNames
 

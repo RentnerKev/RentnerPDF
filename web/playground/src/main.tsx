@@ -14,8 +14,10 @@ const viewerClasses = {
     formField: 'focus-visible:outline-teal-600',
     button: 'rounded-md transition-colors focus-visible:outline-(--toolbar-accent)',
     input: 'rounded-md focus-visible:outline-(--toolbar-accent)',
-    searchButton: 'aria-expanded:bg-(--toolbar-selected) aria-expanded:text-(--toolbar-accent)',
-    sidebarButton: 'aria-expanded:bg-(--toolbar-selected) aria-expanded:text-(--toolbar-accent)',
+    searchButton:
+        'aria-expanded:bg-(--toolbar-selected) aria-expanded:text-(--toolbar-accent)',
+    sidebarButton:
+        'aria-expanded:bg-(--toolbar-selected) aria-expanded:text-(--toolbar-accent)',
     thumbnailButton:
         'aria-[current=page]:ring-1 aria-[current=page]:ring-inset aria-[current=page]:ring-teal-600',
     viewport: 'focus-visible:outline-teal-600',

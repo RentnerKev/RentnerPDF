@@ -36,7 +36,8 @@
 }
 
 @layer components {
-    :is([data-pdf-part~='toolbar'], [data-pdf-part~='searchActions']) button[data-pdf-part] {
+    :is([data-pdf-part~='toolbar'], [data-pdf-part~='searchActions'])
+        button[data-pdf-part] {
         @apply inline-flex size-8 items-center justify-center border-transparent p-0;
 
         & > svg {

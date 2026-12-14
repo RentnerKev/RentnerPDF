@@ -150,8 +150,10 @@ export interface PlaygroundLogicResult {
     }
 }
 
-export interface ToolbarSelectProps
-    extends Omit<PdfViewerToolbarSelectProps, 'part'> {
+export interface ToolbarSelectProps extends Omit<
+    PdfViewerToolbarSelectProps,
+    'part'
+> {
     readonly part?: PdfViewerToolbarSelectProps['part']
     readonly className?: string
 }

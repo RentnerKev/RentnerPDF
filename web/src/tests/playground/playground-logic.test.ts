@@ -158,7 +158,9 @@ test.skipIf(process.env.NODE_ENV === 'production')(
                     group: 'App files',
                 })
                 await act(() =>
-                    logic()?.handler.handleSelectDocument('app:src-invoice-tsx'),
+                    logic()?.handler.handleSelectDocument(
+                        'app:src-invoice-tsx',
+                    ),
                 )
                 await act(() => Bun.sleep(5))
                 expect(logic()?.state.source).toBe('// app invoice\n')
