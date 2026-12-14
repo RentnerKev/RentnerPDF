@@ -1,5 +1,35 @@
 # Changelog
 
+## v1.3.0
+
+[v1.2.1...v1.3.0](https://github.com/RentnerKev/RentnerPDF/compare/v1.2.1...v1.3.0)
+
+### Highlights
+
+- **Preview PDFs in your app.** Import `PdfViewer` from `@rentnerkev/pdf/viewer` for React, or use `openPdf` from `@rentnerkev/pdf/viewer/core` to draw pages on a canvas without React. The viewer opens URLs, files and byte buffers in a WebAssembly worker. [#297](https://github.com/RentnerKev/RentnerPDF/pull/297) · [#304](https://github.com/RentnerKev/RentnerPDF/pull/304)
+- **Preview a layout directly.** Pass `{ document }` to view a RentnerPDF document before writing a PDF. Zoom and search reuse the layout, and printing or downloading exports the same snapshot. [#304](https://github.com/RentnerKev/RentnerPDF/pull/304)
+- **Fill and export PDF forms.** Edit text fields, checkboxes, radio buttons and single-choice controls. The exported PDF includes printable appearances for the changed fields. [#304](https://github.com/RentnerKev/RentnerPDF/pull/304) · [#308](https://github.com/RentnerKev/RentnerPDF/pull/308)
+- **The Rust core now handles PDF writing, interpretation, font outlines and OpenType shaping in-tree.** The native and WebAssembly builds have no external Cargo runtime or build dependencies. [#260](https://github.com/RentnerKev/RentnerPDF/pull/260) · [#264](https://github.com/RentnerKev/RentnerPDF/pull/264) · [#301](https://github.com/RentnerKev/RentnerPDF/pull/301) · [#302](https://github.com/RentnerKev/RentnerPDF/pull/302) · [#303](https://github.com/RentnerKev/RentnerPDF/pull/303)
+
+### Viewer and playground
+
+- Navigate with thumbnails, outlines, page numbers or keyboard shortcuts. Select text, search across pages, follow links and switch between single pages and two-page spreads. The viewer prioritizes visible pages over thumbnails and background searches. [#304](https://github.com/RentnerKev/RentnerPDF/pull/304)
+- Use `PdfViewerProvider` for shared themes and styles. Per-viewer options customize toolbar groups, icons, selectors and tooltips. The playground uses Lucide icons, themed dropdowns and keyboard-accessible tooltips in both toolbars. Its preview menu also offers the browser's built-in viewer. [#304](https://github.com/RentnerKev/RentnerPDF/pull/304) · [#309](https://github.com/RentnerKev/RentnerPDF/pull/309)
+- Open password-protected PDFs locally. Downloads preserve the original encryption. Encrypted documents and password fields stay read-only. Form export reports missing glyphs, and complex scripts in field appearances have limited shaping support. [#304](https://github.com/RentnerKev/RentnerPDF/pull/304) · [#308](https://github.com/RentnerKev/RentnerPDF/pull/308)
+
+### Fixes and compatibility
+
+- The viewer combines HTTP ranges only when the final URL and a strong ETag agree. It falls back to a full response when the server cannot provide a reliable validator and stops if the document changes during loading. [#308](https://github.com/RentnerKev/RentnerPDF/pull/308)
+- Page sizes, rotated crops, form fields and destinations respect PDF `/UserUnit`. Links and outlines retain both coordinates, and relative web links use the document's base URI. [#308](https://github.com/RentnerKev/RentnerPDF/pull/308)
+- Text shaping restores localized glyphs for Catalan and Macedonian and keeps marks after a zero-width non-joiner in order. Search handles positioned Arabic and Hebrew marks and Greek final sigma. Fonts that rely exclusively on Apple Advanced Typography shaping use nominal glyphs. [#302](https://github.com/RentnerKev/RentnerPDF/pull/302) · [#308](https://github.com/RentnerKev/RentnerPDF/pull/308)
+- The new viewer exports are additive. Existing document inputs still use IR schema 1 and render workers still use `rentnerpdf-worker/1`. The Rust core now lives in `core/src`, with the fuzz and text oracle projects under `tools/`. [#303](https://github.com/RentnerKev/RentnerPDF/pull/303) · [#304](https://github.com/RentnerKev/RentnerPDF/pull/304)
+
+### Performance measurements
+
+All 48 paired measurements passed the PDF correctness checks. In separate GitHub Actions runs, native Node.js throughput for 10,000 invoices rose from 1,620.8 to 1,627.9 documents per second. The warm median for the 500-page statement fell from 323.7 to 305.8 ms.
+
+Long text reports and large tables took more time to render. On native Node.js, the warm median rose from 36.5 to 161.8 ms for 100 pages of text, from 2.67 to 9.42 s for 5,000 pages and from 86.7 to 178.3 ms for the 10,000-row table. WebAssembly also took longer in these three scenarios. The [benchmark report](docs/benchmarks.md) includes the runner details, raw data and reproduction steps. [Performance table](README.md#performance)
+
 ## v1.2.1
 
 [v1.2.0...v1.2.1](https://github.com/RentnerKev/RentnerPDF/compare/v1.2.0...v1.2.1)
