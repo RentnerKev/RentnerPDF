@@ -1,12 +1,5 @@
 import type { PdfFormValues } from '@rentnerkev/pdf/viewer'
-import {
-    type ChangeEvent,
-    useCallback,
-    useEffect,
-    useMemo,
-    useRef,
-    useState,
-} from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { playgroundExamples } from '../../../config/examples.ts'
 import { fetchAppSource } from '../../../lib/dev/app-files.ts'
 import { keepForReload, takeFromReload } from '../../../lib/dev/session.ts'
@@ -253,9 +246,23 @@ export function usePlaygroundLogic(): PlaygroundLogicResult {
         return () => sourceRequest.current?.abort()
     }, [handleLoadApp, handleLoadExample])
 
+    const documentOptions = useMemo(
+        () => [
+            ...playgroundExamples.map(({ id, title }) => ({
+                value: selectionValue({ kind: 'example', id }),
+                label: title,
+                group: 'Examples',
+            })),
+            ...appFiles.map(({ id, file: label }) => ({
+                value: selectionValue({ kind: 'app', id }),
+                label,
+                group: 'App files',
+            })),
+        ],
+        [appFiles],
+    )
     const handleSelectDocument = useCallback(
-        (event: ChangeEvent<HTMLSelectElement>) => {
-            const value = event.target.value
+        (value: string) => {
             if (value === selectionValue(selection)) return
             const example = playgroundExamples.find(
                 (entry) =>
@@ -324,12 +331,9 @@ export function usePlaygroundLogic(): PlaygroundLogicResult {
         [file, selection, canReveal, showAppSource],
     )
 
-    const handleSelectPreview = useCallback(
-        (event: ChangeEvent<HTMLSelectElement>) => {
-            setBrowserPreview(event.target.value === 'browser')
-        },
-        [],
-    )
+    const handleSelectPreview = useCallback((value: string) => {
+        setBrowserPreview(value === 'browser')
+    }, [])
 
     const handleFormChange = useCallback(
         (values: PdfFormValues) => {
@@ -374,8 +378,7 @@ export function usePlaygroundLogic(): PlaygroundLogicResult {
 
     return {
         state: {
-            examples: playgroundExamples,
-            appFiles,
+            documentOptions,
             documentValue: selectionValue(selection),
             browserPreview,
             formValues: edits?.values,

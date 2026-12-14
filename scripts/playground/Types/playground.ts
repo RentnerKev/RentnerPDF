@@ -20,7 +20,10 @@ export type TailwindCompile = (
         base: string
         loadStylesheet: (id: string, base: string) => Promise<Stylesheet>
     },
-) => Promise<{ build: (candidates: string[]) => string }>
+) => Promise<{
+    sources: { base: string; pattern: string; negated: boolean }[]
+    build: (candidates: string[]) => string
+}>
 
 /** What `Bun.build` reports for a failed build (a `BuildMessage`). */
 export interface BuildMessageLike {

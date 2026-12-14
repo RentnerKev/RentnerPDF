@@ -9,12 +9,13 @@ import { Playground } from './features/playground/index.tsx'
 
 const viewerClasses = {
     root: 'h-full rounded-none border-0',
-    toolbar: 'gap-x-3 bg-[var(--pdf-viewer-controls)]',
+    toolbar:
+        'gap-x-2 bg-[var(--pdf-viewer-controls)] [--rentner-control-sm:2rem]',
     formField: 'focus-visible:outline-teal-600',
-    button: 'rounded-md transition-colors focus-visible:outline-teal-600',
-    input: 'rounded-md focus-visible:outline-teal-600',
-    searchButton: 'aria-expanded:border-teal-600',
-    sidebarButton: 'aria-expanded:border-teal-600',
+    button: 'rounded-md transition-colors focus-visible:outline-(--toolbar-accent)',
+    input: 'rounded-md focus-visible:outline-(--toolbar-accent)',
+    searchButton: 'aria-expanded:bg-(--toolbar-selected) aria-expanded:text-(--toolbar-accent)',
+    sidebarButton: 'aria-expanded:bg-(--toolbar-selected) aria-expanded:text-(--toolbar-accent)',
     thumbnailButton:
         'aria-[current=page]:ring-1 aria-[current=page]:ring-inset aria-[current=page]:ring-teal-600',
     viewport: 'focus-visible:outline-teal-600',

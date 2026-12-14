@@ -1,4 +1,49 @@
 @import 'tailwindcss';
+@import '@rentnerkev/select/tailwind.css';
+
+/* Both toolbar selects and their popups use the nearest palette. */
+:root {
+    --toolbar-surface: var(--color-white);
+    --toolbar-text: var(--color-gray-900);
+    --toolbar-muted: var(--color-gray-500);
+    --toolbar-border: var(--color-gray-300);
+    --toolbar-hover: var(--color-gray-100);
+    --toolbar-accent: var(--color-teal-700);
+    --toolbar-selected: var(--color-teal-50);
+    --toolbar-radius: var(--radius-lg);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --toolbar-surface: var(--color-gray-900);
+        --toolbar-text: var(--color-gray-100);
+        --toolbar-muted: var(--color-gray-400);
+        --toolbar-border: var(--color-gray-700);
+        --toolbar-hover: var(--color-gray-800);
+        --toolbar-accent: var(--color-teal-300);
+        --toolbar-selected: var(--color-teal-950);
+    }
+}
+
+[data-rentnerpdf-viewer] {
+    --toolbar-surface: var(--pdf-viewer-controls);
+    --toolbar-text: var(--pdf-viewer-text);
+    --toolbar-muted: var(--pdf-viewer-muted);
+    --toolbar-border: var(--pdf-viewer-border);
+    --toolbar-hover: var(--pdf-viewer-hover);
+    --toolbar-accent: var(--pdf-viewer-accent);
+    --toolbar-selected: var(--pdf-viewer-selected);
+}
+
+@layer components {
+    :is([data-pdf-part~='toolbar'], [data-pdf-part~='searchActions']) button[data-pdf-part] {
+        @apply inline-flex size-8 items-center justify-center border-transparent p-0;
+
+        & > svg {
+            @apply size-4;
+        }
+    }
+}
 
 /*
  * The code editor (CodeMirror) creates its DOM at runtime, so Tailwind

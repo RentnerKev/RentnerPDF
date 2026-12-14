@@ -61,9 +61,19 @@ export function PdfViewer(props: PdfViewerProps): ReactElement {
             }}
         >
             {!unstyled && <style nonce={props.nonce}>{viewerCss}</style>}
-            <ViewerToolbar part={part} state={state} handler={handler} />
+            <ViewerToolbar
+                part={part}
+                state={state}
+                handler={handler}
+                icons={props.toolbarIcons}
+                Select={props.toolbarSelect}
+            />
             {state.toolbar.search && state.search.isOpen && (
-                <ViewerSearchBar part={part} search={state.search} />
+                <ViewerSearchBar
+                    part={part}
+                    search={state.search}
+                    icons={props.toolbarIcons}
+                />
             )}
             <div {...part('body')} style={styles.body}>
                 {document.status === 'ready' &&

@@ -61,10 +61,6 @@ async function withPlayground(
     })
 }
 
-/** The picker's change to `value`: only its target's value is read. */
-const select = (value: string) =>
-    ({ target: { value } }) as unknown as React.ChangeEvent<HTMLSelectElement>
-
 test.skipIf(process.env.NODE_ENV === 'production')(
     'typing while a picked example loads edits the new document',
     async () => {
@@ -80,9 +76,7 @@ test.skipIf(process.env.NODE_ENV === 'production')(
                 expect(logic()?.state.source).toBe('// invoice\n')
 
                 await act(() =>
-                    logic()?.handler.handleSelectDocument(
-                        select('example:report'),
-                    ),
+                    logic()?.handler.handleSelectDocument('example:report'),
                 )
                 // The invoice's text is gone while the report loads.
                 expect(logic()?.state).toMatchObject({
@@ -158,11 +152,13 @@ test.skipIf(process.env.NODE_ENV === 'production')(
         try {
             await withPlayground(async (logic) => {
                 await act(() => Bun.sleep(5))
-                expect(logic()?.state.appFiles).toHaveLength(1)
+                expect(logic()?.state.documentOptions).toContainEqual({
+                    value: 'app:src-invoice-tsx',
+                    label: 'src/invoice.tsx',
+                    group: 'App files',
+                })
                 await act(() =>
-                    logic()?.handler.handleSelectDocument(
-                        select('app:src-invoice-tsx'),
-                    ),
+                    logic()?.handler.handleSelectDocument('app:src-invoice-tsx'),
                 )
                 await act(() => Bun.sleep(5))
                 expect(logic()?.state.source).toBe('// app invoice\n')

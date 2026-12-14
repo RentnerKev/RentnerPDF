@@ -11,11 +11,11 @@ export function Playground() {
     return (
         <div className="flex h-dvh flex-col">
             <Toolbar
-                examples={state.examples}
-                appFiles={state.appFiles}
+                documentOptions={state.documentOptions}
                 documentValue={state.documentValue}
                 isEdited={state.isEdited}
                 renderSummary={state.renderSummary}
+                status={state.render.status}
                 pdfUrl={state.formValues ? undefined : state.render.pdfUrl}
                 downloadName={state.downloadName}
                 onSelectDocument={handler.handleSelectDocument}

@@ -1,11 +1,31 @@
 /** @jsxImportSource react */
 import { memo, type ReactElement, type ReactNode } from 'react'
-import type { PdfViewerLogicResult, PdfViewerPart } from './Types/viewer.ts'
+import type {
+    PdfViewerLogicResult,
+    PdfViewerPart,
+    PdfViewerProps,
+    PdfViewerToolbarIcons,
+    PdfViewerToolbarSelectProps,
+} from './Types/viewer.ts'
 import type { ViewerPart } from './viewer-styles.ts'
+import { targetValue } from './viewer-commands.ts'
+
+type ButtonPart = keyof PdfViewerToolbarIcons & PdfViewerPart
+
+const pageModes = [
+    { value: 'single', label: 'Single page' },
+    { value: 'spread', label: 'Two-page spread' },
+] as const
+
+const themes = [
+    { value: 'auto', label: 'Auto' },
+    { value: 'light', label: 'Light' },
+    { value: 'dark', label: 'Dark' },
+] as const
 
 type ToolButton = readonly [
     show: boolean,
-    action: PdfViewerPart,
+    action: ButtonPart,
     label: string,
     shortcut: string,
     disabled: boolean,
@@ -16,6 +36,8 @@ type ToolButton = readonly [
 
 interface ToolbarProps {
     readonly part: ViewerPart
+    readonly icons?: PdfViewerToolbarIcons
+    readonly Select?: PdfViewerProps['toolbarSelect']
     readonly state: Pick<
         PdfViewerLogicResult['state'],
         | 'toolbar'
@@ -58,11 +80,13 @@ export const ViewerToolbar = memo(function ViewerToolbar({
     state,
     handler,
     part,
+    icons,
+    Select,
 }: ToolbarProps): ReactElement | null {
     const { toolbar, pageCount, search, filesBusy, isFullscreen } = state
     const empty = pageCount === 0
     const button = (
-        action: PdfViewerPart,
+        action: ButtonPart,
         label: string,
         shortcut: string,
         disabled: boolean,
@@ -84,9 +108,30 @@ export const ViewerToolbar = memo(function ViewerToolbar({
             title={label}
             onClick={onClick}
         >
-            {text}
+            {action === 'fullscreenButton' && isFullscreen
+                ? (icons?.exitFullscreenButton ?? text)
+                : (icons?.[action] ?? text)}
         </button>
     )
+    const select = (props: PdfViewerToolbarSelectProps) =>
+        Select ? (
+            <Select {...props} />
+        ) : (
+            <select
+                form=""
+                aria-label={props.label}
+                title={props.label}
+                {...part('input', props.part)}
+                value={props.value}
+                onChange={(event) => props.onValueChange(targetValue(event))}
+            >
+                {props.options.map(({ value, label }) => (
+                    <option key={value} value={value}>
+                        {label}
+                    </option>
+                ))}
+            </select>
+        )
     const toolButtons: readonly ToolButton[] = [
         [
             toolbar.sidebar && state.sidebarEnabled,
@@ -245,33 +290,22 @@ export const ViewerToolbar = memo(function ViewerToolbar({
                                 expanded,
                             ),
                     )}
-                    {toolbar.pageMode && (
-                        <select
-                            form=""
-                            aria-label="Page layout"
-                            title="Page layout"
-                            {...part('input', 'pageModeSelect')}
-                            value={state.pageMode}
-                            onChange={handler.handlePageMode}
-                        >
-                            <option value="single">Single page</option>
-                            <option value="spread">Two-page spread</option>
-                        </select>
-                    )}
-                    {toolbar.theme && (
-                        <select
-                            form=""
-                            aria-label="Theme"
-                            title="Theme"
-                            {...part('input', 'themeSelect')}
-                            value={state.theme}
-                            onChange={handler.handleTheme}
-                        >
-                            <option value="auto">Auto</option>
-                            <option value="light">Light</option>
-                            <option value="dark">Dark</option>
-                        </select>
-                    )}
+                    {toolbar.pageMode &&
+                        select({
+                            part: 'pageModeSelect',
+                            label: 'Page layout',
+                            options: pageModes,
+                            value: state.pageMode,
+                            onValueChange: handler.handlePageMode,
+                        })}
+                    {toolbar.theme &&
+                        select({
+                            part: 'themeSelect',
+                            label: 'Theme',
+                            options: themes,
+                            value: state.theme,
+                            onValueChange: handler.handleTheme,
+                        })}
                 </div>
             )}
         </div>

@@ -1,15 +1,18 @@
 /** @jsxImportSource react */
 import { memo, type ReactElement } from 'react'
 import type { ViewerSearch } from './Hooks/useViewerSearch.ts'
-import { isComposing } from './viewer-commands.ts'
+import type { PdfViewerToolbarIcons } from './Types/viewer.ts'
+import { isComposing, targetValue } from './viewer-commands.ts'
 import type { ViewerPart } from './viewer-styles.ts'
 
 export const ViewerSearchBar = memo(function ViewerSearchBar({
     part,
     search,
+    icons,
 }: {
     readonly part: ViewerPart
     readonly search: ViewerSearch
+    readonly icons?: PdfViewerToolbarIcons
 }): ReactElement {
     return (
         <div role="search" aria-label="PDF search" {...part('searchBar')}>
@@ -22,12 +25,7 @@ export const ViewerSearchBar = memo(function ViewerSearchBar({
                 maxLength={512}
                 {...part('input', 'searchInput')}
                 value={search.query}
-                onChange={(event) =>
-                    search.setQuery(
-                        (event.currentTarget as unknown as { value: string })
-                            .value,
-                    )
-                }
+                onChange={(event) => search.setQuery(targetValue(event))}
                 onKeyDown={(event) => {
                     if (event.key === 'Enter' && !isComposing(event)) {
                         event.preventDefault()
@@ -48,7 +46,7 @@ export const ViewerSearchBar = memo(function ViewerSearchBar({
                     disabled={!search.matches.length}
                     onClick={search.previous}
                 >
-                    ↑
+                    {icons?.previousMatchButton ?? '↑'}
                 </button>
                 <button
                     type="button"
@@ -57,7 +55,7 @@ export const ViewerSearchBar = memo(function ViewerSearchBar({
                     disabled={!search.matches.length}
                     onClick={search.next}
                 >
-                    ↓
+                    {icons?.nextMatchButton ?? '↓'}
                 </button>
                 <button
                     type="button"
@@ -65,7 +63,7 @@ export const ViewerSearchBar = memo(function ViewerSearchBar({
                     {...part('button', 'closeSearchButton')}
                     onClick={search.close}
                 >
-                    ×
+                    {icons?.closeSearchButton ?? '×'}
                 </button>
             </div>
         </div>

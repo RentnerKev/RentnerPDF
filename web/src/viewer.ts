@@ -10,7 +10,9 @@ export type {
     PdfViewerPageMode,
     PdfViewerClassNames,
     PdfViewerPart,
+    PdfViewerToolbarIcons,
     PdfViewerToolbarOptions,
+    PdfViewerToolbarSelectProps,
 } from './react/Types/viewer.ts'
 export { openPdf, PdfPasswordError } from './viewer/core.ts'
 export type {

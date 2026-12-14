@@ -1,6 +1,9 @@
 import type { BackendName, RenderInput } from '@rentnerkev/pdf'
-import type { PdfFormValues } from '@rentnerkev/pdf/viewer'
-import type { ChangeEvent } from 'react'
+import type {
+    PdfFormValues,
+    PdfViewerToolbarSelectProps,
+} from '@rentnerkev/pdf/viewer'
+import type { Option } from '@rentnerkev/select'
 import type { AppFileSummary } from '../../../lib/dev/Types/dev-server.ts'
 import type {
     DocumentOrigin,
@@ -115,8 +118,7 @@ export interface DevServerOptions {
 
 export interface PlaygroundLogicResult {
     state: {
-        examples: readonly PlaygroundExample[]
-        appFiles: readonly AppFileSummary[]
+        documentOptions: readonly Option[]
         /** The picker's value: `example:<id>` or `app:<id>`. */
         documentValue: string
         browserPreview: boolean
@@ -138,8 +140,8 @@ export interface PlaygroundLogicResult {
         downloadName: string
     }
     handler: {
-        handleSelectDocument: (event: ChangeEvent<HTMLSelectElement>) => void
-        handleSelectPreview: (event: ChangeEvent<HTMLSelectElement>) => void
+        handleSelectDocument: (value: string) => void
+        handleSelectPreview: (value: string) => void
         handleFormChange: (values: PdfFormValues) => void
         handleSourceChange: (source: string) => void
         handleReset: () => void
@@ -148,12 +150,27 @@ export interface PlaygroundLogicResult {
     }
 }
 
+export interface ToolbarSelectProps
+    extends Omit<PdfViewerToolbarSelectProps, 'part'> {
+    readonly part?: PdfViewerToolbarSelectProps['part']
+    readonly className?: string
+}
+
+export interface ToolbarSelectLogicResult {
+    state: {
+        container: HTMLDivElement | null
+        compact: boolean
+        title: string
+    }
+    setter: { setContainer: (container: HTMLDivElement | null) => void }
+}
+
 export interface ToolbarProps {
-    readonly examples: readonly PlaygroundExample[]
-    readonly appFiles: readonly AppFileSummary[]
+    readonly documentOptions: readonly Option[]
     readonly documentValue: string
     readonly isEdited: boolean
     readonly renderSummary: string
+    readonly status: RenderStatus
     readonly pdfUrl?: string
     readonly downloadName: string
     readonly onSelectDocument: PlaygroundLogicResult['handler']['handleSelectDocument']
