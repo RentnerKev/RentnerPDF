@@ -44,6 +44,9 @@ fuzz_target!(|bytes: &[u8]| {
     if let Ok(frame) = pdf.render_page(page, scale, None) {
         assert_eq!(frame.width(), (width * scale).ceil() as u32);
         assert_eq!(frame.height(), (height * scale).ceil() as u32);
-        assert_eq!(frame.rgba().len(), (frame.width() * frame.height() * 4) as usize);
+        assert_eq!(
+            frame.rgba().len(),
+            (frame.width() * frame.height() * 4) as usize
+        );
     }
 });

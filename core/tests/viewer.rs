@@ -264,13 +264,19 @@ fn multiline_appearances_wrap_at_the_selected_fonts_actual_advance() {
     ))
     .unwrap();
     for value in ["WWWWWWWWWWWWWW", "ШШШШШШШШШШШШШШ"] {
-        let filled = document.filled_pdf(&form_updates(&[("notes", value)])).unwrap();
+        let filled = document
+            .filled_pdf(&form_updates(&[("notes", value)]))
+            .unwrap();
         let pdf = Document::open(filled).unwrap();
         let content = pdf.page_content(0).unwrap();
         assert_eq!(content.text.len(), 2);
         assert!(content.text.iter().all(|line| line.rect.x1 <= 140.0));
         assert_eq!(
-            content.text.iter().map(|line| line.text.as_str()).collect::<String>(),
+            content
+                .text
+                .iter()
+                .map(|line| line.text.as_str())
+                .collect::<String>(),
             value
         );
     }

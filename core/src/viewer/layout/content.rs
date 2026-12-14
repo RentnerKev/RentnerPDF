@@ -90,8 +90,12 @@ impl LayoutDocument {
                     let y = f64::from(position.y);
                     Some(LinkDestination::Page {
                         index: position.page,
-                        left: x.is_finite().then(|| x.max(0.0).min(f64::from(target.width))),
-                        top: y.is_finite().then(|| y.max(0.0).min(f64::from(target.height))),
+                        left: x
+                            .is_finite()
+                            .then(|| x.max(0.0).min(f64::from(target.width))),
+                        top: y
+                            .is_finite()
+                            .then(|| y.max(0.0).min(f64::from(target.height))),
                     })
                 }),
             };

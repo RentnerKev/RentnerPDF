@@ -96,7 +96,13 @@ test('finds complete RTL words after rendering and reopening a PDF with position
     try {
         const bytes = await engine.render({
             pages: texts.map((text) => ({
-                children: [{ t: 'text', text, lang: text.startsWith('ש') ? 'he' : 'ar' }],
+                children: [
+                    {
+                        t: 'text',
+                        text,
+                        lang: text.startsWith('ש') ? 'he' : 'ar',
+                    },
+                ],
             })),
         })
         const pdf = await openPdf(bytes)

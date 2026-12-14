@@ -106,7 +106,11 @@ export interface PdfTextRun extends PdfPageBox {
 export type PdfPageLink = PdfPageBox &
     (
         | { readonly href: string }
-        | { readonly page: number; readonly left?: number; readonly top?: number }
+        | {
+              readonly page: number
+              readonly left?: number
+              readonly top?: number
+          }
     )
 
 /** Selectable text in reading order and links with zero-based page destinations. */

@@ -88,7 +88,11 @@ impl<'a> Destinations<'a> {
                     return Ok(None);
                 }
                 // Never reinterpret a rejected scheme as a path on the base host.
-                if href.split(['/', '?', '#']).next().is_some_and(|s| s.contains(':')) {
+                if href
+                    .split(['/', '?', '#'])
+                    .next()
+                    .is_some_and(|s| s.contains(':'))
+                {
                     return Ok(uri(href));
                 }
                 self.ensure_roots()?;
@@ -221,13 +225,20 @@ impl<'a> Destinations<'a> {
             let dict = names.get::<Dict>(b"Dests")?;
             Some((dict, reference))
         });
-        let base = catalog
-            .get::<Dict>(b"URI")
-            .and_then(|dict| match dict.get::<Object>(b"Base")? {
-                Object::String(value) if value.len() <= MAX_REGION_BYTES => String::from_utf8(value).ok(),
-                _ => None,
-            });
-        self.roots = Some(CachedRoots { dests, name_tree, base });
+        let base =
+            catalog
+                .get::<Dict>(b"URI")
+                .and_then(|dict| match dict.get::<Object>(b"Base")? {
+                    Object::String(value) if value.len() <= MAX_REGION_BYTES => {
+                        String::from_utf8(value).ok()
+                    }
+                    _ => None,
+                });
+        self.roots = Some(CachedRoots {
+            dests,
+            name_tree,
+            base,
+        });
         Ok(())
     }
 
@@ -327,7 +338,10 @@ impl<'a> Destinations<'a> {
 // Only the path participates in dot-segment removal (RFC 3986 §5.2).
 fn relative_uri(base: &str, href: &str) -> Option<LinkDestination> {
     let base = base.trim();
-    if base.contains('\\') || href.contains('\\') || base.chars().chain(href.chars()).any(char::is_control) {
+    if base.contains('\\')
+        || href.contains('\\')
+        || base.chars().chain(href.chars()).any(char::is_control)
+    {
         return None;
     }
     let (scheme, rest) = base.split_once("://")?;

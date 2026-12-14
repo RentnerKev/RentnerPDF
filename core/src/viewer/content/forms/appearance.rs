@@ -296,7 +296,9 @@ fn write_text(
     let width = style.width - 2.0 * style.inset;
     let line_height = size * 1.20;
     let rows = if multiline {
-        ((style.height - 2.0 * style.inset) / line_height).floor().clamp(1.0, 50.0) as usize
+        ((style.height - 2.0 * style.inset) / line_height)
+            .floor()
+            .clamp(1.0, 50.0) as usize
     } else {
         1
     };
@@ -315,13 +317,20 @@ fn write_text(
             }
             None
         } else {
-            let character = if matches!(c, '\t' | '\r' | '\n') { ' ' } else { c };
+            let character = if matches!(c, '\t' | '\r' | '\n') {
+                ' '
+            } else {
+                c
+            };
             let code = if standard { win_ansi(character) } else { None };
             Some(fonts.encode(character, code, update)?)
         };
         let advance = glyph.as_ref().map_or(0.0, |g| g.advance * size / 1000.0);
         // Wrap before clipping a wide glyph. Keep a hard cap for zero-width marks.
-        if glyph.is_none() || line.len() == 512 || (multiline && !line.is_empty() && used + advance > width) {
+        if glyph.is_none()
+            || line.len() == 512
+            || (multiline && !line.is_empty() && used + advance > width)
+        {
             let y = baseline - row as f64 * line_height;
             write_line(content, &line, style.inset, y, size, resources);
             line.clear();

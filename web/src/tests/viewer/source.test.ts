@@ -233,11 +233,15 @@ test.each([undefined, 'W/"one"', '"one", "two"', '"incomplete'])(
             )
             .mockResolvedValueOnce(new Response(new Uint8Array(262147).fill(1)))
         const onRanges = mock(() => {})
-        const input = await snapshot(endpoint, undefined, undefined, { onRanges })
+        const input = await snapshot(endpoint, undefined, undefined, {
+            onRanges,
+        })
         expect(fetchPdf.mock.calls[1]?.[1]?.headers).toBeUndefined()
         expect(onRanges).not.toHaveBeenCalled()
         expect('pdf' in input && input.pdf.size).toBe(262147)
-        expect('pdf' in input && (await input.pdf.bytes()).every((b) => b === 1)).toBe(true)
+        expect(
+            'pdf' in input && (await input.pdf.bytes()).every((b) => b === 1),
+        ).toBe(true)
     },
 )
 
