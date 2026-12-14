@@ -1,6 +1,95 @@
+use std::cell::Cell;
+
 use crate::fonts::sfnt::layout::{ClassDefinition, Coverage, GlyphDefinitions, Lookup};
 
 use super::{Glyph, MAX_CONTEXT, Work, offset, u16_at};
+
+// A plan belongs to a single font, location and thread. Cache only the
+// decision for the first glyph, never the result of a contextual match.
+#[derive(Clone, Copy)]
+enum Start {
+    Filtered,
+    Uncovered,
+    Possible,
+}
+
+pub(super) struct StartCache([Cell<Option<Start>>; 128]);
+
+impl Default for StartCache {
+    fn default() -> Self {
+        Self([const { Cell::new(None) }; 128])
+    }
+}
+
+pub(super) struct PreparedLookup<'a, 'p> {
+    pub(super) lookup: Lookup<'a>,
+    pub(super) filter: Filter<'a>,
+    cache: Option<&'p StartCache>,
+}
+
+impl<'a, 'p> PreparedLookup<'a, 'p> {
+    pub(super) fn new(
+        lookup: Lookup<'a>,
+        defs: Option<GlyphDefinitions<'a>>,
+        cache: Option<&'p StartCache>,
+    ) -> Self {
+        let filter = Filter::new(lookup, defs);
+        // Without GDEF the same glyph ID may be a mark or a ligature
+        // depending on its source. Bound the extra probes on a cold miss.
+        let cache = cache.filter(|_| filter.has_stable_classes() && lookup.subtable_count() <= 4);
+        Self {
+            lookup,
+            filter,
+            cache,
+        }
+    }
+
+    #[inline(always)]
+    pub(super) fn accepts(&self, glyph: &Glyph, work: &mut Work) -> bool {
+        let Some(slot) = self.cache.and_then(|c| c.0.get(usize::from(glyph.id))) else {
+            return !self.filter.skips(*glyph);
+        };
+        let start = slot.get().unwrap_or_else(|| {
+            let result = self.classify(*glyph);
+            slot.set(Some(result));
+            result
+        });
+        match start {
+            Start::Filtered => false,
+            Start::Uncovered => {
+                // Charge the same subtable visits as the uncached path.
+                let _ = work.spend(self.lookup.subtable_count());
+                false
+            }
+            Start::Possible => true,
+        }
+    }
+
+    #[cold]
+    fn classify(&self, glyph: Glyph) -> Start {
+        if self.filter.skips(glyph) {
+            Start::Filtered
+        } else if self.covers(glyph) {
+            Start::Possible
+        } else {
+            Start::Uncovered
+        }
+    }
+
+    fn covers(&self, glyph: Glyph) -> bool {
+        (0..self.lookup.subtable_count()).any(|sub| {
+            let Some((op, data)) = self.lookup.subtable(sub as u16) else {
+                return false;
+            };
+            // Context and chained context (GSUB 5/6 and GPOS 7/8) format
+            // three carry a sequence of coverages. Defer to the full match.
+            if matches!(op, 5..=8) && u16_at(data, 0) == Some(3) {
+                return true;
+            }
+            coverage(data, 2).is_some_and(|table| table.index(glyph.id()).is_some())
+        })
+    }
+}
 
 #[derive(Clone, Copy)]
 pub(super) struct Filter<'a> {
@@ -34,7 +123,18 @@ impl<'a> Filter<'a> {
         }
     }
 
+    fn has_exclusions(self) -> bool {
+        self.flags & 0xFF1E != 0
+    }
+
+    pub(super) fn has_stable_classes(self) -> bool {
+        self.classes.is_some() || !self.has_exclusions()
+    }
+
     pub(super) fn skips(self, glyph: Glyph) -> bool {
+        if !self.has_exclusions() {
+            return false;
+        }
         match self.class(glyph) {
             1 => self.flags & 2 != 0,
             2 => self.flags & 4 != 0,
@@ -68,18 +168,19 @@ impl<'a> Filter<'a> {
         }
     }
 
-    pub(super) fn match_sequence(
+    pub(super) fn match_sequence<'t>(
         self,
         items: &[Glyph],
         mut from: usize,
         delta: isize,
-        atoms: &[Atom<'_>],
+        atoms: impl IntoIterator<Item = Atom<'t>>,
         same_syllable: bool,
         work: &mut Work,
     ) -> Option<Vec<usize>> {
-        let mut positions = Vec::with_capacity(atoms.len());
+        // Most ligature candidates fail on the first component.
+        let mut positions = Vec::new();
         let syllable = items[from].scalar.syllable;
-        for &atom in atoms {
+        for atom in atoms {
             loop {
                 from = from.checked_add_signed(delta)?;
                 let glyph = *items.get(from)?;
@@ -278,12 +379,12 @@ impl Scan<'_, '_> {
         positions.push(self.index);
         positions.extend(
             self.filter
-                .match_sequence(self.items, self.index, 1, &input, true, work)?,
+                .match_sequence(self.items, self.index, 1, input, true, work)?,
         );
         self.filter
-            .match_sequence(self.items, self.index, -1, &before, false, work)?;
+            .match_sequence(self.items, self.index, -1, before, false, work)?;
         self.filter
-            .match_sequence(self.items, *positions.last()?, 1, &after, false, work)?;
+            .match_sequence(self.items, *positions.last()?, 1, after, false, work)?;
         Some(Match {
             input: positions,
             actions,

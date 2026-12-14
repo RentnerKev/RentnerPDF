@@ -1,6 +1,6 @@
 use crate::fonts::sfnt::layout::{GlyphDefinitions, Layout};
 
-use super::matching::{Atom, Filter, Reader, contextual, coverage};
+use super::matching::{Atom, Filter, PreparedLookup, Reader, contextual, coverage};
 use super::scripts::{ScriptKind, reposition_reph};
 use super::{Glyph, LookupStep, MAX_CONTEXT, MAX_LOOKUP_DEPTH, RunKey, Work, offset, u16_at};
 
@@ -37,21 +37,26 @@ pub(super) fn apply(
         let Some(lookup) = layout.lookup(step.index) else {
             continue;
         };
+        let prepared = PreparedLookup::new(lookup, defs, step.starts.as_deref());
         let reverse =
             lookup.lookup_type() == 8 || lookup.subtable(0).is_some_and(|(op, _)| op == 8);
         if reverse {
             for i in (0..buffer.items.len()).rev() {
                 buffer.work.step()?;
-                if step.forms == 0 || step.forms & buffer.items[i].scalar.form.bit() != 0 {
-                    buffer.apply_at(step.index, i, 0);
+                if (step.forms == 0 || step.forms & buffer.items[i].scalar.form.bit() != 0)
+                    && prepared.accepts(&buffer.items[i], buffer.work)
+                {
+                    buffer.apply_at(&prepared, i, 0);
                 }
             }
         } else {
             let mut i = 0;
             while i < buffer.items.len() {
                 buffer.work.step()?;
-                if step.forms == 0 || step.forms & buffer.items[i].scalar.form.bit() != 0 {
-                    i = buffer.apply_at(step.index, i, 0).unwrap_or(i + 1);
+                if (step.forms == 0 || step.forms & buffer.items[i].scalar.form.bit() != 0)
+                    && prepared.accepts(&buffer.items[i], buffer.work)
+                {
+                    i = buffer.apply_at(&prepared, i, 0).unwrap_or(i + 1);
                 } else {
                     i += 1;
                 }
@@ -82,16 +87,14 @@ struct Buffer<'a, 'g> {
 }
 
 impl Buffer<'_, '_> {
-    fn apply_at(&mut self, id: u16, index: usize, depth: usize) -> Option<usize> {
-        if depth >= MAX_LOOKUP_DEPTH {
-            return None;
-        }
-        let lookup = self.layout.lookup(id)?;
-        let filter = Filter::new(lookup, self.defs);
-        let glyph = *self.items.get(index)?;
-        if filter.skips(glyph) {
-            return None;
-        }
+    fn apply_at(
+        &mut self,
+        prepared: &PreparedLookup<'_, '_>,
+        index: usize,
+        depth: usize,
+    ) -> Option<usize> {
+        let lookup = prepared.lookup;
+        let filter = prepared.filter;
         for sub in 0..lookup.subtable_count() {
             self.work.step()?;
             let Some((op, data)) = lookup.subtable(sub as u16) else {
@@ -262,11 +265,11 @@ impl Buffer<'_, '_> {
         if size > MAX_CONTEXT {
             return None;
         }
-        let mut atoms = Vec::with_capacity(size);
-        for i in 0..size {
-            atoms.push(Atom::Glyph(u16_at(lig, 4 + 2 * i)?));
-        }
-        let points = filter.match_sequence(self.items, at, 1, &atoms, true, self.work)?;
+        let (components, _) = lig.get(4..4 + 2 * size)?.as_chunks::<2>();
+        let atoms = components
+            .iter()
+            .map(|&pair| Atom::Glyph(u16::from_be_bytes(pair)));
+        let points = filter.match_sequence(self.items, at, 1, atoms, true, self.work)?;
         Some((id, points))
     }
 
@@ -287,8 +290,14 @@ impl Buffer<'_, '_> {
             .filter_map(|(idx, lookup)| Some((self.items[*matched.input.get(idx)?].serial, lookup)))
             .collect();
         for (serial, lookup) in action {
-            if let Some(index) = self.find(at, serial) {
-                self.apply_at(lookup, index, depth + 1);
+            if let Some(index) = self.find(at, serial)
+                && depth + 1 < MAX_LOOKUP_DEPTH
+                && let Some(nested) = self.layout.lookup(lookup)
+            {
+                let prepared = PreparedLookup::new(nested, self.defs, None);
+                if prepared.accepts(&self.items[index], self.work) {
+                    self.apply_at(&prepared, index, depth + 1);
+                }
             }
         }
         Some(
@@ -321,8 +330,8 @@ impl Buffer<'_, '_> {
         if covered >= count {
             return None;
         }
-        filter.match_sequence(self.items, at, -1, &before, false, self.work)?;
-        filter.match_sequence(self.items, at, 1, &after, false, self.work)?;
+        filter.match_sequence(self.items, at, -1, before, false, self.work)?;
+        filter.match_sequence(self.items, at, 1, after, false, self.work)?;
         for _ in 0..covered {
             reader.word()?;
         }

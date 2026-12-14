@@ -1,17 +1,21 @@
 use crate::fonts::sfnt::layout::{LanguageSystem, Layout};
 use crate::fonts::sfnt::{F2Dot14, FontRef, Location};
 
+use super::matching::StartCache;
+use super::positioning::PairCache;
 use super::scripts::{Form, ScriptKind};
 use super::{RunKey, i16_at, offset32, u16_at, u32_at};
 
 const MAX_STEPS: usize = 4096;
+const CACHED_STEPS: usize = 16;
 
-#[derive(Clone, Copy)]
 pub(super) struct LookupStep {
     pub(super) index: u16,
     pub(super) stage: u8,
     /// Zero permits every glyph. A nonzero value selects the applicable forms.
     pub(super) forms: u16,
+    pub(super) starts: Option<Box<StartCache>>,
+    pub(super) pairs: Option<Box<PairCache>>,
 }
 
 #[derive(Default)]
@@ -116,6 +120,8 @@ fn plan(
                     index: lookup,
                     stage,
                     forms,
+                    starts: None,
+                    pairs: None,
                 });
             }
         };
@@ -149,6 +155,22 @@ fn plan(
             false
         }
     });
+    // Keep at most 2 KiB of first-glyph decisions per table and plan,
+    // independent of the number of lookups a font requests.
+    for step in steps.iter_mut().take(CACHED_STEPS) {
+        step.starts = Some(Box::default());
+    }
+    // At most two horizontal pair lookups (4 KiB total) per plan.
+    if !substitution && !key.vertical {
+        for step in steps
+            .iter_mut()
+            .take(CACHED_STEPS)
+            .filter(|step| layout.lookup(step.index).is_some_and(PairCache::supports))
+            .take(2)
+        {
+            step.pairs = Some(Box::default());
+        }
+    }
     (steps, has_kern)
 }
 

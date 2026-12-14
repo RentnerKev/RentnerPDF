@@ -118,6 +118,65 @@ fn glyphs_clusters_and_positions_match_reference() {
 }
 
 #[test]
+fn repeated_glyphs_keep_their_context_in_a_warm_plan() {
+    let mut registry = FontRegistry::default();
+    let id = registry
+        .register(LATIN.to_vec(), FontOrigin::User)
+        .expect("Latin font");
+    let face = registry.face(id).expect("registered face");
+    let tables = face.shaping_tables().expect("shaping tables");
+    let font = face.reference_font().expect("reference font");
+    let variation = Variation::default();
+    let location = Location::default();
+    let mut key = RunKey {
+        font: id,
+        variation: &variation,
+        rtl: false,
+        vertical: false,
+        script: *b"Latn",
+        language: None,
+        ligatures: true,
+        numeric: NumericVariants::default(),
+        text: "",
+        pre: "",
+        post: "",
+    };
+    let plan = Plan::new(&tables, &location, &key);
+    assert!(plan.gpos.iter().any(|step| step.pairs.is_some()));
+    let mut plain = Plan::new(&tables, &location, &key);
+    for step in plain.gsub.iter_mut().chain(&mut plain.gpos) {
+        step.starts = None;
+        step.pairs = None;
+    }
+    let mut actual = Vec::new();
+    let mut uncached = Vec::new();
+    for text in [
+        "f AV To",
+        "office affinity",
+        "Af fl fi ff",
+        "A\u{301}V",
+        "a\u{00AD}b",
+        "a\u{200C}\u{0301}",
+        "AV To f",
+        "office affinity",
+    ] {
+        key.text = text;
+        shape(&tables, face.charmap(), &location, &key, &plan, &mut actual).expect("cached shape");
+        shape(
+            &tables,
+            face.charmap(),
+            &location,
+            &key,
+            &plain,
+            &mut uncached,
+        )
+        .expect("uncached shape");
+        assert_eq!(actual, uncached, "{text}");
+        assert_eq!(actual, reference(&font, &location, &key), "{text}");
+    }
+}
+
+#[test]
 fn language_specific_forms_match_reference() {
     compare(&[
         Case {

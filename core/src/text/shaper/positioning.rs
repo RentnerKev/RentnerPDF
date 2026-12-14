@@ -1,8 +1,10 @@
+use std::cell::Cell;
+
 use crate::fonts::sfnt::Location;
-use crate::fonts::sfnt::layout::{ClassDefinition, GlyphDefinitions, Layout};
+use crate::fonts::sfnt::layout::{ClassDefinition, GlyphDefinitions, Layout, Lookup};
 
 use super::font::find_record;
-use super::matching::{Filter, contextual, coverage};
+use super::matching::{Filter, PreparedLookup, contextual, coverage};
 use super::{
     AttachKind, Direction, Glyph, LookupStep, MAX_LOOKUP_DEPTH, Position, Work, i16_at, offset,
     u16_at,
@@ -12,6 +14,34 @@ pub(super) struct Settings<'a> {
     pub(super) defs: Option<GlyphDefinitions<'a>>,
     pub(super) location: &'a Location,
     pub(super) direction: Direction,
+}
+
+// A simple PairPos lookup changes only the first glyph's horizontal advance.
+// Each slot checks both IDs. A collision just replaces a previous result.
+#[derive(Clone, Copy, Default)]
+struct Pair {
+    ids: [u16; 2],
+    adjustment: i16,
+    cost: u8,
+}
+
+pub(super) struct PairCache([Cell<Pair>; 256]);
+
+impl Default for PairCache {
+    fn default() -> Self {
+        Self(std::array::from_fn(|_| Cell::default()))
+    }
+}
+
+impl PairCache {
+    pub(super) fn supports(lookup: Lookup<'_>) -> bool {
+        let count = lookup.subtable_count();
+        (1..=4).contains(&count)
+            && (0..count).all(|sub| {
+                matches!(lookup.subtable(sub as u16), Some((2, data))
+                if u16_at(data, 4) == Some(4) && u16_at(data, 6) == Some(0))
+            })
+    }
 }
 
 pub(super) fn apply<'a>(
@@ -30,10 +60,26 @@ pub(super) fn apply<'a>(
         work,
     };
     for step in steps {
+        let Some(lookup) = layout.lookup(step.index) else {
+            buffer.work.spend(buffer.items.len())?;
+            continue;
+        };
+        let prepared = PreparedLookup::new(lookup, buffer.settings.defs, step.starts.as_deref());
+        let pairs = step
+            .pairs
+            .as_deref()
+            .filter(|_| prepared.filter.has_stable_classes());
         let mut i = 0;
         while i < buffer.items.len() {
             buffer.work.step()?;
-            i = buffer.apply_at(step.index, i, 0).unwrap_or(i + 1);
+            if !prepared.accepts(&buffer.items[i], buffer.work) {
+                i += 1;
+            } else if let Some(cache) = pairs {
+                buffer.kern(&prepared, i, cache);
+                i += 1;
+            } else {
+                i = buffer.apply_at(&prepared, i, 0).unwrap_or(i + 1);
+            }
         }
         if buffer.work.remaining == 0 {
             return None;
@@ -51,15 +97,55 @@ struct Buffer<'a, 'g> {
 }
 
 impl Buffer<'_, '_> {
-    fn apply_at(&mut self, id: u16, at: usize, depth: usize) -> Option<usize> {
-        if depth >= MAX_LOOKUP_DEPTH {
-            return None;
+    fn kern(&mut self, prepared: &PreparedLookup<'_, '_>, at: usize, cache: &PairCache) {
+        let Some(&next) = self.items.get(at + 1) else {
+            self.apply_at(prepared, at, 0);
+            return;
+        };
+        // Never reuse across ignored scalars. A skipped mark can also make
+        // the second member of a pair depend on a later glyph.
+        if !next.ligated && super::unicode::is_default_ignorable(next.scalar.ch) {
+            self.apply_at(prepared, at, 0);
+            return;
         }
-        let lookup = self.layout.lookup(id)?;
-        let filter = Filter::new(lookup, self.settings.defs);
-        if filter.skips(*self.items.get(at)?) {
-            return None;
+        let ids = [self.items[at].id, next.id];
+        let slot = &cache.0[(usize::from(ids[0]) * 31 + usize::from(ids[1])) & 255];
+        let found = slot.get();
+        if found.cost != 0 && found.ids == ids {
+            let _ = self.work.spend(usize::from(found.cost));
+            let advance = &mut self.pos[at].x_advance;
+            *advance = advance.saturating_add(i32::from(found.adjustment));
+            return;
         }
+        let before = self.pos[at].x_advance;
+        let budget = self.work.remaining;
+        self.apply_at(prepared, at, 0);
+        let after = self.pos[at].x_advance;
+        // A saturated result no longer tells us the exact signed adjustment.
+        if self.work.remaining != 0
+            && !matches!(after, i32::MIN | i32::MAX)
+            && !prepared.filter.skips(next)
+            && let Some(adjustment) = after
+                .checked_sub(before)
+                .and_then(|v| i16::try_from(v).ok())
+        {
+            // At most four subtables and one adjacent glyph per subtable.
+            slot.set(Pair {
+                ids,
+                adjustment,
+                cost: (budget - self.work.remaining) as u8,
+            });
+        }
+    }
+
+    fn apply_at(
+        &mut self,
+        prepared: &PreparedLookup<'_, '_>,
+        at: usize,
+        depth: usize,
+    ) -> Option<usize> {
+        let lookup = prepared.lookup;
+        let filter = prepared.filter;
         for sub in 0..lookup.subtable_count() {
             self.work.step()?;
             let Some((op, data)) = lookup.subtable(sub as u16) else {
@@ -273,8 +359,14 @@ impl Buffer<'_, '_> {
     ) -> Option<usize> {
         let matched = contextual(data, chain, self.items, at, filter, self.work)?;
         for (index, lookup) in matched.actions {
-            if let Some(&position) = matched.input.get(index) {
-                self.apply_at(lookup, position, depth + 1);
+            if depth + 1 < MAX_LOOKUP_DEPTH
+                && let Some(&position) = matched.input.get(index)
+                && let Some(nested) = self.layout.lookup(lookup)
+            {
+                let prepared = PreparedLookup::new(nested, self.settings.defs, None);
+                if prepared.accepts(&self.items[position], self.work) {
+                    self.apply_at(&prepared, position, depth + 1);
+                }
             }
         }
         Some(*matched.input.last()? + 1)
