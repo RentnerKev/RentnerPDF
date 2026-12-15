@@ -1,4 +1,45 @@
 {
+    "$schema": "https://context7.com/schema/context7.json",
     "url": "https://context7.com/rentnerkev/rentnerpdf",
-    "public_key": "pk_SD0auVC5iP0rrx0Fh0iNT"
+    "public_key": "pk_SD0auVC5iP0rrx0Fh0iNT",
+    "projectTitle": "RentnerPDF",
+    "description": "PDF engine for TypeScript with a Rust core. Documents are written with an own JSX runtime, React 19 components or factory functions, styled with Tailwind CSS v4 class names and rendered by a native addon or WebAssembly.",
+    "excludeFolders": [
+        ".github",
+        "benchmarks",
+        "core",
+        "fixtures",
+        "scripts",
+        "tools",
+        "web"
+    ],
+    "excludeFiles": [
+        "CHANGELOG.md",
+        "SECURITY.md",
+        "THIRD_PARTY_NOTICES.md",
+        "benchmarks.md"
+    ],
+    "rules": [
+        "Import from the package root '@rentnerkev/pdf'. Use a subpath only where a feature needs it: '@rentnerkev/pdf/react' for React documents, '@rentnerkev/pdf/signing', '@rentnerkev/pdf/vite' and '@rentnerkev/pdf/ai' for tooling.",
+        "Without React, set compilerOptions.jsx to 'react-jsx' and jsxImportSource to '@rentnerkev/pdf' in the project that builds the PDF components and import <Document>, <Page>, <View> and <Text> from '@rentnerkev/pdf'.",
+        "Components of the own JSX runtime may be async and load their data. createContext() and useContext() work there, other hooks do not exist: use React for hooks.",
+        "In React 19 apps keep the app's JSX setup, import components from '@rentnerkev/pdf/react' and render with renderToPdf(). Load data with use(), not async components or effects: effects never run and state keeps its initial value.",
+        "Factory functions such as document(), page(), view(), text() and table() from '@rentnerkev/pdf' build the same documents without JSX. Both JSX paths and the factories render byte-identical PDFs.",
+        "Create one engine per process with createEngine({ fonts, theme }) and reuse it for every render instead of one per request. render() uses a shared default engine with the bundled Noto Sans fonts.",
+        "Style with className using Tailwind CSS v4 class names; no Tailwind build step runs. Print units work as arbitrary values (w-[42mm], text-[10pt]) and p-page is the 20 mm page padding. The style prop wins over className.",
+        "hover:, dark: and responsive variants such as md: never match on paper and emit IGNORED_VARIANT warnings; first:, last:, odd:, even:, rtl: and print: work. docs/tailwind-support.md lists the support of every utility.",
+        "For large tables pass data and columns to <Table> instead of thousands of <Row> and <Cell> elements. Keep amounts as integer minor units (cents) and format them with a column format such as { minorUnits: 2 }.",
+        "Use engine.renderDetailed() for the page count, warnings and wrap diagnostics and engine.renderMany() for batches. The native backend renders off the event loop; WebAssembly blocks its thread while rendering.",
+        "For untrusted input keep the default resource limits or tighten them with createEngine({ limits }). Use limits: 'unlimited' only for trusted batch jobs.",
+        "Handle failures as RentnerPdfError and branch on error.code, for example ABORTED, LIMIT_EXCEEDED or STANDARD_VIOLATION. createEngine({ strict: true }) turns class and value warnings into UNSUPPORTED_CLASS errors.",
+        "Set standard on <Document> for PDF/A, for example 'pdf-a-3b', or 'pdf-ua-1' for tagged accessible PDFs. PDF/A needs a creationDate; what a standard forbids fails with STANDARD_VIOLATION instead of an invalid file.",
+        "For ZUGFeRD, Factur-X or XRechnung invoices build the model with createInvoice(), check it with validateInvoice() and set eInvoice={{ invoice, profile }} on <Document>. invoiceToXml() writes standalone XML.",
+        "Sign generated PDFs with signGeneratedPdf() from '@rentnerkev/pdf/signing'. It needs the optional peers @libpdf/core and pkijs and an external digest signer.",
+        "In browsers render with WebAssembly in a Web Worker: createWorkerEngine() on the page, serveRenderWorker() in the worker. Copy dist/wasm/pkg/ and dist/fonts/ of the package into static files and pass assetBaseUrl.",
+        "Keep '@rentnerkev/pdf' external in server bundles: serverExternalPackages in Next.js, rentnerPdf() from '@rentnerkev/pdf/vite' in TanStack Start and Nitro. Bundling it breaks the native addon, WebAssembly and fonts.",
+        "Run servers that render React documents with NODE_ENV=production; the development build of React is about five times slower on element-heavy documents.",
+        "Release engines with engine.close() or await using when they are no longer needed. Later calls reject with ENGINE_CLOSED and renders still running with ABORTED.",
+        "Requires Node.js 22.14+ or Bun 1.4+ and TypeScript 5.7+; '@rentnerkev/pdf/react' needs React 19. backend: 'auto' falls back to WebAssembly where the optional native addon is unavailable, for example on macOS.",
+        "'@rentnerkev/pdf/ai' gives Node.js and Bun tooling read-only access to the installed version's guide, README and public declarations. Never import it into browser code."
+    ]
 }

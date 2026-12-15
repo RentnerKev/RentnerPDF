@@ -72,7 +72,7 @@ jobs:
                     web/src web/playground scripts docs fixtures \
                     benchmarks/src benchmarks/package.json benchmarks/budgets.json benchmarks/tsconfig.json benchmarks/bunfig.toml benchmarks/README.md \
                     README.md SECURITY.md THIRD_PARTY_NOTICES.md package.json tsconfig.json tsconfig.type-tests.json tsconfig.playground.json \
-                    .oxlintrc.json bunfig.toml cliff.toml \
+                    .oxlintrc.json bunfig.toml cliff.toml context7.json \
                     ':(glob,exclude)**/dist/**' ':(glob,exclude)**/node_modules/**' \
                     ':(glob,exclude)**/target/**' ':(glob,exclude)**/.env*' \
                     ':(glob,exclude)**/*.lock' ':(glob,exclude)**/*.gen.*' \
