@@ -34,7 +34,7 @@ export const performanceSection = (
     const projection = s13ReadmeProjection(comparison, options.repository)
     const history = published && comparison.history
     const viewer =
-        published && comparison.runUrl
+        comparison.runUrl && !archived
             ? publishedViewer(
                   comparison.candidate.commit,
                   comparison.runUrl,

@@ -1,7 +1,10 @@
 import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { performanceSection } from '../../../benchmarks/src/lib/publish-readme.ts'
-import { comparePublishedReleases } from '../../../benchmarks/src/lib/release-comparison.ts'
+import {
+    comparePublishedReleases,
+    compareReleases,
+} from '../../../benchmarks/src/lib/release-comparison.ts'
 import { isBenchmarkResults } from '../../../benchmarks/src/lib/results.ts'
 import type { BenchmarkResults } from '../../../benchmarks/src/measure/Types/result.ts'
 import benchmarkManifest from '../../../benchmarks/package.json' with { type: 'json' }
@@ -189,6 +192,7 @@ test('uses the committed README comparison and rewrites its report link for the 
         'v1.2.0',
         'v1.1.0',
         published,
+        base,
     )
     expect(result.measured).toBe(measured)
     expect(result.runId).toBe('123')
@@ -218,6 +222,7 @@ test('uses the committed README comparison and rewrites its report link for the 
             'v1.2.0',
             'v1.1.0',
             published,
+            base,
         ),
     ).toThrow('README')
 })
@@ -225,7 +230,15 @@ test('uses the committed README comparison and rewrites its report link for the 
 test('rejects changed published measurements, stale tags and unrelated candidate runs', () => {
     const { baseline, candidate, published, raw, readme } = report()
     const check = (data: unknown, tag = 'v1.2.0', previous = 'v1.1.0') =>
-        releaseBenchmarks(data, readme, repository, tag, previous, published)
+        releaseBenchmarks(
+            data,
+            readme,
+            repository,
+            tag,
+            previous,
+            published,
+            base,
+        )
     expect(() => check([baseline, candidate])).toThrow('baseline and candidate')
     expect(() => check(raw, 'v1.3.0')).toThrow('release range')
     expect(() => check(raw, 'v1.2.0', 'v1.0.0')).toThrow('release range')
@@ -279,6 +292,7 @@ test('rejects fresh competitor measurements in a release archive', () => {
             'v1.2.0',
             'v1.1.0',
             published,
+            base,
         )
     expect(() => check({ ...first, comparison: references })).toThrow(
         'preserve the published baseline',
@@ -295,6 +309,69 @@ test('rejects fresh competitor measurements in a release archive', () => {
             },
         }),
     ).toThrow('must measure only RentnerPDF')
+})
+
+const onCandidateRunner = (result: BenchmarkResults): BenchmarkResults => ({
+    ...result,
+    environment: {
+        ...result.environment,
+        cpu: 'candidate runner',
+        ci: { provider: 'github-actions', runUrl },
+    },
+})
+
+test('verifies same-run archives against the predecessor tag and their own runner', () => {
+    const comparison = compareReleases([
+        {
+            baseline: onCandidateRunner(measurement(base, '1.1.0')),
+            candidate: measurement(measured, '1.2.0'),
+            comparison: measurement(measured),
+        },
+    ])
+    const performance = command(
+        process.execPath,
+        ['--no-env-file', 'fmt', '--no-script', '--stdin-filepath=README.md'],
+        performanceSection(comparison, {
+            repository,
+            report: 'docs/benchmarks.md',
+        }),
+    )
+    const readme = `# Example\n\n${performance}\n`
+    const raw = comparison.groups
+    const check = (data: unknown, previousCommit = base) =>
+        releaseBenchmarks(
+            data,
+            readme,
+            repository,
+            'v1.2.0',
+            'v1.1.0',
+            [],
+            previousCommit,
+        )
+    const result = check(raw)
+    expect(result.measured).toBe(measured)
+    expect(result.runId).toBe('123')
+    expect(result.text).toMatch(
+        /\|\s*Focus area\s*\|\s*RentnerPDF v1\.1\.0\s*\|\s*RentnerPDF v1\.2\.0\s*\|\s*Change\s*\|\s*pdfmake\s*\|\s*React-PDF\s*\|/,
+    )
+    expect(result.text).toContain('use the same runner and Node.js version')
+    expect(() => check(raw, head)).toThrow('published predecessor tag')
+    const [group] = raw
+    if (!group) throw new Error('Missing paired measurement group')
+    expect(() =>
+        check([
+            {
+                ...group,
+                baseline: {
+                    ...group.baseline,
+                    environment: {
+                        ...group.baseline.environment,
+                        cpu: 'another runner',
+                    },
+                },
+            },
+        ]),
+    ).toThrow('same runner')
 })
 
 test('binds benchmark provenance to the measured revision and the successful official workflow', () => {
