@@ -141,8 +141,7 @@ impl Canvas<'_> {
         local: Affine,
         rule: FillRule,
     ) -> Result<Option<Mask>, Error> {
-        if !self.glyph_cache.contains_key(&outline) && self.glyph_cache.len() >= MAX_CACHED_GLYPHS
-        {
+        if !self.glyph_cache.contains_key(&outline) && self.glyph_cache.len() >= MAX_CACHED_GLYPHS {
             return Ok(None);
         }
         let path = self
