@@ -13,24 +13,26 @@ RentnerPDF is a PDF engine for JavaScript and TypeScript with a Rust core. Build
 
 ## Performance
 
-| Focus area                                          | RentnerPDF v1.2.0        | RentnerPDF v1.2.1        | RentnerPDF v1.3.0        | Change vs v1.2.1 | pdfmake             | React-PDF           |
-| --------------------------------------------------- | ------------------------ | ------------------------ | ------------------------ | ---------------- | ------------------- | ------------------- |
-| 10,000 invoices, 4 concurrent renders               | 1339.8 docs/s, 130.8 MiB | 1620.8 docs/s, 129.6 MiB | 1217.3 docs/s, 130.0 MiB | -24.9%           | 89 docs/s, 1.30 GiB | 74 docs/s, 7.37 GiB |
-| HTTP invoice server, timer drift p99                | 1.88 ms at 2584.3 PDFs/s | 2.86 ms at 1896.9 PDFs/s | 2.79 ms at 1981.4 PDFs/s | -2.4%            | 198 ms at 42 PDFs/s | 280 ms at 34 PDFs/s |
-| 500-page statement, 24,000 rows with running totals | 404.2 ms, 337.7 MiB      | 323.7 ms, 327.1 MiB      | 291.2 ms, 310.2 MiB      | -10.0%           | Not supported       | Not supported       |
-| 100-page text report                                | 49.0 ms, 184.3 MiB       | 36.5 ms, 176.6 MiB       | 25.7 ms, 176.5 MiB       | -29.7%           | 707 ms, 589 MiB     | 3.02 s, 1.85 GiB    |
+The native RentnerPDF results and the measurements for pdfmake 0.3.16 and React-PDF 4.9.2 use the same runner and Node.js version for each focus area. Change compares the RentnerPDF releases on invoice throughput, timer drift p99 and the warm median for the two documents. Memory figures show peak RSS. [v1.2.1 (`bd57c5a`)](https://github.com/RentnerKev/RentnerPDF/commit/bd57c5ad5dd49fb2581af11747405122f92cb3d0) · [v1.3.0 (`34c9286`)](https://github.com/RentnerKev/RentnerPDF/commit/34c92868cb3e446624fd38a39b4413faeed53363) · [Benchmark run](https://github.com/RentnerKev/RentnerPDF/actions/runs/49504622041)
+
+| Focus area                                          | RentnerPDF v1.2.1        | RentnerPDF v1.3.0        | Change | pdfmake                 | React-PDF               |
+| --------------------------------------------------- | ------------------------ | ------------------------ | ------ | ----------------------- | ----------------------- |
+| 10,000 invoices, 4 concurrent renders               | 1243.8 docs/s, 132.6 MiB | 1398.5 docs/s, 128.6 MiB | +12.4% | 61.4 docs/s, 1.27 GiB   | 51.7 docs/s, 7.98 GiB   |
+| HTTP invoice server, timer drift p99                | 1.88 ms at 2800.9 PDFs/s | 1.55 ms at 3177.9 PDFs/s | -17.5% | 224.8 ms at 36.9 PDFs/s | 289.3 ms at 30.1 PDFs/s |
+| 500-page statement, 24,000 rows with running totals | 320.9 ms, 321.2 MiB      | 263.8 ms, 298.7 MiB      | -17.8% | Not supported           | Not supported           |
+| 100-page text report                                | 36.2 ms, 177.3 MiB       | 29.7 ms, 179.3 MiB       | -18.1% | 730.0 ms, 568.4 MiB     | 3253.7 ms, 1.03 GiB     |
 
 ### PDF viewers
 
 | First visible page · median / p90 | RentnerPDF   | Chromium iframe | React-PDF 11.1.0 | PDF.js 6.5.438 |
 | --------------------------------- | ------------ | --------------- | ---------------- | -------------- |
-| 1-page invoice                    | 229 / 244 ms | 342 / 358 ms    | 290 / 305 ms     | 240 / 260 ms   |
-| 100-page text report              | 264 / 287 ms | 455 / 473 ms    | 300 / 309 ms     | 231 / 269 ms   |
-| 500-page statement                | 295 / 310 ms | 477 / 510 ms    | 312 / 318 ms     | 251 / 277 ms   |
+| 1-page invoice                    | 155 / 189 ms | 260 / 287 ms    | 215 / 270 ms     | 177 / 210 ms   |
+| 100-page text report              | 153 / 179 ms | 381 / 397 ms    | 210 / 226 ms     | 180 / 198 ms   |
+| 500-page statement                | 172 / 193 ms | 370 / 406 ms    | 236 / 244 ms     | 188 / 209 ms   |
 
 Chromium 159 · 12 fresh browser contexts per cell · Includes viewer startup and PDF transfer over localhost.
 
-[Generation results](docs/benchmarks.md) · [Viewer samples](benchmarks/references/viewer.json) · [CI run](https://github.com/RentnerKev/RentnerPDF/actions/runs/49483285105)
+[Generation results](docs/benchmarks.md) · [Viewer samples](benchmarks/references/viewer.json)
 
 ## Quick start
 
