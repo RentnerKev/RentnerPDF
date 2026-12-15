@@ -154,7 +154,7 @@ fn text_boxes_are_as_tall_as_their_lines_when_a_word_overflows_them() {
     );
     let node = laid.node("pages[0].children[0].children[0]");
     let text = laid.tree.node(node);
-    let lines = text.text().map(|leaf| leaf.lines.height).unwrap();
+    let lines = laid.tree.text(node).map(|leaf| leaf.lines.height).unwrap();
     assert_close(text.layout.size.height, lines);
     assert_eq!(laid.pages_of(node), [0]);
     assert!(!laid.has_diagnostic(node, WrapReason::KeepTogetherTooTall));
@@ -179,7 +179,7 @@ fn flex_items_sized_by_width_queries_are_as_tall_as_their_lines() {
         .map(|index| {
             let node = laid.node(&format!("pages[0].children[0].children[{index}]"));
             let text = laid.tree.node(node);
-            let lines = text.text().map(|leaf| leaf.lines.height).unwrap();
+            let lines = laid.tree.text(node).map(|leaf| leaf.lines.height).unwrap();
             (text.layout.size.height, lines)
         })
         .collect();
@@ -648,8 +648,9 @@ fn text_transform_and_letter_spacing_reach_the_text_pipeline() {
         ]}]}"#,
     );
     let text = |path: &str| {
-        let node = laid.tree.node(laid.node(path));
-        node.text()
+        let id = laid.node(path);
+        laid.tree
+            .text(id)
             .map(|leaf| (leaf.shaped().paragraph.text.clone(), leaf.lines.width))
     };
     assert_eq!(text("pages[0].children[0]").unwrap().0, "STRASSE GROSS");

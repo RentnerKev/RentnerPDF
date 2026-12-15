@@ -35,6 +35,9 @@ pub(crate) const SYSTEM_INFO: SystemInfo = SystemInfo {
 
 pub(crate) type Cid = u16;
 
+/// Direct-indexed single-byte ASCII cache length on [`CidFont`].
+const FAST_ASCII_LEN: usize = 512;
+
 /// What a glyph of a font stands for: the text it was drawn for and where it was drawn.
 pub(crate) type CmapEntry = (String, Option<Location>);
 
@@ -109,6 +112,9 @@ pub(crate) struct CidFont {
     glyph_remapper: GlyphRemapper,
     /// The text of the glyphs, indexed by CID.
     cmap_entries: Vec<Option<CmapEntry>>,
+    /// Single non-NUL ASCII byte mapped to each CID (`0` = unset or non-ASCII /
+    /// multi-byte), avoiding heap `String` dereferences in `map_cid_run`.
+    fast_ascii: Box<[u8; FAST_ASCII_LEN]>,
     /// The advance widths in font units, indexed by CID.
     widths: Vec<f32>,
     /// The advance widths in PDF units (a thousandth of an em), or `NaN` where the font has
@@ -132,6 +138,7 @@ impl CidFont {
         Self {
             glyph_remapper: GlyphRemapper::new(),
             cmap_entries: vec![None],
+            fast_ascii: Box::new([0; FAST_ASCII_LEN]),
             widths,
             pdf_advances,
             font_ref: None,
@@ -155,10 +162,28 @@ impl CidFont {
     }
 
     /// The advance in PDF text units (1000 per em), if the font has one.
+    #[cfg(feature = "viewer")]
     #[inline]
     pub(crate) fn pdf_advance(&self, cid: Cid) -> Option<f32> {
         let value = self.pdf_advances.get(usize::from(cid)).copied()?;
         (!value.is_nan()).then_some(value)
+    }
+
+    /// The advances in PDF text units (1000 per em), indexed by CID (`NaN` if absent).
+    #[inline(always)]
+    pub(crate) fn pdf_advances(&self) -> &[f32] {
+        &self.pdf_advances
+    }
+
+    /// Cached single non-NUL ASCII byte for `cid`, or `0` if unset or non-ASCII.
+    #[inline(always)]
+    pub(crate) fn fast_ascii_byte(&self, cid: Cid) -> u8 {
+        let index = usize::from(cid);
+        if index < FAST_ASCII_LEN {
+            self.fast_ascii[index]
+        } else {
+            0
+        }
     }
 
     /// The reference of the font object, which is the same for the whole document.
@@ -212,6 +237,14 @@ impl CidFont {
     #[inline]
     pub(crate) fn set_codepoints(&mut self, cid: Cid, text: String, location: Option<Location>) {
         let index = usize::from(cid);
+        if index < FAST_ASCII_LEN {
+            let bytes = text.as_bytes();
+            self.fast_ascii[index] = if bytes.len() == 1 && bytes[0] != 0 && bytes[0] < 128 {
+                bytes[0]
+            } else {
+                0
+            };
+        }
         if index >= self.cmap_entries.len() {
             self.cmap_entries.resize(index + 1, None);
         }

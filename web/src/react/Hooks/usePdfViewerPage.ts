@@ -64,6 +64,8 @@ export function usePdfViewerPage({
         readonly status: 'painted' | 'failed'
     }>()
 
+    // The canvas shows its pixels as soon as they are painted. Clear them
+    // when the document changes so a new document never shows stale pages.
     useLayoutEffect(() => {
         const surface = canvas.current as unknown as BrowserCanvas | null
         if (surface === null) return
@@ -71,7 +73,7 @@ export function usePdfViewerPage({
             surface.width = 0
             surface.height = 0
         }
-    }, [])
+    }, [document])
 
     useLayoutEffect(() => {
         const surface = canvas.current as unknown as BrowserCanvas | null

@@ -167,7 +167,7 @@ impl Converter<'_, '_, '_> {
                 },
                 ..ParagraphStyle::default()
             };
-            let typesetter = self.typesetter.as_mut().ok_or_else(|| {
+            let typesetter = self.typesetter().ok_or_else(|| {
                 super::unsupported("text elements are not supported inside OpenType SVG glyphs")
             })?;
             let (shaped, line) = if vertical {

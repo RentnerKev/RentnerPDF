@@ -363,9 +363,10 @@ impl BoxTree {
     /// Breaks the text leaves of `range` into lines at their final content
     /// width.
     fn set_text_widths(&mut self, range: Range<usize>) {
-        for node in self.nodes.get_mut(range).unwrap_or(&mut []) {
-            if let BoxKind::Text(leaf) = &mut node.kind {
-                leaf.set_width(node.layout.content_box_width());
+        let texts = &mut self.texts;
+        for node in self.nodes.get(range).unwrap_or(&[]) {
+            if let BoxKind::Text(leaf_index) = node.kind {
+                texts[leaf_index as usize].set_width(node.layout.content_box_width());
             }
         }
     }
@@ -440,9 +441,10 @@ impl BoxTree {
     }
 
     fn leaf(&mut self, id: BoxId, frame: &Frame, input: LayoutInput) -> LayoutOutput {
-        let size = match &mut self.node_mut(id).kind {
+        let size = match &mut self.nodes[id.index()].kind {
             BoxKind::Image(image) => image.size(&frame.style, &input),
-            BoxKind::Text(text) => {
+            BoxKind::Text(leaf_index) => {
+                let text = &mut self.texts[*leaf_index as usize];
                 let inset = frame.inset.horizontal_axis_sum();
                 let space = input.available_space.width.limited(inset);
                 let preferred = text.width_at(frame.inner().width, space);

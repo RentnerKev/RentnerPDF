@@ -10,11 +10,11 @@
 //! with attribute, pseudo-class or sibling parts,
 //! at-rules and other CSS are skipped (and reported by the converter).
 
-use std::collections::HashMap;
 use std::ops::Range;
 
 use super::source_range;
 use super::xml::{Document, Node, NodeId};
+use crate::hash::FxHashMap;
 use crate::style::{CssValueSyntax, split_top_level_with};
 
 /// Element × selector term steps the matching may take.
@@ -279,7 +279,7 @@ impl SheetDeclaration {
 /// The stylesheet source and the declarations matched once for each node.
 pub(super) struct MatchedStyles {
     source: String,
-    matches: HashMap<NodeId, Vec<SheetDeclaration>>,
+    matches: FxHashMap<NodeId, Vec<SheetDeclaration>>,
     pub(super) skipped: bool,
 }
 
@@ -291,6 +291,13 @@ impl MatchedStyles {
         elements: u64,
         depth: u32,
     ) -> Result<Self, TooComplex> {
+        if sheets.is_empty() {
+            return Ok(Self {
+                source: String::new(),
+                matches: FxHashMap::default(),
+                skipped: false,
+            });
+        }
         let mut sheets = sheets.into_iter();
         let mut source = sheets.next().unwrap_or_default();
         source.reserve_exact(sheets.as_slice().iter().map(String::len).sum());
@@ -309,6 +316,11 @@ impl MatchedStyles {
             matches,
             skipped: sheet.skipped,
         })
+    }
+
+    #[inline]
+    pub(super) fn has_declarations(&self, id: NodeId) -> bool {
+        !self.matches.is_empty() && self.matches.contains_key(&id)
     }
 
     pub(super) fn declarations(&self, id: NodeId) -> impl Iterator<Item = Declaration<'_>> + Clone {
@@ -439,8 +451,8 @@ impl StyleSheet {
         &self,
         document: &Document<'_>,
         depth: u32,
-    ) -> Result<HashMap<NodeId, Vec<SheetDeclaration>>, TooComplex> {
-        let mut matched: HashMap<NodeId, Vec<SheetDeclaration>> = HashMap::new();
+    ) -> Result<FxHashMap<NodeId, Vec<SheetDeclaration>>, TooComplex> {
+        let mut matched: FxHashMap<NodeId, Vec<SheetDeclaration>> = FxHashMap::default();
         if self.selectors.is_empty() {
             return Ok(matched);
         }
@@ -461,7 +473,7 @@ impl StyleSheet {
         let mut path: Vec<NodeId> = Vec::new();
         let mut remaining = MAX_CASCADE_BYTES;
         // Track the last element on which each queried class was seen.
-        let mut class_nodes: HashMap<&str, Option<NodeId>> = self
+        let mut class_nodes: FxHashMap<&str, Option<NodeId>> = self
             .selectors
             .iter()
             .flat_map(|selector| &selector.compounds)

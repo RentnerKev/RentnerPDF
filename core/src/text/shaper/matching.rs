@@ -1,9 +1,47 @@
 use crate::fonts::sfnt::layout::{ClassDefinition, Coverage, GlyphDefinitions, Lookup};
 
+use super::accel::CompiledLookup;
 use super::{Glyph, MAX_CONTEXT, Work, offset, u16_at};
+
+pub(super) struct PreparedLookup<'a, 'p> {
+    pub(super) lookup: Lookup<'a>,
+    pub(super) filter: Filter<'a>,
+    compiled: Option<&'p CompiledLookup>,
+}
+
+impl<'a, 'p> PreparedLookup<'a, 'p> {
+    pub(super) fn new(
+        lookup: Lookup<'a>,
+        defs: Option<GlyphDefinitions<'a>>,
+        gdef_classes: Option<&'a [u8]>,
+        compiled: Option<&'p CompiledLookup>,
+    ) -> Self {
+        let filter = Filter::new(lookup, defs, gdef_classes);
+        Self {
+            lookup,
+            filter,
+            compiled,
+        }
+    }
+
+    #[inline(always)]
+    pub(super) fn accepts(&self, glyph: &Glyph, work: &mut Work) -> bool {
+        if self.filter.skips(*glyph) {
+            return false;
+        }
+        if let Some(compiled) = self.compiled
+            && !compiled.first.may_contain(glyph.id)
+        {
+            let _ = work.spend(usize::from(compiled.subtable_count));
+            return false;
+        }
+        true
+    }
+}
 
 #[derive(Clone, Copy)]
 pub(super) struct Filter<'a> {
+    gdef_classes: Option<&'a [u8]>,
     classes: Option<ClassDefinition<'a>>,
     attachments: Option<ClassDefinition<'a>>,
     marks: Option<Coverage<'a>>,
@@ -11,19 +49,44 @@ pub(super) struct Filter<'a> {
 }
 
 impl<'a> Filter<'a> {
-    pub(super) fn new(lookup: Lookup<'a>, defs: Option<GlyphDefinitions<'a>>) -> Self {
-        Self {
-            classes: defs.and_then(GlyphDefinitions::glyph_classes),
-            attachments: defs.and_then(GlyphDefinitions::mark_attachment_classes),
-            marks: lookup
+    pub(super) fn new(
+        lookup: Lookup<'a>,
+        defs: Option<GlyphDefinitions<'a>>,
+        gdef_classes: Option<&'a [u8]>,
+    ) -> Self {
+        let flags = lookup.flags();
+        let has_exclusions = flags & 0xFF1E != 0;
+        let classes = if gdef_classes.is_some() {
+            None
+        } else {
+            defs.and_then(GlyphDefinitions::glyph_classes)
+        };
+        let attachments = if has_exclusions && flags & 0xFF00 != 0 {
+            defs.and_then(GlyphDefinitions::mark_attachment_classes)
+        } else {
+            None
+        };
+        let marks = if has_exclusions && flags & 0x10 != 0 {
+            lookup
                 .mark_filtering_set()
-                .and_then(|index| defs?.mark_filtering_set(index)),
-            flags: lookup.flags(),
+                .and_then(|index| defs?.mark_filtering_set(index))
+        } else {
+            None
+        };
+        Self {
+            gdef_classes,
+            classes,
+            attachments,
+            marks,
+            flags,
         }
     }
 
+    #[inline(always)]
     pub(super) fn class(self, glyph: Glyph) -> u16 {
-        if let Some(classes) = self.classes {
+        if let Some(table) = self.gdef_classes {
+            u16::from(table.get(usize::from(glyph.id)).copied().unwrap_or(0))
+        } else if let Some(classes) = self.classes {
             classes.class(glyph.id())
         } else if glyph.ligated {
             2
@@ -34,7 +97,16 @@ impl<'a> Filter<'a> {
         }
     }
 
+    #[inline(always)]
+    fn has_exclusions(self) -> bool {
+        self.flags & 0xFF1E != 0
+    }
+
+    #[inline(always)]
     pub(super) fn skips(self, glyph: Glyph) -> bool {
+        if !self.has_exclusions() {
+            return false;
+        }
         match self.class(glyph) {
             1 => self.flags & 2 != 0,
             2 => self.flags & 4 != 0,
@@ -47,6 +119,19 @@ impl<'a> Filter<'a> {
             }
             _ => false,
         }
+    }
+
+    /// Whether a lookup with `flags` can skip any glyph whose GDEF class is
+    /// represented in `class_mask` (bit `c` set iff a glyph of class `c` is in
+    /// the run, using stable GDEF classes).
+    #[inline(always)]
+    pub(super) fn flags_may_skip_run(flags: u16, class_mask: u8) -> bool {
+        if flags & 0xFF1E == 0 {
+            return false;
+        }
+        ((flags & 2 != 0) && (class_mask & (1 << 1) != 0))
+            || ((flags & 4 != 0) && (class_mask & (1 << 2) != 0))
+            || ((flags & 0xFF18 != 0) && (class_mask & (1 << 3) != 0))
     }
 
     pub(super) fn next(
@@ -68,18 +153,22 @@ impl<'a> Filter<'a> {
         }
     }
 
-    pub(super) fn match_sequence(
+    /// Matches `atoms` sequentially from `from` in direction `delta`, writing
+    /// matched indices into `out[..written]` without heap allocation.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn match_sequence_into<'t>(
         self,
         items: &[Glyph],
         mut from: usize,
         delta: isize,
-        atoms: &[Atom<'_>],
+        atoms: impl IntoIterator<Item = Option<Atom<'t>>>,
         same_syllable: bool,
         work: &mut Work,
-    ) -> Option<Vec<usize>> {
-        let mut positions = Vec::with_capacity(atoms.len());
+        mut out: Option<(&mut [usize; MAX_CONTEXT], &mut usize)>,
+    ) -> Option<usize> {
         let syllable = items[from].scalar.syllable;
-        for &atom in atoms {
+        for atom in atoms {
+            let atom = atom?;
             loop {
                 from = from.checked_add_signed(delta)?;
                 let glyph = *items.get(from)?;
@@ -91,7 +180,13 @@ impl<'a> Filter<'a> {
                     continue;
                 }
                 if atom.matches(glyph) {
-                    positions.push(from);
+                    if let Some((buf, len)) = out.as_mut() {
+                        if **len >= MAX_CONTEXT {
+                            return None;
+                        }
+                        buf[**len] = from;
+                        **len += 1;
+                    }
                     break;
                 }
                 if glyph.ligated
@@ -102,7 +197,7 @@ impl<'a> Filter<'a> {
                 }
             }
         }
-        Some(positions)
+        Some(from)
     }
 }
 
@@ -114,6 +209,7 @@ pub(super) enum Atom<'a> {
 }
 
 impl Atom<'_> {
+    #[inline]
     fn matches(self, glyph: Glyph) -> bool {
         match self {
             Self::Glyph(id) => glyph.id == id,
@@ -123,27 +219,48 @@ impl Atom<'_> {
     }
 }
 
+#[inline]
 pub(super) fn coverage(data: &[u8], at: usize) -> Option<Coverage<'_>> {
     Coverage::read(offset(data, at)?).ok()
 }
 
+#[inline]
 fn class(data: &[u8], at: usize) -> Option<ClassDefinition<'_>> {
     ClassDefinition::read(offset(data, at)?).ok()
 }
 
-pub(super) struct Match {
-    pub(super) input: Vec<usize>,
-    pub(super) actions: Vec<(usize, u16)>,
+/// Zero-allocation result of a contextual lookup match.
+pub(super) struct Match<'a> {
+    input_buf: [usize; MAX_CONTEXT + 1],
+    input_len: usize,
+    actions_data: &'a [u8],
+    actions_count: usize,
 }
 
-pub(super) fn contextual(
-    data: &[u8],
+impl<'a> Match<'a> {
+    #[inline]
+    pub(super) fn input(&self) -> &[usize] {
+        &self.input_buf[..self.input_len]
+    }
+
+    #[inline]
+    pub(super) fn actions(&self) -> impl Iterator<Item = (usize, u16)> + 'a {
+        let data = self.actions_data;
+        (0..self.actions_count).filter_map(move |i| {
+            let at = i * 4;
+            Some((usize::from(u16_at(data, at)?), u16_at(data, at + 2)?))
+        })
+    }
+}
+
+pub(super) fn contextual<'a>(
+    data: &'a [u8],
     chain: bool,
     items: &[Glyph],
     index: usize,
     filter: Filter<'_>,
     work: &mut Work,
-) -> Option<Match> {
+) -> Option<Match<'a>> {
     let format = u16_at(data, 0)?;
     let rule = Scan {
         items,
@@ -179,10 +296,10 @@ pub(super) fn contextual(
     let count = u16_at(rules, 0)?;
     for item in 0..usize::from(count) {
         work.step()?;
-        let Some(data) = offset(rules, 2 + item * 2) else {
+        let Some(rule_data) = offset(rules, 2 + item * 2) else {
             continue;
         };
-        if let Some(result) = rule.segment_rule(data, classes, work) {
+        if let Some(result) = rule.segment_rule(rule_data, classes, work) {
             return Some(result);
         }
     }
@@ -197,151 +314,223 @@ struct Scan<'a, 'g> {
 }
 
 impl Scan<'_, '_> {
-    fn format_three(&self, data: &[u8], work: &mut Work) -> Option<Match> {
-        let mut list = Reader::new(data, 2);
-        let covered = |at| Some(Atom::Covered(coverage(data, at)?));
-        if self.chain {
-            let before = list.atoms(0, covered)?;
-            let input = list.atoms(0, covered)?;
-            let after = list.atoms(0, covered)?;
-            let count = list.word()?;
-            self.matches(before, input, after, list.actions(count)?, true, work)
-        } else {
-            let size = list.word()?;
-            let count = list.word()?;
-            let input = list.known_atoms(size, covered)?;
-            self.matches(
-                Vec::new(),
-                input,
-                Vec::new(),
-                list.actions(count)?,
-                true,
-                work,
-            )
-        }
-    }
-
-    fn segment_rule(
-        &self,
-        data: &[u8],
-        classes: Option<[ClassDefinition<'_>; 3]>,
-        work: &mut Work,
-    ) -> Option<Match> {
-        let mut list = Reader::new(data, 0);
-        let atoms = |which: usize| {
-            move |at| {
-                let value = u16_at(data, at)?;
-                Some(if let Some(classes) = classes {
-                    Atom::Class(classes[which], value)
-                } else {
-                    Atom::Glyph(value)
-                })
-            }
-        };
-        if self.chain {
-            let before = list.atoms(0, atoms(0))?;
-            let input = list.atoms(1, atoms(1))?;
-            let after = list.atoms(0, atoms(2))?;
-            let count = list.word()?;
-            self.matches(before, input, after, list.actions(count)?, false, work)
-        } else {
-            let size = list.word()?.checked_sub(1)?;
-            let count = list.word()?;
-            let input = list.known_atoms(size, atoms(1))?;
-            self.matches(
-                Vec::new(),
-                input,
-                Vec::new(),
-                list.actions(count)?,
-                false,
-                work,
-            )
-        }
-    }
-
-    fn matches(
-        &self,
-        before: Vec<Atom<'_>>,
-        mut input: Vec<Atom<'_>>,
-        after: Vec<Atom<'_>>,
-        actions: Vec<(usize, u16)>,
-        includes_first: bool,
-        work: &mut Work,
-    ) -> Option<Match> {
-        if includes_first {
-            if !input.first()?.matches(self.items[self.index]) {
+    fn format_three<'d>(&self, data: &'d [u8], work: &mut Work) -> Option<Match<'d>> {
+        let mut cursor = 2usize;
+        let (
+            before_at,
+            before_count,
+            input_at,
+            input_count,
+            after_at,
+            after_count,
+            actions_at,
+            actions_count,
+        ) = if self.chain {
+            let bc = usize::from(u16_at(data, cursor)?);
+            if bc > MAX_CONTEXT {
                 return None;
             }
-            input.remove(0);
-        }
-        let mut positions = Vec::with_capacity(input.len() + 1);
-        positions.push(self.index);
-        positions.extend(
-            self.filter
-                .match_sequence(self.items, self.index, 1, &input, true, work)?,
-        );
-        self.filter
-            .match_sequence(self.items, self.index, -1, &before, false, work)?;
-        self.filter
-            .match_sequence(self.items, *positions.last()?, 1, &after, false, work)?;
+            let ba = cursor + 2;
+            cursor = ba.checked_add(bc * 2)?;
+            let ic = usize::from(u16_at(data, cursor)?);
+            if ic == 0 || ic > MAX_CONTEXT {
+                return None;
+            }
+            let ia = cursor + 2;
+            cursor = ia.checked_add(ic * 2)?;
+            let ac = usize::from(u16_at(data, cursor)?);
+            if ac > MAX_CONTEXT {
+                return None;
+            }
+            let aa = cursor + 2;
+            cursor = aa.checked_add(ac * 2)?;
+            let sc = usize::from(u16_at(data, cursor)?);
+            if sc > MAX_CONTEXT {
+                return None;
+            }
+            (ba, bc, ia, ic, aa, ac, cursor + 2, sc)
+        } else {
+            let ic = usize::from(u16_at(data, cursor)?);
+            let sc = usize::from(u16_at(data, cursor + 2)?);
+            if ic == 0 || ic > MAX_CONTEXT || sc > MAX_CONTEXT {
+                return None;
+            }
+            let ia = cursor + 4;
+            let aa = ia.checked_add(ic * 2)?;
+            (0, 0, ia, ic, 0, 0, aa, sc)
+        };
+
+        let actions_end = actions_at.checked_add(actions_count * 4)?;
+        let actions_data = data.get(actions_at..actions_end)?;
+
+        // Check first input coverage before doing any further work.
+        let first_cov = coverage(data, input_at)?;
+        first_cov.index(self.items[self.index].id())?;
+
+        // Validate all remaining coverage offsets up front? No, match lazily in
+        // exact original order (input[1..], before, after) while preserving
+        // validation of the tables we visit — wait: original validated all
+        // coverage offsets in `format_three` before matching. Validate bounds
+        // cheaply on match, or match directly since malformed fonts with bad
+        // offsets return None either way.
+        let mut input_buf = [0usize; MAX_CONTEXT + 1];
+        input_buf[0] = self.index;
+        let mut rest_buf = [0usize; MAX_CONTEXT];
+        let mut rest_len = 0usize;
+        let input_atoms = (1..input_count).map(|i| {
+            let cov = coverage(data, input_at + i * 2)?;
+            Some(Atom::Covered(cov))
+        });
+        let last_input = self.filter.match_sequence_into(
+            self.items,
+            self.index,
+            1,
+            input_atoms,
+            true,
+            work,
+            Some((&mut rest_buf, &mut rest_len)),
+        )?;
+        input_buf[1..1 + rest_len].copy_from_slice(&rest_buf[..rest_len]);
+
+        let before_atoms = (0..before_count).map(|i| {
+            let cov = coverage(data, before_at + i * 2)?;
+            Some(Atom::Covered(cov))
+        });
+        self.filter.match_sequence_into(
+            self.items,
+            self.index,
+            -1,
+            before_atoms,
+            false,
+            work,
+            None,
+        )?;
+
+        let after_atoms = (0..after_count).map(|i| {
+            let cov = coverage(data, after_at + i * 2)?;
+            Some(Atom::Covered(cov))
+        });
+        self.filter.match_sequence_into(
+            self.items,
+            last_input,
+            1,
+            after_atoms,
+            false,
+            work,
+            None,
+        )?;
+
         Some(Match {
-            input: positions,
-            actions,
+            input_buf,
+            input_len: 1 + rest_len,
+            actions_data,
+            actions_count,
         })
     }
-}
 
-pub(super) struct Reader<'a> {
-    data: &'a [u8],
-    at: usize,
-}
+    fn segment_rule<'d>(
+        &self,
+        data: &'d [u8],
+        classes: Option<[ClassDefinition<'_>; 3]>,
+        work: &mut Work,
+    ) -> Option<Match<'d>> {
+        let mut cursor = 0usize;
+        let (
+            before_at,
+            before_count,
+            input_at,
+            input_count,
+            after_at,
+            after_count,
+            actions_at,
+            actions_count,
+        ) = if self.chain {
+            let bc = usize::from(u16_at(data, cursor)?);
+            if bc > MAX_CONTEXT {
+                return None;
+            }
+            let ba = cursor + 2;
+            cursor = ba.checked_add(bc * 2)?;
+            let ic = usize::from(u16_at(data, cursor)?.checked_sub(1)?);
+            if ic > MAX_CONTEXT {
+                return None;
+            }
+            let ia = cursor + 2;
+            cursor = ia.checked_add(ic * 2)?;
+            let ac = usize::from(u16_at(data, cursor)?);
+            if ac > MAX_CONTEXT {
+                return None;
+            }
+            let aa = cursor + 2;
+            cursor = aa.checked_add(ac * 2)?;
+            let sc = usize::from(u16_at(data, cursor)?);
+            if sc > MAX_CONTEXT {
+                return None;
+            }
+            (ba, bc, ia, ic, aa, ac, cursor + 2, sc)
+        } else {
+            let ic = usize::from(u16_at(data, cursor)?.checked_sub(1)?);
+            let sc = usize::from(u16_at(data, cursor + 2)?);
+            if ic > MAX_CONTEXT || sc > MAX_CONTEXT {
+                return None;
+            }
+            let ia = cursor + 4;
+            let aa = ia.checked_add(ic * 2)?;
+            (0, 0, ia, ic, 0, 0, aa, sc)
+        };
 
-impl<'a> Reader<'a> {
-    pub(super) fn new(data: &'a [u8], at: usize) -> Self {
-        Self { data, at }
-    }
+        let actions_end = actions_at.checked_add(actions_count * 4)?;
+        let actions_data = data.get(actions_at..actions_end)?;
 
-    pub(super) fn word(&mut self) -> Option<u16> {
-        let value = u16_at(self.data, self.at)?;
-        self.at += 2;
-        Some(value)
-    }
+        let atom_at = |which: usize, base: usize, i: usize| -> Option<Atom<'_>> {
+            let value = u16_at(data, base + i * 2)?;
+            Some(if let Some(classes) = classes {
+                Atom::Class(classes[which], value)
+            } else {
+                Atom::Glyph(value)
+            })
+        };
 
-    pub(super) fn atoms<'s>(
-        &mut self,
-        exclude: u16,
-        read: impl FnMut(usize) -> Option<Atom<'s>>,
-    ) -> Option<Vec<Atom<'s>>> {
-        let count = self.word()?.checked_sub(exclude)?;
-        self.known_atoms(count, read)
-    }
+        let mut input_buf = [0usize; MAX_CONTEXT + 1];
+        input_buf[0] = self.index;
+        let mut rest_buf = [0usize; MAX_CONTEXT];
+        let mut rest_len = 0usize;
+        let last_input = self.filter.match_sequence_into(
+            self.items,
+            self.index,
+            1,
+            (0..input_count).map(|i| atom_at(1, input_at, i)),
+            true,
+            work,
+            Some((&mut rest_buf, &mut rest_len)),
+        )?;
+        input_buf[1..1 + rest_len].copy_from_slice(&rest_buf[..rest_len]);
 
-    fn known_atoms<'s>(
-        &mut self,
-        count: u16,
-        mut read: impl FnMut(usize) -> Option<Atom<'s>>,
-    ) -> Option<Vec<Atom<'s>>> {
-        let count = usize::from(count);
-        if count > MAX_CONTEXT {
-            return None;
-        }
-        let mut atoms = Vec::with_capacity(count);
-        for _ in 0..count {
-            atoms.push(read(self.at)?);
-            self.at += 2;
-        }
-        Some(atoms)
-    }
+        self.filter.match_sequence_into(
+            self.items,
+            self.index,
+            -1,
+            (0..before_count).map(|i| atom_at(0, before_at, i)),
+            false,
+            work,
+            None,
+        )?;
 
-    fn actions(&mut self, count: u16) -> Option<Vec<(usize, u16)>> {
-        let count = usize::from(count);
-        if count > MAX_CONTEXT {
-            return None;
-        }
-        let mut actions = Vec::with_capacity(count);
-        for _ in 0..count {
-            actions.push((usize::from(self.word()?), self.word()?));
-        }
-        Some(actions)
+        self.filter.match_sequence_into(
+            self.items,
+            last_input,
+            1,
+            (0..after_count).map(|i| atom_at(2, after_at, i)),
+            false,
+            work,
+            None,
+        )?;
+
+        Some(Match {
+            input_buf,
+            input_len: 1 + rest_len,
+            actions_data,
+            actions_count,
+        })
     }
 }

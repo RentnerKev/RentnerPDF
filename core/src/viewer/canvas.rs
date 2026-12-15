@@ -15,7 +15,9 @@ use crate::viewer::raster::{self, Budget, Scratch};
 use crate::viewer::{Error, MAX_PIXELS};
 
 mod blend;
+mod glyphs;
 use blend::{multiply_alpha, paint_pixel};
+use glyphs::GlyphMasks;
 
 const MAX_LAYER_BYTES: usize = 128 * 1024 * 1024;
 const MAX_STACK_DEPTH: usize = 64;
@@ -186,6 +188,7 @@ pub(super) struct Canvas<'a> {
     layer_bytes: usize,
     scratch: Scratch,
     glyph_cache: FxHashMap<(u128, u32), BezPath>,
+    glyph_masks: GlyphMasks,
     budget: Budget<'a>,
     error: Option<Error>,
 }
@@ -219,6 +222,7 @@ impl<'a> Canvas<'a> {
             layer_bytes: base_bytes,
             scratch: Scratch::default(),
             glyph_cache: FxHashMap::default(),
+            glyph_masks: GlyphMasks::default(),
             budget: Budget::new(cancel),
             error: None,
         })
@@ -989,6 +993,23 @@ impl<'pdf> Device<'pdf> for Canvas<'_> {
         if !self.ready() || matches!(mode, DrawMode::Invisible) {
             return;
         }
+        // Filled text composites cached glyph coverage. Other modes and
+        // glyphs too large for a mask are drawn as one path.
+        let filled = match *mode {
+            DrawMode::Fill(rule) => {
+                let paint = self
+                    .check_blending(props.blend_mode, props.soft_mask.is_some())
+                    .and_then(|()| solid(&props.paint));
+                match paint {
+                    Ok(rgba) => Some((rule, rgba)),
+                    Err(error) => {
+                        self.record(Err(error));
+                        return;
+                    }
+                }
+            }
+            _ => None,
+        };
         let mut path = BezPath::new();
         for glyph in run.glyphs() {
             if !self.ready() {
@@ -999,6 +1020,17 @@ impl<'pdf> Device<'pdf> for Canvas<'_> {
                     let Some(key) = outline.outline_key() else {
                         continue;
                     };
+                    if let Some((rule, rgba)) = filled {
+                        let device = props.transform * glyph.transform();
+                        match self.fill_glyph(outline, key, device, rule, rgba, props.blend_mode) {
+                            Ok(true) => continue,
+                            Ok(false) => {}
+                            Err(error) => {
+                                self.record(Err(error));
+                                return;
+                            }
+                        }
+                    }
                     let outline_path = if let Some(cached) = self.glyph_cache.get(&key) {
                         cached
                     } else {

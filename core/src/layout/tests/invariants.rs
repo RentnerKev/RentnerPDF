@@ -267,8 +267,7 @@ fn completeness_and_order(laid: &Laid, units: &[Unit<'_>]) -> Check {
         let ranges = lines.get(&leaf).map(Vec::as_slice).unwrap_or(&[]);
         let count = laid
             .tree
-            .node(leaf)
-            .text()
+            .text(leaf)
             .map_or(0, |text| text.lines.lines.len());
         if covered > 0 {
             ensure!(
@@ -739,7 +738,7 @@ fn text_boxes(laid: &Laid) -> Check {
         preorder(laid, template.root, &mut nodes);
         for id in nodes {
             let node = laid.tree.node(id);
-            let (Some(leaf), Mode::Lines) = (node.text(), &node.flow.mode) else {
+            let (Some(leaf), Mode::Lines) = (laid.tree.text(id), &node.flow.mode) else {
                 continue;
             };
             let layout = &node.layout;

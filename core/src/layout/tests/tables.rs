@@ -141,30 +141,36 @@ fn simple_cells_match_generic_block_layout_bit_for_bit() {
         .filter(|(index, _)| fast.caches.is_skipped(*index))
         .count();
     assert_eq!(skipped, 6, "only the first row's cells and text leaves");
-    for (index, (fast, generic)) in fast.nodes.iter().zip(&generic.nodes).enumerate() {
-        assert_eq!(fast.layout, generic.layout, "layout at node {index}");
+    for (index, (fast_node, generic_node)) in fast.nodes.iter().zip(&generic.nodes).enumerate() {
         assert_eq!(
-            fast.layout.size.width.to_bits(),
-            generic.layout.size.width.to_bits()
+            fast_node.layout, generic_node.layout,
+            "layout at node {index}"
         );
         assert_eq!(
-            fast.layout.size.height.to_bits(),
-            generic.layout.size.height.to_bits()
+            fast_node.layout.size.width.to_bits(),
+            generic_node.layout.size.width.to_bits()
         );
         assert_eq!(
-            fast.layout.location.x.to_bits(),
-            generic.layout.location.x.to_bits()
+            fast_node.layout.size.height.to_bits(),
+            generic_node.layout.size.height.to_bits()
         );
         assert_eq!(
-            fast.layout.location.y.to_bits(),
-            generic.layout.location.y.to_bits()
+            fast_node.layout.location.x.to_bits(),
+            generic_node.layout.location.x.to_bits()
         );
         assert_eq!(
-            fast.content_offset.to_bits(),
-            generic.content_offset.to_bits()
+            fast_node.layout.location.y.to_bits(),
+            generic_node.layout.location.y.to_bits()
         );
-        if let (Some(fast), Some(generic)) = (fast.text(), generic.text()) {
-            assert_eq!(fast.lines, generic.lines, "lines at node {index}");
+        assert_eq!(
+            fast_node.content_offset.to_bits(),
+            generic_node.content_offset.to_bits()
+        );
+        if let (Some(fast_leaf), Some(generic_leaf)) = (
+            fast_node.text_index().map(|idx| fast.text_at(idx)),
+            generic_node.text_index().map(|idx| generic.text_at(idx)),
+        ) {
+            assert_eq!(fast_leaf.lines, generic_leaf.lines, "lines at node {index}");
         }
     }
 }
@@ -624,8 +630,7 @@ fn breaks_at_the_first_and_last_row_apply_to_the_table() {
 
 fn text_of(laid: &Laid, id: BoxId) -> String {
     laid.tree
-        .node(id)
-        .text()
+        .text(id)
         .map(|leaf| leaf.shaped().paragraph.text.clone())
         .unwrap_or_default()
 }

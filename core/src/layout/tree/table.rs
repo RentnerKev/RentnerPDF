@@ -327,12 +327,13 @@ impl<'a> Builder<'a> {
             );
         };
         let leaf = self.text_leaf(text_id, lang);
+        let leaf_index = self.tree.push_text(leaf)?;
         let id = self.push(
             style,
             NodeRole::Text,
             Some(parent),
             0,
-            BoxKind::Text(Box::new(leaf)),
+            BoxKind::Text(leaf_index),
         )?;
         self.pending.push(PendingText {
             id,
@@ -526,6 +527,7 @@ impl<'a> Builder<'a> {
             .saturating_mul(count)
             .min(self.text.limits.max_nodes);
         self.pending.reserve(estimated_pending);
+        self.tree.texts.reserve(estimated_pending);
         let has_custom_cells = table.columns.iter().any(|column| !column.cells.is_empty());
         let prepared_variants: Vec<PreparedDataRow> = table_style
             .body_style_variants()
@@ -709,11 +711,12 @@ impl<'a> Builder<'a> {
                         cell.fill,
                         cell.decorations.clone(),
                     );
+                    let leaf_index = self.tree.push_text(leaf)?;
                     let text_id = self.push_prepared(
                         &cell.text_node,
                         Some(cell_id),
                         0,
-                        BoxKind::Text(Box::new(leaf)),
+                        BoxKind::Text(leaf_index),
                     )?;
                     self.pending.push(PendingText {
                         id: text_id,
@@ -803,11 +806,12 @@ impl<'a> Builder<'a> {
                         cell.fill,
                         cell.decorations.clone(),
                     );
+                    let leaf_index = self.tree.push_text(leaf)?;
                     let text_id = self.push_prepared(
                         &cell.text_node,
                         Some(cell_id),
                         0,
-                        BoxKind::Text(Box::new(leaf)),
+                        BoxKind::Text(leaf_index),
                     )?;
                     self.pending.push(PendingText {
                         id: text_id,

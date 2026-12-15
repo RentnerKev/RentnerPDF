@@ -98,15 +98,12 @@ fn vertical_origin(data: &[u8], glyph: usize) -> Option<i32> {
     Some(i32::from(value))
 }
 
-pub(super) fn kern(
-    font: &FontRef<'_>,
+pub(super) fn kern_table(
+    table: &[u8],
     glyphs: &[Glyph],
     pos: &mut [Position],
     direction: Direction,
 ) {
-    let Some(table) = font.table_data(Tag::new(b"kern")) else {
-        return;
-    };
     let Some(subtables) = KernSubtables::new(table) else {
         return;
     };

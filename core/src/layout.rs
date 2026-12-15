@@ -222,9 +222,10 @@ fn missing_glyphs(tree: &BoxTree) -> Vec<Warning> {
     let mut reported: HashSet<char> = HashSet::new();
     let mut warnings = Vec::new();
     for (index, node) in tree.nodes.iter().enumerate() {
-        let Some(leaf) = node.text() else {
+        let Some(leaf_index) = node.text_index() else {
             continue;
         };
+        let leaf = tree.text_at(leaf_index);
         let new: Vec<char> = leaf
             .shaped()
             .missing()

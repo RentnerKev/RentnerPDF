@@ -1,8 +1,9 @@
 use crate::fonts::sfnt::Location;
 use crate::fonts::sfnt::layout::{ClassDefinition, GlyphDefinitions, Layout};
 
+use super::accel::GlyphDigest;
 use super::font::find_record;
-use super::matching::{Filter, contextual, coverage};
+use super::matching::{Filter, PreparedLookup, contextual, coverage};
 use super::{
     AttachKind, Direction, Glyph, LookupStep, MAX_LOOKUP_DEPTH, Position, Work, i16_at, offset,
     u16_at,
@@ -10,36 +11,114 @@ use super::{
 
 pub(super) struct Settings<'a> {
     pub(super) defs: Option<GlyphDefinitions<'a>>,
+    pub(super) gdef_classes: Option<&'a [u8]>,
     pub(super) location: &'a Location,
     pub(super) direction: Direction,
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn apply<'a>(
     layout: Layout<'a>,
     settings: Settings<'a>,
     items: &[Glyph],
     pos: &mut [Position],
+    run_digest: GlyphDigest,
+    run_class_mask: u8,
+    has_ignorable: bool,
     work: &mut Work,
     steps: &[LookupStep],
-) -> Option<()> {
+) -> Option<bool> {
     let mut buffer = Buffer {
         layout,
         settings,
         items,
         pos,
         work,
+        has_attach: false,
     };
     for step in steps {
+        if let Some(compiled) = step.starts.as_deref()
+            && (!compiled.first.intersects(run_digest)
+                || compiled
+                    .second
+                    .is_some_and(|sec| !sec.intersects(run_digest)))
+        {
+            buffer.work.spend(
+                buffer
+                    .items
+                    .len()
+                    .saturating_mul(1 + usize::from(compiled.subtable_count)),
+            )?;
+            continue;
+        }
+        if let Some(pairs) = step.pairs.as_deref()
+            && buffer.settings.direction != Direction::TopToBottom
+        {
+            if !has_ignorable && !Filter::flags_may_skip_run(pairs.flags, run_class_mask) {
+                buffer.work.spend(
+                    buffer
+                        .items
+                        .len()
+                        .saturating_mul(1 + pairs.subtable_count()),
+                )?;
+                pairs.apply_slice(buffer.items, buffer.pos);
+                continue;
+            }
+            if let Some(lookup) = layout.lookup(step.index) {
+                let prepared = PreparedLookup::new(
+                    lookup,
+                    buffer.settings.defs,
+                    buffer.settings.gdef_classes,
+                    step.starts.as_deref(),
+                );
+                let subtables = pairs.subtable_count();
+                for i in 0..buffer.items.len() {
+                    buffer.work.step()?;
+                    if !prepared.accepts(&buffer.items[i], buffer.work) {
+                        continue;
+                    }
+                    let Some(second) = prepared.filter.next(buffer.items, i, 1, buffer.work) else {
+                        let _ = buffer.work.spend(subtables);
+                        continue;
+                    };
+                    let _ = buffer.work.spend(subtables);
+                    if let Some(adj) = pairs.kern(buffer.items[i].id, buffer.items[second].id)
+                        && adj != 0
+                    {
+                        let adv = &mut buffer.pos[i].x_advance;
+                        *adv = adv.saturating_add(i32::from(adj));
+                    }
+                }
+                if buffer.work.remaining == 0 {
+                    return None;
+                }
+                continue;
+            }
+        }
+        let Some(lookup) = layout.lookup(step.index) else {
+            buffer.work.spend(buffer.items.len())?;
+            continue;
+        };
+        let prepared = PreparedLookup::new(
+            lookup,
+            buffer.settings.defs,
+            buffer.settings.gdef_classes,
+            step.starts.as_deref(),
+        );
         let mut i = 0;
         while i < buffer.items.len() {
             buffer.work.step()?;
-            i = buffer.apply_at(step.index, i, 0).unwrap_or(i + 1);
+            if !prepared.accepts(&buffer.items[i], buffer.work) {
+                i += 1;
+            } else {
+                i = buffer.apply_at(&prepared, i, 0).unwrap_or(i + 1);
+            }
         }
         if buffer.work.remaining == 0 {
             return None;
         }
     }
-    Some(())
+    Some(buffer.has_attach)
 }
 
 struct Buffer<'a, 'g> {
@@ -48,18 +127,18 @@ struct Buffer<'a, 'g> {
     items: &'g [Glyph],
     pos: &'g mut [Position],
     work: &'g mut Work,
+    has_attach: bool,
 }
 
 impl Buffer<'_, '_> {
-    fn apply_at(&mut self, id: u16, at: usize, depth: usize) -> Option<usize> {
-        if depth >= MAX_LOOKUP_DEPTH {
-            return None;
-        }
-        let lookup = self.layout.lookup(id)?;
-        let filter = Filter::new(lookup, self.settings.defs);
-        if filter.skips(*self.items.get(at)?) {
-            return None;
-        }
+    fn apply_at(
+        &mut self,
+        prepared: &PreparedLookup<'_, '_>,
+        at: usize,
+        depth: usize,
+    ) -> Option<usize> {
+        let lookup = prepared.lookup;
+        let filter = prepared.filter;
         for sub in 0..lookup.subtable_count() {
             self.work.step()?;
             let Some((op, data)) = lookup.subtable(sub as u16) else {
@@ -199,6 +278,7 @@ impl Buffer<'_, '_> {
         mark.x_offset = to_anchor.0.saturating_sub(from_anchor.0);
         mark.y_offset = to_anchor.1.saturating_sub(from_anchor.1);
         mark.attach = Some((parent, AttachKind::Mark));
+        self.has_attach = true;
         Some(at + 1)
     }
 
@@ -260,6 +340,7 @@ impl Buffer<'_, '_> {
             child.y_offset = y;
         }
         child.attach = Some((parent, AttachKind::Cursive));
+        self.has_attach = true;
         Some(at + 1)
     }
 
@@ -272,12 +353,24 @@ impl Buffer<'_, '_> {
         depth: usize,
     ) -> Option<usize> {
         let matched = contextual(data, chain, self.items, at, filter, self.work)?;
-        for (index, lookup) in matched.actions {
-            if let Some(&position) = matched.input.get(index) {
-                self.apply_at(lookup, position, depth + 1);
+        let input = matched.input();
+        for (index, lookup) in matched.actions() {
+            if depth + 1 < MAX_LOOKUP_DEPTH
+                && let Some(&position) = input.get(index)
+                && let Some(nested) = self.layout.lookup(lookup)
+            {
+                let prepared = PreparedLookup::new(
+                    nested,
+                    self.settings.defs,
+                    self.settings.gdef_classes,
+                    None,
+                );
+                if prepared.accepts(&self.items[position], self.work) {
+                    self.apply_at(&prepared, position, depth + 1);
+                }
             }
         }
-        Some(*matched.input.last()? + 1)
+        Some(*input.last()? + 1)
     }
 
     fn value(&self, data: &[u8], mut at: usize, fields: u16, table: &[u8]) -> Option<[i32; 4]> {

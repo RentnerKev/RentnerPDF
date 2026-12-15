@@ -400,7 +400,7 @@ struct Analysis {
     rules: u64,
     nodes: usize,
     symbols: usize,
-    ids: std::collections::HashMap<Box<str>, NodeId>,
+    ids: crate::hash::FxHashMap<Box<str>, NodeId>,
     warnings: Vec<&'static str>,
     glyph_text: bool,
 }
@@ -415,7 +415,7 @@ fn analyze(
     let nodes = document.descendants().len();
     let elements = document.element_count() as u64;
     let depth = document.max_depth() as u32;
-    let mut ids = std::collections::HashMap::new();
+    let mut ids = crate::hash::FxHashMap::default();
     let mut sheet_nodes = Vec::new();
     let mut warnings = Vec::new();
     let mut glyph_text = false;

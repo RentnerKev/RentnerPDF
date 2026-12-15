@@ -204,7 +204,7 @@ impl TextLeaf {
         }
     }
 
-    fn sizes(&self, shaped: ShapedText) -> Shaped {
+    fn sizes(&self, mut shaped: ShapedText) -> Shaped {
         let (min_content, max_content, max_content_height) =
             shaped.intrinsic_sizes(&self.paragraph.style);
         Shaped {

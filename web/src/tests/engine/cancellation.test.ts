@@ -142,11 +142,12 @@ describe('cancellation', () => {
     })
 
     test('timeoutMs of the React path also stops the engine', async () => {
-        const engine = await createEngine({ threads: 2 })
-        // A data table is one element for React and seconds of work for the
-        // engine, so the timeout falls into the engine's part on any machine
-        // (20,000 Text elements could finish both parts within the timeout).
-        const rows = Array.from({ length: 60_000 }, (_, index) => ({
+        const engine = await createEngine({ threads: 1 })
+        // A data table is one element for React and hundreds of milliseconds of
+        // work for the engine, so the timeout falls into the engine's part on
+        // any machine (20,000 Text elements could finish both parts within the
+        // timeout).
+        const rows = Array.from({ length: 150_000 }, (_, index) => ({
             item: `Position ${index}`,
             amount: index * 137,
         }))
@@ -171,11 +172,12 @@ describe('cancellation', () => {
             ),
         )
         const error = await settle(
-            renderToPdf(element, { engine, timeoutMs: 300 }),
+            renderToPdf(element, { engine, timeoutMs: 150 }),
         )
         expect(error).toMatchObject({ code: 'ABORTED' })
         expect(
             await eventually(() => engine.stats().rendersActive === 0, 2000),
         ).toBe(true)
+        await engine.close()
     })
 })

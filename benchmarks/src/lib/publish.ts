@@ -9,7 +9,10 @@ import type { ScenarioId } from '../scenarios/Types/scenario.ts'
 import { formatBytes, formatMs, formatRate, known, table } from './format.ts'
 import {
     archivedReadmeReference,
+    focusAreas,
+    focusValue,
     publishedReadmeReferences,
+    publishedRunnerProjection,
     referenceVersions,
     s13ReadmeProjection,
 } from './publish-focus.ts'
@@ -238,13 +241,16 @@ export const publishedReport = (
               candidate.commit,
               options.repository,
           )
+    const runner = archived
+        ? undefined
+        : publishedRunnerProjection(comparison, options.repository)
     const readmeLink = options.readme ?? '../README.md'
     const readmeContext = published
         ? `The README performance table retains the published results for ${published.versions} on Node.js ${published.nodeVersion}. [Performance table](${readmeLink}#performance) · ${published.link}`
         : archived
           ? `The [README performance table](${readmeLink}#performance) combines the v1.2.0 focus results from this report with the RentnerPDF, pdfmake and React-PDF results previously published on December 6. The comparison spans two runner sessions and Node.js versions. ${archived.links}`
           : comparison.referenceLibraries.length
-            ? `The [README performance table](${readmeLink}#performance) includes ${referenceVersions(comparison.referenceLibraries)} for the four focus areas. Each reference used the same runner and Node.js version as the RentnerPDF releases for its scenario. The [raw results](${options.rawData}) include their measurements and unsupported workloads.`
+            ? `The [README performance table](${readmeLink}#performance) includes ${referenceVersions(comparison.referenceLibraries)} for the four focus areas. Each reference used the same runner and Node.js version as the RentnerPDF releases for its scenario. The [raw results](${options.rawData}) include their measurements and unsupported workloads.${runner ? ' The README projects its figures onto the published v' + baseline.version + ' run, as the [README projection](#readme-projection) describes.' : ''}`
             : undefined
     const environments = groups.flatMap((group) => {
         const env = group.candidate.environment
@@ -310,6 +316,46 @@ export const publishedReport = (
         }
         return section
     })
+    const projectionSection = runner
+        ? [
+              '## README projection',
+              '',
+              `The README table keeps the published v${baseline.version} values. Each figure in a focus area is multiplied by the ratio between the published and the re-measured v${baseline.version} figure: the first factor scales throughput or time, the second peak RSS or server throughput. The same factors apply to v${candidate.version}, pdfmake and React-PDF, so the change between releases is the change measured on one runner. The published v${baseline.version} HTTP values were themselves projected for the v1.2.0 runner. ${runner.link}`,
+              '',
+              table(
+                  [
+                      'Focus area',
+                      `Published v${baseline.version}`,
+                      `Re-measured v${baseline.version}`,
+                      'Factors',
+                      `Projected v${candidate.version}`,
+                  ],
+                  focusAreas.map(([id, name]) => {
+                      const pair = records.find(
+                          (row) =>
+                              row.baseline.scenario === id &&
+                              row.baseline.library === 'rentnerpdf' &&
+                              row.baseline.runtime === 'node',
+                      )
+                      if (!pair)
+                          throw new Error(
+                              `Missing README focus measurement for ${id}`,
+                          )
+                      const { factors, value } = runner.scale(id, pair.baseline)
+                      return [
+                          name,
+                          value(pair.baseline).text,
+                          focusValue(pair.baseline).text,
+                          factors
+                              .map((factor) => `×${factor.toFixed(3)}`)
+                              .join(', '),
+                          value(pair.candidate).text,
+                      ]
+                  }),
+              ),
+              '',
+          ]
+        : []
     const runId = comparison.runUrl?.split('/').at(-1) ?? '<run-id>'
     const method = published
         ? 'The baseline comes from the previous release’s published measurements. The candidate ran the corresponding workloads in a separate GitHub Actions run. Each release retains its own runner and benchmark harness.'
@@ -326,6 +372,7 @@ export const publishedReport = (
         'Warm timings measure repeated renders in one process. When a scenario has no throughput batch, its rate is calculated from the warm median. Cold timings include starting a fresh process, loading the engine and rendering once. Peak RSS is the highest resident memory reported by the process. Timings on shared runners can vary between runs.',
         '',
         ...sections,
+        ...projectionSection,
         '## Measurement environments',
         '',
         table(

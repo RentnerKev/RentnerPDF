@@ -439,7 +439,7 @@ fn repeated_cells_share_shaping_only_with_the_same_prepared_style() {
     let (table, assets) = spec.data();
     let ir = document(260, 0, table, true);
     let laid = try_lay_out_with_assets(&ir, assets, &Limits::default()).unwrap();
-    let leaves = laid.tree.nodes.iter().filter_map(|node| node.text());
+    let leaves = laid.tree.texts.iter();
     let mut regular = None;
     let mut uppercase = None;
     let mut count = 0;
@@ -688,11 +688,11 @@ fn hidden_rows_add_nothing_to_the_totals() {
         suffix: Some(" €".into()),
     };
     let totals = laid.tree.node(laid.node(&format!("{table}.totals")));
-    let sum = laid
-        .tree
-        .node(laid.tree.node(totals.children[1]).children[0]);
+    let sum = laid.tree.node(totals.children[1]).children[0];
     assert_eq!(
-        sum.text().map(|leaf| leaf.shaped().paragraph.text.as_str()),
+        laid.tree
+            .text(sum)
+            .map(|leaf| leaf.shaped().paragraph.text.as_str()),
         Some(crate::table::format_value(total, Some(&format)).as_str())
     );
     // The carried-forward rows show the visible rows placed so far.

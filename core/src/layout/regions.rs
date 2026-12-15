@@ -85,6 +85,17 @@ pub(super) fn measure_regions(
     Ok(RegionMeasurements { heights, positions })
 }
 
+/// A prepared header or footer for one page: either a reference into the
+/// static paint cache or a dynamic subtree to paint directly into the page.
+pub(super) enum PreparedRegion<'a> {
+    Static(&'a PagePaint),
+    Dynamic {
+        root: BoxId,
+        position: Position,
+        artifact: ArtifactKind,
+    },
+}
+
 /// A static region at the same origin has the same drawing and link areas.
 /// Replaying its marks still makes fresh PDF identifiers for each page.
 #[derive(Default)]
@@ -94,7 +105,7 @@ pub(super) struct RegionCache {
 }
 
 impl RegionCache {
-    pub(super) fn paint(
+    pub(super) fn prepare(
         &mut self,
         tree: &mut BoxTree,
         page: &Page,
@@ -102,7 +113,7 @@ impl RegionCache {
         facts: &Facts,
         typesetter: &mut Typesetter<'_>,
         tagged: bool,
-    ) -> Result<[Option<PagePaint>; 2], Error> {
+    ) -> Result<[Option<PreparedRegion<'_>>; 2], Error> {
         // Pagination finishes every page of a template before starting the
         // next. Its regions are private to that template, so none of their
         // drawing needs to survive a template boundary.
@@ -110,8 +121,17 @@ impl RegionCache {
             self.static_paints.clear();
             self.template = Some(page.template);
         }
-        let mut paints = [None, None];
-        for (out, region) in paints.iter_mut().zip([page.look.header, page.look.footer]) {
+        enum Slot {
+            None,
+            Static((usize, u32, u32)),
+            Dynamic {
+                root: BoxId,
+                position: Position,
+                artifact: ArtifactKind,
+            },
+        }
+        let mut slots = [Slot::None, Slot::None];
+        for (slot, region) in slots.iter_mut().zip([page.look.header, page.look.footer]) {
             let Some(region) = region else { continue };
             let dynamic = tree.regions[region].dynamic;
             if dynamic {
@@ -120,26 +140,45 @@ impl RegionCache {
             let Some((position, artifact)) = placement(tree, region, page, index) else {
                 continue;
             };
-            let key = (region, position.x.to_bits(), position.y.to_bits());
-            if !dynamic && let Some(paint) = self.static_paints.get(&key) {
-                *out = Some(paint.clone());
+            if dynamic {
+                *slot = Slot::Dynamic {
+                    root: tree.regions[region].root,
+                    position,
+                    artifact,
+                };
                 continue;
             }
-            let paint = paint_subtree(
-                tree,
-                tree.regions[region].root,
-                SubtreePlacement {
-                    position,
-                    tagged,
-                    artifact,
-                },
-            )?;
-            if !dynamic {
-                self.static_paints.insert(key, paint.clone());
+            let key = (region, position.x.to_bits(), position.y.to_bits());
+            if let std::collections::hash_map::Entry::Vacant(entry) = self.static_paints.entry(key)
+            {
+                let paint = paint_subtree(
+                    tree,
+                    tree.regions[region].root,
+                    SubtreePlacement {
+                        position,
+                        tagged,
+                        artifact,
+                    },
+                )?;
+                entry.insert(paint);
             }
-            *out = Some(paint);
+            *slot = Slot::Static(key);
         }
-        Ok(paints)
+        let map_slot = |slot: Slot| match slot {
+            Slot::None => None,
+            Slot::Static(key) => self.static_paints.get(&key).map(PreparedRegion::Static),
+            Slot::Dynamic {
+                root,
+                position,
+                artifact,
+            } => Some(PreparedRegion::Dynamic {
+                root,
+                position,
+                artifact,
+            }),
+        };
+        let [header, footer] = slots;
+        Ok([map_slot(header), map_slot(footer)])
     }
 }
 
@@ -160,23 +199,25 @@ impl BoxTree {
         let fixed_leaf = self.single_line_region(region.root);
         let mut relayout = false;
         for node in range {
-            let text = match self.nodes.get(node).map(|node| &node.kind) {
-                Some(BoxKind::Text(leaf)) => match &leaf.fields {
-                    Some(fields) => match facts
-                        .changed_text(fields, page, self.max_text_bytes)
-                        .map_err(|error| error.at(self.path(BoxId::from_index(node))))?
-                    {
-                        Some(text) => text,
-                        None => continue,
-                    },
-                    None => continue,
-                },
+            let leaf_index = match self.nodes.get(node).map(|node| &node.kind) {
+                Some(BoxKind::Text(leaf_index)) => *leaf_index,
                 _ => continue,
             };
+            let text = match &self.texts[leaf_index as usize].fields {
+                Some(fields) => match facts
+                    .changed_text(fields, page, self.max_text_bytes)
+                    .map_err(|error| error.at(self.path(BoxId::from_index(node))))?
+                {
+                    Some(text) => text,
+                    None => continue,
+                },
+                None => continue,
+            };
             let id = BoxId::from_index(node);
-            let entry = self.node_mut(id);
-            if let BoxKind::Text(leaf) = &mut entry.kind {
-                let old_metrics = match leaf.lines.lines.as_slice() {
+            let old_metrics = {
+                let entry = &self.nodes[node];
+                let leaf = &self.texts[leaf_index as usize];
+                match leaf.lines.lines.as_slice() {
                     [line] if Some(id) == fixed_leaf => {
                         let padding = entry.layout.padding;
                         let height = line.height() + (padding.top + padding.bottom);
@@ -184,27 +225,26 @@ impl BoxTree {
                             .then(|| (line.height(), line.baseline()))
                     }
                     _ => None,
-                };
-                leaf.set_resolved(typesetter, text)
-                    .map_err(|error| error.at(self.path(id)))?;
-                let entry = self.node_mut(id);
-                if let (Some((height, baseline)), BoxKind::Text(leaf)) =
-                    (old_metrics, &mut entry.kind)
-                {
-                    let width = entry.layout.content_box_width();
-                    // Build the new line and align its own glyphs. Reusing the
-                    // previous line after set_text would keep obsolete ranges.
-                    leaf.set_width(width);
-                    if let [line] = leaf.lines.lines.as_slice()
-                        && line.width() <= width
-                        && line.height().to_bits() == height.to_bits()
-                        && line.baseline().to_bits() == baseline.to_bits()
-                    {
-                        continue;
-                    }
                 }
-                relayout = true;
+            };
+            if let Err(error) = self.texts[leaf_index as usize].set_resolved(typesetter, text) {
+                return Err(error.at(self.path(id)));
             }
+            if let Some((height, baseline)) = old_metrics {
+                let width = self.nodes[node].layout.content_box_width();
+                let leaf = &mut self.texts[leaf_index as usize];
+                // Build the new line and align its own glyphs. Reusing the
+                // previous line after set_text would keep obsolete ranges.
+                leaf.set_width(width);
+                if let [line] = leaf.lines.lines.as_slice()
+                    && line.width() <= width
+                    && line.height().to_bits() == height.to_bits()
+                    && line.baseline().to_bits() == baseline.to_bits()
+                {
+                    continue;
+                }
+            }
+            relayout = true;
         }
         if relayout {
             self.layout_region(index);
@@ -233,7 +273,7 @@ impl BoxTree {
         let fixed = |v, pt| v == Dimension::points(pt);
         (parent.style.display == Display::FlowRoot
             && parent.style.direction == crate::style::Direction::Ltr
-            && node.text().is_some()
+            && node.is_text()
             && style.display == Display::Block
             && style.direction == crate::style::Direction::Ltr
             && style.position == crate::style::Position::Static

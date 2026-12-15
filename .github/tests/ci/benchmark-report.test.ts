@@ -55,13 +55,26 @@ test('another label on the pull request does not cancel a benchmark run', () => 
     expect(groupFor('benchmark-report')).toContain('-7-')
 })
 
-test('release reporting measures the RentnerPDF candidate and reads the baseline from the published commit', () => {
+test('release reporting measures baseline and candidate on one runner and publishes the pairs', () => {
     const measure = workflow.jobs.measure.steps.map(({ run }) => run).join('\n')
     const publish = workflow.jobs.publish.steps.map(({ run }) => run).join('\n')
-    expect(measure.match(/bun run bench --scenario/g)).toHaveLength(1)
+    // One RentnerPDF command measures both revisions, in alternating order.
+    expect(measure).toContain('for variant in "${order[@]}"; do')
+    expect(measure).toContain('order=(candidate baseline)')
     expect(measure).toContain('--library rentnerpdf,rentnerpdf-wasm')
-    expect(publish).toContain(
-        'git show "$BASELINE_SHA:docs/benchmark-results.json"',
+    expect(measure).toContain(
+        'git -C candidate worktree add --detach "$GITHUB_WORKSPACE/baseline" "$BASELINE_SHA"',
     )
-    expect(publish).toContain('--published-baseline "$baseline"')
+    // Both revisions use the candidate's harness.
+    expect(measure).toContain(
+        'git -C candidate archive HEAD benchmarks fixtures/fonts | tar -xf - -C baseline',
+    )
+    // The report checks which commit each side measured.
+    expect(publish).toContain(
+        `jq -e --arg sha "$BASELINE_SHA" '.environment.commit == $sha' "$group/baseline.json"`,
+    )
+    expect(publish).toContain(
+        `jq -e --arg sha "$CANDIDATE_SHA" '.environment.commit == $sha' "$group/candidate.json"`,
+    )
+    expect(publish).not.toContain('--published-baseline')
 })

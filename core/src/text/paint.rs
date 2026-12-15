@@ -447,6 +447,39 @@ impl Paint<'_> {
             append_char,
             glyph_count + usize::from(hyphen.is_some()),
             |glyphs, base| {
+                if !rtl
+                    && !has_spacing
+                    && hyphen.is_none()
+                    && text_end - text_start <= u32::MAX as usize
+                {
+                    let all_glyphs = shaped.glyphs.as_slice();
+                    for cluster in &shaped.clusters[clusters] {
+                        let range = cluster.text();
+                        let compact = CompactRange::from_u32(
+                            (range.start - text_start) as u32,
+                            (range.end - text_start) as u32,
+                        );
+                        let g_range = cluster.glyphs();
+                        if let Some(slice) = all_glyphs.get(g_range) {
+                            for &glyph in slice {
+                                if glyph.id > u32::from(u16::MAX) {
+                                    return Err(Error::new(
+                                        ErrorCode::UnsupportedFont,
+                                        "painted glyph ID exceeds the OpenType range",
+                                    ));
+                                }
+                                glyphs.push(ShapedGlyph {
+                                    id: glyph.id as u16,
+                                    text: compact,
+                                    advance: glyph.advance,
+                                    x_offset: glyph.x_offset,
+                                    y_offset: glyph.y_offset,
+                                });
+                            }
+                        }
+                    }
+                    return Ok(());
+                }
                 let mut push_cluster = |index: usize| -> Result<(), Error> {
                     let cluster = &shaped.clusters[index];
                     let range = cluster.text();

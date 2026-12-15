@@ -16,7 +16,7 @@ mod matching;
 mod variation;
 
 use std::ops::Range;
-use std::sync::{Arc, PoisonError, RwLock};
+use std::sync::{Arc, OnceLock, PoisonError, RwLock};
 
 use crate::fonts::sfnt::{Attributes, FontRef, GlyphId, Os2, POSTSCRIPT_NAME, Style, UnicodeMap};
 
@@ -129,6 +129,7 @@ pub(crate) struct Face {
     pub(super) latin1_coverage: [u64; 4],
     pub(crate) pdf: crate::pdf::text::Font,
     charmap: UnicodeMap,
+    shaping: OnceLock<Option<super::shaper::ShapingFace>>,
     pdf_instances: RwLock<Vec<(Variation, crate::pdf::text::Font)>>,
     /// The font file, shared with both views (and with SVG text).
     data: Arc<Vec<u8>>,
@@ -414,6 +415,7 @@ impl Face {
             latin1_coverage,
             pdf,
             charmap,
+            shaping: OnceLock::new(),
             pdf_instances: RwLock::default(),
             data,
             units_per_em,
@@ -431,6 +433,14 @@ impl Face {
 
     pub(super) fn shaping_tables(&self) -> Option<FontRef<'_>> {
         FontRef::from_index(&self.data, 0).ok()
+    }
+
+    pub(super) fn shaping_face(&self) -> Option<(&super::shaper::ShapingFace, &[u8])> {
+        let face = self
+            .shaping
+            .get_or_init(|| super::shaper::ShapingFace::new(&self.data))
+            .as_ref()?;
+        Some((face, &self.data))
     }
 
     pub(super) fn charmap(&self) -> &UnicodeMap {

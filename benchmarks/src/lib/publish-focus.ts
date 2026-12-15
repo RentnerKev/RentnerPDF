@@ -1,5 +1,6 @@
 import readmeReference from '../../references/v1.2.0-readme.json' with { type: 'json' }
 import s13Readme from '../../references/v1.2.1-s13-readme.json' with { type: 'json' }
+import publishedV121 from '../../references/v1.2.1-readme.json' with { type: 'json' }
 import type { RunRecord, LibraryInfo } from '../measure/Types/result.ts'
 import { formatBytes, formatMs, formatRate, known } from './format.ts'
 import type { ReleaseComparison } from './release-comparison.ts'
@@ -61,12 +62,29 @@ export const focusAreas = [
     ['s3', '100-page text report'],
 ] as const
 
+type FocusId = (typeof focusAreas)[number][0]
+
 export const s13FocusValue = (p99Ms: number, pdfsPerSecond: number) => ({
     primary: p99Ms,
     text: `${formatMs(p99Ms)} at ${formatRate(pdfsPerSecond)} PDFs/s`,
 })
 
-export const focusValue = (record: RunRecord) => {
+const focusText = (
+    scenario: string,
+    primary: number,
+    secondary: number,
+): string =>
+    scenario === 's8'
+        ? `${formatRate(primary)} docs/s, ${formatBytes(secondary)}`
+        : scenario === 's13'
+          ? s13FocusValue(primary, secondary).text
+          : `${formatMs(primary)}, ${formatBytes(secondary)}`
+
+/**
+ * The compared figure of a focus area and its second figure: peak RSS, or
+ * throughput for the HTTP server.
+ */
+function focusFigures(record: RunRecord): readonly [number, number] {
     if (record.scenario === 's8') {
         const batches = record.mass?.filter(
             ({ documents, workers }) => documents === 10_000 && workers === 4,
@@ -78,10 +96,7 @@ export const focusValue = (record: RunRecord) => {
             known(batch.docsPerSecond) &&
             known(batch.maxRssBytes)
         ) {
-            return {
-                primary: batch.docsPerSecond,
-                text: `${formatRate(batch.docsPerSecond)} docs/s, ${formatBytes(batch.maxRssBytes)}`,
-            }
+            return [batch.docsPerSecond, batch.maxRssBytes]
         }
     } else if (record.scenario === 's13') {
         const server = record.server
@@ -90,7 +105,7 @@ export const focusValue = (record: RunRecord) => {
             known(server.drift.p99Ms) &&
             known(server.pdfsPerSecond)
         ) {
-            return s13FocusValue(server.drift.p99Ms, server.pdfsPerSecond)
+            return [server.drift.p99Ms, server.pdfsPerSecond]
         }
     } else {
         const warm = record.warm
@@ -99,11 +114,52 @@ export const focusValue = (record: RunRecord) => {
             known(warm.warm.medianMs) &&
             known(warm.memory.maxRssBytes)
         ) {
-            return {
-                primary: warm.warm.medianMs,
-                text: `${formatMs(warm.warm.medianMs)}, ${formatBytes(warm.memory.maxRssBytes)}`,
-            }
+            return [warm.warm.medianMs, warm.memory.maxRssBytes]
         }
     }
     throw new Error(`Missing README focus measurement for ${record.scenario}`)
+}
+
+export const focusValue = (record: RunRecord) => {
+    const [primary, secondary] = focusFigures(record)
+    return { primary, text: focusText(record.scenario, primary, secondary) }
+}
+
+/**
+ * Projects paired results onto the published v1.2.1 run, so the README
+ * keeps the published v1.2.1 values. Every figure of a focus area is
+ * multiplied by the ratio between the published and the re-measured v1.2.1
+ * figure. The change between releases stays the same-runner change.
+ */
+export function publishedRunnerProjection(
+    comparison: ReleaseComparison,
+    repository: string,
+) {
+    if (
+        comparison.mode !== 'paired' ||
+        comparison.baseline.commit !== publishedV121.baselineCommit
+    )
+        return undefined
+    return {
+        link: `[Published v${comparison.baseline.version} results](${repository}/blob/${publishedV121.baselineCommit}/README.md#performance)`,
+        scale: (id: FocusId, baseline: RunRecord) => {
+            const published = publishedV121.rows[id]
+            const [primary, secondary] = focusFigures(baseline)
+            const factors = [
+                published.primary / primary,
+                published.secondary / secondary,
+            ] as const
+            return {
+                factors,
+                value: (record: RunRecord) => {
+                    const [value, second] = focusFigures(record)
+                    const projected = value * factors[0]
+                    return {
+                        primary: projected,
+                        text: focusText(id, projected, second * factors[1]),
+                    }
+                },
+            }
+        },
+    }
 }

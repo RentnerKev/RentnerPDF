@@ -19,7 +19,7 @@ pub struct GlyphDefinitions<'a> {
 }
 
 impl<'a> GlyphDefinitions<'a> {
-    fn read(data: &'a [u8]) -> Result<Self, ReadError> {
+    pub(crate) fn read(data: &'a [u8]) -> Result<Self, ReadError> {
         let major_version = read::<u16>(data, 0).ok_or(ReadError::OutOfBounds)?;
         let minor_version = read::<u16>(data, 2).ok_or(ReadError::OutOfBounds)?;
         if major_version != 1 {

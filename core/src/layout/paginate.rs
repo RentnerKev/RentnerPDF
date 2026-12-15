@@ -540,7 +540,7 @@ impl Paginator<'_> {
 
     fn place_lines(&mut self, id: BoxId, x: f32, cont: Option<Cont>, tail: f32) -> Step {
         let node = self.tree.node(id);
-        let Some(leaf) = node.text() else {
+        let Some(leaf) = self.tree.text(id) else {
             return self.place_atomic(id, x, tail);
         };
         let lines = &leaf.lines.lines;

@@ -309,3 +309,148 @@ impl<'a> CmapSubtable<'a> {
         Some(GlyphId::new(glyph))
     }
 }
+
+/// Pre-parsed byte offsets of a [`CmapSubtable`] inside its backing font buffer,
+/// avoiding subtable header parsing on every character lookup.
+#[derive(Clone, Copy)]
+pub(super) enum SubtableOffsets {
+    Bytes {
+        start: usize,
+        end: usize,
+    },
+    Segments {
+        end: usize,
+        count: usize,
+        end_codes: usize,
+        start_codes: usize,
+        deltas: usize,
+        range_offsets: usize,
+        glyphs: usize,
+        glyph_count: usize,
+    },
+    Trimmed {
+        end: usize,
+        first: u32,
+        glyphs: usize,
+        count: usize,
+    },
+    Groups {
+        end: usize,
+        groups: usize,
+        count: usize,
+        constant: bool,
+    },
+}
+
+impl SubtableOffsets {
+    pub(super) fn read(data: &[u8], range: std::ops::Range<usize>) -> Option<Self> {
+        let sub = data.get(range.clone())?;
+        let base = range.start;
+        let end = range.end;
+        let format: u16 = read(sub, 0)?;
+        let min_size = match format {
+            0 => 262,
+            4 => 16,
+            6 => 10,
+            10 => 20,
+            12 | 13 => 16,
+            _ => return None,
+        };
+        if sub.len() < min_size {
+            return None;
+        }
+        Some(match format {
+            0 => Self::Bytes {
+                start: base + 6,
+                end: (base + 262).min(end),
+            },
+            4 => {
+                let count = usize::from(field::<u16>(sub, 6) / 2);
+                let start_codes = 16 + 2 * count;
+                let deltas = start_codes + 2 * count;
+                let range_offsets = deltas + 2 * count;
+                let glyphs = range_offsets + 2 * count;
+                Self::Segments {
+                    end,
+                    count,
+                    end_codes: base + 14,
+                    start_codes: base + start_codes,
+                    deltas: base + deltas,
+                    range_offsets: base + range_offsets,
+                    glyphs: base + glyphs,
+                    glyph_count: sub.len().saturating_sub(glyphs) / 2,
+                }
+            }
+            6 => Self::Trimmed {
+                end,
+                first: u32::from(field::<u16>(sub, 6)),
+                glyphs: base + 10,
+                count: usize::from(field::<u16>(sub, 8)),
+            },
+            10 => Self::Trimmed {
+                end,
+                first: field(sub, 12),
+                glyphs: base + 20,
+                count: field::<u32>(sub, 16) as usize,
+            },
+            _ => Self::Groups {
+                end,
+                groups: base + 16,
+                count: field::<u32>(sub, 12) as usize,
+                constant: format == 13,
+            },
+        })
+    }
+
+    #[inline]
+    pub(super) fn map(self, data: &[u8], code: u32) -> Option<GlyphId> {
+        let lookup = match self {
+            Self::Bytes { start, end } => Lookup::Bytes(data.get(start..end)?),
+            Self::Segments {
+                end,
+                count,
+                end_codes,
+                start_codes,
+                deltas,
+                range_offsets,
+                glyphs,
+                glyph_count,
+            } => {
+                let data = data.get(..end)?;
+                Lookup::Segments {
+                    count,
+                    end_codes: Array::new(data, end_codes, count),
+                    start_codes: Array::new(data, start_codes, count),
+                    deltas: Array::new(data, deltas, count),
+                    range_offsets: Array::new(data, range_offsets, count),
+                    glyphs: Array::new(data, glyphs, glyph_count),
+                }
+            }
+            Self::Trimmed {
+                end,
+                first,
+                glyphs,
+                count,
+            } => {
+                let data = data.get(..end)?;
+                Lookup::Trimmed {
+                    first,
+                    glyphs: Array::new(data, glyphs, count),
+                }
+            }
+            Self::Groups {
+                end,
+                groups,
+                count,
+                constant,
+            } => {
+                let data = data.get(..end)?;
+                Lookup::Groups {
+                    groups: Records::new(data, groups, count, CmapSubtable::GROUP),
+                    constant,
+                }
+            }
+        };
+        CmapSubtable { format: 0, lookup }.map(code)
+    }
+}

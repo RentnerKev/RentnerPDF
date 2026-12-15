@@ -7,7 +7,6 @@
 //! the containers on the current path are marked active, so a `<use>` of an
 //! active element is a reference cycle.
 
-use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -33,8 +32,9 @@ use crate::display::{
     VectorPath, VectorStroke,
 };
 use crate::error::Error;
+use crate::hash::FxHashMap;
 use crate::limits::Limits;
-use crate::text::Typesetter;
+use crate::text::{TextContext, Typesetter};
 
 mod clip;
 
@@ -101,7 +101,8 @@ pub(super) enum Clipping {
 
 pub(super) struct Converter<'t, 'a, 'input> {
     pub(super) tree: &'t Tree<'a, 'input>,
-    pub(super) typesetter: Option<Typesetter<'t>>,
+    text_context: Option<TextContext<'t>>,
+    typesetter: Option<Typesetter<'t>>,
     pub(super) cancel: &'t CancelToken,
     pub(super) limits: &'t Limits,
     /// The one element to instantiate from the root of an OpenType SVG.
@@ -120,12 +121,12 @@ pub(super) struct Converter<'t, 'a, 'input> {
     /// Containers on the current instance path, by node index.
     active: Vec<bool>,
     /// Geometry of `path`, `polyline` and `polygon`, which has no units.
-    paths: HashMap<NodeId, Option<Arc<VectorPath>>>,
+    paths: FxHashMap<NodeId, Option<Arc<VectorPath>>>,
     gradients: Gradients,
     /// Remaining raster pixels before decoding embedded images.
     remaining_pixels: u64,
     /// Each image node decodes once, even when reused by `<use>` or bounds.
-    images: HashMap<NodeId, Option<Arc<RasterImage>>>,
+    images: FxHashMap<NodeId, Option<Arc<RasterImage>>>,
     /// Clip paths being converted, innermost last.
     clips: Vec<NodeId>,
 }
@@ -140,7 +141,8 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
     ) -> Self {
         Self {
             tree,
-            typesetter: context.text.map(Typesetter::new),
+            text_context: context.text,
+            typesetter: None,
             cancel: context.cancel,
             limits: context.limits,
             glyph,
@@ -151,12 +153,22 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
             measuring: (budget, MAX_PATH_SEGMENTS, context.limits.max_text_bytes),
             warnings: Vec::new(),
             active: vec![false; tree.document.descendants().len()],
-            paths: HashMap::new(),
+            paths: FxHashMap::default(),
             gradients: Gradients::default(),
             remaining_pixels,
-            images: HashMap::new(),
+            images: FxHashMap::default(),
             clips: Vec::new(),
         }
+    }
+
+    /// Lazily initializes the text typesetter on the first `<text>` element.
+    pub(super) fn typesetter(&mut self) -> Option<&mut Typesetter<'t>> {
+        if self.typesetter.is_none()
+            && let Some(text) = self.text_context.take()
+        {
+            self.typesetter = Some(Typesetter::new(text));
+        }
+        self.typesetter.as_mut()
     }
 
     /// Records an `UNSUPPORTED_SVG_FEATURE` message once.

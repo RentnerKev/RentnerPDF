@@ -1,5 +1,37 @@
 # Changelog
 
+## v1.3.0
+
+[v1.2.1...v1.3.0](https://github.com/RentnerKev/RentnerPDF/compare/v1.2.1...v1.3.0)
+
+### Highlights
+
+- **Preview PDFs in your app.** Import `PdfViewer` from `@rentnerkev/pdf/viewer` for React, or use `openPdf` from `@rentnerkev/pdf/viewer/core` to draw pages on a canvas without React. The viewer opens URLs, files and byte buffers in a WebAssembly worker. [#297](https://github.com/RentnerKev/RentnerPDF/pull/297) · [#304](https://github.com/RentnerKev/RentnerPDF/pull/304)
+- **Preview a layout directly.** Pass `{ document }` to view a RentnerPDF document before writing a PDF. Zoom and search reuse the layout, and printing or downloading exports the same snapshot. [#304](https://github.com/RentnerKev/RentnerPDF/pull/304)
+- **Fill and export PDF forms.** Edit text fields, checkboxes, radio buttons and single-choice controls. The exported PDF includes printable appearances for the changed fields. [#304](https://github.com/RentnerKev/RentnerPDF/pull/304) · [#308](https://github.com/RentnerKev/RentnerPDF/pull/308)
+- **The Rust core now handles PDF writing, interpretation, font outlines and OpenType shaping in-tree.** The native and WebAssembly builds have no external Cargo runtime or build dependencies. [#260](https://github.com/RentnerKev/RentnerPDF/pull/260) · [#264](https://github.com/RentnerKev/RentnerPDF/pull/264) · [#301](https://github.com/RentnerKev/RentnerPDF/pull/301) · [#302](https://github.com/RentnerKev/RentnerPDF/pull/302) · [#303](https://github.com/RentnerKev/RentnerPDF/pull/303)
+
+### Viewer and playground
+
+- Navigate with thumbnails, outlines, page numbers or keyboard shortcuts. Select text, search across pages, follow links and switch between single pages and two-page spreads. The viewer prioritizes visible pages over thumbnails and background searches. [#304](https://github.com/RentnerKev/RentnerPDF/pull/304)
+- Use `PdfViewerProvider` for shared themes and styles. Per-viewer options customize toolbar groups, icons, selectors and tooltips. The playground uses Lucide icons, themed dropdowns and keyboard-accessible tooltips in both toolbars. Its preview menu also offers the browser's built-in viewer. [#304](https://github.com/RentnerKev/RentnerPDF/pull/304) · [#309](https://github.com/RentnerKev/RentnerPDF/pull/309)
+- Open password-protected PDFs locally. Downloads preserve the original encryption. Encrypted documents and password fields stay read-only. Form export reports missing glyphs, and complex scripts in field appearances have limited shaping support. [#304](https://github.com/RentnerKev/RentnerPDF/pull/304) · [#308](https://github.com/RentnerKev/RentnerPDF/pull/308)
+
+### Fixes and compatibility
+
+- The viewer combines HTTP ranges only when the final URL and a strong ETag agree. It falls back to a full response when the server cannot provide a reliable validator and stops if the document changes during loading. [#308](https://github.com/RentnerKev/RentnerPDF/pull/308)
+- Page sizes, rotated crops, form fields and destinations respect PDF `/UserUnit`. Links and outlines retain both coordinates, and relative web links use the document's base URI. [#308](https://github.com/RentnerKev/RentnerPDF/pull/308)
+- Text shaping restores localized glyphs for Catalan and Macedonian and keeps marks after a zero-width non-joiner in order. Search handles positioned Arabic and Hebrew marks and Greek final sigma. Fonts that rely exclusively on Apple Advanced Typography shaping use nominal glyphs. [#302](https://github.com/RentnerKev/RentnerPDF/pull/302) · [#308](https://github.com/RentnerKev/RentnerPDF/pull/308)
+- The new viewer exports are additive. Existing document inputs still use IR schema 1 and render workers still use `rentnerpdf-worker/1`. The Rust core now lives in `core/src`, with the fuzz and text oracle projects under `tools/`. [#303](https://github.com/RentnerKev/RentnerPDF/pull/303) · [#304](https://github.com/RentnerKev/RentnerPDF/pull/304)
+
+### Performance measurements
+
+The OpenType shaper now reuses font tables, glyph lookups and kerning decisions. Layout and PDF writing allocate fewer temporary buffers, and the React components build markup directly for common text and table elements. All nine benchmark documents produced byte-identical PDFs before and after these optimizations on both native and WebAssembly builds. [#310](https://github.com/RentnerKev/RentnerPDF/pull/310)
+
+v1.2.1 and v1.3.0 now run back to back on the same GitHub Actions runner for each scenario group. All 48 paired measurements passed the PDF correctness checks. The [performance table](README.md#performance) projects these results onto the published v1.2.1 run. On that basis, throughput for 10,000 invoices rose from 1,620.8 to 1,822.4 documents per second, and the HTTP invoice server handled 3,460.5 instead of 3,050.0 PDFs per second with 1.30 instead of 1.58 ms of p99 timer drift. The native Node.js warm median fell from 323.7 to 266.1 ms for the 500-page statement and from 36.5 to 29.9 ms for 100 pages of text. On the benchmark runners, it also fell from 2.41 to 1.82 s for 5,000 pages and from 131.2 to 111.1 ms for the 10,000-row table, and WebAssembly took less time for all four long documents. Throughput for some sub-millisecond documents on Bun was lower, for example 645.6 instead of 793.8 documents per second for the image-heavy document on native Bun, while its warm median stayed at about 1.5 ms. The [benchmark report](docs/benchmarks.md) includes runner details, the projection factors, raw data and reproduction steps. [#310](https://github.com/RentnerKev/RentnerPDF/pull/310)
+
+The viewer caches rasterized glyphs, compiles its WebAssembly engine on the page while the worker starts and shows each page as soon as it is painted. The [viewer comparison](README.md#pdf-viewers) measures time to the first visible page in Chromium 159. RentnerPDF had the lowest median and p90 for all three documents. For the one-page invoice, the median was 155 ms with RentnerPDF, 260 ms with Chromium's iframe viewer, 215 ms with React-PDF and 177 ms with PDF.js. For the 500-page statement, RentnerPDF took 172 ms and PDF.js 188 ms. Each result uses 12 fresh browser contexts and includes viewer startup and PDF transfer over localhost. [#310](https://github.com/RentnerKev/RentnerPDF/pull/310)
+
 ## v1.2.1
 
 [v1.2.0...v1.2.1](https://github.com/RentnerKev/RentnerPDF/compare/v1.2.0...v1.2.1)

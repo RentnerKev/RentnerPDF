@@ -29,69 +29,106 @@ type PrerenderToNodeStream = (
     options: PrerenderOptions,
 ) => Promise<PrerenderResult<AsyncIterable<Uint8Array | string>>>
 
+interface NodeReadableStream extends AsyncIterable<Uint8Array | string> {
+    on(event: 'data', listener: (chunk: Uint8Array | string) => void): this
+    on(event: 'end', listener: () => void): this
+    on(event: 'error', listener: (error: unknown) => void): this
+}
+
 /** A Web stream from `prerender` or a Node.js stream from `prerenderToNodeStream`. */
 type PreludeStream =
     AsyncIterable<Uint8Array | string> | ReadableStream<Uint8Array>
 
-const isAsyncIterable = (
-    stream: PreludeStream,
-): stream is AsyncIterable<Uint8Array | string> =>
-    typeof Reflect.get(stream, Symbol.asyncIterator) === 'function'
+const isNodeReadable = (stream: PreludeStream): stream is NodeReadableStream =>
+    typeof Reflect.get(stream, 'on') === 'function'
 
-/** Reads the prelude; Web streams without async iteration (Safari) through a reader. */
+const isWebReadable = (
+    stream: PreludeStream,
+): stream is ReadableStream<Uint8Array> =>
+    typeof Reflect.get(stream, 'getReader') === 'function'
+
+/**
+ * Reads the prelude into one UTF-8 buffer: Node streams through `.on('data')`
+ * (avoiding async-iterator overhead), Web streams through a reader (which also
+ * handles Safari without `Symbol.asyncIterator`), and other async iterables
+ * through `for await`.
+ */
 export async function readStream(stream: PreludeStream): Promise<Uint8Array> {
+    if (isNodeReadable(stream)) {
+        return new Promise<Uint8Array>((resolve, reject) => {
+            const chunks: Uint8Array[] = []
+            let length = 0
+            stream.on('data', (chunk) => {
+                const bytes =
+                    typeof chunk === 'string'
+                        ? utf8Encoder().encode(chunk)
+                        : chunk
+                chunks.push(bytes)
+                length += bytes.length
+            })
+            stream.on('end', () => resolve(concatBytes(chunks, length)))
+            stream.on('error', reject)
+        })
+    }
+    if (isWebReadable(stream)) {
+        const chunks: Uint8Array[] = []
+        let length = 0
+        const reader = stream.getReader()
+        try {
+            for (;;) {
+                // oxlint-disable-next-line no-await-in-loop -- the reader delivers chunks in order
+                const { done, value } = await reader.read()
+                if (done) break
+                chunks.push(value)
+                length += value.length
+            }
+        } finally {
+            reader.releaseLock()
+        }
+        return concatBytes(chunks, length)
+    }
     const chunks: Uint8Array[] = []
-    if (isAsyncIterable(stream)) {
-        for await (const chunk of stream) {
-            chunks.push(
-                typeof chunk === 'string' ? utf8Encoder().encode(chunk) : chunk,
-            )
-        }
-        // The prelude's chunks join into one buffer for the engine.
-        return concatBytes(chunks)
+    let length = 0
+    for await (const chunk of stream) {
+        const bytes =
+            typeof chunk === 'string' ? utf8Encoder().encode(chunk) : chunk
+        chunks.push(bytes)
+        length += bytes.length
     }
-    const reader = (stream as ReadableStream<Uint8Array>).getReader()
-    try {
-        for (;;) {
-            // oxlint-disable-next-line no-await-in-loop -- the reader delivers chunks in order
-            const { done, value } = await reader.read()
-            if (done) break
-            chunks.push(value)
-        }
-    } finally {
-        reader.releaseLock()
-    }
-    return concatBytes(chunks)
+    return concatBytes(chunks, length)
 }
 
 const isPostponed = (result: PrerenderResult<unknown>): boolean =>
     result.postponed !== null && result.postponed !== undefined
 
+const prerenderToNodeStreamFn: PrerenderToNodeStream | undefined = (() => {
+    const fn: unknown = Reflect.get(ReactDomStatic, 'prerenderToNodeStream')
+    return typeof fn === 'function' ? (fn as PrerenderToNodeStream) : undefined
+})()
+
+const prerenderFn: Prerender | undefined = (() => {
+    const fn: unknown = Reflect.get(ReactDomStatic, 'prerender')
+    return typeof fn === 'function' ? (fn as Prerender) : undefined
+})()
+
 /**
- * Renders `node` with `prerender` where react-dom has it, else with
- * `prerenderToNodeStream`, and collects the markup as UTF-8 bytes.
+ * Renders `node` with `prerenderToNodeStream` in Node.js (avoiding Web Streams
+ * overhead) or `prerender` in browser/edge runtimes, and collects the markup as
+ * UTF-8 bytes.
  */
 export async function prerenderMarkup(
     node: ReactNode,
     options: PrerenderOptions,
 ): Promise<Prerendered> {
-    const prerender: unknown = Reflect.get(ReactDomStatic, 'prerender')
-    if (typeof prerender === 'function') {
-        const result = await (prerender as Prerender)(node, options)
+    if (prerenderToNodeStreamFn !== undefined) {
+        const result = await prerenderToNodeStreamFn(node, options)
         return {
             markup: await readStream(result.prelude),
             postponed: isPostponed(result),
         }
     }
-    const toNodeStream: unknown = Reflect.get(
-        ReactDomStatic,
-        'prerenderToNodeStream',
-    )
-    if (typeof toNodeStream === 'function') {
-        const result = await (toNodeStream as PrerenderToNodeStream)(
-            node,
-            options,
-        )
+    if (prerenderFn !== undefined) {
+        const result = await prerenderFn(node, options)
         return {
             markup: await readStream(result.prelude),
             postponed: isPostponed(result),

@@ -670,16 +670,26 @@ impl Serializer {
         let (before, after) = chunks.split_at(Section::BEFORE_EMBEDDED.min(chunks.len()));
         let ordered: Vec<&Chunk> = before.iter().chain(&embedded).chain(after).collect();
 
-        let mut remapper: HashMap<Ref, Ref> = HashMap::new();
+        let initial_len = usize::try_from(self.next_ref.get()).unwrap_or(0).max(1);
+        let mut remapper: Vec<Option<Ref>> = vec![None; initial_len];
         let mut next = Ref::new(1);
         let mut chunks_len = 0;
         for chunk in &ordered {
             for object in chunk.refs() {
-                remapper.insert(object, next.bump());
+                let index = usize::try_from(object.get()).unwrap_or(0);
+                if index >= remapper.len() {
+                    remapper.resize(index + 1, None);
+                }
+                remapper[index] = Some(next.bump());
             }
             chunks_len += chunk.len();
         }
-        let map = |old: Ref| remapper.get(&old).copied().unwrap_or(old);
+        let map = |old: Ref| {
+            usize::try_from(old.get())
+                .ok()
+                .and_then(|index| remapper.get(index).copied().flatten())
+                .unwrap_or(old)
+        };
 
         let capacity = chunks_len + chunks_len / 10 + 200;
         let mut pdf = Pdf::with_settings_and_capacity(self.chunk_settings, capacity);

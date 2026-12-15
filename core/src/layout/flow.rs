@@ -153,7 +153,8 @@ impl BoxTree {
                 flow.mode = Mode::Table(Box::new(table));
                 end
             }
-            BoxKind::Text(leaf) => {
+            BoxKind::Text(leaf_index) => {
+                let leaf = self.text_at(*leaf_index);
                 if leaf.lines.lines.is_empty() || definite_height {
                     return flow;
                 }

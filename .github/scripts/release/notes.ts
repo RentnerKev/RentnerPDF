@@ -6,7 +6,10 @@ import {
     performanceSection,
     replacePerformance,
 } from '../../../benchmarks/src/lib/publish-readme.ts'
-import { comparePublishedReleases } from '../../../benchmarks/src/lib/release-comparison.ts'
+import {
+    comparePublishedReleases,
+    compareReleases,
+} from '../../../benchmarks/src/lib/release-comparison.ts'
 import { isBenchmarkResults } from '../../../benchmarks/src/lib/results.ts'
 import { previousStableTag } from '../ci/benchmark-baseline.ts'
 import { repositoryPolicy } from '../lib/repository.ts'
@@ -72,29 +75,54 @@ export function releaseBenchmarks(
     tag: string,
     previous: string,
     publishedBaseline: unknown,
+    previousCommit: string,
 ) {
     if (!Array.isArray(raw))
         throw new Error('Expected paired release benchmark data')
-    const candidates = raw.map((group: unknown) => {
+    const groups = raw.map((group: unknown) => {
         if (
             !isRecord(group) ||
             !isBenchmarkResults(group.baseline) ||
-            !isBenchmarkResults(group.candidate)
+            !isBenchmarkResults(group.candidate) ||
+            (group.comparison !== undefined &&
+                !isBenchmarkResults(group.comparison))
         )
             throw new Error(
                 'Expected a baseline and candidate benchmark result in every group',
             )
-        return group.candidate
+        return {
+            baseline: group.baseline,
+            candidate: group.candidate,
+            ...(group.comparison ? { comparison: group.comparison } : {}),
+        }
     })
-    const comparison = comparePublishedReleases(publishedBaseline, candidates)
+    // A same-run archive measured both releases on each runner. Older
+    // archives compare the candidate with the predecessor's published run.
+    const sameRun = groups.every(
+        ({ baseline, candidate }) =>
+            baseline.environment.ci?.runUrl ===
+            candidate.environment.ci?.runUrl,
+    )
+    const comparison = sameRun
+        ? compareReleases(groups, 'paired')
+        : comparePublishedReleases(
+              publishedBaseline,
+              groups.map(({ candidate }) => candidate),
+          )
     if (
         `v${comparison.baseline.version}` !== previous ||
         `v${comparison.candidate.version}` !== tag
     )
         throw new Error('Measured versions must match the release range')
+    if (sameRun && comparison.baseline.commit !== previousCommit)
+        throw new Error(
+            'The paired baseline must be the published predecessor tag',
+        )
     if (!isDeepStrictEqual(raw, comparison.groups))
         throw new Error(
-            'The benchmark archive must preserve the published baseline and contain only RentnerPDF measurements',
+            sameRun
+                ? 'The benchmark archive must match its paired measurements'
+                : 'The benchmark archive must preserve the published baseline and contain only RentnerPDF measurements',
         )
     const runPrefix = `${repository}/actions/runs/`
     const runId = comparison.runUrl?.startsWith(runPrefix)
@@ -132,8 +160,8 @@ export function releaseBenchmarks(
             'The README Performance section differs from the committed benchmark results',
         )
     const text = section(normalized, 2, 'Performance').replaceAll(
-        /\]\(docs\/benchmarks\.md(?=[#)])/g,
-        `](${repository}/blob/${tag}/docs/benchmarks.md`,
+        /\]\((docs\/benchmarks\.md|benchmarks\/references\/viewer\.json)(?=[#)])/g,
+        `](${repository}/blob/${tag}/$1`,
     )
     return { text, measured: comparison.candidate.commit, runId }
 }
@@ -341,6 +369,7 @@ function prepareNotes(directory: string): void {
         JSON.parse(
             command('git', ['show', `${base}:docs/benchmark-results.json`]),
         ),
+        base,
     )
     const run = api(
         `repos/${repository}/actions/runs/${benchmark.runId}`,
@@ -378,6 +407,7 @@ function prepareNotes(directory: string): void {
         'bunfig.toml',
         'tsconfig.json',
         'benchmarks/src',
+        'benchmarks/viewer',
         'benchmarks/package.json',
         'benchmarks/bun.lock',
         ':(exclude)benchmarks/src/lib/publish*.ts',

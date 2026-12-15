@@ -1,7 +1,7 @@
 //! Paint servers: `linearGradient` and `radialGradient` with their `href`
 //! inheritance, resolved for the element they paint.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use super::number::{Length, Unit, parse_fraction, parse_length};
@@ -11,6 +11,7 @@ use super::xml::{Node, NodeId};
 use super::{Axis, MAX_DEPTH, Rect, Viewport, cycle};
 use crate::display::{Affine, Gradient, GradientKind, Paint, Spread, Stop};
 use crate::error::{Error, ErrorCode};
+use crate::hash::FxHashMap;
 
 /// A gradient's attributes after following its `href` chain.
 #[derive(Debug)]
@@ -250,8 +251,8 @@ impl Source {
 /// Resolved gradients by element, shared by every element they paint.
 #[derive(Default)]
 pub(super) struct Gradients {
-    sources: HashMap<NodeId, Arc<Source>>,
-    stops: HashMap<NodeId, Arc<[Stop]>>,
+    sources: FxHashMap<NodeId, Arc<Source>>,
+    stops: FxHashMap<NodeId, Arc<[Stop]>>,
 }
 
 impl Gradients {

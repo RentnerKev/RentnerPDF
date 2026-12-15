@@ -13,11 +13,12 @@ import {
 } from './lib/release-comparison.ts'
 import { readBenchmarkResults } from './lib/results.ts'
 
-const usage = `Usage: bun run bench:publish <candidate-directories...> --published-baseline <file> [--out <file>] [--raw <file>] [--readme <file>]
+const usage = `Usage: bun run bench:publish <pair-directories...> [--published-baseline <file>] [--out <file>] [--raw <file>] [--readme <file>]
 
-Each directory contains candidate.json. The baseline file is the previous release's
-published docs/benchmark-results.json. Historical same-runner pairs can be reproduced
-without --published-baseline from directories with baseline.json and candidate.json.
+Each directory contains baseline.json and candidate.json from one runner and,
+for a README focus scenario, comparison.json. Reports that compared separate
+runs pass directories with candidate.json and the previous release's published
+docs/benchmark-results.json as --published-baseline.
 Paths are relative to the repository root. The default outputs are
 docs/benchmarks.md and docs/benchmark-results.json. --readme replaces the
 Performance section in an existing README.

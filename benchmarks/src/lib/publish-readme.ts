@@ -4,12 +4,14 @@ import {
     focusAreas,
     focusValue,
     publishedReadmeReferences,
+    publishedRunnerProjection,
     referenceIds,
     referenceVersions,
     s13FocusValue,
     s13ReadmeProjection,
 } from './publish-focus.ts'
 import { releaseLinks } from './publish.ts'
+import { publishedViewer } from './publish-viewer.ts'
 import type { ReleaseComparison } from './release-comparison.ts'
 
 export const performanceSection = (
@@ -31,6 +33,18 @@ export const performanceSection = (
         (group) => group.comparison?.records ?? [],
     )
     const projection = s13ReadmeProjection(comparison, options.repository)
+    const runner = archived
+        ? undefined
+        : publishedRunnerProjection(comparison, options.repository)
+    const history = published && comparison.history
+    const viewer =
+        comparison.runUrl && !archived
+            ? publishedViewer(
+                  comparison.candidate.commit,
+                  comparison.runUrl,
+                  options.repository,
+              )
+            : undefined
     const rows = focusAreas.map(([id, name]) => {
         const pair = comparison.records.find(
             ({ baseline }) =>
@@ -40,14 +54,23 @@ export const performanceSection = (
         )
         if (!pair) throw new Error(`Missing README focus measurement for ${id}`)
         const old = archived?.rows[id]
-        const before = old?.rentnerpdf ?? focusValue(pair.baseline)
+        const earlier = history?.records.find(
+            (row) =>
+                row.scenario === id &&
+                row.library === 'rentnerpdf' &&
+                row.runtime === 'node',
+        )
+        if (history && !earlier)
+            throw new Error(`Missing historical README measurement for ${id}`)
+        const value = runner?.scale(id, pair.baseline).value ?? focusValue
+        const before = old?.rentnerpdf ?? value(pair.baseline)
         const after =
             id === 's13' && projection
                 ? s13FocusValue(
                       before.primary * projection.timerDriftRatio,
                       projection.estimatedThroughput,
                   )
-                : focusValue(pair.candidate)
+                : value(pair.candidate)
         const values =
             old?.references ??
             published?.rows[id].references ??
@@ -60,7 +83,7 @@ export const performanceSection = (
                     throw new Error(
                         `Missing README reference measurement for ${id}/${library}`,
                     )
-                return row.unsupported ? 'Not supported' : focusValue(row).text
+                return row.unsupported ? 'Not supported' : value(row).text
             })
         const change =
             before.primary === 0
@@ -68,6 +91,7 @@ export const performanceSection = (
                 : (after.primary / before.primary - 1) * 100
         return [
             name,
+            ...(earlier ? [focusValue(earlier).text] : []),
             before.text,
             after.text,
             change === undefined
@@ -76,30 +100,48 @@ export const performanceSection = (
         ].concat(values)
     })
     const comparisonSource = published
-        ? `The RentnerPDF columns summarize the v${comparison.baseline.version} and v${comparison.candidate.version} benchmark results.${projection ? ` The v${comparison.candidate.version} HTTP server values are projected for the v${comparison.baseline.version} runner.` : ''} Change across runs compares invoice throughput, timer drift p99 and the warm median for the two documents. The reference columns retain the published measurements for ${published.versions} on Node.js ${published.nodeVersion}. Memory figures show peak RSS. ${releaseLinks(comparison, options.repository)} · ${published.link}`
+        ? projection
+            ? `The v${comparison.candidate.version} HTTP server values are projected for the v${comparison.baseline.version} runner.`
+            : undefined
         : archived
           ? `The previous README reports native RentnerPDF (${archived.engineCommit.slice(0, 7)}), pdfmake ${archived.pdfmakeVersion} and React-PDF ${archived.reactPdfVersion} from December 6 on Node.js ${archived.nodeVersion}. RentnerPDF v${comparison.candidate.version} comes from the December 8 run on Node.js ${comparison.groups[0]?.candidate.environment.runtimes.node}. Both runs used four-vCPU GitHub-hosted Linux runners. Change compares invoice throughput, timer drift p99 and warm document timings across the two runs. Memory figures show peak RSS. ${archived.links}`
-          : `The native RentnerPDF results and the measurements for ${referenceVersions(comparison.referenceLibraries)} use the same runner and Node.js version for each focus area. Change compares the RentnerPDF releases on invoice throughput, timer drift p99 and the warm median for the two documents. Memory figures show peak RSS. ${releaseLinks(comparison, options.repository)}`
+          : runner
+            ? // The report explains the projection; the table stands alone.
+              undefined
+            : `The native RentnerPDF results and the measurements for ${referenceVersions(comparison.referenceLibraries)} use the same runner and Node.js version for each focus area. Change compares the RentnerPDF releases on invoice throughput, timer drift p99 and the warm median for the two documents. Memory figures show peak RSS. ${releaseLinks(comparison, options.repository)}`
     return [
         '## Performance',
         '',
-        comparisonSource,
-        '',
+        ...(comparisonSource ? [comparisonSource, ''] : []),
         table(
             [
                 'Focus area',
+                ...(history ? [`RentnerPDF v${history.version}`] : []),
                 archived
                     ? 'RentnerPDF (previous README)'
                     : `RentnerPDF v${comparison.baseline.version}`,
                 `RentnerPDF v${comparison.candidate.version}`,
-                archived || published ? 'Change across runs' : 'Change',
+                history
+                    ? `Change vs v${comparison.baseline.version}`
+                    : archived || published
+                      ? 'Change across runs'
+                      : 'Change',
                 'pdfmake',
                 'React-PDF',
             ],
             rows,
         ),
         '',
-        `[All scenarios, native and WebAssembly results on Node.js and Bun, raw data and reproduction steps](${options.report})`,
+        ...(viewer ? [viewer, ''] : []),
+        [
+            `[Generation results](${options.report})`,
+            ...(viewer
+                ? ['[Viewer samples](benchmarks/references/viewer.json)']
+                : []),
+            ...(published && comparison.runUrl
+                ? [`[CI run](${comparison.runUrl})`]
+                : []),
+        ].join(' · '),
     ].join('\n')
 }
 
