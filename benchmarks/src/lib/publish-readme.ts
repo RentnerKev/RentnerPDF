@@ -4,6 +4,7 @@ import {
     focusAreas,
     focusValue,
     publishedReadmeReferences,
+    publishedRunnerProjection,
     referenceIds,
     referenceVersions,
     s13FocusValue,
@@ -32,6 +33,9 @@ export const performanceSection = (
         (group) => group.comparison?.records ?? [],
     )
     const projection = s13ReadmeProjection(comparison, options.repository)
+    const runner = archived
+        ? undefined
+        : publishedRunnerProjection(comparison, options.repository)
     const history = published && comparison.history
     const viewer =
         comparison.runUrl && !archived
@@ -58,14 +62,15 @@ export const performanceSection = (
         )
         if (history && !earlier)
             throw new Error(`Missing historical README measurement for ${id}`)
-        const before = old?.rentnerpdf ?? focusValue(pair.baseline)
+        const value = runner?.scale(id, pair.baseline).value ?? focusValue
+        const before = old?.rentnerpdf ?? value(pair.baseline)
         const after =
             id === 's13' && projection
                 ? s13FocusValue(
                       before.primary * projection.timerDriftRatio,
                       projection.estimatedThroughput,
                   )
-                : focusValue(pair.candidate)
+                : value(pair.candidate)
         const values =
             old?.references ??
             published?.rows[id].references ??
@@ -78,7 +83,7 @@ export const performanceSection = (
                     throw new Error(
                         `Missing README reference measurement for ${id}/${library}`,
                     )
-                return row.unsupported ? 'Not supported' : focusValue(row).text
+                return row.unsupported ? 'Not supported' : value(row).text
             })
         const change =
             before.primary === 0
@@ -100,7 +105,9 @@ export const performanceSection = (
             : undefined
         : archived
           ? `The previous README reports native RentnerPDF (${archived.engineCommit.slice(0, 7)}), pdfmake ${archived.pdfmakeVersion} and React-PDF ${archived.reactPdfVersion} from December 6 on Node.js ${archived.nodeVersion}. RentnerPDF v${comparison.candidate.version} comes from the December 8 run on Node.js ${comparison.groups[0]?.candidate.environment.runtimes.node}. Both runs used four-vCPU GitHub-hosted Linux runners. Change compares invoice throughput, timer drift p99 and warm document timings across the two runs. Memory figures show peak RSS. ${archived.links}`
-          : `The native RentnerPDF results and the measurements for ${referenceVersions(comparison.referenceLibraries)} use the same runner and Node.js version for each focus area. Change compares the RentnerPDF releases on invoice throughput, timer drift p99 and the warm median for the two documents. Memory figures show peak RSS. ${releaseLinks(comparison, options.repository)}`
+          : runner
+            ? `RentnerPDF v${comparison.baseline.version}, v${comparison.candidate.version}, ${referenceVersions(comparison.referenceLibraries)} ran on the same runner and Node.js version for each focus area. The table projects these results onto the published v${comparison.baseline.version} run: every figure is multiplied by the ratio between the published and the re-measured v${comparison.baseline.version} figure of its focus area, so v${comparison.baseline.version} shows its published values. Change compares the RentnerPDF releases on the same runner. Memory figures show peak RSS. ${releaseLinks(comparison, options.repository)} · ${runner.link}`
+            : `The native RentnerPDF results and the measurements for ${referenceVersions(comparison.referenceLibraries)} use the same runner and Node.js version for each focus area. Change compares the RentnerPDF releases on invoice throughput, timer drift p99 and the warm median for the two documents. Memory figures show peak RSS. ${releaseLinks(comparison, options.repository)}`
     return [
         '## Performance',
         '',

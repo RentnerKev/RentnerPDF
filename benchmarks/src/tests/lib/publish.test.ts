@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import manifest from '../../../package.json' with { type: 'json' }
 import readmeReference from '../../../references/v1.2.0-readme.json' with { type: 'json' }
+import v121Readme from '../../../references/v1.2.1-readme.json' with { type: 'json' }
 import { referenceIds } from '../../lib/publish-focus.ts'
 import { publishedReport } from '../../lib/publish.ts'
 import {
@@ -187,6 +188,11 @@ const withReferences = (...ids: ScenarioId[]) => {
     }
     return { ...group, comparison }
 }
+/** The same result, measured from the published v1.2.1 commit. */
+const fromV121 = (result: BenchmarkResults): BenchmarkResults => ({
+    ...result,
+    environment: { ...result.environment, commit: v121Readme.baselineCommit },
+})
 const onlyNode = (result: BenchmarkResults): BenchmarkResults => ({
     ...result,
     records: result.records.filter((row) => row.runtime === 'node'),
@@ -430,6 +436,40 @@ describe('release benchmark publication', () => {
         expect(() =>
             performanceSection(compareReleases([pair('s3')]), options),
         ).toThrow('Missing README focus')
+    })
+
+    test('projects paired v1.2.1 comparisons onto the published v1.2.1 run', () => {
+        const group = withReferences('s8', 's12', 's3', 's13')
+        const comparison = compareReleases([
+            { ...group, baseline: fromV121(group.baseline) },
+        ])
+        const section = performanceSection(comparison, options)
+        // v1.2.1 keeps its published values; every other figure in a row
+        // uses the same factors, so the change stays the paired change.
+        expect(section).toContain(
+            '| 10,000 invoices, 4 concurrent renders | 1620.8 docs/s, 129.6 MiB | 2026.1 docs/s, 103.6 MiB | +25.0% | 810.4 docs/s, 259.1 MiB | 405.2 docs/s, 518.2 MiB |',
+        )
+        expect(section).toContain(
+            '| HTTP invoice server, timer drift p99 | 1.58 ms at 3050.0 PDFs/s | 1.27 ms at 3812.5 PDFs/s | -20.0% | 3.16 ms at 1525.0 PDFs/s | 6.33 ms at 762.5 PDFs/s |',
+        )
+        expect(section).toContain(
+            '| 500-page statement, 24,000 rows with running totals | 323.7 ms, 327.1 MiB | 259.0 ms, 261.6 MiB | -20.0% | Not supported | Not supported |',
+        )
+        expect(section).toContain(
+            'projects these results onto the published v1.9.9 run',
+        )
+        expect(section).toContain(
+            `${repository}/blob/${v121Readme.baselineCommit}/README.md#performance`,
+        )
+        const report = publishedReport(comparison, options)
+        expect(report).toContain('## README projection')
+        expect(report).toContain(
+            '| 100-page text report | 36.5 ms, 176.6 MiB | 5.00 ms, 5.0 MiB | ×7.309, ×35.313 | 29.2 ms, 141.3 MiB |',
+        )
+        // Another baseline keeps the measured values.
+        expect(
+            performanceSection(compareReleases([group]), options),
+        ).not.toContain('projects these results')
     })
 
     test('requires reference versions, runner, candidate commit, complete Node.js rows and valid gates', () => {

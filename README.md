@@ -13,14 +13,14 @@ RentnerPDF is a PDF engine for JavaScript and TypeScript with a Rust core. Build
 
 ## Performance
 
-The native RentnerPDF results and the measurements for pdfmake 0.3.16 and React-PDF 4.9.2 use the same runner and Node.js version for each focus area. Change compares the RentnerPDF releases on invoice throughput, timer drift p99 and the warm median for the two documents. Memory figures show peak RSS. [v1.2.1 (`bd57c5a`)](https://github.com/RentnerKev/RentnerPDF/commit/bd57c5ad5dd49fb2581af11747405122f92cb3d0) · [v1.3.0 (`34c9286`)](https://github.com/RentnerKev/RentnerPDF/commit/34c92868cb3e446624fd38a39b4413faeed53363) · [Benchmark run](https://github.com/RentnerKev/RentnerPDF/actions/runs/49504622041)
+RentnerPDF v1.2.1, v1.3.0, pdfmake 0.3.16 and React-PDF 4.9.2 ran on the same runner and Node.js version for each focus area. The table projects these results onto the published v1.2.1 run: every figure is multiplied by the ratio between the published and the re-measured v1.2.1 figure of its focus area, so v1.2.1 shows its published values. Change compares the RentnerPDF releases on the same runner. Memory figures show peak RSS. [v1.2.1 (`bd57c5a`)](https://github.com/RentnerKev/RentnerPDF/commit/bd57c5ad5dd49fb2581af11747405122f92cb3d0) · [v1.3.0 (`34c9286`)](https://github.com/RentnerKev/RentnerPDF/commit/34c92868cb3e446624fd38a39b4413faeed53363) · [Benchmark run](https://github.com/RentnerKev/RentnerPDF/actions/runs/49504622041) · [Published v1.2.1 results](https://github.com/RentnerKev/RentnerPDF/blob/bd57c5ad5dd49fb2581af11747405122f92cb3d0/README.md#performance)
 
 | Focus area                                          | RentnerPDF v1.2.1        | RentnerPDF v1.3.0        | Change | pdfmake                 | React-PDF               |
 | --------------------------------------------------- | ------------------------ | ------------------------ | ------ | ----------------------- | ----------------------- |
-| 10,000 invoices, 4 concurrent renders               | 1243.8 docs/s, 132.6 MiB | 1398.5 docs/s, 128.6 MiB | +12.4% | 61.4 docs/s, 1.27 GiB   | 51.7 docs/s, 7.98 GiB   |
-| HTTP invoice server, timer drift p99                | 1.88 ms at 2800.9 PDFs/s | 1.55 ms at 3177.9 PDFs/s | -17.5% | 224.8 ms at 36.9 PDFs/s | 289.3 ms at 30.1 PDFs/s |
-| 500-page statement, 24,000 rows with running totals | 320.9 ms, 321.2 MiB      | 263.8 ms, 298.7 MiB      | -17.8% | Not supported           | Not supported           |
-| 100-page text report                                | 36.2 ms, 177.3 MiB       | 29.7 ms, 179.3 MiB       | -18.1% | 730.0 ms, 568.4 MiB     | 3253.7 ms, 1.03 GiB     |
+| 10,000 invoices, 4 concurrent renders               | 1620.8 docs/s, 129.6 MiB | 1822.4 docs/s, 125.6 MiB | +12.4% | 80.0 docs/s, 1.24 GiB   | 67.4 docs/s, 7.80 GiB   |
+| HTTP invoice server, timer drift p99                | 1.58 ms at 3050.0 PDFs/s | 1.30 ms at 3460.5 PDFs/s | -17.5% | 188.9 ms at 40.1 PDFs/s | 243.0 ms at 32.8 PDFs/s |
+| 500-page statement, 24,000 rows with running totals | 323.7 ms, 327.1 MiB      | 266.1 ms, 304.2 MiB      | -17.8% | Not supported           | Not supported           |
+| 100-page text report                                | 36.5 ms, 176.6 MiB       | 29.9 ms, 178.6 MiB       | -18.1% | 736.0 ms, 566.1 MiB     | 3280.5 ms, 1.02 GiB     |
 
 ### PDF viewers
 
