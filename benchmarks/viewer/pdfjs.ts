@@ -1,7 +1,7 @@
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist'
 
 GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs'
-const pdf = await getDocument({ url: location.search.slice(1) }).promise
+const pdf = await getDocument({ url: 'document.pdf' }).promise
 const page = await pdf.getPage(1)
 const viewport = page.getViewport({ scale: 1 })
 const canvas = document.createElement('canvas')

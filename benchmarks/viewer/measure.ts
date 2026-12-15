@@ -23,7 +23,7 @@ for (const name of viewers) {
         serve(name + '.js', 'text/javascript', resolve(output, name + '.js'))
 }
 for (const id of documents)
-    serve(id + '.pdf', 'application/pdf', resolve(output, id + '.pdf'))
+    serve(id + '/document.pdf', 'application/pdf', resolve(output, id + '.pdf'))
 for (const name of ['rentnerpdf_viewer.js', 'rentnerpdf_viewer.wasm']) {
     serve(
         'wasm/pkg/' + name,
@@ -41,7 +41,7 @@ serve(
 )
 const server = createServer((request, response) => {
     const url = new URL(request.url ?? '/', 'http://localhost')
-    if (url.pathname === '/') {
+    if (documents.some((id) => url.pathname === '/' + id + '/')) {
         response.writeHead(200, { 'Content-Type': 'text/html' })
         response.end(
             '<!doctype html><style>*{margin:0;border:0}html,body,#viewer,iframe{width:100%;height:100%}#viewer>section{height:100%!important;max-height:none!important}</style><div id="viewer"></div>',
@@ -99,7 +99,7 @@ async function sample(
     browser: Browser,
     origin: string,
     viewer: Viewer,
-    id: string,
+    id: (typeof documents)[number],
 ) {
     const context = await browser.newContext({
         viewport: { width: 900, height: 960 },
@@ -107,7 +107,7 @@ async function sample(
     })
     try {
         const page = await context.newPage()
-        await page.goto(origin + '/?/' + id + '.pdf')
+        await page.goto(origin + '/' + id + '/')
         const session = await context.newCDPSession(page)
         const visible = Promise.withResolvers<number>()
         page.on('pageerror', (error) => visible.reject(error))
@@ -132,8 +132,7 @@ async function sample(
             const begin = performance.timeOrigin + performance.now()
             if (name === 'iframe') {
                 const frame = document.createElement('iframe')
-                frame.src =
-                    location.search.slice(1) + '#toolbar=0&navpanes=0&zoom=75'
+                frame.src = 'document.pdf#toolbar=0&navpanes=0&zoom=75'
                 document.getElementById('viewer')!.append(frame)
             } else {
                 const script = document.createElement('script')
@@ -198,7 +197,7 @@ try {
         cpu: cpus()[0]?.model,
         versions: manifest.dependencies,
         documents: documents.map((id) => {
-            const bytes = files.get('/' + id + '.pdf')!.bytes
+            const bytes = files.get('/' + id + '/document.pdf')!.bytes
             return {
                 id,
                 bytes: bytes.length,
