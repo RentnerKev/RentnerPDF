@@ -132,8 +132,8 @@ export function releaseBenchmarks(
             'The README Performance section differs from the committed benchmark results',
         )
     const text = section(normalized, 2, 'Performance').replaceAll(
-        /\]\(docs\/benchmarks\.md(?=[#)])/g,
-        `](${repository}/blob/${tag}/docs/benchmarks.md`,
+        /\]\((docs\/benchmarks\.md|benchmarks\/references\/viewer\.json)(?=[#)])/g,
+        `](${repository}/blob/${tag}/$1`,
     )
     return { text, measured: comparison.candidate.commit, runId }
 }
@@ -378,6 +378,7 @@ function prepareNotes(directory: string): void {
         'bunfig.toml',
         'tsconfig.json',
         'benchmarks/src',
+        'benchmarks/viewer',
         'benchmarks/package.json',
         'benchmarks/bun.lock',
         ':(exclude)benchmarks/src/lib/publish*.ts',

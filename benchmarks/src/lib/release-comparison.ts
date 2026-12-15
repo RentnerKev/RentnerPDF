@@ -362,9 +362,23 @@ export function comparePublishedReleases(
 ) {
     if (!Array.isArray(published))
         throw new Error('Expected the previous release benchmark archive')
+    const previous: ReleaseBenchmarkGroup[] = []
     const baseline = published.map((group: unknown) => {
         if (!isRecord(group) || !isBenchmarkResults(group.candidate))
             throw new Error('Missing published RentnerPDF measurements')
+        // A release archive can also supply the preceding release's column.
+        // Keep it out of the new raw pair so archives never grow recursively.
+        if (
+            isBenchmarkResults(group.baseline) &&
+            group.baseline.environment.ci?.runUrl &&
+            group.baseline.environment.ci.runUrl !==
+                group.candidate.environment.ci?.runUrl
+        ) {
+            previous.push({
+                baseline: group.baseline,
+                candidate: group.candidate,
+            })
+        }
         return group.candidate
     })
     for (const result of candidates) {
@@ -385,7 +399,18 @@ export function comparePublishedReleases(
                 .join(','),
         'published benchmark group',
     )
-    return compareReleases(groups, 'published')
+    const comparison = compareReleases(groups, 'published')
+    if (previous.length !== baseline.length) return comparison
+    const history = compareReleases(previous, 'published')
+    return {
+        ...comparison,
+        history: {
+            version: history.baseline.version,
+            records: history.records.map((pair) => pair.baseline),
+        },
+    }
 }
 
-export type ReleaseComparison = ReturnType<typeof compareReleases>
+export type ReleaseComparison = ReturnType<typeof compareReleases> & {
+    readonly history?: { version: string; records: readonly RunRecord[] }
+}

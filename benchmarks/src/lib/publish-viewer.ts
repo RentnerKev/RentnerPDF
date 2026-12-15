@@ -1,0 +1,103 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { table } from './format.ts'
+import { isRecord } from './record.ts'
+
+const documents = [
+    ['s2', '1-page invoice'],
+    ['s3', '100-page text report'],
+    ['s12', '500-page statement'],
+] as const
+const viewers = ['rentner', 'iframe', 'react-pdf', 'pdfjs'] as const
+const rounds = 12
+
+// Each column uses the same documents, clock and sample count. The p90 is
+// the nearest-rank percentile. Do not trim outliers or drop failed samples.
+function timings(samples: unknown[], id: string, viewer: string): string {
+    const values: number[] = []
+    for (let round = 0; round < rounds; round++) {
+        const row = samples.find(
+            (sample) =>
+                isRecord(sample) &&
+                sample.id === id &&
+                sample.viewer === viewer &&
+                sample.round === round,
+        )
+        if (
+            !isRecord(row) ||
+            typeof row.ms !== 'number' ||
+            !Number.isFinite(row.ms) ||
+            row.ms <= 0
+        )
+            throw new Error(
+                `Invalid viewer sample for ${id}/${viewer}/${round}`,
+            )
+        values.push(row.ms)
+    }
+    values.sort((a, b) => a - b)
+    const median = (values[rounds / 2 - 1]! + values[rounds / 2]!) / 2
+    const p90 = values[Math.ceil(rounds * 0.9) - 1]!
+    return `${Math.round(median)} / ${Math.round(p90)} ms`
+}
+
+export function viewerSection(
+    raw: unknown,
+    commit: string,
+    runUrl: string,
+    repository: string,
+): string | undefined {
+    if (!isRecord(raw) || raw.commit !== commit) return undefined
+    const { run, samples, browser, versions } = raw
+    if (
+        typeof run !== 'string' ||
+        !/^\d+$/.test(run) ||
+        runUrl !== `${repository}/actions/runs/${run}` ||
+        typeof browser !== 'string' ||
+        !/^\d+(\.\d+){3}$/.test(browser) ||
+        !isRecord(versions) ||
+        !Array.isArray(samples) ||
+        samples.length !== documents.length * viewers.length * rounds
+    )
+        throw new Error('Invalid viewer measurements or benchmark run')
+    const version = (name: string) => {
+        const value = versions[name]
+        if (typeof value !== 'string' || !/^\d+\.\d+\.\d+$/.test(value))
+            throw new Error(`Missing viewer version for ${name}`)
+        return value
+    }
+    return [
+        '### PDF viewers',
+        '',
+        table(
+            [
+                'First visible page · median / p90',
+                'RentnerPDF',
+                'Chromium iframe',
+                `React-PDF ${version('react-pdf')}`,
+                `PDF.js ${version('pdfjs-dist')}`,
+            ],
+            documents.map(([id, name]) => {
+                const row: string[] = [name]
+                for (const viewer of viewers)
+                    row.push(timings(samples, id, viewer))
+                return row
+            }),
+        ),
+        '',
+        `Chromium ${browser.split('.')[0]} · ${rounds} fresh browser contexts per cell · Includes viewer startup and PDF transfer over localhost.`,
+    ].join('\n')
+}
+
+export function publishedViewer(
+    commit: string,
+    runUrl: string,
+    repository: string,
+) {
+    const source = new URL('../../references/viewer.json', import.meta.url)
+    if (!existsSync(source)) return undefined
+    return viewerSection(
+        JSON.parse(readFileSync(source, 'utf8')),
+        commit,
+        runUrl,
+        repository,
+    )
+}

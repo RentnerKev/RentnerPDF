@@ -614,13 +614,44 @@ describe('release benchmark publication', () => {
         expect(section).toContain(
             '| 10,000 invoices, 4 concurrent renders | 200.0 docs/s, 5.0 MiB | 250.0 docs/s, 4.0 MiB | +25.0% | 89 docs/s, 1.30 GiB | 74 docs/s, 7.37 GiB |',
         )
-        expect(section).toContain('pdfmake 0.3.15 and React-PDF 4.9.2')
+        expect(section).not.toContain('The RentnerPDF columns summarize')
         expect(section).toContain('Change across runs')
         expect(section).not.toContain('3050.0 PDFs/s')
         const report = publishedReport(comparison, options)
         expect(report).toContain('a separate GitHub Actions run')
         expect(report).toContain('another runner')
         expect(report).toContain('--published-baseline')
+
+        const earlier = {
+            ...group.baseline,
+            environment: {
+                ...group.baseline.environment,
+                commit: 'c'.repeat(40),
+                ci: {
+                    provider: 'github-actions' as const,
+                    runUrl: `${repository}/actions/runs/99`,
+                },
+            },
+            libraries: group.baseline.libraries.map((library) => ({
+                ...library,
+                version: '1.9.8 (local build)',
+            })),
+            records: group.baseline.records.map((row) =>
+                measured(row.scenario, row.library, row.runtime, 8),
+            ),
+        }
+        const withHistory = comparePublishedReleases(
+            [{ baseline: earlier, candidate: group.baseline }],
+            [candidate],
+        )
+        const history = performanceSection(withHistory, options)
+        expect(history).toContain(
+            'RentnerPDF v1.9.8 | RentnerPDF v1.9.9 | RentnerPDF v1.10.0 | Change vs v1.9.9',
+        )
+        expect(history).toContain(
+            '| HTTP invoice server, timer drift p99 | 8.00 ms at 125.0 PDFs/s | 5.00 ms at 200.0 PDFs/s | 4.00 ms at 250.0 PDFs/s | -20.0% |',
+        )
+        expect(withHistory.groups).toEqual(comparison.groups)
 
         const release = {
             ...comparison,
