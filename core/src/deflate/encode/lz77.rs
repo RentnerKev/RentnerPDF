@@ -30,12 +30,16 @@ struct Match {
 
 #[derive(Default)]
 pub(super) struct MatchFinder {
-    // Heads are positions relative to origin, plus one. Links are backward
-    // distances, so they stay valid when the heads are rebased.
+    // Heads are positions relative to origin, plus `bias + 1`. Links are backward
+    // distances, so they stay valid when the heads are rebased. Advancing `bias`
+    // past `max_head + WINDOW` invalidates stale heads from earlier streams without
+    // zeroing the entire hash table between small/medium streams.
     heads: Vec<Head>,
     previous: Vec<u16>,
     previous_mask: usize,
     origin: u64,
+    bias: Head,
+    max_head: Head,
     hash_shift: u32,
     text: bool,
     period: Option<usize>,
@@ -56,8 +60,21 @@ impl MatchFinder {
         } else {
             history.trailing_zeros().clamp(4, MAX_HASH_BITS)
         };
-        self.heads.clear();
-        self.heads.resize(1 << hash_bits, 0);
+        let table_len = 1usize << hash_bits;
+        let next_bias = u64::from(self.max_head) + WINDOW as u64 + 1;
+        if self.heads.len() == table_len
+            && next_bias
+                .saturating_add(input.len() as u64)
+                .saturating_add(2)
+                < u64::from(Head::MAX)
+        {
+            self.bias = next_bias as Head;
+        } else {
+            self.heads.clear();
+            self.heads.resize(table_len, 0);
+            self.bias = 0;
+            self.max_head = 0;
+        }
         if self.previous.len() < history {
             self.previous.resize(history, 0);
         }
@@ -146,6 +163,8 @@ impl MatchFinder {
         // the retained history before using it again.
         let history = if relink {
             self.origin = base;
+            self.bias = 0;
+            self.max_head = 0;
             self.heads.fill(0);
             0
         } else {
@@ -275,10 +294,15 @@ impl MatchFinder {
     /// the head value of `start`.
     #[inline]
     fn prepare_range(&mut self, start: u64, end: u64) -> Head {
-        if end - 1 - self.origin >= u64::from(Head::MAX) {
-            self.rebase(start - WINDOW as u64);
+        if u64::from(self.bias) + (end - 1 - self.origin) >= u64::from(Head::MAX) {
+            self.rebase(start.saturating_sub(WINDOW as u64).max(self.origin));
         }
-        (start - self.origin + 1) as Head
+        let first = (u64::from(self.bias) + (start - self.origin) + 1) as Head;
+        let last = (u64::from(self.bias) + (end - 1 - self.origin) + 1) as Head;
+        if last > self.max_head {
+            self.max_head = last;
+        }
+        first
     }
 
     #[inline]
@@ -300,17 +324,21 @@ impl MatchFinder {
         if head == 0 {
             u16::MAX
         } else {
-            u16::try_from(position - self.origin + 1 - u64::from(head)).unwrap_or(u16::MAX)
+            let current = u64::from(self.bias) + (position - self.origin) + 1;
+            u16::try_from(current.saturating_sub(u64::from(head))).unwrap_or(u16::MAX)
         }
     }
 
     #[cold]
     fn rebase(&mut self, origin: u64) {
-        let shift = (origin - self.origin) as Head;
+        let shift =
+            (u64::from(self.bias) + (origin - self.origin)).min(u64::from(Head::MAX)) as Head;
         for head in &mut self.heads {
             *head = head.saturating_sub(shift);
         }
         self.origin = origin;
+        self.bias = 0;
+        self.max_head = self.max_head.saturating_sub(shift);
     }
 
     #[inline(always)]
@@ -342,11 +370,12 @@ impl MatchFinder {
         let mut remaining = max_chain;
         while remaining != 0 && distance <= WINDOW {
             remaining -= 1;
-            let source = &input[position - distance..position - distance + limit];
+            let source_start = position - distance;
             // A longer match must include these four bytes, ending at the
             // first byte past the current best match.
-            let can_extend = *source[check_start..].first_chunk::<4>()? == check_word;
+            let can_extend = *input[source_start + check_start..].first_chunk::<4>()? == check_word;
             if can_extend {
+                let source = &input[source_start..source_start + limit];
                 let length = if let Some(word) = target_word {
                     let mismatch = u64::from_le_bytes(*source.first_chunk::<8>()?) ^ word;
                     if mismatch != 0 {
@@ -475,5 +504,33 @@ mod tests {
         assert_eq!(finder.insert(0, 0), u16::MAX);
         assert_eq!(finder.distance(distance, 0), u16::MAX);
         assert_eq!(finder.insert(distance, 0), u16::MAX);
+    }
+
+    #[test]
+    fn repeated_resets_match_fresh_finder_output() {
+        let streams = [
+            b"BT /F1 10 Tf 1 0 0 1 72 720 Tm (Hello world! Hello world!) Tj ET\n".repeat(40),
+            b"q 1 0 0 1 40 700 cm 0 0 500 18 re f Q BT /F1 9 Tf (Invoice #1042) Tj ET\n".repeat(50),
+            b"BT /F1 10 Tf 1 0 0 1 72 720 Tm (Hello world! Hello world!) Tj ET\n".repeat(40),
+            (0..2048u32)
+                .map(|i| (i.wrapping_mul(37) ^ (i >> 3)) as u8)
+                .collect::<Vec<_>>(),
+        ];
+        let mut reused = MatchFinder::default();
+        let mut reused_tokens = Vec::new();
+        for stream in &streams {
+            reused.reset(stream);
+            reused.tokenize(stream, 0, 0, &mut reused_tokens);
+
+            let mut fresh = MatchFinder::default();
+            let mut fresh_tokens = Vec::new();
+            fresh.reset(stream);
+            fresh.tokenize(stream, 0, 0, &mut fresh_tokens);
+
+            assert_eq!(reused_tokens.len(), fresh_tokens.len());
+            for (a, b) in reused_tokens.iter().zip(&fresh_tokens) {
+                assert_eq!(a.0, b.0);
+            }
+        }
     }
 }

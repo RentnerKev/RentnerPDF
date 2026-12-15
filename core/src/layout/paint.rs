@@ -31,7 +31,7 @@ use super::image::ImageLeaf;
 use super::inline::InlineContent;
 use super::paginate::{Fragment, FragmentKind, Pagination};
 use super::placements::painted_children;
-use super::regions::RegionCache;
+use super::regions::{PreparedRegion, RegionCache};
 use super::structure::{Tagging, inline_key, key, link_alt};
 use super::text::TextLeaf;
 use super::tree::{BoxId, BoxKind, BoxTree};
@@ -241,7 +241,7 @@ pub(super) fn paint(
     let mut glyphs = PageGlyphs::default();
     for (index, page) in pagination.pages.iter().enumerate() {
         text.cancel.check()?;
-        let paints = regions.paint(
+        let prepared_regions = regions.prepare(
             tree,
             page,
             index,
@@ -292,15 +292,52 @@ pub(super) fn paint(
                     path: letterhead.path.clone(),
                 })));
         }
-        for region in paints.into_iter().flatten() {
-            if tags.is_some() {
-                for link in &region.links {
-                    region_links
-                        .entry(link.key)
-                        .or_insert_with(|| link.alt.clone());
+        for region in prepared_regions.into_iter().flatten() {
+            match region {
+                PreparedRegion::Static(paint) => {
+                    if tags.is_some() {
+                        for link in &paint.links {
+                            region_links
+                                .entry(link.key)
+                                .or_insert_with(|| link.alt.clone());
+                        }
+                    }
+                    painter.extend_ref(paint)?;
+                }
+                PreparedRegion::Dynamic {
+                    root,
+                    position,
+                    artifact,
+                } => {
+                    let links_before = painter.links.len();
+                    let saved_fields = painter.fields.take();
+                    let saved_tags = painter.tags.take();
+                    let saved_figures = painter.figures.take();
+                    painter.as_artifact(artifact, |painter| {
+                        painter.subtree(root, position.x, position.y);
+                    });
+                    painter.fields = saved_fields;
+                    painter.tags = saved_tags;
+                    painter.figures = saved_figures;
+                    if painter
+                        .marks
+                        .last()
+                        .is_some_and(|last| last.start >= painter.items.len())
+                    {
+                        painter.marks.pop();
+                    }
+                    if let Some(error) = painter.error.take() {
+                        return Err(error);
+                    }
+                    if tags.is_some() {
+                        for link in &painter.links[links_before..] {
+                            region_links
+                                .entry(link.key)
+                                .or_insert_with(|| link.alt.clone());
+                        }
+                    }
                 }
             }
-            painter.extend(region)?;
         }
         for fragment in &page.fragments {
             painter.fragment(fragment);
@@ -437,12 +474,13 @@ impl Painter<'_, '_> {
         self.artifact = previous;
     }
 
-    /// Appends items painted elsewhere, such as a page's header and footer,
-    /// with their marks.
-    fn extend(&mut self, mut paint: PagePaint) -> Result<(), Error> {
-        self.glyphs.append(paint.glyphs, &mut paint.items)?;
+    /// Appends items painted elsewhere, such as a page's cached static header
+    /// or footer, with their marks.
+    fn extend_ref(&mut self, paint: &PagePaint) -> Result<(), Error> {
         let offset = self.items.len();
         let count = paint.items.len();
+        self.glyphs
+            .append_ref(&paint.glyphs, &paint.items, &mut self.items)?;
         for (index, span) in paint.marks.iter().enumerate() {
             let end = paint.marks.get(index + 1).map_or(count, |next| next.start);
             if span.start >= end {
@@ -450,8 +488,7 @@ impl Painter<'_, '_> {
             }
             self.push_span(offset + span.start, span.mark);
         }
-        self.items.extend(paint.items);
-        self.links.extend(paint.links);
+        self.links.extend_from_slice(&paint.links);
         Ok(())
     }
 
@@ -535,7 +572,7 @@ impl Painter<'_, '_> {
             FragmentKind::Lines { lines, .. } => {
                 self.navigate(fragment.node, fragment.x, fragment.y, fragment.height);
                 let tree = self.tree;
-                if let Some(leaf) = tree.node(fragment.node).text() {
+                if let Some(leaf) = tree.text(fragment.node) {
                     // A split paragraph keeps the values of its first page,
                     // so its lines stay those it was laid out with.
                     let page = self
@@ -756,8 +793,8 @@ impl Painter<'_, '_> {
         let Some(first_top) = lines.get(range.start).map(|line| line.top) else {
             return;
         };
-        let content = self.content_mark(id);
-        let figure = self.figure(id);
+        let content = self.tagged.then(|| self.content_mark(id));
+        let figure = if self.tagged { self.figure(id) } else { None };
         let paragraph = leaf
             .lines
             .paragraph
@@ -778,7 +815,9 @@ impl Painter<'_, '_> {
                     self.inline_line(id, inline, paragraph, line, (content_x, line_top))
                 }
                 None => {
-                    self.mark(content);
+                    if let Some(content) = content {
+                        self.push_span(self.items.len(), content);
+                    }
                     paragraph.emit_glyph_runs(
                         line,
                         content_x,
@@ -1052,16 +1091,24 @@ impl Painter<'_, '_> {
         };
         let clipped = self.push_overflow_clip(id, bounds, true, true);
         match &node.kind {
-            BoxKind::Text(leaf) => {
+            BoxKind::Text(leaf_index) => {
+                let leaf = self.tree.text_at(*leaf_index);
                 let top = y + node.flow.head;
                 let texts = self.texts;
-                let leaf = self
-                    .overrides
-                    .iter()
-                    .find(|(text, _)| *text == id)
-                    .and_then(|&(_, index)| texts.get(index))
-                    .unwrap_or(leaf);
-                let filled = self.field_text(id, leaf, self.page);
+                let leaf = if self.overrides.is_empty() {
+                    leaf
+                } else {
+                    self.overrides
+                        .iter()
+                        .find(|(text, _)| *text == id)
+                        .and_then(|&(_, index)| texts.get(index))
+                        .unwrap_or(leaf)
+                };
+                let filled = if leaf.fields.is_some() {
+                    self.field_text(id, leaf, self.page)
+                } else {
+                    None
+                };
                 let leaf = filled.as_ref().unwrap_or(leaf);
                 self.lines(id, leaf, x, top, 0..leaf.lines.lines.len());
             }

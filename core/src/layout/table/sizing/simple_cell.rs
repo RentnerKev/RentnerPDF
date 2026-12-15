@@ -44,7 +44,7 @@ impl SimpleCell {
         };
         let leaf = tree.node(text);
         if !matches!(cell.kind, BoxKind::Container)
-            || leaf.text().is_none()
+            || !leaf.is_text()
             || !leaf.children.is_empty()
             || !simple_block_style(&cell.style)
             || !simple_block_style(&leaf.style)
@@ -82,16 +82,14 @@ impl SimpleCell {
     }
 
     pub(super) fn intrinsic_width(&self, tree: &BoxTree, width: AvailableSpace) -> Option<f32> {
-        let leaf = tree.node(self.text).text()?;
+        let leaf = tree.text(self.text)?;
         // A column width query needs no line breaking or measured height.
         let width = leaf.width_at(None, width).max(0.0);
         Some(width + self.padding.horizontal_axis_sum())
     }
 
     fn child_size(&self, tree: &mut BoxTree, width: f32) -> Option<Size<f32>> {
-        let BoxKind::Text(leaf) = &mut tree.node_mut(self.text).kind else {
-            return None;
-        };
+        let leaf = tree.text_mut(self.text)?;
         let inset = self.padding.horizontal_axis_sum();
         let width = (width.max(inset) - inset).max(0.0);
         let size = leaf.measure(

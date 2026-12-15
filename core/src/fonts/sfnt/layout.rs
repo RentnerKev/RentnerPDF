@@ -31,6 +31,14 @@ pub struct Layout<'a> {
 }
 
 impl<'a> Layout<'a> {
+    pub(crate) fn read_gsub(data: &'a [u8]) -> Result<Self, ReadError> {
+        Self::read(data, 7)
+    }
+
+    pub(crate) fn read_gpos(data: &'a [u8]) -> Result<Self, ReadError> {
+        Self::read(data, 9)
+    }
+
     fn read(data: &'a [u8], extension_type: u16) -> Result<Self, ReadError> {
         let major = read::<u16>(data, 0).ok_or(ReadError::OutOfBounds)?;
         let minor_version = read::<u16>(data, 2).ok_or(ReadError::OutOfBounds)?;

@@ -368,6 +368,7 @@ impl<'a> Typesetter<'a> {
             overflow,
             strut_ascent: face.ascent,
             strut_descent: face.descent,
+            single_line_hint: 0,
         })
     }
 }
@@ -399,7 +400,7 @@ impl ShapedText {
     }
 
     /// Min-content width, max-content width and max-content height.
-    pub(crate) fn intrinsic_sizes(&self, style: &ParagraphStyle) -> (f32, f32, f32) {
+    pub(crate) fn intrinsic_sizes(&mut self, style: &ParagraphStyle) -> (f32, f32, f32) {
         lines::intrinsic_sizes(self, style)
     }
 

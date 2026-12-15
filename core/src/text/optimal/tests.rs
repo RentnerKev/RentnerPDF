@@ -74,7 +74,7 @@ fn paragraph(words: &[Word], space: f32) -> ShapedParagraph {
     let count = clusters.len();
     ShapedParagraph {
         text,
-        runs: vec![Run::new(
+        runs: crate::text::model::SmallOne::One(Run::new(
             FontId::from_index(0),
             Variation::default(),
             crate::ir::FontSynthesis::None,
@@ -86,7 +86,7 @@ fn paragraph(words: &[Word], space: f32) -> ShapedParagraph {
             0..count,
             0.8,
             0.2,
-        )],
+        )),
         clusters,
         hyphens: vec![Some(Glyph {
             id: 1,

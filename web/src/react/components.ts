@@ -45,7 +45,6 @@ import { prepareInvoiceDocument } from '../invoice/document.ts'
 import { pageVariantNames } from '../ir/page-variants.ts'
 import {
     anchor,
-    cell,
     document,
     image,
     keep,
@@ -55,7 +54,6 @@ import {
     pageBreak,
     pageNumber,
     pageReference,
-    row,
     svg,
     table,
     text,
@@ -64,7 +62,7 @@ import {
 } from '../ir/factories.ts'
 import type { Attachment } from '../ir/ir.generated.ts'
 import type { LetterheadInput } from '../ir/Types/input.ts'
-import { markupProps } from './attributes.ts'
+import { attributeValue, markupProps } from './attributes.ts'
 import { CellColumnContext } from './cell-column.ts'
 import { InvoiceContext } from './invoice-context.ts'
 import { RegistryContext, type RenderRegistry } from './registry.ts'
@@ -72,15 +70,62 @@ import { RegistryContext, type RenderRegistry } from './registry.ts'
 const invalid = (message: string): RentnerPdfError =>
     new RentnerPdfError('INVALID_DOCUMENT', message)
 
+const captureOwnerStack: (() => unknown) | undefined = (() => {
+    const capture: unknown = Reflect.get(React, 'captureOwnerStack')
+    return typeof capture === 'function'
+        ? (capture as () => unknown)
+        : undefined
+})()
+
 /** The owner stack of the element being rendered (React development builds). */
 const ownerStack = (): string | undefined => {
-    const capture: unknown = Reflect.get(React, 'captureOwnerStack')
-    if (typeof capture !== 'function') return undefined
-    const stack: unknown = capture()
+    if (captureOwnerStack === undefined) return undefined
+    const stack: unknown = captureOwnerStack()
     return typeof stack === 'string' && stack !== '' ? stack : undefined
 }
 
-/** An `rpdf-*` element with the IR fields as attributes. */
+/** An `rpdf-*` element with the IR fields as attributes (no children). */
+const element0 = (
+    registry: RenderRegistry,
+    tag: string,
+    fields: object,
+): ReactElement => {
+    const props: Record<string, string> = markupProps(fields)
+    const stack = ownerStack()
+    if (stack !== undefined) props.debug = registry.debugId(stack)
+    return React.createElement(tag, props)
+}
+
+/** An `rpdf-*` element with the IR fields as attributes and one child slot. */
+const element1 = (
+    registry: RenderRegistry,
+    tag: string,
+    fields: object,
+    children: ReactNode,
+): ReactElement => {
+    const props: Record<string, string> = markupProps(fields)
+    const stack = ownerStack()
+    if (stack !== undefined) props.debug = registry.debugId(stack)
+    return React.createElement(tag, props, children)
+}
+
+/** An `rpdf-*` element with pre-built markup attributes and one child slot. */
+const rawElement1 = (
+    registry: RenderRegistry,
+    tag: string,
+    props: Record<string, string> | null,
+    children: ReactNode,
+): ReactElement => {
+    const stack = ownerStack()
+    if (stack !== undefined) {
+        const withDebug = props ?? {}
+        withDebug.debug = registry.debugId(stack)
+        return React.createElement(tag, withDebug, children)
+    }
+    return React.createElement(tag, props, children)
+}
+
+/** An `rpdf-*` element with the IR fields as attributes and variadic children. */
 const element = (
     registry: RenderRegistry,
     tag: string,
@@ -91,6 +136,139 @@ const element = (
     const stack = ownerStack()
     if (stack !== undefined) props.debug = registry.debugId(stack)
     return React.createElement(tag, props, ...children)
+}
+
+/**
+ * Whether `children` may contain a React component or element that reads
+ * `InlineTextContext`; primitive text and arrays of primitives never do.
+ */
+const needsInlineContext = (children: ReactNode): boolean => {
+    if (children === null || children === undefined) return false
+    const kind = typeof children
+    if (kind === 'string' || kind === 'number' || kind === 'boolean') {
+        return false
+    }
+    if (Array.isArray(children)) {
+        for (let index = 0; index < children.length; index += 1) {
+            if (needsInlineContext(children[index])) return true
+        }
+        return false
+    }
+    return true
+}
+
+/**
+ * Direct `rpdf-*` props for `View` and outer `Text` when neither `bookmark`
+ * nor `marker` is set, avoiding intermediate IR objects and `Object.entries`.
+ */
+const simpleBoxProps = (
+    props: ViewProps<ReactNode> | TextProps<ReactNode>,
+): Record<string, string> | null => {
+    let out: Record<string, string> | null = null
+    if (props.className !== undefined) {
+        out ??= {}
+        out.className = attributeValue(props.className)
+    }
+    if (props.style !== undefined) {
+        out ??= {}
+        out['style-json'] = JSON.stringify(props.style)
+    }
+    if (props.role !== undefined) {
+        out ??= {}
+        out.role = attributeValue(props.role)
+    }
+    if (props.alt !== undefined) {
+        out ??= {}
+        out.alt = attributeValue(props.alt)
+    }
+    if (props.lang !== undefined) {
+        out ??= {}
+        out.lang = attributeValue(props.lang)
+    }
+    if (props.dir !== undefined) {
+        out ??= {}
+        out.dir = attributeValue(props.dir)
+    }
+    if (props.id !== undefined) {
+        out ??= {}
+        out.id = attributeValue(props.id)
+    }
+    return out
+}
+
+const rowProps = (
+    props: RowProps<ReactNode>,
+): Record<string, string> | null => {
+    let out: Record<string, string> | null = null
+    if (props.header !== undefined) {
+        out ??= {}
+        out.header = attributeValue(props.header)
+    }
+    if (props.footer !== undefined) {
+        out ??= {}
+        out.footer = attributeValue(props.footer)
+    }
+    if (props.before !== undefined) {
+        out ??= {}
+        out.before = attributeValue(props.before)
+    }
+    if (props.className !== undefined) {
+        out ??= {}
+        out.className = attributeValue(props.className)
+    }
+    if (props.style !== undefined) {
+        out ??= {}
+        out['style-json'] = JSON.stringify(props.style)
+    }
+    return out
+}
+
+const cellProps = (
+    props: CellProps<ReactNode>,
+    column: number | undefined,
+): Record<string, string> | null => {
+    let out: Record<string, string> | null = null
+    if (props.colSpan !== undefined) {
+        out ??= {}
+        out['col-span'] = attributeValue(props.colSpan)
+    }
+    if (props.rowSpan !== undefined) {
+        out ??= {}
+        out['row-span'] = attributeValue(props.rowSpan)
+    }
+    if (props.value !== undefined) {
+        out ??= {}
+        out.value = attributeValue(props.value)
+    }
+    if (props.className !== undefined) {
+        out ??= {}
+        out.className = attributeValue(props.className)
+    }
+    if (props.style !== undefined) {
+        out ??= {}
+        out['style-json'] = JSON.stringify(props.style)
+    }
+    if (props.role !== undefined) {
+        out ??= {}
+        out.role = attributeValue(props.role)
+    }
+    if (props.scope !== undefined) {
+        out ??= {}
+        out.scope = attributeValue(props.scope)
+    }
+    if (props.lang !== undefined) {
+        out ??= {}
+        out.lang = attributeValue(props.lang)
+    }
+    if (props.dir !== undefined) {
+        out ??= {}
+        out.dir = attributeValue(props.dir)
+    }
+    if (column !== undefined) {
+        out ??= {}
+        out.column = String(column)
+    }
+    return out
 }
 
 /** Whether children render nothing: nullish, booleans and blank strings. */
@@ -301,8 +479,17 @@ export const Page = /*#__PURE__*/ component<PageProps<ReactNode>>(
 /** A generic box: block, flex or grid container. */
 export const View = /*#__PURE__*/ component<ViewProps<ReactNode>>(
     'View',
-    (props, registry) =>
-        element(registry, 'rpdf-view', view(props), props.children),
+    (props, registry) => {
+        if (props.bookmark === undefined && props.marker === undefined) {
+            return rawElement1(
+                registry,
+                'rpdf-view',
+                simpleBoxProps(props),
+                props.children,
+            )
+        }
+        return element1(registry, 'rpdf-view', view(props), props.children)
+    },
 )
 
 /** A paragraph of text, or an inline run inside a paragraph. */
@@ -312,23 +499,29 @@ export const Text = /*#__PURE__*/ markReactComponent(function Text(
     const registry = useRenderRegistry('Text')
     const inText = React.useContext(InlineTextContext)
     if (inText) {
-        return element(
+        return element1(
             registry,
             'rpdf-span',
             inlineTextFields(props, 'Text'),
             props.children,
         )
     }
-    return element(
-        registry,
-        'rpdf-text',
-        text(props),
-        React.createElement(
-            InlineTextContext.Provider,
-            { value: true },
-            props.children,
-        ),
-    )
+    const content = needsInlineContext(props.children)
+        ? React.createElement(
+              InlineTextContext.Provider,
+              { value: true },
+              props.children,
+          )
+        : props.children
+    if (props.bookmark === undefined && props.marker === undefined) {
+        return rawElement1(
+            registry,
+            'rpdf-text',
+            simpleBoxProps(props),
+            content,
+        )
+    }
+    return element1(registry, 'rpdf-text', text(props), content)
 }, 'Text')
 
 /**
@@ -341,7 +534,7 @@ export const Image = /*#__PURE__*/ component<ImageProps>(
         noChildren('Image', props)
         const { src, ...fields } = image(props)
         if (!isImageSource(src)) throw invalid(sourceMessages.image)
-        return element(registry, 'rpdf-image', {
+        return element0(registry, 'rpdf-image', {
             ...fields,
             asset: registry.asset(src),
         })
@@ -355,7 +548,7 @@ export const Svg = /*#__PURE__*/ component<SvgProps>(
         noChildren('Svg', props)
         const { src, ...fields } = svg(props)
         if (!isSvgSource(src)) throw invalid(sourceMessages.svg)
-        return element(registry, 'rpdf-svg', {
+        return element0(registry, 'rpdf-svg', {
             ...fields,
             asset: registry.asset(src),
         })
@@ -373,9 +566,9 @@ export const Link = /*#__PURE__*/ markReactComponent(function Link(
             ...inlineTextFields(props, 'Link'),
             href: linkDestination(props),
         }
-        return element(registry, 'rpdf-span', fields, props.children)
+        return element1(registry, 'rpdf-span', fields, props.children)
     }
-    return element(registry, 'rpdf-view', link(props), props.children)
+    return element1(registry, 'rpdf-view', link(props), props.children)
 }, 'Link')
 
 /** An invisible link target: `<Anchor id="terms" />` is where `<Link href="#terms">` jumps. */
@@ -383,7 +576,7 @@ export const Anchor = /*#__PURE__*/ component<AnchorProps>(
     'Anchor',
     (props, registry) => {
         noChildren('Anchor', props)
-        return element(registry, 'rpdf-view', anchor(props))
+        return element0(registry, 'rpdf-view', anchor(props))
     },
 )
 
@@ -392,7 +585,7 @@ export const PageBreak = /*#__PURE__*/ component<PageBreakProps>(
     'PageBreak',
     (props, registry) => {
         noChildren('PageBreak', props)
-        return element(registry, 'rpdf-view', pageBreak())
+        return element0(registry, 'rpdf-view', pageBreak())
     },
 )
 
@@ -403,7 +596,7 @@ export const PageBreak = /*#__PURE__*/ component<PageBreakProps>(
 export const Keep = /*#__PURE__*/ component<KeepProps<ReactNode>>(
     'Keep',
     (props, registry) =>
-        element(registry, 'rpdf-view', keep(props), props.children),
+        element1(registry, 'rpdf-view', keep(props), props.children),
 )
 
 /**
@@ -473,10 +666,10 @@ export const Row = /*#__PURE__*/ component<RowProps<ReactNode>>(
     (props, registry) => {
         const column = React.useContext(CellColumnContext)
         const { children } = props
-        return element(
+        return rawElement1(
             registry,
             'rpdf-row',
-            row(props),
+            rowProps(props),
             // Its cells are row cells, also inside a custom cell.
             column === undefined
                 ? children
@@ -498,11 +691,10 @@ export const Cell = /*#__PURE__*/ component<CellProps<ReactNode>>(
     'Cell',
     (props, registry) => {
         const column = React.useContext(CellColumnContext)
-        const fields = cell(props)
-        return element(
+        return rawElement1(
             registry,
             'rpdf-cell',
-            column === undefined ? fields : Object.assign(fields, { column }),
+            cellProps(props, column),
             props.children,
         )
     },
@@ -513,7 +705,7 @@ export const PageNumber = /*#__PURE__*/ component<PageNumberProps>(
     'PageNumber',
     (props, registry) => {
         noChildren('PageNumber', props)
-        return element(registry, 'rpdf-page-number', pageNumber(props))
+        return element0(registry, 'rpdf-page-number', pageNumber(props))
     },
 )
 
@@ -522,7 +714,7 @@ export const PageReference = /*#__PURE__*/ component<PageReferenceProps>(
     'PageReference',
     (props, registry) => {
         noChildren('PageReference', props)
-        return element(registry, 'rpdf-page-reference', pageReference(props))
+        return element0(registry, 'rpdf-page-reference', pageReference(props))
     },
 )
 
@@ -548,7 +740,7 @@ export const TotalPages = /*#__PURE__*/ component<TotalPagesProps>(
     'TotalPages',
     (props, registry) => {
         noChildren('TotalPages', props)
-        return element(registry, 'rpdf-total-pages', totalPages(props))
+        return element0(registry, 'rpdf-total-pages', totalPages(props))
     },
 )
 
@@ -557,6 +749,6 @@ export const Marker = /*#__PURE__*/ component<MarkerProps>(
     'Marker',
     (props, registry) => {
         noChildren('Marker', props)
-        return element(registry, 'rpdf-marker', marker(props))
+        return element0(registry, 'rpdf-marker', marker(props))
     },
 )

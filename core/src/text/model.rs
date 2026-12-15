@@ -2,7 +2,7 @@
 //! text. No third-party type appears here (D-04), so the shaping front end
 //! can change without touching line breaking, layout or the PDF writer.
 
-use std::ops::Range;
+use std::ops::{Deref, DerefMut, Range};
 
 use super::analysis::{BidiParagraph, ScriptTag};
 use super::breaking::TOLERANCE;
@@ -10,6 +10,143 @@ use super::discretionary::Discretionary;
 use super::fonts::{FontId, FontInstance, Variation};
 use super::justify::Spacing;
 use crate::ir::FontSynthesis;
+
+/// Inline storage for collections that almost always hold zero or one element
+/// (runs, bidi paragraphs, lines, and line fragments), avoiding per-leaf heap
+/// allocations and frees in large documents.
+#[derive(Debug, Clone, Default)]
+pub(crate) enum SmallOne<T> {
+    #[default]
+    Empty,
+    One(T),
+    Many(Vec<T>),
+}
+
+impl<T> SmallOne<T> {
+    #[inline]
+    pub(crate) fn as_slice(&self) -> &[T] {
+        match self {
+            Self::Empty => &[],
+            Self::One(item) => std::slice::from_ref(item),
+            Self::Many(items) => items.as_slice(),
+        }
+    }
+
+    #[inline]
+    pub(crate) fn as_mut_slice(&mut self) -> &mut [T] {
+        match self {
+            Self::Empty => &mut [],
+            Self::One(item) => std::slice::from_mut(item),
+            Self::Many(items) => items.as_mut_slice(),
+        }
+    }
+
+    #[inline]
+    pub(crate) fn push(&mut self, value: T) {
+        match std::mem::take(self) {
+            Self::Empty => *self = Self::One(value),
+            Self::One(first) => *self = Self::Many(vec![first, value]),
+            Self::Many(mut items) => {
+                items.push(value);
+                *self = Self::Many(items);
+            }
+        }
+    }
+
+    #[inline]
+    pub(crate) fn from_slice(slice: &[T]) -> Self
+    where
+        T: Clone,
+    {
+        match slice {
+            [] => Self::Empty,
+            [one] => Self::One(one.clone()),
+            many => Self::Many(many.to_vec()),
+        }
+    }
+
+    #[inline]
+    pub(crate) fn from_vec(mut items: Vec<T>) -> Self {
+        match items.len() {
+            0 => Self::Empty,
+            1 => match items.pop() {
+                Some(one) => Self::One(one),
+                None => Self::Empty,
+            },
+            _ => Self::Many(items),
+        }
+    }
+}
+
+impl<T> Deref for SmallOne<T> {
+    type Target = [T];
+
+    #[inline]
+    fn deref(&self) -> &[T] {
+        self.as_slice()
+    }
+}
+
+impl<T> DerefMut for SmallOne<T> {
+    #[inline]
+    fn deref_mut(&mut self) -> &mut [T] {
+        self.as_mut_slice()
+    }
+}
+
+impl<T: PartialEq> PartialEq for SmallOne<T> {
+    #[inline]
+    fn eq(&self, other: &Self) -> bool {
+        self.as_slice() == other.as_slice()
+    }
+}
+
+impl<T: Eq> Eq for SmallOne<T> {}
+
+impl<T> From<Vec<T>> for SmallOne<T> {
+    #[inline]
+    fn from(items: Vec<T>) -> Self {
+        Self::from_vec(items)
+    }
+}
+
+impl<T> FromIterator<T> for SmallOne<T> {
+    fn from_iter<I: IntoIterator<Item = T>>(iter: I) -> Self {
+        let mut iter = iter.into_iter();
+        let Some(first) = iter.next() else {
+            return Self::Empty;
+        };
+        let Some(second) = iter.next() else {
+            return Self::One(first);
+        };
+        let (lower, _) = iter.size_hint();
+        let mut items = Vec::with_capacity(2 + lower);
+        items.push(first);
+        items.push(second);
+        items.extend(iter);
+        Self::Many(items)
+    }
+}
+
+impl<'a, T> IntoIterator for &'a SmallOne<T> {
+    type Item = &'a T;
+    type IntoIter = std::slice::Iter<'a, T>;
+
+    #[inline]
+    fn into_iter(self) -> Self::IntoIter {
+        self.as_slice().iter()
+    }
+}
+
+impl<'a, T> IntoIterator for &'a mut SmallOne<T> {
+    type Item = &'a mut T;
+    type IntoIter = std::slice::IterMut<'a, T>;
+
+    #[inline]
+    fn into_iter(self) -> Self::IntoIter {
+        self.as_mut_slice().iter_mut()
+    }
+}
 
 /// A positioned glyph. Lengths are per em, so they scale with the run's size.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -195,6 +332,12 @@ impl CompactRange {
         })
     }
 
+    #[inline(always)]
+    pub(super) const fn from_u32(start: u32, end: u32) -> Self {
+        Self { start, end }
+    }
+
+    #[inline(always)]
     pub(super) fn get(self) -> Range<usize> {
         self.start as usize..self.end as usize
     }
@@ -383,10 +526,10 @@ fn wide_cluster_indices_round_trip_without_truncation() {
 pub(crate) struct ShapedParagraph {
     pub(crate) text: String,
     /// Runs in logical order; their clusters tile `text` without gaps.
-    pub(crate) runs: Vec<Run>,
+    pub(crate) runs: SmallOne<Run>,
     pub(crate) clusters: Vec<Cluster>,
     pub(crate) glyphs: Vec<Glyph>,
-    pub(crate) paragraphs: Vec<BidiParagraph>,
+    pub(crate) paragraphs: SmallOne<BidiParagraph>,
     /// Characters no font of the fallback chain covers, sorted and without
     /// duplicates; they draw as `.notdef`.
     pub(crate) missing: Vec<char>,
@@ -460,6 +603,9 @@ pub(crate) struct ShapedText {
     /// every line box encloses.
     pub(crate) strut_ascent: f32,
     pub(crate) strut_descent: f32,
+    /// Precomputed single-line fast-path hint set during intrinsic sizing:
+    /// `0` = unknown, `u32::MAX` = ineligible, otherwise `visible_end + 1`.
+    pub(super) single_line_hint: u32,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -543,7 +689,7 @@ impl OverflowShape {
 /// The lines of a [`ShapedText`] at one line width.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct LineLayout {
-    pub(crate) lines: Vec<Line>,
+    pub(crate) lines: SmallOne<Line>,
     /// Alternate glyphs and clusters if a break split a shaped cluster.
     pub(crate) paragraph: Option<Box<ShapedParagraph>>,
     /// Width of the widest line without hanging white space.
@@ -609,7 +755,7 @@ pub struct Line {
     /// Extra spacing included in the line and fragment widths.
     pub(super) spacing: Spacing,
     /// Visible content in visual (left-to-right) order.
-    pub(crate) fragments: Vec<LineFragment>,
+    pub(crate) fragments: SmallOne<LineFragment>,
 }
 
 impl ShapedText {
@@ -699,7 +845,7 @@ impl Line {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Paragraph {
     pub(crate) shaped: ShapedParagraph,
-    pub(crate) lines: Vec<Line>,
+    pub(crate) lines: SmallOne<Line>,
     pub(crate) width: f32,
     pub(crate) height: f32,
 }

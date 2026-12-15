@@ -1,8 +1,7 @@
-use std::cell::Cell;
-
 use crate::fonts::sfnt::Location;
-use crate::fonts::sfnt::layout::{ClassDefinition, GlyphDefinitions, Layout, Lookup};
+use crate::fonts::sfnt::layout::{ClassDefinition, GlyphDefinitions, Layout};
 
+use super::accel::GlyphDigest;
 use super::font::find_record;
 use super::matching::{Filter, PreparedLookup, contextual, coverage};
 use super::{
@@ -12,70 +11,104 @@ use super::{
 
 pub(super) struct Settings<'a> {
     pub(super) defs: Option<GlyphDefinitions<'a>>,
+    pub(super) gdef_classes: Option<&'a [u8]>,
     pub(super) location: &'a Location,
     pub(super) direction: Direction,
 }
 
-// A simple PairPos lookup changes only the first glyph's horizontal advance.
-// Each slot checks both IDs. A collision just replaces a previous result.
-#[derive(Clone, Copy, Default)]
-struct Pair {
-    ids: [u16; 2],
-    adjustment: i16,
-    cost: u8,
-}
-
-pub(super) struct PairCache([Cell<Pair>; 256]);
-
-impl Default for PairCache {
-    fn default() -> Self {
-        Self(std::array::from_fn(|_| Cell::default()))
-    }
-}
-
-impl PairCache {
-    pub(super) fn supports(lookup: Lookup<'_>) -> bool {
-        let count = lookup.subtable_count();
-        (1..=4).contains(&count)
-            && (0..count).all(|sub| {
-                matches!(lookup.subtable(sub as u16), Some((2, data))
-                if u16_at(data, 4) == Some(4) && u16_at(data, 6) == Some(0))
-            })
-    }
-}
-
+#[allow(clippy::too_many_arguments)]
 pub(super) fn apply<'a>(
     layout: Layout<'a>,
     settings: Settings<'a>,
     items: &[Glyph],
     pos: &mut [Position],
+    run_digest: GlyphDigest,
+    run_class_mask: u8,
+    has_ignorable: bool,
     work: &mut Work,
     steps: &[LookupStep],
-) -> Option<()> {
+) -> Option<bool> {
     let mut buffer = Buffer {
         layout,
         settings,
         items,
         pos,
         work,
+        has_attach: false,
     };
     for step in steps {
+        if let Some(compiled) = step.starts.as_deref()
+            && (!compiled.first.intersects(run_digest)
+                || compiled
+                    .second
+                    .is_some_and(|sec| !sec.intersects(run_digest)))
+        {
+            buffer.work.spend(
+                buffer
+                    .items
+                    .len()
+                    .saturating_mul(1 + usize::from(compiled.subtable_count)),
+            )?;
+            continue;
+        }
+        if let Some(pairs) = step.pairs.as_deref()
+            && buffer.settings.direction != Direction::TopToBottom
+        {
+            if !has_ignorable && !Filter::flags_may_skip_run(pairs.flags, run_class_mask) {
+                buffer.work.spend(
+                    buffer
+                        .items
+                        .len()
+                        .saturating_mul(1 + pairs.subtable_count()),
+                )?;
+                pairs.apply_slice(buffer.items, buffer.pos);
+                continue;
+            }
+            if let Some(lookup) = layout.lookup(step.index) {
+                let prepared = PreparedLookup::new(
+                    lookup,
+                    buffer.settings.defs,
+                    buffer.settings.gdef_classes,
+                    step.starts.as_deref(),
+                );
+                let subtables = pairs.subtable_count();
+                for i in 0..buffer.items.len() {
+                    buffer.work.step()?;
+                    if !prepared.accepts(&buffer.items[i], buffer.work) {
+                        continue;
+                    }
+                    let Some(second) = prepared.filter.next(buffer.items, i, 1, buffer.work) else {
+                        let _ = buffer.work.spend(subtables);
+                        continue;
+                    };
+                    let _ = buffer.work.spend(subtables);
+                    if let Some(adj) = pairs.kern(buffer.items[i].id, buffer.items[second].id)
+                        && adj != 0
+                    {
+                        let adv = &mut buffer.pos[i].x_advance;
+                        *adv = adv.saturating_add(i32::from(adj));
+                    }
+                }
+                if buffer.work.remaining == 0 {
+                    return None;
+                }
+                continue;
+            }
+        }
         let Some(lookup) = layout.lookup(step.index) else {
             buffer.work.spend(buffer.items.len())?;
             continue;
         };
-        let prepared = PreparedLookup::new(lookup, buffer.settings.defs, step.starts.as_deref());
-        let pairs = step
-            .pairs
-            .as_deref()
-            .filter(|_| prepared.filter.has_stable_classes());
+        let prepared = PreparedLookup::new(
+            lookup,
+            buffer.settings.defs,
+            buffer.settings.gdef_classes,
+            step.starts.as_deref(),
+        );
         let mut i = 0;
         while i < buffer.items.len() {
             buffer.work.step()?;
             if !prepared.accepts(&buffer.items[i], buffer.work) {
-                i += 1;
-            } else if let Some(cache) = pairs {
-                buffer.kern(&prepared, i, cache);
                 i += 1;
             } else {
                 i = buffer.apply_at(&prepared, i, 0).unwrap_or(i + 1);
@@ -85,7 +118,7 @@ pub(super) fn apply<'a>(
             return None;
         }
     }
-    Some(())
+    Some(buffer.has_attach)
 }
 
 struct Buffer<'a, 'g> {
@@ -94,50 +127,10 @@ struct Buffer<'a, 'g> {
     items: &'g [Glyph],
     pos: &'g mut [Position],
     work: &'g mut Work,
+    has_attach: bool,
 }
 
 impl Buffer<'_, '_> {
-    fn kern(&mut self, prepared: &PreparedLookup<'_, '_>, at: usize, cache: &PairCache) {
-        let Some(&next) = self.items.get(at + 1) else {
-            self.apply_at(prepared, at, 0);
-            return;
-        };
-        // Never reuse across ignored scalars. A skipped mark can also make
-        // the second member of a pair depend on a later glyph.
-        if !next.ligated && super::unicode::is_default_ignorable(next.scalar.ch) {
-            self.apply_at(prepared, at, 0);
-            return;
-        }
-        let ids = [self.items[at].id, next.id];
-        let slot = &cache.0[(usize::from(ids[0]) * 31 + usize::from(ids[1])) & 255];
-        let found = slot.get();
-        if found.cost != 0 && found.ids == ids {
-            let _ = self.work.spend(usize::from(found.cost));
-            let advance = &mut self.pos[at].x_advance;
-            *advance = advance.saturating_add(i32::from(found.adjustment));
-            return;
-        }
-        let before = self.pos[at].x_advance;
-        let budget = self.work.remaining;
-        self.apply_at(prepared, at, 0);
-        let after = self.pos[at].x_advance;
-        // A saturated result no longer tells us the exact signed adjustment.
-        if self.work.remaining != 0
-            && !matches!(after, i32::MIN | i32::MAX)
-            && !prepared.filter.skips(next)
-            && let Some(adjustment) = after
-                .checked_sub(before)
-                .and_then(|v| i16::try_from(v).ok())
-        {
-            // At most four subtables and one adjacent glyph per subtable.
-            slot.set(Pair {
-                ids,
-                adjustment,
-                cost: (budget - self.work.remaining) as u8,
-            });
-        }
-    }
-
     fn apply_at(
         &mut self,
         prepared: &PreparedLookup<'_, '_>,
@@ -285,6 +278,7 @@ impl Buffer<'_, '_> {
         mark.x_offset = to_anchor.0.saturating_sub(from_anchor.0);
         mark.y_offset = to_anchor.1.saturating_sub(from_anchor.1);
         mark.attach = Some((parent, AttachKind::Mark));
+        self.has_attach = true;
         Some(at + 1)
     }
 
@@ -346,6 +340,7 @@ impl Buffer<'_, '_> {
             child.y_offset = y;
         }
         child.attach = Some((parent, AttachKind::Cursive));
+        self.has_attach = true;
         Some(at + 1)
     }
 
@@ -358,18 +353,24 @@ impl Buffer<'_, '_> {
         depth: usize,
     ) -> Option<usize> {
         let matched = contextual(data, chain, self.items, at, filter, self.work)?;
-        for (index, lookup) in matched.actions {
+        let input = matched.input();
+        for (index, lookup) in matched.actions() {
             if depth + 1 < MAX_LOOKUP_DEPTH
-                && let Some(&position) = matched.input.get(index)
+                && let Some(&position) = input.get(index)
                 && let Some(nested) = self.layout.lookup(lookup)
             {
-                let prepared = PreparedLookup::new(nested, self.settings.defs, None);
+                let prepared = PreparedLookup::new(
+                    nested,
+                    self.settings.defs,
+                    self.settings.gdef_classes,
+                    None,
+                );
                 if prepared.accepts(&self.items[position], self.work) {
                     self.apply_at(&prepared, position, depth + 1);
                 }
             }
         }
-        Some(*matched.input.last()? + 1)
+        Some(*input.last()? + 1)
     }
 
     fn value(&self, data: &[u8], mut at: usize, fields: u16, table: &[u8]) -> Option<[i32; 4]> {

@@ -2,7 +2,6 @@
 //! rules matched per element and the cascaded style of an element.
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
 use std::rc::Rc;
 
 use super::color::Color;
@@ -10,6 +9,7 @@ use super::css::{self, MatchedStyles};
 use super::style::{self, Style};
 use super::xml::{Document, Node, NodeId};
 use crate::error::Error;
+use crate::hash::FxHashMap;
 
 pub(super) const SVG_NS: &str = "http://www.w3.org/2000/svg";
 const XLINK_NS: &str = "http://www.w3.org/1999/xlink";
@@ -18,11 +18,11 @@ const XML_NS: &str = "http://www.w3.org/XML/1998/namespace";
 pub(super) struct Tree<'a, 'input> {
     pub(super) document: &'a Document<'input>,
     /// Elements by `id`; the first in document order wins.
-    ids: &'a HashMap<Box<str>, NodeId>,
+    ids: &'a FxHashMap<Box<str>, NodeId>,
     /// Sheet declarations per element, in cascade order.
     styles: &'a MatchedStyles,
     /// Styles of elements where they are defined (referenced content).
-    defined: RefCell<HashMap<NodeId, Rc<Style>>>,
+    defined: RefCell<FxHashMap<NodeId, Rc<Style>>>,
     /// Bounds applying declarations again when instances share the same source.
     cascade_bytes: Cell<usize>,
     initial_color: Color,
@@ -31,7 +31,7 @@ pub(super) struct Tree<'a, 'input> {
 impl<'a, 'input> Tree<'a, 'input> {
     pub(super) fn new(
         document: &'a Document<'input>,
-        ids: &'a HashMap<Box<str>, NodeId>,
+        ids: &'a FxHashMap<Box<str>, NodeId>,
         styles: &'a MatchedStyles,
         initial_color: Color,
     ) -> Self {
@@ -39,7 +39,7 @@ impl<'a, 'input> Tree<'a, 'input> {
             document,
             ids,
             styles,
-            defined: RefCell::new(HashMap::new()),
+            defined: RefCell::new(FxHashMap::default()),
             cascade_bytes: Cell::new(css::MAX_CASCADE_BYTES),
             initial_color,
         }
@@ -51,8 +51,30 @@ impl<'a, 'input> Tree<'a, 'input> {
 
     /// The style of `node` as a child of `parent`.
     pub(super) fn style(&self, node: Node<'_, '_>, parent: &Style) -> Result<Style, Error> {
+        let mut style = parent.child();
+        // `xml:space` is a user agent style: any `white-space` declaration,
+        // the presentation attribute included, replaces it.
+        match node.attribute((XML_NS, "space")) {
+            Some("preserve") => style.preserve_space = true,
+            Some("default") => style.preserve_space = false,
+            _ => {}
+        }
+        let inline_attr = node.attribute("style");
+        if inline_attr.is_none() && !self.styles.has_declarations(node.id()) {
+            for attribute in node.attributes() {
+                if attribute.namespace().is_none()
+                    && style::is_presentation_attribute(attribute.name())
+                {
+                    let value = attribute.value();
+                    self.charge_cascade(value.len())?;
+                    style.apply(parent, attribute.name(), value.trim());
+                }
+            }
+            style.resolve_letter_spacing();
+            return Ok(style);
+        }
         let stripped;
-        let inline = match node.attribute("style") {
+        let inline = match inline_attr {
             Some(text) => {
                 self.charge_cascade(text.len())?;
                 stripped = css::strip_comments(text);
@@ -69,14 +91,6 @@ impl<'a, 'input> Tree<'a, 'input> {
             .map(|attribute| (attribute.name(), attribute.value()));
         let sheet = self.styles.declarations(node.id());
         self.charge_cascade(css::declaration_bytes(sheet.clone()))?;
-        let mut style = parent.child();
-        // `xml:space` is a user agent style: any `white-space` declaration,
-        // the presentation attribute included, replaces it.
-        match node.attribute((XML_NS, "space")) {
-            Some("preserve") => style.preserve_space = true,
-            Some("default") => style.preserve_space = false,
-            _ => {}
-        }
         for (name, value) in style::ordered(attributes, sheet, &inline) {
             self.charge_cascade(value.len())?;
             style.apply(parent, name, value.trim());

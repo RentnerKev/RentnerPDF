@@ -61,6 +61,8 @@ pub(crate) struct PageGlyphs {
     font_ids: HashMap<FontInstance, u32>,
     fills: Vec<Fill>,
     fill_ids: HashMap<[u32; 4], u32>,
+    last_static_font: Option<(FontId, u32)>,
+    last_fill: Option<([u32; 4], u32)>,
 }
 
 /// Threshold below which linear scan beats HashMap hashing and allocation.
@@ -195,102 +197,128 @@ impl PageGlyphs {
         self.font_ids.clear();
         self.fills.clear();
         self.fill_ids.clear();
+        self.last_static_font = None;
+        self.last_fill = None;
         self
     }
 
-    /// Brings a region's arenas into this page and relocates its display items
-    /// without changing their order or the ranges inside the individual runs.
-    pub(crate) fn append(&mut self, other: Self, items: &mut [DisplayItem]) -> Result<(), Error> {
+    /// Brings a cached region's arenas into this page by reference and appends
+    /// relocated copies of its display items into `dest`.
+    pub(crate) fn append_ref(
+        &mut self,
+        other: &Self,
+        src_items: &[DisplayItem],
+        dest_items: &mut Vec<DisplayItem>,
+    ) -> Result<(), Error> {
         let text = arena_range(self.text.len(), other.text.len())?;
         let glyphs = arena_range(self.glyphs.len(), other.glyphs.len())?;
         let fonts = other
             .fonts
-            .into_iter()
-            .map(|font| self.intern_font(font))
+            .iter()
+            .map(|font| self.intern_font_ref(font.id, &font.variation))
             .collect::<Result<Vec<_>, _>>()?;
         let fills = other
             .fills
-            .into_iter()
-            .map(|fill| self.intern_fill(fill))
+            .iter()
+            .map(|&fill| self.intern_fill(fill))
             .collect::<Result<Vec<_>, _>>()?;
-        for item in items {
-            if let DisplayItem::Glyphs(run) = item {
+        dest_items.reserve(src_items.len());
+        for item in src_items {
+            let mut cloned = item.clone();
+            if let DisplayItem::Glyphs(run) = &mut cloned {
                 run.font = fonts[run.font_index()];
                 run.fill = fills[run.fill as usize];
-                // Every resource end in the region is at most the length
-                // checked above, so adding the respective start fits in u32.
                 run.text = text.start + run.text.start..text.start + run.text.end;
                 run.glyphs = glyphs.start + run.glyphs.start..glyphs.start + run.glyphs.end;
             }
+            dest_items.push(cloned);
         }
         self.text.push_str(&other.text);
-        self.glyphs.extend(other.glyphs);
+        self.glyphs.extend_from_slice(&other.glyphs);
         Ok(())
     }
 
-    fn intern_font(&mut self, font: FontInstance) -> Result<u32, Error> {
-        self.intern_font_ref(font.id, &font.variation)
-    }
-
     fn intern_font_ref(&mut self, id: FontId, variation: &Variation) -> Result<u32, Error> {
-        if self.font_ids.is_empty() {
+        let is_static = variation.values().is_empty();
+        if is_static
+            && let Some((last_id, last_index)) = self.last_static_font
+            && last_id == id
+        {
+            return Ok(last_index);
+        }
+        let result = if self.font_ids.is_empty() {
             if let Some(index) = self
                 .fonts
                 .iter()
                 .position(|existing| existing.id == id && existing.variation == *variation)
             {
-                return Ok(index as u32);
+                index as u32
+            } else {
+                let index = arena_index(self.fonts.len())?;
+                let instance = FontInstance {
+                    id,
+                    variation: variation.clone(),
+                };
+                self.fonts.push(instance);
+                if self.fonts.len() > LINEAR_INTERN_LIMIT {
+                    self.font_ids.reserve(self.fonts.len());
+                    for (i, existing) in self.fonts.iter().enumerate() {
+                        self.font_ids.insert(existing.clone(), i as u32);
+                    }
+                }
+                index
             }
-            let index = arena_index(self.fonts.len())?;
+        } else {
             let instance = FontInstance {
                 id,
                 variation: variation.clone(),
             };
-            self.fonts.push(instance);
-            if self.fonts.len() > LINEAR_INTERN_LIMIT {
-                self.font_ids.reserve(self.fonts.len());
-                for (i, existing) in self.fonts.iter().enumerate() {
-                    self.font_ids.insert(existing.clone(), i as u32);
-                }
-            }
-            return Ok(index);
-        }
-        let instance = FontInstance {
-            id,
-            variation: variation.clone(),
+            let index = arena_index(self.fonts.len())?;
+            *self.font_ids.entry(instance).or_insert_with_key(|font| {
+                self.fonts.push(font.clone());
+                index
+            })
         };
-        let index = arena_index(self.fonts.len())?;
-        Ok(*self.font_ids.entry(instance).or_insert_with_key(|font| {
-            self.fonts.push(font.clone());
-            index
-        }))
+        if is_static {
+            self.last_static_font = Some((id, result));
+        }
+        Ok(result)
     }
 
     fn intern_fill(&mut self, fill: Fill) -> Result<u32, Error> {
         let key = fill_key(fill);
-        if self.fill_ids.is_empty() {
+        if let Some((last_key, last_index)) = self.last_fill
+            && last_key == key
+        {
+            return Ok(last_index);
+        }
+        let result = if self.fill_ids.is_empty() {
             if let Some(index) = self
                 .fills
                 .iter()
                 .position(|&existing| fill_key(existing) == key)
             {
-                return Ok(index as u32);
-            }
-            let index = arena_index(self.fills.len())?;
-            self.fills.push(fill);
-            if self.fills.len() > LINEAR_INTERN_LIMIT {
-                self.fill_ids.reserve(self.fills.len());
-                for (i, &existing) in self.fills.iter().enumerate() {
-                    self.fill_ids.insert(fill_key(existing), i as u32);
+                index as u32
+            } else {
+                let index = arena_index(self.fills.len())?;
+                self.fills.push(fill);
+                if self.fills.len() > LINEAR_INTERN_LIMIT {
+                    self.fill_ids.reserve(self.fills.len());
+                    for (i, &existing) in self.fills.iter().enumerate() {
+                        self.fill_ids.insert(fill_key(existing), i as u32);
+                    }
                 }
+                index
             }
-            return Ok(index);
-        }
-        let index = arena_index(self.fills.len())?;
-        Ok(*self.fill_ids.entry(key).or_insert_with(|| {
-            self.fills.push(fill);
-            index
-        }))
+        } else {
+            let index = arena_index(self.fills.len())?;
+            *self.fill_ids.entry(key).or_insert_with(|| {
+                self.fills.push(fill);
+                index
+            })
+        };
+        self.last_fill = Some((key, result));
+        Ok(result)
     }
 }
 

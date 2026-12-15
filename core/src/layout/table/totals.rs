@@ -62,7 +62,7 @@ pub(in crate::layout) fn shape_totals(
                 let width = node.layout.content_box_width();
                 jobs.push(Job {
                     node: cell.text,
-                    leaf: node.text(),
+                    leaf: tree.text(cell.text),
                     value: sums.get(cell.col).copied().unwrap_or(0),
                     format: totals.formats.get(cell.col).and_then(Option::as_ref),
                     width,

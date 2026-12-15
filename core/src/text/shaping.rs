@@ -17,12 +17,12 @@ use std::str::FromStr;
 
 use crate::fonts::sfnt::Location;
 
-use super::shaper::{self, Direction, Language, ShapePlan};
+use super::shaper::{self, Direction, Language, ShapePlan, ShaperScratch};
 
 use super::analysis::{Analysis, COMMON, ScriptTag};
 use super::fallback::Fallback;
 use super::fonts::{Face, FontChain, FontInstance, FontRegistry, FontSnapshot};
-use super::model::{Cluster, ClusterFlags, Glyph, Run, ShapedParagraph};
+use super::model::{Cluster, ClusterFlags, Glyph, Run, ShapedParagraph, SmallOne};
 use super::run_cache::{Lookup, RawGlyph, RunCache, RunKey, context_after, context_before};
 use super::style::{NumericVariants, ParagraphStyle};
 use super::{ShapingMode, StyledTextRun, TextContext};
@@ -107,8 +107,9 @@ pub(super) struct Shaper<'a> {
 
 #[derive(Default)]
 struct Scratch {
-    plans: HashMap<u64, (OwnedPlanKey, ShapePlan)>,
+    plans: crate::hash::FxHashMap<u64, (OwnedPlanKey, ShapePlan)>,
     glyphs: Vec<RawGlyph>,
+    shaper: ShaperScratch,
 }
 
 /// What every run of one paragraph shares.
@@ -196,6 +197,10 @@ impl Shaper<'_> {
             if state.scratch.glyphs.capacity() > MAX_REUSABLE_TEXT_BYTES {
                 state.scratch.glyphs = Vec::new();
             }
+            state
+                .scratch
+                .shaper
+                .shrink_if_oversized(MAX_REUSABLE_TEXT_BYTES);
             *slot.borrow_mut() = Some((snapshot, state));
             Ok(output)
         })
@@ -321,7 +326,7 @@ impl Shaper<'_> {
         // The context of the inline run at `inline_index`, built once per run.
         let mut span_context: Option<(usize, RunContext<'_>)> = None;
         let mut paragraph = ShapedParagraph {
-            paragraphs: analysis.paragraphs.clone(),
+            paragraphs: SmallOne::from_slice(&analysis.paragraphs),
             ..ShapedParagraph::default()
         };
         let count = analysis.chars.len();
@@ -608,9 +613,6 @@ fn shape_run(
     } else {
         paragraph.clusters.reserve(count);
     }
-    if paragraph.runs.capacity() == 0 {
-        paragraph.runs.reserve_exact(1);
-    }
     let logical = |index: usize| if rtl { count - 1 - index } else { index };
     let per_em = 1.0 / face.units_per_em;
     let run = paragraph.runs.len();
@@ -780,8 +782,8 @@ fn shape_font_run(
     font: &FontInstance,
     key: &RunKey<'_>,
 ) -> Result<(), Error> {
-    let tables = face
-        .shaping_tables()
+    let (shaping_face, data) = face
+        .shaping_face()
         .ok_or_else(|| Error::new(ErrorCode::UnsupportedFont, "invalid shaping font"))?;
     let temporary;
     let location = if font.variation.is_default() {
@@ -792,12 +794,15 @@ fn shape_font_run(
     {
         fonts.instances.entry(font.clone()).or_insert_with(|| {
             fonts.font_bytes += face.data_len();
-            font.variation.location(&tables)
+            face.shaping_tables()
+                .map_or_else(Location::default, |tables| font.variation.location(&tables))
         })
     } else if let Some(found) = fonts.instances.get(font) {
         found
     } else {
-        temporary = font.variation.location(&tables);
+        temporary = face
+            .shaping_tables()
+            .map_or_else(Location::default, |tables| font.variation.location(&tables));
         &temporary
     };
     let plan_key = PlanKey {
@@ -808,7 +813,7 @@ fn shape_font_run(
         ligatures: key.ligatures,
         numeric: key.numeric,
     };
-    let make_plan = || ShapePlan::new(&tables, location, key);
+    let make_plan = || ShapePlan::from_face(shaping_face, data, location, key);
     let room = scratch.plans.len() < MAX_PLANS
         && key
             .language
@@ -823,12 +828,14 @@ fn shape_font_run(
             &uncached
         }
     };
-    shaper::shape(
-        &tables,
+    shaper::shape_fast(
+        shaping_face,
+        data,
         face.charmap(),
         location,
         key,
         plan,
+        &mut scratch.shaper,
         &mut scratch.glyphs,
     )
 }

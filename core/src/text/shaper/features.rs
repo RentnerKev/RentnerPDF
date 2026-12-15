@@ -1,21 +1,27 @@
-use crate::fonts::sfnt::layout::{LanguageSystem, Layout};
-use crate::fonts::sfnt::{F2Dot14, FontRef, Location};
+use std::sync::Arc;
 
-use super::matching::StartCache;
-use super::positioning::PairCache;
+#[cfg(test)]
+use crate::fonts::sfnt::FontRef;
+#[cfg(test)]
+use crate::fonts::sfnt::layout::GlyphDefinitions;
+use crate::fonts::sfnt::layout::{LanguageSystem, Layout};
+use crate::fonts::sfnt::{F2Dot14, Location};
+
+#[cfg(test)]
+use super::accel::compile_lookup;
+use super::accel::{CompiledLookup, CompiledPairLookup, ShapingFace};
 use super::scripts::{Form, ScriptKind};
 use super::{RunKey, i16_at, offset32, u16_at, u32_at};
 
 const MAX_STEPS: usize = 4096;
-const CACHED_STEPS: usize = 16;
 
 pub(super) struct LookupStep {
     pub(super) index: u16,
     pub(super) stage: u8,
     /// Zero permits every glyph. A nonzero value selects the applicable forms.
     pub(super) forms: u16,
-    pub(super) starts: Option<Box<StartCache>>,
-    pub(super) pairs: Option<Box<PairCache>>,
+    pub(super) starts: Option<Arc<CompiledLookup>>,
+    pub(super) pairs: Option<Arc<CompiledPairLookup>>,
 }
 
 #[derive(Default)]
@@ -26,14 +32,72 @@ pub(in crate::text) struct Plan {
 }
 
 impl Plan {
+    #[cfg(test)]
     pub(in crate::text) fn new(font: &FontRef<'_>, location: &Location, key: &RunKey<'_>) -> Self {
-        let gsub = font
-            .gsub()
+        let has_gdef_classes = font
+            .gdef()
             .ok()
-            .map_or_else(Vec::new, |layout| plan(layout, location, key, true).0);
+            .and_then(GlyphDefinitions::glyph_classes)
+            .is_some();
+        let gsub = font.gsub().ok().map_or_else(Vec::new, |layout| {
+            let mut steps = plan(layout, location, key, true).0;
+            for step in &mut steps {
+                if let Some(lookup) = layout.lookup(step.index) {
+                    step.starts = Some(Arc::new(compile_lookup(lookup, true, has_gdef_classes)));
+                }
+            }
+            steps
+        });
         let (gpos, has_kern) = font.gpos().ok().map_or_else(
             || (Vec::new(), false),
-            |layout| plan(layout, location, key, false),
+            |layout| {
+                let (mut steps, has_kern) = plan(layout, location, key, false);
+                for step in &mut steps {
+                    if let Some(lookup) = layout.lookup(step.index) {
+                        let compiled = Arc::new(compile_lookup(lookup, false, has_gdef_classes));
+                        if !key.vertical {
+                            step.pairs = compiled.pairs.clone();
+                        }
+                        step.starts = Some(compiled);
+                    }
+                }
+                (steps, has_kern)
+            },
+        );
+        Self {
+            gsub,
+            gpos,
+            has_kern,
+        }
+    }
+
+    pub(in crate::text) fn from_face(
+        face: &ShapingFace,
+        data: &[u8],
+        location: &Location,
+        key: &RunKey<'_>,
+    ) -> Self {
+        let gsub = face.gsub(data).map_or_else(Vec::new, |layout| {
+            let mut steps = plan(layout, location, key, true).0;
+            for step in &mut steps {
+                step.starts = face.compiled_gsub(data, step.index);
+            }
+            steps
+        });
+        let (gpos, has_kern) = face.gpos(data).map_or_else(
+            || (Vec::new(), false),
+            |layout| {
+                let (mut steps, has_kern) = plan(layout, location, key, false);
+                for step in &mut steps {
+                    if let Some(compiled) = face.compiled_gpos(data, step.index) {
+                        if !key.vertical {
+                            step.pairs = compiled.pairs.clone();
+                        }
+                        step.starts = Some(compiled);
+                    }
+                }
+                (steps, has_kern)
+            },
         );
         Self {
             gsub,
@@ -155,22 +219,6 @@ fn plan(
             false
         }
     });
-    // Keep at most 2 KiB of first-glyph decisions per table and plan,
-    // independent of the number of lookups a font requests.
-    for step in steps.iter_mut().take(CACHED_STEPS) {
-        step.starts = Some(Box::default());
-    }
-    // At most two horizontal pair lookups (4 KiB total) per plan.
-    if !substitution && !key.vertical {
-        for step in steps
-            .iter_mut()
-            .take(CACHED_STEPS)
-            .filter(|step| layout.lookup(step.index).is_some_and(PairCache::supports))
-            .take(2)
-        {
-            step.pairs = Some(Box::default());
-        }
-    }
     (steps, has_kern)
 }
 

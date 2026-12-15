@@ -160,7 +160,22 @@ fn normalize(scalars: &mut Vec<Scalar>, contains: &impl Fn(char) -> Option<u16>)
         }
         output.push(item);
     }
-    if scalars.iter().all(|item| item.ch.is_ascii()) {
+    if scalars.iter().all(|item| {
+        let code = item.ch as u32;
+        if code < 0x00C0 {
+            true
+        } else if code <= 0x00FF {
+            // Every decomposable Latin-1 Supplement character canonically
+            // round-trips when the font contains it and no combining mark
+            // follows.
+            contains(item.ch).is_some()
+        } else {
+            // Common punctuation and currency symbols (e.g. dashes, quotes,
+            // ellipsis, Euro) have ccc = 0, no decomposition, and never appear
+            // as a canonical composition second.
+            (0x2002..=0x20BF).contains(&code)
+        }
+    }) {
         return;
     }
     let mut decomposed = Vec::with_capacity(scalars.len());
@@ -446,6 +461,15 @@ fn thai(items: &mut Vec<Scalar>) {
 }
 
 pub(super) fn reorder_hangul_tones(items: &mut [Glyph], font: &super::Metrics<'_>) {
+    reorder_hangul_tones_with(items, |id| {
+        font.horizontal(crate::fonts::sfnt::GlyphId::new(u32::from(id)))
+    });
+}
+
+pub(super) fn reorder_hangul_tones_with(
+    items: &mut [Glyph],
+    mut horizontal: impl FnMut(u16) -> i32,
+) {
     let mut cluster = 0;
     for i in 0..items.len() {
         if i > 0 && items[i].scalar.cluster != items[cluster].scalar.cluster {
@@ -453,7 +477,7 @@ pub(super) fn reorder_hangul_tones(items: &mut [Glyph], font: &super::Metrics<'_
         }
         if i > cluster
             && matches!(items[i].scalar.ch, '\u{302E}' | '\u{302F}')
-            && font.horizontal(items[i].id()) != 0
+            && horizontal(items[i].id) != 0
         {
             items[cluster..=i].rotate_right(1);
             cluster += 1;

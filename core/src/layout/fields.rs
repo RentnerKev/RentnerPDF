@@ -172,7 +172,7 @@ impl Facts {
             if !self.first_pages.contains_key(&id) {
                 continue;
             }
-            let Some(fields) = tree.node(id).text().and_then(|leaf| leaf.fields.as_ref()) else {
+            let Some(fields) = tree.text(id).and_then(|leaf| leaf.fields.as_ref()) else {
                 continue;
             };
             for (index, segment) in fields.segments.iter().enumerate() {
@@ -461,8 +461,8 @@ impl<'t> Walker<'t, '_> {
             });
         }
         if let Some(first_pages) = self.first_pages.as_deref_mut()
-            && let BoxKind::Text(leaf) = &node.kind
-            && leaf.fields.is_some()
+            && let BoxKind::Text(leaf_index) = node.kind
+            && self.tree.text_at(leaf_index).fields.is_some()
         {
             first_pages.entry(id).or_insert(self.page);
         }
@@ -495,7 +495,7 @@ impl BoxTree {
             let Some(&page) = facts.first_pages.get(&id) else {
                 continue;
             };
-            if let BoxKind::Text(leaf) = &self.node(id).kind
+            if let Some(leaf) = self.text(id)
                 && let Some(fields) = &leaf.fields
                 && let Some(text) = facts
                     .changed_text(fields, page, self.max_text_bytes)
@@ -514,9 +514,10 @@ impl BoxTree {
         typesetter: &mut crate::text::Typesetter<'_>,
     ) -> Result<(), crate::error::Error> {
         for (id, text) in pending {
-            if let BoxKind::Text(leaf) = &mut self.node_mut(id).kind {
-                leaf.set_resolved(typesetter, text)
-                    .map_err(|error| error.at(self.path(id)))?;
+            if let Some(leaf) = self.text_mut(id)
+                && let Err(error) = leaf.set_resolved(typesetter, text)
+            {
+                return Err(error.at(self.path(id)));
             }
         }
         Ok(())

@@ -23,7 +23,7 @@ const kebab = (name: string): string => {
     return attribute
 }
 
-const attributeValue = (value: unknown): string => {
+export function attributeValue(value: unknown): string {
     switch (typeof value) {
         case 'string':
             return value
@@ -44,7 +44,9 @@ const attributeValue = (value: unknown): string => {
  */
 export function markupProps(fields: object): MarkupProps {
     const props: MarkupProps = {}
-    for (const [name, value] of Object.entries(fields)) {
+    const record = fields as Record<string, unknown>
+    for (const name in record) {
+        const value = record[name]
         if (
             value === undefined ||
             name === 't' ||

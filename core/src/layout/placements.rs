@@ -59,7 +59,7 @@ impl FirstPages<'_> {
         if let Some(name) = node.nav().and_then(|nav| nav.id.as_ref()) {
             self.anchors.entry(name.clone()).or_insert(page);
         }
-        if node.text().is_some_and(|text| text.fields.is_some()) {
+        if self.tree.text(id).is_some_and(|text| text.fields.is_some()) {
             self.fields.entry(id).or_insert(page);
         }
     }

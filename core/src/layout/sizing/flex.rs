@@ -300,7 +300,7 @@ impl BoxTree {
                     }
                     let content = if axes.row {
                         let node = self.node(child);
-                        if let Some(text) = node.text() {
+                        if let Some(text) = self.text(child) {
                             text.width_at(None, AvailableSpace::MinContent) + inset
                         } else if node.children.is_empty() && !replaced {
                             inset

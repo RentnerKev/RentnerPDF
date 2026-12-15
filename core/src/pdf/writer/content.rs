@@ -3,12 +3,22 @@ use super::real::RealBuffer;
 use super::syntax::End;
 use super::types::{ColorSpaceOperand, LineCapStyle, LineJoinStyle, TextRenderingMode};
 use super::writers::PropertyList;
-use super::{Array, Buf, GlyphStr, Name, Obj, Primitive, Settings};
+use super::{Array, Buf, CidStr, GlyphStr, Name, Obj, Primitive, Settings};
+
+#[derive(Default)]
+struct CachedReal {
+    bits: u32,
+    len: u8,
+    is_real: bool,
+    bytes: [u8; 24],
+}
 
 pub struct Content {
     out: Buf,
     settings: Settings,
     saved_states: usize,
+    last_tm_x: CachedReal,
+    last_tm_y: CachedReal,
 }
 
 macro_rules! commands {
@@ -33,6 +43,8 @@ impl Content {
             out: Buf::with_capacity(1024),
             settings,
             saved_states: 0,
+            last_tm_x: CachedReal::default(),
+            last_tm_y: CachedReal::default(),
         }
     }
 
@@ -188,16 +200,30 @@ impl Content {
         self.operands(matrix, b"Tm")
     }
 
-    /// Writes `1 0 0 -1 x y Tm` without formatting the four constant elements.
+    /// Writes `1 0 0 -1 x y Tm` without formatting the four constant elements,
+    /// caching the formatted `x` and `y` coordinates across adjacent runs
+    /// (such as columns in a table row or left-aligned lines).
     #[inline]
     pub fn set_flipped_text_matrix(&mut self, x: f32, y: f32) -> &mut Self {
-        self.operands_start();
-        self.out.token(b"1 0 0 -1");
-        self.operand_separator();
-        x.write_to(&mut self.out);
-        self.operand_separator();
-        y.write_to(&mut self.out);
-        self.operands_end(b"Tm")
+        if self.settings.pretty {
+            self.operands_start();
+            self.out.token(b"1 0 0 -1");
+            self.operand_separator();
+            x.write_to(&mut self.out);
+            self.operand_separator();
+            y.write_to(&mut self.out);
+            return self.operands_end(b"Tm");
+        }
+        self.out.bytes.reserve(64);
+        if self.out.ends_in_regular_token() {
+            self.out.bytes.push(b' ');
+        }
+        self.out.raw(b"1 0 0 -1 ");
+        write_cached_real(&mut self.out, &mut self.last_tm_x, x);
+        self.out.bytes.push(b' ');
+        write_cached_real(&mut self.out, &mut self.last_tm_y, y);
+        self.out.raw(b" Tm");
+        self
     }
 
     /// Writes the closed axis-aligned rectangle path (`m l l l h`) while formatting
@@ -250,6 +276,19 @@ impl Content {
 
     pub fn show_glyphs(&mut self, bytes: &[u8], binary: bool) -> &mut Self {
         self.operand(GlyphStr { bytes, binary }, b"Tj")
+    }
+
+    /// Writes a slice of big-endian 16-bit CIDs directly as a `Tj` operator.
+    #[inline]
+    pub fn show_cids(&mut self, cids: &[u16], binary: bool) -> &mut Self {
+        if self.settings.pretty {
+            return self.operand(CidStr { cids, binary }, b"Tj");
+        }
+        // `CidStr` always terminates with `)` or `>`, neither of which is a
+        // regular PDF token, so `Tj` needs no separator in compact mode.
+        CidStr { cids, binary }.write_to(&mut self.out);
+        self.out.raw(b"Tj");
+        self
     }
 
     pub fn show_positioned(&mut self) -> ShowPositioned<'_> {
@@ -348,6 +387,51 @@ fn finish_operator(out: &mut Buf, settings: Settings, operator: &[u8], has_opera
 }
 
 #[inline]
+fn write_cached_real(out: &mut Buf, cache: &mut CachedReal, value: f32) {
+    let bits = value.to_bits();
+    if cache.len != 0 && cache.bits == bits {
+        if cache.is_real {
+            out.record_real(value.abs());
+        }
+        out.raw(&cache.bytes[..usize::from(cache.len)]);
+        return;
+    }
+    if !value.is_finite() {
+        out.record_real(f32::INFINITY);
+        out.raw(b"0");
+        return;
+    }
+    if value.fract() == 0.0 && value >= i32::MIN as f32 && value < 2_147_483_648.0 {
+        let mut number = IntegerBuffer::default();
+        let bytes = number.format_signed(value as i32);
+        let len = bytes.len();
+        if let Some(dst) = cache.bytes.get_mut(..len) {
+            dst.copy_from_slice(bytes);
+            cache.bits = bits;
+            cache.len = len as u8;
+            cache.is_real = false;
+        }
+        out.raw(bytes);
+        return;
+    }
+    out.record_real(value.abs());
+    let mut real = RealBuffer::default();
+    if let Some(bytes) = real.format_finite(value) {
+        let len = bytes.len();
+        if let Some(dst) = cache.bytes.get_mut(..len) {
+            dst.copy_from_slice(bytes);
+            cache.bits = bits;
+            cache.len = len as u8;
+            cache.is_real = true;
+        }
+        out.raw(bytes);
+    } else {
+        use std::io::Write as _;
+        let _ = write!(out.bytes, "{value}");
+    }
+}
+
+#[inline]
 fn format_fast_f32<'a>(value: f32, out: &mut Buf, dst: &'a mut [u8; 24]) -> Option<&'a [u8]> {
     if !value.is_finite() {
         return None;
@@ -394,6 +478,11 @@ impl PositionedItems<'_> {
 
     pub fn show_glyphs(&mut self, bytes: &[u8], binary: bool) -> &mut Self {
         self.0.item(GlyphStr { bytes, binary });
+        self
+    }
+
+    pub fn show_cids(&mut self, cids: &[u16], binary: bool) -> &mut Self {
+        self.0.item(CidStr { cids, binary });
         self
     }
 }

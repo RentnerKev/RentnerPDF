@@ -10,7 +10,7 @@
 //! attribute names are XML and keep it.
 
 use std::borrow::Cow;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use super::color::{Color, parse_color};
 use super::css::Declaration;
@@ -96,6 +96,8 @@ pub(super) struct Style {
     pub(super) unsupported: Vec<&'static str>,
 }
 
+static EMPTY_FONT_FAMILY: LazyLock<Arc<[String]>> = LazyLock::new(|| Arc::from(Vec::new()));
+
 impl Default for Style {
     fn default() -> Self {
         Self {
@@ -113,7 +115,7 @@ impl Default for Style {
             color: Color::BLACK,
             visible: true,
             clip_rule: FillRule::NonZero,
-            font_family: Arc::from(Vec::new()),
+            font_family: Arc::clone(&EMPTY_FONT_FAMILY),
             font_size: DEFAULT_FONT_SIZE,
             font_weight: 400,
             font_style: FontStyle::Normal,

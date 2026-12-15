@@ -12,7 +12,7 @@ use std::ops::Range;
 use super::bidi::reorder_visual;
 use super::breaking::{LineBreak, Measure, TOLERANCE, break_balanced, break_lines, greedy_lines};
 use super::justify::Spacing;
-use super::model::{Line, LineFragment, LineLayout, Run, ShapedParagraph, ShapedText};
+use super::model::{Line, LineFragment, LineLayout, Run, ShapedParagraph, ShapedText, SmallOne};
 use super::optimal;
 use super::style::{ParagraphStyle, TextAlign, TextWrapStyle};
 use crate::ir::OverflowWrap;
@@ -63,7 +63,7 @@ pub(crate) fn lay_out(
     let actual_measure = shape_measure.discretionary.map(|_| Measure::new(shaped));
     let measure = actual_measure.as_ref().unwrap_or(shape_measure);
     let count = ranges.len();
-    let mut lines: Vec<Line> = ranges
+    let mut lines: SmallOne<Line> = ranges
         .into_iter()
         .enumerate()
         .map(|(index, line)| {
@@ -228,12 +228,15 @@ impl MinContent {
     }
 }
 
+const SINGLE_LINE_UNKNOWN: u32 = 0;
+const SINGLE_LINE_INELIGIBLE: u32 = u32::MAX;
+
 fn intrinsic_streamed(
     paragraph: &ShapedParagraph,
     strut: (f32, f32),
     line_height: f32,
     emergency_wrap: bool,
-) -> Option<(f32, f32, f32)> {
+) -> Option<(f32, f32, f32, u32)> {
     let mut minimum = MinContent::default();
     let mut visible = ContentBoundary::default();
     // The same `f64` prefix sums as `Measure`, so widths match bit for bit.
@@ -245,6 +248,7 @@ fn intrinsic_streamed(
     let mut line_width = 0.0;
     let mut line_box = strut;
     let mut visible_box = strut;
+    let mut has_neg_or_hard_break = false;
     for (index, cluster) in paragraph.clusters.iter().enumerate() {
         if run != Some(cluster.run()) {
             if run.is_some() {
@@ -253,6 +257,9 @@ fn intrinsic_streamed(
             fragment_start = advance;
             run = Some(cluster.run());
             line_box = extend_line_box(line_box, &paragraph.runs[cluster.run()], line_height);
+        }
+        if cluster.advance < 0.0 || cluster.is_hard_break() {
+            has_neg_or_hard_break = true;
         }
         advance += f64::from(cluster.advance);
         // The general breaker also defines behavior for extreme inputs whose
@@ -288,11 +295,23 @@ fn intrinsic_streamed(
             visible_box = strut;
         }
     }
-    Some((minimum.widest, width, height))
+    let hint = if !has_neg_or_hard_break
+        && paragraph.runs.len() == 1
+        && matches!(paragraph.paragraphs.as_slice(), [bidi] if bidi.level % 2 == 0)
+        && let Ok(v) = u32::try_from(visible.end)
+        && v < SINGLE_LINE_INELIGIBLE - 1
+    {
+        v + 1
+    } else {
+        SINGLE_LINE_INELIGIBLE
+    };
+    Some((minimum.widest, width, height, hint))
 }
 
-/// Intrinsic widths and max-content height computed with the same advances.
-pub(super) fn intrinsic_sizes(text: &ShapedText, style: &ParagraphStyle) -> (f32, f32, f32) {
+/// Intrinsic widths and max-content height computed with the same advances,
+/// also populating `text.single_line_hint` so [`single_line_layout`] avoids
+/// rescanning clusters.
+pub(super) fn intrinsic_sizes(text: &mut ShapedText, style: &ParagraphStyle) -> (f32, f32, f32) {
     let shaped = &text.paragraph;
     let (line_height, strut) = line_metrics(text, style);
     let rtl = shaped.runs.iter().any(Run::is_rtl);
@@ -316,11 +335,17 @@ pub(super) fn intrinsic_sizes(text: &ShapedText, style: &ParagraphStyle) -> (f32
     if !rtl
         && text.discretionary.is_none()
         && shaped.hyphens.is_empty()
-        && let Some((min, width, height)) =
+        && let Some((min, width, height, hint)) =
             intrinsic_streamed(shaped, strut, line_height, emergency_wrap)
     {
+        text.single_line_hint = if text.overflow.is_none() {
+            hint
+        } else {
+            SINGLE_LINE_INELIGIBLE
+        };
         return (min.min(alternate_min), width, height);
     }
+    text.single_line_hint = SINGLE_LINE_INELIGIBLE;
 
     // Zero-width greedy lines use the same fitting rules, including hyphens
     // and trailing spaces, without keeping every unbreakable segment.
@@ -537,7 +562,7 @@ fn assemble_until(
     let clusters = line.clusters();
     let hyphenated = !line.is_emergency() && measure.is_hyphenated(clusters.end);
     // Split the visible clusters into run fragments, in logical order.
-    let mut fragments = Vec::with_capacity(usize::from(visible_end > clusters.start));
+    let mut fragments = SmallOne::Empty;
     for (run, range) in visible_runs(paragraph, clusters.start..visible_end) {
         // Spaces between words count; only the line end trims them.
         let mut width = measure.advance(range.start, range.end)
@@ -645,50 +670,63 @@ pub(crate) fn single_line_layout(
     if shaped.clusters.is_empty() {
         return Some(LineLayout::default());
     }
-    if text.discretionary.is_some()
-        || text.overflow.is_some()
-        || !shaped.hyphens.is_empty()
-        || style.text_wrap_style == TextWrapStyle::Pretty
+    if style.text_wrap_style == TextWrapStyle::Pretty
         || !max_content.is_finite()
         || max_content > max_width + TOLERANCE
     {
         return None;
     }
-    let [run] = shaped.runs.as_slice() else {
-        return None;
-    };
-    let [bidi] = shaped.paragraphs.as_slice() else {
-        return None;
-    };
-    if run.is_rtl() || bidi.level % 2 != 0 {
-        return None;
-    }
     let clusters = &shaped.clusters;
-    if clusters
-        .iter()
-        .any(|cluster| cluster.advance < 0.0 || cluster.is_hard_break())
-    {
-        return None;
-    }
-    let mut visible_end = clusters.len();
-    while visible_end > 0 && clusters[visible_end - 1].is_hanging() {
-        visible_end -= 1;
-    }
+    let (run, visible_end) = match text.single_line_hint {
+        SINGLE_LINE_INELIGIBLE => return None,
+        SINGLE_LINE_UNKNOWN => {
+            if text.discretionary.is_some() || text.overflow.is_some() || !shaped.hyphens.is_empty()
+            {
+                return None;
+            }
+            let [run] = shaped.runs.as_slice() else {
+                return None;
+            };
+            let [bidi] = shaped.paragraphs.as_slice() else {
+                return None;
+            };
+            if run.is_rtl() || bidi.level % 2 != 0 {
+                return None;
+            }
+            if clusters
+                .iter()
+                .any(|cluster| cluster.advance < 0.0 || cluster.is_hard_break())
+            {
+                return None;
+            }
+            let mut visible_end = clusters.len();
+            while visible_end > 0 && clusters[visible_end - 1].is_hanging() {
+                visible_end -= 1;
+            }
+            (run, visible_end)
+        }
+        encoded => {
+            let [run] = shaped.runs.as_slice() else {
+                return None;
+            };
+            (run, (encoded - 1) as usize)
+        }
+    };
     let (line_height, strut) = line_metrics(text, style);
     let (width, (above, below), fragments) = if visible_end > 0 {
         let width = 0.0 + max_content;
         (
             width,
             extend_line_box(strut, run, line_height),
-            vec![LineFragment {
+            SmallOne::One(LineFragment {
                 run: 0,
                 clusters: 0..visible_end,
                 x: 0.0,
                 width,
-            }],
+            }),
         )
     } else {
-        (0.0, strut, Vec::new())
+        (0.0, strut, SmallOne::Empty)
     };
     let text_start = clusters[0].text().start;
     let text_end = clusters[clusters.len() - 1].text().end;
@@ -696,7 +734,7 @@ pub(crate) fn single_line_layout(
     let x = align(style.text_align, false, box_width, width);
     let height = above + below;
     Some(LineLayout {
-        lines: vec![Line {
+        lines: SmallOne::One(Line {
             clusters: 0..clusters.len(),
             text: text_start..text_end,
             x,
@@ -708,7 +746,7 @@ pub(crate) fn single_line_layout(
             hyphenated: false,
             spacing: Spacing::default(),
             fragments,
-        }],
+        }),
         paragraph: None,
         width,
         height,
@@ -930,7 +968,7 @@ mod tests {
             .collect();
         let paragraph = ShapedParagraph {
             text: "x".repeat(WORDS),
-            runs: vec![Run::new(
+            runs: SmallOne::One(Run::new(
                 FontId::from_index(0),
                 Variation::default(),
                 crate::ir::FontSynthesis::None,
@@ -942,11 +980,11 @@ mod tests {
                 0..WORDS,
                 0.8,
                 0.2,
-            )],
+            )),
             clusters,
             ..ShapedParagraph::default()
         };
-        let text = ShapedText {
+        let mut text = ShapedText {
             paragraph,
             ..ShapedText::default()
         };
@@ -970,7 +1008,7 @@ mod tests {
             );
             assert!((line.x + drawn - max_width).abs() < TOLERANCE);
         }
-        let (_, max_content, _) = intrinsic_sizes(&text, &style);
+        let (_, max_content, _) = intrinsic_sizes(&mut text, &style);
         let unbroken = lay_out(&text, &style, f32::INFINITY, None);
         assert_eq!(max_content.to_bits(), unbroken.width.to_bits());
     }
@@ -1015,7 +1053,7 @@ mod tests {
                 "office\nof\u{AD}fice",
                 "Latin Bär\n\n1\u{00a0}2 \u{2002}\nGamma",
             ] {
-                let shaped = typesetter.shape(input, &style, None).unwrap();
+                let mut shaped = typesetter.shape(input, &style, None).unwrap();
                 for width in [0.0, 25.0, 50.0, 100.0, f32::INFINITY] {
                     let layout = shaped.lines_at(&style, width, None);
                     let measured = shaped.measure_lines(&style, width);
@@ -1052,14 +1090,16 @@ mod tests {
                 letter_spacing: spacing,
                 ..ParagraphStyle::default()
             };
-            let shaped = typesetter
+            let mut shaped = typesetter
                 .shape("w i f wide \u{2002}\n\n w w f", &style, None)
                 .unwrap();
-            let measure = Measure::new(&shaped.paragraph);
-            let expected_minimum = break_lines(&measure, 0.0)
-                .into_iter()
-                .map(|line| measure.broken_line_width(&line))
-                .fold(0.0, f32::max);
+            let expected_minimum = {
+                let measure = Measure::new(&shaped.paragraph);
+                break_lines(&measure, 0.0)
+                    .into_iter()
+                    .map(|line| measure.broken_line_width(&line))
+                    .fold(0.0, f32::max)
+            };
             let (minimum, width, height) = shaped.intrinsic_sizes(&style);
             let layout = shaped.lines_at(&style, f32::INFINITY, None);
             assert_eq!(

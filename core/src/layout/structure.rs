@@ -347,7 +347,10 @@ impl<'t> Builder<'t> {
     ) {
         let alt = node.tag().and_then(|tag| tag.alt.clone());
         match &node.kind {
-            BoxKind::Text(leaf) => self.text(id, leaf, role, alt, scope, out),
+            BoxKind::Text(leaf_index) => {
+                let leaf = self.tree.text_at(*leaf_index);
+                self.text(id, leaf, role, alt, scope, out)
+            }
             BoxKind::Image(_) => {
                 if scope.graphic.is_some() {
                     self.content(id, None, scope, [Kid::Content(key(id))], out);
@@ -654,7 +657,7 @@ impl<'t> Builder<'t> {
                 let annotations = vec![Kid::Annotations(key(current))];
                 out.push(self.element(ElementKind::Link, None, Some(alt), annotations));
             }
-            if let Some(leaf) = node.text() {
+            if let Some(leaf) = self.tree.text(current) {
                 for (index, tag) in leaf.inline_tags().iter().enumerate() {
                     if matches!(tag.kind, InlineTagKind::Link)
                         && let Ok(index) = u32::try_from(index)
@@ -704,7 +707,8 @@ pub(super) fn link_alt(
 fn text_of(tree: &BoxTree, id: BoxId, fields: Option<&HashMap<BoxId, String>>) -> String {
     let mut parts = Vec::new();
     collect(tree, id, &mut |id, node| {
-        if let BoxKind::Text(leaf) = &node.kind {
+        if let BoxKind::Text(leaf_index) = node.kind {
+            let leaf = tree.text_at(leaf_index);
             let text = fields
                 .and_then(|fields| fields.get(&id))
                 .unwrap_or(&leaf.shaped().paragraph.text);

@@ -6,7 +6,6 @@
 //! open between runs (see `try_fast_pure_cid_run`).
 
 use std::cell::RefCell;
-use std::ops::Range;
 use std::rc::Rc;
 
 use super::{ContentBuilder, Target};
@@ -503,16 +502,18 @@ impl ContentBuilder {
         }
 
         let cid_font = container.cid_font_mut();
-        if !map_cid_run(
+        let Some(has_notdef) = map_cid_run(
             cid_font,
             glyphs,
             run.text,
             first_y_offset,
             &mut self.cid_scratch,
-        ) {
+        ) else {
             return false;
+        };
+        if has_notdef || cid_font.is_last_resort() {
+            register_notdef_run(ser, cid_font, glyphs, run.text);
         }
-        register_notdef_run(ser, cid_font, glyphs, run.text);
 
         self.content.set_text_rendering_mode(render_mode);
         let reference = cid_font.font_object(ser);
@@ -523,7 +524,6 @@ impl ContentBuilder {
 
         encode_pure_cid_glyphs(
             &mut self.content,
-            &mut self.scratch,
             self.binary_glyph_strings,
             cid_font,
             glyphs,
@@ -589,21 +589,26 @@ impl ContentBuilder {
             return false;
         };
         let res_ref = cached.res_ref;
-        let name_buf = cached.name_buf;
-        let name_len = usize::from(cached.name_len);
+        let font_op_hit = self.cached_font_op.key == Some((res_ref, font_size.to_bits()))
+            && self.cached_font_op.len > 0;
+        let (name_buf, name_len) = if font_op_hit {
+            ([0u8; 32], 0)
+        } else {
+            (cached.name_buf, usize::from(cached.name_len))
+        };
         let container = Rc::clone(&cached.container);
-        {
-            let mut fc = container.borrow_mut();
-            let cid_font = fc.cid_font_mut();
-            if !map_cid_run(
-                cid_font,
-                glyphs,
-                text,
-                first_y_offset,
-                &mut self.cid_scratch,
-            ) {
-                return false;
-            }
+        let mut fc = container.borrow_mut();
+        let cid_font = fc.cid_font_mut();
+        let Some(has_notdef) = map_cid_run(
+            cid_font,
+            glyphs,
+            text,
+            first_y_offset,
+            &mut self.cid_scratch,
+        ) else {
+            return false;
+        };
+        if has_notdef || cid_font.is_last_resort() {
             register_notdef_run(ser, cid_font, glyphs, text);
         }
 
@@ -626,16 +631,20 @@ impl ContentBuilder {
                 .set_text_rendering_mode(TextRenderingMode::Fill);
             self.fast.text_mode = Some(TextRenderingMode::Fill);
         }
-        self.emit_font_op(res_ref, Name(&name_buf[..name_len]), font_size);
+        if font_op_hit {
+            let len = usize::from(self.cached_font_op.len);
+            self.content
+                .write_cached_font(&self.cached_font_op.bytes[..len]);
+        } else {
+            self.emit_font_op(res_ref, Name(&name_buf[..name_len]), font_size);
+        }
         let run_y = ys - first_y_offset * font_size;
         self.content.set_flipped_text_matrix(x, run_y);
 
-        let mut fc = container.borrow_mut();
         encode_pure_cid_glyphs(
             &mut self.content,
-            &mut self.scratch,
             self.binary_glyph_strings,
-            fc.cid_font_mut(),
+            cid_font,
             glyphs,
             &self.cid_scratch,
         );
@@ -651,42 +660,65 @@ fn is_reversed<T: Glyph>(glyphs: &[T]) -> bool {
             .all(|pair| pair[0].text_range().start >= pair[1].text_range().end)
 }
 
-/// Adds the glyphs to the CID font and sets their text. `false` if the run needs more than
-/// that: a glyph has other text already, two glyphs have the same range (a cluster), or the
-/// glyphs are not on one baseline.
+/// Adds the glyphs to the CID font and sets their text. Returns `None` if the
+/// run needs more than that (a glyph has other text already, two glyphs share
+/// a cluster range, or the glyphs are not on one baseline), or `Some(has_notdef)`.
 fn map_cid_run<T: Glyph>(
     cid_font: &mut CidFont,
     glyphs: &[T],
     text: &str,
     first_y_offset: f32,
     cids: &mut Vec<u16>,
-) -> bool {
-    let mut prev_range: Option<Range<usize>> = None;
+) -> Option<bool> {
+    let mut prev_start = usize::MAX;
+    let mut prev_end = usize::MAX;
+    let mut has_notdef = false;
+    let text_bytes = text.as_bytes();
     cids.clear();
     cids.reserve(glyphs.len());
 
     for (index, glyph) in glyphs.iter().enumerate() {
         if index > 0 && (glyph.y_offset(1.0) != first_y_offset || glyph.y_advance(1.0) != 0.0) {
-            return false;
+            return None;
         }
         let range = glyph.text_range();
-        if prev_range.as_ref() == Some(&range) {
-            return false;
+        if range.start == prev_start && range.end == prev_end {
+            return None;
         }
-        let cid = cid_font.add_glyph(glyph.glyph_id());
+        let gid = glyph.glyph_id();
+        if gid == GlyphId::new(0) {
+            has_notdef = true;
+        }
+        let cid = cid_font.add_glyph(gid);
+        if range.start + 1 == range.end && range.end <= text_bytes.len() {
+            let byte = text_bytes[range.start];
+            if byte != 0 && byte < 128 {
+                let cached = cid_font.fast_ascii_byte(cid);
+                if cached == byte {
+                    cids.push(cid);
+                    prev_start = range.start;
+                    prev_end = range.end;
+                    continue;
+                }
+                if cached != 0 {
+                    return None;
+                }
+            }
+        }
         let slice = text.get(range.clone()).unwrap_or("");
         match cid_font.get_codepoints(cid) {
             Some(existing) => {
                 if existing != slice {
-                    return false;
+                    return None;
                 }
             }
             None => cid_font.set_codepoints(cid, slice.to_string(), glyph.location()),
         }
         cids.push(cid);
-        prev_range = Some(range);
+        prev_start = range.start;
+        prev_end = range.end;
     }
-    true
+    Some(has_notdef)
 }
 
 fn register_notdef(ser: &mut Serializer, font: &Font, glyph: &impl Glyph, text: &str) {
@@ -758,33 +790,34 @@ fn glyphs_bbox<T: Glyph>(glyphs: &[T], x: f32, y: f32, size: f32, font: &Font) -
 /// `Tj`; a run with adjustments uses `TJ`.
 fn encode_pure_cid_glyphs<T: Glyph>(
     content: &mut Content,
-    scratch: &mut Vec<u8>,
     binary: bool,
     cid_font: &CidFont,
     glyphs: &[T],
     cids: &[u16],
 ) {
-    if let ([glyph], [cid]) = (glyphs, cids)
+    if let ([glyph], [_]) = (glyphs, cids)
         && is_negligible_text_offset(glyph.x_offset(1.0))
     {
-        content.show_glyphs(&cid.to_be_bytes(), binary);
+        content.show_cids(cids, binary);
         return;
     }
 
-    scratch.clear();
-    let mut adjustment = 0.0;
+    let pdf_advances = cid_font.pdf_advances();
+    let mut adjustment = 0.0_f32;
     let mut index = 0;
 
     // Accumulate glyphs until the first adjustment that is not negligible.
     while index < glyphs.len() {
-        let (glyph, cid) = (&glyphs[index], cids[index]);
+        let glyph = &glyphs[index];
+        let cid = cids[index];
         let x_offset = glyph.x_offset(PDF_UNITS_PER_EM);
         adjustment += x_offset;
         if !is_negligible_text_offset(adjustment) {
             break;
         }
-        scratch.extend_from_slice(&cid.to_be_bytes());
-        if let Some(font_advance) = cid_font.pdf_advance(cid) {
+        if let Some(&font_advance) = pdf_advances.get(usize::from(cid))
+            && !font_advance.is_nan()
+        {
             adjustment += glyph.x_advance(PDF_UNITS_PER_EM) - font_advance;
         }
         adjustment -= x_offset;
@@ -792,8 +825,8 @@ fn encode_pure_cid_glyphs<T: Glyph>(
     }
 
     if index == glyphs.len() {
-        if !scratch.is_empty() {
-            content.show_glyphs(scratch, binary);
+        if !cids.is_empty() {
+            content.show_cids(cids, binary);
         }
         return;
     }
@@ -801,48 +834,53 @@ fn encode_pure_cid_glyphs<T: Glyph>(
     let mut positioned = content.show_positioned();
     let mut items = positioned.items();
 
-    if !scratch.is_empty() {
-        items.show_glyphs(scratch, binary);
-        scratch.clear();
+    if index > 0 {
+        items.show_cids(&cids[..index], binary);
     }
     items.adjust(-adjustment);
     adjustment = 0.0;
 
+    let mut run_start = index;
     {
-        let (glyph, cid) = (&glyphs[index], cids[index]);
+        let glyph = &glyphs[index];
+        let cid = cids[index];
         let x_offset = glyph.x_offset(PDF_UNITS_PER_EM);
-        scratch.extend_from_slice(&cid.to_be_bytes());
-        if let Some(font_advance) = cid_font.pdf_advance(cid) {
+        if let Some(&font_advance) = pdf_advances.get(usize::from(cid))
+            && !font_advance.is_nan()
+        {
             adjustment += glyph.x_advance(PDF_UNITS_PER_EM) - font_advance;
         }
         adjustment -= x_offset;
         index += 1;
     }
 
-    for (glyph, &cid) in glyphs[index..].iter().zip(&cids[index..]) {
+    while index < glyphs.len() {
+        let glyph = &glyphs[index];
+        let cid = cids[index];
         let x_advance = glyph.x_advance(PDF_UNITS_PER_EM);
-        let font_advance = cid_font.pdf_advance(cid);
         let x_offset = glyph.x_offset(PDF_UNITS_PER_EM);
 
         adjustment += x_offset;
         if !is_negligible_text_offset(adjustment) {
-            if !scratch.is_empty() {
-                items.show_glyphs(scratch, binary);
-                scratch.clear();
+            if run_start < index {
+                items.show_cids(&cids[run_start..index], binary);
             }
             items.adjust(-adjustment);
             adjustment = 0.0;
+            run_start = index;
         }
 
-        scratch.extend_from_slice(&cid.to_be_bytes());
-        if let Some(font_advance) = font_advance {
+        if let Some(&font_advance) = pdf_advances.get(usize::from(cid))
+            && !font_advance.is_nan()
+        {
             adjustment += x_advance - font_advance;
         }
         adjustment -= x_offset;
+        index += 1;
     }
 
-    if !scratch.is_empty() {
-        items.show_glyphs(scratch, binary);
+    if run_start < glyphs.len() {
+        items.show_cids(&cids[run_start..], binary);
     }
     drop(items);
     drop(positioned);

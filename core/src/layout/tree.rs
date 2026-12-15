@@ -3,7 +3,7 @@
 //! smaller than its children's.
 
 use std::borrow::Cow;
-use std::collections::{HashMap, hash_map::Entry};
+use std::hash::Hasher;
 use std::num::NonZeroU32;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -23,6 +23,7 @@ use super::text::{PreparedParagraph, Shaped, TextLeaf, prepare_paragraph};
 use crate::assets::Assets;
 use crate::display::Fill;
 use crate::error::{Error, ErrorCode};
+use crate::hash::{FxHashMap, FxHasher};
 use crate::ir::{
     Document, Letterhead, MarkerSet, Node, PageNumberFormat, Placeholder, RegionKind, TextContent,
     TextPart, VariantKind,
@@ -113,8 +114,8 @@ impl Breaks {
 pub(super) enum BoxKind {
     /// A page box or view: its children are laid out by its display type.
     Container,
-    /// A text node: a block box holding one paragraph.
-    Text(Box<TextLeaf>),
+    /// A text node: index into [`BoxTree::texts`].
+    Text(u32),
     /// An image node: an atomic replaced box.
     Image(Box<ImageLeaf>),
     /// A table node: its children are its rows in visual order, laid out
@@ -314,11 +315,15 @@ impl BoxNode {
         self.style.display == Display::None
     }
 
-    pub(super) fn text(&self) -> Option<&TextLeaf> {
-        match &self.kind {
-            BoxKind::Text(leaf) => Some(leaf),
+    pub(super) fn text_index(&self) -> Option<u32> {
+        match self.kind {
+            BoxKind::Text(index) => Some(index),
             BoxKind::Container | BoxKind::Image(_) | BoxKind::Table(_) => None,
         }
+    }
+
+    pub(super) fn is_text(&self) -> bool {
+        matches!(self.kind, BoxKind::Text(_))
     }
 
     pub(super) fn table(&self) -> Option<&TableBox> {
@@ -353,6 +358,9 @@ pub(super) struct PageTemplate {
 
 pub(super) struct BoxTree {
     pub(super) nodes: Vec<BoxNode>,
+    /// Text leaves stored flat in an arena so large tables avoid one heap
+    /// allocation and free per cell.
+    pub(super) texts: Vec<TextLeaf>,
     pub(super) templates: Vec<PageTemplate>,
     /// Headers and footers of every template, in template order.
     pub(super) regions: Vec<Region>,
@@ -392,6 +400,7 @@ impl BoxTree {
             pools: &styles.pools,
             tree: Self {
                 nodes: Vec::with_capacity(styles.box_count),
+                texts: Vec::new(),
                 templates: Vec::with_capacity(document.pages.len()),
                 regions: Vec::new(),
                 letterheads: Vec::new(),
@@ -408,14 +417,14 @@ impl BoxTree {
             fonts: text.fonts,
             assets,
             pending: Vec::new(),
-            names: HashMap::new(),
+            names: FxHashMap::default(),
             template: 0,
             region: None,
             fields: Vec::new(),
             tagged: document.is_tagged(),
-            box_styles: HashMap::new(),
-            languages: HashMap::new(),
-            paragraphs: HashMap::new(),
+            box_styles: FxHashMap::default(),
+            languages: FxHashMap::default(),
+            paragraphs: FxHashMap::default(),
         };
         for (index, (page, page_style)) in document.pages.iter().zip(&styles.pages).enumerate() {
             builder.page(index, page, page_style, document.meta.lang.as_deref())?;
@@ -431,6 +440,31 @@ impl BoxTree {
 
     pub(super) fn node_mut(&mut self, id: BoxId) -> &mut BoxNode {
         &mut self.nodes[id.index()]
+    }
+
+    pub(super) fn push_text(&mut self, leaf: TextLeaf) -> Result<u32, Error> {
+        let index = u32::try_from(self.texts.len())
+            .map_err(|_| Error::new(ErrorCode::LimitExceeded, "too many text boxes"))?;
+        self.texts.push(leaf);
+        Ok(index)
+    }
+
+    #[inline]
+    pub(super) fn text(&self, id: BoxId) -> Option<&TextLeaf> {
+        self.node(id)
+            .text_index()
+            .map(|index| &self.texts[index as usize])
+    }
+
+    #[inline]
+    pub(super) fn text_mut(&mut self, id: BoxId) -> Option<&mut TextLeaf> {
+        let index = self.node(id).text_index()?;
+        Some(&mut self.texts[index as usize])
+    }
+
+    #[inline]
+    pub(super) fn text_at(&self, index: u32) -> &TextLeaf {
+        &self.texts[index as usize]
     }
 
     /// The IR path of a node, for example `pages[0].children[2].children[1]`.
@@ -536,7 +570,7 @@ struct Builder<'a> {
     /// Text leaves to shape once the tree is built, in document order.
     pending: Vec<PendingText<'a>>,
     /// Marker names to their index.
-    names: HashMap<String, usize>,
+    names: FxHashMap<String, usize>,
     /// The template being built.
     template: usize,
     /// The region being built, if any.
@@ -546,10 +580,10 @@ struct Builder<'a> {
     /// Whether boxes get the [`BoxTag`]s of their nodes.
     pub(super) tagged: bool,
     /// Converted layout styles by their document-local inputs.
-    box_styles: HashMap<StyleKey, Rc<BoxStyle>>,
+    box_styles: FxHashMap<StyleKey, Rc<BoxStyle>>,
     /// Effective languages are interned once to keep paragraph lookups allocation-free.
-    languages: HashMap<Box<str>, usize>,
-    paragraphs: HashMap<(TextStyleId, usize), Arc<PreparedParagraph>>,
+    languages: FxHashMap<Box<str>, usize>,
+    paragraphs: FxHashMap<(TextStyleId, usize), Arc<PreparedParagraph>>,
 }
 
 /// Pre-resolved box node properties reused across repeated data-table rows.
@@ -589,10 +623,104 @@ enum ShapeReuse {
 }
 
 /// Group short repeats among the generated cells of large data tables.
-/// A bounded working set is enough to reuse nearby repeats in large tables.
+/// A bounded 2-way set-associative table reuses hot repeats without wiping the
+/// working set on unique IDs and stays O(1) even under adversarial inputs.
 const SHAPE_SHARE_MIN_JOBS: usize = 128;
 const SHAPE_SHARE_MAX_BYTES: usize = 128;
-const SHAPE_SHARE_MAX_KEYS: usize = 4096;
+const SHAPE_SHARE_MAX_BUCKETS: usize = 4096;
+
+#[derive(Clone, Copy)]
+struct ShapeShareSlot<'a> {
+    style: *const PreparedParagraph,
+    text: &'a str,
+    job: usize,
+    hits: u8,
+}
+
+impl Default for ShapeShareSlot<'_> {
+    fn default() -> Self {
+        Self {
+            style: std::ptr::null(),
+            text: "",
+            job: 0,
+            hits: 0,
+        }
+    }
+}
+
+struct ShapeShareCache<'a> {
+    slots: Vec<ShapeShareSlot<'a>>,
+    bucket_mask: usize,
+}
+
+impl<'a> ShapeShareCache<'a> {
+    fn new(expected_keys: usize) -> Self {
+        let buckets = (expected_keys / 2)
+            .next_power_of_two()
+            .clamp(128, SHAPE_SHARE_MAX_BUCKETS);
+        Self {
+            slots: vec![ShapeShareSlot::default(); buckets * 2],
+            bucket_mask: buckets - 1,
+        }
+    }
+
+    #[inline]
+    fn lookup_or_insert(
+        &mut self,
+        style: *const PreparedParagraph,
+        text: &'a str,
+        next_job: usize,
+    ) -> Option<usize> {
+        let mut hasher = FxHasher::default();
+        hasher.write_usize(style as usize);
+        hasher.write(text.as_bytes());
+        let base = ((hasher.finish() as usize) & self.bucket_mask) * 2;
+        let first = &mut self.slots[base];
+        if first.style == style && first.text == text {
+            first.hits = first.hits.saturating_add(1);
+            return Some(first.job);
+        }
+        if first.style.is_null() {
+            *first = ShapeShareSlot {
+                style,
+                text,
+                job: next_job,
+                hits: 0,
+            };
+            return None;
+        }
+        let second = &mut self.slots[base + 1];
+        if second.style == style && second.text == text {
+            second.hits = second.hits.saturating_add(1);
+            return Some(second.job);
+        }
+        if second.style.is_null() {
+            *second = ShapeShareSlot {
+                style,
+                text,
+                job: next_job,
+                hits: 0,
+            };
+            return None;
+        }
+        // Evict the colder way and gently age the survivor so chronological
+        // repeats (like dates across a year) turn over without evicting hot
+        // descriptions or accounts on single-use IDs.
+        let (victim, survivor) = if self.slots[base].hits < self.slots[base + 1].hits {
+            (base, base + 1)
+        } else {
+            (base + 1, base)
+        };
+        self.slots[survivor].hits = self.slots[survivor].hits.saturating_sub(1);
+        self.slots[victim] = ShapeShareSlot {
+            style,
+            text,
+            job: next_job,
+            hits: 0,
+        };
+        None
+    }
+}
 
 #[derive(Clone, Copy)]
 enum PendingPath {
@@ -938,26 +1066,18 @@ impl Builder<'_> {
         let reuse = generated >= SHAPE_SHARE_MIN_JOBS;
         if reuse {
             order.reserve_exact(pending.len());
-            let mut scheduled = HashMap::with_capacity(generated.min(SHAPE_SHARE_MAX_KEYS));
+            let mut scheduled = ShapeShareCache::new(generated);
             for job in &pending {
-                let leaf = self.tree.node(job.id).text();
+                let leaf = self.tree.text(job.id);
                 let text = job.text.as_ref();
                 if job.reuse == ShapeReuse::GeneratedCell
                     && text.len() <= SHAPE_SHARE_MAX_BYTES
                     && let Some(leaf) = leaf
+                    && let Some(existing) =
+                        scheduled.lookup_or_insert(leaf.shape_style(), text, jobs.len())
                 {
-                    if scheduled.len() == SHAPE_SHARE_MAX_KEYS {
-                        scheduled.clear();
-                    }
-                    match scheduled.entry((leaf.shape_style(), text)) {
-                        Entry::Occupied(entry) => {
-                            order.push(*entry.get());
-                            continue;
-                        }
-                        Entry::Vacant(entry) => {
-                            entry.insert(jobs.len());
-                        }
-                    }
+                    order.push(existing);
+                    continue;
                 }
                 order.push(jobs.len());
                 jobs.push((leaf, text, job.ends.as_deref()));
@@ -965,7 +1085,7 @@ impl Builder<'_> {
         } else {
             jobs.extend(pending.iter().map(|job| {
                 (
-                    self.tree.node(job.id).text(),
+                    self.tree.text(job.id),
                     job.text.as_ref(),
                     job.ends.as_deref(),
                 )
@@ -1004,7 +1124,7 @@ impl Builder<'_> {
                     PendingPath::Parent(parent) => self.tree.path(parent),
                 })
             })?;
-            if let BoxKind::Text(leaf) = &mut self.tree.node_mut(job.id).kind {
+            if let Some(leaf) = self.tree.text_mut(job.id) {
                 leaf.apply(shaped);
             }
         }
@@ -1014,16 +1134,13 @@ impl Builder<'_> {
     /// Shapes every text with placeholders with its estimated values.
     fn estimate_fields(&mut self) -> Result<(), Error> {
         for id in std::mem::take(&mut self.fields) {
-            let text = match &self.tree.node(id).kind {
-                BoxKind::Text(leaf) => match &leaf.fields {
-                    Some(field) => {
-                        estimate(&self.tree, field).map_err(|error| error.at(self.tree.path(id)))?
-                    }
-                    None => continue,
-                },
-                BoxKind::Container | BoxKind::Image(_) | BoxKind::Table(_) => continue,
+            let text = match self.tree.text(id).and_then(|leaf| leaf.fields.as_ref()) {
+                Some(field) => {
+                    estimate(&self.tree, field).map_err(|error| error.at(self.tree.path(id)))?
+                }
+                None => continue,
             };
-            if let BoxKind::Text(leaf) = &mut self.tree.node_mut(id).kind {
+            if let Some(leaf) = self.tree.text_mut(id) {
                 leaf.set_resolved(&mut self.typesetter, text)
                     .map_err(|error| error.at(self.tree.path(id)))?;
             }
@@ -1118,12 +1235,13 @@ impl Builder<'_> {
                             ends: None,
                         })
                     };
+                    let leaf_index = self.tree.push_text(leaf)?;
                     let id = self.push(
                         style,
                         NodeRole::Text,
                         Some(parent),
                         index,
-                        BoxKind::Text(Box::new(leaf)),
+                        BoxKind::Text(leaf_index),
                     )?;
                     // The path of an error needs the node's place in the tree.
                     if let Some(initial) = initial {

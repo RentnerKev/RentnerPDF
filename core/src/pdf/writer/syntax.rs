@@ -309,6 +309,19 @@ pub struct GlyphStr<'a> {
     pub binary: bool,
 }
 
+#[inline(always)]
+fn push_escaped_glyph_byte(out: &mut Vec<u8>, byte: u8) {
+    match byte {
+        b'(' | b')' | b'\\' => {
+            out.push(b'\\');
+            out.push(byte);
+        }
+        b'\n' => out.extend_from_slice(br"\n"),
+        b'\r' => out.extend_from_slice(br"\r"),
+        _ => out.push(byte),
+    }
+}
+
 impl Primitive for GlyphStr<'_> {
     fn write_to(&self, out: &mut Buf) {
         out.limits.str_len = out.limits.str_len.max(self.bytes.len());
@@ -316,15 +329,7 @@ impl Primitive for GlyphStr<'_> {
             out.bytes.reserve(self.bytes.len() + 4);
             out.bytes.push(b'(');
             for &byte in self.bytes {
-                match byte {
-                    b'(' | b')' | b'\\' => {
-                        out.bytes.push(b'\\');
-                        out.bytes.push(byte);
-                    }
-                    b'\n' => out.raw(br"\n"),
-                    b'\r' => out.raw(br"\r"),
-                    _ => out.bytes.push(byte),
-                }
+                push_escaped_glyph_byte(&mut out.bytes, byte);
             }
             out.bytes.push(b')');
         } else {
@@ -332,6 +337,51 @@ impl Primitive for GlyphStr<'_> {
             out.bytes.push(b'<');
             for &byte in self.bytes {
                 out.hex_byte(byte);
+            }
+            out.bytes.push(b'>');
+        }
+    }
+}
+
+/// Big-endian 16-bit CIDs encoded directly as a PDF glyph string without an
+/// intermediate byte buffer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CidStr<'a> {
+    pub cids: &'a [u16],
+    pub binary: bool,
+}
+
+impl Primitive for CidStr<'_> {
+    fn write_to(&self, out: &mut Buf) {
+        let byte_len = self.cids.len().saturating_mul(2);
+        out.limits.str_len = out.limits.str_len.max(byte_len);
+        if self.binary {
+            out.bytes.reserve(byte_len + 8);
+            out.bytes.push(b'(');
+            for &cid in self.cids {
+                let hi = (cid >> 8) as u8;
+                let lo = cid as u8;
+                if hi == 0 {
+                    out.bytes.push(0);
+                } else {
+                    push_escaped_glyph_byte(&mut out.bytes, hi);
+                }
+                push_escaped_glyph_byte(&mut out.bytes, lo);
+            }
+            out.bytes.push(b')');
+        } else {
+            const DIGITS: &[u8; 16] = b"0123456789ABCDEF";
+            out.bytes.reserve(byte_len.saturating_mul(2) + 2);
+            out.bytes.push(b'<');
+            for &cid in self.cids {
+                let hi = (cid >> 8) as u8;
+                let lo = cid as u8;
+                out.bytes.extend_from_slice(&[
+                    DIGITS[usize::from(hi >> 4)],
+                    DIGITS[usize::from(hi & 15)],
+                    DIGITS[usize::from(lo >> 4)],
+                    DIGITS[usize::from(lo & 15)],
+                ]);
             }
             out.bytes.push(b'>');
         }
