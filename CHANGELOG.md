@@ -26,11 +26,13 @@
 
 ### Performance measurements
 
-The OpenType shaper now reuses lookup filters, caches common glyph and kerning decisions and avoids allocating a list when the first ligature component fails to match. Both native and WebAssembly engines produced byte-identical PDFs for all nine benchmark documents before and after the optimization. [#310](https://github.com/RentnerKev/RentnerPDF/pull/310)
+The OpenType shaper now reuses font tables, glyph lookups and kerning decisions. Layout and PDF writing allocate fewer temporary buffers, and the React components build markup directly for common text and table elements. All nine benchmark documents produced byte-identical PDFs before and after these optimizations on both native and WebAssembly builds. [#310](https://github.com/RentnerKev/RentnerPDF/pull/310)
 
-All 48 paired measurements passed the PDF correctness checks. Across separate GitHub Actions runs for v1.2.1 and v1.3.0, native Node.js throughput for 10,000 invoices rose from 1,620.8 to 1,827.5 documents per second. The warm median for the 500-page statement rose from 323.7 to 336.2 ms.
+All 48 paired measurements passed the PDF correctness checks. Across separate GitHub Actions runs for v1.2.1 and v1.3.0, the native Node.js warm median fell from 36.5 to 25.7 ms for 100 pages of text, from 2.67 to 1.87 s for 5,000 pages and from 323.7 to 291.2 ms for the 500-page statement. WebAssembly also took less time for these three documents.
 
-Long text reports and large tables still took more time than in v1.2.1. On native Node.js, the warm median rose from 36.5 to 50.3 ms for 100 pages of text, from 2.67 to 3.79 s for 5,000 pages and from 86.7 to 148.0 ms for the 10,000-row table. WebAssembly also took longer in these three scenarios. CPU models varied between runs. The [benchmark report](docs/benchmarks.md) includes the runner details, raw data and reproduction steps. [Performance table](README.md#performance)
+The 10,000-row table took longer on both engines. Its native Node.js warm median rose from 86.7 to 98.6 ms. Throughput for 10,000 invoices fell from 1,620.8 to 1,217.3 documents per second. The HTTP invoice server handled 1,981.4 PDFs per second with 2.79 ms of p99 timer drift. CPU models varied between runs. The [benchmark report](docs/benchmarks.md) includes runner details, raw data and reproduction steps.
+
+The [viewer comparison](README.md#pdf-viewers) measures time to the first visible page in Chromium 159. For the one-page invoice, the median was 229 ms with RentnerPDF, 342 ms with Chromium's iframe viewer, 290 ms with React-PDF and 240 ms with PDF.js. PDF.js had the lowest median for the 100-page report and the 500-page statement. Each result uses 12 fresh browser contexts and includes viewer startup and PDF transfer over localhost.
 
 ## v1.2.1
 

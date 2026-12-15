@@ -1,0 +1,900 @@
+{
+    "commit": "dd81b31e6b5d1fd59933cb9bb51144b0993b32d9",
+    "run": "49483285105",
+    "method": "Elapsed milliseconds from inserting the viewer bundle or iframe to the first Chromium compositor frame containing both page markers at one CSS pixel per PDF point. Each trial uses a new browser context, a local HTTP server without caching and a 900 by 960 viewport. Viewer order rotates after each round.",
+    "browser": "159.0.8154.6",
+    "platform": "linux",
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "versions": {
+        "pdf-lib": "1.17.1",
+        "pdfjs-dist": "6.5.438",
+        "playwright": "1.65.2",
+        "pngjs": "7.0.0",
+        "react": "19.3.1",
+        "react-dom": "19.3.1",
+        "react-pdf": "11.1.0"
+    },
+    "documents": [
+        {
+            "id": "s2",
+            "bytes": 25874,
+            "sha256": "0d753ffbfcb28a796f6119d3b4927e10c319b7f3be86ca675ea5812ee336f014"
+        },
+        {
+            "id": "s3",
+            "bytes": 294651,
+            "sha256": "4f2ba775666ff723e9d0bc4e95460704695faea51830decc3ed2b16d8f002874"
+        },
+        {
+            "id": "s12",
+            "bytes": 1656658,
+            "sha256": "e38ad30572af7523e959bfd2bcb3bb16fb369ee27c3ae131f42714032f863c45"
+        }
+    ],
+    "samples": [
+        {
+            "round": 0,
+            "id": "s2",
+            "viewer": "rentner",
+            "ms": 226.5
+        },
+        {
+            "round": 0,
+            "id": "s2",
+            "viewer": "iframe",
+            "ms": 346.6
+        },
+        {
+            "round": 0,
+            "id": "s2",
+            "viewer": "react-pdf",
+            "ms": 305.3
+        },
+        {
+            "round": 0,
+            "id": "s2",
+            "viewer": "pdfjs",
+            "ms": 243.7
+        },
+        {
+            "round": 0,
+            "id": "s3",
+            "viewer": "rentner",
+            "ms": 264.8
+        },
+        {
+            "round": 0,
+            "id": "s3",
+            "viewer": "iframe",
+            "ms": 459.6
+        },
+        {
+            "round": 0,
+            "id": "s3",
+            "viewer": "react-pdf",
+            "ms": 303.3
+        },
+        {
+            "round": 0,
+            "id": "s3",
+            "viewer": "pdfjs",
+            "ms": 233.7
+        },
+        {
+            "round": 0,
+            "id": "s12",
+            "viewer": "rentner",
+            "ms": 314.1
+        },
+        {
+            "round": 0,
+            "id": "s12",
+            "viewer": "iframe",
+            "ms": 470.4
+        },
+        {
+            "round": 0,
+            "id": "s12",
+            "viewer": "react-pdf",
+            "ms": 307.6
+        },
+        {
+            "round": 0,
+            "id": "s12",
+            "viewer": "pdfjs",
+            "ms": 239.6
+        },
+        {
+            "round": 1,
+            "id": "s2",
+            "viewer": "iframe",
+            "ms": 352.6
+        },
+        {
+            "round": 1,
+            "id": "s2",
+            "viewer": "react-pdf",
+            "ms": 293
+        },
+        {
+            "round": 1,
+            "id": "s2",
+            "viewer": "pdfjs",
+            "ms": 237.7
+        },
+        {
+            "round": 1,
+            "id": "s2",
+            "viewer": "rentner",
+            "ms": 230.8
+        },
+        {
+            "round": 1,
+            "id": "s3",
+            "viewer": "iframe",
+            "ms": 472.6
+        },
+        {
+            "round": 1,
+            "id": "s3",
+            "viewer": "react-pdf",
+            "ms": 302.1
+        },
+        {
+            "round": 1,
+            "id": "s3",
+            "viewer": "pdfjs",
+            "ms": 299.7
+        },
+        {
+            "round": 1,
+            "id": "s3",
+            "viewer": "rentner",
+            "ms": 286.5
+        },
+        {
+            "round": 1,
+            "id": "s12",
+            "viewer": "iframe",
+            "ms": 510.4
+        },
+        {
+            "round": 1,
+            "id": "s12",
+            "viewer": "react-pdf",
+            "ms": 297.7
+        },
+        {
+            "round": 1,
+            "id": "s12",
+            "viewer": "pdfjs",
+            "ms": 264.9
+        },
+        {
+            "round": 1,
+            "id": "s12",
+            "viewer": "rentner",
+            "ms": 294.6
+        },
+        {
+            "round": 2,
+            "id": "s2",
+            "viewer": "react-pdf",
+            "ms": 294.8
+        },
+        {
+            "round": 2,
+            "id": "s2",
+            "viewer": "pdfjs",
+            "ms": 245.2
+        },
+        {
+            "round": 2,
+            "id": "s2",
+            "viewer": "rentner",
+            "ms": 203.5
+        },
+        {
+            "round": 2,
+            "id": "s2",
+            "viewer": "iframe",
+            "ms": 332.8
+        },
+        {
+            "round": 2,
+            "id": "s3",
+            "viewer": "react-pdf",
+            "ms": 273.7
+        },
+        {
+            "round": 2,
+            "id": "s3",
+            "viewer": "pdfjs",
+            "ms": 243.3
+        },
+        {
+            "round": 2,
+            "id": "s3",
+            "viewer": "rentner",
+            "ms": 273.4
+        },
+        {
+            "round": 2,
+            "id": "s3",
+            "viewer": "iframe",
+            "ms": 454
+        },
+        {
+            "round": 2,
+            "id": "s12",
+            "viewer": "react-pdf",
+            "ms": 306.9
+        },
+        {
+            "round": 2,
+            "id": "s12",
+            "viewer": "pdfjs",
+            "ms": 252.4
+        },
+        {
+            "round": 2,
+            "id": "s12",
+            "viewer": "rentner",
+            "ms": 288.7
+        },
+        {
+            "round": 2,
+            "id": "s12",
+            "viewer": "iframe",
+            "ms": 480.2
+        },
+        {
+            "round": 3,
+            "id": "s2",
+            "viewer": "pdfjs",
+            "ms": 261.6
+        },
+        {
+            "round": 3,
+            "id": "s2",
+            "viewer": "rentner",
+            "ms": 225.8
+        },
+        {
+            "round": 3,
+            "id": "s2",
+            "viewer": "iframe",
+            "ms": 335.9
+        },
+        {
+            "round": 3,
+            "id": "s2",
+            "viewer": "react-pdf",
+            "ms": 289.6
+        },
+        {
+            "round": 3,
+            "id": "s3",
+            "viewer": "pdfjs",
+            "ms": 241.6
+        },
+        {
+            "round": 3,
+            "id": "s3",
+            "viewer": "rentner",
+            "ms": 259.9
+        },
+        {
+            "round": 3,
+            "id": "s3",
+            "viewer": "iframe",
+            "ms": 449
+        },
+        {
+            "round": 3,
+            "id": "s3",
+            "viewer": "react-pdf",
+            "ms": 303.5
+        },
+        {
+            "round": 3,
+            "id": "s12",
+            "viewer": "pdfjs",
+            "ms": 241.5
+        },
+        {
+            "round": 3,
+            "id": "s12",
+            "viewer": "rentner",
+            "ms": 287.4
+        },
+        {
+            "round": 3,
+            "id": "s12",
+            "viewer": "iframe",
+            "ms": 504.4
+        },
+        {
+            "round": 3,
+            "id": "s12",
+            "viewer": "react-pdf",
+            "ms": 334.8
+        },
+        {
+            "round": 4,
+            "id": "s2",
+            "viewer": "rentner",
+            "ms": 244.3
+        },
+        {
+            "round": 4,
+            "id": "s2",
+            "viewer": "iframe",
+            "ms": 353.2
+        },
+        {
+            "round": 4,
+            "id": "s2",
+            "viewer": "react-pdf",
+            "ms": 270.2
+        },
+        {
+            "round": 4,
+            "id": "s2",
+            "viewer": "pdfjs",
+            "ms": 260.1
+        },
+        {
+            "round": 4,
+            "id": "s3",
+            "viewer": "rentner",
+            "ms": 251.6
+        },
+        {
+            "round": 4,
+            "id": "s3",
+            "viewer": "iframe",
+            "ms": 456.8
+        },
+        {
+            "round": 4,
+            "id": "s3",
+            "viewer": "react-pdf",
+            "ms": 285.6
+        },
+        {
+            "round": 4,
+            "id": "s3",
+            "viewer": "pdfjs",
+            "ms": 223.5
+        },
+        {
+            "round": 4,
+            "id": "s12",
+            "viewer": "rentner",
+            "ms": 283.2
+        },
+        {
+            "round": 4,
+            "id": "s12",
+            "viewer": "iframe",
+            "ms": 515.2
+        },
+        {
+            "round": 4,
+            "id": "s12",
+            "viewer": "react-pdf",
+            "ms": 308.5
+        },
+        {
+            "round": 4,
+            "id": "s12",
+            "viewer": "pdfjs",
+            "ms": 265.8
+        },
+        {
+            "round": 5,
+            "id": "s2",
+            "viewer": "iframe",
+            "ms": 370.5
+        },
+        {
+            "round": 5,
+            "id": "s2",
+            "viewer": "react-pdf",
+            "ms": 289.8
+        },
+        {
+            "round": 5,
+            "id": "s2",
+            "viewer": "pdfjs",
+            "ms": 243.8
+        },
+        {
+            "round": 5,
+            "id": "s2",
+            "viewer": "rentner",
+            "ms": 238.1
+        },
+        {
+            "round": 5,
+            "id": "s3",
+            "viewer": "iframe",
+            "ms": 451.2
+        },
+        {
+            "round": 5,
+            "id": "s3",
+            "viewer": "react-pdf",
+            "ms": 305
+        },
+        {
+            "round": 5,
+            "id": "s3",
+            "viewer": "pdfjs",
+            "ms": 227.2
+        },
+        {
+            "round": 5,
+            "id": "s3",
+            "viewer": "rentner",
+            "ms": 259.8
+        },
+        {
+            "round": 5,
+            "id": "s12",
+            "viewer": "iframe",
+            "ms": 445.3
+        },
+        {
+            "round": 5,
+            "id": "s12",
+            "viewer": "react-pdf",
+            "ms": 314.6
+        },
+        {
+            "round": 5,
+            "id": "s12",
+            "viewer": "pdfjs",
+            "ms": 277.4
+        },
+        {
+            "round": 5,
+            "id": "s12",
+            "viewer": "rentner",
+            "ms": 295.5
+        },
+        {
+            "round": 6,
+            "id": "s2",
+            "viewer": "react-pdf",
+            "ms": 290.3
+        },
+        {
+            "round": 6,
+            "id": "s2",
+            "viewer": "pdfjs",
+            "ms": 225.1
+        },
+        {
+            "round": 6,
+            "id": "s2",
+            "viewer": "rentner",
+            "ms": 236.7
+        },
+        {
+            "round": 6,
+            "id": "s2",
+            "viewer": "iframe",
+            "ms": 303.3
+        },
+        {
+            "round": 6,
+            "id": "s3",
+            "viewer": "react-pdf",
+            "ms": 308.7
+        },
+        {
+            "round": 6,
+            "id": "s3",
+            "viewer": "pdfjs",
+            "ms": 221.6
+        },
+        {
+            "round": 6,
+            "id": "s3",
+            "viewer": "rentner",
+            "ms": 291.2
+        },
+        {
+            "round": 6,
+            "id": "s3",
+            "viewer": "iframe",
+            "ms": 464.5
+        },
+        {
+            "round": 6,
+            "id": "s12",
+            "viewer": "react-pdf",
+            "ms": 308
+        },
+        {
+            "round": 6,
+            "id": "s12",
+            "viewer": "pdfjs",
+            "ms": 279
+        },
+        {
+            "round": 6,
+            "id": "s12",
+            "viewer": "rentner",
+            "ms": 309.8
+        },
+        {
+            "round": 6,
+            "id": "s12",
+            "viewer": "iframe",
+            "ms": 452.1
+        },
+        {
+            "round": 7,
+            "id": "s2",
+            "viewer": "pdfjs",
+            "ms": 219.2
+        },
+        {
+            "round": 7,
+            "id": "s2",
+            "viewer": "rentner",
+            "ms": 203.7
+        },
+        {
+            "round": 7,
+            "id": "s2",
+            "viewer": "iframe",
+            "ms": 303.3
+        },
+        {
+            "round": 7,
+            "id": "s2",
+            "viewer": "react-pdf",
+            "ms": 290
+        },
+        {
+            "round": 7,
+            "id": "s3",
+            "viewer": "pdfjs",
+            "ms": 269.1
+        },
+        {
+            "round": 7,
+            "id": "s3",
+            "viewer": "rentner",
+            "ms": 238.7
+        },
+        {
+            "round": 7,
+            "id": "s3",
+            "viewer": "iframe",
+            "ms": 460.1
+        },
+        {
+            "round": 7,
+            "id": "s3",
+            "viewer": "react-pdf",
+            "ms": 288.6
+        },
+        {
+            "round": 7,
+            "id": "s12",
+            "viewer": "pdfjs",
+            "ms": 250.5
+        },
+        {
+            "round": 7,
+            "id": "s12",
+            "viewer": "rentner",
+            "ms": 303
+        },
+        {
+            "round": 7,
+            "id": "s12",
+            "viewer": "iframe",
+            "ms": 462.1
+        },
+        {
+            "round": 7,
+            "id": "s12",
+            "viewer": "react-pdf",
+            "ms": 315.6
+        },
+        {
+            "round": 8,
+            "id": "s2",
+            "viewer": "rentner",
+            "ms": 235.5
+        },
+        {
+            "round": 8,
+            "id": "s2",
+            "viewer": "iframe",
+            "ms": 358
+        },
+        {
+            "round": 8,
+            "id": "s2",
+            "viewer": "react-pdf",
+            "ms": 288.4
+        },
+        {
+            "round": 8,
+            "id": "s2",
+            "viewer": "pdfjs",
+            "ms": 225.4
+        },
+        {
+            "round": 8,
+            "id": "s3",
+            "viewer": "rentner",
+            "ms": 270.3
+        },
+        {
+            "round": 8,
+            "id": "s3",
+            "viewer": "iframe",
+            "ms": 448.8
+        },
+        {
+            "round": 8,
+            "id": "s3",
+            "viewer": "react-pdf",
+            "ms": 313.9
+        },
+        {
+            "round": 8,
+            "id": "s3",
+            "viewer": "pdfjs",
+            "ms": 236.1
+        },
+        {
+            "round": 8,
+            "id": "s12",
+            "viewer": "rentner",
+            "ms": 271.1
+        },
+        {
+            "round": 8,
+            "id": "s12",
+            "viewer": "iframe",
+            "ms": 474.3
+        },
+        {
+            "round": 8,
+            "id": "s12",
+            "viewer": "react-pdf",
+            "ms": 291.9
+        },
+        {
+            "round": 8,
+            "id": "s12",
+            "viewer": "pdfjs",
+            "ms": 243.2
+        },
+        {
+            "round": 9,
+            "id": "s2",
+            "viewer": "iframe",
+            "ms": 320.1
+        },
+        {
+            "round": 9,
+            "id": "s2",
+            "viewer": "react-pdf",
+            "ms": 309.8
+        },
+        {
+            "round": 9,
+            "id": "s2",
+            "viewer": "pdfjs",
+            "ms": 242.9
+        },
+        {
+            "round": 9,
+            "id": "s2",
+            "viewer": "rentner",
+            "ms": 274
+        },
+        {
+            "round": 9,
+            "id": "s3",
+            "viewer": "iframe",
+            "ms": 450.7
+        },
+        {
+            "round": 9,
+            "id": "s3",
+            "viewer": "react-pdf",
+            "ms": 290.4
+        },
+        {
+            "round": 9,
+            "id": "s3",
+            "viewer": "pdfjs",
+            "ms": 227.5
+        },
+        {
+            "round": 9,
+            "id": "s3",
+            "viewer": "rentner",
+            "ms": 263.9
+        },
+        {
+            "round": 9,
+            "id": "s12",
+            "viewer": "iframe",
+            "ms": 472.4
+        },
+        {
+            "round": 9,
+            "id": "s12",
+            "viewer": "react-pdf",
+            "ms": 317.6
+        },
+        {
+            "round": 9,
+            "id": "s12",
+            "viewer": "pdfjs",
+            "ms": 233.8
+        },
+        {
+            "round": 9,
+            "id": "s12",
+            "viewer": "rentner",
+            "ms": 279.6
+        },
+        {
+            "round": 10,
+            "id": "s2",
+            "viewer": "react-pdf",
+            "ms": 305.1
+        },
+        {
+            "round": 10,
+            "id": "s2",
+            "viewer": "pdfjs",
+            "ms": 229.4
+        },
+        {
+            "round": 10,
+            "id": "s2",
+            "viewer": "rentner",
+            "ms": 220.7
+        },
+        {
+            "round": 10,
+            "id": "s2",
+            "viewer": "iframe",
+            "ms": 338.1
+        },
+        {
+            "round": 10,
+            "id": "s3",
+            "viewer": "react-pdf",
+            "ms": 297.9
+        },
+        {
+            "round": 10,
+            "id": "s3",
+            "viewer": "pdfjs",
+            "ms": 216.9
+        },
+        {
+            "round": 10,
+            "id": "s3",
+            "viewer": "rentner",
+            "ms": 256.2
+        },
+        {
+            "round": 10,
+            "id": "s3",
+            "viewer": "iframe",
+            "ms": 449.4
+        },
+        {
+            "round": 10,
+            "id": "s12",
+            "viewer": "react-pdf",
+            "ms": 317.7
+        },
+        {
+            "round": 10,
+            "id": "s12",
+            "viewer": "pdfjs",
+            "ms": 250.9
+        },
+        {
+            "round": 10,
+            "id": "s12",
+            "viewer": "rentner",
+            "ms": 294.4
+        },
+        {
+            "round": 10,
+            "id": "s12",
+            "viewer": "iframe",
+            "ms": 494.6
+        },
+        {
+            "round": 11,
+            "id": "s2",
+            "viewer": "pdfjs",
+            "ms": 236.5
+        },
+        {
+            "round": 11,
+            "id": "s2",
+            "viewer": "rentner",
+            "ms": 223.7
+        },
+        {
+            "round": 11,
+            "id": "s2",
+            "viewer": "iframe",
+            "ms": 350.9
+        },
+        {
+            "round": 11,
+            "id": "s2",
+            "viewer": "react-pdf",
+            "ms": 285.9
+        },
+        {
+            "round": 11,
+            "id": "s3",
+            "viewer": "pdfjs",
+            "ms": 228.3
+        },
+        {
+            "round": 11,
+            "id": "s3",
+            "viewer": "rentner",
+            "ms": 270.4
+        },
+        {
+            "round": 11,
+            "id": "s3",
+            "viewer": "iframe",
+            "ms": 480.6
+        },
+        {
+            "round": 11,
+            "id": "s3",
+            "viewer": "react-pdf",
+            "ms": 288.2
+        },
+        {
+            "round": 11,
+            "id": "s12",
+            "viewer": "pdfjs",
+            "ms": 226.4
+        },
+        {
+            "round": 11,
+            "id": "s12",
+            "viewer": "rentner",
+            "ms": 303.6
+        },
+        {
+            "round": 11,
+            "id": "s12",
+            "viewer": "iframe",
+            "ms": 479.9
+        },
+        {
+            "round": 11,
+            "id": "s12",
+            "viewer": "react-pdf",
+            "ms": 316.1
+        }
+    ]
+}
