@@ -29,7 +29,7 @@ use super::object::{Array, Dict, MaybeRef, Object};
 
 use super::content;
 use super::decode::{self, Refusal};
-use super::lexer::{Entry, Item, Outcome, Span, Value, starts_object_number};
+use super::lexer::{Entry, Item, Outcome, Span, Value, next_scan_stop, starts_object_number};
 use super::meter::{Exceeded, Meter};
 
 /// Memory of a `Page` in the interpreter's page list, with its resources.
@@ -297,7 +297,12 @@ impl<'a> Model<'a> {
     fn scan(&mut self, allow_encryption: bool) -> Result<(), Refusal> {
         let length = self.data(0).len();
         let mut position = 0;
-        while position < length {
+        loop {
+            // Skip the bytes that start neither a dictionary nor a number.
+            position = next_scan_stop(self.data(0), position);
+            if position >= length {
+                break;
+            }
             let byte = self.data(0).get(position).copied().unwrap_or_default();
             let next = self.data(0).get(position + 1).copied();
             if byte == b'<' && next == Some(b'<') {
@@ -317,7 +322,9 @@ impl<'a> Model<'a> {
                 let read = outcome.position() - position;
                 self.meter.charge_bytes(read, 2)?;
             } else if starts_object_number(self.data(0), position) {
-                self.header(position)?;
+                // The scan reaches each position once, in order, and only
+                // headers record positions: none can be known here yet.
+                self.read_header(position)?;
             }
             position += 1;
         }
@@ -330,6 +337,11 @@ impl<'a> Model<'a> {
         if self.headers.contains_key(&position) {
             return Ok(());
         }
+        self.read_header(position)
+    }
+
+    /// [`Self::header`] at a position that has not been read.
+    fn read_header(&mut self, position: usize) -> Result<(), Refusal> {
         let at = At {
             buffer: 0,
             position,
@@ -1206,12 +1218,22 @@ fn find_within(data: &[u8], from: usize, needle: &[u8], budget: u64) -> Result<u
     }
 }
 
-/// The first occurrence of `needle` from `from`.
+/// The first occurrence of `needle` from `from`. Compares only where the
+/// first byte matches; a comparison at every position dominated the scan
+/// of large files.
 fn find(data: &[u8], from: usize, needle: &[u8]) -> Option<usize> {
     let rest = data.get(from..)?;
-    rest.windows(needle.len())
-        .position(|window| window == needle)
-        .map(|position| from + position)
+    let (&first, tail) = needle.split_first()?;
+    let mut start = 0;
+    while let Some(offset) = rest.get(start..)?.iter().position(|&byte| byte == first) {
+        let at = start + offset;
+        // Past the end here, no later position can hold the needle either.
+        if rest.get(at + 1..at + needle.len())? == tail {
+            return Some(from + at);
+        }
+        start = at + 1;
+    }
+    None
 }
 
 /// A compressed object cannot supply the instructions for decoding its own
@@ -1256,4 +1278,24 @@ fn check_predictor_fields(dict: &Dict, refusal: Refusal) -> Result<(), Refusal> 
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::find;
+
+    #[test]
+    fn find_matches_a_comparison_at_every_position() {
+        let data = b"xxrefxref endstreamendstrea xref\nendstream xre";
+        for needle in [&b"xref"[..], b"endstream", b"trailer", b"x", b"re"] {
+            for from in 0..=data.len() + 1 {
+                let expected = data.get(from..).and_then(|rest| {
+                    rest.windows(needle.len())
+                        .position(|window| window == needle)
+                        .map(|position| from + position)
+                });
+                assert_eq!(find(data, from, needle), expected, "{needle:?} from {from}");
+            }
+        }
+    }
 }

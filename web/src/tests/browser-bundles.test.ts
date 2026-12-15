@@ -15,8 +15,10 @@ const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 
 // Include the range client and password negotiation in both APIs. The UI
 // also ships the thumbnail/outline panel, spread layout and editable widgets.
-const viewerCoreBudget = 42 * 1024
-const viewerBudget = 84 * 1024
+// 1.3.0: the page compiles the viewer engine while the worker script loads,
+// and page text waits for the first painted frame.
+const viewerCoreBudget = 42 * 1024 + 512
+const viewerBudget = 84 * 1024 + 768
 
 const selections = [
     {
@@ -247,6 +249,8 @@ test('only the viewer requests automatic worker, WASM and font assets', () => {
     expect(copied.toSorted()).toEqual(
         [
             "viewer/client.js: '../wasm/pkg/rentnerpdf_viewer.js'",
+            // The page compiles the engine while the worker script loads.
+            "viewer/client.js: '../wasm/pkg/rentnerpdf_viewer.wasm'",
             "viewer/worker.js: './rentnerpdf_viewer.wasm'",
             "viewer/worker.js: './rentnerpdf_viewer_layout.wasm'",
             "viewer/worker.js: './rentnerpdf_wasm_bg.wasm'",

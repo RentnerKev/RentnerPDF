@@ -41,6 +41,44 @@ function cachedModule(kind: keyof typeof compiled, base: string | undefined) {
     return entry?.base === base ? entry?.module : undefined
 }
 
+// A page compiles the PDF engine while the worker script loads, instead of
+// after it, and sends the module with the open request. `null` marks a
+// page that cannot compile it: a failed download, a server without the
+// application/wasm type or a policy without 'wasm-unsafe-eval'. Its worker
+// compiles the engine and applies its own checks and policy.
+const compiling = new Map<string | undefined, Promise<void> | null>()
+
+function viewerWasmUrl(base: string | undefined): URL {
+    if (base !== undefined)
+        return assetUrl('wasm/pkg/rentnerpdf_viewer.wasm', base)
+    return new URL('../wasm/pkg/rentnerpdf_viewer.wasm', import.meta.url)
+}
+
+function compileOnPage(base: string | undefined): boolean {
+    const page = globalThis as {
+        readonly document?: unknown
+        readonly WebAssembly?: {
+            compileStreaming?(source: unknown): Promise<object>
+        }
+    }
+    const entry = compiling.get(base)
+    if (
+        entry === null ||
+        page.document === undefined ||
+        !page.WebAssembly?.compileStreaming
+    )
+        return false
+    if (entry === undefined)
+        compiling.set(
+            base,
+            page.WebAssembly.compileStreaming(fetch(viewerWasmUrl(base))).then(
+                (module) => void (compiled.pdf = { base, module }),
+                () => void compiling.set(base, null),
+            ),
+        )
+    return true
+}
+
 // Keep the literal Worker and URL together. Bundlers can then emit the
 // worker and follow its own WASM and font references, including hashed URLs.
 function createWorker(base: string | undefined): ViewerWorker {
@@ -137,13 +175,14 @@ class ViewerClient {
     // Overlap worker startup and cold WASM/font loading with input preparation.
     prepare(kind: 'pdf' | 'layout' = 'pdf'): void {
         const worker = this.#start()
-        if (!cachedModule(kind, this.#base))
-            worker.postMessage(
-                kind === 'layout'
-                    ? { type: 'prepare', layout: true }
-                    : { type: 'prepare' },
-                [],
-            )
+        if (cachedModule(kind, this.#base)) return
+        if (kind === 'pdf' && compileOnPage(this.#base)) return
+        worker.postMessage(
+            kind === 'layout'
+                ? { type: 'prepare', layout: true }
+                : { type: 'prepare' },
+            [],
+        )
     }
 
     async #load(id: number): Promise<ViewerInput> {
@@ -176,6 +215,11 @@ class ViewerClient {
         const worker = this.#start()
         const kind = 'pdf' in source ? 'pdf' : 'layout'
         try {
+            const pending = kind === 'pdf' && compiling.get(this.#base)
+            if (pending) {
+                await pending
+                this.#checkWorker(worker)
+            }
             let reply: ViewerResponse
             for (let attempt = 0; ; attempt++) {
                 // oxlint-disable-next-line no-await-in-loop -- The index identifies the next required object.

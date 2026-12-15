@@ -294,10 +294,13 @@ fn edge(
     Ok(())
 }
 
+// WebAssembly has no hypot instruction, and the software version dominated
+// curve flattening. Coordinates are finite here; an overflow to infinity
+// still exceeds the segment limit.
 fn second_difference(a: Point, b: Point, c: Point) -> f64 {
     let dx = a.x - 2.0 * b.x + c.x;
     let dy = a.y - 2.0 * b.y + c.y;
-    dx.hypot(dy)
+    (dx * dx + dy * dy).sqrt()
 }
 
 fn flatten(

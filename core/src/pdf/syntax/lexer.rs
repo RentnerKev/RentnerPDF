@@ -31,6 +31,24 @@ pub(super) fn starts_object_number(data: &[u8], position: usize) -> bool {
         && (position == 0 || !data.get(position - 1).is_some_and(u8::is_ascii_digit))
 }
 
+/// The first position at or after `from` that starts a dictionary (`<<`) or
+/// an object number, or the data length. Equivalent to testing each position
+/// with [`starts_object_number`] and a `<<` probe, in one pass over the bytes.
+pub(super) fn next_scan_stop(data: &[u8], from: usize) -> usize {
+    let Some(rest) = data.get(from..) else {
+        return data.len();
+    };
+    let mut previous_digit = from > 0 && data[from - 1].is_ascii_digit();
+    for (offset, &byte) in rest.iter().enumerate() {
+        let digit = byte.is_ascii_digit();
+        if (digit && !previous_digit) || (byte == b'<' && rest.get(offset + 1) == Some(&b'<')) {
+            return from + offset;
+        }
+        previous_digit = digit;
+    }
+    data.len()
+}
+
 fn is_delimiter(byte: u8) -> bool {
     matches!(
         byte,
@@ -569,7 +587,37 @@ impl Span<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Refusal, Span};
+    use super::{Refusal, Span, next_scan_stop, starts_object_number};
+
+    #[test]
+    fn scan_stops_match_testing_every_position() {
+        let samples: [&[u8]; 5] = [
+            b"",
+            b"12 0 obj <<\n/Type /Page>> endobj 7<<<a1b22<",
+            b"<<<<<<99x9 ,0<<",
+            b"\x00\xff<9<<0",
+            b"abc",
+        ];
+        for data in samples {
+            let mut expected = Vec::new();
+            for position in 0..data.len() {
+                let dictionary = data[position] == b'<' && data.get(position + 1) == Some(&b'<');
+                if dictionary || starts_object_number(data, position) {
+                    expected.push(position);
+                }
+            }
+            let mut actual = Vec::new();
+            let mut position = 0;
+            while position < data.len() {
+                position = next_scan_stop(data, position);
+                if position < data.len() {
+                    actual.push(position);
+                }
+                position += 1;
+            }
+            assert_eq!(actual, expected, "{data:?}");
+        }
+    }
 
     #[test]
     fn dictionary_keys_keep_the_last_plain_or_escaped_spelling() {

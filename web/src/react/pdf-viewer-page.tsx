@@ -56,6 +56,24 @@ export const PdfViewerPage = memo(function PdfViewerPage(
                 left: `calc(50% + ${props.page.centerOffset}px)`,
             }}
         >
+            {/* The opaque canvas covers this message in the frame of its first paint. */}
+            {state.failed ? (
+                <span
+                    role="alert"
+                    {...props.part('pageMessage', 'error')}
+                    style={status}
+                >
+                    Could not render page {number}.
+                </span>
+            ) : !state.painted ? (
+                <span
+                    role="status"
+                    {...props.part('pageMessage', 'loading')}
+                    style={status}
+                >
+                    Rendering PDF…
+                </span>
+            ) : null}
             <div
                 style={{
                     position: 'absolute',
@@ -81,7 +99,6 @@ export const PdfViewerPage = memo(function PdfViewerPage(
                         display: 'block',
                         width: '100%',
                         height: '100%',
-                        visibility: state.painted ? 'visible' : 'hidden',
                     }}
                 />
                 {state.painted && (
@@ -99,23 +116,6 @@ export const PdfViewerPage = memo(function PdfViewerPage(
                     />
                 )}
             </div>
-            {state.failed ? (
-                <span
-                    role="alert"
-                    {...props.part('pageMessage', 'error')}
-                    style={status}
-                >
-                    Could not render page {number}.
-                </span>
-            ) : !state.painted ? (
-                <span
-                    role="status"
-                    {...props.part('pageMessage', 'loading')}
-                    style={status}
-                >
-                    Rendering PDF…
-                </span>
-            ) : null}
         </div>
     )
 }, arePagePropsEqual)

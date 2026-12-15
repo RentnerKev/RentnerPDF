@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test'
+import { expect, mock, test } from 'bun:test'
 import { createEngine } from '@rentnerkev/pdf'
 import { openPdf } from '@rentnerkev/pdf/viewer/core'
 import { findMatches, searchTerm } from '../../react/viewer-search.ts'
@@ -144,6 +144,91 @@ test('cancelling during worker restart keeps the next worker free of stale reque
         }
     } finally {
         globalThis.Worker = worker
+    }
+})
+
+test('a page compiles the PDF engine while the worker loads and falls back to the worker', async () => {
+    const requests: ViewerRequest[] = []
+    class TestWorker extends EventTarget {
+        postMessage(request: ViewerRequest) {
+            requests.push(request)
+            if (request.type === 'open')
+                queueMicrotask(() =>
+                    this.dispatchEvent(
+                        new MessageEvent('message', {
+                            data: {
+                                type: 'opened',
+                                encrypted: false,
+                                sizes: new Float64Array([1, 1]),
+                            } satisfies ViewerResponse,
+                        }),
+                    ),
+                )
+        }
+
+        terminate() {}
+    }
+    // The smallest valid WebAssembly module: magic number and version.
+    const module = new WebAssembly.Module(
+        new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]),
+    )
+    const fetched: string[] = []
+    let fails = false
+    const compileStreaming = mock(() =>
+        fails
+            ? Promise.reject(new TypeError('Incorrect response MIME type'))
+            : Promise.resolve(module),
+    )
+    const page = globalThis as { document?: unknown }
+    const saved = {
+        worker: globalThis.Worker,
+        fetch: globalThis.fetch,
+        compileStreaming: WebAssembly.compileStreaming,
+    }
+    globalThis.Worker = TestWorker as unknown as typeof Worker
+    globalThis.fetch = (async (url: string | URL) => {
+        fetched.push(String(url))
+        return new Response(new Uint8Array([37, 80, 68, 70]))
+    }) as typeof fetch
+    WebAssembly.compileStreaming = compileStreaming
+    page.document = {}
+    const open = async (assetBaseUrl: string) => {
+        requests.length = 0
+        const pdf = await openPdf('https://example.test/invoice.pdf', {
+            assetBaseUrl,
+            rangeRequests: false,
+        })
+        pdf.close()
+        return requests.map(({ type, ...rest }) =>
+            type === 'open'
+                ? {
+                      type,
+                      module: (rest as { cachedModule?: unknown }).cachedModule,
+                  }
+                : { type },
+        )
+    }
+    try {
+        const base = 'https://cdn.example.test/compiled/'
+        expect(await open(base)).toEqual([{ type: 'open', module }])
+        expect(fetched).toContain(`${base}wasm/pkg/rentnerpdf_viewer.wasm`)
+
+        fails = true
+        const failing = 'https://cdn.example.test/policy/'
+        expect(await open(failing)).toEqual([
+            { type: 'open', module: undefined },
+        ])
+        // The page does not try again; the worker compiles during download.
+        expect(await open(failing)).toEqual([
+            { type: 'prepare' },
+            { type: 'open', module: undefined },
+        ])
+        expect(compileStreaming).toHaveBeenCalledTimes(2)
+    } finally {
+        globalThis.Worker = saved.worker
+        globalThis.fetch = saved.fetch
+        WebAssembly.compileStreaming = saved.compileStreaming
+        delete page.document
     }
 })
 
