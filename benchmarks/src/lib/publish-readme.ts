@@ -106,7 +106,8 @@ export const performanceSection = (
         : archived
           ? `The previous README reports native RentnerPDF (${archived.engineCommit.slice(0, 7)}), pdfmake ${archived.pdfmakeVersion} and React-PDF ${archived.reactPdfVersion} from December 6 on Node.js ${archived.nodeVersion}. RentnerPDF v${comparison.candidate.version} comes from the December 8 run on Node.js ${comparison.groups[0]?.candidate.environment.runtimes.node}. Both runs used four-vCPU GitHub-hosted Linux runners. Change compares invoice throughput, timer drift p99 and warm document timings across the two runs. Memory figures show peak RSS. ${archived.links}`
           : runner
-            ? `RentnerPDF v${comparison.baseline.version}, v${comparison.candidate.version}, ${referenceVersions(comparison.referenceLibraries)} ran on the same runner and Node.js version for each focus area. The table projects these results onto the published v${comparison.baseline.version} run: every figure is multiplied by the ratio between the published and the re-measured v${comparison.baseline.version} figure of its focus area, so v${comparison.baseline.version} shows its published values. Change compares the RentnerPDF releases on the same runner. Memory figures show peak RSS. ${releaseLinks(comparison, options.repository)} · ${runner.link}`
+            ? // The report explains the projection; the table stands alone.
+              undefined
             : `The native RentnerPDF results and the measurements for ${referenceVersions(comparison.referenceLibraries)} use the same runner and Node.js version for each focus area. Change compares the RentnerPDF releases on invoice throughput, timer drift p99 and the warm median for the two documents. Memory figures show peak RSS. ${releaseLinks(comparison, options.repository)}`
     return [
         '## Performance',

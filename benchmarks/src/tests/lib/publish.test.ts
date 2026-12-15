@@ -455,21 +455,23 @@ describe('release benchmark publication', () => {
         expect(section).toContain(
             '| 500-page statement, 24,000 rows with running totals | 323.7 ms, 327.1 MiB | 259.0 ms, 261.6 MiB | -20.0% | Not supported | Not supported |',
         )
-        expect(section).toContain(
-            'projects these results onto the published v1.9.9 run',
-        )
-        expect(section).toContain(
-            `${repository}/blob/${v121Readme.baselineCommit}/README.md#performance`,
-        )
+        // The table follows the heading directly; the report explains it.
+        expect(section).toStartWith('## Performance\n\n| Focus area |')
         const report = publishedReport(comparison, options)
         expect(report).toContain('## README projection')
         expect(report).toContain(
+            `${repository}/blob/${v121Readme.baselineCommit}/README.md#performance`,
+        )
+        expect(report).toContain(
             '| 100-page text report | 36.5 ms, 176.6 MiB | 5.00 ms, 5.0 MiB | ×7.309, ×35.313 | 29.2 ms, 141.3 MiB |',
         )
-        // Another baseline keeps the measured values.
-        expect(
-            performanceSection(compareReleases([group]), options),
-        ).not.toContain('projects these results')
+        // Another baseline keeps the measured values and their description.
+        const unprojected = performanceSection(
+            compareReleases([group]),
+            options,
+        )
+        expect(unprojected).toContain('use the same runner and Node.js version')
+        expect(unprojected).toContain('200.0 docs/s, 5.0 MiB | 250.0 docs/s')
     })
 
     test('requires reference versions, runner, candidate commit, complete Node.js rows and valid gates', () => {

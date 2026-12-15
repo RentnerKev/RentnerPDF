@@ -13,8 +13,6 @@ RentnerPDF is a PDF engine for JavaScript and TypeScript with a Rust core. Build
 
 ## Performance
 
-RentnerPDF v1.2.1, v1.3.0, pdfmake 0.3.16 and React-PDF 4.9.2 ran on the same runner and Node.js version for each focus area. The table projects these results onto the published v1.2.1 run: every figure is multiplied by the ratio between the published and the re-measured v1.2.1 figure of its focus area, so v1.2.1 shows its published values. Change compares the RentnerPDF releases on the same runner. Memory figures show peak RSS. [v1.2.1 (`bd57c5a`)](https://github.com/RentnerKev/RentnerPDF/commit/bd57c5ad5dd49fb2581af11747405122f92cb3d0) · [v1.3.0 (`34c9286`)](https://github.com/RentnerKev/RentnerPDF/commit/34c92868cb3e446624fd38a39b4413faeed53363) · [Benchmark run](https://github.com/RentnerKev/RentnerPDF/actions/runs/49504622041) · [Published v1.2.1 results](https://github.com/RentnerKev/RentnerPDF/blob/bd57c5ad5dd49fb2581af11747405122f92cb3d0/README.md#performance)
-
 | Focus area                                          | RentnerPDF v1.2.1        | RentnerPDF v1.3.0        | Change | pdfmake                 | React-PDF               |
 | --------------------------------------------------- | ------------------------ | ------------------------ | ------ | ----------------------- | ----------------------- |
 | 10,000 invoices, 4 concurrent renders               | 1620.8 docs/s, 129.6 MiB | 1822.4 docs/s, 125.6 MiB | +12.4% | 80.0 docs/s, 1.24 GiB   | 67.4 docs/s, 7.80 GiB   |
