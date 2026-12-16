@@ -39,32 +39,27 @@ const edited = (count: number) =>
         text({ id: 'customer' }, `Example Customer ${count} Ltd`),
     ])
 
-const contents = {
-    // Two pages with a table, like most invoices and offers.
-    invoice: () => [
-        table(
-            {
-                columns: [
-                    { width: '1fr' },
-                    { width: '25mm' },
-                    { width: '30mm' },
-                ],
-            },
-            Array.from({ length: 60 }, (_, index) =>
-                row({}, [
-                    cell({}, `Service ${index + 1} for the project`),
-                    cell({ className: 'text-right' }, `${index + 1}`),
-                    cell({ className: 'text-right' }, `${index * 12},50`),
-                ]),
-            ),
+/** Two pages with a table, like most invoices and offers. */
+const invoice = () => [
+    table(
+        {
+            columns: [{ width: '1fr' }, { width: '25mm' }, { width: '30mm' }],
+        },
+        Array.from({ length: 60 }, (_, index) =>
+            row({}, [
+                cell({}, `Service ${index + 1} for the project`),
+                cell({ className: 'text-right' }, `${index + 1}`),
+                cell({ className: 'text-right' }, `${index * 12},50`),
+            ]),
         ),
-    ],
-    // 100 pages of running text.
-    report: () =>
-        Array.from({ length: 700 }, (_, index) =>
-            text({ className: 'mb-2' }, `${index + 1}. ${paragraph.repeat(5)}`),
-        ),
-} satisfies Record<EditDocument, () => unknown>
+    ),
+]
+
+/** 100 pages of running text. */
+const report = () =>
+    Array.from({ length: 700 }, (_, index) =>
+        text({ className: 'mb-2' }, `${index + 1}. ${paragraph.repeat(5)}`),
+    )
 
 export const editDocument = (
     name: EditDocument,
@@ -73,6 +68,6 @@ export const editDocument = (
     document({ title: name, lang: 'en' }, [
         page({ size: 'A4', className: 'p-[20mm] text-sm', footer }, [
             edited(count),
-            ...contents[name](),
+            ...(name === 'report' ? report() : invoice()),
         ]),
     ])

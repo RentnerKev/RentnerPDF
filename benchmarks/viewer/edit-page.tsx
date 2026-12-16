@@ -15,8 +15,10 @@ declare global {
 }
 
 const query = new URLSearchParams(location.search)
-const name = query.get('document') as EditDocument
-const base = query.get('assets')!
+const name: EditDocument =
+    query.get('document') === 'report' ? 'report' : 'invoice'
+/** Where this version has its page, worker and assets. */
+const base = new URL('.', import.meta.url).href
 const fill = { width: '100%', height: '100%' }
 
 const workerEngine = () =>

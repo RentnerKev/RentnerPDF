@@ -102,9 +102,7 @@ async function measurePage(
             if (timestamp && visibleMark(frame.data) === expected)
                 visible.resolve(timestamp * 1000)
         })
-        await page.goto(
-            `${origin}/edit/?document=${id}&route=${route}&assets=/${version}/`,
-        )
+        await page.goto(`${origin}/edit/?document=${id}&route=${route}`)
         await session.send('Page.startScreencast', {
             format: 'png',
             maxWidth: 450,

@@ -38,9 +38,13 @@ export function useComparison(name: string): Comparison | undefined {
     const [comparison, setComparison] = useState<Comparison>()
     useEffect(() => {
         const prepare = async () => {
+            const build = Object.entries(comparisons).find(
+                ([key]) => key === name,
+            )?.[1]
+            if (build === undefined) throw new Error(`No document ${name}`)
             const renderer = await pdfEngine()
             if (name === 'emoji') await registerEmoji()
-            const input = comparisons[name]!({
+            const input = build({
                 photo: await photo(),
                 letterhead: await renderer.render(letterhead()),
             })
