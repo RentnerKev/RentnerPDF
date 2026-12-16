@@ -43,6 +43,11 @@ impl DeviceN {
         })
     }
 
+    #[cfg(feature = "viewer")]
+    pub(super) fn work(&self) -> usize {
+        64 + self.tint_transform.work() + self.alternate_space.work()
+    }
+
     fn evaluate(&self, input: &[u8]) -> Vec<u8> {
         let num_components = self.num_components as usize;
         let num_encoded = self.alternate_space.num_components() as usize;

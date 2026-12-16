@@ -2,6 +2,7 @@ import { describe, expect, mock, test } from 'bun:test'
 import {
     createDocument,
     renderPageView,
+    retireDocument,
     type InternalViewerDocument,
 } from '../../viewer/document.ts'
 import { openPdf, type PdfPageFrame } from '../../viewer.ts'
@@ -82,6 +83,24 @@ describe('PDF viewer', () => {
             [0, 1],
         ])
         expect(renderer.interrupt).not.toHaveBeenCalled()
+    })
+
+    test('finishes a download before a newer revision closes the document', async () => {
+        const { pdf, renderer } = fixture()
+        const file = Promise.withResolvers<Blob>()
+        renderer.file.mockImplementationOnce(() => file.promise)
+        const download = pdf.getPdfBlob()
+        const { [retireDocument]: retire } = pdf as InternalViewerDocument
+        retire!()
+        await Promise.resolve()
+        expect(renderer.close).not.toHaveBeenCalled()
+        file.resolve(new Blob(['PDF']))
+        expect(await (await download).text()).toBe('PDF')
+        expect(renderer.close).toHaveBeenCalledTimes(1)
+
+        const idle = fixture()
+        ;(idle.pdf as InternalViewerDocument)[retireDocument]!()
+        expect(idle.renderer.close).toHaveBeenCalledTimes(1)
     })
 
     test('cancels an active zoom, ignores its stale reply and keeps the new scale usable', async () => {

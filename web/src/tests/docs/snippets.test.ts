@@ -55,6 +55,8 @@ const modules = [
     'usage/performance.tsx',
     'usage/standards.tsx',
     'usage/preview/preview.tsx',
+    'usage/preview/live-preview.tsx',
+    'usage/preview/preview-route.ts',
     'migration/mapping.tsx',
     'migration/invoice.tsx',
     'migration/pdfmake.ts',
@@ -300,6 +302,40 @@ describe('browser preview snippets', () => {
         expect(isPdf(result.pdf)).toBe(true)
         expect(result.warnings).toEqual([])
         await engine.close()
+    })
+})
+
+describe('live preview snippets', () => {
+    const draft = { number: '2026-001', customer: 'Beispiel AG' }
+
+    test('server rendering shows the fallback', () => {
+        const component = exported<(props: object) => null>(
+            'usage/preview/live-preview.tsx',
+            'InvoiceEditorPreview',
+        )
+        expect(
+            renderToString(
+                createElement(component, {
+                    draft,
+                    focusField: () => {},
+                } as object),
+            ),
+        ).toContain('Rendering …')
+    })
+
+    test('the route answers with the pages for the preview', async () => {
+        const post = exported<(request: Request) => Promise<Response>>(
+            'usage/preview/preview-route.ts',
+            'POST',
+        )
+        const response = await post(
+            new Request('https://example.com/api/invoice-preview', {
+                method: 'POST',
+                body: JSON.stringify({ draft, request: '' }),
+            }),
+        )
+        const bytes = new Uint8Array(await response.arrayBuffer())
+        expect(new TextDecoder().decode(bytes.subarray(0, 4))).toBe('RPDL')
     })
 })
 

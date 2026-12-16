@@ -140,6 +140,32 @@ export function viewerPageProgress(
     )
 }
 
+/**
+ * The scroll position that keeps the reader's place in a new layout: the same
+ * part of the same page or, without that page, the end of the last one.
+ */
+export function viewerAnchor(
+    from: ViewerLayout,
+    to: ViewerLayout,
+    scrollTop: number,
+    selectedPage: number | undefined,
+    viewportHeight: number,
+): number | undefined {
+    const index = activeViewerPage(from, scrollTop + pageInset, selectedPage)
+    const before = from.pages[index]
+    const after = to.pages[index]
+    if (before !== undefined && after !== undefined)
+        return before.height === after.height
+            ? scrollTop + after.top - before.top
+            : after.top -
+                  pageInset +
+                  viewerPageProgress(before, scrollTop) * after.height
+    const last = to.pages.at(-1)
+    if (before === undefined || last === undefined) return undefined
+    const top = last.top - pageInset
+    return Math.max(top, top + last.height + 2 * pageInset - viewportHeight)
+}
+
 /** Maps each supplied PDF coordinate to CSS pixels in the rotated sheet. */
 export function viewerDestination(
     page: ViewerPageLayout,

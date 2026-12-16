@@ -18,7 +18,7 @@ use crate::ir::FormField as Field;
 use crate::text::{ParagraphStyle, Typesetter};
 
 /// Validate the actual output geometry and preserve declaration order within each page.
-pub(super) fn placements(
+pub(crate) fn placements(
     fields: &[Field],
     page_count: usize,
     page_size: impl Fn(usize) -> Option<(f32, f32)>,
@@ -48,6 +48,11 @@ pub(super) fn placements(
     }
     placed.sort_by_key(|(page, _)| *page);
     Ok(placed)
+}
+
+/// The font size of a text field's value.
+pub(crate) fn text_size(height: f32) -> f32 {
+    (height * 0.65).min(12.0)
 }
 
 /// The page surface owns appearance builders. Keep each widget paired with
@@ -87,7 +92,7 @@ pub(super) fn widget(
         .ok_or_else(|| Error::new(ErrorCode::InvalidDocument, "empty field rectangle"))?;
     match field {
         Field::Text { value, .. } => {
-            let size = (bounds.height() * 0.65).min(12.0);
+            let size = text_size(bounds.height());
             let field = FormField::text(name.to_owned())
                 .with_alt_name(Some(label.to_owned()))
                 .with_value(Some(value.clone()))

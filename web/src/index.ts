@@ -36,6 +36,7 @@ export type {
     CellAttributes,
     CellProps,
     CellRole,
+    DatasetAttributes,
     DataTableAttributes,
     DataTableProps,
     DocumentAttributes,
@@ -118,7 +119,7 @@ export type {
     InvoicePartyProps,
 } from './invoice/Types/presentation.ts'
 export { RentnerPdfError } from './engine/errors.ts'
-export { render } from './engine/render.ts'
+export { render, renderPreview } from './engine/render.ts'
 export type { BackendChoice, BackendName } from './engine/Types/backend.ts'
 export type {
     CacheOptions,
@@ -135,6 +136,7 @@ export type {
     BatchRendered,
     BatchResult,
     EngineStats,
+    PreviewOptions,
     RenderOptions,
 } from './engine/Types/render-options.ts'
 export type {

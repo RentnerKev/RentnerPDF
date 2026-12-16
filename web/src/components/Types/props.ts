@@ -50,8 +50,18 @@ export type BookmarkInput =
           readonly level?: number
       }
 
+/** Values for tools around the PDF, such as a live preview. */
+export interface DatasetAttributes {
+    /**
+     * Values that `<PdfPreview onElementClick>` reports for this element. In
+     * JSX, write them as attributes: `data-line-id="7"` is `{ lineId: '7' }`.
+     * They are not part of the PDF.
+     */
+    readonly dataset?: Readonly<Record<string, string | number | boolean>>
+}
+
 /** Anchor and outline props of every content node. */
-export interface NavigationAttributes {
+export interface NavigationAttributes extends DatasetAttributes {
     /**
      * Anchor name: `Link href="#id"` jumps here, and so do links to
      * `file.pdf#id` from other documents. Unique in the document.
@@ -656,7 +666,7 @@ export interface DataTableAttributes<
     readonly totals?: TableTotals
 }
 
-export interface RowAttributes extends BoxAttributes {
+export interface RowAttributes extends BoxAttributes, DatasetAttributes {
     /** A header row: first in the table and repeated on every page. */
     readonly header?: boolean
     /** A footer row: last in the table and repeated on every page. */
@@ -670,7 +680,7 @@ export interface RowAttributes extends BoxAttributes {
     readonly before?: number
 }
 
-export interface CellAttributes extends BoxAttributes {
+export interface CellAttributes extends BoxAttributes, DatasetAttributes {
     /** Columns the cell spans (1 to 1,000). */
     readonly colSpan?: number
     /** Rows the cell spans within its header, body or footer rows. */

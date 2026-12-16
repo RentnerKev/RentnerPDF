@@ -72,6 +72,15 @@ Results land in `benchmarks/results/` (git-ignored): a JSON file per run, `lates
 - **Same inputs:** all libraries embed the same Roboto TTF files (shipped inside pdfmake) and the same generated PNG logo; invoice strings are formatted once and shared.
 - **Correctness gate** (`src/lib/gate.ts`): PDF header, page count, key strings in the extracted text (pdf.js via unpdf), embedded font programs without standard-14 fonts, and `qpdf --check` when qpdf is on the PATH. Text fidelity (every printed string extractable) is reported but does not fail the gate.
 
+## Viewer and live preview
+
+```sh
+bun install --cwd benchmarks/viewer --frozen-lockfile --ignore-scripts
+RENTNERPDF_BASELINE=../RentnerPDF-release bun run --cwd benchmarks/viewer measure
+```
+
+`viewer/` measures Chromium from outside the page, with the timestamps of its compositor frames: the first visible page of every PDF viewer, and the time from an edit to the updated page in `<PdfPreview>` for a two-page invoice and a 100-page report. The preview runs with a server route (50 ms, 10 Mbit/s) and with the engine in a Web Worker. `RENTNERPDF_BASELINE` is a built checkout of an earlier release (relative to the repository root) that runs in turns with the current one; without it, only the current version is measured. `results/viewer/viewer.json` holds every sample and the p50 and p95 of the edits. `--quick` measures one round.
+
 ## Performance budgets
 
 `benchmarks/budgets.json` lists the budgets: binary sizes (native, WebAssembly, gzipped WebAssembly), peak RSS and the V8 heap of one render for S2 and S12, an absolute bound on the S13 event-loop p99 for RentnerPDF, the S14 React-path overhead and RentnerPDF's time over pdfmake's for S2 and S4 (a ratio, so the runner's speed cancels out; each platform checks the ratios whose variance allows it). Each budget has a baseline with a tolerance or an absolute `max` per platform (Linux, Windows), a `tier` and the variance measurements behind it. `bun run bench:budgets` runs the harness for the budgets of this platform three times (`--repeats`), compares the medians (the minimum for heap peaks) and exits with code 1 on a regression; it writes every value to `results/budgets/measurements.json`. The `Performance` workflow runs the `pull-request` tier (binary sizes, S2 peak RSS and render heap) on every pull request and main push on Linux, and every budget weekly and on demand on Linux and Windows (`--tier` selects them). The maintainer approval procedure is in the [automation guide](../.github/AUTOMATION.md#checks-and-protected-main). `bun run bench:budgets --from <measurements.json> --update` writes measured medians as new baselines.

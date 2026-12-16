@@ -1,6 +1,7 @@
 import { RentnerPdfError } from '../engine/errors.ts'
 import type { TextPart } from '../ir/ir.generated.ts'
 import type { SourceLocation } from '../jsx/Types/element.ts'
+import { datasetOf } from './dataset.ts'
 import type { LinkAttributes, TextAttributes } from './Types/props.ts'
 
 /** Resolves the aliases to the destination used by both block and inline links. */
@@ -32,10 +33,12 @@ export function inlineTextFields(
         }
     }
     const { className, style, role, lang } = attributes
+    const dataset = datasetOf(attributes)
     return {
         ...(className === undefined ? {} : { className }),
         ...(style === undefined ? {} : { style }),
         ...(role === undefined ? {} : { role }),
         ...(lang === undefined ? {} : { lang }),
+        ...(dataset === undefined ? {} : { dataset }),
     }
 }

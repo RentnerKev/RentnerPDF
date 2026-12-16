@@ -4,6 +4,7 @@
 //! `web/src/ir/ir.generated.ts` from them (feature `typescript`). Lengths are
 //! PDF points (1/72 in). The IR becomes stable with package version 1.0.0.
 
+mod dataset;
 mod fields;
 mod form;
 mod hyphenation;
@@ -16,6 +17,7 @@ mod xmp;
 
 use crate::decode::wire::{ReadError, ReadJson, Reader, wire_keyword, wire_struct};
 
+pub use dataset::Dataset;
 pub use fields::{
     InlineRun, MarkerField, MarkerSelect, MarkerSet, PageNumberField, PageNumberFormat,
     PageReferenceField, PageScope, Placeholder, TextContent, TextPart, TotalPagesField,
@@ -503,6 +505,9 @@ pub struct ViewNode {
     /// Running markers set where the box starts (`{ name, value }`), shown
     /// by `marker` placeholders in headers and footers.
     pub markers: Vec<MarkerSet>,
+    /// `data-*` attributes, named without their prefix. The PDF never
+    /// contains them; a live preview reports them for clicks.
+    pub dataset: Option<Dataset>,
 }
 
 wire_struct!(ViewNode {
@@ -517,6 +522,7 @@ wire_struct!(ViewNode {
     href: "href" => optional,
     bookmark: "bookmark" => optional,
     markers: "markers" => default,
+    dataset: "dataset" => optional,
 });
 
 /// A paragraph of text; `\n` starts a new line.
@@ -547,6 +553,9 @@ pub struct TextNode {
     /// Running markers set where the text starts; a marker without a value
     /// takes the text.
     pub markers: Vec<MarkerSet>,
+    /// `data-*` attributes, named without their prefix. The PDF never
+    /// contains them; a live preview reports them for clicks.
+    pub dataset: Option<Dataset>,
 }
 
 wire_struct!(TextNode {
@@ -560,6 +569,7 @@ wire_struct!(TextNode {
     id: "id" => optional,
     bookmark: "bookmark" => optional,
     markers: "markers" => default,
+    dataset: "dataset" => optional,
 });
 
 impl TextNode {
@@ -576,6 +586,7 @@ impl TextNode {
             id: None,
             bookmark: None,
             markers: Vec::new(),
+            dataset: None,
         }
     }
 }
@@ -604,6 +615,9 @@ pub struct ImageNode {
     /// Running markers set where the image starts (`{ name, value }`),
     /// shown by `marker` placeholders in headers and footers.
     pub markers: Vec<MarkerSet>,
+    /// `data-*` attributes, named without their prefix. The PDF never
+    /// contains them; a live preview reports them for clicks.
+    pub dataset: Option<Dataset>,
 }
 
 wire_struct!(ImageNode {
@@ -615,6 +629,7 @@ wire_struct!(ImageNode {
     id: "id" => optional,
     bookmark: "bookmark" => optional,
     markers: "markers" => default,
+    dataset: "dataset" => optional,
 });
 
 /// An SVG drawn as vectors, laid out like an image: an atomic replaced box
@@ -642,6 +657,9 @@ pub struct SvgNode {
     /// Running markers set where the SVG starts (`{ name, value }`),
     /// shown by `marker` placeholders in headers and footers.
     pub markers: Vec<MarkerSet>,
+    /// `data-*` attributes, named without their prefix. The PDF never
+    /// contains them; a live preview reports them for clicks.
+    pub dataset: Option<Dataset>,
 }
 
 wire_struct!(SvgNode {
@@ -653,4 +671,5 @@ wire_struct!(SvgNode {
     id: "id" => optional,
     bookmark: "bookmark" => optional,
     markers: "markers" => default,
+    dataset: "dataset" => optional,
 });

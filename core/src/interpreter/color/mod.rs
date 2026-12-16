@@ -426,6 +426,17 @@ impl ColorSpace {
         }
     }
 
+    /// The approximate number of arithmetic operations that [`Self::to_rgba`] costs.
+    #[cfg(feature = "viewer")]
+    pub(crate) fn work(&self) -> usize {
+        match self.0.as_ref() {
+            ColorSpaceType::DeviceGray(_) | ColorSpaceType::DeviceRgb(_) => 1,
+            ColorSpaceType::DeviceN(space) => space.work(),
+            ColorSpaceType::Pattern(space) => space.color_space().work(),
+            _ => 16,
+        }
+    }
+
     /// Turn the given component values and opacity into an RGBA color.
     #[inline]
     pub fn to_rgba(&self, c: &[f32], opacity: f32) -> AlphaColor {

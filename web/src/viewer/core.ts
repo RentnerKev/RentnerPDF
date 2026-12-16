@@ -14,6 +14,7 @@ export type {
     PdfTextRun,
     PdfPageFrame,
     PdfPageSize,
+    PdfDocumentSource,
     PdfSource,
     PdfViewerDocument,
     RenderPageOptions,

@@ -14,14 +14,15 @@ const empty: PdfFormValues = Object.freeze({})
 
 export function useViewerForms(
     pdf: PdfViewerDocument | undefined,
+    session: object | undefined,
     onFormChange?: (values: PdfFormValues) => void,
 ): ViewerForms {
     const [edits, setEdits] = useState<{
-        pdf: PdfViewerDocument
+        session: object
         values: PdfFormValues
     }>()
-    if (edits && edits.pdf !== pdf) setEdits(undefined)
-    const values = edits && edits.pdf === pdf ? edits.values : empty
+    if (edits && edits.session !== session) setEdits(undefined)
+    const values = edits && edits.session === session ? edits.values : empty
     const valuesRef = useRef(values)
     const callbackRef = useRef(onFormChange)
     useLayoutEffect(() => {
@@ -33,16 +34,22 @@ export function useViewerForms(
 
     const change = useCallback(
         (field: PdfFormField, value: string) => {
-            if (!pdf || pdf.isEncrypted || field.readOnly || field.password)
+            if (
+                !pdf ||
+                !session ||
+                pdf.isEncrypted ||
+                field.readOnly ||
+                field.password
+            )
                 return
             const next = { ...valuesRef.current, [field.name]: value }
             if (value === field.value) delete next[field.name]
             Object.freeze(next)
             valuesRef.current = next
-            setEdits({ pdf, values: next })
+            setEdits({ session, values: next })
             callbackRef.current?.(next)
         },
-        [pdf],
+        [pdf, session],
     )
 
     return useMemo(() => ({ values, change }), [values, change])

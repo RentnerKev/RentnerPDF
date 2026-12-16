@@ -15,7 +15,7 @@ const graphs: CargoGraph[] = [
     ...nativeTargets.map(({ triple }) => ({
         name: `Native ${triple}`,
         target: triple,
-        features: ['--features', 'letterhead-redraw'],
+        features: ['--features', 'letterhead-redraw,viewer'],
     })),
     { name: 'WASM engine', target: wasmTarget, features: [] },
     {

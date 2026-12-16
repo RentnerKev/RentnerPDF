@@ -17,8 +17,13 @@ const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 // also ships the thumbnail/outline panel, spread layout and editable widgets.
 // 1.3.0: the page compiles the viewer engine while the worker script loads,
 // and page text waits for the first painted frame.
-const viewerCoreBudget = 42 * 1024 + 512
-const viewerBudget = 84 * 1024 + 768
+// 1.3.1: documents as a source bring their own fonts and replace each other
+// in place, and the shell is shared with the canvas preview.
+const viewerCoreBudget = 43 * 1024 + 512
+const viewerBudget = 91 * 1024 + 512
+// The canvas preview (1.3.1) and the parts of the viewer it shares, without
+// its toolbar, search field and sidebar.
+const livePreviewBudget = 80 * 1024
 
 const selections = [
     {
@@ -30,12 +35,6 @@ const selections = [
     {
         entry: 'react',
         symbol: 'usePdf',
-        budget: 4 * 1024,
-        excluded: [...engineModules, 'react/render', 'react/static'],
-    },
-    {
-        entry: 'react',
-        symbol: 'PdfPreview',
         budget: 4 * 1024,
         excluded: [...engineModules, 'react/render', 'react/static'],
     },
@@ -91,7 +90,8 @@ const selections = [
             symbol: 'serveRenderWorker',
             // 1.2.1: the loader reads file: URLs and keeps the asset query,
             // and the WebAssembly engine keeps copies of the fonts.
-            budget: 9 * 1024 + 128,
+            // 1.3.1: draw lists for the canvas preview.
+            budget: 9 * 1024 + 512,
             excluded: [
                 'jsx/evaluate',
                 'engine/encode',
@@ -115,7 +115,8 @@ const selections = [
         // Inline text adds nested runs and link aliases to JSX evaluation.
         // 1.2.1: the encoder checks numbers, data rows and text parts, with
         // the loader and WebAssembly engine changes of serveRenderWorker.
-        budget: 45 * 1024 + 512,
+        // 1.3.1: `data-*` attributes and draw lists for the canvas preview.
+        budget: 46 * 1024 + 512,
         excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
     },
 ]
@@ -260,4 +261,61 @@ test('only the viewer requests automatic worker, WASM and font assets', () => {
             "viewer/worker.js: '../../fonts/NotoSans-BoldItalic.ttf'",
         ].toSorted(),
     )
+})
+
+test('loads the canvas preview and the tools of PdfPreview on demand', async () => {
+    const build = await Bun.build({
+        entrypoints: [
+            fileURLToPath(
+                new URL('../../../dist/react/pdf-preview.js', import.meta.url),
+            ),
+        ],
+        target: 'browser',
+        format: 'esm',
+        minify: true,
+        splitting: true,
+        external: ['react', 'react-dom'],
+        metafile: true,
+    })
+    expect(build.success).toBe(true)
+    const { outputs } = build.metafile!
+    const sizes = new Map(
+        build.outputs.map(({ path, size }) => [
+            path.replace(/^\.\//, ''),
+            size,
+        ]),
+    )
+    const chunkOf = (module: string): string => {
+        const [path] = Object.entries(outputs).find(([, { inputs }]) =>
+            Object.keys(inputs).some((input) =>
+                input.replaceAll('\\', '/').endsWith(`dist/react/${module}.js`),
+            ),
+        )!
+        return path.replace(/^\.\//, '')
+    }
+    /** The chunk and everything it imports at once. */
+    const loadedWith = (path: string, seen = new Set<string>()) => {
+        if (seen.has(path)) return seen
+        seen.add(path)
+        const output = outputs[path] ?? outputs[`./${path}`]
+        for (const { path: next, kind } of output?.imports ?? [])
+            if (kind === 'import-statement')
+                loadedWith(next.replace(/^\.\//, ''), seen)
+        return seen
+    }
+    const total = (chunks: Iterable<string>): number =>
+        [...chunks].reduce((sum, chunk) => sum + (sizes.get(chunk) ?? 0), 0)
+
+    const entry = loadedWith(chunkOf('pdf-preview'))
+    expect(total(entry)).toBeGreaterThan(1024)
+    expect(total(entry)).toBeLessThanOrEqual(5 * 1024 + 512)
+    const preview = loadedWith(chunkOf('live-preview'))
+    expect(total(preview)).toBeGreaterThan(32 * 1024)
+    expect(total(preview)).toBeLessThanOrEqual(livePreviewBudget)
+    for (const tool of [
+        'viewer-toolbar',
+        'viewer-search-bar',
+        'viewer-sidebar',
+    ])
+        expect(preview.has(chunkOf(tool))).toBe(false)
 })

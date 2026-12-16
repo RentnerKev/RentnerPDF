@@ -10,6 +10,7 @@ import type {
     BatchRendered,
     BatchResult,
     EngineStats,
+    PreviewOptions,
     RenderOptions,
 } from './render-options.ts'
 import type { PdfBytes, RenderResult, RenderWarning } from './render-result.ts'
@@ -212,6 +213,27 @@ export interface Engine {
         input: RenderInput,
         options?: RenderOptions,
     ): ReadableStream<Uint8Array<ArrayBuffer>>
+    /**
+     * Renders what `PdfPreview` shows while a document is edited: the
+     * changed pages in a compact form the browser draws on a canvas, or the
+     * PDF where it has to. Return the bytes from the `render` function of
+     * `PdfPreview` or from the server route it calls.
+     *
+     * ```ts
+     * const bytes = await engine.renderPreview(<Invoice {...draft} />, {
+     *     request,
+     * })
+     * return new Response(bytes)
+     * ```
+     *
+     * @experimental Exempt from SemVer in 1.x until promoted, like
+     * `PdfPreview`. The bytes are only for the `PdfPreview` of the same
+     * package version; another version gets the PDF.
+     */
+    renderPreview(
+        input: RenderInput,
+        options?: PreviewOptions,
+    ): Promise<PdfBytes>
     /** Cache sizes and hit counts, and the renders in progress. */
     stats(): EngineStats
     /**

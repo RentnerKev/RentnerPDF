@@ -104,7 +104,8 @@ impl EncodedRadialAxialShading {
         }
     }
 
-    fn sample_t(&self, pattern: &EncodedShadingPattern, t: f32) -> [f32; 4] {
+    /// The color at `t` between the start (0) and the end (1) of the shading.
+    pub(crate) fn sample_t(&self, pattern: &EncodedShadingPattern, t: f32) -> [f32; 4] {
         let (t0, t1) = (self.domain[0], self.domain[1]);
         let t = t0 + (t1 - t0) * t;
         let mut out = [0.0; MAX_COMPONENTS];

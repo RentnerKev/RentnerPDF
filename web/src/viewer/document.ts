@@ -12,15 +12,36 @@ import type {
 
 export const renderPageView = Symbol('rentnerpdf.renderPageView')
 
+/** Paints a page on a canvas of the viewer; `false` without a context. */
+export const paintPageView = Symbol('rentnerpdf.paintPageView')
+
+/** Closes a document that a newer one replaces, after its exports. */
+export const retireDocument = Symbol('rentnerpdf.retireDocument')
+
+export interface InternalRenderOptions extends RenderPageOptions {
+    /** Leave out the white paper, so the page can lie on another one. */
+    readonly isTransparent?: boolean
+}
+
 export type InternalViewerDocument = PdfViewerDocument & {
     readonly [renderPageView]?: (
         index: number,
-        options?: RenderPageOptions,
+        options?: InternalRenderOptions,
     ) => Promise<PdfPageFrame>
+    readonly [paintPageView]?: (
+        surface: object,
+        index: number,
+        options: RenderPageOptions,
+    ) => Promise<boolean>
+    readonly [retireDocument]?: () => void
 }
 
 interface PageRenderer {
-    render(index: number, scale: number): Promise<PdfPageFrame>
+    render(
+        index: number,
+        scale: number,
+        isTransparent?: boolean,
+    ): Promise<PdfPageFrame>
     content(index: number): Promise<PdfPageContent>
     readonly encrypted: boolean
     outline(): Promise<readonly PdfOutlineItem[]>
@@ -159,6 +180,8 @@ export function createDocument(
     let activeToken = 0
     let nextToken = 0
     let closed = false
+    let exports = 0
+    let isRetired = false
     const pageCount = sizes.length / 2
 
     const checkOpen = (): void => {
@@ -310,17 +333,20 @@ export function createDocument(
 
     const render = async (
         index: number,
-        options: RenderPageOptions = {},
+        options: InternalRenderOptions = {},
         readOnly = false,
     ): Promise<PdfPageFrame> => {
         checkPage(index)
-        const { scale = 1 } = options
+        const { scale = 1, isTransparent = false } = options
         if (!Number.isFinite(scale) || scale <= 0)
             throw new RangeError('PDF page scale must be positive and finite')
         return schedule(
-            index + '@' + scale,
+            index + '@' + scale + (isTransparent ? 't' : ''),
             options,
-            () => renderer.render(index, scale),
+            () =>
+                isTransparent
+                    ? renderer.render(index, scale, true)
+                    : renderer.render(index, scale),
             frames,
             (frame) => frame.rgba.byteLength,
             copy,
@@ -360,10 +386,20 @@ export function createDocument(
         async getPdfBlob(options = {}) {
             checkOpen()
             const values = options.formValues && { ...options.formValues }
-            return schedule('', options, () => renderer.file(values))
+            exports++
+            try {
+                return await schedule('', options, () => renderer.file(values))
+            } finally {
+                exports--
+                if (isRetired && exports === 0) doc.close()
+            }
         },
         renderPage: (index, options) => render(index, options, false),
         [renderPageView]: (index, options) => render(index, options, true),
+        [retireDocument]() {
+            isRetired = true
+            if (exports === 0) doc.close()
+        },
         close() {
             if (closed) return
             closed = true

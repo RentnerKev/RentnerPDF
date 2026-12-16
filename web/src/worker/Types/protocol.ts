@@ -31,6 +31,11 @@ export type WorkerRequestBody =
           /** `renderDetailed` (page count, warnings, diagnostics) or `render`. */
           readonly detailed: boolean
           readonly document: EncodedDocument
+          /**
+           * The request of a live preview (`renderPreview`). A worker of an
+           * older version renders the PDF, which a preview shows as well.
+           */
+          readonly preview?: string
       }
     | {
           readonly type: 'registerFont'

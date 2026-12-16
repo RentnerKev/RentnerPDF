@@ -1,0 +1,56 @@
+import type { CSSProperties, ReactNode } from 'react'
+import type { PreviewRender } from '../../preview/Types/session.ts'
+import type { PdfPageBox } from '../../viewer/core.ts'
+import type { PdfViewerProps } from './viewer.ts'
+
+/** A visible part of an element with an `id` or `data-*` attributes. */
+export interface PdfPreviewElement extends PdfPageBox {
+    readonly id?: string
+    /** The `data-*` attributes, named like in the DOM's `dataset`. */
+    readonly dataset: Readonly<Record<string, string>>
+    /** The zero-based page of this part. */
+    readonly page: number
+}
+
+export interface PdfLivePreviewProps<Input> extends Pick<
+    PdfViewerProps,
+    | 'classNames'
+    | 'theme'
+    | 'unstyled'
+    | 'nonce'
+    | 'toolbarIcons'
+    | 'toolbarSelect'
+    | 'tooltip'
+    | 'initialScale'
+    | 'initialPageMode'
+    | 'fileName'
+    | 'assetBaseUrl'
+    | 'onError'
+> {
+    /**
+     * The data of the document, for example a form's values. The preview
+     * renders again when its content changes: plain objects, arrays, dates
+     * and bytes are compared by their content, other objects by identity.
+     */
+    readonly input: Input
+    /**
+     * Returns the bytes of `renderPreview` for `input`, from your server or
+     * from an engine in the browser. Pass `request` on to it. Use `signal` to
+     * cancel your request. Another function alone does not render again, so
+     * everything the document shows, its language for example, belongs in
+     * `input`.
+     */
+    readonly render: PreviewRender<Input>
+    /** Called when an element with an `id` or `data-*` attributes is chosen. */
+    readonly onElementClick?: (element: PdfPreviewElement) => void
+    /** The viewer's toolbar, loaded on demand. Defaults to none. */
+    readonly toolbar?: PdfViewerProps['toolbar']
+    /** The viewer's sidebar, loaded on demand. Defaults to none. */
+    readonly sidebar?: PdfViewerProps['sidebar']
+    /** Shown until the first pages are ready. Defaults to nothing. */
+    readonly fallback?: ReactNode
+    /** The accessible name. Defaults to "PDF preview". */
+    readonly title?: string
+    readonly className?: string
+    readonly style?: CSSProperties
+}

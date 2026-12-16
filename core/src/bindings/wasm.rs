@@ -142,6 +142,20 @@ impl Runtime {
             8 => operations::debug_paths(request, &mut result.metadata),
             9 => operations::stats(self.engine(handle)?, request, &mut result.metadata),
             10 => operations::theme_warnings(self.engine(handle)?, request, &mut result.metadata),
+            #[cfg(feature = "live-preview")]
+            11 => operations::render_preview(
+                self.engine(handle)?,
+                request,
+                crate::InputFormat::Json,
+                result,
+            ),
+            #[cfg(feature = "live-preview")]
+            12 => operations::render_preview(
+                self.engine(handle)?,
+                request,
+                crate::InputFormat::Markup,
+                result,
+            ),
             _ => Err(invalid("unknown WebAssembly operation")),
         }
     }

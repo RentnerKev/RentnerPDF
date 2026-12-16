@@ -38,16 +38,24 @@ const browser = globalThis as unknown as {
     }
 }
 
-export function downloadName(source: PdfSource, fileName?: string): string {
+export function downloadName(
+    source: PdfSource | undefined,
+    fileName?: string,
+): string {
     let name = fileName?.trim()
     if (
         !name &&
+        source !== undefined &&
         typeof source !== 'string' &&
         'name' in source &&
         typeof source.name === 'string'
     )
         name = source.name
-    if (!name && (typeof source === 'string' || 'href' in source)) {
+    if (
+        !name &&
+        source !== undefined &&
+        (typeof source === 'string' || 'href' in source)
+    ) {
         const url = typeof source === 'string' ? source : source.href
         try {
             const last = decodeURIComponent(

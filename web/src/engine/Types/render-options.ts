@@ -15,6 +15,16 @@ export interface RenderOptions {
     readonly signal?: AbortSignal
 }
 
+/** Options of `renderPreview` and `Engine.renderPreview`. */
+export interface PreviewOptions extends RenderOptions {
+    /**
+     * What `PdfPreview` passed to its `render` function as `request`: the
+     * pages it shows and what it has of them already. Send it along with
+     * the document. Without it, every page is rendered.
+     */
+    readonly request?: string | undefined
+}
+
 /** Options of `Engine.renderMany`. */
 export interface BatchOptions {
     /**

@@ -7,11 +7,12 @@ const browser = globalThis as {
 
 export function useViewerPageContent(
     document: PdfViewerDocument,
+    session: object,
     index: number,
     onError: (error: unknown) => void,
 ): PdfPageContent | undefined {
     const [result, setResult] = useState<{
-        readonly pdf: PdfViewerDocument
+        readonly session: object
         readonly index: number
         readonly content: PdfPageContent
     }>()
@@ -22,8 +23,7 @@ export function useViewerPageContent(
         const extract = async () => {
             try {
                 const content = await document.getPageContent(index, { signal })
-                if (!signal.aborted)
-                    setResult({ pdf: document, index, content })
+                if (!signal.aborted) setResult({ session, index, content })
             } catch (error) {
                 if (!signal.aborted) onError(error)
             }
@@ -38,9 +38,10 @@ export function useViewerPageContent(
             browser.requestAnimationFrame(() => setTimeout(start, 0))
         else start()
         return () => controller.abort()
-    }, [document, index, onError])
+    }, [document, session, index, onError])
 
-    return result?.pdf === document && result.index === index
+    // The text of the last revision stays until the page has a newer one.
+    return result?.session === session && result.index === index
         ? result.content
         : undefined
 }

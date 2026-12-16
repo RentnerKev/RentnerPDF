@@ -6,9 +6,10 @@ use std::sync::atomic::AtomicBool;
 use crate::geometry::{Affine, BezPath, PathEl, Point, Rect, Stroke, stroke};
 use crate::hash::FxHashMap;
 use crate::interpreter::{
-    BlendMode, ClipPath, Device, DrawMode, DrawProps, FillRule, Image, ImageData, ImageDrawProps,
-    Paint, SoftMask, StrokeProps,
+    BlendMode, ClipPath, Device, DrawMode, DrawProps, FillRule, FormGroup, Image, ImageData,
+    ImageDrawProps, Paint, SoftMask, StrokeProps,
     font::{Glyph, GlyphRun},
+    pattern::Pattern,
 };
 
 use crate::viewer::raster::{self, Budget, Scratch};
@@ -16,12 +17,27 @@ use crate::viewer::{Error, MAX_PIXELS};
 
 mod blend;
 mod glyphs;
+mod group;
+mod ink;
+#[cfg(not(rentnerpdf_layout_viewer))]
+mod texture;
+#[cfg(rentnerpdf_layout_viewer)]
+#[path = "canvas/texture_unsupported.rs"]
+mod texture;
+
 use blend::{multiply_alpha, paint_pixel};
 use glyphs::GlyphMasks;
+use group::{Group, GroupKind};
+use ink::Ink;
 
 const MAX_LAYER_BYTES: usize = 128 * 1024 * 1024;
 const MAX_STACK_DEPTH: usize = 64;
+/// How deep patterns, soft masks and Type 3 glyphs may contain each other. Documents rarely
+/// nest more than two of them.
+const MAX_NESTING: usize = 8;
 const MAX_CACHED_GLYPHS: usize = 2048;
+/// The work to interpret a Type 3 glyph in addition to what it draws.
+const TYPE3_WORK: usize = 1 << 10;
 
 #[derive(Clone, Copy)]
 struct PixelRect {
@@ -79,6 +95,23 @@ impl PixelRect {
         self.x0 >= self.x1 || self.y0 >= self.y1
     }
 
+    fn contains(self, other: Self) -> bool {
+        self.intersect(other).pixels() == other.pixels()
+    }
+
+    fn contains_pixel(self, x: usize, y: usize) -> bool {
+        x >= self.x0 && x < self.x1 && y >= self.y0 && y < self.y1
+    }
+
+    fn rect(self) -> Rect {
+        Rect::new(
+            self.x0 as f64,
+            self.y0 as f64,
+            self.x1 as f64,
+            self.y1 as f64,
+        )
+    }
+
     fn width(self) -> usize {
         self.x1.saturating_sub(self.x0)
     }
@@ -103,9 +136,35 @@ impl PixelRect {
 struct Layer {
     bbox: PixelRect,
     data: Vec<[u8; 4]>,
+    /// Whether blended objects only see the objects on this layer.
+    isolated: bool,
 }
 
 impl Layer {
+    fn bytes(&self) -> usize {
+        self.data.len().saturating_mul(4)
+    }
+
+    /// The pixel at `x` and `y`, which is transparent outside the layer.
+    #[inline]
+    fn pixel(&self, x: usize, y: usize) -> [u8; 4] {
+        if !self.bbox.contains_pixel(x, y) {
+            return [0; 4];
+        }
+        self.data[(y - self.bbox.y0) * self.bbox.width() + (x - self.bbox.x0)]
+    }
+
+    /// The pixels of a row. The layer contains all of them.
+    fn row(&self, y: usize, columns: Range<usize>) -> &[[u8; 4]] {
+        let start = (y - self.bbox.y0) * self.bbox.width();
+        &self.data[start + columns.start - self.bbox.x0..start + columns.end - self.bbox.x0]
+    }
+
+    fn row_mut(&mut self, y: usize, columns: Range<usize>) -> &mut [[u8; 4]] {
+        let start = (y - self.bbox.y0) * self.bbox.width();
+        &mut self.data[start + columns.start - self.bbox.x0..start + columns.end - self.bbox.x0]
+    }
+
     #[inline]
     fn pixel_mut(&mut self, x: usize, y: usize) -> &mut [u8; 4] {
         let stride = self.bbox.width();
@@ -191,12 +250,21 @@ pub(super) struct Canvas<'a> {
     glyph_masks: GlyphMasks,
     budget: Budget<'a>,
     error: Option<Error>,
+    /// Whether isolated groups get a layer even if they have no opacity, mask or blend mode.
+    isolate_groups: bool,
+    needs_isolation: bool,
+    /// Whether the content is a pattern cell.
+    is_cell: bool,
+    /// How many patterns, soft masks and Type 3 glyphs contain the current content.
+    nesting: usize,
+    textures: texture::Textures,
 }
 
-struct Group {
-    // A group of opacity 1 with normal blending is a pass-through.
-    layer: Option<(u8, BlendMode)>,
-    form: bool,
+/// What a path operator paints.
+enum Shape<'a> {
+    Fill(&'a BezPath, FillRule),
+    Rect(Rect),
+    Stroke(&'a BezPath, &'a StrokeProps),
 }
 
 impl<'a> Canvas<'a> {
@@ -204,18 +272,21 @@ impl<'a> Canvas<'a> {
         width: usize,
         height: usize,
         pixels: usize,
+        background: [u8; 4],
+        isolate_groups: bool,
         cancel: Option<&'a AtomicBool>,
     ) -> Result<Self, Error> {
         let base_bytes = pixels.saturating_mul(4);
         if base_bytes > MAX_LAYER_BYTES {
             return Err(Error::Limit);
         }
-        let data = try_vec(pixels, [255; 4])?;
+        let data = try_vec(pixels, background)?;
         Ok(Self {
             size: (width, height),
             layers: vec![Layer {
                 bbox: PixelRect::full((width, height)),
                 data,
+                isolated: true,
             }],
             groups: Vec::new(),
             clips: Vec::new(),
@@ -225,6 +296,11 @@ impl<'a> Canvas<'a> {
             glyph_masks: GlyphMasks::default(),
             budget: Budget::new(cancel),
             error: None,
+            isolate_groups,
+            needs_isolation: false,
+            is_cell: false,
+            nesting: 0,
+            textures: texture::Textures::default(),
         })
     }
 
@@ -291,27 +367,127 @@ impl<'a> Canvas<'a> {
         }
     }
 
+    /// Draw content that can contain further content of its kind.
+    fn nested<T>(&mut self, draw: impl FnOnce(&mut Self) -> Result<T, Error>) -> Result<T, Error> {
+        if self.nesting >= MAX_NESTING {
+            return Err(Error::Limit);
+        }
+        self.nesting += 1;
+        let result = draw(self);
+        self.nesting -= 1;
+        result
+    }
+
     fn draw(
         &mut self,
         path: &BezPath,
         props: &DrawProps<'_>,
         mode: &DrawMode,
     ) -> Result<(), Error> {
-        if matches!(mode, DrawMode::Invisible) {
-            return Ok(());
-        }
-        self.check_blending(props.blend_mode, props.soft_mask.is_some())?;
-        let rgba = solid(&props.paint)?;
-        let blend = props.blend_mode;
         match mode {
-            DrawMode::Fill(rule) => self.fill(path, props.transform, *rule, rgba, blend),
-            DrawMode::Stroke(style) => self.stroke(path, props.transform, style, rgba, blend),
+            DrawMode::Fill(rule) => self.draw_shape(&Shape::Fill(path, *rule), props),
+            DrawMode::Stroke(style) => self.draw_shape(&Shape::Stroke(path, style), props),
             DrawMode::FillAndStroke(rule, style) => {
-                self.fill(path, props.transform, *rule, rgba, blend)?;
-                self.stroke(path, props.transform, style, rgba, blend)
+                self.draw_shape(&Shape::Fill(path, *rule), props)?;
+                self.draw_shape(&Shape::Stroke(path, style), props)
             }
             DrawMode::Invisible => Ok(()),
         }
+    }
+
+    fn draw_shape(&mut self, shape: &Shape<'_>, props: &DrawProps<'_>) -> Result<(), Error> {
+        let transform = props.transform;
+        let solid = props
+            .soft_mask
+            .is_none()
+            .then(|| solid(&props.paint))
+            .flatten();
+        if let Some(rgba) = solid
+            && props.blend_mode == BlendMode::Normal
+        {
+            return self.paint(shape, transform, rgba, BlendMode::Normal);
+        }
+        let is_clipped = self.clip_shading(&props.paint)?;
+        let bounds = self.shape_bounds(shape, transform);
+        if !bounds.is_empty() {
+            self.blended(props.blend_mode, bounds, |canvas, blend| {
+                if let Some(rgba) = solid {
+                    return canvas.paint(shape, transform, rgba, blend);
+                }
+                let is_stroke = matches!(shape, Shape::Stroke(..));
+                let mask = props.soft_mask.as_ref();
+                let Some(texture) = canvas.texture(&props.paint, mask, bounds, is_stroke)? else {
+                    return Ok(());
+                };
+                canvas.paint(shape, transform, &texture, blend)?;
+                canvas.discard(texture);
+                Ok(())
+            })?;
+        }
+        if is_clipped {
+            self.remove_clip()?;
+        }
+        Ok(())
+    }
+
+    fn paint(
+        &mut self,
+        shape: &Shape<'_>,
+        transform: Affine,
+        ink: impl Ink,
+        blend: BlendMode,
+    ) -> Result<(), Error> {
+        match *shape {
+            Shape::Fill(path, rule) => self.fill(path, transform, rule, ink, blend),
+            Shape::Rect(rect) => self.fill_rect(rect, transform, ink, blend),
+            Shape::Stroke(path, style) => self.stroke(path, transform, style, ink, blend),
+        }
+    }
+
+    /// The pixels that a shape can cover within the clip.
+    fn shape_bounds(&self, shape: &Shape<'_>, transform: Affine) -> PixelRect {
+        let area = match *shape {
+            Shape::Fill(path, _) => path.control_box(),
+            Shape::Rect(rect) => rect.abs(),
+            Shape::Stroke(path, style) => {
+                // Square caps and miters extend beyond half the line width.
+                let reach = f64::from(style.line_width.abs()) / 2.0
+                    * f64::from(style.miter_limit).max(std::f64::consts::SQRT_2);
+                path.control_box().inflate(reach, reach)
+            }
+        };
+        let area = transform.transform_rect_bbox(area);
+        let visible = self.drawable_pixels();
+        if !area.is_finite() {
+            return visible;
+        }
+        PixelRect::from_rect(area.inflate(1.0, 1.0), self.size).intersect(visible)
+    }
+
+    /// The pixels of the current layer within the clip.
+    fn drawable_pixels(&self) -> PixelRect {
+        let clip = self.active_clip_pixels();
+        self.layers
+            .last()
+            .map_or(clip, |layer| clip.intersect(layer.bbox))
+    }
+
+    /// Clip to the area of a shading, which can be smaller than the painted shape.
+    fn clip_shading(&mut self, paint: &Paint<'_>) -> Result<bool, Error> {
+        let Paint::Pattern(pattern) = paint else {
+            return Ok(false);
+        };
+        let Pattern::Shading(pattern) = &**pattern else {
+            return Ok(false);
+        };
+        let Some(path) = &pattern.shading.clip_path else {
+            return Ok(false);
+        };
+        self.clip(&ClipPath {
+            path: path.clone(),
+            fill: FillRule::NonZero,
+        })?;
+        Ok(true)
     }
 
     pub(super) fn fill(
@@ -319,10 +495,10 @@ impl<'a> Canvas<'a> {
         path: &BezPath,
         transform: Affine,
         rule: FillRule,
-        rgba: [u8; 4],
+        ink: impl Ink,
         blend: BlendMode,
     ) -> Result<(), Error> {
-        if rgba[3] == 0 {
+        if is_invisible(&ink) {
             return Ok(());
         }
         let clip_pixels = self.active_clip_pixels();
@@ -343,7 +519,7 @@ impl<'a> Canvas<'a> {
             |x, y, coverage| {
                 let cov = clip.map_or(coverage, |c| c.coverage(x, y, coverage));
                 if cov != 0 {
-                    paint_pixel(layer.pixel_mut(x, y), rgba, cov, blend);
+                    paint_pixel(layer.pixel_mut(x, y), ink.color(x, y), cov, blend);
                 }
             },
         )
@@ -353,21 +529,15 @@ impl<'a> Canvas<'a> {
         &mut self,
         rect: Rect,
         transform: Affine,
-        rgba: [u8; 4],
+        ink: impl Ink,
         blend: BlendMode,
     ) -> Result<(), Error> {
-        if rgba[3] == 0 {
+        if is_invisible(&ink) {
             return Ok(());
         }
         let Some(transformed) = transform_axis_aligned_rect(rect, transform) else {
             use crate::geometry::Shape;
-            return self.fill(
-                &rect.to_path(0.0),
-                transform,
-                FillRule::NonZero,
-                rgba,
-                blend,
-            );
+            return self.fill(&rect.to_path(0.0), transform, FillRule::NonZero, ink, blend);
         };
         if !transformed.x0.is_finite()
             || !transformed.y0.is_finite()
@@ -404,9 +574,11 @@ impl<'a> Canvas<'a> {
         let stride = layer.bbox.width();
         let lx0 = layer.bbox.x0;
         let ly0 = layer.bbox.y0;
-        let opaque_normal = rgba[3] == 255 && blend == BlendMode::Normal && mask.is_none();
+        let opaque = ink
+            .uniform()
+            .filter(|rgba| rgba[3] == 255 && blend == BlendMode::Normal && mask.is_none());
 
-        if opaque_normal {
+        if let Some(rgba) = opaque {
             let ix0 = (clipped.x0.ceil() as usize).clamp(bounds.x0, bounds.x1);
             let ix1 = (clipped.x1.floor() as usize).clamp(bounds.x0, bounds.x1);
             let iy0 = (clipped.y0.ceil() as usize).clamp(bounds.y0, bounds.y1);
@@ -462,7 +634,7 @@ impl<'a> Canvas<'a> {
                         multiply_alpha(cov, mdata[(y - mbbox.y0) * mbbox.width() + (x - mbbox.x0)]);
                 }
                 if cov != 0 {
-                    paint_pixel(&mut row[x - lx0], rgba, cov, blend);
+                    paint_pixel(&mut row[x - lx0], ink.color(x, y), cov, blend);
                 }
             }
         }
@@ -474,7 +646,7 @@ impl<'a> Canvas<'a> {
         path: &BezPath,
         transform: Affine,
         style: &StrokeProps,
-        rgba: [u8; 4],
+        ink: impl Ink,
         blend: BlendMode,
     ) -> Result<(), Error> {
         self.stroke_raw(
@@ -486,7 +658,7 @@ impl<'a> Canvas<'a> {
             style.miter_limit,
             style.dash_offset,
             &style.dash_array,
-            rgba,
+            ink,
             blend,
         )
     }
@@ -502,10 +674,10 @@ impl<'a> Canvas<'a> {
         miter_limit: f32,
         dash_offset: f32,
         dashes: &[f32],
-        rgba: [u8; 4],
+        ink: impl Ink,
         blend: BlendMode,
     ) -> Result<(), Error> {
-        if rgba[3] == 0 {
+        if is_invisible(&ink) {
             return Ok(());
         }
         let [a, b, c, d, ..] = transform.as_coeffs();
@@ -529,7 +701,7 @@ impl<'a> Canvas<'a> {
             );
         self.budget.charge(path.elements().len())?;
         let outline = stroke(path.iter(), &style, 0.125 / scale);
-        self.fill(&outline, transform, FillRule::NonZero, rgba, blend)
+        self.fill(&outline, transform, FillRule::NonZero, ink, blend)
     }
 
     pub(super) fn clip_rect(&mut self, rect: Rect) -> Result<(), Error> {
@@ -609,15 +781,6 @@ impl<'a> Canvas<'a> {
         Ok(())
     }
 
-    fn check_blending(&self, mode: BlendMode, masked: bool) -> Result<(), Error> {
-        // The form hook does not describe isolation or knockout. Blending
-        // within one needs those properties to select the correct backdrop.
-        if masked || (mode != BlendMode::Normal && self.groups.iter().any(|group| group.form)) {
-            return Err(Error::UnsupportedContent);
-        }
-        Ok(())
-    }
-
     pub(super) fn charge(&mut self, work: usize) -> Result<(), Error> {
         self.budget.charge(work)
     }
@@ -625,74 +788,6 @@ impl<'a> Canvas<'a> {
     pub(super) fn remove_clip(&mut self) -> Result<(), Error> {
         let popped = self.clips.pop().ok_or(Error::InvalidPdf)?;
         self.layer_bytes = self.layer_bytes.saturating_sub(popped.bytes());
-        Ok(())
-    }
-
-    pub(super) fn open_group(
-        &mut self,
-        opacity: f32,
-        masked: bool,
-        mode: BlendMode,
-        form: bool,
-    ) -> Result<(), Error> {
-        self.check_blending(mode, masked)?;
-        if self.groups.len() >= MAX_STACK_DEPTH {
-            return Err(Error::Limit);
-        }
-        let passthrough = opacity >= 1.0 && mode == BlendMode::Normal;
-        let layer = if passthrough {
-            None
-        } else {
-            let parent_bbox = self.layers.last().ok_or(Error::InvalidPdf)?.bbox;
-            let bbox = self.active_clip_pixels().intersect(parent_bbox);
-            let pixels = bbox.pixels();
-            let extra_bytes = pixels.saturating_mul(4);
-            self.reserve_bytes(extra_bytes)?;
-            self.budget.charge(pixels)?;
-            let data = try_vec(pixels, [0; 4])?;
-            self.layer_bytes = self.layer_bytes.saturating_add(extra_bytes);
-            self.layers.push(Layer { bbox, data });
-            Some(((opacity.clamp(0.0, 1.0) * 255.0).round() as u8, mode))
-        };
-        self.groups.push(Group { layer, form });
-        Ok(())
-    }
-
-    pub(super) fn close_group(&mut self) -> Result<(), Error> {
-        let group = self.groups.pop().ok_or(Error::InvalidPdf)?;
-        let Some((opacity, blend)) = group.layer else {
-            return Ok(());
-        };
-        let layer = self.layers.pop().ok_or(Error::InvalidPdf)?;
-        self.layer_bytes = self
-            .layer_bytes
-            .saturating_sub(layer.data.len().saturating_mul(4));
-        if opacity == 0 || layer.bbox.is_empty() {
-            return Ok(());
-        }
-        let parent = self.layers.last_mut().ok_or(Error::InvalidPdf)?;
-        let overlap = layer.bbox.intersect(parent.bbox);
-        if overlap.is_empty() {
-            return Ok(());
-        }
-        self.budget.charge(overlap.pixels())?;
-        let l_stride = layer.bbox.width();
-        let p_stride = parent.bbox.width();
-        let l_dx = overlap.x0 - layer.bbox.x0;
-        let p_dx = overlap.x0 - parent.bbox.x0;
-        let width = overlap.width();
-        for y in overlap.y0..overlap.y1 {
-            self.budget.check_cancel()?;
-            let l_off = (y - layer.bbox.y0) * l_stride + l_dx;
-            let p_off = (y - parent.bbox.y0) * p_stride + p_dx;
-            let src_row = &layer.data[l_off..l_off + width];
-            let dst_row = &mut parent.data[p_off..p_off + width];
-            for (dest, &source) in dst_row.iter_mut().zip(src_row) {
-                if source[3] != 0 {
-                    paint_pixel(dest, source, opacity, blend);
-                }
-            }
-        }
         Ok(())
     }
 
@@ -718,8 +813,19 @@ impl<'a> Canvas<'a> {
         Some((bounds, to_uv))
     }
 
-    fn image(&mut self, image: Image<'_, '_>, props: ImageDrawProps<'_>) -> Result<(), Error> {
-        self.check_blending(props.blend_mode, props.soft_mask.is_some())?;
+    fn image(&mut self, image: &Image<'_, '_>, props: &ImageDrawProps<'_>) -> Result<(), Error> {
+        let mask = props.soft_mask.as_ref();
+        if props.blend_mode == BlendMode::Normal && mask.is_none() {
+            return self.place_image(image, props.transform);
+        }
+        let bounds = self.drawable_pixels();
+        let kind = GroupKind::default();
+        self.open_group(1.0, mask, props.blend_mode, kind, bounds)?;
+        self.place_image(image, props.transform)?;
+        self.close_group()
+    }
+
+    fn place_image(&mut self, image: &Image<'_, '_>, transform: Affine) -> Result<(), Error> {
         let (width, height) = (image.width(), image.height());
         if width == 0 || height == 0 {
             return Ok(());
@@ -730,10 +836,10 @@ impl<'a> Canvas<'a> {
             .ok_or(Error::Limit)?;
         self.budget.charge(pixels)?;
         let rect = Rect::new(0.0, 0.0, f64::from(width), f64::from(height));
-        let Some((bounds, to_uv)) = self.sample_bounds(rect, props.transform) else {
+        let Some((bounds, to_uv)) = self.sample_bounds(rect, transform) else {
             return Ok(());
         };
-        let area = props.transform.transform_rect_bbox(rect);
+        let area = transform.transform_rect_bbox(rect);
         let hint = (area.width().ceil() as u32, area.height().ceil() as u32);
         match image {
             Image::Raster(image) => {
@@ -745,7 +851,7 @@ impl<'a> Canvas<'a> {
                 match (&image, &alpha) {
                     (ImageData::Rgb(rgb), None) => {
                         let data = rgb.data.as_slice();
-                        self.draw_samples(bounds, to_uv, props.blend_mode, |u, v| {
+                        self.draw_samples(bounds, to_uv, |_, u, v| {
                             let idx = sample_index(u, v, img_w, img_h)? * 3;
                             let px = data.get(idx..idx + 3)?;
                             Some([px[0], px[1], px[2], 255])
@@ -755,7 +861,7 @@ impl<'a> Canvas<'a> {
                         let data = rgb.data.as_slice();
                         let mdata = mask.data.as_slice();
                         let (mw, mh) = (mask.width, mask.height);
-                        self.draw_samples(bounds, to_uv, props.blend_mode, |u, v| {
+                        self.draw_samples(bounds, to_uv, |_, u, v| {
                             let idx = sample_index(u, v, img_w, img_h)? * 3;
                             let px = data.get(idx..idx + 3)?;
                             let a = *mdata.get(sample_index(u, v, mw, mh)?)?;
@@ -764,7 +870,7 @@ impl<'a> Canvas<'a> {
                     }
                     (ImageData::Luma(luma), None) => {
                         let data = luma.data.as_slice();
-                        self.draw_samples(bounds, to_uv, props.blend_mode, |u, v| {
+                        self.draw_samples(bounds, to_uv, |_, u, v| {
                             let l = *data.get(sample_index(u, v, img_w, img_h)?)?;
                             Some([l, l, l, 255])
                         })
@@ -773,7 +879,7 @@ impl<'a> Canvas<'a> {
                         let data = luma.data.as_slice();
                         let mdata = mask.data.as_slice();
                         let (mw, mh) = (mask.width, mask.height);
-                        self.draw_samples(bounds, to_uv, props.blend_mode, |u, v| {
+                        self.draw_samples(bounds, to_uv, |_, u, v| {
                             let l = *data.get(sample_index(u, v, img_w, img_h)?)?;
                             let a = *mdata.get(sample_index(u, v, mw, mh)?)?;
                             Some([l, l, l, a])
@@ -783,19 +889,29 @@ impl<'a> Canvas<'a> {
             }
             Image::Stencil(image) => {
                 let mut decoded = None;
-                image.with_stencil(
-                    |mask, paint| decoded = Some((mask, solid(paint))),
-                    Some(hint),
-                );
-                let (mask, paint) = decoded.ok_or(Error::InvalidPdf)?;
-                let rgba = paint?;
-                let [r, g, b, a] = rgba;
+                image.with_stencil(|mask, _| decoded = Some(mask), Some(hint));
+                let mask = decoded.ok_or(Error::InvalidPdf)?;
                 let mdata = mask.data.as_slice();
                 let (mw, mh) = (mask.width, mask.height);
-                self.draw_samples(bounds, to_uv, props.blend_mode, |u, v| {
-                    let mask_val = *mdata.get(sample_index(u, v, mw, mh)?)?;
-                    Some([r, g, b, multiply_alpha(a, mask_val)])
-                })
+                if let Some([r, g, b, a]) = solid(&image.paint) {
+                    return self.draw_samples(bounds, to_uv, |_, u, v| {
+                        let mask_val = *mdata.get(sample_index(u, v, mw, mh)?)?;
+                        Some([r, g, b, multiply_alpha(a, mask_val)])
+                    });
+                }
+                let is_clipped = self.clip_shading(&image.paint)?;
+                if let Some(texture) = self.texture(&image.paint, None, bounds, false)? {
+                    self.draw_samples(bounds, to_uv, |(x, y), u, v| {
+                        let mask_val = *mdata.get(sample_index(u, v, mw, mh)?)?;
+                        let [r, g, b, a] = (&texture).color(x, y);
+                        Some([r, g, b, multiply_alpha(a, mask_val)])
+                    })?;
+                    self.discard(texture);
+                }
+                if is_clipped {
+                    self.remove_clip()?;
+                }
+                Ok(())
             }
         }
     }
@@ -804,8 +920,7 @@ impl<'a> Canvas<'a> {
         &mut self,
         bounds: PixelRect,
         to_uv: Affine,
-        blend: BlendMode,
-        mut sample: impl FnMut(f64, f64) -> Option<[u8; 4]>,
+        mut sample: impl FnMut((usize, usize), f64, f64) -> Option<[u8; 4]>,
     ) -> Result<(), Error> {
         self.budget.charge(bounds.pixels())?;
         let [a, b, c, d, e, f] = to_uv.as_coeffs();
@@ -827,9 +942,9 @@ impl<'a> Canvas<'a> {
                     if (0.0..1.0).contains(&u) && (0.0..1.0).contains(&v) {
                         let cov = clip.coverage(x, y, 255);
                         if cov != 0
-                            && let Some(src) = sample(u, v)
+                            && let Some(src) = sample((x, y), u, v)
                         {
-                            paint_pixel(&mut row[x - lx0], src, cov, blend);
+                            paint_pixel(&mut row[x - lx0], src, cov, BlendMode::Normal);
                         }
                     }
                     u += a;
@@ -839,9 +954,9 @@ impl<'a> Canvas<'a> {
                 for x in bounds.x0..bounds.x1 {
                     if (0.0..1.0).contains(&u)
                         && (0.0..1.0).contains(&v)
-                        && let Some(src) = sample(u, v)
+                        && let Some(src) = sample((x, y), u, v)
                     {
-                        paint_pixel(&mut row[x - lx0], src, 255, blend);
+                        paint_pixel(&mut row[x - lx0], src, 255, BlendMode::Normal);
                     }
                     u += a;
                     v += b;
@@ -849,6 +964,107 @@ impl<'a> Canvas<'a> {
             }
         }
         Ok(())
+    }
+
+    fn glyph_run<'pdf>(
+        &mut self,
+        run: &GlyphRun<'_, 'pdf>,
+        mut props: DrawProps<'pdf>,
+        mode: &DrawMode,
+    ) -> Result<(), Error>
+    where
+        Self: Device<'pdf>,
+    {
+        // The objects of a Type 3 glyph are composited as one object.
+        let is_composite = (props.blend_mode != BlendMode::Normal || props.soft_mask.is_some())
+            && run
+                .glyphs()
+                .iter()
+                .any(|glyph| matches!(&**glyph, Glyph::Type3(_)));
+        if !is_composite && !self.needs_blend_layer(props.blend_mode) {
+            self.check_blending(props.blend_mode)?;
+            return self.glyphs(run, &props, mode);
+        }
+        let mask = props.soft_mask.take();
+        let blend = std::mem::take(&mut props.blend_mode);
+        let bounds = self.drawable_pixels();
+        self.open_group(1.0, mask.as_ref(), blend, GroupKind::default(), bounds)?;
+        self.glyphs(run, &props, mode)?;
+        self.close_group()
+    }
+
+    fn glyphs<'pdf>(
+        &mut self,
+        run: &GlyphRun<'_, 'pdf>,
+        props: &DrawProps<'pdf>,
+        mode: &DrawMode,
+    ) -> Result<(), Error>
+    where
+        Self: Device<'pdf>,
+    {
+        // Filled text composites cached glyph coverage. Other modes, patterns and
+        // glyphs too large for a mask are drawn as one path.
+        let filled = match *mode {
+            DrawMode::Fill(rule) if props.soft_mask.is_none() => {
+                solid(&props.paint).map(|rgba| (rule, rgba))
+            }
+            _ => None,
+        };
+        let mut path = BezPath::new();
+        for glyph in run.glyphs() {
+            if !self.ready() {
+                return Ok(());
+            }
+            match &**glyph {
+                Glyph::Outline(outline) => {
+                    let Some(key) = outline.outline_key() else {
+                        continue;
+                    };
+                    if let Some((rule, rgba)) = filled {
+                        let device = props.transform * glyph.transform();
+                        if self.fill_glyph(outline, key, device, rule, rgba, props.blend_mode)? {
+                            continue;
+                        }
+                    }
+                    let outline_path = if let Some(cached) = self.glyph_cache.get(&key) {
+                        cached
+                    } else {
+                        let decoded = outline.outline();
+                        if self.glyph_cache.len() < MAX_CACHED_GLYPHS {
+                            self.glyph_cache.entry(key).or_insert(decoded)
+                        } else {
+                            self.budget.charge(decoded.elements().len())?;
+                            path.extend(glyph.transform() * decoded);
+                            continue;
+                        }
+                    };
+                    self.budget.charge(outline_path.elements().len())?;
+                    let xform = glyph.transform();
+                    path.extend(outline_path.iter().map(|el| xform * el));
+                }
+                Glyph::Type3(type3) => {
+                    let mut type3 = std::borrow::Cow::Borrowed(&**type3);
+                    let compositing = &type3.state.compositing;
+                    if compositing.soft_mask.is_some()
+                        || compositing.blend_mode != BlendMode::Normal
+                    {
+                        // The group of the run applies them.
+                        let compositing = &mut type3.to_mut().state.compositing;
+                        compositing.soft_mask = None;
+                        compositing.blend_mode = BlendMode::Normal;
+                    }
+                    self.budget.charge(TYPE3_WORK)?;
+                    self.nested(|canvas| {
+                        type3.interpret(canvas, props.transform, glyph.transform(), &props.paint);
+                        Ok(())
+                    })?;
+                }
+            }
+        }
+        if path.is_empty() {
+            return Ok(());
+        }
+        self.draw(&path, props, mode)
     }
 
     pub(super) fn draw_viewer_pixels(
@@ -867,7 +1083,7 @@ impl<'a> Canvas<'a> {
         let Some((bounds, to_uv)) = self.sample_bounds(rect, transform) else {
             return Ok(());
         };
-        self.draw_samples(bounds, to_uv, BlendMode::Normal, |u, v| {
+        self.draw_samples(bounds, to_uv, |_, u, v| {
             pixels.pixel(sample_index(u, v, width, height)?)
         })
     }
@@ -888,7 +1104,7 @@ impl<'a> Canvas<'a> {
             return Ok(());
         };
         let pixels = image.viewer_pixels()?;
-        self.draw_samples(bounds, to_uv, BlendMode::Normal, |u, v| {
+        self.draw_samples(bounds, to_uv, |_, u, v| {
             pixels.pixel(sample_index(u, v, width, height)?)
         })
     }
@@ -915,16 +1131,7 @@ impl<'pdf> Device<'pdf> for Canvas<'_> {
             return;
         }
         let result = match mode {
-            DrawMode::Fill(_) => {
-                if let Err(err) = self.check_blending(props.blend_mode, props.soft_mask.is_some()) {
-                    Err(err)
-                } else {
-                    match solid(&props.paint) {
-                        Ok(rgba) => self.fill_rect(*rect, props.transform, rgba, props.blend_mode),
-                        Err(err) => Err(err),
-                    }
-                }
-            }
+            DrawMode::Fill(_) => self.draw_shape(&Shape::Rect(*rect), &props),
             _ => {
                 use crate::geometry::Shape;
                 self.draw(&rect.to_path(0.1), &props, mode)
@@ -960,19 +1167,36 @@ impl<'pdf> Device<'pdf> for Canvas<'_> {
         mask: Option<SoftMask<'pdf>>,
         mode: BlendMode,
     ) {
-        if self.ready() {
-            if mode != BlendMode::Normal {
-                self.record(Err(Error::UnsupportedContent));
-                return;
-            }
-            let result = self.open_group(opacity, mask.is_some(), mode, true);
-            self.record(result);
-        }
+        self.push_image_group(opacity, mask, mode);
     }
 
     fn push_image_group(&mut self, opacity: f32, mask: Option<SoftMask<'pdf>>, mode: BlendMode) {
         if self.ready() {
-            let result = self.open_group(opacity, mask.is_some(), mode, false);
+            let bounds = self.drawable_pixels();
+            let kind = GroupKind::default();
+            let result = self.open_group(opacity, mask.as_ref(), mode, kind, bounds);
+            self.record(result);
+        }
+    }
+
+    fn push_form_group(
+        &mut self,
+        opacity: f32,
+        mask: Option<SoftMask<'pdf>>,
+        mode: BlendMode,
+        group: FormGroup,
+    ) {
+        if self.ready() {
+            let kind = GroupKind {
+                isolated: group.isolated,
+                knockout: group.knockout,
+            };
+            let bounds = if group.bbox.is_finite() {
+                PixelRect::from_rect(group.bbox, self.size)
+            } else {
+                PixelRect::full(self.size)
+            };
+            let result = self.open_group(opacity, mask.as_ref(), mode, kind, bounds);
             self.record(result);
         }
     }
@@ -987,93 +1211,22 @@ impl<'pdf> Device<'pdf> for Canvas<'_> {
     fn draw_glyph_run(
         &mut self,
         run: &GlyphRun<'_, 'pdf>,
-        props: DrawProps<'pdf>,
+        mut props: DrawProps<'pdf>,
         mode: &DrawMode,
     ) {
         if !self.ready() || matches!(mode, DrawMode::Invisible) {
             return;
         }
-        // Filled text composites cached glyph coverage. Other modes and
-        // glyphs too large for a mask are drawn as one path.
-        let filled = match *mode {
-            DrawMode::Fill(rule) => {
-                let paint = self
-                    .check_blending(props.blend_mode, props.soft_mask.is_some())
-                    .and_then(|()| solid(&props.paint));
-                match paint {
-                    Ok(rgba) => Some((rule, rgba)),
-                    Err(error) => {
-                        self.record(Err(error));
-                        return;
-                    }
-                }
-            }
-            _ => None,
-        };
-        let mut path = BezPath::new();
-        for glyph in run.glyphs() {
-            if !self.ready() {
-                return;
-            }
-            match &**glyph {
-                Glyph::Outline(outline) => {
-                    let Some(key) = outline.outline_key() else {
-                        continue;
-                    };
-                    if let Some((rule, rgba)) = filled {
-                        let device = props.transform * glyph.transform();
-                        match self.fill_glyph(outline, key, device, rule, rgba, props.blend_mode) {
-                            Ok(true) => continue,
-                            Ok(false) => {}
-                            Err(error) => {
-                                self.record(Err(error));
-                                return;
-                            }
-                        }
-                    }
-                    let outline_path = if let Some(cached) = self.glyph_cache.get(&key) {
-                        cached
-                    } else {
-                        let decoded = outline.outline();
-                        if self.glyph_cache.len() < MAX_CACHED_GLYPHS {
-                            self.glyph_cache.entry(key).or_insert(decoded)
-                        } else {
-                            let charged = self.budget.charge(decoded.elements().len());
-                            self.record(charged);
-                            if self.error.is_some() {
-                                return;
-                            }
-                            path.extend(glyph.transform() * decoded);
-                            continue;
-                        }
-                    };
-                    if let Err(err) = self.budget.charge(outline_path.elements().len()) {
-                        if self.error.is_none() {
-                            self.error = Some(err);
-                        }
-                        return;
-                    }
-                    let xform = glyph.transform();
-                    path.extend(outline_path.iter().map(|el| xform * el));
-                }
-                Glyph::Type3(type3) => {
-                    if props.blend_mode != BlendMode::Normal || props.soft_mask.is_some() {
-                        self.record(Err(Error::UnsupportedContent));
-                        return;
-                    }
-                    type3.interpret(self, props.transform, glyph.transform(), &props.paint);
-                }
-            }
+        if let Some(paint) = self.textures.cell_paint() {
+            props.paint = paint;
         }
-        if !path.is_empty() {
-            let result = self.draw(&path, &props, mode);
-            self.record(result);
-        }
+        let result = self.glyph_run(run, props, mode);
+        self.record(result);
     }
 
     fn draw_image(&mut self, image: Image<'pdf, '_>, props: ImageDrawProps<'pdf>) {
         if self.ready() {
-            let result = self.image(image, props);
+            let result = self.image(&image, &props);
             self.record(result);
         }
     }
@@ -1218,11 +1371,17 @@ fn path_pixel_bounds(path: &BezPath, size: (usize, usize)) -> PixelRect {
     PixelRect::from_rect(Rect::new(min_x, min_y, max_x, max_y), size)
 }
 
-fn solid(paint: &Paint<'_>) -> Result<[u8; 4], Error> {
+/// The color of a paint unless it is a pattern.
+fn solid(paint: &Paint<'_>) -> Option<[u8; 4]> {
     match paint {
-        Paint::Color(color) => Ok(color.to_rgba().to_rgba8()),
-        Paint::Pattern(_) => Err(Error::UnsupportedContent),
+        Paint::Color(color) => Some(color.to_rgba().to_rgba8()),
+        Paint::Pattern(_) => None,
     }
+}
+
+#[inline]
+fn is_invisible(ink: &impl Ink) -> bool {
+    ink.uniform().is_some_and(|rgba| rgba[3] == 0)
 }
 
 #[inline]

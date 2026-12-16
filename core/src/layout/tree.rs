@@ -381,6 +381,9 @@ pub(super) struct BoxTree {
     /// layout passes run (`BoxTree::create_caches`, `BoxTree::drop_caches`);
     /// a box without one is measured anew.
     pub(super) caches: LayoutCaches,
+    /// Whether painting records where the elements with an `id` or `data-*`
+    /// attributes are. Only a live preview needs it.
+    pub(super) records_elements: bool,
 }
 
 impl BoxTree {
@@ -411,6 +414,7 @@ impl BoxTree {
                 reference_fields: Vec::new(),
                 has_dynamic_content: false,
                 caches: LayoutCaches::default(),
+                records_elements: false,
             },
             typesetter: Typesetter::new(text),
             text,
@@ -556,6 +560,7 @@ struct InlineParent<'a> {
     tag: Option<u32>,
     paint: usize,
     link: Option<u32>,
+    element: Option<u32>,
     lang: Option<&'a str>,
     path: &'a str,
 }
@@ -985,7 +990,7 @@ impl Builder<'_> {
         parent: InlineParent<'_>,
     ) -> Result<(), Error> {
         let TextContent::Parts(parts) = content else {
-            output.add_text(parent.tag, parent.paint, parent.link)?;
+            output.add_text(parent.tag, parent.paint, parent.link, parent.element)?;
             segments.push(Segment::Text(content.literal()));
             return Ok(());
         };
@@ -1004,6 +1009,7 @@ impl Builder<'_> {
                     })?;
                     let node = InlineTagNode::span(span, parent.tag);
                     let is_link = node.kind == InlineTagKind::Link;
+                    let has_element = node.element.is_some();
                     let tag = output.add_tag(node)?;
                     let role = InlineTagKind::from_role(span.role.as_deref());
                     let child_tag = if is_link && role != InlineTagKind::Span {
@@ -1012,6 +1018,7 @@ impl Builder<'_> {
                             kind: role,
                             lang: None,
                             link: None,
+                            element: None,
                         })?
                     } else {
                         tag
@@ -1037,6 +1044,11 @@ impl Builder<'_> {
                             tag: Some(child_tag),
                             paint,
                             link: if is_link { Some(tag) } else { parent.link },
+                            element: if has_element {
+                                Some(tag)
+                            } else {
+                                parent.element
+                            },
                             lang,
                             path: &path,
                         },
@@ -1044,7 +1056,7 @@ impl Builder<'_> {
                     continue;
                 }
             };
-            output.add_text(parent.tag, parent.paint, parent.link)?;
+            output.add_text(parent.tag, parent.paint, parent.link, parent.element)?;
             segments.push(segment);
         }
         Ok(())
@@ -1197,6 +1209,7 @@ impl Builder<'_> {
                                 tag: None,
                                 paint: 0,
                                 link: None,
+                                element: None,
                                 lang,
                                 path: ".text",
                             },

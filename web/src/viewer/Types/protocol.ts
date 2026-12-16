@@ -1,3 +1,4 @@
+import type { FontFallbackRule } from '../../engine/Types/engine.ts'
 import type { WorkerError } from '../../worker/Types/protocol.ts'
 import type {
     PdfPageContent,
@@ -9,6 +10,9 @@ import type {
 export interface ViewerLayoutInput {
     readonly ir: Blob
     readonly assets: readonly Blob[]
+    readonly fonts: readonly Blob[]
+    readonly hasDefaultFonts: boolean
+    readonly fontFallback: readonly FontFallbackRule[]
 }
 
 export type ViewerInput = { pdf: Blob } | { layout: ViewerLayoutInput }
@@ -25,7 +29,12 @@ export type ViewerRequest =
       }
     | { type: 'outline' }
     | { type: 'fill'; values: PdfFormValues }
-    | { type: 'render'; index: number; scale: number }
+    | {
+          type: 'render'
+          index: number
+          scale: number
+          isTransparent?: boolean
+      }
     | { type: 'content'; index: number }
     | { type: 'export'; layout: ViewerLayoutInput }
 

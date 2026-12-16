@@ -28,6 +28,7 @@ use crate::layout::table::{
     GeneratedCell, GeneratedRow, TableBox, TableCell, TableRow, Totals, align_factor,
 };
 use crate::layout::text::{DecorationLine, PreparedParagraph, TextLeaf, decoration_lines};
+use crate::navigation;
 use crate::style::{ColumnWidth, Direction, NodeContext, NodeStyle, TableStyle};
 use crate::table::{
     CellPlace, DataRow, DataRows, Section, TableGrid, TotalsContent, TotalsRow, data_row_places,
@@ -173,6 +174,9 @@ impl<'a> Builder<'a> {
             element.index,
             BoxKind::Container,
         )?;
+        if let Some(nav) = navigation::of_part(row.dataset.as_ref()) {
+            self.tree.node_mut(row_id).extras_mut().nav = Some(nav);
+        }
         let mut cells = Vec::with_capacity(row.children.len());
         for ((cell_index, cell), place) in row_cells(row).enumerate().zip(places) {
             let cell_style = styles.next().ok_or_else(out_of_step)?;
@@ -183,6 +187,9 @@ impl<'a> Builder<'a> {
                 cell_index,
                 BoxKind::Container,
             )?;
+            if let Some(nav) = navigation::of_part(cell.dataset.as_ref()) {
+                self.tree.node_mut(cell_id).extras_mut().nav = Some(nav);
+            }
             if self.tagged {
                 self.tree.node_mut(cell_id).extras_mut().tag = Some(Box::new(BoxTag::cell(cell)));
             }
@@ -789,6 +796,7 @@ impl<'a> Builder<'a> {
             if let Some(cell) = custom_cell {
                 let extras = self.tree.node_mut(cell_id).extras_mut();
                 extras.generated = Some(CUSTOM_CELL);
+                extras.nav = navigation::of_part(cell.dataset.as_ref());
                 if self.tagged {
                     extras.tag = Some(Box::new(BoxTag::cell(cell)));
                 }

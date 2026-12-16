@@ -10,11 +10,11 @@ import {
 import type {
     PdfViewerLogicResult,
     PdfViewerPageMode,
-    PdfViewerProps,
     PdfViewerSidebarTab,
     PdfViewerTheme,
     ViewerPageNavigation,
     ViewerRotation,
+    ViewerShellProps,
 } from '../Types/viewer.ts'
 import {
     isComposing,
@@ -36,7 +36,6 @@ import {
 } from '../viewer-layout.ts'
 import { viewerParts } from '../viewer-styles.ts'
 import { usePdfViewerAppearance } from './usePdfViewerAppearance.ts'
-import { usePdfViewerDocument } from './usePdfViewerDocument.ts'
 import { useViewerFiles } from './useViewerFiles.ts'
 import { useViewerForms } from './useViewerForms.ts'
 import { useViewerFullscreen } from './useViewerFullscreen.ts'
@@ -47,19 +46,18 @@ import {
 } from './useViewerSearch.ts'
 import { useViewerViewport, type ScrollViewport } from './useViewerViewport.ts'
 
-export function usePdfViewerLogic(props: PdfViewerProps): PdfViewerLogicResult {
+export function usePdfViewerLogic(
+    props: ViewerShellProps,
+): PdfViewerLogicResult {
     const {
+        document,
         source,
-        assetBaseUrl,
-        onError,
+        onError: handleError,
         initialScale,
         toolbar,
         fileName,
         sidebar,
         initialPageMode = 'single',
-        password,
-        onProgress,
-        rangeRequests,
         onFormChange,
         className,
         tooltip,
@@ -75,7 +73,6 @@ export function usePdfViewerLogic(props: PdfViewerProps): PdfViewerLogicResult {
     )
     const viewer = useRef<HTMLElement>(null)
     const viewport = useRef<HTMLDivElement>(null)
-    const reportError = useRef(onError)
     const nextScroll = useRef<{ top: number; horizontalCenter: number }>(
         undefined,
     )
@@ -107,26 +104,11 @@ export function usePdfViewerLogic(props: PdfViewerProps): PdfViewerLogicResult {
     const sidebarTab =
         sidebarEnabled && sidebarState.open ? sidebarState.tab : undefined
 
-    useLayoutEffect(() => {
-        reportError.current = onError
-    }, [onError])
-
-    const handleError = useCallback((error: unknown) => {
-        reportError.current?.(error)
-    }, [])
-
-    const document = usePdfViewerDocument(
-        source,
-        assetBaseUrl?.toString(),
-        handleError,
-        password,
-        onProgress,
-        rangeRequests,
-    )
     const sizes = document.status === 'ready' ? document.sizes : undefined
-    const [prevSizes, setPrevSizes] = useState(sizes)
-    if (prevSizes !== sizes) {
-        setPrevSizes(sizes)
+    const session = document.status === 'ready' ? document.session : undefined
+    const [prevSession, setPrevSession] = useState(session)
+    if (prevSession !== session) {
+        setPrevSession(session)
         if (pageEntry !== undefined) setPageEntry(undefined)
         if (selectedPage !== undefined) setSelectedPage(undefined)
         if (rotation !== 0) setRotation(0)
@@ -145,6 +127,7 @@ export function usePdfViewerLogic(props: PdfViewerProps): PdfViewerLogicResult {
     } = useViewerViewport(
         viewport,
         sizes,
+        session,
         selectedScale,
         rotation,
         pageMode,
@@ -202,11 +185,19 @@ export function usePdfViewerLogic(props: PdfViewerProps): PdfViewerLogicResult {
     const pdf = document.status === 'ready' ? document.document : undefined
     const search = useViewerSearch(
         tools.search ? pdf : undefined,
+        session,
         goToPage,
         handleError,
     )
-    const forms = useViewerForms(pdf, onFormChange)
-    const files = useViewerFiles(pdf, source, handleError, fileName, forms)
+    const forms = useViewerForms(pdf, session, onFormChange)
+    const files = useViewerFiles(
+        pdf,
+        session,
+        source,
+        handleError,
+        fileName,
+        forms,
+    )
     const fullscreen = useViewerFullscreen(viewer, handleError)
     const { close: resetSearch, isOpen: searchIsOpen } = search
     const closeSearch = useCallback(() => {
@@ -226,7 +217,7 @@ export function usePdfViewerLogic(props: PdfViewerProps): PdfViewerLogicResult {
         element.scrollTop = 0
         element.scrollLeft = (element.scrollWidth - element.clientWidth) / 2
         syncScroll(0)
-    }, [sizes, syncScroll])
+    }, [session, syncScroll])
 
     const changeView = (
         nextSelectedScale: number | undefined,

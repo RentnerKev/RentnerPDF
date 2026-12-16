@@ -79,6 +79,9 @@ pub struct TableNode {
     /// Running markers set where the table starts (`{ name, value }`),
     /// shown by `marker` placeholders in headers and footers.
     pub markers: Vec<super::MarkerSet>,
+    /// `data-*` attributes, named without their prefix. The PDF never
+    /// contains them; a live preview reports them for clicks.
+    pub dataset: Option<super::Dataset>,
 }
 
 wire_struct!(TableNode {
@@ -101,6 +104,7 @@ wire_struct!(TableNode {
     id: "id" => optional,
     bookmark: "bookmark" => optional,
     markers: "markers" => default,
+    dataset: "dataset" => optional,
 });
 
 /// A table child; `t` selects the kind.
@@ -265,6 +269,9 @@ pub struct RowNode {
     /// `rows`); without it, after the last data row. Rows with the same
     /// place keep their order.
     pub before: Option<u32>,
+    /// `data-*` attributes, named without their prefix. The PDF never
+    /// contains them; a live preview reports them for clicks.
+    pub dataset: Option<super::Dataset>,
 }
 
 wire_struct!(RowNode {
@@ -274,6 +281,7 @@ wire_struct!(RowNode {
     class_name: "className" => optional,
     style: "style" => optional,
     before: "before" => optional,
+    dataset: "dataset" => optional,
 });
 
 /// A row child; `t` selects the kind.
@@ -327,6 +335,9 @@ pub struct CellNode {
     pub lang: Option<String>,
     /// Base direction of this cell's content.
     pub dir: Option<super::Dir>,
+    /// `data-*` attributes, named without their prefix. The PDF never
+    /// contains them; a live preview reports them for clicks.
+    pub dataset: Option<super::Dataset>,
 }
 
 wire_struct!(CellNode {
@@ -340,6 +351,7 @@ wire_struct!(CellNode {
     scope: "scope" => optional,
     lang: "lang" => optional,
     dir: "dir" => optional,
+    dataset: "dataset" => optional,
 });
 
 /// The cells a table header cell applies to.

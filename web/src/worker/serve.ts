@@ -47,7 +47,12 @@ async function render(
     request: Extract<WorkerRequest, { readonly type: 'render' }>,
 ): Promise<{ reply: WorkerReply; transfer: ArrayBuffer[] }> {
     if (!request.detailed) {
-        const pdf = transferable(await backend.render(request.document))
+        const { document, preview } = request
+        const pdf = transferable(
+            await (preview === undefined
+                ? backend.render(document)
+                : backend.renderPreview(document, preview)),
+        )
         return { reply: { type: 'rendered', pdf }, transfer: [pdf.buffer] }
     }
     const result = await backend.renderDetailed(request.document)

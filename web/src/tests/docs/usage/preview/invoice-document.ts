@@ -12,7 +12,7 @@ export function invoiceDocument(draft: Draft) {
                 { role: 'h1', className: 'text-2xl font-bold' },
                 `Invoice ${draft.number}`,
             ),
-            text({}, `Customer: ${draft.customer}`),
+            text({ id: 'customer' }, `Customer: ${draft.customer}`),
         ]),
     ])
 }

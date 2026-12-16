@@ -29,7 +29,7 @@
 mod tests;
 
 use std::collections::HashMap;
-#[cfg(feature = "viewer")]
+#[cfg(any(feature = "viewer", feature = "live-preview"))]
 use std::collections::HashSet;
 use std::hash::{BuildHasher, Hasher};
 
@@ -37,7 +37,7 @@ use std::hash::{BuildHasher, Hasher};
 pub type FxHashMap<K, V> = HashMap<K, V, FxBuildHasher>;
 
 /// A [`HashSet`] with the deterministic [`FxHasher`].
-#[cfg(feature = "viewer")]
+#[cfg(any(feature = "viewer", feature = "live-preview"))]
 pub type FxHashSet<K> = HashSet<K, FxBuildHasher>;
 
 #[cfg(target_pointer_width = "64")]

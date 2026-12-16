@@ -339,7 +339,12 @@ href?: string, bookmark?: false | Bookmark,
  * Running markers set where the box starts (`{ name, value }`), shown
  * by `marker` placeholders in headers and footers.
  */
-markers?: ReadonlyArray<MarkerSet>, };
+markers?: ReadonlyArray<MarkerSet>, 
+/**
+ * `data-*` attributes, named without their prefix. The PDF never
+ * contains them; a live preview reports them for clicks.
+ */
+dataset?: Readonly<Record<string, string>>, };
 
 export type TextNode = { 
 /**
@@ -383,7 +388,12 @@ id?: string, bookmark?: false | Bookmark,
  * Running markers set where the text starts; a marker without a value
  * takes the text.
  */
-markers?: ReadonlyArray<MarkerSet>, };
+markers?: ReadonlyArray<MarkerSet>, 
+/**
+ * `data-*` attributes, named without their prefix. The PDF never
+ * contains them; a live preview reports them for clicks.
+ */
+dataset?: Readonly<Record<string, string>>, };
 
 export type TextContent = string | ReadonlyArray<TextPart>;
 
@@ -409,7 +419,12 @@ href?: string,
 /**
  * Language of the span as a BCP 47 tag.
  */
-lang?: string, };
+lang?: string, 
+/**
+ * `data-*` attributes, named without their prefix. The PDF never
+ * contains them; a live preview reports them for clicks.
+ */
+dataset?: Readonly<Record<string, string>>, };
 
 export type Placeholder = { "t": "pageNumber" } & PageNumberField | { "t": "pageReference" } & PageReferenceField | { "t": "totalPages" } & TotalPagesField | { "t": "marker" } & MarkerField;
 
@@ -485,7 +500,12 @@ id?: string, bookmark?: false | Bookmark,
  * Running markers set where the image starts (`{ name, value }`),
  * shown by `marker` placeholders in headers and footers.
  */
-markers?: ReadonlyArray<MarkerSet>, };
+markers?: ReadonlyArray<MarkerSet>, 
+/**
+ * `data-*` attributes, named without their prefix. The PDF never
+ * contains them; a live preview reports them for clicks.
+ */
+dataset?: Readonly<Record<string, string>>, };
 
 export type SvgNode = { 
 /**
@@ -519,7 +539,12 @@ id?: string, bookmark?: false | Bookmark,
  * Running markers set where the SVG starts (`{ name, value }`),
  * shown by `marker` placeholders in headers and footers.
  */
-markers?: ReadonlyArray<MarkerSet>, };
+markers?: ReadonlyArray<MarkerSet>, 
+/**
+ * `data-*` attributes, named without their prefix. The PDF never
+ * contains them; a live preview reports them for clicks.
+ */
+dataset?: Readonly<Record<string, string>>, };
 
 export type Bookmark = { 
 /**
@@ -624,7 +649,12 @@ id?: string, bookmark?: false | Bookmark,
  * Running markers set where the table starts (`{ name, value }`),
  * shown by `marker` placeholders in headers and footers.
  */
-markers?: ReadonlyArray<MarkerSet>, };
+markers?: ReadonlyArray<MarkerSet>, 
+/**
+ * `data-*` attributes, named without their prefix. The PDF never
+ * contains them; a live preview reports them for clicks.
+ */
+dataset?: Readonly<Record<string, string>>, };
 
 export type TableChild = { "t": "row" } & RowNode;
 
@@ -739,7 +769,12 @@ style?: Style,
  * `rows`); without it, after the last data row. Rows with the same
  * place keep their order.
  */
-before?: number, };
+before?: number, 
+/**
+ * `data-*` attributes, named without their prefix. The PDF never
+ * contains them; a live preview reports them for clicks.
+ */
+dataset?: Readonly<Record<string, string>>, };
 
 export type RowChild = { "t": "cell" } & CellNode;
 
@@ -783,7 +818,12 @@ lang?: string,
 /**
  * Base direction of this cell's content.
  */
-dir?: Dir, };
+dir?: Dir, 
+/**
+ * `data-*` attributes, named without their prefix. The PDF never
+ * contains them; a live preview reports them for clicks.
+ */
+dataset?: Readonly<Record<string, string>>, };
 
 export type HeaderScope = "col" | "row" | "both";
 

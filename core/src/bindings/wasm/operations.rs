@@ -92,14 +92,7 @@ pub(super) fn render(
     result: &mut ResultParts,
 ) -> Result<(), Error> {
     let mut input = Reader::new(request);
-    // The document is followed by all assets in index order. Markup also
-    // supplies the optional text, ends and value buffer indices.
-    let lengths = input.list(4, Reader::u32)?;
-    let channel = if matches!(format, InputFormat::Markup) {
-        input.option(markup_channel)?
-    } else {
-        None
-    };
+    let (lengths, channel) = render_fields(&mut input, format)?;
     input.finish()?;
 
     let input = read_render_input(engine.limits(), &lengths, format, channel)?;
@@ -135,6 +128,39 @@ pub(super) fn render(
         out.str(image.embedding.as_str())?;
     }
     Ok(())
+}
+
+/// The draw list or PDF of a live preview, in the place of a PDF. The preview
+/// request follows the fields of a render.
+#[cfg(feature = "live-preview")]
+pub(super) fn render_preview(
+    engine: &Engine,
+    request: &[u8],
+    format: InputFormat,
+    result: &mut ResultParts,
+) -> Result<(), Error> {
+    let mut input = Reader::new(request);
+    let (lengths, channel) = render_fields(&mut input, format)?;
+    let request = input.str()?;
+    input.finish()?;
+    let input = read_render_input(engine.limits(), &lengths, format, channel)?;
+    result.pdf = engine.render_preview(input, request)?;
+    Ok(())
+}
+
+/// The lengths of the document and all its assets in index order. Markup
+/// also supplies the optional text, ends and value buffer indices.
+fn render_fields(
+    input: &mut Reader<'_>,
+    format: InputFormat,
+) -> Result<(Vec<u32>, Option<DataChannel>), Error> {
+    let lengths = input.list(4, Reader::u32)?;
+    let channel = if matches!(format, InputFormat::Markup) {
+        input.option(markup_channel)?
+    } else {
+        None
+    };
+    Ok((lengths, channel))
 }
 
 fn markup_channel(input: &mut Reader<'_>) -> Result<DataChannel, Error> {

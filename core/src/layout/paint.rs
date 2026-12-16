@@ -21,6 +21,7 @@ mod shapes;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
+use std::sync::Arc;
 
 pub(crate) use shapes::BorderLine;
 use shapes::{Borders, Bounds, Radii};
@@ -36,10 +37,12 @@ use super::structure::{Tagging, inline_key, key, link_alt};
 use super::text::TextLeaf;
 use super::tree::{BoxId, BoxKind, BoxTree};
 use crate::display::{
-    ArtifactKind, Clip, DisplayItem, DisplayPage, FigureBounds, Fill, FilledRect, ImageItem,
-    LinkArea, Mark, MarkSpan, PageGlyphs, PageLabel, PdfPageItem, Position, Structure, VectorPath,
+    ArtifactKind, Clip, DisplayItem, DisplayPage, ElementArea, FigureBounds, Fill, FilledRect,
+    ImageItem, LinkArea, Mark, MarkSpan, PageGlyphs, PageLabel, PdfPageItem, Position, Structure,
+    VectorPath,
 };
 use crate::error::{Error, ErrorCode};
+use crate::navigation::ElementData;
 use crate::table::TotalsContent;
 use crate::text::{Line, LineFragment, ShapedParagraph, TextContext, Typesetter};
 
@@ -128,6 +131,7 @@ pub(super) struct PagePaint {
     glyphs: PageGlyphs,
     pub(super) marks: Vec<MarkSpan>,
     pub(super) links: Vec<LinkArea>,
+    elements: Vec<ElementArea>,
 }
 
 /// The place and structure marks of a subtree painted as an artifact.
@@ -152,6 +156,7 @@ pub(super) fn paint_subtree(
         glyphs: PageGlyphs::default(),
         marks: Vec::new(),
         links: Vec::new(),
+        elements: Vec::new(),
         error: None,
         texts: &[],
         overrides: Vec::new(),
@@ -172,6 +177,7 @@ pub(super) fn paint_subtree(
         glyphs: painter.glyphs,
         marks: painter.marks,
         links: painter.links,
+        elements: painter.elements,
     })
 }
 
@@ -206,13 +212,15 @@ impl FieldPaint<'_> {
 /// Paints each paginated page, including its headers and footers;
 /// `texts` are the shaped running sums that [`FragmentKind::Totals`]
 /// fragments index, `facts` the values of placeholders per page. Tagged
-/// documents get marks and bounds for their single-page figures.
+/// documents get marks and bounds for their single-page figures. Pages
+/// outside `pages` are skipped.
 ///
 /// # Errors
 ///
 /// Font errors of texts with placeholders, with their IR path.
 // Share the paint loop between the writer and validation-only callers.
 #[inline(never)]
+#[allow(clippy::too_many_arguments)]
 pub(super) fn paint(
     tree: &mut BoxTree,
     pagination: &Pagination,
@@ -220,6 +228,7 @@ pub(super) fn paint(
     facts: &Facts,
     text: TextContext<'_>,
     tags: Option<Tagging>,
+    pages: &Range<usize>,
     emit: &mut dyn FnMut(usize, &mut DisplayPage) -> Result<(), Error>,
 ) -> Result<Option<Structure>, Error> {
     const ITEM_CAPACITY: usize = 4_096;
@@ -240,6 +249,9 @@ pub(super) fn paint(
     let mut items = Vec::new();
     let mut glyphs = PageGlyphs::default();
     for (index, page) in pagination.pages.iter().enumerate() {
+        if !pages.contains(&index) {
+            continue;
+        }
         text.cancel.check()?;
         let prepared_regions = regions.prepare(
             tree,
@@ -259,6 +271,7 @@ pub(super) fn paint(
             glyphs,
             marks: Vec::new(),
             links: Vec::new(),
+            elements: Vec::new(),
             texts,
             error: None,
             overrides: Vec::new(),
@@ -361,6 +374,7 @@ pub(super) fn paint(
             glyphs: painter.glyphs,
             marks: painter.marks,
             links: painter.links,
+            elements: painter.elements,
             label,
         };
         emit(index, &mut display)?;
@@ -384,6 +398,7 @@ struct Painter<'t, 'f> {
     /// Tagged documents: the marks of `items`.
     marks: Vec<MarkSpan>,
     links: Vec<LinkArea>,
+    elements: Vec<ElementArea>,
     texts: &'t [TextLeaf],
     /// Text boxes painted with another text while painting a running-total
     /// row: the box and the index of its text in `texts`.
@@ -489,22 +504,25 @@ impl Painter<'_, '_> {
             self.push_span(offset + span.start, span.mark);
         }
         self.links.extend_from_slice(&paint.links);
+        self.elements.extend_from_slice(&paint.elements);
         Ok(())
     }
 
-    /// Records the clickable area of this link fragment.
+    /// Records the clickable area of this link or element fragment.
     fn navigate(&mut self, id: BoxId, x: f32, y: f32, height: f32) {
         let node = self.tree.node(id);
         let Some(nav) = node.nav() else {
             return;
         };
+        let area = Bounds {
+            x,
+            y,
+            width: node.layout.size.width,
+            height,
+        };
+        self.element(nav.element.as_ref(), area);
         if let Some(target) = &nav.link
-            && let Some(bounds) = self.visible_link_area(Bounds {
-                x,
-                y,
-                width: node.layout.size.width,
-                height,
-            })
+            && let Some(bounds) = self.visible_link_area(area)
         {
             let alt = match self.tags {
                 Some(tags) => tags.link_alt(id).map(str::to_owned),
@@ -519,6 +537,33 @@ impl Painter<'_, '_> {
                 target: target.clone(),
                 key: key(id),
                 alt,
+            });
+        }
+    }
+
+    /// Records where a fragment of an element is for a live preview.
+    fn element(&mut self, element: Option<&Arc<ElementData>>, area: Bounds) {
+        if self.tree.records_elements
+            && let Some(element) = element
+            && let Some(bounds) = self.visible_link_area(area)
+        {
+            // A paragraph consists of a box and the lines inside of it.
+            let is_recorded = self.elements.last().is_some_and(|last| {
+                Arc::ptr_eq(&last.element, element)
+                    && last.x <= bounds.x
+                    && last.y <= bounds.y
+                    && last.x + last.width >= bounds.x + bounds.width
+                    && last.y + last.height >= bounds.y + bounds.height
+            });
+            if is_recorded {
+                return;
+            }
+            self.elements.push(ElementArea {
+                x: bounds.x,
+                y: bounds.y,
+                width: bounds.width,
+                height: bounds.height,
+                element: Arc::clone(element),
             });
         }
     }
@@ -942,6 +987,16 @@ impl Painter<'_, '_> {
         if let Some((owner, bounds)) = link_fragment {
             self.inline_link(id, inline, owner, bounds);
         }
+        if self.tree.records_elements {
+            self.inline_elements(
+                inline,
+                fragments
+                    .iter()
+                    .filter(|(fragment, ..)| fragment.width > 0.0)
+                    .map(|&(fragment, _, part)| (part.element, left(fragment), fragment.width)),
+                (top, line.height),
+            );
+        }
 
         // Emit glyphs in source order while keeping their visual positions.
         fragments.sort_by_key(|(fragment, ..)| fragment.clusters.start);
@@ -979,6 +1034,44 @@ impl Painter<'_, '_> {
             }
         }
         Ok(())
+    }
+
+    /// Records the elements of a line; `parts` are its fragments in visual
+    /// order with their element, left edge and width.
+    fn inline_elements(
+        &mut self,
+        inline: &InlineContent,
+        parts: impl Iterator<Item = (Option<u32>, f32, f32)>,
+        (y, height): (f32, f32),
+    ) {
+        let mut areas: Vec<(u32, Bounds)> = Vec::new();
+        let mut last = None;
+        for (element, x, width) in parts {
+            if let Some(element) = element {
+                match areas.last_mut() {
+                    Some((owner, area)) if *owner == element && last == Some(element) => {
+                        area.width = area.width.max(x + width - area.x);
+                    }
+                    _ => areas.push((
+                        element,
+                        Bounds {
+                            x,
+                            y,
+                            width,
+                            height,
+                        },
+                    )),
+                }
+            }
+            last = element;
+        }
+        for (owner, area) in areas {
+            let element = inline
+                .tags
+                .get(owner as usize)
+                .and_then(|node| node.element.as_ref());
+            self.element(element, area);
+        }
     }
 
     fn inline_link(
@@ -1122,14 +1215,9 @@ impl Painter<'_, '_> {
                         continue;
                     }
                     let layout = &row_node.layout;
-                    self.decoration(
-                        row.id,
-                        x + layout.location.x,
-                        y + layout.location.y,
-                        layout.size.height,
-                        true,
-                        true,
-                    );
+                    let (row_x, row_y) = (x + layout.location.x, y + layout.location.y);
+                    self.navigate(row.id, row_x, row_y, layout.size.height);
+                    self.decoration(row.id, row_x, row_y, layout.size.height, true, true);
                 }
             }
         }

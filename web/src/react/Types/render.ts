@@ -1,4 +1,5 @@
 import type { Engine } from '../../engine/Types/engine.ts'
+import type { PreviewOptions } from '../../engine/Types/render-options.ts'
 
 /** Options of `renderToPdf` and `renderToPdfDetailed`. */
 export interface RenderToPdfOptions {
@@ -22,3 +23,7 @@ export interface RenderToPdfOptions {
      */
     readonly timeoutMs?: number
 }
+
+/** Options of `renderToPreview`. */
+export interface RenderToPreviewOptions
+    extends RenderToPdfOptions, Pick<PreviewOptions, 'request'> {}

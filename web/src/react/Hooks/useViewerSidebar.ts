@@ -23,6 +23,7 @@ const browser = globalThis as unknown as {
 
 export function useViewerSidebar(
     document: PdfViewerDocument,
+    session: object,
     tab: PdfViewerSidebarTab,
     activePage: number,
     onError: (error: unknown) => void,
@@ -32,9 +33,11 @@ export function useViewerSidebar(
     const [range, setRange] = useState<readonly [number, number]>([0, 0])
     const [outline, setOutline] = useState<{
         readonly document: PdfViewerDocument
+        readonly session: object
         readonly items?: readonly PdfOutlineItem[]
     }>()
-    const currentOutline = outline?.document === document ? outline : undefined
+    const currentOutline = outline?.session === session ? outline : undefined
+    const isLoaded = outline?.document === document
 
     const updateRange = useCallback(
         (scrollTop: number, clientHeight: number) => {
@@ -86,7 +89,7 @@ export function useViewerSidebar(
     }, [activePage, tab, updateRange])
 
     useEffect(() => {
-        if (tab !== 'outline' || currentOutline !== undefined) return
+        if (tab !== 'outline' || isLoaded) return
         const controller = new AbortController()
         const { signal } = controller
         const load = async () => {
@@ -95,16 +98,16 @@ export function useViewerSidebar(
                     signal,
                     priority: 'background',
                 })
-                if (!signal.aborted) setOutline({ document, items })
+                if (!signal.aborted) setOutline({ document, session, items })
             } catch (error) {
                 if (signal.aborted) return
-                setOutline({ document })
+                setOutline({ document, session })
                 onError(error)
             }
         }
         void load()
         return () => controller.abort()
-    }, [document, tab, currentOutline, onError])
+    }, [document, session, tab, isLoaded, onError])
 
     return {
         state: {

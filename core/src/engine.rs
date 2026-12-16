@@ -21,7 +21,7 @@ use crate::decode::decode_markup;
 use crate::diagnostic::{ImageDiagnostic, WrapDiagnostic};
 use crate::error::{Error, ErrorCode};
 use crate::ir::DataChannel;
-use crate::layout::{Prepared, prepare};
+use crate::layout::{Prepared, Purpose, prepare};
 use crate::limits::Limits;
 use crate::output::{WriteDocInfo, write};
 use crate::parallel::Parallel;
@@ -258,6 +258,24 @@ impl<'a> RenderInput<'a> {
     #[must_use]
     pub fn assets(&self) -> &[Vec<u8>] {
         &self.assets
+    }
+
+    #[cfg(feature = "live-preview")]
+    pub(crate) fn take_assets(&mut self) -> Vec<Vec<u8>> {
+        std::mem::take(&mut self.assets)
+    }
+
+    /// A copy that borrows the document and has no assets.
+    #[cfg(feature = "live-preview")]
+    pub(crate) fn without_assets(&self) -> RenderInput<'_> {
+        RenderInput {
+            ir: Cow::Borrowed(&self.ir),
+            assets: Vec::new(),
+            format: self.format,
+            channel: self.channel,
+            cancel: self.cancel.clone(),
+            fonts: self.fonts.clone(),
+        }
     }
 
     #[must_use]
@@ -652,7 +670,7 @@ impl Engine {
         self.with_layout(
             input,
             assets,
-            false,
+            Purpose::Pdf,
             |mut output, text, parallel, assets, document, mut warnings| {
                 warnings.append(&mut output.warnings);
                 let page_count = output.page_count();
@@ -681,7 +699,7 @@ impl Engine {
         &self,
         input: RenderInput<'a>,
         assets: Vec<Cow<'a, [u8]>>,
-        preview: bool,
+        purpose: Purpose,
         finish: impl FnOnce(
             Prepared,
             TextContext<'_>,
@@ -731,7 +749,7 @@ impl Engine {
             }
         };
         drop(ir);
-        if preview && !document.form_fields.is_empty() {
+        if purpose == Purpose::Viewer && !document.form_fields.is_empty() {
             return Err(Error::new(
                 ErrorCode::UnsupportedLetterhead,
                 "form fields are unsupported in layout preview",
@@ -743,10 +761,10 @@ impl Engine {
             .map(crate::text::HyphenationRules::new)
             .transpose()?;
         #[cfg(not(rentnerpdf_layout_viewer))]
-        let tagging_warnings = if preview {
-            Vec::new()
-        } else {
+        let tagging_warnings = if purpose == Purpose::Pdf {
             crate::tagging::check(&document, self.strict)?
+        } else {
+            Vec::new()
         };
         #[cfg(rentnerpdf_layout_viewer)]
         let tagging_warnings = Vec::new();
@@ -776,7 +794,7 @@ impl Engine {
             hyphenation: hyphenation.as_ref(),
             ..self.text_context(fonts.registry(), &cancel)
         };
-        let output = prepare(&document, styles, text, parallel, &assets, preview)?;
+        let output = prepare(&document, styles, text, parallel, &assets, purpose)?;
         if self.strict
             && let Some(missing) = output.warnings.first()
         {

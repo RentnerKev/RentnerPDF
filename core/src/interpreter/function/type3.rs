@@ -55,6 +55,12 @@ impl Type3 {
         self.functions[0].num_outputs()
     }
 
+    #[cfg(feature = "viewer")]
+    pub(crate) fn work(&self) -> usize {
+        // Each input is evaluated with one of the functions.
+        8 + self.functions.iter().map(Function::work).max().unwrap_or(0)
+    }
+
     /// Evaluate the function with the given input.
     pub(crate) fn eval(&self, input: f32, output: &mut [f32]) -> Option<()> {
         let index = self.find_interval(input);

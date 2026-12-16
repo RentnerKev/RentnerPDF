@@ -19,7 +19,8 @@ use crate::pdf::image::ViewerPixels;
 use crate::pdf::text::{Font as PdfFont, GlyphOutlines, OutlineBuilder, has_color_glyph};
 use crate::text::{FontInstance, FontRegistry, ShapedGlyph};
 use crate::{
-    CacheOptions, Engine, EngineOptions, ErrorCode, FontSet, InputFormat, Limits, RenderInput,
+    CacheOptions, Engine, EngineOptions, ErrorCode, FontFallbackRule, FontSet, InputFormat, Limits,
+    RenderInput,
 };
 
 use super::canvas::Canvas;
@@ -48,6 +49,16 @@ pub struct LayoutDocument {
     outline: Vec<OutlineEntry>,
 }
 
+/// The fonts of a layout, like the options of an engine.
+#[derive(Default)]
+pub struct LayoutFonts {
+    /// Font files; the first one's family is the default family.
+    pub fonts: Vec<Vec<u8>>,
+    /// Font files for families that `fonts` does not define.
+    pub default_fonts: Vec<Vec<u8>>,
+    pub fallback: Vec<FontFallbackRule>,
+}
+
 impl LayoutDocument {
     /// Lay out UTF-8 RentnerPDF JSON with default font files and ordered asset buffers.
     pub fn open(
@@ -55,18 +66,39 @@ impl LayoutDocument {
         default_fonts: Vec<Vec<u8>>,
         assets: Vec<Vec<u8>>,
     ) -> Result<Self, Error> {
-        let total_bytes = default_fonts
-            .iter()
-            .chain(&assets)
-            .fold(json.len(), |sum, buffer| sum.saturating_add(buffer.len()));
+        let fonts = LayoutFonts {
+            default_fonts,
+            ..LayoutFonts::default()
+        };
+        Self::open_with_fonts(json, fonts, assets)
+    }
+
+    /// Lay out UTF-8 RentnerPDF JSON with the fonts of an engine and ordered
+    /// asset buffers.
+    pub fn open_with_fonts(
+        json: Vec<u8>,
+        fonts: LayoutFonts,
+        assets: Vec<Vec<u8>>,
+    ) -> Result<Self, Error> {
+        let buffers = || {
+            fonts
+                .fonts
+                .iter()
+                .chain(&fonts.default_fonts)
+                .chain(&assets)
+        };
+        let total_bytes =
+            buffers().fold(json.len(), |sum, buffer| sum.saturating_add(buffer.len()));
         if json.len() > MAX_LAYOUT_INPUT_BYTES
             || total_bytes > MAX_FILE_BYTES
-            || default_fonts.len().saturating_add(assets.len()) > MAX_LAYOUT_BUFFERS
+            || buffers().count() > MAX_LAYOUT_BUFFERS
         {
             return Err(Error::Limit);
         }
         let engine = Engine::new(EngineOptions {
-            default_fonts,
+            fonts: fonts.fonts,
+            default_fonts: fonts.default_fonts,
+            font_fallback: fonts.fallback,
             limits: Limits {
                 max_input_bytes: MAX_LAYOUT_INPUT_BYTES,
                 max_asset_bytes: MAX_FILE_BYTES,
@@ -90,7 +122,7 @@ impl LayoutDocument {
             .with_layout(
                 input,
                 assets,
-                true,
+                crate::layout::Purpose::Viewer,
                 |mut layout, text, _, mut assets, document, _| {
                     if !document.form_fields.is_empty() {
                         return Ok(Err(Error::UnsupportedContent));
@@ -175,7 +207,7 @@ impl LayoutDocument {
             error => error,
         })?;
         let mut painter = Painter {
-            canvas: Canvas::new(width, height, pixels, cancel)?,
+            canvas: Canvas::new(width, height, pixels, [255; 4], false, cancel)?,
             fonts: self.fonts.registry(),
             assets: &self.assets,
             decoded_images: &self.decoded_images,
@@ -203,6 +235,8 @@ fn engine_error(error: crate::Error) -> Error {
         ErrorCode::LimitExceeded => Error::Limit,
         ErrorCode::Aborted => Error::Cancelled,
         ErrorCode::UnsupportedLetterhead => Error::UnsupportedContent,
+        ErrorCode::FontNotFound => Error::FontNotFound,
+        ErrorCode::UnsupportedFont => Error::UnsupportedFont,
         _ => Error::InvalidLayout,
     }
 }
@@ -408,8 +442,7 @@ impl Painter<'_> {
         let bold = run.synthesis.weight();
         let grouped = bold && fill[3] < 255;
         if grouped {
-            self.canvas
-                .open_group(run.fill.opacity, false, BlendMode::Normal, false)?;
+            self.canvas.open_opacity_group(run.fill.opacity)?;
             fill[3] = 255;
         }
         self.canvas

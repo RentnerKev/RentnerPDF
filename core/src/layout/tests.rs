@@ -148,6 +148,7 @@ impl Laid {
             &self.facts,
             text,
             None,
+            &(0..usize::MAX),
             &mut |_, page| {
                 pages.push(std::mem::take(page));
                 Ok(())

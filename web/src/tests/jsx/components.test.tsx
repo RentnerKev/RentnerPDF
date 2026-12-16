@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import {
+    Cell,
     Document,
     Image,
     IR_VERSION,
@@ -8,6 +9,8 @@ import {
     PageBreak,
     RentnerPdfError,
     renderToIrSync,
+    Row,
+    Table,
     Text,
     View,
 } from '../../index.ts'
@@ -65,6 +68,40 @@ describe('Image, PageBreak and Keep', () => {
                 },
             ],
         })
+    })
+
+    test('data attributes become the dataset of a node', () => {
+        const { pages } = renderToIrSync(
+            <Document>
+                <Page>
+                    <View id="lines" dataset={{ line: 1 }} data-line={2}>
+                        <Text data-line-id="a" data-empty={undefined}>
+                            A
+                        </Text>
+                    </View>
+                    <Table columns={[{ width: '1fr' }]}>
+                        <Row data-line={3}>
+                            <Cell data-field="price">1,00</Cell>
+                        </Row>
+                    </Table>
+                </Page>
+            </Document>,
+        )
+        expect(pages[0]!.children).toMatchObject([
+            {
+                id: 'lines',
+                dataset: { line: '2' },
+                children: [{ dataset: { lineId: 'a' } }],
+            },
+            {
+                children: [
+                    {
+                        dataset: { line: '3' },
+                        children: [{ dataset: { field: 'price' } }],
+                    },
+                ],
+            },
+        ])
     })
 
     test('Image and PageBreak take no children', () => {

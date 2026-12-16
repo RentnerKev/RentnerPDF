@@ -13,6 +13,12 @@ pub(crate) fn has_svg_data(font: &Font, glyph: GlyphId) -> bool {
         .is_some()
 }
 
+/// The SVG document of a glyph, if the font has one.
+#[cfg(feature = "live-preview")]
+pub(crate) fn document(font: &Font, glyph: GlyphId) -> Option<&[u8]> {
+    Svg::new(&font.tables()?)?.glyph_data(glyph)
+}
+
 /// Draws an SVG glyph with `SerializeSettings::render_svg_glyph_fn`. The callback gets the
 /// document of the glyph, the colour of the current paint, the glyph, the size of the em
 /// square and the surface; it returns `None` if it cannot draw the glyph.

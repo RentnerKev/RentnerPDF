@@ -19,7 +19,7 @@ import {
     fitViewerScale,
     layoutViewerPages,
     pageInset,
-    viewerPageProgress,
+    viewerAnchor,
     viewerScrollHeight,
     visibleViewerPages,
 } from '../viewer-layout.ts'
@@ -69,6 +69,7 @@ export function samePlacement(
 export function useViewerViewport(
     viewport: RefObject<HTMLDivElement | null>,
     sizes: readonly PdfPageSize[] | undefined,
+    session: object | undefined,
     selectedScale: number | undefined,
     rotation: ViewerRotation,
     pageMode: PdfViewerPageMode,
@@ -137,8 +138,8 @@ export function useViewerViewport(
         layout: ViewerLayout
         scale: number
         rotation: ViewerRotation
-        sizes: typeof sizes
-    }>({ layout: emptyLayout, scale: 1, rotation: 0, sizes: undefined })
+        session: object | undefined
+    }>({ layout: emptyLayout, scale: 1, rotation: 0, session: undefined })
 
     const pages = useMemo(
         () =>
@@ -202,33 +203,35 @@ export function useViewerViewport(
 
     useLayoutEffect(() => {
         const prev = geometry.current
-        if (prev.layout === layout && prev.sizes === sizes) return
+        if (prev.layout === layout && prev.session === session) return
+        const el = viewport.current as ScrollViewport | null
+        // Pages that changed their size or number keep the reader's place.
         if (
-            prev.sizes === sizes &&
+            el !== null &&
+            session !== undefined &&
+            prev.session === session &&
             prev.rotation === rotation &&
-            prev.scale !== scale &&
             !nextScroll.current
         ) {
-            const liveTop = scrollTopRef.current
-            const idx = activeViewerPage(
+            const top = viewerAnchor(
                 prev.layout,
-                liveTop + pageInset,
+                layout,
+                scrollTopRef.current,
                 selectedPage,
+                el.clientHeight,
             )
-            const oldPage = prev.layout.pages[idx]
-            const nextPage = layout.pages[idx]
-            if (oldPage && nextPage) {
+            if (top !== undefined)
                 nextScroll.current = {
-                    top:
-                        nextPage.top -
-                        pageInset +
-                        viewerPageProgress(oldPage, liveTop) * nextPage.height,
-                    horizontalCenter: 0.5,
+                    top,
+                    horizontalCenter:
+                        prev.scale === scale
+                            ? (el.scrollLeft + el.clientWidth / 2) /
+                              Math.max(1, el.scrollWidth)
+                            : 0.5,
                 }
-            }
         }
-        geometry.current = { layout, scale, rotation, sizes }
-    }, [layout, scale, rotation, sizes, selectedPage, nextScroll])
+        geometry.current = { layout, scale, rotation, session }
+    }, [layout, scale, rotation, session, selectedPage, nextScroll, viewport])
 
     useLayoutEffect(() => {
         const el = viewport.current as ScrollViewport | null

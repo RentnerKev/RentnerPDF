@@ -1,11 +1,19 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { cpus } from 'node:os'
 import { resolve } from 'node:path'
+import { text } from 'node:stream/consumers'
 import { chromium, type Browser } from 'playwright'
 import { PNG } from 'pngjs'
+import { editBundle, editVersions } from './edit-bundles.ts'
+import {
+    measureEdits,
+    previewEngine,
+    previewResponse,
+    summarizeEdits,
+} from './edit.ts'
 import manifest from './package.json' with { type: 'json' }
 
 const root = resolve(import.meta.dirname, '../..')
@@ -39,9 +47,43 @@ serve(
         'node_modules/pdfjs-dist/build/pdf.worker.min.mjs',
     ),
 )
+const typeOf = (name: string): string =>
+    name.endsWith('.js')
+        ? 'text/javascript'
+        : name.endsWith('.wasm')
+          ? 'application/wasm'
+          : 'application/octet-stream'
+for (const version of editVersions)
+    for (const [from, to] of [
+        [editBundle(version), ''],
+        [version.wasm, 'wasm/pkg/'],
+        [resolve(version.dist, 'fonts'), 'fonts/'],
+    ] as const)
+        for (const name of readdirSync(from))
+            serve(
+                `${version.name}/${to}${name}`,
+                typeOf(name),
+                resolve(from, name),
+            )
+
+const engine = await previewEngine()
 const server = createServer((request, response) => {
     const url = new URL(request.url ?? '/', 'http://localhost')
-    if (documents.some((id) => url.pathname === '/' + id + '/')) {
+    if (url.pathname === '/preview') {
+        void (async () => {
+            try {
+                response.end(await previewResponse(engine, await text(request)))
+            } catch (error) {
+                console.error(error)
+                response.writeHead(500).end()
+            }
+        })()
+        return
+    }
+    if (
+        url.pathname === '/edit/' ||
+        documents.some((id) => url.pathname === '/' + id + '/')
+    ) {
         response.writeHead(200, { 'Content-Type': 'text/html' })
         response.end(
             '<!doctype html><style>*{margin:0;border:0}html,body,#viewer,iframe{width:100%;height:100%}#viewer>section{height:100%!important;max-height:none!important}</style><div id="viewer"></div>',
@@ -185,6 +227,14 @@ try {
             }
         }
     }
+    const edits = await measureEdits(
+        browser,
+        'http://127.0.0.1:' + address.port,
+        repeats,
+        10,
+    )
+    const summary = summarizeEdits(edits)
+    console.table(summary)
     const result = {
         commit: execFileSync('git', ['rev-parse', 'HEAD'], {
             cwd: root,
@@ -205,6 +255,11 @@ try {
             }
         }),
         samples,
+        edits: {
+            method: 'Elapsed milliseconds from inserting the page bundle (open) or from the input event (edit) to the first Chromium compositor frame with the mark of that edit. Each round opens a new browser context per version, route and document and edits it ten times. The server route waits for 50 ms and for the response at 10 Mbit/s.',
+            summary,
+            samples: edits,
+        },
     }
     writeFileSync(
         resolve(output, 'viewer.json'),
@@ -213,4 +268,5 @@ try {
 } finally {
     await browser.close()
     server.close()
+    await engine.close()
 }

@@ -4,7 +4,10 @@ import type {
     FontSource,
     RenderInput,
 } from '../../engine/Types/engine.ts'
-import type { RenderOptions } from '../../engine/Types/render-options.ts'
+import type {
+    PreviewOptions,
+    RenderOptions,
+} from '../../engine/Types/render-options.ts'
 import type {
     PdfBytes,
     RenderResult,
@@ -99,6 +102,14 @@ export interface WorkerEngine {
         input: RenderInput,
         options?: RenderOptions,
     ): Promise<RenderResult>
+    /**
+     * Renders what `PdfPreview` shows while a document is edited, like
+     * `Engine.renderPreview`: pass it on from the component's `render`.
+     */
+    renderPreview(
+        input: RenderInput,
+        options?: PreviewOptions,
+    ): Promise<PdfBytes>
     /**
      * Registers another font file in the worker, like
      * `Engine.registerFont`. It takes its turn with the renders: renders

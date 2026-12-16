@@ -58,6 +58,29 @@ pub(super) fn paint_pixel(
     target[3] = total as u8;
 }
 
+/// The color that gives the blended result when it is composited with normal blending.
+#[cfg(not(rentnerpdf_layout_viewer))]
+pub(super) fn blend_colors(backdrop: [u8; 4], source: [u8; 4], mode: BlendMode) -> [u8; 4] {
+    if mode == BlendMode::Normal || backdrop[3] == 0 {
+        return source;
+    }
+    let [red, green, blue, backdrop_alpha] = backdrop;
+    let [source_red, source_green, source_blue, alpha] = source;
+    let [red, green, blue] = blended_source(
+        [red, green, blue],
+        [source_red, source_green, source_blue],
+        backdrop_alpha,
+        mode,
+    );
+    [red, green, blue, alpha]
+}
+
+/// The luminosity of an opaque color.
+#[cfg(not(rentnerpdf_layout_viewer))]
+pub(super) fn luminosity_of([red, green, blue, _]: [u8; 4]) -> u8 {
+    luminosity([red, green, blue].map(f32::from)).round() as u8
+}
+
 #[cfg(not(rentnerpdf_layout_viewer))]
 fn blended_source(
     backdrop: [u8; 3],

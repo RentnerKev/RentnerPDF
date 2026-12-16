@@ -8,25 +8,12 @@ import type {
 import { useViewerSidebar } from './Hooks/useViewerSidebar.ts'
 import { useViewerThumbnail } from './Hooks/useViewerThumbnail.ts'
 import type {
-    PdfViewerSidebarTab,
     ViewerPageNavigation,
     ViewerRotation,
+    ViewerSidebarProps,
 } from './Types/viewer.ts'
 import { thumbnailRowHeight } from './viewer-layout.ts'
 import type { ViewerPart } from './viewer-styles.ts'
-
-interface ViewerSidebarProps {
-    readonly part: ViewerPart
-    readonly document: PdfViewerDocument
-    readonly sizes: readonly PdfPageSize[]
-    readonly tab: PdfViewerSidebarTab
-    readonly activePage: number
-    readonly rotation: ViewerRotation
-    readonly ratio: number
-    readonly goToPage: ViewerPageNavigation
-    readonly onTab: (tab: PdfViewerSidebarTab) => void
-    readonly onError: (error: unknown) => void
-}
 
 const sidebar: CSSProperties = {
     display: 'flex',
@@ -179,6 +166,7 @@ export const ViewerSidebar = memo(function ViewerSidebar(
     const {
         part,
         document,
+        session,
         sizes,
         tab,
         activePage,
@@ -190,6 +178,7 @@ export const ViewerSidebar = memo(function ViewerSidebar(
     } = props
     const { state, handler, refs } = useViewerSidebar(
         document,
+        session,
         tab,
         activePage,
         onError,

@@ -14,7 +14,7 @@ use crate::viewer::{Error, Frame, MAX_FILE_BYTES, content};
 #[cfg(not(rentnerpdf_layout_viewer))]
 use crate::viewer::Document;
 #[cfg(rentnerpdf_layout_viewer)]
-use crate::viewer::{LayoutDocument as Document, layout::MAX_LAYOUT_BUFFERS};
+use crate::viewer::{LayoutDocument as Document, LayoutFonts, layout::MAX_LAYOUT_BUFFERS};
 
 #[cfg(not(rentnerpdf_layout_viewer))]
 struct SecretBytes(Vec<u8>);
@@ -43,7 +43,7 @@ struct Runtime {
 #[cfg(rentnerpdf_layout_viewer)]
 #[derive(Default)]
 struct LayoutInputs {
-    fonts: Vec<Vec<u8>>,
+    fonts: LayoutFonts,
     assets: Vec<Vec<u8>>,
     bytes: usize,
 }
@@ -80,24 +80,64 @@ impl Runtime {
     }
 
     #[cfg(rentnerpdf_layout_viewer)]
-    fn stage(&mut self, font: bool) -> u32 {
+    fn stage(&mut self, kind: Upload) -> u32 {
         let Some(input) = self.input.take() else {
             return Status::NoInput as u32;
         };
-        if self.layout.fonts.len() + self.layout.assets.len() >= MAX_LAYOUT_BUFFERS {
+        let LayoutInputs {
+            fonts,
+            assets,
+            bytes,
+        } = &mut self.layout;
+        let count = fonts.fonts.len() + fonts.default_fonts.len() + assets.len();
+        if count >= MAX_LAYOUT_BUFFERS {
             return Status::Limit as u32;
         }
-        if font && input.is_empty() {
+        if !matches!(kind, Upload::Asset) && input.is_empty() {
             return Status::InvalidLayout as u32;
         }
-        self.layout.bytes += input.len();
-        if font {
-            self.layout.fonts.push(input);
-        } else {
-            self.layout.assets.push(input);
+        *bytes += input.len();
+        match kind {
+            Upload::Font => fonts.fonts.push(input),
+            Upload::DefaultFont => fonts.default_fonts.push(input),
+            Upload::Asset => assets.push(input),
         }
         Status::Ok as u32
     }
+
+    /// Script, language and family names, each ended by a zero byte.
+    #[cfg(rentnerpdf_layout_viewer)]
+    fn stage_fallback(&mut self) -> u32 {
+        let Some(input) = self.input.take() else {
+            return Status::NoInput as u32;
+        };
+        let Ok(text) = String::from_utf8(input) else {
+            return Status::InvalidLayout as u32;
+        };
+        let mut names = text.split_terminator('\0').map(str::to_owned);
+        let (Some(script), Some(language)) = (names.next(), names.next()) else {
+            return Status::InvalidLayout as u32;
+        };
+        let rules = &mut self.layout.fonts.fallback;
+        if rules.len() >= MAX_LAYOUT_BUFFERS {
+            return Status::Limit as u32;
+        }
+        rules.push(crate::FontFallbackRule {
+            script,
+            language: (!language.is_empty()).then_some(language),
+            families: names.collect(),
+        });
+        Status::Ok as u32
+    }
+}
+
+/// What a staged buffer of a layout is.
+#[cfg(rentnerpdf_layout_viewer)]
+#[derive(Clone, Copy)]
+enum Upload {
+    Font,
+    DefaultFont,
+    Asset,
 }
 
 thread_local! {
@@ -119,6 +159,8 @@ enum Status {
     InvalidLayout = 10,
     MissingFormFont = 11,
     MissingFormGlyph = 12,
+    FontNotFound = 13,
+    UnsupportedFont = 14,
 }
 
 impl From<Error> for Status {
@@ -134,13 +176,15 @@ impl From<Error> for Status {
             Error::UnsupportedContent => Self::UnsupportedContent,
             Error::MissingFormFont => Self::MissingFormFont,
             Error::MissingFormGlyph => Self::MissingFormGlyph,
+            Error::FontNotFound => Self::FontNotFound,
+            Error::UnsupportedFont => Self::UnsupportedFont,
         }
     }
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn rpdf_viewer_abi_version() -> u32 {
-    3
+    4
 }
 
 // Returns and clears the first unresolved object number for range retries.
@@ -237,14 +281,25 @@ pub extern "C" fn rpdf_viewer_open() -> u32 {
 
 #[cfg(rentnerpdf_layout_viewer)]
 #[unsafe(no_mangle)]
-pub extern "C" fn rpdf_viewer_add_font() -> u32 {
-    RUNTIME.with_borrow_mut(|runtime| runtime.stage(true))
+pub extern "C" fn rpdf_viewer_add_font(is_default: u32) -> u32 {
+    let kind = if is_default == 0 {
+        Upload::Font
+    } else {
+        Upload::DefaultFont
+    };
+    RUNTIME.with_borrow_mut(|runtime| runtime.stage(kind))
+}
+
+#[cfg(rentnerpdf_layout_viewer)]
+#[unsafe(no_mangle)]
+pub extern "C" fn rpdf_viewer_add_font_fallback() -> u32 {
+    RUNTIME.with_borrow_mut(Runtime::stage_fallback)
 }
 
 #[cfg(rentnerpdf_layout_viewer)]
 #[unsafe(no_mangle)]
 pub extern "C" fn rpdf_viewer_add_asset() -> u32 {
-    RUNTIME.with_borrow_mut(|runtime| runtime.stage(false))
+    RUNTIME.with_borrow_mut(|runtime| runtime.stage(Upload::Asset))
 }
 
 #[cfg(rentnerpdf_layout_viewer)]
@@ -255,7 +310,11 @@ pub extern "C" fn rpdf_viewer_open_layout() -> u32 {
         let Some(input) = runtime.input.take() else {
             return Status::NoInput as u32;
         };
-        runtime.open(Document::open(input, layout.fonts, layout.assets))
+        runtime.open(Document::open_with_fonts(
+            input,
+            layout.fonts,
+            layout.assets,
+        ))
     })
 }
 
@@ -292,13 +351,24 @@ pub extern "C" fn rpdf_viewer_page_count() -> u32 {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn rpdf_viewer_render(index: u32, scale: f64) -> u32 {
+    render(|document| document.render_page(index as usize, scale, None))
+}
+
+// A page without its white paper, as a letterhead below other content.
+#[cfg(not(rentnerpdf_layout_viewer))]
+#[unsafe(no_mangle)]
+pub extern "C" fn rpdf_viewer_render_transparent(index: u32, scale: f64) -> u32 {
+    render(|document| document.render_page_transparent(index as usize, scale, None))
+}
+
+fn render(draw: impl FnOnce(&Document) -> Result<Frame, Error>) -> u32 {
     clear_missing();
     RUNTIME.with_borrow_mut(|runtime| {
         runtime.frame = None;
         let Some(document) = &runtime.document else {
             return Status::NoDocument as u32;
         };
-        match document.render_page(index as usize, scale, None) {
+        match draw(document) {
             Ok(frame) => {
                 runtime.frame = Some(frame);
                 Status::Ok as u32

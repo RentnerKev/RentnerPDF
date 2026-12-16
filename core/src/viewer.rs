@@ -12,7 +12,7 @@ mod wasm;
 pub use content::{
     FieldOption, FieldRegion, FieldType, LinkDestination, LinkRegion, PageContent, TextRegion,
 };
-pub use layout::LayoutDocument;
+pub use layout::{LayoutDocument, LayoutFonts};
 
 use std::fmt;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -193,25 +193,57 @@ impl Document {
         scale: f64,
         cancel: Option<&AtomicBool>,
     ) -> Result<Frame, Error> {
+        self.render(index, scale, [255; 4], cancel)
+    }
+
+    /// Render a zero-based page without the white page behind its content.
+    ///
+    /// The colors of the frame have straight (not premultiplied) alpha. Objects that the page
+    /// blends with its background keep their own color where nothing lies below them.
+    pub fn render_page_transparent(
+        &self,
+        index: usize,
+        scale: f64,
+        cancel: Option<&AtomicBool>,
+    ) -> Result<Frame, Error> {
+        self.render(index, scale, [0; 4], cancel)
+    }
+
+    fn render(
+        &self,
+        index: usize,
+        scale: f64,
+        background: [u8; 4],
+        cancel: Option<&AtomicBool>,
+    ) -> Result<Frame, Error> {
         check_render(scale, cancel)?;
         let size = self.page_size(index).ok_or(Error::PageNotFound)?;
         let (width, height, pixels) = raster_size(size, scale)?;
         self.check_page_work(index, MAX_PAGE_WORK)?;
         let page = self.pdf.page(index).ok_or(Error::InvalidPdf)?;
-        let mut canvas = canvas::Canvas::new(width, height, pixels, cancel)?;
         let cache = InterpreterCache::with_shared(
             self.object_cache.clone(),
             self.font_programs.clone(),
             false,
         );
-        let mut context = Context::new(
-            Affine::scale(scale) * page.initial_transform(true).to_kurbo(),
-            Rect::new(0.0, 0.0, width as f64, height as f64),
-            &cache,
-            page.xref(),
-            self.settings.clone(),
-        );
-        interpret_page(&page, &mut context, &mut canvas);
+        let draw = |isolate_groups| {
+            let mut canvas =
+                canvas::Canvas::new(width, height, pixels, background, isolate_groups, cancel)?;
+            let mut context = Context::new(
+                Affine::scale(scale) * page.initial_transform(true).to_kurbo(),
+                Rect::new(0.0, 0.0, width as f64, height as f64),
+                &cache,
+                page.xref(),
+                self.settings.clone(),
+            );
+            interpret_page(&page, &mut context, &mut canvas);
+            Ok::<_, Error>(canvas)
+        };
+        let mut canvas = draw(false)?;
+        if canvas.needs_isolation() {
+            drop(canvas);
+            canvas = draw(true)?;
+        }
         Ok(Frame {
             width: width as u32,
             height: height as u32,
@@ -318,6 +350,10 @@ pub enum Error {
     InvalidPdf,
     /// The RentnerPDF layout or its input resources are invalid.
     InvalidLayout,
+    /// No font is available for the text of a RentnerPDF layout.
+    FontNotFound,
+    /// A font of a RentnerPDF layout cannot be read.
+    UnsupportedFont,
     /// The document requires decryption.
     EncryptedPdf,
     /// The requested page is absent.
@@ -341,6 +377,8 @@ impl fmt::Display for Error {
         formatter.write_str(match self {
             Self::InvalidPdf => "invalid PDF",
             Self::InvalidLayout => "invalid RentnerPDF layout",
+            Self::FontNotFound => "no font is available for the text of the layout",
+            Self::UnsupportedFont => "a font of the layout cannot be read",
             Self::EncryptedPdf => "encrypted PDF",
             Self::PageNotFound => "page not found",
             Self::InvalidScale => "the render scale must be positive and finite",

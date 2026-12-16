@@ -42,11 +42,13 @@ interface PdfExports extends ViewerExports {
     rpdf_viewer_password(): number
     rpdf_viewer_is_encrypted(): number
     rpdf_viewer_form_font(): number
+    rpdf_viewer_render_transparent(index: number, scale: number): number
     rpdf_viewer_fill(): number
 }
 
 interface LayoutExports extends ViewerExports {
-    rpdf_viewer_add_font(): number
+    rpdf_viewer_add_font(isDefault: number): number
+    rpdf_viewer_add_font_fallback(): number
     rpdf_viewer_add_asset(): number
     rpdf_viewer_open_layout(): number
 }
@@ -157,13 +159,31 @@ function loadFonts(): Promise<Uint8Array[]> {
     return defaultFontsPromise
 }
 
-function readLayoutBlobs(
-    layout: ViewerLayoutInput,
-): Promise<[ArrayBuffer, ArrayBuffer[]]> {
-    return Promise.all([
-        layout.ir.arrayBuffer(),
-        Promise.all(layout.assets.map((asset) => asset.arrayBuffer())),
+interface LayoutBytes {
+    readonly ir: Uint8Array
+    readonly assets: readonly Uint8Array[]
+    /** Font files in registration order and whether they are defaults. */
+    readonly fonts: readonly (readonly [Uint8Array, boolean])[]
+}
+
+const readBlob = async (blob: Blob): Promise<Uint8Array> =>
+    new Uint8Array(await blob.arrayBuffer())
+
+async function readLayout(layout: ViewerLayoutInput): Promise<LayoutBytes> {
+    const [ir, assets, fonts, defaultFonts] = await Promise.all([
+        readBlob(layout.ir),
+        Promise.all(layout.assets.map(readBlob)),
+        Promise.all(layout.fonts.map(readBlob)),
+        layout.hasDefaultFonts ? loadFonts() : [],
     ])
+    return {
+        ir,
+        assets,
+        fonts: [
+            ...fonts.map((font) => [font, false] as const),
+            ...defaultFonts.map((font) => [font, true] as const),
+        ],
+    }
 }
 
 function post(reply: ViewerResponse, transfer: ArrayBuffer[] = []): void {
@@ -213,6 +233,16 @@ function check(status: number): void {
                 'INCOMPLETE_RENDER',
                 'A PDF form character is unavailable in the document fonts and Noto Sans. Use a PDF with the required font embedded.',
             )
+        case 13:
+            throw engineError(
+                'FONT_NOT_FOUND',
+                'No font is available for the text: pass fonts with the document, or keep the default font',
+            )
+        case 14:
+            throw engineError(
+                'UNSUPPORTED_FONT',
+                'A font of the document cannot be read',
+            )
         default:
             throw engineError(
                 'INTERNAL',
@@ -247,7 +277,7 @@ function acquireInstance(compiled: object): ViewerExports {
         return instance.exports
     }
     const exports = new WebAssembly.Instance(compiled).exports
-    if (exports.rpdf_viewer_abi_version?.() !== 3)
+    if (exports.rpdf_viewer_abi_version?.() !== 4)
         throw new Error('Incompatible RentnerPDF viewer WebAssembly interface')
     instance = { module: compiled, exports }
     return exports
@@ -262,31 +292,31 @@ async function open({
     ViewerExports | undefined
 > {
     if ('layout' in source) {
-        let [compiled, fonts, layoutBytes] = (await Promise.all([
+        const [compiled, { ir, assets, fonts }] = await Promise.all([
             viewerModule(true, cachedModule),
-            loadFonts(),
-            readLayoutBlobs(source.layout),
-        ])) as [
-            object,
-            Uint8Array[] | undefined,
-            [ArrayBuffer, ArrayBuffer[]] | undefined,
-        ]
+            readLayout(source.layout),
+        ])
         const viewer = acquireInstance(compiled)
         if (!('rpdf_viewer_open_layout' in viewer))
             throw new Error('Expected the layout viewer module')
         const layoutViewer = viewer as LayoutExports
-        for (const font of fonts!) {
+        for (const [font, isDefault] of fonts) {
             write(layoutViewer, font)
-            check(layoutViewer.rpdf_viewer_add_font())
+            check(layoutViewer.rpdf_viewer_add_font(Number(isDefault)))
         }
-        fonts = undefined
-        const [ir, assets] = layoutBytes!
+        for (const rule of source.layout.fontFallback) {
+            const names = [rule.script, rule.language ?? '', ...rule.families]
+            write(
+                layoutViewer,
+                utf8Encoder.encode(names.map((name) => `${name}\0`).join('')),
+            )
+            check(layoutViewer.rpdf_viewer_add_font_fallback())
+        }
         for (const asset of assets) {
-            write(layoutViewer, new Uint8Array(asset))
+            write(layoutViewer, asset)
             check(layoutViewer.rpdf_viewer_add_asset())
         }
-        write(layoutViewer, new Uint8Array(ir))
-        layoutBytes = undefined
+        write(layoutViewer, ir)
         check(layoutViewer.rpdf_viewer_open_layout())
         return emitOpened(layoutViewer, compiled, cachedModule)
     }
@@ -472,9 +502,8 @@ async function fill(
 async function exportLayout({
     layout,
 }: Extract<ViewerRequest, { type: 'export' }>): Promise<Blob> {
-    const [fonts, [ir, assets]] = await Promise.all([
-        loadFonts(),
-        readLayoutBlobs(layout),
+    const [{ ir, assets, fonts }] = await Promise.all([
+        readLayout(layout),
         binding.default(
             withScriptQuery(
                 new URL('./rentnerpdf_wasm_bg.wasm', import.meta.url),
@@ -488,18 +517,12 @@ async function exportLayout({
     const options = new binding.EngineOptions()
     options.setLimit('maxInputBytes', 32 * 1024 * 1024)
     options.setLimit('maxAssetBytes', 128 * 1024 * 1024)
-    const engine = values.instantiateEngine(
-        options,
-        fonts.map((font) => [font, true] as const),
-    )
+    for (const rule of layout.fontFallback)
+        options.addFontFallback(rule.script, [...rule.families], rule.language)
+    const engine = values.instantiateEngine(options, fonts)
     try {
         return new Blob(
-            [
-                engine.render(
-                    new Uint8Array(ir),
-                    assets.map((asset) => new Uint8Array(asset)),
-                ) as Uint8Array<ArrayBuffer>,
-            ],
+            [engine.render(ir, [...assets]) as Uint8Array<ArrayBuffer>],
             { type: 'application/pdf' },
         )
     } finally {
@@ -572,13 +595,16 @@ async function answer(request: ViewerRequest): Promise<void> {
         }
         case 'render': {
             if (!viewer) throw new Error('PDF viewer has no open document')
-            if (
-                needsData(
-                    viewer,
-                    viewer.rpdf_viewer_render(request.index, request.scale),
-                )
-            )
-                return
+            const { index, scale } = request
+            const status =
+                request.isTransparent &&
+                'rpdf_viewer_render_transparent' in viewer
+                    ? (viewer as PdfExports).rpdf_viewer_render_transparent(
+                          index,
+                          scale,
+                      )
+                    : viewer.rpdf_viewer_render(index, scale)
+            if (needsData(viewer, status)) return
             const frame = readFrame(viewer)
             post({ type: 'rendered', frame }, [frame.rgba.buffer])
             return

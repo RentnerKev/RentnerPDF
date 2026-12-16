@@ -19,6 +19,12 @@ pub mod png;
 mod viewer;
 #[cfg(feature = "viewer")]
 pub(crate) use viewer::ViewerPixels;
+#[cfg(feature = "live-preview")]
+mod web;
+#[cfg(all(feature = "live-preview", feature = "viewer"))]
+pub(crate) use web::png_file;
+#[cfg(feature = "live-preview")]
+pub(crate) use web::upright;
 #[allow(missing_docs)]
 pub mod webp;
 

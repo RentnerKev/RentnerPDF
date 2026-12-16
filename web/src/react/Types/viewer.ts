@@ -11,6 +11,7 @@ import type {
 import type {
     PdfFormField,
     PdfFormValues,
+    PdfPageContent,
     PdfPageSize,
     PdfSource,
     PdfViewerDocument,
@@ -131,6 +132,7 @@ export type PdfViewerPart =
     | 'textLayer'
     | 'textRun'
     | 'link'
+    | 'element'
     | 'highlight'
     | 'activeHighlight'
     | 'message'
@@ -231,9 +233,52 @@ export type ViewerPageNavigation = (
     left?: number,
 ) => void
 
+export interface ViewerPageOverlayProps {
+    readonly part: ViewerPart
+    readonly document: PdfViewerDocument
+    readonly index: number
+    readonly scale: number
+    readonly rotation: number
+    readonly content: PdfPageContent
+}
+
+interface ViewerToolProps {
+    /** Receives what keeps a tool from loading. */
+    readonly onError: (error: unknown) => void
+}
+
+/** Toolbar, search and sidebar; a live preview loads them on demand. */
+export interface ViewerTools {
+    readonly Toolbar: ComponentType<ViewerToolbarProps & ViewerToolProps>
+    readonly SearchBar: ComponentType<ViewerSearchBarProps & ViewerToolProps>
+    readonly Sidebar: ComponentType<ViewerSidebarProps>
+}
+
+/** The viewer around an opened document. */
+export interface ViewerShellProps extends Omit<
+    PdfViewerProps,
+    | 'source'
+    | 'assetBaseUrl'
+    | 'password'
+    | 'onProgress'
+    | 'rangeRequests'
+    | 'onError'
+> {
+    readonly document: ViewerDocumentState
+    readonly tools: ViewerTools
+    /** Names a download without a `fileName`. */
+    readonly source?: PdfSource
+    /** Drawn above the text of every page. */
+    readonly Overlay?: ComponentType<ViewerPageOverlayProps>
+    /** Stays the same function. */
+    readonly onError: (error: unknown) => void
+}
+
 export interface PdfViewerPageProps {
     readonly part: ViewerPart
     readonly document: PdfViewerDocument
+    readonly session: object
+    readonly Overlay: ComponentType<ViewerPageOverlayProps> | undefined
     readonly page: ViewerPagePlacement
     readonly rotation: number
     readonly goToPage: ViewerPageNavigation
@@ -256,7 +301,74 @@ export type ViewerDocumentState =
           readonly status: 'ready'
           readonly document: PdfViewerDocument
           readonly sizes: readonly PdfPageSize[]
+          /**
+           * The same for all revisions of one document. The viewer keeps its
+           * page, zoom, search and form values for as long as it lasts.
+           */
+          readonly session: object
       }
+
+export interface ViewerToolbarProps {
+    readonly part: ViewerPart
+    readonly icons?: PdfViewerToolbarIcons
+    readonly Select?: PdfViewerProps['toolbarSelect']
+    readonly state: Pick<
+        PdfViewerLogicResult['state'],
+        | 'toolbar'
+        | 'pageCount'
+        | 'pageEntry'
+        | 'canGoBack'
+        | 'canGoForward'
+        | 'zoomLabel'
+        | 'canZoomOut'
+        | 'canZoomIn'
+        | 'search'
+        | 'filesBusy'
+        | 'canFullscreen'
+        | 'isFullscreen'
+        | 'sidebarEnabled'
+        | 'sidebarTab'
+        | 'pageMode'
+        | 'theme'
+    >
+    readonly handler: Pick<
+        PdfViewerLogicResult['handler'],
+        | 'handlePreviousPage'
+        | 'handleNextPage'
+        | 'handlePageEntry'
+        | 'handlePageCommit'
+        | 'handlePageKey'
+        | 'handleZoomOut'
+        | 'handleZoomIn'
+        | 'handleRotate'
+        | 'handleDownload'
+        | 'handlePrint'
+        | 'handleFullscreen'
+        | 'handleToggleSidebar'
+        | 'handlePageMode'
+        | 'handleTheme'
+    >
+}
+
+export interface ViewerSearchBarProps {
+    readonly part: ViewerPart
+    readonly search: ViewerSearch
+    readonly icons?: PdfViewerToolbarIcons
+}
+
+export interface ViewerSidebarProps {
+    readonly part: ViewerPart
+    readonly document: PdfViewerDocument
+    readonly session: object
+    readonly sizes: readonly PdfPageSize[]
+    readonly tab: PdfViewerSidebarTab
+    readonly activePage: number
+    readonly rotation: ViewerRotation
+    readonly ratio: number
+    readonly goToPage: ViewerPageNavigation
+    readonly onTab: (tab: PdfViewerSidebarTab) => void
+    readonly onError: (error: unknown) => void
+}
 
 export interface PdfViewerLogicResult {
     readonly state: {

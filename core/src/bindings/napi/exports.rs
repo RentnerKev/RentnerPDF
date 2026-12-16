@@ -187,6 +187,19 @@ callback!(render_markup_detailed, 4, |env, args| {
     render_async_call(env, &args, true, OutputKind::Detailed)
 });
 
+// The draw list or PDF of a live preview. The request comes before the token.
+#[cfg(feature = "live-preview")]
+callback!(render_preview, 4, |env, args| {
+    let request = env.read_string(args.required(2)?)?;
+    render_async_call(env, &args, false, OutputKind::Preview(request))
+});
+
+#[cfg(feature = "live-preview")]
+callback!(render_markup_preview, 5, |env, args| {
+    let request = env.read_string(args.required(3)?)?;
+    render_async_call(env, &args, true, OutputKind::Preview(request))
+});
+
 callback!(new_cancel, 0, |env, args| {
     args.construct(env)?;
     CANCEL_TOKEN.wrap(env, args.this, CancelToken::default())?;
@@ -266,6 +279,10 @@ pub(super) unsafe extern "C" fn napi_register_module_v1(
                     method(c"renderMarkup", render_markup),
                     method(c"renderMarkupDetailed", render_markup_detailed),
                     method(c"renderMarkupSync", render_markup_sync),
+                    #[cfg(feature = "live-preview")]
+                    method(c"renderMarkupPreview", render_markup_preview),
+                    #[cfg(feature = "live-preview")]
+                    method(c"renderPreview", render_preview),
                     method(c"renderSync", render_sync),
                     method(c"stats", stats),
                     method(c"themeWarnings", theme_warnings),

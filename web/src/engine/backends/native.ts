@@ -85,6 +85,20 @@ export function createNativeBackend(
             ({ markup, assets, channel }: EncodedMarkup, token) =>
                 native.renderMarkupDetailed(markup, assets, channel, token),
         ),
+        renderPreview: ({ ir, assets }, request, signal) =>
+            cancellable((_: void, token) =>
+                native.renderPreview(ir, assets, request, token),
+            )(undefined, signal),
+        renderMarkupPreview: ({ markup, assets, channel }, request, signal) =>
+            cancellable((_: void, token) =>
+                native.renderMarkupPreview(
+                    markup,
+                    assets,
+                    channel,
+                    request,
+                    token,
+                ),
+            )(undefined, signal),
         markupDebugPaths: (markup) => binding.markupDebugPaths(markup),
         stats: () => native.stats(),
         registerFont: (font) => native.registerFont(font),

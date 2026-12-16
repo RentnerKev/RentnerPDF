@@ -58,6 +58,15 @@ impl ShadingFunction {
         }
     }
 
+    /// The approximate number of arithmetic operations that one sample costs.
+    #[cfg(feature = "viewer")]
+    pub(crate) fn work(&self) -> usize {
+        match self {
+            Self::Single(function) => function.work(),
+            Self::Multiple(functions) => functions.iter().map(Function::work).sum(),
+        }
+    }
+
     pub(crate) fn stitching_bounds(&self) -> Vec<f32> {
         let mut bounds = vec![];
 

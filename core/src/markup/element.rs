@@ -356,6 +356,7 @@ pub(super) fn view<'a>(attributes: Attributes<'a, '_>) -> Result<(ViewNode, Debu
             "href" => set(&mut view.href, values::string(value)),
             "bookmark" => set(&mut view.bookmark, values::json(value)),
             "markers" => values::json(value).map(|markers| view.markers = markers),
+            "dataset" => set(&mut view.dataset, values::json(value)),
             _ => return None,
         })
     })?;
@@ -375,6 +376,7 @@ pub(super) fn text<'a>(attributes: Attributes<'a, '_>) -> Result<(TextNode, Debu
             "id" => set(&mut text.id, values::string(value)),
             "bookmark" => set(&mut text.bookmark, values::json(value)),
             "markers" => values::json(value).map(|markers| text.markers = markers),
+            "dataset" => set(&mut text.dataset, values::json(value)),
             _ => return None,
         })
     })?;
@@ -390,6 +392,7 @@ pub(super) fn span<'a>(attributes: Attributes<'a, '_>) -> Result<(InlineRun, Deb
             "role" => set(&mut span.role, values::string(value)),
             "href" => set(&mut span.href, values::string(value)),
             "lang" => set(&mut span.lang, values::string(value)),
+            "dataset" => set(&mut span.dataset, values::json(value)),
             _ => return None,
         })
     })?;
@@ -407,6 +410,7 @@ struct Replaced {
     id: Option<String>,
     bookmark: Option<crate::ir::BookmarkSetting>,
     markers: Vec<crate::ir::MarkerSet>,
+    dataset: Option<crate::ir::Dataset>,
 }
 
 fn replaced<'a>(
@@ -424,6 +428,7 @@ fn replaced<'a>(
             "id" => set(&mut node.id, values::string(value)),
             "bookmark" => set(&mut node.bookmark, values::json(value)),
             "markers" => values::json(value).map(|markers| node.markers = markers),
+            "dataset" => set(&mut node.dataset, values::json(value)),
             _ => return None,
         })
     })?;
@@ -443,6 +448,7 @@ pub(super) fn image<'a>(attributes: Attributes<'a, '_>) -> Result<(ImageNode, De
             id: node.id,
             bookmark: node.bookmark,
             markers: node.markers,
+            dataset: node.dataset,
         },
         debug,
     ))
@@ -460,6 +466,7 @@ pub(super) fn svg<'a>(attributes: Attributes<'a, '_>) -> Result<(SvgNode, Debug<
             id: node.id,
             bookmark: node.bookmark,
             markers: node.markers,
+            dataset: node.dataset,
         },
         debug,
     ))
@@ -487,6 +494,7 @@ pub(super) fn table<'a>(attributes: Attributes<'a, '_>) -> Result<(TableNode, De
             "row-class-name" => set(&mut table.row_class_name, values::string(value)),
             "header-class-name" => set(&mut table.header_class_name, values::string(value)),
             "totals" => set(&mut table.totals, values::json(value)),
+            "dataset" => set(&mut table.dataset, values::json(value)),
             _ => return None,
         })
     })?;
@@ -502,6 +510,7 @@ pub(super) fn row<'a>(attributes: Attributes<'a, '_>) -> Result<(RowNode, Debug<
             "class" => set(&mut row.class_name, values::string(value)),
             "style-json" => set(&mut row.style, values::json(value)),
             "before" => set(&mut row.before, values::integer(value, false)),
+            "dataset" => set(&mut row.dataset, values::json(value)),
             _ => return None,
         })
     })?;
@@ -527,6 +536,7 @@ pub(super) fn cell<'a>(
             "scope" => set(&mut cell.scope, values::keyword(value)),
             "lang" => set(&mut cell.lang, values::string(value)),
             "dir" => set(&mut cell.dir, values::keyword(value)),
+            "dataset" => set(&mut cell.dataset, values::json(value)),
             _ => return None,
         })
     })?;

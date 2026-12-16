@@ -115,6 +115,9 @@ pub struct InlineRun {
     pub href: Option<String>,
     /// Language of the span as a BCP 47 tag.
     pub lang: Option<String>,
+    /// `data-*` attributes, named without their prefix. The PDF never
+    /// contains them; a live preview reports them for clicks.
+    pub dataset: Option<super::Dataset>,
 }
 
 /// A value the engine writes into text once the pages are known.
@@ -303,6 +306,7 @@ wire_struct!(InlineRun {
     role: "role" => optional,
     href: "href" => optional,
     lang: "lang" => optional,
+    dataset: "dataset" => optional,
 });
 
 wire_struct!(PageNumberField {

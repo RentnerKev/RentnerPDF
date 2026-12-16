@@ -6,7 +6,7 @@ How to build PDFs with RentnerPDF from TypeScript and React. Coming from another
 > RentnerPDF `1.0.0` establishes the stable TypeScript API and [IR v1 contract](#ir-versioning).
 
 > [!NOTE]
-> **Experimental** parts are exempt from SemVer in 1.x until promoted and may change in a minor release. They include the render worker (`createWorkerEngine()`, `serveRenderWorker()` and their protocol), `usePdf()` and `<PdfPreview>`, `@rentnerkev/pdf/vite`, `renderToStream()` and the optional Dutch hyphenation patterns (the Rust feature `hyphenation-dutch`).
+> **Experimental** parts are exempt from SemVer in 1.x until promoted and may change in a minor release. They include the render worker (`createWorkerEngine()`, `serveRenderWorker()` and their protocol), `usePdf()`, `<PdfPreview>`, `renderPreview()` and `renderToPreview()`, `@rentnerkev/pdf/vite`, `renderToStream()` and the optional Dutch hyphenation patterns (the Rust feature `hyphenation-dutch`).
 
 Every TypeScript example in this guide is a region of a file in [`web/src/tests/docs/`](../web/src/tests/docs/), type-checked and rendered by `bun test`.
 
@@ -27,7 +27,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [PDF/A and attachments](#pdfa-and-attachments): archiving, e-invoices
 - [Forms and signatures](#forms-and-signatures)
 - [Accessibility](#accessibility): tagged PDF and PDF/UA-1
-- [Browser preview](#browser-preview): Web Worker, `usePdf()`, `<PdfPreview>`, [browser assets](#browser-assets)
+- [Browser preview](#browser-preview): [live preview](#live-preview) while editing, [PDF viewer](#pdf-viewer), Web Worker, `usePdf()`, [browser assets](#browser-assets)
 - [Errors, warnings and diagnostics](#errors-warnings-and-diagnostics)
 - [Limits](#limits): resource limits and what is not supported yet
 - [Performance](#performance)
@@ -1486,11 +1486,131 @@ const report = (
 
 ## Browser preview
 
-In browsers, the WebAssembly engine renders in a Web Worker, so the page stays responsive while a document renders. `createWorkerEngine()` on the page and `serveRenderWorker()` in the worker connect the two; `usePdf()` and `<PdfPreview>` from `@rentnerkev/pdf/react` keep a live preview in a React app.
+`<PdfPreview>` from `@rentnerkev/pdf/react` shows a document while someone edits it: as a [live preview](#live-preview) with pages from your server or from the browser, or as [PDF files](#pdf-files-in-the-page) in the browser's own viewer. [`PdfViewer`](#pdf-viewer) shows finished PDFs.
 
-**Experimental:** `createWorkerEngine()`, `serveRenderWorker()` and their protocol, `usePdf()` and `<PdfPreview>` are exempt from SemVer in 1.x until promoted. The worker functions are also exported from `@rentnerkev/pdf/worker`, which stays in 1.x as an alias of the root. `usePdf()` and `<PdfPreview>` come from `@rentnerkev/pdf/react`, because they need React and the root does not import it. A worker engine reports its engine's version in `version`, like `Engine.version`.
+**Experimental:** `createWorkerEngine()`, `serveRenderWorker()` and their protocol, `usePdf()`, `<PdfPreview>`, `renderPreview()` and `renderToPreview()` are exempt from SemVer in 1.x until promoted. The worker functions are also exported from `@rentnerkev/pdf/worker`, which stays in 1.x as an alias of the root. `usePdf()` and `<PdfPreview>` come from `@rentnerkev/pdf/react`, because they need React and the root does not import it. A worker engine reports its engine's version in `version`, like `Engine.version`.
 
 They are promoted to stable APIs in a minor release once the browser check in CI (Chromium and Firefox) has passed on `main` for a whole minor release in which the worker protocol (`rentnerpdf-worker/1`), the options and state of `usePdf()` and the props of `<PdfPreview>` did not change, and no open issue asks for an incompatible change to them.
+
+### Live preview
+
+`<PdfPreview>` with `input` and `render` shows the pages of a document while its data changes. The engine lays the document out and sends the changed pages in a compact form; the component draws them on a canvas. Lines, glyphs and page breaks come from the engine, so they are those of the PDF.
+
+<!-- snippet: web/src/tests/docs/usage/preview/live-preview.tsx#live -->
+
+```tsx
+import { PdfPreview, type PreviewRender } from '@rentnerkev/pdf/react'
+import type { Draft } from './invoice-document.ts'
+
+const fetchPreview: PreviewRender<Draft> = (draft, { request, signal }) =>
+    fetch('/api/invoice-preview', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ draft, request }),
+        signal,
+    })
+
+// `input` is the data of the document. The pages follow every change of it.
+export function InvoiceEditorPreview({
+    draft,
+    focusField,
+}: {
+    draft: Draft
+    focusField: (id: string | undefined) => void
+}) {
+    return (
+        <PdfPreview
+            input={draft}
+            render={fetchPreview}
+            onElementClick={({ id }) => focusField(id)}
+            toolbar
+            className="h-full w-full"
+            fallback={<p>Rendering …</p>}
+        />
+    )
+}
+```
+
+The route renders with the native engine, and the browser loads no WebAssembly:
+
+<!-- snippet: web/src/tests/docs/usage/preview/preview-route.ts -->
+
+```ts
+// The route that the live preview calls, as a web standard handler.
+import { renderPreview } from '@rentnerkev/pdf'
+import { invoiceDocument, type Draft } from './invoice-document.ts'
+
+interface PreviewBody {
+    readonly draft: Draft
+    readonly request: string
+}
+
+// Check the session and the draft here, as in the route of the PDF.
+export async function POST(httpRequest: Request): Promise<Response> {
+    const { draft, request } = (await httpRequest.json()) as PreviewBody
+    const preview = await renderPreview(invoiceDocument(draft), {
+        request,
+        signal: httpRequest.signal,
+    })
+    return new Response(preview)
+}
+```
+
+With React components, return `renderToPreview(<Invoice {...draft} />, { request })` from `@rentnerkev/pdf/react` instead.
+
+To render in the browser, use the worker engine of the [next section](#pdf-files-in-the-page):
+
+<!-- snippet: web/src/tests/docs/usage/preview/live-preview.tsx#worker -->
+
+```tsx
+import { invoiceDocument } from './invoice-document.ts'
+import { pdfEngine } from './preview.tsx'
+
+export const renderInWorker: PreviewRender<Draft> = async (draft, options) =>
+    (await pdfEngine()).renderPreview(invoiceDocument(draft), options)
+```
+
+- **Updates:** a change of `input` renders at once, without a delay. Up to three requests to a server overlap, a local engine gets one at a time, and the newest input always wins. The current pages stay visible until the next ones are drawn. After an error they stay too, and `onError` reports it; after three errors in a row, the next try waits until the input has not changed for a second.
+- **`input` and `render`:** everything the document shows belongs in `input`. Plain objects, arrays, dates and bytes are compared by their content, other objects by identity. A new `render` function alone does not render again.
+- **Position:** the visible page, scroll position, zoom and search stay when the document changes. If the visible page disappears, the preview shows the last one that is left.
+- **Size of the answers:** `request` names the visible pages and the content the preview already has, so the engine sends only what changed. Pages of a long document follow when the reader scrolls to them.
+- **Clicks:** `onElementClick` reports elements with an `id`, a `dataset` or `data-*` attributes: their `id`, their `dataset` with values as text, the page and the box. An element that continues on another page can be chosen on both. The elements are also buttons for the keyboard and screen readers. `data-*` attributes never reach the PDF.
+- **Toolbar:** `toolbar` and `sidebar` add those of the [PDF viewer](#pdf-viewer) and load on demand. Text selection, links, search, printing and downloads work as in the viewer. A download or print renders the PDF of the pages on the screen.
+- **Form fields** appear with their values, but you cannot fill them in. A letterhead is a picture: its text cannot be selected or found.
+- **PDF instead of pages:** the component shows the PDF in an `<iframe>` when the engine has a version with another preview format, when it cannot draw a letterhead, or when the route returns a PDF.
+- **Standards:** the rules of PDF/A and PDF/UA are checked when you export the PDF, not in the preview.
+- **Your route** runs the same engine work as a PDF route. Protect it with the same session, validation, rate limit and [resource limits](#resource-limits).
+
+### PDF viewer
+
+`PdfViewer` from `@rentnerkev/pdf/viewer` shows a PDF or a RentnerPDF document on a canvas. `openPdf()` from `@rentnerkev/pdf/viewer/core` does so without React. A `document` source accepts the `fonts`, `defaultFont` and `fontFallback` of the [engine options](#engine), also for printing and downloading:
+
+<!-- snippet: web/src/tests/docs/usage/preview/live-preview.tsx#viewer -->
+
+```tsx
+import PdfViewer, { type PdfSource } from '@rentnerkev/pdf/viewer'
+import { useMemo } from 'react'
+
+export function InvoiceViewer({
+    draft,
+    fonts,
+}: {
+    draft: Draft
+    fonts: readonly Uint8Array[]
+}) {
+    const source = useMemo<PdfSource>(
+        () => ({ document: invoiceDocument(draft), fonts, defaultFont: false }),
+        [draft, fonts],
+    )
+    return <PdfViewer source={source} className="h-full w-full" />
+}
+```
+
+When the document changes, its current pages stay visible and keep their position until the new ones are ready.
+
+### PDF files in the page
+
+In browsers, the WebAssembly engine renders in a Web Worker, so the page stays responsive while a document renders. `createWorkerEngine()` on the page and `serveRenderWorker()` in the worker connect the two.
 
 The worker module:
 
@@ -1522,7 +1642,7 @@ export function invoiceDocument(draft: Draft) {
                 { role: 'h1', className: 'text-2xl font-bold' },
                 `Invoice ${draft.number}`,
             ),
-            text({}, `Customer: ${draft.customer}`),
+            text({ id: 'customer' }, `Customer: ${draft.customer}`),
         ]),
     ])
 }
@@ -1577,7 +1697,7 @@ export function InvoiceDownload({ draft }: { draft: Draft }) {
 - `createWorkerEngine({ worker, …options })` takes the engine options of `createEngine()` except `backend` and `threads` (fonts as bytes, `theme`, `limits`, `strict`, caches, `wasmModule`) and returns an engine with `render()` and `renderDetailed()`: the same bytes, warnings and errors (codes, IR paths, JSX sources) as `createEngine({ backend: 'wasm' })`. `worker` is a `Worker` that calls `serveRenderWorker()`, or a `MessagePort`.
 - Components are evaluated on the page. The encoder transfers the buffers it creates to the worker, and the worker transfers the PDF buffer back. Caller-owned buffers are copied once the components are evaluated (fonts when `registerFont()` is called), so they stay usable on the page and later changes do not reach a render that waits for the worker. One render at a time runs in the worker, in call order. An aborted `signal` rejects at once and a waiting render never reaches the worker; a render already in the worker finishes there and its result is dropped. `registerFont()` and `close()` work as on [`createEngine()`](#fonts-later-and-closing); `close()` also stops the worker.
 - `usePdf(document, { engine, debounceMs })` renders when the document content changes and settles for `debounceMs` (200 by default). A newer document aborts the render in progress. `state` holds `status` (`idle`, `rendering`, `done`, `failed`), the latest `pdf`, its object `url`, `pageCount`, `warnings`, `diagnostics` and `error`. The previous PDF stays visible while a newer one renders or fails. The hook revokes its object URL when the PDF is replaced and on unmount. Pass an object with `renderDetailed()`, a promise of one, or a factory as `engine`. The hook calls the latest factory when a render starts. Changing the renderer object or promise starts a new render.
-- `<PdfPreview>` shows the URL in an `<iframe>` (a fresh frame per PDF) and passes other props to it; `fallback` shows until the first PDF.
+- `<PdfPreview>` with `document` and `engine` shows the URL in an `<iframe>` (a fresh frame per PDF) and passes other props to it; `fallback` shows until the first PDF.
 - The worker engine needs neither cross-origin isolation (`Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` headers) nor `SharedArrayBuffer`; the browser check in CI runs without them. It needs module workers (`{ type: 'module' }`). A worker that fails to load, or whose module throws at the top, rejects `createWorkerEngine()` and every waiting render; a wrong `assetBaseUrl` rejects `createWorkerEngine()` with the engine's load error.
 
 ### Browser assets
@@ -1595,9 +1715,9 @@ Server bundles keep `@rentnerkev/pdf` external to preserve its access to the opt
 
 Not in this release:
 
-- **React documents in the worker:** documents written with `@rentnerkev/pdf/react` components render on the server only; previews use the own JSX runtime or the factories.
+- **React documents in the worker:** documents written with `@rentnerkev/pdf/react` components render on the server only; previews in the browser use the own JSX runtime or the factories, and a server route can call `renderToPreview()`.
 - **Interrupting a running render** inside the worker (it needs `SharedArrayBuffer` and cross-origin isolation).
-- **Rendering on the page by default** in TanStack Start and other Nitro apps: the Vite plugin (**experimental**: it follows Nitro's fast-moving module API) fails client builds that keep `createEngine()`, `render()` or `renderToPdf()` after tree shaking, and `rentnerPdf({ client: 'allow' })` permits them. Components, factories, `usePdf()`, `<PdfPreview>` and `createWorkerEngine()` need no option ([recipe](recipes/tanstack-start.md#configuration)).
+- **Rendering on the page by default** in TanStack Start and other Nitro apps: the Vite plugin (**experimental**: it follows Nitro's fast-moving module API) fails client builds that keep `createEngine()`, `render()` or `renderToPdf()` after tree shaking, and `rentnerPdf({ client: 'allow' })` permits them. Components, factories, `usePdf()`, `<PdfPreview>`, `PdfViewer` and `createWorkerEngine()` need no option ([recipe](recipes/tanstack-start.md#configuration)).
 
 ## Errors, warnings and diagnostics
 

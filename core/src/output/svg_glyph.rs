@@ -40,23 +40,7 @@ impl Scope {
         limits: &Limits,
         cancel: &CancelToken,
     ) -> Option<Self> {
-        let sources = fonts.svg_glyph_sources();
-        if sources.is_empty() {
-            return None;
-        }
-        let state = State {
-            sources,
-            limits: *limits,
-            cancel: cancel.clone(),
-            bytes: assets.remaining_asset_bytes.min(MAX_SVG_GLYPH_BYTES),
-            work: GlyphBudget {
-                elements: limits.max_svg_elements.min(MAX_ELEMENTS),
-                pixels: assets.remaining_image_pixels,
-            },
-            prepared: HashMap::new(),
-            cache_bytes: 0,
-            error: None,
-        };
+        let state = State::new(fonts, assets, limits, cancel)?;
         Some(Self(GLYPHS.replace(Some(state))))
     }
 
@@ -88,7 +72,65 @@ struct State {
     error: Option<Error>,
 }
 
+/// Converts the SVG glyphs of a live preview, which has no PDF surface.
+#[cfg(feature = "live-preview")]
+pub(crate) struct SvgGlyphs(Option<State>);
+
+#[cfg(feature = "live-preview")]
+impl SvgGlyphs {
+    pub(crate) fn new(
+        fonts: &FontRegistry,
+        assets: &Assets,
+        limits: &Limits,
+        cancel: &CancelToken,
+    ) -> Self {
+        Self(State::new(fonts, assets, limits, cancel))
+    }
+
+    /// The drawing of a glyph in font units, y down; `None` for a document
+    /// the converter cannot draw.
+    pub(crate) fn drawing(
+        &mut self,
+        document: &[u8],
+        color: rgb::Color,
+        id: GlyphId,
+        units_per_em: f32,
+    ) -> Result<Option<Drawing>, Error> {
+        let Some(state) = &mut self.0 else {
+            return Ok(None);
+        };
+        let drawing = state.convert(document, selector(color, id, (units_per_em, units_per_em)));
+        state.error.take().map_or(Ok(drawing), Err)
+    }
+}
+
 impl State {
+    /// `None` when no font has SVG glyphs.
+    fn new(
+        fonts: &FontRegistry,
+        assets: &Assets,
+        limits: &Limits,
+        cancel: &CancelToken,
+    ) -> Option<Self> {
+        let sources = fonts.svg_glyph_sources();
+        if sources.is_empty() {
+            return None;
+        }
+        Some(Self {
+            sources,
+            limits: *limits,
+            cancel: cancel.clone(),
+            bytes: assets.remaining_asset_bytes.min(MAX_SVG_GLYPH_BYTES),
+            work: GlyphBudget {
+                elements: limits.max_svg_elements.min(MAX_ELEMENTS),
+                pixels: assets.remaining_image_pixels,
+            },
+            prepared: HashMap::new(),
+            cache_bytes: 0,
+            error: None,
+        })
+    }
+
     fn convert(&mut self, data: &[u8], glyph: Glyph) -> Option<Drawing> {
         let bytes = data.as_ptr_range();
         if self.error.is_some()
@@ -134,6 +176,14 @@ impl State {
     }
 }
 
+fn selector(color: rgb::Color, id: GlyphId, em: (f32, f32)) -> Glyph {
+    Glyph {
+        id: id.to_u32(),
+        em,
+        color: [color.red(), color.green(), color.blue()].map(|channel| f32::from(channel) / 255.0),
+    }
+}
+
 pub(super) fn render(
     data: &[u8],
     color: rgb::Color,
@@ -141,11 +191,7 @@ pub(super) fn render(
     em: (f32, f32),
     surface: &mut Surface<'_>,
 ) -> Option<()> {
-    let glyph = Glyph {
-        id: id.to_u32(),
-        em,
-        color: [color.red(), color.green(), color.blue()].map(|channel| f32::from(channel) / 255.0),
-    };
+    let glyph = selector(color, id, em);
     let drawing = GLYPHS.with_borrow_mut(|slot| slot.as_mut()?.convert(data, glyph))?;
     if let Err(error) = vector::draw_svg_glyph(surface, &drawing) {
         GLYPHS.with_borrow_mut(|slot| {

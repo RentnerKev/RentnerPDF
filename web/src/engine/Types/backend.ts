@@ -105,6 +105,21 @@ export interface Backend {
         document: EncodedMarkup,
         signal?: AbortSignal,
     ): Promise<BackendRenderResult>
+    /**
+     * What a live preview shows: the draw list of the pages `request` asks
+     * for, or the PDF (`rentnerpdf::Engine::render_preview`).
+     */
+    renderPreview(
+        this: void,
+        document: EncodedDocument,
+        request: string,
+        signal?: AbortSignal,
+    ): Promise<Uint8Array>
+    renderMarkupPreview(
+        document: EncodedMarkup,
+        request: string,
+        signal?: AbortSignal,
+    ): Promise<Uint8Array>
     /** The IR paths of the markup's elements that carry a `debug` id. */
     markupDebugPaths(markup: Uint8Array): readonly BackendDebugPath[]
     stats(): EngineStats

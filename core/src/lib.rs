@@ -16,13 +16,6 @@
         reason = "the layout viewer omits PDF letterhead, markup, and tagging paths"
     )
 )]
-#![cfg_attr(
-    rentnerpdf_pdf_viewer,
-    allow(
-        dead_code,
-        reason = "the PDF viewer rejects patterns, shadings, and soft masks up front"
-    )
-)]
 
 #[forbid(unsafe_code)]
 mod assets;
@@ -80,6 +73,9 @@ mod navigation;
 mod output;
 mod parallel;
 pub mod pdf;
+#[cfg(feature = "live-preview")]
+#[forbid(unsafe_code)]
+pub mod preview;
 #[forbid(unsafe_code)]
 mod standard;
 #[forbid(unsafe_code)]

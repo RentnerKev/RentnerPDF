@@ -302,8 +302,17 @@ class ViewerClient {
         }
     }
 
-    async render(index: number, scale: number): Promise<PdfPageFrame> {
-        const reply = await this.#run({ type: 'render', index, scale })
+    async render(
+        index: number,
+        scale: number,
+        isTransparent = false,
+    ): Promise<PdfPageFrame> {
+        const reply = await this.#run({
+            type: 'render',
+            index,
+            scale,
+            ...(isTransparent && { isTransparent }),
+        })
         if (reply.type !== 'rendered')
             throw new Error('Expected PDF viewer pixels')
         return reply.frame

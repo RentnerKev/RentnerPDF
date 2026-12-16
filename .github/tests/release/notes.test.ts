@@ -430,7 +430,7 @@ test('measures the commit that GitHub records as the benchmark run head_sha', ()
     const checkouts = Object.values(workflow.jobs).flatMap(({ steps }) =>
         steps.filter(({ uses }) => uses?.startsWith('actions/checkout@')),
     )
-    expect(checkouts).toHaveLength(4)
+    expect(checkouts).toHaveLength(5)
     for (const step of checkouts)
         expect(step.with?.ref).toBe('${{ env.CANDIDATE_SHA }}')
     const resolve = workflow.jobs.select?.steps.find(

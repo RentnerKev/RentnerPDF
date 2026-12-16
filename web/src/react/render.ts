@@ -12,6 +12,7 @@ import {
 } from '../engine/errors.ts'
 import { type EngineInternals, internalsOf } from '../engine/markup.ts'
 import { getDefaultEngine } from '../engine/render.ts'
+import { localPreview } from '../engine/preview.ts'
 import { pdfBytes, toRenderResult } from '../engine/render-result.ts'
 import type {
     Backend,
@@ -21,7 +22,10 @@ import type {
 import type { PdfBytes, RenderResult } from '../engine/Types/render-result.ts'
 import { RegistryContext, RenderRegistry } from './registry.ts'
 import { type Prerendered, prerenderMarkup } from './static.ts'
-import type { RenderToPdfOptions } from './Types/render.ts'
+import type {
+    RenderToPdfOptions,
+    RenderToPreviewOptions,
+} from './Types/render.ts'
 
 /** A React render: the markup, its assets and the registry that collected them. */
 interface RenderedMarkup extends EncodedMarkup {
@@ -289,5 +293,35 @@ export async function renderToPdfDetailed(
         (backend, rendered, signal) =>
             backend.renderMarkupDetailed(rendered, signal),
         toRenderResult,
+    )
+}
+
+/**
+ * Renders what `PdfPreview` shows while a document is edited, like
+ * {@link renderToPdf}: the changed pages in a compact form the browser draws
+ * on a canvas, or the PDF where it has to. Return the bytes from the route
+ * that the component's `render` function calls.
+ *
+ * ```tsx
+ * const preview = await renderToPreview(<Invoice {...draft} />, {
+ *     engine,
+ *     request,
+ * })
+ * return new Response(preview)
+ * ```
+ *
+ * @experimental Exempt from SemVer in 1.x until promoted, like `PdfPreview`.
+ */
+export async function renderToPreview(
+    element: ReactNode,
+    options: RenderToPreviewOptions = {},
+): Promise<PdfBytes> {
+    const { request = '' } = options
+    return renderMarkupWith(
+        element,
+        options,
+        (backend, rendered, signal) =>
+            backend.renderMarkupPreview(rendered, request, signal),
+        localPreview,
     )
 }

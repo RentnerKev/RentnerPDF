@@ -1,13 +1,35 @@
 import { createElement, type ReactNode } from 'react'
+import { onDemand } from './on-demand.ts'
+import type { PdfLivePreviewProps } from './Types/live-preview.ts'
 import type { PdfPreviewProps } from './Types/preview.ts'
 import { usePdf } from './use-pdf.ts'
 
+// The canvas preview comes on demand, so a page with the browser's viewer
+// stays small.
+const LivePreview = /* @__PURE__ */ onDemand<PdfLivePreviewProps<unknown>>(
+    async () => (await import('./live-preview.tsx')).LivePreview,
+)
+
 /**
- * Shows a document in the browser's PDF viewer: `usePdf` and an `<iframe>`
- * of its object URL. The previous PDF stays visible while a newer document
- * renders; each PDF gets a fresh frame, so the frame's history stays
- * empty. A missing document shows the fallback. Other props go to the
- * `<iframe>`.
+ * Shows a document while it is being edited.
+ *
+ * With `input` and `render`, the pages are drawn on a canvas and follow every
+ * keystroke. They keep their scroll position and zoom, and their elements are
+ * clickable. `render` calls `renderPreview` on your server or in a worker:
+ *
+ * ```tsx
+ * <PdfPreview
+ *     input={draft}
+ *     render={fetchPreview}
+ *     onElementClick={({ id }) => focusField(id)}
+ * />
+ * ```
+ *
+ * With `document` and `engine`, the PDF is shown in the browser's own viewer:
+ * `usePdf` and an `<iframe>` of its object URL. The previous PDF stays visible
+ * while a newer document renders; each PDF gets a fresh frame, so the frame's
+ * history stays empty. A missing document shows the fallback. Other props go
+ * to the `<iframe>`.
  *
  * ```tsx
  * <PdfPreview document={<Invoice invoice={invoice} />} engine={engine} className="h-full w-full" />
@@ -15,7 +37,17 @@ import { usePdf } from './use-pdf.ts'
  *
  * @experimental Exempt from SemVer in 1.x until promoted, like `usePdf`.
  */
-export function PdfPreview({
+export function PdfPreview<Input>(props: PdfLivePreviewProps<Input>): ReactNode
+export function PdfPreview(props: PdfPreviewProps): ReactNode
+export function PdfPreview(
+    props: PdfPreviewProps | PdfLivePreviewProps<unknown>,
+): ReactNode {
+    return 'render' in props
+        ? createElement(LivePreview, props)
+        : createElement(PdfFilePreview, props)
+}
+
+function PdfFilePreview({
     document,
     engine,
     debounceMs,

@@ -1,4 +1,5 @@
 import {
+    copyFileSync,
     existsSync,
     mkdirSync,
     readFileSync,
@@ -32,7 +33,8 @@ import { outputFiles } from './traced-package.ts'
 //   `createWorkerEngine()` passes, its pages hold no engine code and its
 //   render worker does,
 // - and the Playwright tests of the fixture pass in Chromium and Firefox
-//   against `vite preview`: the worker engine and the React preview.
+//   against `vite preview`: the worker engine, the React preview, the
+//   viewer, and the live preview compared with the exported PDF.
 
 interface BrowserSmokeOptions extends BrowserSelection {
     index: string
@@ -40,6 +42,8 @@ interface BrowserSmokeOptions extends BrowserSelection {
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const fixture = join(root, '.github/fixtures/vite-preview')
+/** The color font the live preview page loads. */
+const emojiFont = 'NotoColorEmoji-COLRv1-Subset.ttf'
 
 export function parseBrowserOptions(
     args: readonly string[],
@@ -248,6 +252,11 @@ async function browserSmoke(options: BrowserSmokeOptions): Promise<void> {
             'test-results',
             'playwright-report',
         ])
+        mkdirSync(join(project, 'public'), { recursive: true })
+        copyFileSync(
+            join(root, 'fixtures/fonts', emojiFont),
+            join(project, 'public', emojiFont),
+        )
         const vite = join(project, 'node_modules/vite/bin/vite.js')
         const playwright = join(project, 'node_modules/@playwright/test/cli.js')
         await run(

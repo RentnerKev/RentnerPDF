@@ -1,6 +1,6 @@
 import { createEngine } from './create-engine.ts'
 import type { Engine, RenderInput } from './Types/engine.ts'
-import type { RenderOptions } from './Types/render-options.ts'
+import type { PreviewOptions, RenderOptions } from './Types/render-options.ts'
 import type { PdfBytes } from './Types/render-result.ts'
 
 let defaultEngine: Promise<Engine> | undefined
@@ -28,4 +28,18 @@ export async function render(
 ): Promise<PdfBytes> {
     const engine = await getDefaultEngine()
     return engine.render(input, options)
+}
+
+/**
+ * Renders what `PdfPreview` shows with the engine of {@link render}; see
+ * `Engine.renderPreview`.
+ *
+ * @experimental Exempt from SemVer in 1.x until promoted, like `PdfPreview`.
+ */
+export async function renderPreview(
+    input: RenderInput,
+    options?: PreviewOptions,
+): Promise<PdfBytes> {
+    const engine = await getDefaultEngine()
+    return engine.renderPreview(input, options)
 }

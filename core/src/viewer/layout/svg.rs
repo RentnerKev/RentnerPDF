@@ -50,8 +50,7 @@ impl Painter<'_> {
                 }
                 VectorOp::PushClip(VectorClip::Mask(_)) => return Err(Error::UnsupportedContent),
                 VectorOp::PushOpacity(opacity) => {
-                    self.canvas
-                        .open_group(*opacity, false, BlendMode::Normal, false)?;
+                    self.canvas.open_opacity_group(*opacity)?;
                     scopes.push(Scope::Opacity);
                 }
                 VectorOp::Pop => match scopes.pop().ok_or(Error::InvalidLayout)? {
