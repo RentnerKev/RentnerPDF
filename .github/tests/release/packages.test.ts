@@ -1,11 +1,19 @@
 import { describe, expect, test } from 'bun:test'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import {
+    chmodSync,
+    mkdirSync,
+    mkdtempSync,
+    rmSync,
+    statSync,
+    writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, posix, win32 } from 'node:path'
 import { parseJson } from '../../scripts/lib/runtime.ts'
 import {
     assertInside,
     assertReplaceable,
+    copyEngine,
     selectNativeInputs,
 } from '../../scripts/release/assemble-packages.ts'
 import {
@@ -153,6 +161,27 @@ describe('output directory', () => {
             rmSync(directory, { recursive: true, force: true })
         }
     })
+
+    // Windows has no executable bit.
+    test.skipIf(process.platform === 'win32')(
+        'packs linked and downloaded engines with the same mode',
+        () => {
+            const directory = mkdtempSync(join(tmpdir(), 'rentnerpdf-engine-'))
+            try {
+                const modes = [0o755, 0o644].map((mode) => {
+                    const source = join(directory, `engine-${mode}.node`)
+                    writeFileSync(source, 'engine')
+                    chmodSync(source, mode)
+                    const packed = join(directory, `packed-${mode}.node`)
+                    copyEngine(source, packed)
+                    return statSync(packed).mode & 0o777
+                })
+                expect(modes).toEqual([0o644, 0o644])
+            } finally {
+                rmSync(directory, { recursive: true, force: true })
+            }
+        },
+    )
 })
 
 describe('published package', () => {
