@@ -17,16 +17,64 @@ pub(super) struct Annotation {
     signed: bool,
 }
 
+/// An annotation in the list of a page.
+struct Listed {
+    id: Option<ObjRef>,
+    /// Its new number; `None` while it depends on others whether it stays.
+    target: Option<Ref>,
+    annotation: Annotation,
+}
+
 /// What a stamp keeps of the signature widget it replaces.
 const STAMP_KEYS: &[&[u8]] = &[b"Rect", b"F", b"AP", b"AS", b"C", b"OC", b"M", b"NM"];
 
 impl Copier<'_> {
-    /// Decides which annotations of `source` stay and gives them their
-    /// numbers in page order.
-    pub(super) fn select_annotations(&mut self, source: &Page, page: Ref) -> Result<Vec<Ref>> {
-        let mut selected = Vec::new();
+    /// Decides which annotations of the pages stay. Returns the new numbers
+    /// for every page, in its order.
+    pub(super) fn select_annotations<'p>(
+        &mut self,
+        pages: impl Iterator<Item = (&'p Page, Ref)>,
+    ) -> Result<Vec<Vec<Ref>>> {
+        // A link can reset a field that only a later page shows, so all
+        // fields are known before the first link is followed.
+        let mut lists = Vec::new();
+        for (source, page) in pages {
+            lists.push(self.read_annotations(source, page)?);
+        }
+        let mut selected = Vec::with_capacity(lists.len());
+        for list in lists {
+            let mut targets = Vec::with_capacity(list.len());
+            for listed in list {
+                let Listed {
+                    id,
+                    target,
+                    annotation,
+                } = listed;
+                let target = match target {
+                    Some(target) => target,
+                    None if self.leads_nowhere(&annotation.dict)? => continue,
+                    None => {
+                        let target = self.allocate();
+                        if let Some(id) = id {
+                            self.decide(id, Some(target));
+                        }
+                        target
+                    }
+                };
+                self.push(target, Pending::Annotation(annotation));
+                targets.push(target);
+            }
+            selected.push(targets);
+        }
+        Ok(selected)
+    }
+
+    /// Reads the annotations of a page and keeps the fields of its widgets.
+    /// Files attached to the page stay behind like those of the document.
+    fn read_annotations(&mut self, source: &Page, page: Ref) -> Result<Vec<Listed>> {
+        let mut list = Vec::new();
         let Some(annotations) = self.array_entry(source.raw(), b"Annots")? else {
-            return Ok(selected);
+            return Ok(list);
         };
         for value in annotations.raw_iter() {
             let id = match value {
@@ -41,31 +89,36 @@ impl Copier<'_> {
                 continue;
             };
             self.meter.charge_bytes(dict.data().len(), 1)?;
-            let target = if self.leads_nowhere(&dict)? {
-                None
-            } else {
-                Some(self.allocate())
+            let kind = self.name_entry(&dict, b"Subtype")?.unwrap_or_default();
+            let target = match kind.as_slice() {
+                b"FileAttachment" | b"Link" | b"Popup" => None,
+                _ => Some(self.allocate()),
             };
             if let Some(id) = id {
                 self.decide(id, target);
             }
-            let Some(target) = target else {
+            if kind == b"FileAttachment" {
                 continue;
+            }
+            let signed = match target {
+                Some(target) if kind == b"Widget" => self.select_field(&dict, id, target)?,
+                _ => false,
             };
-            let signed =
-                dict.name_eq(b"Subtype", b"Widget") && self.select_field(&dict, id, target)?;
-            let annotation = Annotation { dict, page, signed };
-            self.push(target, Pending::Annotation(annotation));
-            selected.push(target);
+            list.push(Listed {
+                id,
+                target,
+                annotation: Annotation { dict, page, signed },
+            });
         }
-        Ok(selected)
+        Ok(list)
     }
 
     /// Whether a link leads to a page that stays behind or that the file
-    /// never had.
+    /// never had, or a popup belongs to an annotation that stays behind.
     fn leads_nowhere(&mut self, annotation: &Dict) -> Result<bool> {
-        if !annotation.name_eq(b"Subtype", b"Link") {
-            return Ok(false);
+        if self.is_named(annotation, b"Subtype", b"Popup")? {
+            let parent = annotation.get_ref(b"Parent");
+            return Ok(parent.is_some_and(|parent| self.known(parent).is_none()));
         }
         if let Some(action) = self.dict_entry(annotation, b"A")? {
             return Ok(!self.is_live_action(&action)?);

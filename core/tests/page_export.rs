@@ -10,16 +10,18 @@ mod source;
 mod viewer;
 
 use common::extract::page_lines;
-use common::pdf::{pdf_of, stream, write_object};
+use common::pdf::{flate_stream, pdf_of, stream, write_object};
 use common::raster::{Raster, rasterize_page};
 use common::{
     contains, corpus_documents, count, documents_engine, engine, engine_options, fixture,
+    fixture_input,
 };
 use hayro::RenderCache;
 use rentnerpdf::pdf::syntax::object::{Array, Dict, MaybeRef, ObjRef, Object, Stream};
 use rentnerpdf::pdf::syntax::{Page, Pdf};
 use rentnerpdf::{
     CancelToken, Engine, EngineOptions, Error, ErrorCode, Limits, PageExport, PageSelection,
+    RenderInput,
 };
 use source::{Source, form, with_info};
 
@@ -227,23 +229,31 @@ fn documents_of_the_engine_keep_every_pixel_and_their_text() {
 
 #[test]
 fn content_fonts_and_images_keep_their_encoded_bytes() {
-    let source = engine()
-        .render(&fixture("ir/hello.json"))
+    let (json, assets) = fixture_input("documents/flex-grid");
+    let source = documents_engine()
+        .render(RenderInput::new(&json).with_assets(assets))
         .expect("rendered source");
     let streams = |pdf: &[u8]| {
         let pdf = open(pdf);
-        let mut streams: Vec<Vec<u8>> = pdf
+        let mut streams: Vec<(Option<String>, Vec<u8>)> = pdf
             .xref()
             .ids_in_file_order()
             .into_iter()
             .filter_map(|id| pdf.xref().get::<Stream>(id))
             .filter(|stream| !stream.dict().name_eq(b"Type", b"Metadata"))
-            .map(|stream| stream.raw_data().to_vec())
+            .map(|stream| (text(stream.dict(), b"Subtype"), stream.raw_data().to_vec()))
             .collect();
         streams.sort();
         streams
     };
-    assert_eq!(streams(&export_pages(&source, &[0])), streams(&source));
+    let expected = streams(&source);
+    let has = |kind: Option<&str>| expected.iter().any(|(found, _)| found.as_deref() == kind);
+    assert!(
+        has(Some("Image")) && has(None),
+        "an image, fonts and content"
+    );
+    let pages: Vec<_> = (0..open(&source).pages().len()).collect();
+    assert_eq!(streams(&export_pages(&source, &pages)), expected);
 }
 
 #[test]
@@ -432,13 +442,39 @@ fn resources_stay_wherever_the_content_finds_them() {
 }
 
 #[test]
+fn a_font_of_a_graphics_state_keeps_what_its_glyphs_draw() {
+    let image = |data: &[u8]| stream("/Subtype/Image/Width 1/Height 1", data);
+    let source = Source::new(&[
+        "/MediaBox[0 0 9 9]/Contents 6 0 R/Resources<</ExtGState<</Gs0<</Font[7 0 R 9]>>>>\
+         /XObject<</Glyph 9 0 R/Unused 10 0 R>>>>",
+    ])
+    .object(stream("", b"/Gs0 gs BT (a) Tj ET"))
+    .object(
+        "<</Type/Font/Subtype/Type3/FontBBox[0 0 1 1]/FontMatrix[1 0 0 1 0 0]/FirstChar 97\
+         /LastChar 97/Widths[1]/Encoding<</Differences[97/a]>>/CharProcs<</a 8 0 R>>>>",
+    )
+    .object(stream("", b"1 0 d0 /Glyph Do"))
+    .object(image(b"glyphs"))
+    .object(image(b"unused"))
+    .build();
+    let pdf = export_pages(&source, &[0]);
+    assert!(contains(&pdf, "glyphs") && !contains(&pdf, "unused"));
+}
+
+#[test]
 fn content_that_cannot_be_read_keeps_all_resources() {
-    let source =
-        Source::new(&["/MediaBox[0 0 9 9]/Resources<</XObject<</Im0 7 0 R>>>>/Contents 6 0 R"])
-            .object(stream("/Filter/FlateDecode", b"damaged"))
-            .object(stream("/Subtype/Image/Width 1/Height 1", b"pixels"))
-            .build();
-    assert!(contains(&export_pages(&source, &[0]), "pixels"));
+    for content in [
+        stream("/Filter/FlateDecode", b"damaged"),
+        // An image filter leaves nothing to read, whatever comes before it.
+        stream("/Filter[/ASCIIHexDecode/DCTDecode]", b"2F41>"),
+    ] {
+        let source =
+            Source::new(&["/MediaBox[0 0 9 9]/Resources<</XObject<</Im0 7 0 R>>>>/Contents 6 0 R"])
+                .object(content)
+                .object(stream("/Subtype/Image/Width 1/Height 1", b"pixels"))
+                .build();
+        assert!(contains(&export_pages(&source, &[0]), "pixels"));
+    }
 }
 
 #[test]
@@ -536,6 +572,126 @@ fn form_actions_name_only_retained_fields() {
     assert!(action(2).is_none());
     assert!(action(3).is_some_and(|reset| reset.get::<Array>(b"Fields").is_none()));
     assert_eq!(references(&action(4).expect("hide"), b"T"), [kept]);
+}
+
+#[test]
+fn form_actions_know_the_fields_of_all_exported_pages() {
+    let link = |action: &str| format!("<</Subtype/Link/Rect[0 0 9 9]/A<<{action}>>>>");
+    let links = [
+        // The fields follow on the same page and on the next one.
+        link("/S/ResetForm/Fields[10 0 R]"),
+        link("/S/ResetForm/Fields[11 0 R]"),
+        link("/S/ResetForm/Fields[12 0 R]"),
+        // The flag turns a list of fields into one of exceptions.
+        link("/S/ResetForm/Fields[12 0 R]/Flags 1"),
+        link("/S/SubmitForm/Fields[12 0 R]/Flags 5/F(https://example.test)"),
+        link("/S/SubmitForm/Fields[12 0 R]/Flags 4/F(https://example.test)"),
+    ]
+    .concat();
+    let source = Source::plain(3)
+        .catalog("/AcroForm<</Fields[10 0 R 11 0 R 12 0 R]>>")
+        .page(0, &format!("/Annots[{links} 10 0 R]"))
+        .page(1, "/Annots[11 0 R]")
+        .page(2, "/Annots[12 0 R]")
+        .object("<</Subtype/Widget/FT/Tx/T(same)/Rect[0 0 9 9]>>")
+        .object("<</Subtype/Widget/FT/Tx/T(next)/Rect[0 0 9 9]>>")
+        .object("<</Subtype/Widget/FT/Tx/T(secret)/Rect[0 0 9 9]>>")
+        .build();
+    let pdf = export_pages(&source, &[0, 1]);
+    assert!(!contains(&pdf, "secret"));
+    let document = open(&pdf);
+    let [first, second] = [0, 1].map(|page| annotations(&document.pages()[page]));
+    let actions: Vec<_> = first.iter().filter_map(|link| link.get(b"A")).collect();
+    let [same, next, reset, submit] = actions.as_slice() else {
+        panic!("{} actions", actions.len());
+    };
+    assert_eq!(references(same, b"Fields"), [first[4].owner().unwrap()]);
+    assert_eq!(references(next, b"Fields"), [second[0].owner().unwrap()]);
+    assert!(reset.name_eq(b"S", b"ResetForm") && references(reset, b"Fields").is_empty());
+    assert_eq!(submit.get::<u8>(b"Flags"), Some(5));
+}
+
+#[test]
+fn indirect_action_names_count_like_direct_ones() {
+    let source = Source::plain(2)
+        .catalog("/Outlines<</First 9 0 R/Last 9 0 R>>")
+        .page(
+            0,
+            "/Annots[<</Subtype/Link/Rect[0 0 9 9]/A<</S 8 0 R/D[6 0 R/Fit]>>>>\
+             <</Subtype 10 0 R/Rect[1 1 9 9]/A<</S 8 0 R/D[4 0 R/Fit]>>>>]",
+        )
+        .object("/GoTo")
+        .object("<</Title(Start)/A<</S 8 0 R/D[4 0 R/Fit]>>>>")
+        .object("/Link")
+        .build();
+    let pdf = export_pages(&source, &[0]);
+    let document = open(&pdf);
+    let links = annotations(&document.pages()[0]);
+    assert_eq!(links.len(), 1);
+    let action = links[0].get::<Dict>(b"A").expect("action");
+    let destination = action.get::<Array>(b"D").expect("destination");
+    assert_eq!(target(&document, &destination), 0);
+    assert!(contains(&pdf, "(Start)"));
+}
+
+#[test]
+fn files_attached_to_a_page_stay_behind() {
+    let file = "/Type/Filespec/F(report.txt)/UF(report.txt)/EF<</F 6 0 R>>/RF<</F[(a) 6 0 R]>>";
+    let source = Source::plain(1)
+        .page(
+            0,
+            &format!(
+                "/Resources<</Font<</F1 3 0 R/EF 3 0 R>>>>/Contents 9 0 R\
+                 /Annots[8 0 R 7 0 R<</Subtype/Text/Rect[0 0 9 9]/Contents(Note)>>\
+                 <</Subtype/Link/Rect[0 0 9 9]/A<</S/Launch/F<<{file}>>>>>>\
+                 <</Subtype/Link/Rect[0 0 9 9]/A<</S/GoToE/T<</R/C/N(report)>>>>>>]"
+            ),
+        )
+        .object(stream("/Type/EmbeddedFile", b"secret file"))
+        .object(format!(
+            "<</Subtype/FileAttachment/Rect[0 0 9 9]/Contents(secret)/FS<<{file}>>/Popup 8 0 R>>"
+        ))
+        .object("<</Subtype/Popup/Rect[0 0 9 9]/Parent 7 0 R>>")
+        .object(stream("", b"BT /F1 9 Tf (a) Tj /EF 9 Tf (b) Tj ET"))
+        .build();
+    let pdf = export_pages(&source, &[0]);
+    assert!(!contains(&pdf, "secret") && !contains(&pdf, "/RF"));
+    let document = open(&pdf);
+    let [note, launch] = &annotations(&document.pages()[0])[..] else {
+        panic!("only the note and the link to a file stay");
+    };
+    assert!(note.name_eq(b"Subtype", b"Text"));
+    let file = launch.get::<Dict>(b"A").and_then(|action| action.get(b"F"));
+    assert_eq!(
+        text(&file.expect("file"), b"UF").as_deref(),
+        Some("report.txt")
+    );
+    // A font can have the name of that entry.
+    let fonts = &document.pages()[0].resources()[5];
+    assert!(fonts.get::<Dict>(b"EF").is_some());
+}
+
+#[test]
+fn scripts_stay_with_their_field_and_not_with_the_document() {
+    let script = |name: &str| format!("<</S/JavaScript/JS({name})>>");
+    let source = Source::plain(1)
+        .catalog("/AcroForm<</Fields[6 0 R]>>")
+        .catalog(&format!("/OpenAction{}", script("secret opening")))
+        .catalog(&format!(
+            "/Names<</JavaScript<</Names[(a){}]>>>>",
+            script("secret library")
+        ))
+        .page(
+            0,
+            &format!("/Annots[6 0 R]/AA<</O{}>>", script("secret page")),
+        )
+        .object(format!(
+            "<</Subtype/Widget/FT/Tx/T(sum)/Rect[0 0 9 9]/AA<</F{}>>>>",
+            script("format the sum")
+        ))
+        .build();
+    let pdf = export_pages(&source, &[0]);
+    assert!(contains(&pdf, "format the sum") && !contains(&pdf, "secret"));
 }
 
 #[test]
@@ -741,6 +897,66 @@ fn the_engine_limits_apply() {
             .expect_err("limit");
         assert_eq!(error.code(), ErrorCode::LimitExceeded);
         assert!(error.message().contains(name), "{error}");
+    }
+}
+
+/// Each source reads one large object a thousand times. Looking it up is
+/// work even where the value is of no use.
+#[test]
+fn repeated_lookups_of_a_large_object_count_against_the_limit() {
+    const TIMES: usize = 1000;
+    let large = format!("({})", "x".repeat(100_000));
+    let bookmarks = (0..TIMES).fold(
+        Source::plain(1)
+            .catalog("/Outlines<</First 7 0 R>>")
+            .object(&large),
+        |source, index| {
+            source.object(format!(
+                "<</Title(a)/Dest[4 0 R/Fit]/Count 6 0 R/Next {} 0 R>>",
+                8 + index
+            ))
+        },
+    );
+    let annotations = Source::plain(1)
+        .page(
+            0,
+            &format!("/Annots[{}]", "<</Subtype 6 0 R>>".repeat(TIMES)),
+        )
+        .object(&large);
+    let filters = Source::new(&[&format!(
+        "/MediaBox[0 0 9 9]/Contents[{}]",
+        "7 0 R ".repeat(TIMES)
+    )])
+    .object(&large)
+    .object(flate_stream("/DecodeParms<</Columns 6 0 R>>", b"q Q"));
+    let stamps: String = (0..TIMES)
+        .map(|index| format!("<</Subtype/Stamp/AP<</N {} 0 R>>>>", 8 + index))
+        .collect();
+    let resources = (0..TIMES).fold(
+        Source::plain(1)
+            .page(0, &format!("/Annots[{stamps}]"))
+            .object(&large)
+            .object("<</Font 6 0 R>>"),
+        |source, _| source.object(stream("/Subtype/Form/BBox[0 0 9 9]/Resources 7 0 R", b"")),
+    );
+    let engine = Engine::new(EngineOptions {
+        limits: Limits {
+            max_letterhead_parse_bytes: 20_000_000,
+            ..Limits::default()
+        },
+        ..engine_options()
+    })
+    .expect("engine");
+    for (name, source) in [
+        ("bookmarks", bookmarks),
+        ("annotations", annotations),
+        ("filters", filters),
+        ("resources", resources),
+    ] {
+        let pages = vec![PageSelection::page(0)];
+        let result = engine.export_pages(PageExport::new(source.build(), pages));
+        let code = result.map_err(|error| error.code()).map(|pdf| pdf.len());
+        assert_eq!(code, Err(ErrorCode::LimitExceeded), "{name}");
     }
 }
 

@@ -40,12 +40,12 @@ pub fn content_work(
         return Ok(meter.used());
     };
     match resolve(pdf, contents, &mut meter, parse)? {
-        Some(Object::Stream(stream)) => measure(&stream, &mut meter)?,
+        Some(Object::Stream(stream)) => measure(&stream, &mut meter, parse)?,
         Some(Object::Array(array)) => {
             meter.charge_bytes(array.data().len(), 1)?;
             for item in array.raw_iter() {
                 if let Some(Object::Stream(stream)) = resolve(pdf, item, &mut meter, parse)? {
-                    measure(&stream, &mut meter)?;
+                    measure(&stream, &mut meter, parse)?;
                 }
             }
         }
@@ -78,8 +78,9 @@ fn resolve(
 pub(crate) fn decode_content(
     stream: &Stream,
     meter: &mut Meter,
+    parse: &ParseWork,
 ) -> Result<Option<Vec<u8>>, Refusal> {
-    measure(stream, meter)?;
+    measure(stream, meter, parse)?;
     Ok(stream.decoded())
 }
 
@@ -98,9 +99,10 @@ pub(crate) fn content_names(data: &[u8]) -> impl Iterator<Item = Cow<'_, [u8]>> 
 }
 
 /// Decodes one stream like `Stream::decoded_data`.
-fn measure(stream: &Stream, meter: &mut Meter) -> Result<(), Refusal> {
+fn measure(stream: &Stream, meter: &mut Meter, parse: &ParseWork) -> Result<(), Refusal> {
     let dict = stream.dict();
     meter.charge_bytes(dict.data().len(), 1)?;
+    charge_filters(dict, meter, parse)?;
     // A stream with an external file is not decoded.
     if matches!(
         dict.get::<Object>(b"F"),
@@ -118,6 +120,40 @@ fn measure(stream: &Stream, meter: &mut Meter) -> Result<(), Refusal> {
     decode::measure(raw, &chain, meter, None)?;
     // Include a second charge for concatenating and recompressing the content.
     meter.charge(meter.used() - before)?;
+    Ok(())
+}
+
+/// Charges the lookups of indirect filters and parameters. Any number of
+/// streams can name the same large object, and [`chain`] reads it every time.
+///
+/// # Errors
+///
+/// [`Refusal::Budget`] when the meter runs out.
+pub(crate) fn charge_filters(
+    dict: &Dict,
+    meter: &mut Meter,
+    parse: &ParseWork,
+) -> Result<(), Refusal> {
+    let mut charge = |value: MaybeRef<Object>| match value {
+        MaybeRef::Ref(id) => meter.charge(parse.lookup(id.obj_number)),
+        MaybeRef::NotRef(_) => Ok(()),
+    };
+    for key in [&b"F"[..], b"Filter", b"DP", b"DecodeParms"] {
+        let Some(value) = dict.get_raw::<Object>(key) else {
+            continue;
+        };
+        charge(value)?;
+        let items = match dict.get::<Object>(key) {
+            Some(Object::Array(items)) => {
+                items.raw_iter().try_for_each(&mut charge)?;
+                items.iter::<Object>().collect()
+            }
+            item => Vec::from_iter(item),
+        };
+        for params in items.into_iter().filter_map(Object::into_dict) {
+            params.entries().try_for_each(|(_, value)| charge(value))?;
+        }
+    }
     Ok(())
 }
 

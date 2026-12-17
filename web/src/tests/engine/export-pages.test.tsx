@@ -111,6 +111,22 @@ describe('exportPages', () => {
         expect(Buffer.compare(new Uint8Array(buffer), source)).toBe(0)
     })
 
+    test('reads entries that are no plain objects', async () => {
+        class Selected {
+            readonly #page: number
+            constructor(page: number) {
+                this.#page = page
+            }
+            get pageIndex(): number {
+                return this.#page
+            }
+        }
+        const inherited = Object.create({ from: 0, to: 1 }) as PageSelection
+        expect(pageBoxes(await exported([new Selected(2), inherited]))).toEqual(
+            ['298x420 0', '595x842 0', '420x595 0'],
+        )
+    })
+
     test('names the entry of an invalid selection', async () => {
         const cases: [pages: unknown, path: string, message: string][] = [
             [[], 'pages', 'select at least one page to export'],

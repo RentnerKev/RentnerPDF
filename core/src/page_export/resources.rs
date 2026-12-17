@@ -4,9 +4,7 @@
 
 use crate::hash::FxHashSet;
 use crate::pdf::syntax::object::{Array, Dict, MaybeRef, Object, Stream};
-use crate::pdf::syntax::{
-    Page, RESOURCE_CATEGORIES, content_names, decode_content, resource_categories,
-};
+use crate::pdf::syntax::{Page, RESOURCE_CATEGORIES, content_names, resource_categories};
 use crate::pdf::writer::{Dict as WriteDict, Name};
 
 use super::copy::{Copier, Result};
@@ -85,11 +83,14 @@ impl Copier<'_> {
     /// its own, which is copied as it is.
     pub(super) fn form_resources(&mut self, stream: &Stream) -> Result<Option<Resources>> {
         let dict = stream.dict();
-        let is_content =
-            dict.name_eq(b"Subtype", b"Form") || dict.get::<u8>(b"PatternType") == Some(1);
-        let Some(value) = dict.get_raw::<Object>(b"Resources").filter(|_| is_content) else {
+        let Some(value) = dict.get_raw::<Object>(b"Resources") else {
             return Ok(None);
         };
+        let is_content = self.is_named(dict, b"Subtype", b"Form")?
+            || matches!(self.entry(dict, b"PatternType")?, Some(Object::Number(1.0)));
+        if !is_content {
+            return Ok(None);
+        }
         let shared = matches!(value, MaybeRef::Ref(_));
         let Some(resources) = self.value(value)?.and_then(Object::into_dict) else {
             return Ok(None);
@@ -102,6 +103,7 @@ impl Copier<'_> {
         {
             return Ok(None);
         }
+        self.charge_lookups(&resources, &RESOURCE_CATEGORIES)?;
         let categories = resource_categories(&resources);
         let used = self.used_names(vec![stream.clone()], &categories)?;
         Ok(Some(Resources { categories, used }))
@@ -133,7 +135,7 @@ impl Copier<'_> {
             ..Used::default()
         };
         while let Some(stream) = used.contents.pop() {
-            let Some(data) = decode_content(&stream, &mut self.meter)? else {
+            let Some(data) = self.decode(&stream)? else {
                 return Ok(None);
             };
             for name in content_names(&data) {
@@ -156,18 +158,23 @@ impl Copier<'_> {
     ) -> Result<()> {
         let borrows = |dict: &Dict| dict.get_raw::<Object>(b"Resources").is_none();
         if let Some(Object::Stream(object)) = self.entry(objects, name)? {
-            if !object.dict().name_eq(b"Subtype", b"Form") {
+            if !self.is_named(object.dict(), b"Subtype", b"Form")? {
                 used.add_color_space(self.entry(object.dict(), b"ColorSpace")?);
             } else if borrows(object.dict()) {
                 used.contents.push(object);
             }
         }
         let mut painted = vec![self.entry(shadings, name)?];
+        let mut selected = vec![self.dict_entry(states, name)?];
+        let mut written = vec![self.dict_entry(fonts, name)?];
         match self.entry(patterns, name)? {
             Some(Object::Stream(pattern)) if borrows(pattern.dict()) => {
                 used.contents.push(pattern);
             }
-            Some(Object::Dict(pattern)) => painted.push(self.entry(&pattern, b"Shading")?),
+            Some(Object::Dict(pattern)) => {
+                painted.push(self.entry(&pattern, b"Shading")?);
+                selected.push(self.dict_entry(&pattern, b"ExtGState")?);
+            }
             _ => {}
         }
         for shading in painted.into_iter().flatten() {
@@ -179,18 +186,27 @@ impl Copier<'_> {
             used.add_color_space(space);
         }
         used.add_color_space(self.entry(spaces, name)?);
-        if let Some(state) = self.dict_entry(states, name)?
-            && let Some(mask) = self.dict_entry(&state, b"SMask")?
-            && let Some(Object::Stream(group)) = self.entry(&mask, b"G")?
-            && borrows(group.dict())
-        {
-            used.contents.push(group);
+        for state in selected.into_iter().flatten() {
+            if let Some(mask) = self.dict_entry(&state, b"SMask")?
+                && let Some(Object::Stream(group)) = self.entry(&mask, b"G")?
+                && borrows(group.dict())
+            {
+                used.contents.push(group);
+            }
+            // A state can select a font that the resources do not name.
+            if let Some(font) = self.array_entry(&state, b"Font")?
+                && let Some(font) = font.raw_iter().next()
+            {
+                written.push(self.value(font)?.and_then(Object::into_dict));
+            }
         }
-        if let Some(font) = self.dict_entry(fonts, name)?
-            && font.name_eq(b"Subtype", b"Type3")
-            && borrows(&font)
-            && let Some(glyphs) = self.dict_entry(&font, b"CharProcs")?
-        {
+        for font in written.into_iter().flatten() {
+            if !self.is_named(&font, b"Subtype", b"Type3")? || !borrows(&font) {
+                continue;
+            }
+            let Some(glyphs) = self.dict_entry(&font, b"CharProcs")? else {
+                continue;
+            };
             for (_, glyph) in glyphs.entries() {
                 if let Some(Object::Stream(glyph)) = self.value(glyph)? {
                     used.contents.push(glyph);

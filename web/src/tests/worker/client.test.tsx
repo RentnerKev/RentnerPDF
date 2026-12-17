@@ -739,6 +739,29 @@ describe('createWorkerEngine', () => {
         ).toMatchObject({ code: 'ENGINE_CLOSED' })
     })
 
+    test('exportPages() fails at once with a worker that does not know it', async () => {
+        const port = recordingPort()
+        const creation = createWorkerEngine({ worker: port })
+        // A worker of an older version: it renders, but ignores an export.
+        port.deliver({
+            protocol: WORKER_PROTOCOL,
+            type: 'ready',
+            id: 1,
+            version: '1.3.0',
+            themeWarnings: [],
+        })
+        const engine = await creation
+        const exporting = engine.exportPages(new Uint8Array([1]), {
+            pages: [0],
+        })
+        expect(await settle(exporting)).toMatchObject({
+            message:
+                'the render worker has version 1.3.0, which cannot export pages: update its script',
+        })
+        expect(port.posted.map(({ type }) => type)).toEqual(['init'])
+        await engine.close()
+    })
+
     test('registerFont() failures are RentnerPdfErrors', async () => {
         const worker = serve()
         const engine = await createWorkerEngine({ worker: worker.port })

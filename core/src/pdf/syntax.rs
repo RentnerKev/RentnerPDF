@@ -23,7 +23,7 @@ mod xref;
 use std::sync::Arc;
 
 pub use content::content_work;
-pub(crate) use content::{content_names, decode_content};
+pub(crate) use content::{charge_filters, content_names, decode_content};
 pub use decode::{Filter, MAX_PREDICTOR_ROW, Params as FilterParams, Refusal};
 pub use filters::stage as decode_filter;
 pub(crate) use meter::{Exceeded, Meter};

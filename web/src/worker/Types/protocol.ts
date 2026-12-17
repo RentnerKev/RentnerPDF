@@ -75,6 +75,11 @@ export type WorkerReply =
           /** The worker engine's version (`Engine.version`). */
           readonly version: string
           readonly themeWarnings: readonly BackendWarning[]
+          /**
+           * Whether the worker answers `exportPages`. One of an older version
+           * does not say so and would leave the request unanswered.
+           */
+          readonly exportsPages?: boolean
       }
     | { readonly type: 'rendered'; readonly pdf: Uint8Array }
     | {

@@ -176,10 +176,8 @@ fn write(mut copier: Copier<'_>, selected: &[Selected]) -> copy::Result<Vec<u8>>
         }
         pages.push((source, target, selected.rotation));
     }
-    let mut annotations = Vec::with_capacity(pages.len());
-    for &(source, target, _) in &pages {
-        annotations.push(copier.select_annotations(source, target)?);
-    }
+    let annotated = pages.iter().map(|&(source, target, _)| (source, target));
+    let annotations = copier.select_annotations(annotated)?;
 
     output
         .indirect(tree)
@@ -255,7 +253,7 @@ fn write_page(
     }
     copier.write_keys(source.raw(), PAGE_KEYS, output)?;
     // The order of the tags is gone with them.
-    if let Some(order) = source.raw().get::<Vec<u8>>(b"Tabs")
+    if let Some(order) = copier.name_entry(source.raw(), b"Tabs")?
         && order != b"S"
     {
         output.pair(Name(b"Tabs"), Name(&order));
@@ -286,7 +284,7 @@ fn write_catalog(
         ],
         output,
     )?;
-    if let Some(mode) = source.get::<Vec<u8>>(b"PageMode")
+    if let Some(mode) = copier.name_entry(source, b"PageMode")?
         && (has_outline || mode != b"UseOutlines")
         && mode != b"UseAttachments"
     {

@@ -105,6 +105,7 @@ export async function createWorkerEngine({
 }: WorkerEngineOptions): Promise<WorkerEngine> {
     let connection: WorkerConnection | undefined
     let version: string
+    let exportsPages: boolean
     let themeWarnings: WorkerEngine['themeWarnings']
     try {
         const prepared = prepareEngineOptions(options)
@@ -136,6 +137,7 @@ export async function createWorkerEngine({
         ])
         if (reply.type !== 'ready') throw unexpected(reply)
         version = reply.version
+        exportsPages = reply.exportsPages === true
         themeWarnings = engineThemeWarnings(
             prepared.themeWarnings,
             reply.themeWarnings,
@@ -202,6 +204,11 @@ export async function createWorkerEngine({
                     const entries = pageEntries(pages)
                     // Copied at the call and transferred, like a font.
                     const bytes = new Uint8Array(pdfSourceBytes(source))
+                    if (!exportsPages) {
+                        throw new Error(
+                            `the render worker has version ${version}, which cannot export pages: update its script`,
+                        )
+                    }
                     const reply = await connected.request(
                         () => [
                             {

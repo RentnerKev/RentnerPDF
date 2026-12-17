@@ -93,6 +93,7 @@ export function serveWorker(port: RenderWorkerPort, open: OpenBackend): void {
                         type: 'ready',
                         version,
                         themeWarnings,
+                        exportsPages: true,
                         protocol: WORKER_PROTOCOL,
                         id,
                     },

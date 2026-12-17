@@ -76,7 +76,7 @@ impl Copier<'_> {
             return Ok(Some(value));
         }
         Ok(match self.object(id)? {
-            Some(Object::Dict(dict)) if dict.name_eq(b"Type", b"OCG") => None,
+            Some(Object::Dict(dict)) if self.is_named(&dict, b"Type", b"OCG")? => None,
             Some(value) => Some(MaybeRef::NotRef(value)),
             None => None,
         })

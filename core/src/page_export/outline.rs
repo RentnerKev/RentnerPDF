@@ -14,22 +14,16 @@ const MAX_OUTLINE_DEPTH: usize = 64;
 struct Bookmark {
     source: Dict,
     destination: Option<Destination>,
+    /// Whether its children show while the document is opened.
+    open: bool,
     children: Vec<Self>,
-}
-
-impl Bookmark {
-    fn is_open(&self) -> bool {
-        self.source
-            .get::<f64>(b"Count")
-            .is_some_and(|count| count > 0.0)
-    }
 }
 
 /// How many bookmarks a list shows while the document is opened.
 fn visible(bookmarks: &[Bookmark]) -> usize {
     bookmarks
         .iter()
-        .map(|bookmark| match bookmark.is_open() {
+        .map(|bookmark| match bookmark.open {
             true => 1 + visible(&bookmark.children),
             false => 1,
         })
@@ -81,16 +75,21 @@ impl Copier<'_> {
             self.meter.charge_bytes(source.data().len(), 1)?;
             next = source.get_ref(b"Next");
             let target = match self.dict_entry(&source, b"A")? {
-                Some(action) if action.name_eq(b"S", b"GoTo") => self.entry(&action, b"D")?,
+                Some(action) if self.is_named(&action, b"S", b"GoTo")? => {
+                    self.entry(&action, b"D")?
+                }
                 Some(_) => None,
                 None => self.entry(&source, b"Dest")?,
             };
             let destination = self.destination(target)?;
             let children = self.read_bookmarks(source.get_ref(b"First"), depth + 1, visited)?;
             if destination.is_some() || !children.is_empty() {
+                let count = self.entry(&source, b"Count")?;
+                let open = matches!(count, Some(Object::Number(count)) if count > 0.0);
                 bookmarks.push(Bookmark {
                     source,
                     destination,
+                    open,
                     children,
                 });
             }
@@ -129,10 +128,7 @@ impl Copier<'_> {
                 output
                     .pair(Name(b"First"), first)
                     .pair(Name(b"Last"), last)
-                    .pair(
-                        Name(b"Count"),
-                        if bookmark.is_open() { count } else { -count },
-                    );
+                    .pair(Name(b"Count"), if bookmark.open { count } else { -count });
             }
             if let Some(destination) = &bookmark.destination {
                 self.write_destination(destination, output.insert(Name(b"Dest")))?;

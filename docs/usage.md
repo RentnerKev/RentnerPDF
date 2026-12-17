@@ -1456,8 +1456,10 @@ The pages keep their content, fonts and images as they are stored in the source,
 | Signatures                               | A signature covers the bytes of the whole source and cannot survive an export. A signed field becomes a picture of its appearance, an unsigned one stays |
 | Layers                                   | Kept with their default visibility                                                                                                                       |
 | Title, author and other document details | Kept                                                                                                                                                     |
-| Standards                                | The export claims none: tags, XMP metadata and attachments (also the invoice data of a Factur-X file) are not carried over                               |
-| Page labels, scripts, opening actions    | Not carried over                                                                                                                                         |
+| Standards                                | The export claims none: tags and XMP metadata are not carried over                                                                                       |
+| Attachments                              | Not carried over: neither files of the document, such as the invoice data of a Factur-X file, nor files and media attached to a page                     |
+| Page labels, opening actions             | Not carried over                                                                                                                                         |
+| Scripts                                  | Those of form fields, links and other annotations stay with them. Those of the document and its pages are not carried over, even if a field calls them   |
 | Encrypted files                          | Refused with `UNSUPPORTED_PDF`, with or without a password, so an export cannot bypass the restrictions of the file                                      |
 
 The export leaves out everything that belongs only to omitted pages. Pages can share one list of fonts and images, from which the export takes the entries that the exported pages name. If the content of a page cannot be decoded, its list stays complete and can include images of omitted pages. Do not rely on an export alone to remove confidential content from a file.

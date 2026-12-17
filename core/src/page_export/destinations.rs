@@ -63,7 +63,7 @@ impl Copier<'_> {
 
     /// Whether an action still does what it is for. Other dictionaries do.
     pub(super) fn is_live_action(&mut self, dict: &Dict) -> Result<bool> {
-        let Some(MaybeRef::NotRef(kind)) = dict.get_raw::<Vec<u8>>(b"S") else {
+        let Some(kind) = self.name_entry(dict, b"S")? else {
             return Ok(true);
         };
         match kind.as_slice() {
@@ -73,15 +73,23 @@ impl Copier<'_> {
             }
             // Article threads and document parts stay behind.
             b"Thread" | b"GoToDp" => Ok(false),
+            // So do attachments. This action can also open another file.
+            b"GoToE" => Ok(self.entry(dict, b"F")?.is_some()),
             // Without its fields, the action would apply to the whole form.
             b"ResetForm" | b"SubmitForm" => {
                 let Some(fields) = self.array_entry(dict, b"Fields")? else {
                     return Ok(true);
                 };
+                // The first flag makes it a list of the fields to leave out.
+                if let Some(Object::Number(flags)) = self.entry(dict, b"Flags")?
+                    && flags as i64 & 1 == 1
+                {
+                    return Ok(true);
+                }
                 let mut fields = fields.raw_iter().peekable();
                 Ok(fields.peek().is_none()
                     || fields.any(|field| match field {
-                        MaybeRef::Ref(id) => self.known(id).is_some(),
+                        MaybeRef::Ref(id) => self.fields.contains(&id),
                         MaybeRef::NotRef(field) => matches!(field, Object::String(_)),
                     }))
             }

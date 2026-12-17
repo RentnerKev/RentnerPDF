@@ -41,7 +41,9 @@ export function pageEntries(pages: readonly PageSelection[]): number[] {
     check(Array.isArray(pages), 'pages must be an array', 'pages')
     return pages.flatMap((entry, position) => {
         const fields: EntryFields =
-            typeof entry === 'object' ? { ...entry } : { pageIndex: entry }
+            typeof entry === 'object' && entry !== null
+                ? entry
+                : { pageIndex: entry }
         const { pageIndex, from = pageIndex, to = pageIndex } = fields
         const { rotate = 0 } = fields
         const path = `pages[${position}]`

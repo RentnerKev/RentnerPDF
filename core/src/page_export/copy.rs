@@ -9,7 +9,9 @@ use crate::cancel::CancelToken;
 use crate::error::Error;
 use crate::hash::{FxHashMap, FxHashSet};
 use crate::pdf::syntax::object::{Array, Dict, MaybeRef, ObjRef, Object, Stream};
-use crate::pdf::syntax::{Exceeded, Meter, ParseWork, Pdf, Refusal};
+use crate::pdf::syntax::{
+    Exceeded, Meter, ParseWork, Pdf, Refusal, charge_filters, decode_content,
+};
 use crate::pdf::writer::{Buf, Chunk, Dict as WriteDict, Name, Null, Obj, Primitive, Ref, Str};
 
 use super::annotations::Annotation;
@@ -134,6 +136,32 @@ impl<'a> Copier<'a> {
         }
     }
 
+    pub(super) fn name_entry(&mut self, dict: &Dict, key: &[u8]) -> Result<Option<Vec<u8>>> {
+        Ok(match self.entry(dict, key)? {
+            Some(Object::Name(name)) => Some(name),
+            _ => None,
+        })
+    }
+
+    /// Whether the entry under `key` is the name `expected`. Unlike
+    /// [`Dict::name_eq`], this charges for an indirect one.
+    pub(super) fn is_named(&mut self, dict: &Dict, key: &[u8], expected: &[u8]) -> Result<bool> {
+        Ok(self.name_entry(dict, key)?.as_deref() == Some(expected))
+    }
+
+    /// Charges for references below `keys` that the parser resolves itself.
+    pub(super) fn charge_lookups(&mut self, dict: &Dict, keys: &[&[u8]]) -> Result<()> {
+        for id in keys.iter().filter_map(|key| dict.get_ref(key)) {
+            self.meter.charge(self.parse.lookup(id.obj_number))?;
+        }
+        Ok(())
+    }
+
+    /// Decodes a content stream. `None` if it cannot be read.
+    pub(super) fn decode(&mut self, stream: &Stream) -> Result<Option<Vec<u8>>> {
+        Ok(decode_content(stream, &mut self.meter, self.parse)?)
+    }
+
     /// The new number of an object that was already met.
     pub(super) fn known(&self, id: ObjRef) -> Option<Ref> {
         self.targets.get(&id).copied().flatten()
@@ -213,6 +241,7 @@ impl<'a> Copier<'a> {
         }
         let dict = stream.dict();
         let resources = self.form_resources(stream)?;
+        charge_filters(dict, &mut self.meter, self.parse)?;
         let crypt = stream.leading_crypt();
         let mut output = chunk.stream(target, stream.raw_data());
         self.write_entries(dict, &mut output, |key| {
@@ -261,12 +290,25 @@ impl<'a> Copier<'a> {
         keep: impl Fn(&[u8]) -> bool,
     ) -> Result<()> {
         self.meter.charge_bytes(dict.data().len(), 1)?;
+        let embeds = self.embeds_files(dict)?;
         for (key, value) in dict.entries() {
-            if keep(key) {
+            if keep(key) && !(embeds && matches!(key, b"EF" | b"RF")) {
                 self.write_entry(key, value, output)?;
             }
         }
         Ok(())
+    }
+
+    /// Whether `dict` is the specification of an embedded file. Its name
+    /// stays, the file does not. Resources can be called `EF` as well, but
+    /// do not contain streams below the names of a file.
+    fn embeds_files(&mut self, dict: &Dict) -> Result<bool> {
+        let files = self.dict_entry(dict, b"EF")?;
+        Ok(files.is_some_and(|files| {
+            [&b"F"[..], b"UF", b"DOS", b"Mac", b"Unix"]
+                .iter()
+                .any(|key| files.get_ref(key).is_some())
+        }))
     }
 
     /// Copies single entries of `dict` where they exist.
@@ -362,7 +404,7 @@ impl<'a> Copier<'a> {
                     self.write_value(item, output.push())?;
                 }
             }
-            Object::Dict(dict) if dict.name_eq(b"S", b"GoTo") => {
+            Object::Dict(dict) if self.is_named(&dict, b"S", b"GoTo")? => {
                 self.write_go_to(&dict, &mut output.dict())?;
             }
             Object::Dict(dict) => self.write_entries(&dict, &mut output.dict(), |_| true)?,
