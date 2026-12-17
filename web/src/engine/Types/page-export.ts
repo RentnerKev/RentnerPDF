@@ -1,0 +1,36 @@
+/** A clockwise turn in degrees, added to the rotation a page already has. */
+export type PageRotation = 0 | 90 | 180 | 270
+
+/**
+ * A page of the source PDF or a range of its pages. Indices count from 0 and
+ * a range includes both ends.
+ */
+export type PageSelection =
+    | number
+    | { readonly pageIndex: number; readonly rotate?: PageRotation }
+    | {
+          readonly from: number
+          readonly to: number
+          readonly rotate?: PageRotation
+      }
+
+/** Options of `exportPages` and `Engine.exportPages`. */
+export interface ExportPagesOptions {
+    /**
+     * The pages of the new PDF in their order. Each page of the source can
+     * appear once.
+     *
+     * ```ts
+     * // The third page turned to the right, then the first two pages.
+     * const pages = [{ pageIndex: 2, rotate: 90 }, { from: 0, to: 1 }]
+     * ```
+     */
+    readonly pages: readonly PageSelection[]
+    /**
+     * Cancels the export: the promise rejects with an `ABORTED` error whose
+     * `cause` is the signal's reason. The native engine stops at its next
+     * object. A WebAssembly export blocks its thread, so only a signal that
+     * aborted before it started stops it.
+     */
+    readonly signal?: AbortSignal
+}

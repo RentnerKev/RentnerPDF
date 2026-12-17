@@ -71,6 +71,8 @@ mod metadata;
 mod navigation;
 #[forbid(unsafe_code)]
 mod output;
+#[forbid(unsafe_code)]
+mod page_export;
 mod parallel;
 pub mod pdf;
 #[cfg(feature = "live-preview")]
@@ -113,6 +115,7 @@ pub use engine::{
 };
 pub use error::{Error, ErrorCode};
 pub use limits::Limits;
+pub use page_export::{PageExport, PageSelection};
 pub use style::{DEFAULT_THEME_SCOPE, ThemeOptions, ThemeStylesheet};
 pub use text::FontFallbackRule;
 pub use warning::{Warning, WarningCode};

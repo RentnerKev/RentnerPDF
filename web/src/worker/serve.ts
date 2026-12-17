@@ -93,6 +93,7 @@ export function serveWorker(port: RenderWorkerPort, open: OpenBackend): void {
                         type: 'ready',
                         version,
                         themeWarnings,
+                        exportsPages: true,
                         protocol: WORKER_PROTOCOL,
                         id,
                     },
@@ -112,6 +113,16 @@ export function serveWorker(port: RenderWorkerPort, open: OpenBackend): void {
                     { type: 'fontRegistered', protocol: WORKER_PROTOCOL, id },
                     [],
                 )
+                return
+            }
+            if (request.type === 'exportPages') {
+                const engine = await backend
+                const pdf = transferable(
+                    await engine.exportPages(request.source, request.pages),
+                )
+                send({ type: 'rendered', pdf, protocol: WORKER_PROTOCOL, id }, [
+                    pdf.buffer,
+                ])
                 return
             }
             const { reply, transfer } = await render(await backend, request)

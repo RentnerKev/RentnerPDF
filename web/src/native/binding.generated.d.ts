@@ -78,6 +78,12 @@ export declare class NativeEngine {
   renderPreview(input: Uint8Array, assets: Array<Uint8Array> | undefined | null, request: string, cancel?: NativeCancelToken | undefined | null): Promise<Buffer>
   /** Renders React markup like `renderPreview`. */
   renderMarkupPreview(markup: Uint8Array, assets: Array<Uint8Array> | undefined | null, channel: NativeDataChannel | undefined | null, request: string, cancel?: NativeCancelToken | undefined | null): Promise<Buffer>
+  /**
+   * Writes a new PDF with pages of an existing one on the engine's render
+   * threads. `pages` lists the first page, the last page and the rotation
+   * of every entry.
+   */
+  exportPages(source: Uint8Array, pages: Array<number>, cancel?: NativeCancelToken | undefined | null): Promise<Buffer>
 }
 
 /** The version of the native RentnerPDF engine, read into `Engine.version`. */

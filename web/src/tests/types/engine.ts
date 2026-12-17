@@ -10,11 +10,14 @@ import type {
     FontSource,
     ir,
     Limits,
+    PageSelection,
     PageSize,
+    PdfBytes,
     RentnerPdfError,
     RentnerPdfWarningCode,
     Style,
 } from '../../index.ts'
+import { exportPages } from '../../index.ts'
 // @ts-expect-error: replaced by `Engine.version`
 import type { engineVersion } from '../../index.ts'
 import type {
@@ -110,10 +113,29 @@ export const strictWarning = (
 ): RentnerPdfWarningCode | undefined => error.warning
 export type RemovedEngineVersion = typeof engineVersion
 
+// Pages by index, with a rotation and as a range, on every engine.
+export const selection = [
+    2,
+    { pageIndex: 0, rotate: 90 },
+    { from: 3, to: 5 },
+] as const satisfies readonly PageSelection[]
+export const exported: Promise<PdfBytes>[] = [
+    exportPages(new ArrayBuffer(4), { pages: selection }),
+    engine.exportPages(new Uint8Array(4), { pages: selection }),
+]
+// @ts-expect-error: pages turn in quarter turns
+export const crooked: PageSelection = { pageIndex: 0, rotate: 45 }
+// @ts-expect-error: a range has both ends
+export const openRange: PageSelection = { from: 3 }
+
 // The worker engine shares the lifecycle; `terminate()` became `close()`.
 export async function workerLifecycle(worker: WorkerEngine): Promise<void> {
     worker.version satisfies string
     await worker.registerFont(new ArrayBuffer(4))
+    const pdf: PdfBytes = await worker.exportPages(new ArrayBuffer(4), {
+        pages: selection,
+    })
+    void pdf
     await worker.close()
     worker satisfies Disposable & AsyncDisposable
     // @ts-expect-error: renamed to close()

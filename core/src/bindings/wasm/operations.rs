@@ -3,8 +3,8 @@
 
 use crate::ir::DataChannel;
 use crate::{
-    Engine, EngineOptions, Error, FontFallbackRule, InputFormat, Limits, RenderInput,
-    ThemeStylesheet,
+    Engine, EngineOptions, Error, FontFallbackRule, InputFormat, Limits, PageExport, PageSelection,
+    RenderInput, ThemeStylesheet,
 };
 
 use super::abi::{buffer_length, read_buffer};
@@ -145,6 +145,29 @@ pub(super) fn render_preview(
     input.finish()?;
     let input = read_render_input(engine.limits(), &lengths, format, channel)?;
     result.pdf = engine.render_preview(input, request)?;
+    Ok(())
+}
+
+/// Exports pages of the PDF in buffer 0. The request lists the first page,
+/// the last page and the rotation of every entry.
+pub(super) fn export_pages(
+    engine: &Engine,
+    request: &[u8],
+    result: &mut ResultParts,
+) -> Result<(), Error> {
+    let mut input = Reader::new(request);
+    let pages = input.list(12, |entry| {
+        Ok(PageSelection::from_parts(
+            entry.u32()?,
+            entry.u32()?,
+            entry.u32()?,
+        ))
+    })?;
+    input.finish()?;
+
+    let len = buffer_length(0)?;
+    crate::page_export::check_size(len as usize, engine.limits())?;
+    result.pdf = engine.export_pages(PageExport::new(read_buffer(0, len)?, pages))?;
     Ok(())
 }
 

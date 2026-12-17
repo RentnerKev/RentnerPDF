@@ -15,6 +15,7 @@ import {
     prepareEngineOptions,
     prepareInput,
 } from '../engine/prepare.ts'
+import { pageEntries, pdfSourceBytes } from '../engine/page-export.ts'
 import { localPreview } from '../engine/preview.ts'
 import { pdfBytes, toRenderResult } from '../engine/render-result.ts'
 import type { RenderInput } from '../engine/Types/engine.ts'
@@ -104,6 +105,7 @@ export async function createWorkerEngine({
 }: WorkerEngineOptions): Promise<WorkerEngine> {
     let connection: WorkerConnection | undefined
     let version: string
+    let exportsPages: boolean
     let themeWarnings: WorkerEngine['themeWarnings']
     try {
         const prepared = prepareEngineOptions(options)
@@ -135,6 +137,7 @@ export async function createWorkerEngine({
         ])
         if (reply.type !== 'ready') throw unexpected(reply)
         version = reply.version
+        exportsPages = reply.exportsPages === true
         themeWarnings = engineThemeWarnings(
             prepared.themeWarnings,
             reply.themeWarnings,
@@ -194,6 +197,34 @@ export async function createWorkerEngine({
                     (reply) => localPreview(readPdf(reply)),
                 ),
             ),
+        exportPages: (source, { pages, signal }) =>
+            lifecycle.run(signal, async (call) => {
+                throwIfAborted(call)
+                try {
+                    const entries = pageEntries(pages)
+                    // Copied at the call and transferred, like a font.
+                    const bytes = new Uint8Array(pdfSourceBytes(source))
+                    if (!exportsPages) {
+                        throw new Error(
+                            `the render worker has version ${version}, which cannot export pages: update its script`,
+                        )
+                    }
+                    const reply = await connected.request(
+                        () => [
+                            {
+                                type: 'exportPages',
+                                source: bytes,
+                                pages: entries,
+                            },
+                            [bytes.buffer],
+                        ],
+                        call,
+                    )
+                    return readPdf(reply)
+                } catch (error) {
+                    throw toRentnerPdfError(error)
+                }
+            }),
         // Queued before it returns, so it takes its turn before every
         // render called after it.
         registerFont: (font) =>

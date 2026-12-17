@@ -28,6 +28,7 @@ import type {
     PdfBytes,
     RenderResult,
 } from '../../index.ts'
+import { render } from '../../index.ts'
 import { renderToPdfDetailed } from '../../react.ts'
 import type { WorkerEngine } from '../../worker.ts'
 import { pageCount, pdfText } from '../fixtures.ts'
@@ -50,6 +51,7 @@ const modules = [
     'usage/templates.tsx',
     'usage/assets.tsx',
     'usage/accessibility.tsx',
+    'usage/page-export.ts',
     'usage/errors.tsx',
     'usage/i18n.tsx',
     'usage/performance.tsx',
@@ -106,6 +108,10 @@ beforeAll(async () => {
     writeFileSync(
         join(workspace, 'src/styles.css'),
         "@import 'tailwindcss';\n\n@theme {\n    --color-brand: #0f766e;\n}\n",
+    )
+    writeFileSync(
+        join(workspace, 'report.pdf'),
+        await render({ pages: Array.from({ length: 5 }, () => ({})) }),
     )
     const cwd = process.cwd()
     process.chdir(workspace)
@@ -223,6 +229,16 @@ describe('usage snippets', () => {
         const pdf = pdfText(cleanResult('usage/accessibility.tsx').pdf)
         expect(pdf).toContain('/StructTreeRoot')
         expect(pdf).toContain('pdfuaid:part>1<')
+    })
+
+    test('page export keeps the selection and names an invalid page', () => {
+        const module = 'usage/page-export.ts'
+        const pdf = exported<Uint8Array>(module, 'pdf')
+        expect(pageCount(pdf)).toBe(4)
+        expect(pdfText(pdf).match(/\/Rotate 90/g)).toHaveLength(1)
+        expect(exported<string>(module, 'problem')).toBe(
+            'INVALID_PAGE_SELECTION at pages[1]',
+        )
     })
 
     test('errors, warnings, strict mode and diagnostics are as documented', () => {

@@ -99,6 +99,10 @@ export function createNativeBackend(
                     token,
                 ),
             )(undefined, signal),
+        exportPages: (source, pages, signal) =>
+            cancellable((_: void, token) =>
+                native.exportPages(source, pages, token),
+            )(undefined, signal),
         markupDebugPaths: (markup) => binding.markupDebugPaths(markup),
         stats: () => native.stats(),
         registerFont: (font) => native.registerFont(font),

@@ -562,6 +562,12 @@ impl Engine {
         (self.threads > 1 && self.active.load(Ordering::Relaxed) <= 1).then_some(&self.pool)
     }
 
+    /// Counts work outside a render, such as a page export, while the
+    /// returned guard lives.
+    pub(crate) fn begin(&self) -> impl Drop + '_ {
+        Active::new(&self.active)
+    }
+
     fn text_context<'a>(
         &'a self,
         fonts: &'a FontRegistry,

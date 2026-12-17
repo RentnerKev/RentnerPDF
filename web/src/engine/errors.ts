@@ -21,6 +21,8 @@ const codes: ReadonlySet<string> = /* @__PURE__ */ new Set<RentnerPdfErrorCode>(
         'ABORTED',
         'STANDARD_VIOLATION',
         'UNSUPPORTED_LETTERHEAD',
+        'INVALID_PAGE_SELECTION',
+        'UNSUPPORTED_PDF',
         'INVOICE_INVALID',
         'INTERNAL',
         'ENGINE_CLOSED',

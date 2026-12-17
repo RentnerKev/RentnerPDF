@@ -8,7 +8,9 @@ use super::lexer::is_white;
 use super::object::hex;
 
 pub(crate) fn decode(raw: &[u8], chain: &[(Filter, Params)]) -> Option<Vec<u8>> {
-    if chain.len() > 32 {
+    // Image data stays encoded. Expanding what comes before its filter would
+    // be work that no measurement covers.
+    if chain.len() > 32 || chain.iter().any(|&(filter, _)| filter == Filter::Image) {
         return None;
     }
     let mut bytes = Cow::Borrowed(raw);

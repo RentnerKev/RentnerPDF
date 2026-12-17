@@ -6,6 +6,7 @@ import { toRentnerPdfError } from './errors.ts'
 import { fontBytes } from './fonts.ts'
 import { ASYNC_DISPOSE, DISPOSE, EngineLifecycle } from './lifecycle.ts'
 import { registerBackend } from './markup.ts'
+import { pageEntries, pdfSourceBytes } from './page-export.ts'
 import {
     engineThemeWarnings,
     prepareEngineOptions,
@@ -129,6 +130,23 @@ export async function createEngine(
         batch: BatchOptions = {},
     ) => renderBatch(documents, batch, batchThreads, renderDetailed, lifecycle)
 
+    const exportPages: Engine['exportPages'] = (source, { pages, signal }) =>
+        lifecycle.run(signal, async (call) => {
+            throwIfAborted(call)
+            try {
+                const work = lifecycle.track(
+                    backend.exportPages(
+                        pdfSourceBytes(source),
+                        pageEntries(pages),
+                        call,
+                    ),
+                )
+                return pdfBytes(await raceAbort(work, call))
+            } catch (error) {
+                return onError(error)
+            }
+        })
+
     const close = (): Promise<void> => lifecycle.close(() => backend.close())
 
     const engine: Engine = {
@@ -171,6 +189,7 @@ export async function createEngine(
             )(input, previewOptions?.signal),
         renderToStream: (input, renderOptions?: RenderOptions) =>
             pdfStream((signal) => render(input, signal), renderOptions?.signal),
+        exportPages,
         stats: () => {
             lifecycle.assertOpen()
             return backend.stats()

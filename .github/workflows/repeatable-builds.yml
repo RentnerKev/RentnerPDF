@@ -1,0 +1,134 @@
+name: Repeatable builds
+
+# Builds every release artifact twice on one runner, in two checkouts without
+# shared caches, and compares the SHA-256 hashes. Evidence for the OpenSSF
+# criterion `build_repeatable`.
+
+on:
+    pull_request:
+        branches: [main]
+        paths:
+            - core/Cargo.toml
+            - core/Cargo.lock
+            - core/rust-toolchain.toml
+            - core/build.rs
+            - core/build/**
+            - scripts/build-*.ts
+            - scripts/engine-inputs.ts
+            - scripts/rewrite-declarations.ts
+            - package.json
+            - bun.lock
+            - tsconfig.json
+            - .github/workflows/repeatable-builds.yml
+            - .github/scripts/ci/repeatable-build.ts
+            - .github/scripts/release/assemble-packages.ts
+            - .github/scripts/release/engine-notices.ts
+            - .github/scripts/release/packages.ts
+    schedule:
+        - cron: '29 4 * * 1'
+    workflow_dispatch:
+
+concurrency:
+    group: repeatable-builds-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+env:
+    BUN_VERSION: 1.4.5
+    NODE_VERSION: '26'
+    CARGO_TERM_COLOR: always
+
+jobs:
+    compare:
+        name: compare ${{ matrix.target }}
+        runs-on: ${{ matrix.host }}
+        timeout-minutes: 45
+        strategy:
+            fail-fast: false
+            # The same targets, hosts and tools as the Platforms workflow.
+            matrix:
+                include:
+                    - target: x86_64-pc-windows-msvc
+                      host: windows-latest
+                    - target: aarch64-pc-windows-msvc
+                      host: windows-latest
+                    - target: x86_64-unknown-linux-gnu
+                      host: ubuntu-latest
+                      zig: true
+                    - target: aarch64-unknown-linux-gnu
+                      host: ubuntu-latest
+                      zig: true
+                    - target: x86_64-unknown-linux-musl
+                      host: ubuntu-latest
+                      zig: true
+                    - target: aarch64-unknown-linux-musl
+                      host: ubuntu-latest
+                      zig: true
+                    - target: wasm32-unknown-unknown
+                      host: ubuntu-latest
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Set up Node.js
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+                  package-manager-cache: false
+
+            - name: Set up Bun
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+              with:
+                  bun-version: ${{ env.BUN_VERSION }}
+                  no-cache: true
+
+            - name: Install pinned Rust toolchain and target
+              working-directory: core
+              shell: bash
+              env:
+                  TARGET: ${{ matrix.target }}
+              run: |
+                  rustup toolchain install
+                  rustup target add "$TARGET"
+
+            - name: Set up Zig
+              if: matrix.zig
+              uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+              with:
+                  version: 0.17.1
+                  use-cache: false
+
+            - name: Install verified cargo-zigbuild
+              if: matrix.zig
+              shell: bash
+              run: |
+                  archive=cargo-zigbuild-x86_64-unknown-linux-musl
+                  bash .github/scripts/ci/install-release-binary.sh \
+                    "https://github.com/rust-cross/cargo-zigbuild/releases/download/v0.24.1/$archive.tar.xz" \
+                    f09b180a517af0e4dd4bffc921bb88e5ab705452a9dd948c61e489b3020c68c2 \
+                    "$archive/cargo-zigbuild" "$RUNNER_TEMP/cargo-zigbuild"
+                  printf '%s\n' "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+            - name: Build twice and compare the hashes
+              shell: bash
+              env:
+                  TARGET: ${{ matrix.target }}
+                  FLAGS: ${{ matrix.zig && '--zigbuild' || '' }}
+              run: >-
+                  bun .github/scripts/ci/repeatable-build.ts --target "$TARGET"
+                  --work "$RUNNER_TEMP/repeatable" ${FLAGS:+"$FLAGS"}
+
+            - name: Upload the packages of both builds
+              if: failure()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: repeatable-${{ matrix.target }}-attempt-${{ github.run_attempt }}
+                  path: |
+                      ${{ runner.temp }}/repeatable/first/packages
+                      ${{ runner.temp }}/repeatable/second/nested/checkout/packages
+                  if-no-files-found: ignore
+                  retention-days: 7

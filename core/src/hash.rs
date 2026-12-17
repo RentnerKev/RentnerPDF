@@ -8,10 +8,8 @@ use std::ops::Deref;
 mod fx;
 mod siphash;
 
-pub use fx::FxHashMap;
-#[cfg(any(feature = "viewer", feature = "live-preview"))]
-pub use fx::FxHashSet;
 pub(crate) use fx::FxHasher;
+pub use fx::{FxHashMap, FxHashSet};
 pub use siphash::SipHasher13;
 
 /// A 128-bit SipHash of a value and its type.

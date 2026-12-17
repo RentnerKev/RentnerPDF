@@ -26,6 +26,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [Languages, scripts and typography](#languages-scripts-and-typography): fonts, right-to-left, white space, word breaking, hyphenation, justification
 - [PDF/A and attachments](#pdfa-and-attachments): archiving, e-invoices
 - [Forms and signatures](#forms-and-signatures)
+- [Export pages of a PDF](#export-pages-of-a-pdf): selection, order and rotation
 - [Accessibility](#accessibility): tagged PDF and PDF/UA-1
 - [Browser preview](#browser-preview): [live preview](#live-preview) while editing, [PDF viewer](#pdf-viewer), Web Worker, `usePdf()`, [browser assets](#browser-assets)
 - [Errors, warnings and diagnostics](#errors-warnings-and-diagnostics)
@@ -1420,6 +1421,68 @@ Set `Document.formFields` to add AcroForm text inputs and checkboxes to a regula
 
 Use `signGeneratedPdf()` from `@rentnerkev/pdf/signing` to append an invisible PAdES B-B or B-T approval signature to a fresh, unencrypted regular PDF. Install the optional peers `@libpdf/core@0.5.4` and `pkijs@4.0.1` and supply the external digest signer. B-T also requires `tsa`, an RFC 3161 timestamp authority and its trusted certificates.
 
+## Export pages of a PDF
+
+`exportPages()` writes a new PDF with selected pages of an existing one. The list names the pages in their new order, as an index, as `{ pageIndex }` or as a range `{ from, to }` that includes both ends. `rotate` turns pages clockwise by 90, 180 or 270 degrees, in addition to the rotation they have. Each page can appear once.
+
+<!-- snippet: web/src/tests/docs/usage/page-export.ts#export -->
+
+```ts
+import { readFile } from 'node:fs/promises'
+import { exportPages } from '@rentnerkev/pdf'
+
+const report = await readFile('report.pdf')
+
+// Page indices count from 0: the fourth page turned to the right, then the
+// first three pages.
+export const pdf: Uint8Array = await exportPages(report, {
+    pages: [
+        { pageIndex: 3, rotate: 90 },
+        { from: 0, to: 2 },
+    ],
+})
+```
+
+`engine.exportPages()` does the same with the limits and threads of [your engine](#engine), and the worker engine of `createWorkerEngine()` has the method too. All of them take a `signal`. The source arrives as bytes and stays unchanged.
+
+The pages keep their content, fonts and images as they are stored in the source, so text stays selectable and graphics stay vectors. Page sizes, crop boxes and annotations stay as well. The rest of the document follows these rules:
+
+| Part of the source                       | In the new PDF                                                                                                                                           |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Links and bookmarks to exported pages    | Lead to the new place of the page; named destinations become explicit ones                                                                               |
+| Links and bookmarks to omitted pages     | Removed; the text under a link stays. A bookmark with children that still lead somewhere stays as a heading                                              |
+| Web links                                | Kept                                                                                                                                                     |
+| Form fields                              | A field with a box on an exported page keeps its name, value and appearance; other fields and XFA forms are removed                                      |
+| Signatures                               | A signature covers the bytes of the whole source and cannot survive an export. A signed field becomes a picture of its appearance, an unsigned one stays |
+| Layers                                   | Kept with their default visibility                                                                                                                       |
+| Title, author and other document details | Kept                                                                                                                                                     |
+| Standards                                | The export claims none: tags and XMP metadata are not carried over                                                                                       |
+| Attachments                              | Not carried over: neither files of the document, such as the invoice data of a Factur-X file, nor files and media attached to a page                     |
+| Page labels, opening actions             | Not carried over                                                                                                                                         |
+| Scripts                                  | Those of form fields, links and other annotations stay with them. Those of the document and its pages are not carried over, even if a field calls them   |
+| Encrypted files                          | Refused with `UNSUPPORTED_PDF`, with or without a password, so an export cannot bypass the restrictions of the file                                      |
+
+The export leaves out everything that belongs only to omitted pages. Pages can share one list of fonts and images, from which the export takes the entries that the exported pages name. If the content of a page cannot be decoded, its list stays complete and can include images of omitted pages. Do not rely on an export alone to remove confidential content from a file.
+
+A page the source does not have, a page listed twice and an empty list reject with `INVALID_PAGE_SELECTION`. `error.path` names the entry:
+
+<!-- snippet: web/src/tests/docs/usage/page-export.ts#errors -->
+
+```ts
+import { RentnerPdfError } from '@rentnerkev/pdf'
+
+export let problem = ''
+try {
+    await exportPages(report, { pages: [0, 12] })
+} catch (error) {
+    // 'INVALID_PAGE_SELECTION at pages[1]'
+    if (error instanceof RentnerPdfError)
+        problem = `${error.code} at ${error.path}`
+}
+```
+
+A damaged file rejects with `UNSUPPORTED_PDF`. The [limits](#resource-limits) `maxAssetBytes`, `maxPages` and `maxLetterheadParseBytes` apply to the size of the source, the number of exported pages and the work of reading and copying them.
+
 ## Accessibility
 
 `tagged` on `Document` writes a structure tree, so screen readers, reflow and text export follow headings, lists and tables in reading order. `standard="pdf-ua-1"` also makes the file a PDF/UA-1 document (ISO 14289-1): tagged, with the title in the viewer's title bar and the PDF/UA identification in its metadata.
@@ -1757,20 +1820,22 @@ try {
 }
 ```
 
-| Code                     | Meaning                                                                                      |
-| ------------------------ | -------------------------------------------------------------------------------------------- |
-| `INVALID_DOCUMENT`       | The tree breaks a rule: text outside `Text`, an unknown prop, a duplicate `id`, a bad `href` |
-| `FONT_NOT_FOUND`         | Text to draw but no font registered (`defaultFont: false` without `fonts`)                   |
-| `UNSUPPORTED_FONT`       | Font bytes that cannot be read                                                               |
-| `UNSUPPORTED_IMAGE`      | Image, SVG or letterhead bytes that cannot be decoded                                        |
-| `UNSUPPORTED_CLASS`      | A class or value problem in `strict` mode                                                    |
-| `LIMIT_EXCEEDED`         | A [limit](#limits) was hit                                                                   |
-| `INCOMPLETE_RENDER`      | The React render did not complete (an error or pending `<Suspense>` boundary)                |
-| `ABORTED`                | A `signal` (or `timeoutMs` of `renderToPdf`) stopped the render, or `close()` cancelled it   |
-| `ENGINE_CLOSED`          | A method of an engine that [`close()`](#fonts-later-and-closing) released                    |
-| `STANDARD_VIOLATION`     | The selected [standard](#pdfa-and-attachments) forbids something in the document             |
-| `UNSUPPORTED_LETTERHEAD` | WebAssembly engine only: a letterhead in a document with a [standard](#pdfa-and-attachments) |
-| `INTERNAL`               | A bug in RentnerPDF; please report it                                                        |
+| Code                     | Meaning                                                                                                      |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `INVALID_DOCUMENT`       | The tree breaks a rule: text outside `Text`, an unknown prop, a duplicate `id`, a bad `href`                 |
+| `FONT_NOT_FOUND`         | Text to draw but no font registered (`defaultFont: false` without `fonts`)                                   |
+| `UNSUPPORTED_FONT`       | Font bytes that cannot be read                                                                               |
+| `UNSUPPORTED_IMAGE`      | Image, SVG or letterhead bytes that cannot be decoded                                                        |
+| `UNSUPPORTED_CLASS`      | A class or value problem in `strict` mode                                                                    |
+| `LIMIT_EXCEEDED`         | A [limit](#limits) was hit                                                                                   |
+| `INCOMPLETE_RENDER`      | The React render did not complete (an error or pending `<Suspense>` boundary)                                |
+| `ABORTED`                | A `signal` (or `timeoutMs` of `renderToPdf`) stopped the render, or `close()` cancelled it                   |
+| `ENGINE_CLOSED`          | A method of an engine that [`close()`](#fonts-later-and-closing) released                                    |
+| `INVALID_PAGE_SELECTION` | [`exportPages()`](#export-pages-of-a-pdf): pages the PDF does not have, a page listed twice or an empty list |
+| `UNSUPPORTED_PDF`        | [`exportPages()`](#export-pages-of-a-pdf): a damaged or encrypted PDF                                        |
+| `STANDARD_VIOLATION`     | The selected [standard](#pdfa-and-attachments) forbids something in the document                             |
+| `UNSUPPORTED_LETTERHEAD` | WebAssembly engine only: a letterhead in a document with a [standard](#pdfa-and-attachments)                 |
+| `INTERNAL`               | A bug in RentnerPDF; please report it                                                                        |
 
 `error.path` is the IR path of the node (`pages[0].children[2]`), or of the field for an unknown field or a value of the wrong type (`pages[0].children[2].className`). With the development JSX runtime `error.source` names the file and line; on the React path, development builds add the component stack. A [strict mode](#strict-mode) error names the warning it was made from in `error.warning`.
 
