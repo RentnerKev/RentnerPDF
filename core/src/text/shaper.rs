@@ -22,6 +22,10 @@ mod substitution;
 mod unicode_data;
 
 #[cfg(test)]
+mod layout_tests;
+#[cfg(test)]
+mod random_tables;
+#[cfg(test)]
 mod tests;
 
 use self::accel::GlyphDigest;

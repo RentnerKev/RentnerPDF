@@ -105,11 +105,9 @@ pub(super) fn buffer_length(index: u32) -> Result<u32, Error> {
     #[cfg(target_arch = "wasm32")]
     // SAFETY: this synchronous import takes only an index and returns a number.
     let len = unsafe { host_length(index) };
+    // Only tests compile this module for other targets.
     #[cfg(not(target_arch = "wasm32"))]
-    let len = {
-        let _ = index;
-        -1.0_f64
-    };
+    let len = super::tests::host_length(index);
 
     if len == -1.0 {
         return Err(buffer_unavailable());
@@ -142,7 +140,9 @@ pub(super) fn read_buffer(index: u32, len: u32) -> Result<Vec<u8>, Error> {
         }
     }
     #[cfg(not(target_arch = "wasm32"))]
-    let _ = index;
+    if super::tests::host_copy(index, &mut bytes, len) {
+        return Ok(bytes);
+    }
 
     Err(buffer_unavailable())
 }

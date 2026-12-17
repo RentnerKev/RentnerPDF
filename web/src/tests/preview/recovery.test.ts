@@ -1,5 +1,5 @@
 // What a session does when a server fails, and how letterheads get sharper.
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test'
 import { createEngine, document, page, text, type Engine } from '../../index.ts'
 import { PreviewCache } from '../../preview/cache.ts'
 import { PreviewSession } from '../../preview/session.ts'
@@ -160,4 +160,61 @@ test('every letterhead gets as sharp as its canvas, with one request each', asyn
     expect(scales).toEqual([2, 4, 4])
     await Bun.sleep(50)
     expect(scales).toHaveLength(3)
+})
+
+/** Takes the pixels of a page on their way from the viewer to a bitmap. */
+const pixels = mock((_: Uint8ClampedArray, width: number, height: number) => ({
+    width,
+    height,
+}))
+const letter = (src: Uint8Array) =>
+    document({ title: 'Letter' }, [
+        page({ letterhead: { src } }, [text('Letter')]),
+    ])
+
+describe('a letterhead from an engine that cannot draw it', () => {
+    let wasm: Engine
+    beforeAll(async () => {
+        wasm = await createEngine({ backend: 'wasm' })
+        Object.assign(globalThis, { ImageData: pixels })
+    })
+    afterAll(() => {
+        Reflect.deleteProperty(globalThis, 'ImageData')
+        return wasm.close()
+    })
+
+    test('is drawn by the viewer, again with more pixels after a zoom', async () => {
+        const { show, errors } = start(remoteRender(wasm))
+        pixels.mockClear()
+        const widths = () => pixels.mock.calls.map(([, width]) => width)
+        const live = await show(letter(fixture('pdf/letterhead.pdf')))
+        // Two pixels per point before anything is on the screen.
+        expect(widths()).toEqual([1191])
+        const { signal } = new AbortController()
+        const surface = canvas()
+        await paint(live, surface, 0, signal)
+        expect(surface.take()).toEqual(['drawCanvas'])
+        await paint(live, surface, 0, signal, 3)
+        surface.take()
+        // oxlint-disable-next-line no-await-in-loop -- Waits for one repaint.
+        while (surface.drawn.length === 0) await Bun.sleep(5)
+        expect(widths()).toEqual([1191, 1786])
+        expect(errors).toEqual([])
+    })
+
+    test('makes the preview show the PDF where the viewer cannot load', async () => {
+        const { session, snapshots, next } = start(remoteRender(wasm))
+        const { Worker } = globalThis
+        globalThis.Worker = mock(() => {
+            throw new Error('blocked by the policy of the page')
+        }) as unknown as typeof Worker
+        try {
+            const changed = next()
+            session.update(letter(fixture('pdf/letterhead.pdf')))
+            await changed
+        } finally {
+            globalThis.Worker = Worker
+        }
+        expect(snapshots).toMatchObject([{ kind: 'pdf' }])
+    })
 })
