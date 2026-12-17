@@ -157,6 +157,7 @@ impl Runtime {
                 result,
             ),
             13 => operations::export_pages(self.engine(handle)?, request, result),
+            14 => operations::merge_pdfs(self.engine(handle)?, request, result),
             _ => Err(invalid("unknown WebAssembly operation")),
         }
     }

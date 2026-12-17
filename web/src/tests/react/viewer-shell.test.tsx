@@ -125,6 +125,7 @@ async function withViewer(
     document: ViewerDocumentState,
     run: (screen: Screen) => Promise<void>,
     props: Partial<ViewerShellProps> = {},
+    Viewer: React.ComponentType<ViewerShellProps> = ViewerShell,
 ): Promise<void> {
     const errors: unknown[] = []
     const onError = (error: unknown) => void errors.push(error)
@@ -134,7 +135,7 @@ async function withViewer(
             current = { ...current, ...changes }
             await React.act(async () =>
                 root.render(
-                    <ViewerShell
+                    <Viewer
                         document={document}
                         tools={tools}
                         onError={onError}
@@ -594,6 +595,281 @@ clientTest('a revision of the same document keeps the place', async () => {
         expect(get('Page navigation').textContent).toContain('of 2')
     })
 })
+
+type Controlled = Pick<ViewerShellProps, 'page' | 'scale' | 'searchQuery'>
+
+/** An app that keeps what the viewer reports, next to its own controls. */
+function controllingApp(initial: Controlled) {
+    const pages: number[] = []
+    const scales: number[] = []
+    const queries: string[] = []
+    let change: ((values: Controlled) => void) | undefined
+
+    function App(props: ViewerShellProps) {
+        const [values, setValues] = React.useState(initial)
+        change = (next) => setValues((current) => ({ ...current, ...next }))
+        return (
+            <ViewerShell
+                {...props}
+                {...values}
+                onPageChange={(page) => {
+                    pages.push(page)
+                    change?.({ page })
+                }}
+                onScaleChange={(scale) => {
+                    scales.push(scale)
+                    change?.({ scale })
+                }}
+                onSearchQueryChange={(searchQuery) => {
+                    queries.push(searchQuery)
+                    change?.({ searchQuery })
+                }}
+            />
+        )
+    }
+    const set = async (values: Controlled) =>
+        React.act(async () => change?.(values))
+    return { App, set, pages, scales, queries }
+}
+
+clientTest('the page follows the app and reports where one goes', async () => {
+    const { App, set, pages } = controllingApp({ page: 2 })
+    const viewer = ready(fakeDocument())
+    await withViewer(
+        viewer,
+        async ({ get, click, press, viewport }) => {
+            const page = () => get('Page number').value
+            expect(page()).toBe('2')
+            expect(viewport.scrollTop).toBe(820)
+            // The app knows the page it asked for.
+            expect(pages).toEqual([])
+
+            await set({ page: 3 })
+            expect(page()).toBe('3')
+            expect(viewport.scrollTop).toBe(1640)
+            expect(pages).toEqual([])
+
+            await click('Previous page')
+            await press('Home')
+            viewport.scrollTop = 830
+            await fire(viewport, 'scroll')
+            expect(pages).toEqual([2, 1, 2])
+            // The answer of the app does not move the page.
+            expect(viewport.scrollTop).toBe(830)
+
+            await set({ page: 1 })
+            expect(viewport.scrollTop).toBe(0)
+            expect(pages).toEqual([2, 1, 2])
+        },
+        {},
+        App,
+    )
+})
+
+clientTest('a page outside the document becomes one inside it', async () => {
+    for (const [asked, shown] of [
+        [99, 3],
+        [0, 1],
+        [2.7, 2],
+        [Number.NaN, 1],
+    ] as const) {
+        const reported: number[] = []
+        // oxlint-disable-next-line no-await-in-loop -- One viewer at a time.
+        await withViewer(
+            ready(fakeDocument()),
+            async ({ get }) => {
+                expect(get('Page number').value).toBe(String(shown))
+                expect(reported).toEqual([shown])
+            },
+            { page: asked, onPageChange: (page) => void reported.push(page) },
+        )
+    }
+})
+
+clientTest('a late answer does not pull the reader back', async () => {
+    const viewer = ready(fakeDocument())
+    await withViewer(viewer, async ({ get, press, update, until }) => {
+        const pages: number[] = []
+        await update({ page: 1, onPageChange: (page) => void pages.push(page) })
+        await press('PageDown')
+        await press('PageDown')
+        expect(pages).toEqual([2, 3])
+        await update({ page: 2 })
+        expect(get('Page number').value).toBe('3')
+        await update({ page: 3 })
+        expect(get('Page number').value).toBe('3')
+
+        // Now the app knows page 3, so page 2 is a wish again.
+        await update({ page: 2 })
+        expect(get('Page number').value).toBe('2')
+
+        // The app stays with a page that the reader has left.
+        await press('PageDown')
+        await press('Home')
+        await update({ page: 3 })
+        expect(get('Page number').value).toBe('1')
+        await until(() => get('Page number').value === '3')
+    })
+})
+
+clientTest('a new document opens at the page of the app', async () => {
+    const first = fakeDocument()
+    await withViewer(
+        ready(first),
+        async ({ get, press, update }) => {
+            const page = () => get('Page number').value
+            const pages: number[] = []
+            const onPageChange = (next: number) => void pages.push(next)
+            await update({ onPageChange })
+            await update({ document: ready(fakeDocument()) })
+            expect(page()).toBe('3')
+            expect(pages).toEqual([])
+
+            await update({ document: ready(fakeDocument({ pageCount: 2 })) })
+            expect(page()).toBe('2')
+            expect(pages).toEqual([2])
+
+            // Without a page from the app, documents open at the first one.
+            await update({ page: undefined })
+            expect(page()).toBe('2')
+            await press('Home')
+            await press('PageDown')
+            expect(pages).toEqual([2, 1, 2])
+            await update({ document: ready(fakeDocument()) })
+            expect(page()).toBe('1')
+            expect(pages).toEqual([2, 1, 2, 1])
+        },
+        { page: 3 },
+    )
+})
+
+clientTest('the zoom follows the app and reports the chosen one', async () => {
+    const { App, set, scales } = controllingApp({ scale: 0.5 })
+    const viewer = ready(fakeDocument())
+    await withViewer(
+        viewer,
+        async ({ get, click, press }) => {
+            const zoom = () => get('Zoom level').textContent
+            expect(zoom()).toBe('50%')
+            await press('PageDown')
+            await click('Zoom in')
+            const [chosen = 0] = scales
+            expect(chosen).toBeGreaterThan(0.5)
+            expect(zoom()).toBe(`${Math.round(chosen * 100)}%`)
+            expect(get('Page number').value).toBe('2')
+
+            await set({ scale: 2 })
+            expect(zoom()).toBe('200%')
+            expect(get('Page number').value).toBe('2')
+            await press('-')
+            expect(scales.slice(1)).toEqual([1.5])
+
+            await set({ scale: 40 })
+            expect(zoom()).toBe('400%')
+            await set({ scale: 0.1 })
+            expect(zoom()).toBe('25%')
+            expect(scales.slice(2)).toEqual([4, 0.25])
+        },
+        {},
+        App,
+    )
+})
+
+clientTest('the zoom stays without an answer from the app', async () => {
+    const viewer = ready(fakeDocument())
+    const asked: number[] = []
+    await withViewer(
+        viewer,
+        async ({ get, click, press, viewport }) => {
+            await press('PageDown')
+            const { scrollTop } = viewport
+            await click('Zoom in')
+            await press('r')
+            await press('r')
+            expect(get('Zoom level').textContent).toBe('100%')
+            expect(asked).toHaveLength(1)
+            expect(viewport.scrollTop).toBe(scrollTop)
+        },
+        { scale: 1, onScaleChange: (scale) => void asked.push(scale) },
+    )
+})
+
+clientTest(
+    'the search follows the app and reports the typed text',
+    async () => {
+        const { App, set, queries } = controllingApp({ searchQuery: '' })
+        const viewer = ready(fakeDocument())
+        await withViewer(
+            viewer,
+            async ({ all, get, click, press, until, viewport }) => {
+                expect(all('PDF search')).toEqual([])
+
+                viewport.focus()
+                await set({ searchQuery: 'last invoice' })
+                const field = () => get('Find in document')
+                expect(field().value).toBe('last invoice')
+                // The app keeps the focus, for example in its own field.
+                expect(viewport.ownerDocument.activeElement).toBe(viewport)
+                await until(() => get('Page number').value === '3')
+                expect(get('PDF search').textContent).toContain('1 of 1')
+                expect(queries).toEqual([])
+
+                await enter(field(), 'invoice')
+                expect(field().value).toBe('invoice')
+                await until(() =>
+                    get('PDF search').textContent.includes('1 of 3'),
+                )
+                await enter(field(), '')
+                expect(all('PDF search')).toHaveLength(1)
+                await enter(field(), 'pay')
+                await click('Close search')
+                expect(queries).toEqual(['invoice', '', 'pay', ''])
+                expect(all('PDF search')).toEqual([])
+
+                await press('f', control)
+                expect(field().value).toBe('')
+                expect(viewport.ownerDocument.activeElement).toBe(field())
+                await set({ searchQuery: 'pay' })
+                await set({ searchQuery: '' })
+                expect(all('PDF search')).toHaveLength(1)
+                expect(queries).toHaveLength(4)
+            },
+            {},
+            App,
+        )
+    },
+)
+
+clientTest('an app can search without the built-in field', async () => {
+    const viewer = ready(fakeDocument())
+    await withViewer(
+        viewer,
+        async ({ all, until, viewport }) => {
+            await until(() => viewport.scrollTop >= 1640)
+            expect(all('Find in document')).toEqual([])
+        },
+        { searchQuery: 'last invoice', toolbar: false },
+    )
+})
+
+clientTest(
+    'reports the search of a viewer that keeps its own text',
+    async () => {
+        const viewer = ready(fakeDocument())
+        await withViewer(viewer, async ({ get, click, press, update }) => {
+            const queries: string[] = []
+            await update({
+                onSearchQueryChange: (query) => void queries.push(query),
+            })
+            await press('f', control)
+            await enter(get('Find in document'), 'pay')
+            await click('Close search')
+            await press('f', control)
+            expect(get('Find in document').value).toBe('pay')
+            expect(queries).toEqual(['pay', '', 'pay'])
+        })
+    },
+)
 
 clientTest('shows the progress and asks for a password', async () => {
     const submitted: string[] = []

@@ -18,12 +18,13 @@ mod meter;
 mod model;
 pub mod object;
 mod page;
+mod text;
 mod xref;
 
 use std::sync::Arc;
 
 pub use content::content_work;
-pub(crate) use content::{charge_filters, content_names, decode_content};
+pub(crate) use content::{charge_filters, content_names, decode_content, replace_names};
 pub use decode::{Filter, MAX_PREDICTOR_ROW, Params as FilterParams, Refusal};
 pub use filters::stage as decode_filter;
 pub(crate) use meter::{Exceeded, Meter};
@@ -34,6 +35,7 @@ pub use page::{Page, Rect};
 pub(crate) use page::{RESOURCE_CATEGORIES, resource_categories};
 #[doc(hidden)]
 pub use page::{import_dict_key, import_resources};
+pub(crate) use text::decode_text;
 #[cfg(all(
     feature = "viewer",
     target_arch = "wasm32",

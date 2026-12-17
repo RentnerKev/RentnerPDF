@@ -5,7 +5,7 @@ use crate::hash::FxHashSet;
 use crate::pdf::syntax::object::{Dict, MaybeRef, ObjRef, Object};
 use crate::pdf::writer::{Chunk, Name, Ref};
 
-use super::copy::{Copier, Result};
+use super::copy::{Copier, Result, Shared};
 use super::destinations::Destination;
 
 /// Deeper bookmarks are left out, which bounds the recursion.
@@ -31,29 +31,13 @@ fn visible(bookmarks: &[Bookmark]) -> usize {
 }
 
 impl Copier<'_> {
-    pub(super) fn write_outline(
-        &mut self,
-        catalog: &Dict,
-        chunk: &mut Chunk,
-    ) -> Result<Option<Ref>> {
+    /// The bookmarks that lead to an exported page.
+    fn read_outline(&mut self, catalog: &Dict) -> Result<Vec<Bookmark>> {
         let Some(root) = self.dict_entry(catalog, b"Outlines")? else {
-            return Ok(None);
+            return Ok(Vec::new());
         };
         let mut visited = FxHashSet::default();
-        let bookmarks = self.read_bookmarks(root.get_ref(b"First"), 0, &mut visited)?;
-        if bookmarks.is_empty() {
-            return Ok(None);
-        }
-        let target = self.allocate();
-        let (first, last) = self.write_bookmarks(&bookmarks, target, chunk)?;
-        chunk
-            .indirect(target)
-            .dict()
-            .pair(Name(b"Type"), Name(b"Outlines"))
-            .pair(Name(b"First"), first)
-            .pair(Name(b"Last"), last)
-            .pair(Name(b"Count"), visible(&bookmarks));
-        Ok(Some(target))
+        self.read_bookmarks(root.get_ref(b"First"), 0, &mut visited)
     }
 
     /// Reads a bookmark and those after it, without the ones that lead to no
@@ -72,7 +56,7 @@ impl Copier<'_> {
             && visited.insert(id)
             && let Some(source) = self.object(id)?.and_then(Object::into_dict)
         {
-            self.meter.charge_bytes(source.data().len(), 1)?;
+            self.shared.charge_bytes(source.data().len())?;
             next = source.get_ref(b"Next");
             let target = match self.dict_entry(&source, b"A")? {
                 Some(action) if self.is_named(&action, b"S", b"GoTo")? => {
@@ -97,20 +81,21 @@ impl Copier<'_> {
         Ok(bookmarks)
     }
 
-    /// Writes a list of bookmarks; returns its first and last one.
+    /// Writes bookmarks as a part of the list `targets` below `parent`, from
+    /// the place `start` on.
     fn write_bookmarks(
         &mut self,
         bookmarks: &[Bookmark],
         parent: Ref,
+        targets: &[Ref],
+        start: usize,
         chunk: &mut Chunk,
-    ) -> Result<(Ref, Ref)> {
-        let targets: Vec<Ref> = bookmarks.iter().map(|_| self.allocate()).collect();
-        for (index, bookmark) in bookmarks.iter().enumerate() {
+    ) -> Result<()> {
+        for (index, bookmark) in (start..).zip(bookmarks) {
             let target = targets[index];
-            let children = match bookmark.children.as_slice() {
-                [] => None,
-                children => Some(self.write_bookmarks(children, target, chunk)?),
-            };
+            let children = &bookmark.children;
+            let kids: Vec<Ref> = children.iter().map(|_| self.allocate()).collect();
+            self.write_bookmarks(children, target, &kids, 0, chunk)?;
             let mut output = chunk.indirect(target).dict();
             if let Some(title) = self.entry(&bookmark.source, b"Title")? {
                 self.write_value(MaybeRef::NotRef(title), output.insert(Name(b"Title")))?;
@@ -122,9 +107,11 @@ impl Copier<'_> {
             if let Some(&next) = targets.get(index + 1) {
                 output.pair(Name(b"Next"), next);
             }
-            if let Some((first, last)) = children {
+            if let [first, ..] = kids[..]
+                && let [.., last] = kids[..]
+            {
                 // A negative count is that of a closed bookmark.
-                let count = visible(&bookmark.children).try_into().unwrap_or(i64::MAX);
+                let count = visible(children).try_into().unwrap_or(i64::MAX);
                 output
                     .pair(Name(b"First"), first)
                     .pair(Name(b"Last"), last)
@@ -135,9 +122,42 @@ impl Copier<'_> {
             }
             self.write_keys(&bookmark.source, &[b"C", b"F"], &mut output)?;
         }
-        Ok((
-            targets.first().copied().unwrap_or(parent),
-            targets.last().copied().unwrap_or(parent),
-        ))
+        Ok(())
     }
+}
+
+/// Writes the bookmarks of all documents in one list, one document after the
+/// other.
+pub(super) fn write_outline(
+    copiers: &mut [Copier<'_>],
+    catalogs: &[Dict],
+    shared: &Shared<'_>,
+    chunk: &mut Chunk,
+    current: &mut usize,
+) -> Result<Option<Ref>> {
+    let mut lists = Vec::with_capacity(copiers.len());
+    for (position, (copier, catalog)) in copiers.iter_mut().zip(catalogs).enumerate() {
+        *current = position;
+        lists.push(copier.read_outline(catalog)?);
+    }
+    let targets: Vec<Ref> = lists.iter().flatten().map(|_| shared.allocate()).collect();
+    let (Some(&first), Some(&last)) = (targets.first(), targets.last()) else {
+        return Ok(None);
+    };
+    let outline = shared.allocate();
+    let mut start = 0;
+    for (position, (copier, bookmarks)) in copiers.iter_mut().zip(&lists).enumerate() {
+        *current = position;
+        copier.write_bookmarks(bookmarks, outline, &targets, start, chunk)?;
+        start += bookmarks.len();
+    }
+    let count: usize = lists.iter().map(|bookmarks| visible(bookmarks)).sum();
+    chunk
+        .indirect(outline)
+        .dict()
+        .pair(Name(b"Type"), Name(b"Outlines"))
+        .pair(Name(b"First"), first)
+        .pair(Name(b"Last"), last)
+        .pair(Name(b"Count"), count);
+    Ok(Some(outline))
 }

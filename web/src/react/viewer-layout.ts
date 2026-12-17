@@ -36,6 +36,13 @@ export function normalizeViewerScale(scale: number): number {
         : 1
 }
 
+/** The page to show for `page`, counted from 1, in a document of `pageCount`. */
+export function normalizeViewerPage(page: number, pageCount: number): number {
+    return Number.isFinite(page)
+        ? Math.min(pageCount, Math.max(1, Math.trunc(page)))
+        : 1
+}
+
 export function viewerZoomStops(scale: number): {
     readonly below: number | undefined
     readonly above: number | undefined

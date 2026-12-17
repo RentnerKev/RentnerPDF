@@ -10,6 +10,7 @@ import type {
     FontSource,
     ir,
     Limits,
+    MergeSource,
     PageSelection,
     PageSize,
     PdfBytes,
@@ -17,7 +18,7 @@ import type {
     RentnerPdfWarningCode,
     Style,
 } from '../../index.ts'
-import { exportPages } from '../../index.ts'
+import { exportPages, mergePdfs } from '../../index.ts'
 // @ts-expect-error: replaced by `Engine.version`
 import type { engineVersion } from '../../index.ts'
 import type {
@@ -123,6 +124,14 @@ export const exported: Promise<PdfBytes>[] = [
     exportPages(new ArrayBuffer(4), { pages: selection }),
     engine.exportPages(new Uint8Array(4), { pages: selection }),
 ]
+export const merging: Promise<PdfBytes>[] = [
+    mergePdfs([new ArrayBuffer(4), { pdf: new Uint8Array(4) }]),
+    engine.mergePdfs([{ pdf: new Uint8Array(4), pages: selection }], {
+        signal: AbortSignal.timeout(1),
+    }),
+]
+// @ts-expect-error: a selection needs its PDF
+export const unknownSource: MergeSource = { pages: selection }
 // @ts-expect-error: pages turn in quarter turns
 export const crooked: PageSelection = { pageIndex: 0, rotate: 45 }
 // @ts-expect-error: a range has both ends

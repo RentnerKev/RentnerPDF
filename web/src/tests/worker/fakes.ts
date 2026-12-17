@@ -78,6 +78,12 @@ export function fakeBackend(
             log.returned.push(pdf)
             return pdf
         },
+        mergePdfs: async (sources, parts) => {
+            const files = sources.map((source) => source.join(' ')).join(' | ')
+            const pdf = pdfOf(`${files}, parts ${parts.join(' ')}`)
+            log.returned.push(pdf)
+            return pdf
+        },
         stats: unused,
         registerFont: (font) => {
             if (new TextDecoder().decode(font) === 'not a font') {

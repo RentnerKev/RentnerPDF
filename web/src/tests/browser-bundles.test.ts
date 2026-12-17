@@ -18,12 +18,14 @@ const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 // 1.3.0: the page compiles the viewer engine while the worker script loads,
 // and page text waits for the first painted frame.
 // 1.3.1: documents as a source bring their own fonts and replace each other
-// in place, and the shell is shared with the canvas preview.
-const viewerCoreBudget = 43 * 1024 + 512
-const viewerBudget = 91 * 1024 + 512
+// in place, and the shell is shared with the canvas preview. The sidebar
+// selects, reorders and turns pages to export and merges them with other PDFs.
+// An app can control the page, the zoom and the search.
+const viewerCoreBudget = 44 * 1024
+const viewerBudget = 104 * 1024
 // The canvas preview (1.3.1) and the parts of the viewer it shares, without
 // its toolbar, search field and sidebar.
-const livePreviewBudget = 80 * 1024
+const livePreviewBudget = 82 * 1024
 
 const selections = [
     {
@@ -90,8 +92,8 @@ const selections = [
             symbol: 'serveRenderWorker',
             // 1.2.1: the loader reads file: URLs and keeps the asset query,
             // and the WebAssembly engine keeps copies of the fonts.
-            // 1.3.1: draw lists for the canvas preview.
-            budget: 9 * 1024 + 512,
+            // 1.3.1: draw lists for the canvas preview, page export and merging.
+            budget: 9 * 1024 + 768,
             excluded: [
                 'jsx/evaluate',
                 'engine/encode',
@@ -116,8 +118,8 @@ const selections = [
         // 1.2.1: the encoder checks numbers, data rows and text parts, with
         // the loader and WebAssembly engine changes of serveRenderWorker.
         // 1.3.1: `data-*` attributes and draw lists for the canvas preview,
-        // page export with the checks of its selection.
-        budget: 47 * 1024 + 256,
+        // page export and merging with the checks of their selections.
+        budget: 47 * 1024 + 768,
         excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
     },
 ]

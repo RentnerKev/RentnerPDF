@@ -88,7 +88,7 @@ impl Copier<'_> {
             let Some(dict) = self.value(value)?.and_then(Object::into_dict) else {
                 continue;
             };
-            self.meter.charge_bytes(dict.data().len(), 1)?;
+            self.shared.charge_bytes(dict.data().len())?;
             let kind = self.name_entry(&dict, b"Subtype")?.unwrap_or_default();
             let target = match kind.as_slice() {
                 b"FileAttachment" | b"Link" | b"Popup" => None,
@@ -132,6 +132,7 @@ impl Copier<'_> {
     pub(super) fn write_annotation(
         &mut self,
         annotation: &Annotation,
+        target: Ref,
         output: &mut WriteDict,
     ) -> Result<()> {
         let Annotation { dict, page, signed } = annotation;
@@ -141,9 +142,11 @@ impl Copier<'_> {
             output.pair(Name(b"Subtype"), Name(b"Stamp"));
             return self.write_keys(dict, STAMP_KEYS, output);
         }
+        let changed = self.changed_entries(dict, target)?;
         self.write_entries(dict, output, |key| {
-            !(matches!(key, b"P" | b"Dest" | b"Kids") || belongs_to_source(key))
+            !(matches!(key, b"P" | b"Dest" | b"Kids") || belongs_to_source(key) || changed.has(key))
         })?;
+        changed.write(output);
         self.write_kids(dict, output)?;
         let target = self.entry(dict, b"Dest")?;
         if let Some(destination) = self.destination(target)? {

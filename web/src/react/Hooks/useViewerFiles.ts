@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { PdfSource, PdfViewerDocument } from '../../viewer/core.ts'
+import type { ViewerExportParts } from '../Types/viewer.ts'
 import type { ViewerForms } from './useViewerForms.ts'
 import { downloadName, downloadPdf, printPdf } from '../viewer-files.ts'
 
@@ -32,36 +33,50 @@ export function useViewerFiles(
         }
     }, [session])
 
-    const run = useCallback(async (action: 'download' | 'print') => {
-        const current = latest.current
-        if (!current.pdf || current.busy) return
-        request.current?.abort()
-        const controller = new AbortController()
-        request.current = controller
-        const { signal } = controller
-        setBusy(true)
-        try {
-            const blob = await current.pdf.getPdfBlob({
-                signal,
-                formValues: current.forms.values,
-            })
-            if (signal.aborted) return
-            if (action === 'download') {
-                downloadPdf(
-                    blob,
-                    downloadName(current.source, current.fileName),
-                )
-            } else {
-                const lifecycle = printLifecycle.current
-                if (lifecycle && !lifecycle.signal.aborted)
-                    printPdf(blob, lifecycle.signal, current.onError)
+    /** Resolves with the error when the file could not be written. */
+    const run = useCallback(
+        async (
+            action: 'download' | 'print',
+            parts?: ViewerExportParts,
+        ): Promise<unknown> => {
+            const current = latest.current
+            if (!current.pdf || current.busy) return undefined
+            request.current?.abort()
+            const controller = new AbortController()
+            request.current = controller
+            const { signal } = controller
+            setBusy(true)
+            try {
+                const blob = await current.pdf.getPdfBlob({
+                    signal,
+                    formValues: current.forms.values,
+                    ...parts,
+                })
+                if (signal.aborted) return undefined
+                if (action === 'download') {
+                    const name = downloadName(current.source, current.fileName)
+                    const suffix =
+                        parts &&
+                        (parts.before.length || parts.after.length
+                            ? '-merged'
+                            : '-pages')
+                    downloadPdf(blob, name.replace(/(?=\.pdf$)/i, suffix ?? ''))
+                } else {
+                    const lifecycle = printLifecycle.current
+                    if (lifecycle && !lifecycle.signal.aborted)
+                        printPdf(blob, lifecycle.signal, current.onError)
+                }
+                return undefined
+            } catch (error) {
+                if (signal.aborted) return undefined
+                current.onError(error)
+                return error
+            } finally {
+                if (!signal.aborted) setBusy(false)
             }
-        } catch (error) {
-            if (!signal.aborted) current.onError(error)
-        } finally {
-            if (!signal.aborted) setBusy(false)
-        }
-    }, [])
+        },
+        [],
+    )
 
     const download = useCallback(() => {
         void run('download')
@@ -71,5 +86,13 @@ export function useViewerFiles(
         void run('print')
     }, [run])
 
-    return useMemo(() => ({ busy, download, print }), [busy, download, print])
+    const exportPages = useCallback(
+        (parts: ViewerExportParts) => run('download', parts),
+        [run],
+    )
+
+    return useMemo(
+        () => ({ busy, download, print, exportPages }),
+        [busy, download, print, exportPages],
+    )
 }

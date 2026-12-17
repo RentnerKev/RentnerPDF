@@ -33,6 +33,17 @@ test('disabled toolbar options also disable their shortcuts', () => {
     ).toBeUndefined()
 })
 
+test('page exports follow the download option unless they are set', () => {
+    expect(viewerToolbarOptions(undefined).exportPages).toBe(true)
+    expect(viewerToolbarOptions({ print: false }).exportPages).toBe(true)
+    expect(viewerToolbarOptions(false).exportPages).toBe(false)
+    expect(viewerToolbarOptions({ download: false }).exportPages).toBe(false)
+    expect(
+        viewerToolbarOptions({ download: false, exportPages: true })
+            .exportPages,
+    ).toBe(true)
+})
+
 test('the sidebar shortcut leaves editable viewer fields alone', () => {
     const tools = viewerToolbarOptions(undefined)
     expect(viewerCommand(key('b'), tools, false, false)).toBe('sidebar')

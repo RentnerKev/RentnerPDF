@@ -1,8 +1,8 @@
-// The input of a page export as it crosses into an engine: the bytes of the
-// source and three numbers for every entry of the selection.
+// The input of a page export or merge as it crosses into an engine: the bytes
+// of the sources and three numbers for every entry of a selection.
 import type { PdfSource } from '../ir/Types/input.ts'
 import { engineError } from './errors.ts'
-import type { PageSelection } from './Types/page-export.ts'
+import type { MergeSource, PageSelection } from './Types/page-export.ts'
 
 /** The bytes of the PDF to export from. */
 export function pdfSourceBytes(source: PdfSource): Uint8Array {
@@ -37,8 +37,11 @@ interface EntryFields {
  * The first page, the last page and the rotation of every entry in one list.
  * The engine compares them with the pages of the source.
  */
-export function pageEntries(pages: readonly PageSelection[]): number[] {
-    check(Array.isArray(pages), 'pages must be an array', 'pages')
+export function pageEntries(
+    pages: readonly PageSelection[],
+    list = 'pages',
+): number[] {
+    check(Array.isArray(pages), 'pages must be an array', list)
     return pages.flatMap((entry, position) => {
         const fields: EntryFields =
             typeof entry === 'object' && entry !== null
@@ -46,7 +49,7 @@ export function pageEntries(pages: readonly PageSelection[]): number[] {
                 : { pageIndex: entry }
         const { pageIndex, from = pageIndex, to = pageIndex } = fields
         const { rotate = 0 } = fields
-        const path = `pages[${position}]`
+        const path = `${list}[${position}]`
         check(
             isIndex(from) && isIndex(to),
             'select a page by its index from 0, as { pageIndex } or as { from, to }',
@@ -55,4 +58,31 @@ export function pageEntries(pages: readonly PageSelection[]): number[] {
         check(rotations.has(rotate), 'rotate must be 0, 90, 180 or 270', path)
         return [from, to, rotate].map(Number)
     })
+}
+
+/**
+ * The files to merge and the numbers of `Backend.mergePdfs`. A file that
+ * appears several times crosses into the engine once.
+ */
+export function mergeParts(sources: readonly MergeSource[]): {
+    readonly files: Uint8Array[]
+    readonly parts: number[]
+} {
+    check(Array.isArray(sources), 'sources must be an array', 'sources')
+    const files = new Map<PdfSource, number>()
+    const parts = sources.flatMap((source, position) => {
+        const { pdf, pages } =
+            typeof source === 'object' && source !== null && 'pdf' in source
+                ? source
+                : { pdf: source, pages: undefined }
+        pdfSourceBytes(pdf)
+        const file = files.get(pdf) ?? files.size
+        files.set(pdf, file)
+        if (pages === undefined) return [file, 0]
+        const list = `sources[${position}].pages`
+        const entries = pageEntries(pages, list)
+        check(entries.length > 0, 'select at least one page to export', list)
+        return [file, entries.length / 3, ...entries]
+    })
+    return { files: [...files.keys()].map(pdfSourceBytes), parts }
 }

@@ -113,7 +113,7 @@ describe('viewer worker messages', () => {
             { type: 'outline' },
             { type: 'content', index: 0 },
             { type: 'fill', values: {} },
-            { type: 'export', layout: layout({}, 'Text') },
+            { type: 'export', source: { layout: layout({}, 'Text') } },
             { type: 'render', index: 0, scale: 1 },
         ] as const)
             // oxlint-disable-next-line no-await-in-loop -- One message after another.
@@ -478,7 +478,10 @@ describe('the files next to the worker', () => {
             'unused',
         )
         await openOwn({ type: 'open', source: { layout: input } })
-        const reply = await send({ type: 'export', layout: input })
+        const reply = await send({
+            type: 'export',
+            source: { layout: input },
+        })
         if (reply.type !== 'exported') throw new Error('not exported')
         expect(reply.pdf.type).toBe('application/pdf')
         const opened = await openOwn({

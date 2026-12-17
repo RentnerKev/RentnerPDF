@@ -2,6 +2,7 @@ import { PdfPreview } from '@rentnerkev/pdf/react'
 import PdfViewer, { openPdf } from '@rentnerkev/pdf/viewer'
 import { createRoot } from 'react-dom/client'
 import { pdfEngine } from '../pdf/engine.ts'
+import { ControlledViewer } from './Components/ControlledViewer.tsx'
 import { query, useViewerFixture } from './Hooks/useViewerFixture.ts'
 import { interactionDocument } from './interaction-document.tsx'
 import { viewerInvoice } from './invoice.ts'
@@ -93,6 +94,8 @@ function App() {
                         ? 'Choose a PDF.'
                         : 'Generating PDF…'}
                 </p>
+            ) : query.has('control') ? (
+                <ControlledViewer source={state.source} style={previewStyle} />
             ) : (
                 <PdfViewer
                     source={state.source}

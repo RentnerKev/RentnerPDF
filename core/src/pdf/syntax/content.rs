@@ -5,6 +5,8 @@
 
 use std::borrow::Cow;
 
+use crate::pdf::writer::{Buf, Name, Primitive};
+
 use super::Pdf;
 use super::object::{Array, Dict, MaybeRef, Object, Stream};
 
@@ -96,6 +98,30 @@ pub(crate) fn content_names(data: &[u8]) -> impl Iterator<Item = Cow<'_, [u8]>> 
         at = end;
         Some(name)
     })
+}
+
+/// `data` with other names where `replacement` has one.
+pub(crate) fn replace_names<'r>(
+    data: &[u8],
+    replacement: impl Fn(&[u8]) -> Option<&'r [u8]>,
+) -> Vec<u8> {
+    let lex = Span::new(data, 0, u64::MAX);
+    let mut output = Buf::default();
+    let mut at = 0;
+    while let Some(start) = data[at..].iter().position(|&byte| byte == b'/') {
+        let start = at + start;
+        let Ok((name, end)) = lex.name(start) else {
+            break;
+        };
+        output.raw(&data[at..start]);
+        match replacement(&name) {
+            Some(name) => Name(name).write_to(&mut output),
+            None => output.raw(&data[start..end]),
+        }
+        at = end;
+    }
+    output.raw(&data[at..]);
+    output.into_vec()
 }
 
 /// Decodes one stream like `Stream::decoded_data`.

@@ -1,10 +1,13 @@
 // Bundled as a dedicated module worker next to the two viewer binaries.
 import { defaultFontFiles, readFontFiles } from '../engine/default-fonts.ts'
 import { engineError, withEngineErrorData } from '../engine/errors.ts'
+import { mergeParts, pageEntries } from '../engine/page-export.ts'
 import * as binding from '../wasm/abi.ts'
 import { compile } from '../wasm/instance.ts'
+import type { WasmEngine } from '../wasm/values.ts'
 import { toWorkerError } from '../worker/protocol.ts'
 import type {
+    ViewerFileParts,
     ViewerLayoutInput,
     ViewerRequest,
     ViewerResponse,
@@ -497,37 +500,84 @@ async function fill(
     )
 }
 
-// Only a print or download of a direct layout needs the PDF writer. Reuse
-// the immutable layout snapshot so asynchronous user components never run twice.
-async function exportLayout({
-    layout,
-}: Extract<ViewerRequest, { type: 'export' }>): Promise<Blob> {
-    const [{ ir, assets, fonts }] = await Promise.all([
-        readLayout(layout),
-        binding.default(
-            withScriptQuery(
-                new URL('./rentnerpdf_wasm_bg.wasm', import.meta.url),
-            ),
-        ),
-    ])
+// Only a print or download of a direct layout, an export of selected pages and
+// merging need the PDF writer.
+const loadWriter = () =>
+    binding.default(
+        withScriptQuery(new URL('./rentnerpdf_wasm_bg.wasm', import.meta.url)),
+    )
+
+const maxFileBytes = 128 * 1024 * 1024
+
+/** The PDF that `produce` gets from an engine with the fonts of a layout. */
+function writePdf(
+    produce: (engine: WasmEngine) => Uint8Array,
+    fonts: LayoutBytes['fonts'] = [],
+    fontFallback: ViewerLayoutInput['fontFallback'] = [],
+): Blob {
     const values = binding.createWasmValues(binding, {
         engineError,
         withEngineErrorData,
     })
     const options = new binding.EngineOptions()
     options.setLimit('maxInputBytes', 32 * 1024 * 1024)
-    options.setLimit('maxAssetBytes', 128 * 1024 * 1024)
-    for (const rule of layout.fontFallback)
+    options.setLimit('maxAssetBytes', maxFileBytes)
+    for (const rule of fontFallback)
         options.addFontFallback(rule.script, [...rule.families], rule.language)
     const engine = values.instantiateEngine(options, fonts)
     try {
-        return new Blob(
-            [engine.render(ir, [...assets]) as Uint8Array<ArrayBuffer>],
-            { type: 'application/pdf' },
-        )
+        return new Blob([produce(engine) as Uint8Array<ArrayBuffer>], {
+            type: 'application/pdf',
+        })
     } finally {
         engine.free()
     }
+}
+
+// Reuse the immutable layout snapshot so asynchronous user components never
+// run twice.
+async function exportLayout(layout: ViewerLayoutInput): Promise<Blob> {
+    const [{ ir, assets, fonts }] = await Promise.all([
+        readLayout(layout),
+        loadWriter(),
+    ])
+    return writePdf(
+        (engine) => engine.render(ir, [...assets]),
+        fonts,
+        layout.fontFallback,
+    )
+}
+
+/** The selected pages of a PDF between the others, or the PDF as it is. */
+async function writeParts(
+    pdf: Blob,
+    { pages, before = [], after = [] }: ViewerFileParts = {},
+): Promise<Blob> {
+    if (before.length || after.length) {
+        const merged = [...before, { pdf, pages }, ...after]
+        const size = merged.reduce((sum, file) => sum + file.pdf.size, 0)
+        // Before all of them are in memory. The engine has the same limit.
+        if (size > maxFileBytes)
+            throw engineError(
+                'LIMIT_EXCEEDED',
+                'The PDFs to merge exceed the limit of 128 MiB',
+            )
+        const [sources] = await Promise.all([
+            Promise.all(
+                merged.map(async (file) => ({
+                    pdf: await readBlob(file.pdf),
+                    pages: file.pages,
+                })),
+            ),
+            loadWriter(),
+        ])
+        const { files, parts } = mergeParts(sources)
+        return writePdf((engine) => engine.mergePdfs(files, parts))
+    }
+    if (pages === undefined) return pdf
+    const entries = pageEntries(pages)
+    const [source] = await Promise.all([readBlob(pdf), loadWriter()])
+    return writePdf((engine) => engine.exportPages(source, entries))
 }
 
 let viewer: ViewerExports | undefined
@@ -585,12 +635,21 @@ async function answer(request: ViewerRequest): Promise<void> {
         }
         case 'fill': {
             if (!viewer) throw new Error('PDF viewer has no open document')
-            post({ type: 'exported', pdf: await fill(viewer, request.values) })
+            const filled = await fill(viewer, request.values)
+            post({
+                type: 'exported',
+                pdf: await writeParts(filled, request.parts),
+            })
             return
         }
         case 'export': {
             if (!viewer) throw new Error('PDF viewer has no open document')
-            post({ type: 'exported', pdf: await exportLayout(request) })
+            const { source, parts } = request
+            const pdf =
+                'layout' in source
+                    ? await exportLayout(source.layout)
+                    : source.pdf
+            post({ type: 'exported', pdf: await writeParts(pdf, parts) })
             return
         }
         case 'render': {

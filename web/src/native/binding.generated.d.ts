@@ -84,6 +84,13 @@ export declare class NativeEngine {
    * of every entry.
    */
   exportPages(source: Uint8Array, pages: Array<number>, cancel?: NativeCancelToken | undefined | null): Promise<Buffer>
+  /**
+   * Writes a new PDF with the pages of several others on the engine's
+   * render threads. `parts` lists for every part the index of its source,
+   * the length of its page selection, which is 0 for all pages, and the
+   * entries of the selection like `exportPages`.
+   */
+  mergePdfs(sources: Array<Uint8Array>, parts: Array<number>, cancel?: NativeCancelToken | undefined | null): Promise<Buffer>
 }
 
 /** The version of the native RentnerPDF engine, read into `Engine.version`. */

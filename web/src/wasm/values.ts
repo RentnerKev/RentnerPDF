@@ -48,6 +48,10 @@ export interface WasmEngine {
         request: string,
     ): Uint8Array
     exportPages(source: Uint8Array, pages: readonly number[]): Uint8Array
+    mergePdfs(
+        sources: readonly Uint8Array[],
+        parts: readonly number[],
+    ): Uint8Array
     stats(): EngineStats
     themeWarnings(): readonly BackendWarning[]
     registerFont(font: Uint8Array): void
@@ -347,6 +351,15 @@ export function createWasmValues(
                     engine.exportPages(
                         fixedView(source, byteViewLength(source)),
                         pages,
+                    ),
+                ),
+            mergePdfs: (sources, parts) =>
+                invoke(() =>
+                    engine.mergePdfs(
+                        sources.map((source) =>
+                            fixedView(source, byteViewLength(source)),
+                        ),
+                        parts,
                     ),
                 ),
             stats: () => stats(invoke(() => engine.stats())),

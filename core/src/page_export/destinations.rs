@@ -7,6 +7,7 @@ use crate::pdf::syntax::object::{Array, Dict, MaybeRef, ObjRef, Object};
 use crate::pdf::writer::{Dict as WriteDict, Name, Obj, Ref};
 
 use super::copy::{Copier, Result};
+use super::form_share::FormShare;
 
 /// The document's named destinations.
 pub(super) type Names = FxHashMap<Vec<u8>, MaybeRef<Object>>;
@@ -32,7 +33,7 @@ impl Copier<'_> {
         let Some(Object::Array(array)) = value else {
             return Ok(None);
         };
-        self.meter.charge_bytes(array.data().len(), 1)?;
+        self.shared.charge_bytes(array.data().len())?;
         let id = match array.raw_iter().next() {
             Some(MaybeRef::Ref(id)) => Some(id),
             // Some writers count the pages, as links into other files do.
@@ -77,21 +78,18 @@ impl Copier<'_> {
             b"GoToE" => Ok(self.entry(dict, b"F")?.is_some()),
             // Without its fields, the action would apply to the whole form.
             b"ResetForm" | b"SubmitForm" => {
-                let Some(fields) = self.array_entry(dict, b"Fields")? else {
-                    return Ok(true);
-                };
-                // The first flag makes it a list of the fields to leave out.
-                if let Some(Object::Number(flags)) = self.entry(dict, b"Flags")?
-                    && flags as i64 & 1 == 1
-                {
-                    return Ok(true);
+                let flags = self.action_flags(dict)?;
+                if !self.is_form_action_kept(flags) {
+                    return Ok(false);
                 }
-                let mut fields = fields.raw_iter().peekable();
-                Ok(fields.peek().is_none()
-                    || fields.any(|field| match field {
-                        MaybeRef::Ref(id) => self.fields.contains(&id),
-                        MaybeRef::NotRef(field) => matches!(field, Object::String(_)),
-                    }))
+                let fields = self.array_entry(dict, b"Fields")?;
+                let mut fields = fields.iter().flat_map(Array::raw_iter).peekable();
+                if fields.peek().is_none() {
+                    // It applies to every field of its document.
+                    return Ok(self.form.as_ref().is_none_or(FormShare::has_fields));
+                }
+                // The first flag makes it a list of the fields to leave out.
+                Ok(flags & 1 == 1 || fields.any(|field| self.keeps_field(&field)))
             }
             _ => Ok(true),
         }
@@ -125,12 +123,9 @@ impl Copier<'_> {
     /// the name tree of later versions.
     fn read_names(&mut self) -> Result<Names> {
         let mut names = Names::default();
-        let root = self.pdf.xref().root();
-        let Some(catalog) = self.object(root)?.and_then(Object::into_dict) else {
-            return Ok(names);
-        };
+        let catalog = self.catalog()?;
         if let Some(dests) = self.dict_entry(&catalog, b"Dests")? {
-            self.meter.charge_bytes(dests.data().len(), 1)?;
+            self.shared.charge_bytes(dests.data().len())?;
             names.extend(dests.entries().map(|(name, value)| (name.to_vec(), value)));
         }
         let tree = self.dict_entry(&catalog, b"Names")?;
@@ -148,7 +143,7 @@ impl Copier<'_> {
             let Some(node) = self.value(node)?.and_then(Object::into_dict) else {
                 continue;
             };
-            self.meter.charge_bytes(node.data().len(), 1)?;
+            self.shared.charge_bytes(node.data().len())?;
             if let Some(entries) = self.array_entry(&node, b"Names")? {
                 let mut entries = entries.raw_iter();
                 while let (Some(name), Some(value)) = (entries.next(), entries.next()) {

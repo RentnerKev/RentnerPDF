@@ -26,7 +26,6 @@ import {
 import {
     fitViewerScale,
     layoutViewerPages,
-    normalizeViewerScale,
     pageInset,
     rotateViewerPage,
     viewerDestination,
@@ -36,9 +35,12 @@ import {
 } from '../viewer-layout.ts'
 import { viewerParts } from '../viewer-styles.ts'
 import { usePdfViewerAppearance } from './usePdfViewerAppearance.ts'
+import { useViewerArrangement } from './useViewerArrangement.ts'
 import { useViewerFiles } from './useViewerFiles.ts'
 import { useViewerForms } from './useViewerForms.ts'
 import { useViewerFullscreen } from './useViewerFullscreen.ts'
+import { useViewerPageControl } from './useViewerPageControl.ts'
+import { useViewerScale } from './useViewerScale.ts'
 import {
     emptyMatches,
     emptyMatchesByPage,
@@ -53,7 +55,9 @@ export function usePdfViewerLogic(
         document,
         source,
         onError: handleError,
-        initialScale,
+        scale: appScale,
+        onScaleChange,
+        searchQuery,
         toolbar,
         fileName,
         sidebar,
@@ -76,11 +80,9 @@ export function usePdfViewerLogic(
     const nextScroll = useRef<{ top: number; horizontalCenter: number }>(
         undefined,
     )
-    const [selectedScale, setScale] = useState(() =>
-        initialScale === undefined
-            ? undefined
-            : normalizeViewerScale(initialScale),
-    )
+    const zoomChoice = useViewerScale(props)
+    const { selectedScale } = zoomChoice.state
+    const { setOwnScale } = zoomChoice.setter
     const [pageEntry, setPageEntry] = useState<string>()
     const [selectedPage, setSelectedPage] = useState<number>()
     const [rotation, setRotation] = useState<ViewerRotation>(0)
@@ -100,9 +102,14 @@ export function usePdfViewerLogic(
             ? { open: true, tab: sidebar }
             : { open: false, tab: 'thumbnails' },
     )
+    const tools = useMemo(() => viewerToolbarOptions(toolbar), [toolbar])
     const sidebarEnabled = sidebar !== false
-    const sidebarTab =
-        sidebarEnabled && sidebarState.open ? sidebarState.tab : undefined
+    const canExportPages = tools.exportPages && props.tools.Export !== undefined
+    const openTab =
+        sidebarState.tab === 'export' && !canExportPages
+            ? 'thumbnails'
+            : sidebarState.tab
+    const sidebarTab = sidebarEnabled && sidebarState.open ? openTab : undefined
 
     const sizes = document.status === 'ready' ? document.sizes : undefined
     const session = document.status === 'ready' ? document.session : undefined
@@ -136,7 +143,6 @@ export function usePdfViewerLogic(
     )
     const pageCount = layout.pages.length
     const zoom = viewerZoomStops(scale)
-    const tools = useMemo(() => viewerToolbarOptions(toolbar), [toolbar])
 
     const goToPage = useCallback<ViewerPageNavigation>(
         (index, top, left) => {
@@ -183,11 +189,14 @@ export function usePdfViewerLogic(
     )
 
     const pdf = document.status === 'ready' ? document.document : undefined
+    // An app with its own search field can hide the built-in one.
+    const isSearchable = tools.search || searchQuery !== undefined
     const search = useViewerSearch(
-        tools.search ? pdf : undefined,
+        isSearchable ? pdf : undefined,
         session,
         goToPage,
         handleError,
+        props,
     )
     const forms = useViewerForms(pdf, session, onFormChange)
     const files = useViewerFiles(
@@ -198,6 +207,7 @@ export function usePdfViewerLogic(
         fileName,
         forms,
     )
+    const arrangement = useViewerArrangement(session, pageCount)
     const fullscreen = useViewerFullscreen(viewer, handleError)
     const { close: resetSearch, isOpen: searchIsOpen } = search
     const closeSearch = useCallback(() => {
@@ -207,8 +217,8 @@ export function usePdfViewerLogic(
     }, [resetSearch])
 
     useLayoutEffect(() => {
-        if (!tools.search && searchIsOpen) resetSearch()
-    }, [resetSearch, searchIsOpen, tools.search])
+        if (!isSearchable && searchIsOpen) resetSearch()
+    }, [resetSearch, searchIsOpen, isSearchable])
 
     useLayoutEffect(() => {
         const element = viewport.current as ScrollViewport | null
@@ -218,6 +228,8 @@ export function usePdfViewerLogic(
         element.scrollLeft = (element.scrollWidth - element.clientWidth) / 2
         syncScroll(0)
     }, [session, syncScroll])
+    // Moves after the scroll position of the last document is gone.
+    useViewerPageControl(props, session, pageCount, activePage, goToPage)
 
     const changeView = (
         nextSelectedScale: number | undefined,
@@ -268,7 +280,7 @@ export function usePdfViewerLogic(
                   Math.max(1, element.scrollWidth),
         }
         syncScroll(top)
-        setScale(nextSelectedScale)
+        setOwnScale(nextSelectedScale)
         setRotation(nextRotation)
         setPageMode(nextPageMode)
         if (arrangementChanged) setSelectedPage(activePage)
@@ -282,12 +294,13 @@ export function usePdfViewerLogic(
         setPageEntry(undefined)
     }
 
-    const zoomOut = () => {
-        if (zoom.below !== undefined) changeView(zoom.below, rotation)
+    const zoomTo = (nextScale: number | undefined) => {
+        if (nextScale === undefined) return
+        if (appScale === undefined) changeView(nextScale, rotation)
+        onScaleChange?.(nextScale)
     }
-    const zoomIn = () => {
-        if (zoom.above !== undefined) changeView(zoom.above, rotation)
-    }
+    const zoomOut = () => zoomTo(zoom.below)
+    const zoomIn = () => zoomTo(zoom.above)
     const rotate = () => changeView(selectedScale, rotateViewerPage(rotation))
     const toggleSidebar = () => {
         if (sidebarTab !== undefined)
@@ -376,14 +389,14 @@ export function usePdfViewerLogic(
         () => ({
             ...search,
             close: closeSearch,
-            isOpen: tools.search && searchIsOpen,
-            matches: tools.search ? search.matches : emptyMatches,
-            matchesByPage: tools.search
+            isOpen: isSearchable && searchIsOpen,
+            matches: isSearchable ? search.matches : emptyMatches,
+            matchesByPage: isSearchable
                 ? search.matchesByPage
                 : emptyMatchesByPage,
-            active: tools.search ? search.active : undefined,
+            active: isSearchable ? search.active : undefined,
         }),
-        [search, closeSearch, tools.search, searchIsOpen],
+        [search, closeSearch, isSearchable, searchIsOpen],
     )
 
     return {
@@ -409,6 +422,8 @@ export function usePdfViewerLogic(
             theme,
             sidebarTab,
             sidebarEnabled,
+            canExportPages,
+            exportPages: arrangement.pages,
             search: exposedSearch,
             toolbar: tools,
             forms,
@@ -427,6 +442,8 @@ export function usePdfViewerLogic(
             handleZoomIn: zoomIn,
             handleRotate: rotate,
             handleDownload: files.download,
+            handleArrange: arrangement.arrange,
+            handleExportPages: files.exportPages,
             handlePrint: files.print,
             handleFullscreen: fullscreen.toggle,
             handleToggleSidebar: toggleSidebar,

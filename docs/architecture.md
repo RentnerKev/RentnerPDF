@@ -31,19 +31,19 @@ flowchart LR
     VW -->|pixels, text, links| V
 ```
 
-| Component             | Path                                                    | Task                                                                                                   |
-| --------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Document authoring    | `web/src/jsx`, `web/src/components`, `web/src/react`    | Turns JSX, functions or React components into the IR or into markup                                    |
-| Engine wrapper        | `web/src/engine`                                        | Creates engines, checks options, encodes documents and maps errors                                     |
-| Bindings (TypeScript) | `web/src/native`, `web/src/wasm`                        | Load the native addon or the WebAssembly module                                                        |
-| Bindings (Rust)       | `core/src/bindings`                                     | Node-API and WebAssembly interfaces of the engine                                                      |
-| Engine                | `core/src/engine.rs` and the modules below `core/src`   | Validates, styles, lays out and writes documents                                                       |
-| Page export           | `core/src/page_export`, `web/src/engine/page-export.ts` | Copies selected pages of an existing PDF into a new one, with their links, form fields and bookmarks   |
-| Render worker         | `web/src/worker`                                        | Runs the WebAssembly engine in a Web Worker                                                            |
-| PDF viewer            | `web/src/viewer`, `core/src/viewer`                     | Opens, draws, searches and fills PDFs in a dedicated worker. The React interface is in `web/src/react` |
-| Live preview          | `web/src/preview`, `core/src/preview`                   | Draws the pages of a changing document on a canvas, without writing a PDF                              |
-| Signing               | `web/src/signing.ts`                                    | Adds a PAdES signature through callbacks. Needs two optional npm packages                              |
-| Theme files           | `web/src/theme`, `@rentnerkev/pdf/node`                 | Reads the CSS theme of the application from disk, on the server only                                   |
+| Component             | Path                                                    | Task                                                                                                     |
+| --------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Document authoring    | `web/src/jsx`, `web/src/components`, `web/src/react`    | Turns JSX, functions or React components into the IR or into markup                                      |
+| Engine wrapper        | `web/src/engine`                                        | Creates engines, checks options, encodes documents and maps errors                                       |
+| Bindings (TypeScript) | `web/src/native`, `web/src/wasm`                        | Load the native addon or the WebAssembly module                                                          |
+| Bindings (Rust)       | `core/src/bindings`                                     | Node-API and WebAssembly interfaces of the engine                                                        |
+| Engine                | `core/src/engine.rs` and the modules below `core/src`   | Validates, styles, lays out and writes documents                                                         |
+| Page export           | `core/src/page_export`, `web/src/engine/page-export.ts` | Copies pages of one or several existing PDFs into a new one, with their links, form fields and bookmarks |
+| Render worker         | `web/src/worker`                                        | Runs the WebAssembly engine in a Web Worker                                                              |
+| PDF viewer            | `web/src/viewer`, `core/src/viewer`                     | Opens, draws, searches and fills PDFs in a dedicated worker. The React interface is in `web/src/react`   |
+| Live preview          | `web/src/preview`, `core/src/preview`                   | Draws the pages of a changing document on a canvas, without writing a PDF                                |
+| Signing               | `web/src/signing.ts`                                    | Adds a PAdES signature through callbacks. Needs two optional npm packages                                |
+| Theme files           | `web/src/theme`, `@rentnerkev/pdf/node`                 | Reads the CSS theme of the application from disk, on the server only                                     |
 
 The Rust crate has no third-party runtime or build dependencies. The npm package has none either. React and the two signing packages are optional peer dependencies.
 
@@ -67,7 +67,7 @@ A failed step returns an error with a stable code and the path in the document. 
 4. The page shows the pixels on a canvas and places text, links and form controls above it.
 5. Closing the viewer or canceling an operation stops the worker.
 
-A RentnerPDF document is laid out in the worker and drawn from its display list, without creating a PDF first.
+A RentnerPDF document is laid out in the worker and drawn from its display list, without creating a PDF first. Only its download, an export of selected pages and merging need the PDF writer. The worker then loads the full engine, which returns the new file.
 
 ## Design decisions
 

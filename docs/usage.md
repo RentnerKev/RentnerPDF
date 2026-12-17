@@ -27,6 +27,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [PDF/A and attachments](#pdfa-and-attachments): archiving, e-invoices
 - [Forms and signatures](#forms-and-signatures)
 - [Export pages of a PDF](#export-pages-of-a-pdf): selection, order and rotation
+- [Merge PDFs](#merge-pdfs): order, page selections, forms and bookmarks
 - [Accessibility](#accessibility): tagged PDF and PDF/UA-1
 - [Browser preview](#browser-preview): [live preview](#live-preview) while editing, [PDF viewer](#pdf-viewer), Web Worker, `usePdf()`, [browser assets](#browser-assets)
 - [Errors, warnings and diagnostics](#errors-warnings-and-diagnostics)
@@ -1498,7 +1499,7 @@ export const pdf: Uint8Array = await exportPages(report, {
 })
 ```
 
-`engine.exportPages()` does the same with the limits and threads of [your engine](#engine), and the worker engine of `createWorkerEngine()` has the method too. All of them take a `signal`. The source arrives as bytes and stays unchanged.
+`engine.exportPages()` does the same with the limits and threads of [your engine](#engine), and the worker engine of `createWorkerEngine()` has the method too. All of them take a `signal`. The source arrives as bytes and stays unchanged. Readers can select, reorder and turn pages themselves [in the PDF viewer](#export-pages-from-the-viewer).
 
 The pages keep their content, fonts and images as they are stored in the source, so text stays selectable and graphics stay vectors. Page sizes, crop boxes and annotations stay as well. The rest of the document follows these rules:
 
@@ -1537,6 +1538,49 @@ try {
 ```
 
 A damaged file rejects with `UNSUPPORTED_PDF`. The [limits](#resource-limits) `maxAssetBytes`, `maxPages` and `maxLetterheadParseBytes` apply to the size of the source, the number of exported pages and the work of reading and copying them.
+
+## Merge PDFs
+
+`mergePdfs()` writes a new PDF with the pages of several others in the order of the list. An entry is the bytes of a file, or an object with the bytes as `pdf` and a selection of `pages` like that of [`exportPages()`](#export-pages-of-a-pdf).
+
+<!-- snippet: web/src/tests/docs/usage/merge-pdfs.ts#merge -->
+
+```ts
+import { readFile } from 'node:fs/promises'
+import { mergePdfs } from '@rentnerkev/pdf'
+
+const [letter, report] = await Promise.all([
+    readFile('letter.pdf'),
+    readFile('report.pdf'),
+])
+
+// The whole letter, then the first three pages of the report.
+export const pdf: Uint8Array = await mergePdfs([
+    letter,
+    { pdf: report, pages: [{ from: 0, to: 2 }] },
+])
+```
+
+`engine.mergePdfs()` and the worker engine of `createWorkerEngine()` have the method too. All of them take a `signal` as an option. Readers can merge files themselves [in the PDF viewer](#export-pages-from-the-viewer).
+
+The rules of the [page export](#export-pages-of-a-pdf) apply to every file. In addition, the new PDF joins what the files have of their own:
+
+| Part of the sources                 | In the new PDF                                                                                                                                                       |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Links                               | Stay inside their file. They lead to the new place of the page                                                                                                       |
+| Bookmarks                           | Those of all files in one list, in the order of the files                                                                                                            |
+| Form fields with the same name      | Stay separate fields with their own values. The ones of later files get a number: `city` becomes `city_2`. Fields inside a group get a new name for the group        |
+| Buttons that reset or submit a form | Apply to the fields of their own file. A button that submits the whole PDF is removed                                                                                |
+| Scripts in fields                   | Kept, but a script that names a field does not follow a new name                                                                                                     |
+| Signatures                          | As in a page export, a signature that was signed stays as a picture, because the new file is not the one that was signed. Empty signature fields can still be signed |
+| Layers                              | Kept with the visibility they have in their file                                                                                                                     |
+| Title, author and other details     | Those of the first file. It also decides how viewers open the PDF                                                                                                    |
+| Language, base address of web links | Kept if all files have the same                                                                                                                                      |
+| Output intents for printing         | Not carried over, because each describes the colors of its own file                                                                                                  |
+
+A file can appear several times, for example as a separator page or to place another file between its pages. The same bytes count as one document, so links between its parts still work and its fonts are stored once. If a page repeats, the new PDF gets a second copy of it.
+
+Errors have the codes of `exportPages()`. `error.path` names the file, such as `sources[1]`, or the entry of its selection, such as `sources[1].pages[0]`. The limits apply to all files together. To merge many or large files, raise `maxAssetBytes` and `maxLetterheadParseBytes` of your engine.
 
 ## Accessibility
 
@@ -1727,6 +1771,112 @@ export function InvoiceViewer({
 
 When the document changes, its current pages stay visible and keep their position until the new ones are ready.
 
+#### Control the viewer from your app
+
+Your app can set the current page, the zoom and the search, and follow what the reader does. The toolbar of the viewer and your own controls then always show the same values:
+
+<!-- snippet: web/src/tests/docs/usage/preview/viewer-control.tsx#viewer-control -->
+
+```tsx
+import PdfViewer, { type PdfSource } from '@rentnerkev/pdf/viewer'
+import { useState } from 'react'
+
+export function ContractReader({ source }: { source: PdfSource }) {
+    const [page, setPage] = useState(1)
+    const [scale, setScale] = useState(1)
+    const [searchQuery, setSearchQuery] = useState('')
+    return (
+        <section className="flex h-full flex-col">
+            <nav className="flex gap-2" aria-label="Contract">
+                <button type="button" onClick={() => setPage(1)}>
+                    Summary
+                </button>
+                <button type="button" onClick={() => setPage(4)}>
+                    Signatures
+                </button>
+                <button type="button" onClick={() => setScale(1)}>
+                    Actual size
+                </button>
+                <button
+                    type="button"
+                    onClick={() => setSearchQuery('notice period')}
+                >
+                    Notice periods
+                </button>
+                <output>
+                    Page {page} at {Math.round(scale * 100)} %
+                </output>
+            </nav>
+            <PdfViewer
+                source={source}
+                page={page}
+                onPageChange={setPage}
+                scale={scale}
+                onScaleChange={setScale}
+                searchQuery={searchQuery}
+                onSearchQueryChange={setSearchQuery}
+                className="min-h-0 flex-1"
+            />
+        </section>
+    )
+}
+```
+
+| Props                                | Value                                                                       |
+| ------------------------------------ | --------------------------------------------------------------------------- |
+| `page`, `onPageChange`               | The page at the top of the viewport, counted from 1                         |
+| `scale`, `onScaleChange`             | The zoom as a factor from 0.25 to 4, so `1` is 100 %, as for `initialScale` |
+| `searchQuery`, `onSearchQueryChange` | The text to find; an empty string ends the search                           |
+
+- All of them are optional and independent. Without `page`, `scale` or `searchQuery`, the viewer keeps the value itself, and the callback still reports every change.
+- A callback reports what the reader does, with the toolbar, the keyboard, a link, the outline or by scrolling. It does not repeat a value that comes from your app.
+- With `scale` or `searchQuery`, the viewer waits for the new value from your app. Scrolling cannot wait, so `page` moves the viewer only when its value changes.
+- A page or zoom out of bounds becomes the nearest possible one, and the callback reports it. A new document opens at `page`, or at its first page without it.
+- `searchQuery` also works with `toolbar={false}` or `search: false`, for an app with its own search field. Closing the search bar reports an empty string.
+
+#### Export pages from the viewer
+
+The **Export** tab of the sidebar downloads selected pages as a new PDF. Its list shows the pages in the order of the new file. A click selects a page, and a click with Shift selects every page up to it. The buttons above the list move the selected pages and turn them. Without a selection, the export takes all pages. Values filled into a form are part of it, and the rules of [`exportPages()`](#export-pages-of-a-pdf) apply.
+
+The whole tab works with the keyboard. In the list:
+
+| Key                         | Action                                           |
+| --------------------------- | ------------------------------------------------ |
+| `↑`, `↓`, `Home`, `End`     | Go to another page; with Shift, select the range |
+| Space                       | Select the page or remove it from the selection  |
+| `Shift` + Space             | Select the range up to the page                  |
+| `Ctrl` + `A` or `⌘` + `A`   | Select all pages, or none if all are selected    |
+| `Alt` + `↑` and `Alt` + `↓` | Move the selected pages                          |
+| `R`                         | Turn the selected pages clockwise by 90 degrees  |
+| `Enter` or a double click   | Show the page in the viewer                      |
+
+**Add PDFs** merges other files with the open document. A list then shows all files in the order of the new PDF, and its buttons move or remove them. Page selections apply to the open document, and the added files keep all of their pages. The rules are those of [`mergePdfs()`](#merge-pdfs). If a file is damaged or encrypted, the tab names it. The files stay on the device, and all files together can have up to 128 MiB.
+
+`sidebar="export"` opens the viewer with this tab. `toolbar={{ download: false }}` hides it together with the download button, and `exportPages` in the same options sets it separately. The viewer does not export pages of encrypted PDFs, and the [live preview](#live-preview) has no such tab.
+
+Without the interface, pass the selection to `getPdfBlob()` of an opened PDF. `before` and `after` take other PDFs as bytes or Blobs, or as `{ pdf, pages }` with a selection of their own:
+
+<!-- snippet: web/src/tests/docs/usage/preview/viewer-export.ts#export -->
+
+```ts
+import { openPdf } from '@rentnerkev/pdf/viewer/core'
+
+/** The first page of a PDF, its third one turned to the right, then the terms. */
+export async function exportSelection(file: File, terms: Blob): Promise<Blob> {
+    const pdf = await openPdf(file)
+    try {
+        return await pdf.getPdfBlob({
+            pages: [0, { pageIndex: 2, rotate: 90 }],
+            after: [terms],
+        })
+    } finally {
+        pdf.close()
+    }
+}
+```
+
+The first export loads the WebAssembly engine in the worker of the viewer, as the download of a `document` source does.
+
 ### PDF files in the page
 
 In browsers, the WebAssembly engine renders in a Web Worker, so the page stays responsive while a document renders. `createWorkerEngine()` on the page and `serveRenderWorker()` in the worker connect the two.
@@ -1875,22 +2025,22 @@ try {
 }
 ```
 
-| Code                     | Meaning                                                                                                      |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `INVALID_DOCUMENT`       | The tree breaks a rule: text outside `Text`, an unknown prop, a duplicate `id`, a bad `href`                 |
-| `FONT_NOT_FOUND`         | Text to draw but no font registered (`defaultFont: false` without `fonts`)                                   |
-| `UNSUPPORTED_FONT`       | Font bytes that cannot be read                                                                               |
-| `UNSUPPORTED_IMAGE`      | Image, SVG or letterhead bytes that cannot be decoded                                                        |
-| `UNSUPPORTED_CLASS`      | A class or value problem in `strict` mode                                                                    |
-| `LIMIT_EXCEEDED`         | A [limit](#limits) was hit                                                                                   |
-| `INCOMPLETE_RENDER`      | The React render did not complete (an error or pending `<Suspense>` boundary)                                |
-| `ABORTED`                | A `signal` (or `timeoutMs` of `renderToPdf`) stopped the render, or `close()` cancelled it                   |
-| `ENGINE_CLOSED`          | A method of an engine that [`close()`](#fonts-later-and-closing) released                                    |
-| `INVALID_PAGE_SELECTION` | [`exportPages()`](#export-pages-of-a-pdf): pages the PDF does not have, a page listed twice or an empty list |
-| `UNSUPPORTED_PDF`        | [`exportPages()`](#export-pages-of-a-pdf): a damaged or encrypted PDF                                        |
-| `STANDARD_VIOLATION`     | The selected [standard](#pdfa-and-attachments) forbids something in the document                             |
-| `UNSUPPORTED_LETTERHEAD` | WebAssembly engine only: a letterhead in a document with a [standard](#pdfa-and-attachments)                 |
-| `INTERNAL`               | A bug in RentnerPDF; please report it                                                                        |
+| Code                     | Meaning                                                                                                                                       |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `INVALID_DOCUMENT`       | The tree breaks a rule: text outside `Text`, an unknown prop, a duplicate `id`, a bad `href`                                                  |
+| `FONT_NOT_FOUND`         | Text to draw but no font registered (`defaultFont: false` without `fonts`)                                                                    |
+| `UNSUPPORTED_FONT`       | Font bytes that cannot be read                                                                                                                |
+| `UNSUPPORTED_IMAGE`      | Image, SVG or letterhead bytes that cannot be decoded                                                                                         |
+| `UNSUPPORTED_CLASS`      | A class or value problem in `strict` mode                                                                                                     |
+| `LIMIT_EXCEEDED`         | A [limit](#limits) was hit                                                                                                                    |
+| `INCOMPLETE_RENDER`      | The React render did not complete (an error or pending `<Suspense>` boundary)                                                                 |
+| `ABORTED`                | A `signal` (or `timeoutMs` of `renderToPdf`) stopped the render, or `close()` cancelled it                                                    |
+| `ENGINE_CLOSED`          | A method of an engine that [`close()`](#fonts-later-and-closing) released                                                                     |
+| `INVALID_PAGE_SELECTION` | [`exportPages()`](#export-pages-of-a-pdf) and [`mergePdfs()`](#merge-pdfs): pages the PDF does not have, a page listed twice or an empty list |
+| `UNSUPPORTED_PDF`        | [`exportPages()`](#export-pages-of-a-pdf) and [`mergePdfs()`](#merge-pdfs): a damaged or encrypted PDF                                        |
+| `STANDARD_VIOLATION`     | The selected [standard](#pdfa-and-attachments) forbids something in the document                                                              |
+| `UNSUPPORTED_LETTERHEAD` | WebAssembly engine only: a letterhead in a document with a [standard](#pdfa-and-attachments)                                                  |
+| `INTERNAL`               | A bug in RentnerPDF; please report it                                                                                                         |
 
 `error.path` is the IR path of the node (`pages[0].children[2]`), or of the field for an unknown field or a value of the wrong type (`pages[0].children[2].className`). With the development JSX runtime `error.source` names the file and line; on the React path, development builds add the component stack. A [strict mode](#strict-mode) error names the warning it was made from in `error.warning`.
 

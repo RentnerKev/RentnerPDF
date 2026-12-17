@@ -64,7 +64,7 @@ impl Copier<'_> {
         match self.entry(page.raw(), b"Contents")? {
             Some(Object::Stream(stream)) => contents.push(stream),
             Some(Object::Array(array)) => {
-                self.meter.charge_bytes(array.data().len(), 1)?;
+                self.shared.charge_bytes(array.data().len())?;
                 for item in array.raw_iter() {
                     if let Some(Object::Stream(stream)) = self.value(item)? {
                         contents.push(stream);
@@ -95,7 +95,7 @@ impl Copier<'_> {
         let Some(resources) = self.value(value)?.and_then(Object::into_dict) else {
             return Ok(None);
         };
-        self.meter.charge_bytes(resources.data().len(), 1)?;
+        self.shared.charge_bytes(resources.data().len())?;
         if !shared
             && RESOURCE_CATEGORIES
                 .iter()

@@ -1,5 +1,7 @@
 import { abortedError, throwIfAborted } from '../engine/abort.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
+import { mergeFile } from './blobs.ts'
+import type { ViewerFileParts } from './Types/protocol.ts'
 import type {
     PdfFormValues,
     PdfOutlineItem,
@@ -45,7 +47,8 @@ interface PageRenderer {
     content(index: number): Promise<PdfPageContent>
     readonly encrypted: boolean
     outline(): Promise<readonly PdfOutlineItem[]>
-    file(values?: PdfFormValues): Promise<Blob>
+    /** Without `parts`, the file has exactly the pages of the document. */
+    file(values?: PdfFormValues, parts?: ViewerFileParts): Promise<Blob>
     interrupt(): void
     close(): void
 }
@@ -386,9 +389,18 @@ export function createDocument(
         async getPdfBlob(options = {}) {
             checkOpen()
             const values = options.formValues && { ...options.formValues }
+            const pages = options.pages && [...options.pages]
+            const before = options.before?.map(mergeFile)
+            const after = options.after?.map(mergeFile)
+            const parts =
+                pages || before?.length || after?.length
+                    ? { pages, before, after }
+                    : undefined
             exports++
             try {
-                return await schedule('', options, () => renderer.file(values))
+                return await schedule('', options, () =>
+                    renderer.file(values, parts),
+                )
             } finally {
                 exports--
                 if (isRetired && exports === 0) doc.close()

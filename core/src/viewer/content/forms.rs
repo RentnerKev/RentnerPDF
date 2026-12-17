@@ -6,9 +6,9 @@ mod fonts;
 
 use crate::geometry::{Affine, Rect};
 use crate::hash::FxHashMap;
+use crate::pdf::syntax::decode_text;
 use crate::pdf::syntax::object::{Array, Dict, MaybeRef, ObjRef, Object};
 
-use super::links::decode_text;
 use super::{Document, Error, MAX_REGION_BYTES, clipped_rect};
 
 const MAX_FORM_WORK: usize = 16 * 1024 * 1024;
