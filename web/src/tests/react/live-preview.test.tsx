@@ -303,7 +303,9 @@ clientTest('a failed render keeps the last pages', async () => {
 
 clientTest('shows the PDF of an engine without a preview', async () => {
     const pdf = fixture('pdf/letterhead.pdf')
+    // Also has the late downloads of other tests.
     const revoked: string[] = []
+    const shown: string[] = []
     const revoke = spyOn(URL, 'revokeObjectURL').mockImplementation(
         (url) => void revoked.push(url),
     )
@@ -316,16 +318,20 @@ clientTest('shows the PDF of an engine without a preview', async () => {
                 const frame = frames()[0]!
                 expect(frame.getAttribute('title')).toBe('Offer')
                 const url = frame.getAttribute('src')!
+                shown.push(url)
                 expect(url).toStartWith('blob:')
                 expect(frame.getAttribute('class')).toBe('frame')
                 expect(await (await fetch(url)).bytes()).toEqual(pdf)
                 // The next answer waits for a pause and gets a fresh frame.
                 await update({ input: { lines: ['Other'] } })
                 await until(() => revoked.includes(url))
-                expect(frames()[0]!.getAttribute('src')).not.toBe(url)
+                const next = frames()[0]!.getAttribute('src')!
+                shown.push(next)
+                expect(next).not.toBe(url)
+                expect(revoked).not.toContain(next)
             },
         )
-        expect(revoked).toHaveLength(2)
+        expect(revoked).toEqual(expect.arrayContaining(shown))
     } finally {
         revoke.mockRestore()
     }
