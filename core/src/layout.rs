@@ -258,7 +258,6 @@ fn missing_glyphs(tree: &BoxTree) -> Vec<Warning> {
         };
         let leaf = tree.text_at(leaf_index);
         let new: Vec<char> = leaf
-            .shaped()
             .missing()
             .iter()
             .copied()

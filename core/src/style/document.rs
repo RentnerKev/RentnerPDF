@@ -18,8 +18,8 @@ use super::color::Rgba;
 use super::computed::{Cascade, ComputedStyle, Origin};
 use super::decl::{
     Direction, FontStyle as SpecifiedFontStyle, Hyphens as SpecifiedHyphens,
-    LineHeight as SpecifiedLineHeight, Position, TextAlign as SpecifiedTextAlign,
-    TextDecorationLine, TextTransform, TextWrapStyle as SpecifiedTextWrapStyle,
+    LineHeight as SpecifiedLineHeight, Overflow, Position, TextAlign as SpecifiedTextAlign,
+    TextDecorationLine, TextOverflow, TextTransform, TextWrapStyle as SpecifiedTextWrapStyle,
 };
 use super::inline;
 use super::units::Length;
@@ -32,8 +32,8 @@ use crate::ir::{
 };
 use crate::text::{
     FontStyle, FontVariation, HYPHENATION_LANGUAGES, Hyphens, MAX_FONT_SIZE, NumericVariants,
-    ParagraphStyle, TextAlign, TextDirection, TextWrapMode, TextWrapStyle, WhiteSpaceCollapse,
-    first_strong_direction, hyphenation_patterns,
+    ParagraphStyle, TextAlign, TextDirection, TextWrapMode, TextWrapStyle, Truncation,
+    WhiteSpaceCollapse, first_strong_direction, hyphenation_patterns,
 };
 use crate::warning::{Warning, WarningCode};
 
@@ -112,6 +112,7 @@ pub(crate) struct TextStyle {
     pub(crate) color: Rgba,
     pub(crate) text_transform: TextTransform,
     pub(crate) decorations: TextDecorations,
+    pub(crate) truncation: Truncation,
 }
 
 /// A span's resolved style, in the preorder of the text node's inline spans.
@@ -178,6 +179,9 @@ struct Inherited {
     orphans: u16,
     numeric: NumericVariants,
     decorations: TextDecorations,
+    /// How the text in this box is cut. Not inherited: only text directly
+    /// in the box takes it ([`Inherited::text_child`]).
+    truncation: Truncation,
     /// `lang` of the nearest node that sets one, or the document's; only
     /// checked against `hyphens: auto` here (layout passes it on itself).
     lang: Option<Arc<str>>,
@@ -231,6 +235,19 @@ fn table_auto_direction(table: &crate::ir::TableNode) -> Option<TextDirection> {
     })
 }
 
+/// How a style cuts the text in its box; `None` when it does not say.
+/// `text-overflow` needs a box that hides its overflow, as in CSS.
+fn own_truncation(style: &ComputedStyle) -> Option<Truncation> {
+    if style.overflow.is_none() && style.text_overflow.is_none() && style.line_clamp.is_none() {
+        return None;
+    }
+    Some(Truncation {
+        overflowing: style.text_overflow == Some(TextOverflow::Ellipsis)
+            && matches!(style.overflow, Some(Overflow::Hidden | Overflow::Clip)),
+        max_lines: style.line_clamp.flatten(),
+    })
+}
+
 impl Inherited {
     /// The child's inherited values after applying its computed style.
     fn child(&self, style: &ComputedStyle) -> Cow<'_, Self> {
@@ -250,11 +267,32 @@ impl Inherited {
             lang,
             column_align,
             style.position == Some(Position::Absolute),
+            own_truncation(style).unwrap_or_default(),
+        )
+    }
+
+    /// [`child_with`](Self::child_with) for a text node. Text directly in a
+    /// box is cut as the box says, unless the text has rules of its own.
+    fn text_child(
+        &self,
+        style: &ComputedStyle,
+        direction: NodeDirection,
+        lang: Option<&str>,
+    ) -> Cow<'_, Self> {
+        self.compute_child(
+            style,
+            Some(direction),
+            lang,
+            None,
+            style.position == Some(Position::Absolute),
+            own_truncation(style).unwrap_or(self.truncation),
         )
     }
 
     fn span(&self, style: &ComputedStyle, lang: Option<&str>) -> Cow<'_, Self> {
-        self.compute_child(style, Some(self.dir), lang, None, false)
+        // The paragraph around the span decides where its lines end.
+        let truncation = Truncation::default();
+        self.compute_child(style, Some(self.dir), lang, None, false, truncation)
     }
 
     fn compute_child(
@@ -264,6 +302,7 @@ impl Inherited {
         lang: Option<&str>,
         column_align: Option<SpecifiedTextAlign>,
         reset_decorations: bool,
+        truncation: Truncation,
     ) -> Cow<'_, Self> {
         let direction = direction.unwrap_or(NodeDirection {
             auto: false,
@@ -275,6 +314,7 @@ impl Inherited {
             && direction == self.dir
             && new_lang.is_none()
             && text_align == self.text_align
+            && truncation == self.truncation
         {
             return Cow::Borrowed(self);
         }
@@ -349,6 +389,7 @@ impl Inherited {
             // An element's own numeric utilities replace the inherited value.
             numeric: style.numeric.unwrap_or(self.numeric),
             decorations,
+            truncation,
             lang: new_lang.map_or_else(|| self.lang.clone(), |lang| Some(Arc::from(lang))),
         })
     }
@@ -505,6 +546,7 @@ impl Inherited {
             color: self.color,
             text_transform: self.text_transform,
             decorations: self.decorations,
+            truncation: self.truncation,
         }
     }
 }
@@ -558,6 +600,7 @@ pub(crate) fn style_document(
         orphans: DEFAULT_ORPHANS,
         numeric: NumericVariants::default(),
         decorations: TextDecorations::default(),
+        truncation: Truncation::default(),
         lang: document.meta.lang.as_deref().map(Arc::from),
     };
     // The document's `dir` is the direction of every page.
@@ -739,11 +782,10 @@ impl Styler<'_> {
                     parent,
                     path,
                 )?;
-                let inherited = parent.child_with(
+                let inherited = parent.text_child(
                     self.styles.pools.computed(style),
-                    Some(direction),
+                    direction,
                     text.lang.as_deref(),
-                    None,
                 );
                 if inherited.hyphens == SpecifiedHyphens::Auto {
                     self.check_hyphenation(inherited.lang.as_deref(), path)?;

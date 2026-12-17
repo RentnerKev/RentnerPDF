@@ -75,6 +75,40 @@ const releaseNote = (
 )
 // #endregion white-space
 
+// #region truncated-text
+import { Cell, Link, Row, Table } from '@rentnerkev/pdf'
+
+const product =
+    'Stainless steel hexagon head screw with washer, M8 × 40 mm, pack of 100'
+
+const labels = (
+    <View className="flex w-[90mm] flex-col gap-2 text-sm">
+        <Table
+            columns={[
+                { width: '20mm' },
+                { width: '40mm' },
+                { width: '1fr', align: 'right' },
+            ]}
+            cellClassName="px-2 py-1"
+        >
+            <Row className="border-b">
+                <Cell>4711</Cell>
+                <Cell className="truncate">{product}</Cell>
+                <Cell>12.90 €</Cell>
+            </Row>
+            <Row className="border-b">
+                <Cell>4712</Cell>
+                <Cell className="line-clamp-2">{product}</Cell>
+                <Cell>13.90 €</Cell>
+            </Row>
+        </Table>
+        <Text className="truncate">
+            See <Link href="https://example.com/4711">{product}</Link>
+        </Text>
+    </View>
+)
+// #endregion truncated-text
+
 // #region line-breaking
 const terms = (
     <View lang="de-DE" className="flex flex-col gap-2 text-sm">
@@ -140,6 +174,7 @@ const result = await engine.renderDetailed(
             {rows}
             {contact}
             {releaseNote}
+            {labels}
             {terms}
         </Page>
     </Document>,

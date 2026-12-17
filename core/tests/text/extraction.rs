@@ -206,6 +206,23 @@ fn soft_hyphens_reshaped_inside_ligatures_extract_once() {
     assert_eq!(join(&lines), "office");
 }
 
+#[test]
+fn truncated_text_extracts_as_it_shows() {
+    let engine = default_engine();
+    let cut = extract(render(&engine, "w-[110pt] truncate", TEXT));
+    let [line] = cut.as_slice() else {
+        panic!("one line: {cut:?}")
+    };
+    let kept = line.strip_suffix('…').expect("an ellipsis");
+    assert!(TEXT.starts_with(kept), "{line:?}");
+
+    let clamped = extract(render(&engine, "w-[110pt] line-clamp-3 hyphens-auto", TEXT));
+    assert_eq!(clamped.len(), 3, "{clamped:?}");
+    let text = join(&clamped);
+    let kept = text.strip_suffix('…').expect("an ellipsis");
+    assert!(TEXT.starts_with(kept), "{text:?}");
+}
+
 fn render_office(
     engine: &Engine,
     text: &str,

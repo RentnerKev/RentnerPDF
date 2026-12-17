@@ -10,7 +10,7 @@
 //! by its own `preserveAspectRatio`.
 
 use super::box_style::BoxStyle;
-use super::geometry::{AvailableSpace, LayoutInput, Size as BoxSize};
+use super::geometry::{LayoutInput, Size as BoxSize};
 
 use crate::style::{ComputedStyle, ObjectFit, ObjectPosition, Size};
 
@@ -109,10 +109,7 @@ impl ImageLeaf {
             (Some(width), Some(height)) => (width, height),
             (Some(width), None) => (width, clamp(width / ratio, min_height, max_height)),
             (None, Some(height)) => (clamp(height * ratio, min_width, max_width), height),
-            (None, None)
-                if self.compressible
-                    && inputs.available_space.width == AvailableSpace::MinContent =>
-            {
+            (None, None) if self.compressible && inputs.available_space.width.is_minimum() => {
                 (min_width, min_width / ratio)
             }
             (None, None) => constrain(

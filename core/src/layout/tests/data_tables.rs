@@ -876,7 +876,14 @@ const WORDS: &[&str] = &[
     "tax",
 ];
 const ROW_CLASSES: &[&str] = &["", "odd:bg-[#eee]", "py-[2pt] border-b", "even:text-[11pt]"];
-const COLUMN_CLASSES: &[&str] = &["", "font-bold", "px-[3pt]", "text-[8pt]"];
+const COLUMN_CLASSES: &[&str] = &[
+    "",
+    "font-bold",
+    "px-[3pt]",
+    "text-[8pt]",
+    "truncate",
+    "line-clamp-2",
+];
 const WIDTHS: &[&str] = &["auto", "1fr", "40pt", "25%"];
 
 fn column() -> impl Strategy<Value = ColumnSpec> {

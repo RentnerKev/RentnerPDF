@@ -12,7 +12,9 @@ use crate::error::{Error, ErrorCode};
 use crate::ir::InlineRun;
 use crate::navigation::{self, ElementData, link_target};
 use crate::style::{Rgba, TextStyle, TextTransform};
-use crate::text::{FontRegistry, RunBoundary, ShapedText, StyledTextRun, TextWrapMode, Typesetter};
+use crate::text::{
+    FontRegistry, Run, RunBoundary, ShapedText, StyledTextRun, TextWrapMode, Typesetter,
+};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum InlineTagKind {
@@ -173,6 +175,8 @@ pub(super) struct InlineContent {
     pub(super) tags: Vec<InlineTagNode>,
     pub(super) styles: Vec<InlinePaint>,
     pub(super) parts: Vec<InlinePart>,
+    /// The paragraph's ellipsis, if its lines can end with one.
+    ellipsis: Option<InlinePart>,
 }
 
 impl InlineContent {
@@ -188,7 +192,28 @@ impl InlineContent {
                 backgrounds: Arc::from([]),
             }],
             parts: Vec::new(),
+            ellipsis: None,
         }
+    }
+
+    /// The part of a run with inline index `index`.
+    pub(super) fn part(&self, index: u32) -> Option<InlinePart> {
+        if index == Run::ELLIPSIS {
+            return self.ellipsis;
+        }
+        self.parts.get(index as usize).copied()
+    }
+
+    /// Adds the ellipsis after all parts. It has the paragraph's own style
+    /// and belongs to no span or link, as in CSS.
+    pub(super) fn add_ellipsis(&mut self) -> Result<(), Error> {
+        self.ellipsis = Some(InlinePart {
+            tag: self.text_tag(None)?,
+            style: 0,
+            link: None,
+            element: None,
+        });
+        Ok(())
     }
 
     pub(super) fn add_tag(&mut self, node: InlineTagNode) -> Result<u32, Error> {
@@ -204,21 +229,7 @@ impl InlineContent {
         link: Option<u32>,
         element: Option<u32>,
     ) -> Result<(), Error> {
-        let tag = if self
-            .tags
-            .last()
-            .is_some_and(|tag| tag.kind == InlineTagKind::Text && tag.parent == parent)
-        {
-            inline_index(self.tags.len() - 1)?
-        } else {
-            self.add_tag(InlineTagNode {
-                parent,
-                kind: InlineTagKind::Text,
-                lang: None,
-                link: None,
-                element: None,
-            })?
-        };
+        let tag = self.text_tag(parent)?;
         self.parts.push(InlinePart {
             tag,
             style,
@@ -226,6 +237,24 @@ impl InlineContent {
             element,
         });
         Ok(())
+    }
+
+    /// The text node for more text in `parent`: the last one if it is there.
+    fn text_tag(&mut self, parent: Option<u32>) -> Result<u32, Error> {
+        if self
+            .tags
+            .last()
+            .is_some_and(|tag| tag.kind == InlineTagKind::Text && tag.parent == parent)
+        {
+            return inline_index(self.tags.len() - 1);
+        }
+        self.add_tag(InlineTagNode {
+            parent,
+            kind: InlineTagKind::Text,
+            lang: None,
+            link: None,
+            element: None,
+        })
     }
 
     /// The style of the innermost span that encloses both styles.
