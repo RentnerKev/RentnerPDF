@@ -365,6 +365,10 @@ jobs:
                   --minimum-release-age-excludes=react,react-dom,scheduler
                   "react@$REACT_VERSION" "react-dom@$REACT_VERSION"
 
+            - name: Build WebAssembly engine
+              # The tests of the React viewer open real files in its worker.
+              run: bun run build:wasm
+
             - name: Build native binding and package
               run: bun run build
 
