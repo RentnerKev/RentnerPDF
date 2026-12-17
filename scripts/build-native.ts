@@ -94,6 +94,8 @@ const build = spawnSync(
         'rentnerpdf_napi',
         // A render can outlive the JavaScript worker that loaded the addon.
         ...(target.os === 'linux' ? ['-C', 'link-arg=-Wl,-z,nodelete'] : []),
+        // MSVC's linker otherwise writes the build time and a random PDB ID.
+        ...(target.os === 'win32' ? ['-C', 'link-arg=/Brepro'] : []),
     ],
     {
         cwd: core,
