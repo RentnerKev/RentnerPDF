@@ -204,6 +204,38 @@ export interface PdfViewerProps extends PdfViewerAppearance {
     readonly assetBaseUrl?: string | URL
     /** Defaults to fitting the first page's width up to 100%. Supports 25% through 400%. */
     readonly initialScale?: number
+    /**
+     * The page to show, counted from 1. A new value moves the viewer, and a
+     * new document opens at this page. Use it with `onPageChange`.
+     */
+    readonly page?: number
+    /**
+     * Called with the page at the top of the viewport, counted from 1, when
+     * the reader moves to another page. Also called with the page in use when
+     * `page` is not in the document.
+     */
+    readonly onPageChange?: (page: number) => void
+    /**
+     * The zoom as a factor: 1 is 100%, from 0.25 to 4. The viewer keeps this
+     * zoom until the value changes. Use it with `onScaleChange`.
+     */
+    readonly scale?: number
+    /**
+     * Called with the zoom factor the reader chooses. Also called with the
+     * zoom in use when `scale` is out of bounds.
+     */
+    readonly onScaleChange?: (scale: number) => void
+    /**
+     * The text to find. The viewer marks its matches and goes to the first
+     * one; an empty string ends the search. Use it with
+     * `onSearchQueryChange`.
+     */
+    readonly searchQuery?: string
+    /**
+     * Called with the text the reader looks for, and with an empty string
+     * when the reader closes the search.
+     */
+    readonly onSearchQueryChange?: (query: string) => void
     /** Accessible name of the viewer. Defaults to "PDF viewer". */
     readonly title?: string
     /** Set to false to hide the toolbar and disable its shortcuts. Defaults to true. */
