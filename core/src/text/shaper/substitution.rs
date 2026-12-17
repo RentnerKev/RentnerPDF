@@ -340,6 +340,7 @@ impl Buffer<'_, '_> {
         let input = matched.input();
         let end = *input.last()? + 1;
         let after = self.items.get(end).map(|glyph| glyph.serial);
+        let remaining = self.items.len().checked_sub(end)?;
         let mut actions = [(0u32, 0u16); MAX_CONTEXT];
         let mut action_len = 0usize;
         for (idx, lookup) in matched.actions() {
@@ -361,10 +362,14 @@ impl Buffer<'_, '_> {
                 }
             }
         }
+        let Some(serial) = after else {
+            return Some(self.items.len());
+        };
+        // A nested ligature may take the next glyph as well. The glyphs behind
+        // it still have their turn.
         Some(
-            after
-                .and_then(|serial| self.find(at, serial))
-                .unwrap_or(self.items.len()),
+            self.find(at, serial)
+                .unwrap_or_else(|| self.items.len().saturating_sub(remaining).max(at)),
         )
     }
 
