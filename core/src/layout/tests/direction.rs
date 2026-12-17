@@ -23,7 +23,7 @@ static FONTS: LazyLock<FontSet> = LazyLock::new(|| {
 
 /// The display list of a one-page A4 document with `children` (IR JSON)
 /// and the document attributes `meta` (JSON object fields, may be empty).
-fn display(meta: &str, children: &str) -> DisplayList {
+pub(super) fn display(meta: &str, children: &str) -> DisplayList {
     let json = format!(
         r#"{{"v":1,"meta":{{{meta}}},"pages":[{{"className":"p-10","children":[{children}]}}]}}"#
     );

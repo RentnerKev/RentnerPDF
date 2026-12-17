@@ -749,7 +749,11 @@ fn shape_run(
                         && analysis.grapheme_start[char_index]
                         && analysis.chars[char_index - 1] != '\n',
                 )
-                .with(ClusterFlags::HANGING, hanging);
+                .with(ClusterFlags::HANGING, hanging)
+                .with(
+                    ClusterFlags::WITHIN_GRAPHEME,
+                    !analysis.grapheme_start[char_index],
+                );
             paragraph.clusters.push(Cluster::new(
                 start..end,
                 glyph_start..paragraph.glyphs.len(),

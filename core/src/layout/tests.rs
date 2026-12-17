@@ -21,6 +21,7 @@ mod snapshots;
 mod svg;
 mod tables;
 mod templates;
+mod truncation;
 
 use std::sync::LazyLock;
 

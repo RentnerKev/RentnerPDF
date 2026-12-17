@@ -23,7 +23,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [Tables](#tables): element tables and data tables
 - [Page templates and placeholders](#page-templates-and-placeholders): headers, footers, page numbers, letterheads
 - [Images, SVG, links and bookmarks](#images-svg-links-and-bookmarks)
-- [Languages, scripts and typography](#languages-scripts-and-typography): fonts, right-to-left, white space, word breaking, hyphenation, justification
+- [Languages, scripts and typography](#languages-scripts-and-typography): fonts, right-to-left, white space, word breaking, truncated text, hyphenation, justification
 - [PDF/A and attachments](#pdfa-and-attachments): archiving, e-invoices
 - [Forms and signatures](#forms-and-signatures)
 - [Export pages of a PDF](#export-pages-of-a-pdf): selection, order and rotation
@@ -727,7 +727,7 @@ function Badge({ overdue }: { overdue: boolean }) {
 }
 ```
 
-The [support matrix](tailwind-support.md) lists every utility with what it does on paper: rendered, parsed with rendering planned (for example `opacity-*`, `text-ellipsis`), unsupported with advice, or without effect. Its notes explain partly supported classes such as `inline-block`, `align-*` and `break-before-left`.
+The [support matrix](tailwind-support.md) lists every utility with what it does on paper: rendered, parsed with rendering planned (for example `opacity-*`, `whitespace-break-spaces`), unsupported with advice, or without effect. Its notes explain partly supported classes such as `inline-block`, `align-*` and `break-before-left`.
 
 Variants with a meaning on paper are active: `first:`, `last:`, `only:`, `odd:`, `even:`, `ltr:`, `rtl:` and `print:` (always). Interactive, dark-mode and responsive variants (`hover:`, `dark:`, `md:`, …) never match and produce an `IGNORED_VARIANT` warning, so components shared with the web app still render.
 
@@ -1236,7 +1236,7 @@ A `Text` keeps a line feed as a line break and collapses other runs of spaces an
 | `whitespace-pre-wrap`           | Stay            | Break the line | Wraps             |
 | `text-nowrap`, `text-wrap`      | Unchanged       | Unchanged      | One line or wraps |
 
-- Text that stays on one line also ignores `overflow-wrap`, `break-all` and hyphenation. It overflows its box unless the text or a container hides overflow (`overflow-hidden`, `truncate`).
+- Text that stays on one line also ignores `overflow-wrap`, `break-all` and hyphenation. It overflows its box unless the text or a container hides overflow (`overflow-hidden`) or the text is [truncated](#truncated-text).
 - A nested run with `whitespace-nowrap` stays on one line while the paragraph around it wraps. Between two runs, their nearest common ancestor decides whether the line may wrap, as in CSS.
 - With `whitespace-normal` or `whitespace-nowrap`, a line feed between two Chinese or Japanese characters disappears instead of becoming a space, as CSS specifies.
 - A preserved tab advances to the next multiple of eight characters, counted from the start of the paragraph or the last line feed. Preserved spaces at the end of a wrapped line hang into the margin, as in CSS.
@@ -1289,6 +1289,61 @@ const contact = (
         </Text>
         <Text style={{ overflowWrap: 'break-word' }}>
             averylongmailboxwithoutseparators@example.com
+        </Text>
+    </View>
+)
+```
+
+### Truncated text
+
+Long labels, addresses and product names can end with `…` instead of wrapping or leaving their box.
+
+| Utility              | Behavior                                                                                                      |
+| -------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `truncate`           | Keeps the text on one line and ends it with `…` where it would leave the box                                  |
+| `text-ellipsis`      | Ends every line that is too long with `…`; needs `overflow-hidden` or `overflow-clip`, as in CSS              |
+| `line-clamp-<lines>` | Keeps that many lines (1 to 1000, also `line-clamp-[12]`) and ends the last one with `…` if more text follows |
+| `text-clip`          | Cuts at the edge of the box without `…`                                                                       |
+| `line-clamp-none`    | Removes the limit                                                                                             |
+
+- Set the classes on a `Text`, or on a `Cell` or `View` for the text directly in it. With `line-clamp-*`, each of these texts keeps that many lines. In data tables, `cellClassName` and a column's `className` work the same way.
+- A table column can be narrower than the text of its truncated cells, so `width: '40mm'` stays 40 mm. No `max-w-0` is needed. Columns with `'min-content'` or `'max-content'` show the whole text. Outside of tables, the rules of CSS apply: a box around the text in a flex row needs `min-w-0`.
+- Text is cut in reading order and only between whole characters, including accents, emoji and ligatures. In a right-to-left paragraph, `…` is on the left. At least the first character always stays.
+- `…` has the style of the paragraph, not of the nested run it cuts. The clickable area of a link ends with its visible text. Fonts without `…` show three periods.
+- `line-clamp-*` follows the other wrapping rules. A single word that is wider than the box is not cut, unless you add `text-ellipsis`, `break-all` or `wrap-anywhere`.
+- The PDF contains only the text that shows. Search and copy do not find the rest.
+
+<!-- snippet: web/src/tests/docs/usage/styling.tsx#truncated-text -->
+
+```tsx
+import { Cell, Link, Row, Table } from '@rentnerkev/pdf'
+
+const product =
+    'Stainless steel hexagon head screw with washer, M8 × 40 mm, pack of 100'
+
+const labels = (
+    <View className="flex w-[90mm] flex-col gap-2 text-sm">
+        <Table
+            columns={[
+                { width: '20mm' },
+                { width: '40mm' },
+                { width: '1fr', align: 'right' },
+            ]}
+            cellClassName="px-2 py-1"
+        >
+            <Row className="border-b">
+                <Cell>4711</Cell>
+                <Cell className="truncate">{product}</Cell>
+                <Cell>12.90 €</Cell>
+            </Row>
+            <Row className="border-b">
+                <Cell>4712</Cell>
+                <Cell className="line-clamp-2">{product}</Cell>
+                <Cell>13.90 €</Cell>
+            </Row>
+        </Table>
+        <Text className="truncate">
+            See <Link href="https://example.com/4711">{product}</Link>
         </Text>
     </View>
 )
@@ -1970,7 +2025,7 @@ The engine never performs network or file I/O: images, fonts, SVGs and PDFs arri
 
 | Area          | Not supported in this release                                                                                                                                                                                                                                                                         |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Text          | Vertical text; multi-column text flow; text indent; line clamping; the ellipsis of `truncate` and `whitespace-break-spaces` (parsed, rendering planned); decoration styles, thickness and offset                                                                                                      |
+| Text          | Vertical text; multi-column text flow; text indent; `whitespace-break-spaces` (parsed, rendering planned); decoration styles, thickness and offset                                                                                                                                                    |
 | Typography    | System fonts, hyphenation of right-to-left text and inside ligatures or cursive and Indic scripts, language-specific CJK font selection, and Dutch hyphenation in the npm builds (an optional Rust feature)                                                                                           |
 | Emoji         | sbix color fonts are untested                                                                                                                                                                                                                                                                         |
 | Layout        | Inline-level boxes (`inline`, `inline-block` lay out as blocks); content-based minimum and maximum sizes (`min-w-fit`, `max-h-max`); baseline alignment in table cells                                                                                                                                |

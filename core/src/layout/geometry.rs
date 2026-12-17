@@ -113,6 +113,9 @@ impl Layout {
 pub(super) enum AvailableSpace {
     Definite(f32),
     MinContent,
+    /// `MinContent` in which text that can end with an ellipsis is no wider
+    /// than the ellipsis: table columns shrink to it.
+    CutContent,
     MaxContent,
 }
 
@@ -129,6 +132,10 @@ impl AvailableSpace {
             Self::Definite(value) => Some(value),
             _ => None,
         }
+    }
+
+    pub fn is_minimum(self) -> bool {
+        matches!(self, Self::MinContent | Self::CutContent)
     }
 }
 

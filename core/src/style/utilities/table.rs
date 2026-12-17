@@ -54,6 +54,7 @@ pub(crate) enum Emit {
     Opacity,
     Widows,
     Orphans,
+    LineClamp,
 }
 
 /// A functional utility root, for example `p` in `p-4`.
@@ -209,6 +210,7 @@ pub(crate) const FUNCTIONAL: &[Functional] = &[
     functional("opacity", Emit::Opacity),
     functional("widows", Emit::Widows),
     functional("orphans", Emit::Orphans),
+    functional("line-clamp", Emit::LineClamp),
 ];
 
 /// A utility without a value.
@@ -742,7 +744,6 @@ pub(crate) const UNSUPPORTED: &[Unsupported] = &[
     unsupported("clear-", "floats are not supported; use flex"),
     unsupported("z-", "stacking order follows document order"),
     unsupported("columns-", "multi-column layout is not supported yet"),
-    unsupported("line-clamp-", "line clamping is not supported yet"),
     unsupported(
         "aspect-",
         "aspect ratios are not supported yet; use explicit w-* and h-*",

@@ -186,7 +186,7 @@ fn a_clipped_box_split_across_pages_clips_each_part() {
 }
 
 #[test]
-fn truncated_text_stays_on_one_line_clipped_to_its_box() {
+fn truncated_text_ends_with_an_ellipsis_in_its_clipped_box() {
     let list = paint(
         200.0,
         &[text(
@@ -197,7 +197,7 @@ fn truncated_text_stays_on_one_line_clipped_to_its_box() {
     let texts = clipped_texts(&list, 0);
     assert_eq!(
         texts,
-        [("Invoice for the long project name".to_owned(), 1)],
+        [("Invoice f".to_owned(), 1), ("…".to_owned(), 1)],
         "one line inside the text's own clip"
     );
     let clip = list.pages[0]
