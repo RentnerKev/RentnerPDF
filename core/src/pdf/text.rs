@@ -47,10 +47,18 @@ pub use standard::StandardFont;
 pub(crate) use cid::CidFont;
 pub(crate) use container::{FontContainer, PdfFont};
 pub(crate) use drawing::draw_glyph;
-#[cfg(feature = "viewer")]
+#[cfg(any(feature = "viewer", feature = "live-preview"))]
 pub(crate) use drawing::has_color_glyph;
+/// The three kinds of color glyphs, for the live preview.
+#[cfg(feature = "live-preview")]
+pub(crate) mod color_glyph {
+    pub(crate) use super::bitmap::placed_png;
+    pub(crate) use super::colr::{ColorLayers, Composition, Instruction, layers};
+    pub(crate) use super::outline::OutlinePath;
+    pub(crate) use super::svg::document;
+}
 pub(crate) use glyph::PdfGlyph;
-#[cfg(feature = "viewer")]
+#[cfg(any(feature = "viewer", feature = "live-preview"))]
 pub(crate) use outline::{GlyphOutlines, OutlineBuilder};
 pub(crate) use spans::{GlyphGrouper, GlyphSpan, GlyphSpanner, use_text_spanner};
 pub(crate) use type3::ColoredGlyph;

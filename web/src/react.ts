@@ -39,11 +39,24 @@ export type {
     InvoiceDateProps,
     InvoicePartyProps,
 } from './invoice/Types/presentation.ts'
-export { renderToPdf, renderToPdfDetailed } from './react/render.ts'
+export {
+    renderToPdf,
+    renderToPdfDetailed,
+    renderToPreview,
+} from './react/render.ts'
 export { PdfPreview } from './react/pdf-preview.ts'
 export { PdfViewer } from './react/pdf-viewer.tsx'
 export { PdfViewerProvider } from './react/pdf-viewer-provider.tsx'
 export { usePdf } from './react/use-pdf.ts'
+export type {
+    PdfLivePreviewProps,
+    PdfPreviewElement,
+} from './react/Types/live-preview.ts'
+export type {
+    PreviewAnswer,
+    PreviewRender,
+    PreviewRenderOptions,
+} from './preview/Types/session.ts'
 export type {
     PdfPreviewProps,
     PdfRenderer,
@@ -66,7 +79,10 @@ export type {
     PdfViewerToolbarSelectProps,
     PdfViewerTooltipProps,
 } from './react/Types/viewer.ts'
-export type { RenderToPdfOptions } from './react/Types/render.ts'
+export type {
+    RenderToPdfOptions,
+    RenderToPreviewOptions,
+} from './react/Types/render.ts'
 export type {
     AnchorProps,
     AttachmentAttributes,

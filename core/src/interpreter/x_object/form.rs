@@ -1,7 +1,7 @@
 use super::xobject_oc;
 use crate::geometry::{Affine, Rect, Shape};
 use crate::interpreter::context::Context;
-use crate::interpreter::device::Device;
+use crate::interpreter::device::{Device, FormGroup};
 use crate::interpreter::interpret::interpret_dyn;
 use crate::interpreter::syntax::content::TypedIter;
 use crate::interpreter::syntax::object::Dict;
@@ -16,7 +16,8 @@ pub(crate) struct FormXObject<'a> {
     pub(crate) decoded: Cow<'a, [u8]>,
     pub(crate) matrix: Affine,
     pub(crate) bbox: [f32; 4],
-    is_transparency_group: bool,
+    /// Whether the form is a group, and then whether that is isolated and a knockout group.
+    group: Option<(bool, bool)>,
     pub(crate) dict: Dict<'a>,
     pub(crate) resources: Option<Resources<'a>>,
 }
@@ -42,12 +43,17 @@ impl<'a> FormXObject<'a> {
                 .unwrap_or([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]),
         );
         let bbox = dict.get::<[f32; 4]>(BBOX)?;
-        let is_transparency_group = dict.get::<Dict<'_>>(GROUP).is_some();
+        let group = dict.get::<Dict<'_>>(GROUP).map(|group| {
+            (
+                group.get::<bool>(I).unwrap_or(false),
+                group.get::<bool>(K).unwrap_or(false),
+            )
+        });
 
         Some(Self {
             decoded,
             matrix,
-            is_transparency_group,
+            group,
             bbox,
             dict: dict.clone(),
             resources,
@@ -86,11 +92,22 @@ impl<'a> FormXObject<'a> {
 
         let text_only = device.is_text_only();
         if !text_only {
-            if self.is_transparency_group {
-                device.push_transparency_group(
+            let bbox = Rect::new(
+                self.bbox[0] as f64,
+                self.bbox[1] as f64,
+                self.bbox[2] as f64,
+                self.bbox[3] as f64,
+            );
+            if let Some((isolated, knockout)) = self.group {
+                device.push_form_group(
                     context.fill_paint().alpha,
                     std::mem::take(&mut context.compositing_mut().soft_mask),
                     std::mem::take(&mut context.compositing_mut().blend_mode),
+                    FormGroup {
+                        isolated,
+                        knockout,
+                        bbox: context.ctm().transform_rect_bbox(bbox),
+                    },
                 );
 
                 context.fill_paint_mut().alpha = 1.0;
@@ -98,14 +115,7 @@ impl<'a> FormXObject<'a> {
             }
 
             device.push_clip_path(&ClipPath {
-                path: context.ctm()
-                    * Rect::new(
-                        self.bbox[0] as f64,
-                        self.bbox[1] as f64,
-                        self.bbox[2] as f64,
-                        self.bbox[3] as f64,
-                    )
-                    .to_path(0.1),
+                path: context.ctm() * bbox.to_path(0.1),
                 fill: FillRule::NonZero,
             });
         }
@@ -120,7 +130,7 @@ impl<'a> FormXObject<'a> {
         if !text_only {
             device.pop_clip();
 
-            if self.is_transparency_group {
+            if self.group.is_some() {
                 device.pop_transparency_group();
             }
         }

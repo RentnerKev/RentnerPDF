@@ -1,12 +1,25 @@
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import type { BunPlugin } from 'bun'
 import { PDFDocument, rgb } from 'pdf-lib'
 import { rentnerPdfAdapter } from '../src/adapters/rentnerpdf.ts'
 import { loadAssets } from '../src/lib/assets.ts'
 import { scenarios } from '../src/scenarios/index.ts'
+import { editBundle, editVersions } from './edit-bundles.ts'
 
 const output = resolve(import.meta.dir, '../results/viewer')
 await mkdir(output, { recursive: true })
+// One React for every package. `react-dom/server` stays with the bundler,
+// which picks its browser build.
+const sharedReact: BunPlugin = {
+    name: 'shared-react',
+    setup(build) {
+        build.onResolve(
+            { filter: /^react(\/jsx-runtime|-dom|-dom\/client)?$/ },
+            ({ path }) => ({ path: Bun.resolveSync(path, import.meta.dir) }),
+        )
+    },
+}
 const result = await Bun.build({
     entrypoints: ['rentner.tsx', 'react-pdf.tsx', 'pdfjs.ts'].map((name) =>
         resolve(import.meta.dir, name),
@@ -17,21 +30,44 @@ const result = await Bun.build({
     minify: true,
     define: { 'process.env.NODE_ENV': '"production"' },
     outdir: output,
-    plugins: [
-        {
-            name: 'shared-react',
-            setup(build) {
-                build.onResolve(
-                    { filter: /^react(\/jsx-runtime)?$/ },
-                    ({ path }) => ({
-                        path: Bun.resolveSync(path, import.meta.dir),
-                    }),
-                )
-            },
-        },
-    ],
+    plugins: [sharedReact],
 })
 if (!result.success) throw new AggregateError(result.logs, 'Viewer bundles')
+
+// The edited document once per version, each with its own package.
+for (const version of editVersions) {
+    // oxlint-disable-next-line no-await-in-loop -- one log at a time
+    const bundle = await Bun.build({
+        entrypoints: ['edit-page.tsx', 'edit-worker.ts'].map((name) =>
+            resolve(import.meta.dir, name),
+        ),
+        splitting: true,
+        target: 'browser',
+        format: 'esm',
+        minify: true,
+        define: { 'process.env.NODE_ENV': '"production"' },
+        outdir: editBundle(version),
+        plugins: [
+            sharedReact,
+            {
+                name: 'package-version',
+                setup(build) {
+                    build.onResolve(
+                        { filter: /^\.\.\/\.\.\/dist\// },
+                        ({ path }) => ({
+                            path: resolve(
+                                version.dist,
+                                path.slice('../../dist/'.length),
+                            ),
+                        }),
+                    )
+                },
+            },
+        ],
+    })
+    if (!bundle.success)
+        throw new AggregateError(bundle.logs, `Edit bundle: ${version.name}`)
+}
 
 const renderer = await rentnerPdfAdapter.setup(await loadAssets())
 await Promise.all(

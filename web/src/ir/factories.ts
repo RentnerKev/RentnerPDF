@@ -1,5 +1,6 @@
 // Factories: the canonical IR builders. JSX elements are evaluated into
 // these calls, and code without JSX can use them directly.
+import { datasetOf } from '../components/dataset.ts'
 import { linkDestination } from '../components/inline-text.ts'
 import { tocEntryParts } from '../components/toc-entry.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
@@ -8,6 +9,7 @@ import type {
     AttachmentAttributes,
     BookmarkInput,
     CellAttributes,
+    DatasetAttributes,
     DataTableAttributes,
     DocumentAttributes,
     ImageAttributes,
@@ -126,10 +128,20 @@ const markersOf = (
     )
 }
 
-/** Copies `id`, `bookmark` and `marker` (as its `markers`) onto an IR node. */
+/** Copies the values of `data-*` attributes onto an IR node. */
+const copyDataset = (
+    target: { dataset?: Readonly<Record<string, string>> },
+    attributes: DatasetAttributes,
+): void => {
+    const dataset = datasetOf(attributes)
+    if (dataset !== undefined) target.dataset = dataset
+}
+
+/** Copies `id`, `data-*`, `bookmark` and `marker` (as its `markers`) onto an IR node. */
 const navigation = (
     target: {
         id?: string
+        dataset?: Readonly<Record<string, string>>
         bookmark?: false | Bookmark
         markers?: readonly MarkerSet[]
     },
@@ -139,6 +151,7 @@ const navigation = (
 ): void => {
     const { id, bookmark } = attributes
     if (id !== undefined) target.id = id
+    copyDataset(target, attributes)
     if (bookmark !== undefined) target.bookmark = bookmarkOf(bookmark)
     const markers = markersOf(attributes.marker)
     if (markers !== undefined) target.markers = markers
@@ -599,6 +612,7 @@ export function row(
         result.className = attributes.className
     }
     if (attributes.style !== undefined) result.style = attributes.style
+    copyDataset(result, attributes)
     if (cells.length > 0) result.children = [...cells]
     return result
 }
@@ -625,6 +639,7 @@ export function cell(
     if (attributes.scope !== undefined) result.scope = attributes.scope
     if (attributes.lang !== undefined) result.lang = attributes.lang
     if (attributes.dir !== undefined) result.dir = attributes.dir
+    copyDataset(result, attributes)
     if (isTextInput(content)) {
         result.children = [text(content)]
     } else if (content.length > 0) {

@@ -9,7 +9,7 @@ mod fx;
 mod siphash;
 
 pub use fx::FxHashMap;
-#[cfg(feature = "viewer")]
+#[cfg(any(feature = "viewer", feature = "live-preview"))]
 pub use fx::FxHashSet;
 pub(crate) use fx::FxHasher;
 pub use siphash::SipHasher13;

@@ -17,6 +17,9 @@ use super::{EngineResult, js_error, raw, render_result};
 pub(super) enum OutputKind {
     Pdf,
     Detailed,
+    #[cfg(feature = "live-preview")]
+    /// The draw list or PDF for a preview request.
+    Preview(String),
 }
 
 pub(super) enum Output {

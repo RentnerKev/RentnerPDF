@@ -1,0 +1,192 @@
+// The documents of the live preview checks. They use the factories, so the
+// Playwright process renders the same documents for its server route.
+import {
+    cell,
+    document,
+    image,
+    link,
+    page,
+    pageNumber,
+    row,
+    svg,
+    table,
+    text,
+    totalPages,
+    view,
+    type DocumentInput,
+} from '@rentnerkev/pdf'
+
+export interface LiveDraft {
+    readonly customer: string
+    readonly note: string
+    /** Rows of the item table; enough rows make several pages. */
+    readonly items: number
+}
+
+/** An editable invoice whose parts name the fields they come from. */
+export const liveInvoice = ({
+    customer,
+    note,
+    items,
+}: LiveDraft): DocumentInput =>
+    document({ title: 'Invoice', lang: 'en' }, [
+        page(
+            {
+                size: 'A4',
+                className: 'p-[20mm] text-sm',
+                footer: text({ className: 'text-right text-[8pt]' }, [
+                    'Page ',
+                    pageNumber(),
+                    ' of ',
+                    totalPages(),
+                ]),
+            },
+            [
+                text(
+                    { role: 'h1', className: 'mb-4 text-2xl font-bold' },
+                    'Invoice',
+                ),
+                text({ id: 'customer', className: 'mb-2' }, customer),
+                text(
+                    {
+                        id: 'note',
+                        dataset: { field: 'note' },
+                        className: 'mb-4',
+                    },
+                    note,
+                ),
+                link({ href: 'https://example.com/terms' }, [text('Terms')]),
+                table(
+                    { columns: [{ width: '1fr' }, { width: '30mm' }] },
+                    Array.from({ length: items }, (_, index) =>
+                        row({ dataset: { line: index + 1 } }, [
+                            cell({}, `Service ${index + 1}`),
+                            cell(
+                                { className: 'text-right' },
+                                `${index + 1},00`,
+                            ),
+                        ]),
+                    ),
+                ),
+            ],
+        ),
+    ])
+
+const chart = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+<defs><linearGradient id="a"><stop stop-color="#0ea5e9"/><stop offset="1" stop-color="#7c3aed"/></linearGradient>
+<clipPath id="c"><circle cx="150" cy="50" r="40"/></clipPath></defs>
+<rect width="90" height="90" x="5" y="5" rx="12" fill="url(#a)"/>
+<g clip-path="url(#c)" opacity=".7"><rect x="100" width="100" height="50" fill="#f97316"/><rect x="100" y="50" width="100" height="50" fill="#16a34a"/></g>
+<path d="M10 80 Q60 10 110 60 T190 30" fill="none" stroke="#111827" stroke-width="4" stroke-dasharray="10 4" stroke-linecap="round"/>
+<text x="20" y="50" font-size="16" fill="white">Chart</text></svg>`
+
+const paragraph =
+    'The preview shows ligatures such as office and fluffy, kerning such as AVATAR, accents such as déjà vu and Größe, and it breaks lines like the PDF. '
+
+const decorated = () => [
+    text({ className: 'text-3xl font-bold text-blue-800' }, 'Shapes and text'),
+    text({ className: 'mt-2 text-sm text-justify' }, paragraph.repeat(4)),
+    view({ className: 'mt-4 flex flex-row gap-4' }, [
+        view({
+            className:
+                'h-[25mm] w-[40mm] rounded-xl border-2 border-dashed border-red-600 bg-yellow-200',
+        }),
+        view({
+            className:
+                'h-[25mm] w-[40mm] rounded-full border-8 border-sky-600 bg-emerald-300',
+        }),
+        view({
+            className:
+                'h-[25mm] w-[40mm] border-y-4 border-double border-purple-700 bg-purple-300 opacity-60',
+        }),
+    ]),
+    text({ className: 'mt-4 text-lg italic underline decoration-red-500' }, [
+        'Plain, ',
+        { t: 'span', className: 'font-bold text-emerald-700', text: 'bold' },
+        ' and ',
+        { t: 'span', className: 'line-through', text: 'removed' },
+    ]),
+    view(
+        {
+            className:
+                'mt-4 h-[12mm] w-[60mm] overflow-hidden rounded-lg bg-gray-200',
+        },
+        [text({ className: 'text-4xl' }, 'Clipped by its box')],
+    ),
+]
+
+/** The documents that the preview and the PDF show side by side. */
+export const comparisons: Readonly<
+    Record<string, (files: ComparisonFiles) => DocumentInput>
+> = {
+    shapes: () =>
+        document({ lang: 'en' }, [
+            page({ className: 'p-[15mm]' }, decorated()),
+        ]),
+    images: ({ photo }) =>
+        document({ lang: 'en' }, [
+            page({ className: 'p-[15mm]' }, [
+                svg({ src: chart, alt: 'Chart', className: 'w-[120mm]' }),
+                image({
+                    src: photo,
+                    alt: 'Photo',
+                    className: 'mt-4 h-[40mm] w-[60mm] rounded-lg object-cover',
+                }),
+            ]),
+        ]),
+    emoji: () =>
+        document({ lang: 'en' }, [
+            page({ className: 'p-[15mm]' }, [
+                text({ className: 'text-4xl' }, '😀 ❤️ 🚀'),
+            ]),
+        ]),
+    letterhead: ({ letterhead }) =>
+        document({ lang: 'en' }, [
+            page({ letterhead: { src: letterhead }, className: 'p-[40mm]' }, [
+                text({ className: 'text-xl' }, 'Text on a letterhead'),
+            ]),
+        ]),
+    fields: () =>
+        document(
+            {
+                lang: 'en',
+                formFields: [
+                    {
+                        type: 'text',
+                        name: 'customer',
+                        label: 'Customer',
+                        value: 'Example Ltd',
+                        page: 1,
+                        rect: { x: 60, y: 120, width: 200, height: 24 },
+                    },
+                    {
+                        type: 'checkbox',
+                        name: 'paid',
+                        label: 'Paid',
+                        checked: true,
+                        page: 1,
+                        rect: { x: 60, y: 160, width: 16, height: 16 },
+                    },
+                ],
+            },
+            [page({ className: 'p-[20mm]' }, [text('Form')])],
+        ),
+}
+
+export interface ComparisonFiles {
+    readonly photo: Uint8Array
+    readonly letterhead: Uint8Array
+}
+
+/** A letterhead with a gradient, a transparent shape and text. */
+export const letterhead = (): DocumentInput =>
+    document({ lang: 'en' }, [
+        page({ className: 'p-[10mm]' }, [
+            svg({ src: chart, alt: 'Logo', className: 'w-[60mm]' }),
+            view({
+                className:
+                    'mt-[-10mm] ml-[20mm] h-[20mm] w-[40mm] bg-rose-500 opacity-50',
+            }),
+            text({ className: 'mt-2 text-xs text-gray-500' }, 'Example Ltd'),
+        ]),
+    ])

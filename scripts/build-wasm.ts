@@ -83,8 +83,6 @@ const [engine, viewer, layout, facade, worker] = await Promise.all([
         ...viewerArgs,
         'target/viewer',
         '--',
-        '--cfg',
-        'rentnerpdf_pdf_viewer',
         ...(debug ? [] : ['-Copt-level=s']),
     ]),
     compile('viewer-layout', [

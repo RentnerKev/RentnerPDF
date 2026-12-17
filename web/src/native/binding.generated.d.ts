@@ -71,6 +71,13 @@ export declare class NativeEngine {
   renderMarkup(markup: Uint8Array, assets?: Array<Uint8Array> | undefined | null, channel?: NativeDataChannel | undefined | null, cancel?: NativeCancelToken | undefined | null): Promise<Buffer>
   /** Renders React markup like `renderDetailed`. */
   renderMarkupDetailed(markup: Uint8Array, assets?: Array<Uint8Array> | undefined | null, channel?: NativeDataChannel | undefined | null, cancel?: NativeCancelToken | undefined | null): Promise<NativeRenderResult>
+  /**
+   * Renders what a live preview shows on the engine's render threads: the
+   * draw list of the pages `request` asks for, or the PDF.
+   */
+  renderPreview(input: Uint8Array, assets: Array<Uint8Array> | undefined | null, request: string, cancel?: NativeCancelToken | undefined | null): Promise<Buffer>
+  /** Renders React markup like `renderPreview`. */
+  renderMarkupPreview(markup: Uint8Array, assets: Array<Uint8Array> | undefined | null, channel: NativeDataChannel | undefined | null, request: string, cancel?: NativeCancelToken | undefined | null): Promise<Buffer>
 }
 
 /** The version of the native RentnerPDF engine, read into `Engine.version`. */

@@ -16,6 +16,7 @@ pub(crate) use vector::{
 };
 
 use crate::ir::{FontSynthesis, HeaderScope, PageNumberFormat};
+use crate::navigation::ElementData;
 use crate::tagging::StandardRole;
 use crate::text::{FontInstance, ShapedGlyph};
 
@@ -49,6 +50,13 @@ pub(crate) struct DisplayPage {
     pub(crate) marks: Vec<MarkSpan>,
     /// Clickable areas, written as link annotations.
     pub(crate) links: Vec<LinkArea>,
+    /// Live previews: where the elements with an `id` or `data-*` attributes
+    /// are, in paint order.
+    #[cfg_attr(
+        not(feature = "live-preview"),
+        allow(dead_code, reason = "only the preview reads them")
+    )]
+    pub(crate) elements: Vec<ElementArea>,
     /// The page's label (`/PageLabels`), when the document numbers pages.
     pub(crate) label: Option<PageLabel>,
 }
@@ -212,6 +220,20 @@ pub(crate) struct LinkArea {
     pub(crate) key: ContentKey,
     /// Tagged documents: what the link says, for assistive technology.
     pub(crate) alt: Option<String>,
+}
+
+/// The visible rectangle of one fragment of an element.
+#[derive(Clone)]
+#[cfg_attr(
+    not(feature = "live-preview"),
+    allow(dead_code, reason = "only the preview reads them")
+)]
+pub(crate) struct ElementArea {
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+    pub(crate) width: f32,
+    pub(crate) height: f32,
+    pub(crate) element: Arc<ElementData>,
 }
 
 /// The top left corner of a node's first fragment.

@@ -1,112 +1,41 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { openPdf, type PdfViewerDocument } from '../../viewer/core.ts'
+import { useState } from 'react'
+import { sameDocument } from '../same-document.ts'
 import type { PdfViewerProps, ViewerDocumentState } from '../Types/viewer.ts'
+import { useViewerFile } from './useViewerFile.ts'
+import { useViewerLayout } from './useViewerLayout.ts'
 
-const opening: ViewerDocumentState = { status: 'opening' }
-
+/** Opens the viewer's source: a PDF file or a RentnerPDF document. */
 export function usePdfViewerDocument(
-    source: PdfViewerProps['source'],
-    assetBaseUrl: string | undefined,
+    {
+        source,
+        assetBaseUrl,
+        password,
+        onProgress,
+        rangeRequests,
+    }: Pick<
+        PdfViewerProps,
+        'source' | 'assetBaseUrl' | 'password' | 'onProgress' | 'rangeRequests'
+    >,
     onError: (error: unknown) => void,
-    password?: string,
-    onProgress?: PdfViewerProps['onProgress'],
-    rangeRequests?: boolean,
 ): ViewerDocumentState {
-    const report = useRef(onProgress)
-    useEffect(() => {
-        report.current = onProgress
-    }, [onProgress])
-    const direct = typeof source !== 'string' && 'document' in source
-    const input =
-        typeof source === 'string'
-            ? source
-            : 'href' in source
-              ? source.href
-              : direct
-                ? source.document
-                : source
-    // Key the result to this attempt so switching away and back to the same
-    // source never revives a document that a previous effect has closed.
-    const request = useMemo(
-        () => ({
-            source: (direct
-                ? { document: input }
-                : input) as PdfViewerProps['source'],
-            assetBaseUrl,
-            password,
-            rangeRequests,
-        }),
-        [assetBaseUrl, direct, input, password, rangeRequests],
+    const next =
+        typeof source !== 'string' && 'document' in source ? source : undefined
+    const [layout, setLayout] = useState(next)
+    // An element created again with the same props is the same document.
+    if (next !== layout && !sameDocument(next, layout)) setLayout(next)
+    const base = assetBaseUrl?.toString()
+    const file = useViewerFile(
+        typeof source !== 'string' && 'document' in source ? undefined : source,
+        base,
+        onError,
+        password,
+        onProgress,
+        rangeRequests,
     )
-    const [result, setResult] = useState<{
-        readonly request: typeof request
-        readonly state: ViewerDocumentState
-    }>()
-
-    useEffect(() => {
-        const controller = new AbortController()
-        let opened: PdfViewerDocument | undefined
-        setResult((previous) => (previous === undefined ? previous : undefined))
-        const complete = async () => {
-            try {
-                const document = await openPdf(request.source, {
-                    assetBaseUrl: request.assetBaseUrl,
-                    password: request.password,
-                    rangeRequests: request.rangeRequests,
-                    onProgress(progress) {
-                        if (controller.signal.aborted) return
-                        if (!opened)
-                            setResult({
-                                request,
-                                state: { status: 'opening', progress },
-                            })
-                        report.current?.(progress)
-                    },
-                    onPassword(incorrect) {
-                        return new Promise<string>((resolve) => {
-                            setResult({
-                                request,
-                                state: {
-                                    status: 'password',
-                                    incorrect,
-                                    submit(value) {
-                                        if (controller.signal.aborted) return
-                                        setResult({ request, state: opening })
-                                        resolve(value)
-                                    },
-                                },
-                            })
-                        })
-                    },
-                    signal: controller.signal,
-                })
-                if (controller.signal.aborted) {
-                    document.close()
-                    return
-                }
-                opened = document
-                const sizes = Array.from(
-                    { length: document.pageCount },
-                    (_, index) => document.getPageSize(index),
-                )
-                setResult({
-                    request,
-                    state: { status: 'ready', document, sizes },
-                })
-            } catch (error) {
-                opened?.close()
-                opened = undefined
-                if (controller.signal.aborted) return
-                setResult({ request, state: { status: 'failed' } })
-                onError(error)
-            }
-        }
-        void complete()
-        return () => {
-            controller.abort()
-            opened?.close()
-        }
-    }, [onError, request])
-
-    return result?.request === request ? result.state : opening
+    const document = useViewerLayout(
+        next === undefined ? undefined : layout,
+        base,
+        onError,
+    )
+    return next === undefined ? file : document
 }

@@ -134,6 +134,17 @@ impl Function {
         self.0.num_outputs
     }
 
+    /// The approximate number of arithmetic operations that one sample costs.
+    #[cfg(feature = "viewer")]
+    pub(crate) fn work(&self) -> usize {
+        match &self.0.function_type {
+            FunctionType::Type0(_) => self.num_outputs() << self.num_inputs().min(20),
+            FunctionType::Type2(_) => 8 * self.num_outputs(),
+            FunctionType::Type3(f) => f.work(),
+            FunctionType::Type4(f) => f.work(),
+        }
+    }
+
     /// Evaluate the function for one or more samples.
     ///
     /// `input` needs to consist of samples with [`Self::num_inputs`] values each, and

@@ -15,6 +15,7 @@ import {
     prepareEngineOptions,
     prepareInput,
 } from '../engine/prepare.ts'
+import { localPreview } from '../engine/preview.ts'
 import { pdfBytes, toRenderResult } from '../engine/render-result.ts'
 import type { RenderInput } from '../engine/Types/engine.ts'
 import type { SourceLocator } from '../engine/Types/errors.ts'
@@ -57,7 +58,7 @@ async function renderInWorker<T>(
     connection: WorkerConnection,
     input: RenderInput,
     signal: AbortSignal | undefined,
-    detailed: boolean,
+    options: { readonly detailed: boolean; readonly preview?: string },
     read: (reply: WorkerReply, locate: SourceLocator | undefined) => T,
 ): Promise<T> {
     throwIfAborted(signal)
@@ -67,7 +68,10 @@ async function renderInWorker<T>(
         const transfer: ArrayBuffer[] = []
         const encode = prepareDocumentEncoding(document, transfer)
         const reply = await connection.request(
-            () => [{ type: 'render', detailed, document: encode() }, transfer],
+            () => [
+                { type: 'render', ...options, document: encode() },
+                transfer,
+            ],
             signal,
         )
         return read(reply, locate)
@@ -159,11 +163,36 @@ export async function createWorkerEngine({
         themeWarnings,
         render: (input, renderOptions) =>
             lifecycle.run(renderOptions?.signal, (signal) =>
-                renderInWorker(connected, input, signal, false, readPdf),
+                renderInWorker(
+                    connected,
+                    input,
+                    signal,
+                    { detailed: false },
+                    readPdf,
+                ),
             ),
         renderDetailed: (input, renderOptions) =>
             lifecycle.run(renderOptions?.signal, (signal) =>
-                renderInWorker(connected, input, signal, true, readResult),
+                renderInWorker(
+                    connected,
+                    input,
+                    signal,
+                    { detailed: true },
+                    readResult,
+                ),
+            ),
+        renderPreview: (input, previewOptions) =>
+            lifecycle.run(previewOptions?.signal, (signal) =>
+                renderInWorker(
+                    connected,
+                    input,
+                    signal,
+                    {
+                        detailed: false,
+                        preview: previewOptions?.request ?? '',
+                    },
+                    (reply) => localPreview(readPdf(reply)),
+                ),
             ),
         // Queued before it returns, so it takes its turn before every
         // render called after it.

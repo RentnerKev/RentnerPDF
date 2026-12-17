@@ -12,13 +12,18 @@ import {
     prepareInput as prepare,
     prepareInputSync as prepareSync,
 } from './prepare.ts'
+import { localPreview } from './preview.ts'
 import { renderBatch } from './render-many.ts'
 import { pdfBytes, toRenderResult } from './render-result.ts'
 import { pdfStream } from './render-stream.ts'
 import type { Backend, EncodedDocument } from './Types/backend.ts'
 import type { Engine, EngineOptions, RenderInput } from './Types/engine.ts'
 import type { SourceLocator } from './Types/errors.ts'
-import type { BatchOptions, RenderOptions } from './Types/render-options.ts'
+import type {
+    BatchOptions,
+    PreviewOptions,
+    RenderOptions,
+} from './Types/render-options.ts'
 
 const rethrow = (error: unknown, locate?: SourceLocator): never => {
     throw toRentnerPdfError(error, locate)
@@ -74,7 +79,10 @@ export async function createEngine(
             signal: AbortSignal,
         ) => Promise<T>,
         resultOf: (result: T, locate: SourceLocator | undefined) => R,
-    ) => {
+    ): ((
+        input: RenderInput,
+        signal: AbortSignal | undefined,
+    ) => Promise<R>) => {
         const onOk = (result: T, locate?: SourceLocator): R => {
             throwIfAborted(closeSignal)
             return resultOf(result, locate)
@@ -151,6 +159,16 @@ export async function createEngine(
         // The overload with `stopOnError: true` narrows the results: the
         // batch throws instead of yielding a failure.
         renderMany: renderMany as Engine['renderMany'],
+        renderPreview: (input, previewOptions?: PreviewOptions) =>
+            renderInput(
+                (document, signal) =>
+                    backend.renderPreview(
+                        document,
+                        previewOptions?.request ?? '',
+                        signal,
+                    ),
+                localPreview,
+            )(input, previewOptions?.signal),
         renderToStream: (input, renderOptions?: RenderOptions) =>
             pdfStream((signal) => render(input, signal), renderOptions?.signal),
         stats: () => {

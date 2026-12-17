@@ -19,7 +19,9 @@ use std::sync::Arc;
 
 use crate::display::LinkTarget;
 use crate::error::{Error, invalid};
-use crate::ir::{BookmarkSetting, Document, Node, Placeholder, TableChild, TextContent, TextPart};
+use crate::ir::{
+    BookmarkSetting, Dataset, Document, Node, Placeholder, TableChild, TextContent, TextPart,
+};
 use crate::table::row_cells;
 use crate::tagging::heading;
 
@@ -32,6 +34,39 @@ pub(crate) struct Navigation {
     pub(crate) id: Option<String>,
     pub(crate) link: Option<LinkTarget>,
     pub(crate) bookmark: Option<OutlineMark>,
+    /// What a live preview reports for clicks on the box.
+    pub(crate) element: Option<Arc<ElementData>>,
+}
+
+/// The `id` and `data-*` attributes of an element.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct ElementData {
+    pub(crate) id: Option<String>,
+    pub(crate) dataset: Dataset,
+}
+
+/// What a preview reports for an element; `None` for most of them.
+pub(crate) fn element(id: Option<&str>, dataset: Option<&Dataset>) -> Option<Arc<ElementData>> {
+    let dataset = dataset.filter(|dataset| !dataset.0.is_empty());
+    (id.is_some() || dataset.is_some()).then(|| {
+        Arc::new(ElementData {
+            id: id.map(str::to_owned),
+            dataset: dataset.cloned().unwrap_or_default(),
+        })
+    })
+}
+
+/// The navigation of a table row or cell, which has only `data-*`
+/// attributes.
+pub(crate) fn of_part(dataset: Option<&Dataset>) -> Option<Box<Navigation>> {
+    element(None, dataset).map(|element| {
+        Box::new(Navigation {
+            id: None,
+            link: None,
+            bookmark: None,
+            element: Some(element),
+        })
+    })
 }
 
 /// A node's outline entry before layout places it.
@@ -51,6 +86,7 @@ struct Fields<'a> {
     text: Option<&'a TextContent>,
     /// `1`–`6` for a text node with the role `h1`–`h6`.
     heading: Option<u8>,
+    dataset: Option<&'a Dataset>,
 }
 
 fn fields(node: &Node) -> Fields<'_> {
@@ -61,6 +97,7 @@ fn fields(node: &Node) -> Fields<'_> {
             bookmark: view.bookmark.as_ref(),
             text: None,
             heading: None,
+            dataset: view.dataset.as_ref(),
         },
         Node::Text(text) => Fields {
             id: text.id.as_deref(),
@@ -68,6 +105,7 @@ fn fields(node: &Node) -> Fields<'_> {
             bookmark: text.bookmark.as_ref(),
             text: Some(&text.text),
             heading: text.role.as_deref().and_then(heading),
+            dataset: text.dataset.as_ref(),
         },
         Node::Image(image) => Fields {
             id: image.id.as_deref(),
@@ -75,6 +113,7 @@ fn fields(node: &Node) -> Fields<'_> {
             bookmark: image.bookmark.as_ref(),
             text: None,
             heading: None,
+            dataset: image.dataset.as_ref(),
         },
         Node::Svg(svg) => Fields {
             id: svg.id.as_deref(),
@@ -82,6 +121,7 @@ fn fields(node: &Node) -> Fields<'_> {
             bookmark: svg.bookmark.as_ref(),
             text: None,
             heading: None,
+            dataset: svg.dataset.as_ref(),
         },
         Node::Table(table) => Fields {
             id: table.id.as_deref(),
@@ -89,6 +129,7 @@ fn fields(node: &Node) -> Fields<'_> {
             bookmark: table.bookmark.as_ref(),
             text: None,
             heading: None,
+            dataset: table.dataset.as_ref(),
         },
     }
 }
@@ -176,8 +217,9 @@ pub(crate) fn of(node: &Node) -> Option<Box<Navigation>> {
         id: fields.id.map(str::to_owned),
         link: fields.href.and_then(link_target),
         bookmark: outline_mark(&fields),
+        element: element(fields.id, fields.dataset),
     };
-    (navigation.id.is_some() || navigation.link.is_some() || navigation.bookmark.is_some())
+    (navigation.link.is_some() || navigation.bookmark.is_some() || navigation.element.is_some())
         .then(|| Box::new(navigation))
 }
 

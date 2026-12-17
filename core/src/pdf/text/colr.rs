@@ -25,7 +25,8 @@ use crate::pdf::paint::{
 };
 use crate::pdf::surface::Surface;
 
-use paint::{Brush, ColorStop, CompositeMode, Extend};
+pub(crate) use paint::CompositeMode;
+use paint::{Brush, ColorStop, Extend};
 use tables::{Colr, Palette};
 
 pub(super) fn has_colr_table(font: &FontRef<'_>) -> bool {
@@ -39,6 +40,13 @@ pub(crate) fn has_colr_data(font: &Font, glyph: GlyphId) -> bool {
         .is_some()
 }
 
+/// A converted `COLR` glyph in font units, y up.
+pub(crate) struct ColorLayers {
+    pub(crate) instructions: Vec<Instruction>,
+    /// The box around the glyph, which fills without a path cover.
+    pub(crate) bounds: OutlinePath,
+}
+
 /// Draws a `COLR` glyph; `None` if the font has none for the glyph or it is broken.
 pub(crate) fn draw_glyph(
     font: &Font,
@@ -46,6 +54,21 @@ pub(crate) fn draw_glyph(
     glyph: GlyphId,
     surface: &mut Surface<'_>,
 ) -> Option<()> {
+    if let Some(layers) = layers(font, context_color, glyph)? {
+        surface.push_matrix(Matrix::from_scale(1.0, -1.0));
+        interpret(layers.instructions, &layers.bounds, surface);
+        surface.pop();
+    }
+    Some(())
+}
+
+/// Converts a `COLR` glyph: `None` if the font has none for the glyph or it is broken,
+/// `Some(None)` for a blank one.
+pub(crate) fn layers(
+    font: &Font,
+    context_color: rgb::Color,
+    glyph: GlyphId,
+) -> Option<Option<ColorLayers>> {
     let tables = font.tables()?;
     let colr = Colr::new(&tables)?;
     let root = colr.root(glyph)?;
@@ -62,15 +85,14 @@ pub(crate) fn draw_glyph(
         &mut builder,
     )?;
     let (instructions, bounds) = builder.finish()?;
-    let Some(bounds) = bounds.filter(|rect| !is_empty(rect)) else {
-        return Some(());
-    };
-    let bounds = OutlinePath::from_bounds(bounds);
-
-    surface.push_matrix(Matrix::from_scale(1.0, -1.0));
-    interpret(instructions, &bounds, surface);
-    surface.pop();
-    Some(())
+    Some(
+        bounds
+            .filter(|rect| !is_empty(rect))
+            .map(|bounds| ColorLayers {
+                instructions,
+                bounds: OutlinePath::from_bounds(bounds),
+            }),
+    )
 }
 
 fn is_empty(bounds: &Bounds) -> bool {
@@ -98,8 +120,7 @@ fn interpret(instructions: Vec<Instruction>, bounds: &OutlinePath, surface: &mut
     for instruction in instructions {
         match instruction {
             Instruction::Layer(mode, instructions) => {
-                let blend = to_blend_mode(mode).unwrap_or(BlendMode::Normal);
-                surface.push_blend_mode(blend);
+                surface.push_blend_mode(mode.layer_blend());
                 surface.push_isolated();
                 interpret(instructions, bounds, surface);
                 surface.pop();
@@ -140,40 +161,22 @@ fn interpret_composite(
     bounds: &OutlinePath,
     surface: &mut Surface<'_>,
 ) {
-    match mode {
-        CompositeMode::Clear => {}
-        CompositeMode::Src => {
-            surface.push_isolated();
-            interpret(source, bounds, surface);
-            surface.pop();
-        }
-        CompositeMode::Dest => {
-            surface.push_isolated();
-            interpret(backdrop, bounds, surface);
-            surface.pop();
-        }
-        CompositeMode::SrcOver => {
-            surface.push_isolated();
-            interpret(backdrop, bounds, surface);
-            interpret(source, bounds, surface);
-            surface.pop();
-        }
-        CompositeMode::DestOver => {
-            surface.push_isolated();
-            interpret(source, bounds, surface);
-            interpret(backdrop, bounds, surface);
-            surface.pop();
-        }
-        CompositeMode::SrcIn => interpret_masked(source, backdrop, bounds, surface),
-        CompositeMode::DestIn => interpret_masked(backdrop, source, bounds, surface),
-        _ => {
-            let Some(blend) = to_blend_mode(mode) else {
+    match Composition::of(source, mode, backdrop) {
+        Composition::Group(parts) => {
+            if !parts.is_empty() {
                 surface.push_isolated();
-                interpret(backdrop, bounds, surface);
-                interpret(source, bounds, surface);
+                for part in parts {
+                    interpret(part, bounds, surface);
+                }
                 surface.pop();
-                return;
-            };
+            }
+        }
+        Composition::Masked { visible, mask } => interpret_masked(visible, mask, bounds, surface),
+        Composition::Blended {
+            backdrop,
+            blend,
+            source,
+        } => {
             surface.push_isolated();
             interpret(backdrop, bounds, surface);
             surface.push_blend_mode(blend);
@@ -183,6 +186,62 @@ fn interpret_composite(
             surface.pop();
             surface.pop();
         }
+    }
+}
+
+/// How two parts of a glyph are combined with the operations that PDF has.
+pub(crate) enum Composition {
+    /// The parts, painted over each other in an isolated group.
+    Group(Vec<Vec<Instruction>>),
+    /// What is visible, inside of what the mask covers.
+    Masked {
+        visible: Vec<Instruction>,
+        mask: Vec<Instruction>,
+    },
+    /// The source, blended with the backdrop in an isolated group.
+    Blended {
+        backdrop: Vec<Instruction>,
+        blend: BlendMode,
+        source: Vec<Instruction>,
+    },
+}
+
+impl Composition {
+    pub(crate) fn of(
+        source: Vec<Instruction>,
+        mode: CompositeMode,
+        backdrop: Vec<Instruction>,
+    ) -> Self {
+        match mode {
+            CompositeMode::Clear => Self::Group(Vec::new()),
+            CompositeMode::Src => Self::Group(vec![source]),
+            CompositeMode::Dest => Self::Group(vec![backdrop]),
+            CompositeMode::SrcOver => Self::Group(vec![backdrop, source]),
+            CompositeMode::DestOver => Self::Group(vec![source, backdrop]),
+            CompositeMode::SrcIn => Self::Masked {
+                visible: source,
+                mask: backdrop,
+            },
+            CompositeMode::DestIn => Self::Masked {
+                visible: backdrop,
+                mask: source,
+            },
+            _ => match to_blend_mode(mode) {
+                Some(blend) => Self::Blended {
+                    backdrop,
+                    blend,
+                    source,
+                },
+                None => Self::Group(vec![backdrop, source]),
+            },
+        }
+    }
+}
+
+impl CompositeMode {
+    /// The blend mode of a layer.
+    pub(crate) fn layer_blend(self) -> BlendMode {
+        to_blend_mode(self).unwrap_or(BlendMode::Normal)
     }
 }
 
@@ -206,7 +265,7 @@ fn interpret_masked(
 
 /// A bytecode instruction for drawing a colour glyph.
 #[cfg_attr(test, derive(Debug))]
-enum Instruction {
+pub(crate) enum Instruction {
     Layer(CompositeMode, Vec<Instruction>),
     Composite {
         source: Vec<Instruction>,

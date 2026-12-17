@@ -4,6 +4,7 @@ import {
     useLayoutEffect,
     useMemo,
     useRef,
+    type ComponentType,
     type CSSProperties,
     type ReactElement,
     type ReactNode,
@@ -15,7 +16,10 @@ import type {
     PdfViewerDocument,
 } from '../viewer/core.ts'
 import { useViewerPageContent } from './Hooks/useViewerPageContent.ts'
-import type { ViewerPageNavigation } from './Types/viewer.ts'
+import type {
+    ViewerPageNavigation,
+    ViewerPageOverlayProps,
+} from './Types/viewer.ts'
 import { ViewerFields } from './viewer-fields.tsx'
 import { safeViewerLink } from './viewer-links.ts'
 import type { PdfSearchMatch } from './viewer-search.ts'
@@ -25,6 +29,9 @@ import { withTooltip } from './viewer-tooltip.tsx'
 interface LayerProps {
     readonly part: ViewerPart
     readonly document: PdfViewerDocument
+    readonly session: object
+    readonly Overlay: ComponentType<ViewerPageOverlayProps> | undefined
+    readonly rotation: number
     readonly index: number
     readonly scale: number
     readonly matches: readonly PdfSearchMatch[]
@@ -183,6 +190,9 @@ const TextLayer = memo(function TextLayer({
 export const ViewerPageLayer = memo(function ViewerPageLayer({
     part,
     document,
+    session,
+    Overlay,
+    rotation,
     index,
     scale,
     matches,
@@ -192,7 +202,7 @@ export const ViewerPageLayer = memo(function ViewerPageLayer({
     goToPage,
     onError,
 }: LayerProps): ReactElement | null {
-    const content = useViewerPageContent(document, index, onError)
+    const content = useViewerPageContent(document, session, index, onError)
     const links = content?.links
     const pageCount = document.pageCount
     const safeLinks = useMemo(
@@ -257,6 +267,16 @@ export const ViewerPageLayer = memo(function ViewerPageLayer({
                     />
                 )
             })}
+            {Overlay !== undefined && (
+                <Overlay
+                    part={part}
+                    document={document}
+                    index={index}
+                    scale={scale}
+                    rotation={rotation}
+                    content={content}
+                />
+            )}
             {content.fields.length > 0 && (
                 <ViewerFields
                     fields={content.fields}

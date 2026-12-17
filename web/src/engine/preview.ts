@@ -1,0 +1,18 @@
+// What `PdfPreview` has to know about the bytes of `renderPreview`.
+import { pdfBytes } from './render-result.ts'
+import type { PdfBytes } from './Types/render-result.ts'
+
+const local = new WeakSet<object>()
+
+/**
+ * Marks a preview as rendered by an engine of this realm or its worker. Such
+ * an engine works on one preview after another, so a preview component does
+ * not send it a second one before the first is done.
+ */
+export function localPreview(bytes: Uint8Array): PdfBytes {
+    const preview = pdfBytes(bytes)
+    local.add(preview)
+    return preview
+}
+
+export const isLocalPreview = (bytes: object): boolean => local.has(bytes)

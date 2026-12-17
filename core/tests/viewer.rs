@@ -8,6 +8,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use rentnerpdf::viewer::{Document, Error, FieldType, Frame, LayoutDocument, LinkDestination};
 
+#[path = "viewer/paint.rs"]
+mod paint;
+#[path = "common/raster.rs"]
+mod raster;
+
 fn make_pdf(pages: usize, page_box: &str, content: &str) -> Vec<u8> {
     make_pdf_with_objects(pages, page_box, content, &[])
 }
@@ -988,30 +993,6 @@ fn applies_the_image_blend_over_the_existing_page() {
     let frame = pdf.render_page(0, 1.0, None).unwrap();
     assert_eq!(pixel(&frame, 10, 10), [0, 0, 0, 255]);
     assert_eq!(pixel(&frame, 30, 10), [255, 0, 0, 255]);
-}
-
-#[test]
-fn rejects_nonnormal_form_groups() {
-    for (form, page) in [
-        ("1 1 1 rg 0 0 20 20 re f", "/Blend gs /Form Do"),
-        ("/Blend gs 1 1 1 rg 0 0 20 20 re f", "/Form Do"),
-    ] {
-        let object = format!(
-            "<< /Type /XObject /Subtype /Form /BBox [0 0 20 20] /Group << /S /Transparency /I true >> /Length {} >>\nstream\n{form}\nendstream",
-            form.len(),
-        );
-        let bytes = make_pdf_with_objects(
-            1,
-            "/MediaBox [0 0 40 20] /Resources << /XObject << /Form 5 0 R >> /ExtGState << /Blend << /BM /Multiply >> >> >>",
-            page,
-            &[&object],
-        );
-        let pdf = Document::open(bytes).unwrap();
-        assert!(matches!(
-            pdf.render_page(0, 0.5, None),
-            Err(Error::UnsupportedContent)
-        ));
-    }
 }
 
 #[test]

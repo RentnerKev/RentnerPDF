@@ -1,18 +1,21 @@
-import type { RenderInput } from '../../engine/Types/engine.ts'
+import type { EngineOptions, RenderInput } from '../../engine/Types/engine.ts'
 
 /**
  * A PDF as bytes, a Blob (including a File), or an HTTP(S) or
  * blob URL. Relative URL strings resolve against the browser document.
  * The viewer accepts up to 128 MiB of PDF data. Pass `{ document }` to preview
- * a RentnerPDF document directly from layout.
+ * a RentnerPDF document directly from layout, with the font options of the
+ * engine that exports it.
  */
 export type PdfSource =
-    | Uint8Array
-    | ArrayBuffer
-    | Blob
-    | string
-    | URL
-    | { readonly document: RenderInput }
+    Uint8Array | ArrayBuffer | Blob | string | URL | PdfDocumentSource
+
+/** A RentnerPDF document that the viewer lays out itself. */
+export interface PdfDocumentSource extends Readonly<
+    Pick<EngineOptions, 'fonts' | 'defaultFont' | 'fontFallback'>
+> {
+    readonly document: RenderInput
+}
 
 /** Bytes received so far. The total is absent for an unknown-length response. */
 export interface PdfViewerProgress {

@@ -80,7 +80,7 @@ const build = spawnSync(
         '--crate-type',
         'cdylib',
         '--features',
-        'letterhead-redraw',
+        'letterhead-redraw,viewer',
         '--target',
         zig && target.libc === 'glibc'
             ? `${target.triple}.2.17`

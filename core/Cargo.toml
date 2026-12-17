@@ -10,7 +10,7 @@ authors = ["RentnerKev"]
 publish = false
 
 [features]
-default = ["line-break-dictionaries"]
+default = ["line-break-dictionaries", "live-preview"]
 # Declares the IR types in TypeScript; used by examples/generate-ir-types.rs.
 typescript = []
 # Word dictionaries for line breaking in Thai, Lao, Khmer and Myanmar.
@@ -24,6 +24,9 @@ hyphenation-dutch = []
 letterhead-redraw = []
 # Build the standalone page renderer, including its own WASM interface.
 viewer = []
+# Draw lists for the live preview's canvas (#315). Combined with `viewer`, the
+# engine rasterizes letterheads itself; otherwise the client draws them.
+live-preview = []
 
 [dev-dependencies]
 serde = { version = "1.0.230", features = ["derive"] }
@@ -81,7 +84,7 @@ required-features = ["viewer"]
 # The library enforces the panic-related lints in src/lib.rs. Its separate
 # integration tests use assertions and checked fixture setup.
 [lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(rentnerpdf_napi)', 'cfg(rentnerpdf_wasm)', 'cfg(rentnerpdf_layout_viewer)', 'cfg(rentnerpdf_pdf_viewer)'] }
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(rentnerpdf_napi)', 'cfg(rentnerpdf_wasm)', 'cfg(rentnerpdf_layout_viewer)'] }
 unsafe_op_in_unsafe_fn = "deny"
 unused_must_use = "deny"
 

@@ -20,6 +20,11 @@ impl Type4 {
         })
     }
 
+    #[cfg(feature = "viewer")]
+    pub(crate) fn work(&self) -> usize {
+        operations(&self.program)
+    }
+
     /// Evaluate the function with the given input.
     pub(crate) fn eval(&self, input: &[f32], output: &mut [f32]) -> Option<()> {
         let stack = self.run(input)?;
@@ -44,6 +49,19 @@ impl Type4 {
 
         Some(stack)
     }
+}
+
+/// Count the operations of a procedure, including those of both branches of a condition.
+#[cfg(feature = "viewer")]
+fn operations(program: &[PostScriptOp]) -> usize {
+    program
+        .iter()
+        .map(|op| match op {
+            PostScriptOp::If(branch) => 1 + operations(branch),
+            PostScriptOp::IfElse(first, second) => 1 + operations(first) + operations(second),
+            _ => 1,
+        })
+        .sum()
 }
 
 #[derive(Clone, Copy)]

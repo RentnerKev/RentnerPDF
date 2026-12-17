@@ -76,6 +76,8 @@ pub use image::Image;
 pub use mask::{Mask, MaskType};
 pub use num::NormalizedF32;
 pub use page::{NumberingStyle, Page, PageLabel, PageSettings};
+#[cfg(feature = "live-preview")]
+pub(crate) use paint::InnerPaint;
 pub use paint::{
     Fill, FillRule, LineCap, LineJoin, LinearGradient, Paint, Pattern, RadialGradient,
     SpreadMethod, Stop, Stroke, StrokeDash,

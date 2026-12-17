@@ -21,7 +21,7 @@ pub(super) enum Extend {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum CompositeMode {
+pub(crate) enum CompositeMode {
     Clear,
     Src,
     Dest,

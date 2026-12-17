@@ -277,6 +277,26 @@ export function createWasmBackend(
                 target.renderMarkupDetailed(markup, assets, channel),
             )
         },
+        renderPreview: async ({ ir, assets }, request) => {
+            checkSizes(ir, assets)
+            return guard(
+                (target) =>
+                    target.renderPreview?.(ir, assets, request) ??
+                    target.render(ir, assets),
+            )
+        },
+        renderMarkupPreview: async ({ markup, assets, channel }, request) => {
+            checkSizes(markup, assets)
+            return guard(
+                (target) =>
+                    target.renderMarkupPreview?.(
+                        markup,
+                        assets,
+                        channel,
+                        request,
+                    ) ?? target.renderMarkup(markup, assets, channel),
+            )
+        },
         markupDebugPaths: (markup) => {
             const view =
                 values === undefined

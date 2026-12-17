@@ -239,15 +239,15 @@ const blob = new Blob([pdf], { type: 'application/pdf' })
 
 React-PDF renders in the page. RentnerPDF renders in the browser with the WebAssembly engine in a Web Worker, so typing in a form never blocks the page ([browser preview](usage.md#browser-preview)). These helpers are experimental: exempt from SemVer in 1.x until promoted.
 
-| React-PDF                         | RentnerPDF                                                                                                                   |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `PDFViewer`                       | `<PdfPreview document={…} engine={…} />` from `@rentnerkev/pdf/react`: the browser's viewer in an `<iframe>`                 |
-| `usePDF`, `BlobProvider`          | `usePdf(document, { engine })`: `state.status`, `state.pdf`, `state.url`, `state.pageCount`, `state.warnings`, `state.error` |
-| `PDFDownloadLink`                 | `<a href={state.url} download="invoice.pdf">` with the URL from `usePdf()`                                                   |
-| `pdf(<Doc />).toBlob()` in a page | `createWorkerEngine({ worker })` from `@rentnerkev/pdf`, then `new Blob([await engine.render(doc)])`                         |
+| React-PDF                         | RentnerPDF                                                                                                                                                                                    |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PDFViewer`                       | `<PdfPreview input={…} render={…} />` from `@rentnerkev/pdf/react` follows every edit ([live preview](usage.md#live-preview)); with `document` and `engine` it shows the PDF in an `<iframe>` |
+| `usePDF`, `BlobProvider`          | `usePdf(document, { engine })`: `state.status`, `state.pdf`, `state.url`, `state.pageCount`, `state.warnings`, `state.error`                                                                  |
+| `PDFDownloadLink`                 | `<a href={state.url} download="invoice.pdf">` with the URL from `usePdf()`                                                                                                                    |
+| `pdf(<Doc />).toBlob()` in a page | `createWorkerEngine({ worker })` from `@rentnerkev/pdf`, then `new Blob([await engine.render(doc)])`                                                                                          |
 
-- The engine renders after the document stayed unchanged for `debounceMs` (200) and keeps the previous PDF while a newer one renders.
-- Previews take documents written with the own JSX runtime or the factories; components from `@rentnerkev/pdf/react` render on the server only in this release. Bundlers do not copy the WebAssembly engine and the fonts: serve them and pass their location as `assetBaseUrl` ([browser assets](usage.md#browser-assets)).
+- With `document` and `engine`, the engine renders after the document stayed unchanged for `debounceMs` (200) and keeps the previous PDF while a newer one renders. The live preview has no delay.
+- Previews rendered in the browser take documents written with the own JSX runtime or the factories; components from `@rentnerkev/pdf/react` render on the server only, for example with `renderToPreview()` in the route of the live preview. Bundlers do not copy the WebAssembly engine and the fonts: serve them and pass their location as `assetBaseUrl` ([browser assets](usage.md#browser-assets)).
 
 ## Standards, accessibility and languages
 

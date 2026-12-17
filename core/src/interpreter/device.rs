@@ -5,6 +5,17 @@ use crate::interpreter::x_object::soft_mask::SoftMask;
 use crate::interpreter::{BlendMode, ClipPath, FillRule, Image};
 use crate::interpreter::{DrawMode, DrawProps, ImageDrawProps};
 
+/// The properties of a form `XObject` that is a transparency group.
+#[derive(Clone, Copy, Debug)]
+pub struct FormGroup {
+    /// Whether the objects of the group are composited without its backdrop.
+    pub isolated: bool,
+    /// Whether each object of the group replaces the previous ones instead of covering them.
+    pub knockout: bool,
+    /// The area in device space that the content of the form is clipped to.
+    pub bbox: Rect,
+}
+
 /// A trait for a device that can be used to process PDF drawing instructions.
 pub trait Device<'a> {
     /// Draw a path.
@@ -31,6 +42,16 @@ pub trait Device<'a> {
         opacity: f32,
         mask: Option<SoftMask<'a>>,
         blend_mode: BlendMode,
+    ) {
+        self.push_transparency_group(opacity, mask, blend_mode);
+    }
+    /// Begin the group of a form `XObject`.
+    fn push_form_group(
+        &mut self,
+        opacity: f32,
+        mask: Option<SoftMask<'a>>,
+        blend_mode: BlendMode,
+        _group: FormGroup,
     ) {
         self.push_transparency_group(opacity, mask, blend_mode);
     }

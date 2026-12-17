@@ -5,6 +5,7 @@
 // the render's registry; the markup holds their indices.
 import * as React from 'react'
 import type { ReactElement, ReactNode } from 'react'
+import { datasetOf } from '../components/dataset.ts'
 import { inlineTextFields, linkDestination } from '../components/inline-text.ts'
 import { markReactComponent } from '../components/react-component.ts'
 import { tocEntryParts } from '../components/toc-entry.ts'
@@ -193,6 +194,11 @@ const simpleBoxProps = (
         out ??= {}
         out.id = attributeValue(props.id)
     }
+    const dataset = datasetOf(props)
+    if (dataset !== undefined) {
+        out ??= {}
+        out.dataset = attributeValue(dataset)
+    }
     return out
 }
 
@@ -219,6 +225,11 @@ const rowProps = (
     if (props.style !== undefined) {
         out ??= {}
         out['style-json'] = JSON.stringify(props.style)
+    }
+    const dataset = datasetOf(props)
+    if (dataset !== undefined) {
+        out ??= {}
+        out.dataset = attributeValue(dataset)
     }
     return out
 }
@@ -267,6 +278,11 @@ const cellProps = (
     if (column !== undefined) {
         out ??= {}
         out.column = String(column)
+    }
+    const dataset = datasetOf(props)
+    if (dataset !== undefined) {
+        out ??= {}
+        out.dataset = attributeValue(dataset)
     }
     return out
 }

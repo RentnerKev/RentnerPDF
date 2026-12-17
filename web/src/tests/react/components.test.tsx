@@ -200,6 +200,18 @@ describe('React components', () => {
         )
     })
 
+    test('data attributes and datasets become one attribute', async () => {
+        const markup = await pageMarkup(
+            <View id="lines" dataset={{ group: 'a' }} data-line-id={2}>
+                <Text data-field="note">A</Text>
+            </View>,
+        )
+        const decoded = markup.replaceAll('&quot;', '"')
+        expect(decoded).toContain('{"group":"a","lineId":"2"}')
+        expect(decoded).toContain('{"field":"note"}')
+        expect(decoded).not.toContain('data-')
+    })
+
     test('booleans are "" and "false", numbers decimal, objects JSON', async () => {
         expect(
             await pageMarkup(

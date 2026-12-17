@@ -1,22 +1,18 @@
 /** @jsxImportSource react */
-import { memo, type ReactElement } from 'react'
-import type { ViewerSearch } from './Hooks/useViewerSearch.ts'
-import type { PdfViewerToolbarIcons } from './Types/viewer.ts'
+import { memo, useEffect, type ReactElement } from 'react'
+import type { ViewerSearchBarProps } from './Types/viewer.ts'
 import { isComposing, targetValue } from './viewer-commands.ts'
-import type { ViewerPart } from './viewer-styles.ts'
 import { viewerButtons } from './viewer-tooltip.tsx'
 
 export const ViewerSearchBar = memo(function ViewerSearchBar({
     part,
     search,
     icons,
-}: {
-    readonly part: ViewerPart
-    readonly search: ViewerSearch
-    readonly icons?: PdfViewerToolbarIcons
-}): ReactElement {
+}: ViewerSearchBarProps): ReactElement {
     const button = viewerButtons(part, icons, false)
     const empty = !search.matches.length
+    const { focus } = search
+    useEffect(() => focus(), [focus])
     return (
         <div role="search" aria-label="PDF search" {...part('searchBar')}>
             <input

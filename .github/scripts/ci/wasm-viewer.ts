@@ -30,11 +30,17 @@ for (const module of [viewer, layout]) {
         'password',
         'is_encrypted',
         'form_font',
+        'render_transparent',
         'fill',
     ]) {
         assert.equal(entries.includes('rpdf_viewer_' + name), module === viewer)
     }
-    for (const name of ['open_layout', 'add_asset', 'add_font']) {
+    for (const name of [
+        'open_layout',
+        'add_asset',
+        'add_font',
+        'add_font_fallback',
+    ]) {
         assert.equal(entries.includes('rpdf_viewer_' + name), module === layout)
     }
 }
@@ -45,7 +51,7 @@ function call(name: string, ...args: number[]): number {
     return (operation as (...args: number[]) => number)(...args)
 }
 
-assert.equal(call('abi_version'), 3)
+assert.equal(call('abi_version'), 4)
 const pdf = readFileSync('fixtures/pdf/letterhead.pdf')
 const pointer = call('input', pdf.length)
 assert.ok(pointer > 0)

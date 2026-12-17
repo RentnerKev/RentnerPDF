@@ -235,6 +235,10 @@ impl Job {
             match kind {
                 OutputKind::Pdf => engine.render(input).map(Output::Pdf),
                 OutputKind::Detailed => engine.render_detailed(input).map(Output::Detailed),
+                #[cfg(feature = "live-preview")]
+                OutputKind::Preview(request) => {
+                    engine.render_preview(input, &request).map(Output::Pdf)
+                }
             }
         })
     }

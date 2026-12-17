@@ -96,16 +96,7 @@ impl EncodedShadingPattern {
     pub fn sample(&self, pos: Point) -> [f32; 4] {
         self.shading_type
             .eval(pos, self.background_color, &self.color_space)
-            .map(|v| {
-                let mut components = v.components();
-                components[3] *= self.opacity;
-
-                if let Some(tf) = &self.transfer_function {
-                    return tf.apply(&AlphaColor::new(components)).components();
-                }
-
-                components
-            })
+            .map(|color| finish_color(color, self.opacity, self.transfer_function.as_ref()))
             .unwrap_or([0.0, 0.0, 0.0, 0.0])
     }
 
@@ -184,7 +175,61 @@ impl EncodedShadingPattern {
     }
 }
 
+/// Apply the opacity and the transfer function of a shading pattern to one of its colors.
+fn finish_color(
+    color: AlphaColor,
+    opacity: f32,
+    transfer_function: Option<&ActiveTransferFunction>,
+) -> [f32; 4] {
+    let mut components = color.components();
+    components[3] *= opacity;
+
+    match transfer_function {
+        Some(tf) => tf.apply(&AlphaColor::new(components)).components(),
+        None => components,
+    }
+}
+
 impl ShadingPattern {
+    /// The color of the area that the shading doesn't paint.
+    #[cfg(feature = "viewer")]
+    pub(crate) fn background(&self) -> [f32; 4] {
+        let background = self
+            .shading
+            .background
+            .as_ref()
+            .map_or(AlphaColor::TRANSPARENT, |color| {
+                self.shading.color_space.to_rgba(color, 1.0)
+            });
+        finish_color(background, self.opacity, self.transfer_function.as_ref())
+    }
+
+    /// The color for the interpolated vertex components of a mesh shading.
+    ///
+    /// Returns `None` if the function of the mesh can't be evaluated.
+    #[cfg(feature = "viewer")]
+    pub(crate) fn mesh_color(
+        &self,
+        components: &[f32],
+        function: Option<&ShadingFunction>,
+    ) -> Option<[f32; 4]> {
+        let color_space = &self.shading.color_space;
+        let color = match function {
+            Some(function) => {
+                let mut out = [0.0; MAX_COMPONENTS];
+                let out = out.get_mut(..function.num_outputs())?;
+                function.eval(components, out)?;
+                color_space.to_rgba(out, 1.0)
+            }
+            None => color_space.to_rgba(components, 1.0),
+        };
+        Some(finish_color(
+            color,
+            self.opacity,
+            self.transfer_function.as_ref(),
+        ))
+    }
+
     /// Encode the shading pattern.
     pub fn encode(&self) -> EncodedShadingPattern {
         let base_transform;
@@ -386,6 +431,31 @@ pub(crate) enum RadialAxialParams {
     Radial { p1: Point, r: Point },
 }
 
+impl EncodedRadialAxialShading {
+    /// How far `pos` lies between the start (0) and the end (1) of the shading.
+    ///
+    /// Returns `None` where the shading isn't painted.
+    pub(crate) fn position(&self, pos: Point) -> Option<f32> {
+        let extend = self.extend;
+        let t = match &self.params {
+            RadialAxialParams::Axial => pos.x as f32,
+            RadialAxialParams::Radial { p1, r } => {
+                radial_pos(&pos, p1, *r, extend[0], extend[1]).unwrap_or(f32::MIN)
+            }
+        };
+
+        if t == f32::MIN {
+            None
+        } else if t < 0.0 {
+            extend[0].then_some(0.0)
+        } else if t > 1.0 {
+            extend[1].then_some(1.0)
+        } else {
+            Some(t)
+        }
+    }
+}
+
 impl EncodedShadingType {
     pub(crate) fn eval(
         &self,
@@ -405,38 +475,15 @@ impl EncodedShadingType {
                     Some(color_space.to_rgba(out, 1.0))
                 }
             }
-            Self::RadialAxial(EncodedRadialAxialShading {
-                function,
-                params,
-                domain,
-                extend,
-            }) => {
+            Self::RadialAxial(shading) => {
+                let EncodedRadialAxialShading {
+                    function, domain, ..
+                } = shading;
                 let (t0, t1) = (domain[0], domain[1]);
 
-                let mut t = match params {
-                    RadialAxialParams::Axial => pos.x as f32,
-                    RadialAxialParams::Radial { p1, r } => {
-                        radial_pos(&pos, p1, *r, extend[0], extend[1]).unwrap_or(f32::MIN)
-                    }
-                };
-
-                if t == f32::MIN {
+                let Some(t) = shading.position(pos) else {
                     return Some(bg_color);
-                }
-
-                if t < 0.0 {
-                    if extend[0] {
-                        t = 0.0;
-                    } else {
-                        return Some(bg_color);
-                    }
-                } else if t > 1.0 {
-                    if extend[1] {
-                        t = 1.0;
-                    } else {
-                        return Some(bg_color);
-                    }
-                }
+                };
 
                 let t = t0 + (t1 - t0) * t;
 

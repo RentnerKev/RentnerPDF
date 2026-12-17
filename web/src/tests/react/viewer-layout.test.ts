@@ -6,6 +6,7 @@ import {
     pageInset,
     rotateViewerPage,
     thumbnailRowHeight,
+    viewerAnchor,
     viewerDestination,
     viewerPageAt,
     viewerScrollHeight,
@@ -182,4 +183,30 @@ test('keeps the raster budget within bounds with many short visible pages', () =
         0,
     )
     expect(pixels).toBeLessThan(12_000_000)
+})
+
+test('keeps the reading position when a new layout replaces the pages', () => {
+    const size = { width: 600, height: 800 }
+    const lay = (count: number, first = size) =>
+        layoutViewerPages(
+            Array.from({ length: count }, (_, index) => (index ? size : first)),
+            1,
+            0,
+        )
+    const before = lay(5)
+    const top = before.pages[2]!.top + 300
+    // An edit elsewhere leaves the page where it is.
+    expect(viewerAnchor(before, lay(9), top, undefined, 700)).toBe(top)
+    // A page above grew: the same content moves along.
+    const taller = lay(5, { width: 600, height: 1000 })
+    expect(viewerAnchor(before, taller, top, undefined, 700)).toBe(top + 200)
+    // The page is gone: the end of the nearest one that is left.
+    const shorter = lay(2)
+    const last = shorter.pages[1]!
+    const end = viewerAnchor(before, shorter, top, undefined, 700)!
+    expect(end).toBe(last.top + last.height + pageInset - 700)
+    expect(activeViewerPage(shorter, end + pageInset, undefined)).toBe(1)
+    expect(viewerAnchor(lay(1), { ...before, pages: [] }, 0, 0, 700)).toBe(
+        undefined,
+    )
 })

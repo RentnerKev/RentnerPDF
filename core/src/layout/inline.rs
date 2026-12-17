@@ -10,7 +10,7 @@ use super::text::{
 use crate::display::{Fill, LinkTarget};
 use crate::error::{Error, ErrorCode};
 use crate::ir::InlineRun;
-use crate::navigation::link_target;
+use crate::navigation::{self, ElementData, link_target};
 use crate::style::{Rgba, TextStyle, TextTransform};
 use crate::text::{FontRegistry, RunBoundary, ShapedText, StyledTextRun, TextWrapMode, Typesetter};
 
@@ -40,6 +40,8 @@ pub(super) struct InlineTagNode {
     pub(super) kind: InlineTagKind,
     pub(super) lang: Option<Arc<str>>,
     pub(super) link: Option<InlineLink>,
+    /// The span's `data-*` attributes.
+    pub(super) element: Option<Arc<ElementData>>,
 }
 
 pub(super) struct InlineLink {
@@ -79,6 +81,7 @@ impl InlineTagNode {
             kind,
             lang: span.lang.as_deref().map(Arc::from),
             link,
+            element: navigation::element(None, span.dataset.as_ref()),
         }
     }
 }
@@ -162,6 +165,8 @@ pub(super) struct InlinePart {
     pub(super) tag: u32,
     pub(super) style: usize,
     pub(super) link: Option<u32>,
+    /// The innermost enclosing span with `data-*` attributes.
+    pub(super) element: Option<u32>,
 }
 
 pub(super) struct InlineContent {
@@ -197,6 +202,7 @@ impl InlineContent {
         parent: Option<u32>,
         style: usize,
         link: Option<u32>,
+        element: Option<u32>,
     ) -> Result<(), Error> {
         let tag = if self
             .tags
@@ -210,9 +216,15 @@ impl InlineContent {
                 kind: InlineTagKind::Text,
                 lang: None,
                 link: None,
+                element: None,
             })?
         };
-        self.parts.push(InlinePart { tag, style, link });
+        self.parts.push(InlinePart {
+            tag,
+            style,
+            link,
+            element,
+        });
         Ok(())
     }
 

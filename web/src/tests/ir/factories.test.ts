@@ -116,6 +116,22 @@ describe('factories', () => {
         expect(JSON.stringify(page({ className: undefined }, []))).toBe('{}')
     })
 
+    test('a dataset becomes text and is not shared with the caller', () => {
+        const dataset = { line: 3, isPaid: true, name: 'a' }
+        const node = view({ id: 'line', dataset }, [
+            text({ dataset }, 'A'),
+            image({ src: new Uint8Array([1]), alt: '', dataset }),
+        ])
+        dataset.line = 4
+        const copied = { line: '3', isPaid: 'true', name: 'a' }
+        expect(node).toMatchObject({
+            id: 'line',
+            dataset: copied,
+            children: [{ dataset: copied }, { dataset: copied }],
+        })
+        expect(view({}, [])).not.toHaveProperty('dataset')
+    })
+
     test('text takes content first or after its attributes', () => {
         expect(text('Hi')).toEqual({ t: 'text', text: 'Hi' })
         expect(text(7n)).toEqual({ t: 'text', text: '7' })

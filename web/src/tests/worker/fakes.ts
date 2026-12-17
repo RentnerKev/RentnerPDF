@@ -71,6 +71,8 @@ export function fakeBackend(
         renderMarkup: unused,
         renderMarkupDetailed: unused,
         markupDebugPaths: unused,
+        renderPreview: unused,
+        renderMarkupPreview: unused,
         stats: unused,
         registerFont: (font) => {
             if (new TextDecoder().decode(font) === 'not a font') {

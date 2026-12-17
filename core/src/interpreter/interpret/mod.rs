@@ -10,15 +10,10 @@ use crate::interpreter::interpret::path::{
 };
 use crate::interpreter::interpret::state::handle_gs;
 use crate::interpreter::interpret::text::TextRenderingMode;
-use crate::interpreter::pattern::Pattern;
-#[cfg(not(rentnerpdf_pdf_viewer))]
-use crate::interpreter::pattern::ShadingPattern;
-#[cfg(not(rentnerpdf_pdf_viewer))]
+use crate::interpreter::pattern::{Pattern, ShadingPattern};
 use crate::interpreter::shading::Shading;
 use crate::interpreter::syntax::content::TypedIter;
 use crate::interpreter::syntax::content::ops::TypedInstruction;
-#[cfg(rentnerpdf_pdf_viewer)]
-use crate::interpreter::syntax::object::dict::keys::SHADING_TYPE;
 use crate::interpreter::syntax::object::dict::keys::{ANNOTS, AP, AS, F, N, OC, RECT};
 use crate::interpreter::syntax::object::{Array, Dict, Name, Object, Rect, Stream, dict_or_stream};
 use crate::interpreter::syntax::page::{Page, Resources};
@@ -670,64 +665,40 @@ pub(crate) fn interpret_dyn<'a>(
                     continue;
                 }
 
-                #[cfg(rentnerpdf_pdf_viewer)]
-                if resources
-                    .get_shading(s.0)
-                    .and_then(|o| {
-                        let (dict, _) = dict_or_stream(&o)?;
-                        dict.contains_key(SHADING_TYPE).then_some(())
-                    })
-                    .is_some()
-                {
+                let transfer_function = context.compositing().transfer_function.clone();
+
+                if let Some(mut shading) = resources.get_shading(s.0).and_then(|o| {
+                    let (dict, stream) = dict_or_stream(&o)?;
+                    Shading::new(dict, stream, &context.interpreter_cache.object_cache)
+                }) {
+                    // The background only applies to shading patterns, not to `sh`.
+                    shading.background = None;
+
+                    let mut bbox = context.bbox();
+                    if let Some(bounds) = shading.mesh_bounds {
+                        // Snapped outwards to whole pixels, so that the sampled texture stays
+                        // aligned with the device pixels.
+                        let bounds = context.ctm().transform_rect_bbox(bounds);
+                        bbox = bbox.intersect(bounds.expand().inflate(1.0, 1.0));
+                    }
+
                     context.save_state();
                     context.push_root_transform();
                     let paint = context.fill_paint_mut();
-                    paint.pattern = Some(Pattern::unsupported());
+                    paint.pattern = Some(Pattern::Shading(ShadingPattern {
+                        shading: Arc::new(shading),
+                        matrix: Affine::IDENTITY,
+                        opacity: 1.0,
+                        transfer_function: transfer_function.clone(),
+                    }));
                     paint.color_space = ColorSpace::pattern();
-                    let bbox = context.bbox().to_path(0.1);
+
+                    let bbox = bbox.to_path(0.1);
                     let inverted_bbox = context.ctm().inverse() * bbox;
                     fill_path_impl(context, device, FillRule::NonZero, Some(&inverted_bbox));
+
                     context.pop_root_transform();
                     context.restore_state(device);
-                }
-
-                #[cfg(not(rentnerpdf_pdf_viewer))]
-                {
-                    let transfer_function = context.compositing().transfer_function.clone();
-
-                    if let Some(mut shading) = resources.get_shading(s.0).and_then(|o| {
-                        let (dict, stream) = dict_or_stream(&o)?;
-                        Shading::new(dict, stream, &context.interpreter_cache.object_cache)
-                    }) {
-                        // The background only applies to shading patterns, not to `sh`.
-                        shading.background = None;
-
-                        let mut bbox = context.bbox();
-                        if let Some(bounds) = shading.mesh_bounds {
-                            // Snapped outwards to whole pixels, so that the sampled texture stays
-                            // aligned with the device pixels.
-                            let bounds = context.ctm().transform_rect_bbox(bounds);
-                            bbox = bbox.intersect(bounds.expand().inflate(1.0, 1.0));
-                        }
-
-                        context.save_state();
-                        context.push_root_transform();
-                        let paint = context.fill_paint_mut();
-                        paint.pattern = Some(Pattern::Shading(ShadingPattern {
-                            shading: Arc::new(shading),
-                            matrix: Affine::IDENTITY,
-                            opacity: 1.0,
-                            transfer_function: transfer_function.clone(),
-                        }));
-                        paint.color_space = ColorSpace::pattern();
-
-                        let bbox = bbox.to_path(0.1);
-                        let inverted_bbox = context.ctm().inverse() * bbox;
-                        fill_path_impl(context, device, FillRule::NonZero, Some(&inverted_bbox));
-
-                        context.pop_root_transform();
-                        context.restore_state(device);
-                    }
                 }
             }
             TypedInstruction::BeginCompatibility(_) => {}

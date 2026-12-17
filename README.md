@@ -96,7 +96,8 @@ Run `bun invoice.tsx` to write `invoice.pdf`. For Node.js, compile the TSX first
 - **Typography and languages:** [styled inline text and links](docs/usage.md#inline-text), bundled Noto Sans, font fallback, color emoji, variable fonts, right-to-left and complex scripts, hyphenation, justification and optimal line breaking.
 - **Standards** include PDF/A-1 through PDF/A-4, tagged PDF/UA-1, Factur-X and XRechnung CII or UBL. CI validates output with veraPDF, Mustang and KoSIT.
 - **Image diagnostics** report pixel dimensions, effective resolution and embedded bytes for each raster placement in `renderDetailed()`.
-- **Engine:** a native addon that renders off the event loop on its own threads, batches with bounded memory, streams, cancellation, fonts added at run time and resource limits for untrusted input; a WebAssembly engine with the same output and a Web Worker preview for browsers.
+- **Engine:** a native addon that renders off the event loop on its own threads, batches with bounded memory, streams, cancellation, fonts added at run time and resource limits for untrusted input; a WebAssembly engine with the same output in browsers.
+- **[Live preview](docs/usage.md#live-preview):** a React component that shows the pages while a document is edited, laid out by a server route or in a Web Worker, with the line breaks and page breaks of the PDF.
 - **Packaging** uses first-party native addons and bundles WebAssembly. Rendering requires no third-party runtime dependencies or install scripts.
 
 ## AI & MCP

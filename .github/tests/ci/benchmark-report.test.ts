@@ -9,8 +9,9 @@ const workflow = Bun.YAML.parse(
 ) as {
     concurrency: { group: string; 'cancel-in-progress': boolean }
     jobs: {
+        viewer: { steps: { run?: string }[] }
         measure: { steps: { run?: string }[] }
-        publish: { steps: { run?: string }[] }
+        publish: { needs: string[]; steps: { run?: string }[] }
     }
 }
 
@@ -77,4 +78,16 @@ test('release reporting measures baseline and candidate on one runner and publis
         `jq -e --arg sha "$CANDIDATE_SHA" '.environment.commit == $sha' "$group/candidate.json"`,
     )
     expect(publish).not.toContain('--published-baseline')
+})
+
+test('the live preview of both revisions is measured in one viewer job', () => {
+    const viewer = workflow.jobs.viewer.steps.map(({ run }) => run).join('\n')
+    expect(viewer).toContain(
+        'export RENTNERPDF_BASELINE="$RUNNER_TEMP/viewer-baseline"',
+    )
+    for (const variant of ['baseline', 'candidate'])
+        expect(viewer).toContain(
+            `"$builds/benchmark-build-${variant}/benchmark-engines.tar"`,
+        )
+    expect(workflow.jobs.publish.needs).toContain('viewer')
 })

@@ -15,6 +15,9 @@ import {
 } from '../viewer-search.ts'
 
 const maxMatches = 10_000
+const searchDelay = 140
+/** While someone types, a search through every page waits for a pause. */
+const refreshDelay = 400
 export const emptyMatches: readonly PdfSearchMatch[] = Object.freeze([])
 export const emptyMatchesByPage: ReadonlyMap<
     number,
@@ -32,6 +35,8 @@ export interface ViewerSearch {
     readonly setQuery: (query: string) => void
     readonly open: () => void
     readonly close: () => void
+    /** Goes to the field, which can arrive after `open`. */
+    readonly focus: () => void
     readonly next: () => void
     readonly previous: () => void
 }
@@ -46,6 +51,7 @@ interface Results {
 
 export function useViewerSearch(
     pdf: PdfViewerDocument | undefined,
+    session: object | undefined,
     goToPage: ViewerPageNavigation,
     onError: (error: unknown) => void,
 ): ViewerSearch {
@@ -61,12 +67,18 @@ export function useViewerSearch(
         () => (isOpen ? searchTerm(query) : ''),
         [isOpen, query],
     )
-    const request = useMemo(() => ({ pdf, term }), [pdf, term])
+    const request = useMemo(() => ({ session, term }), [session, term])
     const current = results?.request === request ? results : undefined
     const matches = current?.matches ?? emptyMatches
     const matchesByPage = current?.matchesByPage ?? emptyMatchesByPage
-    const index = selection?.request === request ? selection.index : 0
+    // A revision of the document can have fewer matches than the last one.
+    const index = Math.min(
+        selection?.request === request ? selection.index : 0,
+        Math.max(0, matches.length - 1),
+    )
     const active = matches[index]
+    const searched = useRef<object>(undefined)
+    const reached = useRef<{ request: object; index: number }>(undefined)
 
     const focus = useCallback(() => {
         const field = input.current as { focus(): void; select(): void } | null
@@ -79,18 +91,19 @@ export function useViewerSearch(
     }, [focus])
     const close = useCallback(() => setOpen(false), [])
     useEffect(() => {
-        if (isOpen) focus()
-    }, [isOpen, focus])
-
-    useEffect(() => {
-        setResults((previous) =>
-            previous === undefined ? previous : undefined,
-        )
-        setSelection((previous) =>
-            previous === undefined ? previous : undefined,
-        )
-        if (!request.term || !request.pdf) return
-        const document = request.pdf
+        // The matches of the last revision stay until the new ones are known.
+        const isRefresh = searched.current === request
+        searched.current = request
+        if (!isRefresh) {
+            setResults((previous) =>
+                previous === undefined ? previous : undefined,
+            )
+            setSelection((previous) =>
+                previous === undefined ? previous : undefined,
+            )
+        }
+        if (!request.term || !pdf) return
+        const document = pdf
         const controller = new AbortController()
         const { signal } = controller
         const search = async () => {
@@ -120,7 +133,11 @@ export function useViewerSearch(
                         found.push(...hits)
                         byPage.set(page, hits)
                     }
-                    if (hits.length && (first || page % 16 === 0)) {
+                    if (
+                        !isRefresh &&
+                        hits.length &&
+                        (first || page % 16 === 0)
+                    ) {
                         setResults({
                             request,
                             matches: found.slice(),
@@ -144,18 +161,26 @@ export function useViewerSearch(
                     failed,
                 })
         }
-        const debounce = setTimeout(() => {
-            void search()
-        }, 140)
+        const debounce = setTimeout(
+            () => {
+                void search()
+            },
+            isRefresh ? refreshDelay : searchDelay,
+        )
         return () => {
             clearTimeout(debounce)
             controller.abort()
         }
-    }, [request, onError])
+    }, [request, pdf, onError])
 
     useEffect(() => {
-        if (active) goToPage(active.page, active.y, active.x)
-    }, [active, goToPage])
+        if (!active) return
+        // New matches of an edited document do not move the page.
+        const last = reached.current
+        if (last?.request === request && last.index === index) return
+        reached.current = { request, index }
+        goToPage(active.page, active.y, active.x)
+    }, [active, request, index, goToPage])
 
     let status = ''
     if (term) {
@@ -185,6 +210,7 @@ export function useViewerSearch(
             setQuery,
             open,
             close,
+            focus,
             next: () => move(1),
             previous: () => move(-1),
         }
@@ -199,5 +225,6 @@ export function useViewerSearch(
         status,
         open,
         close,
+        focus,
     ])
 }

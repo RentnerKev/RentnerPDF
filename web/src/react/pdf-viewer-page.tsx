@@ -24,6 +24,8 @@ function arePagePropsEqual(
     return (
         previous.part === next.part &&
         previous.document === next.document &&
+        previous.session === next.session &&
+        previous.Overlay === next.Overlay &&
         previous.rotation === next.rotation &&
         previous.goToPage === next.goToPage &&
         previous.matches === next.matches &&
@@ -105,6 +107,9 @@ export const PdfViewerPage = memo(function PdfViewerPage(
                     <ViewerPageLayer
                         part={props.part}
                         document={props.document}
+                        session={props.session}
+                        Overlay={props.Overlay}
+                        rotation={props.rotation}
                         index={index}
                         scale={scale}
                         matches={props.matches}

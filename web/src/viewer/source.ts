@@ -1,6 +1,7 @@
 import { subscribeAbort, throwIfAborted } from '../engine/abort.ts'
 import { encodeDocument } from '../engine/encode.ts'
 import { RentnerPdfError, toRentnerPdfError } from '../engine/errors.ts'
+import { fontList } from '../engine/fonts.ts'
 import { prepareInput } from '../engine/prepare.ts'
 import type { ViewerInput } from './Types/protocol.ts'
 import type { OpenPdfOptions, PdfSource } from './Types/viewer.ts'
@@ -225,6 +226,7 @@ export async function snapshot(
         return { pdf }
     }
     prepare?.('layout')
+    const fonts = fontList(source.fonts)
     const { document, locate } = await prepareInput(source.document, signal)
     throwIfAborted(signal)
     try {
@@ -237,6 +239,9 @@ export async function snapshot(
                 assets: encoded.assets.map(
                     (asset) => new Blob([blobPart(asset)]),
                 ),
+                fonts: fonts.map((font) => new Blob([blobPart(font)])),
+                hasDefaultFonts: source.defaultFont !== false,
+                fontFallback: structuredClone(source.fontFallback ?? []),
             },
         }
     } catch (error) {

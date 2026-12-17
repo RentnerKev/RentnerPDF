@@ -35,6 +35,18 @@ export interface WasmEngine {
         assets: Uint8Array[],
         channel?: DataChannel,
     ): BackendRenderResult
+    /** Absent in the glue of older builds, which render the PDF instead. */
+    renderPreview?(
+        input: Uint8Array,
+        assets: Uint8Array[],
+        request: string,
+    ): Uint8Array
+    renderMarkupPreview?(
+        markup: Uint8Array,
+        assets: Uint8Array[],
+        channel: DataChannel | undefined,
+        request: string,
+    ): Uint8Array
     stats(): EngineStats
     themeWarnings(): readonly BackendWarning[]
     registerFont(font: Uint8Array): void
@@ -312,6 +324,21 @@ export function createWasmValues(
                             channelIndices(channel),
                             report,
                         ),
+                    ),
+                ),
+            renderPreview: (input, assets, request) =>
+                invoke(() =>
+                    engine.renderPreview(
+                        ...checkedBuffers(input, assets),
+                        request,
+                    ),
+                ),
+            renderMarkupPreview: (markup, assets, channel, request) =>
+                invoke(() =>
+                    engine.renderMarkupPreview(
+                        ...checkedBuffers(markup, assets),
+                        channelIndices(channel),
+                        request,
                     ),
                 ),
             stats: () => stats(invoke(() => engine.stats())),

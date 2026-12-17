@@ -5,7 +5,8 @@ import { downloadName, downloadPdf, printPdf } from '../viewer-files.ts'
 
 export function useViewerFiles(
     pdf: PdfViewerDocument | undefined,
-    source: PdfSource,
+    session: object | undefined,
+    source: PdfSource | undefined,
     onError: (error: unknown) => void,
     fileName: string | undefined,
     forms: ViewerForms,
@@ -29,7 +30,7 @@ export function useViewerFiles(
             if (printLifecycle.current === lifecycle)
                 printLifecycle.current = undefined
         }
-    }, [pdf])
+    }, [session])
 
     const run = useCallback(async (action: 'download' | 'print') => {
         const current = latest.current

@@ -45,6 +45,7 @@ mod text;
 mod tree;
 
 use std::collections::HashSet;
+use std::ops::Range;
 
 use crate::assets::Assets;
 use crate::diagnostic::WrapDiagnostic;
@@ -70,6 +71,24 @@ const MAX_PASSES: usize = 3;
 /// References can move other targets when they wrap, so allow additional
 /// passes. A document with references must reach a fixed point before output.
 const MAX_REFERENCE_PASSES: usize = 8;
+
+/// What a layout is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Purpose {
+    Pdf,
+    /// The document viewer's own rasterizer.
+    #[cfg_attr(
+        not(feature = "viewer"),
+        allow(dead_code, reason = "only the viewer has this purpose")
+    )]
+    Viewer,
+    /// A live preview, which also needs to know where elements are.
+    #[cfg_attr(
+        not(feature = "live-preview"),
+        allow(dead_code, reason = "only the preview has this purpose")
+    )]
+    Preview,
+}
 
 /// Final layout. The writer consumes it while painting, releasing the tree,
 /// pagination and text before the PDF output serializes the finished document.
@@ -118,8 +137,18 @@ impl Prepared {
     }
 
     pub(crate) fn paint_with(
+        self,
+        text: TextContext<'_>,
+        emit: impl FnMut(usize, &mut DisplayPage) -> Result<(), Error>,
+    ) -> Result<Option<Structure>, Error> {
+        self.paint_pages(text, &(0..usize::MAX), emit)
+    }
+
+    /// [`Self::paint_with`] for the pages in `pages` only.
+    pub(crate) fn paint_pages(
         mut self,
         text: TextContext<'_>,
+        pages: &Range<usize>,
         mut emit: impl FnMut(usize, &mut DisplayPage) -> Result<(), Error>,
     ) -> Result<Option<Structure>, Error> {
         paint(
@@ -129,6 +158,7 @@ impl Prepared {
             &self.facts,
             text,
             self.tags,
+            pages,
             &mut emit,
         )
     }
@@ -140,23 +170,24 @@ pub(crate) fn prepare(
     text: TextContext<'_>,
     parallel: Parallel<'_>,
     assets: &Assets,
-    skip_tagging: bool,
+    purpose: Purpose,
 ) -> Result<Prepared, Error> {
     let Run {
-        tree,
+        mut tree,
         mut pagination,
         facts,
         regions,
         final_fields,
     } = run(document, styles, text, parallel, assets)?;
     #[cfg(not(rentnerpdf_layout_viewer))]
-    let tags = (!skip_tagging && document.is_tagged())
+    let tags = (purpose == Purpose::Pdf && document.is_tagged())
         .then(|| structure::build(&tree, document.meta.lang.as_deref(), final_fields));
     #[cfg(rentnerpdf_layout_viewer)]
     let tags = {
-        let _ = (skip_tagging, final_fields);
+        let _ = final_fields;
         None
     };
+    tree.records_elements = purpose == Purpose::Preview;
     let totals = table::shape_totals(&tree, &mut pagination, text, parallel)?;
     let (anchors, outline) =
         placements::navigation(&tree, &pagination, regions.positions, text.cancel)?;
@@ -198,7 +229,7 @@ fn layout(
     parallel: Parallel<'_>,
     assets: &Assets,
 ) -> Result<LayoutOutput, Error> {
-    let mut layout = prepare(document, styles, text, parallel, assets, false)?;
+    let mut layout = prepare(document, styles, text, parallel, assets, Purpose::Pdf)?;
     let anchors = std::mem::take(&mut layout.anchors);
     let outline = std::mem::take(&mut layout.outline);
     let mut pages = Vec::new();

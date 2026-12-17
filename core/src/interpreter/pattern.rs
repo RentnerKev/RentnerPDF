@@ -33,30 +33,10 @@ pub enum Pattern<'a> {
     Shading(ShadingPattern),
     /// A tiling pattern.
     Tiling(Box<TilingPattern<'a>>),
-    /// A validated pattern rejected by the PDF viewer without compiling shading/tiling renderers.
-    #[cfg(rentnerpdf_pdf_viewer)]
-    Unsupported(std::marker::PhantomData<&'a ()>),
 }
 
 impl<'a> Pattern<'a> {
-    #[cfg(rentnerpdf_pdf_viewer)]
-    pub(crate) fn unsupported() -> Self {
-        Self::Unsupported(std::marker::PhantomData)
-    }
-
     pub(crate) fn new(object: Object<'a>, ctx: &Context<'a>) -> Option<Self> {
-        #[cfg(rentnerpdf_pdf_viewer)]
-        {
-            let _ = ctx;
-            match object {
-                Object::Dict(dict) if dict.contains_key(SHADING) => Some(Self::unsupported()),
-                Object::Stream(stream) if stream.dict().contains_key(PAINT_TYPE) => {
-                    Some(Self::unsupported())
-                }
-                _ => None,
-            }
-        }
-        #[cfg(not(rentnerpdf_pdf_viewer))]
         match object {
             Object::Dict(dict) => Some(Self::Shading(ShadingPattern::new(
                 &dict,
@@ -77,8 +57,6 @@ impl<'a> Pattern<'a> {
                 Arc::make_mut(&mut p.shading).clip_path = transformed_clip_path;
             }
             Self::Tiling(p) => p.matrix = transform * p.matrix,
-            #[cfg(rentnerpdf_pdf_viewer)]
-            Self::Unsupported(_) => {}
         }
     }
 
@@ -86,8 +64,6 @@ impl<'a> Pattern<'a> {
         match self {
             Self::Shading(p) => p.opacity = opacity,
             Self::Tiling(p) => p.opacity = opacity,
-            #[cfg(rentnerpdf_pdf_viewer)]
-            Self::Unsupported(_) => {}
         }
     }
 
@@ -103,8 +79,6 @@ impl CacheKey for Pattern<'_> {
         match self {
             Self::Shading(p) => p.cache_key(),
             Self::Tiling(p) => p.cache_key(),
-            #[cfg(rentnerpdf_pdf_viewer)]
-            Self::Unsupported(_) => 0,
         }
     }
 }
@@ -157,7 +131,8 @@ impl CacheKey for ShadingPattern {
 #[derive(Clone)]
 pub struct TilingPattern<'a> {
     cache_key: u128,
-    ctx_bbox: Rect,
+    /// The area [`Self::interpret`] transforms into the bounds of its context.
+    pub(crate) ctx_bbox: Rect,
     /// The bbox of the tiling pattern.
     pub bbox: Rect,
     /// The step in the x direction.
@@ -169,7 +144,7 @@ pub struct TilingPattern<'a> {
     /// An additional opacity to apply to the pattern cell as a whole.
     pub opacity: f32,
     stream: Stream<'a>,
-    is_color: bool,
+    pub(crate) is_color: bool,
     pub(crate) stroke_paint: Color,
     pub(crate) non_stroking_paint: Color,
     resources: Resources<'a>,
@@ -242,6 +217,12 @@ impl<'a> TilingPattern<'a> {
             xref: ctx.xref,
             nesting_depth,
         })
+    }
+
+    /// The number of content bytes that [`Self::interpret`] reads.
+    #[cfg(feature = "viewer")]
+    pub(crate) fn content_len(&self) -> usize {
+        self.stream.decoded_data().map_or(0, |data| data.len())
     }
 
     /// Interpret the contents of the pattern into the given device.

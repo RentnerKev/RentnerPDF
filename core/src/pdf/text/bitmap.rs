@@ -20,31 +20,43 @@ fn bitmap_glyph(font: &Font, glyph: GlyphId) -> Option<PngGlyph<'_>> {
 /// Draws a bitmap glyph as an image.
 pub(crate) fn draw_glyph(font: &Font, glyph: GlyphId, surface: &mut Surface<'_>) -> Option<()> {
     let bitmap_glyph = bitmap_glyph(font, glyph)?;
-    let upem = font.units_per_em();
     let image = Image::from_png(bitmap_glyph.data.to_vec().into(), false).ok()?;
     let (width, height) = image.size();
     let size = Size::new(f64::from(width as f32), f64::from(height as f32));
 
-    let outer_bearing = if font.is_apple_color_emoji() {
-        (0.0, upem / 8.0)
-    } else {
-        (bitmap_glyph.bearing_x, -bitmap_glyph.bearing_y)
-    };
-    let mut transform = Matrix::from_translate(outer_bearing.0, outer_bearing.1)
-        .pre_concat(Matrix::from_scale(
-            upem / bitmap_glyph.ppem_x,
-            upem / bitmap_glyph.ppem_y,
-        ))
-        .pre_concat(Matrix::from_translate(
-            bitmap_glyph.inner_bearing_x,
-            -bitmap_glyph.inner_bearing_y,
-        ));
-    if bitmap_glyph.bottom_left {
-        transform = transform.pre_concat(Matrix::from_translate(0.0, -(height as f32)));
-    }
-
-    surface.push_matrix(transform);
+    surface.push_matrix(transform(font, &bitmap_glyph, height));
     surface.draw_image(image, size);
     surface.pop();
     Some(())
+}
+
+/// The PNG file of a bitmap glyph, its size and the transform from its pixels to font
+/// units, y down. `None` if the font has no readable bitmap for the glyph.
+#[cfg(feature = "live-preview")]
+pub(crate) fn placed_png(font: &Font, glyph: GlyphId) -> Option<(&[u8], (u32, u32), Matrix)> {
+    let bitmap_glyph = bitmap_glyph(font, glyph)?;
+    let image = Image::from_png(bitmap_glyph.data.to_vec().into(), false).ok()?;
+    let size = image.size();
+    let transform = transform(font, &bitmap_glyph, size.1);
+    Some((bitmap_glyph.data, size, transform))
+}
+
+fn transform(font: &Font, glyph: &PngGlyph<'_>, height: u32) -> Matrix {
+    let upem = font.units_per_em();
+    let outer_bearing = if font.is_apple_color_emoji() {
+        (0.0, upem / 8.0)
+    } else {
+        (glyph.bearing_x, -glyph.bearing_y)
+    };
+    let transform = Matrix::from_translate(outer_bearing.0, outer_bearing.1)
+        .pre_concat(Matrix::from_scale(upem / glyph.ppem_x, upem / glyph.ppem_y))
+        .pre_concat(Matrix::from_translate(
+            glyph.inner_bearing_x,
+            -glyph.inner_bearing_y,
+        ));
+    if glyph.bottom_left {
+        transform.pre_concat(Matrix::from_translate(0.0, -(height as f32)))
+    } else {
+        transform
+    }
 }

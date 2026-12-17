@@ -52,6 +52,8 @@ const Operation = {
     DebugPaths: 8,
     Stats: 9,
     ThemeWarnings: 10,
+    RenderPreview: 11,
+    RenderMarkupPreview: 12,
 } as const
 
 let active: WasmInstance | undefined
@@ -498,23 +500,58 @@ export class Engine {
         )
     }
 
+    /** The draw list or PDF a live preview asks for with `request`. */
+    renderPreview(
+        lengths: Uint32Array | number[],
+        buffers: WasmBufferSource,
+        request: string,
+    ): Uint8Array {
+        return this.#render(
+            Operation.RenderPreview,
+            lengths,
+            buffers,
+            undefined,
+            undefined,
+            request,
+        )
+    }
+
+    renderMarkupPreview(
+        lengths: Uint32Array | number[],
+        buffers: WasmBufferSource,
+        channel: Channel,
+        request: string,
+    ): Uint8Array {
+        return this.#render(
+            Operation.RenderMarkupPreview,
+            lengths,
+            buffers,
+            channel,
+            undefined,
+            request,
+        )
+    }
+
     #render(
         operation: number,
         lengths: Uint32Array | number[],
         buffers: WasmBufferSource,
         channel?: Channel,
         report?: WasmRenderReport,
+        preview?: string,
     ): Uint8Array {
         const request = new WireWriter()
         writeList(request, lengths, (length) => request.u32(length))
         if (
             operation === Operation.RenderMarkup ||
-            operation === Operation.RenderMarkupDetailed
+            operation === Operation.RenderMarkupDetailed ||
+            operation === Operation.RenderMarkupPreview
         ) {
             request.optional(channel, (indices) =>
                 writeList(request, indices, (index) => request.f64(index)),
             )
         }
+        if (preview !== undefined) request.string(preview)
         return this.#instance().call(
             operation,
             this.#handle,

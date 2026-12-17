@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { PdfViewerDocument, RenderPageOptions } from '../../viewer/core.ts'
 import {
+    paintPageView,
     renderPageView,
     type InternalViewerDocument,
 } from '../../viewer/document.ts'
@@ -32,6 +33,9 @@ export async function paintCanvasFrame(
     options: RenderPageOptions,
 ): Promise<boolean> {
     const internal = document as InternalViewerDocument
+    const paint = internal[paintPageView]
+    if (paint !== undefined)
+        return paint.call(document, surface, index, options)
     const pixels = internal[renderPageView]
         ? await internal[renderPageView](index, options)
         : await document.renderPage(index, options)
@@ -53,19 +57,22 @@ export async function paintCanvasFrame(
 
 export function usePdfViewerPage({
     document,
+    session,
     page,
     onError,
-}: Pick<PdfViewerPageProps, 'document' | 'page' | 'onError'>) {
+}: Pick<PdfViewerPageProps, 'document' | 'session' | 'page' | 'onError'>) {
     const { index, renderScale } = page
     const canvas = useRef<HTMLCanvasElement>(null)
     const [frame, setFrame] = useState<{
+        readonly session: object
         readonly document: PdfViewerDocument
         readonly scale: number
         readonly status: 'painted' | 'failed'
     }>()
 
     // The canvas shows its pixels as soon as they are painted. Clear them
-    // when the document changes so a new document never shows stale pages.
+    // when the session changes so a new document never shows stale pages. A
+    // newer revision of the same document paints over the last one.
     useLayoutEffect(() => {
         const surface = canvas.current as unknown as BrowserCanvas | null
         if (surface === null) return
@@ -73,7 +80,7 @@ export function usePdfViewerPage({
             surface.width = 0
             surface.height = 0
         }
-    }, [document])
+    }, [session])
 
     useLayoutEffect(() => {
         const surface = canvas.current as unknown as BrowserCanvas | null
@@ -89,22 +96,48 @@ export function usePdfViewerPage({
                 if (controller.signal.aborted) return
                 if (!ok)
                     throw new Error('Could not create a PDF canvas context')
-                setFrame({ document, scale: renderScale, status: 'painted' })
+                setFrame((last) =>
+                    last?.session === session &&
+                    last.scale === renderScale &&
+                    last.status === 'painted'
+                        ? last
+                        : {
+                              session,
+                              document,
+                              scale: renderScale,
+                              status: 'painted',
+                          },
+                )
             } catch (error) {
                 if (controller.signal.aborted) return
-                surface.width = 0
-                surface.height = 0
-                setFrame({ document, scale: renderScale, status: 'failed' })
+                // A revision that fails leaves the last one on the screen.
+                const isRevision = session !== document
+                if (!isRevision) {
+                    surface.width = 0
+                    surface.height = 0
+                }
+                setFrame((last) =>
+                    isRevision &&
+                    last?.session === session &&
+                    last.status === 'painted'
+                        ? last
+                        : {
+                              session,
+                              document,
+                              scale: renderScale,
+                              status: 'failed',
+                          },
+                )
                 onError(error)
             }
         }
         void paint()
         return () => controller.abort()
-    }, [document, index, renderScale, onError])
+    }, [document, session, index, renderScale, onError])
 
     return {
         state: {
-            painted: frame?.document === document && frame.status === 'painted',
+            painted: frame?.session === session && frame.status === 'painted',
             failed:
                 frame?.document === document &&
                 frame.scale === renderScale &&

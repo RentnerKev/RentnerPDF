@@ -1,12 +1,9 @@
 /** @jsxImportSource react */
 import { memo, type ReactElement } from 'react'
 import type {
-    PdfViewerLogicResult,
-    PdfViewerProps,
-    PdfViewerToolbarIcons,
     PdfViewerToolbarSelectProps,
+    ViewerToolbarProps,
 } from './Types/viewer.ts'
-import type { ViewerPart } from './viewer-styles.ts'
 import { targetValue } from './viewer-commands.ts'
 import { viewerButtons, withTooltip } from './viewer-tooltip.tsx'
 
@@ -21,55 +18,13 @@ const themes = [
     { value: 'dark', label: 'Dark' },
 ] as const
 
-interface ToolbarProps {
-    readonly part: ViewerPart
-    readonly icons?: PdfViewerToolbarIcons
-    readonly Select?: PdfViewerProps['toolbarSelect']
-    readonly state: Pick<
-        PdfViewerLogicResult['state'],
-        | 'toolbar'
-        | 'pageCount'
-        | 'pageEntry'
-        | 'canGoBack'
-        | 'canGoForward'
-        | 'zoomLabel'
-        | 'canZoomOut'
-        | 'canZoomIn'
-        | 'search'
-        | 'filesBusy'
-        | 'canFullscreen'
-        | 'isFullscreen'
-        | 'sidebarEnabled'
-        | 'sidebarTab'
-        | 'pageMode'
-        | 'theme'
-    >
-    readonly handler: Pick<
-        PdfViewerLogicResult['handler'],
-        | 'handlePreviousPage'
-        | 'handleNextPage'
-        | 'handlePageEntry'
-        | 'handlePageCommit'
-        | 'handlePageKey'
-        | 'handleZoomOut'
-        | 'handleZoomIn'
-        | 'handleRotate'
-        | 'handleDownload'
-        | 'handlePrint'
-        | 'handleFullscreen'
-        | 'handleToggleSidebar'
-        | 'handlePageMode'
-        | 'handleTheme'
-    >
-}
-
 export const ViewerToolbar = memo(function ViewerToolbar({
     state,
     handler,
     part,
     icons,
     Select,
-}: ToolbarProps): ReactElement | null {
+}: ViewerToolbarProps): ReactElement | null {
     const { toolbar, pageCount, search, filesBusy, isFullscreen } = state
     const empty = pageCount === 0
     const button = viewerButtons(

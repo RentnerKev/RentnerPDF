@@ -23,8 +23,13 @@ mod svg_glyph;
 mod tags;
 mod vector;
 
-#[cfg(feature = "viewer")]
+#[cfg(any(feature = "viewer", feature = "live-preview"))]
 pub(crate) use vector::build as vector_path;
+#[cfg(feature = "live-preview")]
+pub(crate) use {
+    forms::{placements as field_placements, text_size as field_text_size},
+    svg_glyph::SvgGlyphs,
+};
 
 use std::collections::HashMap;
 use std::num::{NonZeroU32, NonZeroU64};
