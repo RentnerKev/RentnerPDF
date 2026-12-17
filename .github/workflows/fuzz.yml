@@ -2,13 +2,13 @@ name: Fuzz
 
 # cargo-fuzz runs of the targets in tools/fuzz (07 – Security): the React
 # path's markup, the IR JSON, SVG, raster image, letterhead PDF (embedded
-# and redrawn under PDF/A), the page viewer, font bytes, theme CSS, the columnar channel
-# and the document's string fields, each followed by a render with tight
-# limits. Pull requests and main pushes that touch the engine get a
-# 60-second smoke run per target, in parallel. The extended campaign is
-# manual (workflow_dispatch with the minutes per target); it uploads the
-# grown corpus and any crashing input. Continuous fuzzing (ClusterFuzzLite)
-# is a later step.
+# and redrawn under PDF/A), the page export, the page viewer, font bytes,
+# theme CSS, the columnar channel and the document's string fields, each
+# followed by a render with tight limits. Pull requests and main pushes
+# that touch the engine get a 60-second smoke run per target, in parallel.
+# The extended campaign is manual (workflow_dispatch with the minutes per
+# target); it uploads the grown corpus and any crashing input. Continuous
+# fuzzing (ClusterFuzzLite) is a later step.
 
 on:
     pull_request:
@@ -78,6 +78,9 @@ jobs:
                       seeds: fixtures/pdf
                       dict: ''
                     - target: letterhead_redraw
+                      seeds: fixtures/pdf
+                      dict: ''
+                    - target: page_export
                       seeds: fixtures/pdf
                       dict: ''
                     - target: viewer

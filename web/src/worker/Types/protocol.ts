@@ -42,6 +42,13 @@ export type WorkerRequestBody =
           /** A copy of the caller's font file. */
           readonly font: Uint8Array
       }
+    | {
+          readonly type: 'exportPages'
+          /** A copy of the caller's PDF. */
+          readonly source: Uint8Array
+          /** The first page, the last page and the rotation of every entry. */
+          readonly pages: number[]
+      }
 
 /** A request as it is posted: the body with the protocol and its id. */
 export type WorkerRequest = WorkerRequestBody & {
@@ -68,6 +75,11 @@ export type WorkerReply =
           /** The worker engine's version (`Engine.version`). */
           readonly version: string
           readonly themeWarnings: readonly BackendWarning[]
+          /**
+           * Whether the worker answers `exportPages`. One of an older version
+           * does not say so and would leave the request unanswered.
+           */
+          readonly exportsPages?: boolean
       }
     | { readonly type: 'rendered'; readonly pdf: Uint8Array }
     | {

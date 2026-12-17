@@ -2,7 +2,7 @@
 
 use std::ptr;
 
-use crate::{CancelToken, Limits};
+use crate::{CancelToken, Error, ErrorCode, Limits, PageSelection};
 
 use super::completion::OutputKind;
 use super::js::{self, Class, Env, Field, Result, Value, getter, method};
@@ -200,6 +200,38 @@ callback!(render_markup_preview, 5, |env, args| {
     render_async_call(env, &args, true, OutputKind::Preview(request))
 });
 
+/// The first page, the last page and the rotation of every entry.
+fn page_selections<'js>(env: &Env<'js>, value: Value<'js>) -> Result<Vec<PageSelection>> {
+    let invalid = || {
+        Error::new(
+            ErrorCode::InvalidPageSelection,
+            "a page selection consists of three whole numbers",
+        )
+    };
+    let numbers = env.read_array(value, |value| {
+        options::integer(env.read_double(value)?, u32::MAX).ok_or_else(|| invalid().into())
+    })?;
+    let (entries, rest) = numbers.as_chunks();
+    if !rest.is_empty() {
+        return Err(invalid().into());
+    }
+    Ok(entries
+        .iter()
+        .map(|&[first, last, rotation]| PageSelection::from_parts(first, last, rotation))
+        .collect())
+}
+
+callback!(export_pages, 3, |env, args| {
+    let source = args.required(0)?;
+    env.require_byte_kind(source)?;
+    let pages = page_selections(env, args.required(1)?)?;
+    let cancel = cancel(env, args.arg(2))?;
+    let source = env.inspect_bytes(source)?;
+    ENGINE
+        .unwrap(env, args.this)?
+        .export_pages(env, source, pages, cancel)
+});
+
 callback!(new_cancel, 0, |env, args| {
     args.construct(env)?;
     CANCEL_TOKEN.wrap(env, args.this, CancelToken::default())?;
@@ -273,6 +305,7 @@ pub(super) unsafe extern "C" fn napi_register_module_v1(
                 &[
                     method(c"close", close),
                     getter(c"closed", is_closed),
+                    method(c"exportPages", export_pages),
                     method(c"registerFont", register_font),
                     method(c"render", render),
                     method(c"renderDetailed", render_detailed),

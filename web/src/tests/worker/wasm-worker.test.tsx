@@ -90,6 +90,25 @@ describe('worker engine on WebAssembly', () => {
         expect(fromWorker).toEqual(onPage)
     })
 
+    test('exports the same pages as the WebAssembly engine on the page', async () => {
+        const worker = await inChannel()
+        using page = await createEngine({ backend: 'wasm' })
+        const source = fixture('pdf/viewer-form.pdf')
+        const pages = [{ pageIndex: 0, rotate: 90 }] as const
+        const [fromWorker, onPage] = await Promise.all([
+            worker.exportPages(source, { pages }),
+            page.exportPages(source, { pages }),
+        ])
+        expect(fromWorker).toEqual(onPage)
+        const error = await worker
+            .exportPages(source, { pages: [0, 7] })
+            .catch((reason: unknown) => reason)
+        expect(error).toMatchObject({
+            code: 'INVALID_PAGE_SELECTION',
+            path: 'pages[1]',
+        })
+    })
+
     test('engine errors keep their code and path', async () => {
         const worker = await inChannel()
         const error = await worker

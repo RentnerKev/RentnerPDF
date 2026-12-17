@@ -115,8 +115,9 @@ const selections = [
         // Inline text adds nested runs and link aliases to JSX evaluation.
         // 1.2.1: the encoder checks numbers, data rows and text parts, with
         // the loader and WebAssembly engine changes of serveRenderWorker.
-        // 1.3.1: `data-*` attributes and draw lists for the canvas preview.
-        budget: 46 * 1024 + 512,
+        // 1.3.1: `data-*` attributes and draw lists for the canvas preview,
+        // page export with the checks of its selection.
+        budget: 47 * 1024 + 256,
         excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
     },
 ]

@@ -23,6 +23,7 @@ const requestTypes: ReadonlySet<unknown> = /* @__PURE__ */ new Set([
     'init',
     'render',
     'registerFont',
+    'exportPages',
 ])
 const responseTypes: ReadonlySet<unknown> = /* @__PURE__ */ new Set([
     'ready',

@@ -47,6 +47,7 @@ export interface WasmEngine {
         channel: DataChannel | undefined,
         request: string,
     ): Uint8Array
+    exportPages(source: Uint8Array, pages: readonly number[]): Uint8Array
     stats(): EngineStats
     themeWarnings(): readonly BackendWarning[]
     registerFont(font: Uint8Array): void
@@ -339,6 +340,13 @@ export function createWasmValues(
                         ...checkedBuffers(markup, assets),
                         channelIndices(channel),
                         request,
+                    ),
+                ),
+            exportPages: (source, pages) =>
+                invoke(() =>
+                    engine.exportPages(
+                        fixedView(source, byteViewLength(source)),
+                        pages,
                     ),
                 ),
             stats: () => stats(invoke(() => engine.stats())),

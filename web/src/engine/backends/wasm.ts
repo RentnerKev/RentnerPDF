@@ -297,6 +297,8 @@ export function createWasmBackend(
                     ) ?? target.renderMarkup(markup, assets, channel),
             )
         },
+        exportPages: async (source, pages) =>
+            guard((target) => target.exportPages(source, pages)),
         markupDebugPaths: (markup) => {
             const view =
                 values === undefined

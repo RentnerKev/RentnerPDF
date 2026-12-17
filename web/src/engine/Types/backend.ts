@@ -120,6 +120,15 @@ export interface Backend {
         request: string,
         signal?: AbortSignal,
     ): Promise<Uint8Array>
+    /**
+     * The PDF of the pages that `pages` lists as the first page, the last
+     * page and the rotation of every entry.
+     */
+    exportPages(
+        source: Uint8Array,
+        pages: number[],
+        signal?: AbortSignal,
+    ): Promise<Uint8Array>
     /** The IR paths of the markup's elements that carry a `debug` id. */
     markupDebugPaths(markup: Uint8Array): readonly BackendDebugPath[]
     stats(): EngineStats

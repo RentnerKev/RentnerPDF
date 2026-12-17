@@ -192,7 +192,7 @@ pub struct ParseWork {
 }
 
 impl ParseWork {
-    pub(super) fn lookup(&self, number: u32) -> u64 {
+    pub(crate) fn lookup(&self, number: u32) -> u64 {
         self.lookups.get(&number).copied().unwrap_or(LOOKUP_BYTES)
     }
 }

@@ -156,6 +156,7 @@ impl Runtime {
                 crate::InputFormat::Markup,
                 result,
             ),
+            13 => operations::export_pages(self.engine(handle)?, request, result),
             _ => Err(invalid("unknown WebAssembly operation")),
         }
     }

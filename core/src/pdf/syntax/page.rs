@@ -63,7 +63,8 @@ impl Inherited {
     }
 }
 
-const CATEGORIES: [&[u8]; 7] = [
+/// The resource categories of a page or form, in serialization order.
+pub(crate) const RESOURCE_CATEGORIES: [&[u8]; 7] = [
     b"ExtGState",
     b"Shading",
     b"Pattern",
@@ -75,7 +76,12 @@ const CATEGORIES: [&[u8]; 7] = [
 
 /// A page's resource categories in serialization order.
 pub fn import_resources(page: &Page) -> impl Iterator<Item = (&'static [u8], &Dict)> {
-    CATEGORIES.into_iter().zip(&page.resources)
+    RESOURCE_CATEGORIES.into_iter().zip(&page.resources)
+}
+
+/// The dictionary of every resource category, empty where it is missing.
+pub(crate) fn resource_categories(resources: &Dict) -> [Dict; 7] {
+    RESOURCE_CATEGORIES.map(|key| resources.get::<Dict>(key).unwrap_or_default())
 }
 
 /// Metadata and structure belonging to the source document are omitted when importing a page.
@@ -122,7 +128,7 @@ impl Page {
         } else {
             0
         };
-        let resources = CATEGORIES.map(|key| attrs.resources.get::<Dict>(key).unwrap_or_default());
+        let resources = resource_categories(&attrs.resources);
         Self {
             raw,
             media_box,

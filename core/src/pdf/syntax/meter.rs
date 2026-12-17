@@ -1,4 +1,4 @@
-//! The work a letterhead PDF may cost, in bytes read, decoded or allocated.
+//! The work reading or copying a PDF may cost, in bytes read, decoded or allocated.
 
 /// The budget is used up.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -6,13 +6,13 @@ pub(crate) struct Exceeded;
 
 /// Work counted against a cap; stops at the first charge beyond it.
 #[derive(Debug)]
-pub(super) struct Meter {
+pub(crate) struct Meter {
     used: u64,
     cap: u64,
 }
 
 impl Meter {
-    pub(super) fn new(cap: u64) -> Self {
+    pub(crate) fn new(cap: u64) -> Self {
         Self { used: 0, cap }
     }
 
@@ -21,7 +21,7 @@ impl Meter {
     /// # Errors
     ///
     /// [`Exceeded`] once the total is beyond the cap.
-    pub(super) fn charge(&mut self, amount: u64) -> Result<(), Exceeded> {
+    pub(crate) fn charge(&mut self, amount: u64) -> Result<(), Exceeded> {
         self.used = self
             .used
             .checked_add(amount)
@@ -31,7 +31,7 @@ impl Meter {
     }
 
     /// [`Meter::charge`] for a count of bytes times a weight.
-    pub(super) fn charge_bytes(&mut self, bytes: usize, weight: u64) -> Result<(), Exceeded> {
+    pub(crate) fn charge_bytes(&mut self, bytes: usize, weight: u64) -> Result<(), Exceeded> {
         let bytes = u64::try_from(bytes).map_err(|_| Exceeded)?;
         self.charge(bytes.checked_mul(weight).ok_or(Exceeded)?)
     }
