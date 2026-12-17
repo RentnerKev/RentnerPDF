@@ -19,7 +19,7 @@ pub(crate) mod bitmap;
 mod cmap;
 mod fixed;
 mod fvar;
-mod glyf;
+pub(crate) mod glyf;
 #[cfg(test)]
 mod glyph_image_tests;
 mod gvar;

@@ -10,6 +10,8 @@ use crate::fonts::sfnt::{F2Dot14, Location};
 #[cfg(test)]
 use super::accel::compile_lookup;
 use super::accel::{CompiledLookup, CompiledPairLookup, ShapingFace};
+#[cfg(test)]
+use super::broken_definitions;
 use super::scripts::{Form, ScriptKind};
 use super::{RunKey, i16_at, offset32, u16_at, u32_at};
 
@@ -34,9 +36,7 @@ pub(in crate::text) struct Plan {
 impl Plan {
     #[cfg(test)]
     pub(in crate::text) fn new(font: &FontRef<'_>, location: &Location, key: &RunKey<'_>) -> Self {
-        let has_gdef_classes = font
-            .gdef()
-            .ok()
+        let has_gdef_classes = broken_definitions::read(font)
             .and_then(GlyphDefinitions::glyph_classes)
             .is_some();
         let gsub = font.gsub().ok().map_or_else(Vec::new, |layout| {
@@ -171,9 +171,15 @@ fn plan(
         let Some((tag, feature)) = layout.feature(index) else {
             continue;
         };
-        let Some((stage, forms)) =
-            stage(*tag.get(), Some(index) == required, substitution, key, kind)
-        else {
+        let mut stage = stage(*tag.get(), substitution, key, kind);
+        if Some(index) == required {
+            // A language system always needs this feature, even if the text
+            // turns features with the same tag off, and for every glyph. The
+            // specification does not say when. Like in HarfRust, it comes
+            // first, unless the shaper has a stage for the tag.
+            stage = Some((stage.map_or(0, |(stage, _)| stage), 0));
+        }
+        let Some((stage, forms)) = stage else {
             continue;
         };
         has_kern |= !substitution && tag.get() == b"kern";
@@ -224,16 +230,14 @@ fn plan(
 
 fn stage(
     tag: [u8; 4],
-    required: bool,
     substitution: bool,
     key: &RunKey<'_>,
     kind: ScriptKind,
 ) -> Option<(u8, u16)> {
     if !substitution {
-        let common = matches!(&tag, b"abvm" | b"blwm" | b"mark" | b"mkmk" | b"dist");
-        return (required
-            || common
-            || (!key.vertical && matches!(&tag, b"kern" | b"curs"))
+        let common = matches!(&tag, b"abvm" | b"blwm" | b"mark" | b"mkmk");
+        return (common
+            || (!key.vertical && matches!(&tag, b"kern" | b"curs" | b"dist"))
             || key.numeric.features().any(|name| name == &tag))
         .then_some((0, 0));
     }
@@ -304,7 +308,6 @@ fn stage(
         matches!(&tag, b"ltra" | b"ltrm")
     };
     (common
-        || required
         || directional
         || direction_alternate
         || key.numeric.features().any(|name| name == &tag))

@@ -13,6 +13,7 @@ use super::unicode;
 use crate::error::{Error, ErrorCode};
 
 mod accel;
+mod broken_definitions;
 mod features;
 mod font;
 mod matching;
@@ -32,7 +33,8 @@ use self::accel::GlyphDigest;
 pub(crate) use self::accel::ShapingFace;
 use self::features::{LookupStep, Plan};
 use self::font::Metrics;
-use self::scripts::{Form, Scalar};
+use self::matching::Classes;
+use self::scripts::{Form, MarkWidth, Scalar};
 
 const MAX_LOOKUP_DEPTH: usize = 12;
 const MAX_CONTEXT: usize = 128;
@@ -81,20 +83,67 @@ impl From<&RunKey<'_>> for Direction {
 struct Glyph {
     id: u16,
     scalar: Scalar,
-    serial: u32,
+    /// The number of the ligature that the glyph is or belongs to, or 0.
     ligature: u32,
+    /// The component of `ligature` that a mark belongs to, counted from 1, or
+    /// the place of a glyph in a multiple substitution, counted from 0.
     component: u16,
+    /// The number of components of a ligature, and 0 for other glyphs.
     components: u16,
+    /// The glyph class that substitutions lead to, or 0 for the one of the
+    /// character. `GDEF` comes before both.
+    class: u16,
+    /// Whether the glyph replaces several glyphs.
     ligated: bool,
+    /// Whether the glyph is one of several that replace a glyph.
+    multiplied: bool,
 }
 
 impl Glyph {
+    fn new(id: u16, scalar: Scalar) -> Self {
+        Self {
+            id,
+            scalar,
+            ligature: 0,
+            component: 0,
+            components: 0,
+            class: 0,
+            ligated: false,
+            multiplied: false,
+        }
+    }
+
     fn id(self) -> GlyphId {
         GlyphId::new(u32::from(self.id))
     }
 
-    fn mark(self) -> bool {
-        !self.ligated && unicode::category(self.scalar.ch).is_mark()
+    /// Whether the glyph is a mark between or behind the components of a
+    /// ligature.
+    fn belongs_to_component(self) -> bool {
+        self.ligature != 0 && self.component != 0
+    }
+
+    /// How many components the glyph of the given class adds to a ligature.
+    fn component_count(self, class: u16) -> u16 {
+        if class == matching::LIGATURE {
+            self.components.max(1)
+        } else {
+            1
+        }
+    }
+
+    /// Moves the glyph to the same place in a new `ligature`, whose part
+    /// before the glyph ends with the component `total` and has `own`
+    /// components.
+    fn attach(&mut self, ligature: u32, total: u16, own: u16) {
+        let component = if self.component == 0 {
+            own
+        } else {
+            self.component.min(own)
+        };
+        self.ligature = ligature;
+        self.component = total.saturating_sub(own).saturating_add(component);
+        self.components = 0;
     }
 }
 
@@ -105,6 +154,19 @@ struct Position {
     x_offset: i32,
     y_offset: i32,
     attach: Option<(usize, AttachKind)>,
+}
+
+impl Position {
+    /// Removes the width of a mark, and moves it back by that width if it is
+    /// to be `over` the glyph before it.
+    fn drop_advance(&mut self, over: bool) {
+        if over {
+            self.x_offset = self.x_offset.saturating_sub(self.x_advance);
+            self.y_offset = self.y_offset.saturating_sub(self.y_advance);
+        }
+        self.x_advance = 0;
+        self.y_advance = 0;
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -221,7 +283,7 @@ pub(super) fn shape(
     let mut scratch = ShaperScratch::default();
     shape_core(
         Tables {
-            gdef: font.gdef().ok(),
+            gdef: broken_definitions::read(font),
             gdef_classes: None,
             gsub: font.gsub().ok(),
             gpos: font.gpos().ok(),
@@ -283,6 +345,7 @@ fn shape_core(
 ) -> Result<(), Error> {
     let direction = Direction::from(key);
     let kind = scripts::ScriptKind::of(key.script);
+    let classes = Classes::new(tables.gdef, tables.gdef_classes);
 
     let text = key.text;
     let fast_ascii = kind == scripts::ScriptKind::Default && is_fast_ascii(text.as_bytes());
@@ -312,20 +375,15 @@ fn shape_core(
                     let c = classes.get(usize::from(id)).copied().unwrap_or(0);
                     run_class_mask |= 1_u8 << c.min(7);
                 }
-                Glyph {
+                Glyph::new(
                     id,
-                    scalar: Scalar {
+                    Scalar {
                         ch: char::from(byte),
                         cluster: offset as u32,
                         form: Form::None,
                         syllable: 0,
                     },
-                    serial: offset as u32 + 1,
-                    ligature: 0,
-                    component: 0,
-                    components: 1,
-                    ligated: false,
-                }
+                )
             }));
     } else {
         scratch.scalars.clear();
@@ -419,16 +477,7 @@ fn shape_core(
                 let c = classes.get(usize::from(id)).copied().unwrap_or(0);
                 run_class_mask |= 1_u8 << c.min(7);
             }
-            let serial = scratch.items.len() as u32 + 1;
-            scratch.items.push(Glyph {
-                id,
-                scalar: item,
-                serial,
-                ligature: 0,
-                component: 0,
-                components: 1,
-                ligated: false,
-            });
+            scratch.items.push(Glyph::new(id, item));
         }
     }
 
@@ -441,7 +490,7 @@ fn shape_core(
         gsub_mutated = substitution::apply(
             layout,
             tables.gdef,
-            tables.gdef_classes,
+            classes,
             &mut scratch.items,
             &mut run_digest,
             &mut work,
@@ -500,13 +549,35 @@ fn shape_core(
             .resize(scratch.items.len(), Position::default());
     }
 
+    let mark_width = MarkWidth::of(key.script);
+    let has_marks = if tables.gdef_classes.is_some() {
+        run_class_mask & 1 << matching::MARK != 0
+    } else {
+        !(fast_ascii && classes.are_missing())
+    };
+    let zero_marks = |scratch: &mut ShaperScratch| {
+        // Without attachments, marks go over the glyph before them. In many
+        // scripts, HarfRust then also moves them by the outlines of both.
+        let over = tables.gpos.is_none()
+            && direction != Direction::RightToLeft
+            && !tables.kern.is_some_and(font::kerns_across);
+        for (glyph, position) in scratch.items.iter().zip(&mut scratch.positions) {
+            if classes.of(*glyph) == matching::MARK {
+                position.drop_advance(over);
+            }
+        }
+    };
+    if has_marks && mark_width == MarkWidth::ZeroBeforePositioning {
+        zero_marks(scratch);
+    }
+
     let mut has_attach = false;
     if let Some(layout) = tables.gpos
         && !plan.gpos.is_empty()
     {
         let settings = positioning::Settings {
             defs: tables.gdef,
-            gdef_classes: tables.gdef_classes,
+            classes,
             location,
             direction,
         };
@@ -524,25 +595,22 @@ fn shape_core(
         .ok_or_else(shaping_limit)?;
     }
     if let Some(kern) = tables.kern {
-        font::kern_table(kern, &scratch.items, &mut scratch.positions, direction);
+        font::kern_table(
+            kern,
+            classes,
+            &scratch.items,
+            &mut scratch.positions,
+            direction,
+        );
     }
 
-    let zero_arab_marks = matches!(
-        key.script,
-        [b'A', b'r', b'a', b'b'] | [b'S', b'y', b'r', b'c']
-    );
-    if zero_arab_marks || has_ignorable {
-        let space = if has_ignorable {
-            nominal(' ').unwrap_or(0)
-        } else {
-            0
-        };
+    if has_marks && mark_width == MarkWidth::ZeroAfterPositioning {
+        zero_marks(scratch);
+    }
+    if has_ignorable {
+        let space = nominal(' ').unwrap_or(0);
         for (glyph, result) in scratch.items.iter_mut().zip(&mut scratch.positions) {
-            if zero_arab_marks && glyph.mark() {
-                result.x_advance = 0;
-                result.y_advance = 0;
-            }
-            if has_ignorable && !glyph.ligated && unicode::is_default_ignorable(glyph.scalar.ch) {
+            if !glyph.ligated && unicode::is_default_ignorable(glyph.scalar.ch) {
                 glyph.id = space;
                 *result = Position::default();
             }

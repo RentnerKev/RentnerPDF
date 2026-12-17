@@ -1,9 +1,11 @@
 use crate::fonts::sfnt::Location;
-use crate::fonts::sfnt::layout::{ClassDefinition, GlyphDefinitions, Layout};
+use crate::fonts::sfnt::layout::{ClassDefinition, Coverage, GlyphDefinitions, Layout};
 
 use super::accel::GlyphDigest;
 use super::font::find_record;
-use super::matching::{Filter, PreparedLookup, contextual, coverage};
+use super::matching::{
+    Classes, Filter, IGNORE_CLASSES, IGNORE_MARKS, MARK, PreparedLookup, contextual, coverage,
+};
 use super::{
     AttachKind, Direction, Glyph, LookupStep, MAX_LOOKUP_DEPTH, Position, Work, i16_at, offset,
     u16_at,
@@ -11,7 +13,7 @@ use super::{
 
 pub(super) struct Settings<'a> {
     pub(super) defs: Option<GlyphDefinitions<'a>>,
-    pub(super) gdef_classes: Option<&'a [u8]>,
+    pub(super) classes: Classes<'a>,
     pub(super) location: &'a Location,
     pub(super) direction: Direction,
 }
@@ -68,7 +70,7 @@ pub(super) fn apply<'a>(
                 let prepared = PreparedLookup::new(
                     lookup,
                     buffer.settings.defs,
-                    buffer.settings.gdef_classes,
+                    buffer.settings.classes,
                     step.starts.as_deref(),
                 );
                 let subtables = pairs.subtable_count();
@@ -102,7 +104,7 @@ pub(super) fn apply<'a>(
         let prepared = PreparedLookup::new(
             lookup,
             buffer.settings.defs,
-            buffer.settings.gdef_classes,
+            buffer.settings.classes,
             step.starts.as_deref(),
         );
         let mut i = 0;
@@ -233,19 +235,13 @@ impl Buffer<'_, '_> {
         }
         let from_anchor = self.anchor(offset(marks, mark_at + 2)?)?;
 
-        let mut index = at;
-        let expect_mark = kind == 6;
-        let base = loop {
-            index = filter.next(self.items, index, -1, self.work)?;
-            let glyph = self.items[index];
-            if (filter.class(glyph) == 3) == expect_mark {
-                break (index, glyph, bases.index(glyph.id())?);
-            }
-            if expect_mark {
-                return None;
-            }
+        let parent = if kind == 6 {
+            self.previous_mark(at, filter)?
+        } else {
+            self.mark_base(at, filter, bases, kind == 5)?
         };
-        let (parent, base, base_index) = base;
+        let base = self.items[parent];
+        let base_index = bases.index(base.id())?;
         if base_index >= u16_at(bases_data, 0)? {
             return None;
         }
@@ -259,17 +255,6 @@ impl Buffer<'_, '_> {
             }
             (ligature, selected)
         } else {
-            if kind == 6 {
-                let mark = self.items[at];
-                if mark.ligature != base.ligature
-                    || (mark.ligature != 0
-                        && base.component != 0
-                        && mark.component != 0
-                        && mark.component != base.component)
-                {
-                    return None;
-                }
-            }
             (bases_data, base_index)
         };
         let row = usize::from(row).checked_mul(usize::from(classes))? + usize::from(class);
@@ -280,6 +265,60 @@ impl Buffer<'_, '_> {
         mark.attach = Some((parent, AttachKind::Mark));
         self.has_attach = true;
         Some(at + 1)
+    }
+
+    /// The letter or ligature that carries the mark at `at`: the glyph before
+    /// the marks. The lookup does not hide it, whatever its flags skip.
+    fn mark_base(
+        &mut self,
+        at: usize,
+        filter: Filter<'_>,
+        bases: Coverage<'_>,
+        ligature: bool,
+    ) -> Option<usize> {
+        let filter = filter.with_flags(IGNORE_MARKS);
+        let mut index = at;
+        loop {
+            index = filter.next(self.items, index, -1, self.work)?;
+            if self.carries_marks(index, ligature) || bases.index(self.items[index].id()).is_some()
+            {
+                return Some(index);
+            }
+        }
+    }
+
+    /// Whether marks belong to the glyph at `index` rather than to one before
+    /// it: of the glyphs that replace one glyph, the first one carries them.
+    fn carries_marks(&self, index: usize, ligature: bool) -> bool {
+        let glyph = self.items[index];
+        if !glyph.multiplied || glyph.component == 0 {
+            return true;
+        }
+        // Lookups can part the glyphs, or put a mark between them.
+        !ligature
+            && index.checked_sub(1).is_none_or(|before| {
+                let before = self.items[before];
+                !before.multiplied
+                    || self.settings.classes.of(before) == MARK
+                    || before.ligature != glyph.ligature
+                    || before.component != glyph.component - 1
+            })
+    }
+
+    /// The mark before the one at `at` on the same letter or component.
+    fn previous_mark(&mut self, at: usize, filter: Filter<'_>) -> Option<usize> {
+        let filter = filter.with_flags(filter.flags & !IGNORE_CLASSES);
+        let index = filter.next(self.items, at, -1, self.work)?;
+        let (mark, before) = (self.items[at], self.items[index]);
+        let together = if mark.ligature == before.ligature {
+            mark.ligature == 0 || mark.component == before.component
+        } else {
+            // One of the two may be a ligature itself.
+            [mark, before]
+                .iter()
+                .any(|glyph| glyph.ligature != 0 && glyph.component == 0)
+        };
+        (filter.class(before) == MARK && together).then_some(index)
     }
 
     fn cursive(&mut self, data: &[u8], at: usize, filter: Filter<'_>) -> Option<usize> {
@@ -352,6 +391,7 @@ impl Buffer<'_, '_> {
         chain: bool,
         depth: usize,
     ) -> Option<usize> {
+        let filter = filter.positioning();
         let matched = contextual(data, chain, self.items, at, filter, self.work)?;
         let input = matched.input();
         for (index, lookup) in matched.actions() {
@@ -359,18 +399,14 @@ impl Buffer<'_, '_> {
                 && let Some(&position) = input.get(index)
                 && let Some(nested) = self.layout.lookup(lookup)
             {
-                let prepared = PreparedLookup::new(
-                    nested,
-                    self.settings.defs,
-                    self.settings.gdef_classes,
-                    None,
-                );
-                if prepared.accepts(&self.items[position], self.work) {
-                    self.apply_at(&prepared, position, depth + 1);
-                }
+                // As in substitutions, the action has chosen the glyph, even
+                // if the nested lookup skips its like.
+                let prepared =
+                    PreparedLookup::new(nested, self.settings.defs, self.settings.classes, None);
+                self.apply_at(&prepared, position, depth + 1);
             }
         }
-        Some(*input.last()? + 1)
+        Some(matched.end())
     }
 
     fn value(&self, data: &[u8], mut at: usize, fields: u16, table: &[u8]) -> Option<[i32; 4]> {
@@ -441,6 +477,11 @@ fn apply_value(pos: &mut Position, [x, y, dx, dy]: [i32; 4], direction: Directio
     }
 }
 
+/// Moves the attached glyphs along with those that carry them.
+///
+/// They end up where the glyph that carries them does. HarfRust reads the
+/// distance of that glyph from the baseline when a mark is attached, and leaves
+/// the mark there if a later lookup moves the glyph.
 pub(super) fn resolve_attachments(pos: &mut [Position], direction: Direction) {
     if pos.iter().all(|position| position.attach.is_none()) {
         return;

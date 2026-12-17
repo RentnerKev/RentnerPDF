@@ -36,6 +36,32 @@ impl ScriptKind {
     }
 }
 
+/// What happens to the width that a font gives its marks.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum MarkWidth {
+    /// Some marks of the script take up space.
+    Kept,
+    /// The positioning of the font can give marks a width again.
+    ZeroBeforePositioning,
+    ZeroAfterPositioning,
+}
+
+impl MarkWidth {
+    /// OpenType leaves this open. The scripts are those of HarfRust, which
+    /// follows Uniscribe.
+    pub(super) fn of(script: [u8; 4]) -> Self {
+        match ScriptKind::of(script) {
+            _ if &script == b"Sinh" => Self::ZeroBeforePositioning,
+            _ if matches!(&script, b"Arab" | b"Syrc" | b"Thaa") => Self::ZeroAfterPositioning,
+            ScriptKind::Indic | ScriptKind::Khmer | ScriptKind::Hangul => Self::Kept,
+            ScriptKind::Joining | ScriptKind::Universal | ScriptKind::Myanmar => {
+                Self::ZeroBeforePositioning
+            }
+            ScriptKind::Default | ScriptKind::Thai => Self::ZeroAfterPositioning,
+        }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub(super) enum Form {

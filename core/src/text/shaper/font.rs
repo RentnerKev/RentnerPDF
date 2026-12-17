@@ -1,5 +1,7 @@
+use crate::fonts::pen::VerticalBounds;
 use crate::fonts::sfnt::{FontRef, GlyphId, GlyphMetrics, Location, Tag};
 
+use super::matching::{Classes, MARK};
 use super::{Direction, Glyph, Position, i16_at, u16_at, u32_at};
 
 pub(super) struct Metrics<'a> {
@@ -39,7 +41,9 @@ impl<'a> Metrics<'a> {
     }
 
     pub(super) fn horizontal(&self, glyph: GlyphId) -> i32 {
-        self.glyphs.advance_width(glyph).unwrap_or_default().round() as i32
+        let advance = self.glyphs.advance_width(glyph).unwrap_or_default();
+        // Variations can shrink a narrow glyph to less than nothing.
+        advance.round().max(0.0) as i32
     }
 
     pub(super) fn position(&self, glyph: GlyphId, direction: Direction) -> Position {
@@ -62,26 +66,24 @@ impl<'a> Metrics<'a> {
             };
             Some((i32::from(advance), i16_at(data, bearing).map(i32::from)))
         });
-        let [height_delta, bearing_delta, origin_delta] = self.glyphs.vertical_deltas(glyph);
-        let top = self.glyphs.glyf_bounds(glyph);
         let origin = self
             .vorg
             .and_then(|data| vertical_origin(data, id))
-            .map(|origin| origin.saturating_add(origin_delta))
+            .map(|origin| origin.saturating_add(self.glyphs.vertical_origin_delta(glyph)))
             .or_else(|| {
-                let top = top?;
-                let origin = if let Some(bearing) = metrics.and_then(|(_, bearing)| bearing) {
-                    top.y_max + bearing.saturating_add(bearing_delta) as f32
-                } else {
-                    top.y_max + (height as f32 - (top.y_max - top.y_min)) / 2.0
-                };
-                Some(origin.floor() as i32)
+                if let Some(bearing) = metrics.and_then(|(_, bearing)| bearing) {
+                    return self.glyphs.top_origin(glyph, bearing);
+                }
+                let VerticalBounds { bottom, top } = self.glyphs.vertical_bounds(glyph)?;
+                Some((top + (height as f32 - (top - bottom)) / 2.0).floor() as i32)
             })
             .unwrap_or(ascent);
+        let advance_height = metrics.map_or(height, |(advance, _)| {
+            let delta = self.glyphs.advance_height_delta(glyph);
+            advance.saturating_add(delta).max(0)
+        });
         Position {
-            y_advance: metrics
-                .map_or(height, |(advance, _)| advance.saturating_add(height_delta))
-                .saturating_neg(),
+            y_advance: advance_height.saturating_neg(),
             x_offset: -(advance / 2),
             y_offset: origin.saturating_neg(),
             ..Position::default()
@@ -98,8 +100,14 @@ fn vertical_origin(data: &[u8], glyph: usize) -> Option<i32> {
     Some(i32::from(value))
 }
 
+/// Whether a `kern` table moves glyphs across the line.
+pub(super) fn kerns_across(table: &[u8]) -> bool {
+    KernSubtables::new(table).is_some_and(|mut tables| tables.any(|(_, cross)| cross))
+}
+
 pub(super) fn kern_table(
     table: &[u8],
+    classes: Classes<'_>,
     glyphs: &[Glyph],
     pos: &mut [Position],
     direction: Direction,
@@ -116,7 +124,8 @@ pub(super) fn kern_table(
             } else {
                 i
             };
-            if glyphs[i].mark() {
+            // Kerning skips marks, except for one at the start.
+            if previous.is_some() && classes.of(glyphs[i]) == MARK {
                 continue;
             }
             if let Some(j) = previous

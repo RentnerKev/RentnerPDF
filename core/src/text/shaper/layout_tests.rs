@@ -10,6 +10,7 @@
 use super::tests::reference;
 use super::*;
 use crate::fonts::sfnt::Tag;
+use crate::fonts::sfnt::glyf::{Glyph as Glyf, Loca};
 use crate::text::fonts::{FontOrigin, FontRegistry, Variation};
 use crate::text::style::NumericVariants;
 
@@ -22,38 +23,32 @@ const LETTERS: [char; 8] = ['a', 'b', 'd', 'e', 'g', 'h', 'n', 'o'];
 /// Marks above and below, with glyphs the source uses for something else.
 const MARKS: [(char, u16); 3] = [('\u{301}', 44), ('\u{308}', 45), ('\u{323}', 46)];
 
-/// `SOURCE` with other tables for shaping. Its glyphs keep their width in all
-/// weights, and those of the marks have none, unless the font is `varied`.
-fn font(tables: &[(&[u8; 4], Vec<u8>)], varied: bool) -> Vec<u8> {
+/// `SOURCE` with other `tables`. Its glyphs keep their outlines in all weights,
+/// unless the font is `varied`.
+fn font(tables: &[(&[u8; 4], Vec<u8>)], varied: bool, vertical: bool) -> Vec<u8> {
     let source = FontRef::new(SOURCE).unwrap();
     let mut kept = vec![
-        b"OS/2", b"avar", b"fvar", b"glyf", b"head", b"hhea", b"loca", b"maxp", b"name", b"post",
+        b"OS/2", b"avar", b"fvar", b"glyf", b"head", b"hhea", b"hmtx", b"loca", b"maxp", b"name",
+        b"post",
     ];
     if varied {
-        kept.extend([b"HVAR", b"cmap", b"gvar", b"hmtx"]);
+        kept.extend([b"HVAR", b"gvar"]);
     }
     let kept = kept
         .into_iter()
+        .filter(|tag| tables.iter().all(|(other, _)| other != tag))
         .map(|tag| (tag, source.table_data(Tag::new(tag)).unwrap().to_vec()));
     let mut all: Vec<_> = kept.chain(tables.iter().cloned()).collect();
-    if !varied {
-        let mut metrics = source.table_data(Tag::new(b"hmtx")).unwrap().to_vec();
-        for (_, glyph) in MARKS {
-            metrics[4 * usize::from(glyph)..][..2].fill(0);
-        }
-        all.push((b"hmtx", metrics));
+    all.push((b"cmap", characters()));
+    if vertical {
         let vertical: Vec<_> = (0..source.num_glyphs() as u16)
-            .flat_map(|glyph| {
-                let mark = MARKS.iter().any(|(_, mark)| *mark == glyph);
-                [if mark { 0 } else { 1800 + 3 * glyph }, 200 + glyph]
-            })
+            .flat_map(|glyph| [1800 + 3 * glyph, 200 + glyph])
             .collect();
         let mut header = [0; 18];
         header[0] = 1;
         header[17] = source.num_glyphs() as u16;
         all.push((b"vhea", Table::new(&header).finish()));
         all.push((b"vmtx", Table::new(&vertical).finish()));
-        all.push((b"cmap", characters()));
     }
     all.sort_unstable_by_key(|(tag, _)| **tag);
     let mut font = Table::new(&[1, 0, all.len() as u16, 0, 0, 0]).finish();
@@ -70,6 +65,21 @@ fn font(tables: &[(&[u8; 4], Vec<u8>)], varied: bool) -> Vec<u8> {
         font.resize(font.len().next_multiple_of(4), 0);
     }
     font
+}
+
+/// How many points the glyphs of `SOURCE` have, or components.
+fn points() -> Vec<u16> {
+    let source = FontRef::new(SOURCE).unwrap();
+    let long = source.head().unwrap().index_to_loc_format() == 1;
+    let loca = Loca::read(source.table_data(Tag::new(b"loca")).unwrap(), long).unwrap();
+    let glyf = source.table_data(Tag::new(b"glyf")).unwrap();
+    (0..source.num_glyphs())
+        .map(|glyph| match loca.glyph(glyph, glyf).unwrap() {
+            None => 0,
+            Some(Glyf::Simple(glyph)) => glyph.point_count() as u16,
+            Some(Glyf::Composite(glyph)) => glyph.components().count() as u16,
+        })
+        .collect()
 }
 
 /// A `cmap` table for the characters of the texts.
@@ -199,14 +209,17 @@ fn random_layout_tables_shape_text_like_harfrust() {
         .map(|&letter| charmap.map(letter).unwrap().to_u32() as u16)
         .collect();
     glyphs.extend([60, 61, 62, 100, 101]);
+    let points = points();
     let mut failures = Vec::new();
-    for seed in 1..=400u64 {
+    for seed in 1..=1000u64 {
         let random = Random(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15));
         let mut generator = Generator::new(random, glyphs.clone());
         let kerning = generator.random.one_in(4);
-        let varied = kerning || generator.random.one_in(4);
+        let varied = generator.random.one_in(3);
+        let vertical = !generator.random.one_in(3);
         let mut characters = LETTERS.to_vec();
-        if !varied {
+        if !kerning {
+            // Without `GPOS`, HarfRust places marks by their outlines.
             characters.extend(MARKS.map(|(mark, _)| mark));
             generator.marks = MARKS.map(|(_, glyph)| glyph).to_vec();
         }
@@ -215,13 +228,21 @@ fn random_layout_tables_shape_text_like_harfrust() {
             tables.push((b"GDEF", generator.definitions()));
         }
         if !generator.random.one_in(5) {
-            generator.multiplied = generator.random.one_in(2);
             tables.push((b"GSUB", generator.layout(false)));
         }
         if kerning {
             tables.push((b"kern", generator.kerning()));
         } else {
             tables.push((b"GPOS", generator.layout(true)));
+        }
+        if !varied && generator.random.one_in(2) {
+            tables.push((b"gvar", generator.metric_variations(&points)));
+        }
+        if generator.random.one_in(3) {
+            tables.push((b"VVAR", generator.vertical_variations(points.len())));
+        }
+        if generator.random.one_in(4) {
+            tables.push((b"VORG", generator.vertical_origins()));
         }
         let random = &mut generator.random;
         let runs: Vec<_> = (0..6)
@@ -240,16 +261,11 @@ fn random_layout_tables_shape_text_like_harfrust() {
                     vertical,
                     ligatures: !random.one_in(3),
                     language: random.pick(&["en", "de"]),
-                    // The outlines' variations do not move the vertical origin yet.
-                    weight: if vertical && varied {
-                        400.0
-                    } else {
-                        random.pick(&[300.0, 400.0, 550.0, 800.0])
-                    },
+                    weight: random.pick(&[300.0, 400.0, 550.0, 800.0]),
                 }
             })
             .collect();
-        for difference in differences(&font(&tables, varied), &runs) {
+        for difference in differences(&font(&tables, varied, vertical), &runs) {
             failures.push(format!("seed {seed}, {difference}"));
         }
     }
@@ -258,4 +274,143 @@ fn random_layout_tables_shape_text_like_harfrust() {
         eprintln!("{failure}");
     }
     assert!(failures.is_empty(), "{} runs differ", failures.len());
+}
+
+/// A `GDEF` table in which `glyph` is a mark.
+fn definitions_with_mark(glyph: u16) -> Vec<u8> {
+    let mut table = Table::new(&[1, 0]);
+    table.link(Table::new(&[1, glyph, 1, 3]).finish());
+    table.extend(&[0, 0, 0]);
+    table.finish()
+}
+
+fn runs(text: &str, scripts: &[[u8; 4]]) -> Vec<Run> {
+    scripts
+        .iter()
+        .flat_map(|&script| [false, true].map(|vertical| (script, vertical)))
+        .map(|(script, vertical)| Run {
+            text: text.to_owned(),
+            script,
+            // HarfRust reverses the text of these scripts if it runs to the right.
+            rtl: script == *b"Nkoo" && !vertical,
+            vertical,
+            ligatures: true,
+            language: "en",
+            weight: 400.0,
+        })
+        .collect()
+}
+
+/// Scripts differ in whether marks have a width. Without `GPOS`, HarfRust
+/// places the marks of other scripts than these by their outlines.
+#[test]
+fn marks_keep_or_lose_their_width_like_in_harfrust() {
+    let scripts = [
+        *b"Thai", *b"Deva", *b"Khmr", *b"Mymr", *b"Sinh", *b"Bali", *b"Nkoo",
+    ];
+    let runs = runs("ba\u{301}b", &scripts);
+    for tables in [vec![], vec![(b"GDEF", definitions_with_mark(MARKS[0].1))]] {
+        let differences = differences(&font(&tables, false, true), &runs);
+        assert!(differences.is_empty(), "{}", differences.join("\n"));
+    }
+}
+
+#[test]
+fn letters_keep_their_width_if_a_known_broken_font_calls_them_marks() {
+    let charmap = UnicodeMap::new(SOURCE.to_vec().into(), 0).unwrap();
+    let letter = charmap.map('b').unwrap().to_u32() as u16;
+    let mut empty = Table::new(&[1, 0]);
+    for _ in 0..3 {
+        empty.link(vec![0; 2]);
+    }
+    let empty = empty.finish();
+    // The lengths that the tables of Times New Roman Italic have in Windows 7.
+    let tables = [
+        (b"GDEF", definitions_with_mark(letter), 442),
+        (b"GSUB", empty.clone(), 2874),
+        (b"GPOS", empty, 42038),
+    ]
+    .map(|(tag, mut table, length)| {
+        table.resize(length, 0);
+        (tag, table)
+    });
+    let differences = differences(&font(&tables, false, false), &runs("aba", &[*b"Latn"]));
+    assert!(differences.is_empty(), "{}", differences.join("\n"));
+}
+
+/// A `GSUB` or `GPOS` table that always applies the `lookups`, each with its
+/// type, its flags and one subtable.
+fn layout(lookups: Vec<(u16, u16, Table)>) -> Vec<u8> {
+    let name = [*b"DF", *b"LT"].map(u16::from_be_bytes);
+    let count = lookups.len() as u16;
+    let mut script = Table::default();
+    script.link(Table::new(&[0, 0, 0]).finish());
+    script.extend(&[0]);
+    let mut scripts = Table::new(&[1, name[0], name[1]]);
+    scripts.link(script.finish());
+    let mut feature = Table::new(&[0, count]);
+    feature.extend(&Vec::from_iter(0..count));
+    let mut features = Table::new(&[1, name[0], name[1]]);
+    features.link(feature.finish());
+    let mut list = Table::new(&[count]);
+    for (kind, flags, subtable) in lookups {
+        let mut lookup = Table::new(&[kind, flags, 1]);
+        lookup.link(subtable.finish());
+        list.link(lookup.finish());
+    }
+    let mut table = Table::new(&[1, 0]);
+    for part in [scripts, features, list] {
+        table.link(part.finish());
+    }
+    table.finish()
+}
+
+/// A multiple or a ligature substitution of `glyph`, as `target` has it.
+fn substitution(glyph: u16, target: Table) -> Table {
+    let mut table = Table::new(&[1]);
+    table.link(Table::new(&[1, 1, glyph]).finish());
+    table.extend(&[1]);
+    table.link(target.finish());
+    table
+}
+
+/// Both halves of the first letter are one component, so that the mark behind
+/// them belongs to the first component of the ligature and not to the second.
+#[test]
+fn glyphs_of_a_multiple_substitution_are_one_component_of_a_ligature() {
+    let charmap = UnicodeMap::new(SOURCE.to_vec().into(), 0).unwrap();
+    let [first, last] = ['a', 'b'].map(|letter| charmap.map(letter).unwrap().to_u32() as u16);
+    let (mark, halves, ligature) = (MARKS[0].1, [60, 61], 62);
+    let mut ligatures = Table::new(&[1]);
+    ligatures.link(Table::new(&[ligature, 3, halves[1], last]).finish());
+    let substitutions = layout(vec![
+        (
+            2,
+            0,
+            substitution(first, Table::new(&[2, halves[0], halves[1]])),
+        ),
+        (4, 8, substitution(halves[0], ligatures)),
+    ]);
+
+    let anchor = |x: u16| Table::new(&[1, x, 2 * x]).finish();
+    let mut marks = Table::new(&[1, 0]);
+    marks.link(anchor(50));
+    let mut components = Table::new(&[2]);
+    components.link(anchor(300));
+    components.link(anchor(700));
+    let mut carriers = Table::new(&[1]);
+    carriers.link(components.finish());
+    let mut attachment = Table::new(&[1]);
+    attachment.link(Table::new(&[1, 1, mark]).finish());
+    attachment.link(Table::new(&[1, 1, ligature]).finish());
+    attachment.extend(&[1]);
+    attachment.link(marks.finish());
+    attachment.link(carriers.finish());
+
+    let tables = [
+        (b"GSUB", substitutions),
+        (b"GPOS", layout(vec![(5, 0, attachment)])),
+    ];
+    let differences = differences(&font(&tables, false, true), &runs("a\u{301}b", &[*b"Latn"]));
+    assert!(differences.is_empty(), "{}", differences.join("\n"));
 }

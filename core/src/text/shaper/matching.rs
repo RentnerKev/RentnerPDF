@@ -1,7 +1,55 @@
 use crate::fonts::sfnt::layout::{ClassDefinition, Coverage, GlyphDefinitions, Lookup};
 
 use super::accel::CompiledLookup;
-use super::{Glyph, MAX_CONTEXT, Work, offset, u16_at};
+use super::{Glyph, MAX_CONTEXT, Work, offset, u16_at, unicode};
+
+pub(super) const BASE: u16 = 1;
+pub(super) const LIGATURE: u16 = 2;
+pub(super) const MARK: u16 = 3;
+/// The lookup flag for skipping marks.
+pub(super) const IGNORE_MARKS: u16 = 8;
+/// The lookup flags for skipping whole glyph classes.
+pub(super) const IGNORE_CLASSES: u16 = 0xE;
+
+/// The classes of the glyphs: those of `GDEF`, or else what their characters
+/// and the substitutions make of them.
+#[derive(Clone, Copy)]
+pub(super) struct Classes<'a> {
+    table: Option<ClassDefinition<'a>>,
+    /// The decoded `table`.
+    decoded: Option<&'a [u8]>,
+}
+
+impl<'a> Classes<'a> {
+    pub(super) fn new(defs: Option<GlyphDefinitions<'a>>, decoded: Option<&'a [u8]>) -> Self {
+        Self {
+            table: defs.and_then(GlyphDefinitions::glyph_classes),
+            decoded,
+        }
+    }
+
+    /// Whether `GDEF` leaves the classes to the characters.
+    pub(super) fn are_missing(self) -> bool {
+        self.table.is_none() && self.decoded.is_none()
+    }
+
+    #[inline(always)]
+    pub(super) fn of(self, glyph: Glyph) -> u16 {
+        if let Some(classes) = self.decoded {
+            u16::from(classes.get(usize::from(glyph.id)).copied().unwrap_or(0))
+        } else if let Some(classes) = self.table {
+            classes.class(glyph.id())
+        } else if glyph.class != 0 {
+            glyph.class
+        } else if unicode::category(glyph.scalar.ch) == unicode::Category::NonspacingMark
+            && !unicode::is_default_ignorable(glyph.scalar.ch)
+        {
+            MARK
+        } else {
+            BASE
+        }
+    }
+}
 
 pub(super) struct PreparedLookup<'a, 'p> {
     pub(super) lookup: Lookup<'a>,
@@ -13,10 +61,10 @@ impl<'a, 'p> PreparedLookup<'a, 'p> {
     pub(super) fn new(
         lookup: Lookup<'a>,
         defs: Option<GlyphDefinitions<'a>>,
-        gdef_classes: Option<&'a [u8]>,
+        classes: Classes<'a>,
         compiled: Option<&'p CompiledLookup>,
     ) -> Self {
-        let filter = Filter::new(lookup, defs, gdef_classes);
+        let filter = Filter::new(lookup, defs, classes);
         Self {
             lookup,
             filter,
@@ -41,26 +89,22 @@ impl<'a, 'p> PreparedLookup<'a, 'p> {
 
 #[derive(Clone, Copy)]
 pub(super) struct Filter<'a> {
-    gdef_classes: Option<&'a [u8]>,
-    classes: Option<ClassDefinition<'a>>,
+    classes: Classes<'a>,
     attachments: Option<ClassDefinition<'a>>,
     marks: Option<Coverage<'a>>,
     pub(super) flags: u16,
+    /// Whether the lookup belongs to `GPOS`.
+    positions: bool,
 }
 
 impl<'a> Filter<'a> {
     pub(super) fn new(
         lookup: Lookup<'a>,
         defs: Option<GlyphDefinitions<'a>>,
-        gdef_classes: Option<&'a [u8]>,
+        classes: Classes<'a>,
     ) -> Self {
         let flags = lookup.flags();
         let has_exclusions = flags & 0xFF1E != 0;
-        let classes = if gdef_classes.is_some() {
-            None
-        } else {
-            defs.and_then(GlyphDefinitions::glyph_classes)
-        };
         let attachments = if has_exclusions && flags & 0xFF00 != 0 {
             defs.and_then(GlyphDefinitions::mark_attachment_classes)
         } else {
@@ -74,27 +118,30 @@ impl<'a> Filter<'a> {
             None
         };
         Self {
-            gdef_classes,
             classes,
             attachments,
             marks,
             flags,
+            positions: false,
         }
+    }
+
+    /// The same filter for a lookup of `GPOS`.
+    pub(super) fn positioning(self) -> Self {
+        Self {
+            positions: true,
+            ..self
+        }
+    }
+
+    /// The same filter with other flags than the lookup has.
+    pub(super) fn with_flags(self, flags: u16) -> Self {
+        Self { flags, ..self }
     }
 
     #[inline(always)]
     pub(super) fn class(self, glyph: Glyph) -> u16 {
-        if let Some(table) = self.gdef_classes {
-            u16::from(table.get(usize::from(glyph.id)).copied().unwrap_or(0))
-        } else if let Some(classes) = self.classes {
-            classes.class(glyph.id())
-        } else if glyph.ligated {
-            2
-        } else if glyph.mark() {
-            3
-        } else {
-            1
-        }
+        self.classes.of(glyph)
     }
 
     #[inline(always)]
@@ -108,13 +155,13 @@ impl<'a> Filter<'a> {
             return false;
         }
         match self.class(glyph) {
-            1 => self.flags & 2 != 0,
-            2 => self.flags & 4 != 0,
-            3 if self.flags & 8 != 0 => true,
-            3 if self.flags & 0x10 != 0 => self
+            BASE => self.flags & 2 != 0,
+            LIGATURE => self.flags & 4 != 0,
+            MARK if self.flags & IGNORE_MARKS != 0 => true,
+            MARK if self.flags & 0x10 != 0 => self
                 .marks
                 .is_none_or(|marks| marks.index(glyph.id()).is_none()),
-            3 if self.flags & 0xFF00 != 0 => {
+            MARK if self.flags & 0xFF00 != 0 => {
                 self.attachments.map_or(0, |table| table.class(glyph.id())) != self.flags >> 8
             }
             _ => false,
@@ -199,6 +246,36 @@ impl<'a> Filter<'a> {
         }
         Some(from)
     }
+
+    /// Whether a lookup may take the glyph at `first` together with those at
+    /// `rest`, although earlier ligatures have put marks between their
+    /// components. Marks of different components stay apart, unless the lookup
+    /// is a substitution and skips the ligature that they belong to.
+    ///
+    /// The specification does not mention this. HarfBuzz and HarfRust look for
+    /// the ligature in the output of `GSUB`, and thus find none in `GPOS`.
+    pub(super) fn may_join(
+        self,
+        items: &[Glyph],
+        first: usize,
+        rest: &[usize],
+        work: &mut Work,
+    ) -> bool {
+        let start = items[first];
+        let mut rest = rest.iter().map(|&index| items[index]);
+        if !start.belongs_to_component() {
+            return rest
+                .all(|glyph| !glyph.belongs_to_component() || glyph.ligature == start.ligature);
+        }
+        rest.all(|glyph| (glyph.ligature, glyph.component) == (start.ligature, start.component))
+            || !self.positions
+                && items[..first]
+                    .iter()
+                    .rev()
+                    .take_while(|glyph| work.step().is_some() && glyph.ligature == start.ligature)
+                    .find(|glyph| glyph.component == 0)
+                    .is_some_and(|ligature| self.skips(*ligature))
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -233,6 +310,8 @@ fn class(data: &[u8], at: usize) -> Option<ClassDefinition<'_>> {
 pub(super) struct Match<'a> {
     input_buf: [usize; MAX_CONTEXT + 1],
     input_len: usize,
+    /// The index behind the matched glyphs.
+    end: usize,
     actions_data: &'a [u8],
     actions_count: usize,
 }
@@ -241,6 +320,43 @@ impl<'a> Match<'a> {
     #[inline]
     pub(super) fn input(&self) -> &[usize] {
         &self.input_buf[..self.input_len]
+    }
+
+    #[inline]
+    pub(super) fn end(&self) -> usize {
+        self.end
+    }
+
+    /// Follows the lookup of an action that has changed the number of glyphs at
+    /// the place `index` of the sequence: the next actions count the glyphs of
+    /// the changed sequence. `None` if it is too long for them.
+    pub(super) fn resize(&mut self, index: usize, change: isize) -> Option<()> {
+        let at = self.input_buf[index];
+        // A ligature can take glyphs behind the sequence too.
+        let end = self.end.saturating_add_signed(change).max(at);
+        let change = end as isize - self.end as isize;
+        self.end = end;
+        let next = index + 1;
+        // New glyphs follow their original. Missing ones were behind the glyph.
+        let (from, to) = if change > 0 {
+            (next, next + change.unsigned_abs())
+        } else {
+            let from = next.saturating_add(change.unsigned_abs());
+            (from.min(self.input_len), next)
+        };
+        let len = to + self.input_len - from;
+        if len > self.input_buf.len() {
+            return None;
+        }
+        self.input_buf.copy_within(from..self.input_len, to);
+        self.input_len = len;
+        for (place, slot) in self.input_buf[next..to].iter_mut().enumerate() {
+            *slot = at + 1 + place;
+        }
+        for slot in &mut self.input_buf[to..len] {
+            *slot = slot.saturating_add_signed(change);
+        }
+        Some(())
     }
 
     #[inline]
@@ -390,7 +506,11 @@ impl Scan<'_, '_> {
             work,
             Some((&mut rest_buf, &mut rest_len)),
         )?;
-        input_buf[1..1 + rest_len].copy_from_slice(&rest_buf[..rest_len]);
+        let rest = &rest_buf[..rest_len];
+        if !self.filter.may_join(self.items, self.index, rest, work) {
+            return None;
+        }
+        input_buf[1..1 + rest_len].copy_from_slice(rest);
 
         let before_atoms = (0..before_count).map(|i| {
             let cov = coverage(data, before_at + i * 2)?;
@@ -423,6 +543,7 @@ impl Scan<'_, '_> {
         Some(Match {
             input_buf,
             input_len: 1 + rest_len,
+            end: last_input + 1,
             actions_data,
             actions_count,
         })
@@ -504,7 +625,11 @@ impl Scan<'_, '_> {
             work,
             Some((&mut rest_buf, &mut rest_len)),
         )?;
-        input_buf[1..1 + rest_len].copy_from_slice(&rest_buf[..rest_len]);
+        let rest = &rest_buf[..rest_len];
+        if !self.filter.may_join(self.items, self.index, rest, work) {
+            return None;
+        }
+        input_buf[1..1 + rest_len].copy_from_slice(rest);
 
         self.filter.match_sequence_into(
             self.items,
@@ -529,6 +654,7 @@ impl Scan<'_, '_> {
         Some(Match {
             input_buf,
             input_len: 1 + rest_len,
+            end: last_input + 1,
             actions_data,
             actions_count,
         })
