@@ -61,7 +61,7 @@ hayro-jpeg2000 = { version = "=0.6.0", default-features = false, features = ["st
 moxcms = { version = "=0.8.1", features = ["in_place"] }
 itoa = "=1.0.19"
 ryu = "=1.0.23"
-rustc-hash = "=2.1.4"
+rustc-hash = "=2.1.5"
 siphasher = "=1.0.5"
 xmlwriter = "=0.1.0"
 
