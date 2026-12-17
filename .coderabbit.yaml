@@ -14,8 +14,9 @@ reviews:
     sequence_diagrams: false
     in_progress_fortune: false
     auto_review:
-        # main requires resolved conversations, so a review thread would stop
-        # the guarded Dependabot auto-merge.
+        # Reviews start only on request, with the comment `@coderabbitai review`.
+        enabled: false
+        # Skips these pull requests without a comment.
         ignore_usernames:
             - dependabot[bot]
     path_filters:
