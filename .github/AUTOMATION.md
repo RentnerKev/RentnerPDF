@@ -57,6 +57,20 @@ The metadata workflow runs trusted base automation. The privileged follow-up run
 
 Ordinary Dependabot auto-merge uses `GITHUB_TOKEN` and needs no personal token. GitHub's [Dependabot automation guide](https://docs.github.com/en/code-security/tutorials/secure-your-dependencies/automate-dependabot-with-actions) explains the relationship between automatic approval, auto-merge and required branch checks.
 
+## Pull request labels
+
+The `PR Labels` workflow labels every pull request against `main`, including those from forks:
+
+| Source           | Labels                                                                                                                                       |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Title type       | `feat` → `enhancement`, `fix` → `bug`, `docs` → `documentation`, `perf` → `performance`, `refactor` → `refactoring`, `deps` → `dependencies` |
+| `!` in the title | `breaking-change`                                                                                                                            |
+| Changed paths    | `area: core`, `area: web`, `area: viewer`, `area: playground`, `area: benchmarks`, `ci` (rules in [labeler.yml](labeler.yml))                |
+
+A title edit replaces the labels of the old title. The workflow removes no other labels. It adds a missing label again on the next push, so correct the title instead of removing a type label. `security`, `benchmark-report` and `performance-regression-accepted` stay manual. Create a label in the repository before a rule uses it.
+
+The workflow runs on `pull_request_target`, because the token of a fork pull request cannot write labels. Its job checks out `main`, reads the title and the changed paths as data, and never checks out or runs pull-request code.
+
 ## npm releases
 
 The [npm release workflow](workflows/npm-publish.yml) runs when `RentnerKev` publishes a stable GitHub release. The tag must match the committed package version and resolve to the event commit on `main`. Platforms assembles seven same-version packages from the private source manifest and records the index and tarball digests. The protected job downloads the exact artifact by ID after the consumer and framework jobs and the dependency audit gate pass.
@@ -76,6 +90,10 @@ Contribution, conduct, support, and private security-reporting guidance is linke
 The `autofix.ci` workflow formats maintained, tracked source, configuration, and documentation (Bun fmt) and Rust code (rustfmt) on pull requests and main pushes. It uses the pinned toolchains and a read-only workflow token. The installed [autofix.ci GitHub App](https://autofix.ci/setup) applies fixes to pull requests. Formatting excludes generated files, lockfiles, credentials, and build outputs, and the final patch is checked against the selected tracked-file list. The service does not accept changes under `.github`, so provider workflows, scripts, tests and community files there still require local formatting and the existing CI checks.
 
 Dependency Review checks pull-request dependency changes and rejects newly introduced high or critical vulnerabilities reported by GitHub. Manual runs require explicit base and head refs. It posts no PR comments and does not execute repository code. GitHub's [dependency graph support](https://docs.github.com/en/code-security/reference/supply-chain-security/dependency-graph-supported-package-ecosystems) does not parse `bun.lock`; do not treat Dependency Review or Dependabot security alerts as complete transitive Bun coverage. The scheduled and main-push audits check resolved lockfile dependencies separately.
+
+The [Socket Security GitHub App](https://github.com/apps/socket-security) checks dependency changes in pull requests for supply-chain risks and comments on them. [socket.yml](../socket.yml) enables it for every pull request; its alert policy is set in the Socket dashboard.
+
+The [CodeRabbit GitHub App](https://github.com/apps/coderabbitai) reviews pull requests with the settings in [.coderabbit.yaml](../.coderabbit.yaml). It does not approve pull requests, set labels or edit descriptions. It skips Dependabot pull requests: `main` requires resolved conversations, so an open review thread would stop their auto-merge. On other pull requests, resolve its threads before merging. Neither app is a required check.
 
 OpenSSF Scorecard runs on main pushes and weekly, publishes its security-practice assessment, and uploads SARIF findings to GitHub code scanning. Its isolated job runs only the approved pinned actions and uses short-lived GitHub credentials, with OIDC and security-event permissions limited to that job. The README badge links to the public assessment. A successful analysis is not a promise of a perfect score or proof that the package has no vulnerabilities.
 

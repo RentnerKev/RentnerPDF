@@ -19,12 +19,23 @@ const commitTypes = [
     'revert',
     'deps',
 ] as const
+export type CommitType = (typeof commitTypes)[number]
 const pattern = new RegExp(
-    `^(${commitTypes.join('|')})(\\([a-z0-9][a-z0-9._/-]*\\))?!?: \\S.*$`,
+    `^(${commitTypes.join('|')})(?:\\([a-z0-9][a-z0-9._/-]*\\))?(!?): \\S.*$`,
 )
 
+/** The type and breaking marker of a valid title. */
+export function parsePrTitle(
+    title: string,
+): { type: CommitType; breaking: boolean } | undefined {
+    if (containsControlCharacters(title)) return undefined
+    const match = pattern.exec(title)
+    const type = commitTypes.find((name) => name === match?.[1])
+    return type && { type, breaking: match?.[2] === '!' }
+}
+
 export function validPrTitle(title: string): boolean {
-    return !containsControlCharacters(title) && pattern.test(title)
+    return parsePrTitle(title) !== undefined
 }
 
 if (isMain(import.meta.url) && !validPrTitle(requiredEnv('EVENT_PR_TITLE')))
