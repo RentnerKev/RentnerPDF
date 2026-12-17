@@ -3,12 +3,14 @@
 //! can change without touching line breaking, layout or the PDF writer.
 
 use std::ops::{Deref, DerefMut, Range};
+use std::sync::Arc;
 
 use super::analysis::{BidiParagraph, ScriptTag};
 use super::breaking::TOLERANCE;
 use super::discretionary::Discretionary;
 use super::fonts::{FontId, FontInstance, Variation};
 use super::justify::Spacing;
+use super::truncate::Ellipsis;
 use crate::ir::FontSynthesis;
 
 /// Inline storage for collections that almost always hold zero or one element
@@ -206,6 +208,9 @@ pub struct Run {
 
 impl Run {
     pub(crate) const NO_INLINE: u32 = u32::MAX;
+    /// The inline part of an ellipsis, which belongs to the paragraph
+    /// itself.
+    pub(crate) const ELLIPSIS: u32 = u32::MAX - 1;
     const NO_LINE_HEIGHT: f32 = f32::NEG_INFINITY;
 
     pub(crate) fn inline_part(index: Option<u32>) -> u32 {
@@ -250,6 +255,17 @@ impl Run {
             clusters,
             ascent,
             descent,
+        }
+    }
+
+    /// This run of an ellipsis, moved by `offset` clusters, at the base
+    /// level of a line.
+    pub(super) fn as_ellipsis(&self, offset: usize, rtl: bool) -> Self {
+        Self {
+            inline_part: Self::ELLIPSIS,
+            level: u8::from(rtl),
+            clusters: self.clusters.start + offset..self.clusters.end + offset,
+            ..self.clone()
         }
     }
 
@@ -381,6 +397,7 @@ impl ClusterFlags {
     pub(super) const HANGING: Self = Self(8);
     pub(super) const HYPHEN: Self = Self(16);
     pub(super) const EMERGENCY_BEFORE: Self = Self(32);
+    pub(super) const WITHIN_GRAPHEME: Self = Self(64);
 
     pub(super) fn with(self, flag: Self, enabled: bool) -> Self {
         Self(if enabled {
@@ -485,6 +502,11 @@ impl Cluster {
     /// Whether overflow wrapping may fall back to this grapheme boundary.
     pub(crate) fn emergency_before(&self) -> bool {
         self.flags.contains(ClusterFlags::EMERGENCY_BEFORE)
+    }
+
+    /// Whether this cluster continues the grapheme of the one before it.
+    pub(super) fn is_within_grapheme(&self) -> bool {
+        self.flags.contains(ClusterFlags::WITHIN_GRAPHEME)
     }
 
     /// Whether a line that wraps before this cluster ends with a hyphen:
@@ -606,6 +628,8 @@ pub(crate) struct ShapedText {
     /// Precomputed single-line fast-path hint set during intrinsic sizing:
     /// `0` = unknown, `u32::MAX` = ineligible, otherwise `visible_end + 1`.
     pub(super) single_line_hint: u32,
+    /// Cuts lines that are too long or too many.
+    pub(crate) ellipsis: Option<Arc<Ellipsis>>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -690,7 +714,8 @@ impl OverflowShape {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct LineLayout {
     pub(crate) lines: SmallOne<Line>,
-    /// Alternate glyphs and clusters if a break split a shaped cluster.
+    /// Alternate glyphs and clusters if a break split a shaped cluster or a
+    /// line ends with an ellipsis.
     pub(crate) paragraph: Option<Box<ShapedParagraph>>,
     /// Width of the widest line without hanging white space.
     pub(crate) width: f32,

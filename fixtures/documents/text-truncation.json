@@ -1,0 +1,263 @@
+{
+    "v": 1,
+    "meta": {
+        "title": "Order overview",
+        "author": "Muster GmbH",
+        "lang": "en",
+        "creator": "RentnerPDF corpus",
+        "creationDate": "2026-12-01T09:00:00+01:00"
+    },
+    "pages": [
+        {
+            "size": {
+                "width": 298,
+                "height": 420
+            },
+            "className": "p-[10mm] text-[9pt] leading-snug",
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Order overview for the construction site in Musterstadt",
+                    "className": "truncate text-base font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "view",
+                    "className": "mt-2 flex flex-row justify-between gap-4",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Muster GmbH & Co. KG\nMusterstraße 1, rear building\n12345 Musterstadt",
+                            "className": "line-clamp-3 w-[36mm]"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Customer reference 2026-12-0042",
+                            "className": "w-[30mm] truncate text-right text-slate-500"
+                        }
+                    ]
+                },
+                {
+                    "t": "table",
+                    "columns": [
+                        {
+                            "width": "14mm"
+                        },
+                        {
+                            "width": "38mm"
+                        },
+                        {
+                            "width": "1fr",
+                            "align": "right"
+                        }
+                    ],
+                    "cellClassName": "px-1 py-0.5",
+                    "className": "mt-2",
+                    "children": [
+                        {
+                            "t": "row",
+                            "header": true,
+                            "className": "border-b font-bold",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "No."
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Product"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Price"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "border-b border-slate-300",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "4711"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "truncate",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Stainless steel hexagon head screw with washer, M8 × 40 mm"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "12.90 €"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "border-b border-slate-300",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "4712"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "line-clamp-2",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Heavy-duty anchor for cracked and uncracked concrete, M12"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "48.00 €"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "border-b border-slate-300",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "4713"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "truncate",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Hex nut M8"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "3.50 €"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "table",
+                    "headerClassName": "bg-slate-100 font-bold",
+                    "cellClassName": "truncate px-1 py-0.5",
+                    "className": "mt-3 text-[8pt]",
+                    "rows": 3,
+                    "columns": [
+                        {
+                            "key": "item",
+                            "header": "Item in stock",
+                            "width": "1fr",
+                            "text": {
+                                "at": 0,
+                                "len": 3
+                            }
+                        },
+                        {
+                            "key": "location",
+                            "header": "Storage location",
+                            "width": "18mm",
+                            "text": {
+                                "at": 3,
+                                "len": 3
+                            }
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": [
+                        "Please ",
+                        {
+                            "t": "span",
+                            "text": "check the delivery",
+                            "className": "font-bold"
+                        },
+                        " and read the ",
+                        {
+                            "t": "span",
+                            "text": "return policy for damaged or incomplete deliveries",
+                            "className": "text-blue-700 underline",
+                            "href": "https://example.com/returns"
+                        },
+                        " before you sign."
+                    ],
+                    "className": "mt-3 line-clamp-2 w-[60mm]"
+                },
+                {
+                    "t": "view",
+                    "className": "mt-2 w-[40mm] truncate border-l border-slate-300 pl-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "הזמנה עבור אתר הבנייה בעיר הגדולה ליד הים",
+                            "lang": "he",
+                            "dir": "rtl"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "tagged": true,
+    "channel": {
+        "text": 0,
+        "ends": 1,
+        "values": 2
+    }
+}

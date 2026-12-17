@@ -17,7 +17,8 @@
 //! 5. `breaking`, `optimal` and `lines`: greedy, balanced or total-fit
 //!    (Knuth–Plass) line breaking in logical order, visual reordering per
 //!    line (`bidi`, UAX #9 L2), alignment and justification (`justify`) and
-//!    CSS line boxes with half-leading.
+//!    CSS line boxes with half-leading. `truncate` cuts lines with an
+//!    ellipsis.
 //! 6. `paint`: glyph runs for the PDF writer, in logical order, so text
 //!    extraction yields logical text for right-to-left lines too.
 //!
@@ -43,6 +44,7 @@ mod segmentation;
 mod shaper;
 mod shaping;
 mod style;
+mod truncate;
 pub(crate) mod unicode;
 mod white_space;
 
@@ -65,8 +67,10 @@ pub(crate) use lines::MeasuredLines;
 pub(crate) use model::{LineLayout, ShapedParagraph, ShapedText};
 pub(crate) use paint::ShapedGlyph;
 pub(crate) use run_cache::{DEFAULT_MAX_RUNS, RunCache};
+pub(crate) use truncate::{Ellipsis, Truncation};
 
 use std::borrow::Cow;
+use std::sync::Arc;
 
 use crate::cancel::CancelToken;
 use crate::error::{Error, ErrorCode};
@@ -230,6 +234,33 @@ impl<'a> Typesetter<'a> {
         self.shape_unbroken(text, style, ShapingMode::Vertical)
     }
 
+    /// The ellipsis that cuts text in `style`: `…`, or three periods in
+    /// fonts without it.
+    pub(crate) fn ellipsis(
+        &mut self,
+        rules: Truncation,
+        style: &ParagraphStyle,
+        chain: &FontChain,
+    ) -> Result<Ellipsis, Error> {
+        let mut shape = |text: &str| {
+            let mode = ShapingMode::Unwrapped;
+            self.shape_with(text, |text| Cow::Borrowed(text), style, Some(chain), mode)
+                .map(|shaped| shaped.paragraph)
+        };
+        // A zero font size draws nothing, as in CSS.
+        let mut shaped = ShapedParagraph::default();
+        if style.font_size > 0.0 {
+            shaped = shape("…")?;
+            if !shaped.missing.is_empty() {
+                let periods = shape("...")?;
+                if periods.missing.is_empty() {
+                    shaped = periods;
+                }
+            }
+        }
+        Ok(Ellipsis::new(rules, shaped))
+    }
+
     fn shape_unbroken(
         &mut self,
         text: &str,
@@ -369,6 +400,7 @@ impl<'a> Typesetter<'a> {
             strut_ascent: face.ascent,
             strut_descent: face.descent,
             single_line_hint: 0,
+            ellipsis: None,
         })
     }
 }
@@ -402,6 +434,13 @@ impl ShapedText {
     /// Min-content width, max-content width and max-content height.
     pub(crate) fn intrinsic_sizes(&mut self, style: &ParagraphStyle) -> (f32, f32, f32) {
         lines::intrinsic_sizes(self, style)
+    }
+
+    /// Cuts lines as `ellipsis` says.
+    pub(crate) fn set_ellipsis(&mut self, ellipsis: Arc<Ellipsis>) {
+        // Its word parts stand for several clusters. A cut needs them all.
+        self.discretionary = None;
+        self.ellipsis = Some(ellipsis);
     }
 
     /// Height and line ranges at `max_width`, reusable by `lines_at`.

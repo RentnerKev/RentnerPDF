@@ -1,0 +1,97 @@
+text-truncation: 1 page
+
+page 1: 298.00 x 420.00
+  clip 28.35 28.35 241.31x18.00 6seg
+  text 28.35 42.00 w=228.07 noto sans 700 normal 12.00pt #000000 "Order overview for the construction si"
+  text 256.42 42.00 w=10.26 noto sans 700 normal 12.00pt #000000 "…"
+  end clip
+  clip 28.35 52.35 102.05x37.12 6seg
+  text 28.35 62.03 w=98.68 noto sans 400 normal 9.00pt #000000 "Muster GmbH & Co. KG"
+  text 28.35 74.40 w=86.60 noto sans 400 normal 9.00pt #000000 "Musterstraße 1, rear"
+  text 28.35 86.78 w=34.70 noto sans 400 normal 9.00pt #000000 "building"
+  text 63.04 86.78 w=7.12 noto sans 400 normal 9.00pt #000000 "…"
+  end clip
+  clip 184.61 52.35 85.04x37.12 6seg
+  text 187.77 62.03 w=74.76 noto sans 400 normal 9.00pt #62748e "Customer referen"
+  text 262.53 62.03 w=7.12 noto sans 400 normal 9.00pt #62748e "…"
+  end clip
+  rect 28.35 110.85 241.31x0.75 #000000
+  text 31.35 106.65 w=15.47 noto sans 700 normal 9.00pt #000000 "No."
+  text 71.03 106.65 w=35.15 noto sans 700 normal 9.00pt #000000 "Product"
+  text 244.33 106.65 w=22.32 noto sans 700 normal 9.00pt #000000 "Price"
+  rect 28.35 126.97 241.31x0.75 #cad5e2
+  text 31.35 122.78 w=20.59 noto sans 400 normal 9.00pt #000000 "4711"
+  clip 68.03 111.60 107.72x15.38 6seg
+  text 71.03 122.78 w=93.11 noto sans 400 normal 9.00pt #000000 "Stainless steel hexago"
+  text 164.14 122.78 w=7.12 noto sans 400 normal 9.00pt #000000 "…"
+  end clip
+  text 236.16 122.78 w=30.49 noto sans 400 normal 9.00pt #000000 "12.90 €"
+  rect 28.35 155.47 241.31x0.75 #cad5e2
+  text 31.35 145.09 w=20.59 noto sans 400 normal 9.00pt #000000 "4712"
+  clip 68.03 127.72 107.72x27.75 6seg
+  text 71.03 138.90 w=94.38 noto sans 400 normal 9.00pt #000000 "Heavy-duty anchor for"
+  text 71.03 151.28 w=91.70 noto sans 400 normal 9.00pt #000000 "cracked and uncracke"
+  text 162.73 151.28 w=7.12 noto sans 400 normal 9.00pt #000000 "…"
+  end clip
+  text 236.16 145.09 w=30.49 noto sans 400 normal 9.00pt #000000 "48.00 €"
+  rect 28.35 171.60 241.31x0.75 #cad5e2
+  text 31.35 167.40 w=20.59 noto sans 400 normal 9.00pt #000000 "4713"
+  clip 68.03 156.22 107.72x15.38 6seg
+  text 71.03 167.40 w=48.69 noto sans 400 normal 9.00pt #000000 "Hex nut M8"
+  end clip
+  text 241.31 167.40 w=25.34 noto sans 400 normal 9.00pt #000000 "3.50 €"
+  rect 28.35 181.35 241.31x14.00 #f1f5f9
+  clip 28.35 181.35 190.28x14.00 6seg
+  text 31.35 191.45 w=52.49 noto sans 700 normal 8.00pt #000000 "Item in stock"
+  end clip
+  clip 218.63 181.35 51.02x14.00 6seg
+  text 221.63 191.45 w=35.38 noto sans 700 normal 8.00pt #000000 "Storage l"
+  text 257.01 191.45 w=6.84 noto sans 700 normal 8.00pt #000000 "…"
+  end clip
+  clip 28.35 195.35 190.28x14.00 6seg
+  text 31.35 205.45 w=176.59 noto sans 400 normal 8.00pt #000000 "Stainless steel hexagon head screw with washe"
+  text 207.94 205.45 w=6.33 noto sans 400 normal 8.00pt #000000 "…"
+  end clip
+  clip 218.63 195.35 51.02x14.00 6seg
+  text 221.63 205.45 w=37.24 noto sans 400 normal 8.00pt #000000 "Aisle 4, sh"
+  text 258.87 205.45 w=6.33 noto sans 400 normal 8.00pt #000000 "…"
+  end clip
+  clip 28.35 209.35 190.28x14.00 6seg
+  text 31.35 219.45 w=43.28 noto sans 400 normal 8.00pt #000000 "Hex nut M8"
+  end clip
+  clip 218.63 209.35 51.02x14.00 6seg
+  text 221.63 219.45 w=24.24 noto sans 400 normal 8.00pt #000000 "Aisle 4"
+  end clip
+  clip 28.35 223.35 190.28x14.00 6seg
+  text 31.35 233.45 w=172.41 noto sans 400 normal 8.00pt #000000 "Heavy-duty anchor for cracked and uncracked"
+  text 203.75 233.45 w=6.33 noto sans 400 normal 8.00pt #000000 "…"
+  end clip
+  clip 218.63 223.35 51.02x14.00 6seg
+  text 221.63 233.45 w=37.90 noto sans 400 normal 8.00pt #000000 "Outdoor s"
+  text 259.53 233.45 w=6.33 noto sans 400 normal 8.00pt #000000 "…"
+  end clip
+  clip 28.35 246.35 170.08x24.75 6seg
+  text 28.35 256.03 w=29.62 noto sans 400 normal 9.00pt #000000 "Please "
+  text 57.97 256.03 w=82.01 noto sans 700 normal 9.00pt #000000 "check the delivery"
+  text 139.97 256.03 w=56.25 noto sans 400 normal 9.00pt #000000 " and read the"
+  text 28.35 268.40 w=122.21 noto sans 400 normal 9.00pt #1447e6 "return policy for damaged or"
+  text 150.56 268.40 w=7.12 noto sans 400 normal 9.00pt #000000 "…"
+  rect 28.35 269.30 122.21x0.45 #1447e6
+  end clip
+  rect 28.35 277.10 0.75x12.38 #cad5e2
+  clip 29.10 277.10 112.64x12.38 6seg
+  text 118.13 286.78 w=23.61 noto sans hebrew 400 normal 9.00pt #000000 "הזמנה"
+  text 115.79 286.78 w=2.34 noto sans 400 normal 9.00pt #000000 " "
+  text 97.98 286.78 w=17.80 noto sans hebrew 400 normal 9.00pt #000000 "עבור"
+  text 95.64 286.78 w=2.34 noto sans 400 normal 9.00pt #000000 " "
+  text 79.08 286.78 w=16.56 noto sans hebrew 400 normal 9.00pt #000000 "אתר"
+  text 76.74 286.78 w=2.34 noto sans 400 normal 9.00pt #000000 " "
+  text 51.89 286.78 w=24.85 noto sans hebrew 400 normal 9.00pt #000000 "הבנייה"
+  text 49.55 286.78 w=2.34 noto sans 400 normal 9.00pt #000000 " "
+  text 44.41 286.78 w=5.15 noto sans hebrew 400 normal 9.00pt #000000 "ב"
+  text 37.29 286.78 w=7.12 noto sans 400 normal 9.00pt #000000 "…"
+  end clip
+  link 28.35 258.72 122.21x12.38 -> https://example.com/returns
+
+outline
+  "Order overview for the construction site in Musterstadt" page 1 28.35 28.35

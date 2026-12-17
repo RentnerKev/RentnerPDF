@@ -1,7 +1,7 @@
 //! Text leaves: a text node's paragraph, shaped once while the tree is built
 //! and broken into lines for every width the layout algorithms ask about.
 
-use std::sync::{Arc, LazyLock};
+use std::sync::{Arc, LazyLock, OnceLock};
 
 use super::geometry::{AvailableSpace, Size};
 
@@ -12,8 +12,8 @@ use crate::display::Fill;
 use crate::error::Error;
 use crate::style::{LineHeight, TextDecorations, TextStyle, TextTransform};
 use crate::text::{
-    FontChain, FontRegistry, LineHeight as TextLineHeight, LineLayout, MeasuredLines,
-    ParagraphStyle, ShapedText, Typesetter,
+    Ellipsis, FontChain, FontRegistry, LineHeight as TextLineHeight, LineLayout, MeasuredLines,
+    ParagraphStyle, ShapedText, Truncation, Typesetter,
 };
 
 /// Underline and strikeout of fonts without `post` or `OS/2` values: the
@@ -78,6 +78,20 @@ pub(super) struct PreparedParagraph {
     pub(super) style: ParagraphStyle,
     pub(super) chain: Arc<FontChain>,
     pub(super) transform: TextTransform,
+    /// Which lines of the paragraph's text end with an ellipsis.
+    pub(super) truncation: Truncation,
+    ellipsis: OnceLock<Arc<Ellipsis>>,
+}
+
+impl PreparedParagraph {
+    /// The ellipsis in this style, shaped on first use.
+    fn ellipsis(&self, typesetter: &mut Typesetter<'_>) -> Result<Arc<Ellipsis>, Error> {
+        if let Some(ellipsis) = self.ellipsis.get() {
+            return Ok(Arc::clone(ellipsis));
+        }
+        let ellipsis = typesetter.ellipsis(self.truncation, &self.style, &self.chain)?;
+        Ok(Arc::clone(self.ellipsis.get_or_init(|| Arc::new(ellipsis))))
+    }
 }
 
 pub(crate) struct TextLeaf {
@@ -176,7 +190,7 @@ impl TextLeaf {
         } else {
             ShapedText::default()
         };
-        Ok(self.sizes(shaped))
+        self.sizes(typesetter, shaped)
     }
 
     pub(super) fn shape_resolved(
@@ -198,21 +212,28 @@ impl TextLeaf {
         match &self.inline {
             Some(inline) => {
                 let shaped = inline.shape(typesetter, &self.paragraph, text, ends)?;
-                Ok(self.sizes(shaped))
+                self.sizes(typesetter, shaped)
             }
             None => self.shape(typesetter, text),
         }
     }
 
-    fn sizes(&self, mut shaped: ShapedText) -> Shaped {
+    fn sizes(
+        &self,
+        typesetter: &mut Typesetter<'_>,
+        mut shaped: ShapedText,
+    ) -> Result<Shaped, Error> {
+        if self.paragraph.truncation.is_active() {
+            shaped.set_ellipsis(self.paragraph.ellipsis(typesetter)?);
+        }
         let (min_content, max_content, max_content_height) =
             shaped.intrinsic_sizes(&self.paragraph.style);
-        Shaped {
+        Ok(Shaped {
             min_content,
             max_content,
             max_content_height,
             text: Arc::new(shaped),
-        }
+        })
     }
 
     /// Makes a shaped text the leaf's text; lines are broken again by the
@@ -293,6 +314,14 @@ impl TextLeaf {
         )
     }
 
+    /// Characters no font covers, including those of an ellipsis that shows.
+    pub(super) fn missing(&self) -> &[char] {
+        self.lines
+            .paragraph
+            .as_deref()
+            .map_or_else(|| self.shaped().missing(), |paragraph| &paragraph.missing)
+    }
+
     pub(super) fn shaped(&self) -> &ShapedText {
         self.shaped.as_deref().unwrap_or_else(|| &EMPTY_TEXT)
     }
@@ -319,11 +348,23 @@ impl TextLeaf {
             (Some(_), AvailableSpace::Definite(content)) => content,
             (Some(width), _) => width,
             (None, AvailableSpace::MinContent) => self.min_content,
+            (None, AvailableSpace::CutContent) => self.cut_content(),
             (None, AvailableSpace::MaxContent) => self.max_content,
             (None, AvailableSpace::Definite(width)) => {
                 width.min(self.max_content).max(self.min_content)
             }
         }
+    }
+
+    /// The min-content width if lines can end with an ellipsis before it.
+    fn cut_content(&self) -> f32 {
+        self.paragraph
+            .ellipsis
+            .get()
+            .filter(|ellipsis| ellipsis.shortens_lines())
+            .map_or(self.min_content, |ellipsis| {
+                self.min_content.min(ellipsis.width())
+            })
     }
 
     fn height_at(&mut self, width: f32) -> f32 {
@@ -355,8 +396,10 @@ impl TextLeaf {
         let shaped = self.shaped();
         let clusters = &shaped.paragraph.clusters;
         // Without an internal breakpoint, a single line can only change its
-        // alignment. Even a narrower box still holds the full line.
+        // alignment, unless an ellipsis cuts it. Even a narrower box still
+        // holds the full line.
         if self.lines.lines.len() == 1
+            && shaped.ellipsis.is_none()
             && !shaped.has_alternate_shape()
             && clusters.windows(2).all(|pair| {
                 !pair[0].is_hard_break() && !pair[1].break_before() && !pair[1].emergency_before()
@@ -434,5 +477,7 @@ pub(super) fn prepare_paragraph(
         style,
         chain,
         transform: text.text_transform,
+        truncation: text.truncation,
+        ellipsis: OnceLock::new(),
     })
 }

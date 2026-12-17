@@ -147,7 +147,16 @@ impl Layout {
         let outer_width = inputs.known_dimensions.width.or(self.size.width);
         let definite = outer_width.is_some()
             || matches!(inputs.available_space.width, AvailableSpace::Definite(_));
-        let (col_min, col_max) = intrinsic_widths(tree, table, &hidden, gaps, definite);
+        // Truncated cells let their columns shrink, unless the content asks
+        // for its own width.
+        let minimum = if inputs.known_dimensions.width.is_none()
+            && inputs.available_space.width == AvailableSpace::MinContent
+        {
+            AvailableSpace::MinContent
+        } else {
+            AvailableSpace::CutContent
+        };
+        let (col_min, col_max) = intrinsic_widths(tree, table, &hidden, gaps, definite, minimum);
 
         let sizing_for = |content_width: Option<f32>| -> Vec<Sizing> {
             table
@@ -205,7 +214,7 @@ impl Layout {
         let content_width = match outer_width {
             Some(width) => width - horizontal,
             None => match inputs.available_space.width {
-                AvailableSpace::MinContent => min_content,
+                AvailableSpace::MinContent | AvailableSpace::CutContent => min_content,
                 AvailableSpace::MaxContent => intrinsic(true),
                 AvailableSpace::Definite(available) => (available - horizontal).max(min_content),
             },
@@ -469,6 +478,7 @@ fn intrinsic_widths(
     hidden: &[bool],
     gaps: impl Fn(usize) -> f32,
     definite: bool,
+    minimum: AvailableSpace,
 ) -> (Vec<f32>, Vec<f32>) {
     let widths = &table.columns;
     let columns = widths.len();
@@ -511,7 +521,17 @@ fn intrinsic_widths(
         if item.col >= columns {
             return;
         }
-        let min = measure_width(tree, item.id, AvailableSpace::MinContent);
+        let spanned = widths.get(item.col..).unwrap_or_default();
+        let minimum = if spanned
+            .iter()
+            .take(item.col_span)
+            .all(|width| *width == ColumnWidth::MinContent)
+        {
+            AvailableSpace::MinContent
+        } else {
+            minimum
+        };
+        let min = measure_width(tree, item.id, minimum);
         let max = if measure_max[item.col] {
             measure_width(tree, item.id, AvailableSpace::MaxContent).max(min)
         } else {

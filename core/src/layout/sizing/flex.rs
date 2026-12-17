@@ -200,7 +200,7 @@ impl BoxTree {
                     peak = peak.max(width);
                     count += 1;
                 }
-                if axes.row && !(wrap && mode == AvailableSpace::MinContent) {
+                if axes.row && !(wrap && mode.is_minimum()) {
                     sum + (count.saturating_sub(1) as f32)
                         * style.gap.width.resolve(None).unwrap_or(0.0)
                 } else {

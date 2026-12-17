@@ -916,8 +916,8 @@ impl Painter<'_, '_> {
             let run = paragraph.runs.get(fragment.run);
             let part = run
                 .and_then(crate::text::Run::inline)
-                .and_then(|index| inline.parts.get(index as usize));
-            let (Some(run), Some(&part)) = (run, part) else {
+                .and_then(|index| inline.part(index));
+            let (Some(run), Some(part)) = (run, part) else {
                 return Err(Error::new(
                     ErrorCode::Internal,
                     "missing inline paint style",

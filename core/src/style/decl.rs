@@ -468,6 +468,8 @@ pub(crate) enum Decl {
     NumericVariant(NumericVariant),
     Overflow(Overflow),
     TextOverflow(TextOverflow),
+    /// `line-clamp`: the lines a text keeps; `None` for `none`.
+    LineClamp(Option<u16>),
     BreakBefore(BreakBetween),
     BreakAfter(BreakBetween),
     BreakInside(BreakInside),
@@ -492,7 +494,6 @@ impl Decl {
             Self::Opacity(_)
             // Lays out as `pre-wrap`: preserved spaces still hang.
             | Self::WhiteSpaceCollapse(WhiteSpaceCollapse::BreakSpaces)
-            | Self::TextOverflow(_)
             // Inline-level boxes are laid out at block level.
             | Self::Display(
                 Display::Inline | Display::InlineBlock | Display::InlineFlex | Display::InlineGrid,

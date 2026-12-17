@@ -7,8 +7,8 @@ use super::table::Emit;
 use crate::style::candidate::{Modifier, ValueSpec};
 use crate::style::color::{Color, ColorError, Rgba, parse_color};
 use crate::style::decl::{
-    Corner, Decl, FontSizePairs, GridLine, GridTemplate, LengthOrAuto, LineHeight, Side, Size,
-    Track, TrackBreadth, parse_font_stretch,
+    Corner, Decl, FontSizePairs, GridLine, GridTemplate, LengthOrAuto, LineHeight, Overflow, Side,
+    Size, Track, TrackBreadth, parse_font_stretch,
 };
 use crate::style::theme::{Theme, parse_font_family, parse_font_weight, parse_line_height};
 use crate::style::units::{Length, PT_PER_PX, Unit, UnitContext, parse_dimension};
@@ -218,6 +218,16 @@ pub(crate) fn resolve(request: &Request<'_, '_>) -> Resolved {
         Emit::Opacity => Ok(vec![Decl::Opacity(percentage_fraction(request)?)]),
         Emit::Widows => Ok(vec![Decl::Widows(line_count(request)?)]),
         Emit::Orphans => Ok(vec![Decl::Orphans(line_count(request)?)]),
+        Emit::LineClamp => match request.value {
+            ValueSpec::Named("none") => Ok(vec![
+                Decl::Overflow(Overflow::Visible),
+                Decl::LineClamp(None),
+            ]),
+            _ => Ok(vec![
+                Decl::Overflow(Overflow::Hidden),
+                Decl::LineClamp(Some(line_count(request)?)),
+            ]),
+        },
     }
 }
 
