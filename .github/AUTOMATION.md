@@ -152,18 +152,20 @@ GitHub also attests releases published with release immutability enabled. Use `g
 
 ## Repeat a release build
 
-A second build of a release tag gives the same bytes as the published packages, so anyone can check that they come from the tagged source:
+With the same tools, a second build of a release tag gives the same bytes as the published packages. Anyone can check that a package comes from the tagged source:
 
-| Artifact                                 | Same SHA-256 hash            | What must match                                                                        |
-| ---------------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------- |
-| WebAssembly modules and their JavaScript | Yes                          | Rust from `core/rust-toolchain.toml` and Bun from `package.json`, on Linux             |
-| TypeScript output                        | Yes                          | Bun and `bun.lock`                                                                     |
-| Linux addons                             | Yes                          | Rust, and Zig and cargo-zigbuild from [platforms.yml](workflows/platforms.yml)         |
-| Windows addons                           | Yes, in releases after 1.3.0 | Rust, and the MSVC linker and Windows SDK of the runner image                          |
-| npm tarballs                             | Yes, in releases after 1.3.0 | Their contents, and the Node.js and npm versions, because they compress the archive    |
-| `npm-provenance.intoto.jsonl`            | No                           | The signatures are new for each publication. [Verify them](#verify-release-signatures) |
+| Artifact                                 | Same SHA-256 hash                                        | What must match                                                                        |
+| ---------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| WebAssembly modules and their JavaScript | Yes                                                      | Rust from `core/rust-toolchain.toml` and Bun from `package.json`, on Linux             |
+| TypeScript output                        | Yes                                                      | Bun and `bun.lock`                                                                     |
+| Linux addons                             | Yes                                                      | Rust, and Zig and cargo-zigbuild from [platforms.yml](workflows/platforms.yml)         |
+| Windows addons                           | Only with the same MSVC version, in releases after 1.3.0 | Rust, and the MSVC linker and Windows SDK of the runner image                          |
+| npm tarballs                             | Yes, in releases after 1.3.0                             | Their contents, and the Node.js and npm versions, because they compress the archive    |
+| `npm-provenance.intoto.jsonl`            | No                                                       | The signatures are new for each publication. [Verify them](#verify-release-signatures) |
 
-The first five rows are also the artifacts that the `Repeatable builds` workflow compares. Two versions are not pinned: the runner image brings the MSVC linker, and `setup-node` installs the latest Node.js 26. The log of the release run names the image and the Node.js version for as long as GitHub keeps it.
+The `Repeatable builds` workflow compares the first five rows. Two versions are not pinned: the runner image brings the MSVC linker, and `setup-node` installs the latest Node.js 26. The log of the release run names the image and the Node.js version for as long as GitHub keeps it.
+
+Windows addons therefore repeat only with the same MSVC version. Two images of `windows-latest` in December 2026 gave equal code, but the linker recorded other tool versions in the file header. GitHub always runs the current images, so a later repetition needs that MSVC version on another machine.
 
 Up to 1.3.0, the Windows addons contain the build time and a random debug ID. The contents of the other packages can be repeated, but a local Linux build packs the engines as executable files, so the tarball hashes differ.
 
