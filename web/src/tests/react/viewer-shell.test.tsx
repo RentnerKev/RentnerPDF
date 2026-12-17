@@ -17,7 +17,13 @@ import { ViewerSearchBar } from '../../react/viewer-search-bar.tsx'
 import { ViewerShell } from '../../react/viewer-shell.tsx'
 import { ViewerSidebar } from '../../react/viewer-sidebar.tsx'
 import { ViewerToolbar } from '../../react/viewer-toolbar.tsx'
-import { enter, fire, withReactRoot, type HostElement } from './client-root.ts'
+import {
+    enter,
+    fire,
+    screenOf,
+    withReactRoot,
+    type HostElement,
+} from './client-root.ts'
 
 // React exposes act() in its development build.
 const clientTest = test.skipIf(process.env.NODE_ENV === 'production')
@@ -139,15 +145,7 @@ async function withViewer(
             )
         }
         await update({})
-        const all = (label: string) =>
-            container.findAll(
-                (element) => element.getAttribute('aria-label') === label,
-            )
-        const get = (label: string) => {
-            const [element] = all(label)
-            if (element === undefined) throw new Error(`No "${label}"`)
-            return element
-        }
+        const { all, get, until } = screenOf(container)
         const viewport = get('PDF pages')
         await run({
             errors,
@@ -158,15 +156,7 @@ async function withViewer(
             click: async (label) => fire(get(label), 'click'),
             press: async (key, modifiers) =>
                 fire(viewport, 'keydown', { key, ...modifiers }),
-            until: async (condition) => {
-                const end = performance.now() + 10_000
-                while (!condition()) {
-                    if (performance.now() > end)
-                        throw new Error('The viewer did not get there')
-                    // oxlint-disable-next-line no-await-in-loop -- Waits for one condition.
-                    await React.act(async () => Bun.sleep(5))
-                }
-            },
+            until,
         })
     })
 }
@@ -466,7 +456,13 @@ clientTest('says why the outline is empty', async () => {
 const formField = (
     name: string,
     properties: Partial<PdfFormField> = {},
-): PdfFormField => ({ ...box, name, type: 'text', value: '', ...properties })
+): PdfFormField => ({
+    ...box,
+    name,
+    type: 'text',
+    value: '',
+    ...properties,
+})
 
 clientTest('collects the changed values of a form', async () => {
     const options = [
