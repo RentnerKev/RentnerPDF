@@ -158,11 +158,13 @@ The WebAssembly tests load the local build from `bun run build:wasm`.
 | `.github/`       | Workflows, automation scripts and their tests                                                   |
 | `docs`           | Usage guide, migration guides, recipes, Tailwind support matrix, benchmarks                     |
 
-See [CONTRIBUTING](.github/CONTRIBUTING.md) for the full workflow.
+See the [architecture](docs/architecture.md) for how the parts work together and [CONTRIBUTING](.github/CONTRIBUTING.md) for the full workflow.
 
 ## Security & Support
 
 - [Security policy](SECURITY.md) – report vulnerabilities privately.
+- [Security model](docs/security-model.md) – untrusted input, trust boundaries and known risks.
+- [Governance](.github/GOVERNANCE.md) and [roadmap](docs/roadmap.md).
 - [Support](.github/SUPPORT.md) and [Code of Conduct](.github/CODE_OF_CONDUCT.md).
 - [Verify release signatures](.github/AUTOMATION.md#verify-release-signatures).
 
