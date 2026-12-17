@@ -72,7 +72,7 @@ export const budgetSummary = (
                   '',
                   '### How to accept a regression',
                   '',
-                  `A maintainer adds the \`${acceptanceLabel}\` label to the pull request, and the PR body names every failing budget with a justification, one line each:`,
+                  `A maintainer first adds the \`${acceptanceLabel}\` label to the pull request. Then the PR body names every failing budget with a justification, one line each; this edit re-runs the check:`,
                   '',
                   '```',
                   ...failing.map(
