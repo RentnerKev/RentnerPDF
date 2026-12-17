@@ -114,6 +114,11 @@ fn truncated() -> Error {
 pub(super) struct Writer(Vec<u8>);
 
 impl Writer {
+    #[cfg(test)]
+    pub(super) fn capacity(&self) -> usize {
+        self.0.capacity()
+    }
+
     fn write(&mut self, bytes: &[u8]) -> Result<(), Error> {
         self.0
             .try_reserve(bytes.len())
