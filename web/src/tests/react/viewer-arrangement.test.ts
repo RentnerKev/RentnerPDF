@@ -1,10 +1,15 @@
 import { expect, test } from 'bun:test'
-import type { PageArrangement } from '../../react/Types/viewer.ts'
+import type { PageArrangement, PickedFile } from '../../react/Types/viewer.ts'
 import {
+    addFiles,
     arrangePages,
+    describeExportError,
+    exportParts,
     exportedPages,
     focusPage,
+    moveFile,
     movePages,
+    removeFile,
     rotatePages,
     selectPageRange,
     toggleAllPages,
@@ -77,4 +82,55 @@ test('selecting all pages again clears the selection', () => {
     const all = toggleAllPages(select(arrangePages(3), 1))
     expect(all.selected.size).toBe(3)
     expect(toggleAllPages(all).selected.size).toBe(0)
+})
+
+const pdf = (name: string): PickedFile => new File(['%PDF-'], name)
+
+/** The names before and after the open document. */
+const around = (pages: PageArrangement) => {
+    const { before, after } = exportParts(pages)
+    return [before, after].map((files) =>
+        files.map((file) => (file as PickedFile).name),
+    )
+}
+
+test('added PDFs follow the document until they are moved', () => {
+    let pages = addFiles(arrangePages(2), [pdf('a.pdf'), pdf('b.pdf')])
+    expect(exportParts(pages).pages).toEqual([0, 1])
+    expect(around(pages)).toEqual([[], ['a.pdf', 'b.pdf']])
+
+    const [open, a, b] = pages.files
+    pages = moveFile(moveFile(pages, b!.id, -1), b!.id, -1)
+    expect(around(pages)).toEqual([['b.pdf'], ['a.pdf']])
+    expect(moveFile(pages, b!.id, -1)).toBe(pages)
+    expect(moveFile(pages, a!.id, 1)).toBe(pages)
+    expect(around(moveFile(pages, open!.id, 1))).toEqual([
+        ['b.pdf', 'a.pdf'],
+        [],
+    ])
+
+    // A removed file can come back, with a number of its own.
+    pages = addFiles(removeFile(pages, a!.id), [pdf('a.pdf')])
+    expect(around(pages)).toEqual([['b.pdf'], ['a.pdf']])
+    expect(new Set(pages.files.map(({ id }) => id)).size).toBe(3)
+})
+
+test('a failed merge names its PDF', () => {
+    const pages = moveFile(addFiles(arrangePages(1), [pdf('scan.pdf')]), 1, -1)
+    const describe = (code: string, path?: string, arranged = pages) =>
+        describeExportError({ code, path }, arranged)
+    expect(describe('UNSUPPORTED_PDF', 'sources[0]')).toBe(
+        'scan.pdf is damaged or encrypted and cannot be merged.',
+    )
+    expect(describe('UNSUPPORTED_PDF', 'sources[1]')).toBe(
+        'This document is damaged or encrypted and cannot be merged.',
+    )
+    expect(describe('LIMIT_EXCEEDED')).toBe('The PDFs are too large to merge.')
+    for (const error of [undefined, new Error('offline')])
+        expect(describeExportError(error, pages)).toBe(
+            'Could not export the pages.',
+        )
+    expect(describe('UNSUPPORTED_PDF', undefined, arrangePages(1))).toBe(
+        'Could not export the pages.',
+    )
 })

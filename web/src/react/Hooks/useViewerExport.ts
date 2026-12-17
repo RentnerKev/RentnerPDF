@@ -6,7 +6,8 @@ import {
 } from 'react'
 import type { PageArrangement, ViewerExportProps } from '../Types/viewer.ts'
 import {
-    exportedPages,
+    describeExportError,
+    exportParts,
     focusPage,
     movePages,
     pageRotation,
@@ -39,7 +40,7 @@ export function useViewerExport({
     goToPage,
     onExport,
 }: ViewerExportProps) {
-    const { order, selected } = pages
+    const { order, selected, files } = pages
     // The list follows the viewer until someone works in it.
     const current = pages.active ?? activePage
     const position = order.indexOf(current)
@@ -81,8 +82,8 @@ export function useViewerExport({
     const toggleAll = () => change(toggleAllPages)
     const runExport = async () => {
         setMessage(undefined)
-        if (!(await onExport(exportedPages(pages))))
-            setMessage('Could not export the pages.')
+        const error = await onExport(exportParts(pages))
+        if (error !== undefined) setMessage(describeExportError(error, pages))
     }
 
     const handlePage = useCallback(
@@ -137,9 +138,11 @@ export function useViewerExport({
             current,
             isComplete,
             exportLabel:
-                selected.size && !isComplete
-                    ? `Export ${countPages(selected.size)}`
-                    : 'Export all pages',
+                files.length > 1
+                    ? `Merge ${files.length} PDFs`
+                    : selected.size && !isComplete
+                      ? `Export ${countPages(selected.size)}`
+                      : 'Export all pages',
             status:
                 message ??
                 (selected.size
@@ -155,6 +158,7 @@ export function useViewerExport({
             handleMoveDown: () => move(1),
             handleRotate: rotate,
             handleExport: () => void runExport(),
+            handleAnnounce: setMessage,
         },
         refs: list.refs,
     }

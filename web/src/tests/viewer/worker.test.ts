@@ -506,6 +506,70 @@ test('an export of selected pages keeps the values filled into a form', async ()
     }
 })
 
+test('merges other PDFs around a layout and around a filled form', async () => {
+    const form = fixture('pdf/viewer-form.pdf')
+    const layout = await openPdf({ document: mixedPages })
+    try {
+        const merged = await reopen(
+            await layout.getPdfBlob({
+                pages: [1],
+                before: [{ pdf: form, pages: [{ pageIndex: 0, rotate: 90 }] }],
+                after: [new Blob([form])],
+            }),
+        )
+        expect(merged.map(({ width, height }) => [width, height])).toEqual([
+            [400, 480],
+            [140, 80],
+            [480, 400],
+        ])
+        expect(merged[1]?.text).toBe('Second')
+        expect(
+            merged.map(({ fields }) => fields.map(([name]) => name)),
+        ).toEqual([['notes'], [], ['notes_2']])
+    } finally {
+        layout.close()
+    }
+
+    const pdf = await openPdf(form)
+    try {
+        const [filled, added] = await reopen(
+            await pdf.getPdfBlob({
+                formValues: { notes: 'Dvořák' },
+                after: [form.slice().buffer],
+            }),
+        )
+        expect(filled?.fields).toEqual([['notes', 'Dvořák']])
+        expect(added?.fields).not.toEqual([['notes_2', 'Dvořák']])
+        expect(added?.fields).toHaveLength(1)
+    } finally {
+        pdf.close()
+    }
+})
+
+test('names the PDF that cannot be merged and stays usable', async () => {
+    const pdf = await openPdf(fixture('pdf/viewer-form.pdf'))
+    try {
+        const refused = (options: Parameters<typeof pdf.getPdfBlob>[0]) =>
+            pdf.getPdfBlob(options).catch((reason: unknown) => reason)
+        expect(
+            await refused({ after: [new Blob(['not a PDF'])] }),
+        ).toMatchObject({ code: 'UNSUPPORTED_PDF', path: 'sources[1]' })
+        const form = new Blob([fixture('pdf/viewer-form.pdf')])
+        expect(
+            await refused({ pages: [4], before: [form, form] }),
+        ).toMatchObject({
+            code: 'INVALID_PAGE_SELECTION',
+            path: 'sources[2].pages[0]',
+        })
+        expect(
+            await refused({ after: ['report.pdf' as never] }),
+        ).toBeInstanceOf(TypeError)
+        expect(await reopen(await pdf.getPdfBlob())).toHaveLength(1)
+    } finally {
+        pdf.close()
+    }
+})
+
 test('refuses pages the document does not have and stays usable', async () => {
     const pdf = await openPdf({ document: mixedPages })
     try {

@@ -9,6 +9,7 @@ import type {
 } from './Types/viewer.ts'
 import { pageRotation } from './viewer-arrangement.ts'
 import { thumbnailRowHeight } from './viewer-layout.ts'
+import { ViewerMerge } from './viewer-merge.tsx'
 import type { ViewerPart } from './viewer-styles.ts'
 import {
     thumbnailRow,
@@ -81,7 +82,10 @@ const PageOption = memo(function PageOption({
     )
 })
 
-/** Selects, reorders and turns pages and exports them as a new PDF. */
+/**
+ * Selects, reorders and turns pages and exports them as a new PDF, alone or
+ * merged with others.
+ */
 export const ViewerExport = memo(function ViewerExport(
     props: ViewerExportProps,
 ): ReactElement {
@@ -181,6 +185,13 @@ export const ViewerExport = memo(function ViewerExport(
                 </div>
             </div>
             <div {...part('exportFooter')}>
+                <ViewerMerge
+                    part={part}
+                    icons={props.icons}
+                    pages={pages}
+                    arrange={props.arrange}
+                    announce={handler.handleAnnounce}
+                />
                 <p role="status" {...part('exportStatus')}>
                     {state.status}
                 </p>

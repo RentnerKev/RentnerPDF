@@ -6,12 +6,12 @@ import {
 } from '../engine/abort.ts'
 import { assetUrl, resolveAssetBaseUrl } from '../engine/asset-base.ts'
 import { toRentnerPdfError } from '../engine/errors.ts'
-import type { PageSelection } from '../engine/Types/page-export.ts'
 import { fromWorkerError } from '../worker/protocol.ts'
 import { createDocument } from './document.ts'
 import type { PdfRanges } from './ranges.ts'
 import { snapshot } from './source.ts'
 import type {
+    ViewerFileParts,
     ViewerInput,
     ViewerRequest,
     ViewerResponse,
@@ -332,10 +332,7 @@ class ViewerClient {
         return reply.items
     }
 
-    async file(
-        values?: PdfFormValues,
-        pages?: readonly PageSelection[],
-    ): Promise<Blob> {
+    async file(values?: PdfFormValues, parts?: ViewerFileParts): Promise<Blob> {
         const hasEdits = Boolean(values && Object.keys(values).length)
         const partial = !!this.ranges
         if (partial) {
@@ -348,7 +345,7 @@ class ViewerClient {
         const source = this.#source
         if (!source) throw abortedError(undefined)
         if ('pdf' in source) {
-            if (!hasEdits && !pages)
+            if (!hasEdits && !parts)
                 return source.pdf.slice(0, source.pdf.size, 'application/pdf')
             if (hasEdits && this.encrypted)
                 throw new Error('Cannot modify encrypted PDF forms')
@@ -356,8 +353,8 @@ class ViewerClient {
             throw new Error('Cannot modify forms on a direct layout')
         const reply = await this.#run(
             hasEdits
-                ? { type: 'fill', values: values!, pages }
-                : { type: 'export', source, pages },
+                ? { type: 'fill', values: values!, parts }
+                : { type: 'export', source, parts },
             partial,
         )
         if (reply.type !== 'exported') throw new Error('Expected a PDF file')

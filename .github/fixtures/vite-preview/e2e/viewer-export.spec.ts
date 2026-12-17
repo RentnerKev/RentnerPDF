@@ -37,6 +37,14 @@ function markedPages(): Buffer {
     ])
 }
 
+const onePage = (width: number, color: string): Buffer =>
+    pdfFromObjects([
+        '<< /Type /Catalog /Pages 2 0 R >>',
+        '<< /Type /Pages /Count 1 /Kids [3 0 R] >>',
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} 300] /Resources << >> /Contents 4 0 R >>`,
+        stream(`${color} rg 0 260 40 40 re f`),
+    ])
+
 /** The size of every page and the color of both upper corners. */
 async function readPages(page: Page, pdf: Buffer) {
     const pages = await page.evaluate(async (data) => {
@@ -174,6 +182,83 @@ test('keeps the arrangement and filled fields while the sidebar is closed', asyn
         '200x300 red -',
         '240x300 blue -',
     ])
+})
+
+const pdfFile = (name: string, data: Buffer) => ({
+    name,
+    mimeType: 'application/pdf',
+    buffer: data,
+})
+
+test('merges other PDFs before and after the selected pages', async ({
+    page,
+}) => {
+    await openExport(page)
+    const files = page.getByRole('list', { name: 'PDFs to merge' })
+    const names = () => files.getByRole('listitem').locator('span')
+    await expect(files).toHaveCount(0)
+    const cover = onePage(90, colors.yellow)
+    const [picker] = await Promise.all([
+        page.waitForEvent('filechooser'),
+        button(page, 'Add PDFs').press('Enter'),
+    ])
+    expect(picker.isMultiple()).toBe(true)
+    await picker.setFiles([
+        pdfFile('terms.pdf', onePage(80, colors.green)),
+        pdfFile('cover.pdf', cover),
+    ])
+    await status(page, '2 PDFs added')
+    await expect(names()).toHaveText([
+        'This document',
+        'terms.pdf',
+        'cover.pdf',
+    ])
+
+    // The button keeps the focus on the way to the top.
+    await button(page, 'Move cover.pdf up').press('Enter')
+    await status(page, 'cover.pdf is now number 2')
+    await expect(button(page, 'Move cover.pdf up')).toBeFocused()
+    await page.keyboard.press('Enter')
+    await status(page, 'cover.pdf is now number 1')
+    await expect(button(page, 'Move cover.pdf up')).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(names()).toHaveText([
+        'cover.pdf',
+        'This document',
+        'terms.pdf',
+    ])
+    await option(page, 'Page 3').click()
+
+    const [file] = await Promise.all([
+        page.waitForEvent('download'),
+        button(page, 'Merge 3 PDFs').click(),
+    ])
+    expect(file.suggestedFilename()).toBe('source-merged.pdf')
+    expect(await readPages(page, await download(page, 'Merge 3 PDFs'))).toEqual(
+        ['90x300 yellow -', '240x300 blue -', '80x300 green -'],
+    )
+
+    await button(page, 'Remove cover.pdf').press('Enter')
+    await expect(button(page, 'Add PDFs')).toBeFocused()
+    await button(page, 'Remove terms.pdf').click()
+    await expect(files).toHaveCount(0)
+    await expect(button(page, 'Export 1 page')).toBeEnabled()
+})
+
+test('names a PDF that cannot be merged', async ({ page }) => {
+    await openExport(page)
+    await page
+        .getByLabel('PDFs to add')
+        .setInputFiles(pdfFile('locked.pdf', protectedPage))
+    await status(page, 'locked.pdf added')
+    await button(page, 'Merge 2 PDFs').click()
+    await status(
+        page,
+        'locked.pdf is damaged or encrypted and cannot be merged.',
+    )
+    await button(page, 'Remove locked.pdf').click()
+    const exported = await download(page, 'Export all pages')
+    expect(await readPages(page, exported)).toHaveLength(5)
 })
 
 test('shows a page of the list in the view', async ({ page }) => {
