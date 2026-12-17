@@ -60,6 +60,7 @@ const modules = [
     'usage/preview/preview.tsx',
     'usage/preview/live-preview.tsx',
     'usage/preview/preview-route.ts',
+    'usage/preview/viewer-control.tsx',
     'migration/mapping.tsx',
     'migration/invoice.tsx',
     'migration/pdfmake.ts',

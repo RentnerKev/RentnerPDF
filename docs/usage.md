@@ -1716,6 +1716,69 @@ export function InvoiceViewer({
 
 When the document changes, its current pages stay visible and keep their position until the new ones are ready.
 
+#### Control the viewer from your app
+
+Your app can set the current page, the zoom and the search, and follow what the reader does. The toolbar of the viewer and your own controls then always show the same values:
+
+<!-- snippet: web/src/tests/docs/usage/preview/viewer-control.tsx#viewer-control -->
+
+```tsx
+import PdfViewer, { type PdfSource } from '@rentnerkev/pdf/viewer'
+import { useState } from 'react'
+
+export function ContractReader({ source }: { source: PdfSource }) {
+    const [page, setPage] = useState(1)
+    const [scale, setScale] = useState(1)
+    const [searchQuery, setSearchQuery] = useState('')
+    return (
+        <section className="flex h-full flex-col">
+            <nav className="flex gap-2" aria-label="Contract">
+                <button type="button" onClick={() => setPage(1)}>
+                    Summary
+                </button>
+                <button type="button" onClick={() => setPage(4)}>
+                    Signatures
+                </button>
+                <button type="button" onClick={() => setScale(1)}>
+                    Actual size
+                </button>
+                <button
+                    type="button"
+                    onClick={() => setSearchQuery('notice period')}
+                >
+                    Notice periods
+                </button>
+                <output>
+                    Page {page} at {Math.round(scale * 100)} %
+                </output>
+            </nav>
+            <PdfViewer
+                source={source}
+                page={page}
+                onPageChange={setPage}
+                scale={scale}
+                onScaleChange={setScale}
+                searchQuery={searchQuery}
+                onSearchQueryChange={setSearchQuery}
+                className="min-h-0 flex-1"
+            />
+        </section>
+    )
+}
+```
+
+| Props                                | Value                                                                       |
+| ------------------------------------ | --------------------------------------------------------------------------- |
+| `page`, `onPageChange`               | The page at the top of the viewport, counted from 1                         |
+| `scale`, `onScaleChange`             | The zoom as a factor from 0.25 to 4, so `1` is 100 %, as for `initialScale` |
+| `searchQuery`, `onSearchQueryChange` | The text to find; an empty string ends the search                           |
+
+- All of them are optional and independent. Without `page`, `scale` or `searchQuery`, the viewer keeps the value itself, and the callback still reports every change.
+- A callback reports what the reader does, with the toolbar, the keyboard, a link, the outline or by scrolling. It does not repeat a value that comes from your app.
+- With `scale` or `searchQuery`, the viewer waits for the new value from your app. Scrolling cannot wait, so `page` moves the viewer only when its value changes.
+- A page or zoom out of bounds becomes the nearest possible one, and the callback reports it. A new document opens at `page`, or at its first page without it.
+- `searchQuery` also works with `toolbar={false}` or `search: false`, for an app with its own search field. Closing the search bar reports an empty string.
+
 #### Export pages from the viewer
 
 The **Export** tab of the sidebar downloads selected pages as a new PDF. Its list shows the pages in the order of the new file. A click selects a page, and a click with Shift selects every page up to it. The buttons above the list move the selected pages and turn them. Without a selection, the export takes all pages. Values filled into a form are part of it, and the rules of [`exportPages()`](#export-pages-of-a-pdf) apply.

@@ -20,11 +20,12 @@ const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 // 1.3.1: documents as a source bring their own fonts and replace each other
 // in place, and the shell is shared with the canvas preview. The sidebar
 // selects, reorders and turns pages to export and merges them with other PDFs.
+// An app can control the page, the zoom and the search.
 const viewerCoreBudget = 44 * 1024
-const viewerBudget = 102 * 1024
+const viewerBudget = 104 * 1024
 // The canvas preview (1.3.1) and the parts of the viewer it shares, without
 // its toolbar, search field and sidebar.
-const livePreviewBudget = 80 * 1024
+const livePreviewBudget = 82 * 1024
 
 const selections = [
     {
