@@ -13,6 +13,8 @@ CI has two required jobs:
 
 The required `quality` job and the npm release gate reject normal and build dependencies for every native target, the WASM engine, the standalone WASM viewer and the full feature set. Run `bun --no-env-file .github/scripts/ci/production-dependencies.ts` locally. The check also rejects runtime dependencies and required peers in the private root `package.json`.
 
+The `coverage` job is not required. It runs `bun run coverage` and writes the statement coverage of `core/src` and `web/src` to its job summary, with the modules and files that have the largest gaps. It sets no threshold, uploads nothing and fails only when a test or the measurement fails. [CONTRIBUTING](CONTRIBUTING.md#test-coverage) explains what counts. `cargo-llvm-cov` is installed from its release archive with a pinned SHA-256; Dependabot does not update it.
+
 The `text oracle` job runs the locked workspace in `tools/text-oracle` and compares cluster mapping, glyphs and line breaks with `parley_engine` on the text corpus.
 
 The `react <version>` jobs are not required. They check the React path (`@rentnerkev/pdf/react`) against React 19.0.0 (the oldest supported release), the `latest` release and the `canary` channel: each installs that version as a dev dependency (canary builds are exempt from the one-day minimum release age), builds the package, runs `web/src/tests/react` with React's development and production builds, and renders through the built package on Node.js (`.github/scripts/ci/react-smoke.ts`). A failing canary job is an early warning that React changed its server markup, not a release blocker.
@@ -69,9 +71,9 @@ The `PR Labels` workflow labels every pull request against `main`, including tho
 | `!` in the title | `breaking-change`                                                                                                                            |
 | Changed paths    | `area: core`, `area: web`, `area: viewer`, `area: playground`, `area: benchmarks`, `ci` (rules in [labeler.yml](labeler.yml))                |
 
-A title edit replaces the labels of the old title. The workflow removes no other labels. It adds a missing label again on the next push, so correct the title instead of removing a type label. `security`, `benchmark-report` and `performance-regression-accepted` stay manual. Create a label in the repository before a rule uses it.
+A title edit replaces the labels that the workflow added for the old title. The workflow removes no other labels. It adds a missing label again on the next push, so correct the title instead of removing a type label. `security`, `benchmark-report` and `performance-regression-accepted` stay manual. Create a label in the repository before a rule uses it.
 
-The workflow runs on `pull_request_target`, because the token of a fork pull request cannot write labels. Its job checks out `main`, reads the title and the changed paths as data, and never checks out or runs pull-request code.
+The workflow starts when the `PR Title` run of the pull request completes, whatever its result. The token of a fork pull request cannot write labels, and GitHub [blocks `pull_request_target`](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target) in public repositories by default. A pull request with merge conflicts starts no `PR Title` run, so it gets its labels after the conflicts are resolved. The job checks out `main`, reads the title and the changed paths as data, and never checks out or runs pull-request code.
 
 ## npm releases
 

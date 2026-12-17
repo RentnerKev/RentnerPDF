@@ -13,6 +13,8 @@ mod signatures;
 use graphics::{Graphics, HintPoint, ON_CURVE, Round, Vector, grid, mul_div};
 
 #[cfg(test)]
+mod reference_tests;
+#[cfg(test)]
 mod tests;
 
 pub(super) const WORK_LIMIT: usize = 1 << 20;
@@ -123,13 +125,26 @@ impl Hinting {
         Machine::new(&mut state, &mut [], &[], &mut work).execute(table(b"fpgm"), 0)?;
         state.graphics = Graphics::default();
         Machine::new(&mut state, &mut [], &[], &mut work).execute(table(b"prep"), 0)?;
-        if state.graphics.instructions & 2 != 0 {
-            let instructions = state.graphics.instructions;
-            state.graphics = Graphics {
-                instructions,
+        // Glyphs start with the settings of the size program, unless it asks for the default
+        // ones. Vectors, zones, reference points and the rounding mode are always reset.
+        let graphics = std::mem::take(&mut state.graphics);
+        state.graphics = if graphics.instructions & 2 == 0 {
+            Graphics {
+                freedom: Vector::X,
+                projection: Vector::X,
+                dual: Vector::X,
+                zones: [1; 3],
+                reference: [0; 3],
+                repeat: 1,
+                round: Round::Grid,
+                ..graphics
+            }
+        } else {
+            Graphics {
+                instructions: graphics.instructions,
                 ..Graphics::default()
-            };
-        }
+            }
+        };
         Ok(Self { state })
     }
 
@@ -428,10 +443,10 @@ impl<'a> Machine<'a> {
                 0x54 => self.binary(|a, b| i32::from(a == b))?,
                 0x55 => self.binary(|a, b| i32::from(a != b))?,
                 0x56 | 0x57 => {
+                    // Values between whole pixels, as of other rounding modes, are neither.
                     let round = self.state.graphics.round;
-                    self.unary(|a| {
-                        i32::from(((round.apply(a) >> 6) & 1) == i32::from(opcode == 0x56))
-                    })?;
+                    let remainder = if opcode == 0x56 { 64 } else { 0 };
+                    self.unary(|a| i32::from(round.apply(a) & 127 == remainder))?;
                 }
                 0x58 => {
                     if self.pop()? == 0 {
@@ -457,9 +472,9 @@ impl<'a> Machine<'a> {
                     if denominator == 0 {
                         return Err(InvalidProgram);
                     }
-                    self.push(mul_div(numerator, 64, denominator))?;
+                    self.push((i64::from(numerator) * 64 / i64::from(denominator)) as i32)?;
                 }
-                0x63 => self.binary(|a, b| ((i64::from(a) * i64::from(b)) >> 6) as i32)?,
+                0x63 => self.binary(|a, b| mul_div(a, b, 64))?,
                 0x64 => self.unary(i32::wrapping_abs)?,
                 0x65 => self.unary(i32::wrapping_neg)?,
                 0x66 => self.unary(|a| a & !63)?,

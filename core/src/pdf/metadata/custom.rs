@@ -511,37 +511,4 @@ pub(super) fn build_xmp_namespace(ns: &Namespace) -> XmpNamespace<'_> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::custom_xmp_date;
-    use crate::pdf::metadata::DateTime;
-
-    #[test]
-    fn custom_dates_keep_their_precision() {
-        let date = DateTime::new(2024);
-        assert_eq!(custom_xmp_date(date), "2024");
-        assert_eq!(custom_xmp_date(date.day(3)), "2024");
-        assert_eq!(custom_xmp_date(date.month(5)), "2024-05");
-        assert_eq!(custom_xmp_date(date.month(5).hour(10)), "2024-05");
-
-        let day = date.month(5).day(3);
-        assert_eq!(custom_xmp_date(day), "2024-05-03");
-        assert_eq!(custom_xmp_date(day.utc_offset_hour(2)), "2024-05-03");
-        assert_eq!(custom_xmp_date(day.hour(10)), "2024-05-03T10:00");
-        assert_eq!(
-            custom_xmp_date(day.hour(10).minute(30).second(15)),
-            "2024-05-03T10:30:15"
-        );
-        assert_eq!(
-            custom_xmp_date(day.hour(10).minute(30).utc_offset_hour(2)),
-            "2024-05-03T10:30+02:00"
-        );
-        assert_eq!(
-            custom_xmp_date(day.hour(10).utc_offset_hour(-3).utc_offset_minute(30)),
-            "2024-05-03T10:00-03:30"
-        );
-        assert_eq!(
-            custom_xmp_date(day.hour(10).utc_offset_hour(0)),
-            "2024-05-03T10:00+00:00"
-        );
-    }
-}
+mod tests;

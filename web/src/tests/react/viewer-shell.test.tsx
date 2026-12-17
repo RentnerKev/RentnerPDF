@@ -1,0 +1,669 @@
+/** @jsxImportSource react */
+import { expect, test } from 'bun:test'
+import * as React from 'react'
+import type {
+    PdfFormField,
+    PdfFormValues,
+    PdfOutlineItem,
+    PdfPageContent,
+    PdfViewerDocument,
+} from '../../viewer/core.ts'
+import type {
+    ViewerDocumentState,
+    ViewerShellProps,
+    ViewerTools,
+} from '../../react/Types/viewer.ts'
+import { ViewerSearchBar } from '../../react/viewer-search-bar.tsx'
+import { ViewerShell } from '../../react/viewer-shell.tsx'
+import { ViewerSidebar } from '../../react/viewer-sidebar.tsx'
+import { ViewerToolbar } from '../../react/viewer-toolbar.tsx'
+import {
+    enter,
+    fire,
+    screenOf,
+    withReactRoot,
+    type HostElement,
+} from './client-root.ts'
+
+// React exposes act() in its development build.
+const clientTest = test.skipIf(process.env.NODE_ENV === 'production')
+
+const tools: ViewerTools = {
+    Toolbar: ViewerToolbar,
+    SearchBar: ViewerSearchBar,
+    Sidebar: ViewerSidebar,
+}
+
+const size = { width: 600, height: 800 }
+const box = { x: 50, y: 100, width: 80, height: 10 }
+const emptyPage: PdfPageContent = { text: [], links: [], fields: [] }
+
+const contents: readonly PdfPageContent[] = [
+    {
+        text: [
+            { ...box, text: 'Invoice 42' },
+            { ...box, y: 200, text: 'see invoice 41', angle: 90 },
+        ],
+        links: [
+            { ...box, href: 'https://example.test/terms' },
+            { ...box, href: 'javascript:alert(1)' },
+            { ...box, page: 2, top: 300, left: 10 },
+            { ...box, page: 99 },
+        ],
+        fields: [],
+    },
+    { ...emptyPage, text: [{ ...box, text: 'Nothing to pay' }] },
+    { ...emptyPage, text: [{ ...box, text: 'Last invoice' }] },
+]
+
+const outline: readonly PdfOutlineItem[] = [
+    {
+        title: 'Terms',
+        page: 1,
+        top: 120,
+        children: [{ title: 'Payment', page: 2, children: [] }],
+    },
+    { title: 'Notes', children: [] },
+]
+
+/** A document of three pages that records what the viewer asks it for. */
+function fakeDocument(
+    overrides: Partial<PdfViewerDocument> = {},
+): PdfViewerDocument & { readonly rendered: string[] } {
+    const rendered: string[] = []
+    return {
+        rendered,
+        pageCount: contents.length,
+        isEncrypted: false,
+        getOutline: async () => outline,
+        getPageSize: () => size,
+        getPageContent: async (index) => contents[index] ?? emptyPage,
+        getPdfBlob: async () => new Blob(['%PDF-']),
+        renderPage: async (index, { scale = 1, priority } = {}) => {
+            rendered.push(`${priority} ${index + 1}`)
+            return {
+                width: Math.round(size.width * scale),
+                height: Math.round(size.height * scale),
+                rgba: new Uint8ClampedArray(4),
+            }
+        },
+        close() {},
+        ...overrides,
+    }
+}
+
+const ready = (
+    document: PdfViewerDocument,
+    session: object = document,
+): ViewerDocumentState => ({
+    status: 'ready',
+    document,
+    sizes: Array.from({ length: document.pageCount }, (_, index) =>
+        document.getPageSize(index),
+    ),
+    session,
+})
+
+interface Screen {
+    readonly errors: readonly unknown[]
+    readonly viewport: HostElement
+    /** Everything with this accessible name. */
+    readonly all: (label: string) => HostElement[]
+    readonly get: (label: string) => HostElement
+    readonly click: (label: string) => Promise<Event>
+    /** Presses a key with the focus on the pages. */
+    readonly press: (
+        key: string,
+        modifiers?: Readonly<Record<string, unknown>>,
+    ) => Promise<Event>
+    /** Waits for work that the viewer starts after a pause. */
+    readonly until: (condition: () => boolean) => Promise<void>
+    readonly update: (props: Partial<ViewerShellProps>) => Promise<void>
+}
+
+async function withViewer(
+    document: ViewerDocumentState,
+    run: (screen: Screen) => Promise<void>,
+    props: Partial<ViewerShellProps> = {},
+): Promise<void> {
+    const errors: unknown[] = []
+    const onError = (error: unknown) => void errors.push(error)
+    await withReactRoot(async (root, container) => {
+        let current = props
+        const update = async (changes: Partial<ViewerShellProps>) => {
+            current = { ...current, ...changes }
+            await React.act(async () =>
+                root.render(
+                    <ViewerShell
+                        document={document}
+                        tools={tools}
+                        onError={onError}
+                        {...current}
+                    />,
+                ),
+            )
+        }
+        await update({})
+        const { all, get, until } = screenOf(container)
+        const viewport = get('PDF pages')
+        await run({
+            errors,
+            viewport,
+            all,
+            get,
+            update,
+            click: async (label) => fire(get(label), 'click'),
+            press: async (key, modifiers) =>
+                fire(viewport, 'keydown', { key, ...modifiers }),
+            until,
+        })
+    })
+}
+
+const control = { ctrlKey: true }
+const isDisabled = (element: HostElement) =>
+    element.getAttribute('disabled') !== undefined
+const byTag = (element: HostElement, tag: string) =>
+    element.findAll(({ tagName }) => tagName === tag)
+const byText = (element: HostElement, text: string) => {
+    const button = byTag(element, 'BUTTON').find(
+        ({ textContent }) => textContent === text,
+    )
+    if (button === undefined) throw new Error(`No button "${text}"`)
+    return button
+}
+
+clientTest(
+    'shows the pages near the viewport with their text and safe links',
+    async () => {
+        const document = fakeDocument()
+        await withViewer(
+            ready(document),
+            async ({ all, get, errors, viewport }) => {
+                // The second page starts below the window.
+                expect(document.rendered).toEqual(['visible 1'])
+                expect(all('Page 2')).toEqual([])
+                expect(get('Page 1').frames).toEqual([size])
+                expect(get('Page 1').getAttribute('aria-hidden')).toBe('false')
+
+                const [layer] = viewport.findAll(
+                    (element) => element.getAttribute('data-text-layer') === '',
+                )
+                expect(layer?.children.map((run) => run.textContent)).toEqual([
+                    'Invoice 42',
+                    'see invoice 41',
+                ])
+                // The browser's own text is 100 px wide, the one in the PDF 80.
+                expect(layer?.children[0]?.style.transform).toBe(
+                    'rotate(0deg) scaleX(0.8)',
+                )
+                expect(layer?.children[1]?.style.transform).toStartWith(
+                    'rotate(90deg)',
+                )
+
+                expect(
+                    byTag(viewport, 'A').map((link) =>
+                        link.getAttribute('href'),
+                    ),
+                ).toEqual(['https://example.test/terms', '#page=3'])
+                expect(errors).toEqual([])
+            },
+        )
+    },
+)
+
+clientTest(
+    'moves through the pages with keys, buttons, links and the page field',
+    async () => {
+        const viewer = ready(fakeDocument())
+        await withViewer(viewer, async ({ get, click, press, viewport }) => {
+            const page = () => get('Page number').value
+            expect(page()).toBe('1')
+            expect(isDisabled(get('Previous page'))).toBe(true)
+
+            const next = await press('PageDown')
+            expect(next.defaultPrevented).toBe(true)
+            expect(page()).toBe('2')
+            expect(viewport.scrollTop).toBe(820)
+            expect(isDisabled(get('Previous page'))).toBe(false)
+
+            await click('Next page')
+            expect(page()).toBe('3')
+            expect(isDisabled(get('Next page'))).toBe(true)
+            await press('Home')
+            expect(page()).toBe('1')
+            expect(viewport.scrollTop).toBe(0)
+
+            // The link leads to a place inside the page.
+            const jump = await click('Go to page 3')
+            expect(jump.defaultPrevented).toBe(true)
+            expect(page()).toBe('3')
+            expect(viewport.scrollTop).toBe(1640 + 300)
+
+            viewport.scrollTop = 830
+            await fire(viewport, 'scroll')
+            expect(page()).toBe('2')
+
+            const field = get('Page number')
+            await enter(field, '99')
+            expect(page()).toBe('99')
+            await fire(field, 'keydown', { key: 'Enter' })
+            expect(page()).toBe('3')
+            await enter(field, 'one')
+            await fire(field, 'keydown', { key: 'Escape' })
+            expect(page()).toBe('3')
+            // An input method confirms its text with Enter, too.
+            const { scrollTop } = viewport
+            await enter(field, '1')
+            await fire(field, 'keydown', { key: 'Enter', isComposing: true })
+            expect(page()).toBe('1')
+            expect(viewport.scrollTop).toBe(scrollTop)
+        })
+    },
+)
+
+clientTest('keeps its keys away from text fields', async () => {
+    await withViewer(ready(fakeDocument()), async ({ get, press }) => {
+        const field = get('Page number')
+        await fire(field, 'keydown', { key: 'End' })
+        await fire(field, 'keydown', { key: '-' })
+        expect(field.value).toBe('1')
+        expect(get('Zoom level').textContent).toBe('100%')
+
+        await press('End', { altKey: true })
+        await press('x')
+        expect(field.value).toBe('1')
+        await press('End')
+        expect(field.value).toBe('3')
+    })
+})
+
+clientTest('fits the window until a zoom is chosen', async () => {
+    const viewer = ready(fakeDocument())
+    await withViewer(viewer, async ({ get, click, press, until, viewport }) => {
+        const zoom = () => Number.parseInt(get('Zoom level').textContent, 10)
+        const resize = async (width: number) => {
+            viewport.clientWidth = width
+            await React.act(async () => {
+                EventTarget.prototype.dispatchEvent.call(
+                    globalThis,
+                    new Event('resize'),
+                )
+            })
+        }
+        expect(zoom()).toBe(100)
+        await resize(340)
+        expect(zoom()).toBe(50)
+        // The pages shrink at once and are painted again after a pause.
+        await until(() => get('Page 1').frames.at(-1)?.width === 300)
+
+        await click('Zoom in')
+        const chosen = zoom()
+        expect(chosen).toBeGreaterThan(50)
+        await resize(800)
+        expect(zoom()).toBe(chosen)
+        await press('-')
+        expect(zoom()).toBeLessThan(chosen)
+    })
+})
+
+clientTest('turns the pages and places them side by side', async () => {
+    const viewer = ready(fakeDocument())
+    await withViewer(viewer, async ({ get, press }) => {
+        const turned = (page: number) => get(`Page ${page}`).parentNode!
+        const sheet = (page: number) => turned(page).parentNode!.style
+        await press('PageDown')
+        expect(sheet(2)).toMatchObject({ width: '600px', height: '800px' })
+
+        await press('r')
+        expect(sheet(2)).toMatchObject({ width: '760px', height: '570px' })
+        expect(turned(2).style.transform).toEndWith('rotate(90deg)')
+        expect(get('Page number').value).toBe('2')
+        await press('r')
+        await press('r')
+        await press('r')
+        expect(sheet(2)).toMatchObject({ width: '600px', height: '800px' })
+
+        await enter(get('Page layout'), 'spread')
+        expect(sheet(2).top).toBe(sheet(1).top)
+        expect(get('Page number').value).toBe('2')
+    })
+})
+
+clientTest('finds text on all pages and walks through it', async () => {
+    await withViewer(ready(fakeDocument()), async (screen) => {
+        const { all, get, click, press, until, viewport } = screen
+        const open = await press('f', control)
+        expect(open.defaultPrevented).toBe(true)
+        const field = get('Find in document')
+        expect(field.ownerDocument.activeElement).toBe(field)
+        const status = () =>
+            get('PDF search').findAll(
+                (element) => element.getAttribute('role') === 'status',
+            )[0]?.textContent
+        const marks = () =>
+            byTag(viewport, 'MARK').map((mark) => [
+                mark.textContent,
+                mark.getAttribute('data-current') === 'true',
+            ])
+
+        await enter(field, 'INVOICE')
+        expect(status()).toBe('Searching…')
+        await until(() => status() === '1 of 3')
+        expect(marks()).toEqual([
+            ['Invoice', true],
+            ['invoice', false],
+        ])
+        await fire(field, 'keydown', { key: 'Enter' })
+        expect(status()).toBe('2 of 3')
+        expect(marks()).toEqual([
+            ['Invoice', false],
+            ['invoice', true],
+        ])
+        await press('F3')
+        expect(status()).toBe('3 of 3')
+        expect(get('Page number').value).toBe('3')
+        await click('Next match')
+        expect(status()).toBe('1 of 3')
+        await fire(field, 'keydown', { key: 'Enter', shiftKey: true })
+        expect(status()).toBe('3 of 3')
+
+        await enter(field, 'receipt')
+        await until(() => status() === 'No matches')
+        expect(isDisabled(get('Next match'))).toBe(true)
+
+        await press('Escape')
+        expect(all('PDF search')).toEqual([])
+        expect(viewport.ownerDocument.activeElement).toBe(viewport)
+    })
+})
+
+clientTest('searches the pages that can be read', async () => {
+    const viewer = ready(
+        fakeDocument({
+            getPageContent: async (index) => {
+                if (index === 1) throw new Error('Page 2 is damaged')
+                return contents[index] ?? emptyPage
+            },
+        }),
+    )
+    await withViewer(viewer, async ({ get, click, until, errors }) => {
+        await click('Search PDF')
+        await enter(get('Find in document'), 'invoice')
+        const search = get('PDF search')
+        await until(() => search.textContent.includes('1 of 3 (partial)'))
+        expect(errors).toContainEqual(new Error('Page 2 is damaged'))
+    })
+})
+
+clientTest('opens pages from the thumbnails and the outline', async () => {
+    const document = fakeDocument()
+    await withViewer(
+        ready(document),
+        async ({ all, get, click, press, until, viewport }) => {
+            const thumbnails = byTag(get('Page thumbnails'), 'BUTTON')
+            await until(() => document.rendered.includes('background 3'))
+            const third = thumbnails[2]!
+            // The longer side of a thumbnail has 100 px.
+            expect(byTag(third, 'CANVAS')[0]?.frames).toEqual([
+                { width: 75, height: 100 },
+            ])
+            await fire(third, 'click')
+            expect(get('Page number').value).toBe('3')
+            expect(third.getAttribute('aria-current')).toBe('page')
+
+            await fire(byText(get('Sidebar view'), 'Outline'), 'click')
+            const entries = get('PDF outline')
+            expect(entries.textContent).toBe('▸TermsNotes')
+            await click('Expand Terms')
+            expect(entries.textContent).toBe('▾TermsPaymentNotes')
+            await fire(byText(entries, 'Terms'), 'click')
+            expect(viewport.scrollTop).toBe(820 + 120)
+            await click('Collapse Terms')
+            expect(entries.textContent).toBe('▸TermsNotes')
+
+            // The sidebar opens again where it was.
+            await press('b')
+            expect(all('PDF sidebar')).toEqual([])
+            await press('b')
+            expect(all('PDF outline')).toHaveLength(1)
+        },
+        { sidebar: 'thumbnails' },
+    )
+})
+
+clientTest('says why the outline is empty', async () => {
+    const missing = fakeDocument({ getOutline: async () => [] })
+    const broken = fakeDocument({
+        getOutline: async () => {
+            throw new Error('Damaged outline')
+        },
+    })
+    await withViewer(
+        ready(missing),
+        async ({ get, update, errors }) => {
+            const message = () => get('PDF outline').textContent
+            expect(message()).toBe('This PDF has no outline.')
+            await update({ document: ready(broken) })
+            expect(message()).toBe('Could not load the outline.')
+            expect(errors).toEqual([new Error('Damaged outline')])
+        },
+        { sidebar: 'outline' },
+    )
+})
+
+const formField = (
+    name: string,
+    properties: Partial<PdfFormField> = {},
+): PdfFormField => ({
+    ...box,
+    name,
+    type: 'text',
+    value: '',
+    ...properties,
+})
+
+clientTest('collects the changed values of a form', async () => {
+    const options = [
+        { label: 'Germany', value: 'DE' },
+        { label: 'Austria', value: 'AT' },
+    ]
+    const fields = [
+        formField('name', { label: 'Full name', required: true }),
+        formField('notes', { multiline: true }),
+        formField('paid', { type: 'checkbox', value: 'On', exportValue: 'On' }),
+        formField('card', { type: 'radio', exportValue: 'A', label: 'Card A' }),
+        formField('card', { type: 'radio', exportValue: 'B', label: 'Card B' }),
+        formField('country', { type: 'select', value: 'FR', options }),
+        formField('city', { type: 'select', editable: true, options }),
+        formField('sealed', { readOnly: true, value: 'fixed' }),
+        formField('secret', { password: true }),
+    ]
+    const document = fakeDocument({
+        pageCount: 1,
+        getPageContent: async () => ({ ...emptyPage, fields }),
+    })
+    const changes: PdfFormValues[] = []
+    await withViewer(
+        ready(document),
+        async ({ get, click }) => {
+            expect(get('Full name').getAttribute('aria-required')).toBe('true')
+            await enter(get('Full name'), 'Ada')
+            expect(changes.at(-1)).toEqual({ name: 'Ada' })
+            expect(get('Full name').value).toBe('Ada')
+
+            expect(get('notes').tagName).toBe('TEXTAREA')
+            await enter(get('notes'), 'Two\nlines')
+            expect(get('paid').checked).toBe(true)
+            await click('paid')
+            expect(get('paid').checked).toBe(false)
+            await click('Card B')
+            expect(get('Card A').checked).toBe(false)
+            expect(get('Card B').checked).toBe(true)
+            // A value outside of the list stays a choice of its own.
+            expect(
+                get('country').options.map((option) => option.textContent),
+            ).toEqual(['FR', 'Germany', 'Austria'])
+            await enter(get('country'), 'AT')
+            await enter(get('city'), 'Graz')
+            expect(changes.at(-1)).toEqual({
+                name: 'Ada',
+                notes: 'Two\nlines',
+                paid: '',
+                card: 'B',
+                country: 'AT',
+                city: 'Graz',
+            })
+
+            // The value of the file is no change.
+            await enter(get('Full name'), '')
+            expect(changes.at(-1)).not.toHaveProperty('name')
+
+            const count = changes.length
+            expect(isDisabled(get('sealed'))).toBe(true)
+            expect(isDisabled(get('secret'))).toBe(true)
+            await enter(get('sealed'), 'open')
+            expect(changes).toHaveLength(count)
+        },
+        { onFormChange: (values) => void changes.push(values) },
+    )
+})
+
+clientTest('fills the screen and returns', async () => {
+    await withViewer(
+        ready(fakeDocument()),
+        async ({ all, get, click, press }) => {
+            const viewer = get('PDF viewer')
+            const { ownerDocument } = viewer
+            await press('f')
+            expect(ownerDocument.fullscreenElement).toBe(viewer)
+            expect(viewer.style.maxWidth).toBe('none')
+            expect(all('Enter fullscreen')).toEqual([])
+            await click('Exit fullscreen')
+            expect(ownerDocument.fullscreenElement).toBeNull()
+            expect(all('Enter fullscreen')).toHaveLength(1)
+        },
+    )
+})
+
+clientTest('a page that cannot be painted says so', async () => {
+    const viewer = ready(
+        fakeDocument({
+            pageCount: 1,
+            renderPage: async () => {
+                throw new Error('Damaged page')
+            },
+        }),
+    )
+    await withViewer(viewer, async ({ get, errors, viewport }) => {
+        const [alert] = viewport.findAll(
+            (element) => element.getAttribute('role') === 'alert',
+        )
+        expect(alert?.textContent).toBe('Could not render page 1.')
+        expect(get('Page 1').getAttribute('aria-hidden')).toBe('true')
+        expect(errors).toEqual([new Error('Damaged page')])
+    })
+})
+
+clientTest('a new document starts at its first page', async () => {
+    const viewer = ready(fakeDocument())
+    await withViewer(viewer, async ({ get, press, update, viewport }) => {
+        await press('End')
+        await press('r')
+        await update({ document: ready(fakeDocument()) })
+        expect(get('Page number').value).toBe('1')
+        expect(viewport.scrollTop).toBe(0)
+        expect(get('Page 1').parentNode?.style.transform).toEndWith(
+            'rotate(0deg)',
+        )
+    })
+})
+
+clientTest('a revision of the same document keeps the place', async () => {
+    const session = {}
+    const viewer = ready(fakeDocument(), session)
+    await withViewer(viewer, async ({ get, press, update }) => {
+        await press('PageDown')
+        const canvas = get('Page 2')
+        await update({
+            document: ready(fakeDocument({ pageCount: 2 }), session),
+        })
+        expect(get('Page number').value).toBe('2')
+        expect(get('Page 2')).toBe(canvas)
+        expect(canvas.frames).toHaveLength(2)
+        expect(get('Page navigation').textContent).toContain('of 2')
+    })
+})
+
+clientTest('shows the progress and asks for a password', async () => {
+    const submitted: string[] = []
+    const locked = (incorrect: boolean): ViewerDocumentState => ({
+        status: 'password',
+        incorrect,
+        submit: (password) => void submitted.push(password),
+    })
+    await withViewer(
+        { status: 'opening' },
+        async ({ get, update, viewport, press }) => {
+            const show = async (document: ViewerDocumentState) =>
+                update({ document })
+            expect(viewport.textContent).toBe('Opening PDF…')
+            const loaded = 1536
+            await show({ status: 'opening', progress: { loaded } })
+            expect(viewport.textContent).toBe('Opening PDF…2 KiB')
+            await show({ status: 'opening', progress: { loaded, total: 2048 } })
+            expect(viewport.textContent).toBe('Opening PDF…75%')
+
+            await show(locked(false))
+            const input = byTag(viewport, 'INPUT')[0]!
+            input.enter('wrong')
+            await fire(input, 'keydown', { key: 'Enter' })
+            expect(input.value).toBe('')
+            await show(locked(true))
+            expect(viewport.textContent).toContain('Incorrect password')
+            input.enter('right')
+            await fire(byText(viewport, 'Unlock PDF'), 'click')
+            expect(submitted).toEqual(['wrong', 'right'])
+
+            await show({ status: 'failed' })
+            expect(viewport.textContent).toBe('Could not open the PDF.')
+            const ignored = await press('PageDown')
+            expect(ignored.defaultPrevented).toBe(false)
+            expect(isDisabled(get('Next page'))).toBe(true)
+        },
+    )
+})
+
+clientTest('switches the theme and follows a new default', async () => {
+    const viewer = ready(fakeDocument())
+    await withViewer(viewer, async ({ get, update }) => {
+        const theme = () => get('PDF viewer').getAttribute('data-pdf-theme')
+        expect(theme()).toBe('auto')
+        await enter(get('Theme'), 'dark')
+        expect(theme()).toBe('dark')
+        await update({ theme: 'light' })
+        expect(theme()).toBe('light')
+    })
+})
+
+clientTest('disables the shortcuts of hidden tools', async () => {
+    await withViewer(
+        ready(fakeDocument()),
+        async ({ all, press, viewport }) => {
+            expect(all('PDF toolbar')).toEqual([])
+            const events = [
+                await press('PageDown'),
+                await press('r'),
+                await press('+'),
+                await press('b'),
+                await press('f'),
+                await press('f', control),
+            ]
+            for (const event of events)
+                expect(event.defaultPrevented).toBe(false)
+            expect(viewport.scrollTop).toBe(0)
+            expect(all('PDF sidebar')).toEqual([])
+        },
+        { toolbar: false },
+    )
+})

@@ -164,24 +164,4 @@ impl Runtime {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::Runtime;
-
-    #[test]
-    fn requests_are_zeroed_and_consumed_and_replace_previous_results() {
-        let mut runtime = Runtime::default();
-        let request = runtime.request(1);
-        assert!(request.is_some_and(|request| request == [0]));
-        assert_eq!(runtime.call(1, 0), 1);
-        assert!(runtime.request.is_empty());
-        assert!(!runtime.result.part(0).is_empty());
-        assert!(runtime.result.part(1).is_empty());
-
-        assert!(runtime.request(0).is_some());
-        assert!(runtime.result.part(0).is_empty());
-        assert_eq!(runtime.call(1, 0), 0);
-        assert!(!runtime.result.part(0).is_empty());
-        runtime.release();
-        assert!(runtime.result.part(0).is_empty());
-    }
-}
+mod tests;

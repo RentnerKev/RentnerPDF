@@ -218,6 +218,54 @@ jobs:
             - name: Check package contents
               run: bun run pack:check
 
+    coverage:
+        # Not a required check: it reports numbers and sets no threshold.
+        name: coverage
+        runs-on: ubuntu-latest
+        timeout-minutes: 60
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Set up Bun
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+              with:
+                  bun-version: ${{ env.BUN_VERSION }}
+
+            - name: Install pinned Rust toolchain with the LLVM tools
+              working-directory: core
+              run: |
+                  rustup toolchain install
+                  rustup component add llvm-tools
+
+            - name: Cache Cargo dependencies and build outputs
+              uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+              with:
+                  workspaces: core
+                  cache-bin: false
+
+            - name: Install cargo-llvm-cov
+              shell: bash
+              run: |
+                  bash .github/scripts/ci/install-release-binary.sh \
+                    "https://github.com/taiki-e/cargo-llvm-cov/releases/download/v0.9.4/cargo-llvm-cov-x86_64-unknown-linux-musl.tar.gz" \
+                    bbb821cd0a04d712d80a667724b86139373fdf534e51cdbf158ece6d90613267 \
+                    cargo-llvm-cov "$RUNNER_TEMP/cargo-llvm-cov"
+                  printf '%s\n' "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+            - name: Install dependencies
+              run: bun install --frozen-lockfile --ignore-scripts
+
+            - name: Build the engines and the package
+              run: |
+                  bun run build:wasm
+                  bun run build
+
+            - name: Measure statement coverage
+              run: bun run coverage --summary "$GITHUB_STEP_SUMMARY"
+
     benchmarks:
         name: benchmarks
         runs-on: ubuntu-latest
@@ -316,6 +364,10 @@ jobs:
                   bun add --dev --exact --ignore-scripts
                   --minimum-release-age-excludes=react,react-dom,scheduler
                   "react@$REACT_VERSION" "react-dom@$REACT_VERSION"
+
+            - name: Build WebAssembly engine
+              # The tests of the React viewer open real files in its worker.
+              run: bun run build:wasm
 
             - name: Build native binding and package
               run: bun run build
