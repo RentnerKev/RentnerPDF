@@ -1,5 +1,6 @@
 import { abortedError, throwIfAborted } from '../engine/abort.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
+import type { PageSelection } from '../engine/Types/page-export.ts'
 import type {
     PdfFormValues,
     PdfOutlineItem,
@@ -45,7 +46,10 @@ interface PageRenderer {
     content(index: number): Promise<PdfPageContent>
     readonly encrypted: boolean
     outline(): Promise<readonly PdfOutlineItem[]>
-    file(values?: PdfFormValues): Promise<Blob>
+    file(
+        values?: PdfFormValues,
+        pages?: readonly PageSelection[],
+    ): Promise<Blob>
     interrupt(): void
     close(): void
 }
@@ -386,9 +390,12 @@ export function createDocument(
         async getPdfBlob(options = {}) {
             checkOpen()
             const values = options.formValues && { ...options.formValues }
+            const pages = options.pages && [...options.pages]
             exports++
             try {
-                return await schedule('', options, () => renderer.file(values))
+                return await schedule('', options, () =>
+                    renderer.file(values, pages),
+                )
             } finally {
                 exports--
                 if (isRetired && exports === 0) doc.close()

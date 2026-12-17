@@ -283,6 +283,20 @@ test('completes package exports and imports them', async ({ page }) => {
         )
 })
 
+test('exports pages from the sidebar of the viewer', async ({ page }) => {
+    await page.getByRole('button', { name: 'Toggle sidebar' }).click()
+    await page.getByRole('button', { name: 'Export', exact: true }).click()
+    const [file] = await Promise.all([
+        page.waitForEvent('download'),
+        page.getByRole('button', { name: 'Export all pages' }).click(),
+    ])
+    expect(file.suggestedFilename()).toMatch(/-pages\.pdf$/)
+    const chunks: Buffer[] = []
+    for await (const chunk of await file.createReadStream())
+        chunks.push(chunk as Buffer)
+    expect(Buffer.concat(chunks).subarray(0, 5).toString()).toBe('%PDF-')
+})
+
 test('edits the fillable example and switches to the viewer export', async ({
     page,
 }) => {

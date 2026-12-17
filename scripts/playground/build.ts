@@ -27,7 +27,8 @@ import type { PlaygroundBuildOptions } from './Types/playground.ts'
 //                           @rentnerkev/pdf for the editor's documents
 //   lib/chunk-*.js          modules these entries share
 //   lib/pkg/                the WebAssembly engine next to the chunks
-//   wasm/pkg/               the standalone viewer worker and rasterizer
+//   wasm/pkg/               the standalone viewer worker and rasterizer, and
+//                           the engine that writes the pages it exports
 //   fonts/                  the default fonts at ../fonts from lib/
 //   examples/               the example documents as source text
 //
@@ -139,7 +140,11 @@ async function copyStatic(outDir: string): Promise<void> {
     ])
     await Promise.all([
         copyInto(wasmPackage, engineWasmFiles, resolve(outDir, 'lib/pkg')),
-        copyInto(wasmPackage, viewerWasmFiles, resolve(outDir, 'wasm/pkg')),
+        copyInto(
+            wasmPackage,
+            [...viewerWasmFiles, 'rentnerpdf_wasm_bg.wasm'],
+            resolve(outDir, 'wasm/pkg'),
+        ),
         copyInto(fonts, fontFiles, resolve(outDir, 'fonts')),
         copyInto(examples, exampleFiles, resolve(outDir, 'examples')),
         copyInto(playground, ['index.html'], outDir),

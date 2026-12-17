@@ -1,4 +1,5 @@
 import type { EngineOptions, RenderInput } from '../../engine/Types/engine.ts'
+import type { PageSelection } from '../../engine/Types/page-export.ts'
 
 /**
  * A PDF as bytes, a Blob (including a File), or an HTTP(S) or
@@ -58,6 +59,11 @@ export interface PdfFileOptions {
     readonly signal?: AbortSignal
     /** Export edited AcroForm values. Omit to receive the original bytes. */
     readonly formValues?: PdfFormValues
+    /**
+     * Export only these pages, in this order and turned as requested. Takes
+     * the selection of `exportPages()`. Omit to receive the whole document.
+     */
+    readonly pages?: readonly PageSelection[]
 }
 
 export interface OpenPdfOptions {

@@ -1,8 +1,11 @@
 // Bundled as a dedicated module worker next to the two viewer binaries.
 import { defaultFontFiles, readFontFiles } from '../engine/default-fonts.ts'
 import { engineError, withEngineErrorData } from '../engine/errors.ts'
+import { pageEntries } from '../engine/page-export.ts'
+import type { PageSelection } from '../engine/Types/page-export.ts'
 import * as binding from '../wasm/abi.ts'
 import { compile } from '../wasm/instance.ts'
+import type { WasmEngine } from '../wasm/values.ts'
 import { toWorkerError } from '../worker/protocol.ts'
 import type {
     ViewerLayoutInput,
@@ -497,19 +500,19 @@ async function fill(
     )
 }
 
-// Only a print or download of a direct layout needs the PDF writer. Reuse
-// the immutable layout snapshot so asynchronous user components never run twice.
-async function exportLayout({
-    layout,
-}: Extract<ViewerRequest, { type: 'export' }>): Promise<Blob> {
-    const [{ ir, assets, fonts }] = await Promise.all([
-        readLayout(layout),
-        binding.default(
-            withScriptQuery(
-                new URL('./rentnerpdf_wasm_bg.wasm', import.meta.url),
-            ),
-        ),
-    ])
+// Only a print or download of a direct layout and an export of selected pages
+// need the PDF writer.
+const loadWriter = () =>
+    binding.default(
+        withScriptQuery(new URL('./rentnerpdf_wasm_bg.wasm', import.meta.url)),
+    )
+
+/** The PDF that `produce` gets from an engine with the fonts of a layout. */
+function writePdf(
+    produce: (engine: WasmEngine) => Uint8Array,
+    fonts: LayoutBytes['fonts'] = [],
+    fontFallback: ViewerLayoutInput['fontFallback'] = [],
+): Blob {
     const values = binding.createWasmValues(binding, {
         engineError,
         withEngineErrorData,
@@ -517,17 +520,41 @@ async function exportLayout({
     const options = new binding.EngineOptions()
     options.setLimit('maxInputBytes', 32 * 1024 * 1024)
     options.setLimit('maxAssetBytes', 128 * 1024 * 1024)
-    for (const rule of layout.fontFallback)
+    for (const rule of fontFallback)
         options.addFontFallback(rule.script, [...rule.families], rule.language)
     const engine = values.instantiateEngine(options, fonts)
     try {
-        return new Blob(
-            [engine.render(ir, [...assets]) as Uint8Array<ArrayBuffer>],
-            { type: 'application/pdf' },
-        )
+        return new Blob([produce(engine) as Uint8Array<ArrayBuffer>], {
+            type: 'application/pdf',
+        })
     } finally {
         engine.free()
     }
+}
+
+// Reuse the immutable layout snapshot so asynchronous user components never
+// run twice.
+async function exportLayout(layout: ViewerLayoutInput): Promise<Blob> {
+    const [{ ir, assets, fonts }] = await Promise.all([
+        readLayout(layout),
+        loadWriter(),
+    ])
+    return writePdf(
+        (engine) => engine.render(ir, [...assets]),
+        fonts,
+        layout.fontFallback,
+    )
+}
+
+/** The selected pages of a PDF, or all of it without a selection. */
+async function selectPages(
+    pdf: Blob,
+    pages: readonly PageSelection[] | undefined,
+): Promise<Blob> {
+    if (pages === undefined) return pdf
+    const entries = pageEntries(pages)
+    const [source] = await Promise.all([readBlob(pdf), loadWriter()])
+    return writePdf((engine) => engine.exportPages(source, entries))
 }
 
 let viewer: ViewerExports | undefined
@@ -585,12 +612,21 @@ async function answer(request: ViewerRequest): Promise<void> {
         }
         case 'fill': {
             if (!viewer) throw new Error('PDF viewer has no open document')
-            post({ type: 'exported', pdf: await fill(viewer, request.values) })
+            const filled = await fill(viewer, request.values)
+            post({
+                type: 'exported',
+                pdf: await selectPages(filled, request.pages),
+            })
             return
         }
         case 'export': {
             if (!viewer) throw new Error('PDF viewer has no open document')
-            post({ type: 'exported', pdf: await exportLayout(request) })
+            const { source, pages } = request
+            const pdf =
+                'layout' in source
+                    ? await exportLayout(source.layout)
+                    : source.pdf
+            post({ type: 'exported', pdf: await selectPages(pdf, pages) })
             return
         }
         case 'render': {

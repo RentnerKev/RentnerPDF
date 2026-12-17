@@ -6,14 +6,19 @@ import type {
     PdfViewerDocument,
 } from '../viewer/core.ts'
 import { useViewerSidebar } from './Hooks/useViewerSidebar.ts'
-import { useViewerThumbnail } from './Hooks/useViewerThumbnail.ts'
 import type {
+    PdfViewerSidebarTab,
     ViewerPageNavigation,
     ViewerRotation,
     ViewerSidebarProps,
 } from './Types/viewer.ts'
 import { thumbnailRowHeight } from './viewer-layout.ts'
 import type { ViewerPart } from './viewer-styles.ts'
+import {
+    thumbnailRow,
+    thumbnailScroll,
+    ViewerThumbnail,
+} from './viewer-thumbnail.tsx'
 
 const sidebar: CSSProperties = {
     display: 'flex',
@@ -22,16 +27,13 @@ const sidebar: CSSProperties = {
     minHeight: 0,
     flexShrink: 0,
 }
-const scroll: CSSProperties = { minHeight: 0, overflow: 'auto', flex: '1 1 0%' }
-const thumbnailSize = 100
-const thumbnailBoxStyle: CSSProperties = {
-    display: 'grid',
-    placeItems: 'center',
-    width: thumbnailSize,
-    height: thumbnailSize,
-}
+const tabs: readonly (readonly [PdfViewerSidebarTab, string])[] = [
+    ['thumbnails', 'Thumbnails'],
+    ['outline', 'Outline'],
+    ['export', 'Export'],
+]
 
-const ViewerThumbnail = memo(function ViewerThumbnail({
+const ThumbnailButton = memo(function ThumbnailButton({
     part,
     document,
     size,
@@ -50,40 +52,23 @@ const ViewerThumbnail = memo(function ViewerThumbnail({
     readonly current: boolean
     readonly onPage: ViewerPageNavigation
 }): ReactElement {
-    const scale = Math.min(1, thumbnailSize / Math.max(size.width, size.height))
-    const canvas = useViewerThumbnail(document, index, scale * ratio)
     return (
         <button
             type="button"
             {...part('button', 'thumbnailButton')}
             aria-label={`Go to page ${index + 1}`}
             aria-current={current ? 'page' : undefined}
-            style={{
-                position: 'absolute',
-                top: index * thumbnailRowHeight,
-                width: '100%',
-                height: thumbnailRowHeight,
-                display: 'grid',
-                gridTemplateRows: `${thumbnailSize}px auto`,
-                justifyItems: 'center',
-                alignContent: 'center',
-            }}
+            style={thumbnailRow(index)}
             onClick={() => onPage(index)}
         >
-            <div style={thumbnailBoxStyle}>
-                <canvas
-                    {...part('thumbnailCanvas')}
-                    aria-hidden="true"
-                    ref={canvas}
-                    width={0}
-                    height={0}
-                    style={{
-                        width: size.width * scale,
-                        height: size.height * scale,
-                        transform: `rotate(${rotation}deg)`,
-                    }}
-                />
-            </div>
+            <ViewerThumbnail
+                part={part}
+                document={document}
+                size={size}
+                index={index}
+                rotation={rotation}
+                ratio={ratio}
+            />
             <span {...part('thumbnailNumber')}>{index + 1}</span>
         </button>
     )
@@ -183,7 +168,6 @@ export const ViewerSidebar = memo(function ViewerSidebar(
         activePage,
         onError,
     )
-    const thumbnails = tab === 'thumbnails'
     const outline = state.outline
     const message =
         outline === undefined
@@ -199,30 +183,30 @@ export const ViewerSidebar = memo(function ViewerSidebar(
                 aria-label="Sidebar view"
                 {...part('group', 'sidebarTabs')}
             >
-                <button
-                    type="button"
-                    aria-pressed={thumbnails}
-                    {...part('button', 'sidebarTab')}
-                    onClick={() => onTab('thumbnails')}
-                >
-                    Thumbnails
-                </button>
-                <button
-                    type="button"
-                    aria-pressed={!thumbnails}
-                    {...part('button', 'sidebarTab')}
-                    onClick={() => onTab('outline')}
-                >
-                    Outline
-                </button>
+                {tabs.map(
+                    ([name, label]) =>
+                        (name !== 'export' || props.canExportPages) && (
+                            <button
+                                key={name}
+                                type="button"
+                                aria-pressed={name === tab}
+                                {...part('button', 'sidebarTab')}
+                                onClick={() => onTab(name)}
+                            >
+                                {label}
+                            </button>
+                        ),
+                )}
             </div>
-            {thumbnails ? (
+            {tab === 'export' ? (
+                props.children
+            ) : tab === 'thumbnails' ? (
                 <div
                     key="thumbnails"
                     role="region"
                     aria-label="Page thumbnails"
                     {...part('thumbnailList')}
-                    style={scroll}
+                    style={thumbnailScroll}
                     ref={refs.thumbnails}
                     onScroll={handler.handleScroll}
                     tabIndex={0}
@@ -239,7 +223,7 @@ export const ViewerSidebar = memo(function ViewerSidebar(
                             .map((size, offset) => {
                                 const index = state.first + offset
                                 return (
-                                    <ViewerThumbnail
+                                    <ThumbnailButton
                                         key={index}
                                         part={part}
                                         document={document}
@@ -259,7 +243,7 @@ export const ViewerSidebar = memo(function ViewerSidebar(
                     key="outline"
                     role="region"
                     aria-label="PDF outline"
-                    style={scroll}
+                    style={thumbnailScroll}
                     tabIndex={0}
                 >
                     {outline?.items?.length ? (
