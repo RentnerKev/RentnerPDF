@@ -63,12 +63,21 @@ const glueUrl = (assetBaseUrl?: string): string =>
           ).href
         : assetUrl('wasm/pkg/rentnerpdf_wasm.js', assetBaseUrl).href
 
+/** The module `pkg/` holds next to this one, with a literal URL like its glue. */
+const bundledModuleUrl = (): URL =>
+    new URL(/* @vite-ignore */ './pkg/rentnerpdf_wasm_bg.wasm', import.meta.url)
+
 /**
- * The module next to glue loaded with the query of `assetBaseUrl`, with
- * that query, which the glue drops when it finds its sibling itself.
+ * Where the module of loaded glue is when the glue cannot find it itself:
+ * Turbopack and webpack give the bundled files new names, and the glue drops
+ * the query of `assetBaseUrl`.
  */
-const siblingWithQuery = (glue: string): string | undefined =>
-    new URL(glue).search === '' ? undefined : assetUrl(moduleFile, glue).href
+function moduleUrl(glue: string): string | undefined {
+    if (glue === glueUrl()) return bundledModuleUrl().href
+    return new URL(glue).search === ''
+        ? undefined
+        : assetUrl(moduleFile, glue).href
+}
 
 async function candidates(assetBaseUrl: string | undefined): Promise<string[]> {
     const path = environmentPath()
@@ -84,6 +93,7 @@ async function candidates(assetBaseUrl: string | undefined): Promise<string[]> {
             : [
                   (
                       (await import(
+                          /* turbopackIgnore: true */ /* webpackIgnore: true */
                           hostLoader.href
                       )) as typeof import('./node-path.ts')
                   ).wasmGlueUrl(path),
@@ -99,14 +109,8 @@ async function readModule(url: string): Promise<Uint8Array> {
             'Loading WebAssembly from a file URL requires Node.js or Bun',
         )
     }
-    // Keep the literal URL visible to server file tracers (Next.js, Nitro).
     return files.promises.readFile(
-        url === glueUrl()
-            ? new URL(
-                  /* @vite-ignore */ './pkg/rentnerpdf_wasm_bg.wasm',
-                  import.meta.url,
-              )
-            : new URL(moduleFile, url),
+        url === glueUrl() ? bundledModuleUrl() : new URL(moduleFile, url),
     )
 }
 
@@ -147,7 +151,12 @@ async function instantiate(
         void bytes?.catch(() => {})
         let binding: WasmBinding
         try {
-            binding = (await import(url)) as WasmBinding
+            // Turbopack and webpack replace an import they cannot resolve by
+            // an error unless they are told to leave it to the browser.
+            binding = (await import(
+                /* turbopackIgnore: true */ /* webpackIgnore: true */
+                url
+            )) as WasmBinding
         } catch (error) {
             failures.push(error)
             continue
@@ -155,7 +164,7 @@ async function instantiate(
         const fileUrl = module === undefined ? undefined : fileUrlOf(module)
         const source =
             module === undefined
-                ? ((await bytes) ?? siblingWithQuery(url))
+                ? ((await bytes) ?? moduleUrl(url))
                 : fileUrl === undefined
                   ? module
                   : await readFileModule(fileUrl)

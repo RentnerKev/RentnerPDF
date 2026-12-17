@@ -112,6 +112,27 @@ async function bundleRoot(): Promise<void> {
     for (const path of modules) rmSync(path)
 }
 
+const importHelper = '__rewriteRelativeImportExtension'
+
+/**
+ * tsc passes the argument of a computed import through a helper for relative
+ * paths. The comment that tells Turbopack to keep the import then sits inside
+ * the helper's call, where Turbopack does not look. The engine's loader only
+ * imports absolute URLs, so its imports go without the helper.
+ */
+function unwrapEngineImports(): void {
+    const path = resolve(output, 'wasm/loader.js')
+    const code = readFileSync(path, 'utf8')
+        .replace(new RegExp(`^var ${importHelper} = [^]*?\\n};\\n`), '')
+        .replaceAll(
+            new RegExp(`import\\(${importHelper}\\(([^()]*)\\)\\)`, 'g'),
+            'import($1)',
+        )
+    if (code.includes(importHelper))
+        throw new Error(`Cannot remove ${importHelper} from wasm/loader.js`)
+    writeFileSync(path, code)
+}
+
 rmSync(output, { recursive: true, force: true })
 
 // Run tsc's entry point directly with Bun so the build needs no shell shim
@@ -136,6 +157,7 @@ if (error !== undefined) throw error
 if (status !== 0) process.exit(status ?? 1)
 
 await rewriteDeclarations(output)
+unwrapEngineImports()
 await bundleRoot()
 
 // Copy locally built engines and native declarations next to the loaders.
