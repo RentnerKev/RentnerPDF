@@ -33,6 +33,8 @@ The `nextjs` job on Linux x64 builds the Next.js fixture from the staged package
 
 The `cloudflare workers` job on Linux x64 installs the Cloudflare Workers fixture (`.github/fixtures/cloudflare-workers`: Wrangler from its committed lockfile) and adds the tested tarball from the local registry. It type-checks the fixture and bundles it with `wrangler deploy --dry-run`: Wrangler resolves the package's `workerd` entry, which carries the WebAssembly engine as a compiled module, and the fonts the Worker imports as Data modules. The job checks those modules, prints the upload's size compressed with gzip and fails above the Workers Paid limit of 10 MB. Then `wrangler dev` runs the Worker in local workerd: the invoice renders two pages on the WebAssembly engine, and `createEngine()` without fonts fails with the explanation. Run `bun run pack:workerd` locally after `bun run pack:packages`. Platforms is path-filtered.
 
+The `Repeatable builds` workflow builds the artifacts of every release target twice on one runner and compares their SHA-256 hashes: the native addon or the WebAssembly modules, the TypeScript output and the npm tarball (`.github/scripts/ci/repeatable-build.ts`). The first build uses the release environment. The second has another checkout path, Cargo home and target folder, and empty caches. The job summary lists both hashes of each artifact. If they differ, the job fails and uploads both packages as `repeatable-<target>-attempt-<n>`. The workflow runs weekly, on demand and on pull requests that change the toolchain, the lockfiles, the build scripts or the packaging. It is path-filtered and not required. [Repeat a release build](#repeat-a-release-build)
+
 The `Playground` workflow runs the developer playground (`web/playground`) end to end on pull requests and main pushes that touch the engine, `web/src`, the playground, its scripts, the manifests, its fixture or the workflow. The `playground` job on Linux x64 builds the WebAssembly engine (release recipe) and runs `.github/scripts/ci/playground-e2e.ts`: it builds the playground, serves the static build with a plain file server below `/RentnerPDF/`, starts `bun run playground:dev` with the app file of `.github/fixtures/playground/app`, installs the fixture (Playwright from its committed lockfile) and type-checks it. The fixture's Playwright tests then run in Chromium and Firefox: the static build renders, and syntax errors, engine errors, thrown errors and warnings name the editor's lines and move the cursor there; completion adds imports; the development server previews the app file, renders again after changes on disk without a reload and locates warnings and build errors in the app's files. On failure the `playground-results-<attempt>` artifact holds the traces. It is not a required check because it is path-filtered.
 
 The `Rendering` workflow checks the engine's output on Linux and Windows; macOS has no CI jobs and is served by the WebAssembly backend, which the WASM parity test in `quality` compares byte for byte with the native one. It runs on pull requests and main pushes that touch `core/`, `fixtures/`, the bundled fonts or the workflow itself. On Windows and on manual runs, the rendering job runs the display-list snapshots, the visual regression suite (pages rasterized with hayro and compared with the baseline PNGs; on failure the `visual-diff-<os>` artifact holds actual, expected and diff images) and the determinism tests, and uploads any differences. Both platforms render the corpus with `examples/render-documents.rs` and upload the PDFs. The `determinism across platforms` job compares their SHA-256 hashes; every platform must produce identical bytes. The workflow is not a required check because it is path-filtered; the required `rust` job runs the same suites on Linux as part of `cargo test --locked --features letterhead-redraw,viewer`. Update commands for snapshots and baselines are in [CONTRIBUTING](CONTRIBUTING.md#rendering-output-corpus-snapshots-visual-and-determinism-suites).
@@ -147,3 +149,51 @@ gh attestation verify "$tarball" \
 ```
 
 GitHub also attests releases published with release immutability enabled. Use `gh release verify` to verify the tag, source commit and GitHub assets of an immutable release. [GitHub immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases)
+
+## Repeat a release build
+
+A second build of a release tag gives the same bytes as the published packages, so anyone can check that they come from the tagged source:
+
+| Artifact                                 | Same SHA-256 hash            | What must match                                                                        |
+| ---------------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------- |
+| WebAssembly modules and their JavaScript | Yes                          | Rust from `core/rust-toolchain.toml` and Bun from `package.json`, on Linux             |
+| TypeScript output                        | Yes                          | Bun and `bun.lock`                                                                     |
+| Linux addons                             | Yes                          | Rust, and Zig and cargo-zigbuild from [platforms.yml](workflows/platforms.yml)         |
+| Windows addons                           | Yes, in releases after 1.3.0 | Rust, and the MSVC linker and Windows SDK of the runner image                          |
+| npm tarballs                             | Yes, in releases after 1.3.0 | Their contents, and the Node.js and npm versions, because they compress the archive    |
+| `npm-provenance.intoto.jsonl`            | No                           | The signatures are new for each publication. [Verify them](#verify-release-signatures) |
+
+The first five rows are also the artifacts that the `Repeatable builds` workflow compares. Two versions are not pinned: the runner image brings the MSVC linker, and `setup-node` installs the latest Node.js 26. The log of the release run names the image and the Node.js version for as long as GitHub keeps it.
+
+Up to 1.3.0, the Windows addons contain the build time and a random debug ID. The contents of the other packages can be repeated, but a local Linux build packs the engines as executable files, so the tarball hashes differ.
+
+Use a fresh clone, because the MSVC linker counts the builds in an existing target folder. Leave `RUSTFLAGS`, `CARGO_ENCODED_RUSTFLAGS` and `RUSTC_WORKSPACE_WRAPPER` unset. Cargo hashes even an empty workspace wrapper into the engine. These commands repeat the main package and the Linux x64 package:
+
+```sh
+version=1.3.0
+git clone --depth 1 --branch "v$version" https://github.com/RentnerKev/RentnerPDF.git release
+cd release
+bun install --frozen-lockfile --ignore-scripts
+bun run build:wasm
+bun run build:native --target x86_64-unknown-linux-gnu --zigbuild
+bun run build:ts
+bun run pack:check
+
+mkdir published
+npm pack "@rentnerkev/pdf@$version" "@rentnerkev/pdf-linux-x64-gnu@$version" \
+    --ignore-scripts --silent --pack-destination published
+sha256sum packages/tarballs/*.tgz published/*.tgz
+```
+
+If only the hashes of the tarballs differ, compare their contents:
+
+```sh
+for package in "pdf-$version" "pdf-linux-x64-gnu-$version"; do
+    mkdir -p "compare/local/$package" "compare/npm/$package"
+    tar -xzf "packages/tarballs/rentnerkev-$package.tgz" -C "compare/local/$package"
+    tar -xzf "published/rentnerkev-$package.tgz" -C "compare/npm/$package"
+done
+diff -r compare/local compare/npm && echo 'The contents are equal'
+```
+
+To build a target twice and compare the results without a published package, run `bun .github/scripts/ci/repeatable-build.ts --target <triple>`, with `--zigbuild` for Linux targets. It builds the committed `HEAD` in a temporary directory.
