@@ -11,18 +11,18 @@ use crate::{make_pdf_with_objects, pixel};
 const RED_TO_BLUE: &str = "<< /FunctionType 2 /Domain [0 1] /C0 [1 0 0] /C1 [0 0 1] /N 1 >>";
 
 /// A page of 100 × 100 points. Its `objects` are numbered from 5.
-fn page(resources: &str, content: &str, objects: &[&str]) -> Vec<u8> {
+pub(crate) fn page(resources: &str, content: &str, objects: &[&str]) -> Vec<u8> {
     let page_box = format!("/MediaBox [0 0 100 100] /Resources << {resources} >>");
     make_pdf_with_objects(1, &page_box, content, objects)
 }
 
-fn stream(dictionary: &str, content: &str) -> String {
+pub(crate) fn stream(dictionary: &str, content: &str) -> String {
     let length = content.len();
     format!("<< {dictionary} /Length {length} >>\nstream\n{content}\nendstream")
 }
 
 /// A stream whose bytes are written as hexadecimal digits.
-fn binary(dictionary: &str, data: &[u8]) -> String {
+pub(crate) fn binary(dictionary: &str, data: &[u8]) -> String {
     let digits: String = data.iter().map(|byte| format!("{byte:02x}")).collect();
     stream(
         &format!("{dictionary} /Filter /ASCIIHexDecode"),
@@ -51,7 +51,7 @@ fn shading_pattern(shading: &str, dictionary: &str) -> String {
 }
 
 #[track_caller]
-fn render(pdf: &[u8], scale: f64) -> Frame {
+pub(crate) fn render(pdf: &[u8], scale: f64) -> Frame {
     Document::open(pdf.to_vec())
         .unwrap()
         .render_page(0, scale, None)
@@ -75,7 +75,15 @@ fn reference(pdf: &[u8], scale: f32) -> Raster {
 /// `edges` is the share of pixels, in percent, that may differ by more than `tolerance`
 /// because both renderers sample the edges of shapes in their own way.
 #[track_caller]
-fn assert_matches(pdf: &[u8], scale: f32, tolerance: u8, edges: f64) -> Frame {
+pub(crate) fn assert_matches(pdf: &[u8], scale: f32, tolerance: u8, edges: f64) -> Frame {
+    match compare(pdf, scale, tolerance, edges) {
+        Ok(frame) => frame,
+        Err(difference) => panic!("{difference}"),
+    }
+}
+
+/// Compare a page like [`assert_matches`], with the difference as the error.
+pub(crate) fn compare(pdf: &[u8], scale: f32, tolerance: u8, edges: f64) -> Result<Frame, String> {
     let frame = render(pdf, f64::from(scale));
     let expected = reference(pdf, scale);
     assert_eq!(
@@ -86,26 +94,34 @@ fn assert_matches(pdf: &[u8], scale: f32, tolerance: u8, edges: f64) -> Frame {
         .rgb
         .iter()
         .collect::<std::collections::HashSet<_>>();
-    assert!(colors.len() > 1, "the page is empty");
-    let differing = (0..frame.height())
-        .flat_map(|y| (0..frame.width()).map(move |x| (x, y)))
-        .filter(|&(x, y)| {
-            let [red, green, blue, _] = pixel(&frame, x, y);
-            let difference = expected
-                .pixel(x, y)
-                .into_iter()
-                .zip([red, green, blue])
-                .map(|(a, b)| a.abs_diff(b))
-                .max();
-            difference > Some(tolerance)
-        })
-        .count();
-    let share = differing as f64 * 100.0 / f64::from(frame.width() * frame.height());
-    assert!(
-        share <= edges,
-        "{share:.2} % of the pixels differ by more than {tolerance}"
-    );
-    frame
+    if colors.len() < 2 {
+        return Err("the page is empty".to_owned());
+    }
+    let mut differing = 0;
+    let mut largest = (0, String::new());
+    for (x, y) in (0..frame.height()).flat_map(|y| (0..frame.width()).map(move |x| (x, y))) {
+        let [red, green, blue, _] = pixel(&frame, x, y);
+        let reference = expected.pixel(x, y);
+        let difference = reference
+            .into_iter()
+            .zip([red, green, blue])
+            .map(|(a, b)| a.abs_diff(b))
+            .max()
+            .unwrap_or_default();
+        differing += u32::from(difference > tolerance);
+        if difference > largest.0 {
+            let pixels = format!("{reference:?} expected, {:?} drawn", [red, green, blue]);
+            largest = (difference, format!("{x}, {y}: {pixels}"));
+        }
+    }
+    let share = f64::from(differing) * 100.0 / f64::from(frame.width() * frame.height());
+    if share > edges {
+        return Err(format!(
+            "{share:.2} % of the pixels differ by more than {tolerance}, most at {}",
+            largest.1
+        ));
+    }
+    Ok(frame)
 }
 
 #[test]

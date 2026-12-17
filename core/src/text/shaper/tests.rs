@@ -250,7 +250,11 @@ fn compare(corpus: &[Case]) {
     );
 }
 
-fn reference(font: &harfrust::Font, location: &Location, key: &RunKey<'_>) -> Vec<RawGlyph> {
+pub(super) fn reference(
+    font: &harfrust::Font,
+    location: &Location,
+    key: &RunKey<'_>,
+) -> Vec<RawGlyph> {
     let font = font
         .instance_builder()
         .normalized_coords(

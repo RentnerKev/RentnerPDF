@@ -244,7 +244,7 @@ impl<'a> GlyphMetrics<'a> {
     /// The default TrueType glyph bounds from its outline header.
     pub fn glyf_bounds(&self, glyph: GlyphId) -> Option<BoundingBox> {
         let (loca, data) = self.loca_glyf.as_ref()?;
-        let [x_min, y_min, x_max, y_max] = loca.glyph(glyph.to_u32(), data).ok()??.bounds();
+        let [x_min, x_max, y_min, y_max] = loca.glyph(glyph.to_u32(), data).ok()??.bounds();
         Some(BoundingBox {
             x_min: f32::from(x_min),
             y_min: f32::from(y_min),
