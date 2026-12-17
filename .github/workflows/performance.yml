@@ -5,7 +5,8 @@ name: Performance
 # compared with benchmarks/budgets.json. A failing budget fails the job
 # unless a maintainer accepts it: the `performance-regression-accepted`
 # label plus one `Performance-Regression-Accepted: <budget>: <why>` line per
-# budget in the PR body. Label and body changes re-run the check.
+# budget in the PR body. Add the label first: a body edit re-runs the check,
+# and so does removing the label.
 #
 # Two tiers (`tier` in budgets.json): pull requests and main pushes check
 # the `pull-request` budgets on Linux (binary sizes and the S2 invoice's
@@ -18,7 +19,10 @@ name: Performance
 on:
     pull_request:
         branches: [main]
-        types: [opened, synchronize, reopened, labeled, unlabeled, edited]
+        # Without `labeled`: it starts one run per label, and Dependabot sets
+        # several at once. Each run adds a check suite to the head commit, and
+        # OpenSSF Scorecard finds CodeQL only among the first 30.
+        types: [opened, synchronize, reopened, unlabeled, edited]
         paths:
             - core/**
             - web/src/**

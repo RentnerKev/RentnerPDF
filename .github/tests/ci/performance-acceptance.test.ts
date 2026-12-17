@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
 import { acceptanceLabel } from '../../../benchmarks/src/budgets/acceptance.ts'
 import {
     acceptance,
@@ -61,5 +62,18 @@ describe('performance acceptance', () => {
             label: false,
             justifications: {},
         })
+    })
+
+    test('re-evaluates on body edits and label removal, not once per label', () => {
+        const workflow = Bun.YAML.parse(
+            readFileSync(
+                new URL('../../workflows/performance.yml', import.meta.url),
+                'utf8',
+            ),
+        ) as { on: { pull_request: { types: string[] } } }
+        const { types } = workflow.on.pull_request
+        expect(types).toContain('edited')
+        expect(types).toContain('unlabeled')
+        expect(types).not.toContain('labeled')
     })
 })
