@@ -52,6 +52,16 @@
             }
         },
         {
+            // Next.js loads global styles through an import without a name.
+            "files": ["examples/**"],
+            "rules": {
+                "import/no-unassigned-import": [
+                    "error",
+                    { "allow": ["**/*.css"] }
+                ]
+            }
+        },
+        {
             // Type tests are compiled, never run; `void` marks values as used.
             "files": ["web/src/tests/types/**"],
             "rules": {
@@ -60,6 +70,7 @@
         },
         {
             "files": [
+                "examples/**",
                 "web/playground/src/**",
                 "web/src/react/**",
                 "web/src/react.ts"

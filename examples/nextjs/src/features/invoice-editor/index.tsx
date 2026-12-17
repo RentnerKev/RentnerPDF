@@ -1,0 +1,29 @@
+import { PdfPreview, type PreviewRender } from '@rentnerkev/pdf/react'
+import type { InvoiceDraft } from '@/pdf/invoice-draft'
+import { InvoiceForm } from './Components/InvoiceForm'
+import { useInvoiceEditorLogic } from './Hooks/useInvoiceEditorLogic'
+
+/** A form next to the pages of its invoice. The toolbar downloads the PDF. */
+export function InvoiceEditor({
+    render,
+}: {
+    render: PreviewRender<InvoiceDraft>
+}) {
+    const { state, handler, refs } = useInvoiceEditorLogic()
+
+    return (
+        <div className="grid h-full grid-rows-2 md:grid-cols-[24rem_1fr] md:grid-rows-1">
+            <InvoiceForm state={state} handler={handler} refs={refs} />
+            <PdfPreview
+                input={state.draft}
+                render={render}
+                onElementClick={handler.handleElementClick}
+                onError={console.error}
+                toolbar
+                fileName={`invoice-${state.draft.number}.pdf`}
+                className="h-full w-full"
+                fallback={<p className="p-6">Rendering …</p>}
+            />
+        </div>
+    )
+}

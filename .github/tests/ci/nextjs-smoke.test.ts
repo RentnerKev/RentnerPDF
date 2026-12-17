@@ -12,12 +12,29 @@ const fixture = fileURLToPath(
     new URL('../../fixtures/nextjs/', import.meta.url),
 )
 
-test('parses the package index', () => {
+test('parses the package index and the browser selection', () => {
     expect(parseNextjsOptions([])).toEqual({
         index: resolve('packages/index.json'),
+        browsers: ['chromium', 'firefox'],
+        installBrowsers: false,
+        withDependencies: false,
     })
-    expect(parseNextjsOptions(['--index', 'out/index.json'])).toEqual({
+    expect(
+        parseNextjsOptions([
+            '--index',
+            'out/index.json',
+            '--browser',
+            'chromium',
+            '--install-browsers',
+            '--artifacts',
+            'results',
+        ]),
+    ).toEqual({
         index: resolve('out/index.json'),
+        browsers: ['chromium'],
+        installBrowsers: true,
+        withDependencies: false,
+        artifacts: resolve('results'),
     })
 })
 

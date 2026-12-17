@@ -4,7 +4,7 @@ name: Platforms
 # the staged packages from a local registry on the platform runners (Node.js,
 # Bun, Deno), in the TanStack Start fixture (D-23), in the Next.js fixture, in
 # the Cloudflare Workers fixture, which runs in local workerd, and in the Vite
-# preview fixture, which runs in Chromium and Firefox.
+# preview fixture and the Next.js example, which run in Chromium and Firefox.
 
 on:
     pull_request:
@@ -18,6 +18,7 @@ on:
             - tsconfig.json
             - .github/workflows/platforms.yml
             - .github/fixtures/**
+            - examples/**
             - .github/scripts/ci/**
             - .github/scripts/lib/**
             - .github/scripts/release/**
@@ -32,6 +33,7 @@ on:
             - tsconfig.json
             - .github/workflows/platforms.yml
             - .github/fixtures/**
+            - examples/**
             - .github/scripts/ci/**
             - .github/scripts/lib/**
             - .github/scripts/release/**
@@ -517,7 +519,8 @@ jobs:
         # App Router route with the own JSX runtime and the Pages Router API
         # route with React hooks render on the native and the WebAssembly
         # engine from the standalone server, run away from the project with
-        # only the installed native platform package.
+        # only the installed native platform package. The example for React
+        # developers (examples/nextjs) then runs in Chromium and Firefox.
         name: nextjs
         needs: packages
         runs-on: ubuntu-latest
@@ -548,8 +551,17 @@ jobs:
                   digest-mismatch: error
                   path: packages
 
-            - name: Build and run the Next.js fixture
-              run: bun .github/scripts/ci/nextjs-smoke.ts --index packages/index.json
+            - name: Build and run the Next.js fixture and the example
+              run: bun .github/scripts/ci/nextjs-smoke.ts --index packages/index.json --install-browsers --with-deps --artifacts nextjs-results
+
+            - name: Upload Playwright traces of failed tests
+              if: failure()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: nextjs-results-${{ github.run_attempt }}
+                  path: nextjs-results
+                  if-no-files-found: ignore
+                  retention-days: 7
 
     workerd:
         # #82: the staged packages in the Cloudflare Workers fixture

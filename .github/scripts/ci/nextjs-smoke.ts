@@ -14,11 +14,21 @@ import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { flagValue } from '../lib/args.ts'
+import {
+    installBrowsers,
+    parseBrowserSelection,
+    runPlaywright,
+} from '../lib/playwright.ts'
 import { freePort, run, withServer } from '../lib/process.ts'
 import { isMain } from '../lib/runtime.ts'
+import type { BrowserSelection } from '../lib/Types/playwright.types.ts'
 import { hostTargetName } from '../release/packages.ts'
 import { checkPdf, clientLeaks } from './framework-smoke.ts'
-import { installFixture, stagePackages } from './staged-fixture.ts'
+import {
+    installFixture,
+    stagePackages,
+    type StagedPackages,
+} from './staged-fixture.ts'
 import { checkTracedPackage, megabytes, outputFiles } from './traced-package.ts'
 
 // Next.js consumer check (#83): installs the staged packages from the
@@ -30,19 +40,27 @@ import { checkTracedPackage, megabytes, outputFiles } from './traced-package.ts'
 //   outside the project,
 // - the App Router route (own JSX runtime) and the Pages Router API route
 //   (React with hooks) answer with PDFs from both engines.
+// Then it builds the example for React developers (examples/nextjs, #321)
+// with the same packages and runs the fixture's Playwright tests against
+// `next start`: the viewer and the live preview in client components, with
+// pages from the server and from the WebAssembly engine in a Web Worker.
 
-interface NextjsSmokeOptions {
+interface NextjsSmokeOptions extends BrowserSelection {
     index: string
 }
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const fixture = join(root, '.github/fixtures/nextjs')
+const example = join(root, 'examples/nextjs')
+/** What `next build` and `next dev` write into a project. */
+const generated = ['.next', 'next-env.d.ts']
 
 export function parseNextjsOptions(
     args: readonly string[],
 ): NextjsSmokeOptions {
     return {
         index: resolve(flagValue(args, '--index') ?? 'packages/index.json'),
+        ...parseBrowserSelection(args),
     }
 }
 
@@ -153,23 +171,65 @@ async function serveStandalone(
     )
 }
 
+/** Builds an installed project; returns the path of its Next.js CLI. */
+async function buildProject(
+    project: string,
+    env: NodeJS.ProcessEnv,
+): Promise<string> {
+    const next = join(project, 'node_modules/next/dist/bin/next')
+    if (!existsSync(next)) throw new Error(`No Next.js in ${project}`)
+    await run('node', [next, 'build'], project, env)
+    return next
+}
+
+/**
+ * Builds the example, which also type-checks it, and runs the Playwright
+ * tests of the installed fixture in `tests` against its server.
+ */
+async function checkExample(
+    tests: string,
+    staged: StagedPackages,
+    env: NodeJS.ProcessEnv,
+    options: NextjsSmokeOptions,
+): Promise<void> {
+    const project = await installFixture(example, staged, generated)
+    try {
+        const next = await buildProject(project, env)
+        const playwright = join(tests, 'node_modules/@playwright/test/cli.js')
+        await installBrowsers(playwright, options, tests, env)
+        const port = await freePort()
+        await withServer(
+            'node',
+            [next, 'start', '--hostname', '127.0.0.1', '--port', String(port)],
+            project,
+            env,
+            port,
+            (origin) =>
+                runPlaywright({
+                    playwright,
+                    project: tests,
+                    projects: options.browsers,
+                    env: { ...env, EXAMPLE_URL: origin },
+                    artifacts: options.artifacts,
+                }),
+        )
+    } finally {
+        rmSync(project, { recursive: true, force: true })
+    }
+}
+
 async function nextjsSmoke(options: NextjsSmokeOptions): Promise<void> {
     const staged = await stagePackages(options.index)
     const temporary: string[] = []
     try {
-        const project = await installFixture(fixture, staged, [
-            '.next',
-            'next-env.d.ts',
-        ])
+        const project = await installFixture(fixture, staged, generated)
         temporary.push(project)
-        const next = join(project, 'node_modules/next/dist/bin/next')
-        if (!existsSync(next)) throw new Error(`No Next.js in ${project}`)
         const host = hostTargetName()
         const env: NodeJS.ProcessEnv = {
             ...staged.env,
             NEXT_TELEMETRY_DISABLED: '1',
         }
-        await run('node', [next, 'build'], project, env)
+        await buildProject(project, env)
         // next-env.d.ts comes from the build.
         await run(
             'bun',
@@ -187,6 +247,7 @@ async function nextjsSmoke(options: NextjsSmokeOptions): Promise<void> {
             `ok: standalone output with @rentnerkev/pdf-${host}; RentnerPDF packages ${megabytes(bytes)}`,
         )
         await serveStandalone(deployed, env, 'standalone output')
+        await checkExample(project, staged, env, options)
     } finally {
         await staged.close()
         for (const directory of temporary)
