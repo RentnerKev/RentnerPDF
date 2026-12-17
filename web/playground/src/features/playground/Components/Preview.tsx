@@ -40,10 +40,16 @@ const toolbarIcons = {
     previousMatchButton: <ArrowUp />,
     nextMatchButton: <ArrowDown />,
     closeSearchButton: <X />,
+    movePagesUpButton: <ArrowUp />,
+    movePagesDownButton: <ArrowDown />,
+    rotatePagesButton: <RotateCw />,
 } satisfies PdfViewerToolbarIcons
 
 const toolbarWithDownload: PdfViewerToolbarOptions = { download: true }
-const toolbarWithoutDownload: PdfViewerToolbarOptions = { download: false }
+const toolbarWithoutDownload: PdfViewerToolbarOptions = {
+    download: false,
+    exportPages: true,
+}
 
 const noPdfMessage = {
     idle: 'Enter a document to preview its PDF.',

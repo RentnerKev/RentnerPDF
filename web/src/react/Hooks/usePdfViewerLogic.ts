@@ -36,6 +36,7 @@ import {
 } from '../viewer-layout.ts'
 import { viewerParts } from '../viewer-styles.ts'
 import { usePdfViewerAppearance } from './usePdfViewerAppearance.ts'
+import { useViewerArrangement } from './useViewerArrangement.ts'
 import { useViewerFiles } from './useViewerFiles.ts'
 import { useViewerForms } from './useViewerForms.ts'
 import { useViewerFullscreen } from './useViewerFullscreen.ts'
@@ -100,9 +101,14 @@ export function usePdfViewerLogic(
             ? { open: true, tab: sidebar }
             : { open: false, tab: 'thumbnails' },
     )
+    const tools = useMemo(() => viewerToolbarOptions(toolbar), [toolbar])
     const sidebarEnabled = sidebar !== false
-    const sidebarTab =
-        sidebarEnabled && sidebarState.open ? sidebarState.tab : undefined
+    const canExportPages = tools.exportPages && props.tools.Export !== undefined
+    const openTab =
+        sidebarState.tab === 'export' && !canExportPages
+            ? 'thumbnails'
+            : sidebarState.tab
+    const sidebarTab = sidebarEnabled && sidebarState.open ? openTab : undefined
 
     const sizes = document.status === 'ready' ? document.sizes : undefined
     const session = document.status === 'ready' ? document.session : undefined
@@ -136,7 +142,6 @@ export function usePdfViewerLogic(
     )
     const pageCount = layout.pages.length
     const zoom = viewerZoomStops(scale)
-    const tools = useMemo(() => viewerToolbarOptions(toolbar), [toolbar])
 
     const goToPage = useCallback<ViewerPageNavigation>(
         (index, top, left) => {
@@ -198,6 +203,7 @@ export function usePdfViewerLogic(
         fileName,
         forms,
     )
+    const arrangement = useViewerArrangement(session, pageCount)
     const fullscreen = useViewerFullscreen(viewer, handleError)
     const { close: resetSearch, isOpen: searchIsOpen } = search
     const closeSearch = useCallback(() => {
@@ -409,6 +415,8 @@ export function usePdfViewerLogic(
             theme,
             sidebarTab,
             sidebarEnabled,
+            canExportPages,
+            exportPages: arrangement.pages,
             search: exposedSearch,
             toolbar: tools,
             forms,
@@ -427,6 +435,8 @@ export function usePdfViewerLogic(
             handleZoomIn: zoomIn,
             handleRotate: rotate,
             handleDownload: files.download,
+            handleArrange: arrangement.arrange,
+            handleExportPages: files.exportPages,
             handlePrint: files.print,
             handleFullscreen: fullscreen.toggle,
             handleToggleSidebar: toggleSidebar,

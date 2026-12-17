@@ -270,10 +270,12 @@ test('a late reply from preempted bookmark extraction does not populate the cach
 test('serializes bookmark and file operations and snapshots pending edits', async () => {
     const { pdf, renderer } = fixture()
     const edits = { contact: 'Sam' }
-    const pending = pdf.getPdfBlob({ formValues: edits })
+    const pages = [1, 0]
+    const pending = pdf.getPdfBlob({ formValues: edits, pages })
     edits.contact = 'Pat'
+    pages.pop()
     await pending
-    expect(renderer.file).toHaveBeenCalledWith({ contact: 'Sam' })
+    expect(renderer.file).toHaveBeenCalledWith({ contact: 'Sam' }, [1, 0])
     expect(pdf.isEncrypted).toBe(false)
     expect(await pdf.getOutline()).toEqual([
         { title: 'Page one', page: 0, children: [] },

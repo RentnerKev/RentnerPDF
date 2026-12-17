@@ -67,7 +67,7 @@ A failed step returns an error with a stable code and the path in the document. 
 4. The page shows the pixels on a canvas and places text, links and form controls above it.
 5. Closing the viewer or canceling an operation stops the worker.
 
-A RentnerPDF document is laid out in the worker and drawn from its display list, without creating a PDF first.
+A RentnerPDF document is laid out in the worker and drawn from its display list, without creating a PDF first. Only its download and an export of selected pages need the PDF writer. The worker then loads the full engine, which returns the new file.
 
 ## Design decisions
 

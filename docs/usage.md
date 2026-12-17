@@ -1443,7 +1443,7 @@ export const pdf: Uint8Array = await exportPages(report, {
 })
 ```
 
-`engine.exportPages()` does the same with the limits and threads of [your engine](#engine), and the worker engine of `createWorkerEngine()` has the method too. All of them take a `signal`. The source arrives as bytes and stays unchanged.
+`engine.exportPages()` does the same with the limits and threads of [your engine](#engine), and the worker engine of `createWorkerEngine()` has the method too. All of them take a `signal`. The source arrives as bytes and stays unchanged. Readers can select, reorder and turn pages themselves [in the PDF viewer](#export-pages-from-the-viewer).
 
 The pages keep their content, fonts and images as they are stored in the source, so text stays selectable and graphics stay vectors. Page sizes, crop boxes and annotations stay as well. The rest of the document follows these rules:
 
@@ -1671,6 +1671,46 @@ export function InvoiceViewer({
 ```
 
 When the document changes, its current pages stay visible and keep their position until the new ones are ready.
+
+#### Export pages from the viewer
+
+The **Export** tab of the sidebar downloads selected pages as a new PDF. Its list shows the pages in the order of the new file. A click selects a page, and a click with Shift selects every page up to it. The buttons above the list move the selected pages and turn them. Without a selection, the export takes all pages. Values filled into a form are part of it, and the rules of [`exportPages()`](#export-pages-of-a-pdf) apply.
+
+The whole tab works with the keyboard. In the list:
+
+| Key                         | Action                                           |
+| --------------------------- | ------------------------------------------------ |
+| `↑`, `↓`, `Home`, `End`     | Go to another page; with Shift, select the range |
+| Space                       | Select the page or remove it from the selection  |
+| `Shift` + Space             | Select the range up to the page                  |
+| `Ctrl` + `A` or `⌘` + `A`   | Select all pages, or none if all are selected    |
+| `Alt` + `↑` and `Alt` + `↓` | Move the selected pages                          |
+| `R`                         | Turn the selected pages clockwise by 90 degrees  |
+| `Enter` or a double click   | Show the page in the viewer                      |
+
+`sidebar="export"` opens the viewer with this tab. `toolbar={{ download: false }}` hides it together with the download button, and `exportPages` in the same options sets it separately. The viewer does not export pages of encrypted PDFs, and the [live preview](#live-preview) has no such tab.
+
+Without the interface, pass the selection to `getPdfBlob()` of an opened PDF:
+
+<!-- snippet: web/src/tests/docs/usage/preview/viewer-export.ts#export -->
+
+```ts
+import { openPdf } from '@rentnerkev/pdf/viewer/core'
+
+/** The first page of a PDF, then its third one turned to the right. */
+export async function exportSelection(file: File): Promise<Blob> {
+    const pdf = await openPdf(file)
+    try {
+        return await pdf.getPdfBlob({
+            pages: [0, { pageIndex: 2, rotate: 90 }],
+        })
+    } finally {
+        pdf.close()
+    }
+}
+```
+
+The first export loads the WebAssembly engine in the worker of the viewer, as the download of a `document` source does.
 
 ### PDF files in the page
 
