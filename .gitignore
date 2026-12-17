@@ -37,3 +37,7 @@ benchmarks/results/
 .github/fixtures/*/test-results/
 .github/fixtures/*/playwright-report/
 tools/text-oracle/target/
+
+# Files Next.js writes when the example runs in place
+examples/*/.next/
+examples/*/AGENTS.md

@@ -25,3 +25,15 @@ test('the live preview starts with its fallback', () => {
     )
     expect(renderToStaticMarkup(preview)).toBe('<p>One moment</p>')
 })
+
+const render = () => new Uint8Array()
+const engine = () => Promise.reject(new Error('rendered on the server'))
+
+// Next.js renders client components with its own React, while a package of
+// `serverExternalPackages` gets the one from node_modules. Every hook fails
+// there, so this calls the component without a renderer.
+test('a server whose React is another one shows the fallback of a preview', () => {
+    const fallback = 'One moment'
+    expect(PdfPreview({ input: 1, render, fallback })).toBe(fallback)
+    expect(PdfPreview({ document: null, engine, fallback })).toBe(fallback)
+})

@@ -3,6 +3,8 @@
         "app",
         "pages",
         "pdf",
+        "e2e",
+        "playwright.config.ts",
         "next.config.ts",
         "next-env.d.ts",
         ".next/types/**/*.ts",

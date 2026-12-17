@@ -42,6 +42,10 @@ export function PdfPreview(props: PdfPreviewProps): ReactNode
 export function PdfPreview(
     props: PdfPreviewProps | PdfLivePreviewProps<unknown>,
 ): ReactNode {
+    // A server shows the fallback and calls no hooks. Next.js loads packages
+    // of `serverExternalPackages` with another React than the one it renders
+    // with, and every hook would fail there.
+    if (!('window' in globalThis)) return props.fallback
     return 'render' in props
         ? createElement(LivePreview, props)
         : createElement(PdfFilePreview, props)

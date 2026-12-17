@@ -54,7 +54,7 @@ jobs:
               run: bun --no-env-file .github/scripts/ci/production-dependencies.ts
             - name: Audit resolved locked dependencies
               run: bun audit --audit-level=high
-            # The harness and the fixtures are neither shipped nor used to
+            # The harness, fixtures and examples are neither shipped nor used to
             # build the package, so they do not gate a release.
             - name: Audit benchmark harness dependencies
               if: ${{ !inputs.release }}
@@ -75,6 +75,10 @@ jobs:
             - name: Audit Next.js fixture dependencies
               if: ${{ !inputs.release }}
               working-directory: .github/fixtures/nextjs
+              run: bun audit --audit-level=high
+            - name: Audit Next.js example dependencies
+              if: ${{ !inputs.release }}
+              working-directory: examples/nextjs
               run: bun audit --audit-level=high
             - name: Audit Cloudflare Workers fixture dependencies
               if: ${{ !inputs.release }}
