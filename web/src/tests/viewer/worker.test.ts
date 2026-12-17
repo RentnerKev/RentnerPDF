@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'bun:test'
 import { createEngine } from '@rentnerkev/pdf'
-import { openPdf } from '@rentnerkev/pdf/viewer/core'
+import { openPdf, type PdfFileOptions } from '@rentnerkev/pdf/viewer/core'
 import { findMatches, searchTerm } from '../../react/viewer-search.ts'
 import type {
     ViewerRequest,
@@ -363,6 +363,65 @@ test('preserves scaled geometry, bookmarks and relative links across a form revi
         } finally {
             reopened.close()
         }
+    } finally {
+        pdf.close()
+    }
+})
+
+test('shapes form text with the fonts of the application', async () => {
+    const pdf = await openPdf(fixture('pdf/viewer-form.pdf'))
+    // `expect().rejects` stops the event loop that the worker's files need.
+    const failure = (options: PdfFileOptions) =>
+        pdf.getPdfBlob(options).then(
+            () => undefined,
+            (error: unknown) => error,
+        )
+    try {
+        for (const [notes, font] of [
+            ['مرحبا بالعالم', 'fonts/NotoNaskhArabic-Regular.ttf'],
+            ['हिन्दी', 'fonts/NotoSansDevanagari-Subset.ttf'],
+            ['漢字', 'fonts/NotoSansCJKjp-Subset.otf'],
+        ] as const) {
+            const formValues = { notes }
+            // oxlint-disable-next-line no-await-in-loop -- One document answers one request at a time.
+            expect(await failure({ formValues })).toMatchObject({
+                code: 'INCOMPLETE_RENDER',
+                message: expect.stringContaining('formFonts'),
+            })
+            // oxlint-disable-next-line no-await-in-loop -- As above.
+            const filled = await pdf.getPdfBlob({
+                formValues,
+                formFonts: [fixture(font)],
+            })
+            // oxlint-disable-next-line no-await-in-loop -- As above.
+            const reopened = await openPdf(filled)
+            try {
+                // oxlint-disable-next-line no-await-in-loop -- As above.
+                const { fields, text } = await reopened.getPageContent(0)
+                expect(fields).toMatchObject([{ name: 'notes', value: notes }])
+                expect(text.map((run) => run.text)).toContain(notes)
+            } finally {
+                reopened.close()
+            }
+        }
+        // Marks need no font of their own, and the document stays open.
+        const filled = await pdf.getPdfBlob({
+            formValues: { notes: 'Ze\u0301' },
+        })
+        expect(filled.size).toBeGreaterThan(0)
+        expect(
+            await failure({
+                formValues: { notes: 'مرحبا' },
+                formFonts: [Uint8Array.of(1, 2, 3)],
+            }),
+        ).toMatchObject({ code: 'UNSUPPORTED_FONT' })
+        expect(
+            await failure({
+                formFonts: ['font.ttf' as unknown as Uint8Array],
+            }),
+        ).toMatchObject({
+            message: expect.stringContaining('formFonts[0] must be the bytes'),
+        })
     } finally {
         pdf.close()
     }

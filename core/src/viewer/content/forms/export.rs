@@ -8,6 +8,9 @@ use crate::pdf::syntax::object::{Dict, ObjRef, Stream, dictionary_fields};
 use crate::viewer::{UPPER_HEX, write_pdf_name};
 
 use super::fonts::Fonts;
+use super::shaped::Shape;
+#[cfg(not(target_arch = "wasm32"))]
+use super::shaper::EngineShaper;
 use super::{Document, Error, FieldType, MAX_REGION_BYTES, Reader, Widget, appearance};
 
 const MAX_EDIT_BYTES: usize = 1024 * 1024;
@@ -19,20 +22,32 @@ impl Document {
     ///
     /// The input contains repeated little-endian 32-bit lengths and UTF-8 bytes
     /// for each field name and each value, in that order.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn filled_pdf(&self, values: &[u8]) -> Result<Vec<u8>, Error> {
-        #[cfg(not(target_arch = "wasm32"))]
+        self.filled_pdf_with_fonts(values, Vec::new())
+    }
+
+    /// [`filled_pdf`](Self::filled_pdf) with font files for characters that
+    /// neither the document nor the packaged font can show, such as Arabic.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn filled_pdf_with_fonts(
+        &self,
+        values: &[u8],
+        fonts: Vec<Vec<u8>>,
+    ) -> Result<Vec<u8>, Error> {
         let fallback = Some(Data::from(
             &include_bytes!("../../../../../web/src/fonts/NotoSans-Regular.ttf")[..],
         ));
-        #[cfg(target_arch = "wasm32")]
-        let fallback = None;
-        self.filled_pdf_with_font(values, fallback)
+        let fonts = fonts.into_iter().map(Data::from).collect();
+        self.filled_pdf_with_shaper(values, fonts, fallback, &mut EngineShaper::default())
     }
 
-    pub(in crate::viewer) fn filled_pdf_with_font(
+    pub(in crate::viewer) fn filled_pdf_with_shaper(
         &self,
         values: &[u8],
+        fonts: Vec<Data>,
         fallback: Option<Data>,
+        shaper: &mut dyn Shape,
     ) -> Result<Vec<u8>, Error> {
         if self.is_encrypted() {
             return Err(Error::UnsupportedContent);
@@ -62,7 +77,7 @@ impl Document {
             return Err(Error::UnsupportedContent);
         }
         let mut update = Update::new(self)?;
-        let mut fonts = Fonts::new(self, fallback, widgets.values().flatten());
+        let mut fonts = Fonts::new(self, fallback, fonts, shaper, widgets.values().flatten());
         let mut dictionaries = BTreeMap::new();
         for (name, value) in edits {
             let group = widgets.remove(name).ok_or(Error::UnsupportedContent)?;

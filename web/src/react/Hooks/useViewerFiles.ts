@@ -1,5 +1,9 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { PdfSource, PdfViewerDocument } from '../../viewer/core.ts'
+import type {
+    PdfFileOptions,
+    PdfSource,
+    PdfViewerDocument,
+} from '../../viewer/core.ts'
 import type { ViewerForms } from './useViewerForms.ts'
 import { downloadName, downloadPdf, printPdf } from '../viewer-files.ts'
 
@@ -10,14 +14,31 @@ export function useViewerFiles(
     onError: (error: unknown) => void,
     fileName: string | undefined,
     forms: ViewerForms,
+    formFonts: PdfFileOptions['formFonts'],
 ) {
     const [busy, setBusy] = useState(false)
     const request = useRef<AbortController | undefined>(undefined)
     const printLifecycle = useRef<AbortController | undefined>(undefined)
-    const latest = useRef({ pdf, source, onError, fileName, forms, busy })
+    const latest = useRef({
+        pdf,
+        source,
+        onError,
+        fileName,
+        forms,
+        formFonts,
+        busy,
+    })
     useLayoutEffect(() => {
-        latest.current = { pdf, source, onError, fileName, forms, busy }
-    }, [pdf, source, onError, fileName, forms, busy])
+        latest.current = {
+            pdf,
+            source,
+            onError,
+            fileName,
+            forms,
+            formFonts,
+            busy,
+        }
+    }, [pdf, source, onError, fileName, forms, formFonts, busy])
 
     useLayoutEffect(() => {
         setBusy(false)
@@ -44,6 +65,7 @@ export function useViewerFiles(
             const blob = await current.pdf.getPdfBlob({
                 signal,
                 formValues: current.forms.values,
+                formFonts: current.formFonts,
             })
             if (signal.aborted) return
             if (action === 'download') {

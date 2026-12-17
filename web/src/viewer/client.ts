@@ -331,7 +331,7 @@ class ViewerClient {
         return reply.items
     }
 
-    async file(values?: PdfFormValues): Promise<Blob> {
+    async file(values?: PdfFormValues, fonts?: readonly Blob[]): Promise<Blob> {
         const hasEdits = Boolean(values && Object.keys(values).length)
         const partial = !!this.ranges
         if (partial) {
@@ -349,7 +349,10 @@ class ViewerClient {
                 return source.pdf.slice(0, source.pdf.size, 'application/pdf')
             if (this.encrypted)
                 throw new Error('Cannot modify encrypted PDF forms')
-            reply = await this.#run({ type: 'fill', values: values! }, partial)
+            reply = await this.#run(
+                { type: 'fill', values: values!, fonts },
+                partial,
+            )
         } else {
             if (hasEdits)
                 throw new Error('Cannot modify forms on a direct layout')

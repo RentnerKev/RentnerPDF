@@ -59,6 +59,7 @@ export function usePdfViewerLogic(
         sidebar,
         initialPageMode = 'single',
         onFormChange,
+        formFonts,
         className,
         tooltip,
     } = props
@@ -197,6 +198,7 @@ export function usePdfViewerLogic(
         handleError,
         fileName,
         forms,
+        formFonts,
     )
     const fullscreen = useViewerFullscreen(viewer, handleError)
     const { close: resetSearch, isOpen: searchIsOpen } = search

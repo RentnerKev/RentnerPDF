@@ -28,7 +28,7 @@ export type ViewerRequest =
           partial?: boolean
       }
     | { type: 'outline' }
-    | { type: 'fill'; values: PdfFormValues }
+    | { type: 'fill'; values: PdfFormValues; fonts?: readonly Blob[] }
     | {
           type: 'render'
           index: number

@@ -273,7 +273,7 @@ test('serializes bookmark and file operations and snapshots pending edits', asyn
     const pending = pdf.getPdfBlob({ formValues: edits })
     edits.contact = 'Pat'
     await pending
-    expect(renderer.file).toHaveBeenCalledWith({ contact: 'Sam' })
+    expect(renderer.file).toHaveBeenCalledWith({ contact: 'Sam' }, undefined)
     expect(pdf.isEncrypted).toBe(false)
     expect(await pdf.getOutline()).toEqual([
         { title: 'Page one', page: 0, children: [] },

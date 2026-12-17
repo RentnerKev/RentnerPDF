@@ -1,4 +1,8 @@
-import type { EngineOptions, RenderInput } from '../../engine/Types/engine.ts'
+import type {
+    EngineOptions,
+    FontSource,
+    RenderInput,
+} from '../../engine/Types/engine.ts'
 
 /**
  * A PDF as bytes, a Blob (including a File), or an HTTP(S) or
@@ -58,6 +62,11 @@ export interface PdfFileOptions {
     readonly signal?: AbortSignal
     /** Export edited AcroForm values. Omit to receive the original bytes. */
     readonly formValues?: PdfFormValues
+    /**
+     * Whole font files for form text that neither the fonts in the PDF nor
+     * the packaged Noto Sans can show, such as Arabic or Devanagari.
+     */
+    readonly formFonts?: readonly FontSource[]
 }
 
 export interface OpenPdfOptions {

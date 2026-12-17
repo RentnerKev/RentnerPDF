@@ -1,5 +1,7 @@
 import { abortedError, throwIfAborted } from '../engine/abort.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
+import { fontBytes } from '../engine/fonts.ts'
+import { blobPart } from './source.ts'
 import type {
     PdfFormValues,
     PdfOutlineItem,
@@ -45,7 +47,7 @@ interface PageRenderer {
     content(index: number): Promise<PdfPageContent>
     readonly encrypted: boolean
     outline(): Promise<readonly PdfOutlineItem[]>
-    file(values?: PdfFormValues): Promise<Blob>
+    file(values?: PdfFormValues, fonts?: readonly Blob[]): Promise<Blob>
     interrupt(): void
     close(): void
 }
@@ -386,9 +388,17 @@ export function createDocument(
         async getPdfBlob(options = {}) {
             checkOpen()
             const values = options.formValues && { ...options.formValues }
+            const fonts = options.formFonts?.map(
+                (font, index) =>
+                    new Blob([
+                        blobPart(fontBytes(font, `formFonts[${index}]`)),
+                    ]),
+            )
             exports++
             try {
-                return await schedule('', options, () => renderer.file(values))
+                return await schedule('', options, () =>
+                    renderer.file(values, fonts),
+                )
             } finally {
                 exports--
                 if (isRetired && exports === 0) doc.close()
