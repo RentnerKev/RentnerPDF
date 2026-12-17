@@ -15,6 +15,8 @@ mod tuples;
 use tuples::{Packed, VariationStore, offset, uint24, uint32var};
 
 #[cfg(test)]
+mod reference_tests;
+#[cfg(test)]
 mod tests;
 
 const MAX_AXES: usize = 512;

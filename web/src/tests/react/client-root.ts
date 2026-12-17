@@ -1,5 +1,7 @@
 import * as React from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import type { Context } from '../../preview/Types/canvas.ts'
+import { FakeCanvas } from '../preview/fake-canvas.ts'
 
 class HostDocument extends EventTarget {
     readonly body = null
@@ -54,6 +56,8 @@ export class HostElement extends EventTarget {
     selectionEnd = 0
     /** The sizes of the images a canvas has shown. */
     readonly frames: { readonly width: number; readonly height: number }[] = []
+    /** What a live preview has drawn on a canvas. */
+    readonly drawing = new FakeCanvas()
     readonly style: Record<string, unknown> = {}
     #value: string | undefined
     readonly #attributes = new Map<string, string>()
@@ -184,10 +188,22 @@ export class HostElement extends EventTarget {
         this.ownerDocument.dispatchEvent(new Event('fullscreenchange'))
     }
 
-    getContext(): { putImageData(image: ImageData): void } {
-        return {
-            putImageData: ({ width, height }) =>
+    getContext(): Context {
+        return Object.assign(this.drawing.getContext(), {
+            canvas: this,
+            putImageData: ({ width, height }: ImageData) =>
                 void this.frames.push({ width, height }),
+        })
+    }
+
+    getBoundingClientRect() {
+        const pixels = (name: string) =>
+            Number.parseFloat((this.style[name] as string | undefined) ?? '0')
+        return {
+            left: 0,
+            top: 0,
+            width: pixels('width'),
+            height: pixels('height'),
         }
     }
 
@@ -237,6 +253,32 @@ export async function enter(target: HostElement, value: string): Promise<void> {
     await fire(target, target.tagName === 'SELECT' ? 'change' : 'keyup', {
         key: 'Unidentified',
     })
+}
+
+/** Finds what a person would: elements by their accessible name. */
+export function screenOf(container: HostElement) {
+    const all = (label: string): HostElement[] =>
+        container.findAll(
+            (element) => element.getAttribute('aria-label') === label,
+        )
+    return {
+        all,
+        get: (label: string): HostElement => {
+            const [element] = all(label)
+            if (element === undefined) throw new Error(`No "${label}"`)
+            return element
+        },
+        /** Waits for work that goes on after React is done. */
+        until: async (condition: () => boolean): Promise<void> => {
+            const end = performance.now() + 50_000
+            while (!condition()) {
+                if (performance.now() > end)
+                    throw new Error('The viewer did not get there')
+                // oxlint-disable-next-line no-await-in-loop -- Waits for one condition.
+                await React.act(async () => Bun.sleep(5))
+            }
+        },
+    }
 }
 
 /** Mount ReactDOM against the DOM surface exercised by the preview and viewer. */

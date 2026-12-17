@@ -43,7 +43,7 @@ bun run test:automation
 
 `bun run coverage` runs the Rust and TypeScript tests with instrumentation and prints how many statements of `core/src` and `web/src` they run. `bun run coverage:rust` and `bun run coverage:ts` measure one language. `coverage/summary.md` (git-ignored) lists the modules and the files with the largest gaps. The `coverage` job in CI writes the same report to its job summary. It sets no threshold and uploads nothing.
 
-Rust needs [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) and the LLVM tools of the pinned toolchain, TypeScript needs builds of both engines and the package:
+Both need builds of the engines and the package. Rust also needs [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) and the LLVM tools of the pinned toolchain:
 
 ```bash
 cargo install cargo-llvm-cov --version 0.9.4 --locked
@@ -54,14 +54,14 @@ bun run coverage
 
 The debug builds (`build:wasm:debug`, `build:native:debug` and `build:ts`) work, too, but tests with a time limit can fail with them on a busy machine.
 
-Neither LLVM nor Bun counts statements as such. The report counts executable lines, the closest unit both offer; `bun fmt` and rustfmt put almost every statement on its own line. Only the tests of `bun run rust:test` and `bun run test` count, not the browser checks in `.github/fixtures`. These lines are left out:
+Neither LLVM nor Bun counts statements as such. The report counts executable lines, the closest unit both offer; `bun fmt` and rustfmt put almost every statement on its own line. Only the tests of `bun run rust:test` and `bun run test` count, not the browser checks in `.github/fixtures`. The package tests run once more on an instrumented Node-API library, so the Rust numbers include the bindings (`core/src/bindings/napi`) and the Rust code that these tests reach through them. These lines are left out:
 
 - **Test code:** items and modules behind `#[cfg(test)]` in `core/src`, and `web/src/tests`.
 - **Build output:** the generated WebAssembly glue in `web/src/wasm/pkg`. The WASM tests run a second time on its source, `web/src/wasm/abi.ts`.
 - **Type declarations** (`.d.ts`), which hold no code.
 - **Rust code that this build does not compile:** code for `wasm32` only, and the generator of the IR types (feature `typescript`). The features are those of the `rust` job, `letterhead-redraw,viewer`.
 
-Code that is hard to test stays in. TypeScript files that no test loads count as uncovered. So do the Rust bindings (`core/src/bindings`), since only the TypeScript tests call them, and code that runs only in a Web Worker, since Bun does not measure other threads.
+Code that is hard to test stays in. TypeScript files that no test loads count as uncovered. So does code that runs only in a Web Worker, since Bun does not measure other threads.
 
 ### Rendering output: corpus, snapshots, visual and determinism suites
 

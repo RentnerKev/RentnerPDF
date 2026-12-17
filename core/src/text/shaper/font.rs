@@ -75,7 +75,7 @@ impl<'a> Metrics<'a> {
                 } else {
                     top.y_max + (height as f32 - (top.y_max - top.y_min)) / 2.0
                 };
-                Some(origin.round() as i32)
+                Some(origin.floor() as i32)
             })
             .unwrap_or(ascent);
         Position {

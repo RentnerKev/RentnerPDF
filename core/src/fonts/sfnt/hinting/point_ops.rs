@@ -175,7 +175,8 @@ impl Machine<'_> {
             0x49 | 0x4A => {
                 let b = self.pop_point(1)?;
                 let a = self.pop_point(0)?;
-                self.push(self.distance(a, b, opcode == 0x4A)?)
+                // From the point on top of the stack to the one below it.
+                self.push(self.distance(b, a, opcode == 0x4A)?)
             }
             0x5D | 0x71..=0x75 => self.delta(opcode),
             0x80 => {
@@ -416,6 +417,18 @@ impl Machine<'_> {
             let Some(&first) = anchors.first() else {
                 continue;
             };
+            if anchors.len() == 1 {
+                // The contour follows its only point from where the other points are now.
+                let offset = difference(points[first].current, points[first].original);
+                for (index, point) in points.iter_mut().enumerate() {
+                    if index != first && x_axis {
+                        point.current.x = point.current.x.wrapping_add(offset.x);
+                    } else if index != first {
+                        point.current.y = point.current.y.wrapping_add(offset.y);
+                    }
+                }
+                continue;
+            }
             let mut last = first;
             for &next in anchors.iter().skip(1).chain(std::iter::once(&first)) {
                 let a = points[last];

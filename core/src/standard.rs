@@ -390,3 +390,6 @@ pub(crate) fn violation_error<'a>(
         None => failure,
     }
 }
+
+#[cfg(test)]
+mod tests;
