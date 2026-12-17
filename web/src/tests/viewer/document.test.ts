@@ -5,7 +5,7 @@ import {
     retireDocument,
     type InternalViewerDocument,
 } from '../../viewer/document.ts'
-import type { ViewerFileParts } from '../../viewer/Types/protocol.ts'
+import type { ViewerFileRequest } from '../../viewer/Types/protocol.ts'
 import { openPdf, type PdfPageFrame } from '../../viewer.ts'
 
 const sizes = new Float64Array([100, 200, 300, 400, 500, 600])
@@ -34,11 +34,8 @@ function fixture(cacheBytes = 8) {
                 fields: [],
             }),
         ),
-        file: mock(
-            (
-                _values?: Readonly<Record<string, string>>,
-                _parts?: ViewerFileParts,
-            ) => Promise.resolve(new Blob(['PDF'])),
+        file: mock((_request: ViewerFileRequest) =>
+            Promise.resolve(new Blob(['PDF'])),
         ),
         interrupt: mock(() => {}),
         close: mock(() => {}),
@@ -288,7 +285,7 @@ test('serializes bookmark and file operations and snapshots pending edits', asyn
     cover.fill(0)
     terms.pages.pop()
     await pending
-    const [values, parts] = renderer.file.mock.calls[0]!
+    const [{ values, parts }] = renderer.file.mock.calls[0]!
     expect(values).toEqual({ contact: 'Sam' })
     expect(parts).toMatchObject({
         pages: [1, 0],
@@ -297,7 +294,7 @@ test('serializes bookmark and file operations and snapshots pending edits', asyn
     })
     expect(await parts!.before![0]!.pdf.bytes()).toEqual(new Uint8Array([1, 2]))
     await pdf.getPdfBlob({ before: [], after: [] })
-    expect(renderer.file).toHaveBeenLastCalledWith(undefined, undefined)
+    expect(renderer.file).toHaveBeenLastCalledWith({})
     expect(pdf.isEncrypted).toBe(false)
     expect(await pdf.getOutline()).toEqual([
         { title: 'Page one', page: 0, children: [] },

@@ -81,6 +81,10 @@ required-features = ["letterhead-redraw"]
 name = "viewer"
 required-features = ["viewer"]
 
+[[test]]
+name = "viewer_form_text"
+required-features = ["viewer"]
+
 # The library enforces the panic-related lints in src/lib.rs. Its separate
 # integration tests use assertions and checked fixture setup.
 [lints.rust]

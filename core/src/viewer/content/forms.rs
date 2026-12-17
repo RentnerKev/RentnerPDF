@@ -3,6 +3,11 @@
 mod appearance;
 mod export;
 mod fonts;
+#[cfg(any(target_arch = "wasm32", test))]
+pub(in crate::viewer) mod relay;
+mod shaped;
+#[cfg(any(not(target_arch = "wasm32"), rentnerpdf_layout_viewer))]
+pub(in crate::viewer) mod shaper;
 
 use crate::geometry::{Affine, Rect};
 use crate::hash::FxHashMap;

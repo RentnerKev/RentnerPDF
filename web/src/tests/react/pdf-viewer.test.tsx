@@ -223,6 +223,29 @@ clientTest('downloads the file with the values of its form', async () => {
     })
 })
 
+clientTest('downloads form text in the script of a passed font', async () => {
+    const arabic = fixture('fonts/NotoNaskhArabic-Regular.ttf')
+    await withViewer({ source: form }, async (viewer) => {
+        const { container, get, errors, update, until } = viewer
+        await until(() => isPainted(viewer))
+        await until(() => notes(container).length > 0)
+        await enter(notes(container)[0]!, 'مرحبا')
+        await withPageDocument(async ({ downloads }) => {
+            await fire(get('Download PDF'), 'click')
+            await until(() => errors.length > 0)
+            expect(errors).toMatchObject([{ code: 'INCOMPLETE_RENDER' }])
+
+            await update({ formFonts: [arabic] })
+            await fire(get('Download PDF'), 'click')
+            await until(() => downloads.length > 0)
+            const saved = await PDF.load(await downloads[0]!.file)
+            const [field] = saved.getForm()!.getFields()
+            expect(field?.getValue()).toBe('مرحبا')
+        })
+        expect(errors).toHaveLength(1)
+    })
+})
+
 clientTest('prints the whole file from a hidden frame', async () => {
     await withViewer({ source: letterhead }, async (viewer) => {
         const { get, errors, until } = viewer

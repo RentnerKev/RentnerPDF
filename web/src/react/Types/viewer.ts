@@ -257,6 +257,12 @@ export interface PdfViewerProps extends PdfViewerAppearance {
     readonly onProgress?: (progress: PdfViewerProgress) => void
     /** Enable incremental requests for large HTTP PDFs. Defaults to true. */
     readonly rangeRequests?: boolean
+    /**
+     * Whole font files for edited form text that neither the fonts in the PDF
+     * nor the packaged Noto Sans can show, such as Arabic or Devanagari. The
+     * printed and downloaded file embeds the glyphs it uses.
+     */
+    readonly formFonts?: PdfFileOptions['formFonts']
     /** A snapshot of changed values, keyed by fully qualified form field name. */
     readonly onFormChange?: (values: PdfFormValues) => void
     /** Content Security Policy nonce for the built-in stylesheet. */

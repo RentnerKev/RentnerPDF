@@ -17,3 +17,4 @@ web/src/native/binding.generated.d.ts linguist-generated=false
 # Type 1 test fonts: PFB segments and the encrypted part of PFA files must stay byte-exact.
 *.pfa binary
 *.pfb binary
+*.deflate binary

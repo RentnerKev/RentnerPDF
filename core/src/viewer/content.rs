@@ -13,6 +13,10 @@ use crate::interpreter::{Context, InterpreterCache, TransformExt, interpret_page
 use crate::pdf::syntax::object::{Array, Dict, MaybeRef, Object};
 
 use super::{Document, Error};
+#[cfg(target_arch = "wasm32")]
+pub(super) use forms::relay;
+#[cfg(rentnerpdf_layout_viewer)]
+pub(super) use forms::shaper;
 pub use forms::{FieldOption, FieldRegion, FieldType};
 
 const MAX_CONTENT_WORK: u64 = 128 * 1024 * 1024;

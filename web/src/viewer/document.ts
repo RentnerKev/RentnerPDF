@@ -1,9 +1,9 @@
 import { abortedError, throwIfAborted } from '../engine/abort.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
-import { mergeFile } from './blobs.ts'
-import type { ViewerFileParts } from './Types/protocol.ts'
+import { fontBytes } from '../engine/fonts.ts'
+import { blobPart, mergeFile } from './blobs.ts'
+import type { ViewerFileRequest } from './Types/protocol.ts'
 import type {
-    PdfFormValues,
     PdfOutlineItem,
     PdfPageContent,
     PdfPageFrame,
@@ -47,8 +47,7 @@ interface PageRenderer {
     content(index: number): Promise<PdfPageContent>
     readonly encrypted: boolean
     outline(): Promise<readonly PdfOutlineItem[]>
-    /** Without `parts`, the file has exactly the pages of the document. */
-    file(values?: PdfFormValues, parts?: ViewerFileParts): Promise<Blob>
+    file(request: ViewerFileRequest): Promise<Blob>
     interrupt(): void
     close(): void
 }
@@ -389,6 +388,12 @@ export function createDocument(
         async getPdfBlob(options = {}) {
             checkOpen()
             const values = options.formValues && { ...options.formValues }
+            const fonts = options.formFonts?.map(
+                (font, index) =>
+                    new Blob([
+                        blobPart(fontBytes(font, `formFonts[${index}]`)),
+                    ]),
+            )
             const pages = options.pages && [...options.pages]
             const before = options.before?.map(mergeFile)
             const after = options.after?.map(mergeFile)
@@ -399,7 +404,7 @@ export function createDocument(
             exports++
             try {
                 return await schedule('', options, () =>
-                    renderer.file(values, parts),
+                    renderer.file({ values, fonts, parts }),
                 )
             } finally {
                 exports--

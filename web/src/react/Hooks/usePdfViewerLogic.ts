@@ -63,6 +63,7 @@ export function usePdfViewerLogic(
         sidebar,
         initialPageMode = 'single',
         onFormChange,
+        formFonts,
         className,
         tooltip,
     } = props
@@ -206,6 +207,7 @@ export function usePdfViewerLogic(
         handleError,
         fileName,
         forms,
+        formFonts,
     )
     const arrangement = useViewerArrangement(session, pageCount)
     const fullscreen = useViewerFullscreen(viewer, handleError)
