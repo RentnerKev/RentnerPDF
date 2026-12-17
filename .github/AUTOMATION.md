@@ -13,6 +13,8 @@ CI has two required jobs:
 
 The required `quality` job and the npm release gate reject normal and build dependencies for every native target, the WASM engine, the standalone WASM viewer and the full feature set. Run `bun --no-env-file .github/scripts/ci/production-dependencies.ts` locally. The check also rejects runtime dependencies and required peers in the private root `package.json`.
 
+The `coverage` job is not required. It runs `bun run coverage` and writes the statement coverage of `core/src` and `web/src` to its job summary, with the modules and files that have the largest gaps. It sets no threshold, uploads nothing and fails only when a test or the measurement fails. [CONTRIBUTING](CONTRIBUTING.md#test-coverage) explains what counts. `cargo-llvm-cov` is installed from its release archive with a pinned SHA-256; Dependabot does not update it.
+
 The `text oracle` job runs the locked workspace in `tools/text-oracle` and compares cluster mapping, glyphs and line breaks with `parley_engine` on the text corpus.
 
 The `react <version>` jobs are not required. They check the React path (`@rentnerkev/pdf/react`) against React 19.0.0 (the oldest supported release), the `latest` release and the `canary` channel: each installs that version as a dev dependency (canary builds are exempt from the one-day minimum release age), builds the package, runs `web/src/tests/react` with React's development and production builds, and renders through the built package on Node.js (`.github/scripts/ci/react-smoke.ts`). A failing canary job is an early warning that React changed its server markup, not a release blocker.
