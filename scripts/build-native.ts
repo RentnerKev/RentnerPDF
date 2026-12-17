@@ -11,6 +11,7 @@ import manifest from '../package.json' with { type: 'json' }
 import {
     cargoMessages,
     collectCargoInputs,
+    remapStandardLibrary,
     writeCargoInputs,
 } from './engine-inputs.ts'
 
@@ -92,6 +93,7 @@ const build = spawnSync(
         '--',
         '--cfg',
         'rentnerpdf_napi',
+        remapStandardLibrary(core),
         // A render can outlive the JavaScript worker that loaded the addon.
         ...(target.os === 'linux' ? ['-C', 'link-arg=-Wl,-z,nodelete'] : []),
         // MSVC's linker otherwise writes the build time and a random PDB ID.

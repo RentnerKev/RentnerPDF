@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import {
@@ -33,6 +34,21 @@ export function engineTarget(target: string, binary: string): string {
 export function engineInputsFile(target: string, binary: string): string {
     return `${engineTarget(target, binary)}.cargo-inputs.json`
 }
+
+/**
+ * The rustc flag that keeps the toolchain's path out of the engines. With the
+ * `rust-src` component, rustc names the standard library's sources by their
+ * local path; without it, by the virtual path that this flag restores.
+ */
+export function remapStandardLibrary(core: string): string {
+    const rustc = (...args: string[]): string =>
+        execFileSync('rustc', args, { cwd: core, encoding: 'utf8' }).trim()
+    const commit = /^commit-hash: ([0-9a-f]{40})$/m.exec(rustc('-vV'))?.[1]
+    if (!commit) throw new Error('Missing the commit hash of rustc')
+    const sources = join(rustc('--print', 'sysroot'), 'lib/rustlib/src/rust')
+    return `--remap-path-prefix=${sources}=/rustc/${commit}`
+}
+
 const libraryKinds = new Set(['lib', 'rlib', 'staticlib', 'dylib', 'cdylib'])
 
 interface CompilerArtifact {
