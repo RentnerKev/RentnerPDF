@@ -236,7 +236,7 @@ fn engines_report_their_limits_and_close() {
     runtime.drop_engine(1);
     runtime.drop_engine(1);
     let none = Request::default();
-    for op in [3, 4, 5, 6, 7, 9, 10, 11, 12, 13] {
+    for op in [3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14] {
         let error = call(&mut runtime, op, 1, &none, &[]).expect_err("a closed engine");
         assert_eq!(error.code, "ENGINE_CLOSED", "{op}");
     }
@@ -245,7 +245,7 @@ fn engines_report_their_limits_and_close() {
     runtime.last_handle = u32::MAX;
     let error = call(&mut runtime, 2, 0, &engine_request(false, &[]), &[]).expect_err("no handle");
     assert_eq!(error.code, "INTERNAL");
-    let error = call(&mut runtime, 14, 2, &none, &[]).expect_err("an unknown operation");
+    let error = call(&mut runtime, 15, 2, &none, &[]).expect_err("an unknown operation");
     assert_eq!(error.message, "unknown WebAssembly operation");
 }
 
