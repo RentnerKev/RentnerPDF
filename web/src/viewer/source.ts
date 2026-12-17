@@ -3,9 +3,14 @@ import { encodeDocument } from '../engine/encode.ts'
 import { RentnerPdfError, toRentnerPdfError } from '../engine/errors.ts'
 import { fontList } from '../engine/fonts.ts'
 import { prepareInput } from '../engine/prepare.ts'
+import type { DocumentInput } from '../ir/Types/input.ts'
 import { blobPart } from './blobs.ts'
 import type { ViewerInput } from './Types/protocol.ts'
-import type { OpenPdfOptions, PdfSource } from './Types/viewer.ts'
+import type {
+    OpenPdfOptions,
+    PdfInvoiceFile,
+    PdfSource,
+} from './Types/viewer.ts'
 import { blockSize, contentRange, PdfRanges, version } from './ranges.ts'
 
 interface SourceOptions {
@@ -190,6 +195,23 @@ async function downloadPdf(
     }
 }
 
+/** The invoice that the PDF of a layout would contain. */
+function invoiceOf({
+    facturX,
+    attachments,
+}: DocumentInput): PdfInvoiceFile | undefined {
+    const name = facturX?.documentFileName ?? 'factur-x.xml'
+    const src = facturX && attachments?.find((file) => file.name === name)?.src
+    return src === undefined
+        ? undefined
+        : {
+              name,
+              xml: new Blob([src instanceof Uint8Array ? blobPart(src) : src], {
+                  type: 'text/xml',
+              }),
+          }
+}
+
 export async function snapshot(
     source: PdfSource,
     signal?: AbortSignal,
@@ -237,6 +259,7 @@ export async function snapshot(
                 fonts: fonts.map((font) => new Blob([blobPart(font)])),
                 hasDefaultFonts: source.defaultFont !== false,
                 fontFallback: structuredClone(source.fontFallback ?? []),
+                invoice: invoiceOf(document),
             },
         }
     } catch (error) {

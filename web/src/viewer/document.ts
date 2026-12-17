@@ -5,6 +5,7 @@ import { encodeAnnotations } from './annotations.ts'
 import { blobPart, mergeFile } from './blobs.ts'
 import type { ViewerFileRequest } from './Types/protocol.ts'
 import type {
+    PdfInvoiceFile,
     PdfOutlineItem,
     PdfPageContent,
     PdfPageFrame,
@@ -48,6 +49,7 @@ interface PageRenderer {
     content(index: number): Promise<PdfPageContent>
     readonly encrypted: boolean
     outline(): Promise<readonly PdfOutlineItem[]>
+    invoice(): Promise<PdfInvoiceFile | undefined>
     file(request: ViewerFileRequest): Promise<Blob>
     interrupt(): void
     close(): void
@@ -372,6 +374,10 @@ export function createDocument(
                 outline,
                 () => 1,
             )
+        },
+        async getInvoiceFile(options = {}) {
+            checkOpen()
+            return schedule('invoice', options, () => renderer.invoice())
         },
         getPageSize(index) {
             checkPage(index)

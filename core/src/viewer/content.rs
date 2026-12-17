@@ -3,6 +3,7 @@
 pub(super) mod annotations;
 pub(super) mod forms;
 mod input;
+pub(super) mod invoice;
 mod links;
 pub(super) mod outline;
 mod revision;
@@ -21,6 +22,7 @@ pub(super) use forms::relay;
 #[cfg(rentnerpdf_layout_viewer)]
 pub(super) use forms::shaper;
 pub use forms::{FieldOption, FieldRegion, FieldType};
+pub use invoice::InvoiceFile;
 
 const MAX_CONTENT_WORK: u64 = 128 * 1024 * 1024;
 const MAX_LAYOUT_OPERATIONS: usize = 1_000_000;

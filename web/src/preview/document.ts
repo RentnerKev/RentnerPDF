@@ -117,6 +117,11 @@ export class LiveDocument implements InternalViewerDocument {
         return Promise.resolve(this.outline)
     }
 
+    /** A preview does not write the files of a document. */
+    getInvoiceFile(): Promise<undefined> {
+        return Promise.resolve(undefined)
+    }
+
     async getPageContent(
         index: number,
         options: PdfPageOptions = {},

@@ -14,6 +14,7 @@ import type {
     ViewerResponse,
 } from './Types/protocol.ts'
 import type {
+    PdfInvoiceFile,
     PdfPageContent,
     PdfPageFrame,
     PdfOutlineItem,
@@ -48,6 +49,7 @@ interface PdfExports extends ViewerExports {
     rpdf_viewer_form_font(isSupplied: number): number
     rpdf_viewer_form_text(): number
     rpdf_viewer_annotations(): number
+    rpdf_viewer_invoice(): number
     rpdf_viewer_release_form(): void
     rpdf_viewer_render_transparent(index: number, scale: number): number
     rpdf_viewer_fill(): number
@@ -438,6 +440,21 @@ function json<T>(bytes: Uint8Array): T {
     return JSON.parse(utf8Decoder.decode(bytes)) as T
 }
 
+/** The length of the name, the name and the XML. Nothing without a file. */
+function readInvoice(viewer: ViewerExports): PdfInvoiceFile | undefined {
+    if (!viewer.rpdf_viewer_content_len()) return undefined
+    return readContent(viewer, (bytes) => {
+        const length = new DataView(bytes.buffer, bytes.byteOffset).getUint32(
+            0,
+            true,
+        )
+        return {
+            name: utf8Decoder.decode(bytes.subarray(4, 4 + length)),
+            xml: new Blob([bytes.subarray(4 + length)], { type: 'text/xml' }),
+        }
+    })
+}
+
 const maxFormInputBytes = 1024 * 1024
 const maxFormFieldBytes = 65536
 
@@ -701,6 +718,13 @@ async function answer(request: ViewerRequest): Promise<void> {
             })
             return
         }
+        case 'invoice': {
+            if (!viewer) throw new Error('PDF viewer has no open document')
+            const reader = viewer as PdfExports
+            if (needsData(reader, reader.rpdf_viewer_invoice())) return
+            post({ type: 'invoice', file: readInvoice(reader) })
+            return
+        }
         case 'fill': {
             if (!viewer) throw new Error('PDF viewer has no open document')
             const filled = await fill(viewer, request)
@@ -752,6 +776,7 @@ function isViewerRequest(value: unknown): value is ViewerRequest {
         type === 'content' ||
         type === 'fill' ||
         type === 'outline' ||
+        type === 'invoice' ||
         type === 'export'
     )
 }

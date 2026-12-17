@@ -36,7 +36,7 @@ export function ViewerShell(props: ViewerShellProps): ReactElement {
     const { state, handler, refs } = usePdfViewerLogic(props)
     const { document, pageCount, part, unstyled } = state
     const { annotations } = state
-    const { Toolbar, SearchBar, Sidebar, Export } = props.tools
+    const { Toolbar, SearchBar, Sidebar, Export, Invoice } = props.tools
     const annotationTools = props.tools.annotations
     const hasToolbar = Object.values(state.toolbar).some(Boolean)
     return (
@@ -90,6 +90,7 @@ export function ViewerShell(props: ViewerShellProps): ReactElement {
                             onError={handler.handleError}
                             canExportPages={state.canExportPages}
                             canAnnotate={state.canAnnotate}
+                            canReadInvoice={state.canReadInvoice}
                         >
                             {annotationTools &&
                                 state.sidebarTab === 'comments' && (
@@ -113,6 +114,13 @@ export function ViewerShell(props: ViewerShellProps): ReactElement {
                                     arrange={handler.handleArrange}
                                     isBusy={state.filesBusy}
                                     onExport={handler.handleExportPages}
+                                />
+                            )}
+                            {Invoice && state.sidebarTab === 'invoice' && (
+                                <Invoice
+                                    part={part}
+                                    document={document.document}
+                                    onError={handler.handleError}
                                 />
                             )}
                         </Sidebar>

@@ -446,6 +446,20 @@ pub extern "C" fn rpdf_viewer_outline() -> u32 {
     })
 }
 
+// The XML of an electronic invoice. Without any, the content is empty.
+#[cfg(not(rentnerpdf_layout_viewer))]
+#[unsafe(no_mangle)]
+pub extern "C" fn rpdf_viewer_invoice() -> u32 {
+    clear_missing();
+    RUNTIME.with_borrow_mut(|runtime| {
+        runtime.content = Vec::new();
+        let Some(document) = &runtime.document else {
+            return Status::NoDocument as u32;
+        };
+        runtime.set_content(document.invoice().map(content::invoice::encode))
+    })
+}
+
 // The packaged font, or one that the application supplies for this export.
 #[cfg(not(rentnerpdf_layout_viewer))]
 #[unsafe(no_mangle)]

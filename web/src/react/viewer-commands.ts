@@ -51,6 +51,7 @@ export function viewerToolbarOptions(
         download: options?.download ?? enabled,
         exportPages: options?.exportPages ?? options?.download ?? enabled,
         annotations: options?.annotations ?? options?.download ?? enabled,
+        invoice: options?.invoice ?? false,
         print: options?.print ?? enabled,
         fullscreen: options?.fullscreen ?? enabled,
         sidebar: options?.sidebar ?? enabled,

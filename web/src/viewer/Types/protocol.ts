@@ -2,6 +2,7 @@ import type { FontFallbackRule } from '../../engine/Types/engine.ts'
 import type { PageSelection } from '../../engine/Types/page-export.ts'
 import type { WorkerError } from '../../worker/Types/protocol.ts'
 import type {
+    PdfInvoiceFile,
     PdfPageContent,
     PdfPageFrame,
     PdfOutlineItem,
@@ -14,6 +15,8 @@ export interface ViewerLayoutInput {
     readonly fonts: readonly Blob[]
     readonly hasDefaultFonts: boolean
     readonly fontFallback: readonly FontFallbackRule[]
+    /** Stays on the page, which does not need the engine for it. */
+    readonly invoice?: PdfInvoiceFile
 }
 
 export type ViewerInput = { pdf: Blob } | { layout: ViewerLayoutInput }
@@ -53,6 +56,7 @@ export type ViewerRequest =
           partial?: boolean
       }
     | { type: 'outline' }
+    | { type: 'invoice' }
     | ({ type: 'fill' } & ViewerFileRequest & { values: PdfFormValues })
     | {
           type: 'render'
@@ -78,6 +82,7 @@ export type ViewerResponse =
     | { type: 'locked'; cachedModule?: object }
     | { type: 'missing'; id: number; cachedModule?: object }
     | { type: 'outline'; items: readonly PdfOutlineItem[] }
+    | { type: 'invoice'; file?: PdfInvoiceFile }
     | { type: 'rendered'; frame: PdfPageFrame }
     | { type: 'content'; content: PdfPageContent }
     | { type: 'exported'; pdf: Blob }

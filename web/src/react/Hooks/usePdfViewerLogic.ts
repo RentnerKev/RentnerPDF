@@ -113,9 +113,13 @@ export function usePdfViewerLogic(
         props.tools.annotations !== undefined &&
         sidebarEnabled &&
         !(document.status === 'ready' && document.document.isEncrypted)
+    const canReadInvoice =
+        props.tools.Invoice !== undefined &&
+        (tools.invoice || sidebar === 'invoice')
     const openTab =
         (sidebarState.tab === 'export' && !canExportPages) ||
-        (sidebarState.tab === 'comments' && !canAnnotate)
+        (sidebarState.tab === 'comments' && !canAnnotate) ||
+        (sidebarState.tab === 'invoice' && !canReadInvoice)
             ? 'thumbnails'
             : sidebarState.tab
     const sidebarTab = sidebarEnabled && sidebarState.open ? openTab : undefined
@@ -467,6 +471,7 @@ export function usePdfViewerLogic(
             canExportPages,
             exportPages: arrangement.pages,
             canAnnotate,
+            canReadInvoice,
             annotations,
             search: exposedSearch,
             toolbar: tools,

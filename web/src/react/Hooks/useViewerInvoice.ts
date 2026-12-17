@@ -1,0 +1,58 @@
+import { useCallback, useEffect, useState } from 'react'
+import { readCii } from '../../invoice/read-cii.ts'
+import type { InvoiceReading } from '../../invoice/Types/summary.ts'
+import type { PdfInvoiceFile, PdfViewerDocument } from '../../viewer/core.ts'
+import { downloadBlob, safeFileName } from '../viewer-files.ts'
+
+/** What the reader of the PDF learns about its invoice data. */
+export type ViewerInvoiceState = { readonly file?: PdfInvoiceFile } & (
+    InvoiceReading | { readonly status: 'loading' | 'absent' | 'failed' }
+)
+
+const loading: ViewerInvoiceState = { status: 'loading' }
+
+async function readInvoice(
+    document: PdfViewerDocument,
+    signal: AbortSignal,
+): Promise<ViewerInvoiceState> {
+    const file = await document.getInvoiceFile({ signal })
+    if (!file) return { status: 'absent' }
+    if (!file.xml.size) return { status: 'unreadable' }
+    const bytes = new Uint8Array(await file.xml.arrayBuffer())
+    return { ...readCii(bytes), file }
+}
+
+export function useViewerInvoice(
+    document: PdfViewerDocument,
+    onError: (error: unknown) => void,
+) {
+    const [result, setResult] = useState<{
+        readonly document: PdfViewerDocument
+        readonly invoice: ViewerInvoiceState
+    }>()
+    const invoice = result?.document === document ? result.invoice : loading
+    const { file } = invoice
+
+    useEffect(() => {
+        const controller = new AbortController()
+        const { signal } = controller
+        const load = async () => {
+            try {
+                const next = await readInvoice(document, signal)
+                if (!signal.aborted) setResult({ document, invoice: next })
+            } catch (error) {
+                if (signal.aborted) return
+                setResult({ document, invoice: { status: 'failed' } })
+                onError(error)
+            }
+        }
+        void load()
+        return () => controller.abort()
+    }, [document, onError])
+
+    const handleDownload = useCallback(() => {
+        if (file) downloadBlob(file.xml, safeFileName(file.name))
+    }, [file])
+
+    return { state: { invoice }, handler: { handleDownload } }
+}

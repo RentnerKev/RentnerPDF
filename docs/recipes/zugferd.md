@@ -121,6 +121,8 @@ Choose `profile: 'XRECHNUNG'` for a PDF/A-3 file containing `xrechnung.xml` in C
 
 For XML from another system, use `attachments` and `facturX` on their own with PDF/A-3. [Sample external Factur-X XML](../../fixtures/zugferd/factur-x.xml)
 
+The PDF viewer can [show the data of such an invoice](../usage.md#invoice-data) beside its pages.
+
 ## Amounts and validation
 
 - Supply non-negative decimal strings for quantities, unit prices, VAT rates and allowances. Use positive quantities and represent credits with `type: 'credit-note'`. Line net amounts and VAT breakdown amounts round half up to two decimals. The invoice totals sum those rounded values and deduct document-level allowances before VAT.

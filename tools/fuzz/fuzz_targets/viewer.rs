@@ -1,4 +1,4 @@
-//! Exercise one page per PDF, including the viewer's navigation, form and annotation APIs.
+//! Exercise one page per PDF, including the viewer's navigation, form, annotation and invoice APIs.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
@@ -14,6 +14,7 @@ fuzz_target!(|bytes: &[u8]| {
     if let Ok(outline) = pdf.outline_json() {
         assert!(serde_json::from_slice::<Vec<serde_json::Value>>(&outline).is_ok());
     }
+    let _ = pdf.invoice();
     let pages = pdf.page_count();
     if pages == 0 || pages > 20 {
         return;

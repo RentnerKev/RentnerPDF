@@ -15,7 +15,9 @@ const toolbar =
         ? false
         : toolbarChoice === 'limited'
           ? { search: false, print: false, download: false }
-          : undefined
+          : toolbarChoice === 'invoice'
+            ? { invoice: true }
+            : undefined
 
 declare global {
     interface Window {

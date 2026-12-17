@@ -1,6 +1,8 @@
 import { expect, mock, test } from 'bun:test'
+import { PDF } from '@libpdf/core'
 import {
     createEngine,
+    invoiceToXml,
     type DocumentInput,
     type PageSelection,
     type RentnerPdfError,
@@ -17,6 +19,7 @@ import type {
 } from '../../viewer/Types/protocol.ts'
 import { corpusFonts } from '../corpus/theme.ts'
 import { fixture } from '../fixtures.ts'
+import { eInvoiceSamples } from '../standards/e-invoices.tsx'
 
 async function openInWorker(fields: Record<string, unknown>) {
     const worker = new Worker(
@@ -756,6 +759,50 @@ test('keeps the values of a form next to the annotations', async () => {
     } finally {
         pdf.close()
     }
+})
+
+/** The name and the text of the invoice file in a document. */
+async function readInvoice(...source: Parameters<typeof openPdf>) {
+    const pdf = await openPdf(...source)
+    try {
+        const file = await pdf.getInvoiceFile()
+        return file && [file.name, await file.xml.text()]
+    } finally {
+        pdf.close()
+    }
+}
+
+test('finds the same invoice data in a layout and in its PDF', async () => {
+    const [{ invoice, document }] = eInvoiceSamples() as [
+        ReturnType<typeof eInvoiceSamples>[0],
+    ]
+    const expected = [
+        'factur-x.xml',
+        invoiceToXml(invoice, { format: 'factur-x' }),
+    ]
+    expect(await readInvoice({ document })).toEqual(expected)
+    const layout = await openPdf({ document })
+    try {
+        expect(await readInvoice(await layout.getPdfBlob())).toEqual(expected)
+    } finally {
+        layout.close()
+    }
+    expect(await readInvoice({ document: mixedPages })).toBeUndefined()
+})
+
+test('finds the invoice data that another program embedded', async () => {
+    const xml = fixture('zugferd/factur-x.xml')
+    const letter = fixture('pdf/letterhead.pdf')
+    expect(await readInvoice(letter)).toBeUndefined()
+    const pdf = await PDF.load(letter)
+    pdf.addAttachment('terms.xml', new TextEncoder().encode('<terms/>'))
+    pdf.addAttachment('ZUGFeRD-invoice.xml', xml)
+    const expected = ['ZUGFeRD-invoice.xml', new TextDecoder().decode(xml)]
+    expect(await readInvoice(await pdf.save())).toEqual(expected)
+    pdf.setProtection({ userPassword: 'geheim' })
+    expect(await readInvoice(await pdf.save(), { password: 'geheim' })).toEqual(
+        expected,
+    )
 })
 
 test('refuses annotations without a place on a page', async () => {
