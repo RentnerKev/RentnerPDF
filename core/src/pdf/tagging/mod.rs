@@ -1083,3 +1083,6 @@ enum Namespace {
     Standard,
     Custom,
 }
+
+#[cfg(test)]
+mod tests;

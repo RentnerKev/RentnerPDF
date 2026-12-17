@@ -1,8 +1,8 @@
 // The messages of the viewer worker, answered by its source in this thread.
 // worker.test.ts runs the bundled worker in a thread of its own.
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test'
 import { PDF } from '@libpdf/core'
-import { readFileSync } from 'node:fs'
+import { promises, readFileSync } from 'node:fs'
 import type {
     ViewerLayoutInput,
     ViewerRequest,
@@ -349,5 +349,145 @@ describe('viewer worker messages', () => {
         } finally {
             scope.postMessage = postMessage
         }
+    })
+})
+
+const fileName = (url: unknown) => String(url).split('/').pop()!
+/** Opens a document without an engine from the page. */
+const openOwn = async (source: ViewerRequest & { type: 'open' }) =>
+    send({ ...source, cachedModule: undefined })
+const pdfFile = (path: string): ViewerRequest & { type: 'open' } => ({
+    type: 'open',
+    source: { pdf: new Blob([new Uint8Array(fixture(path))]) },
+})
+
+describe('the files next to the worker', () => {
+    // The worker is bundled into `wasm/pkg`, so its source looks for the
+    // engines and fonts in folders that do not have them.
+    const { fetch } = globalThis
+    const { readFile } = promises
+    let isOffline = false
+    const folder = new URL('../../', import.meta.url)
+    const available = (path: string) => {
+        if (isOffline) throw new Error(`offline: ${path}`)
+        return new URL(path, folder)
+    }
+    const readFiles = spyOn(promises, 'readFile').mockImplementation((async (
+        url: URL,
+    ) => readFile(available(`fonts/${fileName(url)}`))) as typeof readFile)
+    beforeAll(() => {
+        globalThis.fetch = (async (url: URL) =>
+            fetch(available(`wasm/pkg/${fileName(url)}`))) as typeof fetch
+    })
+    afterAll(() => {
+        globalThis.fetch = fetch
+        readFiles.mockRestore()
+    })
+
+    const defaultLayout = {
+        layout: layout({ fonts: [], hasDefaultFonts: true }, 'Text'),
+    }
+    const offline = async (run: () => Promise<void>) => {
+        isOffline = true
+        try {
+            await run()
+        } finally {
+            isOffline = false
+        }
+    }
+
+    test('are tried again after a failure', async () => {
+        await offline(async () => {
+            // Nobody waits for a preparation: it fails without a message.
+            deliver({ data: { type: 'prepare' } })
+            deliver({ data: { type: 'prepare', layout: true } })
+            await Bun.sleep(0)
+            expect(await openOwn(pdfFile('pdf/letterhead.pdf'))).toMatchObject(
+                failure('offline: wasm/pkg/rentnerpdf_viewer.wasm'),
+            )
+            expect(
+                await openOwn({ type: 'open', source: defaultLayout }),
+            ).toMatchObject({ type: 'failed' })
+        })
+        // The page gets the engine for the next document.
+        const opened = await openOwn(pdfFile('pdf/letterhead.pdf'))
+        if (opened.type !== 'opened') throw new Error('not opened')
+        expect(opened.cachedModule).toBeInstanceOf(WebAssembly.Module)
+    })
+
+    test('have the glyphs that a form lacks', async () => {
+        await openOwn(pdfFile('pdf/viewer-form.pdf'))
+        const fill = (notes: string) =>
+            send({ type: 'fill', values: { notes } })
+        await offline(async () => {
+            expect(await fill('Žluťoučký kůň')).toMatchObject({
+                type: 'failed',
+            })
+        })
+        const filled = await fill('Žluťoučký kůň')
+        if (filled.type !== 'exported') throw new Error('not exported')
+        await openOwn({ type: 'open', source: { pdf: filled.pdf } })
+        const read = await send({ type: 'content', index: 0 })
+        if (read.type !== 'content') throw new Error('no content')
+        expect(read.content.fields).toMatchObject([
+            { name: 'notes', value: 'Žluťoučký kůň' },
+        ])
+        expect(await fill('漢字')).toMatchObject({
+            type: 'failed',
+            error: {
+                rentnerpdf: {
+                    code: 'INCOMPLETE_RENDER',
+                    message: expect.stringContaining(
+                        'A PDF form character is unavailable',
+                    ),
+                },
+            },
+        })
+    })
+
+    test('set the text of a layout without fonts', async () => {
+        deliver({ data: { type: 'prepare', layout: true } })
+        expect(
+            await openOwn({ type: 'open', source: defaultLayout }),
+        ).toMatchObject({
+            type: 'opened',
+            sizes: Float64Array.of(200, 100),
+        })
+    })
+
+    test('write the PDF of a layout', async () => {
+        const image = fixture('images/rgb.png')
+        const input = layout(
+            {
+                ir: new Blob([
+                    JSON.stringify({
+                        v: 1,
+                        pages: [
+                            {
+                                children: [
+                                    { t: 'text', text: 'Export' },
+                                    { t: 'image', asset: 0 },
+                                ],
+                            },
+                        ],
+                    }),
+                ]),
+                assets: [new Blob([new Uint8Array(image)])],
+                fontFallback: [{ script: 'Latn', families: ['Noto Sans'] }],
+            },
+            'unused',
+        )
+        await openOwn({ type: 'open', source: { layout: input } })
+        const reply = await send({ type: 'export', layout: input })
+        if (reply.type !== 'exported') throw new Error('not exported')
+        expect(reply.pdf.type).toBe('application/pdf')
+        const opened = await openOwn({
+            type: 'open',
+            source: { pdf: reply.pdf },
+        })
+        expect(opened).toMatchObject({ type: 'opened', encrypted: false })
+        const read = await send({ type: 'content', index: 0 })
+        if (read.type !== 'content') throw new Error('no content')
+        expect(read.content.text.map(({ text }) => text)).toEqual(['Export'])
     })
 })
