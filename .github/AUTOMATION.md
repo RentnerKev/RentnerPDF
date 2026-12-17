@@ -71,9 +71,9 @@ The `PR Labels` workflow labels every pull request against `main`, including tho
 | `!` in the title | `breaking-change`                                                                                                                            |
 | Changed paths    | `area: core`, `area: web`, `area: viewer`, `area: playground`, `area: benchmarks`, `ci` (rules in [labeler.yml](labeler.yml))                |
 
-A title edit replaces the labels of the old title. The workflow removes no other labels. It adds a missing label again on the next push, so correct the title instead of removing a type label. `security`, `benchmark-report` and `performance-regression-accepted` stay manual. Create a label in the repository before a rule uses it.
+A title edit replaces the labels that the workflow added for the old title. The workflow removes no other labels. It adds a missing label again on the next push, so correct the title instead of removing a type label. `security`, `benchmark-report` and `performance-regression-accepted` stay manual. Create a label in the repository before a rule uses it.
 
-The workflow runs on `pull_request_target`, because the token of a fork pull request cannot write labels. Its job checks out `main`, reads the title and the changed paths as data, and never checks out or runs pull-request code.
+The workflow starts when the `PR Title` run of the pull request completes, whatever its result. The token of a fork pull request cannot write labels, and GitHub [blocks `pull_request_target`](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target) in public repositories by default. A pull request with merge conflicts starts no `PR Title` run, so it gets its labels after the conflicts are resolved. The job checks out `main`, reads the title and the changed paths as data, and never checks out or runs pull-request code.
 
 ## npm releases
 

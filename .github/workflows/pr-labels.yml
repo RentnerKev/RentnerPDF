@@ -1,15 +1,15 @@
 name: PR Labels
 on:
-    # Fork pull requests need a write token for labels. The job runs automation
-    # from main only and reads the title and changed paths as data.
-    pull_request_target: # zizmor: ignore[dangerous-triggers]
-        branches: [main]
-        types: [opened, edited, reopened, synchronize]
+    # GitHub blocks pull_request_target in public repositories by default, and
+    # a fork pull request gets no write token. This follow-up of PR Title runs
+    # automation from main only and reads the title and paths as data.
+    workflow_run: # zizmor: ignore[dangerous-triggers]
+        workflows: [PR Title]
+        types: [completed]
 permissions:
     contents: read
 concurrency:
-    # A cancelled title edit would leave the labels of the old title behind.
-    group: pr-labels-${{ github.event.pull_request.number }}
+    group: pr-labels-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
     cancel-in-progress: false
 jobs:
     pr-labels:
@@ -29,8 +29,12 @@ jobs:
               with:
                   bun-version: 1.4.5
             - name: Label the change type from the title
+              id: title
               env:
                   GH_TOKEN: ${{ github.token }}
               run: bun .github/scripts/ci/label-pr-title.ts
             - name: Label the changed areas from the paths
+              if: steps.title.outputs.pr-number != ''
               uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
+              with:
+                  pr-number: ${{ steps.title.outputs.pr-number }}
