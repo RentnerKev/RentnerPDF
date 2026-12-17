@@ -1,4 +1,5 @@
 import {
+    chmodSync,
     copyFileSync,
     cpSync,
     existsSync,
@@ -115,6 +116,15 @@ export function assertInside(
         throw new Error('Output directory must be inside the repository')
 }
 
+/**
+ * Copies an engine with a fixed mode. Linkers mark their output as executable
+ * and downloaded build artifacts are not, and npm packs the mode.
+ */
+export function copyEngine(source: string, destination: string): void {
+    copyFileSync(source, destination)
+    chmodSync(destination, 0o644)
+}
+
 /** Entries that only an earlier run of this script leaves in its output. */
 const outputMarkers: ReadonlySet<string> = new Set([
     'index.json',
@@ -226,7 +236,7 @@ function assemblePackages(options: Options): PackageIndexEntry[] {
         const engines = []
         for (const { file, source } of bundledWasm) {
             const binary = join(wasm, file)
-            copyFileSync(source, binary)
+            copyEngine(source, binary)
             if (file.endsWith('.wasm'))
                 engines.push({
                     target: wasmTarget,
@@ -245,7 +255,7 @@ function assemblePackages(options: Options): PackageIndexEntry[] {
         const stage = join(options.outDirectory, 'stage', `pdf-${target.name}`)
         mkdirSync(stage)
         const binary = join(stage, binaryName)
-        copyFileSync(source, binary)
+        copyEngine(source, binary)
         copyFileSync(join(root, 'LICENSE'), join(stage, 'LICENSE'))
         writeNotices(stage, [
             { target: target.triple, binary, inputsDirectory: dirname(source) },
