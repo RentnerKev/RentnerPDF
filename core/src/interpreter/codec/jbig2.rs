@@ -734,16 +734,22 @@ fn page_bitmap_area(
 }
 
 #[cfg(test)]
+#[allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
+mod reference_tests;
+
+#[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
     use error::{RegionError, SymbolError};
 
     const TOO_MANY_INSTANCES: DecodeError = DecodeError::Symbol(SymbolError::TooManyInstances);
-    const TOO_MANY_PIXELS: DecodeError = DecodeError::Symbol(SymbolError::TooManyInstancePixels);
+    pub(super) const TOO_MANY_PIXELS: DecodeError =
+        DecodeError::Symbol(SymbolError::TooManyInstancePixels);
 
     // The page information of a 32 × 32 page: width, height, resolutions, flags and striping.
-    const PAGE_INFORMATION: [u8; 19] = [0, 0, 0, 32, 0, 0, 0, 32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    pub(super) const PAGE_INFORMATION: [u8; 19] =
+        [0, 0, 0, 32, 0, 0, 0, 32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 
     // A Huffman-coded symbol dictionary that exports one black 1 × 1 symbol: height 1 (`0` in
     // table B.4), width 1 (`10` in B.2), the end of the height class (`111111`), an
@@ -753,7 +759,12 @@ mod tests {
     ];
 
     // An embedded segment with a one-byte number on page 1.
-    fn segment(number: u8, segment_type: u8, referred_to: &[u8], data: &[u8]) -> Vec<u8> {
+    pub(super) fn segment(
+        number: u8,
+        segment_type: u8,
+        referred_to: &[u8],
+        data: &[u8],
+    ) -> Vec<u8> {
         let mut segment = vec![
             0,
             0,
@@ -802,7 +813,7 @@ mod tests {
     }
 
     // The result of every segment of a page, which `Page::decode` hides for failed regions.
-    fn segment_results(data: &[u8]) -> Vec<Result<ControlFlow<()>>> {
+    pub(super) fn segment_results(data: &[u8]) -> Vec<Result<ControlFlow<()>>> {
         let page = Page::new_embedded(data, None).unwrap();
         let mut state = DecodeState::new();
         let mut bitmap = Bitmap::new(page.size.width, page.size.height, &mut state.budget).unwrap();
