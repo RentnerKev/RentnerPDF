@@ -1866,6 +1866,64 @@ export function ContractReader({ source }: { source: PdfSource }) {
 - A page or zoom out of bounds becomes the nearest possible one, and the callback reports it. A new document opens at `page`, or at its first page without it.
 - `searchQuery` also works with `toolbar={false}` or `search: false`, for an app with its own search field. Closing the search bar reports an empty string.
 
+#### Highlights and comments
+
+The **Comments** tab of the sidebar adds highlights and comments to the pages. The printed and downloaded PDF contains them as annotations that other PDF programs show and edit, too. An export of selected pages takes those of its pages along.
+
+- **Highlight** marks the selected text, over several lines and pages if needed. Without a selection, it marks the current match of the search.
+- **Comment** places a comment next to the selected text. Without a selection, the next click on a page sets its place. The list then takes the text, which is always plain text.
+- The list shows everything in the order of the pages. It leads to the place, changes the text of a comment and removes highlights and comments.
+
+| Key                             | Action                                                                       |
+| ------------------------------- | ---------------------------------------------------------------------------- |
+| `H`                             | Highlight the selected text or the current match                             |
+| `C`                             | Comment on the selected text or match, or at the top of the page without one |
+| `←`, `→`, `↑`, `↓` on a comment | Move it, in larger steps with Shift                                          |
+| `Enter` on a comment            | Go to its text                                                               |
+| `Delete` on a comment           | Remove it                                                                    |
+| `Esc`                           | Stop placing a comment                                                       |
+
+Comments that the PDF already contains appear as a tooltip at their place. The viewer does not change or remove them.
+
+`sidebar="comments"` opens the viewer with this tab. It follows the `download` option of `toolbar`, and `annotations` in the same options sets it separately. `onAnnotationsChange` reports all highlights and comments after every change. Another document starts without any.
+
+Without the interface, pass the annotations to `getPdfBlob()` of an opened PDF. All lengths are in points from the top left corner of the page, as `getPageContent()` returns them:
+
+<!-- snippet: web/src/tests/docs/usage/preview/viewer-annotations.ts#annotations -->
+
+```ts
+import { openPdf } from '@rentnerkev/pdf/viewer/core'
+
+/** Marks the lines of the first page that contain a term and says why. */
+export async function markTerm(file: File, term: string): Promise<Blob> {
+    const pdf = await openPdf(file)
+    try {
+        const { text } = await pdf.getPageContent(0)
+        const lines = text.filter((line) => line.text.includes(term))
+        const [first] = lines
+        if (!first) return await pdf.getPdfBlob()
+        return await pdf.getPdfBlob({
+            annotations: [
+                { type: 'highlight', pageIndex: 0, boxes: lines },
+                {
+                    type: 'comment',
+                    pageIndex: 0,
+                    x: Math.max(0, first.x - 22),
+                    y: first.y,
+                    text: `Please check "${term}".`,
+                },
+            ],
+        })
+    } finally {
+        pdf.close()
+    }
+}
+```
+
+- The viewer does not annotate encrypted PDFs, and the [live preview](#live-preview) has no such tab.
+- The annotations are not added to the structure tree of a tagged PDF. A file that conforms to PDF/UA or PDF/A can lose its conformance.
+- Annotations change a signed PDF after its signature, and a check of the signature reports that.
+
 #### Export pages from the viewer
 
 The **Export** tab of the sidebar downloads selected pages as a new PDF. Its list shows the pages in the order of the new file. A click selects a page, and a click with Shift selects every page up to it. The buttons above the list move the selected pages and turn them. Without a selection, the export takes all pages. Values filled into a form are part of it, and the rules of [`exportPages()`](#export-pages-of-a-pdf) apply.

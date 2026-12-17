@@ -14,10 +14,9 @@ use crate::fonts::sfnt::{GlyphId, Tag};
 use crate::pdf::syntax::object::ObjRef;
 use crate::pdf::text::{CidFont, Font};
 
-use super::Error;
 use super::appearance::{write_actual_text, write_code};
-use super::export::Update;
 use super::fonts::{Resource, embed};
+use super::{Error, Update};
 
 /// How far the glyphs of a text depend on each other.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

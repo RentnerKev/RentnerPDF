@@ -1,4 +1,4 @@
-//! Exercise one page per PDF, including the viewer's navigation and form APIs.
+//! Exercise one page per PDF, including the viewer's navigation, form and annotation APIs.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
@@ -39,6 +39,21 @@ fuzz_target!(|bytes: &[u8]| {
     let Some((width, height)) = pdf.page_size(page) else {
         return;
     };
+    // A highlight of one box, then a comment in the middle of the page.
+    let number = |value: f64| (value as f32).to_le_bytes();
+    let mut marks = Vec::new();
+    marks.extend([0, page as u32, 1].map(u32::to_le_bytes));
+    marks.extend([10.0, 10.0, width / 2.0, 12.0, 30.0].map(number));
+    marks.extend([1, page as u32].map(u32::to_le_bytes));
+    marks.extend([width / 2.0, height / 2.0].map(number));
+    marks.push(4_u32.to_le_bytes());
+    marks.push(*b"Note");
+    if let Ok(annotated) = pdf.annotated_pdf(&marks.concat()) {
+        assert!(annotated.starts_with(bytes));
+        if let Ok(reopened) = Document::open(annotated) {
+            let _ = reopened.page_content(page);
+        }
+    }
     // Keep even large-format pages within a thumbnail-sized raster budget.
     let scale = (256.0 / width.max(height)).min(1.0);
     if let Ok(frame) = pdf.render_page(page, scale, None) {

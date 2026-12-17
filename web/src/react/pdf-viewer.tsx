@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 import { usePdfViewerDocument } from './Hooks/usePdfViewerDocument.ts'
 import { useViewerErrors } from './Hooks/useViewerErrors.ts'
 import type { PdfViewerProps, ViewerTools } from './Types/viewer.ts'
+import { annotationTools } from './viewer-annotation-tools.ts'
 import { ViewerExport } from './viewer-export.tsx'
 import { ViewerSearchBar } from './viewer-search-bar.tsx'
 import { ViewerShell } from './viewer-shell.tsx'
@@ -14,6 +15,7 @@ const tools: ViewerTools = {
     SearchBar: ViewerSearchBar,
     Sidebar: ViewerSidebar,
     Export: ViewerExport,
+    annotations: annotationTools,
 }
 
 /**

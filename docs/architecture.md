@@ -40,7 +40,7 @@ flowchart LR
 | Engine                | `core/src/engine.rs` and the modules below `core/src`   | Validates, styles, lays out and writes documents                                                         |
 | Page export           | `core/src/page_export`, `web/src/engine/page-export.ts` | Copies pages of one or several existing PDFs into a new one, with their links, form fields and bookmarks |
 | Render worker         | `web/src/worker`                                        | Runs the WebAssembly engine in a Web Worker                                                              |
-| PDF viewer            | `web/src/viewer`, `core/src/viewer`                     | Opens, draws, searches and fills PDFs in a dedicated worker. The React interface is in `web/src/react`   |
+| PDF viewer            | `web/src/viewer`, `core/src/viewer`                     | Draws, searches, fills and annotates PDFs in its own worker. The React interface is in `web/src/react`   |
 | Live preview          | `web/src/preview`, `core/src/preview`                   | Draws the pages of a changing document on a canvas, without writing a PDF                                |
 | Signing               | `web/src/signing.ts`                                    | Adds a PAdES signature through callbacks. Needs two optional npm packages                                |
 | Theme files           | `web/src/theme`, `@rentnerkev/pdf/node`                 | Reads the CSS theme of the application from disk, on the server only                                     |

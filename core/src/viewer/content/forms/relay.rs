@@ -9,6 +9,7 @@ use std::collections::VecDeque;
 
 use crate::fonts::sfnt::Tag;
 
+use super::super::input::Input;
 use super::Error;
 use super::shaped::{Face, FontFiles, Glyph, Line, Request, Run, Shape};
 
@@ -134,43 +135,7 @@ fn bytes(out: &mut Vec<u8>, value: &[u8]) {
     out.extend_from_slice(value);
 }
 
-struct Input<'a>(&'a [u8]);
-
-impl<'a> Input<'a> {
-    fn chunk(&mut self) -> Result<[u8; 4], Error> {
-        let (chunk, rest) = self.0.split_first_chunk().ok_or(Error::InvalidPdf)?;
-        self.0 = rest;
-        Ok(*chunk)
-    }
-
-    fn word(&mut self) -> Result<usize, Error> {
-        Ok(u32::from_le_bytes(self.chunk()?) as usize)
-    }
-
-    fn number(&mut self) -> Result<f32, Error> {
-        Ok(f32::from_le_bytes(self.chunk()?))
-    }
-
-    fn bytes(&mut self) -> Result<&'a [u8], Error> {
-        let length = self.word()?;
-        let (value, rest) = self.0.split_at_checked(length).ok_or(Error::InvalidPdf)?;
-        self.0 = rest;
-        Ok(value)
-    }
-
-    fn text(&mut self) -> Result<String, Error> {
-        String::from_utf8(self.bytes()?.to_vec()).map_err(|_| Error::InvalidPdf)
-    }
-
-    /// Every item takes some of the input, which bounds a wrong `count`.
-    fn list<T>(
-        &mut self,
-        count: usize,
-        mut item: impl FnMut(&mut Self) -> Result<T, Error>,
-    ) -> Result<Vec<T>, Error> {
-        (0..count).map(|_| item(self)).collect()
-    }
-
+impl Input<'_> {
     fn line(&mut self) -> Result<Line, Error> {
         let text = self.text()?;
         let runs = self.word()?;

@@ -5,7 +5,11 @@ import {
     type PageSelection,
     type RentnerPdfError,
 } from '@rentnerkev/pdf'
-import { openPdf, type PdfFileOptions } from '@rentnerkev/pdf/viewer/core'
+import {
+    openPdf,
+    type PdfAnnotation,
+    type PdfFileOptions,
+} from '@rentnerkev/pdf/viewer/core'
 import { findMatches, searchTerm } from '../../react/viewer-search.ts'
 import type {
     ViewerRequest,
@@ -624,6 +628,162 @@ test('names the PDF that cannot be merged and stays usable', async () => {
             await refused({ after: ['report.pdf' as never] }),
         ).toBeInstanceOf(TypeError)
         expect(await reopen(await pdf.getPdfBlob())).toHaveLength(1)
+    } finally {
+        pdf.close()
+    }
+})
+
+/** The comments of every page and whether a point of it has the mark color. */
+async function readAnnotations(
+    pdf: Blob,
+    points: readonly (readonly [page: number, x: number, y: number])[],
+) {
+    const opened = await openPdf(pdf)
+    try {
+        return {
+            comments: await Promise.all(
+                Array.from({ length: opened.pageCount }, async (_, index) => {
+                    const { comments = [] } = await opened.getPageContent(index)
+                    return comments.map(({ text }) => text)
+                }),
+            ),
+            marked: await Promise.all(
+                points.map(async ([page, x, y]) => {
+                    const { rgba, width } = await opened.renderPage(page)
+                    const start = (y * width + x) * 4
+                    return (
+                        rgba.subarray(start, start + 3).join() === '255,222,77'
+                    )
+                }),
+            ),
+        }
+    } finally {
+        opened.close()
+    }
+}
+
+test('writes highlights and comments into a layout and into a PDF', async () => {
+    const annotations: PdfAnnotation[] = [
+        {
+            type: 'highlight',
+            pageIndex: 2,
+            boxes: [{ x: 100, y: 50, width: 40, height: 20 }],
+        },
+        {
+            type: 'comment',
+            pageIndex: 2,
+            x: 20,
+            y: 60,
+            text: 'Größe <b>prüfen</b>\n合計',
+        },
+        { type: 'comment', pageIndex: 0, x: 90, y: 5, text: 'Ready?' },
+    ]
+    const inside = [2, 120, 60] as const
+    const expected = {
+        comments: [['Ready?'], [], ['Größe <b>prüfen</b>\n合計']],
+        marked: [true, false],
+    }
+    const points = [inside, [2, 120, 75] as const]
+    const layout = await openPdf({ document: mixedPages })
+    try {
+        expect(
+            await readAnnotations(
+                await layout.getPdfBlob({ annotations }),
+                points,
+            ),
+        ).toEqual(expected)
+        const pdf = await openPdf(await layout.getPdfBlob())
+        try {
+            const annotated = await pdf.getPdfBlob({ annotations })
+            expect(await readAnnotations(annotated, points)).toEqual(expected)
+            // An annotated file takes more of them.
+            const again = await openPdf(annotated)
+            try {
+                const twice = await again.getPdfBlob({
+                    annotations: [
+                        {
+                            type: 'comment',
+                            pageIndex: 2,
+                            x: 0,
+                            y: 0,
+                            text: 'Done',
+                        },
+                    ],
+                })
+                expect(
+                    (await readAnnotations(twice, [inside])).comments,
+                ).toEqual([
+                    ['Ready?'],
+                    [],
+                    ['Größe <b>prüfen</b>\n合計', 'Done'],
+                ])
+            } finally {
+                again.close()
+            }
+            // The export of the turned page takes its annotations along.
+            const exported = await pdf.getPdfBlob({
+                annotations,
+                pages: [{ pageIndex: 2, rotate: 90 }],
+            })
+            expect(await readAnnotations(exported, [[0, 39, 120]])).toEqual({
+                comments: [['Größe <b>prüfen</b>\n合計']],
+                marked: [true],
+            })
+            // The open document stays as it is.
+            expect((await pdf.getPageContent(2)).comments).toBeUndefined()
+        } finally {
+            pdf.close()
+        }
+    } finally {
+        layout.close()
+    }
+})
+
+test('keeps the values of a form next to the annotations', async () => {
+    const pdf = await openPdf(fixture('pdf/viewer-form.pdf'))
+    try {
+        const annotated = await pdf.getPdfBlob({
+            formValues: { notes: 'Dvořák' },
+            annotations: [
+                { type: 'comment', pageIndex: 0, x: 5, y: 5, text: 'Signed' },
+            ],
+        })
+        const [page] = await reopen(annotated)
+        expect(page?.fields).toEqual([['notes', 'Dvořák']])
+        expect((await readAnnotations(annotated, [])).comments).toEqual([
+            ['Signed'],
+        ])
+    } finally {
+        pdf.close()
+    }
+})
+
+test('refuses annotations without a place on a page', async () => {
+    const pdf = await openPdf({ document: mixedPages })
+    try {
+        const refused = (annotation: PdfAnnotation) =>
+            pdf
+                .getPdfBlob({ annotations: [annotation] })
+                .catch((reason: unknown) => reason)
+        const comment = {
+            type: 'comment',
+            pageIndex: 0,
+            x: 0,
+            y: 0,
+            text: '',
+        } as const
+        expect(await refused({ ...comment, pageIndex: 3 })).toBeInstanceOf(
+            RangeError,
+        )
+        expect(await refused({ ...comment, x: Number.NaN })).toMatchObject({
+            name: 'TypeError',
+            message: 'annotations[0] must have finite coordinates',
+        })
+        const highlight = { type: 'highlight', pageIndex: 0 } as const
+        const size = { message: 'annotations[0] must have boxes with a size' }
+        expect(await refused({ ...highlight, boxes: [] })).toMatchObject(size)
+        const flat = [{ x: 0, y: 0, width: 0, height: 9 }]
+        expect(await refused({ ...highlight, boxes: flat })).toMatchObject(size)
     } finally {
         pdf.close()
     }

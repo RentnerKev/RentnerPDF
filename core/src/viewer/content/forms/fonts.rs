@@ -14,9 +14,8 @@ use crate::pdf::syntax::object::{Array, Dict, ObjRef, Stream};
 use crate::pdf::text::{CidFont, Font};
 use crate::pdf::writer::Ref;
 
-use super::export::Update;
 use super::shaped::{FontFiles, Request, Shape, Writer};
-use super::{Document, Error, FieldType, Widget};
+use super::{Document, Error, FieldType, Update, Widget};
 
 const MAX_SOURCE_FONTS: usize = 32;
 const MAX_SOURCE_CMAP_BYTES: usize = 1024 * 1024;

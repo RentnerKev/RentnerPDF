@@ -82,6 +82,10 @@ name = "viewer"
 required-features = ["viewer"]
 
 [[test]]
+name = "viewer_annotations"
+required-features = ["viewer"]
+
+[[test]]
 name = "viewer_form_text"
 required-features = ["viewer"]
 
