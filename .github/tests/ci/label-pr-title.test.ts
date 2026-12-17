@@ -1,16 +1,45 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { labelChanges, titleLabels } from '../../scripts/ci/label-pr-title.ts'
+import {
+    automationLabels,
+    labelChanges,
+    pullRequestQuery,
+    titleLabels,
+} from '../../scripts/ci/label-pr-title.ts'
 
-const event = (title: string, labels: string[], from?: string) => ({
-    pull_request: {
-        number: 7,
-        title,
-        labels: labels.map((name) => ({ name })),
-    },
-    ...(from === undefined ? {} : { changes: { title: { from } } }),
+const root = fileURLToPath(new URL('../../..', import.meta.url))
+
+const pullRequest = (title: string, labels: string[]) => ({
+    title,
+    labels: labels.map((name) => ({ name })),
 })
+
+const labeled = (name: string, login: string) => ({
+    event: 'labeled',
+    actor: { login },
+    label: { name },
+})
+
+const forkQuery = (login: string, branch: string) =>
+    pullRequestQuery({
+        workflow_run: {
+            head_branch: branch,
+            head_repository: { owner: { login } },
+        },
+    })
+
+const workflow = (name: string) =>
+    Bun.YAML.parse(
+        readFileSync(`${root}/.github/workflows/${name}`, 'utf8'),
+    ) as {
+        name: string
+        on: Record<string, { workflows?: string[]; types?: string[] }>
+        jobs: Record<
+            string,
+            { steps: { uses?: string; with?: Record<string, unknown> }[] }
+        >
+    }
 
 describe('title labels', () => {
     test('follow the commit type and the breaking marker', () => {
@@ -28,38 +57,103 @@ describe('title labels', () => {
     })
 
     test('are added once', () => {
-        expect(labelChanges(event('fix: a', ['area: core']))).toEqual({
+        expect(labelChanges(pullRequest('fix: a', ['area: core']))).toEqual({
             add: ['bug'],
-            remove: [],
+            stale: [],
         })
-        expect(labelChanges(event('fix: a', ['bug']))).toEqual({
+        expect(labelChanges(pullRequest('fix: a', ['bug']))).toEqual({
             add: [],
-            remove: [],
+            stale: [],
         })
     })
 
-    test('a title edit replaces the labels of the old title and keeps others', () => {
+    test('a title edit makes only the title labels of the old title stale', () => {
         expect(
             labelChanges(
-                event(
-                    'fix: a',
-                    ['enhancement', 'breaking-change', 'documentation'],
-                    'feat!: a',
-                ),
+                pullRequest('fix: a', [
+                    'enhancement',
+                    'breaking-change',
+                    'area: core',
+                    'ci',
+                    'security',
+                ]),
             ),
-        ).toEqual({ add: ['bug'], remove: ['enhancement', 'breaking-change'] })
-        expect(
-            labelChanges(event('feat: b', ['enhancement'], 'feat: a')),
-        ).toEqual({ add: [], remove: [] })
-        expect(labelChanges(event('fix: a', ['bug'], 'feat: a'))).toEqual({
+        ).toEqual({ add: ['bug'], stale: ['enhancement', 'breaking-change'] })
+        expect(labelChanges(pullRequest('Add a viewer', ['bug']))).toEqual({
             add: [],
-            remove: [],
+            stale: ['bug'],
         })
+    })
+
+    test('stale labels are removed only when the workflow added them last', () => {
+        const automation = 'github-actions[bot]'
+        const events = [
+            labeled('enhancement', automation),
+            labeled('dependencies', 'dependabot[bot]'),
+            labeled('documentation', automation),
+            { event: 'unlabeled', label: { name: 'documentation' } },
+            labeled('documentation', 'maintainer'),
+            { event: 'labeled', actor: null, label: { name: 'performance' } },
+            { event: 'renamed', actor: { login: automation } },
+        ]
+        expect(
+            automationLabels(
+                [
+                    'enhancement',
+                    'dependencies',
+                    'documentation',
+                    'performance',
+                    'bug',
+                ],
+                events,
+            ),
+        ).toEqual(['enhancement'])
+    })
+})
+
+describe('pull request lookup', () => {
+    test('finds the open pull request of a fork branch', () => {
+        expect(forkQuery('contributor', 'fix/table')).toBe(
+            'pulls?state=open&base=main&head=contributor%3Afix%2Ftable',
+        )
+    })
+
+    test('a branch name cannot change the request', () => {
+        // gh api replaces placeholders such as {branch} in an endpoint.
+        const value = forkQuery('contributor', 'a&state=all#{branch}').split(
+            'head=',
+        )[1]
+        expect(value).toBe('contributor%3Aa%26state%3Dall%23%7Bbranch%7D')
+    })
+})
+
+describe('workflow', () => {
+    test('starts after PR Title, because GitHub blocks pull_request_target', () => {
+        const title = workflow('pr-title.yml')
+        expect(workflow('pr-labels.yml').on).toEqual({
+            workflow_run: { workflows: [title.name], types: ['completed'] },
+        })
+        expect(title.on.pull_request?.types).toEqual(
+            expect.arrayContaining([
+                'opened',
+                'edited',
+                'reopened',
+                'synchronize',
+            ]),
+        )
+    })
+
+    test('checks out main only', () => {
+        const checkouts = Object.values(workflow('pr-labels.yml').jobs)
+            .flatMap((job) => job.steps)
+            .filter((step) => step.uses?.startsWith('actions/checkout@'))
+        expect(checkouts.map((step) => step.with)).toEqual([
+            { ref: 'main', 'persist-credentials': false },
+        ])
     })
 })
 
 describe('path labels', () => {
-    const root = fileURLToPath(new URL('../../..', import.meta.url))
     const rules = Bun.YAML.parse(
         readFileSync(`${root}/.github/labeler.yml`, 'utf8'),
     ) as Record<
