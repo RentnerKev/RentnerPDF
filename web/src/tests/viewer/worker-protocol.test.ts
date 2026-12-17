@@ -1,0 +1,353 @@
+// The messages of the viewer worker, answered by its source in this thread.
+// worker.test.ts runs the bundled worker in a thread of its own.
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import { PDF } from '@libpdf/core'
+import { readFileSync } from 'node:fs'
+import type {
+    ViewerLayoutInput,
+    ViewerRequest,
+    ViewerResponse,
+} from '../../viewer/Types/protocol.ts'
+import { fixture, notoSans } from '../fixtures.ts'
+
+interface Scope {
+    addEventListener: unknown
+    postMessage: unknown
+}
+
+type Message = Readonly<{ data: unknown; origin?: string; source?: unknown }>
+
+const scope = globalThis as unknown as Scope
+const original = {
+    addEventListener: scope.addEventListener,
+    postMessage: scope.postMessage,
+}
+let deliver: (message: Message) => void
+let answered = Promise.withResolvers<ViewerResponse>()
+
+// The client hands the compiled modules to the worker; without them the
+// worker looks for the files next to its bundle.
+const compiled = (name: string): WebAssembly.Module =>
+    new WebAssembly.Module(
+        readFileSync(new URL(`../../wasm/pkg/${name}`, import.meta.url)),
+    )
+let pdfModule: WebAssembly.Module
+let layoutModule: WebAssembly.Module
+
+beforeAll(async () => {
+    scope.addEventListener = (type: string, handle: typeof deliver) => {
+        expect(type).toBe('message')
+        deliver = handle
+    }
+    scope.postMessage = (reply: ViewerResponse) => answered.resolve(reply)
+    await import('../../viewer/worker.ts')
+    scope.addEventListener = original.addEventListener
+    pdfModule = compiled('rentnerpdf_viewer.wasm')
+    layoutModule = compiled('rentnerpdf_viewer_layout.wasm')
+})
+afterAll(() => {
+    scope.postMessage = original.postMessage
+})
+
+const send = async (data: ViewerRequest): Promise<ViewerResponse> => {
+    answered = Promise.withResolvers()
+    deliver({ data })
+    const reply = await answered.promise
+    // A worker takes its next message in a later task.
+    await Bun.sleep(0)
+    return reply
+}
+
+const openFile = (
+    bytes: Uint8Array,
+    options: Partial<Extract<ViewerRequest, { type: 'open' }>> = {},
+) =>
+    send({
+        type: 'open',
+        source: { pdf: new Blob([new Uint8Array(bytes)]) },
+        cachedModule: pdfModule,
+        ...options,
+    })
+
+const failure = (message: string, code?: string) => ({
+    type: 'failed',
+    error: code === undefined ? { message } : { rentnerpdf: { code, message } },
+})
+
+const encoder = new TextEncoder()
+const layout = (
+    changes: Partial<ViewerLayoutInput> = {},
+    ...lines: string[]
+): ViewerLayoutInput => ({
+    ir: new Blob([
+        encoder.encode(
+            JSON.stringify({
+                v: 1,
+                pages: lines.map((text) => ({
+                    size: { width: 200, height: 100 },
+                    children: [{ t: 'text', text }],
+                })),
+            }),
+        ),
+    ]),
+    assets: [],
+    fonts: [new Blob([new Uint8Array(notoSans)])],
+    hasDefaultFonts: false,
+    fontFallback: [],
+    ...changes,
+})
+
+const isOpaque = (pixels: Uint8ClampedArray) =>
+    pixels.every((value, index) => index % 4 !== 3 || value === 255)
+
+const openLayout = async (changes: Partial<ViewerLayoutInput>) =>
+    send({
+        type: 'open',
+        cachedModule: layoutModule,
+        source: { layout: layout(changes, 'Text') },
+    })
+
+describe('viewer worker messages', () => {
+    test('a request before a document is opened fails', async () => {
+        for (const request of [
+            { type: 'outline' },
+            { type: 'content', index: 0 },
+            { type: 'fill', values: {} },
+            { type: 'export', layout: layout({}, 'Text') },
+            { type: 'render', index: 0, scale: 1 },
+        ] as const)
+            // oxlint-disable-next-line no-await-in-loop -- One message after another.
+            expect(await send(request)).toMatchObject(
+                failure('PDF viewer has no open document'),
+            )
+    })
+
+    test('opens a PDF, then draws and reads its pages', async () => {
+        const opened = await openFile(fixture('pdf/letterhead.pdf'))
+        expect(opened).toMatchObject({
+            type: 'opened',
+            encrypted: false,
+            // The owner already has the module.
+            cachedModule: undefined,
+        })
+        if (opened.type !== 'opened') throw new Error('not opened')
+        expect(opened.sizes[0]).toBeCloseTo(595.28, 1)
+        expect(opened.sizes[1]).toBeCloseTo(841.89, 1)
+
+        const drawn = await send({ type: 'render', index: 0, scale: 0.5 })
+        if (drawn.type !== 'rendered') throw new Error('not rendered')
+        const { width, height, rgba } = drawn.frame
+        expect([width, height]).toEqual([298, 421])
+        expect(rgba).toHaveLength(width * height * 4)
+        expect(isOpaque(rgba)).toBe(true)
+
+        // Without paper, the empty areas of the page stay transparent.
+        const transparent = await send({
+            type: 'render',
+            index: 0,
+            scale: 0.5,
+            isTransparent: true,
+        })
+        if (transparent.type !== 'rendered') throw new Error('not rendered')
+        expect(isOpaque(transparent.frame.rgba)).toBe(false)
+
+        const read = await send({ type: 'content', index: 0 })
+        if (read.type !== 'content') throw new Error('no content')
+        expect(read.content.text.length).toBeGreaterThan(0)
+        expect(await send({ type: 'outline' })).toEqual({
+            type: 'outline',
+            items: [],
+        })
+    })
+
+    test('reports why a page or a file cannot be shown', async () => {
+        await openFile(fixture('pdf/letterhead.pdf'))
+        expect(await send({ type: 'render', index: 7, scale: 1 })).toEqual({
+            type: 'failed',
+            error: expect.objectContaining({
+                name: 'RangeError',
+                message: 'PDF page index is out of range',
+            }),
+        })
+        expect(
+            await send({ type: 'render', index: 0, scale: 0 }),
+        ).toMatchObject(failure('PDF page scale must be positive and finite'))
+        expect(
+            await send({ type: 'render', index: 0, scale: 1000 }),
+        ).toMatchObject(
+            failure(
+                'PDF viewer work or memory limit exceeded',
+                'LIMIT_EXCEEDED',
+            ),
+        )
+        expect(await openFile(encoder.encode('no PDF'))).toMatchObject(
+            failure('Invalid PDF', 'INVALID_DOCUMENT'),
+        )
+    })
+
+    test('asks for the missing bytes of a partly loaded file', async () => {
+        expect(
+            await openFile(encoder.encode('%PDF-1.7'), { partial: true }),
+        ).toMatchObject({ type: 'missing' })
+    })
+
+    test('asks for a password and opens the file with the right one', async () => {
+        const pdf = await PDF.load(fixture('pdf/letterhead.pdf'))
+        pdf.setProtection({ userPassword: 'geheim' })
+        const locked = await pdf.save()
+        expect(await openFile(locked)).toEqual({
+            type: 'locked',
+            cachedModule: undefined,
+        })
+        expect(await openFile(locked, { password: 'falsch' })).toMatchObject({
+            type: 'locked',
+        })
+        expect(await openFile(locked, { password: 'geheim' })).toMatchObject({
+            type: 'opened',
+            encrypted: true,
+        })
+        expect(
+            await openFile(locked, { password: 'x'.repeat(4097) }),
+        ).toMatchObject(failure('PDF password is too long'))
+    })
+
+    test('writes form values into a copy of the PDF', async () => {
+        await openFile(fixture('pdf/viewer-form.pdf'))
+        const page = await send({ type: 'content', index: 0 })
+        if (page.type !== 'content') throw new Error('no content')
+        const field = page.content.fields?.find(
+            ({ type, readOnly }) => type === 'text' && !readOnly,
+        )
+        if (field === undefined) throw new Error('no text field')
+        const filled = await send({
+            type: 'fill',
+            values: { [field.name]: 'Filled' },
+        })
+        if (filled.type !== 'exported') throw new Error('not exported')
+        expect(filled.pdf.type).toBe('application/pdf')
+
+        await openFile(await filled.pdf.bytes())
+        const reopened = await send({ type: 'content', index: 0 })
+        if (reopened.type !== 'content') throw new Error('no content')
+        expect(
+            reopened.content.fields?.find(({ name }) => name === field.name),
+        ).toMatchObject({ value: 'Filled' })
+    })
+
+    test('limits the size of form values', async () => {
+        await openFile(fixture('pdf/viewer-form.pdf'))
+        const limit = failure('PDF form edit limit exceeded', 'LIMIT_EXCEEDED')
+        expect(
+            await send({ type: 'fill', values: { name: 'x'.repeat(65_537) } }),
+        ).toMatchObject(limit)
+        const many = Object.fromEntries(
+            Array.from({ length: 20 }, (_, index) => [
+                `field ${index}`,
+                'x'.repeat(60_000),
+            ]),
+        )
+        expect(await send({ type: 'fill', values: many })).toMatchObject(limit)
+        expect(
+            await send({
+                type: 'fill',
+                values: { name: 1 } as unknown as Record<string, string>,
+            }),
+        ).toMatchObject(failure('Expected a PDF form string'))
+    })
+
+    test('lays out a document with the given fonts', async () => {
+        const opened = await send({
+            type: 'open',
+            cachedModule: layoutModule,
+            source: {
+                layout: layout(
+                    {
+                        fontFallback: [
+                            { script: 'Latn', families: ['Noto Sans'] },
+                        ],
+                    },
+                    'First page',
+                    'Second page',
+                ),
+            },
+        })
+        expect(opened).toMatchObject({
+            type: 'opened',
+            encrypted: false,
+            sizes: Float64Array.of(200, 100, 200, 100),
+        })
+        const read = await send({ type: 'content', index: 1 })
+        if (read.type !== 'content') throw new Error('no content')
+        expect(read.content.text.map(({ text }) => text).join('')).toBe(
+            'Second page',
+        )
+        expect(await send({ type: 'fill', values: {} })).toMatchObject(
+            failure('Cannot fill a direct layout'),
+        )
+    })
+
+    test('reports a layout that the engine rejects', async () => {
+        expect(
+            await openLayout({ fonts: [new Blob(['no font'])] }),
+        ).toMatchObject({
+            type: 'failed',
+            error: { rentnerpdf: { code: 'UNSUPPORTED_FONT' } },
+        })
+        expect(await openLayout({ ir: new Blob(['{']) })).toMatchObject(
+            failure(
+                'Cannot lay out the document for preview',
+                'INVALID_DOCUMENT',
+            ),
+        )
+        expect(await openLayout({ fonts: [] })).toMatchObject({
+            type: 'failed',
+            error: { rentnerpdf: { code: 'FONT_NOT_FOUND' } },
+        })
+    })
+
+    test('needs the module that fits the document', async () => {
+        expect(
+            await openFile(fixture('pdf/letterhead.pdf'), {
+                cachedModule: layoutModule,
+            }),
+        ).toMatchObject(failure('Expected the PDF viewer module'))
+        expect(
+            await send({
+                type: 'open',
+                cachedModule: pdfModule,
+                source: { layout: layout({}, 'Text') },
+            }),
+        ).toMatchObject(failure('Expected the layout viewer module'))
+        expect(
+            await openFile(fixture('pdf/letterhead.pdf'), {
+                cachedModule: new WebAssembly.Module(
+                    Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0),
+                ),
+            }),
+        ).toMatchObject(
+            failure('Incompatible RentnerPDF viewer WebAssembly interface'),
+        )
+    })
+
+    test('only answers known requests of its owner', async () => {
+        const replies: unknown[] = []
+        const { postMessage } = scope
+        scope.postMessage = (reply: unknown) => replies.push(reply)
+        try {
+            const data = { type: 'outline' }
+            deliver({ data, origin: 'https://example.com' })
+            deliver({ data, origin: 'null' })
+            deliver({ data, source: {} })
+            deliver({ data: { type: 'unknown' } })
+            deliver({ data: 'outline' })
+            deliver({ data: null })
+            await Bun.sleep(0)
+            expect(replies).toEqual([])
+            deliver({ data, origin: '' })
+            await Bun.sleep(0)
+            expect(replies).toHaveLength(1)
+        } finally {
+            scope.postMessage = postMessage
+        }
+    })
+})

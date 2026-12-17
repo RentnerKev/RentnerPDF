@@ -144,17 +144,20 @@ test('every letterhead gets as sharp as its canvas, with one request each', asyn
     expect(scales).toEqual([2])
     const { signal } = new AbortController()
     const first = new AbortController()
-    await paint(live, canvas(), 0, first.signal, 4)
-    await Bun.sleep(100)
+    /** Paints a page and waits until its sharp letterhead replaced it. */
+    const sharpen = async (index: number, shown: AbortSignal) => {
+        const surface = canvas()
+        await paint(live, surface, index, shown, 4)
+        surface.take()
+        // oxlint-disable-next-line no-await-in-loop -- Waits for one repaint.
+        while (surface.drawn.length === 0) await Bun.sleep(5)
+    }
+    await sharpen(0, first.signal)
     expect(scales).toEqual([2, 4])
     first.abort()
     // The third page came with the first answer and is still coarse.
-    const surface = canvas()
-    await paint(live, surface, 2, signal, 4)
-    surface.take()
-    await Bun.sleep(100)
+    await sharpen(2, signal)
     expect(scales).toEqual([2, 4, 4])
-    expect(surface.take()).not.toEqual([])
     await Bun.sleep(50)
     expect(scales).toHaveLength(3)
 })
