@@ -113,7 +113,7 @@ describe('viewer worker messages', () => {
             { type: 'outline' },
             { type: 'content', index: 0 },
             { type: 'fill', values: {} },
-            { type: 'export', layout: layout({}, 'Text') },
+            { type: 'export', source: { layout: layout({}, 'Text') } },
             { type: 'render', index: 0, scale: 1 },
         ] as const)
             // oxlint-disable-next-line no-await-in-loop -- One message after another.
