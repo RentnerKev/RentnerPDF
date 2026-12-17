@@ -10,6 +10,9 @@ use super::{Globals, Page};
 use crate::interpreter::codec::mq::ArithmeticDecoderContext;
 use crate::interpreter::codec::mq::encoder::ArithmeticEncoder;
 
+/// The position of a context pixel relative to the coded one.
+type Offset = (i32, i32);
+
 const SYMBOL_DICTIONARY: u8 = 0;
 const INTERMEDIATE_TEXT: u8 = 4;
 const TEXT: u8 = 6;
@@ -483,7 +486,7 @@ impl DictionaryEncoder {
 
     /// Code a bitmap as the refinement of `reference`, which lies at `(dx, dy)`.
     fn refine(&mut self, bitmap: &Pixels, reference: &Pixels, (dx, dy): (i32, i32), template: u8) {
-        let (coded, referred): (&[(i32, i32)], &[(i32, i32)]) = if template == 0 {
+        let (coded, referred): (&[Offset], &[Offset]) = if template == 0 {
             (
                 &[(-1, 0), (0, -1), (1, -1), (-1, -1)],
                 &[
@@ -1105,7 +1108,7 @@ fn damaged_pages_fail_like_upstream() {
         let mut damaged = good.clone();
         damaged[position] ^= 0x11;
         // Pages over 4096 pixels wide or high only take time.
-        if position < 11 || position >= 19 {
+        if !(11..19).contains(&position) {
             assert_same(&damaged, &format!("byte {position}"));
         }
     }

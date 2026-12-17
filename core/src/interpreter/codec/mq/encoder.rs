@@ -58,7 +58,8 @@ impl ArithmeticEncoder {
 
     // BYTEOUT.
     fn write_byte(&mut self) {
-        let last = self.bytes.last_mut().expect("the placeholder");
+        let end = self.bytes.len() - 1;
+        let last = &mut self.bytes[end];
         if *last != 0xFF && self.c >= 0x800_0000 {
             *last += 1;
             self.c &= 0x7FF_FFFF;

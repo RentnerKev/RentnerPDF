@@ -36,10 +36,13 @@ const GREEN: &[u8] = &[10, 200, 40];
 const BLUE: &[u8] = &[20, 30, 240];
 const YELLOW: &[u8] = &[250, 230, 10];
 
+/// Builds the data of a mesh with the given encoding of its colors.
+type MeshData<'a> = &'a dyn Fn(&dyn Fn(&[u8]) -> Vec<u8>) -> Vec<u8>;
+
 /// Compare a mesh as a pattern and with the `sh` operator. The colors are RGB, or the
 /// parameter of a function in their first component.
 #[track_caller]
-fn assert_mesh_matches(kind: u8, extra: &str, mesh: &dyn Fn(&dyn Fn(&[u8]) -> Vec<u8>) -> Vec<u8>) {
+fn assert_mesh_matches(kind: u8, extra: &str, mesh: MeshData<'_>) {
     for function in [None, Some(RAINBOW)] {
         let (data, decode, function) = match function {
             None => (mesh(&<[u8]>::to_vec), "0 1 0 1 0 1", String::new()),
