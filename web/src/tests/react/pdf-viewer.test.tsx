@@ -83,7 +83,8 @@ clientTest('opens a file and shows another one in its place', async () => {
         { source: new Blob([new Uint8Array(letterhead)]), onProgress },
         async (viewer) => {
             const { container, get, errors, update, until } = viewer
-            expect(container.textContent).toContain('Opening PDF…')
+            // A fast worker is ready before React returns, so the status of
+            // an opening file has its test in viewer-shell.test.tsx.
             await until(() => isPainted(viewer))
             expect(get('Page 1').frames).toEqual([{ width: 596, height: 842 }])
             expect(progress.at(-1)).toEqual({
@@ -92,9 +93,8 @@ clientTest('opens a file and shows another one in its place', async () => {
             })
 
             await update({ source: new Uint8Array(form) })
-            expect(container.textContent).toContain('Opening PDF…')
-            await until(() => isPainted(viewer))
             await until(() => notes(container).length > 0)
+            await until(() => isPainted(viewer))
             expect(errors).toEqual([])
         },
     )
