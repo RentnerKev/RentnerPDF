@@ -6,7 +6,7 @@ use crate::interpreter::pdf_font::GlyphId;
 use crate::interpreter::pdf_font::cmap::{
     BfString, CMap, CMapName, CharacterCollection, CidFamily, WritingMode,
 };
-use crate::interpreter::pdf_font::generated::glyph_names;
+use crate::interpreter::pdf_font::glyph_names;
 use crate::interpreter::pdf_font::program::{FontProgram, ProgramKind};
 use crate::interpreter::pdf_font::standard_font::select_standard_font;
 use crate::interpreter::pdf_font::{FallbackFontQuery, FontQuery, read_to_unicode, stretch_factor};
