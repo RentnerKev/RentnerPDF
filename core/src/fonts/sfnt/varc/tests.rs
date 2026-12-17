@@ -76,7 +76,7 @@ fn varc_table(record: &[u8]) -> Vec<u8> {
     data
 }
 
-fn font_with_table(source: &[u8], tag: [u8; 4], bytes: &[u8]) -> Vec<u8> {
+pub(super) fn font_with_table(source: &[u8], tag: [u8; 4], bytes: &[u8]) -> Vec<u8> {
     let old_count = usize::from(read::<u16>(source, 4).unwrap());
     let old_header = 12 + old_count * 16;
     let mut result = source[..old_header].to_vec();
@@ -101,7 +101,7 @@ fn font_with_table(source: &[u8], tag: [u8; 4], bytes: &[u8]) -> Vec<u8> {
 }
 
 #[derive(Default)]
-struct Trace(Vec<(u8, Vec<f32>)>);
+pub(super) struct Trace(pub(super) Vec<(u8, Vec<f32>)>);
 
 impl OutlinePen for Trace {
     fn move_to(&mut self, x: f32, y: f32) {
