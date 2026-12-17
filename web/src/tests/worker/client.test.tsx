@@ -739,6 +739,29 @@ describe('createWorkerEngine', () => {
         ).toMatchObject({ code: 'ENGINE_CLOSED' })
     })
 
+    test('mergePdfs() copies every file once and transfers the PDF', async () => {
+        const worker = serve()
+        const engine = await createWorkerEngine({ worker: worker.port })
+        const first = new Uint8Array([1, 2])
+        const second = new Uint8Array([3])
+        const merging = engine.mergePdfs([
+            first,
+            { pdf: second, pages: [{ from: 0, to: 2, rotate: 90 }] },
+            { pdf: first, pages: [4] },
+        ])
+        first.fill(0)
+        const pdf = await merging
+        expect(new TextDecoder().decode(pdf)).toBe(
+            '%PDF-1 2 | 3, parts 0 0 1 1 0 2 90 0 1 4 4 0',
+        )
+        expect([first.byteLength, second.byteLength]).toEqual([2, 1])
+        expect(worker.log.returned[0]?.byteLength).toBe(0)
+        expect(
+            await settle(engine.mergePdfs([{ pdf: first, pages: [] }])),
+        ).toMatchObject({ path: 'sources[0].pages' })
+        await engine.close()
+    })
+
     test('exportPages() fails at once with a worker that does not know it', async () => {
         const port = recordingPort()
         const creation = createWorkerEngine({ worker: port })
@@ -757,6 +780,12 @@ describe('createWorkerEngine', () => {
         expect(await settle(exporting)).toMatchObject({
             message:
                 'the render worker has version 1.3.0, which cannot export pages: update its script',
+        })
+        expect(
+            await settle(engine.mergePdfs([new Uint8Array(1)])),
+        ).toMatchObject({
+            message:
+                'the render worker has version 1.3.0, which cannot merge PDFs: update its script',
         })
         expect(port.posted.map(({ type }) => type)).toEqual(['init'])
         await engine.close()

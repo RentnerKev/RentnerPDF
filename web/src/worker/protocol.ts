@@ -24,6 +24,7 @@ const requestTypes: ReadonlySet<unknown> = /* @__PURE__ */ new Set([
     'render',
     'registerFont',
     'exportPages',
+    'mergePdfs',
 ])
 const responseTypes: ReadonlySet<unknown> = /* @__PURE__ */ new Set([
     'ready',

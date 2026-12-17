@@ -4,7 +4,7 @@
 use crate::ir::DataChannel;
 use crate::{
     Engine, EngineOptions, Error, FontFallbackRule, InputFormat, Limits, PageExport, PageSelection,
-    RenderInput, ThemeStylesheet,
+    PdfMerge, RenderInput, ThemeStylesheet,
 };
 
 use super::abi::{buffer_length, read_buffer};
@@ -168,6 +168,30 @@ pub(super) fn export_pages(
     let len = buffer_length(0)?;
     crate::page_export::check_size(len as usize, engine.limits())?;
     result.pdf = engine.export_pages(PageExport::new(read_buffer(0, len)?, pages))?;
+    Ok(())
+}
+
+/// Merges the PDFs in the first buffers. The request has their number and the
+/// numbers of [`PdfMerge::from_numbers`].
+pub(super) fn merge_pdfs(
+    engine: &Engine,
+    request: &[u8],
+    result: &mut ResultParts,
+) -> Result<(), Error> {
+    let mut input = Reader::new(request);
+    let count = input.u32()?;
+    let parts = input.list(4, Reader::u32)?;
+    input.finish()?;
+
+    let lengths = (0..count)
+        .map(buffer_length)
+        .collect::<Result<Vec<_>, _>>()?;
+    let size = lengths.iter().map(|&len| len as usize);
+    crate::page_export::check_size(size.fold(0, usize::saturating_add), engine.limits())?;
+    let sources = (0..count).zip(lengths);
+    let sources = sources.map(|(index, len)| read_buffer(index, len));
+    let merge = PdfMerge::from_numbers(sources.collect::<Result<_, _>>()?, &parts)?;
+    result.pdf = engine.merge_pdfs(merge)?;
     Ok(())
 }
 

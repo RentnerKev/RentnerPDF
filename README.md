@@ -100,6 +100,7 @@ Run `bun invoice.tsx` to write `invoice.pdf`. For Node.js, compile the TSX first
 - **Image diagnostics** report pixel dimensions, effective resolution and embedded bytes for each raster placement in `renderDetailed()`.
 - **Engine:** a native addon that renders off the event loop on its own threads, batches with bounded memory, streams, cancellation, fonts added at run time and resource limits for untrusted input; a WebAssembly engine with the same output in browsers.
 - **[Live preview](docs/usage.md#live-preview):** a React component that shows the pages while a document is edited, laid out by a server route or in a Web Worker, with the line breaks and page breaks of the PDF.
+- **[Merging](docs/usage.md#merge-pdfs):** several PDFs in one, whole or with selected pages. Form fields with the same name keep their own values.
 - **[Page export](docs/usage.md#export-pages-of-a-pdf):** selected pages of an existing PDF in a new one, in any order and turned if needed, with their text, vector graphics, links and form fields. Available in code and in the PDF viewer.
 - **Packaging** uses first-party native addons and bundles WebAssembly. Rendering requires no third-party runtime dependencies or install scripts.
 

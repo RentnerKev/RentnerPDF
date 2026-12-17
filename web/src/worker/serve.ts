@@ -115,10 +115,15 @@ export function serveWorker(port: RenderWorkerPort, open: OpenBackend): void {
                 )
                 return
             }
-            if (request.type === 'exportPages') {
+            if (
+                request.type === 'exportPages' ||
+                request.type === 'mergePdfs'
+            ) {
                 const engine = await backend
                 const pdf = transferable(
-                    await engine.exportPages(request.source, request.pages),
+                    await (request.type === 'exportPages'
+                        ? engine.exportPages(request.source, request.pages)
+                        : engine.mergePdfs(request.sources, request.parts)),
                 )
                 send({ type: 'rendered', pdf, protocol: WORKER_PROTOCOL, id }, [
                     pdf.buffer,

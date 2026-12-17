@@ -7,7 +7,7 @@ import type { RentnerPdfWarningCode } from './render-result.ts'
  * `UNSUPPORTED_LETTERHEAD` comes from the WebAssembly engine only: a
  * letterhead in a document with a `standard`, which only the native engine
  * draws. `INVALID_PAGE_SELECTION` and `UNSUPPORTED_PDF` come from
- * `exportPages`.
+ * `exportPages` and `mergePdfs`.
  */
 export type RentnerPdfErrorCode =
     | 'INVALID_DOCUMENT'
