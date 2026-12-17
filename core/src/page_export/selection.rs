@@ -3,6 +3,8 @@
 use crate::error::{Error, ErrorCode};
 use crate::hash::FxHashSet;
 
+use super::document::Placed;
+
 /// A page or a range of pages of the source document, counted from 0.
 ///
 /// ```
@@ -59,7 +61,20 @@ pub(super) struct Selected {
     pub(super) rotation: i32,
 }
 
-/// The pages of `selections` in order.
+impl Selected {
+    /// The page as one of the source document at `document`.
+    pub(super) fn of(self, document: usize) -> Placed {
+        let Self { page, rotation } = self;
+        Placed {
+            document,
+            page,
+            rotation,
+        }
+    }
+}
+
+/// The pages of `selections` in order. The new file already has `placed` other
+/// pages.
 ///
 /// # Errors
 ///
@@ -71,6 +86,7 @@ pub(super) fn expand(
     selections: &[PageSelection],
     page_count: usize,
     max_pages: usize,
+    placed: usize,
 ) -> Result<Vec<Selected>, Error> {
     let invalid = |message: String| Error::new(ErrorCode::InvalidPageSelection, message);
     if selections.is_empty() {
@@ -107,10 +123,10 @@ pub(super) fn expand(
                     "the page with index {page} is selected more than once"
                 ));
             }
-            if pages.len() >= max_pages {
+            if placed + pages.len() >= max_pages {
                 return Err(Error::new(
                     ErrorCode::LimitExceeded,
-                    format!("the export has more than {max_pages} pages (maxPages)"),
+                    format!("the new PDF has more than {max_pages} pages (maxPages)"),
                 ));
             }
             pages.push(Selected {
@@ -133,7 +149,7 @@ mod tests {
             PageSelection::page(4).rotated(-90),
             PageSelection::range(0, 2).rotated(450),
         ];
-        let pages = expand(&selections, 5, usize::MAX)?;
+        let pages = expand(&selections, 5, usize::MAX, 0)?;
         let expected = [(4, 270), (0, 90), (1, 90), (2, 90)]
             .map(|(page, rotation)| Selected { page, rotation });
         assert_eq!(pages, expected);
@@ -162,7 +178,7 @@ mod tests {
                 "index 1 is selected more than once",
             ),
         ] {
-            let error = expand(&selections, 3, usize::MAX).err();
+            let error = expand(&selections, 3, usize::MAX, 0).err();
             let error = error.as_ref();
             assert_eq!(
                 error.map(Error::code),
@@ -179,8 +195,9 @@ mod tests {
 
     #[test]
     fn the_page_limit_applies_to_the_exported_pages() {
-        let limited = |selections: &[PageSelection]| expand(selections, 10, 2);
+        let limited = |selections: &[PageSelection]| expand(selections, 10, 2, 0);
         assert!(limited(&[PageSelection::range(3, 4)]).is_ok());
+        assert!(expand(&[PageSelection::range(3, 4)], 10, 2, 1).is_err());
         assert!(
             limited(&[PageSelection::range(3, 5)])
                 .is_err_and(|error| error.code() == ErrorCode::LimitExceeded)

@@ -1,7 +1,11 @@
 import { createEngine } from './create-engine.ts'
 import type { PdfSource } from '../ir/Types/input.ts'
 import type { Engine, RenderInput } from './Types/engine.ts'
-import type { ExportPagesOptions } from './Types/page-export.ts'
+import type {
+    ExportPagesOptions,
+    MergePdfsOptions,
+    MergeSource,
+} from './Types/page-export.ts'
 import type { PreviewOptions, RenderOptions } from './Types/render-options.ts'
 import type { PdfBytes } from './Types/render-result.ts'
 
@@ -56,4 +60,15 @@ export async function exportPages(
 ): Promise<PdfBytes> {
     const engine = await getDefaultEngine()
     return engine.exportPages(source, options)
+}
+
+/**
+ * Merges PDFs with the engine of {@link render}; see `Engine.mergePdfs`.
+ */
+export async function mergePdfs(
+    sources: readonly MergeSource[],
+    options?: MergePdfsOptions,
+): Promise<PdfBytes> {
+    const engine = await getDefaultEngine()
+    return engine.mergePdfs(sources, options)
 }

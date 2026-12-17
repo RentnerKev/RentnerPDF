@@ -103,6 +103,10 @@ export function createNativeBackend(
             cancellable((_: void, token) =>
                 native.exportPages(source, pages, token),
             )(undefined, signal),
+        mergePdfs: (sources, parts, signal) =>
+            cancellable((_: void, token) =>
+                native.mergePdfs(sources, parts, token),
+            )(undefined, signal),
         markupDebugPaths: (markup) => binding.markupDebugPaths(markup),
         stats: () => native.stats(),
         registerFont: (font) => native.registerFont(font),

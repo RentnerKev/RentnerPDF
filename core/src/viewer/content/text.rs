@@ -308,7 +308,7 @@ impl<'a> Device<'a> for Extractor {
             }
             self.actual_index = Some(self.marks.len());
             Mark::Actual {
-                text: super::links::decode_text(actual.as_bytes()),
+                text: crate::pdf::syntax::decode_text(actual.as_bytes()),
                 geometry: None,
             }
         } else if tag == b"ReversedChars" {

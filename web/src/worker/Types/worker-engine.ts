@@ -5,7 +5,11 @@ import type {
     RenderInput,
 } from '../../engine/Types/engine.ts'
 import type { PdfSource } from '../../ir/Types/input.ts'
-import type { ExportPagesOptions } from '../../engine/Types/page-export.ts'
+import type {
+    ExportPagesOptions,
+    MergePdfsOptions,
+    MergeSource,
+} from '../../engine/Types/page-export.ts'
 import type {
     PreviewOptions,
     RenderOptions,
@@ -119,6 +123,14 @@ export interface WorkerEngine {
     exportPages(
         source: PdfSource,
         options: ExportPagesOptions,
+    ): Promise<PdfBytes>
+    /**
+     * Merges PDFs in the worker, like `Engine.mergePdfs`. The bytes of the
+     * sources are copied at the call.
+     */
+    mergePdfs(
+        sources: readonly MergeSource[],
+        options?: MergePdfsOptions,
     ): Promise<PdfBytes>
     /**
      * Registers another font file in the worker, like

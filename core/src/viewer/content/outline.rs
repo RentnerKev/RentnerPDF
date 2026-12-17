@@ -1,9 +1,10 @@
 use std::fmt::Write as _;
 
 use crate::hash::FxHashSet;
+use crate::pdf::syntax::decode_text;
 use crate::pdf::syntax::object::{Dict, ObjRef, Object};
 
-use super::links::{Destinations, decode_text};
+use super::links::Destinations;
 use super::{Document, Error, LinkDestination, MAX_REGION_BYTES, json_string};
 
 pub(in crate::viewer) const MAX_OUTLINE_NODES: usize = 8192;

@@ -115,7 +115,7 @@ pub use engine::{
 };
 pub use error::{Error, ErrorCode};
 pub use limits::Limits;
-pub use page_export::{PageExport, PageSelection};
+pub use page_export::{PageExport, PageSelection, PdfMerge};
 pub use style::{DEFAULT_THEME_SCOPE, ThemeOptions, ThemeStylesheet};
 pub use text::FontFallbackRule;
 pub use warning::{Warning, WarningCode};

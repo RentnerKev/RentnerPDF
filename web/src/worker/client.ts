@@ -15,14 +15,21 @@ import {
     prepareEngineOptions,
     prepareInput,
 } from '../engine/prepare.ts'
-import { pageEntries, pdfSourceBytes } from '../engine/page-export.ts'
+import {
+    mergeParts,
+    pageEntries,
+    pdfSourceBytes,
+} from '../engine/page-export.ts'
 import { localPreview } from '../engine/preview.ts'
 import { pdfBytes, toRenderResult } from '../engine/render-result.ts'
 import type { RenderInput } from '../engine/Types/engine.ts'
 import type { SourceLocator } from '../engine/Types/errors.ts'
 import type { PdfBytes, RenderResult } from '../engine/Types/render-result.ts'
 import { connectWorker } from './connection.ts'
-import type { WorkerConnection } from './Types/connection.ts'
+import type {
+    WorkerConnection,
+    WorkerRequestFactory,
+} from './Types/connection.ts'
 import type { WorkerReply } from './Types/protocol.ts'
 import type {
     RenderWorkerPort,
@@ -160,6 +167,26 @@ export async function createWorkerEngine({
             stop(worker)
         })
 
+    /** Has the worker write a PDF from others; `prepare` copies them. */
+    const writeInWorker = async (
+        signal: AbortSignal,
+        task: string,
+        prepare: WorkerRequestFactory,
+    ): Promise<PdfBytes> => {
+        throwIfAborted(signal)
+        try {
+            const request = prepare()
+            if (!exportsPages) {
+                throw new Error(
+                    `the render worker has version ${version}, which cannot ${task}: update its script`,
+                )
+            }
+            return readPdf(await connected.request(() => request, signal))
+        } catch (error) {
+            throw toRentnerPdfError(error)
+        }
+    }
+
     return {
         backend: 'wasm',
         version,
@@ -198,33 +225,28 @@ export async function createWorkerEngine({
                 ),
             ),
         exportPages: (source, { pages, signal }) =>
-            lifecycle.run(signal, async (call) => {
-                throwIfAborted(call)
-                try {
+            lifecycle.run(signal, (call) =>
+                writeInWorker(call, 'export pages', () => {
                     const entries = pageEntries(pages)
                     // Copied at the call and transferred, like a font.
                     const bytes = new Uint8Array(pdfSourceBytes(source))
-                    if (!exportsPages) {
-                        throw new Error(
-                            `the render worker has version ${version}, which cannot export pages: update its script`,
-                        )
-                    }
-                    const reply = await connected.request(
-                        () => [
-                            {
-                                type: 'exportPages',
-                                source: bytes,
-                                pages: entries,
-                            },
-                            [bytes.buffer],
-                        ],
-                        call,
-                    )
-                    return readPdf(reply)
-                } catch (error) {
-                    throw toRentnerPdfError(error)
-                }
-            }),
+                    return [
+                        { type: 'exportPages', source: bytes, pages: entries },
+                        [bytes.buffer],
+                    ]
+                }),
+            ),
+        mergePdfs: (sources, { signal } = {}) =>
+            lifecycle.run(signal, (call) =>
+                writeInWorker(call, 'merge PDFs', () => {
+                    const { files, parts } = mergeParts(sources)
+                    const copies = files.map((file) => new Uint8Array(file))
+                    return [
+                        { type: 'mergePdfs', sources: copies, parts },
+                        copies.map(({ buffer }) => buffer),
+                    ]
+                }),
+            ),
         // Queued before it returns, so it takes its turn before every
         // render called after it.
         registerFont: (font) =>

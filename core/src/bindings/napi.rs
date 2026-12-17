@@ -22,7 +22,7 @@ use std::sync::Arc;
 
 use crate::{
     CancelToken, Engine, EngineOptions, ErrorCode, FontSet, InputFormat, Limits, PageExport,
-    PageSelection, RenderInput, RenderOutput,
+    PageSelection, PdfMerge, RenderInput, RenderOutput,
 };
 
 use completion::{Completions, Output, OutputKind};
@@ -377,6 +377,38 @@ impl NativeEngine {
         self.spawn(env, move |engine| {
             let export = export?;
             guarded(|| engine.export_pages(export).map(Output::Pdf))
+        })
+    }
+
+    /// Merges documents on the render threads. `parts` are the numbers of
+    /// [`PdfMerge::from_numbers`].
+    fn merge_pdfs<'js>(
+        &self,
+        env: &mut Env<'js>,
+        sources: Vec<ByteView<'js>>,
+        parts: &[u32],
+        cancel: Option<CancelToken>,
+    ) -> Result<Value<'js>> {
+        let initial = self.open()?;
+        let cancel = cancel.unwrap_or_default();
+        let size = sources.iter().map(|source| source.len()).sum();
+        let checked = cancel
+            .check()
+            .and_then(|()| crate::page_export::check_size(size, initial.engine.limits()));
+        let merge = match checked {
+            Err(error) => Err(error),
+            Ok(()) => {
+                let mut copies = Vec::with_capacity(sources.len());
+                for source in sources {
+                    let source = env.snapshot_shared(source)?;
+                    copies.push(env.bytes().view(source)?.to_vec());
+                }
+                PdfMerge::from_numbers(copies, parts).map(|merge| merge.with_cancel(cancel))
+            }
+        };
+        self.spawn(env, move |engine| {
+            let merge = merge?;
+            guarded(|| engine.merge_pdfs(merge).map(Output::Pdf))
         })
     }
 

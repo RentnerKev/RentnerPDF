@@ -5,7 +5,11 @@ import type { PdfElement } from '../../jsx/Types/element.ts'
 import type { WasmModuleSource } from '../../wasm/loader.ts'
 import type { BackendChoice, BackendName } from './backend.ts'
 import type { LimitsInput } from './limits.ts'
-import type { ExportPagesOptions } from './page-export.ts'
+import type {
+    ExportPagesOptions,
+    MergePdfsOptions,
+    MergeSource,
+} from './page-export.ts'
 import type {
     BatchOptions,
     BatchRendered,
@@ -256,6 +260,27 @@ export interface Engine {
     exportPages(
         source: PdfSource,
         options: ExportPagesOptions,
+    ): Promise<PdfBytes>
+    /**
+     * Writes a new PDF with the pages of several others, one after the
+     * other. Each file comes with all of its pages or with a selection. The
+     * pages keep what `exportPages` keeps; form fields with the same name
+     * stay separate fields. The docs describe it under "Merge PDFs".
+     *
+     * ```ts
+     * const pdf = await engine.mergePdfs([
+     *     cover,
+     *     { pdf: report, pages: [{ from: 0, to: 4 }] },
+     *     terms,
+     * ])
+     * ```
+     *
+     * Rejects with the codes of `exportPages`. `error.path` names the file,
+     * such as `sources[1]`. The limits apply to all files together.
+     */
+    mergePdfs(
+        sources: readonly MergeSource[],
+        options?: MergePdfsOptions,
     ): Promise<PdfBytes>
     /** Cache sizes and hit counts, and the renders in progress. */
     stats(): EngineStats

@@ -109,6 +109,25 @@ describe('worker engine on WebAssembly', () => {
         })
     })
 
+    test('merges the same files as the WebAssembly engine on the page', async () => {
+        const worker = await inChannel()
+        using page = await createEngine({ backend: 'wasm' })
+        const form = fixture('pdf/viewer-form.pdf')
+        const sources = [form, { pdf: fixture('pdf/letterhead.pdf') }, form]
+        const [fromWorker, onPage] = await Promise.all([
+            worker.mergePdfs(sources),
+            page.mergePdfs(sources),
+        ])
+        expect(fromWorker).toEqual(onPage)
+        const error = await worker
+            .mergePdfs([form, fixture('images/rgb.png')])
+            .catch((reason: unknown) => reason)
+        expect(error).toMatchObject({
+            code: 'UNSUPPORTED_PDF',
+            path: 'sources[1]',
+        })
+    })
+
     test('engine errors keep their code and path', async () => {
         const worker = await inChannel()
         const error = await worker
