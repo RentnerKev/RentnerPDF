@@ -236,7 +236,7 @@ fn engines_report_their_limits_and_close() {
     runtime.drop_engine(1);
     runtime.drop_engine(1);
     let none = Request::default();
-    for op in [3, 4, 5, 6, 7, 9, 10, 11, 12] {
+    for op in [3, 4, 5, 6, 7, 9, 10, 11, 12, 13] {
         let error = call(&mut runtime, op, 1, &none, &[]).expect_err("a closed engine");
         assert_eq!(error.code, "ENGINE_CLOSED", "{op}");
     }
@@ -245,7 +245,7 @@ fn engines_report_their_limits_and_close() {
     runtime.last_handle = u32::MAX;
     let error = call(&mut runtime, 2, 0, &engine_request(false, &[]), &[]).expect_err("no handle");
     assert_eq!(error.code, "INTERNAL");
-    let error = call(&mut runtime, 13, 2, &none, &[]).expect_err("an unknown operation");
+    let error = call(&mut runtime, 14, 2, &none, &[]).expect_err("an unknown operation");
     assert_eq!(error.message, "unknown WebAssembly operation");
 }
 
@@ -578,4 +578,26 @@ fn calls_from_the_host_during_a_call_fail() {
     assert_eq!(abi::rpdf_call(8, 0), 0);
     assert!(DURING_COPY.get().is_none(), "the host was called");
     assert_eq!(abi::rpdf_result_len(0), 4);
+}
+
+#[test]
+fn selected_pages_become_a_new_document() {
+    let (mut runtime, engine) = runtime();
+    let source = crate::Engine::new(crate::EngineOptions::default())
+        .unwrap()
+        .render(br#"{"v":1,"pages":[{},{},{}]}"#)
+        .expect("three pages");
+    // The last two pages turned, then the first one.
+    let request = Request::default().u32(2);
+    let request = request.u32(1).u32(2).u32(90).u32(0).u32(0).u32(0);
+    call(&mut runtime, 13, engine, &request, &[&source]).expect("an export");
+    let exported = crate::pdf::syntax::Pdf::new(runtime.result.part(1).to_vec());
+    assert_eq!(exported.expect("a PDF").pages().len(), 3);
+
+    let request = Request::default().u32(1).u32(3).u32(3).u32(0);
+    let error = call(&mut runtime, 13, engine, &request, &[&source]).expect_err("no fourth page");
+    assert_eq!(error.code, "INVALID_PAGE_SELECTION");
+    let request = Request::default().u32(1).u32(0).u32(0).u32(0);
+    let error = call(&mut runtime, 13, engine, &request, &[b"text"]).expect_err("no PDF");
+    assert_eq!(error.code, "UNSUPPORTED_PDF");
 }
