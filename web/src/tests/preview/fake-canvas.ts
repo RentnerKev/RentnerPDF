@@ -16,9 +16,29 @@ export class FakePath {
         this.calls.push(...path.calls)
 }
 
+/** One canvas call with the settings that applied to it. */
+export interface DrawCall {
+    readonly name: string
+    readonly args: readonly unknown[]
+    readonly transform: readonly number[]
+    readonly settings: Readonly<Record<string, unknown>>
+}
+
+export class FakeGradient {
+    readonly stops: [offset: number, color: string][] = []
+    constructor(
+        readonly kind: string,
+        readonly geometry: readonly number[],
+    ) {}
+    addColorStop = (offset: number, color: string) =>
+        this.stops.push([offset, color])
+}
+
 export class FakeCanvas {
     /** The names of the drawing calls since the last reset. */
     readonly drawn: string[] = []
+    /** Every call in detail, also after a reset. */
+    readonly calls: DrawCall[] = []
     readonly #context: Context
     width: number
     height: number
@@ -28,6 +48,7 @@ export class FakeCanvas {
         this.height = height
         const { drawn } = this
         const target = { canvas: this } as Record<string, unknown>
+        let transform: readonly number[] = [1, 0, 0, 1, 0, 0]
         this.#context = new Proxy(target, {
             get: (fields, name: string) => {
                 if (name in fields) return fields[name]
@@ -36,14 +57,20 @@ export class FakeCanvas {
                         data: new Uint8ClampedArray(w * h * 4),
                     })
                 if (name.startsWith('create'))
-                    return () => ({ addColorStop: () => undefined })
-                return (first: unknown) => {
-                    if (name !== 'setTransform')
-                        drawn.push(
-                            name === 'drawImage' && first instanceof FakeCanvas
-                                ? 'drawCanvas'
-                                : name,
-                        )
+                    return (...geometry: number[]) =>
+                        new FakeGradient(name, geometry)
+                return (...args: unknown[]) => {
+                    if (name === 'setTransform') {
+                        transform = args as number[]
+                        return
+                    }
+                    const { canvas: _canvas, ...settings } = fields
+                    this.calls.push({ name, args, transform, settings })
+                    drawn.push(
+                        name === 'drawImage' && args[0] instanceof FakeCanvas
+                            ? 'drawCanvas'
+                            : name,
+                    )
                 }
             },
             set: (fields, name: string, value) => {
