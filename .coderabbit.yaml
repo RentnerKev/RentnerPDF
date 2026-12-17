@@ -1,0 +1,64 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+reviews:
+    profile: chill
+    auto_approvals:
+        # An approval from the app would count as the review main requires.
+        enabled: false
+    # Keep PR descriptions as written. The performance workflow reads
+    # `Performance-Regression-Accepted:` lines from them.
+    high_level_summary_in_walkthrough: true
+    # PR Labels sets the labels. Others start a workflow or accept a regression.
+    suggested_labels: false
+    suggested_reviewers: false
+    sequence_diagrams: false
+    in_progress_fortune: false
+    auto_review:
+        # main requires resolved conversations, so a review thread would stop
+        # the guarded Dependabot auto-merge.
+        ignore_usernames:
+            - dependabot[bot]
+    path_filters:
+        - '!**/*.lock'
+        - '!web/src/ir/ir.generated.ts'
+        - '!core/src/interpreter/pdf_font/generated/**'
+        - '!core/tests/snapshots/**'
+        - '!fixtures/documents/**'
+    path_instructions:
+        - path: 'core/src/**'
+          instructions: |
+              Focus on Rust correctness, deterministic output, resource limits, cancellation and
+              error handling. Documents, fonts, images and PDFs are untrusted input and must never
+              cause a panic. Ignore formatting and stylistic preferences unless they conceal a defect.
+        - path: 'web/src/**'
+          instructions: |
+              Focus on TypeScript correctness, the public API, parity between the native and the
+              WebAssembly engine, async behavior, cleanup and safe server/client separation.
+              Ignore formatting-only feedback and issues already enforced by Bun fmt or Oxlint.
+        - path: 'scripts/**'
+          instructions: |
+              Focus on failure propagation, cleanup, command injection, path handling and reliable
+              exit codes. Ignore formatting-only feedback.
+        - path: '.github/**'
+          instructions: |
+              Check least privilege, pinned actions, untrusted PR boundaries, commit identity and
+              secret redaction. Never suggest reading real .env files or exposing secret values.
+    pre_merge_checks:
+        # The PR Title workflow validates titles.
+        title:
+            mode: 'off'
+        docstrings:
+            mode: 'off'
+    tools:
+        # Oxlint and Bun fmt own these files.
+        biome:
+            enabled: false
+        markdownlint:
+            enabled: false
+        languagetool:
+            enabled: false
+knowledge_base:
+    code_guidelines:
+        filePatterns:
+            - .github/CONTRIBUTING.md
+            - .github/AUTOMATION.md

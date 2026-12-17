@@ -1,0 +1,35 @@
+# Path labels for pull requests, applied by the PR Labels workflow.
+# label-pr-title.ts derives the type labels from the PR title.
+'area: core':
+    - changed-files:
+          - any-glob-to-any-file: ['core/**', 'tools/**']
+
+'area: web':
+    - changed-files:
+          - any-glob-to-any-file: 'web/src/**'
+
+'area: viewer':
+    - changed-files:
+          - any-glob-to-any-file:
+                - 'core/{src,tests}/{preview,viewer}*'
+                - 'core/{src,tests}/{preview,viewer}/**'
+                - 'web/src/**/{preview,viewer}/**'
+                - 'web/src/**/*{preview,Preview,viewer,Viewer}*'
+
+'area: playground':
+    - changed-files:
+          - any-glob-to-any-file: ['web/playground/**', 'scripts/playground/**']
+
+'area: benchmarks':
+    - changed-files:
+          - any-glob-to-any-file: 'benchmarks/**'
+
+ci:
+    - changed-files:
+          - any-glob-to-any-file:
+                - '.coderabbit.yaml'
+                - 'socket.yml'
+                - '.github/*.yml'
+                - '.github/scripts/**'
+                - '.github/tests/**'
+                - '.github/workflows/**'

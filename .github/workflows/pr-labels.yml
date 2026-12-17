@@ -1,0 +1,36 @@
+name: PR Labels
+on:
+    # Fork pull requests need a write token for labels. The job runs automation
+    # from main only and reads the title and changed paths as data.
+    pull_request_target: # zizmor: ignore[dangerous-triggers]
+        branches: [main]
+        types: [opened, edited, reopened, synchronize]
+permissions:
+    contents: read
+concurrency:
+    # A cancelled title edit would leave the labels of the old title behind.
+    group: pr-labels-${{ github.event.pull_request.number }}
+    cancel-in-progress: false
+jobs:
+    pr-labels:
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            contents: read
+            pull-requests: write
+        steps:
+            - name: Checkout trusted main automation
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  ref: main
+                  persist-credentials: false
+            - name: Set up Bun
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+              with:
+                  bun-version: 1.4.5
+            - name: Label the change type from the title
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: bun .github/scripts/ci/label-pr-title.ts
+            - name: Label the changed areas from the paths
+              uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
