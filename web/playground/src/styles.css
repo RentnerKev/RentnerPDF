@@ -45,6 +45,14 @@
             @apply size-4;
         }
     }
+
+    [data-pdf-part~='mergeItem'] button[data-pdf-part] {
+        @apply inline-flex items-center justify-center border-transparent p-0;
+
+        & > svg {
+            @apply size-3.5;
+        }
+    }
 }
 
 /*

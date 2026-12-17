@@ -5,6 +5,7 @@ export type {
     PdfFileOptions,
     PdfFormField,
     PdfFormValues,
+    PdfMergeSource,
     PdfOutlineItem,
     PdfViewerProgress,
     PdfPageBox,

@@ -9,6 +9,7 @@ import type {
     RefObject,
 } from 'react'
 import type {
+    PdfFileOptions,
     PdfFormField,
     PdfFormValues,
     PdfPageContent,
@@ -17,10 +18,7 @@ import type {
     PdfViewerDocument,
     PdfViewerProgress,
 } from '../../viewer/core.ts'
-import type {
-    PageRotation,
-    PageSelection,
-} from '../../engine/Types/page-export.ts'
+import type { PageRotation } from '../../engine/Types/page-export.ts'
 import type { ViewerPart } from '../viewer-styles.ts'
 import type { ViewerForms } from '../Hooks/useViewerForms.ts'
 import type { ViewerSearch } from '../Hooks/useViewerSearch.ts'
@@ -69,6 +67,9 @@ export interface PdfViewerToolbarIcons {
     readonly movePagesUpButton?: ReactNode
     readonly movePagesDownButton?: ReactNode
     readonly rotatePagesButton?: ReactNode
+    readonly moveFileUpButton?: ReactNode
+    readonly moveFileDownButton?: ReactNode
+    readonly removeFileButton?: ReactNode
 }
 
 /** Wrap the supplied control or link without replacing its accessible name. */
@@ -147,6 +148,13 @@ export type PdfViewerPart =
     | 'pageList'
     | 'pageOption'
     | 'exportFooter'
+    | 'mergeList'
+    | 'mergeItem'
+    | 'mergeName'
+    | 'moveFileUpButton'
+    | 'moveFileDownButton'
+    | 'removeFileButton'
+    | 'addFilesButton'
     | 'exportStatus'
     | 'exportPagesButton'
     | 'pages'
@@ -408,7 +416,36 @@ export interface PageArrangement {
     readonly active?: number
     /** Where the next range starts. */
     readonly anchor?: number
+    /** The PDFs of the new file in their order, the open document among them. */
+    readonly files: readonly ViewerFile[]
 }
+
+/** A file from a file input. */
+export type PickedFile = Blob & { readonly name: string }
+
+/** A PDF to merge, or the open document if it has no `file`. */
+export interface ViewerFile {
+    readonly id: number
+    readonly file?: PickedFile
+}
+
+type ArrangePages = (
+    change: (pages: PageArrangement) => PageArrangement,
+) => void
+
+export interface ViewerMergeProps {
+    readonly part: ViewerPart
+    readonly icons?: PdfViewerToolbarIcons
+    readonly pages: PageArrangement
+    readonly arrange: ArrangePages
+    /** Says what changed, for people who cannot see the list. */
+    readonly announce: (message: string) => void
+}
+
+/** What the export writes; see {@link PdfFileOptions}. */
+export type ViewerExportParts = Required<
+    Pick<PdfFileOptions, 'pages' | 'before' | 'after'>
+>
 
 export interface ViewerExportProps {
     readonly part: ViewerPart
@@ -419,12 +456,10 @@ export interface ViewerExportProps {
     readonly activePage: number
     readonly goToPage: ViewerPageNavigation
     readonly pages: PageArrangement
-    readonly arrange: (
-        change: (pages: PageArrangement) => PageArrangement,
-    ) => void
+    readonly arrange: ArrangePages
     readonly isBusy: boolean
-    /** Resolves to `false` when the export failed. */
-    readonly onExport: (pages: readonly PageSelection[]) => Promise<boolean>
+    /** Resolves with the error when the export failed. */
+    readonly onExport: (parts: ViewerExportParts) => Promise<unknown>
 }
 
 export interface PdfViewerLogicResult {

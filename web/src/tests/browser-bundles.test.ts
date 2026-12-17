@@ -19,9 +19,9 @@ const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 // and page text waits for the first painted frame.
 // 1.3.1: documents as a source bring their own fonts and replace each other
 // in place, and the shell is shared with the canvas preview. The sidebar
-// selects, reorders and turns pages to export.
-const viewerCoreBudget = 43 * 1024 + 512
-const viewerBudget = 98 * 1024 + 512
+// selects, reorders and turns pages to export and merges them with other PDFs.
+const viewerCoreBudget = 44 * 1024
+const viewerBudget = 102 * 1024
 // The canvas preview (1.3.1) and the parts of the viewer it shares, without
 // its toolbar, search field and sidebar.
 const livePreviewBudget = 80 * 1024

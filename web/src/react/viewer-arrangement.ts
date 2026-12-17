@@ -2,7 +2,12 @@ import type {
     PageRotation,
     PageSelection,
 } from '../engine/Types/page-export.ts'
-import type { PageArrangement } from './Types/viewer.ts'
+import type {
+    PageArrangement,
+    PickedFile,
+    ViewerExportParts,
+    ViewerFile,
+} from './Types/viewer.ts'
 import { rotateViewerPage } from './viewer-layout.ts'
 
 /** The pages in their original order, with none selected. */
@@ -10,6 +15,7 @@ export const arrangePages = (pageCount: number): PageArrangement => ({
     order: Array.from({ length: pageCount }, (_, page) => page),
     rotations: new Map(),
     selected: new Set(),
+    files: [{ id: 0 }],
 })
 
 export const focusPage = (
@@ -94,4 +100,70 @@ export function exportedPages(pages: PageArrangement): PageSelection[] {
         const rotate = pageRotation(pages, page)
         return rotate ? { pageIndex: page, rotate } : page
     })
+}
+
+export const fileLabel = ({ file }: ViewerFile): string =>
+    file?.name ?? 'This document'
+
+/** Appends PDFs to the new file. */
+export function addFiles(
+    pages: PageArrangement,
+    added: readonly PickedFile[],
+): PageArrangement {
+    const next = Math.max(...pages.files.map(({ id }) => id)) + 1
+    const files = added.map((file, index) => ({ id: next + index, file }))
+    return { ...pages, files: [...pages.files, ...files] }
+}
+
+export const removeFile = (
+    pages: PageArrangement,
+    id: number,
+): PageArrangement => ({
+    ...pages,
+    files: pages.files.filter((file) => file.id !== id),
+})
+
+/** Moves a PDF one place; the one at the end stays there. */
+export function moveFile(
+    pages: PageArrangement,
+    id: number,
+    step: -1 | 1,
+): PageArrangement {
+    const files = [...pages.files]
+    const from = files.findIndex((file) => file.id === id)
+    const moved = files[from]
+    const neighbor = files[from + step]
+    if (!moved || !neighbor) return pages
+    files[from] = neighbor
+    files[from + step] = moved
+    return { ...pages, files }
+}
+
+const pdfs = (files: readonly ViewerFile[]): PickedFile[] =>
+    files.flatMap(({ file }) => file ?? [])
+
+export function exportParts(pages: PageArrangement): ViewerExportParts {
+    const { files } = pages
+    const open = files.findIndex(({ file }) => !file)
+    return {
+        pages: exportedPages(pages),
+        before: pdfs(files.slice(0, open)),
+        after: pdfs(files.slice(open + 1)),
+    }
+}
+
+/** Names the PDF that kept an export from being written. */
+export function describeExportError(
+    error: unknown,
+    { files }: PageArrangement,
+): string {
+    const { code, path } = Object(error) as { code?: unknown; path?: unknown }
+    if (files.length > 1) {
+        if (code === 'LIMIT_EXCEEDED') return 'The PDFs are too large to merge.'
+        const position = /^sources\[(\d+)\]/.exec(String(path))?.[1]
+        const file = files[Number(position)]
+        if (code === 'UNSUPPORTED_PDF' && file)
+            return `${fileLabel(file)} is damaged or encrypted and cannot be merged.`
+    }
+    return 'Could not export the pages.'
 }

@@ -43,6 +43,9 @@ const toolbarIcons = {
     movePagesUpButton: <ArrowUp />,
     movePagesDownButton: <ArrowDown />,
     rotatePagesButton: <RotateCw />,
+    moveFileUpButton: <ArrowUp />,
+    moveFileDownButton: <ArrowDown />,
+    removeFileButton: <X />,
 } satisfies PdfViewerToolbarIcons
 
 const toolbarWithDownload: PdfViewerToolbarOptions = { download: true }

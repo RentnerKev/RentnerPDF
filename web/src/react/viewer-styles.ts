@@ -116,7 +116,7 @@ export const viewerCss = `@layer base{${rules(
         `§button¨,§input¨{±;min-height:32px;border-radius:5px;¤;¬¦controls);color:inherit;font:inherit;°0 9px;outline-offset:2px}` +
         `§button¨{cursor:pointer;font-size:13px;line-height:1}` +
         `§button¨:enabled:hover{¬¦hover)}` +
-        `§button¨:disabled{cursor:default;opacity:.52}` +
+        `§button¨:is(:disabled,[aria-disabled]){cursor:default;opacity:.52}` +
         `§compactButton¨{width:32px;°0;font-size:19px}` +
         `§pageInput¨{width:46px;°0 3px;text-align:center}` +
         `§pageCount¨{white-space:nowrap}` +
@@ -143,6 +143,10 @@ export const viewerCss = `@layer base{${rules(
         `§pageOption¨[aria-selected="true"]{¬¦selected);color:¦accent)}` +
         `§pageList¨:focus-visible [data-current]{outline:2px solid ¦accent);outline-offset:-2px}` +
         `§exportFooter¨{display:grid;gap:6px;°6px;border-top:1px solid ¦border)}` +
+        `§mergeList¨{list-style:none;margin:0;°0;display:grid;grid-template-columns:minmax(0,1fr);gap:4px;max-height:130px;overflow-y:auto}` +
+        `§mergeItem¨{display:flex;align-items:center;gap:3px}` +
+        `§mergeItem¨ button{width:26px;min-height:26px;font-size:15px}` +
+        `§mergeName¨{flex:1;min-width:0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;font-size:13px;line-height:1.25}` +
         `§exportStatus¨{margin:0;text-align:center;font-size:13px;color:¦muted)}` +
         `§exportPagesButton¨{font-weight:600}` +
         `§message¨{min-height:100%;display:grid;place-items:center;°16px;±;text-align:center}` +

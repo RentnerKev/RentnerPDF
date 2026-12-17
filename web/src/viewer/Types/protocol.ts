@@ -18,6 +18,19 @@ export interface ViewerLayoutInput {
 
 export type ViewerInput = { pdf: Blob } | { layout: ViewerLayoutInput }
 
+/** A PDF to write next to the open document. */
+export interface ViewerMergeFile {
+    readonly pdf: Blob
+    readonly pages?: readonly PageSelection[]
+}
+
+/** The pages of the open document to write, and the PDFs around them. */
+export interface ViewerFileParts {
+    readonly pages?: readonly PageSelection[]
+    readonly before?: readonly ViewerMergeFile[]
+    readonly after?: readonly ViewerMergeFile[]
+}
+
 // Each worker owns a single document and processes one request at a time.
 export type ViewerRequest =
     | { type: 'prepare'; layout?: boolean }
@@ -32,7 +45,7 @@ export type ViewerRequest =
     | {
           type: 'fill'
           values: PdfFormValues
-          pages?: readonly PageSelection[]
+          parts?: ViewerFileParts
       }
     | {
           type: 'render'
@@ -44,7 +57,7 @@ export type ViewerRequest =
     | {
           type: 'export'
           source: ViewerInput
-          pages?: readonly PageSelection[]
+          parts?: ViewerFileParts
       }
 
 export type ViewerResponse =

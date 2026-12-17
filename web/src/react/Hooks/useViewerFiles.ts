@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { PageSelection } from '../../engine/Types/page-export.ts'
 import type { PdfSource, PdfViewerDocument } from '../../viewer/core.ts'
+import type { ViewerExportParts } from '../Types/viewer.ts'
 import type { ViewerForms } from './useViewerForms.ts'
 import { downloadName, downloadPdf, printPdf } from '../viewer-files.ts'
 
@@ -33,14 +33,14 @@ export function useViewerFiles(
         }
     }, [session])
 
-    /** Resolves to `false` when the file could not be written. */
+    /** Resolves with the error when the file could not be written. */
     const run = useCallback(
         async (
             action: 'download' | 'print',
-            pages?: readonly PageSelection[],
-        ): Promise<boolean> => {
+            parts?: ViewerExportParts,
+        ): Promise<unknown> => {
             const current = latest.current
-            if (!current.pdf || current.busy) return true
+            if (!current.pdf || current.busy) return undefined
             request.current?.abort()
             const controller = new AbortController()
             request.current = controller
@@ -50,24 +50,27 @@ export function useViewerFiles(
                 const blob = await current.pdf.getPdfBlob({
                     signal,
                     formValues: current.forms.values,
-                    pages,
+                    ...parts,
                 })
-                if (signal.aborted) return true
+                if (signal.aborted) return undefined
                 if (action === 'download') {
                     const name = downloadName(current.source, current.fileName)
-                    downloadPdf(
-                        blob,
-                        pages ? name.replace(/(?=\.pdf$)/i, '-pages') : name,
-                    )
+                    const suffix =
+                        parts &&
+                        (parts.before.length || parts.after.length
+                            ? '-merged'
+                            : '-pages')
+                    downloadPdf(blob, name.replace(/(?=\.pdf$)/i, suffix ?? ''))
                 } else {
                     const lifecycle = printLifecycle.current
                     if (lifecycle && !lifecycle.signal.aborted)
                         printPdf(blob, lifecycle.signal, current.onError)
                 }
-                return true
+                return undefined
             } catch (error) {
-                if (!signal.aborted) current.onError(error)
-                return signal.aborted
+                if (signal.aborted) return undefined
+                current.onError(error)
+                return error
             } finally {
                 if (!signal.aborted) setBusy(false)
             }
@@ -84,7 +87,7 @@ export function useViewerFiles(
     }, [run])
 
     const exportPages = useCallback(
-        (pages: readonly PageSelection[]) => run('download', pages),
+        (parts: ViewerExportParts) => run('download', parts),
         [run],
     )
 

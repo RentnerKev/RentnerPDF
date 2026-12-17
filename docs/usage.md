@@ -1506,7 +1506,7 @@ export const pdf: Uint8Array = await mergePdfs([
 ])
 ```
 
-`engine.mergePdfs()` and the worker engine of `createWorkerEngine()` have the method too. All of them take a `signal` as an option.
+`engine.mergePdfs()` and the worker engine of `createWorkerEngine()` have the method too. All of them take a `signal` as an option. Readers can merge files themselves [in the PDF viewer](#export-pages-from-the-viewer).
 
 The rules of the [page export](#export-pages-of-a-pdf) apply to every file. In addition, the new PDF joins what the files have of their own:
 
@@ -1732,21 +1732,24 @@ The whole tab works with the keyboard. In the list:
 | `R`                         | Turn the selected pages clockwise by 90 degrees  |
 | `Enter` or a double click   | Show the page in the viewer                      |
 
+**Add PDFs** merges other files with the open document. A list then shows all files in the order of the new PDF, and its buttons move or remove them. Page selections apply to the open document, and the added files keep all of their pages. The rules are those of [`mergePdfs()`](#merge-pdfs). If a file is damaged or encrypted, the tab names it. The files stay on the device, and all files together can have up to 128 MiB.
+
 `sidebar="export"` opens the viewer with this tab. `toolbar={{ download: false }}` hides it together with the download button, and `exportPages` in the same options sets it separately. The viewer does not export pages of encrypted PDFs, and the [live preview](#live-preview) has no such tab.
 
-Without the interface, pass the selection to `getPdfBlob()` of an opened PDF:
+Without the interface, pass the selection to `getPdfBlob()` of an opened PDF. `before` and `after` take other PDFs as bytes or Blobs, or as `{ pdf, pages }` with a selection of their own:
 
 <!-- snippet: web/src/tests/docs/usage/preview/viewer-export.ts#export -->
 
 ```ts
 import { openPdf } from '@rentnerkev/pdf/viewer/core'
 
-/** The first page of a PDF, then its third one turned to the right. */
-export async function exportSelection(file: File): Promise<Blob> {
+/** The first page of a PDF, its third one turned to the right, then the terms. */
+export async function exportSelection(file: File, terms: Blob): Promise<Blob> {
     const pdf = await openPdf(file)
     try {
         return await pdf.getPdfBlob({
             pages: [0, { pageIndex: 2, rotate: 90 }],
+            after: [terms],
         })
     } finally {
         pdf.close()
