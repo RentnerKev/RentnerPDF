@@ -4,7 +4,7 @@ Thanks for helping improve @rentnerkev/pdf. Please follow the [Code of Conduct](
 
 ## Before you start
 
-Read the [README](../README.md), [usage guide](../docs/usage.md) and [repository automation guide](AUTOMATION.md). Search [existing issues](https://github.com/RentnerKev/RentnerPDF/issues) before opening a bug report or feature request. For larger API, IR or architecture changes, discuss the proposal in an issue first.
+Read the [README](../README.md), [usage guide](../docs/usage.md), [architecture](../docs/architecture.md) and [repository automation guide](AUTOMATION.md). Search [existing issues](https://github.com/RentnerKev/RentnerPDF/issues) before opening a bug report or feature request. For larger API, IR or architecture changes, discuss the proposal in an issue first.
 
 Report vulnerabilities privately using the [security policy](../SECURITY.md), never in a public issue.
 
@@ -66,3 +66,19 @@ The playground (`web/playground`, [notes](../web/playground/README.md)) is a web
 ## Pull requests
 
 Use an English Conventional Commit title such as `fix: keep table headers on every page` or `feat: add running totals`. Explain the problem, resulting behavior, related issue, and checks performed. Call out compatibility changes and any checks you could not run. Keep unrelated refactors and dependency updates separate. Contributions are licensed under the repository's [MIT license](../LICENSE).
+
+## Review
+
+Every change reaches `main` through a pull request. The [maintainer](GOVERNANCE.md#roles) reviews it on GitHub and checks that:
+
+- the change solves the described problem and stays within its scope,
+- tests cover the new behavior, and a bug fix has a test that fails without it,
+- public APIs, the IR and the rendered output stay compatible, or the pull request names the break,
+- untrusted input is validated and limited before it is used, and cannot cause a panic or an unbounded loop,
+- new `unsafe` code stays inside the bindings or the worker pool and explains why it is sound,
+- no third-party runtime dependency, credential or personal data is added,
+- workflow changes keep minimal permissions and never run pull request code with write access,
+- the guides and the changelog match the new behavior,
+- the [security model](../docs/security-model.md) is updated when a change adds an entry point for untrusted input.
+
+A change is accepted when the required checks pass, all conversations are resolved and the maintainer approves it. The project has one maintainer, so nobody else approves the maintainer's own pull requests. They must meet the same list and pass the same checks.

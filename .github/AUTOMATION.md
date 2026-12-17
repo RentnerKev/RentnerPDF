@@ -39,7 +39,7 @@ The `Rendering` workflow checks the engine's output on Linux and Windows; macOS 
 
 The `Standards` workflow runs on Linux for changes to the engine, TypeScript sources, fixtures, validators and workflow files. It builds the native binding and checks the supported PDF/A levels and PDF/UA-1 with veraPDF. Mustang checks the ZUGFeRD recipe on stationery and generated Factur-X PDFs. KoSIT checks generated XRechnung CII and UBL documents against the XRechnung configuration. `scripts/standards/tools.ts` pins the validators and configuration with SHA-256 checksums. The workflow uses Temurin 25 and uploads the rendered documents and reports on failure. With Java installed, run `bun scripts/validate-pdf.ts --install`, `bun scripts/validate-pdf.ts --all --zugferd` and `bun scripts/validate-pdf.ts --e-invoices` locally.
 
-The `Fuzz` workflow runs the ten cargo-fuzz targets in `tools/fuzz` (React markup, IR JSON, SVG, raster image, letterhead PDF import and redraw, font, theme CSS, columnar channel and document fields, each followed by a render with tight limits). On affected pull requests and main pushes, each target runs for 60 seconds on a pinned nightly toolchain. The job checks the workspace with `cargo metadata --locked` before fuzzing and verifies that `Cargo.lock` is unchanged afterward. A manual run accepts a `minutes` input from 1 to 300 per target and uploads each corpus as `fuzz-corpus-<target>`. A crashing input is uploaded as `fuzz-<target>`. Fuzz is path-filtered. The required `rust` job runs the markup decoder's stable property tests.
+The `Fuzz` workflow runs the eleven cargo-fuzz targets in `tools/fuzz`: React markup, IR JSON, SVG, raster image, letterhead PDF import and redraw, font, theme CSS, columnar channel and document fields, each followed by a render with tight limits, and the PDF viewer. On affected pull requests and main pushes, each target runs for 60 seconds on a pinned nightly toolchain. The job checks the workspace with `cargo metadata --locked` before fuzzing and verifies that `Cargo.lock` is unchanged afterward. A manual run accepts a `minutes` input from 1 to 300 per target and uploads each corpus as `fuzz-corpus-<target>`. A crashing input is uploaded as `fuzz-<target>`. Fuzz is path-filtered. The required `rust` job runs the markup decoder's stable property tests.
 
 CodeQL analyzes JavaScript/TypeScript, Rust and Actions. Gitleaks scans with redaction. Workflow Lint runs actionlint, zizmor (without SARIF upload), the full-SHA pin policy and shellcheck. On main pushes, daily, and on pull requests that change a Bun or Cargo manifest or lockfile, `core/deny.toml` or the workflow, Dependency Audit runs `bun audit` on the root, benchmark, TanStack Start, Vite preview, playground, Next.js, Cloudflare Workers and Next.js example lockfiles. It uses `core/deny.toml` to check advisories, licenses, bans and sources in the locked product and text oracle workspaces. The fuzz workspace runs advisories, bans and sources against the same policy. Its test-only `libfuzzer-sys` dependency requires NCSA, which the product license policy does not allow.
 
@@ -96,6 +96,31 @@ The [Socket Security GitHub App](https://github.com/apps/socket-security) checks
 The [CodeRabbit GitHub App](https://github.com/apps/coderabbitai) reviews a pull request only on request, with the settings in [.coderabbit.yaml](../.coderabbit.yaml). Comment `@coderabbitai review` to review the new commits or `@coderabbitai full review` to review everything; the comment must contain nothing else. CodeRabbit has no setting that limits these commands to the maintainer of a personal repository. It does not approve pull requests, set labels or edit descriptions. `main` requires resolved conversations, so resolve its threads before merging and do not request a review on Dependabot pull requests, where an open thread would stop the auto-merge. Neither app is a required check.
 
 OpenSSF Scorecard runs on main pushes and weekly, publishes its security-practice assessment, and uploads SARIF findings to GitHub code scanning. Its isolated job runs only the approved pinned actions and uses short-lived GitHub credentials, with OIDC and security-event permissions limited to that job. The README badge links to the public assessment. A successful analysis is not a promise of a perfect score or proof that the package has no vulnerabilities.
+
+## Security findings
+
+These deadlines apply to findings in code or dependencies that are part of a published package. They count from the day the finding is reported.
+
+| Severity         | Deadline                             |
+| ---------------- | ------------------------------------ |
+| Critical or high | Fixed before the next release        |
+| Medium           | Fixed within 90 days                 |
+| Low              | Handled with the regular maintenance |
+
+- **Code scanning:** CodeQL runs on every pull request, on `main` and weekly. A finding may be dismissed only as a false positive, as test-only code or as not exploitable, with a comment that explains why.
+- **Dependencies:** every RustSec advisory and every license outside the allowlist fails the dependency audit, and the npm release cannot start until it passes. An exception needs a reviewed entry in `core/deny.toml` with the reason and the condition for removing it.
+- **Fuzzing:** a crash or a hang in a shipped parser counts as high. The fix adds the input as a regression test.
+- **Secrets:** a leaked credential is revoked immediately, as described in [Credentials](#credentials).
+
+Findings in tests, benchmarks, fixtures and development tools do not block a release. They are fixed with the regular maintenance.
+
+## Credentials
+
+Workflows use only short-lived credentials: the `GITHUB_TOKEN` of the run and, for publishing, an OIDC token from the protected `npm-publish` environment. The publish script stops if it finds an npm token.
+
+- **Storing:** credentials never belong in the repository, issues, logs or artifacts. Secret scanning with push protection and Gitleaks check for them. If a service offers no short-lived credentials, store its secret in a protected GitHub environment, with the smallest scope and an expiry date.
+- **Access:** only the people listed in [Governance](GOVERNANCE.md#access-to-sensitive-resources) manage credentials. Their GitHub and npm accounts use two-factor authentication. Workflows that run pull request code never receive a secret or a write token.
+- **Rotating:** replace a stored secret at least once a year, and immediately when a person with access leaves or the secret may have leaked. Revoke and delete a secret as soon as no workflow needs it. After a leak, revoke it first, then check the logs of the affected service and the published packages.
 
 ## GitHub release notes
 
