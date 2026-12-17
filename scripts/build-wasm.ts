@@ -71,6 +71,10 @@ async function bundle(entry: string) {
     return file
 }
 
+// In a clean checkout, parallel Cargo processes race to create core/target and
+// sometimes fail to create the nested directories. Create it before they start.
+await mkdir(resolve(core, 'target'), { recursive: true })
+
 // Keep each cdylib in its own target directory so all three WebAssembly
 // binaries and both browser JS bundles build concurrently without contention.
 const viewerArgs = [
