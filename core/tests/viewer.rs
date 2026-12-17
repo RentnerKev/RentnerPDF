@@ -8,6 +8,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use rentnerpdf::viewer::{Document, Error, FieldType, Frame, LayoutDocument, LinkDestination};
 
+#[path = "viewer/colors.rs"]
+mod colors;
+#[path = "viewer/meshes.rs"]
+mod meshes;
+#[path = "viewer/operators.rs"]
+mod operators;
 #[path = "viewer/paint.rs"]
 mod paint;
 #[path = "common/raster.rs"]
