@@ -1,0 +1,56 @@
+// The input of a page export as it crosses into an engine: the bytes of the
+// source and three numbers for every entry of the selection.
+import type { PdfSource } from '../ir/Types/input.ts'
+import { engineError } from './errors.ts'
+import type { PageSelection } from './Types/page-export.ts'
+
+/** The bytes of the PDF to export from. */
+export function pdfSourceBytes(source: PdfSource): Uint8Array {
+    if (source instanceof Uint8Array) return source
+    if (source instanceof ArrayBuffer) return new Uint8Array(source)
+    throw new TypeError(
+        'the source must be the bytes of a PDF (Uint8Array or ArrayBuffer)',
+    )
+}
+
+/** The engine reads page indices as 32-bit numbers. */
+const isIndex = (value: unknown): value is number =>
+    Number.isInteger(value) && Number(value) >= 0 && Number(value) < 2 ** 32
+
+const rotations: ReadonlySet<unknown> = /* @__PURE__ */ new Set([
+    0, 90, 180, 270,
+])
+
+function check(valid: boolean, message: string, path: string): void {
+    if (!valid) throw engineError('INVALID_PAGE_SELECTION', message, path)
+}
+
+/** The fields of an entry, none of them checked yet. */
+interface EntryFields {
+    readonly pageIndex?: unknown
+    readonly from?: unknown
+    readonly to?: unknown
+    readonly rotate?: unknown
+}
+
+/**
+ * The first page, the last page and the rotation of every entry in one list.
+ * The engine compares them with the pages of the source.
+ */
+export function pageEntries(pages: readonly PageSelection[]): number[] {
+    check(Array.isArray(pages), 'pages must be an array', 'pages')
+    return pages.flatMap((entry, position) => {
+        const fields: EntryFields =
+            typeof entry === 'object' ? { ...entry } : { pageIndex: entry }
+        const { pageIndex, from = pageIndex, to = pageIndex } = fields
+        const { rotate = 0 } = fields
+        const path = `pages[${position}]`
+        check(
+            isIndex(from) && isIndex(to),
+            'select a page by its index from 0, as { pageIndex } or as { from, to }',
+            path,
+        )
+        check(rotations.has(rotate), 'rotate must be 0, 90, 180 or 270', path)
+        return [from, to, rotate].map(Number)
+    })
+}

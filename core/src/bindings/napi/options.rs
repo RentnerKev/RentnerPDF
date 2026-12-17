@@ -24,7 +24,7 @@ fn optional<'js, T>(
 /// `number` if it is an integer from 0 to `max`. Node-API's own
 /// conversion to `u32` would wrap negative, fractional, NaN and larger
 /// numbers instead (`-1` to 4294967295, NaN to 0).
-fn integer(number: f64, max: u32) -> Option<u32> {
+pub(super) fn integer(number: f64, max: u32) -> Option<u32> {
     (number.fract() == 0.0 && (0.0..=f64::from(max)).contains(&number)).then_some(number as u32)
 }
 

@@ -1,4 +1,5 @@
-//! The PDF objects, cross-references, stream filters and page tree used by the letterhead importer.
+//! The PDF objects, cross-references, stream filters and page tree used by the letterhead
+//! importer and the page export.
 #![deny(
     unused_must_use,
     clippy::unwrap_used,
@@ -22,12 +23,15 @@ mod xref;
 use std::sync::Arc;
 
 pub use content::content_work;
+pub(crate) use content::{content_names, decode_content};
 pub use decode::{Filter, MAX_PREDICTOR_ROW, Params as FilterParams, Refusal};
 pub use filters::stage as decode_filter;
+pub(crate) use meter::{Exceeded, Meter};
 #[cfg(feature = "viewer")]
 pub(crate) use model::encrypted_xref_work;
 pub use model::{ParseWork, parse_work};
 pub use page::{Page, Rect};
+pub(crate) use page::{RESOURCE_CATEGORIES, resource_categories};
 #[doc(hidden)]
 pub use page::{import_dict_key, import_resources};
 #[cfg(all(

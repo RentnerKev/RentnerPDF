@@ -73,6 +73,11 @@ export function fakeBackend(
         markupDebugPaths: unused,
         renderPreview: unused,
         renderMarkupPreview: unused,
+        exportPages: async (source, pages) => {
+            const pdf = pdfOf(`${source.join(' ')}, pages ${pages.join(' ')}`)
+            log.returned.push(pdf)
+            return pdf
+        },
         stats: unused,
         registerFont: (font) => {
             if (new TextDecoder().decode(font) === 'not a font') {

@@ -54,6 +54,7 @@ const Operation = {
     ThemeWarnings: 10,
     RenderPreview: 11,
     RenderMarkupPreview: 12,
+    ExportPages: 13,
 } as const
 
 let active: WasmInstance | undefined
@@ -563,6 +564,23 @@ export class Engine {
                     reportRender(reportReader(result(0), report), report)
                 return pdf
             },
+        )
+    }
+
+    /**
+     * The PDF of selected pages. `pages` holds the first page, the last page
+     * and the rotation of every entry.
+     */
+    exportPages(source: Uint8Array, pages: readonly number[]): Uint8Array {
+        const request = new WireWriter()
+        request.u32(Math.ceil(pages.length / 3))
+        for (const value of pages) request.u32(value)
+        return this.#instance().call(
+            Operation.ExportPages,
+            this.#handle,
+            request,
+            { read: () => source },
+            (result) => result(1).slice(),
         )
     }
 

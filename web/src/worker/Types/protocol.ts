@@ -42,6 +42,13 @@ export type WorkerRequestBody =
           /** A copy of the caller's font file. */
           readonly font: Uint8Array
       }
+    | {
+          readonly type: 'exportPages'
+          /** A copy of the caller's PDF. */
+          readonly source: Uint8Array
+          /** The first page, the last page and the rotation of every entry. */
+          readonly pages: number[]
+      }
 
 /** A request as it is posted: the body with the protocol and its id. */
 export type WorkerRequest = WorkerRequestBody & {

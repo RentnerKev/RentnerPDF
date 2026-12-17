@@ -1,10 +1,11 @@
 /// <reference lib="esnext.disposable" preserve="true" />
-import type { DocumentInput } from '../../ir/Types/input.ts'
+import type { DocumentInput, PdfSource } from '../../ir/Types/input.ts'
 import type { ThemeInput } from '../../theme/Types/theme.ts'
 import type { PdfElement } from '../../jsx/Types/element.ts'
 import type { WasmModuleSource } from '../../wasm/loader.ts'
 import type { BackendChoice, BackendName } from './backend.ts'
 import type { LimitsInput } from './limits.ts'
+import type { ExportPagesOptions } from './page-export.ts'
 import type {
     BatchOptions,
     BatchRendered,
@@ -233,6 +234,28 @@ export interface Engine {
     renderPreview(
         input: RenderInput,
         options?: PreviewOptions,
+    ): Promise<PdfBytes>
+    /**
+     * Writes a new PDF with pages of an existing one, in any order and
+     * turned if asked for. The pages keep their text, vector graphics,
+     * images, links, form fields and layers; what belongs to the whole
+     * document, such as signatures and standard conformance, does not carry
+     * over. The docs describe it under "Export pages of a PDF".
+     *
+     * ```ts
+     * const pdf = await engine.exportPages(source, {
+     *     pages: [{ pageIndex: 2, rotate: 90 }, { from: 0, to: 1 }],
+     * })
+     * ```
+     *
+     * Rejects with `INVALID_PAGE_SELECTION` for pages the PDF does not
+     * have, `UNSUPPORTED_PDF` for a damaged or encrypted file and
+     * `LIMIT_EXCEEDED` beyond `limits.maxAssetBytes`, `maxPages` or
+     * `maxLetterheadParseBytes`.
+     */
+    exportPages(
+        source: PdfSource,
+        options: ExportPagesOptions,
     ): Promise<PdfBytes>
     /** Cache sizes and hit counts, and the renders in progress. */
     stats(): EngineStats

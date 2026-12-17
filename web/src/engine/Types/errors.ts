@@ -2,11 +2,12 @@ import type { SourceLocation } from '../../jsx/Types/element.ts'
 import type { RentnerPdfWarningCode } from './render-result.ts'
 
 /**
- * Stable error codes for rendering and e-invoicing.
+ * Stable error codes for rendering, page export and e-invoicing.
  * `ENGINE_CLOSED` is a call to an engine after its `close()`.
  * `UNSUPPORTED_LETTERHEAD` comes from the WebAssembly engine only: a
  * letterhead in a document with a `standard`, which only the native engine
- * draws.
+ * draws. `INVALID_PAGE_SELECTION` and `UNSUPPORTED_PDF` come from
+ * `exportPages`.
  */
 export type RentnerPdfErrorCode =
     | 'INVALID_DOCUMENT'
@@ -19,6 +20,8 @@ export type RentnerPdfErrorCode =
     | 'ABORTED'
     | 'STANDARD_VIOLATION'
     | 'UNSUPPORTED_LETTERHEAD'
+    | 'INVALID_PAGE_SELECTION'
+    | 'UNSUPPORTED_PDF'
     | 'INVOICE_INVALID'
     | 'INTERNAL'
     | 'ENGINE_CLOSED'

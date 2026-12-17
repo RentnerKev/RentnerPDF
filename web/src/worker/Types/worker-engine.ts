@@ -4,6 +4,8 @@ import type {
     FontSource,
     RenderInput,
 } from '../../engine/Types/engine.ts'
+import type { PdfSource } from '../../ir/Types/input.ts'
+import type { ExportPagesOptions } from '../../engine/Types/page-export.ts'
 import type {
     PreviewOptions,
     RenderOptions,
@@ -109,6 +111,14 @@ export interface WorkerEngine {
     renderPreview(
         input: RenderInput,
         options?: PreviewOptions,
+    ): Promise<PdfBytes>
+    /**
+     * Exports pages of an existing PDF in the worker, like
+     * `Engine.exportPages`. The bytes of the source are copied at the call.
+     */
+    exportPages(
+        source: PdfSource,
+        options: ExportPagesOptions,
     ): Promise<PdfBytes>
     /**
      * Registers another font file in the worker, like

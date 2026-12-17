@@ -114,6 +114,16 @@ export function serveWorker(port: RenderWorkerPort, open: OpenBackend): void {
                 )
                 return
             }
+            if (request.type === 'exportPages') {
+                const engine = await backend
+                const pdf = transferable(
+                    await engine.exportPages(request.source, request.pages),
+                )
+                send({ type: 'rendered', pdf, protocol: WORKER_PROTOCOL, id }, [
+                    pdf.buffer,
+                ])
+                return
+            }
             const { reply, transfer } = await render(await backend, request)
             send({ ...reply, protocol: WORKER_PROTOCOL, id }, transfer)
         } catch (error) {

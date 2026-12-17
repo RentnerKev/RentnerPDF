@@ -4,6 +4,7 @@
 # - markup, ir_json: the React path's markup and the IR JSON
 # - svg, image, letterhead, font: asset and font bytes
 # - letterhead_redraw: letterhead PDFs through the PDF/A redraw's interpreter
+# - page_export: pages of a PDF copied into a new one, exported again
 # - viewer: page geometry, navigation, form revisions and rasterization
 # - theme: theme CSS; channel: the columnar channel's buffers
 # - fields: metadata, attachments, standards and link fields (structured)
@@ -70,6 +71,13 @@ doc = false
 [[bin]]
 name = "letterhead_redraw"
 path = "fuzz_targets/letterhead_redraw.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "page_export"
+path = "fuzz_targets/page_export.rs"
 test = false
 doc = false
 bench = false

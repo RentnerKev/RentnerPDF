@@ -692,6 +692,53 @@ describe('createWorkerEngine', () => {
         await engine.close()
     })
 
+    test('exportPages() copies the source at the call and transfers the PDF', async () => {
+        const worker = serve()
+        const engine = await createWorkerEngine({ worker: worker.port })
+        const source = new Uint8Array([0, 1, 2, 3, 4]).subarray(1, 4)
+        const exporting = engine.exportPages(source, {
+            pages: [
+                { from: 1, to: 3 },
+                { pageIndex: 0, rotate: 90 },
+            ],
+        })
+        // The caller reuses the buffer at once.
+        source.fill(0)
+        const pdf = await exporting
+        expect(new TextDecoder().decode(pdf)).toBe(
+            '%PDF-1 2 3, pages 1 3 0 0 0 90',
+        )
+        expect(source.buffer.byteLength).toBe(5)
+        expect(worker.log.returned[0]?.byteLength).toBe(0)
+        await engine.close()
+    })
+
+    test('exportPages() checks its input on the page and stops with its signal', async () => {
+        const worker = serve()
+        const engine = await createWorkerEngine({ worker: worker.port })
+        const source = new Uint8Array([1])
+        expect(
+            await settle(engine.exportPages(source, { pages: [-1] })),
+        ).toMatchObject({ code: 'INVALID_PAGE_SELECTION', path: 'pages[0]' })
+        expect(
+            await settle(engine.exportPages('file' as never, { pages: [0] })),
+        ).toBeInstanceOf(TypeError)
+        const reason = new Error('the tab was closed')
+        expect(
+            await settle(
+                engine.exportPages(source, {
+                    pages: [0],
+                    signal: AbortSignal.abort(reason),
+                }),
+            ),
+        ).toMatchObject({ code: 'ABORTED', cause: reason })
+        expect(worker.log.returned).toHaveLength(0)
+        await engine.close()
+        expect(
+            await settle(engine.exportPages(source, { pages: [0] })),
+        ).toMatchObject({ code: 'ENGINE_CLOSED' })
+    })
+
     test('registerFont() failures are RentnerPdfErrors', async () => {
         const worker = serve()
         const engine = await createWorkerEngine({ worker: worker.port })

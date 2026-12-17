@@ -3,10 +3,13 @@
 //! twice) and compresses the result again. The decoded bytes are measured
 //! with the budget's decoders before that happens.
 
+use std::borrow::Cow;
+
 use super::Pdf;
 use super::object::{Array, Dict, MaybeRef, Object, Stream};
 
 use super::decode::{self, Filter, Params, Refusal};
+use super::lexer::Span;
 use super::meter::Meter;
 use super::model::ParseWork;
 
@@ -64,6 +67,34 @@ fn resolve(
         }
         MaybeRef::NotRef(object) => Ok(Some(object)),
     }
+}
+
+/// Decodes a content stream after charging its expansion. `None` if its
+/// filters or data cannot be read.
+///
+/// # Errors
+///
+/// The same as [`content_work`].
+pub(crate) fn decode_content(
+    stream: &Stream,
+    meter: &mut Meter,
+) -> Result<Option<Vec<u8>>, Refusal> {
+    measure(stream, meter)?;
+    Ok(stream.decoded())
+}
+
+/// Every name a content stream may use. A name always starts with a slash, so
+/// this also finds names behind inline image data that a lexer could lose.
+/// Slashes in strings and image data add names the stream does not use.
+pub(crate) fn content_names(data: &[u8]) -> impl Iterator<Item = Cow<'_, [u8]>> {
+    let lex = Span::new(data, 0, u64::MAX);
+    let mut at = 0;
+    std::iter::from_fn(move || {
+        at += data.get(at..)?.iter().position(|&byte| byte == b'/')?;
+        let (name, end) = lex.name(at).ok()?;
+        at = end;
+        Some(name)
+    })
 }
 
 /// Decodes one stream like `Stream::decoded_data`.

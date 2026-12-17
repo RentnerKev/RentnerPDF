@@ -34,6 +34,11 @@ pub enum ErrorCode {
     /// without the `letterhead-redraw` feature (the WebAssembly module):
     /// only the native engine draws such letterheads again.
     UnsupportedLetterhead,
+    /// A page export selects no page, a page the document does not have or a
+    /// page twice, or turns one by another angle than a multiple of 90 degrees.
+    InvalidPageSelection,
+    /// A PDF whose pages should be exported is damaged, encrypted or no PDF.
+    UnsupportedPdf,
     /// A bug in the engine or one of its dependencies.
     Internal,
     /// A binding's engine was used after `close()`. The Rust engine has no
@@ -57,6 +62,8 @@ impl ErrorCode {
             Self::Aborted => "ABORTED",
             Self::StandardViolation => "STANDARD_VIOLATION",
             Self::UnsupportedLetterhead => "UNSUPPORTED_LETTERHEAD",
+            Self::InvalidPageSelection => "INVALID_PAGE_SELECTION",
+            Self::UnsupportedPdf => "UNSUPPORTED_PDF",
             Self::Internal => "INTERNAL",
             Self::EngineClosed => "ENGINE_CLOSED",
         }

@@ -21,8 +21,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use crate::{
-    CancelToken, Engine, EngineOptions, ErrorCode, FontSet, InputFormat, Limits, RenderInput,
-    RenderOutput,
+    CancelToken, Engine, EngineOptions, ErrorCode, FontSet, InputFormat, Limits, PageExport,
+    PageSelection, RenderInput, RenderOutput,
 };
 
 use completion::{Completions, Output, OutputKind};
@@ -350,10 +350,46 @@ impl NativeEngine {
                     fonts: initial.engine.fonts(),
                 }),
         };
+        self.spawn(env, move |engine| job?.render(engine, kind))
+    }
+
+    /// Exports pages on the render threads, like a render.
+    fn export_pages<'js>(
+        &self,
+        env: &mut Env<'js>,
+        source: ByteView<'js>,
+        pages: Vec<PageSelection>,
+        cancel: Option<CancelToken>,
+    ) -> Result<Value<'js>> {
+        let initial = self.open()?;
+        let cancel = cancel.unwrap_or_default();
+        let checked = cancel
+            .check()
+            .and_then(|()| crate::page_export::check_size(source.len(), initial.engine.limits()));
+        let export = match checked {
+            Err(error) => Err(error),
+            Ok(()) => {
+                let source = env.snapshot_shared(source)?;
+                let source = env.bytes().view(source)?.to_vec();
+                Ok(PageExport::new(source, pages).with_cancel(cancel))
+            }
+        };
+        self.spawn(env, move |engine| {
+            let export = export?;
+            guarded(|| engine.export_pages(export).map(Output::Pdf))
+        })
+    }
+
+    /// Runs `job` on a render thread; the promise settles with its result.
+    fn spawn<'js>(
+        &self,
+        env: &mut Env<'js>,
+        job: impl FnOnce(&Engine) -> EngineResult<Output> + Send + 'static,
+    ) -> Result<Value<'js>> {
         let open = self.open()?;
         let (ticket, promise) = open.completions.register(env)?;
         open.engine
-            .spawn(move |engine| ticket.complete(job.and_then(|job| job.render(engine, kind))));
+            .spawn(move |engine| ticket.complete(job(engine)));
         Ok(promise)
     }
 }
