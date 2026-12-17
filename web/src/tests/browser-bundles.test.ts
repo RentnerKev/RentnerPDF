@@ -90,8 +90,8 @@ const selections = [
             symbol: 'serveRenderWorker',
             // 1.2.1: the loader reads file: URLs and keeps the asset query,
             // and the WebAssembly engine keeps copies of the fonts.
-            // 1.3.1: draw lists for the canvas preview.
-            budget: 9 * 1024 + 512,
+            // 1.3.1: draw lists for the canvas preview, page export and merging.
+            budget: 9 * 1024 + 768,
             excluded: [
                 'jsx/evaluate',
                 'engine/encode',
@@ -116,8 +116,8 @@ const selections = [
         // 1.2.1: the encoder checks numbers, data rows and text parts, with
         // the loader and WebAssembly engine changes of serveRenderWorker.
         // 1.3.1: `data-*` attributes and draw lists for the canvas preview,
-        // page export with the checks of its selection.
-        budget: 47 * 1024 + 256,
+        // page export and merging with the checks of their selections.
+        budget: 47 * 1024 + 768,
         excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
     },
 ]

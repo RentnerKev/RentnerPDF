@@ -52,6 +52,7 @@ const modules = [
     'usage/assets.tsx',
     'usage/accessibility.tsx',
     'usage/page-export.ts',
+    'usage/merge-pdfs.ts',
     'usage/errors.tsx',
     'usage/i18n.tsx',
     'usage/performance.tsx',
@@ -113,6 +114,7 @@ beforeAll(async () => {
         join(workspace, 'report.pdf'),
         await render({ pages: Array.from({ length: 5 }, () => ({})) }),
     )
+    writeFileSync(join(workspace, 'letter.pdf'), await render({ pages: [{}] }))
     const cwd = process.cwd()
     process.chdir(workspace)
     try {
@@ -239,6 +241,11 @@ describe('usage snippets', () => {
         expect(exported<string>(module, 'problem')).toBe(
             'INVALID_PAGE_SELECTION at pages[1]',
         )
+    })
+
+    test('merging keeps the selection of every file', () => {
+        const pdf = exported<Uint8Array>('usage/merge-pdfs.ts', 'pdf')
+        expect(pageCount(pdf)).toBe(4)
     })
 
     test('errors, warnings, strict mode and diagnostics are as documented', () => {

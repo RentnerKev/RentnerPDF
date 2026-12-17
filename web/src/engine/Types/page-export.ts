@@ -1,3 +1,5 @@
+import type { PdfSource } from '../../ir/Types/input.ts'
+
 /** A clockwise turn in degrees, added to the rotation a page already has. */
 export type PageRotation = 0 | 90 | 180 | 270
 
@@ -32,5 +34,23 @@ export interface ExportPagesOptions {
      * object. A WebAssembly export blocks its thread, so only a signal that
      * aborted before it started stops it.
      */
+    readonly signal?: AbortSignal
+}
+
+/**
+ * A PDF to merge: its bytes for all of its pages, or an object with the bytes
+ * and a selection of pages.
+ */
+export type MergeSource =
+    | PdfSource
+    | {
+          readonly pdf: PdfSource
+          /** The pages to take in their order; all of them by default. */
+          readonly pages?: readonly PageSelection[]
+      }
+
+/** Options of `mergePdfs` and `Engine.mergePdfs`. */
+export interface MergePdfsOptions {
+    /** Cancels the merge, like the signal of `exportPages`. */
     readonly signal?: AbortSignal
 }

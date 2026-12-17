@@ -5,7 +5,7 @@ use crate::hash::FxHashSet;
 use crate::pdf::syntax::object::{Dict, MaybeRef, ObjRef, Object};
 use crate::pdf::writer::{Chunk, Dict as WriteDict, Name, Ref};
 
-use super::copy::{Copier, Pending, Result};
+use super::copy::{Copier, Pending, Result, Root, Shared};
 
 /// Deeper field trees are cut off, as in the viewer's form reader.
 const MAX_FIELD_DEPTH: usize = 32;
@@ -35,7 +35,7 @@ impl Copier<'_> {
             if known || parents.len() >= MAX_FIELD_DEPTH {
                 break;
             }
-            self.meter.charge_bytes(dict.data().len(), 1)?;
+            self.shared.charge_bytes(dict.data().len())?;
             parents.push((parent, dict.clone()));
             field = dict;
         }
@@ -55,12 +55,21 @@ impl Copier<'_> {
             self.fields.insert(parent);
             self.push(root, Pending::Field(dict));
         }
-        self.roots.push(root);
+        // The last one without a parent.
+        let name = self.string_entry(&field, b"T")?;
+        self.roots.push(Root { target: root, name });
         Ok(false)
     }
 
-    pub(super) fn write_field(&mut self, field: &Dict, output: &mut WriteDict) -> Result<()> {
-        self.write_entries(field, output, |key| key != b"Kids")?;
+    pub(super) fn write_field(
+        &mut self,
+        field: &Dict,
+        target: Ref,
+        output: &mut WriteDict,
+    ) -> Result<()> {
+        let changed = self.changed_entries(field, target)?;
+        self.write_entries(field, output, |key| key != b"Kids" && !changed.has(key))?;
+        changed.write(output);
         self.write_kids(field, output)
     }
 
@@ -87,35 +96,63 @@ impl Copier<'_> {
             .collect())
     }
 
-    /// Writes the form of the retained fields. Signature flags and XFA data
-    /// describe the source document and stay behind.
-    pub(super) fn write_form(&mut self, catalog: &Dict, chunk: &mut Chunk) -> Result<Option<Ref>> {
-        let Some(form) = self.dict_entry(catalog, b"AcroForm")? else {
-            return Ok(None);
-        };
-        if self.roots.is_empty() {
-            return Ok(None);
-        }
-        // The source order first; fields the form does not list follow it.
-        let mut fields = self.field_list(&form, b"Fields")?;
+    /// The top fields in the order of the source; those that the form does not
+    /// list follow.
+    fn top_fields(&mut self, form: &Dict) -> Result<Vec<Ref>> {
+        let mut fields = self.field_list(form, b"Fields")?;
         let mut listed: FxHashSet<Ref> = fields.iter().copied().collect();
-        for &root in &self.roots {
-            if listed.insert(root) {
-                fields.push(root);
+        for root in &self.roots {
+            if listed.insert(root.target) {
+                fields.push(root.target);
             }
         }
-        let order = self.field_list(&form, b"CO")?;
-        let target = self.allocate();
-        let mut output = chunk.indirect(target).dict();
-        output.insert(Name(b"Fields")).array().items(fields);
-        if !order.is_empty() {
-            output.insert(Name(b"CO")).array().items(order);
-        }
-        self.write_keys(
-            &form,
-            &[b"DR", b"DA", b"Q", b"NeedAppearances"],
-            &mut output,
-        )?;
-        Ok(Some(target))
+        Ok(fields)
     }
+}
+
+/// Writes the form of the retained fields. Signature flags and XFA data
+/// describe the source document and stay behind.
+pub(super) fn write_forms(
+    copiers: &mut [Copier<'_>],
+    forms: &[Option<Dict>],
+    shared: &Shared<'_>,
+    chunk: &mut Chunk,
+    current: &mut usize,
+) -> Result<Option<Ref>> {
+    let forms: Vec<(usize, &Dict)> = forms
+        .iter()
+        .enumerate()
+        .filter_map(|(position, form)| Some((position, form.as_ref()?)))
+        .collect();
+    if forms.is_empty() {
+        return Ok(None);
+    }
+    let mut fields = Vec::new();
+    let mut order = Vec::new();
+    let mut needs_appearances = false;
+    for &(position, form) in &forms {
+        *current = position;
+        let copier = &mut copiers[position];
+        fields.extend(copier.top_fields(form)?);
+        order.extend(copier.field_list(form, b"CO")?);
+        let needed = copier.entry(form, b"NeedAppearances")?;
+        needs_appearances |= matches!(needed, Some(Object::Boolean(true)));
+    }
+    let target = shared.allocate();
+    let mut output = chunk.indirect(target).dict();
+    output.insert(Name(b"Fields")).array().items(fields);
+    if !order.is_empty() {
+        output.insert(Name(b"CO")).array().items(order);
+    }
+    if needs_appearances {
+        output.pair(Name(b"NeedAppearances"), true);
+    }
+    match forms.as_slice() {
+        [(position, form)] => {
+            copiers[*position].write_keys(form, &[b"DR", b"DA", b"Q"], &mut output)?;
+        }
+        // The other defaults went to the fields.
+        forms => Copier::write_default_resources(copiers, forms, &mut output)?,
+    }
+    Ok(Some(target))
 }

@@ -49,6 +49,13 @@ export type WorkerRequestBody =
           /** The first page, the last page and the rotation of every entry. */
           readonly pages: number[]
       }
+    | {
+          readonly type: 'mergePdfs'
+          /** Copies of the caller's PDFs. */
+          readonly sources: Uint8Array[]
+          /** Which pages of which source follow, as in `Backend.mergePdfs`. */
+          readonly parts: number[]
+      }
 
 /** A request as it is posted: the body with the protocol and its id. */
 export type WorkerRequest = WorkerRequestBody & {
@@ -76,8 +83,9 @@ export type WorkerReply =
           readonly version: string
           readonly themeWarnings: readonly BackendWarning[]
           /**
-           * Whether the worker answers `exportPages`. One of an older version
-           * does not say so and would leave the request unanswered.
+           * Whether the worker answers `exportPages` and `mergePdfs`. One of
+           * an older version does not say so and would leave the request
+           * unanswered.
            */
           readonly exportsPages?: boolean
       }

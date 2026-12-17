@@ -37,7 +37,7 @@ impl Meter {
     }
 
     /// What may still be charged.
-    pub(super) fn left(&self) -> u64 {
+    pub(crate) fn left(&self) -> u64 {
         self.cap.saturating_sub(self.used)
     }
 

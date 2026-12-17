@@ -119,7 +119,12 @@ export type {
     InvoicePartyProps,
 } from './invoice/Types/presentation.ts'
 export { RentnerPdfError } from './engine/errors.ts'
-export { exportPages, render, renderPreview } from './engine/render.ts'
+export {
+    exportPages,
+    mergePdfs,
+    render,
+    renderPreview,
+} from './engine/render.ts'
 export type { BackendChoice, BackendName } from './engine/Types/backend.ts'
 export type {
     CacheOptions,
@@ -132,6 +137,8 @@ export type {
 export type { Limits, LimitsInput } from './engine/Types/limits.ts'
 export type {
     ExportPagesOptions,
+    MergePdfsOptions,
+    MergeSource,
     PageRotation,
     PageSelection,
 } from './engine/Types/page-export.ts'

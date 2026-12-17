@@ -27,6 +27,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [PDF/A and attachments](#pdfa-and-attachments): archiving, e-invoices
 - [Forms and signatures](#forms-and-signatures)
 - [Export pages of a PDF](#export-pages-of-a-pdf): selection, order and rotation
+- [Merge PDFs](#merge-pdfs): order, page selections, forms and bookmarks
 - [Accessibility](#accessibility): tagged PDF and PDF/UA-1
 - [Browser preview](#browser-preview): [live preview](#live-preview) while editing, [PDF viewer](#pdf-viewer), Web Worker, `usePdf()`, [browser assets](#browser-assets)
 - [Errors, warnings and diagnostics](#errors-warnings-and-diagnostics)
@@ -1483,6 +1484,49 @@ try {
 
 A damaged file rejects with `UNSUPPORTED_PDF`. The [limits](#resource-limits) `maxAssetBytes`, `maxPages` and `maxLetterheadParseBytes` apply to the size of the source, the number of exported pages and the work of reading and copying them.
 
+## Merge PDFs
+
+`mergePdfs()` writes a new PDF with the pages of several others in the order of the list. An entry is the bytes of a file, or an object with the bytes as `pdf` and a selection of `pages` like that of [`exportPages()`](#export-pages-of-a-pdf).
+
+<!-- snippet: web/src/tests/docs/usage/merge-pdfs.ts#merge -->
+
+```ts
+import { readFile } from 'node:fs/promises'
+import { mergePdfs } from '@rentnerkev/pdf'
+
+const [letter, report] = await Promise.all([
+    readFile('letter.pdf'),
+    readFile('report.pdf'),
+])
+
+// The whole letter, then the first three pages of the report.
+export const pdf: Uint8Array = await mergePdfs([
+    letter,
+    { pdf: report, pages: [{ from: 0, to: 2 }] },
+])
+```
+
+`engine.mergePdfs()` and the worker engine of `createWorkerEngine()` have the method too. All of them take a `signal` as an option.
+
+The rules of the [page export](#export-pages-of-a-pdf) apply to every file. In addition, the new PDF joins what the files have of their own:
+
+| Part of the sources                 | In the new PDF                                                                                                                                                       |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Links                               | Stay inside their file. They lead to the new place of the page                                                                                                       |
+| Bookmarks                           | Those of all files in one list, in the order of the files                                                                                                            |
+| Form fields with the same name      | Stay separate fields with their own values. The ones of later files get a number: `city` becomes `city_2`. Fields inside a group get a new name for the group        |
+| Buttons that reset or submit a form | Apply to the fields of their own file. A button that submits the whole PDF is removed                                                                                |
+| Scripts in fields                   | Kept, but a script that names a field does not follow a new name                                                                                                     |
+| Signatures                          | As in a page export, a signature that was signed stays as a picture, because the new file is not the one that was signed. Empty signature fields can still be signed |
+| Layers                              | Kept with the visibility they have in their file                                                                                                                     |
+| Title, author and other details     | Those of the first file. It also decides how viewers open the PDF                                                                                                    |
+| Language, base address of web links | Kept if all files have the same                                                                                                                                      |
+| Output intents for printing         | Not carried over, because each describes the colors of its own file                                                                                                  |
+
+A file can appear several times, for example as a separator page or to place another file between its pages. The same bytes count as one document, so links between its parts still work and its fonts are stored once. If a page repeats, the new PDF gets a second copy of it.
+
+Errors have the codes of `exportPages()`. `error.path` names the file, such as `sources[1]`, or the entry of its selection, such as `sources[1].pages[0]`. The limits apply to all files together. To merge many or large files, raise `maxAssetBytes` and `maxLetterheadParseBytes` of your engine.
+
 ## Accessibility
 
 `tagged` on `Document` writes a structure tree, so screen readers, reflow and text export follow headings, lists and tables in reading order. `standard="pdf-ua-1"` also makes the file a PDF/UA-1 document (ISO 14289-1): tagged, with the title in the viewer's title bar and the PDF/UA identification in its metadata.
@@ -1820,22 +1864,22 @@ try {
 }
 ```
 
-| Code                     | Meaning                                                                                                      |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `INVALID_DOCUMENT`       | The tree breaks a rule: text outside `Text`, an unknown prop, a duplicate `id`, a bad `href`                 |
-| `FONT_NOT_FOUND`         | Text to draw but no font registered (`defaultFont: false` without `fonts`)                                   |
-| `UNSUPPORTED_FONT`       | Font bytes that cannot be read                                                                               |
-| `UNSUPPORTED_IMAGE`      | Image, SVG or letterhead bytes that cannot be decoded                                                        |
-| `UNSUPPORTED_CLASS`      | A class or value problem in `strict` mode                                                                    |
-| `LIMIT_EXCEEDED`         | A [limit](#limits) was hit                                                                                   |
-| `INCOMPLETE_RENDER`      | The React render did not complete (an error or pending `<Suspense>` boundary)                                |
-| `ABORTED`                | A `signal` (or `timeoutMs` of `renderToPdf`) stopped the render, or `close()` cancelled it                   |
-| `ENGINE_CLOSED`          | A method of an engine that [`close()`](#fonts-later-and-closing) released                                    |
-| `INVALID_PAGE_SELECTION` | [`exportPages()`](#export-pages-of-a-pdf): pages the PDF does not have, a page listed twice or an empty list |
-| `UNSUPPORTED_PDF`        | [`exportPages()`](#export-pages-of-a-pdf): a damaged or encrypted PDF                                        |
-| `STANDARD_VIOLATION`     | The selected [standard](#pdfa-and-attachments) forbids something in the document                             |
-| `UNSUPPORTED_LETTERHEAD` | WebAssembly engine only: a letterhead in a document with a [standard](#pdfa-and-attachments)                 |
-| `INTERNAL`               | A bug in RentnerPDF; please report it                                                                        |
+| Code                     | Meaning                                                                                                                                       |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `INVALID_DOCUMENT`       | The tree breaks a rule: text outside `Text`, an unknown prop, a duplicate `id`, a bad `href`                                                  |
+| `FONT_NOT_FOUND`         | Text to draw but no font registered (`defaultFont: false` without `fonts`)                                                                    |
+| `UNSUPPORTED_FONT`       | Font bytes that cannot be read                                                                                                                |
+| `UNSUPPORTED_IMAGE`      | Image, SVG or letterhead bytes that cannot be decoded                                                                                         |
+| `UNSUPPORTED_CLASS`      | A class or value problem in `strict` mode                                                                                                     |
+| `LIMIT_EXCEEDED`         | A [limit](#limits) was hit                                                                                                                    |
+| `INCOMPLETE_RENDER`      | The React render did not complete (an error or pending `<Suspense>` boundary)                                                                 |
+| `ABORTED`                | A `signal` (or `timeoutMs` of `renderToPdf`) stopped the render, or `close()` cancelled it                                                    |
+| `ENGINE_CLOSED`          | A method of an engine that [`close()`](#fonts-later-and-closing) released                                                                     |
+| `INVALID_PAGE_SELECTION` | [`exportPages()`](#export-pages-of-a-pdf) and [`mergePdfs()`](#merge-pdfs): pages the PDF does not have, a page listed twice or an empty list |
+| `UNSUPPORTED_PDF`        | [`exportPages()`](#export-pages-of-a-pdf) and [`mergePdfs()`](#merge-pdfs): a damaged or encrypted PDF                                        |
+| `STANDARD_VIOLATION`     | The selected [standard](#pdfa-and-attachments) forbids something in the document                                                              |
+| `UNSUPPORTED_LETTERHEAD` | WebAssembly engine only: a letterhead in a document with a [standard](#pdfa-and-attachments)                                                  |
+| `INTERNAL`               | A bug in RentnerPDF; please report it                                                                                                         |
 
 `error.path` is the IR path of the node (`pages[0].children[2]`), or of the field for an unknown field or a value of the wrong type (`pages[0].children[2].className`). With the development JSX runtime `error.source` names the file and line; on the React path, development builds add the component stack. A [strict mode](#strict-mode) error names the warning it was made from in `error.warning`.
 
