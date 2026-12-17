@@ -1,4 +1,5 @@
 import type { FontFallbackRule } from '../../engine/Types/engine.ts'
+import type { PageSelection } from '../../engine/Types/page-export.ts'
 import type { WorkerError } from '../../worker/Types/protocol.ts'
 import type {
     PdfPageContent,
@@ -28,7 +29,11 @@ export type ViewerRequest =
           partial?: boolean
       }
     | { type: 'outline' }
-    | { type: 'fill'; values: PdfFormValues }
+    | {
+          type: 'fill'
+          values: PdfFormValues
+          pages?: readonly PageSelection[]
+      }
     | {
           type: 'render'
           index: number
@@ -36,7 +41,11 @@ export type ViewerRequest =
           isTransparent?: boolean
       }
     | { type: 'content'; index: number }
-    | { type: 'export'; layout: ViewerLayoutInput }
+    | {
+          type: 'export'
+          source: ViewerInput
+          pages?: readonly PageSelection[]
+      }
 
 export type ViewerResponse =
     | {

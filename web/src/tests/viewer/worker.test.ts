@@ -1,5 +1,10 @@
 import { expect, mock, test } from 'bun:test'
-import { createEngine } from '@rentnerkev/pdf'
+import {
+    createEngine,
+    type DocumentInput,
+    type PageSelection,
+    type RentnerPdfError,
+} from '@rentnerkev/pdf'
 import { openPdf } from '@rentnerkev/pdf/viewer/core'
 import { findMatches, searchTerm } from '../../react/viewer-search.ts'
 import type {
@@ -416,5 +421,108 @@ test('exports Unicode widget appearances with bundled and source fonts', async (
         }
     } finally {
         await engine.close()
+    }
+})
+
+/** What a reopened export shows: the size and the text of every page. */
+async function reopen(pdf: Blob) {
+    const opened = await openPdf(pdf)
+    try {
+        return await Promise.all(
+            Array.from({ length: opened.pageCount }, async (_, index) => {
+                const { text, fields } = await opened.getPageContent(index)
+                return {
+                    ...opened.getPageSize(index),
+                    text: text.map((run) => run.text).join(''),
+                    fields: fields.map(({ name, value }) => [name, value]),
+                }
+            }),
+        )
+    } finally {
+        opened.close()
+    }
+}
+
+const mixedPages: DocumentInput = {
+    pages: [
+        {
+            size: { width: 120, height: 60 },
+            children: [{ t: 'text', text: 'First' }],
+        },
+        {
+            size: { width: 140, height: 80 },
+            children: [{ t: 'text', text: 'Second' }],
+        },
+        {
+            size: { width: 160, height: 100 },
+            children: [{ t: 'text', text: 'Third' }],
+        },
+    ],
+}
+
+test('exports selected pages of a layout and of a PDF in their new order', async () => {
+    const pages = [{ pageIndex: 2, rotate: 90 as const }, 0]
+    const expected = [
+        { width: 100, height: 160, text: 'Third', fields: [] },
+        { width: 120, height: 60, text: 'First', fields: [] },
+    ]
+    const layout = await openPdf({ document: mixedPages })
+    try {
+        expect(await reopen(await layout.getPdfBlob({ pages }))).toEqual(
+            expected,
+        )
+        const pdf = await openPdf(await layout.getPdfBlob())
+        try {
+            const exported = await pdf.getPdfBlob({ pages })
+            expect(exported.type).toBe('application/pdf')
+            expect(await reopen(exported)).toEqual(expected)
+            // The open document keeps all of its pages.
+            expect((await pdf.getPageContent(1)).text[0]?.text).toBe('Second')
+            expect(await reopen(await pdf.getPdfBlob())).toHaveLength(3)
+        } finally {
+            pdf.close()
+        }
+    } finally {
+        layout.close()
+    }
+})
+
+test('an export of selected pages keeps the values filled into a form', async () => {
+    const pdf = await openPdf(fixture('pdf/viewer-form.pdf'))
+    try {
+        const exported = await pdf.getPdfBlob({
+            formValues: { notes: 'Dvořák' },
+            pages: [{ pageIndex: 0, rotate: 180 }],
+        })
+        const [page] = await reopen(exported)
+        expect(page).toMatchObject({
+            width: 480,
+            height: 400,
+            fields: [['notes', 'Dvořák']],
+        })
+        expect(page?.text).toContain('Dvořák')
+    } finally {
+        pdf.close()
+    }
+})
+
+test('refuses pages the document does not have and stays usable', async () => {
+    const pdf = await openPdf({ document: mixedPages })
+    try {
+        const refused = async (pages: readonly PageSelection[]) => {
+            const error: unknown = await pdf
+                .getPdfBlob({ pages })
+                .catch((reason: unknown) => reason)
+            expect(error).toMatchObject({ code: 'INVALID_PAGE_SELECTION' })
+            return (error as RentnerPdfError).path
+        }
+        expect(await refused([0, 3])).toBe('pages[1]')
+        expect(await refused([-1])).toBe('pages[0]')
+        expect(await refused([])).toBe('pages')
+        expect(await reopen(await pdf.getPdfBlob({ pages: [1] }))).toHaveLength(
+            1,
+        )
+    } finally {
+        pdf.close()
     }
 })

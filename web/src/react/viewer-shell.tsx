@@ -34,7 +34,7 @@ export function ViewerShell(props: ViewerShellProps): ReactElement {
     const { title = 'PDF viewer', style } = props
     const { state, handler, refs } = usePdfViewerLogic(props)
     const { document, pageCount, part, unstyled } = state
-    const { Toolbar, SearchBar, Sidebar } = props.tools
+    const { Toolbar, SearchBar, Sidebar, Export } = props.tools
     const hasToolbar = Object.values(state.toolbar).some(Boolean)
     return (
         <section
@@ -85,7 +85,24 @@ export function ViewerShell(props: ViewerShellProps): ReactElement {
                             goToPage={handler.goToPage}
                             onTab={handler.handleSidebarTab}
                             onError={handler.handleError}
-                        />
+                            canExportPages={state.canExportPages}
+                        >
+                            {Export && state.sidebarTab === 'export' && (
+                                <Export
+                                    part={part}
+                                    icons={props.toolbarIcons}
+                                    document={document.document}
+                                    sizes={document.sizes}
+                                    ratio={state.ratio}
+                                    activePage={state.activePage}
+                                    goToPage={handler.goToPage}
+                                    pages={state.exportPages}
+                                    arrange={handler.handleArrange}
+                                    isBusy={state.filesBusy}
+                                    onExport={handler.handleExportPages}
+                                />
+                            )}
+                        </Sidebar>
                     )}
                 <div
                     {...part('viewport')}
