@@ -35,11 +35,12 @@ test('accepts the release targets only', () => {
     ).toThrow('Unsupported native target')
 })
 
-test('gives each build its own caches and no compiler wrapper', () => {
+test('gives the second build its own caches and no compiler wrapper', () => {
     const env = isolatedEnvironment(
         {
             PATH: '/bin',
             RUSTC_WRAPPER: 'sccache',
+            RUSTC_WORKSPACE_WRAPPER: '',
             CARGO_HOME: '/home/me/.cargo',
             CARGO_TARGET_DIR: '/shared/target',
         },
@@ -49,6 +50,7 @@ test('gives each build its own caches and no compiler wrapper', () => {
     expect(env.RUSTC_WRAPPER).toBe('')
     expect(env.CARGO_HOME).toBe(join('caches', 'cargo'))
     expect(env).not.toHaveProperty('CARGO_TARGET_DIR')
+    expect(env).not.toHaveProperty('RUSTC_WORKSPACE_WRAPPER')
 })
 
 test('hashes a directory by names and contents, not by file times', () => {

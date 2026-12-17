@@ -26,9 +26,10 @@ import {
 } from '../release/packages.ts'
 
 // Builds the release artifacts of one target twice from the committed HEAD
-// and compares their SHA-256 hashes. The two builds share no checkout path,
-// Cargo home, target folder or compiler cache, so a path, a time or an order
-// that reaches an artifact shows up as a different hash.
+// and compares their SHA-256 hashes. The first build runs in the caller's
+// environment, as a release does. The second has another checkout path, Cargo
+// home, target folder and compiler cache, so a path, a time, an order or a
+// setting that reaches an artifact shows up as a different hash.
 
 interface RepeatableBuildOptions {
     target: string
@@ -63,19 +64,23 @@ export function parseRepeatableBuildOptions(
 }
 
 /**
- * The environment of one build: its own Cargo home and Zig caches, and no
- * compiler wrapper such as a machine-wide sccache.
+ * The environment of the second build: its own Cargo home and Zig caches, and
+ * no compiler wrapper such as a machine-wide sccache. The workspace wrapper
+ * must be absent, because Cargo hashes even an empty one into the crate ID.
  */
 export function isolatedEnvironment(
     env: NodeJS.ProcessEnv,
     caches: string,
 ): NodeJS.ProcessEnv {
-    const { CARGO_TARGET_DIR: _target, ...inherited } = env
+    const {
+        CARGO_TARGET_DIR: _target,
+        RUSTC_WORKSPACE_WRAPPER: _wrapper,
+        ...inherited
+    } = env
     return {
         ...inherited,
         CARGO_HOME: join(caches, 'cargo'),
         RUSTC_WRAPPER: '',
-        RUSTC_WORKSPACE_WRAPPER: '',
         CARGO_ZIGBUILD_CACHE_DIR: join(caches, 'zigbuild'),
         ZIG_GLOBAL_CACHE_DIR: join(caches, 'zig-global'),
         ZIG_LOCAL_CACHE_DIR: join(caches, 'zig-local'),
@@ -180,13 +185,11 @@ export function comparisonTable(
 
 async function build(
     checkout: string,
-    caches: string,
+    env: NodeJS.ProcessEnv,
     { target, zigbuild }: RepeatableBuildOptions,
 ): Promise<Digests> {
-    const env = isolatedEnvironment(process.env, caches)
     const bun = (args: readonly string[]): Promise<void> =>
         run(process.execPath, args, checkout, env)
-    mkdirSync(caches, { recursive: true })
     await run(
         'git',
         ['clone', '--quiet', '--no-hardlinks', root, checkout],
@@ -213,15 +216,13 @@ async function repeatBuild(options: RepeatableBuildOptions): Promise<boolean> {
         options.work ?? mkdtempSync(join(tmpdir(), 'rentnerpdf-repeatable-'))
     if (existsSync(work) && readdirSync(work).length > 0)
         throw new Error(`The work directory ${work} is not empty`)
+    const first = await build(join(work, 'first'), process.env, options)
     // The second path has another length and another depth.
-    const first = await build(
-        join(work, 'first'),
-        join(work, 'caches-1'),
-        options,
-    )
+    const caches = join(work, 'second/caches')
+    mkdirSync(caches, { recursive: true })
     const second = await build(
         join(work, 'second/nested/checkout'),
-        join(work, 'second/caches-2'),
+        isolatedEnvironment(process.env, caches),
         options,
     )
     const comparisons = compareDigests(first, second)
