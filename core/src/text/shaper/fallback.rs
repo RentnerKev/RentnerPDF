@@ -38,9 +38,7 @@ fn category(glyph: Glyph) -> Category {
 
 /// Whether a glyph belongs to the glyph before it without being a mark.
 fn is_ignored(glyph: Glyph) -> bool {
-    let ch = glyph.scalar.ch;
-    matches!(ch, '\u{034F}' | '\u{180B}'..='\u{180D}' | '\u{180F}' | '\u{E0020}'..='\u{E007F}')
-        || (!glyph.ligated && unicode::is_default_ignorable(ch))
+    glyph.scalar.hidden() || glyph.scalar.ignorable()
 }
 
 /// The class that places a mark, and 0 for other glyphs.

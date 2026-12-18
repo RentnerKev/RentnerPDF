@@ -1,7 +1,7 @@
 use crate::fonts::sfnt::layout::{ClassDefinition, Coverage, GlyphDefinitions, Lookup};
 
 use super::accel::CompiledLookup;
-use super::scripts::flags;
+use super::scripts::{flags, is_ignorable};
 use super::{Glyph, MAX_CONTEXT, Work, offset, u16_at, unicode};
 
 pub(super) const BASE: u16 = 1;
@@ -45,7 +45,7 @@ impl<'a> Classes<'a> {
         } else if glyph.class != 0 {
             glyph.class
         } else if unicode::category(glyph.scalar.ch) == unicode::Category::NonspacingMark
-            && !unicode::is_default_ignorable(glyph.scalar.ch)
+            && !is_ignorable(glyph.scalar.ch)
         {
             MARK
         } else {
@@ -90,6 +90,38 @@ impl<'a, 'p> PreparedLookup<'a, 'p> {
     }
 }
 
+/// The joiners that a feature leaves to the font: a lookup matches them like
+/// other glyphs instead of skipping them. HarfRust has these as the manual
+/// joiners of the shapers, and of `mark` and `mkmk`.
+#[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) struct Joiners {
+    /// Zero width joiners in the input of a lookup.
+    pub(super) zwj: bool,
+    /// Zero width non-joiners in the glyphs around the input of a
+    /// substitution. Its input never skips them.
+    pub(super) zwnj: bool,
+}
+
+impl Joiners {
+    pub(super) const BOTH: Self = Self {
+        zwj: true,
+        zwnj: true,
+    };
+
+    pub(super) const ZWJ: Self = Self {
+        zwj: true,
+        zwnj: false,
+    };
+
+    /// The joiners that either of two features that share a lookup leaves.
+    pub(super) fn merge(self, other: Self) -> Self {
+        Self {
+            zwj: self.zwj | other.zwj,
+            zwnj: self.zwnj | other.zwnj,
+        }
+    }
+}
+
 /// Which sequences of a lookup may not leave the syllable of its first glyph.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Syllables {
@@ -112,8 +144,7 @@ pub(super) struct Filter<'a> {
     pub(super) syllables: Syllables,
     /// The forms that the further glyphs of the input need, or zero for all.
     forms: u16,
-    /// Whether a zero width joiner in the input stops the lookup.
-    joiners: bool,
+    joiners: Joiners,
 }
 
 impl<'a> Filter<'a> {
@@ -144,15 +175,15 @@ impl<'a> Filter<'a> {
             positions: false,
             syllables: Syllables::Input,
             forms: 0,
-            joiners: false,
+            joiners: Joiners::default(),
         }
     }
 
     /// The same filter for a lookup of `GSUB` whose input glyphs need
-    /// `forms` like the first one and which a zero width joiner separates if
-    /// `joiners`, as in HarfRust: the components of a ligature and the input
-    /// of a contextual lookup, but not the glyphs around it.
-    pub(super) fn for_input(self, forms: u16, joiners: bool) -> Self {
+    /// `forms` like the first one, as in HarfRust: the components of a
+    /// ligature and the input of a contextual lookup, but not the glyphs
+    /// around it. The feature leaves `joiners` to the font.
+    pub(super) fn for_input(self, forms: u16, joiners: Joiners) -> Self {
         Self {
             forms,
             joiners,
@@ -160,10 +191,12 @@ impl<'a> Filter<'a> {
         }
     }
 
-    /// The same filter for a lookup of `GPOS`.
-    pub(super) fn positioning(self) -> Self {
+    /// The same filter for a lookup of `GPOS` of a feature that leaves
+    /// `joiners` to the font.
+    pub(super) fn positioning(self, joiners: Joiners) -> Self {
         Self {
             positions: true,
+            joiners,
             ..self
         }
     }
@@ -215,6 +248,25 @@ impl<'a> Filter<'a> {
             || ((flags & 0xFF18 != 0) && (class_mask & (1 << 3) != 0))
     }
 
+    /// Whether the lookup may skip the glyph of a default ignorable
+    /// character, in the `input` sequence or in the glyphs around it. Like in
+    /// HarfRust, substitutions do not skip hidden characters, nor non-joiners
+    /// in their input, and both skip the joiners that a feature does not
+    /// leave to the font.
+    #[inline(always)]
+    fn skips_ignorable(self, glyph: Glyph, input: bool) -> bool {
+        if !glyph.scalar.ignorable() {
+            return false;
+        }
+        match glyph.scalar.ch {
+            '\u{200C}' => self.positions || !(input || self.joiners.zwnj),
+            '\u{200D}' => !(input && self.joiners.zwj),
+            _ => self.positions || !glyph.scalar.hidden(),
+        }
+    }
+
+    /// The next glyph from `from` in direction `delta` that a lookup of
+    /// `GPOS` takes after the one at `from`.
     pub(super) fn next(
         self,
         items: &[Glyph],
@@ -226,9 +278,7 @@ impl<'a> Filter<'a> {
             from = from.checked_add_signed(delta)?;
             let glyph = *items.get(from)?;
             work.step()?;
-            if !self.skips(glyph)
-                && (glyph.ligated || !super::unicode::is_default_ignorable(glyph.scalar.ch))
-            {
+            if !self.skips(glyph) && !self.skips_ignorable(glyph, true) {
                 return Some(from);
             }
         }
@@ -279,11 +329,7 @@ impl<'a> Filter<'a> {
                     }
                     break;
                 }
-                if glyph.ligated
-                    || glyph.scalar.ch == '\u{200C}'
-                    || (input && self.joiners && glyph.scalar.ch == '\u{200D}')
-                    || !super::unicode::is_default_ignorable(glyph.scalar.ch)
-                {
+                if !self.skips_ignorable(glyph, input) {
                     return None;
                 }
             }

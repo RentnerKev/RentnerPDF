@@ -12,6 +12,7 @@ use super::accel::compile_lookup;
 use super::accel::{CompiledLookup, CompiledPairLookup, ShapingFace};
 #[cfg(test)]
 use super::broken_definitions;
+use super::matching::Joiners;
 use super::scripts::{Form, ScriptKind};
 use super::{RunKey, i16_at, offset32, u16_at, u32_at};
 
@@ -22,9 +23,8 @@ pub(super) struct LookupStep {
     pub(super) stage: u8,
     /// Zero permits every glyph. A nonzero value selects the applicable forms.
     pub(super) forms: u16,
-    /// Whether a zero width joiner in the input of a lookup stops it, as some
-    /// features of the Universal Shaping Engine want.
-    pub(super) joiners: bool,
+    /// The joiners that the features of the lookup leave to the font.
+    pub(super) joiners: Joiners,
     /// Whether the lookups stay in the syllable of the glyph that they start
     /// at, as those of the features from `locl` to `cjct` of the Universal
     /// Shaping Engine do. Those of a required feature never do.
@@ -226,26 +226,11 @@ fn plan(
         };
         listed.kern |= !substitution && tag.get() == b"kern";
         let syllables = kind == ScriptKind::Universal && (2..=5).contains(&stage) && !required;
-        let joiners = kind == ScriptKind::Universal
-            && !required
-            && matches!(
-                tag.get(),
-                b"akhn"
-                    | b"rphf"
-                    | b"pref"
-                    | b"rkrf"
-                    | b"abvf"
-                    | b"blwf"
-                    | b"half"
-                    | b"pstf"
-                    | b"vatu"
-                    | b"cjct"
-                    | b"abvs"
-                    | b"blws"
-                    | b"haln"
-                    | b"pres"
-                    | b"psts"
-            );
+        let joiners = if required {
+            Joiners::default()
+        } else {
+            joiners(tag.get(), substitution, kind)
+        };
         let alternate = variations.and_then(|data| changed_feature(data, index));
         let mut add = |lookup| {
             if steps.len() < MAX_STEPS {
@@ -286,7 +271,8 @@ fn plan(
         (
             step.stage,
             step.index,
-            !step.joiners,
+            !step.joiners.zwnj,
+            !step.joiners.zwj,
             step.forms == 0,
             step.syllables,
         )
@@ -299,7 +285,7 @@ fn plan(
             } else {
                 a.forms |= b.forms;
             }
-            a.joiners |= b.joiners;
+            a.joiners = a.joiners.merge(b.joiners);
             true
         } else {
             false
@@ -315,6 +301,110 @@ struct Listed {
     kern: bool,
     /// A feature `rphf`, see [`Plan::repha`].
     rphf: bool,
+}
+
+/// The joiners that a feature of a shaper leaves to the font, as in HarfRust.
+/// Its shapers for syllables and for Arabic match zero width joiners in some
+/// features, those for Indic and Khmer also zero width non-joiners, and every
+/// shaper matches both in `mark` and `mkmk`.
+fn joiners(tag: &[u8; 4], substitution: bool, kind: ScriptKind) -> Joiners {
+    if !substitution {
+        return if matches!(tag, b"mark" | b"mkmk") {
+            Joiners::BOTH
+        } else {
+            Joiners::default()
+        };
+    }
+    let (listed, joiners) = match kind {
+        ScriptKind::Joining => (
+            matches!(
+                tag,
+                b"ccmp"
+                    | b"locl"
+                    | b"isol"
+                    | b"fina"
+                    | b"fin2"
+                    | b"fin3"
+                    | b"medi"
+                    | b"med2"
+                    | b"init"
+                    | b"rlig"
+                    | b"calt"
+                    | b"liga"
+                    | b"clig"
+                    | b"mset"
+            ),
+            Joiners::ZWJ,
+        ),
+        ScriptKind::Indic => (
+            matches!(
+                tag,
+                b"nukt"
+                    | b"akhn"
+                    | b"rphf"
+                    | b"rkrf"
+                    | b"pref"
+                    | b"blwf"
+                    | b"abvf"
+                    | b"half"
+                    | b"pstf"
+                    | b"vatu"
+                    | b"cjct"
+                    | b"init"
+                    | b"pres"
+                    | b"abvs"
+                    | b"blws"
+                    | b"psts"
+                    | b"haln"
+            ),
+            Joiners::BOTH,
+        ),
+        ScriptKind::Khmer => (
+            matches!(
+                tag,
+                b"pref"
+                    | b"blwf"
+                    | b"abvf"
+                    | b"pstf"
+                    | b"cfar"
+                    | b"pres"
+                    | b"abvs"
+                    | b"blws"
+                    | b"psts"
+            ),
+            Joiners::BOTH,
+        ),
+        ScriptKind::Myanmar => (
+            matches!(
+                tag,
+                b"rphf" | b"pref" | b"blwf" | b"pstf" | b"pres" | b"abvs" | b"blws" | b"psts"
+            ),
+            Joiners::ZWJ,
+        ),
+        ScriptKind::Universal => (
+            matches!(
+                tag,
+                b"akhn"
+                    | b"rphf"
+                    | b"pref"
+                    | b"rkrf"
+                    | b"abvf"
+                    | b"blwf"
+                    | b"half"
+                    | b"pstf"
+                    | b"vatu"
+                    | b"cjct"
+                    | b"abvs"
+                    | b"blws"
+                    | b"haln"
+                    | b"pres"
+                    | b"psts"
+            ),
+            Joiners::ZWJ,
+        ),
+        _ => (false, Joiners::default()),
+    };
+    if listed { joiners } else { Joiners::default() }
 }
 
 fn stage(

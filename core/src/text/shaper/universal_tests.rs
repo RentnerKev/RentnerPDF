@@ -302,6 +302,22 @@ const SCRIPTS: [Script; 16] = [
     },
 ];
 
+/// Default ignorable characters between the others, and the glyphs of some
+/// of them, which the lookups are about: the joiners, the combining grapheme
+/// joiner and, in Mongolian, the free variation selectors.
+const JOINERS: [(char, Option<u16>); 3] = [
+    ('\u{200C}', Some(100)),
+    ('\u{200D}', Some(101)),
+    ('\u{34F}', None),
+];
+
+const SELECTORS: [(char, Option<u16>); 4] = [
+    ('\u{180B}', Some(60)),
+    ('\u{180C}', None),
+    ('\u{180D}', None),
+    ('\u{180F}', Some(61)),
+];
+
 const SUBSTITUTIONS: [&[u8; 4]; 24] = [
     b"abvf", b"abvs", b"akhn", b"blwf", b"blws", b"calt", b"ccmp", b"cjct", b"half", b"haln",
     b"liga", b"locl", b"nukt", b"pref", b"pres", b"pstf", b"psts", b"rclt", b"rkrf", b"rlig",
@@ -325,9 +341,19 @@ impl Script {
             .collect()
     }
 
-    /// Syllables in the order of the specification, or characters in random
-    /// order, which make the broken clusters and other syllables of the
-    /// grammar.
+    /// The default ignorable characters of the texts.
+    fn ignorables(&self) -> Vec<(char, Option<u16>)> {
+        let mut ignorables = JOINERS.to_vec();
+        if self.name == *b"Mong" {
+            ignorables.extend(SELECTORS);
+        }
+        ignorables
+    }
+
+    /// Syllables in the order of the specification, with some default
+    /// ignorable characters between their characters, or characters in
+    /// random order, which make the broken clusters and other syllables of
+    /// the grammar.
     fn text(&self, random: &mut Random) -> String {
         if random.one_in(4) {
             return (0..1 + random.below(8))
@@ -336,20 +362,27 @@ impl Script {
         }
         let bases = self.of(Base);
         let before = self.of(BeforeBase);
+        let ignorables = self.ignorables();
         let mut text = String::new();
+        let push = |text: &mut String, character, random: &mut Random| {
+            text.push(character);
+            if random.one_in(6) {
+                text.push(random.pick(&ignorables).0);
+            }
+        };
         for _ in 0..1 + random.below(4) {
             if !before.is_empty() && random.one_in(3) {
-                text.push(random.pick(&before));
+                push(&mut text, random.pick(&before), random);
             }
-            text.push(random.pick(&bases));
+            push(&mut text, random.pick(&bases), random);
             for slot in SLOTS {
                 let characters = self.of(slot);
                 if characters.is_empty() || !random.one_in(3) {
                     continue;
                 }
-                text.push(random.pick(&characters));
+                push(&mut text, random.pick(&characters), random);
                 if slot == Halant {
-                    text.push(random.pick(&bases));
+                    push(&mut text, random.pick(&bases), random);
                 }
             }
         }
@@ -357,8 +390,8 @@ impl Script {
     }
 
     /// The glyphs of the characters: marks that do not take space have the
-    /// glyphs of marks, and others those of letters. The space is there for
-    /// joiners, which both show as an empty space.
+    /// glyphs of marks, and others those of letters. The space shows the
+    /// default ignorable characters.
     fn glyphs(&self) -> Vec<(char, u16)> {
         let charmap = UnicodeMap::new(SOURCE.to_vec().into(), 0).unwrap();
         let letters = LETTERS.map(|letter| charmap.map(letter).unwrap().to_u32() as u16);
@@ -378,6 +411,11 @@ impl Script {
                 (character, glyph)
             })
             .chain([space])
+            .chain(
+                self.ignorables()
+                    .into_iter()
+                    .filter_map(|(character, glyph)| Some((character, glyph?))),
+            )
             .collect();
         characters.sort_unstable();
         characters

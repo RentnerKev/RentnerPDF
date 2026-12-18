@@ -2,7 +2,8 @@ use crate::fonts::sfnt::layout::{GlyphDefinitions, Layout};
 
 use super::accel::GlyphDigest;
 use super::matching::{
-    Atom, BASE, Classes, Filter, LIGATURE, MARK, PreparedLookup, Syllables, contextual, coverage,
+    Atom, BASE, Classes, Filter, Joiners, LIGATURE, MARK, PreparedLookup, Syllables, contextual,
+    coverage,
 };
 use super::scripts::{ScriptKind, flags, reposition_reph};
 use super::universal;
@@ -31,7 +32,7 @@ pub(super) fn apply(
         limit: count.saturating_mul(16).saturating_add(32).min(1 << 20),
         mutated: false,
         forms: 0,
-        joiners: false,
+        joiners: Joiners::default(),
         syllables: Syllables::Input,
         alternates: true,
     };
@@ -212,7 +213,7 @@ struct Buffer<'a, 'g> {
     mutated: bool,
     /// What the lookups of the current step need of the glyphs.
     forms: u16,
-    joiners: bool,
+    joiners: Joiners,
     syllables: Syllables,
     alternates: bool,
 }

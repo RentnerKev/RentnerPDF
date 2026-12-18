@@ -451,7 +451,7 @@ fn shape_core(
                 .or_else(|| space_replacement(item.ch).and_then(nominal))
                 .unwrap_or(0);
             run_digest.add(id);
-            if !has_ignorable && !item.ch.is_ascii() && unicode::is_default_ignorable(item.ch) {
+            if !has_ignorable && scripts::is_ignorable(item.ch) {
                 has_ignorable = true;
             }
             if let Some(classes) = tables.gdef_classes {
@@ -514,10 +514,7 @@ fn shape_core(
             }
         }
         if has_ignorable {
-            has_ignorable = scratch
-                .items
-                .iter()
-                .any(|g| !g.ligated && unicode::is_default_ignorable(g.scalar.ch));
+            has_ignorable = scratch.items.iter().any(|g| g.scalar.ignorable());
         }
     }
 
@@ -618,11 +615,17 @@ fn shape_core(
         zero_marks(scratch);
     }
     if has_ignorable {
-        let space = nominal(' ').unwrap_or(0);
-        for (glyph, result) in scratch.items.iter_mut().zip(&mut scratch.positions) {
-            if !glyph.ligated && unicode::is_default_ignorable(glyph.scalar.ch) {
-                glyph.id = space;
-                *result = Position::default();
+        // Like in HarfRust, which follows HarfBuzz, only the offset along the
+        // line goes, and before glyphs attached to them move along.
+        for (glyph, position) in scratch.items.iter().zip(&mut scratch.positions) {
+            if glyph.scalar.ignorable() {
+                position.x_advance = 0;
+                position.y_advance = 0;
+                if direction == Direction::TopToBottom {
+                    position.y_offset = 0;
+                } else {
+                    position.x_offset = 0;
+                }
             }
         }
     }
@@ -644,6 +647,15 @@ fn shape_core(
                 over,
             };
             fallback::position_marks(&context, &scratch.items, &mut scratch.positions);
+        }
+    }
+    // The space shows the glyphs, or they go if the font has none.
+    let space = has_ignorable.then(|| nominal(' ')).flatten();
+    if let Some(space) = space {
+        for glyph in &mut scratch.items {
+            if glyph.scalar.ignorable() {
+                glyph.id = space;
+            }
         }
     }
 
@@ -692,7 +704,65 @@ fn shape_core(
                 }),
         );
     }
+    if has_ignorable && space.is_none() {
+        let ignorable = |glyph: &Glyph| glyph.scalar.ignorable();
+        let gone: Vec<bool> = if key.rtl && !key.vertical {
+            scratch.items.iter().rev().map(ignorable).collect()
+        } else {
+            scratch.items.iter().map(ignorable).collect()
+        };
+        remove_glyphs(output, &gone);
+    }
     Ok(())
+}
+
+/// Removes the glyphs that are `gone` from `output`, in its order. Like in
+/// HarfRust, their text goes to the glyph before them, or to the next one at
+/// the start, unless another glyph keeps it.
+fn remove_glyphs(output: &mut Vec<RawGlyph>, gone: &[bool]) {
+    let mut kept = 0;
+    for at in 0..output.len() {
+        let glyph = output[at];
+        if !gone.get(at).copied().unwrap_or(false) {
+            output[kept] = glyph;
+            kept += 1;
+            continue;
+        }
+        let cluster = glyph.cluster;
+        if output
+            .get(at + 1)
+            .is_some_and(|next| next.cluster == cluster)
+        {
+            continue;
+        }
+        if let Some(last) = kept.checked_sub(1) {
+            let before = output[last].cluster;
+            if cluster < before {
+                for glyph in output[..kept].iter_mut().rev() {
+                    if glyph.cluster != before {
+                        break;
+                    }
+                    glyph.cluster = cluster;
+                }
+            }
+        } else if let Some(next) = output.get(at + 1).map(|next| next.cluster) {
+            // The next glyph and those of its cluster.
+            let merged = cluster.min(next);
+            let mut end = at + 2;
+            if merged != next {
+                while output
+                    .get(end)
+                    .is_some_and(|glyph| glyph.cluster == output[end - 1].cluster)
+                {
+                    end += 1;
+                }
+            }
+            for glyph in &mut output[at + 1..end] {
+                glyph.cluster = merged;
+            }
+        }
+    }
+    output.truncate(kept);
 }
 
 fn shaping_limit() -> Error {

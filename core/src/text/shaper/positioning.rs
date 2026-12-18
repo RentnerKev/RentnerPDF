@@ -1,10 +1,11 @@
 use crate::fonts::sfnt::Location;
-use crate::fonts::sfnt::layout::{ClassDefinition, Coverage, GlyphDefinitions, Layout};
+use crate::fonts::sfnt::layout::{ClassDefinition, Coverage, GlyphDefinitions, Layout, Lookup};
 
-use super::accel::GlyphDigest;
+use super::accel::{CompiledLookup, GlyphDigest};
 use super::font::find_record;
 use super::matching::{
-    Classes, Filter, IGNORE_CLASSES, IGNORE_MARKS, MARK, PreparedLookup, contextual, coverage,
+    Classes, Filter, IGNORE_CLASSES, IGNORE_MARKS, Joiners, MARK, PreparedLookup, contextual,
+    coverage,
 };
 use super::{
     AttachKind, Direction, Glyph, LookupStep, MAX_LOOKUP_DEPTH, Position, Work, i16_at, offset,
@@ -37,8 +38,10 @@ pub(super) fn apply<'a>(
         pos,
         work,
         has_attach: false,
+        joiners: Joiners::default(),
     };
     for step in steps {
+        buffer.joiners = step.joiners;
         if let Some(compiled) = step.starts.as_deref()
             && (!compiled.first.intersects(run_digest)
                 || compiled
@@ -67,29 +70,29 @@ pub(super) fn apply<'a>(
                 continue;
             }
             if let Some(lookup) = layout.lookup(step.index) {
-                let prepared = PreparedLookup::new(
-                    lookup,
-                    buffer.settings.defs,
-                    buffer.settings.classes,
-                    step.starts.as_deref(),
-                );
+                let prepared = buffer.prepare(lookup, step.starts.as_deref());
                 let subtables = pairs.subtable_count();
-                for i in 0..buffer.items.len() {
+                let mut i = 0;
+                while i < buffer.items.len() {
                     buffer.work.step()?;
                     if !prepared.accepts(&buffer.items[i], buffer.work) {
+                        i += 1;
                         continue;
                     }
                     let Some(second) = prepared.filter.next(buffer.items, i, 1, buffer.work) else {
                         let _ = buffer.work.spend(subtables);
+                        i += 1;
                         continue;
                     };
                     let _ = buffer.work.spend(subtables);
-                    if let Some(adj) = pairs.kern(buffer.items[i].id, buffer.items[second].id)
-                        && adj != 0
-                    {
-                        let adv = &mut buffer.pos[i].x_advance;
-                        *adv = adv.saturating_add(i32::from(adj));
-                    }
+                    let Some(adj) = pairs.kern(buffer.items[i].id, buffer.items[second].id) else {
+                        i += 1;
+                        continue;
+                    };
+                    let adv = &mut buffer.pos[i].x_advance;
+                    *adv = adv.saturating_add(i32::from(adj));
+                    // See `pair`.
+                    i = second;
                 }
                 if buffer.work.remaining == 0 {
                     return None;
@@ -101,12 +104,7 @@ pub(super) fn apply<'a>(
             buffer.work.spend(buffer.items.len())?;
             continue;
         };
-        let prepared = PreparedLookup::new(
-            lookup,
-            buffer.settings.defs,
-            buffer.settings.classes,
-            step.starts.as_deref(),
-        );
+        let prepared = buffer.prepare(lookup, step.starts.as_deref());
         let mut i = 0;
         while i < buffer.items.len() {
             buffer.work.step()?;
@@ -130,9 +128,23 @@ struct Buffer<'a, 'g> {
     pos: &'g mut [Position],
     work: &'g mut Work,
     has_attach: bool,
+    /// The joiners that the features of the current lookup leave to the
+    /// font, which also hold for the lookups that it calls.
+    joiners: Joiners,
 }
 
-impl Buffer<'_, '_> {
+impl<'a> Buffer<'a, '_> {
+    fn prepare<'p>(
+        &self,
+        lookup: Lookup<'a>,
+        compiled: Option<&'p CompiledLookup>,
+    ) -> PreparedLookup<'a, 'p> {
+        let mut prepared =
+            PreparedLookup::new(lookup, self.settings.defs, self.settings.classes, compiled);
+        prepared.filter = prepared.filter.positioning(self.joiners);
+        prepared
+    }
+
     fn apply_at(
         &mut self,
         prepared: &PreparedLookup<'_, '_>,
@@ -213,7 +225,10 @@ impl Buffer<'_, '_> {
         let b = self.value(values, start + size1, format2, values)?;
         apply_value(&mut self.pos[at], a, self.settings.direction);
         apply_value(&mut self.pos[second], b, self.settings.direction);
-        Some(if format2 == 0 { at + 1 } else { second + 1 })
+        // Like in HarfRust, which follows HarfBuzz, the next pair starts with
+        // the second glyph, or after it if it has moved. The lookup does not
+        // start at the glyphs that it skipped.
+        Some(if format2 == 0 { second } else { second + 1 })
     }
 
     fn mark(&mut self, data: &[u8], at: usize, filter: Filter<'_>, kind: u16) -> Option<usize> {
@@ -260,8 +275,8 @@ impl Buffer<'_, '_> {
         let row = usize::from(row).checked_mul(usize::from(classes))? + usize::from(class);
         let to_anchor = self.anchor(offset(anchors, 2usize.checked_add(row.checked_mul(2)?)?)?)?;
         let mark = &mut self.pos[at];
-        mark.x_offset = to_anchor.0.saturating_sub(from_anchor.0);
-        mark.y_offset = to_anchor.1.saturating_sub(from_anchor.1);
+        mark.x_offset = round(to_anchor.0 - from_anchor.0);
+        mark.y_offset = round(to_anchor.1 - from_anchor.1);
         mark.attach = Some((parent, AttachKind::Mark));
         self.has_attach = true;
         Some(at + 1)
@@ -333,8 +348,13 @@ impl Buffer<'_, '_> {
         if prev_row >= count || at_row >= count {
             return None;
         }
-        let (ex, ey) = self.anchor(offset(data, 8 + usize::from(prev_row) * 4)?)?;
-        let (enx, eny) = self.anchor(offset(data, 6 + usize::from(at_row) * 4)?)?;
+        let exit = self.anchor(offset(data, 8 + usize::from(prev_row) * 4)?)?;
+        let entry = self.anchor(offset(data, 6 + usize::from(at_row) * 4)?)?;
+        // The glyphs are moved by the rounded distance between the anchors,
+        // and their advances end at the rounded anchors.
+        let (x, y) = (round(entry.0 - exit.0), round(entry.1 - exit.1));
+        let (ex, ey) = (round(exit.0), round(exit.1));
+        let (enx, eny) = (round(entry.0), round(entry.1));
         let (before, tail) = self.pos.split_at_mut(at);
         let preceding = &mut before[prev];
         let current = &mut tail[0];
@@ -359,26 +379,29 @@ impl Buffer<'_, '_> {
             }
         }
         let (child, parent, x, y) = if filter.flags & 1 != 0 {
-            (
-                preceding,
-                at,
-                enx.saturating_sub(ex),
-                eny.saturating_sub(ey),
-            )
+            (prev, at, x, y)
         } else {
-            (
-                current,
-                prev,
-                ex.saturating_sub(enx),
-                ey.saturating_sub(eny),
-            )
+            (at, prev, x.saturating_neg(), y.saturating_neg())
         };
-        if self.settings.direction == Direction::TopToBottom {
-            child.x_offset = x;
+        let vertical = self.settings.direction == Direction::TopToBottom;
+        reverse_cursive(self.pos, child, parent, vertical);
+        let position = &mut self.pos[child];
+        if vertical {
+            position.x_offset = x;
         } else {
-            child.y_offset = y;
+            position.y_offset = y;
         }
-        child.attach = Some((parent, AttachKind::Cursive));
+        position.attach = Some((parent, AttachKind::Cursive));
+        // A parent that hung off the child no longer does, as in HarfRust.
+        let position = &mut self.pos[parent];
+        if position.attach.is_some_and(|(other, _)| other == child) {
+            position.attach = None;
+            if vertical {
+                position.x_offset = 0;
+            } else {
+                position.y_offset = 0;
+            }
+        }
         self.has_attach = true;
         Some(at + 1)
     }
@@ -391,7 +414,6 @@ impl Buffer<'_, '_> {
         chain: bool,
         depth: usize,
     ) -> Option<usize> {
-        let filter = filter.positioning();
         let matched = contextual(data, chain, self.items, at, filter, self.work)?;
         let input = matched.input();
         for (index, lookup) in matched.actions() {
@@ -401,8 +423,7 @@ impl Buffer<'_, '_> {
             {
                 // As in substitutions, the action has chosen the glyph, even
                 // if the nested lookup skips its like.
-                let prepared =
-                    PreparedLookup::new(nested, self.settings.defs, self.settings.classes, None);
+                let prepared = self.prepare(nested, None);
                 self.apply_at(&prepared, position, depth + 1);
             }
         }
@@ -445,22 +466,41 @@ impl Buffer<'_, '_> {
             .unwrap_or(0)
     }
 
-    fn anchor(&self, anchor: &[u8]) -> Option<(i32, i32)> {
+    /// The point of an anchor. Like HarfRust, it keeps the deltas of
+    /// variations fractional, and the distances between anchors are rounded.
+    fn anchor(&self, anchor: &[u8]) -> Option<(f32, f32)> {
         let format = u16_at(anchor, 0)?;
         if !(1..=3).contains(&format) {
             return None;
         }
-        let x = i32::from(i16_at(anchor, 2)?);
-        let y = i32::from(i16_at(anchor, 4)?);
+        let mut x = f32::from(i16_at(anchor, 2)?);
+        let mut y = f32::from(i16_at(anchor, 4)?);
         if format == 3 {
-            Some((
-                x.saturating_add(offset(anchor, 6).map_or(0, |device| self.device(device))),
-                y.saturating_add(offset(anchor, 8).map_or(0, |device| self.device(device))),
-            ))
-        } else {
-            Some((x, y))
+            x += offset(anchor, 6).map_or(0.0, |device| self.fractional_device(device));
+            y += offset(anchor, 8).map_or(0.0, |device| self.fractional_device(device));
         }
+        Some((x, y))
     }
+
+    /// [`Self::device`] before rounding.
+    fn fractional_device(&self, data: &[u8]) -> f32 {
+        if u16_at(data, 4) != Some(0x8000) {
+            return 0.0;
+        }
+        u16_at(data, 0)
+            .zip(u16_at(data, 2))
+            .and_then(|(outer, inner)| {
+                self.settings
+                    .defs?
+                    .fractional_variation_delta(outer, inner, self.settings.location)
+            })
+            .unwrap_or(0.0)
+    }
+}
+
+/// Rounds a distance in font units like HarfRust, half up.
+fn round(value: f32) -> i32 {
+    (f64::from(value) + 0.5).floor() as i32
 }
 
 fn value_size(format: u16) -> Option<usize> {
@@ -474,6 +514,35 @@ fn apply_value(pos: &mut Position, [x, y, dx, dy]: [i32; 4], direction: Directio
         pos.y_advance = pos.y_advance.saturating_sub(dy);
     } else {
         pos.x_advance = pos.x_advance.saturating_add(dx);
+    }
+}
+
+/// Turns the chain of cursive attachments from `child` around before it hangs
+/// off `parent`, so that the glyphs of the chain hang off the child, like in
+/// HarfRust.
+fn reverse_cursive(pos: &mut [Position], child: usize, parent: usize, vertical: bool) {
+    // HarfRust follows the chain at most this many links.
+    const LINKS: usize = 65;
+    let mut links = Vec::new();
+    let mut i = child;
+    for _ in 0..LINKS {
+        let Some((next, AttachKind::Cursive)) = pos[i].attach else {
+            break;
+        };
+        pos[i].attach = None;
+        if next >= pos.len() || next == parent {
+            break;
+        }
+        links.push((i, next));
+        i = next;
+    }
+    for (i, next) in links.into_iter().rev() {
+        if vertical {
+            pos[next].x_offset = pos[i].x_offset.saturating_neg();
+        } else {
+            pos[next].y_offset = pos[i].y_offset.saturating_neg();
+        }
+        pos[next].attach = Some((i, AttachKind::Cursive));
     }
 }
 

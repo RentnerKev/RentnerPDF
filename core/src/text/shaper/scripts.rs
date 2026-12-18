@@ -230,7 +230,7 @@ pub(super) struct Scalar {
     pub(super) cluster: u32,
     pub(super) form: Form,
     pub(super) syllable: u32,
-    /// What the Universal Shaping Engine records about the glyph.
+    /// What the shapers record about the glyph, see [`flags`].
     pub(super) flags: u8,
 }
 
@@ -254,6 +254,61 @@ impl Scalar {
         };
         self.form.bit() | reph
     }
+
+    /// Whether the glyph is of a default ignorable character and no
+    /// substitution has replaced it since the flag was last cleared. Like in
+    /// HarfRust, lookups can skip it, and it shows as an empty space.
+    pub(super) fn ignorable(self) -> bool {
+        self.flags & flags::SUBSTITUTED == 0 && is_ignorable(self.ch)
+    }
+
+    /// Whether the glyph is of a hidden character, see [`flags::HIDDEN`].
+    pub(super) fn hidden(self) -> bool {
+        self.flags & flags::HIDDEN != 0
+    }
+}
+
+/// Whether HarfRust takes the character as default ignorable. Unlike
+/// Unicode, it keeps the Hangul fillers and the shorthand format controls,
+/// which fonts give glyphs that take space.
+pub(super) fn is_ignorable(ch: char) -> bool {
+    super::unicode::is_default_ignorable(ch)
+        && !matches!(
+            ch,
+            '\u{115F}' | '\u{1160}' | '\u{3164}' | '\u{FFA0}' | '\u{1BCA0}'..='\u{1BCA3}'
+        )
+}
+
+/// Marks the hidden characters among `scalars`, whose marks are in their
+/// order: the Mongolian free variation selectors, the tags, and a combining
+/// grapheme joiner that keeps marks from being put in order. Like in
+/// HarfRust, which follows HarfBuzz, these are default ignorable characters
+/// that substitutions do not skip, as fonts substitute them.
+fn hide(scalars: &mut [Scalar]) {
+    let class = |scalar: &Scalar| {
+        if super::unicode::category(scalar.ch).is_mark() {
+            modified_class(scalar.ch)
+        } else {
+            0
+        }
+    };
+    for at in 0..scalars.len() {
+        let hidden = match scalars[at].ch {
+            '\u{180B}'..='\u{180D}' | '\u{180F}' | '\u{E0020}'..='\u{E007F}' => true,
+            '\u{034F}' => match (at.checked_sub(1), scalars.get(at + 1)) {
+                (Some(before), Some(next)) => {
+                    let (last, next) = (class(&scalars[before]), class(next));
+                    next != 0 && last > next
+                }
+                // HarfRust looks only between two characters.
+                _ => true,
+            },
+            _ => false,
+        };
+        if hidden {
+            scalars[at].flags |= flags::HIDDEN;
+        }
+    }
 }
 
 /// The flags of [`Scalar`].
@@ -266,6 +321,9 @@ pub(super) mod flags {
     pub(in crate::text::shaper) const PRE_BASE: u8 = 4;
     /// A substitution replaced the glyph since the flag was last cleared.
     pub(in crate::text::shaper) const SUBSTITUTED: u8 = 8;
+    /// The glyph is of a default ignorable character that substitutions do
+    /// not skip, but positioning does.
+    pub(in crate::text::shaper) const HIDDEN: u8 = 16;
     /// The shaper added the glyph after the glyphs got their classes, so it
     /// has none until a substitution gives it one, like in HarfRust.
     pub(in crate::text::shaper) const UNCLASSIFIED: u8 = 32;
@@ -285,6 +343,7 @@ pub(super) fn prepare(
         // Like in HarfRust, the other characters keep their forms, and only
         // marks are ordered.
         reorder_marks(scalars);
+        hide(scalars);
     } else {
         normalize(scalars, &contains, kind == ScriptKind::Universal);
     }
@@ -437,11 +496,17 @@ pub(super) fn starts_cluster(kind: ScriptKind, ch: char) -> bool {
         ) || is_universal_script(&super::unicode::script(ch)))
 }
 
-/// Whether a mark of a script of the Universal Shaping Engine stays in the
-/// cluster before it, although an extended grapheme ends before it. HarfRust
-/// puts every mark in the cluster before it, whatever the shaper.
+/// Whether the character stays in the cluster before it, although an
+/// extended grapheme ends before it, after a control character or before a
+/// vowel sign that Unicode does not count as a spacing mark. HarfRust puts
+/// every mark in the cluster before it, whatever the shaper, and so the zero
+/// width joiner, emoji modifiers, tags and the Katakana sound marks.
 pub(super) fn continues_cluster(ch: char) -> bool {
-    super::unicode::category(ch).is_mark() && is_universal_script(&super::unicode::script(ch))
+    super::unicode::category(ch).is_mark()
+        || matches!(
+            ch,
+            '\u{200D}' | '\u{FF9E}' | '\u{FF9F}' | '\u{1F3FB}'..='\u{1F3FF}' | '\u{E0020}'..='\u{E007F}'
+        )
 }
 
 fn available(ch: char, contains: &impl Fn(char) -> Option<u16>, depth: u8) -> bool {
@@ -505,6 +570,8 @@ fn normalize(
         append(item, &mut decomposed, contains, 0);
     }
     reorder_marks(&mut decomposed);
+    // Before marks join their letters.
+    hide(&mut decomposed);
 
     let mut starter: Option<usize> = None;
     let mut blocking_class = 0;
@@ -577,7 +644,9 @@ fn joining(scalars: &mut [Scalar], before: &str, after: &str) {
             }
         }
         let following = scalars.get(next).map_or(tail, |item| join(item.ch));
-        if matches!(current, RIGHT | LEFT | DUAL) {
+        // Like HarfRust, join causing characters such as the zero width
+        // joiner take forms as if they joined on both sides.
+        if matches!(current, RIGHT | LEFT | DUAL | CAUSING) {
             scalars[i].form = match (
                 toward_next(prior) && toward_prev(current),
                 toward_next(current) && toward_prev(following),
