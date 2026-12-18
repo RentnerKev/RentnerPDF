@@ -77,6 +77,7 @@ impl Shape for EngineShaper {
             runs: &RunCache::new(0),
             limits: &Limits::default(),
             cancel: &CancelToken::new(),
+            progress: &crate::progress::NO_PROGRESS,
             hyphenation: None,
         })
         .shape(&request.text, &style, None)

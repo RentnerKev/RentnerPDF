@@ -12,6 +12,7 @@ mod exports;
 #[allow(unsafe_code)]
 mod js;
 mod options;
+mod progress;
 mod raw;
 
 use std::cell::RefCell;
@@ -22,7 +23,7 @@ use std::sync::Arc;
 
 use crate::{
     CancelToken, Engine, EngineOptions, ErrorCode, FontSet, InputFormat, Limits, PageExport,
-    PageSelection, PdfMerge, RenderInput, RenderOutput,
+    PageSelection, PdfMerge, ProgressSink, RenderInput, RenderOutput,
 };
 
 use completion::{Completions, Output, OutputKind};
@@ -222,9 +223,14 @@ struct Job {
 }
 
 impl Job {
-    fn render(self, engine: &Engine, kind: OutputKind) -> EngineResult<Output> {
+    fn render(
+        self,
+        engine: &Engine,
+        kind: OutputKind,
+        progress: Option<ProgressSink>,
+    ) -> EngineResult<Output> {
         guarded(|| {
-            let input = self
+            let mut input = self
                 .format
                 .input(
                     RenderInput::owned(self.data, self.format.kind()),
@@ -232,6 +238,9 @@ impl Job {
                     self.cancel,
                 )
                 .with_fonts(self.fonts);
+            if let Some(progress) = progress {
+                input = input.with_progress(progress);
+            }
             match kind {
                 OutputKind::Pdf => engine.render(input).map(Output::Pdf),
                 OutputKind::Detailed => engine.render_detailed(input).map(Output::Detailed),
@@ -335,6 +344,7 @@ impl NativeEngine {
         env: &mut Env<'js>,
         input: Input<'js>,
         cancel: Option<CancelToken>,
+        progress: Option<Value<'js>>,
         kind: OutputKind,
     ) -> Result<Value<'js>> {
         let initial = self.open()?;
@@ -350,7 +360,9 @@ impl NativeEngine {
                     fonts: initial.engine.fonts(),
                 }),
         };
-        self.spawn(env, move |engine| job?.render(engine, kind))
+        self.spawn(env, progress, move |engine, progress| {
+            job?.render(engine, kind, progress)
+        })
     }
 
     /// Exports pages on the render threads, like a render.
@@ -374,7 +386,7 @@ impl NativeEngine {
                 Ok(PageExport::new(source, pages).with_cancel(cancel))
             }
         };
-        self.spawn(env, move |engine| {
+        self.spawn(env, None, move |engine, _| {
             let export = export?;
             guarded(|| engine.export_pages(export).map(Output::Pdf))
         })
@@ -406,22 +418,25 @@ impl NativeEngine {
                 PdfMerge::from_numbers(copies, parts).map(|merge| merge.with_cancel(cancel))
             }
         };
-        self.spawn(env, move |engine| {
+        self.spawn(env, None, move |engine, _| {
             let merge = merge?;
             guarded(|| engine.merge_pdfs(merge).map(Output::Pdf))
         })
     }
 
     /// Runs `job` on a render thread; the promise settles with its result.
+    /// The job gets a sink that reports to `progress`, if there is one.
     fn spawn<'js>(
         &self,
         env: &mut Env<'js>,
-        job: impl FnOnce(&Engine) -> EngineResult<Output> + Send + 'static,
+        progress: Option<Value<'js>>,
+        job: impl FnOnce(&Engine, Option<ProgressSink>) -> EngineResult<Output> + Send + 'static,
     ) -> Result<Value<'js>> {
         let open = self.open()?;
-        let (ticket, promise) = open.completions.register(env)?;
+        let (ticket, promise) = open.completions.register(env, progress)?;
+        let sink = ticket.progress_sink();
         open.engine
-            .spawn(move |engine| ticket.complete(job(engine)));
+            .spawn(move |engine| ticket.complete(job(engine, sink)));
         Ok(promise)
     }
 }

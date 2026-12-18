@@ -47,6 +47,7 @@ use crate::cancel::CancelToken;
 pub(crate) use crate::diagnostic::WrapReason;
 use crate::error::{Error, ErrorCode};
 use crate::limits::Limits;
+use crate::progress::Progress;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Diagnostic {
@@ -159,12 +160,13 @@ struct Checkpoint {
 /// [`ErrorCode::LimitExceeded`] beyond `limits.max_pages` pages,
 /// [`ErrorCode::InvalidDocument`] when a header and footer leave no room for
 /// content and [`ErrorCode::Aborted`] once `cancel` is cancelled (checked
-/// for every page).
+/// for every page). Reports every page to `progress`.
 pub(super) fn paginate(
     tree: &BoxTree,
     reserved: &[f32],
     limits: &Limits,
     cancel: &CancelToken,
+    progress: &Progress<'_>,
 ) -> Result<Pagination, Error> {
     let mut paginator = Paginator {
         tree,
@@ -187,6 +189,9 @@ pub(super) fn paginate(
         let mut after_forced_break = false;
         loop {
             cancel.check()?;
+            if !pages.is_empty() {
+                progress.paginated(pages.len());
+            }
             if pages.len() >= limits.max_pages {
                 return Err(Error::new(
                     ErrorCode::LimitExceeded,
@@ -292,6 +297,7 @@ pub(super) fn paginate(
             first = false;
         }
     }
+    progress.paginated(pages.len());
     Ok(Pagination {
         pages,
         diagnostics: paginator.diagnostics,

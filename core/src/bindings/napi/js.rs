@@ -472,6 +472,82 @@ impl<'js> Env<'js> {
         })
     }
 
+    /// `value` if it is a function, else the argument error `message`.
+    pub(super) fn require_function(
+        &self,
+        value: Value<'js>,
+        message: &'static str,
+    ) -> Result<Value<'js>> {
+        if self.value_type(value)? == raw::FUNCTION {
+            Ok(value)
+        } else {
+            Err(Error::Argument(message))
+        }
+    }
+
+    /// A strong reference that keeps `value` alive beyond this scope. Only
+    /// this environment's thread may read or delete it.
+    pub(super) fn reference(&self, value: Value<'js>) -> Result<raw::Ref> {
+        let mut reference = ptr::null_mut();
+        // SAFETY: value belongs to this scope and the output slot is writable.
+        check(unsafe {
+            (raw::api().napi_create_reference)(self.raw, value.raw, 1, &mut reference)
+        })?;
+        Ok(reference)
+    }
+
+    /// The value of a strong reference.
+    ///
+    /// # Safety
+    ///
+    /// `reference` was created in this environment and not deleted yet.
+    pub(super) unsafe fn reference_value(&self, reference: raw::Ref) -> Result<Value<'js>> {
+        // SAFETY: the caller guarantees the reference is live in this environment.
+        self.value(|out| unsafe { (raw::api().napi_get_reference_value)(self.raw, reference, out) })
+    }
+
+    /// Deletes a reference; its value may be collected afterwards.
+    ///
+    /// # Safety
+    ///
+    /// `reference` was created in this environment and is not used again.
+    pub(super) unsafe fn delete_reference(&self, reference: raw::Ref) {
+        // SAFETY: the caller guarantees a live reference that is not reused.
+        let _ = unsafe { (raw::api().napi_delete_reference)(self.raw, reference) };
+    }
+
+    /// Calls `function` with `this` undefined. A thrown exception is
+    /// cleared and reported as [`Error::Api`] with the pending status.
+    pub(super) fn call<const N: usize>(
+        &self,
+        function: Value<'js>,
+        args: [Value<'js>; N],
+    ) -> Result<()> {
+        let this = self.undefined()?;
+        let args = args.map(Value::raw);
+        let mut result = ptr::null_mut();
+        // The function may run any JavaScript, which can detach buffers.
+        self.invalidate_byte_views();
+        // SAFETY: every handle belongs to this scope; argv holds N values.
+        let status = unsafe {
+            (raw::api().napi_call_function)(
+                self.raw,
+                this.raw,
+                function.raw,
+                N,
+                args.as_ptr(),
+                &mut result,
+            )
+        };
+        if status == raw::PENDING_EXCEPTION {
+            let mut exception = ptr::null_mut();
+            // SAFETY: an exception is pending in this live scope.
+            let _ =
+                unsafe { (raw::api().napi_get_and_clear_last_exception)(self.raw, &mut exception) };
+        }
+        check(status)
+    }
+
     fn throw(&self, error: Error) {
         if matches!(error, Error::Api(raw::PENDING_EXCEPTION)) {
             return;

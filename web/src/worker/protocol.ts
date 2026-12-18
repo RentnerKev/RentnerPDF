@@ -32,6 +32,7 @@ const responseTypes: ReadonlySet<unknown> = /* @__PURE__ */ new Set([
     'renderedDetailed',
     'fontRegistered',
     'failed',
+    'progress',
 ])
 
 const isMessage = (

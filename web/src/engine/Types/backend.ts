@@ -74,9 +74,23 @@ export interface BackendRenderResult {
 }
 
 /**
+ * Receives a render's progress from either binding: the stage's number
+ * (0 `read`, 1 `layout`, 2 `write`, 3 `finish`, 4 `done`), the page and the
+ * page count (-1 while unknown) and the fraction. Both bindings pass on at
+ * most one update per 100 ms besides new stages (`progress.ts`).
+ */
+export type BackendProgress = (
+    stage: number,
+    page: number,
+    pages: number,
+    fraction: number,
+) => void
+
+/**
  * An engine of one backend with its fonts registered. A `signal` cancels a
  * native render while it runs; the WebAssembly backend renders
- * synchronously and leaves signals to the caller.
+ * synchronously and leaves signals to the caller. A `progress` callback
+ * receives the render's progress; backends of older engines report none.
  */
 export interface Backend {
     readonly name: BackendName
@@ -90,20 +104,24 @@ export interface Backend {
         this: void,
         document: EncodedDocument,
         signal?: AbortSignal,
+        progress?: BackendProgress,
     ): Promise<Uint8Array>
     renderDetailed(
         this: void,
         document: EncodedDocument,
         signal?: AbortSignal,
+        progress?: BackendProgress,
     ): Promise<BackendRenderResult>
     renderSync(document: EncodedDocument): Uint8Array
     renderMarkup(
         document: EncodedMarkup,
         signal?: AbortSignal,
+        progress?: BackendProgress,
     ): Promise<Uint8Array>
     renderMarkupDetailed(
         document: EncodedMarkup,
         signal?: AbortSignal,
+        progress?: BackendProgress,
     ): Promise<BackendRenderResult>
     /**
      * What a live preview shows: the draw list of the pages `request` asks
@@ -114,11 +132,13 @@ export interface Backend {
         document: EncodedDocument,
         request: string,
         signal?: AbortSignal,
+        progress?: BackendProgress,
     ): Promise<Uint8Array>
     renderMarkupPreview(
         document: EncodedMarkup,
         request: string,
         signal?: AbortSignal,
+        progress?: BackendProgress,
     ): Promise<Uint8Array>
     /**
      * The PDF of the pages that `pages` lists as the first page, the last

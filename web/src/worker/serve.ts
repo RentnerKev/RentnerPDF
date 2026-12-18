@@ -4,7 +4,7 @@
 // components or JSX, only bytes.
 import { createWasmBackend } from '../engine/backends/wasm.ts'
 import { loadDefaultFonts } from '../engine/default-fonts.ts'
-import type { Backend } from '../engine/Types/backend.ts'
+import type { Backend, BackendProgress } from '../engine/Types/backend.ts'
 import { loadWasmBinding } from '../wasm/loader.ts'
 import {
     WORKER_PROTOCOL,
@@ -41,21 +41,34 @@ const openWasmBackend: OpenBackend = async ({
     return createWasmBackend(binding, { ...settings, defaultFonts })
 }
 
-/** The answer to a render request and the buffers it hands over. */
+/**
+ * The answer to a render request and the buffers it hands over. `progress`
+ * posts the render's progress while the engine works.
+ */
 async function render(
     backend: Backend,
     request: Extract<WorkerRequest, { readonly type: 'render' }>,
+    progress: BackendProgress | undefined,
 ): Promise<{ reply: WorkerReply; transfer: ArrayBuffer[] }> {
     if (!request.detailed) {
         const { document, preview } = request
         const pdf = transferable(
             await (preview === undefined
-                ? backend.render(document)
-                : backend.renderPreview(document, preview)),
+                ? backend.render(document, undefined, progress)
+                : backend.renderPreview(
+                      document,
+                      preview,
+                      undefined,
+                      progress,
+                  )),
         )
         return { reply: { type: 'rendered', pdf }, transfer: [pdf.buffer] }
     }
-    const result = await backend.renderDetailed(request.document)
+    const result = await backend.renderDetailed(
+        request.document,
+        undefined,
+        progress,
+    )
     const pdf = transferable(result.pdf)
     return {
         reply: { type: 'renderedDetailed', result: { ...result, pdf } },
@@ -130,7 +143,29 @@ export function serveWorker(port: RenderWorkerPort, open: OpenBackend): void {
                 ])
                 return
             }
-            const { reply, transfer } = await render(await backend, request)
+            // Posted while the engine renders; the page shows them at once.
+            const progress: BackendProgress | undefined =
+                request.progress === true
+                    ? (stage, page, pages, fraction) => {
+                          send(
+                              {
+                                  type: 'progress',
+                                  stage,
+                                  page,
+                                  pages,
+                                  fraction,
+                                  protocol: WORKER_PROTOCOL,
+                                  id,
+                              },
+                              [],
+                          )
+                      }
+                    : undefined
+            const { reply, transfer } = await render(
+                await backend,
+                request,
+                progress,
+            )
             send({ ...reply, protocol: WORKER_PROTOCOL, id }, transfer)
         } catch (error) {
             send(

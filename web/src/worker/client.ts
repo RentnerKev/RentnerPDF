@@ -22,9 +22,11 @@ import {
     pdfSourceBytes,
 } from '../engine/page-export.ts'
 import { localPreview } from '../engine/preview.ts'
+import { progressReporter, withProgressEnd } from '../engine/progress.ts'
 import { toRenderResult } from '../engine/render-result.ts'
 import type { RenderInput } from '../engine/Types/engine.ts'
 import type { SourceLocator } from '../engine/Types/errors.ts'
+import type { RenderOptions } from '../engine/Types/render-options.ts'
 import type { PdfBytes, RenderResult } from '../engine/Types/render-result.ts'
 import { connectWorker } from './connection.ts'
 import type {
@@ -61,7 +63,7 @@ const readResult = (
 
 /**
  * Evaluates and encodes `input` here, renders it in the worker and reads
- * the answer with `read`.
+ * the answer with `read`. The worker posts the progress while it renders.
  */
 async function renderInWorker<T>(
     connection: WorkerConnection,
@@ -69,21 +71,39 @@ async function renderInWorker<T>(
     signal: AbortSignal | undefined,
     options: { readonly detailed: boolean; readonly preview?: string },
     read: (reply: WorkerReply, locate: SourceLocator | undefined) => T,
+    onProgress: RenderOptions['onProgress'],
 ): Promise<T> {
     throwIfAborted(signal)
+    const reporter = progressReporter(onProgress, signal)
     const { document, locate } = await prepareInput(input, signal)
     throwIfAborted(signal)
     try {
         const transfer: ArrayBuffer[] = []
         const encode = prepareDocumentEncoding(document, transfer)
-        const reply = await connection.request(
-            () => [
-                { type: 'render', ...options, document: encode() },
-                transfer,
-            ],
-            signal,
+        const result = await withProgressEnd(
+            connection
+                .request(
+                    () => [
+                        {
+                            type: 'render',
+                            ...options,
+                            document: encode(),
+                            ...(reporter === undefined
+                                ? {}
+                                : { progress: true }),
+                        },
+                        transfer,
+                    ],
+                    signal,
+                    reporter?.report,
+                )
+                .then((reply) => read(reply, locate)),
+            reporter,
         )
-        return read(reply, locate)
+        // The `done` reported here, for a worker that posts no progress,
+        // may have aborted the render.
+        throwIfAborted(signal)
+        return result
     } catch (error) {
         throw toRentnerPdfError(error, locate)
     }
@@ -200,6 +220,7 @@ export async function createWorkerEngine({
                     signal,
                     { detailed: false },
                     readPdf,
+                    renderOptions?.onProgress,
                 ),
             ),
         renderDetailed: (input, renderOptions) =>
@@ -210,6 +231,7 @@ export async function createWorkerEngine({
                     signal,
                     { detailed: true },
                     readResult,
+                    renderOptions?.onProgress,
                 ),
             ),
         renderPreview: (input, previewOptions) =>
@@ -223,6 +245,7 @@ export async function createWorkerEngine({
                         preview: previewOptions?.request ?? '',
                     },
                     (reply) => localPreview(readPdf(reply)),
+                    previewOptions?.onProgress,
                 ),
             ),
         exportPages: (source, { pages, signal }) =>

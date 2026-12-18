@@ -1,5 +1,8 @@
 import type { Engine } from '../../engine/Types/engine.ts'
-import type { PreviewOptions } from '../../engine/Types/render-options.ts'
+import type {
+    PreviewOptions,
+    RenderOptions,
+} from '../../engine/Types/render-options.ts'
 
 /** Options of `renderToPdf` and `renderToPdfDetailed`. */
 export interface RenderToPdfOptions {
@@ -22,6 +25,14 @@ export interface RenderToPdfOptions {
      * process alive until then.
      */
     readonly timeoutMs?: number
+    /**
+     * Receives the engine's progress once React has rendered the markup,
+     * like `RenderOptions.onProgress`.
+     *
+     * @experimental Exempt from SemVer in 1.x until promoted, like
+     * `RenderProgress`.
+     */
+    readonly onProgress?: RenderOptions['onProgress']
 }
 
 /** Options of `renderToPreview`. */

@@ -1,6 +1,9 @@
 import type { IframeHTMLAttributes, ReactNode } from 'react'
 import type { RenderInput } from '../../engine/Types/engine.ts'
-import type { RenderOptions } from '../../engine/Types/render-options.ts'
+import type {
+    RenderOptions,
+    RenderProgress,
+} from '../../engine/Types/render-options.ts'
 import type {
     PdfBytes,
     RenderResult,
@@ -58,6 +61,12 @@ export interface UsePdfState {
      */
     readonly url?: string
     readonly pageCount?: number
+    /**
+     * The progress of the render while `status` is `rendering`, once the
+     * engine reports it (`RenderOptions.onProgress`): at most every 100 ms,
+     * and not for renders that finish sooner.
+     */
+    readonly progress?: RenderProgress
     /** Warnings of the latest PDF. */
     readonly warnings: readonly RenderWarning[]
     /** Wrap diagnostics of the latest PDF. */

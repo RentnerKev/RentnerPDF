@@ -3,8 +3,9 @@
 // render must leave this thread's event loop free.
 import { afterAll, describe, expect, test } from 'bun:test'
 import { createEngine, RentnerPdfError } from '../../index.ts'
-import type { LimitsInput } from '../../index.ts'
+import type { LimitsInput, RenderProgress } from '../../index.ts'
 import { Document, Image, Page, Text } from '../../components/components.ts'
+import { PROGRESS_INTERVAL_MS } from '../../engine/progress.ts'
 import { createWorkerEngine, serveRenderWorker } from '../../worker.ts'
 import type { WorkerEngine } from '../../worker.ts'
 import { assetBudgetCases } from '../engine/asset-budgets.ts'
@@ -156,14 +157,52 @@ describe('worker engine on WebAssembly', () => {
             ticks++
         }, 2)
         try {
+            const updates: { progress: RenderProgress; at: number }[] = []
             const started = performance.now()
-            const result = await engine.renderDetailed(longDocument(6000))
+            const result = await engine.renderDetailed(longDocument(6000), {
+                onProgress: (progress) =>
+                    updates.push({ progress, at: performance.now() }),
+            })
             const elapsed = performance.now() - started
             expect(result.pageCount).toBeGreaterThan(50)
             // On the page, the WebAssembly engine would block every tick.
             expect(ticks).toBeGreaterThan(Math.min(5, elapsed / 20))
+            // The progress arrives while the worker renders, so a progress
+            // bar on the page moves.
+            expect(updates.at(-1)?.progress).toEqual({
+                stage: 'done',
+                page: result.pageCount,
+                pages: result.pageCount,
+                fraction: 1,
+            })
+            if (elapsed > 400) {
+                const live = updates.filter(
+                    ({ progress, at }) =>
+                        progress.stage !== 'done' &&
+                        at < started + elapsed - 50,
+                )
+                expect(live.length).toBeGreaterThan(0)
+            }
         } finally {
             clearInterval(timer)
         }
+    })
+
+    test('posts the progress of a render served in a channel', async () => {
+        const worker = await inChannel()
+        const updates: RenderProgress[] = []
+        const started = performance.now()
+        const result = await worker.renderDetailed(invoice, {
+            onProgress: (progress) => updates.push(progress),
+        })
+        const elapsed = performance.now() - started
+        expect(updates.at(-1)).toEqual({
+            stage: 'done',
+            page: result.pageCount,
+            pages: result.pageCount,
+            fraction: 1,
+        })
+        // Within the first interval, nothing but the end.
+        if (elapsed < PROGRESS_INTERVAL_MS) expect(updates).toHaveLength(1)
     })
 })

@@ -156,8 +156,15 @@ callback!(render_markup_sync, 3, |env, args| {
     ENGINE.unwrap(env, args.this)?.render_sync(env, input)
 });
 
-/// The asynchronous renders: the input, then the cancel token in the last
-/// argument, then the engine.
+/// An optional progress callback.
+fn progress<'js>(env: &Env<'js>, value: Option<Value<'js>>) -> Result<Option<Value<'js>>> {
+    env.optional(value)?
+        .map(|value| env.require_function(value, "the progress callback must be a function"))
+        .transpose()
+}
+
+/// The asynchronous renders: the input, then the cancel token and the
+/// progress callback in the last two arguments.
 fn render_async_call<'js, const N: usize>(
     env: &mut Env<'js>,
     args: &js::Args<'js, N>,
@@ -165,37 +172,38 @@ fn render_async_call<'js, const N: usize>(
     kind: OutputKind,
 ) -> Result<Value<'js>> {
     let input = input(env, args, markup)?;
-    let cancel = cancel(env, args.arg(N - 1))?;
+    let cancel = cancel(env, args.arg(N - 2))?;
+    let progress = progress(env, args.arg(N - 1))?;
     ENGINE
         .unwrap(env, args.this)?
-        .render_async(env, input, cancel, kind)
+        .render_async(env, input, cancel, progress, kind)
 }
 
-callback!(render, 3, |env, args| {
+callback!(render, 4, |env, args| {
     render_async_call(env, &args, false, OutputKind::Pdf)
 });
 
-callback!(render_detailed, 3, |env, args| {
+callback!(render_detailed, 4, |env, args| {
     render_async_call(env, &args, false, OutputKind::Detailed)
 });
 
-callback!(render_markup, 4, |env, args| {
+callback!(render_markup, 5, |env, args| {
     render_async_call(env, &args, true, OutputKind::Pdf)
 });
 
-callback!(render_markup_detailed, 4, |env, args| {
+callback!(render_markup_detailed, 5, |env, args| {
     render_async_call(env, &args, true, OutputKind::Detailed)
 });
 
 // The draw list or PDF of a live preview. The request comes before the token.
 #[cfg(feature = "live-preview")]
-callback!(render_preview, 4, |env, args| {
+callback!(render_preview, 5, |env, args| {
     let request = env.read_string(args.required(2)?)?;
     render_async_call(env, &args, false, OutputKind::Preview(request))
 });
 
 #[cfg(feature = "live-preview")]
-callback!(render_markup_preview, 5, |env, args| {
+callback!(render_markup_preview, 6, |env, args| {
     let request = env.read_string(args.required(3)?)?;
     render_async_call(env, &args, true, OutputKind::Preview(request))
 });

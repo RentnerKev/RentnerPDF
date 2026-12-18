@@ -1,9 +1,14 @@
+import type { BackendProgress } from '../engine/Types/backend.ts'
 import { byteViewLength } from './values.ts'
 import { EngineFailure, WireReader, type WireWriter } from './wire.ts'
 
-/** Supplies one fixed byte view at a time, in the order requested by the engine. */
+/**
+ * Supplies one fixed byte view at a time, in the order requested by the
+ * engine, and receives a render's progress while it runs.
+ */
 export interface WasmBufferSource {
     read(index: number): Uint8Array
+    readonly progress?: BackendProgress | undefined
 }
 
 export interface InitOutput {
@@ -27,6 +32,7 @@ type WasmImports = {
     rentnerpdf: {
         length: (index: number) => number
         copy: (index: number, pointer: number, length: number) => number
+        progress: BackendProgress
     }
 }
 
@@ -79,6 +85,9 @@ export class WasmInstance {
                 length: (index) => this.#readLength(index >>> 0),
                 copy: (index, pointer, length) =>
                     this.#copy(index >>> 0, pointer >>> 0, length >>> 0),
+                progress: (stage, page, pages, fraction) => {
+                    this.#progress(stage >>> 0, page, pages, fraction)
+                },
             },
         }).exports
         if (this.exports.rpdf_abi_version?.() !== 1) {
@@ -131,6 +140,22 @@ export class WasmInstance {
         } catch (thrown) {
             frame.failure = { thrown }
             return 1
+        }
+    }
+
+    /** Engines of older versions never call it. */
+    #progress(
+        stage: number,
+        page: number,
+        pages: number,
+        fraction: number,
+    ): void {
+        const frame = this.#frame
+        if (frame?.buffers?.progress === undefined) return
+        try {
+            frame.buffers.progress(stage, page, pages, fraction)
+        } catch {
+            // A report never fails the render; reporters catch their own errors.
         }
     }
 

@@ -4,6 +4,7 @@
 import { engineError } from '../../engine/errors.ts'
 import type {
     Backend,
+    BackendProgress,
     BackendRenderResult,
     EncodedDocument,
 } from '../../engine/Types/backend.ts'
@@ -28,9 +29,13 @@ export interface BackendLog {
 }
 
 export interface FakeBackendOptions {
-    /** Renders the document; defaults to a PDF with its IR as text. */
+    /**
+     * Renders the document; defaults to a PDF with its IR as text and no
+     * progress, like a worker of an older version.
+     */
     readonly render?: (
         document: EncodedDocument,
+        progress: BackendProgress | undefined,
     ) => BackendRenderResult | Promise<BackendRenderResult>
     readonly themeWarnings?: Backend['themeWarnings']
 }
@@ -49,9 +54,11 @@ export function fakeBackend(
 ): Backend {
     const renderDetailed = async (
         document: EncodedDocument,
+        _signal?: AbortSignal,
+        progress?: BackendProgress,
     ): Promise<BackendRenderResult> => {
         log.documents.push(document)
-        const result = (await render?.(document)) ?? {
+        const result = (await render?.(document, progress)) ?? {
             pdf: pdfOf(irText(document)),
             pageCount: 1,
             warnings: [],
@@ -65,7 +72,8 @@ export function fakeBackend(
         version: '9.8.7-fake',
         themeWarnings,
         threads: 1,
-        render: async (document) => (await renderDetailed(document)).pdf,
+        render: async (document, signal, progress) =>
+            (await renderDetailed(document, signal, progress)).pdf,
         renderDetailed,
         renderSync: unused,
         renderMarkup: unused,

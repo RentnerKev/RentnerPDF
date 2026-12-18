@@ -24,6 +24,13 @@ thread_local! {
     static REPORTED_LENGTH: Cell<Option<f64>> = const { Cell::new(None) };
     /// What the host does while it copies a buffer.
     static DURING_COPY: Cell<Option<fn()>> = const { Cell::new(None) };
+    /// The progress the host received: stage, page, pages and fraction.
+    static PROGRESS: RefCell<Vec<(u32, f64, f64, f64)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// The host's `progress` import.
+pub(super) fn host_progress(stage: u32, page: f64, pages: f64, fraction: f64) {
+    PROGRESS.with_borrow_mut(|reports| reports.push((stage, page, pages, fraction)));
 }
 
 /// The host's `length` import: -1 for a buffer it cannot read.
@@ -531,6 +538,48 @@ fn previews_return_a_draw_list_or_the_pdf() {
         }
         call(&mut runtime, op, engine, &fields.str("AQAA"), &buffers).expect_err("a request");
     }
+}
+
+#[test]
+fn renders_report_their_progress_to_the_host() {
+    let (mut runtime, engine) = runtime();
+    let pages = (0..3)
+        .map(|_| r#"{"size":{"width":200,"height":100},"children":[{"t":"text","text":"a"}]}"#)
+        .collect::<Vec<_>>()
+        .join(",");
+    let json = format!(r#"{{"v":1,"pages":[{pages}]}}"#);
+    let buffers = [json.as_bytes()];
+    PROGRESS.take();
+    call(
+        &mut runtime,
+        4,
+        engine,
+        &Request::lengths(&buffers),
+        &buffers,
+    )
+    .expect("a PDF");
+    let reports = PROGRESS.take();
+    assert_eq!(reports.first(), Some(&(0, -1.0, -1.0, 0.0)));
+    assert_eq!(reports.last(), Some(&(4, 3.0, 3.0, 1.0)));
+    // Every written page with the page count.
+    let written = reports
+        .iter()
+        .filter(|report| report.0 == 2)
+        .map(|report| (report.1, report.2))
+        .collect::<Vec<_>>();
+    assert_eq!(written, [(0.0, 3.0), (1.0, 3.0), (2.0, 3.0), (3.0, 3.0)]);
+    // A failed render stops before its end.
+    let invalid = r#"{"v":1,"pages":[{"children":[{"t":"nope"}]}]}"#;
+    let buffers = [invalid.as_bytes()];
+    call(
+        &mut runtime,
+        4,
+        engine,
+        &Request::lengths(&buffers),
+        &buffers,
+    )
+    .expect_err("invalid");
+    assert!(PROGRESS.take().iter().all(|report| report.0 < 4));
 }
 
 #[test]

@@ -882,6 +882,7 @@ mod tests {
                 runs: &self.runs,
                 limits: &self.limits,
                 cancel: &self.cancel,
+                progress: &crate::progress::NO_PROGRESS,
                 hyphenation: None,
             })
         }

@@ -1,5 +1,6 @@
-//! One thread-safe function per engine delivers owned results in batches.
-//! Native deferreds stay on the JavaScript thread that created them.
+//! One thread-safe function per engine delivers owned results in batches,
+//! and the latest progress of each render before them. Native deferreds and
+//! progress callbacks stay on the JavaScript thread that created them.
 
 #![allow(unsafe_code)]
 
@@ -10,9 +11,12 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr::null_mut;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::Instant;
 
 use super::js::{Env, Error, Result, Value, check};
+use super::progress::{Spacing, Throttle};
 use super::{EngineResult, js_error, raw, render_result};
+use crate::{ProgressSink, RenderProgress};
 
 pub(super) enum OutputKind {
     Pdf,
@@ -31,11 +35,41 @@ type Rendered = EngineResult<Output>;
 
 struct Resolver {
     deferred: raw::Deferred,
+    /// The render's progress callback, referenced until the render settles.
+    progress: Option<raw::Ref>,
+    /// When the callback got which stage last.
+    spacing: Spacing,
     _notifier: Rc<Notifier>,
+}
+
+/// Calls a render's progress callback with the stage's number, the page and
+/// the page count (-1 when unknown) and the fraction. A callback that
+/// throws does not affect the render.
+fn report_progress(env: &Env<'_>, reference: raw::Ref, progress: &RenderProgress) {
+    let count = |value: Option<usize>| value.map_or(-1.0, |value| value as f64);
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: the reference lives until its resolver settles, which
+        // happens on this thread after the reports of a delivery.
+        let callback = unsafe { env.reference_value(reference) }?;
+        env.call(
+            callback,
+            [
+                env.number(f64::from(progress.stage.index()))?,
+                env.number(count(progress.page))?,
+                env.number(count(progress.pages))?,
+                env.number(progress.fraction)?,
+            ],
+        )
+    }));
 }
 
 impl Resolver {
     fn settle(self, env: &Env<'_>, rendered: Rendered) {
+        if let Some(reference) = self.progress {
+            // SAFETY: the resolver was removed from the pending map, so
+            // nothing reads its reference again.
+            unsafe { env.delete_reference(reference) };
+        }
         let output = catch_unwind(AssertUnwindSafe(|| match rendered {
             Ok(Output::Pdf(pdf)) => env.buffer(pdf).map(|value| (value, true)),
             Ok(Output::Detailed(output)) => render_result(env, output).map(|value| (value, true)),
@@ -86,9 +120,33 @@ unsafe impl Send for Signal {}
 struct Queue {
     signal: Option<Signal>,
     ready: VecDeque<(u64, Rendered)>,
+    /// The latest progress of each render that reported since the last
+    /// delivery; a delivery takes all of them.
+    progress: Vec<(u64, RenderProgress)>,
 }
 
 impl Queue {
+    /// Wakes the JavaScript thread. Returns false once the thread-safe
+    /// function is closing, which also drops everything queued.
+    fn wake(&mut self) -> bool {
+        let Some(Signal(handle)) = self.signal else {
+            return false;
+        };
+        // SAFETY: the lock protects the shared TSFN acquisition. Each wakeup
+        // has null data, so it needs no disposal if JS is no longer callable.
+        let status = unsafe {
+            (raw::api().napi_call_threadsafe_function)(handle, null_mut(), raw::TSFN_NONBLOCKING)
+        };
+        if status == raw::CLOSING {
+            // A closing return consumes the acquisition, so there is no release.
+            self.signal = None;
+            self.ready.clear();
+            self.progress.clear();
+            return false;
+        }
+        true
+    }
+
     fn release_signal(&mut self, abort: bool) {
         if let Some(Signal(handle)) = self.signal.take() {
             let mode = if abort {
@@ -138,9 +196,38 @@ impl Drop for Notifier {
 pub(super) struct Ticket {
     id: Option<u64>,
     queue: Arc<Mutex<Queue>>,
+    /// Whether the render was given a progress callback.
+    reports_progress: bool,
 }
 
 impl Ticket {
+    /// The sink of a render with a progress callback: it queues the
+    /// reports the [`Throttle`] admits, the latest one per render.
+    pub(super) fn progress_sink(&self) -> Option<ProgressSink> {
+        let id = self.id.filter(|_| self.reports_progress)?;
+        let queue = Arc::clone(&self.queue);
+        let throttle = Mutex::new(Throttle::default());
+        Some(ProgressSink::new(move |progress| {
+            if !lock(&throttle).admit(progress, Instant::now()) {
+                return;
+            }
+            let mut queue = lock(&queue);
+            if queue.signal.is_none() {
+                return;
+            }
+            if let Some(entry) = queue.progress.iter_mut().find(|(render, _)| *render == id) {
+                // A wakeup is pending since the list became non-empty.
+                entry.1 = *progress;
+                return;
+            }
+            let wake = queue.progress.is_empty();
+            queue.progress.push((id, *progress));
+            if wake {
+                queue.wake();
+            }
+        }))
+    }
+
     pub(super) fn complete(mut self, rendered: Rendered) {
         if let Some(id) = self.id.take() {
             self.enqueue(id, rendered);
@@ -149,26 +236,13 @@ impl Ticket {
 
     fn enqueue(&self, id: u64, rendered: Rendered) {
         let mut queue = lock(&self.queue);
-        let Some(Signal(handle)) = queue.signal else {
+        if queue.signal.is_none() {
             return;
-        };
+        }
         let notify = queue.ready.len().is_multiple_of(BATCH_SIZE);
         queue.ready.push_back((id, rendered));
         if notify {
-            // SAFETY: the lock protects the shared TSFN acquisition. Each wakeup
-            // has null data, so it needs no disposal if JS is no longer callable.
-            let status = unsafe {
-                (raw::api().napi_call_threadsafe_function)(
-                    handle,
-                    null_mut(),
-                    raw::TSFN_NONBLOCKING,
-                )
-            };
-            if status == raw::CLOSING {
-                // A closing return consumes the acquisition, so there is no release.
-                queue.signal = None;
-                queue.ready.clear();
-            }
+            queue.wake();
         }
     }
 }
@@ -211,11 +285,31 @@ unsafe extern "C" fn deliver(env: raw::Env, _: raw::Value, context: *mut c_void,
         Rc::increment_strong_count(context);
         (Rc::from_raw(context), Env::from_raw(env))
     };
-    let batch = {
+    let (batch, progress) = {
         let mut queue = lock(&local.queue);
         let count = queue.ready.len().min(BATCH_SIZE);
-        queue.ready.drain(..count).collect::<Vec<_>>()
+        let batch = queue.ready.drain(..count).collect::<Vec<_>>();
+        (batch, std::mem::take(&mut queue.progress))
     };
+    // A render queues its last progress before its result, so the callback
+    // sees it before the promise settles.
+    for (id, report) in progress {
+        // Release the borrow before the callback, which may reenter JS.
+        let callback = local
+            .pending
+            .borrow_mut()
+            .get_mut(&id)
+            .and_then(|resolver| {
+                let reference = resolver.progress?;
+                resolver
+                    .spacing
+                    .admit(&report, Instant::now())
+                    .then_some(reference)
+            });
+        if let Some(reference) = callback {
+            report_progress(&env, reference, &report);
+        }
+    }
     for (id, rendered) in batch {
         // Release the borrow before conversion/settlement, which may reenter JS.
         let resolver = local.pending.borrow_mut().remove(&id);
@@ -237,6 +331,7 @@ unsafe extern "C" fn cleanup(context: *mut c_void) {
     // Serialize the last release with workers that may still be rendering.
     queue.release_signal(true);
     queue.ready.clear();
+    queue.progress.clear();
     drop(queue);
     // Deferreds can only be settled with a live JS callback scope.
     local.pending.borrow_mut().clear();
@@ -309,14 +404,32 @@ impl Completions {
         Ok(Self { local, notifier })
     }
 
-    pub(super) fn register<'env>(&self, env: &Env<'env>) -> Result<(Ticket, Value<'env>)> {
+    /// A promise for a new render and the ticket that settles it. The
+    /// render's `progress` callback is referenced until then.
+    pub(super) fn register<'env>(
+        &self,
+        env: &Env<'env>,
+        progress: Option<Value<'env>>,
+    ) -> Result<(Ticket, Value<'env>)> {
         let id = self.local.next_id.get();
         let next = id
             .checked_add(1)
             .ok_or_else(|| Error::internal("render id exhausted"))?;
         self.local.next_id.set(next);
+        let reference = progress
+            .map(|callback| env.reference(callback))
+            .transpose()?;
+        let release = |error| {
+            if let Some(reference) = reference {
+                // SAFETY: the reference was never stored.
+                unsafe { env.delete_reference(reference) };
+            }
+            error
+        };
         if self.local.pending.borrow().is_empty() {
-            lock(&self.local.queue).keep_alive(env, true)?;
+            lock(&self.local.queue)
+                .keep_alive(env, true)
+                .map_err(release)?;
         }
         let mut deferred = null_mut();
         let mut promise = null_mut();
@@ -327,12 +440,14 @@ impl Completions {
             if self.local.pending.borrow().is_empty() {
                 let _ = lock(&self.local.queue).keep_alive(env, false);
             }
-            return Err(error);
+            return Err(release(error));
         }
         self.local.pending.borrow_mut().insert(
             id,
             Resolver {
                 deferred,
+                progress: reference,
+                spacing: Spacing::default(),
                 _notifier: Rc::clone(&self.notifier),
             },
         );
@@ -342,6 +457,7 @@ impl Completions {
             Ticket {
                 id: Some(id),
                 queue: Arc::clone(&self.local.queue),
+                reports_progress: reference.is_some(),
             },
             promise,
         ))

@@ -886,6 +886,7 @@ mod tests {
             runs: &runs,
             limits: &limits,
             cancel: &cancel,
+            progress: &crate::progress::NO_PROGRESS,
             hyphenation: None,
         });
         // The paragraph's language is short; the inline run's is not.

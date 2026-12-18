@@ -33,6 +33,7 @@ function manualRenderer() {
     const calls: {
         label: string
         signal: AbortSignal | undefined
+        onProgress: RenderOptions['onProgress']
         resolve: (value: RenderResult) => void
         reject: (reason: unknown) => void
     }[] = []
@@ -40,7 +41,13 @@ function manualRenderer() {
         renderDetailed: (input, options?: RenderOptions) =>
             new Promise<RenderResult>((resolve, reject) => {
                 const label = JSON.stringify(input)
-                calls.push({ label, signal: options?.signal, resolve, reject })
+                calls.push({
+                    label,
+                    signal: options?.signal,
+                    onProgress: options?.onProgress,
+                    resolve,
+                    reject,
+                })
             }),
     }
     return { renderer, calls }
@@ -59,6 +66,53 @@ const tick = (ms = 0): Promise<void> =>
     new Promise((resolve) => setTimeout(resolve, ms))
 
 describe('schedulePdfRender', () => {
+    test('shows the progress while the document renders', async () => {
+        const { renderer, calls } = manualRenderer()
+        const holder = stateHolder()
+        schedulePdfRender({
+            document: doc('a'),
+            engine: renderer,
+            debounceMs: 0,
+            update: holder.update,
+        })
+        await tick()
+        const call = calls[0]
+        call?.onProgress?.({
+            stage: 'write',
+            page: 4,
+            pages: 134,
+            fraction: 0.5,
+        })
+        expect(holder.current()).toMatchObject({
+            status: 'rendering',
+            progress: { stage: 'write', page: 4, pages: 134 },
+        })
+        call?.resolve(result('a'))
+        await tick()
+        expect(holder.current().status).toBe('done')
+        expect(holder.current().progress).toBeUndefined()
+
+        // The next render starts without the old progress, and a failed
+        // one drops its own.
+        const cancel = schedulePdfRender({
+            document: doc('b'),
+            engine: renderer,
+            debounceMs: 0,
+            update: holder.update,
+        })
+        expect(holder.current()).toMatchObject({ status: 'rendering' })
+        await tick()
+        calls[1]?.onProgress?.({ stage: 'layout', fraction: 0.1 })
+        calls[1]?.reject(new Error('broken'))
+        await tick()
+        expect(holder.current().status).toBe('failed')
+        expect(holder.current().progress).toBeUndefined()
+        cancel()
+        // Updates of a cancelled render are dropped.
+        calls[1]?.onProgress?.({ stage: 'write', fraction: 0.6 })
+        expect(holder.current().progress).toBeUndefined()
+    })
+
     test('renders after the debounce and reports the PDF', async () => {
         const { renderer, calls } = manualRenderer()
         const holder = stateHolder()

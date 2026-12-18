@@ -4,7 +4,7 @@
 
 use std::cell::RefCell;
 
-use crate::{Error, ErrorCode};
+use crate::{Error, ErrorCode, RenderProgress};
 
 use super::Runtime;
 use super::wire::{allocation_failed, invalid};
@@ -99,6 +99,24 @@ unsafe extern "C" {
     fn host_length(index: u32) -> f64;
     #[link_name = "copy"]
     fn host_copy(index: u32, ptr: u32, len: u32) -> u32;
+    #[link_name = "progress"]
+    fn host_progress(stage: u32, page: f64, pages: f64, fraction: f64);
+}
+
+/// Reports a render's progress to the host while the render runs: the
+/// stage's number, the page and the page count (-1 when unknown) and the
+/// fraction. Older hosts' renders pass no callback, and the host ignores
+/// reports without one.
+pub(super) fn report_progress(progress: &RenderProgress) {
+    let count = |value: Option<usize>| value.map_or(-1.0, |value| value as f64);
+    let (page, pages) = (count(progress.page), count(progress.pages));
+    #[cfg(target_arch = "wasm32")]
+    // SAFETY: this synchronous import takes only numbers.
+    unsafe {
+        host_progress(progress.stage.index(), page, pages, progress.fraction);
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    super::tests::host_progress(progress.stage.index(), page, pages, progress.fraction);
 }
 
 pub(super) fn buffer_length(index: u32) -> Result<u32, Error> {

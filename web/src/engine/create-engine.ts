@@ -15,16 +15,22 @@ import {
     prepareInputSync as prepareSync,
 } from './prepare.ts'
 import { localPreview } from './preview.ts'
+import { progressReporter, withProgressEnd } from './progress.ts'
 import { renderBatch } from './render-many.ts'
 import { toRenderResult } from './render-result.ts'
 import { pdfStream } from './render-stream.ts'
-import type { Backend, EncodedDocument } from './Types/backend.ts'
+import type {
+    Backend,
+    BackendProgress,
+    EncodedDocument,
+} from './Types/backend.ts'
 import type { Engine, EngineOptions, RenderInput } from './Types/engine.ts'
 import type { SourceLocator } from './Types/errors.ts'
 import type {
     BatchOptions,
     PreviewOptions,
     RenderOptions,
+    RenderProgress,
 } from './Types/render-options.ts'
 
 const rethrow = (error: unknown, locate?: SourceLocator): never => {
@@ -79,11 +85,13 @@ export async function createEngine(
         renderEncoded: (
             document: EncodedDocument,
             signal: AbortSignal,
+            progress: BackendProgress | undefined,
         ) => Promise<T>,
         resultOf: (result: T, locate: SourceLocator | undefined) => R,
     ): ((
         input: RenderInput,
         signal: AbortSignal | undefined,
+        onProgress?: (progress: RenderProgress) => void,
     ) => Promise<R>) => {
         const onOk = (result: T, locate?: SourceLocator): R => {
             throwIfAborted(closeSignal)
@@ -92,18 +100,30 @@ export async function createEngine(
         return (
             input: RenderInput,
             signal: AbortSignal | undefined,
+            onProgress?: (progress: RenderProgress) => void,
         ): Promise<R> =>
             lifecycle.run(signal, async (call) => {
                 throwIfAborted(call)
+                const reporter = progressReporter(onProgress, call)
                 const { document, locate } = await prepare(input, call)
                 throwIfAborted(call)
                 try {
-                    const work = lifecycle.track(
-                        withEncodedDocument(
-                            document,
-                            (encoded) => renderEncoded(encoded, call),
-                            synchronousHandoff,
+                    // The engine's last update comes before its result; a
+                    // callback that threw fails the render now.
+                    const work = withProgressEnd(
+                        lifecycle.track(
+                            withEncodedDocument(
+                                document,
+                                (encoded) =>
+                                    renderEncoded(
+                                        encoded,
+                                        call,
+                                        reporter?.report,
+                                    ),
+                                synchronousHandoff,
+                            ),
                         ),
+                        reporter,
                     )
                     if (signal !== undefined) {
                         return resultOf(await raceAbort(work, call), locate)
@@ -170,9 +190,13 @@ export async function createEngine(
         themeWarnings,
         threads: backend.threads,
         render: (input, renderOptions?: RenderOptions) =>
-            render(input, renderOptions?.signal),
+            render(input, renderOptions?.signal, renderOptions?.onProgress),
         renderDetailed: (input, renderOptions?: RenderOptions) =>
-            renderDetailed(input, renderOptions?.signal),
+            renderDetailed(
+                input,
+                renderOptions?.signal,
+                renderOptions?.onProgress,
+            ),
         renderSync: (input, renderOptions?: RenderOptions) => {
             lifecycle.assertOpen()
             throwIfAborted(renderOptions?.signal)
@@ -194,16 +218,20 @@ export async function createEngine(
         renderMany: renderMany as Engine['renderMany'],
         renderPreview: (input, previewOptions?: PreviewOptions) =>
             renderInput(
-                (document, signal) =>
+                (document, signal, progress) =>
                     backend.renderPreview(
                         document,
                         previewOptions?.request ?? '',
                         signal,
+                        progress,
                     ),
                 localPreview,
-            )(input, previewOptions?.signal),
+            )(input, previewOptions?.signal, previewOptions?.onProgress),
         renderToStream: (input, renderOptions?: RenderOptions) =>
-            pdfStream((signal) => render(input, signal), renderOptions?.signal),
+            pdfStream(
+                (signal) => render(input, signal, renderOptions?.onProgress),
+                renderOptions?.signal,
+            ),
         exportPages,
         mergePdfs,
         stats: () => {

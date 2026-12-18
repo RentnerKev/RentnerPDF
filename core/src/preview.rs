@@ -26,6 +26,7 @@ mod tests;
 use std::borrow::Cow;
 
 use crate::layout::Purpose;
+use crate::progress::Progress;
 use crate::{Engine, Error, RenderInput};
 
 use encode::Encoder;
@@ -59,9 +60,18 @@ impl Engine {
             return self.render(input);
         };
         let sources = input.take_assets();
-        match self.draw_list(input.without_assets(), &sources, &request)? {
+        // One progress for both layouts: the fallback's reports go on
+        // where the draw list's stopped.
+        let sink = input.progress_sink().cloned();
+        let cancel = input.cancel_token().cloned();
+        let progress = Progress::new(sink.as_ref(), cancel.as_ref());
+        match self.draw_list_with(input.without_assets(), &sources, &request, &progress)? {
             Some(list) => Ok(list),
-            None => self.render(input.with_assets(sources)),
+            None => {
+                let assets = sources.into_iter().map(Cow::Owned).collect();
+                self.render_input(input, assets, false, &progress)
+                    .map(|output| output.pdf)
+            }
         }
     }
 
@@ -77,6 +87,22 @@ impl Engine {
         assets: &[Vec<u8>],
         request: &PreviewRequest,
     ) -> Result<Option<Vec<u8>>, Error> {
+        let sink = input.progress_sink().cloned();
+        let cancel = input.cancel_token().cloned();
+        let progress = Progress::new(sink.as_ref(), cancel.as_ref());
+        self.draw_list_with(input, assets, request, &progress)
+    }
+
+    /// [`Engine::draw_list`], reporting to `progress`: its stages up to the
+    /// layout, then [`RenderStage::Done`](crate::RenderStage::Done) once
+    /// the list is complete.
+    fn draw_list_with(
+        &self,
+        input: RenderInput<'_>,
+        assets: &[Vec<u8>],
+        request: &PreviewRequest,
+        progress: &Progress<'_>,
+    ) -> Result<Option<Vec<u8>>, Error> {
         let borrowed = assets
             .iter()
             .map(|source| Cow::Borrowed(source.as_slice()))
@@ -85,8 +111,10 @@ impl Engine {
             input,
             borrowed,
             Purpose::Preview,
+            progress,
             |mut layout, text, _, loaded, document, _| {
-                let pages = request.pages(layout.page_count());
+                let page_count = layout.page_count();
+                let pages = request.pages(page_count);
                 let fields = forms::Fields::new(&document.form_fields, &layout, text)?;
                 let mut encoder = Encoder::new(text, &loaded, assets, request, &layout);
                 let outline = encoder.outline(&std::mem::take(&mut layout.outline));
@@ -94,7 +122,11 @@ impl Engine {
                 layout.paint_pages(text, &pages, |index, page| {
                     encoder.page(index, page, &fields)
                 })?;
-                Ok(encoder.finish(&outline))
+                let list = encoder.finish(&outline);
+                if list.is_some() {
+                    text.progress.done(page_count);
+                }
+                Ok(list)
             },
         )
     }

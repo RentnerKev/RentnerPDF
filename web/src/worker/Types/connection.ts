@@ -1,3 +1,4 @@
+import type { BackendProgress } from '../../engine/Types/backend.ts'
 import type { WorkerReply, WorkerRequestBody } from './protocol.ts'
 
 export type WorkerRequestFactory = () => readonly [
@@ -12,10 +13,12 @@ export interface WorkerConnection {
      * one, then resolves with the answer.
      * An aborted `signal` rejects at once with `ABORTED`: a request still
      * waiting is never posted, and the answer to a posted one is dropped.
+     * `progress` receives the worker's progress messages until then.
      */
     request(
         build: WorkerRequestFactory,
         signal?: AbortSignal,
+        progress?: BackendProgress,
     ): Promise<WorkerReply>
     /** Rejects every pending and later request with `reason`. */
     close(reason: unknown): void
@@ -27,6 +30,7 @@ export interface PendingRequest {
     readonly build: WorkerRequestFactory
     readonly resolve: (reply: WorkerReply) => void
     readonly reject: (reason: unknown) => void
+    readonly progress?: BackendProgress | undefined
     /** Removes the abort listener; called once the request settled. */
     readonly cleanup: () => void
     settled: boolean

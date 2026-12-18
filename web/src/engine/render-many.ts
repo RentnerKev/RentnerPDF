@@ -3,12 +3,17 @@
 import { throwIfAborted } from './abort.ts'
 import type { EngineLifecycle } from './lifecycle.ts'
 import type { RenderInput } from './Types/engine.ts'
-import type { BatchOptions, BatchResult } from './Types/render-options.ts'
+import type {
+    BatchOptions,
+    BatchResult,
+    RenderProgress,
+} from './Types/render-options.ts'
 import type { RenderResult } from './Types/render-result.ts'
 
 type BatchRender = (
     input: RenderInput,
     signal: AbortSignal,
+    onProgress?: (progress: RenderProgress) => void,
 ) => Promise<RenderResult>
 
 /** A batch is one engine call. It starts when its first result is requested. */
@@ -22,7 +27,10 @@ export async function* renderBatch(
     const call = lifecycle.begin(options.signal)
     const { signal } = call
     try {
-        const { stopOnError = false } = options
+        const { stopOnError = false, onProgress } = options
+        if (onProgress !== undefined && typeof onProgress !== 'function') {
+            throw new TypeError('onProgress must be a function')
+        }
         const concurrency =
             options.concurrency ?? (threads === 0 ? 1 : threads * 2)
         if (!Number.isSafeInteger(concurrency) || concurrency < 1) {
@@ -57,7 +65,16 @@ export async function* renderBatch(
                 return {
                     index,
                     ok: true,
-                    ...(await render(input, controller.signal)),
+                    ...(await render(
+                        input,
+                        controller.signal,
+                        onProgress &&
+                            ((progress) => {
+                                onProgress(
+                                    Object.freeze({ ...progress, index }),
+                                )
+                            }),
+                    )),
                 }
             } catch (error) {
                 return { index, ok: false, error }

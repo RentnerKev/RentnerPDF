@@ -36,6 +36,7 @@ fn convert_with(markup: &str, limits: &Limits) -> Result<Converted, Error> {
         runs: &runs,
         limits,
         cancel: &cancel,
+        progress: &crate::progress::NO_PROGRESS,
         hyphenation: None,
     };
     convert(markup.as_bytes(), text, limits.max_total_image_pixels)

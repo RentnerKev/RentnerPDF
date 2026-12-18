@@ -136,6 +136,7 @@ fn svgs_are_kept_per_font_generation() {
         runs: &runs,
         limits: &limits,
         cancel: &cancel,
+        progress: &crate::progress::NO_PROGRESS,
         hyphenation: None,
     };
     let reads = Cell::new(0);

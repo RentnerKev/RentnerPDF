@@ -191,6 +191,83 @@ describe('createWorkerEngine', () => {
         expect(Array.from(fromJsx)).toEqual(Array.from(fromIr))
     })
 
+    test('passes on the progress the worker posts while it renders', async () => {
+        const asked: boolean[] = []
+        const worker = serve({
+            render: (_document, progress) => {
+                asked.push(progress !== undefined)
+                progress?.(1, -1, -1, 0.1)
+                progress?.(2, 1, 2, 0.6)
+                progress?.(4, 2, 2, 1)
+                return {
+                    pdf: pdfOf('two pages'),
+                    pageCount: 2,
+                    warnings: [],
+                    diagnostics: [],
+                }
+            },
+        })
+        const engine = await createWorkerEngine({ worker: worker.port })
+        const updates: unknown[] = []
+        const result = await engine.renderDetailed(hello, {
+            onProgress: (progress) => updates.push(progress),
+        })
+        expect(result.pageCount).toBe(2)
+        expect(updates).toEqual([
+            { stage: 'layout', fraction: 0.1 },
+            { stage: 'write', page: 1, pages: 2, fraction: 0.6 },
+            { stage: 'done', page: 2, pages: 2, fraction: 1 },
+        ])
+        // Without a callback the worker is not asked for progress.
+        await engine.render(hello)
+        expect(asked).toEqual([true, false])
+    })
+
+    test('fails with what the progress callback threw, also when the render fails', async () => {
+        const worker = serve({
+            render: (_document, progress) => {
+                progress?.(1, -1, -1, 0.1)
+                throw engineError('LIMIT_EXCEEDED', 'too many pages')
+            },
+        })
+        const engine = await createWorkerEngine({ worker: worker.port })
+        const thrown = new Error('the progress bar is gone')
+        const error = await settle(
+            engine.render(hello, {
+                onProgress: () => {
+                    throw thrown
+                },
+            }),
+        )
+        expect(error).toBe(thrown)
+    })
+
+    test('an abort in the end it reports itself rejects the render', async () => {
+        const worker = serve()
+        const engine = await createWorkerEngine({ worker: worker.port })
+        const controller = new AbortController()
+        const error = await settle(
+            engine.render(hello, {
+                signal: controller.signal,
+                onProgress: () => controller.abort(),
+            }),
+        )
+        expect(error).toMatchObject({ code: 'ABORTED' })
+    })
+
+    test('reports the end of a render in a worker that posts no progress', async () => {
+        const worker = serve()
+        const engine = await createWorkerEngine({ worker: worker.port })
+        const updates: unknown[] = []
+        const onProgress = (progress: unknown) => updates.push(progress)
+        await engine.renderDetailed(hello, { onProgress })
+        await engine.render(hello, { onProgress })
+        expect(updates).toEqual([
+            { stage: 'done', page: 1, pages: 1, fraction: 1 },
+            { stage: 'done', fraction: 1 },
+        ])
+    })
+
     test('transfers the PDF and copies the caller’s image bytes', async () => {
         const worker = serve()
         const engine = await createWorkerEngine({ worker: worker.port })
