@@ -2,6 +2,8 @@
 import { expect, test } from 'bun:test'
 import * as React from 'react'
 import type {
+    PdfAnnotation,
+    PdfFileOptions,
     PdfFormField,
     PdfFormValues,
     PdfOutlineItem,
@@ -13,6 +15,8 @@ import type {
     ViewerShellProps,
     ViewerTools,
 } from '../../react/Types/viewer.ts'
+import { annotationTools } from '../../react/viewer-annotation-tools.ts'
+import { ViewerInvoice } from '../../react/viewer-invoice.tsx'
 import { ViewerSearchBar } from '../../react/viewer-search-bar.tsx'
 import { ViewerShell } from '../../react/viewer-shell.tsx'
 import { ViewerSidebar } from '../../react/viewer-sidebar.tsx'
@@ -24,6 +28,9 @@ import {
     withReactRoot,
     type HostElement,
 } from './client-root.ts'
+import { withPageDocument } from './page-document.ts'
+import { fixture } from '../fixtures.ts'
+import { withDomParser } from '../invoice/dom-parser.ts'
 
 // React exposes act() in its development build.
 const clientTest = test.skipIf(process.env.NODE_ENV === 'production')
@@ -76,6 +83,7 @@ function fakeDocument(
         pageCount: contents.length,
         isEncrypted: false,
         getOutline: async () => outline,
+        getInvoiceFile: async () => undefined,
         getPageSize: () => size,
         getPageContent: async (index) => contents[index] ?? emptyPage,
         getPdfBlob: async () => new Blob(['%PDF-']),
@@ -260,6 +268,225 @@ clientTest(
             expect(page()).toBe('1')
             expect(viewport.scrollTop).toBe(scrollTop)
         })
+    },
+)
+
+clientTest(
+    'highlights a match and comments on pages with the keyboard',
+    async () => {
+        const files: PdfFileOptions[] = []
+        const document = fakeDocument({
+            getPdfBlob: async (options = {}) => {
+                files.push(options)
+                return new Blob(['%PDF-'])
+            },
+        })
+        const changes: (readonly PdfAnnotation[])[] = []
+        const notes = () =>
+            changes.at(-1)?.map((item) => `${item.type} ${item.pageIndex + 1}`)
+        await withViewer(
+            ready(document),
+            async ({ all, get, click, press, until, viewport, errors }) => {
+                // Without any text to mark, the panel says what to do.
+                await press('h')
+                await until(() =>
+                    all('Highlights and comments').some((list) =>
+                        list.parentNode?.textContent.includes('Select text'),
+                    ),
+                )
+                expect(changes).toEqual([])
+
+                await press('PageDown')
+                await press('c')
+                await until(() => all('Comment on page 2').length === 1)
+                await enter(get('Comment on page 2'), 'Who pays?')
+                const marker = get('Comment: Who pays?')
+                await fire(marker, 'keydown', { key: 'ArrowDown' })
+                expect(changes.at(-1)).toEqual([
+                    {
+                        type: 'comment',
+                        pageIndex: 1,
+                        x: 12,
+                        y: 16,
+                        text: 'Who pays?',
+                    },
+                ])
+
+                await press('f', control)
+                await enter(get('Find in document'), 'invoice 42')
+                await until(() => viewport.textContent.includes('Invoice 42'))
+                await until(() =>
+                    viewport
+                        .findAll(({ tagName }) => tagName === 'MARK')
+                        .some(
+                            (mark) =>
+                                mark.getAttribute('data-current') !== null,
+                        ),
+                )
+                await press('h')
+                await until(() => notes()?.length === 2)
+                expect(notes()).toEqual(['highlight 1', 'comment 2'])
+                expect(changes.at(-1)![0]).toEqual({
+                    type: 'highlight',
+                    pageIndex: 0,
+                    boxes: [box],
+                    text: 'Invoice 42',
+                })
+
+                await withPageDocument(async ({ downloads }) => {
+                    await click('Download PDF')
+                    await until(() => downloads.length === 1)
+                })
+                expect(files[0]?.annotations).toEqual([...changes.at(-1)!])
+
+                // The list leads to the page of the comment.
+                const item = byText(viewport.parentNode!, 'Comment, page 2')
+                await fire(item, 'click')
+                await until(() => all('Comment: Who pays?').length === 1)
+                await fire(get('Comment: Who pays?'), 'keydown', {
+                    key: 'Delete',
+                })
+                expect(viewport.ownerDocument.activeElement).toBe(viewport)
+                await click('Remove highlight on page 1')
+                expect(notes()).toEqual([])
+                expect(errors).toEqual([])
+            },
+            {
+                tools: { ...tools, annotations: annotationTools },
+                onAnnotationsChange: (annotations) =>
+                    void changes.push(annotations),
+            },
+        )
+    },
+)
+
+clientTest('has no comments for encrypted PDFs', async () => {
+    await withViewer(
+        ready(fakeDocument({ isEncrypted: true })),
+        async ({ all, press, viewport }) => {
+            await press('c')
+            await press('b')
+            expect(all('Highlights and comments')).toEqual([])
+            expect(viewport.textContent).not.toContain('Comment')
+        },
+        { tools: { ...tools, annotations: annotationTools } },
+    )
+})
+
+const labels = (root: HostElement) =>
+    byTag(root, 'BUTTON').map(({ textContent }) => textContent)
+const invoiceTools = { ...tools, Invoice: ViewerInvoice }
+const invoiceFile = (xml: string | Uint8Array) => ({
+    name: 'ZUGFeRD/invoice.xml',
+    xml: new Blob([typeof xml === 'string' ? xml : new Uint8Array(xml)]),
+})
+
+clientTest('shows the invoice data of the PDF and saves its XML', async () => {
+    const xml = fixture('zugferd/factur-x.xml')
+    const document = fakeDocument({
+        getInvoiceFile: async () => invoiceFile(xml),
+    })
+    const show = () =>
+        withViewer(
+            ready(document),
+            async ({ get, until, viewport, errors }) => {
+                const panel = get('Invoice data')
+                await until(() => byTag(panel, 'DL').length === 1)
+                const rows = byTag(panel, 'DL')[0]!.children.map((row) =>
+                    row.children.map(({ textContent }) => textContent),
+                )
+                expect(rows).toEqual([
+                    ['Invoice number', 'RE-2026-0042'],
+                    ['Document type', 'Invoice'],
+                    ['Issue date', '2026-12-01'],
+                    [
+                        'Seller',
+                        'Muster IT GmbHMusterstraße 112345 MusterstadtDEVAT ID DE123456789',
+                    ],
+                    ['Buyer', 'Beispiel AGBeispielweg 254321 BeispielstadtDE'],
+                    ['Currency', 'EUR'],
+                    ['Total without VAT', '705.00 EUR'],
+                    ['VAT', '133.95 EUR'],
+                    ['Total with VAT', '838.95 EUR'],
+                    ['Amount due', '838.95 EUR'],
+                    ['Profile', 'EN 16931'],
+                ])
+                await withPageDocument(async ({ downloads }) => {
+                    await fire(
+                        byText(viewport.parentNode!, 'Download XML'),
+                        'click',
+                    )
+                    expect(downloads[0]?.name).toBe('ZUGFeRD_invoice.xml')
+                    expect(await downloads[0]!.file).toEqual(xml)
+                })
+                expect(errors).toEqual([])
+            },
+            { tools: invoiceTools, sidebar: 'invoice' },
+        )
+    await withDomParser(show)
+})
+
+clientTest('says why there is no invoice data to show', async () => {
+    const failure = new Error('too large')
+    const cases = [
+        [undefined, 'contains no invoice data', false],
+        ['', 'is damaged', false],
+        ['<Invoice>', 'is damaged', true],
+        ['<Invoice/>', 'cannot show this kind', true],
+        [failure, 'Could not read', false],
+    ] as const
+    await withDomParser(async () => {
+        for (const [content, message, hasFile] of cases) {
+            const reading = Promise.withResolvers<void>()
+            const document = fakeDocument({
+                getInvoiceFile: async () => {
+                    await reading.promise
+                    if (content instanceof Error) throw content
+                    return content === undefined
+                        ? undefined
+                        : invoiceFile(content)
+                },
+            })
+            // oxlint-disable-next-line no-await-in-loop -- One viewer after another.
+            await withViewer(
+                ready(document),
+                async ({ get, until, errors }) => {
+                    const panel = get('Invoice data')
+                    expect(panel.textContent).toBe('Reading the invoice data…')
+                    reading.resolve()
+                    await until(() => panel.textContent.includes(message))
+                    expect(
+                        labels(panel.parentNode!).includes('Download XML'),
+                    ).toBe(hasFile)
+                    expect(errors).toEqual(
+                        content instanceof Error ? [failure] : [],
+                    )
+                },
+                { tools: invoiceTools, sidebar: 'invoice' },
+            )
+        }
+    })
+})
+
+clientTest(
+    'offers the invoice data only when the app asks for it',
+    async () => {
+        const viewer = ready(fakeDocument())
+        await withViewer(
+            viewer,
+            async ({ press, update, viewport, all }) => {
+                const root = viewport.parentNode!
+                await press('b')
+                expect(labels(root)).toContain('Outline')
+                expect(labels(root)).not.toContain('Invoice')
+                await update({ toolbar: { invoice: true } })
+                await fire(byText(root, 'Invoice'), 'click')
+                expect(all('Invoice data')).toHaveLength(1)
+                await update({ toolbar: true })
+                expect(all('Invoice data')).toEqual([])
+            },
+            { tools: invoiceTools },
+        )
     },
 )
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import {
     downloadName,
-    downloadPdf,
+    downloadBlob,
     printPdf,
 } from '../../react/viewer-files.ts'
 import { withPageDocument, type PrintFrame } from './page-document.ts'
@@ -42,7 +42,7 @@ describe('the name of a download', () => {
 
 test('a download goes through a link that does not stay', async () => {
     await withPageDocument(async ({ downloads }) => {
-        downloadPdf(pdf, 'offer.pdf')
+        downloadBlob(pdf, 'offer.pdf')
         const [download] = downloads
         expect(download?.name).toBe('offer.pdf')
         expect(await download!.file).toEqual(bytes)

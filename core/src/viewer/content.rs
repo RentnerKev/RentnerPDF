@@ -1,8 +1,12 @@
 //! Text and link regions in viewer coordinates.
 
-mod forms;
+pub(super) mod annotations;
+pub(super) mod forms;
+mod input;
+pub(super) mod invoice;
 mod links;
 pub(super) mod outline;
+mod revision;
 mod text;
 
 use std::sync::Arc;
@@ -18,6 +22,7 @@ pub(super) use forms::relay;
 #[cfg(rentnerpdf_layout_viewer)]
 pub(super) use forms::shaper;
 pub use forms::{FieldOption, FieldRegion, FieldType};
+pub use invoice::InvoiceFile;
 
 const MAX_CONTENT_WORK: u64 = 128 * 1024 * 1024;
 const MAX_LAYOUT_OPERATIONS: usize = 1_000_000;
@@ -38,6 +43,8 @@ pub struct PageContent {
     pub links: Vec<LinkRegion>,
     /// Interactive widgets on the page.
     pub fields: Vec<FieldRegion>,
+    /// Comments on the page, also those of highlights and other marks.
+    pub comments: Vec<CommentRegion>,
 }
 
 /// Unicode text with its origin and dimensions in viewer coordinates.
@@ -49,6 +56,15 @@ pub struct TextRegion {
     pub rect: Rect,
     /// Clockwise rotation in degrees.
     pub angle: f64,
+}
+
+/// The text of an annotation such as a note or a highlight.
+#[derive(Debug)]
+pub struct CommentRegion {
+    /// What the comment says, with a line feed between its lines.
+    pub text: String,
+    /// Area in top-left page coordinates.
+    pub rect: Rect,
 }
 
 /// A clickable area and its destination.
@@ -81,6 +97,7 @@ pub(super) struct Collector {
     content: PageContent,
     text_bytes: usize,
     link_bytes: usize,
+    comment_bytes: usize,
     layout_operations: usize,
 }
 
@@ -124,6 +141,23 @@ impl Collector {
             return Err(Error::Limit);
         }
         self.content.links.push(LinkRegion { rect, destination });
+        Ok(())
+    }
+
+    pub(super) fn comment(
+        &mut self,
+        text: String,
+        rect: Rect,
+        page_size: (f64, f64),
+    ) -> Result<(), Error> {
+        let Some(rect) = clipped_rect(rect, page_size) else {
+            return Ok(());
+        };
+        self.comment_bytes = self.comment_bytes.saturating_add(text.len());
+        if self.comment_bytes > MAX_LINK_BYTES || self.content.comments.len() >= MAX_LINKS {
+            return Err(Error::Limit);
+        }
+        self.content.comments.push(CommentRegion { text, rect });
         Ok(())
     }
 
@@ -187,19 +221,19 @@ impl Document {
         let mut collector = extractor.finish()?;
         let mut fields = Vec::new();
         let indexed_page = self.indexed.pages().get(index).ok_or(Error::PageNotFound)?;
-        if let Some(annotations) = indexed_page.raw().get::<Array>(b"Annots") {
+        if let Some(list) = indexed_page.raw().get::<Array>(b"Annots") {
             let mut resolver = links::Destinations::new(self);
-            resolver.charge(annotations.data().len())?;
+            resolver.charge(list.data().len())?;
             let mut form_reader = if self.has_acroform() {
                 forms::Reader::for_document(self)?
             } else {
                 None
             };
             if let Some(reader) = &mut form_reader {
-                reader.charge(annotations.data().len())?;
+                reader.charge(list.data().len())?;
             }
             let xref = self.indexed.xref();
-            for value in annotations.raw_iter() {
+            for value in list.raw_iter() {
                 let (annotation, reference) = match value {
                     MaybeRef::Ref(reference) => {
                         let Some(dict) = xref.get::<Dict>(reference) else {
@@ -220,6 +254,8 @@ impl Document {
                         &mut resolver,
                         &mut collector,
                     )?;
+                } else if let Some((text, rect)) = annotations::comment(&annotation) {
+                    collector.comment(text, transform.transform_rect_bbox(rect), size)?;
                 } else if let Some(reader) = &mut form_reader {
                     reader.charge(len)?;
                     if annotation.name_eq(b"Subtype", b"Widget") {
@@ -306,7 +342,22 @@ pub(super) fn encode(content: PageContent) -> Result<Vec<u8>, Error> {
             return Err(Error::Limit);
         }
     }
-    json.push_str("]}");
+    json.push(']');
+    #[cfg(not(rentnerpdf_layout_viewer))]
+    if !content.comments.is_empty() {
+        for (index, comment) in content.comments.into_iter().enumerate() {
+            json.push_str(if index == 0 {
+                ",\"comments\":[{\"text\":"
+            } else {
+                ",{\"text\":"
+            });
+            json_string(&mut json, &comment.text);
+            json_rect(&mut json, comment.rect);
+            json.push('}');
+        }
+        json.push(']');
+    }
+    json.push('}');
     if json.len() > MAX_JSON_BYTES {
         return Err(Error::Limit);
     }

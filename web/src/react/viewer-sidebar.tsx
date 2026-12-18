@@ -30,7 +30,9 @@ const sidebar: CSSProperties = {
 const tabs: readonly (readonly [PdfViewerSidebarTab, string])[] = [
     ['thumbnails', 'Thumbnails'],
     ['outline', 'Outline'],
+    ['comments', 'Comments'],
     ['export', 'Export'],
+    ['invoice', 'Invoice'],
 ]
 
 const ThumbnailButton = memo(function ThumbnailButton({
@@ -185,7 +187,9 @@ export const ViewerSidebar = memo(function ViewerSidebar(
             >
                 {tabs.map(
                     ([name, label]) =>
-                        (name !== 'export' || props.canExportPages) && (
+                        (name !== 'export' || props.canExportPages) &&
+                        (name !== 'comments' || props.canAnnotate) &&
+                        (name !== 'invoice' || props.canReadInvoice) && (
                             <button
                                 key={name}
                                 type="button"
@@ -198,7 +202,7 @@ export const ViewerSidebar = memo(function ViewerSidebar(
                         ),
                 )}
             </div>
-            {tab === 'export' ? (
+            {tab !== 'thumbnails' && tab !== 'outline' ? (
                 props.children
             ) : tab === 'thumbnails' ? (
                 <div

@@ -2,6 +2,7 @@
 import { type CSSProperties, type ReactElement } from 'react'
 import { viewerCss } from './viewer-styles.ts'
 import { usePdfViewerLogic } from './Hooks/usePdfViewerLogic.ts'
+import { emptyAnnotations } from './Hooks/useViewerAnnotations.ts'
 import { emptyMatches } from './Hooks/useViewerSearch.ts'
 import type { ViewerShellProps } from './Types/viewer.ts'
 import { PdfViewerPage } from './pdf-viewer-page.tsx'
@@ -34,7 +35,9 @@ export function ViewerShell(props: ViewerShellProps): ReactElement {
     const { title = 'PDF viewer', style } = props
     const { state, handler, refs } = usePdfViewerLogic(props)
     const { document, pageCount, part, unstyled } = state
-    const { Toolbar, SearchBar, Sidebar, Export } = props.tools
+    const { annotations } = state
+    const { Toolbar, SearchBar, Sidebar, Export, Invoice } = props.tools
+    const annotationTools = props.tools.annotations
     const hasToolbar = Object.values(state.toolbar).some(Boolean)
     return (
         <section
@@ -86,7 +89,18 @@ export function ViewerShell(props: ViewerShellProps): ReactElement {
                             onTab={handler.handleSidebarTab}
                             onError={handler.handleError}
                             canExportPages={state.canExportPages}
+                            canAnnotate={state.canAnnotate}
+                            canReadInvoice={state.canReadInvoice}
                         >
+                            {annotationTools &&
+                                state.sidebarTab === 'comments' && (
+                                    <annotationTools.List
+                                        part={part}
+                                        icons={props.toolbarIcons}
+                                        annotations={annotations}
+                                        goToPage={handler.goToPage}
+                                    />
+                                )}
                             {Export && state.sidebarTab === 'export' && (
                                 <Export
                                     part={part}
@@ -100,6 +114,13 @@ export function ViewerShell(props: ViewerShellProps): ReactElement {
                                     arrange={handler.handleArrange}
                                     isBusy={state.filesBusy}
                                     onExport={handler.handleExportPages}
+                                />
+                            )}
+                            {Invoice && state.sidebarTab === 'invoice' && (
+                                <Invoice
+                                    part={part}
+                                    document={document.document}
+                                    onError={handler.handleError}
                                 />
                             )}
                         </Sidebar>
@@ -145,6 +166,14 @@ export function ViewerShell(props: ViewerShellProps): ReactElement {
                                     }
                                     formValues={state.forms.values}
                                     onFormChange={state.forms.change}
+                                    annotationTools={annotationTools}
+                                    annotations={
+                                        annotations.state.byPage.get(
+                                            page.index,
+                                        ) ?? emptyAnnotations
+                                    }
+                                    isPlacing={annotations.state.isPlacing}
+                                    annotationHandler={annotations.handler}
                                     onError={handler.handleError}
                                 />
                             ))}

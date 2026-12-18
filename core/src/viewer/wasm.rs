@@ -12,7 +12,10 @@ use crate::viewer::{Error, Frame, MAX_FILE_BYTES, content};
 // PDF files do not need the layout engine, and direct previews do not
 // need the PDF reader. Link only the selected source into each binary.
 #[cfg(not(rentnerpdf_layout_viewer))]
-use crate::viewer::{Document, content::relay::Relay};
+use crate::viewer::{
+    Document,
+    content::{annotations, forms, relay::Relay},
+};
 #[cfg(rentnerpdf_layout_viewer)]
 use crate::viewer::{
     LayoutDocument as Document, LayoutFonts,
@@ -41,6 +44,8 @@ struct Runtime {
     supplied_fonts: Vec<crate::data::Data>,
     #[cfg(not(rentnerpdf_layout_viewer))]
     form_text: Vec<u8>,
+    #[cfg(not(rentnerpdf_layout_viewer))]
+    annotations: Vec<u8>,
     #[cfg(rentnerpdf_layout_viewer)]
     layout: LayoutInputs,
     document: Option<Document>,
@@ -441,6 +446,20 @@ pub extern "C" fn rpdf_viewer_outline() -> u32 {
     })
 }
 
+// The XML of an electronic invoice. Without any, the content is empty.
+#[cfg(not(rentnerpdf_layout_viewer))]
+#[unsafe(no_mangle)]
+pub extern "C" fn rpdf_viewer_invoice() -> u32 {
+    clear_missing();
+    RUNTIME.with_borrow_mut(|runtime| {
+        runtime.content = Vec::new();
+        let Some(document) = &runtime.document else {
+            return Status::NoDocument as u32;
+        };
+        runtime.set_content(document.invoice().map(content::invoice::encode))
+    })
+}
+
 // The packaged font, or one that the application supplies for this export.
 #[cfg(not(rentnerpdf_layout_viewer))]
 #[unsafe(no_mangle)]
@@ -471,13 +490,24 @@ pub extern "C" fn rpdf_viewer_form_text() -> u32 {
     })
 }
 
-// Ends an export: drops the supplied fonts and the answers.
+// The highlights and comments that `rpdf_viewer_fill` adds.
+#[cfg(not(rentnerpdf_layout_viewer))]
+#[unsafe(no_mangle)]
+pub extern "C" fn rpdf_viewer_annotations() -> u32 {
+    RUNTIME.with_borrow_mut(|runtime| {
+        runtime.annotations = runtime.input.take().unwrap_or_default();
+        Status::Ok as u32
+    })
+}
+
+// Ends an export: drops the supplied fonts, the answers and the annotations.
 #[cfg(not(rentnerpdf_layout_viewer))]
 #[unsafe(no_mangle)]
 pub extern "C" fn rpdf_viewer_release_form() {
     RUNTIME.with_borrow_mut(|runtime| {
         runtime.supplied_fonts = Vec::new();
         runtime.form_text = Vec::new();
+        runtime.annotations = Vec::new();
     });
 }
 
@@ -499,12 +529,17 @@ pub extern "C" fn rpdf_viewer_fill() -> u32 {
             Ok(relay) => relay,
             Err(error) => return Status::from(error) as u32,
         };
-        let output = document.filled_pdf_with_shaper(
-            &input,
-            runtime.supplied_fonts.clone(),
-            runtime.form_font.clone(),
-            &mut relay,
-        );
+        let output = document.revised_pdf(|revision| {
+            forms::export::fill(
+                document,
+                &input,
+                runtime.supplied_fonts.clone(),
+                runtime.form_font.clone(),
+                &mut relay,
+                revision,
+            )?;
+            annotations::annotate(document, &runtime.annotations, revision)
+        });
         let requests = relay.into_requests();
         if output.is_ok() && !requests.is_empty() {
             runtime.content = requests;

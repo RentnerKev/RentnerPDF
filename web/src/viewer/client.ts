@@ -19,6 +19,7 @@ import type {
 } from './Types/protocol.ts'
 import type {
     OpenPdfOptions,
+    PdfInvoiceFile,
     PdfOutlineItem,
     PdfPageContent,
     PdfPageFrame,
@@ -331,29 +332,53 @@ class ViewerClient {
         return reply.items
     }
 
-    async file({ values, fonts, parts }: ViewerFileRequest): Promise<Blob> {
+    async invoice(): Promise<PdfInvoiceFile | undefined> {
+        const source = this.#source
+        if (source && 'layout' in source) return source.layout.invoice
+        const reply = await this.#run({ type: 'invoice' })
+        if (reply.type !== 'invoice') throw new Error('Expected invoice data')
+        return reply.file
+    }
+
+    async file({
+        values,
+        fonts,
+        annotations,
+        parts,
+    }: ViewerFileRequest): Promise<Blob> {
         const hasEdits = Boolean(values && Object.keys(values).length)
+        const isChanged = hasEdits || annotations !== undefined
         const partial = !!this.ranges
         if (partial) {
             const worker = this.#worker
             const source = await this.#load(0)
             if (source !== this.#source || worker !== this.#worker)
                 throw abortedError(undefined)
-            if (!hasEdits) this.interrupt()
+            if (!isChanged) this.interrupt()
         }
         const source = this.#source
         if (!source) throw abortedError(undefined)
         if ('pdf' in source) {
-            if (!hasEdits && !parts)
+            if (!isChanged && !parts)
                 return source.pdf.slice(0, source.pdf.size, 'application/pdf')
-            if (hasEdits && this.encrypted)
-                throw new Error('Cannot modify encrypted PDF forms')
+            if (isChanged && this.encrypted)
+                throw new Error(
+                    hasEdits
+                        ? 'Cannot modify encrypted PDF forms'
+                        : 'Cannot annotate encrypted PDFs',
+                )
         } else if (hasEdits)
             throw new Error('Cannot modify forms on a direct layout')
         const reply = await this.#run(
-            hasEdits
-                ? { type: 'fill', values: values!, fonts, parts }
-                : { type: 'export', source, parts },
+            isChanged && 'pdf' in source
+                ? {
+                      type: 'fill',
+                      values: values ?? {},
+                      fonts,
+                      annotations,
+                      parts,
+                  }
+                : { type: 'export', source, annotations, parts },
             partial,
         )
         if (reply.type !== 'exported') throw new Error('Expected a PDF file')

@@ -8,11 +8,13 @@ import type { WasmEngine } from '../wasm/values.ts'
 import { toWorkerError } from '../worker/protocol.ts'
 import type {
     ViewerFileParts,
+    ViewerFileRequest,
     ViewerLayoutInput,
     ViewerRequest,
     ViewerResponse,
 } from './Types/protocol.ts'
 import type {
+    PdfInvoiceFile,
     PdfPageContent,
     PdfPageFrame,
     PdfOutlineItem,
@@ -46,6 +48,8 @@ interface PdfExports extends ViewerExports {
     rpdf_viewer_is_encrypted(): number
     rpdf_viewer_form_font(isSupplied: number): number
     rpdf_viewer_form_text(): number
+    rpdf_viewer_annotations(): number
+    rpdf_viewer_invoice(): number
     rpdf_viewer_release_form(): void
     rpdf_viewer_render_transparent(index: number, scale: number): number
     rpdf_viewer_fill(): number
@@ -436,6 +440,21 @@ function json<T>(bytes: Uint8Array): T {
     return JSON.parse(utf8Decoder.decode(bytes)) as T
 }
 
+/** The length of the name, the name and the XML. Nothing without a file. */
+function readInvoice(viewer: ViewerExports): PdfInvoiceFile | undefined {
+    if (!viewer.rpdf_viewer_content_len()) return undefined
+    return readContent(viewer, (bytes) => {
+        const length = new DataView(bytes.buffer, bytes.byteOffset).getUint32(
+            0,
+            true,
+        )
+        return {
+            name: utf8Decoder.decode(bytes.subarray(4, 4 + length)),
+            xml: new Blob([bytes.subarray(4 + length)], { type: 'text/xml' }),
+        }
+    })
+}
+
 const maxFormInputBytes = 1024 * 1024
 const maxFormFieldBytes = 65536
 
@@ -493,7 +512,7 @@ async function loadFormFont(): Promise<Uint8Array> {
 
 async function fill(
     viewer: ViewerExports,
-    { values, fonts = [] }: Extract<ViewerRequest, { type: 'fill' }>,
+    { values = {}, fonts = [], annotations }: ViewerFileRequest,
 ): Promise<Blob> {
     if (
         !('rpdf_viewer_fill' in viewer) ||
@@ -511,6 +530,10 @@ async function fill(
         check(pdfViewer.rpdf_viewer_form_font(Number(isSupplied)))
     }
     try {
+        if (annotations) {
+            write(viewer, await readBlob(annotations))
+            check(pdfViewer.rpdf_viewer_annotations())
+        }
         let status = run()
         if (status === formFontRequired) {
             addFont(await loadFormFont(), false)
@@ -598,6 +621,18 @@ async function exportLayout(layout: ViewerLayoutInput): Promise<Blob> {
     )
 }
 
+/** A written layout with annotations, which only the PDF reader can add. */
+async function annotate(pdf: Blob, annotations: Blob): Promise<Blob> {
+    const [compiled, bytes] = await Promise.all([
+        prepareModule(false),
+        readBlob(pdf),
+    ])
+    const reader = instantiate(compiled) as PdfExports
+    write(reader, bytes)
+    check(reader.rpdf_viewer_open())
+    return fill(reader, { annotations })
+}
+
 /** The selected pages of a PDF between the others, or the PDF as it is. */
 async function writeParts(
     pdf: Blob,
@@ -683,6 +718,13 @@ async function answer(request: ViewerRequest): Promise<void> {
             })
             return
         }
+        case 'invoice': {
+            if (!viewer) throw new Error('PDF viewer has no open document')
+            const reader = viewer as PdfExports
+            if (needsData(reader, reader.rpdf_viewer_invoice())) return
+            post({ type: 'invoice', file: readInvoice(reader) })
+            return
+        }
         case 'fill': {
             if (!viewer) throw new Error('PDF viewer has no open document')
             const filled = await fill(viewer, request)
@@ -694,11 +736,12 @@ async function answer(request: ViewerRequest): Promise<void> {
         }
         case 'export': {
             if (!viewer) throw new Error('PDF viewer has no open document')
-            const { source, parts } = request
-            const pdf =
+            const { source, annotations, parts } = request
+            let pdf =
                 'layout' in source
                     ? await exportLayout(source.layout)
                     : source.pdf
+            if (annotations) pdf = await annotate(pdf, annotations)
             post({ type: 'exported', pdf: await writeParts(pdf, parts) })
             return
         }
@@ -733,6 +776,7 @@ function isViewerRequest(value: unknown): value is ViewerRequest {
         type === 'content' ||
         type === 'fill' ||
         type === 'outline' ||
+        type === 'invoice' ||
         type === 'export'
     )
 }

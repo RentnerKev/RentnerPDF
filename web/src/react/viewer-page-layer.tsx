@@ -4,42 +4,22 @@ import {
     useLayoutEffect,
     useMemo,
     useRef,
-    type ComponentType,
     type CSSProperties,
     type ReactElement,
     type ReactNode,
 } from 'react'
-import type {
-    PdfFormField,
-    PdfFormValues,
-    PdfTextRun,
-    PdfViewerDocument,
-} from '../viewer/core.ts'
+import type { PdfTextRun } from '../viewer/core.ts'
 import { useViewerPageContent } from './Hooks/useViewerPageContent.ts'
-import type {
-    ViewerPageNavigation,
-    ViewerPageOverlayProps,
-} from './Types/viewer.ts'
+import type { PdfViewerPageProps } from './Types/viewer.ts'
 import { ViewerFields } from './viewer-fields.tsx'
 import { safeViewerLink } from './viewer-links.ts'
 import type { PdfSearchMatch } from './viewer-search.ts'
 import type { ViewerPart, ViewerPartProps } from './viewer-styles.ts'
 import { withTooltip } from './viewer-tooltip.tsx'
 
-interface LayerProps {
-    readonly part: ViewerPart
-    readonly document: PdfViewerDocument
-    readonly session: object
-    readonly Overlay: ComponentType<ViewerPageOverlayProps> | undefined
-    readonly rotation: number
+interface LayerProps extends Omit<PdfViewerPageProps, 'page'> {
     readonly index: number
     readonly scale: number
-    readonly matches: readonly PdfSearchMatch[]
-    readonly activeMatch: PdfSearchMatch | undefined
-    readonly formValues: PdfFormValues
-    readonly onFormChange: (field: PdfFormField, value: string) => void
-    readonly goToPage: ViewerPageNavigation
-    readonly onError: (error: unknown) => void
 }
 
 interface TextElement {
@@ -199,6 +179,10 @@ export const ViewerPageLayer = memo(function ViewerPageLayer({
     activeMatch,
     formValues,
     onFormChange,
+    annotationTools,
+    annotations,
+    isPlacing,
+    annotationHandler,
     goToPage,
     onError,
 }: LayerProps): ReactElement | null {
@@ -216,6 +200,13 @@ export const ViewerPageLayer = memo(function ViewerPageLayer({
     const linkPart = part('link')
     return (
         <>
+            {annotationTools && annotations.length > 0 && (
+                <annotationTools.Marks
+                    part={part}
+                    items={annotations}
+                    scale={scale}
+                />
+            )}
             <TextLayer
                 part={part}
                 runs={content.text}
@@ -284,6 +275,34 @@ export const ViewerPageLayer = memo(function ViewerPageLayer({
                     onChange={onFormChange}
                     part={part}
                     scale={scale}
+                />
+            )}
+            {content.comments?.map((comment, i) => (
+                <span
+                    key={i}
+                    role="note"
+                    tabIndex={0}
+                    {...part('pageComment')}
+                    aria-label={`Comment: ${comment.text}`}
+                    title={comment.text}
+                    style={{
+                        position: 'absolute',
+                        left: comment.x * scale,
+                        top: comment.y * scale,
+                        width: comment.width * scale,
+                        height: comment.height * scale,
+                    }}
+                />
+            ))}
+            {annotationTools && (isPlacing || annotations.length > 0) && (
+                <annotationTools.Comments
+                    part={part}
+                    items={annotations}
+                    scale={scale}
+                    index={index}
+                    rotation={rotation}
+                    isPlacing={isPlacing}
+                    handler={annotationHandler}
                 />
             )}
         </>

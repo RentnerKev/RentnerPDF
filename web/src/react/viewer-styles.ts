@@ -142,13 +142,27 @@ export const viewerCss = `@layer base{${rules(
         `§pageOption¨:hover{¬¦hover)}` +
         `§pageOption¨[aria-selected="true"]{¬¦selected);color:¦accent)}` +
         `§pageList¨:focus-visible [data-current]{outline:2px solid ¦accent);outline-offset:-2px}` +
-        `§exportFooter¨{display:grid;gap:6px;°6px;border-top:1px solid ¦border)}` +
+        `§exportFooter¨,§invoiceFooter¨{display:grid;gap:6px;°6px;border-top:1px solid ¦border)}` +
         `§mergeList¨{list-style:none;margin:0;°0;display:grid;grid-template-columns:minmax(0,1fr);gap:4px;max-height:130px;overflow-y:auto}` +
         `§mergeItem¨{display:flex;align-items:center;gap:3px}` +
         `§mergeItem¨ button{width:26px;min-height:26px;font-size:15px}` +
         `§mergeName¨{flex:1;min-width:0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;font-size:13px;line-height:1.25}` +
         `§exportStatus¨{margin:0;text-align:center;font-size:13px;color:¦muted)}` +
         `§exportPagesButton¨{font-weight:600}` +
+        `§annotationControls¨{°6px;µ}` +
+        `§commentButton¨[aria-pressed="true"]{¬¦selected);color:¦accent)}` +
+        `§annotationStatus¨{margin:0;°6px;text-align:center;font-size:13px;color:¦muted)}` +
+        `§annotationList¨{list-style:none;margin:0;°0 6px}` +
+        `§annotationItem¨{°6px 0;border-top:1px solid ¦border)}` +
+        `§annotationHeader¨{display:flex;justify-content:space-between;align-items:center}` +
+        `§annotationLink¨{border:0;¬transparent;min-height:26px;°0;font-weight:600;color:¦accent)}` +
+        `§removeAnnotationButton¨{width:26px;min-height:26px;font-size:15px}` +
+        `§annotationText¨{font-size:13px;line-height:1.35;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}` +
+        `§commentInput¨{display:block;width:100%;°5px 7px;font-size:13px;line-height:1.35;resize:vertical}` +
+        `§commentMarker¨:focus-visible,§pageComment¨:focus-visible{outline:2px solid ¦accent);outline-offset:2px}` +
+        `§invoiceData¨{margin:0;°6px 10px;font-size:13px;line-height:1.35;overflow-wrap:anywhere}` +
+        `§invoiceData¨ dt{color:¦muted)}` +
+        `§invoiceData¨ dd{margin:0 0 8px}` +
         `§message¨{min-height:100%;display:grid;place-items:center;°16px;±;text-align:center}` +
         `§pageMessage¨{°8px;text-align:center;color:#475569}` +
         `§progress¨{accent-color:¦accent)}` +

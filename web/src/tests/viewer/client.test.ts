@@ -65,9 +65,10 @@ const randomBytes = (length: number) => {
     return bytes
 }
 
-/** A file with much more data than its page needs. */
+/** A file with much more data than its page and its invoice need. */
 const large = async () => {
     const pdf = await PDF.load(fixture('pdf/letterhead.pdf'))
+    pdf.addAttachment('factur-x.xml', fixture('zugferd/factur-x.xml'))
     pdf.addAttachment('data.bin', randomBytes(3_000_000))
     return pdf.save()
 }
@@ -114,6 +115,9 @@ describe('replies of the viewer worker', () => {
                 )
                 await expect(pdf.getOutline()).rejects.toThrow(
                     'Expected PDF bookmarks',
+                )
+                await expect(pdf.getInvoiceFile()).rejects.toThrow(
+                    'Expected invoice data',
                 )
                 await expect(
                     pdf.getPdfBlob({ formValues: { name: 'x' } }),
@@ -272,6 +276,10 @@ describe('a file that arrives in parts', () => {
             expect(pdf.pageCount).toBe(1)
             const frame = await pdf.renderPage(0)
             expect(frame.rgba.some((value) => value !== 255)).toBe(true)
+            const invoice = await pdf.getInvoiceFile()
+            expect(await invoice?.xml.text()).toBe(
+                new TextDecoder().decode(fixture('zugferd/factur-x.xml')),
+            )
             expect(ranges.length).toBeGreaterThan(0)
             const saved = await (await pdf.getPdfBlob()).bytes()
             expect(Buffer.compare(saved, bytes)).toBe(0)

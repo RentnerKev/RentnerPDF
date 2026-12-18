@@ -44,6 +44,22 @@ test('page exports follow the download option unless they are set', () => {
     ).toBe(true)
 })
 
+test('highlights and comments follow the download option unless they are set', () => {
+    const tools = viewerToolbarOptions(undefined)
+    expect(viewerCommand(key('h'), tools, false, false)).toBe('highlight')
+    expect(viewerCommand(key('C'), tools, false, false)).toBe('comment')
+    expect(viewerCommand(key('h'), tools, true, false)).toBeUndefined()
+    const copy = key('c', { ctrlKey: true })
+    expect(viewerCommand(copy, tools, false, false)).toBeUndefined()
+    const reading = viewerToolbarOptions({ download: false })
+    expect(viewerCommand(key('h'), reading, false, false)).toBeUndefined()
+    expect(viewerCommand(key('c'), reading, false, false)).toBeUndefined()
+    expect(
+        viewerToolbarOptions({ download: false, annotations: true })
+            .annotations,
+    ).toBe(true)
+})
+
 test('the sidebar shortcut leaves editable viewer fields alone', () => {
     const tools = viewerToolbarOptions(undefined)
     expect(viewerCommand(key('b'), tools, false, false)).toBe('sidebar')

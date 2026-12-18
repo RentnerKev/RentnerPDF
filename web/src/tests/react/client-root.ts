@@ -13,6 +13,10 @@ class HostDocument extends EventTarget {
         return new HostElement(name, this)
     }
 
+    createElementNS(_namespace: string, name: string) {
+        return this.createElement(name)
+    }
+
     createTextNode(text: string) {
         return new HostText(text)
     }

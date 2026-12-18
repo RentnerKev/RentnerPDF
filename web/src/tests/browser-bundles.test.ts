@@ -20,12 +20,14 @@ const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 // 1.3.1: documents as a source bring their own fonts and replace each other
 // in place, and the shell is shared with the canvas preview. The sidebar
 // selects, reorders and turns pages to export and merges them with other PDFs.
-// An app can control the page, the zoom and the search.
-const viewerCoreBudget = 44 * 1024
-const viewerBudget = 104 * 1024
+// An app can control the page, the zoom and the search. Readers can highlight
+// text and add comments. Opened PDFs return the XML of an invoice, and the
+// sidebar loads the tab for it on demand.
+const viewerCoreBudget = 45 * 1024 + 512
+const viewerBudget = 119 * 1024
 // The canvas preview (1.3.1) and the parts of the viewer it shares, without
-// its toolbar, search field and sidebar.
-const livePreviewBudget = 82 * 1024
+// its toolbar, search field, sidebar and the tools for comments.
+const livePreviewBudget = 89 * 1024
 
 const selections = [
     {
@@ -143,6 +145,14 @@ for (const { entry, symbol, budget, excluded } of selections) {
                         builder.onResolve(
                             { filter: /^selection\.ts$/ },
                             ({ path }) => ({ path, namespace: 'fixture' }),
+                        )
+                        // Comes with the first use of its tab.
+                        builder.onResolve(
+                            { filter: /\/viewer-invoice\.js$/ },
+                            ({ path, kind }) =>
+                                kind === 'dynamic-import'
+                                    ? { path, external: true }
+                                    : undefined,
                         )
                         builder.onLoad(
                             { filter: /.*/, namespace: 'fixture' },

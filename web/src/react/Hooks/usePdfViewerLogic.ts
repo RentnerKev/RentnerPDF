@@ -35,6 +35,7 @@ import {
 } from '../viewer-layout.ts'
 import { viewerParts } from '../viewer-styles.ts'
 import { usePdfViewerAppearance } from './usePdfViewerAppearance.ts'
+import { useViewerAnnotations } from './useViewerAnnotations.ts'
 import { useViewerArrangement } from './useViewerArrangement.ts'
 import { useViewerFiles } from './useViewerFiles.ts'
 import { useViewerForms } from './useViewerForms.ts'
@@ -64,6 +65,7 @@ export function usePdfViewerLogic(
         initialPageMode = 'single',
         onFormChange,
         formFonts,
+        onAnnotationsChange,
         className,
         tooltip,
     } = props
@@ -106,8 +108,18 @@ export function usePdfViewerLogic(
     const tools = useMemo(() => viewerToolbarOptions(toolbar), [toolbar])
     const sidebarEnabled = sidebar !== false
     const canExportPages = tools.exportPages && props.tools.Export !== undefined
+    const canAnnotate =
+        tools.annotations &&
+        props.tools.annotations !== undefined &&
+        sidebarEnabled &&
+        !(document.status === 'ready' && document.document.isEncrypted)
+    const canReadInvoice =
+        props.tools.Invoice !== undefined &&
+        (tools.invoice || sidebar === 'invoice')
     const openTab =
-        sidebarState.tab === 'export' && !canExportPages
+        (sidebarState.tab === 'export' && !canExportPages) ||
+        (sidebarState.tab === 'comments' && !canAnnotate) ||
+        (sidebarState.tab === 'invoice' && !canReadInvoice)
             ? 'thumbnails'
             : sidebarState.tab
     const sidebarTab = sidebarEnabled && sidebarState.open ? openTab : undefined
@@ -200,6 +212,29 @@ export function usePdfViewerLogic(
         props,
     )
     const forms = useViewerForms(pdf, session, onFormChange)
+    const handleSidebarTab = useCallback(
+        (tab: PdfViewerSidebarTab) => setSidebar({ open: true, tab }),
+        [],
+    )
+    const added = useViewerAnnotations({
+        tools: props.tools.annotations,
+        pdf,
+        session,
+        viewer,
+        rotation,
+        activePage,
+        activeMatch: isSearchable ? search.active : undefined,
+        goToPage,
+        openList: () => handleSidebarTab('comments'),
+        onError: handleError,
+        onAnnotationsChange,
+    })
+    // Without its tab, the viewer does not wait for the place of a comment.
+    const isPlacing = added.state.isPlacing && sidebarTab === 'comments'
+    const annotations = useMemo(
+        () => ({ ...added, state: { ...added.state, isPlacing } }),
+        [added, isPlacing],
+    )
     const files = useViewerFiles(
         pdf,
         session,
@@ -208,6 +243,7 @@ export function usePdfViewerLogic(
         fileName,
         forms,
         formFonts,
+        annotations.state.items,
     )
     const arrangement = useViewerArrangement(session, pageCount)
     const fullscreen = useViewerFullscreen(viewer, handleError)
@@ -311,10 +347,6 @@ export function usePdfViewerLogic(
             })
         setSidebar((current) => ({ ...current, open: !current.open }))
     }
-    const handleSidebarTab = useCallback(
-        (tab: PdfViewerSidebarTab) => setSidebar({ open: true, tab }),
-        [],
-    )
     const previousPage = () => goToPage(activePage - 1)
     const nextPage = () => goToPage(activePage + 1)
     const handlePageEntry = (event: ChangeEvent<HTMLInputElement>) =>
@@ -354,7 +386,17 @@ export function usePdfViewerLogic(
             target.closest?.(
                 'input, textarea, select, [role="combobox"], [role="listbox"], [contenteditable]:not([contenteditable="false"])',
             ) != null
-        const command = viewerCommand(event, tools, editing, searchIsOpen)
+        if (event.key === 'Escape' && isPlacing) {
+            event.preventDefault()
+            annotations.handler.handleCancel()
+            return
+        }
+        const command = viewerCommand(
+            event,
+            { ...tools, annotations: canAnnotate },
+            editing,
+            searchIsOpen,
+        )
         if (
             command === undefined ||
             (command !== 'fullscreen' &&
@@ -378,6 +420,8 @@ export function usePdfViewerLogic(
             nextMatch: search.next,
             download: files.download,
             print: files.print,
+            highlight: annotations.handler.handleHighlight,
+            comment: annotations.handler.handleComment,
         }
         const action = actions[command]
         if (!action) return
@@ -426,6 +470,9 @@ export function usePdfViewerLogic(
             sidebarEnabled,
             canExportPages,
             exportPages: arrangement.pages,
+            canAnnotate,
+            canReadInvoice,
+            annotations,
             search: exposedSearch,
             toolbar: tools,
             forms,

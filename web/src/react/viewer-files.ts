@@ -38,6 +38,10 @@ const browser = globalThis as unknown as {
     }
 }
 
+/** A name that every system can save a file under. */
+export const safeFileName = (name: string): string =>
+    name.replace(/[\\/:*?"<>|\p{Cc}]/gu, '_').trim()
+
 export function downloadName(
     source: PdfSource | undefined,
     fileName?: string,
@@ -67,13 +71,11 @@ export function downloadName(
             /* Fall back to the default for an invalid percent escape. */
         }
     }
-    const clean =
-        (name ?? 'document').replace(/[\\/:*?"<>|\p{Cc}]/gu, '_').trim() ||
-        'document'
+    const clean = safeFileName(name ?? '') || 'document'
     return /\.pdf$/i.test(clean) ? clean : clean + '.pdf'
 }
 
-export function downloadPdf(blob: Blob, name: string): void {
+export function downloadBlob(blob: Blob, name: string): void {
     const link = browser.document.createElement('a')
     const url = URL.createObjectURL(blob)
     try {
