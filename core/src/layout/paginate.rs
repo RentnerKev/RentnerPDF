@@ -44,10 +44,10 @@ use super::tree::{BoxId, BoxTree, Break, PageTemplate};
 
 mod table;
 use crate::cancel::CancelToken;
-use crate::progress::Progress;
 pub(crate) use crate::diagnostic::WrapReason;
 use crate::error::{Error, ErrorCode};
 use crate::limits::Limits;
+use crate::progress::Progress;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Diagnostic {

@@ -314,8 +314,7 @@ mod tests {
         assert!(
             reports
                 .windows(2)
-                .all(|pair| pair[0].fraction < pair[1].fraction
-                    || pair[0].page < pair[1].page)
+                .all(|pair| pair[0].fraction < pair[1].fraction || pair[0].page < pair[1].page)
         );
         assert_eq!(reports.first().map(|report| report.fraction), Some(0.0));
         assert_eq!(reports.last().map(|report| report.fraction), Some(1.0));

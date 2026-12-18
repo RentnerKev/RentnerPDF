@@ -3,11 +3,7 @@
 // and the PDF stays the same.
 import { describe, expect, test } from 'bun:test'
 import { createElement } from 'react'
-import {
-    createEngine,
-    type Engine,
-    type RenderProgress,
-} from '../../index.ts'
+import { createEngine, type Engine, type RenderProgress } from '../../index.ts'
 import {
     PROGRESS_INTERVAL_MS,
     progressReporter,
@@ -155,7 +151,6 @@ describe('progressReporter', () => {
 
 for (const backend of ['native', 'wasm'] as const) {
     describe(`render progress on ${backend}`, () => {
-
         test('a large render reports its stages and pages, and the same PDF', async () => {
             const pdfEngine = await engineOn(backend)
             const document = longDocument(6000)
@@ -295,9 +290,7 @@ for (const backend of ['native', 'wasm'] as const) {
             )
             expect(aborted).toMatchObject({ code: 'ABORTED' })
             pdfEngine.renderSync(labelDocument('x'), { onProgress })
-            expect(updates.filter(({ stage }) => stage === 'done')).toEqual(
-                [],
-            )
+            expect(updates.filter(({ stage }) => stage === 'done')).toEqual([])
             await pdfEngine.close()
         })
     })

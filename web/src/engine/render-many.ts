@@ -70,7 +70,9 @@ export async function* renderBatch(
                         controller.signal,
                         onProgress &&
                             ((progress) => {
-                                onProgress(Object.freeze({ ...progress, index }))
+                                onProgress(
+                                    Object.freeze({ ...progress, index }),
+                                )
                             }),
                     )),
                 }

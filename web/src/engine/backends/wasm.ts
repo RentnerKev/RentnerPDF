@@ -281,7 +281,11 @@ export function createWasmBackend(
             )
         },
         renderSync,
-        renderMarkup: async ({ markup, assets, channel }, _signal, progress) => {
+        renderMarkup: async (
+            { markup, assets, channel },
+            _signal,
+            progress,
+        ) => {
             checkSizes(markup, assets)
             return guard((target) =>
                 target.renderMarkup(

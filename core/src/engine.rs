@@ -25,9 +25,9 @@ use crate::layout::{Prepared, Purpose, prepare};
 use crate::limits::Limits;
 use crate::output::{WriteDocInfo, write};
 use crate::parallel::Parallel;
-use crate::progress::{Progress, ProgressSink, RenderStage};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::parallel::WorkPool;
+use crate::progress::{Progress, ProgressSink, RenderStage};
 use crate::style::{StyleSystem, ThemeOptions, style_document};
 use crate::text::{
     DEFAULT_MAX_RUNS, FaceInfo, FontFallbackRule, FontOrigin, FontRegistry, Paragraph,
@@ -603,12 +603,8 @@ impl Engine {
     pub fn layout_paragraph(&self, text: &str, style: &ParagraphStyle) -> Result<Paragraph, Error> {
         let cancel = CancelToken::new();
         let fonts = self.fonts();
-        Typesetter::new(self.text_context(
-            fonts.registry(),
-            &cancel,
-            &crate::progress::NO_PROGRESS,
-        ))
-        .paragraph(text, style)
+        Typesetter::new(self.text_context(fonts.registry(), &cancel, &crate::progress::NO_PROGRESS))
+            .paragraph(text, style)
     }
 
     /// Renders an IR document given as UTF-8 JSON (or React markup, see

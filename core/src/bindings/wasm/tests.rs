@@ -550,7 +550,14 @@ fn renders_report_their_progress_to_the_host() {
     let json = format!(r#"{{"v":1,"pages":[{pages}]}}"#);
     let buffers = [json.as_bytes()];
     PROGRESS.take();
-    call(&mut runtime, 4, engine, &Request::lengths(&buffers), &buffers).expect("a PDF");
+    call(
+        &mut runtime,
+        4,
+        engine,
+        &Request::lengths(&buffers),
+        &buffers,
+    )
+    .expect("a PDF");
     let reports = PROGRESS.take();
     assert_eq!(reports.first(), Some(&(0, -1.0, -1.0, 0.0)));
     assert_eq!(reports.last(), Some(&(4, 3.0, 3.0, 1.0)));
@@ -564,7 +571,14 @@ fn renders_report_their_progress_to_the_host() {
     // A failed render stops before its end.
     let invalid = r#"{"v":1,"pages":[{"children":[{"t":"nope"}]}]}"#;
     let buffers = [invalid.as_bytes()];
-    call(&mut runtime, 4, engine, &Request::lengths(&buffers), &buffers).expect_err("invalid");
+    call(
+        &mut runtime,
+        4,
+        engine,
+        &Request::lengths(&buffers),
+        &buffers,
+    )
+    .expect_err("invalid");
     assert!(PROGRESS.take().iter().all(|report| report.0 < 4));
 }
 

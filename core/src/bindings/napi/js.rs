@@ -503,9 +503,7 @@ impl<'js> Env<'js> {
     /// `reference` was created in this environment and not deleted yet.
     pub(super) unsafe fn reference_value(&self, reference: raw::Ref) -> Result<Value<'js>> {
         // SAFETY: the caller guarantees the reference is live in this environment.
-        self.value(|out| unsafe {
-            (raw::api().napi_get_reference_value)(self.raw, reference, out)
-        })
+        self.value(|out| unsafe { (raw::api().napi_get_reference_value)(self.raw, reference, out) })
     }
 
     /// Deletes a reference; its value may be collected afterwards.
@@ -544,9 +542,8 @@ impl<'js> Env<'js> {
         if status == raw::PENDING_EXCEPTION {
             let mut exception = ptr::null_mut();
             // SAFETY: an exception is pending in this live scope.
-            let _ = unsafe {
-                (raw::api().napi_get_and_clear_last_exception)(self.raw, &mut exception)
-            };
+            let _ =
+                unsafe { (raw::api().napi_get_and_clear_last_exception)(self.raw, &mut exception) };
         }
         check(status)
     }

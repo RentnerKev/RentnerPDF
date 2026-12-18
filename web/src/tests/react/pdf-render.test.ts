@@ -77,7 +77,12 @@ describe('schedulePdfRender', () => {
         })
         await tick()
         const call = calls[0]
-        call?.onProgress?.({ stage: 'write', page: 4, pages: 134, fraction: 0.5 })
+        call?.onProgress?.({
+            stage: 'write',
+            page: 4,
+            pages: 134,
+            fraction: 0.5,
+        })
         expect(holder.current()).toMatchObject({
             status: 'rendering',
             progress: { stage: 'write', page: 4, pages: 134 },

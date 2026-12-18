@@ -187,7 +187,12 @@ describe('usage snippets', () => {
             'progressLabel',
         )
         expect(
-            progressLabel({ stage: 'write', page: 4, pages: 134, fraction: 0.6 }),
+            progressLabel({
+                stage: 'write',
+                page: 4,
+                pages: 134,
+                fraction: 0.6,
+            }),
         ).toBe('Page 4 of 134')
         expect(progressLabel({ stage: 'layout', fraction: 0.452 })).toBe('45 %')
         expect(exported<number>(module, 'batchPages')).toBe(3)

@@ -153,8 +153,8 @@ test('raw renders report their progress before they settle', async () => {
         throw new Error('ignored')
     })
     expect(thrown.pageCount).toBe(1)
-    expect(() =>
-        engine.render(json, [], undefined, 'later' as never),
-    ).toThrow('the progress callback must be a function')
+    expect(() => engine.render(json, [], undefined, 'later' as never)).toThrow(
+        'the progress callback must be a function',
+    )
     engine.close()
 })

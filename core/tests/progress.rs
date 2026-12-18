@@ -29,7 +29,10 @@ fn assert_in_order(reports: &[RenderProgress]) {
     for pair in reports.windows(2) {
         let (before, after) = (&pair[0], &pair[1]);
         assert!(after.stage >= before.stage, "{before:?} then {after:?}");
-        assert!(after.fraction >= before.fraction, "{before:?} then {after:?}");
+        assert!(
+            after.fraction >= before.fraction,
+            "{before:?} then {after:?}"
+        );
         if after.stage == before.stage {
             assert!(after.page >= before.page, "{before:?} then {after:?}");
             assert_ne!(after, before, "a repeated report");
@@ -76,10 +79,15 @@ fn a_render_reports_its_stages_and_pages_without_changing_the_pdf() {
         .filter(|report| report.stage == RenderStage::Layout)
         .collect::<Vec<_>>();
     assert!(
-        layout.iter().any(|report| report.page.is_none() && report.fraction > 0.1),
+        layout
+            .iter()
+            .any(|report| report.page.is_none() && report.fraction > 0.1),
         "{layout:?}"
     );
-    assert!(layout.iter().any(|report| report.page == Some(pages)), "{layout:?}");
+    assert!(
+        layout.iter().any(|report| report.page == Some(pages)),
+        "{layout:?}"
+    );
     // Every written page, with the page count.
     let written = reports
         .iter()
@@ -90,7 +98,11 @@ fn a_render_reports_its_stages_and_pages_without_changing_the_pdf() {
         .map(|page| (Some(page), Some(pages)))
         .collect::<Vec<_>>();
     assert_eq!(written, expected);
-    assert!(reports.iter().any(|report| report.stage == RenderStage::Finish));
+    assert!(
+        reports
+            .iter()
+            .any(|report| report.stage == RenderStage::Finish)
+    );
 }
 
 #[test]
@@ -100,8 +112,8 @@ fn renders_without_a_sink_and_on_other_threads_stay_the_same() {
     let plain = engine.render(&json).expect("renders");
     let (sink, recorded) = recorder();
     let (sender, receiver) = std::sync::mpsc::channel();
-    let input = RenderInput::owned(json.into_bytes(), rentnerpdf::InputFormat::Json)
-        .with_progress(sink);
+    let input =
+        RenderInput::owned(json.into_bytes(), rentnerpdf::InputFormat::Json).with_progress(sink);
     engine.spawn(move |engine| {
         let _ = sender.send(engine.render(input));
     });
@@ -109,7 +121,10 @@ fn renders_without_a_sink_and_on_other_threads_stay_the_same() {
     assert!(spawned == plain, "the sink changed the PDF");
     let reports = snapshot(&recorded);
     assert_in_order(&reports);
-    assert_eq!(reports.last().map(|report| report.stage), Some(RenderStage::Done));
+    assert_eq!(
+        reports.last().map(|report| report.stage),
+        Some(RenderStage::Done)
+    );
 }
 
 #[test]
@@ -117,7 +132,10 @@ fn failed_and_cancelled_renders_stop_reporting() {
     let engine = engine();
     let (sink, recorded) = recorder();
     let error = engine
-        .render(RenderInput::new(br#"{"v":1,"pages":[{"children":[{"t":"nope"}]}]}"#).with_progress(sink))
+        .render(
+            RenderInput::new(br#"{"v":1,"pages":[{"children":[{"t":"nope"}]}]}"#)
+                .with_progress(sink),
+        )
         .expect_err("an invalid document");
     assert_eq!(error.code(), ErrorCode::InvalidDocument);
     let stages = snapshot(&recorded)
@@ -168,13 +186,20 @@ fn previews_report_like_renders() {
     assert!(list.starts_with(b"RPDL"));
     let reports = snapshot(&recorded);
     assert_in_order(&reports);
-    assert!(reports.iter().all(|report| report.stage != RenderStage::Write));
+    assert!(
+        reports
+            .iter()
+            .all(|report| report.stage != RenderStage::Write)
+    );
     assert_done(reports.last(), pages);
 
     // Version 1 with the PDF flag: the preview renders the PDF.
     let (sink, recorded) = recorder();
     let pdf = engine
-        .render_preview(RenderInput::new(json.as_bytes()).with_progress(sink), "AQAB")
+        .render_preview(
+            RenderInput::new(json.as_bytes()).with_progress(sink),
+            "AQAB",
+        )
         .expect("a PDF");
     let plain = engine
         .render_preview(RenderInput::new(json.as_bytes()), "AQAB")
@@ -182,6 +207,10 @@ fn previews_report_like_renders() {
     assert!(pdf == plain, "the sink changed the PDF");
     let reports = snapshot(&recorded);
     assert_in_order(&reports);
-    assert!(reports.iter().any(|report| report.stage == RenderStage::Write));
+    assert!(
+        reports
+            .iter()
+            .any(|report| report.stage == RenderStage::Write)
+    );
     assert_done(reports.last(), pages);
 }

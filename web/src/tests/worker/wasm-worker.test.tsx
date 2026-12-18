@@ -177,7 +177,8 @@ describe('worker engine on WebAssembly', () => {
             if (elapsed > 400) {
                 const live = updates.filter(
                     ({ progress, at }) =>
-                        progress.stage !== 'done' && at < started + elapsed - 50,
+                        progress.stage !== 'done' &&
+                        at < started + elapsed - 50,
                 )
                 expect(live.length).toBeGreaterThan(0)
             }

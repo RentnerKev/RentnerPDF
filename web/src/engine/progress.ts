@@ -39,10 +39,7 @@ export function throttleProgress(
             const at = now()
             started ??= at
             if (at - started < PROGRESS_INTERVAL_MS) return
-            if (
-                last?.stage === stage &&
-                at - last.at < PROGRESS_INTERVAL_MS
-            ) {
+            if (last?.stage === stage && at - last.at < PROGRESS_INTERVAL_MS) {
                 return
             }
             last = { at, stage }

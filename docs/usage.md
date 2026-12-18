@@ -463,11 +463,11 @@ const inTime = await engine.render(letter, {
 
 `onProgress` receives where a render is, for a progress bar or a toast that says "45 %" or "page 4 of 134". `render()`, `renderDetailed()`, `renderPreview()`, `renderToStream()`, `renderToPdf()` and its siblings, and the worker engine take it; `renderMany()` takes one for the whole batch and adds each document's `index`. Each update is a frozen `RenderProgress`:
 
-| Field      | Meaning                                                                                                                                                              |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `stage`    | `read` (the document and its images), `layout` (styles, text, line and page breaks), `write` (drawing the pages), `finish` (embedding fonts and images, writing the file), `done` |
-| `page`     | Pages laid out while the pages break (`layout`), pages written (`write`), all pages (`finish`, `done`)                                                                |
-| `pages`    | The page count, known from `write` on                                                                                                                                |
+| Field      | Meaning                                                                                                                                                                                          |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `stage`    | `read` (the document and its images), `layout` (styles, text, line and page breaks), `write` (drawing the pages), `finish` (embedding fonts and images, writing the file), `done`                |
+| `page`     | Pages laid out while the pages break (`layout`), pages written (`write`), all pages (`finish`, `done`)                                                                                           |
+| `pages`    | The page count, known from `write` on                                                                                                                                                            |
 | `fraction` | An estimate from 0 to 1 that never decreases and is 1 when `done`: each stage has a fixed share, measured on a 5,000-page report, and within a stage the shaped text and the written pages count |
 
 Progress starts when the engine works on the document; evaluating the components comes before. Updates come at most every 100 ms and with each new stage, so even a 5,000-page document does not flood the event loop: a 4,400-page report that takes 2.5 seconds on WebAssembly gets about 25 updates, and 0.8 seconds on the native engine about 7. A render that finishes within 100 ms, such as a few hundred pages on the native engine, reports only `done`. A render that succeeds always reports `done` before its promise settles; a failed or cancelled one stops reporting. If the callback throws, the render goes on without further updates and then rejects with that error. The PDF is the same with and without `onProgress`, and `renderSync()` reports nothing.
