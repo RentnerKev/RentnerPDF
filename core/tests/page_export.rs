@@ -3,6 +3,8 @@
 //! independent renderer.
 mod common;
 
+#[path = "page_export/merge.rs"]
+mod merge;
 #[path = "page_export/source.rs"]
 mod source;
 #[cfg(feature = "viewer")]

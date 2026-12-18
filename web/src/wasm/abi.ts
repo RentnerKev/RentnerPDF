@@ -55,6 +55,7 @@ const Operation = {
     RenderPreview: 11,
     RenderMarkupPreview: 12,
     ExportPages: 13,
+    MergePdfs: 14,
 } as const
 
 let active: WasmInstance | undefined
@@ -580,6 +581,23 @@ export class Engine {
             this.#handle,
             request,
             { read: () => source },
+            (result) => result(1).slice(),
+        )
+    }
+
+    /** One PDF with the pages of several; `parts` as in `Backend.mergePdfs`. */
+    mergePdfs(
+        sources: readonly Uint8Array[],
+        parts: readonly number[],
+    ): Uint8Array {
+        const request = new WireWriter()
+        request.u32(sources.length)
+        writeList(request, parts, (value) => request.u32(value))
+        return this.#instance().call(
+            Operation.MergePdfs,
+            this.#handle,
+            request,
+            { read: (index) => sources[index] as Uint8Array },
             (result) => result(1).slice(),
         )
     }

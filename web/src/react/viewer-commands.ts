@@ -47,6 +47,7 @@ export function viewerToolbarOptions(
         search: options?.search ?? enabled,
         rotate: options?.rotate ?? enabled,
         download: options?.download ?? enabled,
+        exportPages: options?.exportPages ?? options?.download ?? enabled,
         print: options?.print ?? enabled,
         fullscreen: options?.fullscreen ?? enabled,
         sidebar: options?.sidebar ?? enabled,

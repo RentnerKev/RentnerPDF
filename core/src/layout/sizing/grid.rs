@@ -293,7 +293,7 @@ impl Tracks {
         let definite = available.definite();
         let base_sum = self.runs.iter().map(|t| t.base * t.count).sum::<f32>();
         let mut free = definite.map_or(f32::INFINITY, |value| (value - gaps - base_sum).max(0.0));
-        if available != AvailableSpace::MinContent {
+        if !available.is_minimum() {
             // Grow non-flexible tracks evenly until they meet their individual
             // growth limits. Only the remaining space is available to fr tracks.
             loop {
@@ -444,6 +444,10 @@ impl BoxTree {
         );
         let mut order: Vec<_> = items.iter().collect();
         order.sort_by_key(|i| i.column.span);
+        let smallest = match input.available_space.width {
+            AvailableSpace::CutContent => AvailableSpace::CutContent,
+            _ => AvailableSpace::MinContent,
+        };
         for i in &order {
             let margin = self
                 .node(i.id)
@@ -451,7 +455,7 @@ impl BoxTree {
                 .margin
                 .resolve(inner.width)
                 .horizontal_axis_sum();
-            let min = self.intrinsic_width(i.id, inner, AvailableSpace::MinContent) + margin;
+            let min = self.intrinsic_width(i.id, inner, smallest) + margin;
             let max = self.intrinsic_width(i.id, inner, AvailableSpace::MaxContent) + margin;
             // An item that hides its overflow has no content-based minimum
             // (CSS Grid §6.6), so `truncate` text lets a `1fr` column shrink.

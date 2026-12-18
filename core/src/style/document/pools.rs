@@ -11,7 +11,7 @@ use super::{
 };
 use crate::error::{Error, ErrorCode};
 use crate::ir::{OverflowWrap, WordBreak};
-use crate::text::{FontVariation, NumericVariants, TextWrapMode, WhiteSpaceCollapse};
+use crate::text::{FontVariation, NumericVariants, TextWrapMode, Truncation, WhiteSpaceCollapse};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct ComputedId(u32);
@@ -106,6 +106,7 @@ struct TextKey {
     numeric: NumericVariants,
     color: [u32; 4],
     decorations: [Option<[u32; 4]>; 3],
+    truncation: Truncation,
 }
 
 impl TextKey {
@@ -149,6 +150,7 @@ impl TextKey {
                 style.decorations.overline.map(color_key),
                 style.decorations.line_through.map(color_key),
             ],
+            truncation: style.truncation,
         }
     }
 }

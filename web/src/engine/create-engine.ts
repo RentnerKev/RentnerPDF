@@ -6,7 +6,7 @@ import { toRentnerPdfError } from './errors.ts'
 import { fontBytes } from './fonts.ts'
 import { ASYNC_DISPOSE, DISPOSE, EngineLifecycle } from './lifecycle.ts'
 import { registerBackend } from './markup.ts'
-import { pageEntries, pdfSourceBytes } from './page-export.ts'
+import { mergeParts, pageEntries, pdfSourceBytes } from './page-export.ts'
 import {
     engineThemeWarnings,
     prepareEngineOptions,
@@ -147,6 +147,20 @@ export async function createEngine(
             }
         })
 
+    const mergePdfs: Engine['mergePdfs'] = (sources, { signal } = {}) =>
+        lifecycle.run(signal, async (call) => {
+            throwIfAborted(call)
+            try {
+                const { files, parts } = mergeParts(sources)
+                const work = lifecycle.track(
+                    backend.mergePdfs(files, parts, call),
+                )
+                return pdfBytes(await raceAbort(work, call))
+            } catch (error) {
+                return onError(error)
+            }
+        })
+
     const close = (): Promise<void> => lifecycle.close(() => backend.close())
 
     const engine: Engine = {
@@ -190,6 +204,7 @@ export async function createEngine(
         renderToStream: (input, renderOptions?: RenderOptions) =>
             pdfStream((signal) => render(input, signal), renderOptions?.signal),
         exportPages,
+        mergePdfs,
         stats: () => {
             lifecycle.assertOpen()
             return backend.stats()

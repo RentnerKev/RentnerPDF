@@ -1,13 +1,14 @@
 import {
     useCallback,
     useEffect,
+    useLayoutEffect,
     useMemo,
     useRef,
     useState,
     type RefObject,
 } from 'react'
 import type { PdfViewerDocument } from '../../viewer/core.ts'
-import type { ViewerPageNavigation } from '../Types/viewer.ts'
+import type { PdfViewerProps, ViewerPageNavigation } from '../Types/viewer.ts'
 import {
     findMatches,
     searchTerm,
@@ -35,7 +36,7 @@ export interface ViewerSearch {
     readonly setQuery: (query: string) => void
     readonly open: () => void
     readonly close: () => void
-    /** Goes to the field, which can arrive after `open`. */
+    /** Goes to the field after `open`, also when the field arrives later. */
     readonly focus: () => void
     readonly next: () => void
     readonly previous: () => void
@@ -54,9 +55,16 @@ export function useViewerSearch(
     session: object | undefined,
     goToPage: ViewerPageNavigation,
     onError: (error: unknown) => void,
+    {
+        searchQuery,
+        onSearchQueryChange,
+    }: Pick<PdfViewerProps, 'searchQuery' | 'onSearchQueryChange'>,
 ): ViewerSearch {
-    const [isOpen, setOpen] = useState(false)
-    const [query, setQuery] = useState('')
+    const [wasOpened, setOpen] = useState(false)
+    const [ownQuery, setOwnQuery] = useState('')
+    const query = searchQuery ?? ownQuery
+    // A text from the app needs no open search bar.
+    const isOpen = wasOpened || (searchQuery !== undefined && query !== '')
     const [selection, setSelection] = useState<{
         request: object
         index: number
@@ -80,16 +88,42 @@ export function useViewerSearch(
     const searched = useRef<object>(undefined)
     const reached = useRef<{ request: object; index: number }>(undefined)
 
+    const live = useRef({ query, isOpen, searchQuery, onSearchQueryChange })
+    useLayoutEffect(() => {
+        live.current = { query, isOpen, searchQuery, onSearchQueryChange }
+    }, [query, isOpen, searchQuery, onSearchQueryChange])
+    const wantsFocus = useRef(false)
+
     const focus = useCallback(() => {
+        // A search that the app starts leaves the focus where it is.
+        if (!wantsFocus.current) return
         const field = input.current as { focus(): void; select(): void } | null
         field?.focus()
         field?.select()
     }, [])
     const open = useCallback(() => {
+        const latest = live.current
         setOpen(true)
+        if (!latest.isOpen && latest.query !== '')
+            latest.onSearchQueryChange?.(latest.query)
+        wantsFocus.current = true
         focus()
     }, [focus])
-    const close = useCallback(() => setOpen(false), [])
+    const close = useCallback(() => {
+        const latest = live.current
+        setOpen(false)
+        wantsFocus.current = false
+        if (latest.isOpen && latest.query !== '')
+            latest.onSearchQueryChange?.('')
+    }, [])
+    const setQuery = useCallback((next: string) => {
+        const latest = live.current
+        // The bar stays open when its field becomes empty.
+        setOpen(true)
+        if (latest.searchQuery === undefined) setOwnQuery(next)
+        if (next !== latest.query) latest.onSearchQueryChange?.(next)
+    }, [])
+
     useEffect(() => {
         // The matches of the last revision stay until the new ones are known.
         const isRefresh = searched.current === request
@@ -223,6 +257,7 @@ export function useViewerSearch(
         matchesByPage,
         active,
         status,
+        setQuery,
         open,
         close,
         focus,

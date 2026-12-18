@@ -129,6 +129,7 @@ fn describe(emit: Emit) -> (&'static str, Rendering) {
         Emit::Order => ("integer", Yes),
         Emit::Opacity => ("0–100, arbitrary fraction or percent", Planned),
         Emit::Widows | Emit::Orphans => ("positive integer (RentnerPDF print utility)", Yes),
+        Emit::LineClamp => ("positive integer, `none`", Yes),
     }
 }
 
@@ -319,7 +320,7 @@ fn utilities_section(out: &mut String, system: &StyleSystem) {
 
 /// What partly supported and newly rendered classes do on paper: the
 /// details a status cannot say. Every class listed must exist.
-const NOTES: [(&[&str], &str); 13] = [
+const NOTES: [(&[&str], &str); 14] = [
     (
         &["overflow-hidden", "overflow-clip"],
         "Clip the content to the padding box, following rounded corners. A box split across pages clips each page's part.",
@@ -366,8 +367,12 @@ const NOTES: [(&[&str], &str); 13] = [
         "Lays out like `whitespace-pre-wrap`: preserved spaces still hang at a line end and add no wrap opportunities between them.",
     ),
     (
-        &["truncate"],
-        "Keeps the text on one line and clips it to the padding box; the ellipsis is planned.",
+        &["truncate", "text-ellipsis", "text-clip"],
+        "`truncate` keeps the text on one line and ends it with `…` where it would leave the box. `text-ellipsis` does the same for every line that is too long and needs `overflow-hidden` or `overflow-clip`. On a box or a table cell, the classes apply to the text directly in it, unless that text sets its own. Text is cut in reading order between whole characters, and the PDF contains only the text that shows. Columns can be narrower than the text of truncated cells.",
+    ),
+    (
+        &["line-clamp-3", "line-clamp-none"],
+        "`line-clamp-<number>` keeps the given number of lines, 1 to 1000, and ends the last one with `…` if more text follows. On a box or a table cell, each text directly in it keeps that many lines. A single word that is too long for the line needs `text-ellipsis`, `break-all` or `wrap-anywhere` as well. `line-clamp-none` removes the limit.",
     ),
     (
         &["inline", "inline-block", "inline-flex", "inline-grid"],
@@ -486,8 +491,26 @@ fn white_space_utilities_render() {
     ] {
         assert_eq!(status(&system, class), Status::Rendered, "{class}");
     }
-    for class in ["whitespace-break-spaces", "truncate"] {
-        assert_eq!(status(&system, class), Status::Parsed, "{class}");
+    assert_eq!(
+        status(&system, "whitespace-break-spaces"),
+        Status::Parsed,
+        "whitespace-break-spaces"
+    );
+}
+
+#[test]
+fn truncation_utilities_render() {
+    let system = StyleSystem::new();
+    for class in [
+        "truncate",
+        "text-ellipsis",
+        "text-clip",
+        "line-clamp-1",
+        "line-clamp-6",
+        "line-clamp-[12]",
+        "line-clamp-none",
+    ] {
+        assert_eq!(status(&system, class), Status::Rendered, "{class}");
     }
 }
 

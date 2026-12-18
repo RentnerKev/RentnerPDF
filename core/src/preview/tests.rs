@@ -61,6 +61,26 @@ fn holding(list: &List) -> PreviewRequest {
 }
 
 #[test]
+fn truncated_text_shows_its_ellipsis() {
+    let engine = engine(&[NOTO]);
+    let name = "Stainless steel hexagon head screw with washer";
+    let json = document(&[
+        &format!(r#"{{"t":"text","text":"{name}","className":"truncate w-[80pt]"}}"#),
+        &format!(
+            r#"{{"t":"table","columns":[{{"width":80}},{{"width":"1fr"}}],"cellClassName":"line-clamp-1",
+                "children":[{{"t":"row","children":[{{"t":"cell","children":[{{"t":"text","text":"{name}"}}]}},{{"t":"cell"}}]}}]}}"#
+        ),
+    ]);
+    let list = list(&engine, &json, &PreviewRequest::default());
+    assert_eq!(list.pages.len(), 2);
+    for page in &list.pages {
+        let text = page.text();
+        let kept = text.strip_suffix('…').expect("an ellipsis");
+        assert!(name.starts_with(kept) && !kept.is_empty(), "{text:?}");
+    }
+}
+
+#[test]
 fn the_list_is_deterministic_and_holds_only_the_requested_pages() {
     let engine = engine(&[NOTO]);
     let json = document(&[

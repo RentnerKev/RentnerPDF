@@ -47,6 +47,8 @@ const TEXT_CLASSES: &[&str] = &[
     "text-pretty text-justify hyphens-auto",
     "text-pretty",
     "text-balance text-center",
+    "truncate",
+    "line-clamp-3 text-justify hyphens-auto",
 ];
 
 const VIEW_CLASSES: &[&str] = &[
@@ -56,6 +58,7 @@ const VIEW_CLASSES: &[&str] = &[
     "border-[2pt] p-[2pt]",
     "bg-[#eee] mb-[5pt]",
     "py-[10pt]",
+    "line-clamp-2 p-[2pt]",
 ];
 
 const BREAK_CLASSES: &[&str] = &[

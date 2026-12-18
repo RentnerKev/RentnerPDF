@@ -23,6 +23,7 @@ import { LineBreaking } from './documents/s6-line-breaking.tsx'
 import { Tables } from './documents/tables.tsx'
 import { Themes } from './documents/themes.tsx'
 import { Typography } from './documents/typography.tsx'
+import { TextTruncation } from './documents/text-truncation.tsx'
 import { WhiteSpace } from './documents/white-space.tsx'
 import type { CorpusDocument } from './Types/corpus.ts'
 
@@ -91,6 +92,11 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 'white-space',
         covers: 'white space in plain and inline text: line feeds as line breaks by default and collapsed with whitespace-normal, a whitespace-pre block with indentation and a tab, a wrapping whitespace-pre-wrap paragraph, whitespace-nowrap labels in a narrow column, pre-wrap inline code with double spaces beside a long wrapping link',
         element: <WhiteSpace />,
+    },
+    {
+        name: 'text-truncation',
+        covers: 'truncated text: one-line product names in fixed-width cells of an element table and a data table, line-clamp in a cell, an address and a paragraph with a bold run and a link that is cut, a right-aligned label, a class on the box around a Hebrew line with the ellipsis on the left',
+        element: <TextTruncation />,
     },
     // S6 typography corpus (06 – Performance): the Rust round trip test
     // extracts the text of every `s6-*` document and compares it with the

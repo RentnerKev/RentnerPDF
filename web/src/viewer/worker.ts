@@ -1,10 +1,13 @@
 // Bundled as a dedicated module worker next to the two viewer binaries.
 import { defaultFontFiles, readFontFiles } from '../engine/default-fonts.ts'
 import { engineError, withEngineErrorData } from '../engine/errors.ts'
+import { mergeParts, pageEntries } from '../engine/page-export.ts'
 import * as binding from '../wasm/abi.ts'
 import { compile } from '../wasm/instance.ts'
+import type { WasmEngine } from '../wasm/values.ts'
 import { toWorkerError } from '../worker/protocol.ts'
 import type {
+    ViewerFileParts,
     ViewerLayoutInput,
     ViewerRequest,
     ViewerResponse,
@@ -41,7 +44,9 @@ interface PdfExports extends ViewerExports {
     rpdf_viewer_open(): number
     rpdf_viewer_password(): number
     rpdf_viewer_is_encrypted(): number
-    rpdf_viewer_form_font(): number
+    rpdf_viewer_form_font(isSupplied: number): number
+    rpdf_viewer_form_text(): number
+    rpdf_viewer_release_form(): void
     rpdf_viewer_render_transparent(index: number, scale: number): number
     rpdf_viewer_fill(): number
 }
@@ -51,6 +56,7 @@ interface LayoutExports extends ViewerExports {
     rpdf_viewer_add_font_fallback(): number
     rpdf_viewer_add_asset(): number
     rpdf_viewer_open_layout(): number
+    rpdf_viewer_shape(): number
 }
 
 interface ViewerWorkerMessageEvent {
@@ -133,6 +139,8 @@ let preparingLayout: Promise<object> | undefined
 let defaultFontsPromise: Promise<Uint8Array[]> | undefined
 let formFontPromise: Promise<Uint8Array[]> | undefined
 const formFontRequired = 11
+const formGlyphMissing = 12
+const formShapingRequired = 15
 
 function prepareModule(layout: boolean): Promise<object> {
     if (layout) {
@@ -228,10 +236,10 @@ function check(status: number): void {
                 'INCOMPLETE_RENDER',
                 'The packaged Noto Sans font is required to export this PDF form',
             )
-        case 12:
+        case formGlyphMissing:
             throw engineError(
                 'INCOMPLETE_RENDER',
-                'A PDF form character is unavailable in the document fonts and Noto Sans. Use a PDF with the required font embedded.',
+                'A PDF form character is unavailable in the document fonts and Noto Sans. Pass a font that contains it as formFonts, or use a PDF with the required font embedded.',
             )
         case 13:
             throw engineError(
@@ -241,7 +249,7 @@ function check(status: number): void {
         case 14:
             throw engineError(
                 'UNSUPPORTED_FONT',
-                'A font of the document cannot be read',
+                'A supplied font cannot be used',
             )
         default:
             throw engineError(
@@ -276,10 +284,15 @@ function acquireInstance(compiled: object): ViewerExports {
         instance.exports.rpdf_viewer_close()
         return instance.exports
     }
+    const exports = instantiate(compiled)
+    instance = { module: compiled, exports }
+    return exports
+}
+
+function instantiate(compiled: object): PdfExports | LayoutExports {
     const exports = new WebAssembly.Instance(compiled).exports
     if (exports.rpdf_viewer_abi_version?.() !== 4)
         throw new Error('Incompatible RentnerPDF viewer WebAssembly interface')
-    instance = { module: compiled, exports }
     return exports
 }
 
@@ -428,16 +441,7 @@ const maxFormFieldBytes = 65536
 
 // Two little-endian lengths per pair. Reserve no more than the native
 // input budget, sized tightly to the actual entries.
-async function fill(
-    viewer: ViewerExports,
-    values: PdfFormValues,
-): Promise<Blob> {
-    if (
-        !('rpdf_viewer_fill' in viewer) ||
-        typeof viewer.rpdf_viewer_fill !== 'function'
-    )
-        throw new Error('Cannot fill a direct layout')
-    const pdfViewer = viewer as PdfExports
+function encodeEdits(values: PdfFormValues): Uint8Array {
     const entries = Object.entries(values)
     let estimated = 0
     for (const [key, value] of entries) {
@@ -468,66 +472,162 @@ async function fill(
             offset += 4 + written
         }
     }
-    const edits = bytes.subarray(0, offset)
-    write(viewer, edits)
-    let status = pdfViewer.rpdf_viewer_fill()
-    if (status === formFontRequired) {
-        formFontPromise ??= (
-            defaultFontsPromise ??
-            readFontFiles([fontUrls['NotoSans-Regular.ttf']])
-        ).catch((error: unknown) => {
-            formFontPromise = undefined
-            throw error
-        })
-        const [font] = await formFontPromise
-        if (!font)
-            throw engineError(
-                'INCOMPLETE_RENDER',
-                'The packaged Noto Sans font is required to export this PDF form',
-            )
-        write(viewer, font)
-        check(pdfViewer.rpdf_viewer_form_font())
-        write(viewer, edits)
-        status = pdfViewer.rpdf_viewer_fill()
-    }
-    check(status)
-    return readContent(
-        viewer,
-        (data) => new Blob([data], { type: 'application/pdf' }),
-    )
+    return bytes.subarray(0, offset)
 }
 
-// Only a print or download of a direct layout needs the PDF writer. Reuse
-// the immutable layout snapshot so asynchronous user components never run twice.
-async function exportLayout({
-    layout,
-}: Extract<ViewerRequest, { type: 'export' }>): Promise<Blob> {
-    const [{ ir, assets, fonts }] = await Promise.all([
-        readLayout(layout),
-        binding.default(
-            withScriptQuery(
-                new URL('./rentnerpdf_wasm_bg.wasm', import.meta.url),
-            ),
-        ),
-    ])
+async function loadFormFont(): Promise<Uint8Array> {
+    formFontPromise ??= (
+        defaultFontsPromise ?? readFontFiles([fontUrls['NotoSans-Regular.ttf']])
+    ).catch((error: unknown) => {
+        formFontPromise = undefined
+        throw error
+    })
+    const [font] = await formFontPromise
+    if (!font)
+        throw engineError(
+            'INCOMPLETE_RENDER',
+            'The packaged Noto Sans font is required to export this PDF form',
+        )
+    return font
+}
+
+async function fill(
+    viewer: ViewerExports,
+    { values, fonts = [] }: Extract<ViewerRequest, { type: 'fill' }>,
+): Promise<Blob> {
+    if (
+        !('rpdf_viewer_fill' in viewer) ||
+        typeof viewer.rpdf_viewer_fill !== 'function'
+    )
+        throw new Error('Cannot fill a direct layout')
+    const pdfViewer = viewer as PdfExports
+    const edits = encodeEdits(values)
+    const run = () => {
+        write(viewer, edits)
+        return pdfViewer.rpdf_viewer_fill()
+    }
+    const addFont = (font: Uint8Array, isSupplied: boolean) => {
+        write(viewer, font)
+        check(pdfViewer.rpdf_viewer_form_font(Number(isSupplied)))
+    }
+    try {
+        let status = run()
+        if (status === formFontRequired) {
+            addFont(await loadFormFont(), false)
+            status = run()
+        }
+        if (
+            fonts.length > 0 &&
+            (status === formGlyphMissing || status === formShapingRequired)
+        ) {
+            for (const font of await Promise.all(fonts.map(readBlob)))
+                addFont(font, true)
+            status = run()
+        }
+        if (status === formShapingRequired) {
+            write(viewer, await shape(readContent(viewer, copyBytes)))
+            check(pdfViewer.rpdf_viewer_form_text())
+            status = run()
+        }
+        check(status)
+        return readContent(
+            viewer,
+            (data) => new Blob([data], { type: 'application/pdf' }),
+        )
+    } finally {
+        pdfViewer.rpdf_viewer_release_form()
+    }
+}
+
+const copyBytes = (bytes: Uint8Array): Uint8Array => bytes.slice()
+
+// Only the layout module has the text engine. It gets an instance of its
+// own, as the reader keeps the open document.
+async function shape(requests: Uint8Array): Promise<Uint8Array> {
+    const layout = instantiate(await prepareModule(true)) as LayoutExports
+    write(layout, requests)
+    check(layout.rpdf_viewer_shape())
+    return readContent(layout, copyBytes)
+}
+
+// Only a print or download of a direct layout, an export of selected pages and
+// merging need the PDF writer.
+const loadWriter = () =>
+    binding.default(
+        withScriptQuery(new URL('./rentnerpdf_wasm_bg.wasm', import.meta.url)),
+    )
+
+const maxFileBytes = 128 * 1024 * 1024
+
+/** The PDF that `produce` gets from an engine with the fonts of a layout. */
+function writePdf(
+    produce: (engine: WasmEngine) => Uint8Array,
+    fonts: LayoutBytes['fonts'] = [],
+    fontFallback: ViewerLayoutInput['fontFallback'] = [],
+): Blob {
     const values = binding.createWasmValues(binding, {
         engineError,
         withEngineErrorData,
     })
     const options = new binding.EngineOptions()
     options.setLimit('maxInputBytes', 32 * 1024 * 1024)
-    options.setLimit('maxAssetBytes', 128 * 1024 * 1024)
-    for (const rule of layout.fontFallback)
+    options.setLimit('maxAssetBytes', maxFileBytes)
+    for (const rule of fontFallback)
         options.addFontFallback(rule.script, [...rule.families], rule.language)
     const engine = values.instantiateEngine(options, fonts)
     try {
-        return new Blob(
-            [engine.render(ir, [...assets]) as Uint8Array<ArrayBuffer>],
-            { type: 'application/pdf' },
-        )
+        return new Blob([produce(engine) as Uint8Array<ArrayBuffer>], {
+            type: 'application/pdf',
+        })
     } finally {
         engine.free()
     }
+}
+
+// Reuse the immutable layout snapshot so asynchronous user components never
+// run twice.
+async function exportLayout(layout: ViewerLayoutInput): Promise<Blob> {
+    const [{ ir, assets, fonts }] = await Promise.all([
+        readLayout(layout),
+        loadWriter(),
+    ])
+    return writePdf(
+        (engine) => engine.render(ir, [...assets]),
+        fonts,
+        layout.fontFallback,
+    )
+}
+
+/** The selected pages of a PDF between the others, or the PDF as it is. */
+async function writeParts(
+    pdf: Blob,
+    { pages, before = [], after = [] }: ViewerFileParts = {},
+): Promise<Blob> {
+    if (before.length || after.length) {
+        const merged = [...before, { pdf, pages }, ...after]
+        const size = merged.reduce((sum, file) => sum + file.pdf.size, 0)
+        // Before all of them are in memory. The engine has the same limit.
+        if (size > maxFileBytes)
+            throw engineError(
+                'LIMIT_EXCEEDED',
+                'The PDFs to merge exceed the limit of 128 MiB',
+            )
+        const [sources] = await Promise.all([
+            Promise.all(
+                merged.map(async (file) => ({
+                    pdf: await readBlob(file.pdf),
+                    pages: file.pages,
+                })),
+            ),
+            loadWriter(),
+        ])
+        const { files, parts } = mergeParts(sources)
+        return writePdf((engine) => engine.mergePdfs(files, parts))
+    }
+    if (pages === undefined) return pdf
+    const entries = pageEntries(pages)
+    const [source] = await Promise.all([readBlob(pdf), loadWriter()])
+    return writePdf((engine) => engine.exportPages(source, entries))
 }
 
 let viewer: ViewerExports | undefined
@@ -585,12 +685,21 @@ async function answer(request: ViewerRequest): Promise<void> {
         }
         case 'fill': {
             if (!viewer) throw new Error('PDF viewer has no open document')
-            post({ type: 'exported', pdf: await fill(viewer, request.values) })
+            const filled = await fill(viewer, request)
+            post({
+                type: 'exported',
+                pdf: await writeParts(filled, request.parts),
+            })
             return
         }
         case 'export': {
             if (!viewer) throw new Error('PDF viewer has no open document')
-            post({ type: 'exported', pdf: await exportLayout(request) })
+            const { source, parts } = request
+            const pdf =
+                'layout' in source
+                    ? await exportLayout(source.layout)
+                    : source.pdf
+            post({ type: 'exported', pdf: await writeParts(pdf, parts) })
             return
         }
         case 'render': {

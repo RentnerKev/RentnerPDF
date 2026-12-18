@@ -3,12 +3,17 @@
 mod appearance;
 mod export;
 mod fonts;
+#[cfg(any(target_arch = "wasm32", test))]
+pub(in crate::viewer) mod relay;
+mod shaped;
+#[cfg(any(not(target_arch = "wasm32"), rentnerpdf_layout_viewer))]
+pub(in crate::viewer) mod shaper;
 
 use crate::geometry::{Affine, Rect};
 use crate::hash::FxHashMap;
+use crate::pdf::syntax::decode_text;
 use crate::pdf::syntax::object::{Array, Dict, MaybeRef, ObjRef, Object};
 
-use super::links::decode_text;
 use super::{Document, Error, MAX_REGION_BYTES, clipped_rect};
 
 const MAX_FORM_WORK: usize = 16 * 1024 * 1024;

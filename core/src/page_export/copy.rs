@@ -5,17 +5,20 @@
 //! annotations and fields, the bookmarks and the tag tree are no targets, and
 //! entries that refer to them are left out.
 
+use std::cell::{Cell, RefCell};
+
 use crate::cancel::CancelToken;
 use crate::error::Error;
 use crate::hash::{FxHashMap, FxHashSet};
 use crate::pdf::syntax::object::{Array, Dict, MaybeRef, ObjRef, Object, Stream};
 use crate::pdf::syntax::{
-    Exceeded, Meter, ParseWork, Pdf, Refusal, charge_filters, decode_content,
+    Exceeded, Meter, Page, ParseWork, Pdf, Refusal, charge_filters, decode_content,
 };
 use crate::pdf::writer::{Buf, Chunk, Dict as WriteDict, Name, Null, Obj, Primitive, Ref, Str};
 
 use super::annotations::Annotation;
 use super::destinations::Names;
+use super::form_share::FormShare;
 
 /// Why an export stopped.
 pub(super) enum Stop {
@@ -44,6 +47,43 @@ impl From<Error> for Stop {
 
 pub(super) type Result<T> = std::result::Result<T, Stop>;
 
+/// What all source documents of one new file have in common: its object
+/// numbers and the work that may still be spent.
+pub(super) struct Shared<'a> {
+    next: Cell<Ref>,
+    meter: RefCell<Meter>,
+    cancel: &'a CancelToken,
+}
+
+impl<'a> Shared<'a> {
+    pub(super) fn new(budget: u64, cancel: &'a CancelToken) -> Self {
+        Self {
+            next: Cell::new(Ref::new(1)),
+            meter: RefCell::new(Meter::new(budget)),
+            cancel,
+        }
+    }
+
+    pub(super) fn allocate(&self) -> Ref {
+        let id = self.next.get();
+        self.next.set(id.next());
+        id
+    }
+
+    /// The work that is left, in bytes.
+    pub(super) fn left(&self) -> u64 {
+        self.meter.borrow().left()
+    }
+
+    pub(super) fn charge(&self, work: u64) -> Result<()> {
+        Ok(self.meter.borrow_mut().charge(work)?)
+    }
+
+    pub(super) fn charge_bytes(&self, bytes: usize) -> Result<()> {
+        Ok(self.meter.borrow_mut().charge_bytes(bytes, 1)?)
+    }
+}
+
 /// An object that has its number in the new file and is written later.
 pub(super) enum Pending {
     Object(Object),
@@ -52,12 +92,11 @@ pub(super) enum Pending {
     Field(Dict),
 }
 
+/// Copies from one source document.
 pub(super) struct Copier<'a> {
     pub(super) pdf: &'a Pdf,
     parse: &'a ParseWork,
-    pub(super) meter: Meter,
-    cancel: &'a CancelToken,
-    next: Ref,
+    pub(super) shared: &'a Shared<'a>,
     /// The new number of every source object met so far; `None` for those
     /// that stay behind.
     targets: FxHashMap<ObjRef, Option<Ref>>,
@@ -70,39 +109,61 @@ pub(super) struct Copier<'a> {
     /// Retained fields and widgets.
     pub(super) fields: FxHashSet<ObjRef>,
     /// The top of the field tree of every retained widget, in page order.
-    pub(super) roots: Vec<Ref>,
+    pub(super) roots: Vec<Root>,
+    /// The place of these fields in the form of several documents.
+    pub(super) form: Option<FormShare>,
+}
+
+/// A field without a parent.
+pub(super) struct Root {
+    pub(super) target: Ref,
+    /// Its name, the first part of the names of all fields below it.
+    pub(super) name: Option<Vec<u8>>,
 }
 
 impl<'a> Copier<'a> {
-    pub(super) fn new(
-        pdf: &'a Pdf,
-        parse: &'a ParseWork,
-        meter: Meter,
-        cancel: &'a CancelToken,
-    ) -> Self {
+    pub(super) fn new(pdf: &'a Pdf, parse: &'a ParseWork, shared: &'a Shared<'a>) -> Self {
+        // Every page is decided before something refers to one.
+        let pages = pdf.pages().iter().filter_map(|page| page.raw().owner());
         Self {
             pdf,
             parse,
-            meter,
-            cancel,
-            next: Ref::new(1),
-            targets: FxHashMap::default(),
+            shared,
+            targets: pages.map(|id| (id, None)).collect(),
             pending: Vec::new(),
             stream_bytes: 0,
             pages: FxHashMap::default(),
             names: None,
             fields: FxHashSet::default(),
             roots: Vec::new(),
+            form: None,
         }
     }
 
-    pub(super) fn allocate(&mut self) -> Ref {
-        self.next.bump()
+    pub(super) fn allocate(&self) -> Ref {
+        self.shared.allocate()
+    }
+
+    /// Gives an exported page its new number.
+    pub(super) fn place(&mut self, page: &Page) -> Ref {
+        let target = self.allocate();
+        if let Some(id) = page.raw().owner() {
+            self.decide(id, Some(target));
+            self.pages.insert(id, target);
+        }
+        target
+    }
+
+    /// The document catalog.
+    pub(super) fn catalog(&mut self) -> Result<Dict> {
+        let root = self.pdf.xref().root();
+        let catalog = self.object(root)?.and_then(Object::into_dict);
+        Ok(catalog.unwrap_or_default())
     }
 
     /// Reads an indirect object.
     pub(super) fn object(&mut self, id: ObjRef) -> Result<Option<Object>> {
-        self.meter.charge(self.parse.lookup(id.obj_number))?;
+        self.shared.charge(self.parse.lookup(id.obj_number))?;
         Ok(self.pdf.xref().get::<Object>(id))
     }
 
@@ -129,7 +190,7 @@ impl<'a> Copier<'a> {
     pub(super) fn array_entry(&mut self, dict: &Dict, key: &[u8]) -> Result<Option<Array>> {
         match self.entry(dict, key)? {
             Some(Object::Array(array)) => {
-                self.meter.charge_bytes(array.data().len(), 1)?;
+                self.shared.charge_bytes(array.data().len())?;
                 Ok(Some(array))
             }
             _ => Ok(None),
@@ -143,6 +204,23 @@ impl<'a> Copier<'a> {
         })
     }
 
+    pub(super) fn integer_entry(&mut self, dict: &Dict, key: &[u8]) -> Result<Option<i64>> {
+        Ok(match self.entry(dict, key)? {
+            Some(Object::Number(number)) => Some(number as i64),
+            _ => None,
+        })
+    }
+
+    pub(super) fn string_entry(&mut self, dict: &Dict, key: &[u8]) -> Result<Option<Vec<u8>>> {
+        Ok(match self.entry(dict, key)? {
+            Some(Object::String(text)) => {
+                self.shared.charge_bytes(text.len())?;
+                Some(text)
+            }
+            _ => None,
+        })
+    }
+
     /// Whether the entry under `key` is the name `expected`. Unlike
     /// [`Dict::name_eq`], this charges for an indirect one.
     pub(super) fn is_named(&mut self, dict: &Dict, key: &[u8], expected: &[u8]) -> Result<bool> {
@@ -152,14 +230,15 @@ impl<'a> Copier<'a> {
     /// Charges for references below `keys` that the parser resolves itself.
     pub(super) fn charge_lookups(&mut self, dict: &Dict, keys: &[&[u8]]) -> Result<()> {
         for id in keys.iter().filter_map(|key| dict.get_ref(key)) {
-            self.meter.charge(self.parse.lookup(id.obj_number))?;
+            self.shared.charge(self.parse.lookup(id.obj_number))?;
         }
         Ok(())
     }
 
     /// Decodes a content stream. `None` if it cannot be read.
     pub(super) fn decode(&mut self, stream: &Stream) -> Result<Option<Vec<u8>>> {
-        Ok(decode_content(stream, &mut self.meter, self.parse)?)
+        let meter = &mut *self.shared.meter.borrow_mut();
+        Ok(decode_content(stream, meter, self.parse)?)
     }
 
     /// The new number of an object that was already met.
@@ -182,7 +261,7 @@ impl<'a> Copier<'a> {
     }
 
     /// The new number of an object that a copied object refers to.
-    fn resolve(&mut self, id: ObjRef) -> Result<Option<Ref>> {
+    pub(super) fn resolve(&mut self, id: ObjRef) -> Result<Option<Ref>> {
         if let Some(&target) = self.targets.get(&id) {
             return Ok(target);
         }
@@ -205,7 +284,7 @@ impl<'a> Copier<'a> {
         match object {
             Object::Null => Ok(false),
             Object::Dict(dict) => {
-                self.meter.charge_bytes(dict.data().len(), 1)?;
+                self.shared.charge_bytes(dict.data().len())?;
                 Ok(!is_structural(dict) && self.is_live_action(dict)?)
             }
             _ => Ok(true),
@@ -215,17 +294,17 @@ impl<'a> Copier<'a> {
     /// Writes everything the copied objects refer to.
     pub(super) fn finish_pending(&mut self, chunk: &mut Chunk) -> Result<()> {
         while let Some((target, object)) = self.pending.pop() {
-            self.cancel.check()?;
+            self.shared.cancel.check()?;
             match object {
                 Pending::Object(Object::Stream(stream)) => {
                     self.write_stream(&stream, target, chunk)?;
                 }
                 Pending::Object(object) => self.write_object(object, chunk.indirect(target))?,
                 Pending::Annotation(annotation) => {
-                    self.write_annotation(&annotation, &mut chunk.indirect(target).dict())?;
+                    self.write_annotation(&annotation, target, &mut chunk.indirect(target).dict())?;
                 }
                 Pending::Field(field) => {
-                    self.write_field(&field, &mut chunk.indirect(target).dict())?;
+                    self.write_field(&field, target, &mut chunk.indirect(target).dict())?;
                 }
             }
         }
@@ -241,7 +320,7 @@ impl<'a> Copier<'a> {
         }
         let dict = stream.dict();
         let resources = self.form_resources(stream)?;
-        charge_filters(dict, &mut self.meter, self.parse)?;
+        charge_filters(dict, &mut self.shared.meter.borrow_mut(), self.parse)?;
         let crypt = stream.leading_crypt();
         let mut output = chunk.stream(target, stream.raw_data());
         self.write_entries(dict, &mut output, |key| {
@@ -289,7 +368,7 @@ impl<'a> Copier<'a> {
         output: &mut WriteDict,
         keep: impl Fn(&[u8]) -> bool,
     ) -> Result<()> {
-        self.meter.charge_bytes(dict.data().len(), 1)?;
+        self.shared.charge_bytes(dict.data().len())?;
         let embeds = self.embeds_files(dict)?;
         for (key, value) in dict.entries() {
             if keep(key) && !(embeds && matches!(key, b"EF" | b"RF")) {
@@ -326,7 +405,7 @@ impl<'a> Copier<'a> {
         Ok(())
     }
 
-    fn write_entry(
+    pub(super) fn write_entry(
         &mut self,
         key: &[u8],
         value: MaybeRef<Object>,
@@ -354,7 +433,7 @@ impl<'a> Copier<'a> {
 
     /// Writes an array without the items that stay behind.
     pub(super) fn write_list(&mut self, list: &Array, output: Obj<'_>) -> Result<()> {
-        self.meter.charge_bytes(list.data().len(), 1)?;
+        self.shared.charge_bytes(list.data().len())?;
         let mut output = output.array();
         for item in list.raw_iter() {
             match item {
@@ -398,16 +477,25 @@ impl<'a> Copier<'a> {
             Object::Name(value) => output.primitive(Name(&value)),
             Object::String(value) => output.primitive(Str(&value)),
             Object::Array(array) => {
-                self.meter.charge_bytes(array.data().len(), 1)?;
+                self.shared.charge_bytes(array.data().len())?;
                 let mut output = output.array();
                 for item in array.raw_iter() {
                     self.write_value(item, output.push())?;
                 }
             }
-            Object::Dict(dict) if self.is_named(&dict, b"S", b"GoTo")? => {
-                self.write_go_to(&dict, &mut output.dict())?;
+            Object::Dict(dict) => {
+                let mut output = output.dict();
+                match self.name_entry(&dict, b"S")?.as_deref() {
+                    Some(b"GoTo") => self.write_go_to(&dict, &mut output)?,
+                    Some(b"Hide") if self.shares_form() => {
+                        self.write_hide_action(&dict, &mut output)?;
+                    }
+                    Some(b"ResetForm" | b"SubmitForm") if self.shares_form() => {
+                        self.write_form_action(&dict, &mut output)?;
+                    }
+                    _ => self.write_entries(&dict, &mut output, |_| true)?,
+                }
             }
-            Object::Dict(dict) => self.write_entries(&dict, &mut output.dict(), |_| true)?,
             Object::Stream(_) => return Err(Refusal::DirectStream.into()),
         }
         Ok(())

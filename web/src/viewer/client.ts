@@ -11,6 +11,7 @@ import { createDocument } from './document.ts'
 import type { PdfRanges } from './ranges.ts'
 import { snapshot } from './source.ts'
 import type {
+    ViewerFileRequest,
     ViewerInput,
     ViewerRequest,
     ViewerResponse,
@@ -18,7 +19,6 @@ import type {
 } from './Types/protocol.ts'
 import type {
     OpenPdfOptions,
-    PdfFormValues,
     PdfOutlineItem,
     PdfPageContent,
     PdfPageFrame,
@@ -331,7 +331,7 @@ class ViewerClient {
         return reply.items
     }
 
-    async file(values?: PdfFormValues): Promise<Blob> {
+    async file({ values, fonts, parts }: ViewerFileRequest): Promise<Blob> {
         const hasEdits = Boolean(values && Object.keys(values).length)
         const partial = !!this.ranges
         if (partial) {
@@ -343,18 +343,19 @@ class ViewerClient {
         }
         const source = this.#source
         if (!source) throw abortedError(undefined)
-        let reply: ViewerResponse
         if ('pdf' in source) {
-            if (!hasEdits)
+            if (!hasEdits && !parts)
                 return source.pdf.slice(0, source.pdf.size, 'application/pdf')
-            if (this.encrypted)
+            if (hasEdits && this.encrypted)
                 throw new Error('Cannot modify encrypted PDF forms')
-            reply = await this.#run({ type: 'fill', values: values! }, partial)
-        } else {
-            if (hasEdits)
-                throw new Error('Cannot modify forms on a direct layout')
-            reply = await this.#run({ type: 'export', layout: source.layout })
-        }
+        } else if (hasEdits)
+            throw new Error('Cannot modify forms on a direct layout')
+        const reply = await this.#run(
+            hasEdits
+                ? { type: 'fill', values: values!, fonts, parts }
+                : { type: 'export', source, parts },
+            partial,
+        )
         if (reply.type !== 'exported') throw new Error('Expected a PDF file')
         return reply.pdf
     }

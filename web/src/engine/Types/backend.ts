@@ -129,6 +129,16 @@ export interface Backend {
         pages: number[],
         signal?: AbortSignal,
     ): Promise<Uint8Array>
+    /**
+     * One PDF with the pages of `sources`. `parts` lists for every part the
+     * index of its source, the number of entries of its selection (0 for all
+     * pages) and these entries like `exportPages`.
+     */
+    mergePdfs(
+        sources: Uint8Array[],
+        parts: number[],
+        signal?: AbortSignal,
+    ): Promise<Uint8Array>
     /** The IR paths of the markup's elements that carry a `debug` id. */
     markupDebugPaths(markup: Uint8Array): readonly BackendDebugPath[]
     stats(): EngineStats

@@ -1,10 +1,10 @@
 //! Exported pages in the package's own viewer: their order and size, the
 //! selectable text, the links and the form fields.
-use rentnerpdf::PageSelection;
 use rentnerpdf::viewer::{Document, LinkDestination, PageContent};
+use rentnerpdf::{PageSelection, PdfMerge};
 
 use crate::source::{Source, form};
-use crate::{export, export_pages, fixture};
+use crate::{engine, export, export_pages, fixture};
 
 #[track_caller]
 fn view(pdf: Vec<u8>) -> Document {
@@ -109,4 +109,28 @@ fn form_fields_keep_their_names_and_values_in_the_viewer() {
     let shown = fields(&view(export_pages(&source, &[0])), 0);
     assert!(!shown.is_empty());
     assert_eq!(shown, fields(&view(source), 0));
+}
+
+#[test]
+fn merged_forms_show_the_values_of_their_documents() {
+    let values = |document: &Document| {
+        let pages = 0..document.page_count();
+        pages.map(|page| fields(document, page)).collect::<Vec<_>>()
+    };
+    let source = fixture("pdf/viewer-form.pdf");
+    let merge = PdfMerge::new()
+        .document(source.clone())
+        .document(Source::plain(1).build())
+        .document(source.clone());
+    let merged = view(engine().merge_pdfs(merge).expect("merged PDF"));
+    let original = values(&view(source));
+    let renamed: Vec<_> = original[0]
+        .iter()
+        .map(|(name, value)| {
+            let (top, rest) = name.split_at(name.find('.').unwrap_or(name.len()));
+            (format!("{top}_2{rest}"), value.clone())
+        })
+        .collect();
+    assert!(!renamed.is_empty());
+    assert_eq!(values(&merged), [original[0].clone(), Vec::new(), renamed]);
 }

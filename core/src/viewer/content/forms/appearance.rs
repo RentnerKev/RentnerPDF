@@ -6,7 +6,11 @@ use crate::viewer::UPPER_HEX;
 
 use super::export::Update;
 use super::fonts::{Fonts, Glyph, Resource};
+use super::shaped::{Need, Request};
 use super::{Error, FieldType, Widget};
+
+/// A hard cap for rows of zero-width characters.
+const MAX_ROW_CHARACTERS: usize = 512;
 
 pub(super) fn text(
     widget: &Widget,
@@ -293,7 +297,6 @@ fn write_text(
     update: &mut Update,
     resources: &mut BTreeSet<Resource>,
 ) -> Result<(), Error> {
-    let width = style.width - 2.0 * style.inset;
     let line_height = size * 1.20;
     let rows = if multiline {
         ((style.height - 2.0 * style.inset) / line_height)
@@ -302,9 +305,84 @@ fn write_text(
     } else {
         1
     };
+    let place = Placement {
+        x: style.inset,
+        baseline,
+        width: style.width - 2.0 * style.inset,
+        size,
+        line_height,
+        rows,
+        multiline,
+    };
+    let is_missing = |result: &Result<(), Error>| matches!(result, Err(Error::MissingFormGlyph));
+    let start = content.len();
+    let need = Need::of(value);
+    if need == Need::None {
+        let result = write_characters(content, value, place, fonts, update, resources);
+        if !is_missing(&result) || !fonts.has_supplied() {
+            return result;
+        }
+        content.truncate(start);
+    }
+    // No more than the rows can show.
+    let end = value
+        .char_indices()
+        .nth(rows * MAX_ROW_CHARACTERS)
+        .map_or(value.len(), |(index, _)| index);
+    let mut text = value[..end].replace("\r\n", "\n").replace('\r', "\n");
+    if !multiline {
+        text = text.replace(['\t', '\n'], " ");
+    }
+    let request = Request {
+        text,
+        width: place.width as f32,
+        size: size as f32,
+        line_height: line_height as f32,
+        multiline,
+    };
+    let origin = (place.x, baseline);
+    let result = fonts.write_shaped(content, &request, origin, rows, update, resources);
+    if need == Need::Marks && is_missing(&result) {
+        // The document can still have one glyph for each character.
+        content.truncate(start);
+        return write_characters(content, value, place, fonts, update, resources);
+    }
+    result
+}
+
+/// Where a value goes, in points from the bottom left of its widget.
+#[derive(Clone, Copy)]
+struct Placement {
+    x: f64,
+    /// The baseline of the first line.
+    baseline: f64,
+    width: f64,
+    size: f64,
+    line_height: f64,
+    rows: usize,
+    multiline: bool,
+}
+
+/// Writes one glyph per character.
+fn write_characters(
+    content: &mut String,
+    value: &str,
+    Placement {
+        x,
+        baseline,
+        width,
+        size,
+        line_height,
+        rows,
+        multiline,
+    }: Placement,
+    fonts: &mut Fonts<'_>,
+    update: &mut Update,
+    resources: &mut BTreeSet<Resource>,
+) -> Result<(), Error> {
     let standard = value
         .chars()
-        .take(rows * 512)
+        .take(rows * MAX_ROW_CHARACTERS)
         .all(|character| win_ansi(character).is_some());
     let mut line = Vec::new();
     let mut used = 0.0;
@@ -328,11 +406,11 @@ fn write_text(
         let advance = glyph.as_ref().map_or(0.0, |g| g.advance * size / 1000.0);
         // Wrap before clipping a wide glyph. Keep a hard cap for zero-width marks.
         if glyph.is_none()
-            || line.len() == 512
+            || line.len() == MAX_ROW_CHARACTERS
             || (multiline && !line.is_empty() && used + advance > width)
         {
             let y = baseline - row as f64 * line_height;
-            write_line(content, &line, style.inset, y, size, resources);
+            write_line(content, &line, x, y, size, resources);
             line.clear();
             row += 1;
             if row == rows {
@@ -347,7 +425,7 @@ fn write_text(
     }
     if !line.is_empty() {
         let y = baseline - row as f64 * line_height;
-        write_line(content, &line, style.inset, y, size, resources);
+        write_line(content, &line, x, y, size, resources);
     }
     Ok(())
 }
@@ -376,23 +454,18 @@ fn write_line(
             current = Some(glyph.resource);
         }
         if let Some(text) = glyph.actual_text {
-            content.push_str("/Span << /ActualText <FEFF");
-            for unit in text.encode_utf16(&mut [0; 2]) {
-                for byte in unit.to_be_bytes() {
-                    hex_byte(content, byte);
-                }
-            }
-            content.push_str("> >> BDC\n");
+            write_actual_text(content, text.encode_utf8(&mut [0; 4]));
         }
         if !open {
             content.push('<');
             open = true;
         }
-        let [high, low] = glyph.code.to_be_bytes();
-        if glyph.resource != Resource::Helvetica {
-            hex_byte(content, high);
+        if glyph.resource == Resource::Helvetica {
+            let [_, low] = glyph.code.to_be_bytes();
+            hex_byte(content, low);
+        } else {
+            write_code(content, glyph.code);
         }
-        hex_byte(content, low);
         if glyph.actual_text.is_some() {
             content.push_str("> Tj\nEMC\n");
             open = false;
@@ -402,6 +475,21 @@ fn write_line(
         content.push_str("> Tj\n");
     }
     content.push_str("ET\n");
+}
+
+/// Starts marked content that stands for `text`.
+pub(super) fn write_actual_text(content: &mut String, text: &str) {
+    content.push_str("/Span << /ActualText <FEFF");
+    for unit in text.encode_utf16() {
+        write_code(content, unit);
+    }
+    content.push_str("> >> BDC\n");
+}
+
+pub(super) fn write_code(content: &mut String, code: u16) {
+    for byte in code.to_be_bytes() {
+        hex_byte(content, byte);
+    }
 }
 
 fn hex_byte(content: &mut String, byte: u8) {

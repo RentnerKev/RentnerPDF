@@ -1215,6 +1215,9 @@ impl Builder<'_> {
                             },
                         )
                         .map_err(|error| error.at(self.tree.child_path(parent, index)))?;
+                        if leaf.paragraph.truncation.is_active() {
+                            content.add_ellipsis()?;
+                        }
                         leaf.inline = Some(Arc::new(content));
                         Some(segments.into_boxed_slice())
                     } else {

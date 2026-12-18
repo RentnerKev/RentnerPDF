@@ -12,9 +12,13 @@ use crate::viewer::{Error, Frame, MAX_FILE_BYTES, content};
 // PDF files do not need the layout engine, and direct previews do not
 // need the PDF reader. Link only the selected source into each binary.
 #[cfg(not(rentnerpdf_layout_viewer))]
-use crate::viewer::Document;
+use crate::viewer::{Document, content::relay::Relay};
 #[cfg(rentnerpdf_layout_viewer)]
-use crate::viewer::{LayoutDocument as Document, LayoutFonts, layout::MAX_LAYOUT_BUFFERS};
+use crate::viewer::{
+    LayoutDocument as Document, LayoutFonts,
+    content::{relay, shaper::EngineShaper},
+    layout::MAX_LAYOUT_BUFFERS,
+};
 
 #[cfg(not(rentnerpdf_layout_viewer))]
 struct SecretBytes(Vec<u8>);
@@ -33,6 +37,10 @@ struct Runtime {
     password: Option<SecretBytes>,
     #[cfg(not(rentnerpdf_layout_viewer))]
     form_font: Option<crate::data::Data>,
+    #[cfg(not(rentnerpdf_layout_viewer))]
+    supplied_fonts: Vec<crate::data::Data>,
+    #[cfg(not(rentnerpdf_layout_viewer))]
+    form_text: Vec<u8>,
     #[cfg(rentnerpdf_layout_viewer)]
     layout: LayoutInputs,
     document: Option<Document>,
@@ -161,6 +169,7 @@ enum Status {
     MissingFormGlyph = 12,
     FontNotFound = 13,
     UnsupportedFont = 14,
+    UnshapedFormText = 15,
 }
 
 impl From<Error> for Status {
@@ -432,21 +441,48 @@ pub extern "C" fn rpdf_viewer_outline() -> u32 {
     })
 }
 
+// The packaged font, or one that the application supplies for this export.
 #[cfg(not(rentnerpdf_layout_viewer))]
 #[unsafe(no_mangle)]
-pub extern "C" fn rpdf_viewer_form_font() -> u32 {
+pub extern "C" fn rpdf_viewer_form_font(is_supplied: u32) -> u32 {
     RUNTIME.with_borrow_mut(|runtime| {
         let Some(input) = runtime.input.take() else {
             return Status::NoInput as u32;
         };
-        if input.is_empty() || input.len() > 2 * 1024 * 1024 {
+        if input.is_empty() || runtime.supplied_fonts.len() >= 64 {
             return Status::Limit as u32;
         }
-        runtime.form_font = Some(input.into());
+        if is_supplied == 0 {
+            runtime.form_font = Some(input.into());
+        } else {
+            runtime.supplied_fonts.push(input.into());
+        }
         Status::Ok as u32
     })
 }
 
+// The answers of `rpdf_viewer_shape`.
+#[cfg(not(rentnerpdf_layout_viewer))]
+#[unsafe(no_mangle)]
+pub extern "C" fn rpdf_viewer_form_text() -> u32 {
+    RUNTIME.with_borrow_mut(|runtime| {
+        runtime.form_text = runtime.input.take().unwrap_or_default();
+        Status::Ok as u32
+    })
+}
+
+// Ends an export: drops the supplied fonts and the answers.
+#[cfg(not(rentnerpdf_layout_viewer))]
+#[unsafe(no_mangle)]
+pub extern "C" fn rpdf_viewer_release_form() {
+    RUNTIME.with_borrow_mut(|runtime| {
+        runtime.supplied_fonts = Vec::new();
+        runtime.form_text = Vec::new();
+    });
+}
+
+// With the status `UnshapedFormText`, the content is what the layout module
+// has to shape first.
 #[cfg(not(rentnerpdf_layout_viewer))]
 #[unsafe(no_mangle)]
 pub extern "C" fn rpdf_viewer_fill() -> u32 {
@@ -459,8 +495,36 @@ pub extern "C" fn rpdf_viewer_fill() -> u32 {
         let Some(input) = runtime.input.take() else {
             return Status::NoInput as u32;
         };
-        let output = document.filled_pdf_with_font(&input, runtime.form_font.clone());
+        let mut relay = match Relay::with_answers(&runtime.form_text) {
+            Ok(relay) => relay,
+            Err(error) => return Status::from(error) as u32,
+        };
+        let output = document.filled_pdf_with_shaper(
+            &input,
+            runtime.supplied_fonts.clone(),
+            runtime.form_font.clone(),
+            &mut relay,
+        );
+        let requests = relay.into_requests();
+        if output.is_ok() && !requests.is_empty() {
+            runtime.content = requests;
+            return Status::UnshapedFormText as u32;
+        }
         runtime.set_content(output)
+    })
+}
+
+// Shapes the text of a form for the reader. The input is what its
+// `rpdf_viewer_fill` asks for.
+#[cfg(rentnerpdf_layout_viewer)]
+#[unsafe(no_mangle)]
+pub extern "C" fn rpdf_viewer_shape() -> u32 {
+    RUNTIME.with_borrow_mut(|runtime| {
+        runtime.content = Vec::new();
+        let Some(input) = runtime.input.take() else {
+            return Status::NoInput as u32;
+        };
+        runtime.set_content(relay::answer(&input, &mut EngineShaper::default()))
     })
 }
 

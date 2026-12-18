@@ -9,6 +9,7 @@ import type {
     RefObject,
 } from 'react'
 import type {
+    PdfFileOptions,
     PdfFormField,
     PdfFormValues,
     PdfPageContent,
@@ -17,6 +18,7 @@ import type {
     PdfViewerDocument,
     PdfViewerProgress,
 } from '../../viewer/core.ts'
+import type { PageRotation } from '../../engine/Types/page-export.ts'
 import type { ViewerPart } from '../viewer-styles.ts'
 import type { ViewerForms } from '../Hooks/useViewerForms.ts'
 import type { ViewerSearch } from '../Hooks/useViewerSearch.ts'
@@ -24,7 +26,7 @@ import type { PdfSearchMatch } from '../viewer-search.ts'
 
 export type PdfViewerTheme = 'auto' | 'light' | 'dark'
 export type PdfViewerPageMode = 'single' | 'spread'
-export type PdfViewerSidebarTab = 'thumbnails' | 'outline'
+export type PdfViewerSidebarTab = 'thumbnails' | 'outline' | 'export'
 
 /** Toolbar groups and their shortcuts. Omitted groups are enabled. */
 export interface PdfViewerToolbarOptions {
@@ -33,6 +35,11 @@ export interface PdfViewerToolbarOptions {
     readonly search?: boolean
     readonly rotate?: boolean
     readonly download?: boolean
+    /**
+     * The sidebar tab that exports selected pages as a new PDF. Follows
+     * `download` unless set.
+     */
+    readonly exportPages?: boolean
     readonly print?: boolean
     readonly fullscreen?: boolean
     readonly sidebar?: boolean
@@ -56,6 +63,13 @@ export interface PdfViewerToolbarIcons {
     readonly previousMatchButton?: ReactNode
     readonly nextMatchButton?: ReactNode
     readonly closeSearchButton?: ReactNode
+    readonly selectPagesButton?: ReactNode
+    readonly movePagesUpButton?: ReactNode
+    readonly movePagesDownButton?: ReactNode
+    readonly rotatePagesButton?: ReactNode
+    readonly moveFileUpButton?: ReactNode
+    readonly moveFileDownButton?: ReactNode
+    readonly removeFileButton?: ReactNode
 }
 
 /** Wrap the supplied control or link without replacing its accessible name. */
@@ -126,6 +140,23 @@ export type PdfViewerPart =
     | 'outlineDisclosure'
     | 'outlineLink'
     | 'sidebarMessage'
+    | 'exportControls'
+    | 'selectPagesButton'
+    | 'movePagesUpButton'
+    | 'movePagesDownButton'
+    | 'rotatePagesButton'
+    | 'pageList'
+    | 'pageOption'
+    | 'exportFooter'
+    | 'mergeList'
+    | 'mergeItem'
+    | 'mergeName'
+    | 'moveFileUpButton'
+    | 'moveFileDownButton'
+    | 'removeFileButton'
+    | 'addFilesButton'
+    | 'exportStatus'
+    | 'exportPagesButton'
     | 'pages'
     | 'page'
     | 'canvas'
@@ -173,6 +204,38 @@ export interface PdfViewerProps extends PdfViewerAppearance {
     readonly assetBaseUrl?: string | URL
     /** Defaults to fitting the first page's width up to 100%. Supports 25% through 400%. */
     readonly initialScale?: number
+    /**
+     * The page to show, counted from 1. A new value moves the viewer, and a
+     * new document opens at this page. Use it with `onPageChange`.
+     */
+    readonly page?: number
+    /**
+     * Called with the page at the top of the viewport, counted from 1, when
+     * the reader moves to another page. Also called with the page in use when
+     * `page` is not in the document.
+     */
+    readonly onPageChange?: (page: number) => void
+    /**
+     * The zoom as a factor: 1 is 100%, from 0.25 to 4. The viewer keeps this
+     * zoom until the value changes. Use it with `onScaleChange`.
+     */
+    readonly scale?: number
+    /**
+     * Called with the zoom factor the reader chooses. Also called with the
+     * zoom in use when `scale` is out of bounds.
+     */
+    readonly onScaleChange?: (scale: number) => void
+    /**
+     * The text to find. The viewer marks its matches and goes to the first
+     * one; an empty string ends the search. Use it with
+     * `onSearchQueryChange`.
+     */
+    readonly searchQuery?: string
+    /**
+     * Called with the text the reader looks for, and with an empty string
+     * when the reader closes the search.
+     */
+    readonly onSearchQueryChange?: (query: string) => void
     /** Accessible name of the viewer. Defaults to "PDF viewer". */
     readonly title?: string
     /** Set to false to hide the toolbar and disable its shortcuts. Defaults to true. */
@@ -194,6 +257,12 @@ export interface PdfViewerProps extends PdfViewerAppearance {
     readonly onProgress?: (progress: PdfViewerProgress) => void
     /** Enable incremental requests for large HTTP PDFs. Defaults to true. */
     readonly rangeRequests?: boolean
+    /**
+     * Whole font files for edited form text that neither the fonts in the PDF
+     * nor the packaged Noto Sans can show, such as Arabic or Devanagari. The
+     * printed and downloaded file embeds the glyphs it uses.
+     */
+    readonly formFonts?: PdfFileOptions['formFonts']
     /** A snapshot of changed values, keyed by fully qualified form field name. */
     readonly onFormChange?: (values: PdfFormValues) => void
     /** Content Security Policy nonce for the built-in stylesheet. */
@@ -252,6 +321,8 @@ export interface ViewerTools {
     readonly Toolbar: ComponentType<ViewerToolbarProps & ViewerToolProps>
     readonly SearchBar: ComponentType<ViewerSearchBarProps & ViewerToolProps>
     readonly Sidebar: ComponentType<ViewerSidebarProps>
+    /** Left out where a document cannot export some of its pages. */
+    readonly Export?: ComponentType<ViewerExportProps>
 }
 
 /** The viewer around an opened document. */
@@ -368,6 +439,65 @@ export interface ViewerSidebarProps {
     readonly goToPage: ViewerPageNavigation
     readonly onTab: (tab: PdfViewerSidebarTab) => void
     readonly onError: (error: unknown) => void
+    readonly canExportPages: boolean
+    /** The content of the tab that exports pages. */
+    readonly children?: ReactNode
+}
+
+/** The pages of a PDF on their way into a new one, named by their index. */
+export interface PageArrangement {
+    readonly order: readonly number[]
+    /** Added to the rotation a page already has. */
+    readonly rotations: ReadonlyMap<number, PageRotation>
+    readonly selected: ReadonlySet<number>
+    /** The page the keyboard acts on, once someone used the list. */
+    readonly active?: number
+    /** Where the next range starts. */
+    readonly anchor?: number
+    /** The PDFs of the new file in their order, the open document among them. */
+    readonly files: readonly ViewerFile[]
+}
+
+/** A file from a file input. */
+export type PickedFile = Blob & { readonly name: string }
+
+/** A PDF to merge, or the open document if it has no `file`. */
+export interface ViewerFile {
+    readonly id: number
+    readonly file?: PickedFile
+}
+
+type ArrangePages = (
+    change: (pages: PageArrangement) => PageArrangement,
+) => void
+
+export interface ViewerMergeProps {
+    readonly part: ViewerPart
+    readonly icons?: PdfViewerToolbarIcons
+    readonly pages: PageArrangement
+    readonly arrange: ArrangePages
+    /** Says what changed, for people who cannot see the list. */
+    readonly announce: (message: string) => void
+}
+
+/** What the export writes; see {@link PdfFileOptions}. */
+export type ViewerExportParts = Required<
+    Pick<PdfFileOptions, 'pages' | 'before' | 'after'>
+>
+
+export interface ViewerExportProps {
+    readonly part: ViewerPart
+    readonly icons?: PdfViewerToolbarIcons
+    readonly document: PdfViewerDocument
+    readonly sizes: readonly PdfPageSize[]
+    readonly ratio: number
+    readonly activePage: number
+    readonly goToPage: ViewerPageNavigation
+    readonly pages: PageArrangement
+    readonly arrange: ArrangePages
+    readonly isBusy: boolean
+    /** Resolves with the error when the export failed. */
+    readonly onExport: (parts: ViewerExportParts) => Promise<unknown>
 }
 
 export interface PdfViewerLogicResult {
@@ -392,6 +522,8 @@ export interface PdfViewerLogicResult {
         readonly theme: PdfViewerTheme
         readonly sidebarTab: PdfViewerSidebarTab | undefined
         readonly sidebarEnabled: boolean
+        readonly canExportPages: boolean
+        readonly exportPages: PageArrangement
         readonly search: ViewerSearch
         readonly forms: ViewerForms
         readonly toolbar: Required<PdfViewerToolbarOptions>
@@ -410,6 +542,8 @@ export interface PdfViewerLogicResult {
         readonly handleZoomIn: () => void
         readonly handleRotate: () => void
         readonly handleDownload: () => void
+        readonly handleArrange: ViewerExportProps['arrange']
+        readonly handleExportPages: ViewerExportProps['onExport']
         readonly handlePrint: () => void
         readonly handleFullscreen: () => void
         readonly handleToggleSidebar: () => void

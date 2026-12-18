@@ -144,6 +144,8 @@ pub(crate) struct ComputedStyle {
     pub(crate) numeric: Option<NumericVariants>,
     pub(crate) overflow: Option<Overflow>,
     pub(crate) text_overflow: Option<TextOverflow>,
+    /// `line-clamp`; `Some(None)` is `none`.
+    pub(crate) line_clamp: Option<Option<u16>>,
     pub(crate) break_before: Option<BreakBetween>,
     pub(crate) break_after: Option<BreakBetween>,
     pub(crate) break_inside: Option<BreakInside>,
@@ -240,6 +242,7 @@ impl ComputedStyle {
             }
             Decl::Overflow(value) => self.overflow = Some(*value),
             Decl::TextOverflow(value) => self.text_overflow = Some(*value),
+            Decl::LineClamp(value) => self.line_clamp = Some(*value),
             Decl::BreakBefore(value) => self.break_before = Some(*value),
             Decl::BreakAfter(value) => self.break_after = Some(*value),
             Decl::BreakInside(value) => self.break_inside = Some(*value),

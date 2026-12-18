@@ -23,10 +23,11 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [Tables](#tables): element tables and data tables
 - [Page templates and placeholders](#page-templates-and-placeholders): headers, footers, page numbers, letterheads
 - [Images, SVG, links and bookmarks](#images-svg-links-and-bookmarks)
-- [Languages, scripts and typography](#languages-scripts-and-typography): fonts, right-to-left, white space, word breaking, hyphenation, justification
+- [Languages, scripts and typography](#languages-scripts-and-typography): fonts, right-to-left, white space, word breaking, truncated text, hyphenation, justification
 - [PDF/A and attachments](#pdfa-and-attachments): archiving, e-invoices
 - [Forms and signatures](#forms-and-signatures)
 - [Export pages of a PDF](#export-pages-of-a-pdf): selection, order and rotation
+- [Merge PDFs](#merge-pdfs): order, page selections, forms and bookmarks
 - [Accessibility](#accessibility): tagged PDF and PDF/UA-1
 - [Browser preview](#browser-preview): [live preview](#live-preview) while editing, [PDF viewer](#pdf-viewer), Web Worker, `usePdf()`, [browser assets](#browser-assets)
 - [Errors, warnings and diagnostics](#errors-warnings-and-diagnostics)
@@ -727,7 +728,7 @@ function Badge({ overdue }: { overdue: boolean }) {
 }
 ```
 
-The [support matrix](tailwind-support.md) lists every utility with what it does on paper: rendered, parsed with rendering planned (for example `opacity-*`, `text-ellipsis`), unsupported with advice, or without effect. Its notes explain partly supported classes such as `inline-block`, `align-*` and `break-before-left`.
+The [support matrix](tailwind-support.md) lists every utility with what it does on paper: rendered, parsed with rendering planned (for example `opacity-*`, `whitespace-break-spaces`), unsupported with advice, or without effect. Its notes explain partly supported classes such as `inline-block`, `align-*` and `break-before-left`.
 
 Variants with a meaning on paper are active: `first:`, `last:`, `only:`, `odd:`, `even:`, `ltr:`, `rtl:` and `print:` (always). Interactive, dark-mode and responsive variants (`hover:`, `dark:`, `md:`, …) never match and produce an `IGNORED_VARIANT` warning, so components shared with the web app still render.
 
@@ -1236,7 +1237,7 @@ A `Text` keeps a line feed as a line break and collapses other runs of spaces an
 | `whitespace-pre-wrap`           | Stay            | Break the line | Wraps             |
 | `text-nowrap`, `text-wrap`      | Unchanged       | Unchanged      | One line or wraps |
 
-- Text that stays on one line also ignores `overflow-wrap`, `break-all` and hyphenation. It overflows its box unless the text or a container hides overflow (`overflow-hidden`, `truncate`).
+- Text that stays on one line also ignores `overflow-wrap`, `break-all` and hyphenation. It overflows its box unless the text or a container hides overflow (`overflow-hidden`) or the text is [truncated](#truncated-text).
 - A nested run with `whitespace-nowrap` stays on one line while the paragraph around it wraps. Between two runs, their nearest common ancestor decides whether the line may wrap, as in CSS.
 - With `whitespace-normal` or `whitespace-nowrap`, a line feed between two Chinese or Japanese characters disappears instead of becoming a space, as CSS specifies.
 - A preserved tab advances to the next multiple of eight characters, counted from the start of the paragraph or the last line feed. Preserved spaces at the end of a wrapped line hang into the margin, as in CSS.
@@ -1289,6 +1290,61 @@ const contact = (
         </Text>
         <Text style={{ overflowWrap: 'break-word' }}>
             averylongmailboxwithoutseparators@example.com
+        </Text>
+    </View>
+)
+```
+
+### Truncated text
+
+Long labels, addresses and product names can end with `…` instead of wrapping or leaving their box.
+
+| Utility              | Behavior                                                                                                      |
+| -------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `truncate`           | Keeps the text on one line and ends it with `…` where it would leave the box                                  |
+| `text-ellipsis`      | Ends every line that is too long with `…`; needs `overflow-hidden` or `overflow-clip`, as in CSS              |
+| `line-clamp-<lines>` | Keeps that many lines (1 to 1000, also `line-clamp-[12]`) and ends the last one with `…` if more text follows |
+| `text-clip`          | Cuts at the edge of the box without `…`                                                                       |
+| `line-clamp-none`    | Removes the limit                                                                                             |
+
+- Set the classes on a `Text`, or on a `Cell` or `View` for the text directly in it. With `line-clamp-*`, each of these texts keeps that many lines. In data tables, `cellClassName` and a column's `className` work the same way.
+- A table column can be narrower than the text of its truncated cells, so `width: '40mm'` stays 40 mm. No `max-w-0` is needed. Columns with `'min-content'` or `'max-content'` show the whole text. Outside of tables, the rules of CSS apply: a box around the text in a flex row needs `min-w-0`.
+- Text is cut in reading order and only between whole characters, including accents, emoji and ligatures. In a right-to-left paragraph, `…` is on the left. At least the first character always stays.
+- `…` has the style of the paragraph, not of the nested run it cuts. The clickable area of a link ends with its visible text. Fonts without `…` show three periods.
+- `line-clamp-*` follows the other wrapping rules. A single word that is wider than the box is not cut, unless you add `text-ellipsis`, `break-all` or `wrap-anywhere`.
+- The PDF contains only the text that shows. Search and copy do not find the rest.
+
+<!-- snippet: web/src/tests/docs/usage/styling.tsx#truncated-text -->
+
+```tsx
+import { Cell, Link, Row, Table } from '@rentnerkev/pdf'
+
+const product =
+    'Stainless steel hexagon head screw with washer, M8 × 40 mm, pack of 100'
+
+const labels = (
+    <View className="flex w-[90mm] flex-col gap-2 text-sm">
+        <Table
+            columns={[
+                { width: '20mm' },
+                { width: '40mm' },
+                { width: '1fr', align: 'right' },
+            ]}
+            cellClassName="px-2 py-1"
+        >
+            <Row className="border-b">
+                <Cell>4711</Cell>
+                <Cell className="truncate">{product}</Cell>
+                <Cell>12.90 €</Cell>
+            </Row>
+            <Row className="border-b">
+                <Cell>4712</Cell>
+                <Cell className="line-clamp-2">{product}</Cell>
+                <Cell>13.90 €</Cell>
+            </Row>
+        </Table>
+        <Text className="truncate">
+            See <Link href="https://example.com/4711">{product}</Link>
         </Text>
     </View>
 )
@@ -1443,7 +1499,7 @@ export const pdf: Uint8Array = await exportPages(report, {
 })
 ```
 
-`engine.exportPages()` does the same with the limits and threads of [your engine](#engine), and the worker engine of `createWorkerEngine()` has the method too. All of them take a `signal`. The source arrives as bytes and stays unchanged.
+`engine.exportPages()` does the same with the limits and threads of [your engine](#engine), and the worker engine of `createWorkerEngine()` has the method too. All of them take a `signal`. The source arrives as bytes and stays unchanged. Readers can select, reorder and turn pages themselves [in the PDF viewer](#export-pages-from-the-viewer).
 
 The pages keep their content, fonts and images as they are stored in the source, so text stays selectable and graphics stay vectors. Page sizes, crop boxes and annotations stay as well. The rest of the document follows these rules:
 
@@ -1482,6 +1538,49 @@ try {
 ```
 
 A damaged file rejects with `UNSUPPORTED_PDF`. The [limits](#resource-limits) `maxAssetBytes`, `maxPages` and `maxLetterheadParseBytes` apply to the size of the source, the number of exported pages and the work of reading and copying them.
+
+## Merge PDFs
+
+`mergePdfs()` writes a new PDF with the pages of several others in the order of the list. An entry is the bytes of a file, or an object with the bytes as `pdf` and a selection of `pages` like that of [`exportPages()`](#export-pages-of-a-pdf).
+
+<!-- snippet: web/src/tests/docs/usage/merge-pdfs.ts#merge -->
+
+```ts
+import { readFile } from 'node:fs/promises'
+import { mergePdfs } from '@rentnerkev/pdf'
+
+const [letter, report] = await Promise.all([
+    readFile('letter.pdf'),
+    readFile('report.pdf'),
+])
+
+// The whole letter, then the first three pages of the report.
+export const pdf: Uint8Array = await mergePdfs([
+    letter,
+    { pdf: report, pages: [{ from: 0, to: 2 }] },
+])
+```
+
+`engine.mergePdfs()` and the worker engine of `createWorkerEngine()` have the method too. All of them take a `signal` as an option. Readers can merge files themselves [in the PDF viewer](#export-pages-from-the-viewer).
+
+The rules of the [page export](#export-pages-of-a-pdf) apply to every file. In addition, the new PDF joins what the files have of their own:
+
+| Part of the sources                 | In the new PDF                                                                                                                                                       |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Links                               | Stay inside their file. They lead to the new place of the page                                                                                                       |
+| Bookmarks                           | Those of all files in one list, in the order of the files                                                                                                            |
+| Form fields with the same name      | Stay separate fields with their own values. The ones of later files get a number: `city` becomes `city_2`. Fields inside a group get a new name for the group        |
+| Buttons that reset or submit a form | Apply to the fields of their own file. A button that submits the whole PDF is removed                                                                                |
+| Scripts in fields                   | Kept, but a script that names a field does not follow a new name                                                                                                     |
+| Signatures                          | As in a page export, a signature that was signed stays as a picture, because the new file is not the one that was signed. Empty signature fields can still be signed |
+| Layers                              | Kept with the visibility they have in their file                                                                                                                     |
+| Title, author and other details     | Those of the first file. It also decides how viewers open the PDF                                                                                                    |
+| Language, base address of web links | Kept if all files have the same                                                                                                                                      |
+| Output intents for printing         | Not carried over, because each describes the colors of its own file                                                                                                  |
+
+A file can appear several times, for example as a separator page or to place another file between its pages. The same bytes count as one document, so links between its parts still work and its fonts are stored once. If a page repeats, the new PDF gets a second copy of it.
+
+Errors have the codes of `exportPages()`. `error.path` names the file, such as `sources[1]`, or the entry of its selection, such as `sources[1].pages[0]`. The limits apply to all files together. To merge many or large files, raise `maxAssetBytes` and `maxLetterheadParseBytes` of your engine.
 
 ## Accessibility
 
@@ -1672,6 +1771,144 @@ export function InvoiceViewer({
 
 When the document changes, its current pages stay visible and keep their position until the new ones are ready.
 
+#### Text in form fields
+
+Readers can fill in the text fields, checkboxes and lists of a PDF. The printed and downloaded file contains the values and shows them in every PDF reader. The text uses the fonts in the PDF and the bundled Noto Sans, which covers Latin, Greek and Cyrillic. For other scripts, such as Arabic, Hebrew or Devanagari, pass font files as `formFonts`:
+
+<!-- snippet: web/src/tests/docs/usage/preview/viewer-forms.tsx#viewer-forms -->
+
+```tsx
+import PdfViewer, { type PdfSource } from '@rentnerkev/pdf/viewer'
+
+export function ApplicationForm({
+    source,
+    arabic,
+}: {
+    source: PdfSource
+    arabic: Uint8Array
+}) {
+    return (
+        <PdfViewer
+            source={source}
+            formFonts={[arabic]}
+            className="h-full w-full"
+        />
+    )
+}
+```
+
+Arabic letters join, marks stand at their place, and text from right to left starts at the right edge of the field. Lines break at the width of the shaped text. `openPdf()` has the same option: `pdf.getPdfBlob({ formValues, formFonts })`.
+
+- **Fonts in the PDF** are enough for these scripts if the whole font is embedded. Most files embed only the glyphs they show, which cannot set new text.
+- **A character without a font** rejects with `INCOMPLETE_RENDER` instead of leaving a gap in the file.
+- **Download size:** the file embeds only the glyphs it uses. The browser loads the text engine of the viewer, about 3 MB, when a value needs it for the first time.
+
+#### Control the viewer from your app
+
+Your app can set the current page, the zoom and the search, and follow what the reader does. The toolbar of the viewer and your own controls then always show the same values:
+
+<!-- snippet: web/src/tests/docs/usage/preview/viewer-control.tsx#viewer-control -->
+
+```tsx
+import PdfViewer, { type PdfSource } from '@rentnerkev/pdf/viewer'
+import { useState } from 'react'
+
+export function ContractReader({ source }: { source: PdfSource }) {
+    const [page, setPage] = useState(1)
+    const [scale, setScale] = useState(1)
+    const [searchQuery, setSearchQuery] = useState('')
+    return (
+        <section className="flex h-full flex-col">
+            <nav className="flex gap-2" aria-label="Contract">
+                <button type="button" onClick={() => setPage(1)}>
+                    Summary
+                </button>
+                <button type="button" onClick={() => setPage(4)}>
+                    Signatures
+                </button>
+                <button type="button" onClick={() => setScale(1)}>
+                    Actual size
+                </button>
+                <button
+                    type="button"
+                    onClick={() => setSearchQuery('notice period')}
+                >
+                    Notice periods
+                </button>
+                <output>
+                    Page {page} at {Math.round(scale * 100)} %
+                </output>
+            </nav>
+            <PdfViewer
+                source={source}
+                page={page}
+                onPageChange={setPage}
+                scale={scale}
+                onScaleChange={setScale}
+                searchQuery={searchQuery}
+                onSearchQueryChange={setSearchQuery}
+                className="min-h-0 flex-1"
+            />
+        </section>
+    )
+}
+```
+
+| Props                                | Value                                                                       |
+| ------------------------------------ | --------------------------------------------------------------------------- |
+| `page`, `onPageChange`               | The page at the top of the viewport, counted from 1                         |
+| `scale`, `onScaleChange`             | The zoom as a factor from 0.25 to 4, so `1` is 100 %, as for `initialScale` |
+| `searchQuery`, `onSearchQueryChange` | The text to find; an empty string ends the search                           |
+
+- All of them are optional and independent. Without `page`, `scale` or `searchQuery`, the viewer keeps the value itself, and the callback still reports every change.
+- A callback reports what the reader does, with the toolbar, the keyboard, a link, the outline or by scrolling. It does not repeat a value that comes from your app.
+- With `scale` or `searchQuery`, the viewer waits for the new value from your app. Scrolling cannot wait, so `page` moves the viewer only when its value changes.
+- A page or zoom out of bounds becomes the nearest possible one, and the callback reports it. A new document opens at `page`, or at its first page without it.
+- `searchQuery` also works with `toolbar={false}` or `search: false`, for an app with its own search field. Closing the search bar reports an empty string.
+
+#### Export pages from the viewer
+
+The **Export** tab of the sidebar downloads selected pages as a new PDF. Its list shows the pages in the order of the new file. A click selects a page, and a click with Shift selects every page up to it. The buttons above the list move the selected pages and turn them. Without a selection, the export takes all pages. Values filled into a form are part of it, and the rules of [`exportPages()`](#export-pages-of-a-pdf) apply.
+
+The whole tab works with the keyboard. In the list:
+
+| Key                         | Action                                           |
+| --------------------------- | ------------------------------------------------ |
+| `↑`, `↓`, `Home`, `End`     | Go to another page; with Shift, select the range |
+| Space                       | Select the page or remove it from the selection  |
+| `Shift` + Space             | Select the range up to the page                  |
+| `Ctrl` + `A` or `⌘` + `A`   | Select all pages, or none if all are selected    |
+| `Alt` + `↑` and `Alt` + `↓` | Move the selected pages                          |
+| `R`                         | Turn the selected pages clockwise by 90 degrees  |
+| `Enter` or a double click   | Show the page in the viewer                      |
+
+**Add PDFs** merges other files with the open document. A list then shows all files in the order of the new PDF, and its buttons move or remove them. Page selections apply to the open document, and the added files keep all of their pages. The rules are those of [`mergePdfs()`](#merge-pdfs). If a file is damaged or encrypted, the tab names it. The files stay on the device, and all files together can have up to 128 MiB.
+
+`sidebar="export"` opens the viewer with this tab. `toolbar={{ download: false }}` hides it together with the download button, and `exportPages` in the same options sets it separately. The viewer does not export pages of encrypted PDFs, and the [live preview](#live-preview) has no such tab.
+
+Without the interface, pass the selection to `getPdfBlob()` of an opened PDF. `before` and `after` take other PDFs as bytes or Blobs, or as `{ pdf, pages }` with a selection of their own:
+
+<!-- snippet: web/src/tests/docs/usage/preview/viewer-export.ts#export -->
+
+```ts
+import { openPdf } from '@rentnerkev/pdf/viewer/core'
+
+/** The first page of a PDF, its third one turned to the right, then the terms. */
+export async function exportSelection(file: File, terms: Blob): Promise<Blob> {
+    const pdf = await openPdf(file)
+    try {
+        return await pdf.getPdfBlob({
+            pages: [0, { pageIndex: 2, rotate: 90 }],
+            after: [terms],
+        })
+    } finally {
+        pdf.close()
+    }
+}
+```
+
+The first export loads the WebAssembly engine in the worker of the viewer, as the download of a `document` source does.
+
 ### PDF files in the page
 
 In browsers, the WebAssembly engine renders in a Web Worker, so the page stays responsive while a document renders. `createWorkerEngine()` on the page and `serveRenderWorker()` in the worker connect the two.
@@ -1820,22 +2057,22 @@ try {
 }
 ```
 
-| Code                     | Meaning                                                                                                      |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `INVALID_DOCUMENT`       | The tree breaks a rule: text outside `Text`, an unknown prop, a duplicate `id`, a bad `href`                 |
-| `FONT_NOT_FOUND`         | Text to draw but no font registered (`defaultFont: false` without `fonts`)                                   |
-| `UNSUPPORTED_FONT`       | Font bytes that cannot be read                                                                               |
-| `UNSUPPORTED_IMAGE`      | Image, SVG or letterhead bytes that cannot be decoded                                                        |
-| `UNSUPPORTED_CLASS`      | A class or value problem in `strict` mode                                                                    |
-| `LIMIT_EXCEEDED`         | A [limit](#limits) was hit                                                                                   |
-| `INCOMPLETE_RENDER`      | The React render did not complete (an error or pending `<Suspense>` boundary)                                |
-| `ABORTED`                | A `signal` (or `timeoutMs` of `renderToPdf`) stopped the render, or `close()` cancelled it                   |
-| `ENGINE_CLOSED`          | A method of an engine that [`close()`](#fonts-later-and-closing) released                                    |
-| `INVALID_PAGE_SELECTION` | [`exportPages()`](#export-pages-of-a-pdf): pages the PDF does not have, a page listed twice or an empty list |
-| `UNSUPPORTED_PDF`        | [`exportPages()`](#export-pages-of-a-pdf): a damaged or encrypted PDF                                        |
-| `STANDARD_VIOLATION`     | The selected [standard](#pdfa-and-attachments) forbids something in the document                             |
-| `UNSUPPORTED_LETTERHEAD` | WebAssembly engine only: a letterhead in a document with a [standard](#pdfa-and-attachments)                 |
-| `INTERNAL`               | A bug in RentnerPDF; please report it                                                                        |
+| Code                     | Meaning                                                                                                                                       |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `INVALID_DOCUMENT`       | The tree breaks a rule: text outside `Text`, an unknown prop, a duplicate `id`, a bad `href`                                                  |
+| `FONT_NOT_FOUND`         | Text to draw but no font registered (`defaultFont: false` without `fonts`)                                                                    |
+| `UNSUPPORTED_FONT`       | Font bytes that cannot be read                                                                                                                |
+| `UNSUPPORTED_IMAGE`      | Image, SVG or letterhead bytes that cannot be decoded                                                                                         |
+| `UNSUPPORTED_CLASS`      | A class or value problem in `strict` mode                                                                                                     |
+| `LIMIT_EXCEEDED`         | A [limit](#limits) was hit                                                                                                                    |
+| `INCOMPLETE_RENDER`      | The React render did not complete (an error or pending `<Suspense>` boundary)                                                                 |
+| `ABORTED`                | A `signal` (or `timeoutMs` of `renderToPdf`) stopped the render, or `close()` cancelled it                                                    |
+| `ENGINE_CLOSED`          | A method of an engine that [`close()`](#fonts-later-and-closing) released                                                                     |
+| `INVALID_PAGE_SELECTION` | [`exportPages()`](#export-pages-of-a-pdf) and [`mergePdfs()`](#merge-pdfs): pages the PDF does not have, a page listed twice or an empty list |
+| `UNSUPPORTED_PDF`        | [`exportPages()`](#export-pages-of-a-pdf) and [`mergePdfs()`](#merge-pdfs): a damaged or encrypted PDF                                        |
+| `STANDARD_VIOLATION`     | The selected [standard](#pdfa-and-attachments) forbids something in the document                                                              |
+| `UNSUPPORTED_LETTERHEAD` | WebAssembly engine only: a letterhead in a document with a [standard](#pdfa-and-attachments)                                                  |
+| `INTERNAL`               | A bug in RentnerPDF; please report it                                                                                                         |
 
 `error.path` is the IR path of the node (`pages[0].children[2]`), or of the field for an unknown field or a value of the wrong type (`pages[0].children[2].className`). With the development JSX runtime `error.source` names the file and line; on the React path, development builds add the component stack. A [strict mode](#strict-mode) error names the warning it was made from in `error.warning`.
 
@@ -1970,7 +2207,7 @@ The engine never performs network or file I/O: images, fonts, SVGs and PDFs arri
 
 | Area          | Not supported in this release                                                                                                                                                                                                                                                                         |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Text          | Vertical text; multi-column text flow; text indent; line clamping; the ellipsis of `truncate` and `whitespace-break-spaces` (parsed, rendering planned); decoration styles, thickness and offset                                                                                                      |
+| Text          | Vertical text; multi-column text flow; text indent; `whitespace-break-spaces` (parsed, rendering planned); decoration styles, thickness and offset                                                                                                                                                    |
 | Typography    | System fonts, hyphenation of right-to-left text and inside ligatures or cursive and Indic scripts, language-specific CJK font selection, and Dutch hyphenation in the npm builds (an optional Rust feature)                                                                                           |
 | Emoji         | sbix color fonts are untested                                                                                                                                                                                                                                                                         |
 | Layout        | Inline-level boxes (`inline`, `inline-block` lay out as blocks); content-based minimum and maximum sizes (`min-w-fit`, `max-h-max`); baseline alignment in table cells                                                                                                                                |

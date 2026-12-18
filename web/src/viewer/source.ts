@@ -3,6 +3,7 @@ import { encodeDocument } from '../engine/encode.ts'
 import { RentnerPdfError, toRentnerPdfError } from '../engine/errors.ts'
 import { fontList } from '../engine/fonts.ts'
 import { prepareInput } from '../engine/prepare.ts'
+import { blobPart } from './blobs.ts'
 import type { ViewerInput } from './Types/protocol.ts'
 import type { OpenPdfOptions, PdfSource } from './Types/viewer.ts'
 import { blockSize, contentRange, PdfRanges, version } from './ranges.ts'
@@ -33,12 +34,6 @@ function checkLimit(bytes: number): void {
 function checkSize(bytes: number): void {
     if (bytes === 0) throw invalid('empty PDF')
     checkLimit(bytes)
-}
-
-function blobPart(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
-    return bytes.buffer instanceof ArrayBuffer
-        ? (bytes as Uint8Array<ArrayBuffer>)
-        : new Uint8Array(bytes)
 }
 
 function resolvePdfUrl(source: string): URL {

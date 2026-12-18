@@ -200,20 +200,26 @@ callback!(render_markup_preview, 5, |env, args| {
     render_async_call(env, &args, true, OutputKind::Preview(request))
 });
 
+fn invalid_selection() -> Error {
+    Error::new(
+        ErrorCode::InvalidPageSelection,
+        "a page selection consists of three whole numbers",
+    )
+}
+
+fn page_numbers<'js>(env: &Env<'js>, value: Value<'js>) -> Result<Vec<u32>> {
+    env.read_array(value, |value| {
+        options::integer(env.read_double(value)?, u32::MAX)
+            .ok_or_else(|| invalid_selection().into())
+    })
+}
+
 /// The first page, the last page and the rotation of every entry.
 fn page_selections<'js>(env: &Env<'js>, value: Value<'js>) -> Result<Vec<PageSelection>> {
-    let invalid = || {
-        Error::new(
-            ErrorCode::InvalidPageSelection,
-            "a page selection consists of three whole numbers",
-        )
-    };
-    let numbers = env.read_array(value, |value| {
-        options::integer(env.read_double(value)?, u32::MAX).ok_or_else(|| invalid().into())
-    })?;
+    let numbers = page_numbers(env, value)?;
     let (entries, rest) = numbers.as_chunks();
     if !rest.is_empty() {
-        return Err(invalid().into());
+        return Err(invalid_selection().into());
     }
     Ok(entries
         .iter()
@@ -230,6 +236,19 @@ callback!(export_pages, 3, |env, args| {
     ENGINE
         .unwrap(env, args.this)?
         .export_pages(env, source, pages, cancel)
+});
+
+callback!(merge_pdfs, 3, |env, args| {
+    let sources = byte_array(env, args.required(0)?)?;
+    let parts = page_numbers(env, args.required(1)?)?;
+    let cancel = cancel(env, args.arg(2))?;
+    let sources = sources
+        .into_iter()
+        .map(|source| env.inspect_bytes(source))
+        .collect::<Result<_>>()?;
+    ENGINE
+        .unwrap(env, args.this)?
+        .merge_pdfs(env, sources, &parts, cancel)
 });
 
 callback!(new_cancel, 0, |env, args| {
@@ -306,6 +325,7 @@ pub(super) unsafe extern "C" fn napi_register_module_v1(
                     method(c"close", close),
                     getter(c"closed", is_closed),
                     method(c"exportPages", export_pages),
+                    method(c"mergePdfs", merge_pdfs),
                     method(c"registerFont", register_font),
                     method(c"render", render),
                     method(c"renderDetailed", render_detailed),

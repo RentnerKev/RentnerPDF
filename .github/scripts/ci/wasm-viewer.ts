@@ -30,6 +30,8 @@ for (const module of [viewer, layout]) {
         'password',
         'is_encrypted',
         'form_font',
+        'form_text',
+        'release_form',
         'render_transparent',
         'fill',
     ]) {
@@ -40,6 +42,7 @@ for (const module of [viewer, layout]) {
         'add_asset',
         'add_font',
         'add_font_fallback',
+        'shape',
     ]) {
         assert.equal(entries.includes('rpdf_viewer_' + name), module === layout)
     }

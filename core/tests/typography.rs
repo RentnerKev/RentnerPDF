@@ -368,6 +368,37 @@ fn synthetic_faces_preserve_each_available_static_or_variable_axis() {
 }
 
 #[test]
+fn fonts_without_an_ellipsis_use_periods_or_warn_when_it_shows() {
+    let missing = |font: &str, text: &str, class: &str| {
+        let engine = common::engine_with(vec![common::fixture(font)], Vec::new());
+        let ir = serde_json::json!({ "v": 1, "pages": [{ "children": [
+            { "t": "text", "text": text, "className": class }
+        ] }] });
+        let output = engine
+            .render_detailed(ir.to_string().as_bytes())
+            .expect("renders");
+        output
+            .warnings
+            .iter()
+            .map(|warning| warning.message().to_owned())
+            .collect::<Vec<_>>()
+    };
+    let arabic = "السلام عليكم ورحمة الله وبركاته";
+    let font = "fonts/NotoNaskhArabic-Regular.ttf";
+    assert!(missing(font, arabic, "truncate w-[60pt]").is_empty());
+
+    let hebrew = "שלום עולם שלום עולם שלום עולם";
+    let font = "fonts/NotoSansHebrew-Regular.ttf";
+    assert!(
+        missing(font, hebrew, "truncate").is_empty(),
+        "all text fits"
+    );
+    let warnings = missing(font, hebrew, "truncate w-[60pt]");
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(warnings[0].contains("U+2026"), "{warnings:?}");
+}
+
+#[test]
 fn uncovered_characters_warn_once_and_fail_in_strict_mode() {
     let engine = common::engine();
     let ir = r#"{"v":1,"pages":[{"children":[{"t":"text","text":"日本 Hallo"},{"t":"text","text":"日"},{"t":"text","text":"ไทย"}]}]}"#;

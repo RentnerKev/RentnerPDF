@@ -1,4 +1,9 @@
-import type { EngineOptions, RenderInput } from '../../engine/Types/engine.ts'
+import type {
+    EngineOptions,
+    FontSource,
+    RenderInput,
+} from '../../engine/Types/engine.ts'
+import type { PageSelection } from '../../engine/Types/page-export.ts'
 
 /**
  * A PDF as bytes, a Blob (including a File), or an HTTP(S) or
@@ -54,10 +59,42 @@ export interface PdfFormField extends PdfPageBox {
     }[]
 }
 
+/**
+ * Another PDF to write into the same file: its bytes or a Blob for all of its
+ * pages, or an object with one of them and a selection of pages.
+ */
+export type PdfMergeSource =
+    | Uint8Array
+    | ArrayBuffer
+    | Blob
+    | {
+          readonly pdf: Uint8Array | ArrayBuffer | Blob
+          /** The pages to take in their order; all of them by default. */
+          readonly pages?: readonly PageSelection[]
+      }
+
 export interface PdfFileOptions {
     readonly signal?: AbortSignal
     /** Export edited AcroForm values. Omit to receive the original bytes. */
     readonly formValues?: PdfFormValues
+    /**
+     * Whole font files for form text that neither the fonts in the PDF nor
+     * the packaged Noto Sans can show, such as Arabic or Devanagari.
+     */
+    readonly formFonts?: readonly FontSource[]
+    /**
+     * Export only these pages, in this order and turned as requested. Takes
+     * the selection of `exportPages()`. Omit to receive the whole document.
+     */
+    readonly pages?: readonly PageSelection[]
+    /**
+     * Other PDFs to write before the pages of this one, joined as by
+     * `mergePdfs()`. `error.path` of a PDF that cannot be merged counts this
+     * document in its place, such as `sources[2]`.
+     */
+    readonly before?: readonly PdfMergeSource[]
+    /** Other PDFs to write after the pages of this one. */
+    readonly after?: readonly PdfMergeSource[]
 }
 
 export interface OpenPdfOptions {

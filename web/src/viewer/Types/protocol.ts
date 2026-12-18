@@ -1,4 +1,5 @@
 import type { FontFallbackRule } from '../../engine/Types/engine.ts'
+import type { PageSelection } from '../../engine/Types/page-export.ts'
 import type { WorkerError } from '../../worker/Types/protocol.ts'
 import type {
     PdfPageContent,
@@ -17,6 +18,28 @@ export interface ViewerLayoutInput {
 
 export type ViewerInput = { pdf: Blob } | { layout: ViewerLayoutInput }
 
+/** A PDF to write next to the open document. */
+export interface ViewerMergeFile {
+    readonly pdf: Blob
+    readonly pages?: readonly PageSelection[]
+}
+
+/** The pages of the open document to write, and the PDFs around them. */
+export interface ViewerFileParts {
+    readonly pages?: readonly PageSelection[]
+    readonly before?: readonly ViewerMergeFile[]
+    readonly after?: readonly ViewerMergeFile[]
+}
+
+/** What differs from the file of the open document. */
+export interface ViewerFileRequest {
+    readonly values?: PdfFormValues
+    /** Fonts for values that the document and Noto Sans cannot show. */
+    readonly fonts?: readonly Blob[]
+    /** Without them, the file has exactly the pages of the document. */
+    readonly parts?: ViewerFileParts
+}
+
 // Each worker owns a single document and processes one request at a time.
 export type ViewerRequest =
     | { type: 'prepare'; layout?: boolean }
@@ -28,7 +51,7 @@ export type ViewerRequest =
           partial?: boolean
       }
     | { type: 'outline' }
-    | { type: 'fill'; values: PdfFormValues }
+    | ({ type: 'fill' } & ViewerFileRequest & { values: PdfFormValues })
     | {
           type: 'render'
           index: number
@@ -36,7 +59,11 @@ export type ViewerRequest =
           isTransparent?: boolean
       }
     | { type: 'content'; index: number }
-    | { type: 'export'; layout: ViewerLayoutInput }
+    | {
+          type: 'export'
+          source: ViewerInput
+          parts?: ViewerFileParts
+      }
 
 export type ViewerResponse =
     | {

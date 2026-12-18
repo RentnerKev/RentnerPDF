@@ -5,6 +5,7 @@ import {
     retireDocument,
     type InternalViewerDocument,
 } from '../../viewer/document.ts'
+import type { ViewerFileRequest } from '../../viewer/Types/protocol.ts'
 import { openPdf, type PdfPageFrame } from '../../viewer.ts'
 
 const sizes = new Float64Array([100, 200, 300, 400, 500, 600])
@@ -33,7 +34,7 @@ function fixture(cacheBytes = 8) {
                 fields: [],
             }),
         ),
-        file: mock((_values?: Readonly<Record<string, string>>) =>
+        file: mock((_request: ViewerFileRequest) =>
             Promise.resolve(new Blob(['PDF'])),
         ),
         interrupt: mock(() => {}),
@@ -270,10 +271,30 @@ test('a late reply from preempted bookmark extraction does not populate the cach
 test('serializes bookmark and file operations and snapshots pending edits', async () => {
     const { pdf, renderer } = fixture()
     const edits = { contact: 'Sam' }
-    const pending = pdf.getPdfBlob({ formValues: edits })
+    const pages = [1, 0]
+    const cover = new Uint8Array([1, 2])
+    const terms = { pdf: new Blob(['terms']), pages: [2] }
+    const pending = pdf.getPdfBlob({
+        formValues: edits,
+        pages,
+        before: [cover],
+        after: [terms],
+    })
     edits.contact = 'Pat'
+    pages.pop()
+    cover.fill(0)
+    terms.pages.pop()
     await pending
-    expect(renderer.file).toHaveBeenCalledWith({ contact: 'Sam' })
+    const [{ values, parts }] = renderer.file.mock.calls[0]!
+    expect(values).toEqual({ contact: 'Sam' })
+    expect(parts).toMatchObject({
+        pages: [1, 0],
+        before: [{ pages: undefined }],
+        after: [{ pdf: terms.pdf, pages: [2] }],
+    })
+    expect(await parts!.before![0]!.pdf.bytes()).toEqual(new Uint8Array([1, 2]))
+    await pdf.getPdfBlob({ before: [], after: [] })
+    expect(renderer.file).toHaveBeenLastCalledWith({})
     expect(pdf.isEncrypted).toBe(false)
     expect(await pdf.getOutline()).toEqual([
         { title: 'Page one', page: 0, children: [] },

@@ -12,9 +12,12 @@ use std::ops::Range;
 use super::bidi::reorder_visual;
 use super::breaking::{LineBreak, Measure, TOLERANCE, break_balanced, break_lines, greedy_lines};
 use super::justify::Spacing;
-use super::model::{Line, LineFragment, LineLayout, Run, ShapedParagraph, ShapedText, SmallOne};
+use super::model::{
+    Cluster, Line, LineFragment, LineLayout, Run, ShapedParagraph, ShapedText, SmallOne,
+};
 use super::optimal;
 use super::style::{ParagraphStyle, TextAlign, TextWrapStyle};
+use super::truncate::Ellipsis;
 use crate::ir::OverflowWrap;
 
 /// Size queries need just line boundaries and height. The final layout at
@@ -63,10 +66,28 @@ pub(crate) fn lay_out(
     let actual_measure = shape_measure.discretionary.map(|_| Measure::new(shaped));
     let measure = actual_measure.as_ref().unwrap_or(shape_measure);
     let count = ranges.len();
+    let cuts: Vec<_> = text.ellipsis.as_deref().map_or_else(Vec::new, |ellipsis| {
+        ellipsis.cuts(measure, &ranges, max_width).collect()
+    });
+    let mut cut_paragraph: Option<Box<ShapedParagraph>> = None;
+    // The ellipsis of left-to-right and of right-to-left lines.
+    let mut marks = [None, None];
     let mut lines: SmallOne<Line> = ranges
         .into_iter()
         .enumerate()
         .map(|(index, line)| {
+            if let Some(ellipsis) = text.ellipsis.as_deref()
+                && let Some(&Some(end)) = cuts.get(index)
+            {
+                let rtl = is_rtl_at(shaped, line.start());
+                let cut = cut_paragraph.get_or_insert_with(|| Box::new(shaped.clone()));
+                let mark = marks[usize::from(rtl)]
+                    .get_or_insert_with(|| ellipsis.append_to(cut, rtl))
+                    .clone();
+                let line = LineBreak::new(line.start()..end, true);
+                let spacing = Spacing::default();
+                return assemble_until(cut, measure, line, end, mark, strut, line_height, spacing);
+            }
             // The last line and lines before a forced break stay
             // start-aligned (`text-align-last: auto`).
             let last = index + 1 == count
@@ -95,7 +116,7 @@ pub(crate) fn lay_out(
     drop(setup);
     LineLayout {
         lines,
-        paragraph: paragraph.or(overflow),
+        paragraph: cut_paragraph.or(paragraph).or(overflow),
         width: widest,
         height: top,
     }
@@ -108,6 +129,7 @@ struct BreakSetup<'a> {
     line_height: f32,
     strut: (f32, f32),
     justify: bool,
+    max_lines: Option<usize>,
 }
 
 impl<'a> BreakSetup<'a> {
@@ -132,10 +154,20 @@ impl<'a> BreakSetup<'a> {
             line_height,
             strut,
             justify,
+            max_lines: text.ellipsis.as_deref().and_then(Ellipsis::max_lines),
         }
     }
 
+    /// The lines that stay: all of them without a limit.
     fn break_lines(&mut self, style: &ParagraphStyle, max_width: f32) -> Vec<LineBreak> {
+        let mut ranges = self.break_all_lines(style, max_width);
+        if let Some(max_lines) = self.max_lines {
+            ranges.truncate(max_lines);
+        }
+        ranges
+    }
+
+    fn break_all_lines(&mut self, style: &ParagraphStyle, max_width: f32) -> Vec<LineBreak> {
         let ranges = line_ranges(
             self.paragraph,
             style.text_wrap_style,
@@ -308,10 +340,22 @@ fn intrinsic_streamed(
     Some((minimum.widest, width, height, hint))
 }
 
+/// Min-content width, max-content width and max-content height.
+pub(super) fn intrinsic_sizes(text: &mut ShapedText, style: &ParagraphStyle) -> (f32, f32, f32) {
+    let (min, width, height) = uncut_sizes(text, style);
+    if let Some(ellipsis) = text.ellipsis.as_deref()
+        && ellipsis.drops_lines(&text.paragraph)
+    {
+        let lines = lay_out(text, style, f32::INFINITY, None);
+        return (min, width.max(lines.width), lines.height);
+    }
+    (min, width, height)
+}
+
 /// Intrinsic widths and max-content height computed with the same advances,
 /// also populating `text.single_line_hint` so [`single_line_layout`] avoids
 /// rescanning clusters.
-pub(super) fn intrinsic_sizes(text: &mut ShapedText, style: &ParagraphStyle) -> (f32, f32, f32) {
+fn uncut_sizes(text: &mut ShapedText, style: &ParagraphStyle) -> (f32, f32, f32) {
     let shaped = &text.paragraph;
     let (line_height, strut) = line_metrics(text, style);
     let rtl = shaped.runs.iter().any(Run::is_rtl);
@@ -420,10 +464,18 @@ pub(super) fn measure_lines(
     } = setup;
     let measure = &setup.measure;
     let mut height = 0.0;
+    let ellipsis = text.ellipsis.as_deref();
+    let mut cuts = ellipsis.map(|ellipsis| ellipsis.cuts(measure, &ranges, max_width));
     for line in &ranges {
         let clusters = line.clusters();
-        let visible_end = measure.visible_end(clusters.start, clusters.end);
+        let cut = cuts.as_mut().and_then(Iterator::next).flatten();
+        let visible_end = cut.unwrap_or_else(|| measure.visible_end(clusters.start, clusters.end));
         let (mut above, mut below) = strut;
+        if cut.is_some() {
+            for run in ellipsis.map_or(&[][..], Ellipsis::runs) {
+                (above, below) = extend_line_box((above, below), run, line_height);
+            }
+        }
         let mut index = clusters.start;
         while index < visible_end {
             let run_index = measure.clusters[index].run();
@@ -440,6 +492,7 @@ pub(super) fn measure_lines(
         height += above + below;
     }
     let discretionary = measure.discretionary.is_some();
+    drop(cuts);
     drop(setup);
     MeasuredLines {
         width: max_width,
@@ -479,6 +532,7 @@ pub(crate) fn unbroken(text: &ShapedText, style: &ParagraphStyle) -> Line {
         &measure,
         LineBreak::regular(0..end),
         end,
+        0..0,
         strut,
         line_height,
         Spacing::default(),
@@ -543,18 +597,22 @@ fn assemble(
         measure,
         line,
         visible_end,
+        0..0,
         strut,
         line_height,
         spacing,
     )
 }
 
-/// [`assemble`] with the clusters from `visible_end` on left out.
+/// [`assemble`] with the clusters from `visible_end` on left out and the
+/// clusters `ellipsis`, which `measure` does not know, in their place.
+#[allow(clippy::too_many_arguments)]
 fn assemble_until(
     paragraph: &ShapedParagraph,
     measure: &Measure<'_>,
     line: LineBreak,
     visible_end: usize,
+    ellipsis: Range<usize>,
     strut: (f32, f32),
     line_height: f32,
     spacing: Spacing,
@@ -575,6 +633,17 @@ fn assemble_until(
             clusters: range,
             x: 0.0,
             width,
+        });
+    }
+    for (run, range) in visible_runs(paragraph, ellipsis) {
+        let advances = paragraph.clusters[range.clone()]
+            .iter()
+            .map(Cluster::advance);
+        fragments.push(LineFragment {
+            run,
+            width: advances.sum(),
+            clusters: range,
+            x: 0.0,
         });
     }
     let width = if fragments.len() < 2 {
@@ -605,13 +674,7 @@ fn assemble_until(
         .checked_sub(1)
         .and_then(|last| paragraph.clusters.get(last))
         .map_or(text_start, |cluster| cluster.text().end);
-    let paragraph_index = paragraph
-        .paragraphs
-        .partition_point(|bidi| bidi.text.end <= text_start);
-    let rtl = paragraph
-        .paragraphs
-        .get(paragraph_index)
-        .is_some_and(|bidi| bidi.text.contains(&text_start) && bidi.level % 2 == 1);
+    let rtl = is_rtl_at(paragraph, clusters.start);
     Line {
         clusters,
         text: text_start..text_end,
@@ -625,6 +688,21 @@ fn assemble_until(
         spacing,
         fragments,
     }
+}
+
+/// Whether the line that starts at `cluster` is in a right-to-left paragraph.
+fn is_rtl_at(paragraph: &ShapedParagraph, cluster: usize) -> bool {
+    let start = paragraph
+        .clusters
+        .get(cluster)
+        .map_or(0, |cluster| cluster.text().start);
+    let index = paragraph
+        .paragraphs
+        .partition_point(|bidi| bidi.text.end <= start);
+    paragraph
+        .paragraphs
+        .get(index)
+        .is_some_and(|bidi| bidi.text.contains(&start) && bidi.level % 2 == 1)
 }
 
 /// The width lines align within: `max_width`, or without a line width the

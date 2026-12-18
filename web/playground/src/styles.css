@@ -37,11 +37,20 @@
 
 @layer components {
     :is([data-pdf-part~='toolbar'], [data-pdf-part~='searchActions'])
-        button[data-pdf-part] {
+        button[data-pdf-part],
+    [data-pdf-part~='exportControls'] button[data-pdf-part~='compactButton'] {
         @apply inline-flex size-8 items-center justify-center border-transparent p-0;
 
         & > svg {
             @apply size-4;
+        }
+    }
+
+    [data-pdf-part~='mergeItem'] button[data-pdf-part] {
+        @apply inline-flex items-center justify-center border-transparent p-0;
+
+        & > svg {
+            @apply size-3.5;
         }
     }
 }

@@ -1,6 +1,11 @@
 import { expect, mock, test } from 'bun:test'
-import { createEngine } from '@rentnerkev/pdf'
-import { openPdf } from '@rentnerkev/pdf/viewer/core'
+import {
+    createEngine,
+    type DocumentInput,
+    type PageSelection,
+    type RentnerPdfError,
+} from '@rentnerkev/pdf'
+import { openPdf, type PdfFileOptions } from '@rentnerkev/pdf/viewer/core'
 import { findMatches, searchTerm } from '../../react/viewer-search.ts'
 import type {
     ViewerRequest,
@@ -368,6 +373,65 @@ test('preserves scaled geometry, bookmarks and relative links across a form revi
     }
 })
 
+test('shapes form text with the fonts of the application', async () => {
+    const pdf = await openPdf(fixture('pdf/viewer-form.pdf'))
+    // `expect().rejects` stops the event loop that the worker's files need.
+    const failure = (options: PdfFileOptions) =>
+        pdf.getPdfBlob(options).then(
+            () => undefined,
+            (error: unknown) => error,
+        )
+    try {
+        for (const [notes, font] of [
+            ['مرحبا بالعالم', 'fonts/NotoNaskhArabic-Regular.ttf'],
+            ['हिन्दी', 'fonts/NotoSansDevanagari-Subset.ttf'],
+            ['漢字', 'fonts/NotoSansCJKjp-Subset.otf'],
+        ] as const) {
+            const formValues = { notes }
+            // oxlint-disable-next-line no-await-in-loop -- One document answers one request at a time.
+            expect(await failure({ formValues })).toMatchObject({
+                code: 'INCOMPLETE_RENDER',
+                message: expect.stringContaining('formFonts'),
+            })
+            // oxlint-disable-next-line no-await-in-loop -- As above.
+            const filled = await pdf.getPdfBlob({
+                formValues,
+                formFonts: [fixture(font)],
+            })
+            // oxlint-disable-next-line no-await-in-loop -- As above.
+            const reopened = await openPdf(filled)
+            try {
+                // oxlint-disable-next-line no-await-in-loop -- As above.
+                const { fields, text } = await reopened.getPageContent(0)
+                expect(fields).toMatchObject([{ name: 'notes', value: notes }])
+                expect(text.map((run) => run.text)).toContain(notes)
+            } finally {
+                reopened.close()
+            }
+        }
+        // Marks need no font of their own, and the document stays open.
+        const filled = await pdf.getPdfBlob({
+            formValues: { notes: 'Ze\u0301' },
+        })
+        expect(filled.size).toBeGreaterThan(0)
+        expect(
+            await failure({
+                formValues: { notes: 'مرحبا' },
+                formFonts: [Uint8Array.of(1, 2, 3)],
+            }),
+        ).toMatchObject({ code: 'UNSUPPORTED_FONT' })
+        expect(
+            await failure({
+                formFonts: ['font.ttf' as unknown as Uint8Array],
+            }),
+        ).toMatchObject({
+            message: expect.stringContaining('formFonts[0] must be the bytes'),
+        })
+    } finally {
+        pdf.close()
+    }
+})
+
 test('exports Unicode widget appearances with bundled and source fonts', async () => {
     const engine = await createEngine({
         backend: 'wasm',
@@ -416,5 +480,172 @@ test('exports Unicode widget appearances with bundled and source fonts', async (
         }
     } finally {
         await engine.close()
+    }
+})
+
+/** What a reopened export shows: the size and the text of every page. */
+async function reopen(pdf: Blob) {
+    const opened = await openPdf(pdf)
+    try {
+        return await Promise.all(
+            Array.from({ length: opened.pageCount }, async (_, index) => {
+                const { text, fields } = await opened.getPageContent(index)
+                return {
+                    ...opened.getPageSize(index),
+                    text: text.map((run) => run.text).join(''),
+                    fields: fields.map(({ name, value }) => [name, value]),
+                }
+            }),
+        )
+    } finally {
+        opened.close()
+    }
+}
+
+const mixedPages: DocumentInput = {
+    pages: [
+        {
+            size: { width: 120, height: 60 },
+            children: [{ t: 'text', text: 'First' }],
+        },
+        {
+            size: { width: 140, height: 80 },
+            children: [{ t: 'text', text: 'Second' }],
+        },
+        {
+            size: { width: 160, height: 100 },
+            children: [{ t: 'text', text: 'Third' }],
+        },
+    ],
+}
+
+test('exports selected pages of a layout and of a PDF in their new order', async () => {
+    const pages = [{ pageIndex: 2, rotate: 90 as const }, 0]
+    const expected = [
+        { width: 100, height: 160, text: 'Third', fields: [] },
+        { width: 120, height: 60, text: 'First', fields: [] },
+    ]
+    const layout = await openPdf({ document: mixedPages })
+    try {
+        expect(await reopen(await layout.getPdfBlob({ pages }))).toEqual(
+            expected,
+        )
+        const pdf = await openPdf(await layout.getPdfBlob())
+        try {
+            const exported = await pdf.getPdfBlob({ pages })
+            expect(exported.type).toBe('application/pdf')
+            expect(await reopen(exported)).toEqual(expected)
+            // The open document keeps all of its pages.
+            expect((await pdf.getPageContent(1)).text[0]?.text).toBe('Second')
+            expect(await reopen(await pdf.getPdfBlob())).toHaveLength(3)
+        } finally {
+            pdf.close()
+        }
+    } finally {
+        layout.close()
+    }
+})
+
+test('an export of selected pages keeps the values filled into a form', async () => {
+    const pdf = await openPdf(fixture('pdf/viewer-form.pdf'))
+    try {
+        const exported = await pdf.getPdfBlob({
+            formValues: { notes: 'Dvořák' },
+            pages: [{ pageIndex: 0, rotate: 180 }],
+        })
+        const [page] = await reopen(exported)
+        expect(page).toMatchObject({
+            width: 480,
+            height: 400,
+            fields: [['notes', 'Dvořák']],
+        })
+        expect(page?.text).toContain('Dvořák')
+    } finally {
+        pdf.close()
+    }
+})
+
+test('merges other PDFs around a layout and around a filled form', async () => {
+    const form = fixture('pdf/viewer-form.pdf')
+    const layout = await openPdf({ document: mixedPages })
+    try {
+        const merged = await reopen(
+            await layout.getPdfBlob({
+                pages: [1],
+                before: [{ pdf: form, pages: [{ pageIndex: 0, rotate: 90 }] }],
+                after: [new Blob([form])],
+            }),
+        )
+        expect(merged.map(({ width, height }) => [width, height])).toEqual([
+            [400, 480],
+            [140, 80],
+            [480, 400],
+        ])
+        expect(merged[1]?.text).toBe('Second')
+        expect(
+            merged.map(({ fields }) => fields.map(([name]) => name)),
+        ).toEqual([['notes'], [], ['notes_2']])
+    } finally {
+        layout.close()
+    }
+
+    const pdf = await openPdf(form)
+    try {
+        const [filled, added] = await reopen(
+            await pdf.getPdfBlob({
+                formValues: { notes: 'Dvořák' },
+                after: [form.slice().buffer],
+            }),
+        )
+        expect(filled?.fields).toEqual([['notes', 'Dvořák']])
+        expect(added?.fields).not.toEqual([['notes_2', 'Dvořák']])
+        expect(added?.fields).toHaveLength(1)
+    } finally {
+        pdf.close()
+    }
+})
+
+test('names the PDF that cannot be merged and stays usable', async () => {
+    const pdf = await openPdf(fixture('pdf/viewer-form.pdf'))
+    try {
+        const refused = (options: Parameters<typeof pdf.getPdfBlob>[0]) =>
+            pdf.getPdfBlob(options).catch((reason: unknown) => reason)
+        expect(
+            await refused({ after: [new Blob(['not a PDF'])] }),
+        ).toMatchObject({ code: 'UNSUPPORTED_PDF', path: 'sources[1]' })
+        const form = new Blob([fixture('pdf/viewer-form.pdf')])
+        expect(
+            await refused({ pages: [4], before: [form, form] }),
+        ).toMatchObject({
+            code: 'INVALID_PAGE_SELECTION',
+            path: 'sources[2].pages[0]',
+        })
+        expect(
+            await refused({ after: ['report.pdf' as never] }),
+        ).toBeInstanceOf(TypeError)
+        expect(await reopen(await pdf.getPdfBlob())).toHaveLength(1)
+    } finally {
+        pdf.close()
+    }
+})
+
+test('refuses pages the document does not have and stays usable', async () => {
+    const pdf = await openPdf({ document: mixedPages })
+    try {
+        const refused = async (pages: readonly PageSelection[]) => {
+            const error: unknown = await pdf
+                .getPdfBlob({ pages })
+                .catch((reason: unknown) => reason)
+            expect(error).toMatchObject({ code: 'INVALID_PAGE_SELECTION' })
+            return (error as RentnerPdfError).path
+        }
+        expect(await refused([0, 3])).toBe('pages[1]')
+        expect(await refused([-1])).toBe('pages[0]')
+        expect(await refused([])).toBe('pages')
+        expect(await reopen(await pdf.getPdfBlob({ pages: [1] }))).toHaveLength(
+            1,
+        )
+    } finally {
+        pdf.close()
     }
 })
