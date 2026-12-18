@@ -173,8 +173,10 @@ pub(super) fn kern_table(
             } else {
                 i
             };
-            // Kerning skips marks, except for one at the start.
-            if previous.is_some() && classes.of(glyphs[i]) == MARK {
+            // Kerning skips marks and default ignorable characters, except
+            // for one at the start.
+            if previous.is_some() && (classes.of(glyphs[i]) == MARK || glyphs[i].scalar.ignorable())
+            {
                 continue;
             }
             if let Some(j) = previous

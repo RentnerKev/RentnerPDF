@@ -145,6 +145,17 @@ impl<'a> ItemVariationStore<'a> {
         index: DeltaSetIndex,
         coords: &[F2Dot14],
     ) -> Result<i32, ReadError> {
+        let accum = self.compute_fixed_delta(index, coords)?;
+        Ok((accum.wrapping_add(0x8000) >> 16) as i32)
+    }
+
+    /// The delta of the delta set at `index` for the normalized
+    /// coordinates, in the units of the deltas with 16 fractional bits.
+    pub(crate) fn compute_fixed_delta(
+        &self,
+        index: DeltaSetIndex,
+        coords: &[F2Dot14],
+    ) -> Result<i64, ReadError> {
         if coords.is_empty() || index == DeltaSetIndex::NO_VARIATION {
             return Ok(0);
         }
@@ -160,7 +171,7 @@ impl<'a> ItemVariationStore<'a> {
             let scalar = region.compute_scalar(coords);
             accum = accum.wrapping_add(i64::from(delta) * i64::from(scalar.to_bits()));
         }
-        Ok((accum.wrapping_add(0x8000) >> 16) as i32)
+        Ok(accum)
     }
 
     /// The delta of the delta set at `index` in double precision, with the

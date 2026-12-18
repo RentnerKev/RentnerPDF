@@ -66,14 +66,32 @@ impl<'a> GlyphDefinitions<'a> {
 
     /// The design-space adjustment for a positioning variation index.
     pub fn variation_delta(self, outer: u16, inner: u16, location: &Location) -> Option<i32> {
+        self.variation_store()?
+            .compute_delta(DeltaSetIndex { outer, inner }, location.coords())
+            .ok()
+    }
+
+    /// [`Self::variation_delta`] before rounding, as HarfRust adds it to an
+    /// anchor.
+    pub fn fractional_variation_delta(
+        self,
+        outer: u16,
+        inner: u16,
+        location: &Location,
+    ) -> Option<f32> {
+        let delta = self
+            .variation_store()?
+            .compute_fixed_delta(DeltaSetIndex { outer, inner }, location.coords())
+            .ok()?;
+        Some((delta as f64 / 65536.0) as f32)
+    }
+
+    fn variation_store(self) -> Option<ItemVariationStore<'a>> {
         if self.minor_version < 3 {
             return None;
         }
         let data = table(self.data, field::<u32>(self.data, 14) as usize)?;
-        let store = ItemVariationStore::read(data).ok()?;
-        store
-            .compute_delta(DeltaSetIndex { outer, inner }, location.coords())
-            .ok()
+        ItemVariationStore::read(data).ok()
     }
 }
 
