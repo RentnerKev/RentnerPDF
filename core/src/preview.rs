@@ -63,7 +63,8 @@ impl Engine {
         // One progress for both layouts: the fallback's reports go on
         // where the draw list's stopped.
         let sink = input.progress_sink().cloned();
-        let progress = Progress::new(sink.as_ref());
+        let cancel = input.cancel_token().cloned();
+        let progress = Progress::new(sink.as_ref(), cancel.as_ref());
         match self.draw_list_with(input.without_assets(), &sources, &request, &progress)? {
             Some(list) => Ok(list),
             None => {
@@ -87,7 +88,9 @@ impl Engine {
         request: &PreviewRequest,
     ) -> Result<Option<Vec<u8>>, Error> {
         let sink = input.progress_sink().cloned();
-        self.draw_list_with(input, assets, request, &Progress::new(sink.as_ref()))
+        let cancel = input.cancel_token().cloned();
+        let progress = Progress::new(sink.as_ref(), cancel.as_ref());
+        self.draw_list_with(input, assets, request, &progress)
     }
 
     /// [`Engine::draw_list`], reporting to `progress`: its stages up to the

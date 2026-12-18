@@ -15,7 +15,7 @@ import {
     prepareInputSync as prepareSync,
 } from './prepare.ts'
 import { localPreview } from './preview.ts'
-import { progressReporter, resultPages } from './progress.ts'
+import { progressReporter, withProgressEnd } from './progress.ts'
 import { renderBatch } from './render-many.ts'
 import { toRenderResult } from './render-result.ts'
 import { pdfStream } from './render-stream.ts'
@@ -108,23 +108,23 @@ export async function createEngine(
                 const { document, locate } = await prepare(input, call)
                 throwIfAborted(call)
                 try {
-                    const rendering = lifecycle.track(
-                        withEncodedDocument(
-                            document,
-                            (encoded) =>
-                                renderEncoded(encoded, call, reporter?.report),
-                            synchronousHandoff,
-                        ),
-                    )
                     // The engine's last update comes before its result; a
                     // callback that threw fails the render now.
-                    const work =
-                        reporter === undefined
-                            ? rendering
-                            : rendering.then((result) => {
-                                  reporter.finish(resultPages(result))
-                                  return result
-                              })
+                    const work = withProgressEnd(
+                        lifecycle.track(
+                            withEncodedDocument(
+                                document,
+                                (encoded) =>
+                                    renderEncoded(
+                                        encoded,
+                                        call,
+                                        reporter?.report,
+                                    ),
+                                synchronousHandoff,
+                            ),
+                        ),
+                        reporter,
+                    )
                     if (signal !== undefined) {
                         return resultOf(await raceAbort(work, call), locate)
                     }

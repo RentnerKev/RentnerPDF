@@ -14,7 +14,7 @@ import {
 import { type EngineInternals, internalsOf } from '../engine/markup.ts'
 import { getDefaultEngine } from '../engine/render.ts'
 import { localPreview } from '../engine/preview.ts'
-import { progressReporter, resultPages } from '../engine/progress.ts'
+import { progressReporter, withProgressEnd } from '../engine/progress.ts'
 import { toRenderResult } from '../engine/render-result.ts'
 import type {
     Backend,
@@ -245,17 +245,13 @@ const renderMarkupWith = <T, R>(
         async ({ backend, lifecycle }, signal, rendered) => {
             const reporter = progressReporter(options.onProgress, signal)
             try {
-                const rendering = lifecycle.track(
-                    render(backend, rendered, signal, reporter?.report),
-                )
                 // A callback that threw fails the render with its error.
-                const work =
-                    reporter === undefined
-                        ? rendering
-                        : rendering.then((result) => {
-                              reporter.finish(resultPages(result))
-                              return result
-                          })
+                const work = withProgressEnd(
+                    lifecycle.track(
+                        render(backend, rendered, signal, reporter?.report),
+                    ),
+                    reporter,
+                )
                 const result =
                     signal === lifecycle.closeSignal
                         ? await work

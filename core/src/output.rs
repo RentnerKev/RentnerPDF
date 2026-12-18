@@ -386,8 +386,10 @@ pub(crate) fn write(
         }
     })?;
     write_result?;
+    // The last page may have been cancelled after its check, for example by
+    // the sink of its report: from here on, the render cannot stop.
+    cancel.check()?;
     if deferred_compression && pending_pages > 0 {
-        cancel.check()?;
         document.compress_pending_pages(|streams| {
             parallel.map_expensive(streams, |stream| crate::deflate::encode_zlib(stream))
         });

@@ -654,7 +654,8 @@ impl Engine {
             .map(Cow::Owned)
             .collect();
         let sink = input.progress.take();
-        let progress = Progress::new(sink.as_ref());
+        let cancel = input.cancel.clone();
+        let progress = Progress::new(sink.as_ref(), cancel.as_ref());
         self.render_input(input, assets, diagnose_images, &progress)
     }
 

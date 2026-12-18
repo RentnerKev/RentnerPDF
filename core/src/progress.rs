@@ -5,6 +5,8 @@
 use std::fmt;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use crate::cancel::CancelToken;
+
 /// The stages of a render, in the order a render passes them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
@@ -150,18 +152,25 @@ pub(crate) const SHAPING_REPORTS: usize = 128;
 /// back to a PDF lays out again; its second layout reports nothing new.
 pub(crate) struct Progress<'a> {
     sink: Option<&'a ProgressSink>,
+    /// The render's token: once it is cancelled, the stages that can still
+    /// stop report nothing more.
+    cancel: Option<&'a CancelToken>,
     /// The last report, locked while the sink runs, so reports from several
     /// threads reach it one at a time.
     last: Mutex<Option<RenderProgress>>,
 }
 
 /// The progress of work that reports to nobody.
-pub(crate) static NO_PROGRESS: Progress<'static> = Progress::new(None);
+pub(crate) static NO_PROGRESS: Progress<'static> = Progress::new(None, None);
 
 impl<'a> Progress<'a> {
-    pub(crate) const fn new(sink: Option<&'a ProgressSink>) -> Self {
+    pub(crate) const fn new(
+        sink: Option<&'a ProgressSink>,
+        cancel: Option<&'a CancelToken>,
+    ) -> Self {
         Self {
             sink,
+            cancel,
             last: Mutex::new(None),
         }
     }
@@ -224,6 +233,11 @@ impl<'a> Progress<'a> {
             return;
         };
         let mut last = self.last.lock().unwrap_or_else(PoisonError::into_inner);
+        // Checked under the lock: a sink that cancels stops the reports
+        // other threads are waiting to make.
+        if stage < RenderStage::Finish && self.cancel.is_some_and(CancelToken::is_cancelled) {
+            return;
+        }
         let mut next = RenderProgress {
             stage,
             page,
@@ -262,6 +276,7 @@ mod tests {
     use std::sync::{Arc, Mutex};
 
     use super::{Progress, ProgressSink, RenderProgress, RenderStage};
+    use crate::cancel::CancelToken;
 
     fn recorder() -> (ProgressSink, Arc<Mutex<Vec<RenderProgress>>>) {
         let reports = Arc::new(Mutex::new(Vec::new()));
@@ -275,7 +290,7 @@ mod tests {
     #[test]
     fn reports_never_go_back() {
         let (sink, reports) = recorder();
-        let progress = Progress::new(Some(&sink));
+        let progress = Progress::new(Some(&sink), None);
         progress.stage(RenderStage::Read);
         progress.stage(RenderStage::Layout);
         progress.shaped(64, 128);
@@ -337,8 +352,36 @@ mod tests {
     }
 
     #[test]
+    fn a_cancelled_render_reports_only_what_cannot_stop() {
+        let (sink, reports) = recorder();
+        let cancel = CancelToken::new();
+        let progress = Progress::new(Some(&sink), Some(&cancel));
+        progress.written(1, 4);
+        cancel.cancel();
+        progress.written(2, 4);
+        progress.stage(RenderStage::Layout);
+        // Past the last check, the PDF is finished whatever happens.
+        progress.finishing(4);
+        progress.done(4);
+        let stages: Vec<_> = reports
+            .lock()
+            .expect("reports")
+            .iter()
+            .map(|report| (report.stage, report.page))
+            .collect();
+        assert_eq!(
+            stages,
+            [
+                (RenderStage::Write, Some(1)),
+                (RenderStage::Finish, Some(4)),
+                (RenderStage::Done, Some(4)),
+            ]
+        );
+    }
+
+    #[test]
     fn work_without_a_sink_reports_nothing() {
-        let progress = Progress::new(None);
+        let progress = Progress::new(None, None);
         assert!(!progress.is_enabled());
         progress.done(1);
         let (sink, reports) = recorder();

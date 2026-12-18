@@ -58,6 +58,8 @@ export interface ProgressReporter {
      * page count it reported.
      */
     finish(pages?: number): void
+    /** Ends a render that failed: throws what the callback threw, or `error`. */
+    fail(error: unknown): never
 }
 
 const count = (value: number): number | undefined =>
@@ -119,8 +121,29 @@ export function progressReporter(
             }
             if (failure !== undefined) throw failure.thrown
         },
+        fail: (error) => {
+            throw failure === undefined ? error : failure.thrown
+        },
     }
 }
+
+/**
+ * `rendering` with the end of its progress: `done` once it succeeded, and
+ * what the callback threw instead of its result or its error.
+ */
+export const withProgressEnd = <T>(
+    rendering: Promise<T>,
+    reporter: ProgressReporter | undefined,
+): Promise<T> =>
+    reporter === undefined
+        ? rendering
+        : rendering.then(
+              (result) => {
+                  reporter.finish(resultPages(result))
+                  return result
+              },
+              (error: unknown) => reporter.fail(error),
+          )
 
 /** The page count of a detailed result, for `ProgressReporter.finish`. */
 export const resultPages = (result: unknown): number | undefined => {

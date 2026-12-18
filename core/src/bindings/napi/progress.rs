@@ -14,7 +14,7 @@ pub(super) const INTERVAL: Duration = Duration::from_millis(100);
 #[derive(Default)]
 pub(super) struct Throttle {
     started: Option<Instant>,
-    last: Option<(Instant, RenderStage)>,
+    spacing: Spacing,
 }
 
 impl Throttle {
@@ -28,7 +28,24 @@ impl Throttle {
         if now.saturating_duration_since(started) < INTERVAL {
             return false;
         }
-        if let Some((at, stage)) = self.last
+        self.spacing.admit(progress, now)
+    }
+}
+
+/// Keeps one interval between two updates of the same stage. The event
+/// loop may deliver two reports the [`Throttle`] admitted back to back, so
+/// the delivery spaces them again.
+#[derive(Default)]
+pub(super) struct Spacing {
+    last: Option<(Instant, RenderStage)>,
+}
+
+impl Spacing {
+    /// A new stage and [`RenderStage::Done`] at once, otherwise one update
+    /// per interval.
+    pub(super) fn admit(&mut self, progress: &RenderProgress, now: Instant) -> bool {
+        if progress.stage != RenderStage::Done
+            && let Some((at, stage)) = self.last
             && stage == progress.stage
             && now.saturating_duration_since(at) < INTERVAL
         {
@@ -43,7 +60,7 @@ impl Throttle {
 mod tests {
     use std::time::{Duration, Instant};
 
-    use super::{INTERVAL, Throttle};
+    use super::{INTERVAL, Spacing, Throttle};
     use crate::{RenderProgress, RenderStage};
 
     fn report(stage: RenderStage) -> RenderProgress {
@@ -79,5 +96,18 @@ mod tests {
         assert!(throttle.admit(&report(RenderStage::Write), at(260)));
         assert!(throttle.admit(&report(RenderStage::Finish), at(261)));
         assert!(throttle.admit(&report(RenderStage::Done), at(262)));
+    }
+
+    #[test]
+    fn updates_delivered_late_keep_the_interval() {
+        let start = Instant::now();
+        let at = |millis| start + Duration::from_millis(millis);
+        let mut spacing = Spacing::default();
+        // Admitted at 100 and 200 ms, delivered at 199 and 200 ms.
+        assert!(spacing.admit(&report(RenderStage::Write), at(199)));
+        assert!(!spacing.admit(&report(RenderStage::Write), at(200)));
+        assert!(spacing.admit(&report(RenderStage::Write), at(299)));
+        assert!(spacing.admit(&report(RenderStage::Finish), at(300)));
+        assert!(spacing.admit(&report(RenderStage::Done), at(301)));
     }
 }

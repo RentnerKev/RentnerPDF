@@ -1123,7 +1123,9 @@ impl Builder<'_> {
                 };
                 if progress.is_enabled() {
                     let done = shaped.fetch_add(1, Ordering::Relaxed) + 1;
-                    if done.is_multiple_of(step) || done == total {
+                    // A paragraph that failed fails the render, which
+                    // reports nothing more.
+                    if result.is_ok() && (done.is_multiple_of(step) || done == total) {
                         progress.shaped(done, total);
                     }
                 }

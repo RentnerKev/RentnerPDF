@@ -144,21 +144,48 @@ fn failed_and_cancelled_renders_stop_reporting() {
         .collect::<Vec<_>>();
     assert_eq!(stages, [RenderStage::Read]);
 
+    // Nothing follows the report whose sink cancelled the render: not while
+    // the pages are written, not from the threads that shape the text and
+    // not after the last page, before the PDF is finished.
+    let json = long_document(2_000);
+    let reports = cancelled_at(json.as_bytes(), |report| {
+        report.stage == RenderStage::Write && report.page == Some(2)
+    });
+    assert_eq!(
+        reports.last().map(|report| (report.stage, report.page)),
+        Some((RenderStage::Write, Some(2)))
+    );
+    let shaping = |report: &RenderProgress| {
+        report.stage == RenderStage::Layout && report.page.is_none() && report.fraction > 0.03
+    };
+    let reports = cancelled_at(json.as_bytes(), shaping);
+    assert_eq!(reports.iter().filter(|report| shaping(report)).count(), 1);
+    assert!(shaping(reports.last().expect("reports")));
+    let reports = cancelled_at(br#"{"v":1,"pages":[{}]}"#, |report| {
+        report.stage == RenderStage::Write && report.page == Some(1)
+    });
+    assert_eq!(reports.last().map(|report| report.stage), Some(RenderStage::Write));
+}
+
+/// Renders `document` with a sink that cancels the render at the first
+/// report `cancels` accepts; returns the reports of the aborted render.
+fn cancelled_at(
+    document: &[u8],
+    cancels: impl Fn(&RenderProgress) -> bool + Send + Sync + 'static,
+) -> Vec<RenderProgress> {
     let token = CancelToken::new();
     let cancel = token.clone();
     let recorded = Arc::new(Mutex::new(Vec::new()));
     let kept = Arc::clone(&recorded);
-    let json = long_document(2_000);
     let sink = ProgressSink::new(move |progress| {
         kept.lock().expect("reports").push(*progress);
-        // Cancel while the first pages are written.
-        if progress.stage == RenderStage::Write && progress.page == Some(2) {
+        if cancels(progress) {
             cancel.cancel();
         }
     });
-    let error = engine
+    let error = engine()
         .render(
-            RenderInput::new(json.as_bytes())
+            RenderInput::new(document)
                 .with_cancel(token)
                 .with_progress(sink),
         )
@@ -166,9 +193,7 @@ fn failed_and_cancelled_renders_stop_reporting() {
     assert_eq!(error.code(), ErrorCode::Aborted);
     let reports = snapshot(&recorded);
     assert_in_order(&reports);
-    let last = reports.last().expect("reports");
-    assert_eq!(last.stage, RenderStage::Write);
-    assert!(last.page < Some(5), "{last:?}");
+    reports
 }
 
 #[cfg(feature = "live-preview")]

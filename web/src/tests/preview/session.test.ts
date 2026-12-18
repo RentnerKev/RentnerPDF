@@ -155,10 +155,17 @@ describe('a live preview', () => {
         const signals: AbortSignal[] = []
         const { session, snapshots, show, next } = start(
             async (input, options) => {
+                // Numbered by request: the engine may finish the
+                // overlapping renders in any order.
+                const request = signals.push(options.signal) - 1
+                const answered =
+                    request === 0
+                        ? undefined
+                        : new Promise<void>((resolve) => {
+                              answers[request - 1] = resolve
+                          })
                 const bytes = await remote(input, options)
-                signals.push(options.signal)
-                if (answers.length > 0 || snapshots.length > 0)
-                    await new Promise<void>((resolve) => answers.push(resolve))
+                await answered
                 return bytes
             },
         )

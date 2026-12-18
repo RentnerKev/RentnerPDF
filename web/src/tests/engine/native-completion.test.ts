@@ -142,12 +142,16 @@ test('raw renders report their progress before they settle', async () => {
         }),
     )
     const updates: number[][] = []
+    const started = performance.now()
     const pdf = await engine.render(json, [], undefined, (...update) => {
         updates.push(update)
     })
+    const elapsed = performance.now() - started
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
-    // A render this short reports its end only, before the promise settles.
-    expect(updates).toEqual([[4, 1, 1, 1]])
+    // The end comes before the promise settles; a render within the first
+    // 100 ms reports nothing else.
+    expect(updates.at(-1)).toEqual([4, 1, 1, 1])
+    if (elapsed < 100) expect(updates).toHaveLength(1)
     // A callback that throws changes nothing for the render.
     const thrown = await engine.renderDetailed(json, [], undefined, () => {
         throw new Error('ignored')

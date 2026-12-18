@@ -5,6 +5,7 @@ import { afterAll, describe, expect, test } from 'bun:test'
 import { createEngine, RentnerPdfError } from '../../index.ts'
 import type { LimitsInput, RenderProgress } from '../../index.ts'
 import { Document, Image, Page, Text } from '../../components/components.ts'
+import { PROGRESS_INTERVAL_MS } from '../../engine/progress.ts'
 import { createWorkerEngine, serveRenderWorker } from '../../worker.ts'
 import type { WorkerEngine } from '../../worker.ts'
 import { assetBudgetCases } from '../engine/asset-budgets.ts'
@@ -190,16 +191,18 @@ describe('worker engine on WebAssembly', () => {
     test('posts the progress of a render served in a channel', async () => {
         const worker = await inChannel()
         const updates: RenderProgress[] = []
+        const started = performance.now()
         const result = await worker.renderDetailed(invoice, {
             onProgress: (progress) => updates.push(progress),
         })
-        expect(updates).toEqual([
-            {
-                stage: 'done',
-                page: result.pageCount,
-                pages: result.pageCount,
-                fraction: 1,
-            },
-        ])
+        const elapsed = performance.now() - started
+        expect(updates.at(-1)).toEqual({
+            stage: 'done',
+            page: result.pageCount,
+            pages: result.pageCount,
+            fraction: 1,
+        })
+        // Within the first interval, nothing but the end.
+        if (elapsed < PROGRESS_INTERVAL_MS) expect(updates).toHaveLength(1)
     })
 })

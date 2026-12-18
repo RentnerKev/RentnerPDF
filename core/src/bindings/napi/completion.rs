@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
 
 use super::js::{Env, Error, Result, Value, check};
-use super::progress::Throttle;
+use super::progress::{Spacing, Throttle};
 use super::{EngineResult, js_error, raw, render_result};
 use crate::{ProgressSink, RenderProgress};
 
@@ -37,6 +37,8 @@ struct Resolver {
     deferred: raw::Deferred,
     /// The render's progress callback, referenced until the render settles.
     progress: Option<raw::Ref>,
+    /// When the callback got which stage last.
+    spacing: Spacing,
     _notifier: Rc<Notifier>,
 }
 
@@ -295,9 +297,15 @@ unsafe extern "C" fn deliver(env: raw::Env, _: raw::Value, context: *mut c_void,
         // Release the borrow before the callback, which may reenter JS.
         let callback = local
             .pending
-            .borrow()
-            .get(&id)
-            .and_then(|resolver| resolver.progress);
+            .borrow_mut()
+            .get_mut(&id)
+            .and_then(|resolver| {
+                let reference = resolver.progress?;
+                resolver
+                    .spacing
+                    .admit(&report, Instant::now())
+                    .then_some(reference)
+            });
         if let Some(reference) = callback {
             report_progress(&env, reference, &report);
         }
@@ -439,6 +447,7 @@ impl Completions {
             Resolver {
                 deferred,
                 progress: reference,
+                spacing: Spacing::default(),
                 _notifier: Rc::clone(&self.notifier),
             },
         );

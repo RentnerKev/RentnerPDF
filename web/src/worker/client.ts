@@ -22,7 +22,7 @@ import {
     pdfSourceBytes,
 } from '../engine/page-export.ts'
 import { localPreview } from '../engine/preview.ts'
-import { progressReporter, resultPages } from '../engine/progress.ts'
+import { progressReporter, withProgressEnd } from '../engine/progress.ts'
 import { toRenderResult } from '../engine/render-result.ts'
 import type { RenderInput } from '../engine/Types/engine.ts'
 import type { SourceLocator } from '../engine/Types/errors.ts'
@@ -80,21 +80,27 @@ async function renderInWorker<T>(
     try {
         const transfer: ArrayBuffer[] = []
         const encode = prepareDocumentEncoding(document, transfer)
-        const reply = await connection.request(
-            () => [
-                {
-                    type: 'render',
-                    ...options,
-                    document: encode(),
-                    ...(reporter === undefined ? {} : { progress: true }),
-                },
-                transfer,
-            ],
-            signal,
-            reporter?.report,
+        const result = await withProgressEnd(
+            connection
+                .request(
+                    () => [
+                        {
+                            type: 'render',
+                            ...options,
+                            document: encode(),
+                            ...(reporter === undefined ? {} : { progress: true }),
+                        },
+                        transfer,
+                    ],
+                    signal,
+                    reporter?.report,
+                )
+                .then((reply) => read(reply, locate)),
+            reporter,
         )
-        const result = read(reply, locate)
-        reporter?.finish(resultPages(result))
+        // The `done` reported here, for a worker that posts no progress,
+        // may have aborted the render.
+        throwIfAborted(signal)
         return result
     } catch (error) {
         throw toRentnerPdfError(error, locate)

@@ -223,6 +223,38 @@ describe('createWorkerEngine', () => {
         expect(asked).toEqual([true, false])
     })
 
+    test('fails with what the progress callback threw, also when the render fails', async () => {
+        const worker = serve({
+            render: (_document, progress) => {
+                progress?.(1, -1, -1, 0.1)
+                throw engineError('LIMIT_EXCEEDED', 'too many pages')
+            },
+        })
+        const engine = await createWorkerEngine({ worker: worker.port })
+        const thrown = new Error('the progress bar is gone')
+        const error = await settle(
+            engine.render(hello, {
+                onProgress: () => {
+                    throw thrown
+                },
+            }),
+        )
+        expect(error).toBe(thrown)
+    })
+
+    test('an abort in the end it reports itself rejects the render', async () => {
+        const worker = serve()
+        const engine = await createWorkerEngine({ worker: worker.port })
+        const controller = new AbortController()
+        const error = await settle(
+            engine.render(hello, {
+                signal: controller.signal,
+                onProgress: () => controller.abort(),
+            }),
+        )
+        expect(error).toMatchObject({ code: 'ABORTED' })
+    })
+
     test('reports the end of a render in a worker that posts no progress', async () => {
         const worker = serve()
         const engine = await createWorkerEngine({ worker: worker.port })

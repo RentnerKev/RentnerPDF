@@ -8,6 +8,7 @@ import {
     PROGRESS_INTERVAL_MS,
     progressReporter,
     throttleProgress,
+    withProgressEnd,
 } from '../../engine/progress.ts'
 import {
     Document as ReactDocument,
@@ -131,6 +132,29 @@ describe('progressReporter', () => {
         expect(() => reporter?.finish()).toThrow(thrown)
     })
 
+    test('a render that fails after the callback threw fails with its error', async () => {
+        const thrown = new Error('the progress bar is gone')
+        const throwing = progressReporter(() => {
+            throw thrown
+        })
+        throwing?.report(1, -1, -1, 0.1)
+        const tooLong = new Error('too many pages')
+        expect(
+            await settle(withProgressEnd(Promise.reject(tooLong), throwing)),
+        ).toBe(thrown)
+        // Otherwise the render's error stays, and a failed render is not
+        // `done`.
+        const { updates, onProgress } = recorder()
+        const quiet = progressReporter(onProgress)
+        expect(
+            await settle(withProgressEnd(Promise.reject(tooLong), quiet)),
+        ).toBe(tooLong)
+        expect(updates).toEqual([])
+        expect(await withProgressEnd(Promise.resolve('pdf'), undefined)).toBe(
+            'pdf',
+        )
+    })
+
     test('reports nothing once the render was aborted', () => {
         const { updates, onProgress } = recorder()
         const controller = new AbortController()
@@ -184,13 +208,22 @@ for (const backend of ['native', 'wasm'] as const) {
         test('a small render only reports its end', async () => {
             const pdfEngine = await engineOn(backend)
             const { updates, onProgress } = recorder()
+            const started = performance.now()
             const pdf = await pdfEngine.render(labelDocument('small'), {
                 onProgress,
             })
+            const elapsed = performance.now() - started
             expect(pdf.length).toBeGreaterThan(0)
-            expect(updates).toEqual([
-                { stage: 'done', page: 1, pages: 1, fraction: 1 },
-            ])
+            expect(updates.at(-1)).toEqual({
+                stage: 'done',
+                page: 1,
+                pages: 1,
+                fraction: 1,
+            })
+            // Within the first interval, nothing but the end.
+            if (elapsed < PROGRESS_INTERVAL_MS) {
+                expect(updates).toHaveLength(1)
+            }
             await pdfEngine.close()
         })
 
