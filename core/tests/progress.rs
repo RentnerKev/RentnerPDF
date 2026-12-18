@@ -164,7 +164,10 @@ fn failed_and_cancelled_renders_stop_reporting() {
     let reports = cancelled_at(br#"{"v":1,"pages":[{}]}"#, |report| {
         report.stage == RenderStage::Write && report.page == Some(1)
     });
-    assert_eq!(reports.last().map(|report| report.stage), Some(RenderStage::Write));
+    assert_eq!(
+        reports.last().map(|report| report.stage),
+        Some(RenderStage::Write)
+    );
 }
 
 /// Renders `document` with a sink that cancels the render at the first

@@ -88,7 +88,9 @@ async function renderInWorker<T>(
                             type: 'render',
                             ...options,
                             document: encode(),
-                            ...(reporter === undefined ? {} : { progress: true }),
+                            ...(reporter === undefined
+                                ? {}
+                                : { progress: true }),
                         },
                         transfer,
                     ],
