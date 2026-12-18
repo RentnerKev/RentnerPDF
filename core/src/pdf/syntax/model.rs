@@ -976,8 +976,8 @@ impl<'a> Model<'a> {
     }
 
     /// Lookups of every entry and definition: the interpreter reads each one
-    /// when the page tree cannot be read (`new_brute_force`) and while it
-    /// copies the letterhead page's objects.
+    /// when the page tree cannot be read (the recovery in `page::read`) and
+    /// while it copies the letterhead page's objects.
     fn lookups(&mut self, costs: &HashMap<u32, u64>) -> Result<(), Refusal> {
         let mut total = 0_u64;
         for &(_, offset) in &self.xref {
@@ -1082,7 +1082,7 @@ impl<'a> Model<'a> {
             let node = self.node(at, costs, inherited)?;
             self.meter.charge(node)?;
         }
-        // `new_brute_force`: every definition with `/Contents` is a page.
+        // The recovery in `page::read`: every definition with `/Contents` is a page.
         for body in bodies {
             if self.is_dict_at(body) && self.entry(body, b"Contents")?.is_some() {
                 let node = self.node(body, costs, 0)?;

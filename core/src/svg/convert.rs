@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use super::image::{self, Skipped};
 use super::number::{Length, Unit, absolute_factor, parse_length};
-use super::paint::{Gradients, is_gradient_element, is_pattern};
+use super::paint::{Gradients, is_gradient, is_pattern};
 use super::path::{self, PathBuilder, TooManySegments};
 use super::style::{PaintSpec, Style};
 use super::transform::{
@@ -902,7 +902,7 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
                     self.warn("patterns are not supported; their elements are painted with the fallback color or not at all");
                     return Ok(fallback());
                 }
-                if !is_gradient_element(target) {
+                if !is_gradient(target) {
                     return Ok(fallback());
                 }
                 let source = self.gradients.get(self.tree, target)?;

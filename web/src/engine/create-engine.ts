@@ -1,4 +1,5 @@
 import { raceAbort, throwIfAborted } from './abort.ts'
+import { arrayBufferBytes } from './array-buffer-bytes.ts'
 import { loadBackend } from './backend.ts'
 import { loadDefaultFonts } from './default-fonts.ts'
 import { withEncodedDocument } from './encode.ts'
@@ -15,7 +16,7 @@ import {
 } from './prepare.ts'
 import { localPreview } from './preview.ts'
 import { renderBatch } from './render-many.ts'
-import { pdfBytes, toRenderResult } from './render-result.ts'
+import { toRenderResult } from './render-result.ts'
 import { pdfStream } from './render-stream.ts'
 import type { Backend, EncodedDocument } from './Types/backend.ts'
 import type { Engine, EngineOptions, RenderInput } from './Types/engine.ts'
@@ -121,7 +122,7 @@ export async function createEngine(
             })
     }
 
-    const render = renderInput(backend.render, pdfBytes)
+    const render = renderInput(backend.render, arrayBufferBytes)
     const renderDetailed = renderInput(backend.renderDetailed, toRenderResult)
 
     const batchThreads = backend.name === 'wasm' ? 0 : backend.threads
@@ -141,7 +142,7 @@ export async function createEngine(
                         call,
                     ),
                 )
-                return pdfBytes(await raceAbort(work, call))
+                return arrayBufferBytes(await raceAbort(work, call))
             } catch (error) {
                 return onError(error)
             }
@@ -155,7 +156,7 @@ export async function createEngine(
                 const work = lifecycle.track(
                     backend.mergePdfs(files, parts, call),
                 )
-                return pdfBytes(await raceAbort(work, call))
+                return arrayBufferBytes(await raceAbort(work, call))
             } catch (error) {
                 return onError(error)
             }
@@ -177,7 +178,7 @@ export async function createEngine(
             throwIfAborted(renderOptions?.signal)
             const { document, locate } = prepareSync(input)
             try {
-                return pdfBytes(
+                return arrayBufferBytes(
                     withEncodedDocument(
                         document,
                         (encoded) => backend.renderSync(encoded),

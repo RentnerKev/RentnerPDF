@@ -10,7 +10,6 @@ pub(crate) mod trivia;
 pub(crate) mod util;
 
 pub mod content;
-pub mod metadata;
 pub mod object;
 pub mod page;
 pub mod transform;

@@ -6,6 +6,7 @@
 // here, where the source locator of the evaluation lives.
 import { RentnerPdfError, toRentnerPdfError } from '../engine/errors.ts'
 import { throwIfAborted } from '../engine/abort.ts'
+import { arrayBufferBytes } from '../engine/array-buffer-bytes.ts'
 import { resolveLocationUrl } from '../engine/asset-base.ts'
 import { prepareDocumentEncoding } from '../engine/encode.ts'
 import { fontBytes } from '../engine/fonts.ts'
@@ -21,7 +22,7 @@ import {
     pdfSourceBytes,
 } from '../engine/page-export.ts'
 import { localPreview } from '../engine/preview.ts'
-import { pdfBytes, toRenderResult } from '../engine/render-result.ts'
+import { toRenderResult } from '../engine/render-result.ts'
 import type { RenderInput } from '../engine/Types/engine.ts'
 import type { SourceLocator } from '../engine/Types/errors.ts'
 import type { PdfBytes, RenderResult } from '../engine/Types/render-result.ts'
@@ -47,7 +48,7 @@ const stop = (worker: RenderWorkerPort): void => {
 
 const readPdf = (reply: WorkerReply): PdfBytes => {
     if (reply.type !== 'rendered') throw unexpected(reply)
-    return pdfBytes(reply.pdf)
+    return arrayBufferBytes(reply.pdf)
 }
 
 const readResult = (

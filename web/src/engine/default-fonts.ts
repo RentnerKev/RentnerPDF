@@ -1,4 +1,4 @@
-import { assetUrl } from './asset-base.ts'
+import { assetUrl, readFileUrl } from './asset-base.ts'
 
 /**
  * The Noto Sans family bundled with the package (D-21), registered as default
@@ -59,24 +59,8 @@ const fontUrls = (assetBaseUrl: string | undefined): URL[] =>
 export async function readFontFiles(
     files: readonly URL[],
 ): Promise<Uint8Array[]> {
-    // Load the reader once and keep each file's original bytes.
     if (files[0]?.protocol === 'file:') {
-        const filesystem = globalThis.process?.getBuiltinModule?.('fs')
-        if (filesystem === undefined) {
-            throw new Error(
-                'Loading fonts from file URLs requires Node.js or Bun',
-            )
-        }
-        return Promise.all(
-            files.map(async (url) => {
-                const bytes = await filesystem.promises.readFile(url)
-                return new Uint8Array(
-                    bytes.buffer,
-                    bytes.byteOffset,
-                    bytes.byteLength,
-                )
-            }),
-        )
+        return Promise.all(files.map((url) => readFileUrl(url, 'fonts')))
     }
     return Promise.all(files.map(fetchFont))
 }

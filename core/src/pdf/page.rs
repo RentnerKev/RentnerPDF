@@ -230,9 +230,7 @@ impl InternalPage {
         }
         let stream_ref = ser.new_ref();
         let resources = std::mem::take(&mut stream.resources);
-        let deferred = ser.defer_page_compression
-            && ser.settings.compress_content_streams
-            && !ser.settings.ascii_compatible;
+        let deferred = ser.defer_page_compression && ser.settings.compress_content_streams;
         let content = if deferred {
             PageContent::Pending(stream.content)
         } else {

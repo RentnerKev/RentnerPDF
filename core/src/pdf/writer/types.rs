@@ -112,15 +112,6 @@ name_values!(FontStretch {
 int_values!(WMode { Horizontal = 0 });
 name_values!(FieldType { Button => b"Btn", Text => b"Tx" });
 name_values!(CheckBoxState { Yes, Off });
-name_values!(PageLayout {
-    SinglePage,
-    OneColumn,
-    TwoColumnLeft,
-    TwoColumnRight,
-    TwoPageLeft,
-    TwoPageRight
-});
-name_values!(Direction { L2R, R2L });
 name_values!(NumberingStyle {
     Arabic => b"D", LowerRoman => b"r", UpperRoman => b"R", LowerAlpha => b"a", UpperAlpha => b"A",
 });
@@ -394,39 +385,16 @@ impl<G: GlyphId> UnicodeCmap<G> {
 macro_rules! postscript {
     ($($operator:ident => $token:literal),+ $(,)?) => {
         #[derive(Clone, Copy, Debug)]
-        pub enum PostScriptOp<'a> {
-            Integer(i32), Real(f32), If(&'a [Self]), IfElse(&'a [Self], &'a [Self]),
+        pub enum PostScriptOp {
             $($operator),+
         }
 
-        impl PostScriptOp<'_> {
-            pub fn encode(program: &[Self]) -> Buf {
-                let mut out = Buf::default();
-                Self::procedure(program, &mut out);
-                out
-            }
-
-            fn procedure(program: &[Self], out: &mut Buf) {
-                out.raw(b"{ ");
-                for op in program {
-                    match op {
-                        Self::Integer(value) => value.write_to(out),
-                        Self::Real(value) => value.write_to(out),
-                        Self::If(body) => {
-                            Self::procedure(body, out);
-                            out.raw(b" if");
-                        }
-                        Self::IfElse(valid, invalid) => {
-                            Self::procedure(valid, out);
-                            out.raw(b" ");
-                            Self::procedure(invalid, out);
-                            out.raw(b" ifelse");
-                        }
-                        $(Self::$operator => out.raw($token),)+
-                    }
-                    out.raw(b" ");
+        impl PostScriptOp {
+            /// The operator as it is written in a PostScript calculator function.
+            pub fn token(self) -> &'static [u8] {
+                match self {
+                    $(Self::$operator => $token,)+
                 }
-                out.raw(b"}");
             }
         }
     };

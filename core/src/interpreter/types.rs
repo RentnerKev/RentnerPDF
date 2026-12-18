@@ -2,7 +2,6 @@ use crate::geometry::{Affine, BezPath, Cap, Join};
 use crate::interpreter::CacheKey;
 use crate::interpreter::color::Color;
 use crate::interpreter::pattern::Pattern;
-use crate::interpreter::syntax::object::Stream;
 use crate::interpreter::util::hash128;
 use crate::interpreter::x_object::ImageXObject;
 use crate::interpreter::x_object::soft_mask::SoftMask;
@@ -46,13 +45,6 @@ impl<'a, 'b> StencilImage<'a, 'b> {
         }
     }
 
-    /// Return the underlying stream object.
-    ///
-    /// This allows you to get access to the raw encoded image data, without doing any decoding.
-    pub fn stream(&self) -> &Stream<'b> {
-        self.image_xobject.stream()
-    }
-
     // These are hidden since clients are supposed to call get the
     // width/height from `LumaData` instead.
     #[doc(hidden)]
@@ -91,13 +83,6 @@ impl RasterImage<'_> {
         if let Some(decoded) = self.0.decoded_image(target_dimension) {
             func(decoded.image, decoded.alpha);
         }
-    }
-
-    /// Return the underlying stream object.
-    ///
-    /// This allows you to get access to the raw encoded image data, without doing any decoding.
-    pub fn stream(&self) -> &Stream<'_> {
-        self.0.stream()
     }
 
     // These are hidden since clients are supposed to call get the
@@ -167,8 +152,6 @@ pub struct RgbData {
     pub width: u32,
     /// The height.
     pub height: u32,
-    /// Whether the image should be interpolated.
-    pub interpolate: bool,
     /// Additional scaling factors to apply to the image.
     ///
     /// In most cases, those factors will just be 1.0, and you can
@@ -193,8 +176,6 @@ pub struct LumaData {
     pub width: u32,
     /// The height.
     pub height: u32,
-    /// Whether the image should be interpolated.
-    pub interpolate: bool,
     /// Additional scaling factors to apply to the image.
     ///
     /// In most cases, those factors will just be 1.0, and you can
@@ -233,14 +214,6 @@ impl ImageData {
         match self {
             Self::Rgb(d) => d.height,
             Self::Luma(d) => d.height,
-        }
-    }
-
-    /// Whether the image should be interpolated.
-    pub fn interpolate(&self) -> bool {
-        match self {
-            Self::Rgb(d) => d.interpolate,
-            Self::Luma(d) => d.interpolate,
         }
     }
 
@@ -306,8 +279,6 @@ pub enum DrawMode {
     Fill(FillRule),
     /// Draw using a stroke.
     Stroke(StrokeProps),
-    /// Draw using both fill and stroke.
-    FillAndStroke(FillRule, StrokeProps),
     /// Invisible text (for text extraction but not visual rendering).
     Invisible,
 }

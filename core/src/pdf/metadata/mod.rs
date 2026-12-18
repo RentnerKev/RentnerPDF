@@ -37,13 +37,8 @@ pub struct Metadata {
     pub(crate) producer: Option<String>,
     pub(crate) keywords: Option<Vec<String>>,
     pub(crate) authors: Option<Vec<String>>,
-    pub(crate) document_id: Option<String>,
-    pub(crate) version_id: Option<String>,
     pub(crate) language: Option<String>,
     pub(crate) creation_date: Option<DateTime>,
-    pub(crate) text_direction: Option<TextDirection>,
-    pub(crate) page_layout: Option<PageLayout>,
-    pub(crate) display_doc_title: bool,
     pub(crate) trapped: Option<bool>,
     pub(crate) custom_xmp_properties: Vec<Property>,
     pub(crate) custom_xmp_schemas: Vec<Schema>,
@@ -122,44 +117,6 @@ impl Metadata {
     /// The creation date of the document.
     pub fn creation_date(mut self, creation_date: DateTime) -> Self {
         self.creation_date = Some(creation_date);
-        self
-    }
-
-    /// A document ID.
-    ///
-    /// This attribute will be used as an identifier for identifying
-    /// different versions of the same document.
-    pub fn document_id(mut self, document_id: String) -> Self {
-        self.document_id = Some(document_id);
-        self
-    }
-
-    /// A version ID.
-    ///
-    /// This attribute identifies a specific version of the document.
-    pub fn version_id(mut self, version_id: String) -> Self {
-        self.version_id = Some(version_id);
-        self
-    }
-
-    /// The main text direction of the document.
-    pub fn text_direction(mut self, text_direction: TextDirection) -> Self {
-        self.text_direction = Some(text_direction);
-        self
-    }
-
-    /// How the viewer should lay out the pages.
-    pub fn page_layout(mut self, page_layout: PageLayout) -> Self {
-        self.page_layout = Some(page_layout);
-        self
-    }
-
-    /// Whether the viewer should show the title of the document in its title bar, rather
-    /// than the file name.
-    ///
-    /// Validators that require it set it regardless.
-    pub fn display_doc_title(mut self, display_doc_title: bool) -> Self {
-        self.display_doc_title = display_doc_title;
         self
     }
 
@@ -283,11 +240,6 @@ impl Metadata {
         if let Some(producer) = &self.producer {
             xmp.element("Producer", XmpNamespace::ADOBE_PDF)
                 .value(producer);
-        }
-
-        if let Some(version_id) = &self.version_id {
-            xmp.element("VersionID", XmpNamespace::XMP_MEDIA)
-                .value(version_id);
         }
 
         if let Some(lang) = &self.language {
@@ -575,7 +527,7 @@ impl DateTime {
     }
 }
 
-/// Converts a datetime to a pdf-writer date.
+/// Converts a datetime to a date of the PDF writer.
 pub(crate) fn pdf_date(date_time: DateTime) -> crate::pdf::writer::Date {
     // We always assume a full date with all fields because for some reason
     // Acrobat doesn't like PDF/A-1 files without everything set.
@@ -610,57 +562,6 @@ fn xmp_date(datetime: DateTime) -> String {
         datetime.minute.unwrap_or(0),
         datetime.second.unwrap_or(0),
     )
-}
-
-/// The main text direction of the document.
-#[allow(missing_docs)]
-#[derive(Copy, Clone, Debug)]
-pub enum TextDirection {
-    LeftToRight,
-    RightToLeft,
-}
-
-impl TextDirection {
-    pub(crate) fn to_pdf(self) -> crate::pdf::writer::types::Direction {
-        match self {
-            TextDirection::LeftToRight => crate::pdf::writer::types::Direction::L2R,
-            TextDirection::RightToLeft => crate::pdf::writer::types::Direction::R2L,
-        }
-    }
-}
-
-/// How the viewer should lay out the pages.
-#[derive(Copy, Clone, Debug)]
-pub enum PageLayout {
-    /// Only a single page at a time.
-    SinglePage,
-    /// A single, continuously scrolling column of pages.
-    OneColumn,
-    /// Two continuously scrolling columns of pages, laid out with odd-numbered
-    /// pages on the left.
-    TwoColumnLeft,
-    /// Two continuously scrolling columns of pages, laid out with odd-numbered
-    /// pages on the right (like in a left-bound book).
-    TwoColumnRight,
-    /// Only two pages are visible at a time, laid out with odd-numbered pages
-    /// on the left. PDF 1.5+.
-    TwoPageLeft,
-    /// Only two pages are visible at a time, laid out with odd-numbered pages
-    /// on the right (like in a left-bound book). PDF 1.5+.
-    TwoPageRight,
-}
-
-impl PageLayout {
-    pub(crate) fn to_pdf(self) -> crate::pdf::writer::types::PageLayout {
-        match self {
-            PageLayout::SinglePage => crate::pdf::writer::types::PageLayout::SinglePage,
-            PageLayout::OneColumn => crate::pdf::writer::types::PageLayout::OneColumn,
-            PageLayout::TwoColumnLeft => crate::pdf::writer::types::PageLayout::TwoColumnLeft,
-            PageLayout::TwoColumnRight => crate::pdf::writer::types::PageLayout::TwoColumnRight,
-            PageLayout::TwoPageLeft => crate::pdf::writer::types::PageLayout::TwoPageLeft,
-            PageLayout::TwoPageRight => crate::pdf::writer::types::PageLayout::TwoPageRight,
-        }
-    }
 }
 
 #[cfg(test)]

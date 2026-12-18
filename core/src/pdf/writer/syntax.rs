@@ -709,16 +709,6 @@ impl Dict<'_> {
         self.insert(key).primitive(value);
         self
     }
-
-    pub fn pairs<'key, T: Primitive>(
-        &mut self,
-        pairs: impl IntoIterator<Item = (Name<'key>, T)>,
-    ) -> &mut Self {
-        for (key, value) in pairs {
-            self.pair(key, value);
-        }
-        self
-    }
 }
 
 impl Drop for Dict<'_> {

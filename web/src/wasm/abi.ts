@@ -3,22 +3,15 @@ import { isLimitName } from '../engine/options.ts'
 import type { BackendImageDiagnostic } from '../engine/Types/backend.ts'
 import {
     compile,
-    compileSync,
     type InitInput,
     type InitOutput,
-    type SyncInitInput,
     type WasmBufferSource,
     WasmInstance,
 } from './instance.ts'
 import { canReadReportInPlace } from './values.ts'
 import { EngineFailure, WireReader, WireWriter } from './wire.ts'
 
-export type {
-    InitInput,
-    InitOutput,
-    SyncInitInput,
-    WasmBufferSource,
-} from './instance.ts'
+export type { InitInput, InitOutput, WasmBufferSource } from './instance.ts'
 export { createWasmValues } from './values.ts'
 export { EngineFailure } from './wire.ts'
 
@@ -100,15 +93,6 @@ export default function init(
             loading = undefined
         })
     return loading
-}
-
-export function initSync(
-    input: { module: SyncInitInput } | SyncInitInput,
-): InitOutput {
-    if (active !== undefined) return active.exports
-    const source = 'module' in input ? input.module : input
-    active = new WasmInstance(compileSync(source))
-    return active.exports
 }
 
 /** Reinstantiates the current compiled module and invalidates its old engine handles. */

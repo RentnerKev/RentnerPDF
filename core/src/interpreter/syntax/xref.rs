@@ -1,14 +1,11 @@
 //! Typed object access over the RentnerPDF document index.
 
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 use crate::pdf::syntax::Pdf as ImportedPdf;
 use crate::pdf::syntax::object::ObjRef;
 
-use crate::interpreter::syntax::metadata::Metadata;
-use crate::interpreter::syntax::object::{
-    self, DateTime, Dict, Object, ObjectIdentifier, ObjectLike,
-};
+use crate::interpreter::syntax::object::{Object, ObjectIdentifier, ObjectLike};
 use crate::interpreter::syntax::reader::{Reader, ReaderContext, ReaderExt};
 
 fn id(reference: ObjRef) -> ObjectIdentifier {
@@ -17,12 +14,7 @@ fn id(reference: ObjRef) -> ObjectIdentifier {
 
 /// Typed access to the objects of an imported PDF.
 #[derive(Clone, Default)]
-pub struct XRef(Option<Arc<Document>>);
-
-struct Document {
-    pdf: Arc<ImportedPdf>,
-    metadata: OnceLock<Metadata>,
-}
+pub struct XRef(Option<Arc<ImportedPdf>>);
 
 impl core::fmt::Debug for XRef {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
@@ -34,61 +26,20 @@ impl core::fmt::Debug for XRef {
 
 impl XRef {
     pub(crate) fn new(pdf: Arc<ImportedPdf>) -> Self {
-        Self(Some(Arc::new(Document {
-            pdf,
-            metadata: OnceLock::new(),
-        })))
+        Self(Some(pdf))
     }
 
     pub(crate) fn imported(&self) -> Option<&ImportedPdf> {
-        Some(&self.0.as_ref()?.pdf)
+        self.0.as_deref()
     }
     pub(crate) fn dummy() -> &'static Self {
         &Self(None)
-    }
-    pub(crate) fn len(&self) -> usize {
-        self.imported().map_or(0, |p| p.xref().len())
     }
 
     /// The catalog reference.
     pub fn root_id(&self) -> ObjectIdentifier {
         self.imported()
             .map_or(ObjectIdentifier::new(0, 0), |p| id(p.xref().root()))
-    }
-
-    pub(crate) fn metadata(&self) -> &Metadata {
-        static EMPTY: OnceLock<Metadata> = OnceLock::new();
-        let Some(document) = &self.0 else {
-            return EMPTY.get_or_init(Metadata::default);
-        };
-        document.metadata.get_or_init(|| {
-            let Some(dict) = document
-                .pdf
-                .xref()
-                .info()
-                .and_then(|mark| self.get::<Dict<'_>>(id(mark)))
-            else {
-                return Metadata::default();
-            };
-            let string = |key| {
-                dict.get::<object::String<'_>>(key)
-                    .map(|s| Box::from(s.as_bytes()))
-            };
-            let date = |key| {
-                dict.get::<object::String<'_>>(key)
-                    .and_then(|s| DateTime::from_bytes(&s))
-            };
-            Metadata {
-                creation_date: date(b"CreationDate".as_slice()),
-                modification_date: date(b"ModDate"),
-                title: string(b"Title".as_slice()),
-                author: string(b"Author"),
-                subject: string(b"Subject"),
-                keywords: string(b"Keywords"),
-                creator: string(b"Creator"),
-                producer: string(b"Producer"),
-            }
-        })
     }
 
     pub(crate) fn objects(&self) -> impl Iterator<Item = Object<'_>> {

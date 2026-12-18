@@ -437,14 +437,14 @@ impl Survey {
             recorder.path(path, props, draw_mode)
         });
         self.mask(props.soft_mask.as_ref());
-        if matches!(draw_mode, DrawMode::Fill(_) | DrawMode::FillAndStroke(..)) {
+        if matches!(draw_mode, DrawMode::Fill(_)) {
             self.paint(
                 &props.paint,
                 || device_bbox(path, props.transform, None),
                 false,
             );
         }
-        if let DrawMode::Stroke(stroke) | DrawMode::FillAndStroke(_, stroke) = draw_mode {
+        if let DrawMode::Stroke(stroke) = draw_mode {
             self.paint(
                 &props.paint,
                 || device_bbox(path, props.transform, Some(stroke.line_width)),

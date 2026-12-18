@@ -28,12 +28,8 @@ impl Chunk {
         self.buf.as_slice()
     }
 
-    pub fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.buf.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.buf.as_slice().is_empty()
     }
 
     pub fn limits(&self) -> &Limits {
@@ -145,10 +141,6 @@ impl Pdf {
             self.chunk.buf.bytes[5] = b'0' + major;
             self.chunk.buf.bytes[7] = b'0' + minor;
         }
-    }
-
-    pub fn set_binary_marker(&mut self, marker: &[u8; 4]) {
-        self.chunk.buf.bytes[10..14].copy_from_slice(marker);
     }
 
     pub fn set_file_id(&mut self, id: (Vec<u8>, Vec<u8>)) {

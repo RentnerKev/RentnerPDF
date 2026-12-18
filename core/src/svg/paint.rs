@@ -28,7 +28,8 @@ pub(super) struct Source {
 const LINEAR: [&str; 4] = ["x1", "y1", "x2", "y2"];
 const RADIAL: [&str; 6] = ["cx", "cy", "r", "fx", "fy", "fr"];
 
-fn is_gradient(node: Node<'_, '_>) -> bool {
+/// Whether `node` is a gradient element.
+pub(super) fn is_gradient(node: Node<'_, '_>) -> bool {
     is_svg(node) && matches!(node.tag_name().name(), "linearGradient" | "radialGradient")
 }
 
@@ -286,11 +287,6 @@ impl Gradients {
         self.stops.insert(node.id(), Arc::clone(&stops));
         Ok(stops)
     }
-}
-
-/// Whether `node` is a gradient element.
-pub(super) fn is_gradient_element(node: Node<'_, '_>) -> bool {
-    is_gradient(node)
 }
 
 /// Whether `node` is a `<pattern>`.

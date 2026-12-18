@@ -70,19 +70,22 @@ export function mergeParts(sources: readonly MergeSource[]): {
 } {
     check(Array.isArray(sources), 'sources must be an array', 'sources')
     const files = new Map<PdfSource, number>()
+    const bytes: Uint8Array[] = []
     const parts = sources.flatMap((source, position) => {
         const { pdf, pages } =
             typeof source === 'object' && source !== null && 'pdf' in source
                 ? source
                 : { pdf: source, pages: undefined }
-        pdfSourceBytes(pdf)
-        const file = files.get(pdf) ?? files.size
-        files.set(pdf, file)
+        let file = files.get(pdf)
+        if (file === undefined) {
+            file = bytes.push(pdfSourceBytes(pdf)) - 1
+            files.set(pdf, file)
+        }
         if (pages === undefined) return [file, 0]
         const list = `sources[${position}].pages`
         const entries = pageEntries(pages, list)
         check(entries.length > 0, 'select at least one page to export', list)
         return [file, entries.length / 3, ...entries]
     })
-    return { files: [...files.keys()].map(pdfSourceBytes), parts }
+    return { files: bytes, parts }
 }

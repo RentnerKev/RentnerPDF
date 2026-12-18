@@ -387,10 +387,6 @@ impl<'a> Canvas<'a> {
         match mode {
             DrawMode::Fill(rule) => self.draw_shape(&Shape::Fill(path, *rule), props),
             DrawMode::Stroke(style) => self.draw_shape(&Shape::Stroke(path, style), props),
-            DrawMode::FillAndStroke(rule, style) => {
-                self.draw_shape(&Shape::Fill(path, *rule), props)?;
-                self.draw_shape(&Shape::Stroke(path, style), props)
-            }
             DrawMode::Invisible => Ok(()),
         }
     }

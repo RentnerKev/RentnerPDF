@@ -162,10 +162,6 @@ impl Page {
         self.rotation
     }
 
-    pub(crate) fn user_unit(&self) -> f64 {
-        self.user_unit
-    }
-
     pub(crate) fn clipped_box(&self) -> Rect {
         let x0 = self.crop_box.x0.max(self.media_box.x0);
         let y0 = self.crop_box.y0.max(self.media_box.y0);

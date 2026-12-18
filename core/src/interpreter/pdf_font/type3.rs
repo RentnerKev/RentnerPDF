@@ -37,11 +37,6 @@ impl<'a> Type3Glyph<'a> {
         self.font.char_code_to_unicode(self.char_code)
     }
 
-    /// Get the original character code that selected this glyph.
-    pub fn char_code(&self) -> u32 {
-        self.char_code
-    }
-
     /// Get the advance width for this glyph, scaled to [`UNITS_PER_EM`].
     pub fn advance_width(&self) -> f32 {
         self.font.glyph_width(self.char_code)

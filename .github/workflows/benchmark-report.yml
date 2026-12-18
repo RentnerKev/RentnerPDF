@@ -132,11 +132,6 @@ jobs:
             - name: Build RentnerPDF
               run: |
                   bun run build
-                  # Older releases contain a checksum-verified installer for their WASM bindings.
-                  if [[ -f .github/scripts/ci/install-wasm-bindgen.sh ]]; then
-                      bash .github/scripts/ci/install-wasm-bindgen.sh
-                      export WASM_BINDGEN="$RUNNER_TEMP/wasm-bindgen"
-                  fi
                   bun run build:wasm
 
             - name: Archive the Linux release builds

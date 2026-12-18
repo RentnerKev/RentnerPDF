@@ -569,8 +569,8 @@ fn contains_property(properties: &[(&str, &[&str])], uri: &str, name: &str) -> b
 }
 
 /// The fields of the predefined structure types, as listed in TechNote 0008,
-/// chapter 3. Returns `None` for types whose fields aren't known.
-pub(super) fn predefined_struct_type(ty: PredefinedStruct) -> Option<&'static StructType> {
+/// chapter 3.
+pub(super) fn predefined_struct_type(ty: PredefinedStruct) -> &'static StructType {
     use std::sync::LazyLock;
 
     fn struct_type(
@@ -587,7 +587,7 @@ pub(super) fn predefined_struct_type(ty: PredefinedStruct) -> Option<&'static St
         )
     }
 
-    static TYPES: LazyLock<[StructType; 6]> = LazyLock::new(|| {
+    static TYPES: LazyLock<[StructType; 2]> = LazyLock::new(|| {
         use SimpleType::*;
         let open = |ty| ValueType::OpenChoice(ty, vec![]);
         [
@@ -596,17 +596,6 @@ pub(super) fn predefined_struct_type(ty: PredefinedStruct) -> Option<&'static St
                 "http://ns.adobe.com/xap/1.0/sType/Dimensions#",
                 "Dimensions",
                 &[("w", Real.into()), ("h", Real.into()), ("unit", open(Text))],
-            ),
-            struct_type(
-                "xmpGImg",
-                "http://ns.adobe.com/xap/1.0/g/img/",
-                "Thumbnail",
-                &[
-                    ("height", Integer.into()),
-                    ("width", Integer.into()),
-                    ("format", open(Text)),
-                    ("image", Text.into()),
-                ],
             ),
             struct_type(
                 "stEvt",
@@ -620,58 +609,15 @@ pub(super) fn predefined_struct_type(ty: PredefinedStruct) -> Option<&'static St
                     ("when", Date.into()),
                 ],
             ),
-            struct_type(
-                "stRef",
-                "http://ns.adobe.com/xap/1.0/sType/ResourceRef#",
-                "ResourceRef",
-                &[
-                    ("instanceID", Guid.into()),
-                    ("documentID", Guid.into()),
-                    ("versionID", Text.into()),
-                    ("renditionClass", RenditionClass.into()),
-                    ("renditionParams", Text.into()),
-                    ("manager", AgentName.into()),
-                    ("managerVariant", Text.into()),
-                    ("manageTo", Uri.into()),
-                    ("manageUI", Uri.into()),
-                ],
-            ),
-            struct_type(
-                "stVer",
-                "http://ns.adobe.com/xap/1.0/sType/Version#",
-                "Version",
-                &[
-                    ("comments", Text.into()),
-                    ("event", PredefinedStruct::ResourceEvent.into()),
-                    ("modifyDate", Date.into()),
-                    ("modifier", ProperName.into()),
-                    ("version", Text.into()),
-                ],
-            ),
-            struct_type(
-                "stJob",
-                "http://ns.adobe.com/xap/1.0/sType/Job#",
-                "Job",
-                &[
-                    ("name", Text.into()),
-                    ("id", Text.into()),
-                    ("url", Url.into()),
-                ],
-            ),
         ]
     });
 
     let index = match ty {
         PredefinedStruct::Dimensions => 0,
-        PredefinedStruct::Thumbnail => 1,
-        PredefinedStruct::ResourceEvent => 2,
-        PredefinedStruct::ResourceRef => 3,
-        PredefinedStruct::Version => 4,
-        PredefinedStruct::Job => 5,
-        PredefinedStruct::Colorant | PredefinedStruct::Font => return None,
+        PredefinedStruct::ResourceEvent => 1,
     };
 
-    Some(&TYPES[index])
+    &TYPES[index]
 }
 
 #[cfg(test)]

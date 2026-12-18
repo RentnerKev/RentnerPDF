@@ -13,7 +13,6 @@
 
 use crate::geometry::Rect;
 use crate::pdf::annotation::WidgetAnnotation;
-use crate::pdf::color::Color;
 use crate::pdf::configure::ValidationError;
 use crate::pdf::content::write_fill_color;
 use crate::pdf::graphics_state::ExtGState;
@@ -283,7 +282,7 @@ pub mod kind {
 /// The text of a field that the user types.
 pub mod variable_text {
     use super::{
-        Color, Content, ExtGState, InnerPaint, NormalizedF32, Paint, ResourceDictionaryBuilder,
+        Content, ExtGState, InnerPaint, NormalizedF32, Paint, ResourceDictionaryBuilder,
         ResourceKind, Serializer, StandardFont, write_fill_color,
     };
 
@@ -354,7 +353,7 @@ pub mod variable_text {
             if let Some(Paint(InnerPaint::Color(color))) = &self.paint {
                 // Most readers only read device colour spaces in the default appearance. That is
                 // still PDF/A compliant because of the sRGB output intent.
-                let space = Color::color_space_prefer_device(color, ser);
+                let space = color.color_space_prefer_device();
                 write_fill_color(&mut content, ser, resources, space, color);
             }
             let buf = content.finish();

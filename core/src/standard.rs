@@ -309,10 +309,6 @@ pub(crate) fn violation_error<'a>(
             "PDF/A-1 does not allow transparency (opacity, soft masks, blend modes or images with an alpha channel); PDF/A-2 and later allow it".to_owned(),
             *location,
         ),
-        ValidationError::ImageInterpolation(location) => (
-            "the standard does not allow interpolated images".to_owned(),
-            *location,
-        ),
         ValidationError::EmbeddedPDF(location) => (
             "the standard does not allow embedded PDF pages".to_owned(),
             *location,

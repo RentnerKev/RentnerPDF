@@ -8,7 +8,7 @@ pub mod validate;
 mod version;
 
 pub use validate::{
-    Accessibility, Archival, EmbedError, ValidationError, ValidationReport, Validator, Validators,
+    Accessibility, Archival, EmbedError, ValidationError, ValidationReport, Validators,
     VersionedFeature,
 };
 pub use version::PdfVersion;
@@ -50,12 +50,6 @@ impl ConfigurationBuilder {
     /// Selects the PDF version; without it the newest version the validators allow is used.
     pub fn with_version(mut self, version: PdfVersion) -> Self {
         self.version = Some(version);
-        self
-    }
-
-    /// Sets a validator.
-    pub fn set_validator(mut self, validator: Validator) -> Self {
-        self.validators = self.validators.set_validator(validator);
         self
     }
 

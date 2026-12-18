@@ -171,18 +171,6 @@ impl Glyph {
     pub fn advance(&self) -> f32 {
         self.advance
     }
-
-    /// Horizontal offset per em.
-    #[must_use]
-    pub fn x_offset(&self) -> f32 {
-        self.x_offset
-    }
-
-    /// Vertical offset per em; positive moves up.
-    #[must_use]
-    pub fn y_offset(&self) -> f32 {
-        self.y_offset
-    }
 }
 
 /// Text shaped with one font, size, bidi level and script.
@@ -291,12 +279,6 @@ impl Run {
             id: self.font,
             variation: self.variation.clone(),
         }
-    }
-
-    /// Font size in points.
-    #[must_use]
-    pub fn size(&self) -> f32 {
-        self.size
     }
 
     /// Resolved bidi embedding level.

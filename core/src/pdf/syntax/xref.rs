@@ -351,12 +351,9 @@ impl Index {
         &self.source
     }
     /// Returns the number of indexed objects.
-    pub fn len(&self) -> usize {
+    #[cfg(feature = "viewer")]
+    pub(crate) fn len(&self) -> usize {
         self.objects.len()
-    }
-    /// Returns whether the document index contains any objects.
-    pub fn is_empty(&self) -> bool {
-        self.objects.is_empty()
     }
     /// Returns the highest object number currently indexed, or `0` if empty.
     #[cfg(feature = "viewer")]
