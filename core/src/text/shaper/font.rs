@@ -175,8 +175,7 @@ pub(super) fn kern_table(
             };
             // Kerning skips marks and default ignorable characters, except
             // for one at the start.
-            if previous.is_some()
-                && (classes.of(glyphs[i]) == MARK || glyphs[i].scalar.ignorable())
+            if previous.is_some() && (classes.of(glyphs[i]) == MARK || glyphs[i].scalar.ignorable())
             {
                 continue;
             }

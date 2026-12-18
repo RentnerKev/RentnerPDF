@@ -10,9 +10,9 @@ use crate::fonts::sfnt::{F2Dot14, Location};
 #[cfg(test)]
 use super::accel::compile_lookup;
 use super::accel::{CompiledLookup, CompiledPairLookup, ShapingFace};
-use super::matching::Joiners;
 #[cfg(test)]
 use super::broken_definitions;
+use super::matching::Joiners;
 use super::scripts::{Form, ScriptKind};
 use super::{RunKey, i16_at, offset32, u16_at, u32_at};
 

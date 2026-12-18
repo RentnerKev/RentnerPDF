@@ -224,7 +224,13 @@ fn differences(font: &[u8], runs: &[Run]) -> Vec<String> {
 
 /// The tables, whether the font is varied and has vertical metrics, its
 /// characters and the runs of a random case.
-type Case = (Vec<(&'static [u8; 4], Vec<u8>)>, bool, bool, Vec<(char, u16)>, Vec<Run>);
+type Case = (
+    Vec<(&'static [u8; 4], Vec<u8>)>,
+    bool,
+    bool,
+    Vec<(char, u16)>,
+    Vec<Run>,
+);
 
 fn random_case(seed: u64) -> Case {
     let charmap = UnicodeMap::new(SOURCE.to_vec().into(), 0).unwrap();

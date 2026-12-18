@@ -711,7 +711,10 @@ fn remove_glyphs(output: &mut Vec<RawGlyph>, gone: &[bool]) {
             continue;
         }
         let cluster = glyph.cluster;
-        if output.get(at + 1).is_some_and(|next| next.cluster == cluster) {
+        if output
+            .get(at + 1)
+            .is_some_and(|next| next.cluster == cluster)
+        {
             continue;
         }
         if let Some(last) = kept.checked_sub(1) {
