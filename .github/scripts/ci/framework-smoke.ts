@@ -12,9 +12,12 @@ import { tmpdir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { flagValues } from '../lib/args.ts'
+import { parseBrowserSelection } from '../lib/playwright.ts'
 import { freePort, run, runCaptured, withServer } from '../lib/process.ts'
 import { isMain, isRecord } from '../lib/runtime.ts'
+import type { BrowserSelection } from '../lib/Types/playwright.types.ts'
 import { hostTargetName } from '../release/packages.ts'
+import { checkExample, type RunnableExample } from './runnable-example.ts'
 import {
     installFixture,
     routeScope,
@@ -33,12 +36,17 @@ import { checkTracedPackage, megabytes, outputFiles } from './traced-package.ts'
 //   fonts and the WebAssembly engine, as well as a single React,
 // - the relocated fixture renders a PDF with each engine,
 // - with --dev, the Vite dev server renders the same route,
-// - and, in the fixture, the Vite plugin rejects a client page that
-//   renders with the engine.
+// - in the fixture, the Vite plugin rejects a client page that renders
+//   with the engine,
+// - and, with --example, the TanStack Start example
+//   (examples/tanstack-start) builds with the same packages and passes the
+//   fixture's Playwright tests against its node-server output: the viewer
+//   and the live preview with pages from a server route and from the
+//   WebAssembly engine in a Web Worker.
 
 type Preset = 'node-server' | 'bun'
 
-interface FrameworkSmokeOptions {
+interface FrameworkSmokeOptions extends BrowserSelection {
     index: string
     project?: string
     presets: Preset[]
@@ -47,11 +55,20 @@ interface FrameworkSmokeOptions {
     dev: boolean
     /** Relay the metadata of other packages of the scope to npm (--project). */
     relayNpm: boolean
+    /** Run the example's browser tests (only with the fixture). */
+    example: boolean
     env: Record<string, string>
 }
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const fixture = join(root, '.github/fixtures/tanstack-start')
+/** What `vite build` and `vite dev` write into a TanStack Start project. */
+const generated = [
+    '.output',
+    '.nitro',
+    '.tanstack',
+    join('src', 'routeTree.gen.ts'),
+]
 
 export function parseFrameworkOptions(
     args: readonly string[],
@@ -70,6 +87,9 @@ export function parseFrameworkOptions(
         }),
     )
     const project = flagValues(args, '--project')[0]
+    const example = args.includes('--example')
+    if (example && project !== undefined)
+        throw new Error('--example runs with the fixture, not with --project')
     return {
         index: resolve(flagValues(args, '--index')[0] ?? 'packages/index.json'),
         ...(project === undefined ? {} : { project: resolve(project) }),
@@ -78,7 +98,9 @@ export function parseFrameworkOptions(
         pages,
         dev: args.includes('--dev'),
         relayNpm: args.includes('--relay-npm'),
+        example,
         env,
+        ...parseBrowserSelection(args),
     }
 }
 
@@ -299,6 +321,37 @@ function viteBin(project: string): string {
     return bin
 }
 
+/** Type-checks a project after its build wrote `routeTree.gen.ts`. */
+async function typecheck(
+    project: string,
+    env: NodeJS.ProcessEnv,
+): Promise<void> {
+    await run(
+        'bun',
+        [join(project, 'node_modules/typescript/bin/tsc'), '--noEmit'],
+        project,
+        env,
+    )
+}
+
+/** The example, built with the node-server preset and run with Node.js. */
+const example: RunnableExample = {
+    directory: join(root, 'examples/tanstack-start'),
+    generated,
+    async build(project, env) {
+        await run('node', [viteBin(project), 'build'], project, {
+            ...env,
+            NITRO_PRESET: 'node-server',
+        })
+        await typecheck(project, env)
+    },
+    server: (_project, port) => ({
+        program: 'node',
+        args: ['.output/server/index.mjs'],
+        env: { NODE_ENV: 'production', HOST: '127.0.0.1', PORT: String(port) },
+    }),
+}
+
 /** Nothing to undo. */
 const keep = (): void => undefined
 
@@ -319,12 +372,7 @@ async function prepareProject(
         await run('bun', ['add', `@rentnerkev/pdf@${version}`], project, env)
         return { project, temporary: false, restore }
     }
-    const project = await installFixture(fixture, staged, [
-        '.output',
-        '.nitro',
-        '.tanstack',
-        join('src', 'routeTree.gen.ts'),
-    ])
+    const project = await installFixture(fixture, staged, generated)
     return { project, temporary: true, restore: keep }
 }
 
@@ -358,15 +406,7 @@ async function frameworkSmoke(options: FrameworkSmokeOptions): Promise<void> {
             // The fixture's routeTree.gen.ts comes from the first build.
             if (index === 0 && prepared.temporary)
                 // oxlint-disable-next-line no-await-in-loop -- runs once, after the first build
-                await run(
-                    'bun',
-                    [
-                        join(project, 'node_modules/typescript/bin/tsc'),
-                        '--noEmit',
-                    ],
-                    project,
-                    env,
-                )
+                await typecheck(project, env)
             // Run the output away from the project, as a deployment would.
             const deployed = mkdtempSync(join(tmpdir(), 'rentnerpdf-output-'))
             temporary.push(deployed)
@@ -417,6 +457,8 @@ async function frameworkSmoke(options: FrameworkSmokeOptions): Promise<void> {
         }
         // Only in the fixture's copy: an existing project stays unchanged.
         if (prepared.temporary) await checkClientGuard(project, vite, env)
+        if (options.example)
+            await checkExample(example, project, staged, env, options)
     } finally {
         restore()
         await staged.close()
