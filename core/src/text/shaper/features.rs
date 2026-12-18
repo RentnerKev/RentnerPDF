@@ -388,22 +388,20 @@ fn stage(
                 _ => {}
             }
         }
-        ScriptKind::Indic | ScriptKind::Khmer | ScriptKind::Myanmar => {
-            match &tag {
-                b"locl" | b"ccmp" | b"nukt" | b"akhn" => return Some((1, 0)),
-                b"rphf" => return Some((2, Form::Reph.bit())),
-                b"rkrf" => return Some((3, 0)),
-                b"pref" => return Some((4, 0)),
-                b"blwf" => return Some((5, 0)),
-                b"half" => return Some((6, Form::Half.bit())),
-                b"abvf" => return Some((7, 0)),
-                b"pstf" => return Some((8, 0)),
-                b"vatu" | b"cjct" => return Some((9, 0)),
-                b"init" | b"pres" | b"abvs" | b"blws" | b"psts" | b"haln" | b"cfar" | b"isol"
-                | b"fina" | b"medi" => return Some((10, 0)),
-                _ => {}
-            }
-        }
+        ScriptKind::Indic | ScriptKind::Khmer | ScriptKind::Myanmar => match &tag {
+            b"locl" | b"ccmp" | b"nukt" | b"akhn" => return Some((1, 0)),
+            b"rphf" => return Some((2, Form::Reph.bit())),
+            b"rkrf" => return Some((3, 0)),
+            b"pref" => return Some((4, 0)),
+            b"blwf" => return Some((5, 0)),
+            b"half" => return Some((6, Form::Half.bit())),
+            b"abvf" => return Some((7, 0)),
+            b"pstf" => return Some((8, 0)),
+            b"vatu" | b"cjct" => return Some((9, 0)),
+            b"init" | b"pres" | b"abvs" | b"blws" | b"psts" | b"haln" | b"cfar" | b"isol"
+            | b"fina" | b"medi" => return Some((10, 0)),
+            _ => {}
+        },
         ScriptKind::Hangul => {
             let form = match &tag {
                 b"ljmo" => Form::JamoL,

@@ -62,18 +62,97 @@ impl ScriptKind {
 pub(super) fn is_universal_script(script: &[u8; 4]) -> bool {
     matches!(
         script,
-        b"Tibt" | b"Mong" | b"Sinh" | b"Buhd" | b"Hano" | b"Tglg" | b"Tagb" | b"Limb" | b"Tale"
-            | b"Bugi" | b"Khar" | b"Sylo" | b"Tfng" | b"Bali" | b"Nkoo" | b"Phag" | b"Cham"
-            | b"Kali" | b"Lepc" | b"Rjng" | b"Saur" | b"Sund" | b"Egyp" | b"Java" | b"Kthi"
-            | b"Mtei" | b"Lana" | b"Tavt" | b"Batk" | b"Brah" | b"Mand" | b"Cakm" | b"Plrd"
-            | b"Shrd" | b"Takr" | b"Dupl" | b"Gran" | b"Khoj" | b"Sind" | b"Mahj" | b"Mani"
-            | b"Modi" | b"Hmng" | b"Phlp" | b"Sidd" | b"Tirh" | b"Ahom" | b"Mult" | b"Adlm"
-            | b"Bhks" | b"Marc" | b"Newa" | b"Gonm" | b"Soyo" | b"Zanb" | b"Dogr" | b"Gong"
-            | b"Rohg" | b"Maka" | b"Medf" | b"Sogo" | b"Sogd" | b"Elym" | b"Nand" | b"Hmnp"
-            | b"Wcho" | b"Chrs" | b"Diak" | b"Kits" | b"Yezi" | b"Cpmn" | b"Ougr" | b"Tnsa"
-            | b"Toto" | b"Vith" | b"Kawi" | b"Nagm" | b"Gara" | b"Gukh" | b"Krai" | b"Onao"
-            | b"Sunu" | b"Todr" | b"Tutg" | b"Berf" | b"Sidt" | b"Tayo" | b"Tols" | b"Jurc"
-            | b"Pcun" | b"Seal"
+        b"Tibt"
+            | b"Mong"
+            | b"Sinh"
+            | b"Buhd"
+            | b"Hano"
+            | b"Tglg"
+            | b"Tagb"
+            | b"Limb"
+            | b"Tale"
+            | b"Bugi"
+            | b"Khar"
+            | b"Sylo"
+            | b"Tfng"
+            | b"Bali"
+            | b"Nkoo"
+            | b"Phag"
+            | b"Cham"
+            | b"Kali"
+            | b"Lepc"
+            | b"Rjng"
+            | b"Saur"
+            | b"Sund"
+            | b"Egyp"
+            | b"Java"
+            | b"Kthi"
+            | b"Mtei"
+            | b"Lana"
+            | b"Tavt"
+            | b"Batk"
+            | b"Brah"
+            | b"Mand"
+            | b"Cakm"
+            | b"Plrd"
+            | b"Shrd"
+            | b"Takr"
+            | b"Dupl"
+            | b"Gran"
+            | b"Khoj"
+            | b"Sind"
+            | b"Mahj"
+            | b"Mani"
+            | b"Modi"
+            | b"Hmng"
+            | b"Phlp"
+            | b"Sidd"
+            | b"Tirh"
+            | b"Ahom"
+            | b"Mult"
+            | b"Adlm"
+            | b"Bhks"
+            | b"Marc"
+            | b"Newa"
+            | b"Gonm"
+            | b"Soyo"
+            | b"Zanb"
+            | b"Dogr"
+            | b"Gong"
+            | b"Rohg"
+            | b"Maka"
+            | b"Medf"
+            | b"Sogo"
+            | b"Sogd"
+            | b"Elym"
+            | b"Nand"
+            | b"Hmnp"
+            | b"Wcho"
+            | b"Chrs"
+            | b"Diak"
+            | b"Kits"
+            | b"Yezi"
+            | b"Cpmn"
+            | b"Ougr"
+            | b"Tnsa"
+            | b"Toto"
+            | b"Vith"
+            | b"Kawi"
+            | b"Nagm"
+            | b"Gara"
+            | b"Gukh"
+            | b"Krai"
+            | b"Onao"
+            | b"Sunu"
+            | b"Todr"
+            | b"Tutg"
+            | b"Berf"
+            | b"Sidt"
+            | b"Tayo"
+            | b"Tols"
+            | b"Jurc"
+            | b"Pcun"
+            | b"Seal"
     )
 }
 
@@ -83,8 +162,17 @@ pub(super) fn is_universal_script(script: &[u8; 4]) -> bool {
 fn joins_like_arabic(script: &[u8; 4]) -> bool {
     matches!(
         script,
-        b"Adlm" | b"Chrs" | b"Rohg" | b"Mand" | b"Mani" | b"Mong" | b"Nkoo" | b"Ougr" | b"Phag"
-            | b"Phlp" | b"Sogd"
+        b"Adlm"
+            | b"Chrs"
+            | b"Rohg"
+            | b"Mand"
+            | b"Mani"
+            | b"Mong"
+            | b"Nkoo"
+            | b"Ougr"
+            | b"Phag"
+            | b"Phlp"
+            | b"Sogd"
     )
 }
 
@@ -595,10 +683,7 @@ pub(super) fn role(ch: char) -> Role {
         1 | 2 | 4 | 6 | 7 => Role::Base,
         _ if mark && universal => Role::PostBase,
         _ if JOINING.contains(&JOINING_TYPE.get(ch)) || ch.is_ascii_digit() => Role::Base,
-        _ if universal
-            && (ch.is_alphabetic() || ch.is_numeric())
-            && !stands_alone(&script) =>
-        {
+        _ if universal && (ch.is_alphabetic() || ch.is_numeric()) && !stands_alone(&script) => {
             Role::Base
         }
         _ => Role::Other,
@@ -643,10 +728,28 @@ fn exception(ch: char) -> Option<Role> {
         '\u{2D7F}' => Role::Halant,
         // Killers and vowel signs after which no consonant joins, among them
         // ones that the Indic properties call viramas.
-        '\u{0F84}' | '\u{1714}' | '\u{1715}' | '\u{1734}' | '\u{1A7A}' | '\u{1BAA}' | '\u{1BF2}'
-        | '\u{1BF3}' | '\u{A82C}' | '\u{A926}'..='\u{A92A}' | '\u{A953}' | '\u{ABED}'
-        | '\u{11070}' | '\u{1172B}' | '\u{112EA}' | '\u{113CE}' | '\u{1193D}' | '\u{11A34}'
-        | '\u{11D44}' | '\u{11F41}' | '\u{1612F}' | '\u{16D40}'..='\u{16D42}'
+        '\u{0F84}'
+        | '\u{1714}'
+        | '\u{1715}'
+        | '\u{1734}'
+        | '\u{1A7A}'
+        | '\u{1BAA}'
+        | '\u{1BF2}'
+        | '\u{1BF3}'
+        | '\u{A82C}'
+        | '\u{A926}'..='\u{A92A}'
+        | '\u{A953}'
+        | '\u{ABED}'
+        | '\u{11070}'
+        | '\u{1172B}'
+        | '\u{112EA}'
+        | '\u{113CE}'
+        | '\u{1193D}'
+        | '\u{11A34}'
+        | '\u{11D44}'
+        | '\u{11F41}'
+        | '\u{1612F}'
+        | '\u{16D40}'..='\u{16D42}'
         | '\u{16D6B}'..='\u{16D6C}' => Role::PostBase,
         // Subjoined consonants and modifiers of consonants and symbols, which
         // a repha goes behind.
@@ -715,7 +818,10 @@ fn universal_syllables(scalars: &mut [Scalar], topographical: bool) {
         serial += 1;
         let first = role(scalars[start].ch);
         let mut end = start + 1;
-        if first == Role::Repha && scalars.get(end).is_some_and(|item| role(item.ch) == Role::Base)
+        if first == Role::Repha
+            && scalars
+                .get(end)
+                .is_some_and(|item| role(item.ch) == Role::Base)
         {
             end += 1;
         }
@@ -769,7 +875,8 @@ fn universal_syllables(scalars: &mut [Scalar], topographical: bool) {
             if cluster {
                 // A syllable after one that stands alone or ends a word joins
                 // it, and both change their forms.
-                let joins = previous.is_some_and(|(_, form)| matches!(form, Form::Isolated | Form::Final));
+                let joins =
+                    previous.is_some_and(|(_, form)| matches!(form, Form::Isolated | Form::Final));
                 if let Some((at, form)) = previous.filter(|_| joins) {
                     let form = if form == Form::Final {
                         Form::Medial

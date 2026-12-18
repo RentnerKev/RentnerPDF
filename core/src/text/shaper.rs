@@ -382,14 +382,12 @@ fn shape_core(
     } else {
         scratch.scalars.clear();
         if fast_ascii {
-            scratch
-                .scalars
-                .extend(
-                    text.as_bytes()
-                        .iter()
-                        .enumerate()
-                        .map(|(offset, &byte)| Scalar::new(char::from(byte), offset as u32)),
-                );
+            scratch.scalars.extend(
+                text.as_bytes()
+                    .iter()
+                    .enumerate()
+                    .map(|(offset, &byte)| Scalar::new(char::from(byte), offset as u32)),
+            );
         } else if kind == scripts::ScriptKind::Default && text.chars().all(is_simple_grapheme_char)
         {
             scratch.scalars.reserve(text.len());

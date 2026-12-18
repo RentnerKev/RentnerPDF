@@ -48,7 +48,13 @@ pub(super) fn apply(
                 resegment(buffer.items, buffer.work, universal.script)?;
                 early = false;
             }
-            pause_universal(buffer.items, buffer.work, stage, step.stage, universal.repha)?;
+            pause_universal(
+                buffer.items,
+                buffer.work,
+                stage,
+                step.stage,
+                universal.repha,
+            )?;
             stage = step.stage;
         } else if !reordered
             && step.stage >= 10
@@ -600,15 +606,17 @@ impl Buffer<'_, '_> {
         let atoms = components
             .iter()
             .map(|&pair| Some(Atom::Glyph(u16::from_be_bytes(pair))));
-        filter.for_input(self.forms, self.joiners).match_sequence_into(
-            self.items,
-            at,
-            1,
-            atoms,
-            true,
-            self.work,
-            Some((&mut *pos_buf, &mut *pos_len)),
-        )?;
+        filter
+            .for_input(self.forms, self.joiners)
+            .match_sequence_into(
+                self.items,
+                at,
+                1,
+                atoms,
+                true,
+                self.work,
+                Some((&mut *pos_buf, &mut *pos_len)),
+            )?;
         filter
             .may_join(self.items, at, &pos_buf[..*pos_len], self.work)
             .then_some(id)

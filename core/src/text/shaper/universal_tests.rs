@@ -2,8 +2,8 @@
 //! with random `GSUB`, `GPOS`, `GDEF` and `kern` tables.
 
 use self::Slot::{
-    Base, Final, Halant, MedialAfter, MedialBefore, MedialBelow, Modifier, Subjoined,
-    VowelAbove, VowelAfter, VowelBefore, VowelBelow, VowelModifier,
+    Base, Final, Halant, MedialAfter, MedialBefore, MedialBelow, Modifier, Subjoined, VowelAbove,
+    VowelAfter, VowelBefore, VowelBelow, VowelModifier,
 };
 use super::*;
 
@@ -401,7 +401,10 @@ fn without_early_required(mut layout: Vec<u8>) -> Vec<u8> {
 /// of its own.
 #[test]
 fn required_feature_before_syllables_shapes_like_harfrust() {
-    let script = SCRIPTS.iter().find(|script| script.name == *b"Bali").unwrap();
+    let script = SCRIPTS
+        .iter()
+        .find(|script| script.name == *b"Bali")
+        .unwrap();
     let characters = script.glyphs();
     let glyph = |character| {
         characters
