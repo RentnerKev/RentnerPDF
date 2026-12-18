@@ -19,6 +19,7 @@ export const snippetDocuments = [
     'docs/migrating-from-pdfmake.md',
     'docs/migrating-from-pdfkit.md',
     'docs/recipes/nextjs.md',
+    'docs/recipes/tanstack-start.md',
     'docs/recipes/zugferd.md',
 ] as const
 

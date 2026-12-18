@@ -86,7 +86,7 @@ Run `bun invoice.tsx` to write `invoice.pdf`. For Node.js, compile the TSX first
 
 - **React projects** use their existing JSX configuration. Import components from `@rentnerkev/pdf/react` and render with `renderToPdf()`.
 - **Plain TypeScript** can build the same documents with the [factory functions](docs/usage.md#factories).
-- **PDFs in a React app:** the [Next.js example](examples/nextjs/README.md) opens an existing PDF and shows a live preview of an invoice while you edit it.
+- **PDFs in a React app:** the [Next.js example](examples/nextjs/README.md) and the [TanStack Start example](examples/tanstack-start/README.md) open an existing PDF and show a live preview of an invoice while you edit it.
 - **Your fonts, theme and limits:** create one engine per process with `createEngine({ fonts, theme })` and call `engine.render()`.
 
 ## Features
@@ -131,6 +131,7 @@ The [RentnerPackages website](https://packages.rentner.dev/docs/pdf) also serves
 | [Limits](docs/usage.md#limits)                                                                                                                   | Resource limits for untrusted input and what is not supported yet                                              |
 | Migrating from [React-PDF](docs/migrating-from-react-pdf.md), [pdfmake](docs/migrating-from-pdfmake.md), [PDFKit](docs/migrating-from-pdfkit.md) | Concept mappings, side-by-side examples, what has no equivalent                                                |
 | [Next.js example](examples/nextjs/README.md)                                                                                                     | A runnable app with the PDF viewer and a live preview, with pages from the server or the browser               |
+| [TanStack Start example](examples/tanstack-start/README.md)                                                                                      | The same app with TanStack Start, Vite and Nitro                                                               |
 | [Recipes](docs/recipes/README.md)                                                                                                                | Node.js, Bun, TanStack Start, Next.js, ZUGFeRD/Factur-X invoices                                               |
 | [Tailwind support matrix](docs/tailwind-support.md)                                                                                              | Every utility and what it does on paper                                                                        |
 | [Release notes](CHANGELOG.md)                                                                                                                    | Features, performance changes and fixes by version                                                             |
