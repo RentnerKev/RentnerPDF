@@ -261,11 +261,23 @@ impl Generator {
                 b"vert",
             ]
         };
-        let count = tags.len();
         let varied = self.random.one_in(3);
-        let mut table = Table::new(&[1, u16::from(varied)]);
         let names = [b"DFLT", b"hebr", b"latn"];
         let names = &names[..2 + self.random.below(2)];
+        self.layout_for(positioning, tags, names, varied)
+    }
+
+    /// A `GSUB` or `GPOS` table with the features `tags` for the scripts
+    /// `names`, in sorted order, and with feature variations if `varied`.
+    pub(super) fn layout_for(
+        &mut self,
+        positioning: bool,
+        tags: &[&[u8; 4]],
+        names: &[&[u8; 4]],
+        varied: bool,
+    ) -> Vec<u8> {
+        let count = tags.len();
+        let mut table = Table::new(&[1, u16::from(varied)]);
         let mut scripts = Table::new(&[names.len() as u16]);
         for name in names {
             scripts.data.extend(*name);

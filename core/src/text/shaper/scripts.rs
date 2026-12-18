@@ -3,11 +3,14 @@ use super::unicode_data::{
 };
 use super::{Glyph, RunKey};
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub(super) enum ScriptKind {
+    #[default]
     Default,
     Joining,
     Indic,
+    /// The Universal Shaping Engine, which Microsoft specified for the scripts
+    /// that have no shaper of their own.
     Universal,
     Khmer,
     Myanmar,
@@ -16,38 +19,161 @@ pub(super) enum ScriptKind {
 }
 
 impl ScriptKind {
-    pub(super) fn of(key: &RunKey<'_>) -> Self {
+    /// The shaper of a run. `chosen` is the script of the font's `GSUB` table
+    /// that the run uses, if any.
+    ///
+    /// OpenType leaves open which scripts the Universal Shaping Engine
+    /// covers. They are those of HarfRust, which follows HarfBuzz, and like
+    /// there, a font that only has features for `DFLT` or `latn` is shaped
+    /// without it.
+    pub(super) fn of(key: &RunKey<'_>, chosen: Option<[u8; 4]>) -> Self {
         match &key.script {
             // Like HarfRust, which follows Uniscribe, Arabic and Syriac letters
             // keep their isolated forms in vertical text.
             b"Arab" | b"Syrc" if key.vertical => Self::Default,
-            b"Arab" | b"Syrc" | b"Mong" | b"Nkoo" | b"Mand" | b"Phlp" | b"Adlm" | b"Rohg" => {
-                Self::Joining
-            }
+            b"Arab" | b"Syrc" => Self::Joining,
             b"Deva" | b"Beng" | b"Gujr" | b"Guru" | b"Knda" | b"Mlym" | b"Orya" | b"Taml"
-            | b"Telu" | b"Sinh" => Self::Indic,
+            | b"Telu" => Self::Indic,
             b"Khmr" => Self::Khmer,
             b"Mymr" => Self::Myanmar,
             b"Thai" | b"Laoo" => Self::Thai,
             b"Hang" => Self::Hangul,
-            b"Tibt" | b"Bali" | b"Java" | b"Tale" | b"Talu" | b"Lana" | b"Sund" | b"Brah"
-            | b"Gran" | b"Newa" | b"Shar" | b"Tirh" | b"Kthi" | b"Sidd" | b"Modi" | b"Dogr"
-            | b"Takr" | b"Lepc" | b"Limb" | b"Thaa" | b"Bugi" | b"Buhd" | b"Mahj" | b"Mtei"
-            | b"Tavt" | b"Cakm" | b"Gong" | b"Zanb" | b"Nand" | b"Bhks" => Self::Universal,
+            script
+                if is_universal_script(script)
+                    && !matches!(chosen.as_ref(), Some(b"DFLT" | b"latn")) =>
+            {
+                Self::Universal
+            }
             _ => Self::Default,
         }
     }
 
     /// Whether marks are placed by the outlines of the glyphs where the
     /// font does not place them, as in HarfRust, whose shapers for
-    /// syllables and other joining scripts leave them where they are.
-    pub(super) fn places_marks(self, key: &RunKey<'_>) -> bool {
-        match self {
-            Self::Default | Self::Hangul => true,
-            Self::Joining => matches!(&key.script, b"Arab" | b"Syrc"),
-            _ => false,
-        }
+    /// syllables leave them where they are.
+    pub(super) fn places_marks(self) -> bool {
+        matches!(self, Self::Default | Self::Joining | Self::Hangul)
     }
+}
+
+/// Whether HarfRust shapes the script with its Universal Shaping Engine. It
+/// follows HarfBuzz, which adds the scripts of each Unicode version that need
+/// syllables or joining but have no shaper of their own.
+pub(super) fn is_universal_script(script: &[u8; 4]) -> bool {
+    matches!(
+        script,
+        b"Tibt"
+            | b"Mong"
+            | b"Sinh"
+            | b"Buhd"
+            | b"Hano"
+            | b"Tglg"
+            | b"Tagb"
+            | b"Limb"
+            | b"Tale"
+            | b"Bugi"
+            | b"Khar"
+            | b"Sylo"
+            | b"Tfng"
+            | b"Bali"
+            | b"Nkoo"
+            | b"Phag"
+            | b"Cham"
+            | b"Kali"
+            | b"Lepc"
+            | b"Rjng"
+            | b"Saur"
+            | b"Sund"
+            | b"Egyp"
+            | b"Java"
+            | b"Kthi"
+            | b"Mtei"
+            | b"Lana"
+            | b"Tavt"
+            | b"Batk"
+            | b"Brah"
+            | b"Mand"
+            | b"Cakm"
+            | b"Plrd"
+            | b"Shrd"
+            | b"Takr"
+            | b"Dupl"
+            | b"Gran"
+            | b"Khoj"
+            | b"Sind"
+            | b"Mahj"
+            | b"Mani"
+            | b"Modi"
+            | b"Hmng"
+            | b"Phlp"
+            | b"Sidd"
+            | b"Tirh"
+            | b"Ahom"
+            | b"Mult"
+            | b"Adlm"
+            | b"Bhks"
+            | b"Marc"
+            | b"Newa"
+            | b"Gonm"
+            | b"Soyo"
+            | b"Zanb"
+            | b"Dogr"
+            | b"Gong"
+            | b"Rohg"
+            | b"Maka"
+            | b"Medf"
+            | b"Sogo"
+            | b"Sogd"
+            | b"Elym"
+            | b"Nand"
+            | b"Hmnp"
+            | b"Wcho"
+            | b"Chrs"
+            | b"Diak"
+            | b"Kits"
+            | b"Yezi"
+            | b"Cpmn"
+            | b"Ougr"
+            | b"Tnsa"
+            | b"Toto"
+            | b"Vith"
+            | b"Kawi"
+            | b"Nagm"
+            | b"Gara"
+            | b"Gukh"
+            | b"Krai"
+            | b"Onao"
+            | b"Sunu"
+            | b"Todr"
+            | b"Tutg"
+            | b"Berf"
+            | b"Sidt"
+            | b"Tayo"
+            | b"Tols"
+            | b"Jurc"
+            | b"Pcun"
+            | b"Seal"
+    )
+}
+
+/// Whether letters of a script of the Universal Shaping Engine join like
+/// Arabic letters. These are the scripts whose joining Unicode describes in
+/// `ArabicShaping.txt`, without Arabic and Syriac, which have their own shaper.
+fn joins_like_arabic(script: &[u8; 4]) -> bool {
+    matches!(
+        script,
+        b"Adlm"
+            | b"Chrs"
+            | b"Rohg"
+            | b"Mand"
+            | b"Mani"
+            | b"Mong"
+            | b"Nkoo"
+            | b"Ougr"
+            | b"Phag"
+            | b"Phlp"
+            | b"Sogd"
+    )
 }
 
 /// What happens to the width that a font gives its marks.
@@ -63,15 +189,13 @@ pub(super) enum MarkWidth {
 impl MarkWidth {
     /// OpenType leaves this open. The scripts are those of HarfRust, which
     /// follows Uniscribe.
-    pub(super) fn of(key: &RunKey<'_>) -> Self {
-        match ScriptKind::of(key) {
-            _ if &key.script == b"Sinh" => Self::ZeroBeforePositioning,
-            _ if matches!(&key.script, b"Arab" | b"Syrc" | b"Thaa") => Self::ZeroAfterPositioning,
+    pub(super) fn of(kind: ScriptKind) -> Self {
+        match kind {
             ScriptKind::Indic | ScriptKind::Khmer | ScriptKind::Hangul => Self::Kept,
-            ScriptKind::Joining | ScriptKind::Universal | ScriptKind::Myanmar => {
-                Self::ZeroBeforePositioning
+            ScriptKind::Universal | ScriptKind::Myanmar => Self::ZeroBeforePositioning,
+            ScriptKind::Default | ScriptKind::Joining | ScriptKind::Thai => {
+                Self::ZeroAfterPositioning
             }
-            ScriptKind::Default | ScriptKind::Thai => Self::ZeroAfterPositioning,
         }
     }
 }
@@ -103,26 +227,80 @@ pub(super) struct Scalar {
     pub(super) cluster: u32,
     pub(super) form: Form,
     pub(super) syllable: u32,
+    /// What the Universal Shaping Engine records about the glyph.
+    pub(super) flags: u8,
+}
+
+impl Scalar {
+    pub(super) fn new(ch: char, cluster: u32) -> Self {
+        Self {
+            ch,
+            cluster,
+            form: Form::None,
+            syllable: 0,
+            flags: 0,
+        }
+    }
+
+    /// The forms whose features apply to the glyph.
+    pub(super) fn forms(self) -> u16 {
+        let reph = if self.flags & flags::REPH_RANGE == 0 {
+            0
+        } else {
+            Form::Reph.bit()
+        };
+        self.form.bit() | reph
+    }
+}
+
+/// The flags of [`Scalar`].
+pub(super) mod flags {
+    /// The glyph is among those that `rphf` can form a repha of.
+    pub(in crate::text::shaper) const REPH_RANGE: u8 = 1;
+    /// `rphf` made the glyph a repha.
+    pub(in crate::text::shaper) const REPHA: u8 = 2;
+    /// `pref` made the glyph one that goes before the base.
+    pub(in crate::text::shaper) const PRE_BASE: u8 = 4;
+    /// A substitution replaced the glyph since the flag was last cleared.
+    pub(in crate::text::shaper) const SUBSTITUTED: u8 = 8;
+    /// The syllable of the glyph has a base, or marks.
+    pub(in crate::text::shaper) const REORDERED: u8 = 16;
 }
 
 pub(super) fn prepare(
     scalars: &mut Vec<Scalar>,
+    kind: ScriptKind,
     key: &RunKey<'_>,
     contains: impl Fn(char) -> Option<u16>,
 ) {
-    let kind = ScriptKind::of(key);
     if kind == ScriptKind::Hangul {
         hangul(scalars, &contains);
         // Like in HarfRust, the other characters keep their forms, and only
         // marks are ordered.
         reorder_marks(scalars);
     } else {
-        normalize(scalars, &contains);
+        normalize(scalars, &contains, kind == ScriptKind::Universal);
     }
 
     match kind {
         ScriptKind::Joining => joining(scalars, key.pre, key.post),
-        ScriptKind::Indic | ScriptKind::Universal | ScriptKind::Khmer | ScriptKind::Myanmar => {
+        ScriptKind::Universal => {
+            let joins = joins_like_arabic(&key.script);
+            if joins {
+                joining(scalars, key.pre, key.post);
+                if &key.script == b"Mong" {
+                    // Like in HarfRust, free variation selectors take the
+                    // form of the letter before them.
+                    for at in 1..scalars.len() {
+                        if matches!(scalars[at].ch, '\u{180B}'..='\u{180D}' | '\u{180F}') {
+                            scalars[at].form = scalars[at - 1].form;
+                        }
+                    }
+                }
+            }
+            universal_syllables(scalars, !joins);
+        }
+        ScriptKind::Indic | ScriptKind::Khmer | ScriptKind::Myanmar => {
             reorder_syllables(scalars, kind);
         }
         ScriptKind::Thai => thai(scalars),
@@ -182,10 +360,18 @@ pub(super) fn modified_class(c: char) -> u8 {
 }
 
 pub(super) fn starts_cluster(kind: ScriptKind, ch: char) -> bool {
-    matches!(
-        kind,
-        ScriptKind::Indic | ScriptKind::Myanmar | ScriptKind::Khmer | ScriptKind::Universal
-    ) && matches!(SYLLABIC.get(ch), 1 | 2)
+    matches!(SYLLABIC.get(ch), 1 | 2)
+        && (matches!(
+            kind,
+            ScriptKind::Indic | ScriptKind::Myanmar | ScriptKind::Khmer | ScriptKind::Universal
+        ) || is_universal_script(&super::unicode::script(ch)))
+}
+
+/// Whether a mark of a script of the Universal Shaping Engine stays in the
+/// cluster before it, although an extended grapheme ends before it. HarfRust
+/// puts every mark in the cluster before it, whatever the shaper.
+pub(super) fn continues_cluster(ch: char) -> bool {
+    super::unicode::category(ch).is_mark() && is_universal_script(&super::unicode::script(ch))
 }
 
 fn available(ch: char, contains: &impl Fn(char) -> Option<u16>, depth: u8) -> bool {
@@ -197,7 +383,14 @@ fn available(ch: char, contains: &impl Fn(char) -> Option<u16>, depth: u8) -> bo
             }))
 }
 
-fn normalize(scalars: &mut Vec<Scalar>, contains: &impl Fn(char) -> Option<u16>) {
+/// Decomposes the text where the font has the parts, and composes it again
+/// where the font has the result. The Universal Shaping Engine does not put
+/// split vowel signs together again, which compose to a mark.
+fn normalize(
+    scalars: &mut Vec<Scalar>,
+    contains: &impl Fn(char) -> Option<u16>,
+    keep_split_marks: bool,
+) {
     fn append(
         item: Scalar,
         output: &mut Vec<Scalar>,
@@ -249,6 +442,7 @@ fn normalize(scalars: &mut Vec<Scalar>, contains: &impl Fn(char) -> Option<u16>)
         let class = modified_class(item.ch);
         if let Some(index) = starter
             && (blocking_class == 0 || blocking_class < class)
+            && !(keep_split_marks && super::unicode::category(scalars[index].ch).is_mark())
             && let Some(composed) = compose(scalars[index].ch, item.ch)
             && contains(composed).is_some()
         {
@@ -428,6 +622,283 @@ fn reorder_syllables(scalars: &mut [Scalar], kind: ScriptKind) {
             run[prefix..=coeng + 1].rotate_right(2);
         }
         serial += 1;
+        start = end;
+    }
+}
+
+/// What a character is to the Universal Shaping Engine.
+///
+/// Microsoft's specification gives each character one of about fifty
+/// categories, from the Indic properties of Unicode and data of its own.
+/// These roles are what the shaper needs of them, from the Indic properties
+/// and the general category alone, so they can differ for a few characters.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Role {
+    /// Takes marks, but joins neither its neighbours nor a consonant after a
+    /// halant: punctuation, symbols and letters without an Indic category.
+    Other,
+    /// A consonant, an independent vowel, or a letter that joins.
+    Base,
+    /// A consonant written as a repha before the base.
+    Repha,
+    /// A virama or an invisible stacker, after which a consonant belongs to
+    /// the same syllable.
+    Halant,
+    /// A vowel sign or modifier written before the base, which the shaper
+    /// moves there.
+    PreBase,
+    /// A vowel sign, a vowel modifier, a medial or a final consonant, before
+    /// which a repha goes.
+    PostBase,
+    /// A nukta or another consonant modifier.
+    Modifier,
+    /// The zero width non-joiner, which ends a syllable.
+    NonJoiner,
+    /// The zero width joiner, the combining grapheme joiner and variation
+    /// selectors of Mongolian, which the syllables ignore.
+    Ignored,
+}
+
+pub(super) fn role(ch: char) -> Role {
+    // Enum values of the generated properties: the left side, and the joining
+    // types from right joining to join causing.
+    const LEFT: u8 = 1;
+    const JOINING: std::ops::RangeInclusive<u8> = 1..=4;
+    if let Some(role) = exception(ch) {
+        return role;
+    }
+    let script = super::unicode::script(ch);
+    let universal = is_universal_script(&script);
+    let category = super::unicode::category(ch);
+    let mark = category.is_mark();
+    let left = POSITIONAL.get(ch) == LEFT;
+    match SYLLABIC.get(ch) {
+        8 => Role::Repha,
+        3 if mark => Role::Halant,
+        5 if mark => Role::Modifier,
+        // Medials written before the base stay where they are, unless the
+        // font makes them pre-base forms with `pref`.
+        4 | 6 if mark && left => Role::PreBase,
+        4 | 6 | 7 | 9 if mark => Role::PostBase,
+        1 | 2 | 4 | 6 | 7 => Role::Base,
+        _ if mark && universal => Role::PostBase,
+        _ if JOINING.contains(&JOINING_TYPE.get(ch)) || ch.is_ascii_digit() => Role::Base,
+        _ if universal && (ch.is_alphabetic() || ch.is_numeric()) && !stands_alone(&script) => {
+            Role::Base
+        }
+        _ => Role::Other,
+    }
+}
+
+/// Scripts whose letters and digits without an Indic category the Universal
+/// Shaping Engine treats like symbols, which take marks but join no
+/// neighbours.
+fn stands_alone(script: &[u8; 4]) -> bool {
+    matches!(
+        script,
+        b"Berf"
+            | b"Chrs"
+            | b"Cpmn"
+            | b"Egyp"
+            | b"Elym"
+            | b"Gong"
+            | b"Jurc"
+            | b"Mahj"
+            | b"Medf"
+            | b"Modi"
+            | b"Pcun"
+            | b"Seal"
+            | b"Sidt"
+            | b"Sogo"
+            | b"Sunu"
+            | b"Tayo"
+            | b"Tnsa"
+            | b"Todr"
+            | b"Tols"
+    )
+}
+
+/// Characters that the Universal Shaping Engine treats differently from what
+/// their Indic properties say, from the data Microsoft adds to them.
+fn exception(ch: char) -> Option<Role> {
+    Some(match ch {
+        '\u{200C}' => Role::NonJoiner,
+        '\u{200D}' | '\u{034F}' | '\u{180B}'..='\u{180D}' | '\u{180F}' => Role::Ignored,
+        // The Tifinagh consonant joiner.
+        '\u{2D7F}' => Role::Halant,
+        // Killers and vowel signs after which no consonant joins, among them
+        // ones that the Indic properties call viramas.
+        '\u{0F84}'
+        | '\u{1714}'
+        | '\u{1715}'
+        | '\u{1734}'
+        | '\u{1A7A}'
+        | '\u{1BAA}'
+        | '\u{1BF2}'
+        | '\u{1BF3}'
+        | '\u{A82C}'
+        | '\u{A926}'..='\u{A92A}'
+        | '\u{A953}'
+        | '\u{ABED}'
+        | '\u{11070}'
+        | '\u{1172B}'
+        | '\u{112EA}'
+        | '\u{113CE}'
+        | '\u{1193D}'
+        | '\u{11A34}'
+        | '\u{11D44}'
+        | '\u{11F41}'
+        | '\u{1612F}'
+        | '\u{16D40}'..='\u{16D42}'
+        | '\u{16D6B}'..='\u{16D6C}' => Role::PostBase,
+        // Subjoined consonants and modifiers of consonants and symbols, which
+        // a repha goes behind.
+        '\u{0859}'..='\u{085B}'
+        | '\u{0F71}'
+        | '\u{0F8D}'..='\u{0F97}'
+        | '\u{0F99}'..='\u{0FBC}'
+        | '\u{1885}'..='\u{1886}'
+        | '\u{18A9}'
+        | '\u{1929}'..='\u{192B}'
+        | '\u{1A57}'
+        | '\u{1A5B}'..='\u{1A5E}'
+        | '\u{1B6B}'..='\u{1B73}'
+        | '\u{1BA1}'..='\u{1BA3}'
+        | '\u{1BAC}'..='\u{1BAD}'
+        | '\u{1C24}'..='\u{1C25}'
+        | '\u{10AE5}'..='\u{10AE6}'
+        | '\u{10D27}'
+        | '\u{10F82}'..='\u{10F85}'
+        | '\u{11134}'
+        | '\u{11237}'
+        | '\u{113CF}'
+        | '\u{113D2}'
+        | '\u{11A3B}'..='\u{11A3E}'
+        | '\u{11A98}'
+        | '\u{11C92}'..='\u{11CA7}'
+        | '\u{11CA9}'..='\u{11CAF}'
+        | '\u{16F4F}'
+        | '\u{1BC9D}'..='\u{1BC9E}'
+        | '\u{1E944}'..='\u{1E94A}' => Role::Modifier,
+        '\u{0F3F}' => Role::PreBase,
+        '\u{16FE4}' => Role::Base,
+        '\u{0F7F}' | '\u{1E6E3}' | '\u{1E6E6}' | '\u{1E6EE}' | '\u{1E6EF}' | '\u{1E6F5}' => {
+            Role::Other
+        }
+        _ => return None,
+    })
+}
+
+/// Divides the text into the syllables of the Universal Shaping Engine and
+/// marks the glyphs that `rphf` and the topographical features apply to.
+///
+/// The syllables are simpler than those of the specification: a base takes
+/// the marks after it, and a consonant after a halant.
+/// Finds the syllables of the Universal Shaping Engine in the characters of
+/// the glyphs again. HarfRust only looks for them after the lookups of the
+/// first stages, which may have taken glyphs apart or together.
+pub(super) fn find_universal_syllables(scalars: &mut [Scalar], script: &[u8; 4]) {
+    let topographical = !joins_like_arabic(script);
+    for scalar in scalars.iter_mut() {
+        scalar.syllable = 0;
+        scalar.flags &= !(flags::REPH_RANGE | flags::REORDERED);
+        if topographical {
+            scalar.form = Form::None;
+        }
+    }
+    universal_syllables(scalars, topographical);
+}
+
+fn universal_syllables(scalars: &mut [Scalar], topographical: bool) {
+    let mut serial = 0;
+    let mut start = 0;
+    // The previous syllable that letters join, and its form.
+    let mut previous: Option<(usize, Form)> = None;
+    while start < scalars.len() {
+        serial += 1;
+        let first = role(scalars[start].ch);
+        let mut end = start + 1;
+        if first == Role::Repha
+            && scalars
+                .get(end)
+                .is_some_and(|item| role(item.ch) == Role::Base)
+        {
+            end += 1;
+        }
+        let tail = matches!(
+            first,
+            Role::Base
+                | Role::Repha
+                | Role::Other
+                | Role::Halant
+                | Role::PreBase
+                | Role::PostBase
+                | Role::Modifier
+        );
+        let mut after_halant = first == Role::Halant;
+        let mut non_joiner = first == Role::NonJoiner;
+        while tail && end < scalars.len() {
+            match role(scalars[end].ch) {
+                Role::Ignored => {}
+                Role::NonJoiner => {
+                    non_joiner = true;
+                    end += 1;
+                    break;
+                }
+                Role::Halant => after_halant = true,
+                Role::PreBase | Role::PostBase | Role::Modifier => after_halant = false,
+                Role::Base if after_halant => after_halant = false,
+                _ => break,
+            }
+            end += 1;
+        }
+        // Like in the specification, other characters with marks are
+        // reordered, but do not join.
+        let cluster = !matches!(first, Role::Other | Role::NonJoiner | Role::Ignored);
+        let reordered = cluster || end > start + 1;
+        let syllable = &mut scalars[start..end];
+        let rphf = if first == Role::Repha {
+            1
+        } else {
+            syllable.len().min(3)
+        };
+        for (at, item) in syllable.iter_mut().enumerate() {
+            item.syllable = serial;
+            if at < rphf {
+                item.flags |= flags::REPH_RANGE;
+            }
+            if reordered {
+                item.flags |= flags::REORDERED;
+            }
+        }
+        if topographical {
+            if cluster {
+                // A syllable after one that stands alone or ends a word joins
+                // it, and both change their forms.
+                let joins =
+                    previous.is_some_and(|(_, form)| matches!(form, Form::Isolated | Form::Final));
+                if let Some((at, form)) = previous.filter(|_| joins) {
+                    let form = if form == Form::Final {
+                        Form::Medial
+                    } else {
+                        Form::Initial
+                    };
+                    for item in &mut scalars[at..start] {
+                        item.form = form;
+                    }
+                }
+                let form = if joins { Form::Final } else { Form::Isolated };
+                for item in &mut scalars[start..end] {
+                    item.form = form;
+                }
+                previous = Some((start, form));
+            } else {
+                previous = None;
+            }
+            if non_joiner {
+                previous = None;
+            }
+        }
         start = end;
     }
 }
