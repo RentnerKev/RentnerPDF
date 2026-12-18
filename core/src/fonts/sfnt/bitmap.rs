@@ -5,7 +5,7 @@ use super::glyf::Loca;
 use super::gvar::Gvar;
 use super::read::{Array, Records, read};
 use super::{FontRef, GlyphId, Location, Tag};
-use crate::fonts::pen::OutlinePen;
+use crate::fonts::pen::ControlBox;
 use crate::fonts::ps::CffOutlines;
 
 pub(crate) struct BitmapStrikes<'a> {
@@ -169,41 +169,19 @@ fn sbix_y_min(font: &FontRef<'_>, glyph: GlyphId, location: &Location) -> Option
         .table_data(Tag::new(b"gvar"))
         .is_some_and(|table| Gvar::read(table).is_ok());
     if cff.is_some() || varies {
-        let mut pen = MinY(f32::INFINITY);
+        let mut pen = ControlBox::EMPTY;
         if let Some(glyf) = font.glyf_outlines() {
             glyf.get(glyph)?.draw(location, &mut pen).ok()?;
         } else {
             cff?.draw(glyph, None, &mut pen).ok()?;
         }
-        return pen.0.is_finite().then_some(pen.0);
+        return pen.finish().map(|bounds| bounds.y_min);
     }
     let long = font.head().ok()?.index_to_loc_format() == 1;
     let loca = Loca::read(font.table_data(Tag::new(b"loca"))?, long).ok()?;
     let glyf = font.table_data(Tag::new(b"glyf"))?;
     let glyph = loca.glyph(glyph.to_u32(), glyf).ok()??;
     Some(f32::from(glyph.bounds()[2]))
-}
-
-struct MinY(f32);
-
-impl OutlinePen for MinY {
-    fn move_to(&mut self, _: f32, y: f32) {
-        self.0 = self.0.min(y);
-    }
-
-    fn line_to(&mut self, _: f32, y: f32) {
-        self.0 = self.0.min(y);
-    }
-
-    fn quad_to(&mut self, _: f32, cy: f32, _: f32, y: f32) {
-        self.0 = self.0.min(cy).min(y);
-    }
-
-    fn curve_to(&mut self, _: f32, cy0: f32, _: f32, cy1: f32, _: f32, y: f32) {
-        self.0 = self.0.min(cy0).min(cy1).min(y);
-    }
-
-    fn close(&mut self) {}
 }
 
 fn bdt_glyph<'a>(

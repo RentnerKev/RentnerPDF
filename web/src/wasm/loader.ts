@@ -2,7 +2,7 @@
 // Glue sources in order: RENTNERPDF_WASM_PATH, then `wasm/pkg/` under
 // `EngineOptions.assetBaseUrl` or the adjacent pkg directory from the local
 // build or the published package.
-import { assetUrl } from '../engine/asset-base.ts'
+import { assetUrl, readFileUrl } from '../engine/asset-base.ts'
 
 /** Values supplied by either the current glue or a same-IR override. */
 export type RawWasmBinding = Omit<
@@ -101,18 +101,12 @@ async function candidates(assetBaseUrl: string | undefined): Promise<string[]> {
     return [...fromEnvironment, glueUrl(assetBaseUrl)]
 }
 
-/** Node.js and Bun read the module from disk because fetch cannot. */
-async function readModule(url: string): Promise<Uint8Array> {
-    const files = globalThis.process?.getBuiltinModule?.('fs')
-    if (files === undefined) {
-        throw new Error(
-            'Loading WebAssembly from a file URL requires Node.js or Bun',
-        )
-    }
-    return files.promises.readFile(
+/** Node.js and Bun read the module next to a `file:` glue from disk. */
+const readModule = (url: string): Promise<Uint8Array> =>
+    readFileUrl(
         url === glueUrl() ? bundledModuleUrl() : new URL(moduleFile, url),
+        'WebAssembly',
     )
-}
 
 /** A `file:` URL given as the module, which fetch cannot load either. */
 const fileUrlOf = (module: WasmModuleSource): URL | undefined => {
@@ -122,17 +116,6 @@ const fileUrlOf = (module: WasmModuleSource): URL | undefined => {
     return typeof module === 'string' && module.startsWith('file:')
         ? new URL(module)
         : undefined
-}
-
-/** Node.js and Bun read a module given as a `file:` URL from disk. */
-async function readFileModule(url: URL): Promise<Uint8Array> {
-    const files = globalThis.process?.getBuiltinModule?.('fs')
-    if (files === undefined) {
-        throw new Error(
-            'Loading WebAssembly from a file URL requires Node.js or Bun',
-        )
-    }
-    return files.promises.readFile(url)
 }
 
 async function instantiate(
@@ -167,7 +150,7 @@ async function instantiate(
                 ? ((await bytes) ?? moduleUrl(url))
                 : fileUrl === undefined
                   ? module
-                  : await readFileModule(fileUrl)
+                  : await readFileUrl(fileUrl, 'WebAssembly')
         // For HTTP URLs the glue fetches and instantiates its sibling module.
         if (source === undefined) await binding.default()
         else await binding.default({ module_or_path: source })

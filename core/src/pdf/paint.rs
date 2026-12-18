@@ -164,7 +164,7 @@ pub struct Paint(pub(crate) InnerPaint);
 impl Paint {
     pub(crate) fn as_rgb(&self) -> Option<rgb::Color> {
         match &self.0 {
-            InnerPaint::Color(color) => color.as_rgb(),
+            InnerPaint::Color(color) => Some(color.as_rgb()),
             _ => None,
         }
     }
@@ -198,12 +198,6 @@ impl From<rgb::Color> for Paint {
 
 impl From<luma::Color> for Paint {
     fn from(value: luma::Color) -> Self {
-        Self(InnerPaint::Color(value.into()))
-    }
-}
-
-impl From<crate::pdf::color::cmyk::Color> for Paint {
-    fn from(value: crate::pdf::color::cmyk::Color) -> Self {
         Self(InnerPaint::Color(value.into()))
     }
 }

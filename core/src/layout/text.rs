@@ -142,16 +142,8 @@ impl TextLeaf {
         Self::empty(paragraph, fill(text_style.color), decorations)
     }
 
-    pub(super) fn unshaped_from_parts(
-        paragraph: Arc<PreparedParagraph>,
-        fill: Fill,
-        decorations: Option<Box<[DecorationLine]>>,
-    ) -> Self {
-        Self::empty(paragraph, fill, decorations)
-    }
-
     /// A leaf with `paragraph`'s style and no text, sizes or placeholders.
-    fn empty(
+    pub(super) fn empty(
         paragraph: Arc<PreparedParagraph>,
         fill: Fill,
         decorations: Option<Box<[DecorationLine]>>,

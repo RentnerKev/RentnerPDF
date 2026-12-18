@@ -144,7 +144,6 @@ impl<'a, 'b> ImageDecoder<'a, 'b> {
                 data: components,
                 width: self.ctx.width,
                 height: self.ctx.height,
-                interpolate: self.obj.interpolate,
                 scale_factors: self.ctx.scale_factors,
             }));
         }
@@ -172,7 +171,6 @@ impl<'a, 'b> ImageDecoder<'a, 'b> {
             data: decoded,
             width: self.ctx.width,
             height: self.ctx.height,
-            interpolate: self.obj.interpolate,
             scale_factors: self.ctx.scale_factors,
         })
     }
@@ -210,7 +208,6 @@ impl<'a, 'b> ImageDecoder<'a, 'b> {
                 data,
                 width: self.ctx.width,
                 height: self.ctx.height,
-                interpolate: self.obj.interpolate,
                 scale_factors: self.ctx.scale_factors,
             })
             // Note: `SMASK` field takes precedence over `MASK`, so order matters here.
@@ -280,7 +277,6 @@ impl<'a, 'b> ImageDecoder<'a, 'b> {
             data,
             width: self.ctx.width,
             height,
-            interpolate: self.obj.interpolate,
             scale_factors: self.ctx.scale_factors,
         })
     }

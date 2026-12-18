@@ -15,7 +15,7 @@ use std::sync::{Arc, OnceLock};
 use crate::fonts::sfnt::layout::{ClassDefinition, GlyphDefinitions, Layout, Lookup};
 use crate::fonts::sfnt::{FontRef, GlyphId, Location, Tag};
 
-use super::{Glyph, MAX_CONTEXT, Position, i16_at, offset, u16_at};
+use super::{Glyph, MAX_CONTEXT, Position, broken_definitions, i16_at, offset, u16_at};
 
 /// Upper bounds for precompiled per-face lookup tables so pathological or
 /// huge CJK fonts keep bounded memory and fall back to on-demand reads.
@@ -405,9 +405,12 @@ impl ShapingFace {
             let end = start.checked_add(slice.len())?;
             (end <= data.len()).then_some(start..end)
         };
-        let gdef = range(b"GDEF");
         let gsub = range(b"GSUB");
         let gpos = range(b"GPOS");
+        let length = |table: &Option<Range<usize>>| table.as_ref().map_or(0, Range::len);
+        let gdef = range(b"GDEF").filter(|gdef| {
+            !broken_definitions::are_broken(gdef.len(), length(&gsub), length(&gpos))
+        });
         let kern = range(b"kern");
         let has_variations = font.table_data(Tag::new(b"HVAR")).is_some()
             || font.table_data(Tag::new(b"VVAR")).is_some()

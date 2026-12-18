@@ -10,7 +10,6 @@ use crate::pdf::metadata::Metadata;
 use crate::pdf::outline::Outline;
 use crate::pdf::page::{Page, PageSettings};
 use crate::pdf::serialize::{SerializeSettings, Serializer};
-use crate::pdf::surface::Location;
 use crate::pdf::tagging::TagTree;
 
 /// A PDF document under construction.
@@ -89,16 +88,6 @@ impl Document {
     /// Embeds a file. `None` if a file with the same path is embedded already.
     pub fn embed_file(&mut self, file: EmbeddedFile) -> Option<()> {
         self.ser.embed_file(file)
-    }
-
-    /// Associates the following operations with `location`.
-    pub fn set_location(&mut self, location: Location) {
-        self.ser.location = Some(location);
-    }
-
-    /// Removes the location.
-    pub fn reset_location(&mut self) {
-        self.ser.location = None;
     }
 
     /// Hands the pages that are waiting for compression to `compress_batch` in one call,

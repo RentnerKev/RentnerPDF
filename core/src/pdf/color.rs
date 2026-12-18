@@ -17,15 +17,13 @@ pub(crate) const DEVICE_RGB: &[u8] = b"DeviceRGB";
 pub(crate) const DEVICE_GRAY: &[u8] = b"DeviceGray";
 pub(crate) const DEVICE_CMYK: &[u8] = b"DeviceCMYK";
 
-/// A colour in one of the three device colour models.
+/// A colour in the RGB or the grey device colour model.
 #[derive(Debug, Hash, Eq, PartialEq, Clone, Copy)]
 pub enum Color {
     /// A red, green, blue colour.
     Rgb(rgb::Color),
     /// A grey colour.
     Luma(luma::Color),
-    /// A cyan, magenta, yellow, black colour.
-    Cmyk(cmyk::Color),
 }
 
 impl Color {
@@ -34,27 +32,23 @@ impl Color {
         match self {
             Self::Rgb(color) => color.to_pdf_color().to_vec(),
             Self::Luma(color) => vec![color.to_pdf_color()],
-            Self::Cmyk(color) => color.to_pdf_color().to_vec(),
         }
     }
 
-    /// The colour as RGB, if it is not subtractive.
-    pub(crate) fn as_rgb(self) -> Option<rgb::Color> {
+    /// The colour as RGB.
+    pub(crate) fn as_rgb(self) -> rgb::Color {
         match self {
-            Self::Rgb(color) => Some(color),
-            Self::Luma(color) => Some(rgb::Color::new(color.0, color.0, color.0)),
-            Self::Cmyk(_) => None,
+            Self::Rgb(color) => color,
+            Self::Luma(color) => rgb::Color::new(color.0, color.0, color.0),
         }
     }
 
-    /// The colour space the colour is written in, a device colour space if the document does
-    /// not forbid them for everything but this colour (some viewers only read device colours
-    /// in the default appearance of form fields).
-    pub(crate) fn color_space_prefer_device(&self, ser: &mut Serializer) -> ColorSpace {
+    /// The device colour space of the colour (some viewers only read device colours in the
+    /// default appearance of form fields).
+    pub(crate) fn color_space_prefer_device(&self) -> ColorSpace {
         match self {
             Self::Rgb(_) => rgb::color_space(false),
             Self::Luma(_) => luma::color_space(false),
-            Self::Cmyk(_) => cmyk_color_space(ser),
         }
     }
 
@@ -64,7 +58,6 @@ impl Color {
         match self {
             Self::Rgb(_) => rgb::color_space(no_device_cs),
             Self::Luma(_) => luma::color_space(no_device_cs),
-            Self::Cmyk(_) => cmyk_color_space(ser),
         }
     }
 }
@@ -148,11 +141,6 @@ pub mod luma {
     pub struct Color(pub(crate) u8);
 
     impl Color {
-        /// A grey colour.
-        pub const fn new(lightness: u8) -> Self {
-            Self(lightness)
-        }
-
         /// Black.
         pub const fn black() -> Self {
             Self(0)
@@ -179,41 +167,6 @@ pub mod luma {
             ColorSpace::Luma
         } else {
             ColorSpace::DeviceGray
-        }
-    }
-}
-
-/// CMYK colours.
-pub mod cmyk {
-    /// A cyan, magenta, yellow, black colour with 8-bit components.
-    #[derive(Debug, Hash, Eq, PartialEq, Clone, Copy)]
-    pub struct Color(pub(crate) u8, pub(crate) u8, pub(crate) u8, pub(crate) u8);
-
-    impl Color {
-        /// A CMYK colour.
-        pub const fn new(cyan: u8, magenta: u8, yellow: u8, black: u8) -> Self {
-            Self(cyan, magenta, yellow, black)
-        }
-
-        pub(crate) const fn to_pdf_color(self) -> [f32; 4] {
-            [
-                self.0 as f32 / 255.0,
-                self.1 as f32 / 255.0,
-                self.2 as f32 / 255.0,
-                self.3 as f32 / 255.0,
-            ]
-        }
-    }
-
-    impl Default for Color {
-        fn default() -> Self {
-            Self::new(0, 0, 0, 255)
-        }
-    }
-
-    impl From<Color> for super::Color {
-        fn from(color: Color) -> Self {
-            Self::Cmyk(color)
         }
     }
 }

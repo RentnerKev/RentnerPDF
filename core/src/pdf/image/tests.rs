@@ -80,7 +80,7 @@ fn contains(haystack: &[u8], needle: &str) -> bool {
 
 #[test]
 fn a_plain_png_keeps_its_zlib_stream_with_predictors() {
-    let image = Image::from_png(png(2, 8, 3, 0).into(), false).unwrap();
+    let image = Image::from_png(png(2, 8, 3, 0).into()).unwrap();
     assert_eq!(image.size(), (3, 2));
     assert_eq!(
         image.embedding().map(|(kind, _)| kind),
@@ -97,14 +97,14 @@ fn a_plain_png_keeps_its_zlib_stream_with_predictors() {
 
 #[test]
 fn indexed_pngs_get_an_indexed_color_space() {
-    let image = Image::from_png(png(3, 8, 1, 0).into(), false).unwrap();
+    let image = Image::from_png(png(3, 8, 1, 0).into()).unwrap();
     let bytes = written(image, settings()).unwrap();
     assert!(contains(&bytes, "/Indexed/DeviceRGB 3"));
 }
 
 #[test]
 fn alpha_and_interlacing_force_decoding() {
-    let rgba = Image::from_png(png(6, 8, 4, 0).into(), false).unwrap();
+    let rgba = Image::from_png(png(6, 8, 4, 0).into()).unwrap();
     assert_eq!(
         rgba.embedding().map(|(kind, _)| kind),
         Some(ImageEmbedding::Flate)
@@ -113,15 +113,15 @@ fn alpha_and_interlacing_force_decoding() {
     assert!(contains(&bytes, "/SMask "));
 
     let data = png(2, 8, 3, 1);
-    assert!(Image::from_png_native(data.clone().into(), false).is_err());
+    assert!(Image::from_png_native(data.clone().into()).is_err());
 }
 
 #[test]
 fn broken_images_are_reported_when_the_document_is_written() {
-    assert!(Image::from_png(b"not a png".to_vec().into(), false).is_err());
-    assert!(Image::from_jpeg(b"not a jpeg".to_vec().into(), false).is_err());
-    assert!(Image::from_gif(b"not a gif".to_vec().into(), false).is_err());
-    assert!(Image::from_webp(b"not a webp".to_vec().into(), false).is_err());
+    assert!(Image::from_png(b"not a png".to_vec().into()).is_err());
+    assert!(Image::from_jpeg(b"not a jpeg".to_vec().into()).is_err());
+    assert!(Image::from_gif(b"not a gif".to_vec().into()).is_err());
+    assert!(Image::from_webp(b"not a webp".to_vec().into()).is_err());
 
     // The header is fine, the pixel data is not a zlib stream.
     let mut data = png(2, 8, 3, 1);
@@ -131,7 +131,7 @@ fn broken_images_are_reported_when_the_document_is_written() {
     let mut idat = Vec::new();
     chunk(&mut idat, b"IDAT", &[0x78, 0x9c, 0x01]);
     data.splice(at..at, idat);
-    let image = Image::from_png(data.into(), false).unwrap();
+    let image = Image::from_png(data.into()).unwrap();
     assert!(image.embedding().is_none());
     assert!(matches!(written(image, settings()), Err(Error::Image(..))));
 }
@@ -139,7 +139,7 @@ fn broken_images_are_reported_when_the_document_is_written() {
 #[test]
 fn sixteen_bit_images_need_a_newer_version() {
     let data = png(2, 16, 3, 0);
-    let image = Image::from_png(data.into(), false).unwrap();
+    let image = Image::from_png(data.into()).unwrap();
     let old = ConfigurationBuilder::new()
         .with_version(PdfVersion::Pdf14)
         .finish()
@@ -182,8 +182,8 @@ fn custom_images_are_checked_for_size() {
             ImageColorspace::Rgb
         }
     }
-    assert!(Image::from_custom(Pixels(vec![0; 12]), false).is_ok());
-    assert!(Image::from_custom(Pixels(vec![0; 11]), false).is_err());
+    assert!(Image::from_custom(Pixels(vec![0; 12])).is_ok());
+    assert!(Image::from_custom(Pixels(vec![0; 11])).is_err());
 }
 
 #[test]

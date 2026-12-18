@@ -178,7 +178,7 @@ impl<'a> Grammar<'a> {
         self.define(&schema_define(&schema.namespace), |g| {
             g.element(&format!("{}:schema", g.ui), |g| {
                 let label = schema.name.as_deref().unwrap_or(&prefix);
-                g.ui_info(label, schema.description.as_deref());
+                g.ui_info(label, None);
             });
             g.interleave(schema.properties.len() + undescribed.len(), |g| {
                 for desc in &schema.properties {
@@ -234,16 +234,7 @@ impl<'a> Grammar<'a> {
                 self.language_alternative = true;
                 self.reference("ISO16684-1.Types.QValue.LanguageAlternative");
             }
-            ValueType::PredefinedStruct(ty) => match predefined_struct_type(*ty) {
-                Some(ty) => self.struct_type(ty),
-                None => {
-                    self.any = true;
-                    self.element("element", |g| {
-                        g.w.attribute("name", "rdf:Description");
-                        g.reference("Any");
-                    });
-                }
-            },
+            ValueType::PredefinedStruct(ty) => self.struct_type(predefined_struct_type(*ty)),
             ValueType::Struct(ty) => self.struct_type(ty),
         }
     }
@@ -409,7 +400,7 @@ fn add_value_type_namespaces<'a>(namespaces: &mut Vec<(String, &'a str)>, ty: &'
         ValueType::OrderedArray(item)
         | ValueType::UnorderedArray(item)
         | ValueType::AlternativeArray(item) => return add_value_type_namespaces(namespaces, item),
-        ValueType::PredefinedStruct(ty) => predefined_struct_type(*ty),
+        ValueType::PredefinedStruct(ty) => Some(predefined_struct_type(*ty)),
         ValueType::Struct(ty) => Some(&**ty),
         _ => None,
     };
@@ -466,10 +457,6 @@ fn simple_type_data(ty: SimpleType) -> Option<(&'static str, Option<&'static str
         | SimpleType::ProperName
         | SimpleType::RenditionClass
         | SimpleType::Uri
-        | SimpleType::Url
-        | SimpleType::FrameRate
-        | SimpleType::FrameCount
-        | SimpleType::Part
-        | SimpleType::XPath => None,
+        | SimpleType::Url => None,
     }
 }

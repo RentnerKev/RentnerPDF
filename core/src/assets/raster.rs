@@ -158,10 +158,10 @@ pub(super) fn read(
     let data = Data::from(source);
     // No `/Interpolate`: PDF/A forbids it, and viewers smooth images anyway.
     let pdf = match format {
-        Format::Png => PdfImage::from_png(data, false),
-        Format::Jpeg => PdfImage::from_jpeg(data, false),
-        Format::Gif => PdfImage::from_gif(data, false),
-        Format::Webp => PdfImage::from_webp(data, false),
+        Format::Png => PdfImage::from_png(data),
+        Format::Jpeg => PdfImage::from_jpeg(data),
+        Format::Gif => PdfImage::from_gif(data),
+        Format::Webp => PdfImage::from_webp(data),
     }
     .map_err(|message| unreadable(format, message))?;
     let (width, height) = pdf.size();

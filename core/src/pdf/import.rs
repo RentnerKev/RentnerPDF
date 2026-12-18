@@ -28,16 +28,9 @@ const FILTER: &[u8] = b"Filter";
 const DECODE_PARMS: &[u8] = b"DecodeParms";
 const DP: &[u8] = b"DP";
 
-#[derive(Clone, Copy, Debug)]
-pub enum ImportPage {
-    Page(usize),
-    Form(usize),
-}
-
 pub struct PageImporter<'pdf> {
     chunk: Chunk,
     references: ImportReferences<'pdf>,
-    contents: FxHashMap<usize, Ref>,
     parent: Ref,
 }
 
@@ -53,7 +46,6 @@ impl<'pdf> PageImporter<'pdf> {
                 resolved: FxHashMap::default(),
                 pending: Vec::new(),
             },
-            contents: FxHashMap::default(),
             parent,
         }
     }
@@ -62,10 +54,8 @@ impl<'pdf> PageImporter<'pdf> {
         self.parent
     }
 
-    pub fn add(&mut self, request: ImportPage) -> Result<Ref, ImportError> {
-        let index = match request {
-            ImportPage::Page(index) | ImportPage::Form(index) => index,
-        };
+    /// Copies page `index` as a form XObject and returns its reference.
+    pub fn add(&mut self, index: usize) -> Result<Ref, ImportError> {
         let page = self
             .references
             .pdf
@@ -73,36 +63,8 @@ impl<'pdf> PageImporter<'pdf> {
             .get(index)
             .ok_or(ImportError::InvalidPage(index))?;
         let target = self.references.next.bump();
-        match request {
-            ImportPage::Page(_) => self.add_page(page, index, target)?,
-            ImportPage::Form(_) => self.add_form(page, target)?,
-        }
+        self.add_form(page, target)?;
         Ok(target)
-    }
-
-    fn add_page(&mut self, source: &Page, index: usize, target: Ref) -> Result<(), ImportError> {
-        // Each page gets its own entry in the page tree. Copies share the
-        // encoded content stream and any indirect resources.
-        let contents = *self.contents.entry(index).or_insert_with(|| {
-            let contents = self.references.next.bump();
-            let bytes = encode_zlib(source.page_stream().unwrap_or_default());
-            self.chunk
-                .stream(contents, &bytes)
-                .filter(Filter::FlateDecode);
-            contents
-        });
-        let mut page = self.chunk.page(target);
-        page.media_box(rect(source.media_box()))
-            .crop_box(rect(source.crop_box()))
-            .rotate(source.rotation())
-            .parent(self.parent)
-            .contents(contents);
-        if source.user_unit() != 1.0 {
-            page.pair(Name(b"UserUnit"), source.user_unit() as f32);
-        }
-        self.references.group(source, &mut page)?;
-        self.references.resources(source, &mut page.resources())?;
-        Ok(())
     }
 
     fn add_form(&mut self, source: &Page, target: Ref) -> Result<(), ImportError> {

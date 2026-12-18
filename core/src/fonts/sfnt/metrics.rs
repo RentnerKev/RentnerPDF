@@ -1,13 +1,15 @@
 //! Global and glyph metrics in font units at a variation location, as
 //! `skrifa` computes them for `Size::unscaled()`.
 
-use super::fixed::{F2Dot14, Fixed};
-use super::glyf::Loca;
-use super::gvar::Gvar;
+use super::fixed::{F2Dot14, Fixed, Point};
+use super::glyf::{Glyph, Loca};
+use super::gvar::{Gvar, SimpleGlyphPoints, simple_glyph_deltas};
 use super::hvar::Hvar;
 use super::mvar::Mvar;
 use super::os2::Os2;
 use super::{FontRef, GlyphId, Hmtx, Location, Tag};
+use crate::fonts::pen::ControlBox;
+use crate::fonts::ps::CffOutlines;
 
 /// The position and thickness of a line, such as an underline.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -168,17 +170,30 @@ impl Metrics {
     }
 }
 
+/// The box around the ink of a glyph, in whole font units: its top left
+/// corner from the origin of the glyph, its width, and its height, which is
+/// negative.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct InkBox {
+    pub x_bearing: i32,
+    pub y_bearing: i32,
+    pub width: i32,
+    pub height: i32,
+}
+
 /// The advance widths and left side bearings of the glyphs of a font at a
 /// location: from `hmtx`, varied by `HVAR` or, without it, by the phantom
 /// points of `gvar`.
 #[derive(Clone, Copy)]
 pub struct GlyphMetrics<'a> {
+    font: FontRef<'a>,
     glyph_count: u32,
     hmtx: Option<Hmtx<'a>>,
     hvar: Option<Hvar<'a>>,
     vvar: Option<Hvar<'a>>,
     gvar: Option<Gvar<'a>>,
     loca_glyf: Option<(Loca<'a>, &'a [u8])>,
+    location: &'a Location,
     coords: &'a [F2Dot14],
 }
 
@@ -190,12 +205,14 @@ impl<'a> GlyphMetrics<'a> {
             .ok()
             .and_then(|head| Loca::read(table(b"loca")?, head.index_to_loc_format() == 1).ok());
         Self {
+            font: *font,
             glyph_count: font.num_glyphs(),
             hmtx: font.hmtx().ok(),
             hvar: table(b"HVAR").and_then(|data| Hvar::read(data).ok()),
             vvar: table(b"VVAR").and_then(|data| Hvar::read(data).ok()),
             gvar: table(b"gvar").and_then(|data| Gvar::read(data).ok()),
             loca_glyf: loca.zip(table(b"glyf")),
+            location,
             coords: location.effective_coords(),
         }
     }
@@ -227,30 +244,167 @@ impl<'a> GlyphMetrics<'a> {
         Some(scale(advance))
     }
 
-    /// VVAR adjustments for advance height, top bearing, and vertical origin.
-    pub fn vertical_deltas(&self, glyph: GlyphId) -> [i32; 3] {
-        let Some(vvar) = self.vvar.filter(|_| !self.coords.is_empty()) else {
-            return [0; 3];
-        };
-        let id = glyph.to_u32();
-        [
-            vvar.advance_width_delta(id, self.coords)
-                .map_or(0, Fixed::to_i32),
-            vvar.lsb_delta(id, self.coords).map_or(0, Fixed::to_i32),
-            vvar.origin_delta(id, self.coords).unwrap_or_default(),
-        ]
+    /// How far the location moves the advance height of `glyph`: by `VVAR`
+    /// or, without it, by the phantom points of `gvar`.
+    pub fn advance_height_delta(&self, glyph: GlyphId) -> i32 {
+        if self.coords.is_empty() {
+            return 0;
+        }
+        if let Some(vvar) = &self.vvar {
+            return vvar
+                .advance_width_delta(glyph.to_u32(), self.coords)
+                .map_or(0, Fixed::to_i32);
+        }
+        self.phantom_deltas(glyph.to_u32())
+            .map_or(0, |deltas| (deltas[2].y - deltas[3].y).to_i32())
     }
 
-    /// The default TrueType glyph bounds from its outline header.
-    pub fn glyf_bounds(&self, glyph: GlyphId) -> Option<BoundingBox> {
+    /// How far `VVAR` moves the vertical origin of `glyph` that `VORG` has.
+    pub fn vertical_origin_delta(&self, glyph: GlyphId) -> i32 {
+        self.vvar
+            .filter(|_| !self.coords.is_empty())
+            .and_then(|vvar| vvar.origin_delta(glyph.to_u32(), self.coords).ok())
+            .unwrap_or_default()
+    }
+
+    /// The vertical origin of a TrueType `glyph` with the top side `bearing`:
+    /// its top phantom point. `gvar` moves it along with the outline, and
+    /// `VVAR` has no say for such glyphs.
+    pub fn top_origin(&self, glyph: GlyphId, bearing: i32) -> Option<i32> {
         let (loca, data) = self.loca_glyf.as_ref()?;
-        let [x_min, x_max, y_min, y_max] = loca.glyph(glyph.to_u32(), data).ok()??.bounds();
-        Some(BoundingBox {
-            x_min: f32::from(x_min),
-            y_min: f32::from(y_min),
-            x_max: f32::from(x_max),
-            y_max: f32::from(y_max),
+        if glyph.to_u32() >= self.glyph_count {
+            return None;
+        }
+        // An empty glyph starts at the top side bearing, which `gvar` does
+        // not move.
+        let Some(outline) = loca.glyph(glyph.to_u32(), data).ok()? else {
+            return Some(bearing);
+        };
+        let top = i32::from(outline.bounds()[3]);
+        let delta = self
+            .phantom_deltas(glyph.to_u32())
+            .filter(|_| !self.coords.is_empty())
+            .map_or(0, |deltas| deltas[2].y.to_i32());
+        Some(top.saturating_add(bearing).saturating_add(delta))
+    }
+
+    /// The box around the ink of `glyph`, as HarfRust measures it: from the
+    /// header of a TrueType glyph and its left side bearing at the default
+    /// location, and from the points of the outline elsewhere and for CFF,
+    /// whose box is `cff`. `None` for a glyph past the glyph count or that
+    /// cannot be read.
+    pub fn ink_box(&self, glyph: GlyphId, cff: Option<&CffOutlines<'_>>) -> Option<InkBox> {
+        if glyph.to_u32() >= self.glyph_count {
+            return None;
+        }
+        let bounds = if let Some((loca, data)) = &self.loca_glyf {
+            if self.coords.is_empty() {
+                let Some(outline) = loca.glyph(glyph.to_u32(), data).ok()? else {
+                    return Some(InkBox::default());
+                };
+                if outline.is_empty() {
+                    return Some(InkBox::default());
+                }
+                let [x_min, x_max, y_min, y_max] = outline.bounds().map(i32::from);
+                let x_bearing = self
+                    .hmtx
+                    .and_then(|hmtx| hmtx.glyph_side_bearing(glyph.to_u32()))
+                    .map_or(0, i32::from);
+                return Some(InkBox {
+                    x_bearing,
+                    y_bearing: y_max,
+                    width: x_max - x_min,
+                    height: y_min - y_max,
+                });
+            }
+            match self.varied_simple_box(glyph) {
+                Some(bounds) => bounds,
+                None => {
+                    let mut bounds = ControlBox::EMPTY;
+                    let outline = self.font.glyf_outlines()?.get(glyph)?;
+                    outline.draw(self.location, &mut bounds).ok()?;
+                    bounds
+                }
+            }
+        } else {
+            let mut bounds = ControlBox::EMPTY;
+            cff?.draw_at(glyph, None, self.coords, &mut bounds).ok()?;
+            bounds
+        };
+        let Some(bounds) = bounds.finish() else {
+            return Some(InkBox::default());
+        };
+        // Rounded outward, so that the box holds fractional outlines.
+        let left = bounds.x_min.floor() as i32;
+        let top = bounds.y_max.ceil() as i32;
+        Some(InkBox {
+            x_bearing: left,
+            y_bearing: top,
+            width: bounds.x_max.ceil() as i32 - left,
+            height: bounds.y_min.floor() as i32 - top,
         })
+    }
+
+    /// How far the points of a simple TrueType `glyph` reach at the
+    /// location, with the fractions of the deltas that drawing rounds away.
+    /// `None` for other glyphs.
+    fn varied_simple_box(&self, glyph: GlyphId) -> Option<ControlBox> {
+        let gvar = self.gvar.as_ref()?;
+        let outline = self.glyf_glyph(glyph)?;
+        let [x_min, ..] = outline.bounds().map(i32::from);
+        let Glyph::Simple(simple) = outline else {
+            return None;
+        };
+        let id = glyph.to_u32();
+        let count = simple.point_count();
+        let mut points = vec![Point::default(); count + 4];
+        let mut flags = vec![0; count + 4];
+        simple
+            .read_points(&mut points[..count], &mut flags[..count])
+            .ok()?;
+        let contours: Vec<u16> = simple.end_points().collect();
+        if contours.windows(2).any(|pair| pair[1] < pair[0]) {
+            return None;
+        }
+        let lsb = self
+            .hmtx
+            .and_then(|hmtx| hmtx.glyph_side_bearing(id))
+            .map_or(0, i32::from);
+        let advance = self
+            .hmtx
+            .and_then(|hmtx| hmtx.glyph_advance(id))
+            .map_or(0, i32::from);
+        points[count] = Point::new(x_min - lsb, 0);
+        points[count + 1] = Point::new(x_min - lsb + advance, 0);
+        let mut deltas = vec![Point::<Fixed>::default(); count + 4];
+        let mut iup = vec![Point::<Fixed>::default(); count + 4];
+        let simple_points = SimpleGlyphPoints {
+            points: &points,
+            flags: &mut flags,
+            contours: &contours,
+        };
+        simple_glyph_deltas(gvar, id, self.coords, simple_points, &mut iup, &mut deltas).ok()?;
+        let at = |index: usize| {
+            let point = points[index];
+            let delta = deltas[index];
+            (
+                f64::from(point.x) + delta.x.to_f64(),
+                f64::from(point.y) + delta.y.to_f64(),
+            )
+        };
+        // Like drawing, the left side bearing point moves to 0.
+        let shift = at(count).0;
+        let mut bounds = ControlBox::EMPTY;
+        for index in 0..count {
+            let (x, y) = at(index);
+            bounds.add((x - shift) as f32, y as f32);
+        }
+        Some(bounds)
+    }
+
+    fn glyf_glyph(&self, glyph: GlyphId) -> Option<Glyph<'a>> {
+        let (loca, data) = self.loca_glyf.as_ref()?;
+        loca.glyph(glyph.to_u32(), data).ok()?
     }
 
     /// The left side bearing of `glyph`: `None` for a glyph past the glyph
@@ -277,14 +431,17 @@ impl<'a> GlyphMetrics<'a> {
     /// The deltas of the left side bearing and the advance width from the
     /// phantom points of `gvar`.
     fn gvar_deltas(&self, glyph: u32) -> Option<[i32; 2]> {
-        let (loca, glyf) = self.loca_glyf.as_ref()?;
-        let deltas = self
-            .gvar?
-            .phantom_point_deltas(glyf, loca, self.coords, glyph)
-            .ok()
-            .flatten()?;
+        let deltas = self.phantom_deltas(glyph)?;
         let advance = deltas[1] - deltas[0];
         Some([deltas[0].x.to_i32(), advance.x.to_i32()])
+    }
+
+    fn phantom_deltas(&self, glyph: u32) -> Option<[Point<Fixed>; 4]> {
+        let (loca, glyf) = self.loca_glyf.as_ref()?;
+        self.gvar?
+            .phantom_point_deltas(glyf, loca, self.coords, glyph)
+            .ok()
+            .flatten()
     }
 }
 

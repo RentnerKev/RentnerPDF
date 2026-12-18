@@ -5,9 +5,9 @@ import { snippetDocuments, syncSnippets } from './docs/snippets.ts'
 
 // Copies the snippet files' code into the marked code blocks of the guides
 // (`snippetDocuments`: the README, the usage guide, the migration guides
-// and the Next.js, TanStack Start and ZUGFeRD recipes).
-// `--check` only reports guides that are out of date; web/src/tests/docs
-// runs the same check in `bun test`.
+// and the Next.js, TanStack Start, ZUGFeRD, Node.js and Cloudflare Workers
+// recipes). `--check` only reports guides that are out of date;
+// web/src/tests/docs runs the same check in `bun test`.
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const check = process.argv.includes('--check')

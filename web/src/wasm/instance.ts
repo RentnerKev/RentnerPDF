@@ -58,8 +58,7 @@ const memoryBuffer = Object.getOwnPropertyDescriptor(
     'buffer',
 )?.get as (this: InitOutput['memory']) => ArrayBuffer
 
-export type InitInput = string | URL | Request | Response | SyncInitInput
-export type SyncInitInput = WasmBytes | object
+export type InitInput = string | URL | Request | Response | WasmBytes | object
 
 interface CallFrame {
     readonly buffers: WasmBufferSource | undefined
@@ -186,11 +185,6 @@ export class WasmInstance {
             if (release) this.exports.rpdf_release()
         }
     }
-}
-
-export function compileSync(source: SyncInitInput): object {
-    if (source instanceof wasm.Module) return source
-    return new wasm.Module(source as WasmBytes)
 }
 
 export async function compile(source: InitInput): Promise<object> {

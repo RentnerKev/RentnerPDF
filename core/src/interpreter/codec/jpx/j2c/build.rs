@@ -21,15 +21,6 @@ pub(crate) fn build(
     skipped_resolution_levels: u8,
     budget: &mut MemoryBudget,
 ) -> Result<()> {
-    build_decompositions(tile, storage, skipped_resolution_levels, budget)
-}
-
-fn build_decompositions(
-    tile: &Tile<'_>,
-    storage: &mut DecompositionStorage<'_>,
-    skipped_resolution_levels: u8,
-    budget: &mut MemoryBudget,
-) -> Result<()> {
     let mut component_samples = vec![];
 
     for component_tile in tile.component_tiles() {

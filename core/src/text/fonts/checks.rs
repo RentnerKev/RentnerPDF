@@ -2,9 +2,10 @@
 //! found by the `font` fuzz target), so such fonts are refused at
 //! registration instead of failing while the PDF output writes the PDF:
 //!
-//! - read-fonts 0.41, which the PDF output uses through skrifa 0.44, indexes past
-//!   an empty buffer when a simple glyph has no contours but point data
-//!   follows its instructions;
+//! - read-fonts 0.41, which the PDF output used through skrifa 0.44 before the
+//!   in-tree font reader replaced them, indexed past an empty buffer when a simple
+//!   glyph has no contours but point data follows its instructions. Such fonts
+//!   stay refused;
 //! - the PDF output divides by the units per em for the font descriptor,
 //!   so a value of 0 must not reach it. OpenType allows 16 to 16,384;
 //! - the in-tree subsetter (`crate::pdf::text::subset`, which replaced

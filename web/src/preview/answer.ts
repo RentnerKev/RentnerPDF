@@ -1,14 +1,12 @@
 // What an application's `render` returns: a draw list or a PDF.
+import { arrayBufferBytes } from '../engine/array-buffer-bytes.ts'
 import { decodeText } from './reader.ts'
 import type { PreviewAnswer } from './Types/session.ts'
 
 export async function readAnswer(
     answer: PreviewAnswer,
 ): Promise<Uint8Array<ArrayBuffer>> {
-    if (answer instanceof Uint8Array)
-        return answer.buffer instanceof ArrayBuffer
-            ? (answer as Uint8Array<ArrayBuffer>)
-            : new Uint8Array(answer)
+    if (answer instanceof Uint8Array) return arrayBufferBytes(answer)
     if (answer instanceof ArrayBuffer) return new Uint8Array(answer)
     if ('ok' in answer && !answer.ok)
         throw new Error(`the preview request failed (HTTP ${answer.status})`)

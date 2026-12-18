@@ -388,13 +388,11 @@ fn stitching(stops: &[Stop], use_opacities: bool, chunk: &mut Chunk, ser: &mut S
     root
 }
 
-/// A PostScript calculator program. The writer's `PostScriptOp` borrows its nested procedures,
-/// which does not suit building them from recursion, so programs are built owned here and
-/// encoded to the same text.
+/// A PostScript calculator program, written by [`encode_procedure`].
 enum Ps {
     Int(i32),
     Real(f32),
-    Op(PostScriptOp<'static>),
+    Op(PostScriptOp),
     If(Vec<Ps>),
     IfElse(Vec<Ps>, Vec<Ps>),
 }
@@ -407,7 +405,7 @@ fn encode_procedure(program: &[Ps], out: &mut Buf) {
         match item {
             Ps::Int(value) => value.write_to(out),
             Ps::Real(value) => value.write_to(out),
-            Ps::Op(op) => op_text(op, out),
+            Ps::Op(op) => out.raw(op.token()),
             Ps::If(body) => {
                 encode_procedure(body, out);
                 out.raw(b" if");
@@ -422,16 +420,6 @@ fn encode_procedure(program: &[Ps], out: &mut Buf) {
         out.raw(b" ");
     }
     out.raw(b"}");
-}
-
-fn op_text(op: &PostScriptOp<'static>, out: &mut Buf) {
-    // Encoding a single operator yields `{ op }`; keep only `op`.
-    let encoded = PostScriptOp::encode(std::slice::from_ref(op)).into_vec();
-    let inner = encoded
-        .strip_prefix(b"{ ")
-        .and_then(|rest| rest.strip_suffix(b" }"))
-        .unwrap_or(&encoded);
-    out.raw(inner);
 }
 
 fn real(value: f32) -> Ps {

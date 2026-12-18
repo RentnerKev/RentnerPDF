@@ -410,12 +410,6 @@ impl Affine {
         Vec2::new(self.0[4], self.0[5])
     }
 
-    pub const fn with_translation(mut self, offset: Vec2) -> Self {
-        self.0[4] = offset.x;
-        self.0[5] = offset.y;
-        self
-    }
-
     pub const fn determinant(self) -> f64 {
         let [a, b, c, d, _, _] = self.0;
         a * d - b * c

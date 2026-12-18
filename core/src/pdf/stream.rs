@@ -16,7 +16,7 @@ use crate::geometry::matrix::{Bounds, Matrix};
 use crate::pdf::configure::ValidationError;
 use crate::pdf::content::ContentBuilder;
 use crate::pdf::resource::ResourceDictionary;
-use crate::pdf::serialize::{SerializeSettings, Serializer};
+use crate::pdf::serialize::Serializer;
 use crate::pdf::surface::Surface;
 use crate::pdf::writer::{Dict, Name};
 
@@ -113,7 +113,6 @@ enum Filter {
     Dct {
         without_color_transform: bool,
     },
-    AsciiHex,
 }
 
 impl Filter {
@@ -121,12 +120,7 @@ impl Filter {
         match self {
             Self::Flate | Self::FlatePng { .. } => b"FlateDecode",
             Self::Dct { .. } => b"DCTDecode",
-            Self::AsciiHex => b"ASCIIHexDecode",
         }
-    }
-
-    fn is_binary(self) -> bool {
-        !matches!(self, Self::AsciiHex)
     }
 
     fn has_params(self) -> bool {
@@ -135,7 +129,7 @@ impl Filter {
             Self::Dct {
                 without_color_transform,
             } => without_color_transform,
-            Self::Flate | Self::AsciiHex => false,
+            Self::Flate => false,
         }
     }
 
@@ -154,7 +148,7 @@ impl Filter {
                 dict.pair(Name(b"BitsPerComponent"), bits_per_component);
                 dict.pair(Name(b"Columns"), columns);
             }
-            Self::Flate | Self::AsciiHex => {}
+            Self::Flate => {}
         }
     }
 }
@@ -204,41 +198,11 @@ impl<'a> FilterStream<'a> {
     fn apply(&mut self, filter: Filter) {
         let encoded = match filter {
             Filter::Flate | Filter::FlatePng { .. } => encode_zlib(&self.content),
-            Filter::AsciiHex => hex_encode(&self.content),
             Filter::Dct { .. } => return,
         };
         self.content = Cow::Owned(encoded);
         self.filters.push(filter);
     }
-
-    /// Hex-encodes binary data if the document must be ASCII-compatible.
-    fn finish(mut self, settings: &SerializeSettings, binary_input: bool) -> Self {
-        let binary = match self.filters.last() {
-            Some(filter) => filter.is_binary(),
-            None => false,
-        };
-        if settings.ascii_compatible
-            && !self.content.is_empty()
-            && (binary || (binary_input && self.content.iter().any(|byte| !byte.is_ascii())))
-        {
-            self.apply(Filter::AsciiHex);
-        }
-        self
-    }
-}
-
-fn hex_encode(data: &[u8]) -> Vec<u8> {
-    const COLUMNS: usize = 35;
-    const DIGITS: &[u8; 16] = b"0123456789ABCDEF";
-    let mut output = Vec::with_capacity(2 * data.len() + data.len() / COLUMNS);
-    for (index, byte) in data.iter().enumerate() {
-        output.push(DIGITS[usize::from(byte >> 4)]);
-        output.push(DIGITS[usize::from(byte & 15)]);
-        if index % COLUMNS == COLUMNS - 1 {
-            output.push(b'\n');
-        }
-    }
-    output
 }
 
 impl Serializer {
@@ -248,14 +212,14 @@ impl Serializer {
         if self.settings.compress_content_streams {
             stream.apply(Filter::Flate);
         }
-        stream.finish(&self.settings, false)
+        stream
     }
 
     /// Data that is already zlib-compressed.
     pub(crate) fn filter_stream_deflated<'a>(&self, content: &'a [u8]) -> FilterStream<'a> {
         let mut stream = FilterStream::plain(content);
         stream.filters.push(Filter::Flate);
-        stream.finish(&self.settings, false)
+        stream
     }
 
     /// PNG image data: zlib with the PNG predictors.
@@ -272,7 +236,7 @@ impl Serializer {
             bits_per_component,
             columns,
         });
-        stream.finish(&self.settings, false)
+        stream
     }
 
     /// JPEG data, which is DCT-encoded already.
@@ -285,19 +249,19 @@ impl Serializer {
         stream.filters.push(Filter::Dct {
             without_color_transform,
         });
-        stream.finish(&self.settings, false)
+        stream
     }
 
     /// Binary data that the document compresses itself.
     pub(crate) fn filter_stream_binary<'a>(&self, content: &'a [u8]) -> FilterStream<'a> {
         let mut stream = FilterStream::plain(content);
         stream.apply(Filter::Flate);
-        stream.finish(&self.settings, true)
+        stream
     }
 
     /// Binary data that is stored as is.
     pub(crate) fn filter_stream_uncompressed<'a>(&self, content: &'a [u8]) -> FilterStream<'a> {
-        FilterStream::plain(content).finish_binary(&self.settings)
+        FilterStream::plain(content)
     }
 
     /// Content that is stored as is when compression would not shrink it by a quarter.
@@ -308,15 +272,9 @@ impl Serializer {
         if content.is_empty()
             || 100 * compressed.content.len() / content.len() > MAX_COMPRESSED_PERCENT
         {
-            FilterStream::plain(content).finish_binary(&self.settings)
+            FilterStream::plain(content)
         } else {
-            compressed.finish_binary(&self.settings)
+            compressed
         }
-    }
-}
-
-impl<'a> FilterStream<'a> {
-    fn finish_binary(self, settings: &SerializeSettings) -> Self {
-        self.finish(settings, true)
     }
 }

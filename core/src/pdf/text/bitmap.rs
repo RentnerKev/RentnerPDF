@@ -20,7 +20,7 @@ fn bitmap_glyph(font: &Font, glyph: GlyphId) -> Option<PngGlyph<'_>> {
 /// Draws a bitmap glyph as an image.
 pub(crate) fn draw_glyph(font: &Font, glyph: GlyphId, surface: &mut Surface<'_>) -> Option<()> {
     let bitmap_glyph = bitmap_glyph(font, glyph)?;
-    let image = Image::from_png(bitmap_glyph.data.to_vec().into(), false).ok()?;
+    let image = Image::from_png(bitmap_glyph.data.to_vec().into()).ok()?;
     let (width, height) = image.size();
     let size = Size::new(f64::from(width as f32), f64::from(height as f32));
 
@@ -35,7 +35,7 @@ pub(crate) fn draw_glyph(font: &Font, glyph: GlyphId, surface: &mut Surface<'_>)
 #[cfg(feature = "live-preview")]
 pub(crate) fn placed_png(font: &Font, glyph: GlyphId) -> Option<(&[u8], (u32, u32), Matrix)> {
     let bitmap_glyph = bitmap_glyph(font, glyph)?;
-    let image = Image::from_png(bitmap_glyph.data.to_vec().into(), false).ok()?;
+    let image = Image::from_png(bitmap_glyph.data.to_vec().into()).ok()?;
     let size = image.size();
     let transform = transform(font, &bitmap_glyph, size.1);
     Some((bitmap_glyph.data, size, transform))

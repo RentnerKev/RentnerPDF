@@ -385,10 +385,6 @@ impl<'p, 's> Painter<'p, 's> {
         match mode {
             DrawMode::Fill(rule) => self.fill(path, transform, paint, *rule),
             DrawMode::Stroke(stroke) => self.stroke(path, transform, paint, stroke),
-            DrawMode::FillAndStroke(rule, stroke) => {
-                self.fill(path, transform, paint, *rule);
-                self.stroke(path, transform, paint, stroke);
-            }
             DrawMode::Invisible => {}
         }
     }
@@ -487,8 +483,7 @@ impl<'p, 's> Painter<'p, 's> {
     }
 
     fn place_sized(&mut self, pixels: Pixels, transform: Affine, size: Size) {
-        // PDF/A forbids interpolated images.
-        let Ok(image) = PdfImage::from_custom(pixels, false) else {
+        let Ok(image) = PdfImage::from_custom(pixels) else {
             return;
         };
         self.surface.push_transform(&pdf_transform(transform));

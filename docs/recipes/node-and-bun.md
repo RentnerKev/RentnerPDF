@@ -30,6 +30,8 @@ Add the configuration below to your project's `tsconfig.json`. Node.js uses it t
 
 `src/pdf/invoice.tsx`, written once for every server below:
 
+<!-- snippet: web/src/tests/docs/recipes/node-and-bun/pdf/invoice.tsx#invoice -->
+
 ```tsx
 import {
     Document,
@@ -89,6 +91,8 @@ export async function Invoice({ number }: { number: string }) {
 
 `src/pdf/engine.ts`, one engine per process:
 
+<!-- snippet: web/src/tests/docs/recipes/node-and-bun/pdf/engine.ts#engine -->
+
 ```ts
 import { createEngine } from '@rentnerkev/pdf'
 
@@ -100,6 +104,8 @@ export const engine = await createEngine()
 Set `type` to `module` in `package.json` and install the development dependencies with `npm install -D typescript @types/node`. Compile the TSX with `npx tsc` before running the emitted JavaScript.
 
 Save the `node:http` example as `src/server.tsx` and run `node dist/server.js` after compilation.
+
+<!-- snippet: web/src/tests/docs/recipes/node-and-bun/node-server.tsx#server -->
 
 ```tsx
 import { createServer } from 'node:http'
@@ -119,6 +125,8 @@ createServer(async (request, response) => {
 ```
 
 The route handler of the other frameworks:
+
+<!-- snippet: web/src/tests/docs/recipes/node-and-bun/frameworks.tsx#handlers -->
 
 ```tsx
 // Express 5
@@ -145,6 +153,8 @@ The [factories](../usage.md#factories) build the same documents from plain TypeS
 ## Bun
 
 Save this example as `src/server.tsx` and run `bun src/server.tsx`.
+
+<!-- snippet: web/src/tests/docs/recipes/node-and-bun/bun-server.tsx#server -->
 
 ```tsx
 import { engine } from './pdf/engine.ts'

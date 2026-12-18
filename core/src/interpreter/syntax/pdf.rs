@@ -7,13 +7,10 @@ use crate::interpreter::syntax::xref::XRef;
 use crate::pdf::syntax::{LoadPdfError as ImportError, Pdf as ImportedPdf};
 use std::sync::Arc;
 
-use crate::interpreter::syntax::metadata::Metadata;
-
 /// A PDF file.
 pub struct Pdf {
     version: PdfVersion,
     xref: XRef,
-    data: PdfData,
 }
 
 /// An error that occurred while loading a PDF file.
@@ -25,7 +22,6 @@ pub enum LoadPdfError {
     Invalid,
 }
 
-#[allow(clippy::len_without_is_empty)]
 impl Pdf {
     /// Try to read the given PDF file.
     ///
@@ -41,7 +37,6 @@ impl Pdf {
 
     /// Construct typed interpreter views of the pages and index already read for import.
     pub fn from_imported(imported: Arc<ImportedPdf>) -> Result<Self, LoadPdfError> {
-        let data = PdfData::from(imported.data().clone());
         let version = match imported.version() {
             11 => PdfVersion::Pdf11,
             12 => PdfVersion::Pdf12,
@@ -56,13 +51,7 @@ impl Pdf {
         Ok(Self {
             xref: XRef::new(imported),
             version,
-            data,
         })
-    }
-
-    /// Return the number of objects present in the PDF file.
-    pub fn len(&self) -> usize {
-        self.xref().len()
     }
 
     /// Return an iterator over all objects defined in the PDF file.
@@ -73,11 +62,6 @@ impl Pdf {
     /// Return the version of the PDF file.
     pub fn version(&self) -> PdfVersion {
         self.version
-    }
-
-    /// Return the underlying data of the PDF file.
-    pub fn data(&self) -> &PdfData {
-        &self.data
     }
 
     /// Return typed views of all pages of the PDF file.
@@ -99,11 +83,6 @@ impl Pdf {
     /// Return the xref of the PDF file.
     pub fn xref(&self) -> &XRef {
         &self.xref
-    }
-
-    /// Return the metadata in the document information dictionary of the document.
-    pub fn metadata(&self) -> &Metadata {
-        self.xref().metadata()
     }
 }
 

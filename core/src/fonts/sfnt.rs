@@ -19,7 +19,7 @@ pub(crate) mod bitmap;
 mod cmap;
 mod fixed;
 mod fvar;
-mod glyf;
+pub(crate) mod glyf;
 #[cfg(test)]
 mod glyph_image_tests;
 mod gvar;
@@ -57,7 +57,7 @@ pub use hmtx::Hmtx;
 pub use maxp::Maxp;
 #[cfg(test)]
 use metrics::Decoration;
-pub use metrics::{GlyphMetrics, Metrics};
+pub use metrics::{GlyphMetrics, InkBox, Metrics};
 #[cfg(test)]
 use name::mac_roman_decode;
 pub use name::{Name, NameString, POSTSCRIPT_NAME, mac_roman_encode};

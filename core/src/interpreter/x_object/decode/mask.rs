@@ -42,7 +42,6 @@ pub(crate) fn decode_mask(
             data,
             width,
             height,
-            interpolate: obj.interpolate,
             scale_factors,
         },
     })

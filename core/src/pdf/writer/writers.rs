@@ -138,7 +138,7 @@ impl Chunk {
 impl Catalog<'_> {
     fields! {
         pages(Ref) => b"Pages", lang(TextStr<'_>) => b"Lang", outlines(Ref) => b"Outlines",
-        page_layout(PageLayout) => b"PageLayout", metadata(Ref) => b"Metadata",
+        metadata(Ref) => b"Metadata",
     }
     child_fields! {
         mark_info => b"MarkInfo": MarkInfo, names => b"Names": Names,
@@ -147,7 +147,7 @@ impl Catalog<'_> {
 }
 
 impl ViewerPreferences<'_> {
-    fields! { display_doc_title(bool) => b"DisplayDocTitle", direction(Direction) => b"Direction" }
+    fields! { display_doc_title(bool) => b"DisplayDocTitle" }
 }
 
 impl Names<'_> {
@@ -163,13 +163,11 @@ impl Names<'_> {
 impl Pages<'_> {
     fields! { count(i32) => b"Count" }
     array_fields! { kids(Ref) => b"Kids" }
-    child_fields! { resources => b"Resources": Resources }
 }
 
 impl Page<'_> {
     fields! {
-        parent(Ref) => b"Parent", media_box(Rect) => b"MediaBox", crop_box(Rect) => b"CropBox",
-        contents(Ref) => b"Contents", rotate(i32) => b"Rotate",
+        parent(Ref) => b"Parent", media_box(Rect) => b"MediaBox", contents(Ref) => b"Contents",
         struct_parents(i32) => b"StructParents", tab_order(TabOrder) => b"Tabs",
     }
     array_fields! { annotations(Ref) => b"Annots" }

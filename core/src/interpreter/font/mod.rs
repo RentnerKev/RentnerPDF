@@ -14,8 +14,7 @@ use std::ops::Deref;
 mod type3;
 
 pub use crate::interpreter::pdf_font::{
-    BfString, FontData, FontQuery, GlyphId, GlyphIdentifier, OutlineGlyph, StandardFont,
-    WritingMode,
+    BfString, FontData, FontQuery, GlyphId, OutlineGlyph, StandardFont, WritingMode,
 };
 pub(crate) use crate::interpreter::pdf_font::{Font, FontCache, FontGlyph, UNITS_PER_EM};
 
@@ -55,16 +54,6 @@ impl Glyph<'_> {
         match self {
             Glyph::Outline(g) => g.as_unicode(),
             Glyph::Type3(g) => g.as_unicode(),
-        }
-    }
-
-    /// Return the character code that selected this glyph.
-    ///
-    /// For composite fonts, this is the code read with the font's `CMap`, not the CID.
-    pub fn char_code(&self) -> u32 {
-        match self {
-            Glyph::Outline(g) => g.char_code(),
-            Glyph::Type3(g) => g.char_code(),
         }
     }
 }
@@ -141,11 +130,6 @@ impl<'a> Type3Glyph<'a> {
         self.glyph.as_unicode()
     }
 
-    /// Get the original character code that selected this glyph.
-    pub fn char_code(&self) -> u32 {
-        self.glyph.char_code()
-    }
-
     /// Get the advance width for this glyph.
     ///
     /// The advance width is how far to move horizontally after drawing
@@ -158,12 +142,6 @@ impl<'a> Type3Glyph<'a> {
 impl CacheKey for Type3Glyph<'_> {
     fn cache_key(&self) -> u128 {
         hash128(&(self.glyph.cache_key(), self.bbox.cache_key()))
-    }
-}
-
-impl CacheKey for GlyphIdentifier {
-    fn cache_key(&self) -> u128 {
-        Self::cache_key(self)
     }
 }
 

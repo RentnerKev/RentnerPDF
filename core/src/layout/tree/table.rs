@@ -713,7 +713,7 @@ impl<'a> Builder<'a> {
                 let cell_id =
                     self.push_prepared(&cell.cell, Some(row_id), col, BoxKind::Container)?;
                 if !text.is_empty() {
-                    let leaf = TextLeaf::unshaped_from_parts(
+                    let leaf = TextLeaf::empty(
                         Arc::clone(&cell.paragraph),
                         cell.fill,
                         cell.decorations.clone(),
@@ -809,7 +809,7 @@ impl<'a> Builder<'a> {
             } else if let Some(cell) = prepared_cell {
                 // Empty cells have no line box, like an empty HTML cell.
                 if !text.is_empty() {
-                    let leaf = TextLeaf::unshaped_from_parts(
+                    let leaf = TextLeaf::empty(
                         Arc::clone(&cell.paragraph),
                         cell.fill,
                         cell.decorations.clone(),

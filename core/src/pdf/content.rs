@@ -238,7 +238,6 @@ impl ContentBuilder {
             scratch: Vec::new(),
             cid_scratch: Vec::new(),
             binary_glyph_strings: ser.settings.compress_content_streams
-                && !ser.settings.ascii_compatible
                 && !ser.chunk_settings.pretty,
             active_marked_content: false,
             mcids: 0,
@@ -259,7 +258,7 @@ impl ContentBuilder {
     /// sRGB output intent.
     fn get_color_space(&self, ser: &mut Serializer, color: &Color) -> ColorSpace {
         if self.active_variable_text {
-            color.color_space_prefer_device(ser)
+            color.color_space_prefer_device()
         } else {
             color.color_space(ser)
         }
@@ -920,14 +919,6 @@ fn set_solid_color(
                     content.set_fill_gray(color.to_pdf_color());
                 } else {
                     content.set_stroke_gray(color.to_pdf_color());
-                }
-            }
-            Color::Cmyk(color) => {
-                let [c, m, y, k] = color.to_pdf_color();
-                if fill {
-                    content.set_fill_cmyk(c, m, y, k);
-                } else {
-                    content.set_stroke_cmyk(c, m, y, k);
                 }
             }
         },

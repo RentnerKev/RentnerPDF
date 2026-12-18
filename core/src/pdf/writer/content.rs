@@ -115,7 +115,6 @@ impl Content {
         set_line_width(width) => b"w", set_miter_limit(limit) => b"M",
         set_stroke_gray(gray) => b"G", set_fill_gray(gray) => b"g",
         set_stroke_rgb(r, g, b) => b"RG", set_fill_rgb(r, g, b) => b"rg",
-        set_stroke_cmyk(c, m, y, k) => b"K", set_fill_cmyk(c, m, y, k) => b"k",
     }
 
     pub fn save_state(&mut self) -> &mut Self {

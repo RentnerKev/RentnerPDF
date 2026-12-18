@@ -171,7 +171,7 @@ impl Recorder {
             return None;
         }
         let stroke = match mode {
-            DrawMode::FillAndStroke(_, s) | DrawMode::Stroke(s) => Some(s),
+            DrawMode::Stroke(s) => Some(s),
             _ => None,
         };
         // Short dash arrays fit inside StrokeProps.

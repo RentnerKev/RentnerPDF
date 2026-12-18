@@ -43,7 +43,6 @@ fn violations_name_the_cause_and_the_node() {
         (E::RestrictedLicense(font()), "license", None),
         (E::ContainsPostScript(at), "gradient", node),
         (E::Transparency(at), "transparency", node),
-        (E::ImageInterpolation(at), "interpolated images", node),
         (E::EmbeddedPDF(at), "embedded PDF pages", node),
         (
             E::EmbeddedFile(EmbedError::Existence, at),

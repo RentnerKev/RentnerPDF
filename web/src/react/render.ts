@@ -5,6 +5,7 @@
 // fallback, so no PDF with a "Loading…" text ever ships.
 import { createElement, type ErrorInfo, type ReactNode } from 'react'
 import { deadline, raceAbort, throwIfAborted } from '../engine/abort.ts'
+import { arrayBufferBytes } from '../engine/array-buffer-bytes.ts'
 import {
     defineComponentStack,
     toRentnerPdfError,
@@ -13,7 +14,7 @@ import {
 import { type EngineInternals, internalsOf } from '../engine/markup.ts'
 import { getDefaultEngine } from '../engine/render.ts'
 import { localPreview } from '../engine/preview.ts'
-import { pdfBytes, toRenderResult } from '../engine/render-result.ts'
+import { toRenderResult } from '../engine/render-result.ts'
 import type {
     Backend,
     BackendDebugPath,
@@ -275,7 +276,7 @@ export async function renderToPdf(
         element,
         options,
         (backend, rendered, signal) => backend.renderMarkup(rendered, signal),
-        pdfBytes,
+        arrayBufferBytes,
     )
 }
 
