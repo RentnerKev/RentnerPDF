@@ -20,6 +20,8 @@ export const snippetDocuments = [
     'docs/migrating-from-pdfkit.md',
     'docs/recipes/nextjs.md',
     'docs/recipes/zugferd.md',
+    'docs/recipes/node-and-bun.md',
+    'docs/recipes/cloudflare-workers.md',
 ] as const
 
 /** Languages whose code blocks must carry a marker. */

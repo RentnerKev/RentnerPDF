@@ -1,8 +1,9 @@
-// The code blocks of docs/usage.md and docs/migrating-from-react-pdf.md come
-// from the snippet files next to this test (`bun run docs:snippets`). This
-// test fails when a guide drifts from its snippets, and renders every snippet
-// module: they run in a temporary working directory that holds the files
-// they read (logo.png, fonts/, letterhead.pdf, src/styles.css).
+// The code blocks of the guides in `snippetDocuments` come from the snippet
+// files next to this test or from examples/ (`bun run docs:snippets`). This
+// test fails when a guide drifts from its snippets, and renders the snippet
+// modules in `modules`: they run in a temporary working directory that holds
+// the files they read (logo.png, fonts/, letterhead.pdf, src/styles.css).
+// Snippets that start a server or need Wrangler are only type-checked.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import {
     copyFileSync,
@@ -32,6 +33,11 @@ import { render } from '../../index.ts'
 import { renderToPdfDetailed } from '../../react.ts'
 import type { WorkerEngine } from '../../worker.ts'
 import { pageCount, pdfText } from '../fixtures.ts'
+import type {
+    Context,
+    Handler,
+    Reply,
+} from './recipes/node-and-bun/frameworks.tsx'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const read = (file: string): string =>
@@ -67,6 +73,7 @@ const modules = [
     'migration/pdfmake.ts',
     'migration/pdfkit.tsx',
     'recipes/zugferd.tsx',
+    'recipes/node-and-bun/frameworks.tsx',
 ] as const
 
 type Module = Record<string, unknown>
@@ -464,5 +471,38 @@ describe('recipe snippets', () => {
         expect(text).toContain(
             '<fx:DocumentFileName>factur-x.xml</fx:DocumentFileName>',
         )
+    })
+
+    test('the Express, Fastify and Hono handlers send the same PDF', async () => {
+        const handlers = exported<Handler[]>(
+            'recipes/node-and-bun/frameworks.tsx',
+            'handlers',
+        )
+        const bodies: Uint8Array[] = []
+        const contentTypes: string[] = []
+        const reply: Reply = {
+            type: (contentType) => {
+                contentTypes.push(contentType)
+                return reply
+            },
+            send: (body) => {
+                bodies.push(body)
+                return reply
+            },
+        }
+        const context: Context = {
+            body: (data, status, headers) => {
+                bodies.push(data)
+                contentTypes.push(headers['content-type'] ?? '')
+                return new Response(null, { status })
+            },
+        }
+        await Promise.all(handlers.map((handler) => handler(context, reply)))
+        expect(contentTypes).toEqual(Array(3).fill('application/pdf'))
+        const [first, ...others] = bodies
+        if (first === undefined) throw new Error('no handler sent a body')
+        expect(isPdf(first)).toBe(true)
+        expect(pageCount(first)).toBe(1)
+        expect(others).toEqual([first, first])
     })
 })
