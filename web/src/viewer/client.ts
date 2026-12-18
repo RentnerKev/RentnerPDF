@@ -11,7 +11,7 @@ import { createDocument } from './document.ts'
 import type { PdfRanges } from './ranges.ts'
 import { snapshot } from './source.ts'
 import type {
-    ViewerFileParts,
+    ViewerFileRequest,
     ViewerInput,
     ViewerRequest,
     ViewerResponse,
@@ -19,7 +19,6 @@ import type {
 } from './Types/protocol.ts'
 import type {
     OpenPdfOptions,
-    PdfFormValues,
     PdfOutlineItem,
     PdfPageContent,
     PdfPageFrame,
@@ -332,7 +331,7 @@ class ViewerClient {
         return reply.items
     }
 
-    async file(values?: PdfFormValues, parts?: ViewerFileParts): Promise<Blob> {
+    async file({ values, fonts, parts }: ViewerFileRequest): Promise<Blob> {
         const hasEdits = Boolean(values && Object.keys(values).length)
         const partial = !!this.ranges
         if (partial) {
@@ -353,7 +352,7 @@ class ViewerClient {
             throw new Error('Cannot modify forms on a direct layout')
         const reply = await this.#run(
             hasEdits
-                ? { type: 'fill', values: values!, parts }
+                ? { type: 'fill', values: values!, fonts, parts }
                 : { type: 'export', source, parts },
             partial,
         )

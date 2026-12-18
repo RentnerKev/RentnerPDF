@@ -1771,6 +1771,38 @@ export function InvoiceViewer({
 
 When the document changes, its current pages stay visible and keep their position until the new ones are ready.
 
+#### Text in form fields
+
+Readers can fill in the text fields, checkboxes and lists of a PDF. The printed and downloaded file contains the values and shows them in every PDF reader. The text uses the fonts in the PDF and the bundled Noto Sans, which covers Latin, Greek and Cyrillic. For other scripts, such as Arabic, Hebrew or Devanagari, pass font files as `formFonts`:
+
+<!-- snippet: web/src/tests/docs/usage/preview/viewer-forms.tsx#viewer-forms -->
+
+```tsx
+import PdfViewer, { type PdfSource } from '@rentnerkev/pdf/viewer'
+
+export function ApplicationForm({
+    source,
+    arabic,
+}: {
+    source: PdfSource
+    arabic: Uint8Array
+}) {
+    return (
+        <PdfViewer
+            source={source}
+            formFonts={[arabic]}
+            className="h-full w-full"
+        />
+    )
+}
+```
+
+Arabic letters join, marks stand at their place, and text from right to left starts at the right edge of the field. Lines break at the width of the shaped text. `openPdf()` has the same option: `pdf.getPdfBlob({ formValues, formFonts })`.
+
+- **Fonts in the PDF** are enough for these scripts if the whole font is embedded. Most files embed only the glyphs they show, which cannot set new text.
+- **A character without a font** rejects with `INCOMPLETE_RENDER` instead of leaving a gap in the file.
+- **Download size:** the file embeds only the glyphs it uses. The browser loads the text engine of the viewer, about 3 MB, when a value needs it for the first time.
+
 #### Control the viewer from your app
 
 Your app can set the current page, the zoom and the search, and follow what the reader does. The toolbar of the viewer and your own controls then always show the same values:

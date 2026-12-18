@@ -385,7 +385,7 @@ impl fmt::Display for Error {
             Self::Limit => "PDF viewer work or memory limit exceeded",
             Self::Cancelled => "page rendering cancelled",
             Self::UnsupportedContent => "unsupported page content, paint or compositing operation",
-            Self::MissingFormGlyph => "a PDF form character is unavailable in the document fonts and Noto Sans; use a PDF with the required font embedded",
+            Self::MissingFormGlyph => "a PDF form character is unavailable in the document fonts and Noto Sans; pass a font that contains it",
             Self::MissingFormFont => "load the packaged Noto Sans font to export this PDF form",
         })
     }

@@ -2,7 +2,8 @@ use crate::hash::FxHashMap;
 use crate::interpreter::pdf_font::FontLoader;
 use crate::interpreter::pdf_font::GlyphId;
 use crate::interpreter::pdf_font::cmap::{BfString, CMap};
-use crate::interpreter::pdf_font::generated::{glyph_names, mac_os_roman, mac_roman, standard};
+use crate::interpreter::pdf_font::generated::{mac_os_roman, mac_roman, standard};
+use crate::interpreter::pdf_font::glyph_names;
 use crate::interpreter::pdf_font::program::{CmapPlatform, CmapSubtable, FontProgram, ProgramKind};
 use crate::interpreter::pdf_font::standard_font::{
     StandardFont, StandardKind, select_standard_font,

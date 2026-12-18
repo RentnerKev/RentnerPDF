@@ -53,6 +53,20 @@ pub(crate) struct FontInstance {
     pub(crate) variation: Variation,
 }
 
+#[cfg(all(
+    feature = "viewer",
+    any(not(target_arch = "wasm32"), rentnerpdf_layout_viewer)
+))]
+impl FontInstance {
+    /// The position on the variation axes; empty for the face itself.
+    pub(crate) fn coordinates(&self) -> Vec<(crate::fonts::sfnt::Tag, f32)> {
+        if self.variation.is_default() {
+            return Vec::new();
+        }
+        self.variation.table_coordinates().collect()
+    }
+}
+
 /// Family, weight and style the engine read from a registered font.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FaceInfo {

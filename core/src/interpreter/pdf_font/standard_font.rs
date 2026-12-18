@@ -2,7 +2,8 @@ use crate::hash::FxHashMap;
 use crate::interpreter::pdf_font::GlyphId;
 use crate::interpreter::pdf_font::ProgramLoader;
 use crate::interpreter::pdf_font::cmap::BfString;
-use crate::interpreter::pdf_font::generated::{glyph_names, metrics, standard, symbol, zapf_dings};
+use crate::interpreter::pdf_font::generated::{metrics, standard, symbol, zapf_dings};
+use crate::interpreter::pdf_font::glyph_names;
 use crate::interpreter::pdf_font::program::FontProgram;
 use crate::interpreter::pdf_font::true_type::{Width, read_encoding, read_widths};
 use crate::interpreter::pdf_font::{

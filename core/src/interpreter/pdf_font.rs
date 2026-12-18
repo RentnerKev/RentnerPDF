@@ -5,8 +5,7 @@ use crate::geometry::{BezPath, Vec2};
 use crate::hash::FxHashMap;
 use crate::interpreter::pdf_font::cid::Type0Font;
 use crate::interpreter::pdf_font::generated::{
-    glyph_names, mac_expert, mac_os_roman, mac_roman, standard, tex_glyph_names, win_ansi,
-    zapf_dings,
+    mac_expert, mac_os_roman, mac_roman, standard, tex_glyph_names, win_ansi, zapf_dings,
 };
 use crate::interpreter::pdf_font::true_type::TrueTypeFont;
 use crate::interpreter::pdf_font::type1::Type1Font;
@@ -29,6 +28,7 @@ use std::sync::Arc;
 mod cid;
 mod cmap;
 mod generated;
+mod glyph_names;
 mod outline;
 mod program;
 mod standard_font;

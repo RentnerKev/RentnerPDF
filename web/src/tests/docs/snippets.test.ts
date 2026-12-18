@@ -59,6 +59,7 @@ const modules = [
     'usage/standards.tsx',
     'usage/preview/preview.tsx',
     'usage/preview/live-preview.tsx',
+    'usage/preview/viewer-forms.tsx',
     'usage/preview/preview-route.ts',
     'usage/preview/viewer-control.tsx',
     'migration/mapping.tsx',
