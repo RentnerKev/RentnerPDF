@@ -34,6 +34,7 @@ function fixture(cacheBytes = 8) {
                 fields: [],
             }),
         ),
+        invoice: mock(() => Promise.resolve(undefined)),
         file: mock((_request: ViewerFileRequest) =>
             Promise.resolve(new Blob(['PDF'])),
         ),

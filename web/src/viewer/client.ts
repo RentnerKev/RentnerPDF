@@ -19,6 +19,7 @@ import type {
 } from './Types/protocol.ts'
 import type {
     OpenPdfOptions,
+    PdfInvoiceFile,
     PdfOutlineItem,
     PdfPageContent,
     PdfPageFrame,
@@ -329,6 +330,14 @@ class ViewerClient {
         const reply = await this.#run({ type: 'outline' })
         if (reply.type !== 'outline') throw new Error('Expected PDF bookmarks')
         return reply.items
+    }
+
+    async invoice(): Promise<PdfInvoiceFile | undefined> {
+        const source = this.#source
+        if (source && 'layout' in source) return source.layout.invoice
+        const reply = await this.#run({ type: 'invoice' })
+        if (reply.type !== 'invoice') throw new Error('Expected invoice data')
+        return reply.file
     }
 
     async file({

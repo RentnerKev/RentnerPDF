@@ -142,7 +142,7 @@ export const viewerCss = `@layer base{${rules(
         `§pageOption¨:hover{¬¦hover)}` +
         `§pageOption¨[aria-selected="true"]{¬¦selected);color:¦accent)}` +
         `§pageList¨:focus-visible [data-current]{outline:2px solid ¦accent);outline-offset:-2px}` +
-        `§exportFooter¨{display:grid;gap:6px;°6px;border-top:1px solid ¦border)}` +
+        `§exportFooter¨,§invoiceFooter¨{display:grid;gap:6px;°6px;border-top:1px solid ¦border)}` +
         `§mergeList¨{list-style:none;margin:0;°0;display:grid;grid-template-columns:minmax(0,1fr);gap:4px;max-height:130px;overflow-y:auto}` +
         `§mergeItem¨{display:flex;align-items:center;gap:3px}` +
         `§mergeItem¨ button{width:26px;min-height:26px;font-size:15px}` +
@@ -160,6 +160,9 @@ export const viewerCss = `@layer base{${rules(
         `§annotationText¨{font-size:13px;line-height:1.35;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}` +
         `§commentInput¨{display:block;width:100%;°5px 7px;font-size:13px;line-height:1.35;resize:vertical}` +
         `§commentMarker¨:focus-visible,§pageComment¨:focus-visible{outline:2px solid ¦accent);outline-offset:2px}` +
+        `§invoiceData¨{margin:0;°6px 10px;font-size:13px;line-height:1.35;overflow-wrap:anywhere}` +
+        `§invoiceData¨ dt{color:¦muted)}` +
+        `§invoiceData¨ dd{margin:0 0 8px}` +
         `§message¨{min-height:100%;display:grid;place-items:center;°16px;±;text-align:center}` +
         `§pageMessage¨{°8px;text-align:center;color:#475569}` +
         `§progress¨{accent-color:¦accent)}` +

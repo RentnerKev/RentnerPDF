@@ -36,6 +36,14 @@ export interface PdfOutlineItem {
     readonly children: readonly PdfOutlineItem[]
 }
 
+/** The XML of an electronic invoice inside a PDF. */
+export interface PdfInvoiceFile {
+    /** Its name in the PDF, for example `factur-x.xml`. */
+    readonly name: string
+    /** The original bytes. Empty if the PDF has them in a damaged form. */
+    readonly xml: Blob
+}
+
 /** Values keyed by fully qualified AcroForm name. Buttons use their PDF export value, or an empty string when off. */
 export type PdfFormValues = Readonly<Record<string, string>>
 
@@ -219,6 +227,13 @@ export interface PdfViewerDocument {
     readonly isEncrypted: boolean
     /** Read bookmarks on demand. Page indices are zero-based. */
     getOutline(options?: PdfPageOptions): Promise<readonly PdfOutlineItem[]>
+    /**
+     * The embedded XML of a Factur-X or ZUGFeRD invoice, or undefined
+     * without one. The file is not checked.
+     */
+    getInvoiceFile(
+        options?: PdfPageOptions,
+    ): Promise<PdfInvoiceFile | undefined>
     /** Page indices start at zero. */
     getPageSize(index: number): PdfPageSize
     /** Extract text and link regions independently of the raster scale. */

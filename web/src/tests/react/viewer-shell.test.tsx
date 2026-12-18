@@ -16,6 +16,7 @@ import type {
     ViewerTools,
 } from '../../react/Types/viewer.ts'
 import { annotationTools } from '../../react/viewer-annotation-tools.ts'
+import { ViewerInvoice } from '../../react/viewer-invoice.tsx'
 import { ViewerSearchBar } from '../../react/viewer-search-bar.tsx'
 import { ViewerShell } from '../../react/viewer-shell.tsx'
 import { ViewerSidebar } from '../../react/viewer-sidebar.tsx'
@@ -28,6 +29,8 @@ import {
     type HostElement,
 } from './client-root.ts'
 import { withPageDocument } from './page-document.ts'
+import { fixture } from '../fixtures.ts'
+import { withDomParser } from '../invoice/dom-parser.ts'
 
 // React exposes act() in its development build.
 const clientTest = test.skipIf(process.env.NODE_ENV === 'production')
@@ -80,6 +83,7 @@ function fakeDocument(
         pageCount: contents.length,
         isEncrypted: false,
         getOutline: async () => outline,
+        getInvoiceFile: async () => undefined,
         getPageSize: () => size,
         getPageContent: async (index) => contents[index] ?? emptyPage,
         getPdfBlob: async () => new Blob(['%PDF-']),
@@ -368,6 +372,123 @@ clientTest('has no comments for encrypted PDFs', async () => {
         { tools: { ...tools, annotations: annotationTools } },
     )
 })
+
+const labels = (root: HostElement) =>
+    byTag(root, 'BUTTON').map(({ textContent }) => textContent)
+const invoiceTools = { ...tools, Invoice: ViewerInvoice }
+const invoiceFile = (xml: string | Uint8Array) => ({
+    name: 'ZUGFeRD/invoice.xml',
+    xml: new Blob([typeof xml === 'string' ? xml : new Uint8Array(xml)]),
+})
+
+clientTest('shows the invoice data of the PDF and saves its XML', async () => {
+    const xml = fixture('zugferd/factur-x.xml')
+    const document = fakeDocument({
+        getInvoiceFile: async () => invoiceFile(xml),
+    })
+    const show = () =>
+        withViewer(
+            ready(document),
+            async ({ get, until, viewport, errors }) => {
+                const panel = get('Invoice data')
+                await until(() => byTag(panel, 'DL').length === 1)
+                const rows = byTag(panel, 'DL')[0]!.children.map((row) =>
+                    row.children.map(({ textContent }) => textContent),
+                )
+                expect(rows).toEqual([
+                    ['Invoice number', 'RE-2026-0042'],
+                    ['Document type', 'Invoice'],
+                    ['Issue date', '2026-12-01'],
+                    [
+                        'Seller',
+                        'Muster IT GmbHMusterstraße 112345 MusterstadtDEVAT ID DE123456789',
+                    ],
+                    ['Buyer', 'Beispiel AGBeispielweg 254321 BeispielstadtDE'],
+                    ['Currency', 'EUR'],
+                    ['Total without VAT', '705.00 EUR'],
+                    ['VAT', '133.95 EUR'],
+                    ['Total with VAT', '838.95 EUR'],
+                    ['Amount due', '838.95 EUR'],
+                    ['Profile', 'EN 16931'],
+                ])
+                await withPageDocument(async ({ downloads }) => {
+                    await fire(
+                        byText(viewport.parentNode!, 'Download XML'),
+                        'click',
+                    )
+                    expect(downloads[0]?.name).toBe('ZUGFeRD_invoice.xml')
+                    expect(await downloads[0]!.file).toEqual(xml)
+                })
+                expect(errors).toEqual([])
+            },
+            { tools: invoiceTools, sidebar: 'invoice' },
+        )
+    await withDomParser(show)
+})
+
+clientTest('says why there is no invoice data to show', async () => {
+    const failure = new Error('too large')
+    const cases = [
+        [undefined, 'contains no invoice data', false],
+        ['', 'is damaged', false],
+        ['<Invoice>', 'is damaged', true],
+        ['<Invoice/>', 'cannot show this kind', true],
+        [failure, 'Could not read', false],
+    ] as const
+    await withDomParser(async () => {
+        for (const [content, message, hasFile] of cases) {
+            const reading = Promise.withResolvers<void>()
+            const document = fakeDocument({
+                getInvoiceFile: async () => {
+                    await reading.promise
+                    if (content instanceof Error) throw content
+                    return content === undefined
+                        ? undefined
+                        : invoiceFile(content)
+                },
+            })
+            // oxlint-disable-next-line no-await-in-loop -- One viewer after another.
+            await withViewer(
+                ready(document),
+                async ({ get, until, errors }) => {
+                    const panel = get('Invoice data')
+                    expect(panel.textContent).toBe('Reading the invoice data…')
+                    reading.resolve()
+                    await until(() => panel.textContent.includes(message))
+                    expect(
+                        labels(panel.parentNode!).includes('Download XML'),
+                    ).toBe(hasFile)
+                    expect(errors).toEqual(
+                        content instanceof Error ? [failure] : [],
+                    )
+                },
+                { tools: invoiceTools, sidebar: 'invoice' },
+            )
+        }
+    })
+})
+
+clientTest(
+    'offers the invoice data only when the app asks for it',
+    async () => {
+        const viewer = ready(fakeDocument())
+        await withViewer(
+            viewer,
+            async ({ press, update, viewport, all }) => {
+                const root = viewport.parentNode!
+                await press('b')
+                expect(labels(root)).toContain('Outline')
+                expect(labels(root)).not.toContain('Invoice')
+                await update({ toolbar: { invoice: true } })
+                await fire(byText(root, 'Invoice'), 'click')
+                expect(all('Invoice data')).toHaveLength(1)
+                await update({ toolbar: true })
+                expect(all('Invoice data')).toEqual([])
+            },
+            { tools: invoiceTools },
+        )
+    },
+)
 
 clientTest('keeps its keys away from text fields', async () => {
     await withViewer(ready(fakeDocument()), async ({ get, press }) => {

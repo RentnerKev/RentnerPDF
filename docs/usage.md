@@ -1967,6 +1967,46 @@ export async function exportSelection(file: File, terms: Blob): Promise<Blob> {
 
 The first export loads the WebAssembly engine in the worker of the viewer, as the download of a `document` source does.
 
+#### Invoice data
+
+The **Invoice** tab of the sidebar shows the data of an electronic invoice beside its pages: number, type, date, seller, buyer, currency and totals. **Download XML** saves the embedded file byte for byte. Everything happens in the browser, and nothing is sent to a server.
+
+The tab is off by default. `toolbar={{ invoice: true }}` adds it, and `sidebar="invoice"` also opens the viewer with it.
+
+| Invoice data                                                                           | In the tab                                             |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Factur-X 1.0 and ZUGFeRD 2.0 or later: MINIMUM, BASIC WL, BASIC, EN 16931 and EXTENDED | Shown                                                  |
+| XRechnung in CII syntax as a profile of ZUGFeRD                                        | Shown                                                  |
+| Another profile with the same XML structure                                            | Shown with the identifier of the profile               |
+| ZUGFeRD 1.0, Order-X, and other XML under one of the file names                        | Reported as another kind of data, with the XML to save |
+| Damaged XML or XML with a document type declaration                                    | Reported as damaged, with the XML to save              |
+| None                                                                                   | Reported                                               |
+
+- The viewer finds the file by its name: `factur-x.xml`, `xrechnung.xml`, `zugferd-invoice.xml` or `order-x.xml`. Without one of them, it takes the first embedded `.xml` file that contains such an invoice.
+- The tab shows the values of the XML as they are. A value that the XML does not have is "Not specified", for example the address of the buyer in the MINIMUM profile.
+- It does not validate the invoice or compare it with the pages. Use a validator such as Mustang or KoSIT for that.
+- Line items, payment details and attachments of the invoice are only in the XML.
+- The [live preview](#live-preview) has no such tab.
+
+Without the interface, `getInvoiceFile()` of an opened PDF returns the name and the original XML:
+
+<!-- snippet: web/src/tests/docs/usage/preview/viewer-invoice.ts#invoice -->
+
+```ts
+import { openPdf } from '@rentnerkev/pdf/viewer/core'
+
+/** The XML of an electronic invoice, or undefined for any other PDF. */
+export async function readInvoiceXml(file: File): Promise<string | undefined> {
+    const pdf = await openPdf(file)
+    try {
+        const invoice = await pdf.getInvoiceFile()
+        return await invoice?.xml.text()
+    } finally {
+        pdf.close()
+    }
+}
+```
+
 ### PDF files in the page
 
 In browsers, the WebAssembly engine renders in a Web Worker, so the page stays responsive while a document renders. `createWorkerEngine()` on the page and `serveRenderWorker()` in the worker connect the two.

@@ -8,6 +8,7 @@ export type {
     PdfFormField,
     PdfFormValues,
     PdfHighlight,
+    PdfInvoiceFile,
     PdfMergeSource,
     PdfOutlineItem,
     PdfViewerProgress,

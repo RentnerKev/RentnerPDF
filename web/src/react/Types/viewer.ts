@@ -31,9 +31,9 @@ import type { PdfSearchMatch } from '../viewer-search.ts'
 export type PdfViewerTheme = 'auto' | 'light' | 'dark'
 export type PdfViewerPageMode = 'single' | 'spread'
 export type PdfViewerSidebarTab =
-    'thumbnails' | 'outline' | 'comments' | 'export'
+    'thumbnails' | 'outline' | 'comments' | 'export' | 'invoice'
 
-/** Toolbar groups and their shortcuts. Omitted groups are enabled. */
+/** Toolbar groups and their shortcuts. Omitted ones are on, except `invoice`. */
 export interface PdfViewerToolbarOptions {
     readonly navigation?: boolean
     readonly zoom?: boolean
@@ -50,6 +50,11 @@ export interface PdfViewerToolbarOptions {
      * downloaded PDF. Follows `download` unless set.
      */
     readonly annotations?: boolean
+    /**
+     * The sidebar tab with the data of an embedded Factur-X or ZUGFeRD
+     * invoice. Off unless set here or opened with `sidebar="invoice"`.
+     */
+    readonly invoice?: boolean
     readonly print?: boolean
     readonly fullscreen?: boolean
     readonly sidebar?: boolean
@@ -181,6 +186,9 @@ export type PdfViewerPart =
     | 'annotationText'
     | 'commentInput'
     | 'removeAnnotationButton'
+    | 'invoiceData'
+    | 'invoiceFooter'
+    | 'downloadInvoiceButton'
     | 'pages'
     | 'page'
     | 'canvas'
@@ -360,6 +368,13 @@ export interface ViewerTools {
     readonly Export?: ComponentType<ViewerExportProps>
     /** Left out where the reader cannot add to the document. */
     readonly annotations?: ViewerAnnotationTools
+    /** Left out where the document is no file that could be an invoice. */
+    readonly Invoice?: ComponentType<ViewerInvoiceProps>
+}
+
+export interface ViewerInvoiceProps extends ViewerToolProps {
+    readonly part: ViewerPart
+    readonly document: PdfViewerDocument
 }
 
 export interface ViewerAnnotationTools {
@@ -516,7 +531,8 @@ export interface ViewerSidebarProps {
     readonly onError: (error: unknown) => void
     readonly canExportPages: boolean
     readonly canAnnotate: boolean
-    /** The content of the tabs for comments and for the export. */
+    readonly canReadInvoice: boolean
+    /** The content of every tab but the thumbnails and the outline. */
     readonly children?: ReactNode
 }
 
@@ -601,6 +617,7 @@ export interface PdfViewerLogicResult {
         readonly canExportPages: boolean
         readonly exportPages: PageArrangement
         readonly canAnnotate: boolean
+        readonly canReadInvoice: boolean
         readonly annotations: ViewerAnnotations
         readonly search: ViewerSearch
         readonly forms: ViewerForms

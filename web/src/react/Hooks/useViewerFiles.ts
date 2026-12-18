@@ -8,7 +8,7 @@ import type {
 import type { ViewerExportParts } from '../Types/viewer.ts'
 import type { ViewerAnnotation } from '../viewer-annotations.ts'
 import type { ViewerForms } from './useViewerForms.ts'
-import { downloadName, downloadPdf, printPdf } from '../viewer-files.ts'
+import { downloadBlob, downloadName, printPdf } from '../viewer-files.ts'
 
 export function useViewerFiles(
     pdf: PdfViewerDocument | undefined,
@@ -90,7 +90,10 @@ export function useViewerFiles(
                         (parts.before.length || parts.after.length
                             ? '-merged'
                             : '-pages')
-                    downloadPdf(blob, name.replace(/(?=\.pdf$)/i, suffix ?? ''))
+                    downloadBlob(
+                        blob,
+                        name.replace(/(?=\.pdf$)/i, suffix ?? ''),
+                    )
                 } else {
                     const lifecycle = printLifecycle.current
                     if (lifecycle && !lifecycle.signal.aborted)

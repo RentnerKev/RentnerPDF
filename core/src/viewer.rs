@@ -10,7 +10,8 @@ mod security;
 mod wasm;
 
 pub use content::{
-    FieldOption, FieldRegion, FieldType, LinkDestination, LinkRegion, PageContent, TextRegion,
+    FieldOption, FieldRegion, FieldType, InvoiceFile, LinkDestination, LinkRegion, PageContent,
+    TextRegion,
 };
 pub use layout::{LayoutDocument, LayoutFonts};
 
