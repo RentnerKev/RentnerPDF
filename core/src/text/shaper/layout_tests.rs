@@ -16,6 +16,9 @@ use crate::text::style::NumericVariants;
 
 use super::random_tables::{Generator, Random, Table};
 
+#[path = "universal_tests.rs"]
+mod universal_tests;
+
 const SOURCE: &[u8] = include_bytes!("../../../../fixtures/fonts/OpenSans-Variable-Subset.ttf");
 /// The characters of the texts; their glyphs are what the lookups are about.
 const LETTERS: [char; 8] = ['a', 'b', 'd', 'e', 'g', 'h', 'n', 'o'];
@@ -26,6 +29,16 @@ const MARKS: [(char, u16); 3] = [('\u{301}', 44), ('\u{308}', 45), ('\u{323}', 4
 /// `SOURCE` with other `tables`. Its glyphs keep their outlines in all weights,
 /// unless the font is `varied`.
 fn font(tables: &[(&[u8; 4], Vec<u8>)], varied: bool, vertical: bool) -> Vec<u8> {
+    font_for(tables, varied, vertical, &characters())
+}
+
+/// Like [`font`], for other `characters` and their glyphs.
+fn font_for(
+    tables: &[(&[u8; 4], Vec<u8>)],
+    varied: bool,
+    vertical: bool,
+    characters: &[(char, u16)],
+) -> Vec<u8> {
     let source = FontRef::new(SOURCE).unwrap();
     let mut kept = vec![
         b"OS/2", b"avar", b"fvar", b"glyf", b"head", b"hhea", b"hmtx", b"loca", b"maxp", b"name",
@@ -39,7 +52,7 @@ fn font(tables: &[(&[u8; 4], Vec<u8>)], varied: bool, vertical: bool) -> Vec<u8>
         .filter(|tag| tables.iter().all(|(other, _)| other != tag))
         .map(|tag| (tag, source.table_data(Tag::new(tag)).unwrap().to_vec()));
     let mut all: Vec<_> = kept.chain(tables.iter().cloned()).collect();
-    all.push((b"cmap", characters()));
+    all.push((b"cmap", character_map(characters)));
     if vertical {
         let vertical: Vec<_> = (0..source.num_glyphs() as u16)
             .flat_map(|glyph| [1800 + 3 * glyph, 200 + glyph])
@@ -82,16 +95,21 @@ fn points() -> Vec<u16> {
         .collect()
 }
 
-/// A `cmap` table for the characters of the texts.
-fn characters() -> Vec<u8> {
+/// The characters of the texts and their glyphs.
+fn characters() -> Vec<(char, u16)> {
     let source = UnicodeMap::new(SOURCE.to_vec().into(), 0).unwrap();
     let letters = LETTERS.map(|letter| (letter, source.map(letter).unwrap().to_u32() as u16));
+    letters.into_iter().chain(MARKS).collect()
+}
+
+/// A `cmap` table for `characters`, in sorted order.
+fn character_map(characters: &[(char, u16)]) -> Vec<u8> {
     let mut map = Table::new(&[0, 1, 3, 10, 0, 12, 12, 0]).finish();
-    let count = (letters.len() + MARKS.len()) as u32;
+    let count = characters.len() as u32;
     for value in [16 + 12 * count, 0, count] {
         map.extend(value.to_be_bytes());
     }
-    for (character, glyph) in letters.into_iter().chain(MARKS) {
+    for &(character, glyph) in characters {
         for value in [character.into(), character.into(), u32::from(glyph)] {
             map.extend(value.to_be_bytes());
         }

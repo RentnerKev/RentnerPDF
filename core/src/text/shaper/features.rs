@@ -4,7 +4,7 @@ use std::sync::Arc;
 use crate::fonts::sfnt::FontRef;
 #[cfg(test)]
 use crate::fonts::sfnt::layout::GlyphDefinitions;
-use crate::fonts::sfnt::layout::{LanguageSystem, Layout};
+use crate::fonts::sfnt::layout::{Layout, Script};
 use crate::fonts::sfnt::{F2Dot14, Location};
 
 #[cfg(test)]
@@ -22,6 +22,18 @@ pub(super) struct LookupStep {
     pub(super) stage: u8,
     /// Zero permits every glyph. A nonzero value selects the applicable forms.
     pub(super) forms: u16,
+    /// Whether a zero width joiner in the input of a lookup stops it, as some
+    /// features of the Universal Shaping Engine want.
+    pub(super) joiners: bool,
+    /// Whether the lookups stay in the syllable of the glyph that they start
+    /// at, as those of the features from `locl` to `cjct` of the Universal
+    /// Shaping Engine do. Those of a required feature never do.
+    pub(super) syllables: bool,
+    /// Whether alternate substitutions apply. HarfRust takes the alternate by
+    /// the bits that the features of a lookup set on a glyph, which gives
+    /// none if a feature for some forms shares the lookup with one for all
+    /// glyphs in a stage.
+    pub(super) alternates: bool,
     pub(super) starts: Option<Arc<CompiledLookup>>,
     pub(super) pairs: Option<Arc<CompiledPairLookup>>,
 }
@@ -31,6 +43,12 @@ pub(in crate::text) struct Plan {
     pub(super) gsub: Vec<LookupStep>,
     pub(super) gpos: Vec<LookupStep>,
     pub(super) has_kern: bool,
+    /// Whether the language system of `GSUB` lists `rphf`. HarfRust records
+    /// the glyph that `rphf` replaces as a repha only then, and not for a
+    /// required feature with that tag alone.
+    pub(super) repha: bool,
+    /// The shaper, which can depend on the scripts of the font.
+    pub(super) kind: ScriptKind,
 }
 
 impl Plan {
@@ -39,8 +57,11 @@ impl Plan {
         let has_gdef_classes = broken_definitions::read(font)
             .and_then(GlyphDefinitions::glyph_classes)
             .is_some();
+        let kind = kind(font.gsub().ok(), key);
+        let mut repha = false;
         let gsub = font.gsub().ok().map_or_else(Vec::new, |layout| {
-            let mut steps = plan(layout, location, key, true).0;
+            let (mut steps, listed) = plan(layout, location, key, kind, true);
+            repha = listed.rphf;
             for step in &mut steps {
                 if let Some(lookup) = layout.lookup(step.index) {
                     step.starts = Some(Arc::new(compile_lookup(lookup, true, has_gdef_classes)));
@@ -51,7 +72,7 @@ impl Plan {
         let (gpos, has_kern) = font.gpos().ok().map_or_else(
             || (Vec::new(), false),
             |layout| {
-                let (mut steps, has_kern) = plan(layout, location, key, false);
+                let (mut steps, listed) = plan(layout, location, key, kind, false);
                 for step in &mut steps {
                     if let Some(lookup) = layout.lookup(step.index) {
                         let compiled = Arc::new(compile_lookup(lookup, false, has_gdef_classes));
@@ -61,13 +82,15 @@ impl Plan {
                         step.starts = Some(compiled);
                     }
                 }
-                (steps, has_kern)
+                (steps, listed.kern)
             },
         );
         Self {
             gsub,
             gpos,
             has_kern,
+            repha,
+            kind,
         }
     }
 
@@ -77,8 +100,11 @@ impl Plan {
         location: &Location,
         key: &RunKey<'_>,
     ) -> Self {
+        let kind = kind(face.gsub(data), key);
+        let mut repha = false;
         let gsub = face.gsub(data).map_or_else(Vec::new, |layout| {
-            let mut steps = plan(layout, location, key, true).0;
+            let (mut steps, listed) = plan(layout, location, key, kind, true);
+            repha = listed.rphf;
             for step in &mut steps {
                 step.starts = face.compiled_gsub(data, step.index);
             }
@@ -87,7 +113,7 @@ impl Plan {
         let (gpos, has_kern) = face.gpos(data).map_or_else(
             || (Vec::new(), false),
             |layout| {
-                let (mut steps, has_kern) = plan(layout, location, key, false);
+                let (mut steps, listed) = plan(layout, location, key, kind, false);
                 for step in &mut steps {
                     if let Some(compiled) = face.compiled_gpos(data, step.index) {
                         if !key.vertical {
@@ -96,35 +122,51 @@ impl Plan {
                         step.starts = Some(compiled);
                     }
                 }
-                (steps, has_kern)
+                (steps, listed.kern)
             },
         );
         Self {
             gsub,
             gpos,
             has_kern,
+            repha,
+            kind,
         }
     }
+}
+
+/// The shaper of a run, which depends on the script that the font's `GSUB`
+/// table has for it.
+fn kind(gsub: Option<Layout<'_>>, key: &RunKey<'_>) -> ScriptKind {
+    let chosen = gsub.and_then(|layout| select_script(layout, key.script));
+    ScriptKind::of(key, chosen.map(|(tag, _)| tag))
+}
+
+/// The script of the layout table for the run, or the fallback that the table
+/// has for other scripts.
+fn select_script(layout: Layout<'_>, script: [u8; 4]) -> Option<([u8; 4], Script<'_>)> {
+    let [new, old] = script_tags(script);
+    let select = |name: &[u8; 4]| {
+        layout
+            .scripts()
+            .find(|(tag, _)| tag.get() == name)
+            .map(|(_, script)| (*name, script))
+    };
+    select(&new)
+        .or_else(|| select(&old))
+        .or_else(|| select(b"DFLT"))
+        .or_else(|| select(b"dflt"))
+        .or_else(|| select(b"latn"))
 }
 
 fn plan(
     layout: Layout<'_>,
     location: &Location,
     key: &RunKey<'_>,
+    kind: ScriptKind,
     substitution: bool,
-) -> (Vec<LookupStep>, bool) {
-    let [new, old] = script_tags(key.script);
-    let select = |name| {
-        layout
-            .scripts()
-            .find(|(tag, _)| tag.get() == name)
-            .map(|(_, script)| script)
-    };
-    let script = select(&new)
-        .or_else(|| select(&old))
-        .or_else(|| select(b"DFLT"))
-        .or_else(|| select(b"dflt"))
-        .or_else(|| select(b"latn"));
+) -> (Vec<LookupStep>, Listed) {
+    let script = select_script(layout, key.script).map(|(_, script)| script);
     let language = script.and_then(|script| {
         let tag = key
             .language
@@ -139,18 +181,19 @@ fn plan(
     let variations = layout
         .feature_variations()
         .and_then(|data| active_variations(data, location));
+    // The features of the language system, and whether each is the required
+    // one. That can also be in the list, and then counts twice, like in
+    // HarfRust.
     let mut features = Vec::new();
     if let Some(language) = language {
-        features.extend(language.feature_indices());
-        if let Some(required) = language.required_feature()
-            && !features.contains(&required)
-        {
-            features.push(required);
+        features.extend(language.feature_indices().map(|index| (index, false)));
+        if let Some(required) = language.required_feature() {
+            features.push((required, true));
         }
     }
     let missing_vert = key.vertical
         && substitution
-        && !features.iter().any(|&index| {
+        && !features.iter().any(|&(index, _)| {
             layout
                 .feature(index)
                 .is_some_and(|(tag, _)| tag.get() == b"vert")
@@ -161,18 +204,17 @@ fn plan(
             (layout.feature(index)?.0.get() == b"vert").then_some(index)
         })
     {
-        features.push(index);
+        features.push((index, false));
     }
-    let required = language.and_then(LanguageSystem::required_feature);
-    let kind = ScriptKind::of(key);
     let mut steps = Vec::new();
-    let mut has_kern = false;
-    for index in features {
+    let mut listed = Listed::default();
+    for (index, required) in features {
         let Some((tag, feature)) = layout.feature(index) else {
             continue;
         };
+        listed.rphf |= substitution && !required && tag.get() == b"rphf";
         let mut stage = stage(*tag.get(), substitution, key, kind);
-        if Some(index) == required {
+        if required {
             // A language system always needs this feature, even if the text
             // turns features with the same tag off, and for every glyph. The
             // specification does not say when. Like in HarfRust, it comes
@@ -182,7 +224,28 @@ fn plan(
         let Some((stage, forms)) = stage else {
             continue;
         };
-        has_kern |= !substitution && tag.get() == b"kern";
+        listed.kern |= !substitution && tag.get() == b"kern";
+        let syllables = kind == ScriptKind::Universal && (2..=5).contains(&stage) && !required;
+        let joiners = kind == ScriptKind::Universal
+            && !required
+            && matches!(
+                tag.get(),
+                b"akhn"
+                    | b"rphf"
+                    | b"pref"
+                    | b"rkrf"
+                    | b"abvf"
+                    | b"blwf"
+                    | b"half"
+                    | b"pstf"
+                    | b"vatu"
+                    | b"cjct"
+                    | b"abvs"
+                    | b"blws"
+                    | b"haln"
+                    | b"pres"
+                    | b"psts"
+            );
         let alternate = variations.and_then(|data| changed_feature(data, index));
         let mut add = |lookup| {
             if steps.len() < MAX_STEPS {
@@ -190,6 +253,9 @@ fn plan(
                     index: lookup,
                     stage,
                     forms,
+                    joiners,
+                    syllables,
+                    alternates: true,
                     starts: None,
                     pairs: None,
                 });
@@ -212,20 +278,43 @@ fn plan(
             break;
         }
     }
-    steps.sort_unstable_by_key(|step| (step.stage, step.index));
+    // A lookup that several features of a stage share keeps whether it stays
+    // in syllables from the one that comes first in this order, like in
+    // HarfRust: those that leave joiners to the font, those for some forms,
+    // and those that do not stay in syllables, such as a required feature.
+    steps.sort_unstable_by_key(|step| {
+        (
+            step.stage,
+            step.index,
+            !step.joiners,
+            step.forms == 0,
+            step.syllables,
+        )
+    });
     steps.dedup_by(|b, a| {
         if a.stage == b.stage && a.index == b.index {
+            a.alternates &= b.alternates && (a.forms == 0) == (b.forms == 0);
             if a.forms == 0 || b.forms == 0 {
                 a.forms = 0;
             } else {
                 a.forms |= b.forms;
             }
+            a.joiners |= b.joiners;
             true
         } else {
             false
         }
     });
-    (steps, has_kern)
+    (steps, listed)
+}
+
+/// What the language system of a layout table lists besides lookups.
+#[derive(Clone, Copy, Default)]
+struct Listed {
+    /// A feature `kern` with a stage, which replaces the `kern` table.
+    kern: bool,
+    /// A feature `rphf`, see [`Plan::repha`].
+    rphf: bool,
 }
 
 fn stage(
@@ -272,7 +361,34 @@ fn stage(
                 return Some((6, 0));
             }
         }
-        ScriptKind::Indic | ScriptKind::Universal | ScriptKind::Khmer | ScriptKind::Myanmar => {
+        ScriptKind::Universal => {
+            // The stages of the Universal Shaping Engine. Its specification
+            // leaves open when the features of the direction come; like in
+            // HarfRust, they come before those of the shaper.
+            let form = match &tag {
+                b"isol" => Form::Isolated,
+                b"init" => Form::Initial,
+                b"medi" => Form::Medial,
+                b"fina" => Form::Final,
+                _ => Form::None,
+            };
+            if form != Form::None {
+                return Some((10, form.bit()));
+            }
+            match &tag {
+                b"ltra" | b"ltrm" if !key.rtl => return Some((1, 0)),
+                b"rtla" | b"rtlm" if key.rtl => return Some((1, 0)),
+                b"locl" | b"ccmp" | b"nukt" | b"akhn" => return Some((2, 0)),
+                b"rphf" => return Some((3, Form::Reph.bit())),
+                b"pref" => return Some((4, 0)),
+                b"rkrf" | b"abvf" | b"blwf" | b"half" | b"pstf" | b"vatu" | b"cjct" => {
+                    return Some((5, 0));
+                }
+                b"abvs" | b"blws" | b"haln" | b"pres" | b"psts" => return Some((11, 0)),
+                _ => {}
+            }
+        }
+        ScriptKind::Indic | ScriptKind::Khmer | ScriptKind::Myanmar => {
             match &tag {
                 b"locl" | b"ccmp" | b"nukt" | b"akhn" => return Some((1, 0)),
                 b"rphf" => return Some((2, Form::Reph.bit())),

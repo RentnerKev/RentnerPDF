@@ -2,10 +2,12 @@ use crate::fonts::sfnt::layout::{GlyphDefinitions, Layout};
 
 use super::accel::GlyphDigest;
 use super::matching::{
-    Atom, BASE, Classes, Filter, LIGATURE, MARK, PreparedLookup, contextual, coverage,
+    Atom, BASE, Classes, Filter, LIGATURE, MARK, PreparedLookup, Syllables, contextual, coverage,
 };
-use super::scripts::{ScriptKind, reposition_reph};
-use super::{Glyph, LookupStep, MAX_CONTEXT, MAX_LOOKUP_DEPTH, RunKey, Work, offset, u16_at};
+use super::scripts::{
+    Role, Scalar, ScriptKind, find_universal_syllables, flags, reposition_reph, role,
+};
+use super::{Glyph, LookupStep, MAX_CONTEXT, MAX_LOOKUP_DEPTH, Work, offset, u16_at};
 
 #[allow(clippy::too_many_arguments)]
 pub(super) fn apply(
@@ -16,7 +18,8 @@ pub(super) fn apply(
     run_digest: &mut GlyphDigest,
     work: &mut Work,
     steps: &[LookupStep],
-    key: &RunKey<'_>,
+    kind: ScriptKind,
+    universal: Universal<'_>,
 ) -> Option<bool> {
     let count = items.len();
     let mut buffer = Buffer {
@@ -28,16 +31,30 @@ pub(super) fn apply(
         ligatures: 0,
         limit: count.saturating_mul(16).saturating_add(32).min(1 << 20),
         mutated: false,
+        forms: 0,
+        joiners: false,
+        syllables: Syllables::Input,
+        alternates: true,
     };
-    let kind = ScriptKind::of(key);
     let mut reordered = false;
     let mut any_mutated = false;
+    let mut stage = 0;
+    // Whether lookups before the syllables of the Universal Shaping Engine
+    // changed glyphs.
+    let mut early = false;
     for step in steps {
-        if !reordered
+        if kind == ScriptKind::Universal {
+            if early && step.stage >= SYLLABLES {
+                resegment(buffer.items, buffer.work, universal.script)?;
+                early = false;
+            }
+            pause_universal(buffer.items, buffer.work, stage, step.stage, universal.repha)?;
+            stage = step.stage;
+        } else if !reordered
             && step.stage >= 10
             && matches!(
                 kind,
-                ScriptKind::Indic | ScriptKind::Universal | ScriptKind::Myanmar | ScriptKind::Khmer
+                ScriptKind::Indic | ScriptKind::Myanmar | ScriptKind::Khmer
             )
         {
             reposition_reph(buffer.items);
@@ -61,7 +78,18 @@ pub(super) fn apply(
             continue;
         };
         let compiled = step.starts.as_deref();
-        let prepared = PreparedLookup::new(lookup, defs, classes, compiled);
+        let mut prepared = PreparedLookup::new(lookup, defs, classes, compiled);
+        buffer.forms = step.forms;
+        buffer.joiners = step.joiners;
+        buffer.alternates = step.alternates;
+        if kind == ScriptKind::Universal {
+            buffer.syllables = if step.syllables {
+                Syllables::All
+            } else {
+                Syllables::Off
+            };
+        }
+        prepared.filter.syllables = buffer.syllables;
         let reverse = compiled.map_or_else(
             || lookup.lookup_type() == 8 || lookup.subtable(0).is_some_and(|(op, _)| op == 8),
             |c| c.reverse,
@@ -70,7 +98,7 @@ pub(super) fn apply(
         if reverse {
             for i in (0..buffer.items.len()).rev() {
                 buffer.work.step()?;
-                if (step.forms == 0 || step.forms & buffer.items[i].scalar.form.bit() != 0)
+                if (step.forms == 0 || step.forms & buffer.items[i].scalar.forms() != 0)
                     && prepared.accepts(&buffer.items[i], buffer.work)
                 {
                     buffer.apply_at(&prepared, i, 0);
@@ -80,7 +108,7 @@ pub(super) fn apply(
             let mut i = 0;
             while i < buffer.items.len() {
                 buffer.work.step()?;
-                if (step.forms == 0 || step.forms & buffer.items[i].scalar.form.bit() != 0)
+                if (step.forms == 0 || step.forms & buffer.items[i].scalar.forms() != 0)
                     && prepared.accepts(&buffer.items[i], buffer.work)
                 {
                     i = buffer.apply_at(&prepared, i, 0).unwrap_or(i + 1);
@@ -94,6 +122,7 @@ pub(super) fn apply(
         }
         if buffer.mutated {
             any_mutated = true;
+            early |= step.stage < SYLLABLES;
             let mut digest = GlyphDigest::EMPTY;
             for glyph in buffer.items.iter() {
                 digest.add(glyph.id);
@@ -101,15 +130,206 @@ pub(super) fn apply(
             *run_digest = digest;
         }
     }
-    if !reordered
+    if kind == ScriptKind::Universal {
+        if early {
+            resegment(buffer.items, buffer.work, universal.script)?;
+        }
+        pause_universal(buffer.items, buffer.work, stage, u8::MAX, universal.repha)?;
+    } else if !reordered
         && matches!(
             kind,
-            ScriptKind::Indic | ScriptKind::Universal | ScriptKind::Myanmar | ScriptKind::Khmer
+            ScriptKind::Indic | ScriptKind::Myanmar | ScriptKind::Khmer
         )
     {
         reposition_reph(buffer.items);
     }
     Some(any_mutated)
+}
+
+/// What the Universal Shaping Engine needs to know about a run.
+#[derive(Clone, Copy)]
+pub(super) struct Universal<'a> {
+    /// The script of the run.
+    pub(super) script: &'a [u8; 4],
+    /// See [`super::features::Plan::repha`].
+    pub(super) repha: bool,
+}
+
+/// The stage of [`super::features`] from which the Universal Shaping Engine
+/// works on syllables.
+const SYLLABLES: u8 = 2;
+
+/// Finds the syllables of the Universal Shaping Engine in `items` again.
+fn resegment(items: &mut [Glyph], work: &mut Work, script: &[u8; 4]) -> Option<()> {
+    work.spend(items.len())?;
+    let mut scalars: Vec<Scalar> = items.iter().map(|glyph| glyph.scalar).collect();
+    find_universal_syllables(&mut scalars, script);
+    for (glyph, scalar) in items.iter_mut().zip(scalars) {
+        glyph.scalar = scalar;
+    }
+    Some(())
+}
+
+/// Does what the Universal Shaping Engine does between the stages `from` and
+/// `to` of [`super::features`].
+pub(super) fn pause_universal(
+    items: &mut [Glyph],
+    work: &mut Work,
+    from: u8,
+    to: u8,
+    repha: bool,
+) -> Option<()> {
+    const RPHF: u8 = 3;
+    const PREF: u8 = 4;
+    const BASIC: u8 = 5;
+    const TOPOGRAPHICAL: u8 = 10;
+    let crosses = |stage: u8| from < stage && stage <= to;
+    let clear = |items: &mut [Glyph]| {
+        for glyph in items {
+            glyph.scalar.flags &= !flags::SUBSTITUTED;
+        }
+    };
+    if crosses(RPHF) {
+        work.spend(items.len())?;
+        clear(items);
+    }
+    if crosses(PREF) {
+        work.spend(items.len())?;
+        if repha {
+            // The first glyph that `rphf` replaced at the start of a syllable
+            // becomes a repha.
+            for_each_syllable(items, |syllable| {
+                for glyph in syllable {
+                    if glyph.scalar.flags & flags::REPH_RANGE == 0 {
+                        break;
+                    }
+                    if glyph.scalar.flags & flags::SUBSTITUTED != 0 {
+                        glyph.scalar.flags |= flags::REPHA;
+                        break;
+                    }
+                }
+            });
+        }
+        clear(items);
+    }
+    if crosses(BASIC) {
+        // The first glyph of a syllable that `pref` replaced goes before the
+        // base, like a vowel sign written there.
+        work.spend(items.len())?;
+        for_each_syllable(items, |syllable| {
+            if let Some(glyph) = syllable
+                .iter_mut()
+                .find(|glyph| glyph.scalar.flags & flags::SUBSTITUTED != 0)
+            {
+                glyph.scalar.flags |= flags::PRE_BASE;
+            }
+        });
+    }
+    if crosses(TOPOGRAPHICAL) {
+        let mut start = 0;
+        while start < items.len() {
+            let syllable = items[start].scalar.syllable;
+            let end = items[start..]
+                .iter()
+                .position(|glyph| glyph.scalar.syllable != syllable)
+                .map_or(items.len(), |length| start + length);
+            work.spend(end - start)?;
+            if items[start].scalar.flags & flags::REORDERED != 0 {
+                reorder_syllable(items, work, start, end)?;
+            }
+            start = end;
+        }
+        // The features after this apply across syllables.
+        for glyph in items {
+            glyph.scalar.syllable = 0;
+        }
+    }
+    Some(())
+}
+
+fn for_each_syllable(items: &mut [Glyph], mut action: impl FnMut(&mut [Glyph])) {
+    let mut rest = items;
+    while let Some(first) = rest.first() {
+        let syllable = first.scalar.syllable;
+        let end = rest
+            .iter()
+            .position(|glyph| glyph.scalar.syllable != syllable)
+            .unwrap_or(rest.len());
+        let (current, next) = rest.split_at_mut(end);
+        action(current);
+        rest = next;
+    }
+}
+
+/// The role of a glyph, which the stages of `rphf` and `pref` can change.
+fn current_role(glyph: &Glyph) -> Role {
+    if glyph.scalar.flags & flags::PRE_BASE != 0 {
+        Role::PreBase
+    } else if glyph.scalar.flags & flags::REPHA != 0 {
+        Role::Repha
+    } else {
+        role(glyph.scalar.ch)
+    }
+}
+
+fn is_halant(glyph: &Glyph) -> bool {
+    // The sakot of Tai Tham joins consonants, but vowel signs move over it.
+    current_role(glyph) == Role::Halant && glyph.scalar.ch != '\u{1A60}' && !glyph.ligated
+}
+
+/// Moves a repha behind the base and pre-base glyphs before it, as the
+/// specification of the Universal Shaping Engine says.
+fn reorder_syllable(items: &mut [Glyph], work: &mut Work, start: usize, end: usize) -> Option<()> {
+    if current_role(&items[start]) == Role::Repha && end - start > 1 {
+        // Before the first glyph after the base, or at the end.
+        for at in start + 1..end {
+            let after_base = matches!(current_role(&items[at]), Role::PreBase | Role::PostBase)
+                || is_halant(&items[at]);
+            if after_base || at == end - 1 {
+                let last = if after_base { at - 1 } else { at };
+                merge_clusters(items, work, start, last + 1)?;
+                items[start..=last].rotate_left(1);
+                break;
+            }
+        }
+    }
+    // After the last halant before them, or at the start. Only the first
+    // glyph of a multiple substitution moves.
+    let mut first = start;
+    for at in start..end {
+        let glyph = items[at];
+        if is_halant(&glyph) {
+            first = at + 1;
+        } else if current_role(&glyph) == Role::PreBase && glyph.component == 0 && first < at {
+            merge_clusters(items, work, first, at + 1)?;
+            items[first..=at].rotate_right(1);
+        }
+    }
+    Some(())
+}
+
+/// Gives the glyphs from `start` to `end` one cluster, and with them those
+/// outside that share a cluster with the first or the last one.
+fn merge_clusters(
+    items: &mut [Glyph],
+    work: &mut Work,
+    mut start: usize,
+    mut end: usize,
+) -> Option<()> {
+    let cluster = |glyph: &Glyph| glyph.scalar.cluster;
+    let (first, last) = (cluster(&items[start]), cluster(&items[end - 1]));
+    let merged = items[start..end].iter().map(cluster).min()?;
+    while last != merged && items.get(end).map(cluster) == Some(last) {
+        end += 1;
+    }
+    while first != merged && start > 0 && cluster(&items[start - 1]) == first {
+        start -= 1;
+    }
+    work.spend(end - start)?;
+    for glyph in &mut items[start..end] {
+        glyph.scalar.cluster = merged;
+    }
+    Some(())
 }
 
 struct Buffer<'a, 'g> {
@@ -122,6 +342,11 @@ struct Buffer<'a, 'g> {
     ligatures: u32,
     limit: usize,
     mutated: bool,
+    /// What the lookups of the current step need of the glyphs.
+    forms: u16,
+    joiners: bool,
+    syllables: Syllables,
+    alternates: bool,
 }
 
 impl Buffer<'_, '_> {
@@ -203,6 +428,7 @@ impl Buffer<'_, '_> {
                 multiplied: true,
                 ..original
             };
+            glyph.scalar.flags |= flags::SUBSTITUTED;
             if original.class == LIGATURE {
                 glyph.class = BASE;
             }
@@ -241,28 +467,13 @@ impl Buffer<'_, '_> {
         Some(())
     }
 
-    /// Gives the glyphs from `start` to `end` one cluster, and with them those
-    /// outside that share a cluster with the first or the last one.
-    fn merge_clusters(&mut self, mut start: usize, mut end: usize) -> Option<()> {
-        let cluster = |glyph: &Glyph| glyph.scalar.cluster;
-        let (first, last) = (cluster(&self.items[start]), cluster(&self.items[end - 1]));
-        let merged = self.items[start..end].iter().map(cluster).min()?;
-        while last != merged && self.items.get(end).map(cluster) == Some(last) {
-            end += 1;
-        }
-        while first != merged && start > 0 && cluster(&self.items[start - 1]) == first {
-            start -= 1;
-        }
-        self.work.spend(end - start)?;
-        for glyph in &mut self.items[start..end] {
-            glyph.scalar.cluster = merged;
-        }
-        Some(())
+    fn merge_clusters(&mut self, start: usize, end: usize) -> Option<()> {
+        merge_clusters(self.items, self.work, start, end)
     }
 
     fn alternate(&mut self, data: &[u8], at: usize) -> Option<usize> {
         let variants = self.sequence(data, at)?;
-        if u16_at(variants, 0)? == 0 {
+        if !self.alternates || u16_at(variants, 0)? == 0 {
             return None;
         }
         self.set(at, u16_at(variants, 2)?);
@@ -271,6 +482,7 @@ impl Buffer<'_, '_> {
 
     fn set(&mut self, at: usize, id: u16) {
         self.items[at].id = id;
+        self.items[at].scalar.flags |= flags::SUBSTITUTED;
         self.mutated = true;
     }
 
@@ -353,6 +565,7 @@ impl Buffer<'_, '_> {
         }
         let first = &mut self.items[at];
         first.id = id;
+        first.scalar.flags |= flags::SUBSTITUTED;
         first.ligated = true;
         first.multiplied = false;
         if letters {
@@ -387,7 +600,7 @@ impl Buffer<'_, '_> {
         let atoms = components
             .iter()
             .map(|&pair| Some(Atom::Glyph(u16::from_be_bytes(pair))));
-        filter.match_sequence_into(
+        filter.for_input(self.forms, self.joiners).match_sequence_into(
             self.items,
             at,
             1,
@@ -409,6 +622,7 @@ impl Buffer<'_, '_> {
         filter: Filter<'_>,
         depth: usize,
     ) -> Option<usize> {
+        let filter = filter.for_input(self.forms, self.joiners);
         let mut matched = contextual(data, chain, self.items, at, filter, self.work)?;
         for (place, lookup) in matched.actions() {
             self.work.step()?;
@@ -420,7 +634,8 @@ impl Buffer<'_, '_> {
                 // The flags of the nested lookup are about the glyphs around
                 // this one. The action has chosen the glyph itself, even if
                 // the lookup would skip it elsewhere.
-                let prepared = PreparedLookup::new(nested, self.defs, self.classes, None);
+                let mut prepared = PreparedLookup::new(nested, self.defs, self.classes, None);
+                prepared.filter.syllables = self.syllables;
                 let count = self.items.len();
                 self.apply_at(&prepared, index, depth + 1);
                 let change = self.items.len() as isize - count as isize;

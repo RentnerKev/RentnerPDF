@@ -87,6 +87,17 @@ impl<'a, 'p> PreparedLookup<'a, 'p> {
     }
 }
 
+/// Which sequences of a lookup may not leave the syllable of its first glyph.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Syllables {
+    /// The input sequence.
+    Input,
+    /// All of them, also those before and after the input.
+    All,
+    /// None.
+    Off,
+}
+
 #[derive(Clone, Copy)]
 pub(super) struct Filter<'a> {
     classes: Classes<'a>,
@@ -95,6 +106,11 @@ pub(super) struct Filter<'a> {
     pub(super) flags: u16,
     /// Whether the lookup belongs to `GPOS`.
     positions: bool,
+    pub(super) syllables: Syllables,
+    /// The forms that the further glyphs of the input need, or zero for all.
+    forms: u16,
+    /// Whether a zero width joiner in the input stops the lookup.
+    joiners: bool,
 }
 
 impl<'a> Filter<'a> {
@@ -123,6 +139,21 @@ impl<'a> Filter<'a> {
             marks,
             flags,
             positions: false,
+            syllables: Syllables::Input,
+            forms: 0,
+            joiners: false,
+        }
+    }
+
+    /// The same filter for a lookup of `GSUB` whose input glyphs need
+    /// `forms` like the first one and which a zero width joiner separates if
+    /// `joiners`, as in HarfRust: the components of a ligature and the input
+    /// of a contextual lookup, but not the glyphs around it.
+    pub(super) fn for_input(self, forms: u16, joiners: bool) -> Self {
+        Self {
+            forms,
+            joiners,
+            ..self
         }
     }
 
@@ -201,7 +232,8 @@ impl<'a> Filter<'a> {
     }
 
     /// Matches `atoms` sequentially from `from` in direction `delta`, writing
-    /// matched indices into `out[..written]` without heap allocation.
+    /// matched indices into `out[..written]` without heap allocation. The
+    /// `input` sequence is the one that the lookup changes.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn match_sequence_into<'t>(
         self,
@@ -209,24 +241,32 @@ impl<'a> Filter<'a> {
         mut from: usize,
         delta: isize,
         atoms: impl IntoIterator<Item = Option<Atom<'t>>>,
-        same_syllable: bool,
+        input: bool,
         work: &mut Work,
         mut out: Option<(&mut [usize; MAX_CONTEXT], &mut usize)>,
     ) -> Option<usize> {
         let syllable = items[from].scalar.syllable;
+        let within = syllable != 0
+            && match self.syllables {
+                Syllables::Input => input,
+                Syllables::All => true,
+                Syllables::Off => false,
+            };
         for atom in atoms {
             let atom = atom?;
             loop {
                 from = from.checked_add_signed(delta)?;
                 let glyph = *items.get(from)?;
                 work.step()?;
-                if same_syllable && syllable != 0 && glyph.scalar.syllable != syllable {
+                if within && glyph.scalar.syllable != syllable {
                     return None;
                 }
                 if self.skips(glyph) {
                     continue;
                 }
-                if atom.matches(glyph) {
+                if atom.matches(glyph)
+                    && (!input || self.forms == 0 || self.forms & glyph.scalar.forms() != 0)
+                {
                     if let Some((buf, len)) = out.as_mut() {
                         if **len >= MAX_CONTEXT {
                             return None;
@@ -238,6 +278,7 @@ impl<'a> Filter<'a> {
                 }
                 if glyph.ligated
                     || glyph.scalar.ch == '\u{200C}'
+                    || (input && self.joiners && glyph.scalar.ch == '\u{200D}')
                     || !super::unicode::is_default_ignorable(glyph.scalar.ch)
                 {
                     return None;

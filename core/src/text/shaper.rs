@@ -35,7 +35,7 @@ pub(crate) use self::accel::ShapingFace;
 use self::features::{LookupStep, Plan};
 use self::font::{Metrics, Outlines};
 use self::matching::Classes;
-use self::scripts::{Form, MarkWidth, Scalar};
+use self::scripts::{MarkWidth, Scalar};
 
 const MAX_LOOKUP_DEPTH: usize = 12;
 const MAX_CONTEXT: usize = 128;
@@ -346,7 +346,7 @@ fn shape_core(
     output: &mut Vec<RawGlyph>,
 ) -> Result<(), Error> {
     let direction = Direction::from(key);
-    let kind = scripts::ScriptKind::of(key);
+    let kind = plan.kind;
     let classes = Classes::new(tables.gdef, tables.gdef_classes);
 
     let text = key.text;
@@ -377,15 +377,7 @@ fn shape_core(
                     let c = classes.get(usize::from(id)).copied().unwrap_or(0);
                     run_class_mask |= 1_u8 << c.min(7);
                 }
-                Glyph::new(
-                    id,
-                    Scalar {
-                        ch: char::from(byte),
-                        cluster: offset as u32,
-                        form: Form::None,
-                        syllable: 0,
-                    },
-                )
+                Glyph::new(id, Scalar::new(char::from(byte), offset as u32))
             }));
     } else {
         scratch.scalars.clear();
@@ -396,23 +388,13 @@ fn shape_core(
                     text.as_bytes()
                         .iter()
                         .enumerate()
-                        .map(|(offset, &byte)| Scalar {
-                            ch: char::from(byte),
-                            cluster: offset as u32,
-                            form: Form::None,
-                            syllable: 0,
-                        }),
+                        .map(|(offset, &byte)| Scalar::new(char::from(byte), offset as u32)),
                 );
         } else if kind == scripts::ScriptKind::Default && text.chars().all(is_simple_grapheme_char)
         {
             scratch.scalars.reserve(text.len());
             for (offset, ch) in text.char_indices() {
-                scratch.scalars.push(Scalar {
-                    ch,
-                    cluster: offset as u32,
-                    form: Form::None,
-                    syllable: 0,
-                });
+                scratch.scalars.push(Scalar::new(ch, offset as u32));
             }
         } else {
             // Segment boundaries are byte offsets, including extended graphemes and
@@ -423,23 +405,20 @@ fn shape_core(
             for (offset, ch) in text.char_indices() {
                 if breaks.peek() == Some(&offset) {
                     breaks.next();
-                    cluster = offset;
+                    if !scripts::continues_cluster(ch) {
+                        cluster = offset;
+                    }
                 }
                 // A non-joiner starts a shaping cluster with any following marks.
                 if ch == '\u{200C}' || scripts::starts_cluster(kind, ch) {
                     cluster = offset;
                 }
-                scratch.scalars.push(Scalar {
-                    ch,
-                    cluster: cluster as u32,
-                    form: Form::None,
-                    syllable: 0,
-                });
+                scratch.scalars.push(Scalar::new(ch, cluster as u32));
             }
         }
 
         if !fast_ascii {
-            scripts::prepare(&mut scratch.scalars, key, nominal);
+            scripts::prepare(&mut scratch.scalars, kind, key, nominal);
         }
 
         scratch.items.reserve(scratch.scalars.len());
@@ -497,9 +476,17 @@ fn shape_core(
             &mut run_digest,
             &mut work,
             &plan.gsub,
-            key,
+            kind,
+            substitution::Universal {
+                script: &key.script,
+                repha: plan.repha,
+            },
         )
         .ok_or_else(shaping_limit)?;
+    } else if kind == scripts::ScriptKind::Universal {
+        // The shaper reorders syllables also without substitutions.
+        substitution::pause_universal(&mut scratch.items, &mut work, 0, u8::MAX, false)
+            .ok_or_else(shaping_limit)?;
     }
 
     if gsub_mutated {
@@ -551,7 +538,7 @@ fn shape_core(
             .resize(scratch.items.len(), Position::default());
     }
 
-    let mark_width = MarkWidth::of(key);
+    let mark_width = MarkWidth::of(kind);
     let has_marks = if tables.gdef_classes.is_some() {
         run_class_mask & 1 << matching::MARK != 0
     } else {
@@ -560,7 +547,7 @@ fn shape_core(
     // OpenType leaves both open. Like HarfRust, which follows Uniscribe,
     // scripts whose marks are placed by their outlines also take kerning
     // from `kern`, and only in horizontal text.
-    let places_marks = kind.places_marks(key);
+    let places_marks = kind.places_marks();
     let kern = tables.kern.filter(|_| places_marks);
     // Without attachments, marks go over the glyph before them.
     let unattached = tables.gpos.is_none() && !kern.is_some_and(font::kerns_across);
