@@ -1,3 +1,6 @@
+use std::ops::Range;
+
+use super::syllables::{self, Grammar};
 use super::unicode_data::{
     COMBINING_CLASS, COMPOSITIONS, DECOMPOSITIONS, JOINING_TYPE, POSITIONAL, SYLLABIC,
 };
@@ -265,7 +268,16 @@ pub(super) mod flags {
     pub(in crate::text::shaper) const SUBSTITUTED: u8 = 8;
     /// The syllable of the glyph has a base, or marks.
     pub(in crate::text::shaper) const REORDERED: u8 = 16;
+    /// The syllable of the glyph has no base, so the shaper writes a dotted
+    /// circle for one.
+    pub(in crate::text::shaper) const BROKEN: u8 = 32;
+    /// The shaper added the glyph after the glyphs got their classes, so it
+    /// has none until a substitution gives it one, like in HarfRust.
+    pub(in crate::text::shaper) const UNCLASSIFIED: u8 = 64;
 }
+
+/// The character that stands for a missing base.
+pub(super) const DOTTED_CIRCLE: char = '\u{25CC}';
 
 pub(super) fn prepare(
     scalars: &mut Vec<Scalar>,
@@ -301,11 +313,66 @@ pub(super) fn prepare(
             universal_syllables(scalars, !joins);
         }
         ScriptKind::Indic | ScriptKind::Khmer | ScriptKind::Myanmar => {
-            reorder_syllables(scalars, kind);
+            let broken = insert_dotted_circles(scalars, kind, &contains);
+            reorder_syllables(scalars, kind, &broken);
         }
         ScriptKind::Thai => thai(scalars),
         _ => {}
     }
+}
+
+/// A syllable without a base.
+struct BrokenSyllable {
+    /// The characters of the syllable, with the dotted circle.
+    range: Range<usize>,
+    /// Whether the syllable starts with a mark. HarfRust keeps a mark in the
+    /// cluster before it, also where an extended grapheme cluster ends
+    /// before it, like before U+102B MYANMAR VOWEL SIGN TALL AA.
+    continues: bool,
+}
+
+/// Writes a dotted circle for the missing base of each broken syllable, if
+/// the font has a glyph for it, and returns where the broken syllables are.
+///
+/// Like HarfRust, the circle goes before the first sign of the syllable,
+/// behind a repha that starts it, and belongs to the cluster of the first
+/// character.
+fn insert_dotted_circles(
+    scalars: &mut Vec<Scalar>,
+    kind: ScriptKind,
+    contains: &impl Fn(char) -> Option<u16>,
+) -> Vec<BrokenSyllable> {
+    let grammar = match kind {
+        ScriptKind::Khmer => Grammar::Khmer,
+        ScriptKind::Myanmar => Grammar::Myanmar,
+        _ => Grammar::Indic,
+    };
+    let broken = syllables::broken(grammar, scalars.iter().map(|scalar| scalar.ch));
+    let circle = !broken.is_empty() && contains(DOTTED_CIRCLE).is_some();
+    let mut output = Vec::with_capacity(if circle { scalars.len() + broken.len() } else { 0 });
+    let mut syllables = Vec::with_capacity(broken.len());
+    let mut copied = 0;
+    for syllable in broken {
+        let first = scalars[syllable.range.start];
+        let before = if circle { syllables.len() } else { 0 };
+        syllables.push(BrokenSyllable {
+            range: syllable.range.start + before..syllable.range.end + before + usize::from(circle),
+            continues: super::unicode::category(first.ch).is_mark(),
+        });
+        if circle {
+            output.extend_from_slice(&scalars[copied..syllable.circle]);
+            output.push(Scalar {
+                flags: flags::UNCLASSIFIED,
+                ..Scalar::new(DOTTED_CIRCLE, first.cluster)
+            });
+            copied = syllable.circle;
+        }
+    }
+    if circle {
+        output.extend_from_slice(&scalars[copied..]);
+        *scalars = output;
+    }
+    syllables
 }
 
 fn lookup_decomposition(ch: char) -> Option<(char, Option<char>)> {
@@ -522,107 +589,138 @@ fn joining(scalars: &mut [Scalar], before: &str, after: &str) {
     }
 }
 
-fn reorder_syllables(scalars: &mut [Scalar], kind: ScriptKind) {
+/// Divides the text into syllables and reorders them. The `broken` syllables
+/// are those of HarfRust, which no other syllable takes characters of.
+fn reorder_syllables(scalars: &mut [Scalar], kind: ScriptKind, broken: &[BrokenSyllable]) {
     let mut start = 0;
     let mut serial = 1;
+    let mut broken = broken.iter().peekable();
     while start < scalars.len() {
-        let base = SYLLABIC.get(scalars[start].ch);
-        if base == 0 {
+        let next_broken = broken
+            .peek()
+            .map_or(scalars.len(), |syllable| syllable.range.start);
+        let end = if next_broken == start
+            && let Some(syllable) = broken.next()
+        {
+            let end = syllable.range.end;
+            if syllable.continues
+                && let Some(before) = start.checked_sub(1)
+            {
+                let (from, to) = (scalars[start].cluster, scalars[before].cluster);
+                for scalar in &mut scalars[start..end] {
+                    if scalar.cluster == from {
+                        scalar.cluster = to;
+                    }
+                }
+            }
+            end
+        } else if SYLLABIC.get(scalars[start].ch) == 0 {
             start += 1;
             continue;
-        }
-        let mut end = start + 1;
-        let mut after_killer = joins_consonant(kind, scalars[start].ch);
-        while end < scalars.len() {
-            let next = scalars[end].ch;
-            let category = SYLLABIC.get(next);
-            if next == '\u{200D}' || next == '\u{200C}' {
-                end += 1;
-                continue;
-            }
-            if category == 0 || (category <= 2 && !after_killer) {
-                break;
-            }
-            after_killer = joins_consonant(kind, next) || (category == 5 && after_killer);
-            end += 1;
-        }
-        let run = &mut scalars[start..end];
-        let merge_syllable = matches!(kind, ScriptKind::Khmer | ScriptKind::Myanmar);
-        let cluster = run[0].cluster;
-        for value in run.iter_mut() {
-            value.syllable = serial;
-            if merge_syllable {
-                value.cluster = cluster;
-            }
-        }
-        let kinzi = kind == ScriptKind::Myanmar
-            && run.len() > 3
-            && matches!(run[0].ch, '\u{1004}' | '\u{101B}' | '\u{105A}')
-            && run[1].ch == '\u{103A}'
-            && run[2].ch == '\u{1039}';
-        if kinzi {
-            for item in &mut run[..3] {
-                item.form = Form::Reph;
-            }
-            // Apply rphf to the kinzi signs following the base consonant.
-            run[..4].rotate_left(3);
-        }
-
-        // A trailing consonant is the Indic base. Pre-base vowels stay
-        // associated with the entire syllable; half forms are on earlier
-        // consonants that have an explicit virama.
-        let mut base_position = run
-            .iter()
-            .rposition(|value| SYLLABIC.get(value.ch) == 1)
-            .unwrap_or(0);
-        if matches!(kind, ScriptKind::Khmer | ScriptKind::Myanmar) {
-            base_position = 0;
-        }
-        if base_position >= 2
-            && is_reph(run[0].ch)
-            && SYLLABIC.get(run[1].ch) == 3
-            && !run.get(2).is_some_and(|value| value.ch == '\u{200D}')
-        {
-            run[0].form = Form::Reph;
-            run[1].form = Form::Reph;
-        }
-        for i in 0..base_position {
-            if run[i].form == Form::None
-                && SYLLABIC.get(run[i].ch) == 1
-                && run
-                    .get(i + 1)
-                    .is_some_and(|value| SYLLABIC.get(value.ch) == 3)
-                && !run.get(i + 2).is_some_and(|value| value.ch == '\u{200C}')
-            {
-                run[i].form = Form::Half;
-                run[i + 1].form = Form::Half;
-            }
-        }
-        let prebase = |item: &Scalar| SYLLABIC.get(item.ch) == 4 && POSITIONAL.get(item.ch) == 1;
-        let mut prefix = 0;
-        if let Some(last) = run.iter().rposition(prebase) {
-            let affected = &mut run[..=last];
-            prefix = affected.iter().filter(|item| prebase(item)).count();
-            if prefix < affected.len() {
-                let cluster = affected[0].cluster;
-                for item in affected.iter_mut() {
-                    item.cluster = cluster;
-                }
-                affected.sort_by_key(|item| !prebase(item));
-            }
-        }
-        if kind == ScriptKind::Myanmar {
-            if let Some(ra) = (prefix..run.len()).find(|&at| run[at].ch == '\u{103C}') {
-                run[prefix..=ra].rotate_right(1);
-            }
-        } else if kind == ScriptKind::Khmer
-            && let Some(coeng) = (prefix..run.len().saturating_sub(1))
-                .find(|&at| run[at].ch == '\u{17D2}' && run[at + 1].ch == '\u{179A}')
-        {
-            run[prefix..=coeng + 1].rotate_right(2);
-        }
+        } else {
+            syllable_end(scalars, kind, start, next_broken)
+        };
+        reorder_syllable(&mut scalars[start..end], kind, serial);
         serial += 1;
         start = end;
+    }
+}
+
+/// Where the syllable that starts at `start` ends, at `limit` at the latest.
+fn syllable_end(scalars: &[Scalar], kind: ScriptKind, start: usize, limit: usize) -> usize {
+    let mut end = start + 1;
+    let mut after_killer = joins_consonant(kind, scalars[start].ch);
+    while end < limit {
+        let next = scalars[end].ch;
+        let category = SYLLABIC.get(next);
+        if next == '\u{200D}' || next == '\u{200C}' {
+            end += 1;
+            continue;
+        }
+        if category == 0 || (category <= 2 && !after_killer) {
+            break;
+        }
+        after_killer = joins_consonant(kind, next) || (category == 5 && after_killer);
+        end += 1;
+    }
+    end
+}
+
+/// Gives the characters of the syllable `run` their forms and order.
+fn reorder_syllable(run: &mut [Scalar], kind: ScriptKind, serial: u32) {
+    let merge_syllable = matches!(kind, ScriptKind::Khmer | ScriptKind::Myanmar);
+    let cluster = run[0].cluster;
+    for value in run.iter_mut() {
+        value.syllable = serial;
+        if merge_syllable {
+            value.cluster = cluster;
+        }
+    }
+    let kinzi = kind == ScriptKind::Myanmar
+        && run.len() > 3
+        && matches!(run[0].ch, '\u{1004}' | '\u{101B}' | '\u{105A}')
+        && run[1].ch == '\u{103A}'
+        && run[2].ch == '\u{1039}';
+    if kinzi {
+        for item in &mut run[..3] {
+            item.form = Form::Reph;
+        }
+        // Apply rphf to the kinzi signs following the base consonant.
+        run[..4].rotate_left(3);
+    }
+
+    // A trailing consonant is the Indic base. Pre-base vowels stay
+    // associated with the entire syllable; half forms are on earlier
+    // consonants that have an explicit virama.
+    let mut base_position = run
+        .iter()
+        .rposition(|value| SYLLABIC.get(value.ch) == 1)
+        .unwrap_or(0);
+    if matches!(kind, ScriptKind::Khmer | ScriptKind::Myanmar) {
+        base_position = 0;
+    }
+    if base_position >= 2
+        && is_reph(run[0].ch)
+        && SYLLABIC.get(run[1].ch) == 3
+        && !run.get(2).is_some_and(|value| value.ch == '\u{200D}')
+    {
+        run[0].form = Form::Reph;
+        run[1].form = Form::Reph;
+    }
+    for i in 0..base_position {
+        if run[i].form == Form::None
+            && SYLLABIC.get(run[i].ch) == 1
+            && run
+                .get(i + 1)
+                .is_some_and(|value| SYLLABIC.get(value.ch) == 3)
+            && !run.get(i + 2).is_some_and(|value| value.ch == '\u{200C}')
+        {
+            run[i].form = Form::Half;
+            run[i + 1].form = Form::Half;
+        }
+    }
+    let prebase = |item: &Scalar| SYLLABIC.get(item.ch) == 4 && POSITIONAL.get(item.ch) == 1;
+    let mut prefix = 0;
+    if let Some(last) = run.iter().rposition(prebase) {
+        let affected = &mut run[..=last];
+        prefix = affected.iter().filter(|item| prebase(item)).count();
+        if prefix < affected.len() {
+            let cluster = affected[0].cluster;
+            for item in affected.iter_mut() {
+                item.cluster = cluster;
+            }
+            affected.sort_by_key(|item| !prebase(item));
+        }
+    }
+    if kind == ScriptKind::Myanmar {
+        if let Some(ra) = (prefix..run.len()).find(|&at| run[at].ch == '\u{103C}') {
+            run[prefix..=ra].rotate_right(1);
+        }
+    } else if kind == ScriptKind::Khmer
+        && let Some(coeng) = (prefix..run.len().saturating_sub(1))
+            .find(|&at| run[at].ch == '\u{17D2}' && run[at + 1].ch == '\u{179A}')
+    {
+        run[prefix..=coeng + 1].rotate_right(2);
     }
 }
 
@@ -801,7 +899,7 @@ pub(super) fn find_universal_syllables(scalars: &mut [Scalar], script: &[u8; 4])
     let topographical = !joins_like_arabic(script);
     for scalar in scalars.iter_mut() {
         scalar.syllable = 0;
-        scalar.flags &= !(flags::REPH_RANGE | flags::REORDERED);
+        scalar.flags &= !(flags::REPH_RANGE | flags::REORDERED | flags::BROKEN);
         if topographical {
             scalar.form = Form::None;
         }
@@ -814,17 +912,32 @@ fn universal_syllables(scalars: &mut [Scalar], topographical: bool) {
     let mut start = 0;
     // The previous syllable that letters join, and its form.
     let mut previous: Option<(usize, Form)> = None;
+    // Whether the previous syllable has a base.
+    let mut previous_based = false;
     while start < scalars.len() {
         serial += 1;
         let first = role(scalars[start].ch);
         let mut end = start + 1;
-        if first == Role::Repha
+        let based = first == Role::Repha
             && scalars
                 .get(end)
-                .is_some_and(|item| role(item.ch) == Role::Base)
-        {
+                .is_some_and(|item| role(item.ch) == Role::Base);
+        if based {
             end += 1;
         }
+        // HarfRust skips a zero width non-joiner before a mark when it finds
+        // the syllables, so the mark belongs to the syllable before it.
+        let joined = previous_based
+            && scalars[start - 1].ch == '\u{200C}'
+            && super::unicode::category(scalars[start].ch).is_mark();
+        // Like in HarfRust, a syllable without a base, which starts with a
+        // sign or a repha, is broken.
+        let broken = !joined
+            && (matches!(
+                first,
+                Role::Halant | Role::PreBase | Role::PostBase | Role::Modifier
+            ) || (first == Role::Repha && !based));
+        previous_based = first == Role::Base || based;
         let tail = matches!(
             first,
             Role::Base
@@ -869,6 +982,9 @@ fn universal_syllables(scalars: &mut [Scalar], topographical: bool) {
             }
             if reordered {
                 item.flags |= flags::REORDERED;
+            }
+            if broken {
+                item.flags |= flags::BROKEN;
             }
         }
         if topographical {

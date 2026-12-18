@@ -1,6 +1,7 @@
 use crate::fonts::sfnt::layout::{ClassDefinition, Coverage, GlyphDefinitions, Lookup};
 
 use super::accel::CompiledLookup;
+use super::scripts::flags;
 use super::{Glyph, MAX_CONTEXT, Work, offset, u16_at, unicode};
 
 pub(super) const BASE: u16 = 1;
@@ -35,7 +36,9 @@ impl<'a> Classes<'a> {
 
     #[inline(always)]
     pub(super) fn of(self, glyph: Glyph) -> u16 {
-        if let Some(classes) = self.decoded {
+        if glyph.scalar.flags & flags::UNCLASSIFIED != 0 {
+            0
+        } else if let Some(classes) = self.decoded {
             u16::from(classes.get(usize::from(glyph.id)).copied().unwrap_or(0))
         } else if let Some(classes) = self.table {
             classes.class(glyph.id())
