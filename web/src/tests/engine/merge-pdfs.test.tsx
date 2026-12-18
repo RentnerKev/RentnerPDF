@@ -139,7 +139,7 @@ describe('mergePdfs', () => {
         ]
         for (const each of engines) {
             for (const [sources, code, path] of cases) {
-                // oxlint-disable-next-line no-await-in-loop -- one case at a time
+                // eslint-disable-next-line no-await-in-loop -- one case at a time
                 const error = await settle(
                     each.mergePdfs(sources as readonly MergeSource[]),
                 )
@@ -155,15 +155,15 @@ describe('mergePdfs', () => {
     test('the size limit applies to all files together', async () => {
         const limit = cover.length + report.length
         for (const backend of backends) {
-            // oxlint-disable-next-line no-await-in-loop -- one engine at a time
+            // eslint-disable-next-line no-await-in-loop -- one engine at a time
             await using small = await createEngine({
                 backend,
                 limits: { maxAssetBytes: limit },
             })
-            // oxlint-disable-next-line no-await-in-loop
+            // eslint-disable-next-line no-await-in-loop
             expect(pageCount(await small.mergePdfs([cover, report]))).toBe(4)
             expect(
-                // oxlint-disable-next-line no-await-in-loop
+                // eslint-disable-next-line no-await-in-loop
                 await settle(small.mergePdfs([cover, report, cover.slice()])),
             ).toMatchObject({ code: 'LIMIT_EXCEEDED' })
         }
@@ -172,17 +172,17 @@ describe('mergePdfs', () => {
     test('stops with its signal and with the engine', async () => {
         const reason = new Error('the tab was closed')
         for (const backend of backends) {
-            // oxlint-disable-next-line no-await-in-loop -- one engine at a time
+            // eslint-disable-next-line no-await-in-loop -- one engine at a time
             const closing = await createEngine({ backend })
             const signal = AbortSignal.abort(reason)
             expect(
-                // oxlint-disable-next-line no-await-in-loop
+                // eslint-disable-next-line no-await-in-loop
                 await settle(closing.mergePdfs([cover], { signal })),
             ).toMatchObject({ code: 'ABORTED', cause: reason })
-            // oxlint-disable-next-line no-await-in-loop
+            // eslint-disable-next-line no-await-in-loop
             await closing.close()
             expect(
-                // oxlint-disable-next-line no-await-in-loop
+                // eslint-disable-next-line no-await-in-loop
                 await settle(closing.mergePdfs([cover])),
             ).toMatchObject({ code: 'ENGINE_CLOSED' })
         }

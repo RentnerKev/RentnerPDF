@@ -36,7 +36,7 @@ if (!result.success) throw new AggregateError(result.logs, 'Viewer bundles')
 
 // The edited document once per version, each with its own package.
 for (const version of editVersions) {
-    // oxlint-disable-next-line no-await-in-loop -- one log at a time
+    // eslint-disable-next-line no-await-in-loop -- one log at a time
     const bundle = await Bun.build({
         entrypoints: ['edit-page.tsx', 'edit-worker.ts'].map((name) =>
             resolve(import.meta.dir, name),

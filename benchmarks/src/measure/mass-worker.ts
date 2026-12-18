@@ -22,7 +22,7 @@ const renderBatch = async (): Promise<void> => {
     for (;;) {
         const index = Atomics.add(counter, 0, 1)
         if (index >= data.documents) break
-        // oxlint-disable-next-line no-await-in-loop -- a worker renders one document at a time
+        // eslint-disable-next-line no-await-in-loop -- a worker renders one document at a time
         const bytes = await renderer.render(batchScenario(index))
         rendered += 1
         if (!looksLikePdf(bytes)) invalid += 1

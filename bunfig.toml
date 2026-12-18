@@ -28,3 +28,123 @@ ignorePatterns = [
     "coverage/**",
     "web/src/wasm/pkg/**",
 ]
+
+# `bun lint`. The rules are the ones oxlint ran before: the correctness,
+# suspicious and perf categories, the rules below, and the listed React and
+# accessibility rules for the React code.
+[lint]
+ignorePatterns = [
+    "**/dist/**",
+    "**/node_modules/**",
+    "**/target/**",
+    "**/*.generated.*",
+    "**/.env",
+    "**/.env.*",
+    "coverage/**",
+    "packages/**",
+    "web/src/wasm/pkg/**",
+]
+
+[lint.categories]
+correctness = "error"
+suspicious = "warn"
+perf = "warn"
+
+[lint.rules]
+"@typescript-eslint/no-explicit-any" = "error"
+"@typescript-eslint/no-unused-vars" = [
+    "error",
+    { argsIgnorePattern = "^_", varsIgnorePattern = "^_" },
+]
+"import/no-cycle" = "off"
+"unicorn/filename-case" = "off"
+# Type-aware rules (`--type-aware`) that are noise here. Assertions narrow
+# values validated at runtime or typed loosely by their source (dynamic
+# imports, JSON, bindings, JSX props, test doubles).
+"@typescript-eslint/no-unsafe-type-assertion" = "off"
+# Exhaustive switches over unions return on every path; tsc checks it.
+"@typescript-eslint/consistent-return" = "off"
+# Explicit type arguments are the API of host<P>() and the type-equality
+# helpers in the type tests.
+"@typescript-eslint/no-unnecessary-type-parameters" = "off"
+# Record<never, never> deliberately means "no props" and "no intrinsic
+# elements".
+"@typescript-eslint/no-generated-empty-object-type" = "off"
+# In oxlint's categories, outside Bun's.
+"@typescript-eslint/no-non-null-asserted-nullish-coalescing" = "warn"
+"@typescript-eslint/no-unsafe-enum-assignment" = "warn"
+"unicorn/no-useless-error-capture-stack-trace" = "warn"
+# Bun's default rules (ESLint, typescript-eslint and bun:test recommended)
+# that oxlint did not run. Off until the project adopts them on purpose.
+"no-case-declarations" = "off"
+"no-empty" = "off"
+"no-fallthrough" = "off"
+"no-octal" = "off"
+"no-prototype-builtins" = "off"
+"no-regex-spaces" = "off"
+"no-useless-assignment" = "off"
+"no-var" = "off"
+"prefer-const" = "off"
+"prefer-rest-params" = "off"
+"prefer-spread" = "off"
+"@typescript-eslint/ban-ts-comment" = "off"
+"@typescript-eslint/no-array-constructor" = "off"
+"@typescript-eslint/no-empty-object-type" = "off"
+"@typescript-eslint/no-misused-promises" = "off"
+"@typescript-eslint/no-namespace" = "off"
+"@typescript-eslint/no-unsafe-argument" = "off"
+"@typescript-eslint/no-unsafe-assignment" = "off"
+"@typescript-eslint/no-unsafe-call" = "off"
+"@typescript-eslint/no-unsafe-function-type" = "off"
+"@typescript-eslint/no-unsafe-member-access" = "off"
+"@typescript-eslint/no-unsafe-return" = "off"
+"@typescript-eslint/only-throw-error" = "off"
+"@typescript-eslint/prefer-promise-reject-errors" = "off"
+"@typescript-eslint/require-await" = "off"
+"@typescript-eslint/restrict-plus-operands" = "off"
+"bun:test/*" = "off"
+# Framework rules that categories enable from package.json. The own JSX
+# runtime is not React; the React code turns on the rules it needs below.
+"react/*" = "off"
+"react/jsx-uses-react" = "off"
+"react-hooks/*" = "off"
+"react-perf/*" = "off"
+"jsx-a11y/*" = "off"
+"@next/next/*" = "off"
+
+[[lint.overrides]]
+# bun:test types `expect().rejects` matchers and React types the synchronous
+# act() overload as void; both return a thenable that the tests must await.
+files = ["web/src/tests/**", ".github/tests/**"]
+rules = { "@typescript-eslint/await-thenable" = "off" }
+
+[[lint.overrides]]
+# Next.js loads global styles through an import without a name.
+files = ["examples/**"]
+rules = { "import/no-unassigned-import" = ["error", { allow = ["**/*.css"] }] }
+
+[[lint.overrides]]
+# Type tests are compiled, never run; `void` marks values as used.
+files = ["web/src/tests/types/**"]
+rules = { "@typescript-eslint/no-meaningless-void-operator" = "off" }
+
+[[lint.overrides]]
+files = [
+    "examples/**",
+    "web/playground/src/**",
+    "web/src/react/**",
+    "web/src/react.ts",
+]
+
+[lint.overrides.rules]
+"react-hooks/rules-of-hooks" = "error"
+"react-hooks/exhaustive-deps" = "error"
+"react/jsx-key" = "error"
+"react/jsx-no-target-blank" = "error"
+"jsx-a11y/label-has-associated-control" = "error"
+"jsx-a11y/no-autofocus" = "error"
+"jsx-a11y/iframe-has-title" = "error"
+"jsx-a11y/anchor-is-valid" = "error"
+# Bun 1.5.0 reports `const X = memo(function X() {})`, which ESLint and
+# typescript-eslint leave out as a name inside its own initializer.
+"@typescript-eslint/no-shadow" = "off"

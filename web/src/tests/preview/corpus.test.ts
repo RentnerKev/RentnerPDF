@@ -84,7 +84,7 @@ for (const { name, element } of corpusDocuments)
                     size.height,
                     1,
                 )
-                // oxlint-disable-next-line no-await-in-loop -- one page after another
+                // eslint-disable-next-line no-await-in-loop -- one page after another
                 const [actual, expected] = await Promise.all([
                     live.getPageContent(index),
                     pdf.getPageContent(index),

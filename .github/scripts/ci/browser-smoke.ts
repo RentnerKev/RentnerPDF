@@ -131,7 +131,7 @@ async function checkClientGuard(
         mkdirSync(sources, { recursive: true })
         for (const guard of guardCases) {
             writeFileSync(join(sources, 'main.tsx'), guard.source)
-            // oxlint-disable-next-line no-await-in-loop -- one build at a time
+            // eslint-disable-next-line no-await-in-loop -- one build at a time
             const { code, output } = await runCaptured(
                 'node',
                 [vite, 'build'],

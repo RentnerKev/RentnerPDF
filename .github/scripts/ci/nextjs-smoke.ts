@@ -152,7 +152,7 @@ async function serveStandalone(
         async (origin) => {
             for (const route of routes)
                 for (const backend of ['native', 'wasm'] as const)
-                    // oxlint-disable-next-line no-await-in-loop -- one request at a time keeps the timings apart
+                    // eslint-disable-next-line no-await-in-loop -- one request at a time keeps the timings apart
                     await checkPdf(
                         `${origin}${route.path}${backend === 'wasm' ? '?backend=wasm' : ''}`,
                         route.pages,

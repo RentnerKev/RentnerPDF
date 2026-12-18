@@ -119,7 +119,7 @@ const warmRun = async (
         sampling === undefined ? (quick ? 20 : 200) : sampling.batch
     const batchStart = performance.now()
     for (let index = 0; index < documents; index += 1) {
-        // oxlint-disable-next-line no-await-in-loop -- sequential throughput is the measured quantity
+        // eslint-disable-next-line no-await-in-loop -- sequential throughput is the measured quantity
         do_not_optimize(await renderer.render(scenario))
         memory.sample()
     }

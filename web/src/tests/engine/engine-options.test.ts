@@ -62,7 +62,7 @@ describe('threads', () => {
 
     test('threads must be auto or an integer from 1 to 1024', async () => {
         for (const threads of [0, -1, 1.5, 1025, Number.NaN]) {
-            // oxlint-disable-next-line no-await-in-loop -- one case at a time
+            // eslint-disable-next-line no-await-in-loop -- one case at a time
             await expect(createEngine({ threads })).rejects.toBeInstanceOf(
                 RangeError,
             )
@@ -97,12 +97,12 @@ describe('shaped-run cache', () => {
 
     test('stats have the same shape on both backends', async () => {
         for (const backend of ['native', 'wasm'] as const) {
-            // oxlint-disable-next-line no-await-in-loop -- one backend at a time
+            // eslint-disable-next-line no-await-in-loop -- one backend at a time
             const engine = await createEngine({ backend })
-            // oxlint-disable-next-line no-await-in-loop -- one backend at a time
+            // eslint-disable-next-line no-await-in-loop -- one backend at a time
             await engine.render(labelDocument('stats'))
             // A run is cached from its second occurrence.
-            // oxlint-disable-next-line no-await-in-loop -- one backend at a time
+            // eslint-disable-next-line no-await-in-loop -- one backend at a time
             await engine.render(labelDocument('stats'))
             const stats = engine.stats()
             expect(Object.keys(stats).toSorted()).toEqual([
@@ -120,7 +120,7 @@ describe('shaped-run cache', () => {
 
     test('cache sizes must be integers up to 4 GiB', async () => {
         for (const shapedRunsMax of [-1, 0.5, 2 ** 32]) {
-            // oxlint-disable-next-line no-await-in-loop -- one case at a time
+            // eslint-disable-next-line no-await-in-loop -- one case at a time
             await expect(
                 createEngine({ cache: { shapedRunsMax } }),
             ).rejects.toBeInstanceOf(RangeError)
@@ -209,7 +209,7 @@ describe('limits', () => {
         const unknown = { limits: { maxPagez: 1 } } as unknown as EngineOptions
         await expect(createEngine(unknown)).rejects.toBeInstanceOf(TypeError)
         for (const maxPages of [-1, 1.5, Number.NaN]) {
-            // oxlint-disable-next-line no-await-in-loop -- one case at a time
+            // eslint-disable-next-line no-await-in-loop -- one case at a time
             await expect(
                 createEngine({ limits: { maxPages } }),
             ).rejects.toBeInstanceOf(RangeError)

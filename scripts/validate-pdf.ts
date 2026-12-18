@@ -258,7 +258,7 @@ for (const flavour of selected) {
     const expected = refusals[flavour] ?? {}
     const documents =
         flavour === 'ua1' ? [...samples, ...accessibilitySamples] : samples
-    // oxlint-disable-next-line no-await-in-loop -- one flavour after another; its documents render in parallel
+    // eslint-disable-next-line no-await-in-loop -- one flavour after another; its documents render in parallel
     const rendered = await Promise.all(
         documents.map(async ({ name, document }) => {
             const reason = expected[name]

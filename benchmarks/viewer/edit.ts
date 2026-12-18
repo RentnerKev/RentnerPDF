@@ -137,17 +137,17 @@ async function measurePage(
         ]
         for (let count = 1; count <= edits; count++) {
             // A pause between two edits, so each is measured on its own.
-            // oxlint-disable-next-line no-await-in-loop -- one edit at a time
+            // eslint-disable-next-line no-await-in-loop -- one edit at a time
             await page.waitForTimeout(150)
             expected = count % 2
             visible = Promise.withResolvers<number>()
-            // oxlint-disable-next-line no-await-in-loop -- one edit at a time
+            // eslint-disable-next-line no-await-in-loop -- one edit at a time
             const start = await page.evaluate((value) => {
                 const begin = performance.timeOrigin + performance.now()
                 window.edit(value)
                 return begin
             }, count)
-            // oxlint-disable-next-line no-await-in-loop -- one edit at a time
+            // eslint-disable-next-line no-await-in-loop -- one edit at a time
             samples.push(await elapsed(start))
         }
         return samples
@@ -168,7 +168,7 @@ export async function measureEdits(
         for (const id of editDocuments)
             for (let i = 0; i < editRoutes.length; i++) {
                 const route = editRoutes[(round + i) % editRoutes.length]!
-                // oxlint-disable-next-line no-await-in-loop -- never two at once
+                // eslint-disable-next-line no-await-in-loop -- never two at once
                 const times = await measurePage(
                     browser,
                     origin,

@@ -278,7 +278,7 @@ export function screenOf(container: HostElement) {
             while (!condition()) {
                 if (performance.now() > end)
                     throw new Error('The viewer did not get there')
-                // oxlint-disable-next-line no-await-in-loop -- Waits for one condition.
+                // eslint-disable-next-line no-await-in-loop -- Waits for one condition.
                 await React.act(async () => Bun.sleep(5))
             }
         },

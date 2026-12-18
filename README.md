@@ -143,7 +143,7 @@ The [playground](docs/usage.md#playground) is a local JSX editor with a live PDF
 
 ## Development
 
-Requirements: [Bun](https://bun.com) 1.4.5 and [rustup](https://rustup.rs). The Rust toolchain is pinned in `core/rust-toolchain.toml`.
+Requirements: [Bun](https://bun.com) 1.5.0 and [rustup](https://rustup.rs). The Rust toolchain is pinned in `core/rust-toolchain.toml`.
 
 ```bash
 bun install --frozen-lockfile

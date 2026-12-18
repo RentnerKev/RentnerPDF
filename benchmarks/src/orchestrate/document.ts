@@ -31,7 +31,7 @@ const coldStart = async (
     // One discarded run warms the OS file cache, as hyperfine's --warmup does.
     const durations: number[] = []
     for (let index = 0; index <= runs; index += 1) {
-        // oxlint-disable-next-line no-await-in-loop -- cold starts are timed one process at a time
+        // eslint-disable-next-line no-await-in-loop -- cold starts are timed one process at a time
         const outcome = await runChild(
             runtime,
             childScripts.document,

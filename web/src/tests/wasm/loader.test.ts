@@ -42,9 +42,9 @@ test('a module given as a file URL is read from disk', async () => {
     writeFileSync(file, Uint8Array.of(4, 5, 6))
     const url = pathToFileURL(file)
     for (const module of [url, url.href]) {
-        // oxlint-disable-next-line no-await-in-loop -- The copies share one glue.
+        // eslint-disable-next-line no-await-in-loop -- The copies share one glue.
         const { loadWasmBinding } = await freshLoader()
-        // oxlint-disable-next-line no-await-in-loop -- See above.
+        // eslint-disable-next-line no-await-in-loop -- See above.
         const binding = await loadWasmBinding(module)
         expect(new Uint8Array(sourceOf(binding) as Uint8Array)).toEqual(
             Uint8Array.of(4, 5, 6),
@@ -60,9 +60,9 @@ test('other modules go to the glue as they are', async () => {
         new URL('https://cdn.example.test/engine.wasm'),
         new WebAssembly.Module(Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0)),
     ]) {
-        // oxlint-disable-next-line no-await-in-loop -- The copies share one glue.
+        // eslint-disable-next-line no-await-in-loop -- The copies share one glue.
         const { loadWasmBinding } = await freshLoader()
-        // oxlint-disable-next-line no-await-in-loop -- See above.
+        // eslint-disable-next-line no-await-in-loop -- See above.
         expect(sourceOf(await loadWasmBinding(module))).toBe(module)
     }
 })

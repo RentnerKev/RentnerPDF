@@ -44,6 +44,7 @@ function views() {
 
         const sparse: Uint8Array[] = []
         Object.defineProperty(sparse, 1, {
+            // eslint-disable-next-line getter-return -- assert.fail() throws
             get() {
                 assert.fail(
                     'an invalid asset must stop subsequent getter calls',

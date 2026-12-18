@@ -92,7 +92,7 @@ const typedArrayPrototype: object = Object.getPrototypeOf(Uint8Array.prototype)
 const apply = Reflect.apply
 
 const typedArrayGetter = <T>(key: PropertyKey) => {
-    // oxlint-disable-next-line typescript/unbound-method -- invoked with the actual byte view
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- invoked with the actual byte view
     const getter = Object.getOwnPropertyDescriptor(typedArrayPrototype, key)
         ?.get as (this: unknown) => T
     return (view: unknown): T => apply(getter, view, [])
@@ -119,7 +119,7 @@ function borrowedReport(report: WasmRenderReport): WasmRenderReport {
     return report
 }
 
-/* oxlint-disable unicorn/consistent-function-scoping -- each adapter captures its loaded binding */
+/* eslint-disable unicorn/consistent-function-scoping -- each adapter captures its loaded binding */
 /** Creates the adapter shipped alongside the WebAssembly glue. */
 export function createWasmValues(
     binding: RawWasmBinding,
@@ -464,4 +464,4 @@ export function createWasmValues(
         decodeWasmError,
     }
 }
-/* oxlint-enable unicorn/consistent-function-scoping */
+/* eslint-enable unicorn/consistent-function-scoping */

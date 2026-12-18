@@ -82,7 +82,7 @@ describe('replies of the viewer worker', () => {
             new Float64Array([100, 0]),
             new Float64Array([NaN, 100]),
         ])
-            // oxlint-disable-next-line no-await-in-loop -- One worker after another.
+            // eslint-disable-next-line no-await-in-loop -- One worker after another.
             await withWorkers(
                 () => opened(sizes),
                 async (terminated) => {
@@ -143,7 +143,7 @@ describe('replies of the viewer worker', () => {
             [new Error('cannot be cloned'), 'cannot be cloned'],
         ]
         for (const [reply, message] of failures)
-            // oxlint-disable-next-line no-await-in-loop -- One worker after another.
+            // eslint-disable-next-line no-await-in-loop -- One worker after another.
             await withWorkers(
                 () => reply,
                 async (terminated) => {

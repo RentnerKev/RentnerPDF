@@ -168,7 +168,7 @@ describe('createAppFiles', () => {
             )
             // The summary counts the rebuild as soon as it starts.
             while (files.list()[0]?.version !== 2) {
-                // oxlint-disable-next-line no-await-in-loop -- polling waits between checks
+                // eslint-disable-next-line no-await-in-loop -- polling waits between checks
                 await Bun.sleep(5)
             }
             const moduleText = async (version: number) =>

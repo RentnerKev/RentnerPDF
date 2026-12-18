@@ -37,7 +37,7 @@ export function releaseProvenanceBundle(
     const statement: unknown = JSON.parse(payload.toString('utf8'))
     if (
         !isRecord(statement) ||
-        // oxlint-disable-next-line no-underscore-dangle -- in-toto calls this field "_type"
+        // eslint-disable-next-line no-underscore-dangle -- in-toto calls this field "_type"
         statement._type !== 'https://in-toto.io/Statement/v1' ||
         statement.predicateType !== slsaV1 ||
         !Array.isArray(statement.subject) ||

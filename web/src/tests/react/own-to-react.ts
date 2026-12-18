@@ -82,7 +82,7 @@ export function toReact(node: unknown): ReactNode {
         return createElement(ReactFragment, null, ...node.map(toReact))
     }
     if (!isElement(node)) {
-        // oxlint-disable-next-line typescript/no-base-to-string -- any value describes the failure
+        // eslint-disable-next-line @typescript-eslint/no-base-to-string -- any value describes the failure
         throw new TypeError(`cannot convert ${String(node)} to React`)
     }
     const props = node.props as Record<string, unknown>

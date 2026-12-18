@@ -100,7 +100,7 @@ async function resolvePackageImport(
     }
     let directory = dirname(file)
     for (let level = 0; level < MAX_PACKAGE_LEVELS; level += 1) {
-        // oxlint-disable-next-line no-await-in-loop -- each level is checked only when the one below has no matching package.json
+        // eslint-disable-next-line no-await-in-loop -- each level is checked only when the one below has no matching package.json
         const name = await getName(directory)
         if (name !== undefined) {
             return name === parsed.name && isInside(directory, file, 'portable')

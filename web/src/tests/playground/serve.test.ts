@@ -107,7 +107,7 @@ describe('development API', () => {
         let received = ''
         const read = async (until: string): Promise<void> => {
             while (!received.includes(until)) {
-                // oxlint-disable-next-line no-await-in-loop -- one chunk after another
+                // eslint-disable-next-line no-await-in-loop -- one chunk after another
                 const { done, value } = await reader.read()
                 if (done) throw new Error(`the stream ended before ${until}`)
                 received += decoder.decode(value, { stream: true })

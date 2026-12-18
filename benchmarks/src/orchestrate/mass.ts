@@ -62,7 +62,7 @@ export const measureMass = async (
                 `${library}-s8-${runtime}-${run.workers}w-${run.documents}`,
             ),
         }
-        // oxlint-disable-next-line no-await-in-loop -- measurements must never overlap
+        // eslint-disable-next-line no-await-in-loop -- measurements must never overlap
         const result = await runJobPoint(
             runtime,
             childScripts.mass,
@@ -76,11 +76,11 @@ export const measureMass = async (
         points.push(result.point)
         for (const index of job.samples) {
             const path = `${job.outPrefix}-${index}.pdf`
-            // oxlint-disable-next-line no-await-in-loop -- one gate at a time keeps memory flat
+            // eslint-disable-next-line no-await-in-loop -- one gate at a time keeps memory flat
             const bytes = new Uint8Array(await readFile(path))
             gates.push({
                 label: `${label} #${index + 1}`,
-                // oxlint-disable-next-line no-await-in-loop -- see above
+                // eslint-disable-next-line no-await-in-loop -- see above
                 gate: await runGate(bytes, path, batchScenario(index)),
             })
         }

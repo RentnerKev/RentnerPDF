@@ -87,7 +87,7 @@ export async function* renderBatch(
             try {
                 while (!controller.signal.aborted) {
                     if (window.size >= concurrency) {
-                        // oxlint-disable-next-line no-await-in-loop -- wait for a result to be read
+                        // eslint-disable-next-line no-await-in-loop -- wait for a result to be read
                         await new Promise<void>((resolve) => {
                             resumePull = resolve
                         })
@@ -96,7 +96,7 @@ export async function* renderBatch(
                     }
                     // Sync inputs advance immediately.
                     const next = asyncInput
-                        ? // oxlint-disable-next-line no-await-in-loop -- async input advances one document at a time
+                        ? // eslint-disable-next-line no-await-in-loop -- async input advances one document at a time
                           await iterator.next()
                         : (iterator as Iterator<RenderInput>).next()
                     if (next.done === true) {
@@ -110,7 +110,7 @@ export async function* renderBatch(
                     // A very large limit must still give timers and abort
                     // events a chance to run while pulling a sync source.
                     if (!asyncInput && ++syncBurst === 64) {
-                        // oxlint-disable-next-line no-await-in-loop -- yield after a burst of immediate reads
+                        // eslint-disable-next-line no-await-in-loop -- yield after a burst of immediate reads
                         await new Promise<void>((resolve) => {
                             setTimeout(resolve, 0)
                         })
@@ -142,13 +142,13 @@ export async function* renderBatch(
                 const pending = window.get(head)
                 if (pending === undefined) {
                     if (ended) break
-                    // oxlint-disable-next-line no-await-in-loop -- wait for the next document
+                    // eslint-disable-next-line no-await-in-loop -- wait for the next document
                     await new Promise<void>((resolve) => {
                         resumeRead = resolve
                     })
                     continue
                 }
-                // oxlint-disable-next-line no-await-in-loop -- yield results in input order
+                // eslint-disable-next-line no-await-in-loop -- yield results in input order
                 const item = await pending
                 throwIfAborted(signal)
                 if (!item.ok && stopOnError) throw item.error

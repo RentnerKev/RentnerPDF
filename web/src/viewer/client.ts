@@ -223,7 +223,7 @@ class ViewerClient {
             }
             let reply: ViewerResponse
             for (let attempt = 0; ; attempt++) {
-                // oxlint-disable-next-line no-await-in-loop -- The index identifies the next required object.
+                // eslint-disable-next-line no-await-in-loop -- The index identifies the next required object.
                 reply = await this.#request(worker, {
                     type: 'open',
                     source,
@@ -246,7 +246,7 @@ class ViewerClient {
                 if (reply.type === 'locked')
                     throw new PdfPasswordError(password !== undefined)
                 if (reply.type === 'opened') break
-                // oxlint-disable-next-line no-await-in-loop -- Fetch only bytes needed by this open attempt.
+                // eslint-disable-next-line no-await-in-loop -- Fetch only bytes needed by this open attempt.
                 source = await this.#load(attempt < 6 ? reply.id : 0)
                 this.#checkWorker(worker)
             }
@@ -291,14 +291,14 @@ class ViewerClient {
         }
         for (let attempt = 0; ; attempt++) {
             this.#checkWorker(worker)
-            // oxlint-disable-next-line no-await-in-loop -- The operation must wait for all required ranges.
+            // eslint-disable-next-line no-await-in-loop -- The operation must wait for all required ranges.
             const reply = await this.#request(worker, request)
             if (reply.type !== 'missing') return reply
             this.#checkWorker(worker)
-            // oxlint-disable-next-line no-await-in-loop -- A missing object can point to another remote object.
+            // eslint-disable-next-line no-await-in-loop -- A missing object can point to another remote object.
             const source = await this.#load(attempt < 6 ? reply.id : 0)
             this.#checkWorker(worker)
-            // oxlint-disable-next-line no-await-in-loop -- Reopen before retrying the pending operation.
+            // eslint-disable-next-line no-await-in-loop -- Reopen before retrying the pending operation.
             await this.open(source)
         }
     }
@@ -463,7 +463,7 @@ export async function openPdf(
         for (;;) {
             throwIfAborted(signal)
             try {
-                // oxlint-disable-next-line no-await-in-loop -- Retry only with a password provided by the caller.
+                // eslint-disable-next-line no-await-in-loop -- Retry only with a password provided by the caller.
                 const sizes = await client.open(input, supplied)
                 throwIfAborted(signal)
                 return createDocument(client, sizes, cacheBytes)
@@ -471,7 +471,7 @@ export async function openPdf(
                 throwIfAborted(signal)
                 if (!(error instanceof PdfPasswordError) || !onPassword)
                     throw error
-                // oxlint-disable-next-line no-await-in-loop -- Keep the immutable file while awaiting the user's next input.
+                // eslint-disable-next-line no-await-in-loop -- Keep the immutable file while awaiting the user's next input.
                 supplied = await raceAbort(
                     Promise.resolve(onPassword(error.incorrect)),
                     signal,

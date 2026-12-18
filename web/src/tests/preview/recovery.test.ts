@@ -34,7 +34,7 @@ describe('a failing server', () => {
         let failed = 0
         for (let index = 0; index < live.pageCount; index++)
             try {
-                // oxlint-disable-next-line no-await-in-loop -- like the search
+                // eslint-disable-next-line no-await-in-loop -- like the search
                 await live.getPageContent(index, { priority: 'background' })
             } catch (error) {
                 expect(error).toBe(failure)
@@ -58,7 +58,7 @@ describe('a failing server', () => {
         for (const line of ['1', '2', '3']) {
             const failed = next()
             session.update(pages(line))
-            // oxlint-disable-next-line no-await-in-loop -- one after another
+            // eslint-disable-next-line no-await-in-loop -- one after another
             await failed
         }
         expect(errors).toHaveLength(3)
@@ -149,7 +149,7 @@ test('every letterhead gets as sharp as its canvas, with one request each', asyn
         const surface = canvas()
         await paint(live, surface, index, shown, 4)
         surface.take()
-        // oxlint-disable-next-line no-await-in-loop -- Waits for one repaint.
+        // eslint-disable-next-line no-await-in-loop -- Waits for one repaint.
         while (surface.drawn.length === 0) await Bun.sleep(5)
     }
     await sharpen(0, first.signal)
@@ -196,7 +196,7 @@ describe('a letterhead from an engine that cannot draw it', () => {
         expect(surface.take()).toEqual(['drawCanvas'])
         await paint(live, surface, 0, signal, 3)
         surface.take()
-        // oxlint-disable-next-line no-await-in-loop -- Waits for one repaint.
+        // eslint-disable-next-line no-await-in-loop -- Waits for one repaint.
         while (surface.drawn.length === 0) await Bun.sleep(5)
         expect(widths()).toEqual([1191, 1786])
         expect(errors).toEqual([])

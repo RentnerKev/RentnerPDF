@@ -116,7 +116,7 @@ describe('viewer worker messages', () => {
             { type: 'export', source: { layout: layout({}, 'Text') } },
             { type: 'render', index: 0, scale: 1 },
         ] as const)
-            // oxlint-disable-next-line no-await-in-loop -- One message after another.
+            // eslint-disable-next-line no-await-in-loop -- One message after another.
             expect(await send(request)).toMatchObject(
                 failure('PDF viewer has no open document'),
             )

@@ -82,7 +82,7 @@ const readLimited = async (
                 buffer.copy(next)
                 buffer = next
             }
-            // oxlint-disable-next-line no-await-in-loop -- each read continues where the previous one stopped
+            // eslint-disable-next-line no-await-in-loop -- each read continues where the previous one stopped
             const { bytesRead } = await handle.read(
                 buffer,
                 read,
@@ -325,7 +325,7 @@ async function readFile(
         }
         let resolved = terminal?.resolved.get(cssImport)
         if (resolved === undefined) {
-            // oxlint-disable-next-line no-await-in-loop -- DFS determines admission for the next import
+            // eslint-disable-next-line no-await-in-loop -- DFS determines admission for the next import
             resolved = await resolveImport(reader, specifier, kind, file, root)
         }
         if (resolved === null) continue
@@ -340,7 +340,7 @@ async function readFile(
             continue
         }
         if (reader.visited.has(resolved.file)) continue
-        // oxlint-disable-next-line no-await-in-loop -- an import's files come before the next import's
+        // eslint-disable-next-line no-await-in-loop -- an import's files come before the next import's
         await readTheme(
             reader,
             resolved.file,

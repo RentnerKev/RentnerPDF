@@ -407,7 +407,7 @@ test('reports password states, cancels a prompt and accepts an application passw
 }) => {
     const result = await page.evaluate(async (data) => {
         const pdf = new Uint8Array(data)
-        // oxlint-disable-next-line unicorn/consistent-function-scoping -- This closure runs in the browser via Playwright.
+        // eslint-disable-next-line unicorn/consistent-function-scoping -- This closure runs in the browser via Playwright.
         const code = (error: unknown) =>
             error instanceof Error && 'code' in error
                 ? String(error.code)

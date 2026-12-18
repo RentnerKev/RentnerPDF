@@ -33,9 +33,9 @@ export const invoiceLoad = async (
         while (performance.now() < deadline) {
             const sent = performance.now()
             try {
-                // oxlint-disable-next-line no-await-in-loop -- one request in flight per lane
+                // eslint-disable-next-line no-await-in-loop -- one request in flight per lane
                 const response = await fetch(`${base}/invoice`)
-                // oxlint-disable-next-line no-await-in-loop -- see above
+                // eslint-disable-next-line no-await-in-loop -- see above
                 const bytes = new Uint8Array(await response.arrayBuffer())
                 latencies.push(performance.now() - sent)
                 if (response.ok && looksLikePdf(bytes)) {
@@ -76,12 +76,12 @@ const healthProbe = async (
     const latencies: number[] = []
     while (active()) {
         const sent = performance.now()
-        // oxlint-disable-next-line no-await-in-loop -- the probe is sequential by design
+        // eslint-disable-next-line no-await-in-loop -- the probe is sequential by design
         const response = await fetch(`${base}/health`)
-        // oxlint-disable-next-line no-await-in-loop -- see above
+        // eslint-disable-next-line no-await-in-loop -- see above
         await response.text()
         latencies.push(performance.now() - sent)
-        // oxlint-disable-next-line no-await-in-loop -- see above
+        // eslint-disable-next-line no-await-in-loop -- see above
         await pause(intervalMs)
     }
     return latencies

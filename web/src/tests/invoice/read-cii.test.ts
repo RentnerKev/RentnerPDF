@@ -79,7 +79,7 @@ describe('the summary of an invoice', () => {
             })),
         )
         for (const { invoice, profile, xml } of cases) {
-            // oxlint-disable-next-line no-await-in-loop -- The parser is a global.
+            // eslint-disable-next-line no-await-in-loop -- The parser is a global.
             const summary = await summaryOf(xml)
             const { totals, seller, buyer } = invoice
             expect(summary).toMatchObject({
@@ -124,7 +124,7 @@ describe('the summary of an invoice', () => {
             ],
             ['urn:example:profile', 'urn:example:profile'],
         ] as const)
-            // oxlint-disable-next-line no-await-in-loop -- The parser is a global.
+            // eslint-disable-next-line no-await-in-loop -- The parser is a global.
             expect((await summaryOf(cii(identifier, ''))).profile).toBe(profile)
     })
 
@@ -166,7 +166,7 @@ describe('the summary of an invoice', () => {
             Buffer.from(utf16, 'utf16le').swap16(),
             Buffer.from(`\uFEFF${cii('x', body)}`),
         ])
-            // oxlint-disable-next-line no-await-in-loop -- The parser is a global.
+            // eslint-disable-next-line no-await-in-loop -- The parser is a global.
             expect((await summaryOf(bytes)).number).toBe('Käufer 1')
     })
 })
@@ -178,7 +178,7 @@ test('XML of another kind is unsupported', async () => {
         '<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"/>',
         '<CrossIndustryInvoice/>',
     ])
-        // oxlint-disable-next-line no-await-in-loop -- The parser is a global.
+        // eslint-disable-next-line no-await-in-loop -- The parser is a global.
         expect(await read(xml)).toEqual({ status: 'unsupported' })
 })
 
@@ -192,7 +192,7 @@ test('damaged XML is unreadable', async () => {
         cii('x', '', 'unknown'),
         Buffer.from(cii('ä', ''), 'latin1'),
     ])
-        // oxlint-disable-next-line no-await-in-loop -- The parser is a global.
+        // eslint-disable-next-line no-await-in-loop -- The parser is a global.
         expect(await read(xml)).toEqual(unreadable)
     // A runtime without DOMParser cannot read any.
     expect(readCii(fixture('zugferd/factur-x.xml'))).toEqual(unreadable)

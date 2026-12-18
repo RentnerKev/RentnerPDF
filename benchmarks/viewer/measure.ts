@@ -215,7 +215,7 @@ try {
         for (const id of documents) {
             for (let i = 0; i < viewers.length; i++) {
                 const viewer = viewers[(round + i) % viewers.length]!
-                // oxlint-disable-next-line no-await-in-loop -- never benchmark two viewers at once
+                // eslint-disable-next-line no-await-in-loop -- never benchmark two viewers at once
                 const ms = await sample(
                     browser,
                     'http://127.0.0.1:' + address.port,
