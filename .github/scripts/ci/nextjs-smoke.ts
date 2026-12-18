@@ -14,21 +14,14 @@ import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { flagValue } from '../lib/args.ts'
-import {
-    installBrowsers,
-    parseBrowserSelection,
-    runPlaywright,
-} from '../lib/playwright.ts'
+import { parseBrowserSelection } from '../lib/playwright.ts'
 import { freePort, run, withServer } from '../lib/process.ts'
 import { isMain } from '../lib/runtime.ts'
 import type { BrowserSelection } from '../lib/Types/playwright.types.ts'
 import { hostTargetName } from '../release/packages.ts'
 import { checkPdf, clientLeaks } from './framework-smoke.ts'
-import {
-    installFixture,
-    stagePackages,
-    type StagedPackages,
-} from './staged-fixture.ts'
+import { checkExample, type RunnableExample } from './runnable-example.ts'
+import { installFixture, stagePackages } from './staged-fixture.ts'
 import { checkTracedPackage, megabytes, outputFiles } from './traced-package.ts'
 
 // Next.js consumer check (#83): installs the staged packages from the
@@ -51,7 +44,6 @@ interface NextjsSmokeOptions extends BrowserSelection {
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const fixture = join(root, '.github/fixtures/nextjs')
-const example = join(root, 'examples/nextjs')
 /** What `next build` and `next dev` write into a project. */
 const generated = ['.next', 'next-env.d.ts']
 
@@ -171,51 +163,37 @@ async function serveStandalone(
     )
 }
 
-/** Builds an installed project; returns the path of its Next.js CLI. */
-async function buildProject(
-    project: string,
-    env: NodeJS.ProcessEnv,
-): Promise<string> {
+/** The Next.js CLI of an installed project. */
+function nextBin(project: string): string {
     const next = join(project, 'node_modules/next/dist/bin/next')
     if (!existsSync(next)) throw new Error(`No Next.js in ${project}`)
-    await run('node', [next, 'build'], project, env)
     return next
 }
 
-/**
- * Builds the example, which also type-checks it, and runs the Playwright
- * tests of the installed fixture in `tests` against its server.
- */
-async function checkExample(
-    tests: string,
-    staged: StagedPackages,
+/** Builds an installed project, which also type-checks it. */
+async function buildProject(
+    project: string,
     env: NodeJS.ProcessEnv,
-    options: NextjsSmokeOptions,
 ): Promise<void> {
-    const project = await installFixture(example, staged, generated)
-    try {
-        const next = await buildProject(project, env)
-        const playwright = join(tests, 'node_modules/@playwright/test/cli.js')
-        await installBrowsers(playwright, options, tests, env)
-        const port = await freePort()
-        await withServer(
-            'node',
-            [next, 'start', '--hostname', '127.0.0.1', '--port', String(port)],
-            project,
-            env,
-            port,
-            (origin) =>
-                runPlaywright({
-                    playwright,
-                    project: tests,
-                    projects: options.browsers,
-                    env: { ...env, EXAMPLE_URL: origin },
-                    artifacts: options.artifacts,
-                }),
-        )
-    } finally {
-        rmSync(project, { recursive: true, force: true })
-    }
+    await run('node', [nextBin(project), 'build'], project, env)
+}
+
+/** The example for React developers, served by `next start`. */
+const example: RunnableExample = {
+    directory: join(root, 'examples/nextjs'),
+    generated,
+    build: buildProject,
+    server: (project, port) => ({
+        program: 'node',
+        args: [
+            nextBin(project),
+            'start',
+            '--hostname',
+            '127.0.0.1',
+            '--port',
+            String(port),
+        ],
+    }),
 }
 
 async function nextjsSmoke(options: NextjsSmokeOptions): Promise<void> {
@@ -247,7 +225,7 @@ async function nextjsSmoke(options: NextjsSmokeOptions): Promise<void> {
             `ok: standalone output with @rentnerkev/pdf-${host}; RentnerPDF packages ${megabytes(bytes)}`,
         )
         await serveStandalone(deployed, env, 'standalone output')
-        await checkExample(project, staged, env, options)
+        await checkExample(example, project, staged, env, options)
     } finally {
         await staged.close()
         for (const directory of temporary)

@@ -4,7 +4,8 @@ name: Platforms
 # the staged packages from a local registry on the platform runners (Node.js,
 # Bun, Deno), in the TanStack Start fixture (D-23), in the Next.js fixture, in
 # the Cloudflare Workers fixture, which runs in local workerd, and in the Vite
-# preview fixture and the Next.js example, which run in Chromium and Firefox.
+# preview fixture and the Next.js and TanStack Start examples, which run in
+# Chromium and Firefox.
 
 on:
     pull_request:
@@ -423,6 +424,8 @@ jobs:
         # (.github/fixtures/tanstack-start) with the Vite plugin, built with
         # Nitro's node-server and bun presets, each tracing the installed
         # host addon and tested away from the project, plus Vite dev server.
+        # On Linux, the TanStack Start example (examples/tanstack-start) then
+        # runs in Chromium and Firefox.
         name: framework ${{ matrix.target }}
         needs: packages
         runs-on: ${{ matrix.host }}
@@ -462,7 +465,21 @@ jobs:
                   path: packages
 
             - name: Build and run the TanStack Start fixture
+              if: runner.os != 'Linux'
               run: bun .github/scripts/ci/framework-smoke.ts --index packages/index.json --preset node-server --preset bun --dev
+
+            - name: Build and run the TanStack Start fixture and the example
+              if: runner.os == 'Linux'
+              run: bun .github/scripts/ci/framework-smoke.ts --index packages/index.json --preset node-server --preset bun --dev --example --install-browsers --with-deps --artifacts framework-results
+
+            - name: Upload Playwright traces of failed tests
+              if: failure() && runner.os == 'Linux'
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: framework-results-${{ github.run_attempt }}
+                  path: framework-results
+                  if-no-files-found: ignore
+                  retention-days: 7
 
     browser:
         # The staged packages in the Vite preview fixture
