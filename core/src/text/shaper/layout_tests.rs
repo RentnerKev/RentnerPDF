@@ -26,6 +26,17 @@ const LETTERS: [char; 8] = ['a', 'b', 'd', 'e', 'g', 'h', 'n', 'o'];
 /// Marks above and below, with glyphs the source uses for something else.
 const MARKS: [(char, u16); 3] = [('\u{301}', 44), ('\u{308}', 45), ('\u{323}', 46)];
 
+/// Default ignorable characters: joiners, a combining grapheme joiner and a
+/// Mongolian free variation selector, which substitutions do not skip, and a
+/// word joiner. Some have glyphs that the lookups are about.
+const IGNORABLES: [(char, Option<u16>); 5] = [
+    ('\u{200C}', Some(100)),
+    ('\u{200D}', Some(101)),
+    ('\u{34F}', Some(60)),
+    ('\u{180B}', None),
+    ('\u{2060}', None),
+];
+
 /// `SOURCE` with other `tables`. Its glyphs keep their outlines in all weights,
 /// unless the font is `varied`.
 fn font(tables: &[(&[u8; 4], Vec<u8>)], varied: bool, vertical: bool) -> Vec<u8> {
@@ -95,11 +106,16 @@ fn points() -> Vec<u16> {
         .collect()
 }
 
-/// The characters of the texts and their glyphs.
+/// The characters of the texts and their glyphs, in sorted order.
 fn characters() -> Vec<(char, u16)> {
     let source = UnicodeMap::new(SOURCE.to_vec().into(), 0).unwrap();
     let letters = LETTERS.map(|letter| (letter, source.map(letter).unwrap().to_u32() as u16));
-    letters.into_iter().chain(MARKS).collect()
+    let ignorables = IGNORABLES
+        .iter()
+        .filter_map(|&(character, glyph)| Some((character, glyph?)));
+    let mut characters: Vec<_> = letters.into_iter().chain(MARKS).chain(ignorables).collect();
+    characters.sort_unstable();
+    characters
 }
 
 /// A `cmap` table for `characters`, in sorted order.
@@ -206,8 +222,11 @@ fn differences(font: &[u8], runs: &[Run]) -> Vec<String> {
     differences
 }
 
-#[test]
-fn random_layout_tables_shape_text_like_harfrust() {
+/// The tables, whether the font is varied and has vertical metrics, its
+/// characters and the runs of a random case.
+type Case = (Vec<(&'static [u8; 4], Vec<u8>)>, bool, bool, Vec<(char, u16)>, Vec<Run>);
+
+fn random_case(seed: u64) -> Case {
     let charmap = UnicodeMap::new(SOURCE.to_vec().into(), 0).unwrap();
     let mut glyphs: Vec<_> = LETTERS
         .iter()
@@ -215,59 +234,73 @@ fn random_layout_tables_shape_text_like_harfrust() {
         .collect();
     glyphs.extend([60, 61, 62, 100, 101]);
     let points = points();
+    let random = Random(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15));
+    let mut generator = Generator::new(random, glyphs);
+    let kerning = generator.random.one_in(4);
+    let varied = generator.random.one_in(3);
+    let vertical = !generator.random.one_in(3);
+    let mut characters = LETTERS.to_vec();
+    characters.extend(MARKS.map(|(mark, _)| mark));
+    characters.extend(IGNORABLES.map(|(character, _)| character));
+    // Without a space, the glyphs of default ignorable characters go.
+    let mut mapped = self::characters();
+    if generator.random.one_in(2) {
+        mapped.push((' ', charmap.map(' ').unwrap().to_u32() as u16));
+        mapped.sort_unstable();
+    }
+    generator.marks = MARKS.map(|(_, glyph)| glyph).to_vec();
+    let mut tables = Vec::new();
+    if !generator.random.one_in(5) {
+        tables.push((b"GDEF", generator.definitions()));
+    }
+    if !generator.random.one_in(5) {
+        tables.push((b"GSUB", generator.layout(false)));
+    }
+    if kerning {
+        tables.push((b"kern", generator.kerning()));
+    } else {
+        tables.push((b"GPOS", generator.layout(true)));
+    }
+    if !varied && generator.random.one_in(2) {
+        tables.push((b"gvar", generator.metric_variations(&points)));
+    }
+    if generator.random.one_in(3) {
+        tables.push((b"VVAR", generator.vertical_variations(points.len())));
+    }
+    if generator.random.one_in(4) {
+        tables.push((b"VORG", generator.vertical_origins()));
+    }
+    let random = &mut generator.random;
+    let runs: Vec<_> = (0..6)
+        .map(|_| {
+            let (script, rtl, vertical) = random.pick(&[
+                (*b"Latn", false, false),
+                (*b"Latn", false, false),
+                (*b"Hebr", true, false),
+                (*b"Hani", false, true),
+            ]);
+            let length = 1 + random.below(8);
+            Run {
+                text: (0..length).map(|_| random.pick(&characters)).collect(),
+                script,
+                rtl,
+                vertical,
+                ligatures: !random.one_in(3),
+                language: random.pick(&["en", "de"]),
+                weight: random.pick(&[300.0, 400.0, 550.0, 800.0]),
+            }
+        })
+        .collect();
+    (tables, varied, vertical, mapped, runs)
+}
+
+#[test]
+fn random_layout_tables_shape_text_like_harfrust() {
     let mut failures = Vec::new();
     for seed in 1..=1000u64 {
-        let random = Random(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15));
-        let mut generator = Generator::new(random, glyphs.clone());
-        let kerning = generator.random.one_in(4);
-        let varied = generator.random.one_in(3);
-        let vertical = !generator.random.one_in(3);
-        let mut characters = LETTERS.to_vec();
-        characters.extend(MARKS.map(|(mark, _)| mark));
-        generator.marks = MARKS.map(|(_, glyph)| glyph).to_vec();
-        let mut tables = Vec::new();
-        if !generator.random.one_in(5) {
-            tables.push((b"GDEF", generator.definitions()));
-        }
-        if !generator.random.one_in(5) {
-            tables.push((b"GSUB", generator.layout(false)));
-        }
-        if kerning {
-            tables.push((b"kern", generator.kerning()));
-        } else {
-            tables.push((b"GPOS", generator.layout(true)));
-        }
-        if !varied && generator.random.one_in(2) {
-            tables.push((b"gvar", generator.metric_variations(&points)));
-        }
-        if generator.random.one_in(3) {
-            tables.push((b"VVAR", generator.vertical_variations(points.len())));
-        }
-        if generator.random.one_in(4) {
-            tables.push((b"VORG", generator.vertical_origins()));
-        }
-        let random = &mut generator.random;
-        let runs: Vec<_> = (0..6)
-            .map(|_| {
-                let (script, rtl, vertical) = random.pick(&[
-                    (*b"Latn", false, false),
-                    (*b"Latn", false, false),
-                    (*b"Hebr", true, false),
-                    (*b"Hani", false, true),
-                ]);
-                let length = 1 + random.below(8);
-                Run {
-                    text: (0..length).map(|_| random.pick(&characters)).collect(),
-                    script,
-                    rtl,
-                    vertical,
-                    ligatures: !random.one_in(3),
-                    language: random.pick(&["en", "de"]),
-                    weight: random.pick(&[300.0, 400.0, 550.0, 800.0]),
-                }
-            })
-            .collect();
-        for difference in differences(&font(&tables, varied, vertical), &runs) {
+        let (tables, varied, vertical, characters, runs) = random_case(seed);
+        let font = font_for(&tables, varied, vertical, &characters);
+        for difference in differences(&font, &runs) {
             failures.push(format!("seed {seed}, {difference}"));
         }
     }

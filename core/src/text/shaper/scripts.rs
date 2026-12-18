@@ -227,7 +227,7 @@ pub(super) struct Scalar {
     pub(super) cluster: u32,
     pub(super) form: Form,
     pub(super) syllable: u32,
-    /// What the Universal Shaping Engine records about the glyph.
+    /// What the shapers record about the glyph, see [`flags`].
     pub(super) flags: u8,
 }
 
@@ -251,6 +251,61 @@ impl Scalar {
         };
         self.form.bit() | reph
     }
+
+    /// Whether the glyph is of a default ignorable character and no
+    /// substitution has replaced it since the flag was last cleared. Like in
+    /// HarfRust, lookups can skip it, and it shows as an empty space.
+    pub(super) fn ignorable(self) -> bool {
+        self.flags & flags::SUBSTITUTED == 0 && is_ignorable(self.ch)
+    }
+
+    /// Whether the glyph is of a hidden character, see [`flags::HIDDEN`].
+    pub(super) fn hidden(self) -> bool {
+        self.flags & flags::HIDDEN != 0
+    }
+}
+
+/// Whether HarfRust takes the character as default ignorable. Unlike
+/// Unicode, it keeps the Hangul fillers and the shorthand format controls,
+/// which fonts give glyphs that take space.
+pub(super) fn is_ignorable(ch: char) -> bool {
+    super::unicode::is_default_ignorable(ch)
+        && !matches!(
+            ch,
+            '\u{115F}' | '\u{1160}' | '\u{3164}' | '\u{FFA0}' | '\u{1BCA0}'..='\u{1BCA3}'
+        )
+}
+
+/// Marks the hidden characters among `scalars`, whose marks are in their
+/// order: the Mongolian free variation selectors, the tags, and a combining
+/// grapheme joiner that keeps marks from being put in order. Like in
+/// HarfRust, which follows HarfBuzz, these are default ignorable characters
+/// that substitutions do not skip, as fonts substitute them.
+fn hide(scalars: &mut [Scalar]) {
+    let class = |scalar: &Scalar| {
+        if super::unicode::category(scalar.ch).is_mark() {
+            modified_class(scalar.ch)
+        } else {
+            0
+        }
+    };
+    for at in 0..scalars.len() {
+        let hidden = match scalars[at].ch {
+            '\u{180B}'..='\u{180D}' | '\u{180F}' | '\u{E0020}'..='\u{E007F}' => true,
+            '\u{034F}' => match (at.checked_sub(1), scalars.get(at + 1)) {
+                (Some(before), Some(next)) => {
+                    let (last, next) = (class(&scalars[before]), class(next));
+                    next != 0 && last > next
+                }
+                // HarfRust looks only between two characters.
+                _ => true,
+            },
+            _ => false,
+        };
+        if hidden {
+            scalars[at].flags |= flags::HIDDEN;
+        }
+    }
 }
 
 /// The flags of [`Scalar`].
@@ -265,6 +320,9 @@ pub(super) mod flags {
     pub(in crate::text::shaper) const SUBSTITUTED: u8 = 8;
     /// The syllable of the glyph has a base, or marks.
     pub(in crate::text::shaper) const REORDERED: u8 = 16;
+    /// The glyph is of a default ignorable character that substitutions do
+    /// not skip, but positioning does.
+    pub(in crate::text::shaper) const HIDDEN: u8 = 32;
 }
 
 pub(super) fn prepare(
@@ -278,6 +336,7 @@ pub(super) fn prepare(
         // Like in HarfRust, the other characters keep their forms, and only
         // marks are ordered.
         reorder_marks(scalars);
+        hide(scalars);
     } else {
         normalize(scalars, &contains, kind == ScriptKind::Universal);
     }
@@ -367,11 +426,17 @@ pub(super) fn starts_cluster(kind: ScriptKind, ch: char) -> bool {
         ) || is_universal_script(&super::unicode::script(ch)))
 }
 
-/// Whether a mark of a script of the Universal Shaping Engine stays in the
-/// cluster before it, although an extended grapheme ends before it. HarfRust
-/// puts every mark in the cluster before it, whatever the shaper.
+/// Whether the character stays in the cluster before it, although an
+/// extended grapheme ends before it, after a control character or before a
+/// vowel sign that Unicode does not count as a spacing mark. HarfRust puts
+/// every mark in the cluster before it, whatever the shaper, and so the zero
+/// width joiner, emoji modifiers, tags and the Katakana sound marks.
 pub(super) fn continues_cluster(ch: char) -> bool {
-    super::unicode::category(ch).is_mark() && is_universal_script(&super::unicode::script(ch))
+    super::unicode::category(ch).is_mark()
+        || matches!(
+            ch,
+            '\u{200D}' | '\u{FF9E}' | '\u{FF9F}' | '\u{1F3FB}'..='\u{1F3FF}' | '\u{E0020}'..='\u{E007F}'
+        )
 }
 
 fn available(ch: char, contains: &impl Fn(char) -> Option<u16>, depth: u8) -> bool {
@@ -435,6 +500,8 @@ fn normalize(
         append(item, &mut decomposed, contains, 0);
     }
     reorder_marks(&mut decomposed);
+    // Before marks join their letters.
+    hide(&mut decomposed);
 
     let mut starter: Option<usize> = None;
     let mut blocking_class = 0;
@@ -507,7 +574,9 @@ fn joining(scalars: &mut [Scalar], before: &str, after: &str) {
             }
         }
         let following = scalars.get(next).map_or(tail, |item| join(item.ch));
-        if matches!(current, RIGHT | LEFT | DUAL) {
+        // Like HarfRust, join causing characters such as the zero width
+        // joiner take forms as if they joined on both sides.
+        if matches!(current, RIGHT | LEFT | DUAL | CAUSING) {
             scalars[i].form = match (
                 toward_next(prior) && toward_prev(current),
                 toward_next(current) && toward_prev(following),
@@ -652,10 +721,12 @@ pub(super) enum Role {
     PostBase,
     /// A nukta or another consonant modifier.
     Modifier,
-    /// The zero width non-joiner, which ends a syllable.
+    /// The zero width non-joiner, which ends a syllable, unless a mark
+    /// follows it.
     NonJoiner,
-    /// The zero width joiner, the combining grapheme joiner and variation
-    /// selectors of Mongolian, which the syllables ignore.
+    /// The zero width joiner and default ignorable marks, such as the
+    /// combining grapheme joiner and variation selectors, which the syllables
+    /// ignore.
     Ignored,
 }
 
@@ -723,7 +794,13 @@ fn stands_alone(script: &[u8; 4]) -> bool {
 fn exception(ch: char) -> Option<Role> {
     Some(match ch {
         '\u{200C}' => Role::NonJoiner,
-        '\u{200D}' | '\u{034F}' | '\u{180B}'..='\u{180D}' | '\u{180F}' => Role::Ignored,
+        '\u{200D}'
+        | '\u{034F}'
+        | '\u{17B4}'..='\u{17B5}'
+        | '\u{180B}'..='\u{180D}'
+        | '\u{180F}'
+        | '\u{FE00}'..='\u{FE0F}'
+        | '\u{E0100}'..='\u{E01EF}' => Role::Ignored,
         // The Tifinagh consonant joiner.
         '\u{2D7F}' => Role::Halant,
         // Killers and vowel signs after which no consonant joins, among them
@@ -789,11 +866,6 @@ fn exception(ch: char) -> Option<Role> {
     })
 }
 
-/// Divides the text into the syllables of the Universal Shaping Engine and
-/// marks the glyphs that `rphf` and the topographical features apply to.
-///
-/// The syllables are simpler than those of the specification: a base takes
-/// the marks after it, and a consonant after a halant.
 /// Finds the syllables of the Universal Shaping Engine in the characters of
 /// the glyphs again. HarfRust only looks for them after the lookups of the
 /// first stages, which may have taken glyphs apart or together.
@@ -809,21 +881,37 @@ pub(super) fn find_universal_syllables(scalars: &mut [Scalar], script: &[u8; 4])
     universal_syllables(scalars, topographical);
 }
 
+/// Divides the text into the syllables of the Universal Shaping Engine and
+/// marks the glyphs that `rphf` and the topographical features apply to.
+///
+/// The syllables are simpler than those of the specification: a base takes
+/// the marks after it, and a consonant after a halant. Like HarfRust, they
+/// pass over the characters that do not [take part](takes_part) in them,
+/// which belong to the syllable before them.
 fn universal_syllables(scalars: &mut [Scalar], topographical: bool) {
-    let mut serial = 0;
-    let mut start = 0;
+    let parts: Vec<usize> = (0..scalars.len())
+        .filter(|&at| takes_part(scalars, at))
+        .collect();
+    let roles: Vec<Role> = parts.iter().map(|&at| role(scalars[at].ch)).collect();
     // The previous syllable that letters join, and its form.
     let mut previous: Option<(usize, Form)> = None;
-    while start < scalars.len() {
+    // The characters before the first that takes part are in no syllable,
+    // which HarfRust joins like a cluster.
+    let leading = parts.first().copied().unwrap_or(scalars.len());
+    if leading > 0 {
+        mark_syllable(&mut scalars[..leading], 0, 3, false);
+        if topographical {
+            join_syllable(scalars, &mut previous, 0, leading, true);
+        }
+    }
+    let mut serial = 0;
+    let mut next = 0;
+    while next < roles.len() {
         serial += 1;
-        let first = role(scalars[start].ch);
-        let mut end = start + 1;
-        if first == Role::Repha
-            && scalars
-                .get(end)
-                .is_some_and(|item| role(item.ch) == Role::Base)
-        {
-            end += 1;
+        let first = roles[next];
+        let mut last = next + 1;
+        if first == Role::Repha && roles.get(last) == Some(&Role::Base) {
+            last += 1;
         }
         let tail = matches!(
             first,
@@ -836,13 +924,10 @@ fn universal_syllables(scalars: &mut [Scalar], topographical: bool) {
                 | Role::Modifier
         );
         let mut after_halant = first == Role::Halant;
-        let mut non_joiner = first == Role::NonJoiner;
-        while tail && end < scalars.len() {
-            match role(scalars[end].ch) {
-                Role::Ignored => {}
+        while tail && last < roles.len() {
+            match roles[last] {
                 Role::NonJoiner => {
-                    non_joiner = true;
-                    end += 1;
+                    last += 1;
                     break;
                 }
                 Role::Halant => after_halant = true,
@@ -850,56 +935,86 @@ fn universal_syllables(scalars: &mut [Scalar], topographical: bool) {
                 Role::Base if after_halant => after_halant = false,
                 _ => break,
             }
-            end += 1;
+            last += 1;
         }
+        let start = parts[next];
+        let end = parts.get(last).copied().unwrap_or(scalars.len());
         // Like in the specification, other characters with marks are
         // reordered, but do not join.
-        let cluster = !matches!(first, Role::Other | Role::NonJoiner | Role::Ignored);
-        let reordered = cluster || end > start + 1;
-        let syllable = &mut scalars[start..end];
-        let rphf = if first == Role::Repha {
-            1
-        } else {
-            syllable.len().min(3)
-        };
-        for (at, item) in syllable.iter_mut().enumerate() {
-            item.syllable = serial;
-            if at < rphf {
-                item.flags |= flags::REPH_RANGE;
-            }
-            if reordered {
-                item.flags |= flags::REORDERED;
-            }
-        }
+        let cluster = !matches!(first, Role::Other | Role::NonJoiner);
+        let reordered = cluster || last > next + 1;
+        let rphf = if first == Role::Repha { 1 } else { 3 };
+        mark_syllable(&mut scalars[start..end], serial, rphf, reordered);
         if topographical {
-            if cluster {
-                // A syllable after one that stands alone or ends a word joins
-                // it, and both change their forms.
-                let joins =
-                    previous.is_some_and(|(_, form)| matches!(form, Form::Isolated | Form::Final));
-                if let Some((at, form)) = previous.filter(|_| joins) {
-                    let form = if form == Form::Final {
-                        Form::Medial
-                    } else {
-                        Form::Initial
-                    };
-                    for item in &mut scalars[at..start] {
-                        item.form = form;
-                    }
-                }
-                let form = if joins { Form::Final } else { Form::Isolated };
-                for item in &mut scalars[start..end] {
-                    item.form = form;
-                }
-                previous = Some((start, form));
+            join_syllable(scalars, &mut previous, start, end, cluster);
+        }
+        next = last;
+    }
+}
+
+/// Whether the character at `at` takes part in the syllables of the
+/// Universal Shaping Engine. Like HarfRust, they pass over the characters
+/// that they ignore, and over a non-joiner before a mark.
+fn takes_part(scalars: &[Scalar], at: usize) -> bool {
+    match role(scalars[at].ch) {
+        Role::Ignored => false,
+        Role::NonJoiner => !scalars[at + 1..]
+            .iter()
+            .find(|scalar| role(scalar.ch) != Role::Ignored)
+            .is_some_and(|scalar| super::unicode::category(scalar.ch).is_mark()),
+        _ => true,
+    }
+}
+
+/// Gives the characters of a syllable its serial number, and marks the first
+/// `rphf` of them for `rphf`.
+fn mark_syllable(syllable: &mut [Scalar], serial: u32, rphf: usize, reordered: bool) {
+    for (at, item) in syllable.iter_mut().enumerate() {
+        item.syllable = serial;
+        if at < rphf {
+            item.flags |= flags::REPH_RANGE;
+        }
+        if reordered {
+            item.flags |= flags::REORDERED;
+        }
+    }
+}
+
+/// Gives the characters of the syllable from `start` to `end` the form of
+/// letters that the topographical features make, after the `previous`
+/// syllable that letters join.
+fn join_syllable(
+    scalars: &mut [Scalar],
+    previous: &mut Option<(usize, Form)>,
+    start: usize,
+    end: usize,
+    cluster: bool,
+) {
+    if cluster {
+        // A syllable after one that stands alone or ends a word joins it,
+        // and both change their forms.
+        let joins = previous.is_some_and(|(_, form)| matches!(form, Form::Isolated | Form::Final));
+        if let Some((at, form)) = previous.filter(|_| joins) {
+            let form = if form == Form::Final {
+                Form::Medial
             } else {
-                previous = None;
-            }
-            if non_joiner {
-                previous = None;
+                Form::Initial
+            };
+            for item in &mut scalars[at..start] {
+                item.form = form;
             }
         }
-        start = end;
+        let form = if joins { Form::Final } else { Form::Isolated };
+        for item in &mut scalars[start..end] {
+            item.form = form;
+        }
+        *previous = Some((start, form));
+    } else {
+        *previous = None;
+    }
+    // A non-joiner anywhere in the syllable ends the word.
+    if scalars[start..end].iter().any(|item| item.ch == '\u{200C}') {
+        *previous = None;
     }
 }
 
