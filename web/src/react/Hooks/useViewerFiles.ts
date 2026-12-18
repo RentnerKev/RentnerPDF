@@ -1,10 +1,12 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type {
+    PdfAnnotation,
     PdfFileOptions,
     PdfSource,
     PdfViewerDocument,
 } from '../../viewer/core.ts'
 import type { ViewerExportParts } from '../Types/viewer.ts'
+import type { ViewerAnnotation } from '../viewer-annotations.ts'
 import type { ViewerForms } from './useViewerForms.ts'
 import { downloadName, downloadPdf, printPdf } from '../viewer-files.ts'
 
@@ -16,6 +18,7 @@ export function useViewerFiles(
     fileName: string | undefined,
     forms: ViewerForms,
     formFonts: PdfFileOptions['formFonts'],
+    annotations: readonly ViewerAnnotation[],
 ) {
     const [busy, setBusy] = useState(false)
     const request = useRef<AbortController | undefined>(undefined)
@@ -27,6 +30,7 @@ export function useViewerFiles(
         fileName,
         forms,
         formFonts,
+        annotations,
         busy,
     })
     useLayoutEffect(() => {
@@ -37,9 +41,10 @@ export function useViewerFiles(
             fileName,
             forms,
             formFonts,
+            annotations,
             busy,
         }
-    }, [pdf, source, onError, fileName, forms, formFonts, busy])
+    }, [pdf, source, onError, fileName, forms, formFonts, annotations, busy])
 
     useLayoutEffect(() => {
         setBusy(false)
@@ -72,6 +77,9 @@ export function useViewerFiles(
                     signal,
                     formValues: current.forms.values,
                     formFonts: current.formFonts,
+                    annotations: current.annotations.map(
+                        ({ annotation }): PdfAnnotation => annotation,
+                    ),
                     ...parts,
                 })
                 if (signal.aborted) return undefined

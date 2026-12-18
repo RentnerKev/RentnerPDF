@@ -36,6 +36,8 @@ export interface ViewerFileRequest {
     readonly values?: PdfFormValues
     /** Fonts for values that the document and Noto Sans cannot show. */
     readonly fonts?: readonly Blob[]
+    /** What `encodeAnnotations` returns. */
+    readonly annotations?: Blob
     /** Without them, the file has exactly the pages of the document. */
     readonly parts?: ViewerFileParts
 }
@@ -62,6 +64,7 @@ export type ViewerRequest =
     | {
           type: 'export'
           source: ViewerInput
+          annotations?: Blob
           parts?: ViewerFileParts
       }
 

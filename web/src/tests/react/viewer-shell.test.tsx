@@ -2,6 +2,8 @@
 import { expect, test } from 'bun:test'
 import * as React from 'react'
 import type {
+    PdfAnnotation,
+    PdfFileOptions,
     PdfFormField,
     PdfFormValues,
     PdfOutlineItem,
@@ -13,6 +15,7 @@ import type {
     ViewerShellProps,
     ViewerTools,
 } from '../../react/Types/viewer.ts'
+import { annotationTools } from '../../react/viewer-annotation-tools.ts'
 import { ViewerSearchBar } from '../../react/viewer-search-bar.tsx'
 import { ViewerShell } from '../../react/viewer-shell.tsx'
 import { ViewerSidebar } from '../../react/viewer-sidebar.tsx'
@@ -24,6 +27,7 @@ import {
     withReactRoot,
     type HostElement,
 } from './client-root.ts'
+import { withPageDocument } from './page-document.ts'
 
 // React exposes act() in its development build.
 const clientTest = test.skipIf(process.env.NODE_ENV === 'production')
@@ -262,6 +266,108 @@ clientTest(
         })
     },
 )
+
+clientTest(
+    'highlights a match and comments on pages with the keyboard',
+    async () => {
+        const files: PdfFileOptions[] = []
+        const document = fakeDocument({
+            getPdfBlob: async (options = {}) => {
+                files.push(options)
+                return new Blob(['%PDF-'])
+            },
+        })
+        const changes: (readonly PdfAnnotation[])[] = []
+        const notes = () =>
+            changes.at(-1)?.map((item) => `${item.type} ${item.pageIndex + 1}`)
+        await withViewer(
+            ready(document),
+            async ({ all, get, click, press, until, viewport, errors }) => {
+                // Without any text to mark, the panel says what to do.
+                await press('h')
+                await until(() =>
+                    all('Highlights and comments').some((list) =>
+                        list.parentNode?.textContent.includes('Select text'),
+                    ),
+                )
+                expect(changes).toEqual([])
+
+                await press('PageDown')
+                await press('c')
+                await until(() => all('Comment on page 2').length === 1)
+                await enter(get('Comment on page 2'), 'Who pays?')
+                const marker = get('Comment: Who pays?')
+                await fire(marker, 'keydown', { key: 'ArrowDown' })
+                expect(changes.at(-1)).toEqual([
+                    {
+                        type: 'comment',
+                        pageIndex: 1,
+                        x: 12,
+                        y: 16,
+                        text: 'Who pays?',
+                    },
+                ])
+
+                await press('f', control)
+                await enter(get('Find in document'), 'invoice 42')
+                await until(() => viewport.textContent.includes('Invoice 42'))
+                await until(() =>
+                    viewport
+                        .findAll(({ tagName }) => tagName === 'MARK')
+                        .some(
+                            (mark) =>
+                                mark.getAttribute('data-current') !== null,
+                        ),
+                )
+                await press('h')
+                await until(() => notes()?.length === 2)
+                expect(notes()).toEqual(['highlight 1', 'comment 2'])
+                expect(changes.at(-1)![0]).toEqual({
+                    type: 'highlight',
+                    pageIndex: 0,
+                    boxes: [box],
+                    text: 'Invoice 42',
+                })
+
+                await withPageDocument(async ({ downloads }) => {
+                    await click('Download PDF')
+                    await until(() => downloads.length === 1)
+                })
+                expect(files[0]?.annotations).toEqual([...changes.at(-1)!])
+
+                // The list leads to the page of the comment.
+                const item = byText(viewport.parentNode!, 'Comment, page 2')
+                await fire(item, 'click')
+                await until(() => all('Comment: Who pays?').length === 1)
+                await fire(get('Comment: Who pays?'), 'keydown', {
+                    key: 'Delete',
+                })
+                expect(viewport.ownerDocument.activeElement).toBe(viewport)
+                await click('Remove highlight on page 1')
+                expect(notes()).toEqual([])
+                expect(errors).toEqual([])
+            },
+            {
+                tools: { ...tools, annotations: annotationTools },
+                onAnnotationsChange: (annotations) =>
+                    void changes.push(annotations),
+            },
+        )
+    },
+)
+
+clientTest('has no comments for encrypted PDFs', async () => {
+    await withViewer(
+        ready(fakeDocument({ isEncrypted: true })),
+        async ({ all, press, viewport }) => {
+            await press('c')
+            await press('b')
+            expect(all('Highlights and comments')).toEqual([])
+            expect(viewport.textContent).not.toContain('Comment')
+        },
+        { tools: { ...tools, annotations: annotationTools } },
+    )
+})
 
 clientTest('keeps its keys away from text fields', async () => {
     await withViewer(ready(fakeDocument()), async ({ get, press }) => {

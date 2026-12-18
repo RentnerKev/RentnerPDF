@@ -30,6 +30,7 @@ for (const module of [viewer, layout]) {
         'password',
         'is_encrypted',
         'form_font',
+        'annotations',
         'form_text',
         'release_form',
         'render_transparent',

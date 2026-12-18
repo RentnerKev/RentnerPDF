@@ -1,11 +1,11 @@
 //! Interactive AcroForm widgets and their inherited field properties.
 
 mod appearance;
-mod export;
+pub(in crate::viewer) mod export;
 mod fonts;
 #[cfg(any(target_arch = "wasm32", test))]
 pub(in crate::viewer) mod relay;
-mod shaped;
+pub(super) mod shaped;
 #[cfg(any(not(target_arch = "wasm32"), rentnerpdf_layout_viewer))]
 pub(in crate::viewer) mod shaper;
 
@@ -14,6 +14,7 @@ use crate::hash::FxHashMap;
 use crate::pdf::syntax::decode_text;
 use crate::pdf::syntax::object::{Array, Dict, MaybeRef, ObjRef, Object};
 
+use super::revision::Update;
 use super::{Document, Error, MAX_REGION_BYTES, clipped_rect};
 
 const MAX_FORM_WORK: usize = 16 * 1024 * 1024;

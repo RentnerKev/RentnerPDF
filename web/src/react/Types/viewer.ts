@@ -9,9 +9,11 @@ import type {
     RefObject,
 } from 'react'
 import type {
+    PdfAnnotation,
     PdfFileOptions,
     PdfFormField,
     PdfFormValues,
+    PdfHighlight,
     PdfPageContent,
     PdfPageSize,
     PdfSource,
@@ -20,13 +22,16 @@ import type {
 } from '../../viewer/core.ts'
 import type { PageRotation } from '../../engine/Types/page-export.ts'
 import type { ViewerPart } from '../viewer-styles.ts'
+import type { ViewerAnnotations } from '../Hooks/useViewerAnnotations.ts'
 import type { ViewerForms } from '../Hooks/useViewerForms.ts'
 import type { ViewerSearch } from '../Hooks/useViewerSearch.ts'
+import type { ViewerAnnotation } from '../viewer-annotations.ts'
 import type { PdfSearchMatch } from '../viewer-search.ts'
 
 export type PdfViewerTheme = 'auto' | 'light' | 'dark'
 export type PdfViewerPageMode = 'single' | 'spread'
-export type PdfViewerSidebarTab = 'thumbnails' | 'outline' | 'export'
+export type PdfViewerSidebarTab =
+    'thumbnails' | 'outline' | 'comments' | 'export'
 
 /** Toolbar groups and their shortcuts. Omitted groups are enabled. */
 export interface PdfViewerToolbarOptions {
@@ -40,6 +45,11 @@ export interface PdfViewerToolbarOptions {
      * `download` unless set.
      */
     readonly exportPages?: boolean
+    /**
+     * The sidebar tab that highlights text and adds comments for the
+     * downloaded PDF. Follows `download` unless set.
+     */
+    readonly annotations?: boolean
     readonly print?: boolean
     readonly fullscreen?: boolean
     readonly sidebar?: boolean
@@ -70,6 +80,9 @@ export interface PdfViewerToolbarIcons {
     readonly moveFileUpButton?: ReactNode
     readonly moveFileDownButton?: ReactNode
     readonly removeFileButton?: ReactNode
+    readonly highlightButton?: ReactNode
+    readonly commentButton?: ReactNode
+    readonly removeAnnotationButton?: ReactNode
 }
 
 /** Wrap the supplied control or link without replacing its accessible name. */
@@ -157,6 +170,17 @@ export type PdfViewerPart =
     | 'addFilesButton'
     | 'exportStatus'
     | 'exportPagesButton'
+    | 'annotationControls'
+    | 'highlightButton'
+    | 'commentButton'
+    | 'annotationStatus'
+    | 'annotationList'
+    | 'annotationItem'
+    | 'annotationHeader'
+    | 'annotationLink'
+    | 'annotationText'
+    | 'commentInput'
+    | 'removeAnnotationButton'
     | 'pages'
     | 'page'
     | 'canvas'
@@ -166,6 +190,10 @@ export type PdfViewerPart =
     | 'element'
     | 'highlight'
     | 'activeHighlight'
+    | 'mark'
+    | 'commentMarker'
+    | 'commentPlace'
+    | 'pageComment'
     | 'message'
     | 'pageMessage'
     | 'loading'
@@ -265,6 +293,13 @@ export interface PdfViewerProps extends PdfViewerAppearance {
     readonly formFonts?: PdfFileOptions['formFonts']
     /** A snapshot of changed values, keyed by fully qualified form field name. */
     readonly onFormChange?: (values: PdfFormValues) => void
+    /**
+     * A snapshot of the highlights and comments the reader has added. The
+     * `getPdfBlob()` of an opened PDF takes them as `annotations`.
+     */
+    readonly onAnnotationsChange?: (
+        annotations: readonly PdfAnnotation[],
+    ) => void
     /** Content Security Policy nonce for the built-in stylesheet. */
     readonly nonce?: string
     /** Optional extra class on the outer element, combined with classNames.root. */
@@ -323,6 +358,21 @@ export interface ViewerTools {
     readonly Sidebar: ComponentType<ViewerSidebarProps>
     /** Left out where a document cannot export some of its pages. */
     readonly Export?: ComponentType<ViewerExportProps>
+    /** Left out where the reader cannot add to the document. */
+    readonly annotations?: ViewerAnnotationTools
+}
+
+export interface ViewerAnnotationTools {
+    readonly List: ComponentType<ViewerAnnotationListProps>
+    readonly Marks: ComponentType<ViewerMarksProps>
+    readonly Comments: ComponentType<ViewerCommentsProps>
+    /** Highlights for the selected text or, without any, for the match. */
+    readonly readMarks: (options: {
+        readonly pdf: PdfViewerDocument
+        readonly viewer: unknown
+        readonly rotation: number
+        readonly match: PdfSearchMatch | undefined
+    }) => Promise<PdfHighlight[]>
 }
 
 /** The viewer around an opened document. */
@@ -357,7 +407,32 @@ export interface PdfViewerPageProps {
     readonly activeMatch: PdfSearchMatch | undefined
     readonly formValues: PdfFormValues
     readonly onFormChange: (field: PdfFormField, value: string) => void
+    readonly annotationTools: ViewerAnnotationTools | undefined
+    /** What the reader has added to this page. */
+    readonly annotations: readonly ViewerAnnotation[]
+    readonly isPlacing: boolean
+    readonly annotationHandler: ViewerAnnotations['handler']
     readonly onError: (error: unknown) => void
+}
+
+export interface ViewerMarksProps {
+    readonly part: ViewerPart
+    readonly items: readonly ViewerAnnotation[]
+    readonly scale: number
+}
+
+export interface ViewerCommentsProps extends ViewerMarksProps {
+    readonly index: number
+    readonly rotation: number
+    readonly isPlacing: boolean
+    readonly handler: ViewerAnnotations['handler']
+}
+
+export interface ViewerAnnotationListProps {
+    readonly part: ViewerPart
+    readonly icons?: PdfViewerToolbarIcons
+    readonly annotations: ViewerAnnotations
+    readonly goToPage: ViewerPageNavigation
 }
 
 export type ViewerDocumentState =
@@ -440,7 +515,8 @@ export interface ViewerSidebarProps {
     readonly onTab: (tab: PdfViewerSidebarTab) => void
     readonly onError: (error: unknown) => void
     readonly canExportPages: boolean
-    /** The content of the tab that exports pages. */
+    readonly canAnnotate: boolean
+    /** The content of the tabs for comments and for the export. */
     readonly children?: ReactNode
 }
 
@@ -524,6 +600,8 @@ export interface PdfViewerLogicResult {
         readonly sidebarEnabled: boolean
         readonly canExportPages: boolean
         readonly exportPages: PageArrangement
+        readonly canAnnotate: boolean
+        readonly annotations: ViewerAnnotations
         readonly search: ViewerSearch
         readonly forms: ViewerForms
         readonly toolbar: Required<PdfViewerToolbarOptions>

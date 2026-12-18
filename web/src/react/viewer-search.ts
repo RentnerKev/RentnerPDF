@@ -22,6 +22,7 @@ const startSpace = /^\s/u
 const spaceChar = /\s/u
 const marks = /\p{M}+/uy
 const rtlRun = /^[^\p{L}]*(?=\p{L})(?:\p{Script=Arabic}|\p{Script=Hebrew})/u
+export const isRightToLeft = (text: string): boolean => rtlRun.test(text)
 const foldedCache = /* @__PURE__ */ new WeakMap<
     readonly PdfTextRun[],
     FoldedPage
@@ -44,7 +45,8 @@ export function runSeparator(
     const sin = angle ? Math.sin(angle) : 0
     if (Math.abs(dy * cos - dx * sin) > height * 0.55) return '\n'
     const along = dx * cos + dy * sin
-    const rtl = along < 0 && rtlRun.test(previous.text) && rtlRun.test(run.text)
+    const rtl =
+        along < 0 && isRightToLeft(previous.text) && isRightToLeft(run.text)
     const gap = rtl ? -along - run.width : along - previous.width
     return gap > height * 0.13 || gap < -height ? ' ' : ''
 }
@@ -134,7 +136,7 @@ export function findMatches(
         const run = runs[row]!
         const start = first - starts[row]!
         while (row + 1 < starts.length && starts[row + 1]! < end) row++
-        const offset = rtlRun.test(run.text)
+        const offset = isRightToLeft(run.text)
             ? run.text.length - start - 0.5
             : start
         const distance = (run.width * offset) / run.text.length

@@ -20,6 +20,8 @@ export type ViewerCommand =
     | 'nextMatch'
     | 'previousMatch'
     | 'closeSearch'
+    | 'highlight'
+    | 'comment'
 
 export function isComposing(event: { readonly nativeEvent: unknown }): boolean {
     return (
@@ -48,6 +50,7 @@ export function viewerToolbarOptions(
         rotate: options?.rotate ?? enabled,
         download: options?.download ?? enabled,
         exportPages: options?.exportPages ?? options?.download ?? enabled,
+        annotations: options?.annotations ?? options?.download ?? enabled,
         print: options?.print ?? enabled,
         fullscreen: options?.fullscreen ?? enabled,
         sidebar: options?.sidebar ?? enabled,
@@ -90,5 +93,7 @@ export function viewerCommand(
     if (key === 'r' && tools.rotate) return 'rotate'
     if (key === 'f' && tools.fullscreen) return 'fullscreen'
     if (key === 'b' && tools.sidebar) return 'sidebar'
+    if (key === 'h' && tools.annotations) return 'highlight'
+    if (key === 'c' && tools.annotations) return 'comment'
     return undefined
 }

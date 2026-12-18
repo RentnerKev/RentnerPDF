@@ -4,10 +4,9 @@ use std::fmt::Write as _;
 use crate::pdf::syntax::object::{Array, Dict};
 use crate::viewer::UPPER_HEX;
 
-use super::export::Update;
 use super::fonts::{Fonts, Glyph, Resource};
 use super::shaped::{Need, Request};
-use super::{Error, FieldType, Widget};
+use super::{Error, FieldType, Update, Widget};
 
 /// A hard cap for rows of zero-width characters.
 const MAX_ROW_CHARACTERS: usize = 512;

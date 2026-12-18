@@ -73,6 +73,33 @@ export type PdfMergeSource =
           readonly pages?: readonly PageSelection[]
       }
 
+/** Text that the exported PDF marks in yellow. */
+export interface PdfHighlight {
+    readonly type: 'highlight'
+    /** The page in the open document, counted from 0. */
+    readonly pageIndex: number
+    /** The marked areas of the page, usually one per line. */
+    readonly boxes: readonly PdfTextBox[]
+    /** The marked text, for a list of the marks. The file has only the areas. */
+    readonly text?: string
+}
+
+/** A note that the exported PDF shows as an icon on the page. */
+export interface PdfComment {
+    readonly type: 'comment'
+    /** The page in the open document, counted from 0. */
+    readonly pageIndex: number
+    /** The left edge of the icon, which is 20 points wide and high. */
+    readonly x: number
+    /** The top edge of the icon. */
+    readonly y: number
+    /** Plain text. It can have several lines. */
+    readonly text: string
+}
+
+/** Placed in unscaled points from the top left of the page, like its content. */
+export type PdfAnnotation = PdfHighlight | PdfComment
+
 export interface PdfFileOptions {
     readonly signal?: AbortSignal
     /** Export edited AcroForm values. Omit to receive the original bytes. */
@@ -82,6 +109,8 @@ export interface PdfFileOptions {
      * the packaged Noto Sans can show, such as Arabic or Devanagari.
      */
     readonly formFonts?: readonly FontSource[]
+    /** Highlights and comments to add to the pages of this document. */
+    readonly annotations?: readonly PdfAnnotation[]
     /**
      * Export only these pages, in this order and turned as requested. Takes
      * the selection of `exportPages()`. Omit to receive the whole document.
@@ -137,10 +166,19 @@ export interface PdfPageBox {
     readonly height: number
 }
 
-export interface PdfTextRun extends PdfPageBox {
-    readonly text: string
-    /** Clockwise degrees about the top left of this run. */
+/** An area that can be turned, like a line of text. */
+export interface PdfTextBox extends PdfPageBox {
+    /** Clockwise degrees about the top left of the area. */
     readonly angle?: number
+}
+
+export interface PdfTextRun extends PdfTextBox {
+    readonly text: string
+}
+
+/** What a note, a highlight or another mark in the PDF says. */
+export interface PdfPageComment extends PdfPageBox {
+    readonly text: string
 }
 
 export type PdfPageLink = PdfPageBox &
@@ -158,6 +196,8 @@ export interface PdfPageContent {
     readonly text: readonly PdfTextRun[]
     readonly links: readonly PdfPageLink[]
     readonly fields: readonly PdfFormField[]
+    /** Comments in the PDF; left out on a page without any. */
+    readonly comments?: readonly PdfPageComment[]
 }
 
 /** Display dimensions in PDF points, with page rotation already applied. */

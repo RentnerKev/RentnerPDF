@@ -32,6 +32,9 @@ function arePagePropsEqual(
         previous.activeMatch === next.activeMatch &&
         previous.formValues === next.formValues &&
         previous.onFormChange === next.onFormChange &&
+        previous.annotations === next.annotations &&
+        previous.isPlacing === next.isPlacing &&
+        previous.annotationHandler === next.annotationHandler &&
         previous.onError === next.onError &&
         samePlacement(previous.page, next.page)
     )
@@ -116,6 +119,10 @@ export const PdfViewerPage = memo(function PdfViewerPage(
                         activeMatch={props.activeMatch}
                         formValues={props.formValues}
                         onFormChange={props.onFormChange}
+                        annotationTools={props.annotationTools}
+                        annotations={props.annotations}
+                        isPlacing={props.isPlacing}
+                        annotationHandler={props.annotationHandler}
                         goToPage={props.goToPage}
                         onError={props.onError}
                     />

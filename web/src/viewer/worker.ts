@@ -8,6 +8,7 @@ import type { WasmEngine } from '../wasm/values.ts'
 import { toWorkerError } from '../worker/protocol.ts'
 import type {
     ViewerFileParts,
+    ViewerFileRequest,
     ViewerLayoutInput,
     ViewerRequest,
     ViewerResponse,
@@ -46,6 +47,7 @@ interface PdfExports extends ViewerExports {
     rpdf_viewer_is_encrypted(): number
     rpdf_viewer_form_font(isSupplied: number): number
     rpdf_viewer_form_text(): number
+    rpdf_viewer_annotations(): number
     rpdf_viewer_release_form(): void
     rpdf_viewer_render_transparent(index: number, scale: number): number
     rpdf_viewer_fill(): number
@@ -493,7 +495,7 @@ async function loadFormFont(): Promise<Uint8Array> {
 
 async function fill(
     viewer: ViewerExports,
-    { values, fonts = [] }: Extract<ViewerRequest, { type: 'fill' }>,
+    { values = {}, fonts = [], annotations }: ViewerFileRequest,
 ): Promise<Blob> {
     if (
         !('rpdf_viewer_fill' in viewer) ||
@@ -511,6 +513,10 @@ async function fill(
         check(pdfViewer.rpdf_viewer_form_font(Number(isSupplied)))
     }
     try {
+        if (annotations) {
+            write(viewer, await readBlob(annotations))
+            check(pdfViewer.rpdf_viewer_annotations())
+        }
         let status = run()
         if (status === formFontRequired) {
             addFont(await loadFormFont(), false)
@@ -596,6 +602,18 @@ async function exportLayout(layout: ViewerLayoutInput): Promise<Blob> {
         fonts,
         layout.fontFallback,
     )
+}
+
+/** A written layout with annotations, which only the PDF reader can add. */
+async function annotate(pdf: Blob, annotations: Blob): Promise<Blob> {
+    const [compiled, bytes] = await Promise.all([
+        prepareModule(false),
+        readBlob(pdf),
+    ])
+    const reader = instantiate(compiled) as PdfExports
+    write(reader, bytes)
+    check(reader.rpdf_viewer_open())
+    return fill(reader, { annotations })
 }
 
 /** The selected pages of a PDF between the others, or the PDF as it is. */
@@ -694,11 +712,12 @@ async function answer(request: ViewerRequest): Promise<void> {
         }
         case 'export': {
             if (!viewer) throw new Error('PDF viewer has no open document')
-            const { source, parts } = request
-            const pdf =
+            const { source, annotations, parts } = request
+            let pdf =
                 'layout' in source
                     ? await exportLayout(source.layout)
                     : source.pdf
+            if (annotations) pdf = await annotate(pdf, annotations)
             post({ type: 'exported', pdf: await writeParts(pdf, parts) })
             return
         }

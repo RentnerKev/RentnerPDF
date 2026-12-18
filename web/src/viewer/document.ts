@@ -1,6 +1,7 @@
 import { abortedError, throwIfAborted } from '../engine/abort.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
 import { fontBytes } from '../engine/fonts.ts'
+import { encodeAnnotations } from './annotations.ts'
 import { blobPart, mergeFile } from './blobs.ts'
 import type { ViewerFileRequest } from './Types/protocol.ts'
 import type {
@@ -104,6 +105,7 @@ function freezeContent(content: PdfPageContent): PdfPageContent {
         freeze(field)
     }
     freeze(content.fields)
+    if (content.comments) freezeList(content.comments)
     return freeze(content)
 }
 
@@ -112,6 +114,8 @@ function contentSize(content: PdfPageContent): number {
     for (const run of content.text) size += 2 * run.text.length
     for (const link of content.links)
         if ('href' in link) size += 2 * link.href.length
+    for (const comment of content.comments ?? [])
+        size += 128 + 2 * comment.text.length
     for (const field of content.fields) {
         size +=
             256 +
@@ -401,10 +405,14 @@ export function createDocument(
                 pages || before?.length || after?.length
                     ? { pages, before, after }
                     : undefined
+            const annotations = encodeAnnotations(
+                options.annotations ?? [],
+                checkPage,
+            )
             exports++
             try {
                 return await schedule('', options, () =>
-                    renderer.file({ values, fonts, parts }),
+                    renderer.file({ values, fonts, annotations, parts }),
                 )
             } finally {
                 exports--
