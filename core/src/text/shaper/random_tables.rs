@@ -46,12 +46,12 @@ impl Table {
         table
     }
 
-    fn extend(&mut self, values: &[u16]) {
+    pub(super) fn extend(&mut self, values: &[u16]) {
         self.data
             .extend(values.iter().flat_map(|value| value.to_be_bytes()));
     }
 
-    fn link(&mut self, child: Vec<u8>) {
+    pub(super) fn link(&mut self, child: Vec<u8>) {
         self.links.push((self.data.len(), 2, child));
         self.extend(&[0]);
     }
@@ -77,8 +77,6 @@ pub(super) struct Generator {
     /// The glyphs the lookups are about, some of which only substitutions produce.
     glyphs: Vec<u16>,
     pub(super) marks: Vec<u16>,
-    /// Whether the font replaces single glyphs by several, or else has ligatures.
-    pub(super) multiplied: bool,
 }
 
 impl Generator {
@@ -87,7 +85,6 @@ impl Generator {
             random,
             glyphs,
             marks: Vec::new(),
-            multiplied: false,
         }
     }
 
@@ -99,9 +96,11 @@ impl Generator {
         }
     }
 
-    /// A glyph to replace `glyphs`: marks become marks, and all others do not.
+    /// A glyph to replace `glyphs`: mostly marks become marks, and others do not.
     fn replacement(&mut self, glyphs: &[u16]) -> u16 {
-        if glyphs.iter().all(|glyph| self.marks.contains(glyph)) {
+        if self.random.one_in(6) {
+            self.glyph()
+        } else if glyphs.iter().all(|glyph| self.marks.contains(glyph)) {
             self.random.pick(&self.marks)
         } else {
             self.random.pick(&self.glyphs)
@@ -152,15 +151,20 @@ impl Generator {
         self.class_definition(&classes)
     }
 
-    /// The classes of `GDEF`: the marks are marks, others are letters or ligatures.
+    /// The classes of `GDEF`: marks are mostly marks, and others are rarely.
     fn glyph_classes(&mut self) -> Vec<u8> {
-        let letters = self.covered().into_iter();
-        let mut classes: Vec<_> = letters
-            .filter(|glyph| !self.marks.contains(glyph))
-            .map(|glyph| (glyph, self.random.below(3) as u16))
+        let mut glyphs = self.covered();
+        glyphs.extend(&self.marks);
+        glyphs.sort_unstable();
+        glyphs.dedup();
+        let classes: Vec<_> = glyphs
+            .into_iter()
+            .map(|glyph| {
+                let mark = self.marks.contains(&glyph) != self.random.one_in(8);
+                let class = if mark { 3 } else { self.random.below(3) };
+                (glyph, class as u16)
+            })
             .collect();
-        classes.extend(self.marks.iter().map(|&mark| (mark, 3)));
-        classes.sort_unstable();
         self.class_definition(&classes)
     }
 
@@ -250,10 +254,11 @@ impl Generator {
     /// A `GPOS` or a `GSUB` table.
     pub(super) fn layout(&mut self, positioning: bool) -> Vec<u8> {
         let tags: &[&[u8; 4]] = if positioning {
-            &[b"abvm", b"kern", b"mark", b"mkmk", b"test"]
+            &[b"abvm", b"dist", b"kern", b"mark", b"mkmk", b"test"]
         } else {
             &[
-                b"calt", b"ccmp", b"liga", b"locl", b"rclt", b"rlig", b"rvrn", b"test", b"vert",
+                b"calt", b"ccmp", b"dist", b"liga", b"locl", b"rclt", b"rlig", b"rvrn", b"test",
+                b"vert",
             ]
         };
         let count = tags.len();
@@ -290,7 +295,11 @@ impl Generator {
     }
 
     fn language_system(&mut self, features: usize) -> Vec<u8> {
-        let required = if self.random.one_in(3) { 1 } else { 0xFFFF };
+        let required = if self.random.one_in(3) {
+            self.random.below(features) as u16
+        } else {
+            0xFFFF
+        };
         let indices: Vec<_> = (0..features as u16)
             .filter(|_| !self.random.one_in(4))
             .collect();
@@ -335,29 +344,25 @@ impl Generator {
 
     fn lookup(&mut self, positioning: bool, own: usize) -> Vec<u8> {
         let (kinds, extension): (&[u16], u16) = match (positioning, own) {
-            (false, _) if self.multiplied => (&[1, 2, 3, 5, 6, 8], 7),
-            (false, _) => (&[1, 3, 4, 4, 5, 6, 8], 7),
+            (false, _) => (&[1, 2, 3, 4, 4, 5, 6, 8], 7),
             // One lookup for cursive scripts: a second one would replace its joins.
             (true, JOINS) => (&[1, 2, 3, 3], 9),
             (true, ..ATTACHMENTS) => (&[1, 2, 2, 7, 8], 9),
-            // HarfRust attaches marks to the first glyph of a multiple
-            // substitution, and this engine to the last one.
-            (true, ATTACHMENTS..) if self.multiplied || self.marks.is_empty() => (&[1, 2], 9),
+            (true, ATTACHMENTS..) if self.marks.is_empty() => (&[1, 2], 9),
             // Like in real fonts, the letters have their places before the marks.
             (true, ATTACHMENTS) => (&[4, 5], 9),
             (true, _) => (&[6], 9),
         };
         let kind = self.random.pick(kinds);
         let flags = [0, 0, 0, 0, 2, 4, 8, 0x10, 0x100, 0x200, 1];
-        let mut flags = self.random.pick(&flags);
-        if matches!((positioning, kind), (true, 4..=6) | (false, 4)) {
-            // Marks need their letters, and ligatures leave out marks at most.
-            flags &= !6;
-        }
-        if own % 2 == 1 {
-            flags = 0;
-        }
-        let count = 1 + self.random.below(2);
+        let flags = self.random.pick(&flags);
+        let count = if matches!((positioning, kind), (true, 4 | 5)) {
+            // HarfRust only looks for the letter of a mark once and keeps it
+            // for the next subtable, which may be about another one.
+            1
+        } else {
+            1 + self.random.below(2)
+        };
         let extended = self.random.one_in(4);
         let mut table = Table::new(&[if extended { extension } else { kind }, flags, count as u16]);
         for _ in 0..count {
@@ -386,7 +391,7 @@ impl Generator {
         }
         let mut glyphs = self.covered();
         let shifted = kind == 1 && self.random.one_in(2);
-        if shifted || kind == 4 {
+        if shifted {
             glyphs = self.letters();
         }
         let coverage = self.coverage(&glyphs);
@@ -417,7 +422,11 @@ impl Generator {
     }
 
     fn sequence(&mut self, glyph: u16, multiple: bool) -> Vec<u8> {
-        let counts: &[usize] = if multiple { &[1, 2, 2, 3] } else { &[0, 1, 2] };
+        let counts: &[usize] = if multiple {
+            &[0, 1, 2, 2, 3]
+        } else {
+            &[0, 1, 2]
+        };
         let count = self.random.pick(counts);
         let mut table = Table::new(&[count as u16]);
         for _ in 0..count {
@@ -431,8 +440,8 @@ impl Generator {
         let mut table = Table::new(&[count as u16]);
         for _ in 0..count {
             let mut glyphs = vec![first];
-            for _ in 0..self.random.pick(&[1, 1, 2]) {
-                glyphs.push(self.random.pick(&self.glyphs));
+            for _ in 0..self.random.pick(&[0, 1, 1, 1, 2]) {
+                glyphs.push(self.glyph());
             }
             let mut ligature = Table::new(&[self.replacement(&glyphs), glyphs.len() as u16]);
             ligature.extend(&glyphs[1..]);
@@ -443,25 +452,18 @@ impl Generator {
 
     /// Lookups for positions of a sequence. Only later lookups: no endless recursion.
     fn actions(&mut self, positioning: bool, input: usize, own: usize) -> Vec<u16> {
-        let end = if positioning { ATTACHMENTS } else { LOOKUPS };
-        // Lookups without flags: for the others, HarfRust does not check whether
-        // they skip the glyph of the action.
-        let targets: Vec<_> = (own + 1..end).filter(|lookup| lookup % 2 == 1).collect();
+        // Another pass of the joins would replace them, see `lookup`.
+        let end = if positioning { JOINS } else { LOOKUPS };
+        let targets: Vec<_> = (own + 1..end).collect();
         if targets.is_empty() {
             return Vec::new();
         }
-        let count = if !positioning && self.multiplied {
-            // After a multiple substitution, HarfRust counts the new glyphs for
-            // the position of the next action.
-            1
-        } else {
-            1 + self.random.below(2)
-        };
-        let mut positions: Vec<_> = (0..count).map(|_| self.random.below(input)).collect();
-        positions.sort_unstable();
-        positions
-            .into_iter()
-            .flat_map(|at| [at as u16, self.random.pick(&targets) as u16])
+        (0..1 + self.random.below(3))
+            .flat_map(|_| {
+                // Places behind the input exist only if the sequence has grown.
+                let at = self.random.below(input + 1);
+                [at as u16, self.random.pick(&targets) as u16]
+            })
             .collect()
     }
 
@@ -598,10 +600,11 @@ impl Generator {
         if matches!(kind, 7 | 8) {
             return self.context(true, kind == 8, own);
         }
-        let glyphs = if kind < 4 {
-            self.letters()
-        } else {
-            self.marks.clone()
+        let glyphs = match kind {
+            1 | 2 => self.covered(),
+            // A mark that joins its letter and sits on it would go in circles.
+            3 => self.letters(),
+            _ => self.marks.clone(),
         };
         let coverage = self.coverage(&glyphs);
         let mut table = Table::default();
@@ -638,6 +641,8 @@ impl Generator {
         let bases = if kind == 6 {
             self.marks.clone()
         } else {
+            // Not the marks, even if they count as letters: the next lookup
+            // could move them, see `resolve_attachments`.
             self.letters()
         };
         table.extend(&[1]);
@@ -653,8 +658,7 @@ impl Generator {
         let mut rows = Table::new(&[bases.len() as u16]);
         for _ in &bases {
             if kind == 5 {
-                // Never more than the ligatures have.
-                let components = 1 + self.random.below(2);
+                let components = self.random.below(4);
                 let mut ligature = Table::new(&[components as u16]);
                 for _ in 0..components * classes {
                     self.link_anchor(&mut ligature);
@@ -673,12 +677,8 @@ impl Generator {
         // Most fonts only adjust the advance of the first glyph.
         let kerning = self.random.one_in(2);
         let first = if kerning { 4 } else { self.value_format() };
-        let mut second = if kerning { 0 } else { self.value_format() };
+        let second = if kerning { 0 } else { self.value_format() };
         let by_class = self.random.one_in(2);
-        if by_class && !self.marks.is_empty() {
-            // Classes include the marks, which keep their width of zero.
-            second &= 0x33;
-        }
         table.extend(&[1 + u16::from(by_class)]);
         table.link(coverage);
         table.extend(&[first, second]);
@@ -694,7 +694,7 @@ impl Generator {
         }
         table.extend(&[glyphs.len() as u16]);
         for _ in glyphs {
-            let seconds = self.letters();
+            let seconds = self.covered();
             let mut set = Table::new(&[seconds.len() as u16]);
             for glyph in seconds {
                 set.extend(&[glyph]);
@@ -703,6 +703,67 @@ impl Generator {
             }
             table.link(set.finish());
         }
+    }
+
+    /// A `VORG` table, with an origin of their own for some glyphs.
+    pub(super) fn vertical_origins(&mut self) -> Vec<u8> {
+        let glyphs = self.covered();
+        let mut table = Table::new(&[1, 0, self.random.within(900), glyphs.len() as u16]);
+        for glyph in glyphs {
+            table.extend(&[glyph, self.random.within(900)]);
+        }
+        table.finish()
+    }
+
+    /// A `VVAR` table for the first `glyphs` glyphs.
+    pub(super) fn vertical_variations(&mut self, glyphs: usize) -> Vec<u8> {
+        let mut table = Table::new(&[1, 0]);
+        table.link32(self.variations());
+        // Heights, top and bottom side bearings, and origins.
+        for _ in 0..4 {
+            if self.random.one_in(4) {
+                table.extend(&[0, 0]);
+                continue;
+            }
+            let mut rows = Table::new(&[0x1F, glyphs as u16]);
+            for _ in 0..glyphs {
+                rows.extend(&[self.random.below(DELTA_ROWS + 1) as u16]);
+            }
+            table.link32(rows.finish());
+        }
+        table.finish()
+    }
+
+    /// A `gvar` table for glyphs with these numbers of `points`. It only moves
+    /// the points behind those of the outlines, which stand for the metrics.
+    pub(super) fn metric_variations(&mut self, points: &[u16]) -> Vec<u8> {
+        const HEADER: usize = 20;
+        let start = HEADER + 4 * (points.len() + 1);
+        let mut table = Table::new(&[1, 0, 2, 0, 0, start as u16, points.len() as u16, 1]);
+        table.extend(&[0, start as u16]);
+        let mut glyphs = Table::default();
+        for &count in points {
+            table.extend(&[0, glyphs.data.len() as u16]);
+            // One set of deltas for each end of the first axis.
+            glyphs.extend(&[2, 20]);
+            for peak in [-16384i16, 16384] {
+                glyphs.extend(&[28, 0xA000, peak as u16, 0]);
+            }
+            for _ in 0..2 {
+                // Four points by their distances in words, then x and y.
+                glyphs.data.extend([4, 0x83]);
+                glyphs.extend(&[count, 1, 1, 1]);
+                for _ in 0..2 {
+                    glyphs.data.push(0x43);
+                    for _ in 0..4 {
+                        glyphs.extend(&[self.random.within(600)]);
+                    }
+                }
+            }
+        }
+        table.extend(&[0, glyphs.data.len() as u16]);
+        table.data.extend(glyphs.finish());
+        table.finish()
     }
 
     /// A `kern` table in the layout of OpenType, or in the one of Apple.

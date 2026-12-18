@@ -1,10 +1,36 @@
 use super::*;
 
+const KHMER: &[u8] = include_bytes!("../../../../fixtures/fonts/shaping/Khmer.ttf");
+
+/// Arabic letters keep their isolated forms in vertical text, and Khmer keeps
+/// `clig` in both directions.
+#[test]
+fn vertical_arabic_and_khmer_cases_match_reference() {
+    compare(&[
+        Case {
+            bytes: ARABIC,
+            script: *b"Arab",
+            language: "ar",
+            rtl: false,
+            vertical: true,
+            text: &["مرحبا بالعالم", "السَّلَامُ", "لا", "فاتورة"],
+        },
+        Case {
+            bytes: KHMER,
+            script: *b"Khmr",
+            language: "km",
+            rtl: false,
+            vertical: true,
+            text: &["សួស្តី", "ភាសាខ្មែរ", "កម្ពុជា", "កិំ", "ក្រែ"],
+        },
+    ]);
+}
+
 #[test]
 fn southeast_asian_and_hangul_cases_match_reference() {
     compare(&[
         Case {
-            bytes: include_bytes!("../../../../fixtures/fonts/shaping/Khmer.ttf"),
+            bytes: KHMER,
             script: *b"Khmr",
             language: "km",
             rtl: false,

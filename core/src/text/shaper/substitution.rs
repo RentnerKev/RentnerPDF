@@ -1,7 +1,9 @@
 use crate::fonts::sfnt::layout::{GlyphDefinitions, Layout};
 
 use super::accel::GlyphDigest;
-use super::matching::{Atom, Filter, PreparedLookup, contextual, coverage};
+use super::matching::{
+    Atom, BASE, Classes, Filter, LIGATURE, MARK, PreparedLookup, contextual, coverage,
+};
 use super::scripts::{ScriptKind, reposition_reph};
 use super::{Glyph, LookupStep, MAX_CONTEXT, MAX_LOOKUP_DEPTH, RunKey, Work, offset, u16_at};
 
@@ -9,7 +11,7 @@ use super::{Glyph, LookupStep, MAX_CONTEXT, MAX_LOOKUP_DEPTH, RunKey, Work, offs
 pub(super) fn apply(
     layout: Layout<'_>,
     defs: Option<GlyphDefinitions<'_>>,
-    gdef_classes: Option<&[u8]>,
+    classes: Classes<'_>,
     items: &mut Vec<Glyph>,
     run_digest: &mut GlyphDigest,
     work: &mut Work,
@@ -20,14 +22,14 @@ pub(super) fn apply(
     let mut buffer = Buffer {
         layout,
         defs,
-        gdef_classes,
+        classes,
         items,
         work,
-        serial: count as u32 + 1,
+        ligatures: 0,
         limit: count.saturating_mul(16).saturating_add(32).min(1 << 20),
         mutated: false,
     };
-    let kind = ScriptKind::of(key.script);
+    let kind = ScriptKind::of(key);
     let mut reordered = false;
     let mut any_mutated = false;
     for step in steps {
@@ -59,7 +61,7 @@ pub(super) fn apply(
             continue;
         };
         let compiled = step.starts.as_deref();
-        let prepared = PreparedLookup::new(lookup, defs, gdef_classes, compiled);
+        let prepared = PreparedLookup::new(lookup, defs, classes, compiled);
         let reverse = compiled.map_or_else(
             || lookup.lookup_type() == 8 || lookup.subtable(0).is_some_and(|(op, _)| op == 8),
             |c| c.reverse,
@@ -113,10 +115,11 @@ pub(super) fn apply(
 struct Buffer<'a, 'g> {
     layout: Layout<'a>,
     defs: Option<GlyphDefinitions<'a>>,
-    gdef_classes: Option<&'a [u8]>,
+    classes: Classes<'a>,
     items: &'g mut Vec<Glyph>,
     work: &'g mut Work,
-    serial: u32,
+    /// The number of the last ligature.
+    ligatures: u32,
     limit: usize,
     mutated: bool,
 }
@@ -188,29 +191,73 @@ impl Buffer<'_, '_> {
         self.work.spend((self.items.len() - at).div_ceil(128))?;
         self.mutated = true;
         if count == 0 {
-            if let Some(next) = self.items.get_mut(at + 1) {
-                next.scalar.cluster = next.scalar.cluster.min(original.scalar.cluster);
-            }
+            self.keep_cluster(at)?;
             self.items.remove(at);
             return Some(at);
         }
         let mut glyphs = Vec::with_capacity(count);
         for i in 0..count {
             self.work.step()?;
-            let id = u16_at(row, 2 + i * 2)?;
-            let serial = if i == 0 {
-                original.serial
-            } else {
-                self.allocate()
-            };
-            glyphs.push(Glyph {
-                id,
-                serial,
+            let mut glyph = Glyph {
+                id: u16_at(row, 2 + i * 2)?,
+                multiplied: true,
                 ..original
-            });
+            };
+            if original.class == LIGATURE {
+                glyph.class = BASE;
+            }
+            // Glyphs of a ligature keep their place there.
+            if original.ligature == 0 {
+                glyph.component = i as u16;
+            }
+            glyphs.push(glyph);
         }
         self.items.splice(at..at + 1, glyphs);
         Some(at + count)
+    }
+
+    /// Leaves the text of the glyph at `at`, which is about to go, to the
+    /// glyph before it, or to the next one at the start.
+    fn keep_cluster(&mut self, at: usize) -> Option<()> {
+        let cluster = |glyph: &Glyph| glyph.scalar.cluster;
+        let own = cluster(&self.items[at]);
+        let before = at.checked_sub(1).map(|index| cluster(&self.items[index]));
+        let after = self.items.get(at + 1).map(cluster);
+        if before == Some(own) || after == Some(own) {
+            return Some(());
+        }
+        let Some(before) = before else {
+            return after.map_or(Some(()), |_| self.merge_clusters(at, at + 2));
+        };
+        if own < before {
+            for glyph in self.items[..at].iter_mut().rev() {
+                self.work.step()?;
+                if glyph.scalar.cluster != before {
+                    break;
+                }
+                glyph.scalar.cluster = own;
+            }
+        }
+        Some(())
+    }
+
+    /// Gives the glyphs from `start` to `end` one cluster, and with them those
+    /// outside that share a cluster with the first or the last one.
+    fn merge_clusters(&mut self, mut start: usize, mut end: usize) -> Option<()> {
+        let cluster = |glyph: &Glyph| glyph.scalar.cluster;
+        let (first, last) = (cluster(&self.items[start]), cluster(&self.items[end - 1]));
+        let merged = self.items[start..end].iter().map(cluster).min()?;
+        while last != merged && self.items.get(end).map(cluster) == Some(last) {
+            end += 1;
+        }
+        while first != merged && start > 0 && cluster(&self.items[start - 1]) == first {
+            start -= 1;
+        }
+        self.work.spend(end - start)?;
+        for glyph in &mut self.items[start..end] {
+            glyph.scalar.cluster = merged;
+        }
+        Some(())
     }
 
     fn alternate(&mut self, data: &[u8], at: usize) -> Option<usize> {
@@ -239,62 +286,86 @@ impl Buffer<'_, '_> {
             else {
                 continue;
             };
-            let total = rest_len + 1;
-            let mut positions = [0usize; MAX_CONTEXT + 1];
-            positions[0] = at;
-            positions[1..total].copy_from_slice(&pos_buf[..rest_len]);
-            let positions = &positions[..total];
-            let group = self.allocate();
-            // In-place deletion also moves the tail of the buffer.
-            self.work.spend(
-                positions[1..]
-                    .iter()
-                    .map(|&index| (self.items.len() - index).div_ceil(128))
-                    .sum(),
-            )?;
-            let final_point = *positions.last()?;
-            let final_cluster = self.items[final_point].scalar.cluster;
-            let cluster = self.items[at..=final_point]
-                .iter()
-                .map(|glyph| glyph.scalar.cluster)
-                .min()?;
-            let mut components = 0u16;
-            let mut last = at;
-            for &index in positions {
-                for glyph in &mut self.items[last..index] {
-                    glyph.scalar.cluster = cluster;
-                    if glyph.mark() {
-                        glyph.ligature = group;
-                        glyph.component = components;
-                    }
-                }
-                components = components.saturating_add(self.items[index].components);
-                last = index + 1;
-            }
-            let mut end = final_point + 1;
-            while let Some(mark) = self.items.get_mut(end).filter(|glyph| glyph.mark()) {
-                self.work.step()?;
-                if mark.scalar.cluster == final_cluster {
-                    mark.scalar.cluster = cluster;
-                }
-                mark.ligature = group;
-                mark.component = components;
-                end += 1;
-            }
-            let all_marks = positions.iter().all(|&index| self.items[index].mark());
-            let first = &mut self.items[at];
-            first.scalar.cluster = cluster;
-            first.id = id;
-            first.ligature = group;
-            first.components = components;
-            first.ligated = !all_marks;
-            for &remove in positions[1..].iter().rev() {
-                self.items.remove(remove);
-            }
-            self.mutated = true;
-            return Some(final_point + 2 - positions.len());
+            let rest = &pos_buf[..rest_len];
+            let Some(&last) = rest.last() else {
+                // A ligature of one glyph is like a single substitution.
+                self.set(at, id);
+                return Some(at + 1);
+            };
+            self.ligate(at, rest, id)?;
+            return Some(last + 1 - rest_len);
         }
         None
+    }
+
+    /// Replaces the glyph at `at` and those at `rest` by the ligature `id`.
+    ///
+    /// The marks between the components and behind them remember to which
+    /// component they belong, also when ligatures become part of others. The
+    /// components are counted in full, where HarfRust has four bits for them
+    /// and three for the number of the ligature.
+    fn ligate(&mut self, at: usize, rest: &[usize], id: u16) -> Option<()> {
+        // In-place deletion also moves the tail of the buffer.
+        self.work.spend(
+            rest.iter()
+                .map(|&index| (self.items.len() - index).div_ceil(128))
+                .sum(),
+        )?;
+        let end = rest.last()? + 1;
+        self.merge_clusters(at, end)?;
+        let class = self.classes.of(self.items[at]);
+        let only_marks_follow = rest
+            .iter()
+            .all(|&index| self.classes.of(self.items[index]) == MARK);
+        // A letter with marks stays a letter for further marks, and marks stay
+        // a mark, which keeps its place on an earlier ligature.
+        let letters = !(only_marks_follow && matches!(class, BASE | MARK));
+        let ligature = if letters { self.allocate() } else { 0 };
+        let mut part = self.items[at];
+        // The components of the last part, and of all parts up to it.
+        let mut own = part.component_count(class);
+        let mut total = own;
+        let mut between = at + 1;
+        for &index in rest {
+            if letters {
+                for glyph in &mut self.items[between..index] {
+                    glyph.attach(ligature, total, own);
+                }
+            }
+            part = self.items[index];
+            own = if part.multiplied && part.component != 0 {
+                // All glyphs of a multiple substitution are one component.
+                0
+            } else {
+                part.component_count(self.classes.of(part))
+            };
+            total = total.saturating_add(own);
+            between = index + 1;
+        }
+        if part.ligature != 0 && !(only_marks_follow && class == MARK) {
+            for glyph in &mut self.items[end..] {
+                self.work.step()?;
+                if glyph.ligature != part.ligature || glyph.component == 0 {
+                    break;
+                }
+                glyph.attach(ligature, total, own);
+            }
+        }
+        let first = &mut self.items[at];
+        first.id = id;
+        first.ligated = true;
+        first.multiplied = false;
+        if letters {
+            first.class = LIGATURE;
+            first.ligature = ligature;
+            first.component = 0;
+            first.components = total;
+        }
+        for &index in rest.iter().rev() {
+            self.items.remove(index);
+        }
+        self.mutated = true;
+        Some(())
     }
 
     fn match_ligature(
@@ -323,9 +394,11 @@ impl Buffer<'_, '_> {
             atoms,
             true,
             self.work,
-            Some((pos_buf, pos_len)),
+            Some((&mut *pos_buf, &mut *pos_len)),
         )?;
-        Some(id)
+        filter
+            .may_join(self.items, at, &pos_buf[..*pos_len], self.work)
+            .then_some(id)
     }
 
     fn context(
@@ -336,51 +409,27 @@ impl Buffer<'_, '_> {
         filter: Filter<'_>,
         depth: usize,
     ) -> Option<usize> {
-        let matched = contextual(data, chain, self.items, at, filter, self.work)?;
-        let input = matched.input();
-        let end = *input.last()? + 1;
-        let after = self.items.get(end).map(|glyph| glyph.serial);
-        let remaining = self.items.len().checked_sub(end)?;
-        let mut actions = [(0u32, 0u16); MAX_CONTEXT];
-        let mut action_len = 0usize;
-        for (idx, lookup) in matched.actions() {
-            if let Some(&pos) = input.get(idx)
-                && action_len < MAX_CONTEXT
-            {
-                actions[action_len] = (self.items[pos].serial, lookup);
-                action_len += 1;
-            }
-        }
-        for &(serial, lookup) in &actions[..action_len] {
-            if let Some(index) = self.find(at, serial)
-                && depth + 1 < MAX_LOOKUP_DEPTH
+        let mut matched = contextual(data, chain, self.items, at, filter, self.work)?;
+        for (place, lookup) in matched.actions() {
+            self.work.step()?;
+            if depth + 1 < MAX_LOOKUP_DEPTH
+                && let Some(&index) = matched.input().get(place)
+                && index < self.items.len()
                 && let Some(nested) = self.layout.lookup(lookup)
             {
-                let prepared = PreparedLookup::new(nested, self.defs, self.gdef_classes, None);
-                if prepared.accepts(&self.items[index], self.work) {
-                    self.apply_at(&prepared, index, depth + 1);
+                // The flags of the nested lookup are about the glyphs around
+                // this one. The action has chosen the glyph itself, even if
+                // the lookup would skip it elsewhere.
+                let prepared = PreparedLookup::new(nested, self.defs, self.classes, None);
+                let count = self.items.len();
+                self.apply_at(&prepared, index, depth + 1);
+                let change = self.items.len() as isize - count as isize;
+                if change != 0 && matched.resize(place, change).is_none() {
+                    break;
                 }
             }
         }
-        let Some(serial) = after else {
-            return Some(self.items.len());
-        };
-        // A nested ligature may take the next glyph as well. The glyphs behind
-        // it still have their turn.
-        Some(
-            self.find(at, serial)
-                .unwrap_or_else(|| self.items.len().saturating_sub(remaining).max(at)),
-        )
-    }
-
-    fn find(&mut self, start: usize, serial: u32) -> Option<usize> {
-        for index in start..self.items.len() {
-            self.work.step()?;
-            if self.items[index].serial == serial {
-                return Some(index);
-            }
-        }
-        None
+        Some(matched.end())
     }
 
     fn reverse(&mut self, data: &[u8], at: usize, filter: Filter<'_>) -> Option<usize> {
@@ -420,8 +469,7 @@ impl Buffer<'_, '_> {
     }
 
     fn allocate(&mut self) -> u32 {
-        let value = self.serial;
-        self.serial = self.serial.wrapping_add(1);
-        value
+        self.ligatures += 1;
+        self.ligatures
     }
 }

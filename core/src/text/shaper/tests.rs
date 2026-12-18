@@ -92,7 +92,7 @@ const CORPUS: &[Case] = &[
         language: "th",
         rtl: false,
         vertical: false,
-        text: &["ภาษาไทย", "น้ำ", "เก้า"],
+        text: &["ภาษาไทย", "น้ำ", "เก้า", "ก\u{0E3A}\u{0E38}"],
     },
     Case {
         bytes: CJK,

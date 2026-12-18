@@ -81,6 +81,11 @@ impl<'a> Glyph<'a> {
         }
     }
 
+    /// Whether the glyph has neither contours nor components.
+    pub(crate) fn is_empty(&self) -> bool {
+        matches!(self, Self::Simple(glyph) if field::<i16>(glyph.0, 0) == 0)
+    }
+
     /// The bounding box: x minimum, x maximum, y minimum and y maximum.
     pub(crate) fn bounds(&self) -> [i16; 4] {
         let data = self.data();
