@@ -21,7 +21,11 @@ test('parses options with defaults for the fixture', () => {
         pages: 2,
         dev: false,
         relayNpm: false,
+        example: false,
         env: {},
+        browsers: ['chromium', 'firefox'],
+        installBrowsers: false,
+        withDependencies: false,
     })
     const options = parseFrameworkOptions([
         '--project',
@@ -46,6 +50,27 @@ test('parses options with defaults for the fixture', () => {
         relayNpm: true,
         env: { ORIGIN: 'http://127.0.0.1' },
     })
+})
+
+test('parses the example check with its browser selection', () => {
+    expect(
+        parseFrameworkOptions([
+            '--example',
+            '--browser',
+            'chromium',
+            '--install-browsers',
+            '--artifacts',
+            'results',
+        ]),
+    ).toMatchObject({
+        example: true,
+        browsers: ['chromium'],
+        installBrowsers: true,
+        artifacts: resolve('results'),
+    })
+    expect(() =>
+        parseFrameworkOptions(['--example', '--project', 'copy']),
+    ).toThrow('--example runs with the fixture')
 })
 
 test('rejects unknown presets, page counts and env pairs', () => {
