@@ -123,6 +123,7 @@ impl LayoutDocument {
                 input,
                 assets,
                 crate::layout::Purpose::Viewer,
+                &crate::progress::NO_PROGRESS,
                 |mut layout, text, _, mut assets, document, _| {
                     if !document.form_fields.is_empty() {
                         return Ok(Err(Error::UnsupportedContent));

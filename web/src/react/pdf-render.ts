@@ -2,6 +2,7 @@
 // on its own: wait until the document has stayed unchanged for
 // `debounceMs`, render it with a signal, and drop the result when a newer
 // document (or unmounting) cancelled it in the meantime.
+import type { RenderProgress } from '../engine/Types/render-options.ts'
 import type { RenderResult } from '../engine/Types/render-result.ts'
 import type {
     PdfRenderSchedule,
@@ -38,6 +39,19 @@ export const withStatus =
     (state: PdfRenderState): PdfRenderState =>
         state.status === status ? state : { ...state, status }
 
+/** A new render starts: `rendering`, without an earlier render's progress. */
+export const startRendering = (state: PdfRenderState): PdfRenderState => {
+    const { progress, ...rest } = state
+    return state.status === 'rendering' && progress === undefined
+        ? state
+        : { ...rest, status: 'rendering' }
+}
+
+const progressed =
+    (progress: RenderProgress) =>
+    (state: PdfRenderState): PdfRenderState =>
+        state.status === 'rendering' ? { ...state, progress } : state
+
 const rendered = (result: RenderResult) => {
     const state: PdfRenderState = {
         status: 'done',
@@ -52,7 +66,7 @@ const rendered = (result: RenderResult) => {
 
 const failed =
     (error: unknown) =>
-    (state: PdfRenderState): PdfRenderState => ({
+    ({ progress: _progress, ...state }: PdfRenderState): PdfRenderState => ({
         ...state,
         status: 'failed',
         error,
@@ -73,12 +87,17 @@ export function schedulePdfRender({
 }: PdfRenderSchedule): () => void {
     const controller = new AbortController()
     const { signal } = controller
-    update(withStatus('rendering'))
+    update(startRendering)
     const run = async (): Promise<void> => {
         try {
             const renderer = await resolveRenderer(engine)
             if (signal.aborted) return
-            const result = await renderer.renderDetailed(document, { signal })
+            const result = await renderer.renderDetailed(document, {
+                signal,
+                onProgress: (progress) => {
+                    if (!signal.aborted) update(progressed(progress))
+                },
+            })
             if (signal.aborted) return
             update(rendered(result))
             onRendered?.()

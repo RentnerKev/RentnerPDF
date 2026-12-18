@@ -120,8 +120,9 @@ const selections = [
         // 1.2.1: the encoder checks numbers, data rows and text parts, with
         // the loader and WebAssembly engine changes of serveRenderWorker.
         // 1.3.1: `data-*` attributes and draw lists for the canvas preview,
-        // page export and merging with the checks of their selections.
-        budget: 47 * 1024 + 768,
+        // page export and merging with the checks of their selections;
+        // render progress with its throttle for the WebAssembly engine.
+        budget: 49 * 1024,
         excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
     },
 ]
@@ -321,7 +322,8 @@ test('loads the canvas preview and the tools of PdfPreview on demand', async () 
 
     const entry = loadedWith(chunkOf('pdf-preview'))
     expect(total(entry)).toBeGreaterThan(1024)
-    expect(total(entry)).toBeLessThanOrEqual(5 * 1024 + 512)
+    // 1.3.1: `usePdf()` keeps the render progress.
+    expect(total(entry)).toBeLessThanOrEqual(5 * 1024 + 768)
     const preview = loadedWith(chunkOf('live-preview'))
     expect(total(preview)).toBeGreaterThan(32 * 1024)
     expect(total(preview)).toBeLessThanOrEqual(livePreviewBudget)

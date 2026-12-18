@@ -145,11 +145,14 @@ export type {
 export type {
     BatchFailed,
     BatchOptions,
+    BatchProgress,
     BatchRendered,
     BatchResult,
     EngineStats,
     PreviewOptions,
     RenderOptions,
+    RenderProgress,
+    RenderStage,
 } from './engine/Types/render-options.ts'
 export type {
     RentnerPdfErrorCode,

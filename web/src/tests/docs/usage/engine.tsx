@@ -76,6 +76,24 @@ const inTime = await engine.render(letter, {
 })
 // #endregion cancel
 
+// #region progress
+import type { RenderProgress } from '@rentnerkev/pdf'
+
+// "45 %" or "Page 4 of 134" while a long report renders.
+const progressLabel = ({ stage, page, pages, fraction }: RenderProgress) =>
+    stage === 'write' && pages !== undefined
+        ? `Page ${page} of ${pages}`
+        : `${Math.round(fraction * 100)} %`
+
+let shown = ''
+const report = await engine.render(letter, {
+    onProgress: (progress) => {
+        shown = progressLabel(progress)
+    },
+})
+// A render this short only reported its end: shown is '100 %'.
+// #endregion progress
+
 // #region many
 const names = ['Ms Musterfrau', 'Mr Mustermann', 'Dr Beispiel']
 
@@ -145,7 +163,10 @@ export {
     inTime,
     pageCount,
     pdf,
+    progressLabel,
+    report,
     sameBytes,
+    shown,
     version,
     warnings,
 }

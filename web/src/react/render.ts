@@ -14,10 +14,12 @@ import {
 import { type EngineInternals, internalsOf } from '../engine/markup.ts'
 import { getDefaultEngine } from '../engine/render.ts'
 import { localPreview } from '../engine/preview.ts'
+import { progressReporter, resultPages } from '../engine/progress.ts'
 import { toRenderResult } from '../engine/render-result.ts'
 import type {
     Backend,
     BackendDebugPath,
+    BackendProgress,
     EncodedMarkup,
 } from '../engine/Types/backend.ts'
 import type { PdfBytes, RenderResult } from '../engine/Types/render-result.ts'
@@ -233,6 +235,7 @@ const renderMarkupWith = <T, R>(
         backend: Backend,
         rendered: RenderedMarkup,
         signal: AbortSignal,
+        progress: BackendProgress | undefined,
     ) => Promise<T>,
     convert: (result: T) => R,
 ): Promise<R> =>
@@ -240,8 +243,19 @@ const renderMarkupWith = <T, R>(
         element,
         options,
         async ({ backend, lifecycle }, signal, rendered) => {
+            const reporter = progressReporter(options.onProgress, signal)
             try {
-                const work = lifecycle.track(render(backend, rendered, signal))
+                const rendering = lifecycle.track(
+                    render(backend, rendered, signal, reporter?.report),
+                )
+                // A callback that threw fails the render with its error.
+                const work =
+                    reporter === undefined
+                        ? rendering
+                        : rendering.then((result) => {
+                              reporter.finish(resultPages(result))
+                              return result
+                          })
                 const result =
                     signal === lifecycle.closeSignal
                         ? await work
@@ -275,7 +289,8 @@ export async function renderToPdf(
     return renderMarkupWith(
         element,
         options,
-        (backend, rendered, signal) => backend.renderMarkup(rendered, signal),
+        (backend, rendered, signal, progress) =>
+            backend.renderMarkup(rendered, signal, progress),
         arrayBufferBytes,
     )
 }
@@ -291,8 +306,8 @@ export async function renderToPdfDetailed(
     return renderMarkupWith(
         element,
         options,
-        (backend, rendered, signal) =>
-            backend.renderMarkupDetailed(rendered, signal),
+        (backend, rendered, signal, progress) =>
+            backend.renderMarkupDetailed(rendered, signal, progress),
         toRenderResult,
     )
 }
@@ -321,8 +336,8 @@ export async function renderToPreview(
     return renderMarkupWith(
         element,
         options,
-        (backend, rendered, signal) =>
-            backend.renderMarkupPreview(rendered, request, signal),
+        (backend, rendered, signal, progress) =>
+            backend.renderMarkupPreview(rendered, request, signal, progress),
         localPreview,
     )
 }

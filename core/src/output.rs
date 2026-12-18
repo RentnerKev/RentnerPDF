@@ -112,9 +112,10 @@ impl From<Document> for WriteDocInfo {
     }
 }
 
-/// Writes the PDF of `source`, laid out as `list`; `cancel` is checked for
-/// every page. The PDF output serializes the whole document in its final step
-/// (fonts, images, page streams), which cannot be interrupted.
+/// Writes the PDF of `source`, laid out as `list`; `cancel` is checked and
+/// `progress` reported for every page. The PDF output serializes the whole
+/// document in its final step (fonts, images, page streams), which cannot be
+/// interrupted.
 pub(crate) fn write(
     mut list: Prepared,
     text: TextContext<'_>,
@@ -127,8 +128,10 @@ pub(crate) fn write(
         fonts,
         limits,
         cancel,
+        progress,
         ..
     } = text;
+    let page_count = list.page_count();
     let mut settings = crate::standard::settings(&source.standards)?;
     settings.enable_tagging = source.tagged;
     settings.xmp_metadata = !source.standards.is_empty()
@@ -373,9 +376,13 @@ pub(crate) fn write(
         Ok(())
     };
     let mut write_result = Ok(());
+    progress.written(0, page_count);
     let structure = list.paint(text, |index, page| {
         if write_result.is_ok() {
             write_result = write_page(index, page);
+            if write_result.is_ok() {
+                progress.written(index + 1, page_count);
+            }
         }
     })?;
     write_result?;
@@ -398,6 +405,7 @@ pub(crate) fn write(
     if !source.form_fields.is_empty() {
         document.set_field_tree(field_tree);
     }
+    progress.finishing(page_count);
     // Never `finish_relaxed`: it writes the PDF without the conformance
     // metadata of a failed standard. A requested standard is met, or the
     // render fails with the violation.

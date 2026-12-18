@@ -76,17 +76,19 @@ use crate::cancel::CancelToken;
 use crate::error::{Error, ErrorCode};
 use crate::ir::{OverflowWrap, WordBreak};
 use crate::limits::Limits;
+use crate::progress::Progress;
 use model::OverflowShape;
 use shaping::{FontInstances, Shaper};
 
 /// What every paragraph of a render shares: the engine's fonts and shaped
-/// runs, the render's limits and its cancellation token.
+/// runs, the render's limits, its cancellation token and its progress.
 #[derive(Clone, Copy)]
 pub(crate) struct TextContext<'a> {
     pub(crate) fonts: &'a FontRegistry,
     pub(crate) runs: &'a RunCache,
     pub(crate) limits: &'a Limits,
     pub(crate) cancel: &'a CancelToken,
+    pub(crate) progress: &'a Progress<'a>,
     pub(crate) hyphenation: Option<&'a HyphenationRules>,
 }
 

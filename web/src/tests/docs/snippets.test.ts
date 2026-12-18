@@ -27,6 +27,7 @@ import type {
     DocumentInput,
     Engine,
     PdfBytes,
+    RenderProgress,
     RenderResult,
 } from '../../index.ts'
 import { render } from '../../index.ts'
@@ -179,6 +180,16 @@ describe('usage snippets', () => {
         expect(exported<Engine>(module, 'service').threads).toBe(4)
         expect(exported<string>(module, 'cancelled')).toBe('ABORTED')
         expect(exported<Uint8Array>(module, 'inTime')).toEqual(pdf)
+        expect(exported<Uint8Array>(module, 'report')).toEqual(pdf)
+        expect(exported<string>(module, 'shown')).toBe('100 %')
+        const progressLabel = exported<(progress: RenderProgress) => string>(
+            module,
+            'progressLabel',
+        )
+        expect(
+            progressLabel({ stage: 'write', page: 4, pages: 134, fraction: 0.6 }),
+        ).toBe('Page 4 of 134')
+        expect(progressLabel({ stage: 'layout', fraction: 0.452 })).toBe('45 %')
         expect(exported<number>(module, 'batchPages')).toBe(3)
         cleanResult(module, 'greeting')
         expect(exported<string>(module, 'closedCode')).toBe('ENGINE_CLOSED')

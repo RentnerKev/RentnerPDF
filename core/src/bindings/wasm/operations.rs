@@ -4,10 +4,10 @@
 use crate::ir::DataChannel;
 use crate::{
     Engine, EngineOptions, Error, FontFallbackRule, InputFormat, Limits, PageExport, PageSelection,
-    PdfMerge, RenderInput, ThemeStylesheet,
+    PdfMerge, ProgressSink, RenderInput, ThemeStylesheet,
 };
 
-use super::abi::{buffer_length, read_buffer};
+use super::abi::{buffer_length, read_buffer, report_progress};
 use super::wire::{Reader, ResultParts, Writer, allocation_failed, invalid};
 
 pub(super) fn version(request: &[u8], out: &mut Writer) -> Result<(), Error> {
@@ -253,7 +253,11 @@ fn read_render_input(
     for (index, &len) in asset_lengths.iter().enumerate() {
         assets.push(read_buffer(index as u32 + 1, len)?);
     }
-    let input = RenderInput::owned(bytes, format).with_assets(assets);
+    // Renders report to the host, which passes the reports on when the call
+    // has a progress callback.
+    let input = RenderInput::owned(bytes, format)
+        .with_assets(assets)
+        .with_progress(ProgressSink::new(report_progress));
     Ok(match channel {
         Some(channel) => input.with_channel(channel),
         None => input,

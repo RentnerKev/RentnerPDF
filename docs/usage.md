@@ -17,7 +17,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [IR versioning](#ir-versioning)
 - [Quick start](#quick-start)
 - [Authoring paths](#authoring-paths): own JSX runtime, React, factories
-- [Engine](#engine): options, backends, cancellation, batches, streams, fonts at run time, closing
+- [Engine](#engine): options, backends, cancellation, progress, batches, streams, fonts at run time, closing
 - [Components](#components): document, pages, boxes, text, page flow
 - [Styling](#styling): `className`, `style`, themes, editor support
 - [Tables](#tables): element tables and data tables
@@ -455,6 +455,85 @@ try {
 const inTime = await engine.render(letter, {
     signal: AbortSignal.timeout(10_000),
 })
+```
+
+### Progress
+
+**Experimental:** `onProgress` and `RenderProgress` are exempt from SemVer in 1.x until promoted; stages may be added and the estimate of `fraction` may change.
+
+`onProgress` receives where a render is, for a progress bar or a toast that says "45 %" or "page 4 of 134". `render()`, `renderDetailed()`, `renderPreview()`, `renderToStream()`, `renderToPdf()` and its siblings, and the worker engine take it; `renderMany()` takes one for the whole batch and adds each document's `index`. Each update is a frozen `RenderProgress`:
+
+| Field      | Meaning                                                                                                                                                              |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stage`    | `read` (the document and its images), `layout` (styles, text, line and page breaks), `write` (drawing the pages), `finish` (embedding fonts and images, writing the file), `done` |
+| `page`     | Pages laid out while the pages break (`layout`), pages written (`write`), all pages (`finish`, `done`)                                                                |
+| `pages`    | The page count, known from `write` on                                                                                                                                |
+| `fraction` | An estimate from 0 to 1 that never decreases and is 1 when `done`: each stage has a fixed share, measured on a 5,000-page report, and within a stage the shaped text and the written pages count |
+
+Progress starts when the engine works on the document; evaluating the components comes before. Updates come at most every 100 ms and with each new stage, so even a 5,000-page document does not flood the event loop: a 4,400-page report that takes 2.5 seconds on WebAssembly gets about 25 updates, and 0.8 seconds on the native engine about 7. A render that finishes within 100 ms, such as a few hundred pages on the native engine, reports only `done`. A render that succeeds always reports `done` before its promise settles; a failed or cancelled one stops reporting. If the callback throws, the render goes on without further updates and then rejects with that error. The PDF is the same with and without `onProgress`, and `renderSync()` reports nothing.
+
+The native engine reports on the event loop while it renders on its threads. The WebAssembly engine blocks the thread it renders on: on the page, the updates arrive while the page cannot repaint, which suits logging in a script but not a progress bar. Render with `createWorkerEngine()` instead: the worker posts the updates and the page shows them while the worker renders. `usePdf()` keeps the latest update in `state.progress` while `status` is `rendering`.
+
+<!-- snippet: web/src/tests/docs/usage/engine.tsx#progress -->
+
+```tsx
+import type { RenderProgress } from '@rentnerkev/pdf'
+
+// "45 %" or "Page 4 of 134" while a long report renders.
+const progressLabel = ({ stage, page, pages, fraction }: RenderProgress) =>
+    stage === 'write' && pages !== undefined
+        ? `Page ${page} of ${pages}`
+        : `${Math.round(fraction * 100)} %`
+
+let shown = ''
+const report = await engine.render(letter, {
+    onProgress: (progress) => {
+        shown = progressLabel(progress)
+    },
+})
+// A render this short only reported its end: shown is '100 %'.
+```
+
+A toast with [`@rentnerkev/toasts`](https://www.npmjs.com/package/@rentnerkev/toasts) that follows a render in the browser: one persistent toast (`duration: 0`) that each update changes, and the result at the end.
+
+<!-- not-checked: @rentnerkev/toasts is not a dependency of this repository -->
+
+```tsx
+import type { RenderProgress, WorkerEngine } from '@rentnerkev/pdf'
+import { toast } from '@rentnerkev/toasts'
+
+export async function downloadReport(engine: WorkerEngine, rows: Row[]) {
+    const id = toast.info('Preparing the report…', {
+        title: 'Report',
+        duration: 0,
+    })
+    const show = ({ stage, page, pages, fraction }: RenderProgress) =>
+        stage === 'write' && pages !== undefined
+            ? `Page ${page} of ${pages}`
+            : `${Math.round(fraction * 100)} %`
+    try {
+        const pdf = await engine.render(<Report rows={rows} />, {
+            onProgress: (progress) => {
+                toast.update(id, { content: show(progress) })
+            },
+        })
+        toast.update(id, {
+            type: 'success',
+            title: 'Report ready',
+            content: 'The PDF is downloading.',
+            duration: 5000,
+        })
+        return pdf
+    } catch (error) {
+        toast.update(id, {
+            type: 'error',
+            title: 'Report failed',
+            content: 'The PDF could not be created.',
+            duration: 8000,
+        })
+        throw error
+    }
+}
 ```
 
 ### Many documents
@@ -2095,7 +2174,7 @@ export function InvoiceDownload({ draft }: { draft: Draft }) {
 
 - `createWorkerEngine({ worker, …options })` takes the engine options of `createEngine()` except `backend` and `threads` (fonts as bytes, `theme`, `limits`, `strict`, caches, `wasmModule`) and returns an engine with `render()` and `renderDetailed()`: the same bytes, warnings and errors (codes, IR paths, JSX sources) as `createEngine({ backend: 'wasm' })`. `worker` is a `Worker` that calls `serveRenderWorker()`, or a `MessagePort`.
 - Components are evaluated on the page. The encoder transfers the buffers it creates to the worker, and the worker transfers the PDF buffer back. Caller-owned buffers are copied once the components are evaluated (fonts when `registerFont()` is called), so they stay usable on the page and later changes do not reach a render that waits for the worker. One render at a time runs in the worker, in call order. An aborted `signal` rejects at once and a waiting render never reaches the worker; a render already in the worker finishes there and its result is dropped. `registerFont()` and `close()` work as on [`createEngine()`](#fonts-later-and-closing); `close()` also stops the worker.
-- `usePdf(document, { engine, debounceMs })` renders when the document content changes and settles for `debounceMs` (200 by default). A newer document aborts the render in progress. `state` holds `status` (`idle`, `rendering`, `done`, `failed`), the latest `pdf`, its object `url`, `pageCount`, `warnings`, `diagnostics` and `error`. The previous PDF stays visible while a newer one renders or fails. The hook revokes its object URL when the PDF is replaced and on unmount. Pass an object with `renderDetailed()`, a promise of one, or a factory as `engine`. The hook calls the latest factory when a render starts. Changing the renderer object or promise starts a new render.
+- `usePdf(document, { engine, debounceMs })` renders when the document content changes and settles for `debounceMs` (200 by default). A newer document aborts the render in progress. `state` holds `status` (`idle`, `rendering`, `done`, `failed`), the latest `pdf`, its object `url`, `pageCount`, `warnings`, `diagnostics` and `error`, and while a render runs its [`progress`](#progress). The previous PDF stays visible while a newer one renders or fails. The hook revokes its object URL when the PDF is replaced and on unmount. Pass an object with `renderDetailed()`, a promise of one, or a factory as `engine`. The hook calls the latest factory when a render starts. Changing the renderer object or promise starts a new render.
 - `<PdfPreview>` with `document` and `engine` shows the URL in an `<iframe>` (a fresh frame per PDF) and passes other props to it; `fallback` shows until the first PDF.
 - The worker engine needs neither cross-origin isolation (`Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` headers) nor `SharedArrayBuffer`; the browser check in CI runs without them. It needs module workers (`{ type: 'module' }`). A worker that fails to load, or whose module throws at the top, rejects `createWorkerEngine()` and every waiting render; a wrong `assetBaseUrl` rejects `createWorkerEngine()` with the engine's load error.
 

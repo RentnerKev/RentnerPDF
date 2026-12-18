@@ -131,3 +131,30 @@ test('native renders use only the bytes of a view into a shared buffer', async (
         engine.close()
     }
 })
+
+test('raw renders report their progress before they settle', async () => {
+    const binding = nativeBinding()
+    const engine = new binding.NativeEngine([notoSans], [], { threads: 2 })
+    const json = Buffer.from(
+        JSON.stringify({
+            v: 1,
+            pages: [{ children: [{ t: 'text', text: 'progress' }] }],
+        }),
+    )
+    const updates: number[][] = []
+    const pdf = await engine.render(json, [], undefined, (...update) => {
+        updates.push(update)
+    })
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
+    // A render this short reports its end only, before the promise settles.
+    expect(updates).toEqual([[4, 1, 1, 1]])
+    // A callback that throws changes nothing for the render.
+    const thrown = await engine.renderDetailed(json, [], undefined, () => {
+        throw new Error('ignored')
+    })
+    expect(thrown.pageCount).toBe(1)
+    expect(() =>
+        engine.render(json, [], undefined, 'later' as never),
+    ).toThrow('the progress callback must be a function')
+    engine.close()
+})

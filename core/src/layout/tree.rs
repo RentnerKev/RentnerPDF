@@ -7,6 +7,7 @@ use std::hash::Hasher;
 use std::num::NonZeroU32;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::box_style::{BoxStyle, Display, NodeRole, StyleInput, convert};
 use super::fields::{FieldText, ResolvedText, Segment, estimate};
@@ -30,6 +31,7 @@ use crate::ir::{
 };
 use crate::navigation::{self, Navigation};
 use crate::parallel::Parallel;
+use crate::progress::SHAPING_REPORTS;
 use crate::style::{
     BreakBetween, BreakInside, ComputedId, ComputedStyle, Direction, DocumentStyles, LengthOrAuto,
     NodeStyle, ObjectFit, ObjectPosition, PageStyle, Position, StylePools, StyledInline,
@@ -1063,7 +1065,8 @@ impl Builder<'_> {
     }
 
     /// Shapes the text of every pending leaf, in parallel, and sets the
-    /// results in document order.
+    /// results in document order; reports the shaped share about
+    /// [`SHAPING_REPORTS`] times.
     fn shape_pending(&mut self, parallel: Parallel<'_>) -> Result<(), Error> {
         let pending = std::mem::take(&mut self.pending);
         let text = self.text;
@@ -1103,15 +1106,28 @@ impl Builder<'_> {
                 )
             }));
         }
+        let progress = text.progress;
+        let total = jobs.len();
+        let step = (total / SHAPING_REPORTS).max(1);
+        let shaped = AtomicUsize::new(0);
         let results = parallel.map(
             &jobs,
             || Typesetter::new(text),
-            |typesetter, &(leaf, text, ends)| match leaf {
-                Some(leaf) => leaf.shape_parts(typesetter, text, ends),
-                None => Err(Error::new(
-                    ErrorCode::Internal,
-                    "a pending text is not a text box",
-                )),
+            |typesetter, &(leaf, content, ends)| {
+                let result = match leaf {
+                    Some(leaf) => leaf.shape_parts(typesetter, content, ends),
+                    None => Err(Error::new(
+                        ErrorCode::Internal,
+                        "a pending text is not a text box",
+                    )),
+                };
+                if progress.is_enabled() {
+                    let done = shaped.fetch_add(1, Ordering::Relaxed) + 1;
+                    if done.is_multiple_of(step) || done == total {
+                        progress.shaped(done, total);
+                    }
+                }
+                result
             },
         );
         if reuse {

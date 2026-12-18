@@ -36,6 +36,11 @@ export type WorkerRequestBody =
            * older version renders the PDF, which a preview shows as well.
            */
           readonly preview?: string
+          /**
+           * Whether the page wants `progress` messages while the document
+           * renders. A worker of an older version sends none.
+           */
+          readonly progress?: boolean
       }
     | {
           readonly type: 'registerFont'
@@ -96,9 +101,23 @@ export type WorkerReply =
       }
     | { readonly type: 'fontRegistered' }
 
-/** The worker's answer to the request with the same `id`. */
+/**
+ * The progress of the render request with the same `id`, before its answer,
+ * as the backend reports it (`BackendProgress`).
+ */
+export interface WorkerProgress {
+    readonly type: 'progress'
+    readonly stage: number
+    readonly page: number
+    readonly pages: number
+    readonly fraction: number
+}
+
+/** The worker's answer to the request with the same `id`, or its progress. */
 export type WorkerResponse = (
-    WorkerReply | { readonly type: 'failed'; readonly error: WorkerError }
+    | WorkerReply
+    | WorkerProgress
+    | { readonly type: 'failed'; readonly error: WorkerError }
 ) & {
     readonly protocol: WorkerProtocol
     readonly id: number

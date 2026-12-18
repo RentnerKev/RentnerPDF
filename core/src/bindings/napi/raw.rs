@@ -39,6 +39,7 @@ pub(super) const CLOSING: Status = 16;
 pub(super) type ValueType = c_int;
 pub(super) const UNDEFINED: ValueType = 0;
 pub(super) const NULL: ValueType = 1;
+pub(super) const FUNCTION: ValueType = 7;
 
 pub(super) type TypedarrayType = c_int;
 pub(super) const UINT8_ARRAY: TypedarrayType = 1;
@@ -191,6 +192,17 @@ node_api! {
         arraybuffer: *mut Value,
         byte_offset: *mut usize,
     );
+    fn napi_call_function(
+        env: Env,
+        recv: Value,
+        function: Value,
+        argc: usize,
+        argv: *const Value,
+        result: *mut Value,
+    );
+    fn napi_create_reference(env: Env, value: Value, initial_refcount: u32, result: *mut Ref);
+    fn napi_delete_reference(env: Env, reference: Ref);
+    fn napi_get_reference_value(env: Env, reference: Ref, result: *mut Value);
     fn napi_create_promise(env: Env, deferred: *mut Deferred, result: *mut Value);
     fn napi_resolve_deferred(env: Env, deferred: Deferred, resolution: Value);
     fn napi_reject_deferred(env: Env, deferred: Deferred, rejection: Value);

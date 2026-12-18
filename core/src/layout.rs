@@ -347,7 +347,7 @@ fn run(
         tree.compute_page_sizes(&min_heights);
         text.cancel.check()?;
         tree.compute_flows();
-        let pagination = paginate(&tree, &reserved, text.limits, text.cancel)?;
+        let pagination = paginate(&tree, &reserved, text.limits, text.cancel, text.progress)?;
         // Each page holds one set of running values per distinct marker name.
         if tree
             .marker_names

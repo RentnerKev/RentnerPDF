@@ -9,6 +9,7 @@ import { subscribeAbort } from '../abort.ts'
 import type {
     Backend,
     BackendOptions,
+    BackendProgress,
     EncodedDocument,
     EncodedMarkup,
 } from '../Types/backend.ts'
@@ -32,7 +33,8 @@ const nativeTheme = ({
  * threads (at most `threads` at a time); `renderSync` renders on the
  * calling thread. A signal cancels a render through a cancel token: the
  * engine stops at its next page or paragraph, or at once when the render
- * still waits for a thread.
+ * still waits for a thread. Progress arrives on the event loop, throttled
+ * by the addon, and a render's last update before its promise settles.
  */
 export function createNativeBackend(
     binding: NativeBinding,
@@ -51,15 +53,23 @@ export function createNativeBackend(
     const closeToken = closeSignal && tokenFor(closeSignal).token
     const cancellable =
         <T, R>(
-            run: (input: T, token: NativeCancelToken | undefined) => Promise<R>,
+            run: (
+                input: T,
+                token: NativeCancelToken | undefined,
+                progress: BackendProgress | undefined,
+            ) => Promise<R>,
         ) =>
-        (input: T, signal?: AbortSignal): Promise<R> => {
+        (
+            input: T,
+            signal?: AbortSignal,
+            progress?: BackendProgress,
+        ): Promise<R> => {
             if (signal === undefined || signal === closeSignal) {
-                return run(input, closeToken)
+                return run(input, closeToken, progress)
             }
             const { token, cleanup } = tokenFor(signal)
             try {
-                return run(input, token).finally(cleanup)
+                return run(input, token, progress).finally(cleanup)
             } catch (error) {
                 cleanup()
                 throw error
@@ -70,26 +80,39 @@ export function createNativeBackend(
         version: binding.engineVersion(),
         themeWarnings: native.themeWarnings(),
         threads: native.threads,
-        render: cancellable(({ ir, assets }: EncodedDocument, token) =>
-            native.render(ir, assets, token),
+        render: cancellable(
+            ({ ir, assets }: EncodedDocument, token, progress) =>
+                native.render(ir, assets, token, progress),
         ),
-        renderDetailed: cancellable(({ ir, assets }: EncodedDocument, token) =>
-            native.renderDetailed(ir, assets, token),
+        renderDetailed: cancellable(
+            ({ ir, assets }: EncodedDocument, token, progress) =>
+                native.renderDetailed(ir, assets, token, progress),
         ),
         renderSync: ({ ir, assets }) => native.renderSync(ir, assets),
         renderMarkup: cancellable(
-            ({ markup, assets, channel }: EncodedMarkup, token) =>
-                native.renderMarkup(markup, assets, channel, token),
+            ({ markup, assets, channel }: EncodedMarkup, token, progress) =>
+                native.renderMarkup(markup, assets, channel, token, progress),
         ),
         renderMarkupDetailed: cancellable(
-            ({ markup, assets, channel }: EncodedMarkup, token) =>
-                native.renderMarkupDetailed(markup, assets, channel, token),
+            ({ markup, assets, channel }: EncodedMarkup, token, progress) =>
+                native.renderMarkupDetailed(
+                    markup,
+                    assets,
+                    channel,
+                    token,
+                    progress,
+                ),
         ),
-        renderPreview: ({ ir, assets }, request, signal) =>
+        renderPreview: ({ ir, assets }, request, signal, progress) =>
             cancellable((_: void, token) =>
-                native.renderPreview(ir, assets, request, token),
+                native.renderPreview(ir, assets, request, token, progress),
             )(undefined, signal),
-        renderMarkupPreview: ({ markup, assets, channel }, request, signal) =>
+        renderMarkupPreview: (
+            { markup, assets, channel },
+            request,
+            signal,
+            progress,
+        ) =>
             cancellable((_: void, token) =>
                 native.renderMarkupPreview(
                     markup,
@@ -97,6 +120,7 @@ export function createNativeBackend(
                     channel,
                     request,
                     token,
+                    progress,
                 ),
             )(undefined, signal),
         exportPages: (source, pages, signal) =>

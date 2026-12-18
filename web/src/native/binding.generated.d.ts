@@ -12,6 +12,15 @@ export declare class NativeCancelToken {
 }
 
 /**
+ * Receives a render's progress on the event loop: the stage's number
+ * (0 read, 1 layout, 2 write, 3 finish, 4 done), the page and the page
+ * count (-1 while unknown) and the fraction. Nothing comes during the
+ * first 100 ms of a render, then at most one update per 100 ms besides new
+ * stages; a render that succeeds reports done before its promise settles.
+ */
+export type NativeProgress = (stage: number, page: number, pages: number, fraction: number) => void
+
+/**
  * A native engine with its registered fonts and its threads; safe to
  * share between renders until `close()`.
  */
@@ -59,25 +68,26 @@ export declare class NativeEngine {
   /**
    * Renders UTF-8 IR JSON on the engine's render threads. The input
    * and the assets are copied, because borrowed JavaScript memory is
-   * only valid during the call.
+   * only valid during the call. `progress` receives the render's
+   * progress.
    */
-  render(input: Uint8Array, assets?: Array<Uint8Array> | undefined | null, cancel?: NativeCancelToken | undefined | null): Promise<Buffer>
+  render(input: Uint8Array, assets?: Array<Uint8Array> | undefined | null, cancel?: NativeCancelToken | undefined | null, progress?: NativeProgress | undefined | null): Promise<Buffer>
   /**
    * Renders like `render` and also returns the page count, the
    * warnings and the wrap diagnostics.
    */
-  renderDetailed(input: Uint8Array, assets?: Array<Uint8Array> | undefined | null, cancel?: NativeCancelToken | undefined | null): Promise<NativeRenderResult>
+  renderDetailed(input: Uint8Array, assets?: Array<Uint8Array> | undefined | null, cancel?: NativeCancelToken | undefined | null, progress?: NativeProgress | undefined | null): Promise<NativeRenderResult>
   /** Renders React markup on the engine's render threads, like `render`. */
-  renderMarkup(markup: Uint8Array, assets?: Array<Uint8Array> | undefined | null, channel?: NativeDataChannel | undefined | null, cancel?: NativeCancelToken | undefined | null): Promise<Buffer>
+  renderMarkup(markup: Uint8Array, assets?: Array<Uint8Array> | undefined | null, channel?: NativeDataChannel | undefined | null, cancel?: NativeCancelToken | undefined | null, progress?: NativeProgress | undefined | null): Promise<Buffer>
   /** Renders React markup like `renderDetailed`. */
-  renderMarkupDetailed(markup: Uint8Array, assets?: Array<Uint8Array> | undefined | null, channel?: NativeDataChannel | undefined | null, cancel?: NativeCancelToken | undefined | null): Promise<NativeRenderResult>
+  renderMarkupDetailed(markup: Uint8Array, assets?: Array<Uint8Array> | undefined | null, channel?: NativeDataChannel | undefined | null, cancel?: NativeCancelToken | undefined | null, progress?: NativeProgress | undefined | null): Promise<NativeRenderResult>
   /**
    * Renders what a live preview shows on the engine's render threads: the
    * draw list of the pages `request` asks for, or the PDF.
    */
-  renderPreview(input: Uint8Array, assets: Array<Uint8Array> | undefined | null, request: string, cancel?: NativeCancelToken | undefined | null): Promise<Buffer>
+  renderPreview(input: Uint8Array, assets: Array<Uint8Array> | undefined | null, request: string, cancel?: NativeCancelToken | undefined | null, progress?: NativeProgress | undefined | null): Promise<Buffer>
   /** Renders React markup like `renderPreview`. */
-  renderMarkupPreview(markup: Uint8Array, assets: Array<Uint8Array> | undefined | null, channel: NativeDataChannel | undefined | null, request: string, cancel?: NativeCancelToken | undefined | null): Promise<Buffer>
+  renderMarkupPreview(markup: Uint8Array, assets: Array<Uint8Array> | undefined | null, channel: NativeDataChannel | undefined | null, request: string, cancel?: NativeCancelToken | undefined | null, progress?: NativeProgress | undefined | null): Promise<Buffer>
   /**
    * Writes a new PDF with pages of an existing one on the engine's render
    * threads. `pages` lists the first page, the last page and the rotation

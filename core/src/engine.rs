@@ -25,6 +25,7 @@ use crate::layout::{Prepared, Purpose, prepare};
 use crate::limits::Limits;
 use crate::output::{WriteDocInfo, write};
 use crate::parallel::Parallel;
+use crate::progress::{Progress, ProgressSink, RenderStage};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::parallel::WorkPool;
 use crate::style::{StyleSystem, ThemeOptions, style_document};
@@ -161,6 +162,7 @@ pub struct RenderInput<'a> {
     format: InputFormat,
     channel: Option<DataChannel>,
     cancel: Option<CancelToken>,
+    progress: Option<ProgressSink>,
     fonts: Option<FontSet>,
 }
 
@@ -185,6 +187,7 @@ impl<'a> RenderInput<'a> {
             format: InputFormat::Json,
             channel: None,
             cancel: None,
+            progress: None,
             fonts: None,
         }
     }
@@ -234,6 +237,17 @@ impl<'a> RenderInput<'a> {
         self
     }
 
+    /// Reports the render's progress to `sink`: its stage, its pages and an
+    /// estimated fraction, see [`ProgressSink`]. The output stays the same.
+    ///
+    /// **Experimental:** exempt from SemVer in 1.x until promoted: the
+    /// stages and their shares of the fraction may change.
+    #[must_use]
+    pub fn with_progress(mut self, sink: ProgressSink) -> Self {
+        self.progress = Some(sink);
+        self
+    }
+
     /// Renders with `fonts`, a set the same engine returned from
     /// [`Engine::fonts`] earlier, instead of the fonts the engine has when
     /// the render starts. Bindings that queue renders for a thread take the
@@ -274,6 +288,7 @@ impl<'a> RenderInput<'a> {
             format: self.format,
             channel: self.channel,
             cancel: self.cancel.clone(),
+            progress: self.progress.clone(),
             fonts: self.fonts.clone(),
         }
     }
@@ -286,6 +301,11 @@ impl<'a> RenderInput<'a> {
     #[must_use]
     pub fn cancel_token(&self) -> Option<&CancelToken> {
         self.cancel.as_ref()
+    }
+
+    #[must_use]
+    pub fn progress_sink(&self) -> Option<&ProgressSink> {
+        self.progress.as_ref()
     }
 }
 
@@ -561,12 +581,14 @@ impl Engine {
         &'a self,
         fonts: &'a FontRegistry,
         cancel: &'a CancelToken,
+        progress: &'a Progress<'a>,
     ) -> TextContext<'a> {
         TextContext {
             fonts,
             runs: &self.runs,
             limits: &self.limits,
             cancel,
+            progress,
             hyphenation: None,
         }
     }
@@ -581,7 +603,12 @@ impl Engine {
     pub fn layout_paragraph(&self, text: &str, style: &ParagraphStyle) -> Result<Paragraph, Error> {
         let cancel = CancelToken::new();
         let fonts = self.fonts();
-        Typesetter::new(self.text_context(fonts.registry(), &cancel)).paragraph(text, style)
+        Typesetter::new(self.text_context(
+            fonts.registry(),
+            &cancel,
+            &crate::progress::NO_PROGRESS,
+        ))
+        .paragraph(text, style)
     }
 
     /// Renders an IR document given as UTF-8 JSON (or React markup, see
@@ -630,7 +657,9 @@ impl Engine {
             .into_iter()
             .map(Cow::Owned)
             .collect();
-        self.render_input(input, assets, diagnose_images)
+        let sink = input.progress.take();
+        let progress = Progress::new(sink.as_ref());
+        self.render_input(input, assets, diagnose_images, &progress)
     }
 
     /// Renders a document with assets borrowed for the duration of this call.
@@ -652,20 +681,24 @@ impl Engine {
             ..RenderInput::new(document)
         };
         let assets = assets.iter().copied().map(Cow::Borrowed).collect();
-        self.render_input(input, assets, false)
+        self.render_input(input, assets, false, &crate::progress::NO_PROGRESS)
             .map(|output| output.pdf)
     }
 
-    fn render_input<'a>(
+    /// Renders `input` and reports to `progress`, not to the input's sink:
+    /// a preview that falls back to a PDF reports both layouts to one.
+    pub(crate) fn render_input<'a>(
         &self,
         input: RenderInput<'a>,
         assets: Vec<Cow<'a, [u8]>>,
         diagnose_images: bool,
+        progress: &Progress<'_>,
     ) -> Result<RenderOutput, Error> {
         self.with_layout(
             input,
             assets,
             Purpose::Pdf,
+            progress,
             |mut output, text, parallel, assets, document, mut warnings| {
                 warnings.append(&mut output.warnings);
                 let page_count = output.page_count();
@@ -679,6 +712,7 @@ impl Engine {
                     &WriteDocInfo::from(document),
                     diagnose_images.then_some(&mut image_diagnostics),
                 )?;
+                text.progress.done(page_count);
                 Ok(RenderOutput {
                     pdf,
                     page_count,
@@ -695,6 +729,7 @@ impl Engine {
         input: RenderInput<'a>,
         assets: Vec<Cow<'a, [u8]>>,
         purpose: Purpose,
+        progress: &Progress<'_>,
         finish: impl FnOnce(
             Prepared,
             TextContext<'_>,
@@ -725,6 +760,7 @@ impl Engine {
         let _active = Active::new(&self.active);
         let cancel = cancel.unwrap_or_default();
         cancel.check()?;
+        progress.stage(RenderStage::Read);
         let document = match format {
             InputFormat::Json if channel.is_some() => {
                 return Err(Error::new(
@@ -781,13 +817,14 @@ impl Engine {
                 strict: self.strict,
             },
         )?;
+        progress.stage(RenderStage::Layout);
         let (styles, mut warnings) = style_document(&document, &self.styles, self.strict)?;
         warnings.extend(tagging_warnings);
         warnings.extend(asset_warnings);
         cancel.check()?;
         let text = TextContext {
             hyphenation: hyphenation.as_ref(),
-            ..self.text_context(fonts.registry(), &cancel)
+            ..self.text_context(fonts.registry(), &cancel, progress)
         };
         let output = prepare(&document, styles, text, parallel, &assets, purpose)?;
         if self.strict

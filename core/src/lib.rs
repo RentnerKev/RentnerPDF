@@ -79,6 +79,8 @@ pub mod pdf;
 #[forbid(unsafe_code)]
 pub mod preview;
 #[forbid(unsafe_code)]
+mod progress;
+#[forbid(unsafe_code)]
 mod standard;
 #[forbid(unsafe_code)]
 mod style;
@@ -116,6 +118,7 @@ pub use engine::{
 pub use error::{Error, ErrorCode};
 pub use limits::Limits;
 pub use page_export::{PageExport, PageSelection, PdfMerge};
+pub use progress::{ProgressSink, RenderProgress, RenderStage};
 pub use style::{DEFAULT_THEME_SCOPE, ThemeOptions, ThemeStylesheet};
 pub use text::FontFallbackRule;
 pub use warning::{Warning, WarningCode};

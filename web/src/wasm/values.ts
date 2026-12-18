@@ -2,6 +2,7 @@ import type { DataChannel } from '../engine/channel.ts'
 import type {
     BackendDebugPath,
     BackendImageDiagnostic,
+    BackendProgress,
     BackendRenderResult,
     BackendWarning,
     BackendWrapDiagnostic,
@@ -23,29 +24,43 @@ export interface WasmEngine {
     readonly maxInputBytes: number
     readonly maxAssetBytes: number
     readonly maxFontBytes: number
-    render(input: Uint8Array, assets: Uint8Array[]): Uint8Array
-    renderDetailed(input: Uint8Array, assets: Uint8Array[]): BackendRenderResult
+    // `progress` receives the render's progress; the glue of older builds
+    // ignores it.
+    render(
+        input: Uint8Array,
+        assets: Uint8Array[],
+        progress?: BackendProgress,
+    ): Uint8Array
+    renderDetailed(
+        input: Uint8Array,
+        assets: Uint8Array[],
+        progress?: BackendProgress,
+    ): BackendRenderResult
     renderMarkup(
         markup: Uint8Array,
         assets: Uint8Array[],
         channel?: DataChannel,
+        progress?: BackendProgress,
     ): Uint8Array
     renderMarkupDetailed(
         markup: Uint8Array,
         assets: Uint8Array[],
         channel?: DataChannel,
+        progress?: BackendProgress,
     ): BackendRenderResult
     /** Absent in the glue of older builds, which render the PDF instead. */
     renderPreview?(
         input: Uint8Array,
         assets: Uint8Array[],
         request: string,
+        progress?: BackendProgress,
     ): Uint8Array
     renderMarkupPreview?(
         markup: Uint8Array,
         assets: Uint8Array[],
         channel: DataChannel | undefined,
         request: string,
+        progress?: BackendProgress,
     ): Uint8Array
     exportPages(source: Uint8Array, pages: readonly number[]): Uint8Array
     mergePdfs(
@@ -170,8 +185,8 @@ export function createWasmValues(
     }
 
     function renderBuffers(
-        input: Uint8Array,
-        assets: Uint8Array[],
+        [input, assets]: readonly [Uint8Array, Uint8Array[]],
+        progress: BackendProgress | undefined,
     ): [Uint32Array, WasmBufferSource] {
         const lengths = new Uint32Array(assets.length + 1)
         lengths[0] = input.byteLength
@@ -183,6 +198,7 @@ export function createWasmValues(
             {
                 read: (index) =>
                     index === 0 ? input : (assets[index - 1] as Uint8Array),
+                progress,
             },
         ]
     }
@@ -290,58 +306,65 @@ export function createWasmValues(
             }),
         )
         const { maxInputBytes, maxAssetBytes, maxFontBytes } = engine
-        const checkedBuffers = (input: Uint8Array, assets: Uint8Array[]) =>
+        const checkedBuffers = (
+            input: Uint8Array,
+            assets: Uint8Array[],
+            progress: BackendProgress | undefined,
+        ) =>
             renderBuffers(
-                ...prepareRenderBuffers(
+                prepareRenderBuffers(
                     input,
                     assets,
                     maxInputBytes,
                     maxAssetBytes,
                 ),
+                progress,
             )
         return {
             maxInputBytes,
             maxAssetBytes,
             maxFontBytes,
-            render: (input, assets) =>
-                invoke(() => engine.render(...checkedBuffers(input, assets))),
-            renderDetailed: (input, assets) =>
+            render: (input, assets, progress) =>
+                invoke(() =>
+                    engine.render(...checkedBuffers(input, assets, progress)),
+                ),
+            renderDetailed: (input, assets, progress) =>
                 invoke(() =>
                     collectReport((report) =>
                         engine.renderDetailed(
-                            ...checkedBuffers(input, assets),
+                            ...checkedBuffers(input, assets, progress),
                             report,
                         ),
                     ),
                 ),
-            renderMarkup: (markup, assets, channel) =>
+            renderMarkup: (markup, assets, channel, progress) =>
                 invoke(() =>
                     engine.renderMarkup(
-                        ...checkedBuffers(markup, assets),
+                        ...checkedBuffers(markup, assets, progress),
                         channelIndices(channel),
                     ),
                 ),
-            renderMarkupDetailed: (markup, assets, channel) =>
+            renderMarkupDetailed: (markup, assets, channel, progress) =>
                 invoke(() =>
                     collectReport((report) =>
                         engine.renderMarkupDetailed(
-                            ...checkedBuffers(markup, assets),
+                            ...checkedBuffers(markup, assets, progress),
                             channelIndices(channel),
                             report,
                         ),
                     ),
                 ),
-            renderPreview: (input, assets, request) =>
+            renderPreview: (input, assets, request, progress) =>
                 invoke(() =>
                     engine.renderPreview(
-                        ...checkedBuffers(input, assets),
+                        ...checkedBuffers(input, assets, progress),
                         request,
                     ),
                 ),
-            renderMarkupPreview: (markup, assets, channel, request) =>
+            renderMarkupPreview: (markup, assets, channel, request, progress) =>
                 invoke(() =>
                     engine.renderMarkupPreview(
-                        ...checkedBuffers(markup, assets),
+                        ...checkedBuffers(markup, assets, progress),
                         channelIndices(channel),
                         request,
                     ),

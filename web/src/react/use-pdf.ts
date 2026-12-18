@@ -7,6 +7,7 @@ import {
     debounceDelay,
     initialPdfState,
     schedulePdfRender,
+    startRendering,
     withStatus,
 } from './pdf-render.ts'
 import { sameDocument } from './same-document.ts'
@@ -70,7 +71,7 @@ export function usePdf(
     // document's `done`.
     if (!sameDocument(current, document)) {
         setCurrent(document)
-        setRenderState(missing ? initialPdfState : withStatus('rendering'))
+        setRenderState(missing ? initialPdfState : startRendering)
     }
 
     // A callback can change on each parent render. Read the committed one

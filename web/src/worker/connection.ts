@@ -9,6 +9,7 @@ import {
     fromWorkerError,
     isWorkerResponse,
 } from './protocol.ts'
+import type { BackendProgress } from '../engine/Types/backend.ts'
 import type {
     PendingRequest,
     WorkerConnection,
@@ -65,6 +66,13 @@ export function connectWorker(port: RenderWorkerPort): WorkerConnection {
     const onMessage = (event: RenderWorkerEvent): void => {
         const { data } = event
         if (!isWorkerResponse(data) || data.id !== active?.id) return
+        if (data.type === 'progress') {
+            if (!active.settled) {
+                const { stage, page, pages, fraction } = data
+                active.progress?.(stage, page, pages, fraction)
+            }
+            return
+        }
         const request = active
         active = undefined
         try {
@@ -111,6 +119,7 @@ export function connectWorker(port: RenderWorkerPort): WorkerConnection {
     const request = (
         build: WorkerRequestFactory,
         signal?: AbortSignal,
+        progress?: BackendProgress,
     ): Promise<WorkerReply> =>
         new Promise<WorkerReply>((resolve, reject) => {
             if (closed !== undefined) {
@@ -131,6 +140,7 @@ export function connectWorker(port: RenderWorkerPort): WorkerConnection {
                 build,
                 resolve,
                 reject,
+                progress,
                 cleanup: () => signal?.removeEventListener('abort', onAbort),
                 settled: false,
             }

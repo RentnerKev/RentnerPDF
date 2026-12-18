@@ -7,10 +7,12 @@ import type {
     WasmValues,
 } from '../../wasm/values.ts'
 import { engineError, errorMessage, withEngineErrorData } from '../errors.ts'
+import { throttleProgress } from '../progress.ts'
 import type {
     Backend,
     BackendDebugPath,
     BackendOptions,
+    BackendProgress,
     EncodedDocument,
 } from '../Types/backend.ts'
 
@@ -69,6 +71,10 @@ const isWasmTrap = (error: unknown): error is Error =>
     (error.name === 'RuntimeError' ||
         error.name === 'RangeError' ||
         error.name === 'InternalError')
+
+/** A render's progress, throttled like the native addon's. */
+const throttled = (progress: BackendProgress | undefined) =>
+    progress && throttleProgress(progress)
 
 const stoppedError = (trap: Error): Error =>
     engineError(
@@ -151,6 +157,9 @@ function createInstance(
  * `renderDetailed` return promises for API parity, but block the thread
  * while the engine works, so a signal cannot stop a running render (the
  * engine layer checks it before each render). It has no threads.
+ *
+ * Progress arrives synchronously while the engine works, throttled like
+ * the native addon's.
  *
  * Documents are checked against `maxInputBytes` and `maxAssetBytes` before
  * they are copied into WebAssembly memory, which never shrinks. A trap (a
@@ -259,34 +268,62 @@ export function createWasmBackend(
         version: binding.engineVersion(),
         themeWarnings: guard((target) => target.themeWarnings()),
         threads: 1,
-        render: async (document) => renderSync(document),
-        renderDetailed: async ({ ir, assets }) => {
+        render: async ({ ir, assets }, _signal, progress) => {
             checkSizes(ir, assets)
-            return guard((target) => target.renderDetailed(ir, assets))
+            return guard((target) =>
+                target.render(ir, assets, throttled(progress)),
+            )
+        },
+        renderDetailed: async ({ ir, assets }, _signal, progress) => {
+            checkSizes(ir, assets)
+            return guard((target) =>
+                target.renderDetailed(ir, assets, throttled(progress)),
+            )
         },
         renderSync,
-        renderMarkup: async ({ markup, assets, channel }) => {
+        renderMarkup: async ({ markup, assets, channel }, _signal, progress) => {
             checkSizes(markup, assets)
             return guard((target) =>
-                target.renderMarkup(markup, assets, channel),
+                target.renderMarkup(
+                    markup,
+                    assets,
+                    channel,
+                    throttled(progress),
+                ),
             )
         },
-        renderMarkupDetailed: async ({ markup, assets, channel }) => {
+        renderMarkupDetailed: async (
+            { markup, assets, channel },
+            _signal,
+            progress,
+        ) => {
             checkSizes(markup, assets)
             return guard((target) =>
-                target.renderMarkupDetailed(markup, assets, channel),
+                target.renderMarkupDetailed(
+                    markup,
+                    assets,
+                    channel,
+                    throttled(progress),
+                ),
             )
         },
-        renderPreview: async ({ ir, assets }, request) => {
+        renderPreview: async ({ ir, assets }, request, _signal, progress) => {
             checkSizes(ir, assets)
+            const report = throttled(progress)
             return guard(
                 (target) =>
-                    target.renderPreview?.(ir, assets, request) ??
-                    target.render(ir, assets),
+                    target.renderPreview?.(ir, assets, request, report) ??
+                    target.render(ir, assets, report),
             )
         },
-        renderMarkupPreview: async ({ markup, assets, channel }, request) => {
+        renderMarkupPreview: async (
+            { markup, assets, channel },
+            request,
+            _signal,
+            progress,
+        ) => {
             checkSizes(markup, assets)
+            const report = throttled(progress)
             return guard(
                 (target) =>
                     target.renderMarkupPreview?.(
@@ -294,7 +331,8 @@ export function createWasmBackend(
                         assets,
                         channel,
                         request,
-                    ) ?? target.renderMarkup(markup, assets, channel),
+                        report,
+                    ) ?? target.renderMarkup(markup, assets, channel, report),
             )
         },
         exportPages: async (source, pages) =>
