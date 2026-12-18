@@ -16,6 +16,8 @@ use crate::text::style::NumericVariants;
 
 use super::random_tables::{Generator, Random, Table};
 
+#[path = "syllabic_tests.rs"]
+mod syllabic_tests;
 #[path = "universal_tests.rs"]
 mod universal_tests;
 

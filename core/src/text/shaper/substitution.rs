@@ -48,13 +48,10 @@ pub(super) fn apply(
                 universal::resegment(buffer.items, buffer.work, universal.script)?;
                 early = false;
             }
-            universal::pause(
-                buffer.items,
-                buffer.work,
-                stage,
-                step.stage,
-                universal.repha,
-            )?;
+            if universal::pause(buffer.items, buffer.work, stage, step.stage, universal)? {
+                any_mutated = true;
+                universal.add_dotted_circle(run_digest);
+            }
             stage = step.stage;
         } else if !reordered
             && step.stage >= 10
@@ -140,7 +137,10 @@ pub(super) fn apply(
         if early {
             universal::resegment(buffer.items, buffer.work, universal.script)?;
         }
-        universal::pause(buffer.items, buffer.work, stage, u8::MAX, universal.repha)?;
+        if universal::pause(buffer.items, buffer.work, stage, u8::MAX, universal)? {
+            any_mutated = true;
+            universal.add_dotted_circle(run_digest);
+        }
     } else if !reordered
         && matches!(
             kind,
@@ -159,6 +159,18 @@ pub(super) struct Universal<'a> {
     pub(super) script: &'a [u8; 4],
     /// See [`super::features::Plan::repha`].
     pub(super) repha: bool,
+    /// The glyph of the font for the dotted circle, which stands for the
+    /// missing base of a broken syllable.
+    pub(super) dotted_circle: Option<u16>,
+}
+
+impl Universal<'_> {
+    /// Adds the dotted circle to `digest`, after it went into the text.
+    pub(super) fn add_dotted_circle(self, digest: &mut GlyphDigest) {
+        if let Some(circle) = self.dotted_circle {
+            digest.add(circle);
+        }
+    }
 }
 
 /// The stage of [`super::features`] from which the Universal Shaping Engine
@@ -286,6 +298,7 @@ impl Buffer<'_, '_> {
                 ..original
             };
             glyph.scalar.flags |= flags::SUBSTITUTED;
+            glyph.scalar.flags &= !self.classified();
             if original.class == LIGATURE {
                 glyph.class = BASE;
             }
@@ -338,9 +351,22 @@ impl Buffer<'_, '_> {
     }
 
     fn set(&mut self, at: usize, id: u16) {
-        self.items[at].id = id;
-        self.items[at].scalar.flags |= flags::SUBSTITUTED;
+        let classified = self.classified();
+        let glyph = &mut self.items[at];
+        glyph.id = id;
+        glyph.scalar.flags |= flags::SUBSTITUTED;
+        glyph.scalar.flags &= !classified;
         self.mutated = true;
+    }
+
+    /// The flag that a substitution clears, because the new glyph gets a
+    /// class: like in HarfRust, the class of `GDEF`, or none without one.
+    fn classified(&self) -> u8 {
+        if self.classes.are_missing() {
+            0
+        } else {
+            flags::UNCLASSIFIED
+        }
     }
 
     fn ligature(&mut self, data: &[u8], at: usize, filter: Filter<'_>) -> Option<usize> {
@@ -422,6 +448,8 @@ impl Buffer<'_, '_> {
         let first = &mut self.items[at];
         first.id = id;
         first.scalar.flags |= flags::SUBSTITUTED;
+        // HarfRust gives a ligature its class also where `GDEF` has none.
+        first.scalar.flags &= !flags::UNCLASSIFIED;
         first.ligated = true;
         first.multiplied = false;
         if letters {

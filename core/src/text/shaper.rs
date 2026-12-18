@@ -21,6 +21,7 @@ mod matching;
 mod positioning;
 mod scripts;
 mod substitution;
+mod syllables;
 mod unicode_data;
 mod universal;
 
@@ -463,6 +464,13 @@ fn shape_core(
 
     let size = scratch.items.len();
     let mut work = Work::new(size);
+    let universal = substitution::Universal {
+        script: &key.script,
+        repha: plan.repha,
+        dotted_circle: (kind == scripts::ScriptKind::Universal)
+            .then(|| nominal(scripts::DOTTED_CIRCLE))
+            .flatten(),
+    };
     let mut gsub_mutated = false;
     if let Some(layout) = tables.gsub
         && !plan.gsub.is_empty()
@@ -476,16 +484,25 @@ fn shape_core(
             &mut work,
             &plan.gsub,
             kind,
-            substitution::Universal {
-                script: &key.script,
-                repha: plan.repha,
-            },
+            universal,
         )
         .ok_or_else(shaping_limit)?;
     } else if kind == scripts::ScriptKind::Universal {
         // The shaper reorders syllables also without substitutions.
-        universal::pause(&mut scratch.items, &mut work, 0, u8::MAX, false)
-            .ok_or_else(shaping_limit)?;
+        let inserted = universal::pause(
+            &mut scratch.items,
+            &mut work,
+            0,
+            u8::MAX,
+            substitution::Universal {
+                repha: false,
+                ..universal
+            },
+        )
+        .ok_or_else(shaping_limit)?;
+        if inserted {
+            universal.add_dotted_circle(&mut run_digest);
+        }
     }
 
     if gsub_mutated {
