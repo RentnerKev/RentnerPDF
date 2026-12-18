@@ -35,10 +35,7 @@ const BROKEN: [Broken; 4] = [
             "\u{0915}\u{093F} \u{0941}\u{0902}",
             "\u{0928}\u{092E}\u{0938}\u{094D}\u{0924}\u{0947} \u{0947}",
         ],
-        forms: &[
-            "\u{0915}\u{094D}\u{093F}",
-            "\u{0930}\u{094D}\u{093F}",
-        ],
+        forms: &["\u{0915}\u{094D}\u{093F}", "\u{0930}\u{094D}\u{093F}"],
     },
     Broken {
         script: *b"Beng",
@@ -213,7 +210,12 @@ const UNIVERSAL: [Universal; 7] = [
         bases: &['\u{11103}', '\u{11107}'],
         repha: None,
         signs: &[
-            '\u{11134}', '\u{11133}', '\u{1112C}', '\u{1112A}', '\u{11127}', '\u{11100}',
+            '\u{11134}',
+            '\u{11133}',
+            '\u{1112C}',
+            '\u{1112A}',
+            '\u{11127}',
+            '\u{11100}',
         ],
     },
     Universal {
@@ -245,7 +247,12 @@ const UNIVERSAL: [Universal; 7] = [
         bases: &['\u{11D0C}', '\u{11D0D}'],
         repha: Some('\u{11D46}'),
         signs: &[
-            '\u{11D31}', '\u{11D34}', '\u{11D3A}', '\u{11D40}', '\u{11D42}', '\u{11D45}',
+            '\u{11D31}',
+            '\u{11D34}',
+            '\u{11D3A}',
+            '\u{11D40}',
+            '\u{11D42}',
+            '\u{11D45}',
             '\u{11D47}',
         ],
     },
@@ -366,10 +373,7 @@ fn universal_case(seed: u64) -> (Vec<u8>, Vec<Run>) {
             weight: 400.0,
         })
         .collect();
-    (
-        font_for(&tables, false, true, &script.glyphs(circle)),
-        runs,
-    )
+    (font_for(&tables, false, true, &script.glyphs(circle)), runs)
 }
 
 #[test]

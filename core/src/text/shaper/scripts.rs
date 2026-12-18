@@ -349,7 +349,11 @@ fn insert_dotted_circles(
     };
     let broken = syllables::broken(grammar, scalars.iter().map(|scalar| scalar.ch));
     let circle = !broken.is_empty() && contains(DOTTED_CIRCLE).is_some();
-    let mut output = Vec::with_capacity(if circle { scalars.len() + broken.len() } else { 0 });
+    let mut output = Vec::with_capacity(if circle {
+        scalars.len() + broken.len()
+    } else {
+        0
+    });
     let mut syllables = Vec::with_capacity(broken.len());
     let mut copied = 0;
     for syllable in broken {

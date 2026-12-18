@@ -5,8 +5,7 @@ use super::matching::{
     Atom, BASE, Classes, Filter, LIGATURE, MARK, PreparedLookup, Syllables, contextual, coverage,
 };
 use super::scripts::{
-    DOTTED_CIRCLE, Role, Scalar, ScriptKind, find_universal_syllables, flags, reposition_reph,
-    role,
+    DOTTED_CIRCLE, Role, Scalar, ScriptKind, find_universal_syllables, flags, reposition_reph, role,
 };
 use super::{Glyph, LookupStep, MAX_CONTEXT, MAX_LOOKUP_DEPTH, Work, offset, u16_at};
 

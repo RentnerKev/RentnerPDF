@@ -116,10 +116,7 @@ pub(super) mod indic {
     const CN: Pattern = All(&[CONSONANT, Maybe(&one(&[ZWJ])), MODIFIER]);
     const MATRA_GROUP: Pattern = All(&[
         Many(&JOINER),
-        Any(&[
-            one(&[M]),
-            All(&[Maybe(&SYLLABLE_MODIFIER), one(&[MPST])]),
-        ]),
+        Any(&[one(&[M]), All(&[Maybe(&SYLLABLE_MODIFIER), one(&[MPST])])]),
         Maybe(&NUKTA),
         Maybe(&one(&[H])),
     ]);
@@ -137,8 +134,7 @@ pub(super) mod indic {
         one(&[H]),
         Maybe(&All(&[one(&[ZWJ]), Maybe(&NUKTA)])),
     ]);
-    const FINAL_HALANT_GROUP: Pattern =
-        Any(&[HALANT_GROUP, All(&[one(&[H]), one(&[ZWNJ])])]);
+    const FINAL_HALANT_GROUP: Pattern = Any(&[HALANT_GROUP, All(&[one(&[H]), one(&[ZWNJ])])]);
     const COMPLEX_SYLLABLE_TAIL: Pattern = All(&[
         Many(&All(&[HALANT_GROUP, CN])),
         Maybe(&one(&[CM])),
@@ -180,10 +176,7 @@ pub(super) mod khmer {
 
     const CONSONANT: Pattern = one(&[C, RA, V]);
     const JOINER: Pattern = one(&[ZWJ, ZWNJ]);
-    const CN: Pattern = All(&[
-        CONSONANT,
-        Maybe(&All(&[Maybe(&JOINER), one(&[ROBATIC])])),
-    ]);
+    const CN: Pattern = All(&[CONSONANT, Maybe(&All(&[Maybe(&JOINER), one(&[ROBATIC])]))]);
     const XGROUP_: Pattern = Many(&All(&[Many(&JOINER), one(&[XGROUP])]));
     const MATRA_GROUP: Pattern = All(&[
         Maybe(&one(&[VPRE])),
