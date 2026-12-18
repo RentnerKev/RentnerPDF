@@ -2,14 +2,16 @@
 //! with random `GSUB`, `GPOS`, `GDEF` and `kern` tables.
 
 use self::Slot::{
-    Base, Final, Halant, MedialAfter, MedialBefore, MedialBelow, Modifier, Subjoined, VowelAbove,
-    VowelAfter, VowelBefore, VowelBelow, VowelModifier,
+    Base, BeforeBase, Final, Halant, MedialAfter, MedialBefore, MedialBelow, Modifier, Other,
+    Subjoined, VowelAbove, VowelAfter, VowelBefore, VowelBelow, VowelModifier,
 };
 use super::*;
 
 /// Where a character goes in a syllable, in the order of the specification.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Slot {
+    /// A repha or a consonant with a stacker.
+    BeforeBase,
     Base,
     Modifier,
     /// A halant, a sakot or an invisible stacker, which another base follows.
@@ -24,6 +26,9 @@ enum Slot {
     VowelAfter,
     VowelModifier,
     Final,
+    /// Numbers, their joiners, killers, symbols and the joiners and segments
+    /// of hieroglyphs, which only text in random order has.
+    Other,
 }
 
 /// The slots after the base, in their order.
@@ -50,8 +55,8 @@ struct Script {
 }
 
 /// Scripts with vowel signs before the base, halants, medials, subjoined
-/// consonants, and some that join like Arabic.
-const SCRIPTS: [Script; 11] = [
+/// consonants, rephas, numbers, hieroglyphs, and some that join like Arabic.
+const SCRIPTS: [Script; 16] = [
     Script {
         name: *b"Bali",
         tag: *b"bali",
@@ -216,6 +221,85 @@ const SCRIPTS: [Script; 11] = [
             ('\u{A872}', Base),
         ],
     },
+    Script {
+        name: *b"Brah",
+        tag: *b"brah",
+        rtl: false,
+        characters: &[
+            ('-', Other),
+            ('\u{B2}', Other),
+            ('\u{11000}', VowelModifier),
+            ('\u{11001}', VowelModifier),
+            ('\u{11003}', BeforeBase),
+            ('\u{11013}', Base),
+            ('\u{11027}', Base),
+            ('\u{11038}', VowelAbove),
+            ('\u{11046}', Halant),
+            ('\u{11052}', Other),
+            ('\u{11053}', Other),
+            ('\u{1107F}', Other),
+        ],
+    },
+    Script {
+        name: *b"Shrd",
+        tag: *b"shrd",
+        rtl: false,
+        characters: &[
+            ('\u{11180}', VowelModifier),
+            ('\u{11191}', Base),
+            ('\u{11192}', Base),
+            ('\u{111B3}', VowelAfter),
+            ('\u{111B4}', VowelBefore),
+            ('\u{111B6}', VowelBelow),
+            ('\u{111BC}', VowelAbove),
+            ('\u{111C0}', Halant),
+            ('\u{111C2}', BeforeBase),
+            ('\u{111C9}', Final),
+            ('\u{111CA}', Modifier),
+        ],
+    },
+    Script {
+        name: *b"Batk",
+        tag: *b"batk",
+        rtl: false,
+        characters: &[
+            ('\u{1BC0}', Base),
+            ('\u{1BC1}', Base),
+            ('\u{1BE6}', Modifier),
+            ('\u{1BE7}', VowelAfter),
+            ('\u{1BEA}', VowelAfter),
+            ('\u{1BF0}', Final),
+            ('\u{1BF1}', Final),
+            ('\u{1BF2}', Other),
+        ],
+    },
+    Script {
+        name: *b"Sinh",
+        tag: *b"sinh",
+        rtl: false,
+        characters: &[
+            ('\u{0D82}', VowelModifier),
+            ('\u{0D9A}', Base),
+            ('\u{0DA9}', Base),
+            ('\u{0DCA}', Halant),
+            ('\u{0DCF}', VowelAfter),
+            ('\u{0DD9}', VowelBefore),
+        ],
+    },
+    Script {
+        name: *b"Egyp",
+        tag: *b"egyp",
+        rtl: false,
+        characters: &[
+            ('\u{13000}', Base),
+            ('\u{13001}', Base),
+            ('\u{13430}', Other),
+            ('\u{13437}', Other),
+            ('\u{13438}', Other),
+            ('\u{13440}', Other),
+            ('\u{13447}', Other),
+        ],
+    },
 ];
 
 /// Default ignorable characters between the others, and the glyphs of some
@@ -239,11 +323,6 @@ const SUBSTITUTIONS: [&[u8; 4]; 24] = [
     b"liga", b"locl", b"nukt", b"pref", b"pres", b"pstf", b"psts", b"rclt", b"rkrf", b"rlig",
     b"rphf", b"test", b"vatu", b"vert",
 ];
-
-/// The features that HarfRust applies before it finds the syllables of the
-/// Universal Shaping Engine if a language system requires them, as the engine
-/// has no stage for them in some direction.
-const EARLY: [&[u8; 4]; 5] = [b"calt", b"liga", b"rclt", b"test", b"vert"];
 
 /// The features of the forms of letters. A font has one of them, as HarfRust
 /// takes alternates by the bits of all that share a lookup.
@@ -272,9 +351,17 @@ impl Script {
     }
 
     /// Syllables in the order of the specification, with some default
-    /// ignorable characters between their characters.
+    /// ignorable characters between their characters, or characters in
+    /// random order, which make the broken clusters and other syllables of
+    /// the grammar.
     fn text(&self, random: &mut Random) -> String {
+        if random.one_in(4) {
+            return (0..1 + random.below(8))
+                .map(|_| random.pick(self.characters).0)
+                .collect();
+        }
         let bases = self.of(Base);
+        let before = self.of(BeforeBase);
         let ignorables = self.ignorables();
         let mut text = String::new();
         let push = |text: &mut String, character, random: &mut Random| {
@@ -284,6 +371,9 @@ impl Script {
             }
         };
         for _ in 0..1 + random.below(4) {
+            if !before.is_empty() && random.one_in(3) {
+                push(&mut text, random.pick(&before), random);
+            }
             push(&mut text, random.pick(&bases), random);
             for slot in SLOTS {
                 let characters = self.of(slot);
@@ -365,7 +455,7 @@ fn case(seed: u64) -> (Vec<u8>, Vec<Run>) {
         tags.sort_unstable();
         let varied = generator.random.one_in(3);
         let layout = generator.layout_for(false, &tags, names, varied);
-        tables.push((b"GSUB", without_early_required(layout)));
+        tables.push((b"GSUB", layout));
     }
     if generator.random.one_in(4) {
         tables.push((b"kern", generator.kerning()));
@@ -399,38 +489,6 @@ fn case(seed: u64) -> (Vec<u8>, Vec<Run>) {
         })
         .collect();
     (font_for(&tables, varied, vertical, &script.glyphs()), runs)
-}
-
-/// `layout` without required features in [`EARLY`]. The shaper then finds
-/// the syllables again, like HarfRust, but with a simpler grammar, which the
-/// glyphs that such a feature takes apart or together can break, for example
-/// with two medial consonants in a row.
-fn without_early_required(mut layout: Vec<u8>) -> Vec<u8> {
-    let at = |data: &[u8], offset: usize| {
-        usize::from(u16::from_be_bytes([data[offset], data[offset + 1]]))
-    };
-    let scripts = at(&layout, 4);
-    let features = at(&layout, 6);
-    let mut systems = Vec::new();
-    for i in 0..at(&layout, scripts) {
-        let script = scripts + at(&layout, scripts + 6 + 6 * i);
-        if at(&layout, script) != 0 {
-            systems.push(script + at(&layout, script));
-        }
-        for j in 0..at(&layout, script + 2) {
-            systems.push(script + at(&layout, script + 8 + 6 * j));
-        }
-    }
-    for system in systems {
-        let required = at(&layout, system + 2);
-        let record = features + 2 + 6 * required;
-        if required < at(&layout, features)
-            && EARLY.iter().any(|tag| &layout[record..record + 4] == *tag)
-        {
-            layout[system + 2..system + 4].copy_from_slice(&[0xFF, 0xFF]);
-        }
-    }
-    layout
 }
 
 /// A required feature that HarfRust applies before it finds the syllables,
@@ -494,10 +552,11 @@ fn required_feature_before_syllables_shapes_like_harfrust() {
     assert_eq!(differences(&font, &runs), Vec::<String>::new());
 }
 
-#[test]
-fn universal_scripts_shape_text_like_harfrust() {
+/// Shapes the random cases of `seeds` like HarfRust. The seeds are split over
+/// several tests, which run in parallel.
+fn assert_cases_shape_like_harfrust(seeds: std::ops::RangeInclusive<u64>) {
     let mut failures = Vec::new();
-    for seed in 1..=1000u64 {
+    for seed in seeds {
         let (font, runs) = case(seed);
         for difference in differences(&font, &runs) {
             failures.push(format!("seed {seed}, {difference}"));
@@ -508,4 +567,26 @@ fn universal_scripts_shape_text_like_harfrust() {
         eprintln!("{failure}");
     }
     assert!(failures.is_empty(), "{} runs differ", failures.len());
+}
+
+#[test]
+fn universal_scripts_shape_text_like_harfrust_from_seed_1() {
+    assert_cases_shape_like_harfrust(1..=1000);
+}
+
+#[test]
+fn universal_scripts_shape_text_like_harfrust_from_seed_1001() {
+    assert_cases_shape_like_harfrust(1001..=2000);
+}
+
+#[test]
+fn universal_scripts_shape_text_like_harfrust_from_seed_2001() {
+    assert_cases_shape_like_harfrust(2001..=3000);
+}
+
+/// Seed 3362 has a mark that attaches to a ligature whose number HarfRust
+/// has already given to another one.
+#[test]
+fn universal_scripts_shape_text_like_harfrust_from_seed_3001() {
+    assert_cases_shape_like_harfrust(3001..=4000);
 }
