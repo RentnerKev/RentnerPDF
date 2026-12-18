@@ -57,7 +57,7 @@ pub use hmtx::Hmtx;
 pub use maxp::Maxp;
 #[cfg(test)]
 use metrics::Decoration;
-pub use metrics::{GlyphMetrics, Metrics};
+pub use metrics::{GlyphMetrics, InkBox, Metrics};
 #[cfg(test)]
 use name::mac_roman_decode;
 pub use name::{Name, NameString, POSTSCRIPT_NAME, mac_roman_encode};

@@ -109,19 +109,6 @@ struct Run {
     weight: f32,
 }
 
-/// Between the masters, HarfRust rounds the distance of two anchors, not each of them.
-fn same(actual: &[RawGlyph], expected: &[RawGlyph], interpolated: bool) -> bool {
-    let tolerance = if interpolated { 2 } else { 0 };
-    let near = |a: i32, b: i32| a.abs_diff(b) <= tolerance;
-    actual.len() == expected.len()
-        && actual.iter().zip(expected).all(|(a, b)| {
-            (a.id, a.cluster) == (b.id, b.cluster)
-                && near(a.advance, b.advance)
-                && near(a.x_offset, b.x_offset)
-                && near(a.y_offset, b.y_offset)
-        })
-}
-
 /// Shapes the runs in both ways the engine can and compares with HarfRust.
 fn differences(font: &[u8], runs: &[Run]) -> Vec<String> {
     let mut registry = FontRegistry::default();
@@ -172,7 +159,7 @@ fn differences(font: &[u8], runs: &[Run]) -> Vec<String> {
         )
         .unwrap();
         for (name, actual) in [("plain", plain), ("cached", cached)] {
-            if !same(&actual, &expected, run.weight != 400.0) {
+            if actual != expected {
                 let [actual, expected] = [&actual, &expected].map(|glyphs| {
                     glyphs.iter().fold(String::new(), |text, glyph| {
                         let RawGlyph {
@@ -218,11 +205,8 @@ fn random_layout_tables_shape_text_like_harfrust() {
         let varied = generator.random.one_in(3);
         let vertical = !generator.random.one_in(3);
         let mut characters = LETTERS.to_vec();
-        if !kerning {
-            // Without `GPOS`, HarfRust places marks by their outlines.
-            characters.extend(MARKS.map(|(mark, _)| mark));
-            generator.marks = MARKS.map(|(_, glyph)| glyph).to_vec();
-        }
+        characters.extend(MARKS.map(|(mark, _)| mark));
+        generator.marks = MARKS.map(|(_, glyph)| glyph).to_vec();
         let mut tables = Vec::new();
         if !generator.random.one_in(5) {
             tables.push((b"GDEF", generator.definitions()));
@@ -276,6 +260,30 @@ fn random_layout_tables_shape_text_like_harfrust() {
     assert!(failures.is_empty(), "{} runs differ", failures.len());
 }
 
+/// A ligature of letters is a letter even if it starts with a mark, also where
+/// another ligature skips it. Without `GPOS`, it is not placed like a mark.
+#[test]
+fn ligatures_that_start_with_a_mark_stay_letters() {
+    let charmap = UnicodeMap::new(SOURCE.to_vec().into(), 0).unwrap();
+    let [a, b, d] = ['a', 'b', 'd'].map(|letter| charmap.map(letter).unwrap().to_u32() as u16);
+    let (mark, inner, outer) = (MARKS[0].1, 62, 61);
+    let ligature = |first: u16, glyph: u16, last: u16| {
+        let mut set = Table::new(&[1]);
+        set.link(Table::new(&[glyph, 2, last]).finish());
+        substitution(first, set)
+    };
+    // The second lookup ignores ligatures, so it skips the first ligature.
+    let substitutions = layout(vec![
+        (4, 0, ligature(mark, inner, b)),
+        (4, 4, ligature(a, outer, d)),
+    ]);
+    let differences = differences(
+        &font(&[(b"GSUB", substitutions)], false, true),
+        &runs("a\u{301}bd", &[*b"Latn"]),
+    );
+    assert!(differences.is_empty(), "{}", differences.join("\n"));
+}
+
 /// A `GDEF` table in which `glyph` is a mark.
 fn definitions_with_mark(glyph: u16) -> Vec<u8> {
     let mut table = Table::new(&[1, 0]);
@@ -292,7 +300,7 @@ fn runs(text: &str, scripts: &[[u8; 4]]) -> Vec<Run> {
             text: text.to_owned(),
             script,
             // HarfRust reverses the text of these scripts if it runs to the right.
-            rtl: script == *b"Nkoo" && !vertical,
+            rtl: matches!(&script, b"Nkoo" | b"Arab" | b"Hebr" | b"Syrc") && !vertical,
             vertical,
             ligatures: true,
             language: "en",
@@ -301,14 +309,15 @@ fn runs(text: &str, scripts: &[[u8; 4]]) -> Vec<Run> {
         .collect()
 }
 
-/// Scripts differ in whether marks have a width. Without `GPOS`, HarfRust
-/// places the marks of other scripts than these by their outlines.
+/// Scripts differ in whether marks have a width, and whether marks that the
+/// font does not place go by the outlines of the glyphs.
 #[test]
 fn marks_keep_or_lose_their_width_like_in_harfrust() {
     let scripts = [
-        *b"Thai", *b"Deva", *b"Khmr", *b"Mymr", *b"Sinh", *b"Bali", *b"Nkoo",
+        *b"Thai", *b"Deva", *b"Khmr", *b"Mymr", *b"Sinh", *b"Bali", *b"Nkoo", *b"Latn", *b"Hebr",
+        *b"Arab", *b"Syrc", *b"Hang",
     ];
-    let runs = runs("ba\u{301}b", &scripts);
+    let runs = runs("ba\u{301}\u{308}\u{323}b\u{323}\u{301}", &scripts);
     for tables in [vec![], vec![(b"GDEF", definitions_with_mark(MARKS[0].1))]] {
         let differences = differences(&font(&tables, false, true), &runs);
         assert!(differences.is_empty(), "{}", differences.join("\n"));

@@ -1,11 +1,16 @@
-use crate::fonts::pen::VerticalBounds;
-use crate::fonts::sfnt::{FontRef, GlyphId, GlyphMetrics, Location, Tag};
+use std::cell::OnceCell;
+
+use crate::fonts::ps::CffOutlines;
+use crate::fonts::sfnt::{FontRef, GlyphId, GlyphMetrics, InkBox, Location, Tag};
 
 use super::matching::{Classes, MARK};
 use super::{Direction, Glyph, Position, i16_at, u16_at, u32_at};
 
 pub(super) struct Metrics<'a> {
+    font: FontRef<'a>,
     glyphs: GlyphMetrics<'a>,
+    /// The CFF outlines, which only vertical glyphs without an origin need.
+    cff: OnceCell<Option<CffOutlines<'a>>>,
     line: (i32, i32),
     vmetrics: Option<(&'a [u8], usize)>,
     vorg: Option<&'a [u8]>,
@@ -33,7 +38,9 @@ impl<'a> Metrics<'a> {
             }
         };
         Self {
+            font: *font,
             glyphs: font.glyph_metrics(location),
+            cff: OnceCell::new(),
             line: (ascent, descent),
             vmetrics,
             vorg: table(b"VORG").filter(|table| u32_at(table, 0) == Some(0x0001_0000)),
@@ -41,9 +48,7 @@ impl<'a> Metrics<'a> {
     }
 
     pub(super) fn horizontal(&self, glyph: GlyphId) -> i32 {
-        let advance = self.glyphs.advance_width(glyph).unwrap_or_default();
-        // Variations can shrink a narrow glyph to less than nothing.
-        advance.round().max(0.0) as i32
+        advance(&self.glyphs, glyph)
     }
 
     pub(super) fn position(&self, glyph: GlyphId, direction: Direction) -> Position {
@@ -71,11 +76,22 @@ impl<'a> Metrics<'a> {
             .and_then(|data| vertical_origin(data, id))
             .map(|origin| origin.saturating_add(self.glyphs.vertical_origin_delta(glyph)))
             .or_else(|| {
-                if let Some(bearing) = metrics.and_then(|(_, bearing)| bearing) {
-                    return self.glyphs.top_origin(glyph, bearing);
+                if let Some(bearing) = metrics.and_then(|(_, bearing)| bearing)
+                    && let Some(origin) = self.glyphs.top_origin(glyph, bearing)
+                {
+                    return Some(origin);
                 }
-                let VerticalBounds { bottom, top } = self.glyphs.vertical_bounds(glyph)?;
-                Some((top + (height as f32 - (top - bottom)) / 2.0).floor() as i32)
+                // Like in HarfRust, other glyphs are centered in the line by
+                // the box that places marks.
+                let cff = self.cff.get_or_init(|| {
+                    let has_glyf = self.font.table_data(Tag::new(b"glyf")).is_some();
+                    (!has_glyf).then(|| CffOutlines::new(&self.font)).flatten()
+                });
+                let ink = self.glyphs.ink_box(glyph, cff.as_ref())?;
+                Some(
+                    ink.y_bearing
+                        .saturating_add(height.saturating_add(ink.height) >> 1),
+                )
             })
             .unwrap_or(ascent);
         let advance_height = metrics.map_or(height, |(advance, _)| {
@@ -88,6 +104,39 @@ impl<'a> Metrics<'a> {
             y_offset: origin.saturating_neg(),
             ..Position::default()
         }
+    }
+}
+
+fn advance(glyphs: &GlyphMetrics<'_>, glyph: GlyphId) -> i32 {
+    let advance = glyphs.advance_width(glyph).unwrap_or_default();
+    // Variations can shrink a narrow glyph to less than nothing.
+    advance.round().max(0.0) as i32
+}
+
+/// The outlines and widths of glyphs, to place marks without `GPOS`.
+pub(super) struct Outlines<'a> {
+    glyphs: GlyphMetrics<'a>,
+    cff: Option<CffOutlines<'a>>,
+    pub(super) units_per_em: i32,
+}
+
+impl<'a> Outlines<'a> {
+    pub(super) fn new(font: &FontRef<'a>, location: &'a Location) -> Self {
+        let has_glyf = font.table_data(Tag::new(b"glyf")).is_some();
+        Self {
+            glyphs: font.glyph_metrics(location),
+            cff: (!has_glyf).then(|| CffOutlines::new(font)).flatten(),
+            units_per_em: font.head().map_or(0, |head| i32::from(head.units_per_em())),
+        }
+    }
+
+    pub(super) fn ink(&self, glyph: u16) -> Option<InkBox> {
+        let glyph = GlyphId::new(u32::from(glyph));
+        self.glyphs.ink_box(glyph, self.cff.as_ref())
+    }
+
+    pub(super) fn width(&self, glyph: u16) -> i32 {
+        advance(&self.glyphs, GlyphId::new(u32::from(glyph)))
     }
 }
 

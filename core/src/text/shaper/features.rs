@@ -164,7 +164,7 @@ fn plan(
         features.push(index);
     }
     let required = language.and_then(LanguageSystem::required_feature);
-    let kind = ScriptKind::of(key.script);
+    let kind = ScriptKind::of(key);
     let mut steps = Vec::new();
     let mut has_kern = false;
     for index in features {
@@ -244,8 +244,13 @@ fn stage(
     if &tag == b"rvrn" {
         return Some((0, 0));
     }
-    let khmer_ligature = kind == ScriptKind::Khmer && &tag == b"liga";
-    if !key.ligatures && !khmer_ligature && matches!(&tag, b"liga" | b"clig" | b"dlig" | b"hlig") {
+    if kind == ScriptKind::Khmer && matches!(&tag, b"liga" | b"clig") {
+        // The Khmer shaping specification asks for `clig` for correct text.
+        // Like HarfRust, it is on in both directions and whatever the text
+        // asks for, and `liga` is off.
+        return (&tag == b"clig").then_some((11, 0));
+    }
+    if !key.ligatures && matches!(&tag, b"liga" | b"clig" | b"dlig" | b"hlig") {
         return None;
     }
     match kind {

@@ -16,8 +16,11 @@ pub(super) enum ScriptKind {
 }
 
 impl ScriptKind {
-    pub(super) fn of(script: [u8; 4]) -> Self {
-        match &script {
+    pub(super) fn of(key: &RunKey<'_>) -> Self {
+        match &key.script {
+            // Like HarfRust, which follows Uniscribe, Arabic and Syriac letters
+            // keep their isolated forms in vertical text.
+            b"Arab" | b"Syrc" if key.vertical => Self::Default,
             b"Arab" | b"Syrc" | b"Mong" | b"Nkoo" | b"Mand" | b"Phlp" | b"Adlm" | b"Rohg" => {
                 Self::Joining
             }
@@ -32,6 +35,17 @@ impl ScriptKind {
             | b"Takr" | b"Lepc" | b"Limb" | b"Thaa" | b"Bugi" | b"Buhd" | b"Mahj" | b"Mtei"
             | b"Tavt" | b"Cakm" | b"Gong" | b"Zanb" | b"Nand" | b"Bhks" => Self::Universal,
             _ => Self::Default,
+        }
+    }
+
+    /// Whether marks are placed by the outlines of the glyphs where the
+    /// font does not place them, as in HarfRust, whose shapers for
+    /// syllables and other joining scripts leave them where they are.
+    pub(super) fn places_marks(self, key: &RunKey<'_>) -> bool {
+        match self {
+            Self::Default | Self::Hangul => true,
+            Self::Joining => matches!(&key.script, b"Arab" | b"Syrc"),
+            _ => false,
         }
     }
 }
@@ -49,10 +63,10 @@ pub(super) enum MarkWidth {
 impl MarkWidth {
     /// OpenType leaves this open. The scripts are those of HarfRust, which
     /// follows Uniscribe.
-    pub(super) fn of(script: [u8; 4]) -> Self {
-        match ScriptKind::of(script) {
-            _ if &script == b"Sinh" => Self::ZeroBeforePositioning,
-            _ if matches!(&script, b"Arab" | b"Syrc" | b"Thaa") => Self::ZeroAfterPositioning,
+    pub(super) fn of(key: &RunKey<'_>) -> Self {
+        match ScriptKind::of(key) {
+            _ if &key.script == b"Sinh" => Self::ZeroBeforePositioning,
+            _ if matches!(&key.script, b"Arab" | b"Syrc" | b"Thaa") => Self::ZeroAfterPositioning,
             ScriptKind::Indic | ScriptKind::Khmer | ScriptKind::Hangul => Self::Kept,
             ScriptKind::Joining | ScriptKind::Universal | ScriptKind::Myanmar => {
                 Self::ZeroBeforePositioning
@@ -96,9 +110,12 @@ pub(super) fn prepare(
     key: &RunKey<'_>,
     contains: impl Fn(char) -> Option<u16>,
 ) {
-    let kind = ScriptKind::of(key.script);
+    let kind = ScriptKind::of(key);
     if kind == ScriptKind::Hangul {
         hangul(scalars, &contains);
+        // Like in HarfRust, the other characters keep their forms, and only
+        // marks are ordered.
+        reorder_marks(scalars);
     } else {
         normalize(scalars, &contains);
     }
@@ -135,15 +152,31 @@ fn combining(c: char) -> u8 {
     COMBINING_CLASS.get(c)
 }
 
-fn mark_order(c: char) -> u8 {
-    // OpenType Hebrew shaping orders dots, dagesh and rafe nearest to
-    // the base, then vowels and meteg. Arabic puts shadda under vowels.
+/// The combining class that HarfRust orders and places marks by.
+pub(super) fn modified_class(c: char) -> u8 {
+    match c {
+        // Tai Tham sakot after tone marks, Tibetan padma after vowels, and
+        // Tibetan tsa-phru before the vowel sign u.
+        '\u{1A60}' | '\u{0FC6}' => return 254,
+        '\u{0F39}' => return 127,
+        _ => {}
+    }
     match combining(c) {
+        // OpenType Hebrew shaping orders dots, dagesh and rafe nearest to
+        // the base, then vowels and meteg.
         v @ 10..=25 => [
             22, 15, 16, 17, 23, 18, 19, 20, 21, 14, 24, 12, 25, 13, 10, 11,
         ][usize::from(v - 10)],
+        // Arabic puts shadda under vowels.
         33 => 27,
         v @ 27..=32 => v + 1,
+        // Telugu length marks and Thai sara u stay behind a virama, and
+        // Tibetan sign i follows sign u.
+        84 => 4,
+        91 => 5,
+        103 => 3,
+        130 => 132,
+        132 => 131,
         other => other,
     }
 }
@@ -208,22 +241,12 @@ fn normalize(scalars: &mut Vec<Scalar>, contains: &impl Fn(char) -> Option<u16>)
     for item in scalars.drain(..) {
         append(item, &mut decomposed, contains, 0);
     }
-    // Canonical ordering never crosses a starter.
-    let mut start = 0;
-    for end in 0..=decomposed.len() {
-        if decomposed
-            .get(end)
-            .is_none_or(|scalar| combining(scalar.ch) == 0)
-        {
-            decomposed[start..end].sort_by_key(|scalar| mark_order(scalar.ch));
-            start = end + 1;
-        }
-    }
+    reorder_marks(&mut decomposed);
 
     let mut starter: Option<usize> = None;
     let mut blocking_class = 0;
     for item in decomposed {
-        let class = mark_order(item.ch);
+        let class = modified_class(item.ch);
         if let Some(index) = starter
             && (blocking_class == 0 || blocking_class < class)
             && let Some(composed) = compose(scalars[index].ch, item.ch)
@@ -238,6 +261,21 @@ fn normalize(scalars: &mut Vec<Scalar>, contains: &impl Fn(char) -> Option<u16>)
         }
         scalars.push(item);
         blocking_class = class;
+    }
+}
+
+/// Orders the marks after each character by their classes. Canonical
+/// ordering never crosses a starter.
+fn reorder_marks(scalars: &mut [Scalar]) {
+    let mut start = 0;
+    for end in 0..=scalars.len() {
+        if scalars
+            .get(end)
+            .is_none_or(|scalar| combining(scalar.ch) == 0)
+        {
+            scalars[start..end].sort_by_key(|scalar| modified_class(scalar.ch));
+            start = end + 1;
+        }
     }
 }
 

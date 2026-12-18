@@ -5,7 +5,7 @@ use super::glyf::Loca;
 use super::gvar::Gvar;
 use super::read::{Array, Records, read};
 use super::{FontRef, GlyphId, Location, Tag};
-use crate::fonts::pen::VerticalBounds;
+use crate::fonts::pen::ControlBox;
 use crate::fonts::ps::CffOutlines;
 
 pub(crate) struct BitmapStrikes<'a> {
@@ -169,13 +169,13 @@ fn sbix_y_min(font: &FontRef<'_>, glyph: GlyphId, location: &Location) -> Option
         .table_data(Tag::new(b"gvar"))
         .is_some_and(|table| Gvar::read(table).is_ok());
     if cff.is_some() || varies {
-        let mut pen = VerticalBounds::EMPTY;
+        let mut pen = ControlBox::EMPTY;
         if let Some(glyf) = font.glyf_outlines() {
             glyf.get(glyph)?.draw(location, &mut pen).ok()?;
         } else {
             cff?.draw(glyph, None, &mut pen).ok()?;
         }
-        return pen.finish().map(|bounds| bounds.bottom);
+        return pen.finish().map(|bounds| bounds.y_min);
     }
     let long = font.head().ok()?.index_to_loc_format() == 1;
     let loca = Loca::read(font.table_data(Tag::new(b"loca"))?, long).ok()?;

@@ -14,6 +14,7 @@ use crate::error::{Error, ErrorCode};
 
 mod accel;
 mod broken_definitions;
+mod fallback;
 mod features;
 mod font;
 mod matching;
@@ -32,7 +33,7 @@ mod tests;
 use self::accel::GlyphDigest;
 pub(crate) use self::accel::ShapingFace;
 use self::features::{LookupStep, Plan};
-use self::font::Metrics;
+use self::font::{Metrics, Outlines};
 use self::matching::Classes;
 use self::scripts::{Form, MarkWidth, Scalar};
 
@@ -243,9 +244,7 @@ pub(super) fn shape_fast(
     let gdef = face.gdef(data);
     let gsub = face.gsub(data);
     let gpos = face.gpos(data);
-    let kern = (!plan.has_kern && direction != Direction::TopToBottom)
-        .then(|| face.kern(data))
-        .flatten();
+    let kern = (!plan.has_kern).then(|| face.kern(data)).flatten();
     let use_fast_metrics =
         direction != Direction::TopToBottom && face.use_fast_horizontal_metrics(location);
     let slow_font = (!use_fast_metrics)
@@ -260,6 +259,7 @@ pub(super) fn shape_fast(
             kern,
             fast_face: use_fast_metrics.then_some(face),
             slow_font: slow_font.as_ref(),
+            data: Some(data),
         },
         charmap,
         location,
@@ -279,7 +279,6 @@ pub(super) fn shape(
     plan: &Plan,
     output: &mut Vec<RawGlyph>,
 ) -> Result<(), Error> {
-    let direction = Direction::from(key);
     let mut scratch = ShaperScratch::default();
     shape_core(
         Tables {
@@ -287,11 +286,12 @@ pub(super) fn shape(
             gdef_classes: None,
             gsub: font.gsub().ok(),
             gpos: font.gpos().ok(),
-            kern: (!plan.has_kern && direction != Direction::TopToBottom)
+            kern: (!plan.has_kern)
                 .then(|| font.table_data(crate::fonts::sfnt::Tag::new(b"kern")))
                 .flatten(),
             fast_face: None,
             slow_font: Some(font),
+            data: None,
         },
         charmap,
         location,
@@ -310,6 +310,8 @@ struct Tables<'a> {
     kern: Option<&'a [u8]>,
     fast_face: Option<&'a ShapingFace>,
     slow_font: Option<&'a FontRef<'a>>,
+    /// The font, for what the other tables do not have.
+    data: Option<&'a [u8]>,
 }
 
 #[inline]
@@ -344,7 +346,7 @@ fn shape_core(
     output: &mut Vec<RawGlyph>,
 ) -> Result<(), Error> {
     let direction = Direction::from(key);
-    let kind = scripts::ScriptKind::of(key.script);
+    let kind = scripts::ScriptKind::of(key);
     let classes = Classes::new(tables.gdef, tables.gdef_classes);
 
     let text = key.text;
@@ -549,18 +551,21 @@ fn shape_core(
             .resize(scratch.items.len(), Position::default());
     }
 
-    let mark_width = MarkWidth::of(key.script);
+    let mark_width = MarkWidth::of(key);
     let has_marks = if tables.gdef_classes.is_some() {
         run_class_mask & 1 << matching::MARK != 0
     } else {
         !(fast_ascii && classes.are_missing())
     };
+    // OpenType leaves both open. Like HarfRust, which follows Uniscribe,
+    // scripts whose marks are placed by their outlines also take kerning
+    // from `kern`, and only in horizontal text.
+    let places_marks = kind.places_marks(key);
+    let kern = tables.kern.filter(|_| places_marks);
+    // Without attachments, marks go over the glyph before them.
+    let unattached = tables.gpos.is_none() && !kern.is_some_and(font::kerns_across);
+    let over = unattached && direction != Direction::RightToLeft;
     let zero_marks = |scratch: &mut ShaperScratch| {
-        // Without attachments, marks go over the glyph before them. In many
-        // scripts, HarfRust then also moves them by the outlines of both.
-        let over = tables.gpos.is_none()
-            && direction != Direction::RightToLeft
-            && !tables.kern.is_some_and(font::kerns_across);
         for (glyph, position) in scratch.items.iter().zip(&mut scratch.positions) {
             if classes.of(*glyph) == matching::MARK {
                 position.drop_advance(over);
@@ -594,7 +599,9 @@ fn shape_core(
         )
         .ok_or_else(shaping_limit)?;
     }
-    if let Some(kern) = tables.kern {
+    if let Some(kern) = kern
+        && direction != Direction::TopToBottom
+    {
         font::kern_table(
             kern,
             classes,
@@ -618,6 +625,23 @@ fn shape_core(
     }
     if has_attach {
         positioning::resolve_attachments(&mut scratch.positions, direction);
+    }
+    if unattached && places_marks && !fast_ascii {
+        let font = tables
+            .slow_font
+            .copied()
+            .or_else(|| FontRef::from_index(tables.data?, 0).ok());
+        if let Some(font) = font {
+            let outlines = Outlines::new(&font, location);
+            let context = fallback::Context {
+                outlines: &outlines,
+                classes,
+                direction,
+                script: key.script,
+                over,
+            };
+            fallback::position_marks(&context, &scratch.items, &mut scratch.positions);
+        }
     }
 
     output.clear();

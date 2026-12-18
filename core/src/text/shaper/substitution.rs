@@ -29,7 +29,7 @@ pub(super) fn apply(
         limit: count.saturating_mul(16).saturating_add(32).min(1 << 20),
         mutated: false,
     };
-    let kind = ScriptKind::of(key.script);
+    let kind = ScriptKind::of(key);
     let mut reordered = false;
     let mut any_mutated = false;
     for step in steps {
