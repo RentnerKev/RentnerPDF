@@ -22,6 +22,7 @@ mod positioning;
 mod scripts;
 mod substitution;
 mod unicode_data;
+mod universal;
 
 #[cfg(test)]
 mod layout_tests;
@@ -483,7 +484,7 @@ fn shape_core(
         .ok_or_else(shaping_limit)?;
     } else if kind == scripts::ScriptKind::Universal {
         // The shaper reorders syllables also without substitutions.
-        substitution::pause_universal(&mut scratch.items, &mut work, 0, u8::MAX, false)
+        universal::pause(&mut scratch.items, &mut work, 0, u8::MAX, false)
             .ok_or_else(shaping_limit)?;
     }
 
