@@ -181,7 +181,6 @@ struct ImageRepr {
     inner: Result<Repr, String>,
     metadata: ImageMetadata,
     sip: u128,
-    interpolate: bool,
 }
 
 impl Debug for ImageRepr {
@@ -193,13 +192,12 @@ impl Debug for ImageRepr {
 impl Hash for ImageRepr {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.sip.hash(state);
-        self.interpolate.hash(state);
     }
 }
 
 impl PartialEq for ImageRepr {
     fn eq(&self, other: &Self) -> bool {
-        self.sip == other.sip && self.interpolate == other.interpolate
+        self.sip == other.sip
     }
 }
 
@@ -210,17 +208,11 @@ impl Eq for ImageRepr {}
 pub struct Image(Arc<ImageRepr>);
 
 impl Image {
-    fn new(
-        inner: Result<Repr, String>,
-        metadata: ImageMetadata,
-        sip: u128,
-        interpolate: bool,
-    ) -> Self {
+    fn new(inner: Result<Repr, String>, metadata: ImageMetadata, sip: u128) -> Self {
         Self(Arc::new(ImageRepr {
             inner,
             metadata,
             sip,
-            interpolate,
         }))
     }
 
@@ -239,16 +231,16 @@ impl Image {
 
     /// Reads a PNG file. If possible the original zlib stream is embedded; otherwise the
     /// image is decoded and compressed again.
-    pub fn from_png(data: Data, interpolate: bool) -> Result<Self, String> {
-        Self::read_png(data, interpolate, false)
+    pub fn from_png(data: Data) -> Result<Self, String> {
+        Self::read_png(data, false)
     }
 
     /// Reads a PNG file and fails if it cannot be embedded without decoding.
-    pub fn from_png_native(data: Data, interpolate: bool) -> Result<Self, String> {
-        Self::read_png(data, interpolate, true)
+    pub fn from_png_native(data: Data) -> Result<Self, String> {
+        Self::read_png(data, true)
     }
 
-    fn read_png(data: Data, interpolate: bool, direct: bool) -> Result<Self, String> {
+    fn read_png(data: Data, direct: bool) -> Result<Self, String> {
         let png = png::Png::read(data.as_ref()).map_err(|error| error.to_string())?;
         if direct && !png.can_embed() {
             return Err("PNG cannot be embedded without decoding".into());
@@ -296,12 +288,12 @@ impl Image {
                 })
                 .map_err(|error| error.to_string())
         };
-        Ok(Self::new(inner, metadata, sip, interpolate))
+        Ok(Self::new(inner, metadata, sip))
     }
 
     /// Reads a JPEG file; its data is embedded as is.
-    pub fn from_jpeg(data: Data, interpolate: bool) -> Result<Self, String> {
-        Self::read_jpeg(data, interpolate, |jpeg| {
+    pub fn from_jpeg(data: Data) -> Result<Self, String> {
+        Self::read_jpeg(data, |jpeg| {
             jpeg.icc
                 .as_deref()
                 .and_then(|profile| icc_profile_of(profile, jpeg.color_space))
@@ -310,7 +302,6 @@ impl Image {
 
     fn read_jpeg(
         data: Data,
-        interpolate: bool,
         icc_profile: impl FnOnce(&jpeg::Jpeg) -> Option<GenericIccProfile>,
     ) -> Result<Self, String> {
         let jpeg = jpeg::Jpeg::read(data.as_ref()).map_err(|error| error.to_string())?;
@@ -327,11 +318,11 @@ impl Image {
             disable_color_transform: jpeg.disable_color_transform,
             data,
         });
-        Ok(Self::new(Ok(repr), metadata, sip, interpolate))
+        Ok(Self::new(Ok(repr), metadata, sip))
     }
 
     /// Reads the first frame of a GIF file.
-    pub fn from_gif(data: Data, interpolate: bool) -> Result<Self, String> {
+    pub fn from_gif(data: Data) -> Result<Self, String> {
         let metadata = ImageMetadata {
             size: gif::canvas(data.as_ref()).map_err(|error| error.to_string())?,
             color_space: ImageColorspace::Rgb,
@@ -342,16 +333,11 @@ impl Image {
         let inner = gif::decode(data.as_ref())
             .map(|pixels| sampled(&pixels, SampleSpace::Rgba, BitsPerComponent::Eight))
             .map_err(|error| error.to_string());
-        Ok(Self::new(
-            inner,
-            metadata,
-            data.as_ref().sip_hash(),
-            interpolate,
-        ))
+        Ok(Self::new(inner, metadata, data.as_ref().sip_hash()))
     }
 
     /// Reads a WebP file. Animated images use the first frame.
-    pub fn from_webp(data: Data, interpolate: bool) -> Result<Self, String> {
+    pub fn from_webp(data: Data) -> Result<Self, String> {
         let image = webp::WebP::read(data.as_ref()).map_err(|error| error.to_string())?;
         let color_space = ImageColorspace::Rgb;
         let metadata = ImageMetadata {
@@ -372,18 +358,13 @@ impl Image {
             .decode()
             .map(|pixels| sampled(&pixels, space, BitsPerComponent::Eight))
             .map_err(|error| error.to_string());
-        Ok(Self::new(
-            inner,
-            metadata,
-            data.as_ref().sip_hash(),
-            interpolate,
-        ))
+        Ok(Self::new(inner, metadata, data.as_ref().sip_hash()))
     }
 
     /// Wraps pixels from a custom source. The channel lengths must match the size, the
     /// colour space and the bits per component.
-    pub fn from_custom<T: CustomImage>(image: T, interpolate: bool) -> Result<Self, String> {
-        let sip = (image.clone(), interpolate).sip_hash();
+    pub fn from_custom<T: CustomImage>(image: T) -> Result<Self, String> {
+        let sip = image.sip_hash();
         let size = image.size();
         let bits_per_component = image.bits_per_component();
         let color_space = image.color_space();
@@ -422,7 +403,7 @@ impl Image {
             alpha_channel: image.alpha_channel().map(encode_zlib),
             bits_per_component,
         });
-        Ok(Self::new(Ok(repr), metadata, sip, interpolate))
+        Ok(Self::new(Ok(repr), metadata, sip))
     }
 
     /// An RGB image from RGBA bytes, eight bits per channel.
@@ -436,7 +417,7 @@ impl Image {
             icc: None,
         };
         let repr = sampled(&data, SampleSpace::Rgba, BitsPerComponent::Eight);
-        Self::new(Ok(repr), metadata, sip, false)
+        Self::new(Ok(repr), metadata, sip)
     }
 
     /// The width and height in pixels.
@@ -459,9 +440,6 @@ impl Cacheable for Image {
                 && matches_icc_profile(color_space, &profile))
             .then(|| profile.register_color_space(ser))
         });
-        if self.0.interpolate {
-            ser.register_validation_error(ValidationError::ImageInterpolation(location));
-        }
         let base = match color_space {
             ImageColorspace::Rgb => rgb::color_space(ser.settings.no_device_cs),
             ImageColorspace::Luma => luma::color_space(ser.settings.no_device_cs),
@@ -515,9 +493,6 @@ impl Cacheable for Image {
             s_mask.height(height as i32);
             // The colour space of a soft mask must be DeviceGray.
             s_mask.pair(Name(b"ColorSpace"), Name(b"DeviceGray"));
-            if self.0.interpolate {
-                s_mask.interpolate(true);
-            }
             s_mask.bits_per_component(bits);
             id
         });
@@ -537,9 +512,6 @@ impl Cacheable for Image {
             image.pair(Name(b"ColorSpace"), icc_ref);
         } else {
             base.write(image.insert(Name(b"ColorSpace")));
-        }
-        if self.0.interpolate {
-            image.interpolate(true);
         }
         // Photoshop writes CMYK JPEGs inverted.
         if let Repr::Jpeg(j) = repr

@@ -313,7 +313,7 @@ impl<'a> ValueWriter<'a, '_> {
             Value::Struct(fields) => {
                 let struct_type = match value_type {
                     Some(ValueType::Struct(ty)) => Some(&**ty),
-                    Some(ValueType::PredefinedStruct(ty)) => predefined_struct_type(*ty),
+                    Some(ValueType::PredefinedStruct(ty)) => Some(predefined_struct_type(*ty)),
                     _ => None,
                 };
                 self.write_struct(element.obj(), fields, struct_type)?;

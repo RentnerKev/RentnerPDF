@@ -19,7 +19,7 @@ impl Chunk {
 
 impl FileSpec<'_> {
     fields! {
-        file_system(Name<'_>) => b"FS", path(Str<'_>) => b"F", unic_file(TextStr<'_>) => b"UF",
+        path(Str<'_>) => b"F", unic_file(TextStr<'_>) => b"UF",
         description(TextStr<'_>) => b"Desc", association_kind(AssociationKind) => b"AFRelationship",
     }
 }

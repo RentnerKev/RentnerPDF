@@ -10,8 +10,6 @@
 //! [`Validators::prohibits`] decides which errors count. The `pdfaid` and `pdfuaid` XMP
 //! properties and the XMP extension schemas of each validator are written by
 //! `Validators::write_xmp` and `Validators::extension_schemas`.
-//! Separation colours are not supported yet, so [`ValidationError::InconsistentSeparationFallback`]
-//! names the colorant by its string.
 
 use std::borrow::Cow;
 
@@ -58,8 +56,6 @@ pub enum ValidationError {
     ContainsPostScript(Option<Location>),
     /// A CMYK colour is used without an ICC profile for CMYK.
     MissingCMYKProfile,
-    /// A colorant has two different fallback colours.
-    InconsistentSeparationFallback(String),
     /// Text uses the empty `.notdef` glyph.
     ContainsNotDefGlyph(Font, Option<Location>, String),
     /// A glyph has no Unicode mapping.
@@ -88,14 +84,10 @@ pub enum ValidationError {
     MissingDocumentDate,
     /// Transparency is used.
     Transparency(Option<Location>),
-    /// An image sets `/Interpolate`.
-    ImageInterpolation(Option<Location>),
     /// An embedded file violates the standard.
     EmbeddedFile(EmbedError, Option<Location>),
     /// The document is not tagged.
     MissingTagging,
-    /// An annotation has an appearance that depends on a condition.
-    AnnotationHasConditionalAppearance(Option<Location>),
     /// A page of another PDF is embedded.
     EmbeddedPDF(Option<Location>),
     /// A feature needs a newer PDF version than the selected one.
@@ -160,11 +152,6 @@ impl Validators {
         self.a.is_none() && self.ua.is_none()
     }
 
-    /// The number of active validators.
-    pub fn len(self) -> usize {
-        usize::from(self.a.is_some()) + usize::from(self.ua.is_some())
-    }
-
     /// The archival validator.
     pub fn archival(self) -> Option<Archival> {
         self.a
@@ -224,10 +211,6 @@ impl Validators {
 
     pub(crate) fn prohibits_info_dict(self) -> bool {
         self.a.is_some_and(|a| a.is_part(4))
-    }
-
-    pub(crate) fn requires_binary_header(self) -> bool {
-        self.a.is_some()
     }
 
     pub(crate) fn requires_embedded_files_when_empty(self) -> bool {
@@ -291,30 +274,11 @@ impl Validators {
     }
 }
 
-impl IntoIterator for Validators {
-    type Item = Validator;
-    type IntoIter = std::iter::Flatten<std::array::IntoIter<Option<Validator>, 2>>;
-
-    fn into_iter(self) -> Self::IntoIter {
-        [self.a.map(Validator::A), self.ua.map(Validator::Ua)]
-            .into_iter()
-            .flatten()
-    }
-}
-
 /// Collects validators and checks that their version ranges overlap.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Hash)]
 pub struct ValidatorsBuilder(Validators);
 
 impl ValidatorsBuilder {
-    /// Sets a validator.
-    pub fn set_validator(self, validator: Validator) -> Self {
-        match validator {
-            Validator::A(a) => self.with_archival_validator(a),
-            Validator::Ua(ua) => self.with_accessibility_validator(ua),
-        }
-    }
-
     /// Sets the archival validator.
     pub fn with_archival_validator(mut self, archival: Archival) -> Self {
         self.0.a = Some(archival);
@@ -334,53 +298,6 @@ impl ValidatorsBuilder {
         } else {
             Ok(self.0)
         }
-    }
-}
-
-/// An archival or an accessibility validator.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Validator {
-    /// A PDF/A level.
-    A(Archival),
-    /// A PDF/UA level.
-    Ua(Accessibility),
-}
-
-impl Validator {
-    /// The oldest PDF version of the validator.
-    pub fn min(self) -> Option<PdfVersion> {
-        match self {
-            Self::A(a) => a.min(),
-            Self::Ua(ua) => ua.min(),
-        }
-    }
-
-    /// The newest PDF version of the validator.
-    pub fn max(self) -> PdfVersion {
-        match self {
-            Self::A(a) => a.max(),
-            Self::Ua(ua) => ua.max(),
-        }
-    }
-
-    /// The name of the standard, such as `PDF/A-2b`.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::A(a) => a.as_str(),
-            Self::Ua(ua) => ua.as_str(),
-        }
-    }
-}
-
-impl From<Archival> for Validator {
-    fn from(a: Archival) -> Self {
-        Self::A(a)
-    }
-}
-
-impl From<Accessibility> for Validator {
-    fn from(ua: Accessibility) -> Self {
-        Self::Ua(ua)
     }
 }
 
@@ -553,9 +470,7 @@ impl Archival {
                 | E::RestrictedLicense(_)
                 | E::MissingDocumentDate
                 | E::Transparency(_)
-                | E::ImageInterpolation(_)
                 | E::EmbeddedFile(EmbedError::Existence, _)
-                | E::AnnotationHasConditionalAppearance(_)
                 | E::EmbeddedPDF(_) => true,
                 E::ContainsNotDefGlyph(..)
                 | E::NoCodepointMapping(..)
@@ -575,12 +490,9 @@ impl Archival {
                 | E::TooHighQNestingLevel
                 | E::ContainsPostScript(_)
                 | E::MissingCMYKProfile
-                | E::InconsistentSeparationFallback(_)
                 | E::ContainsNotDefGlyph(..)
                 | E::RestrictedLicense(_)
                 | E::MissingDocumentDate
-                | E::ImageInterpolation(_)
-                | E::AnnotationHasConditionalAppearance(_)
                 | E::EmbeddedPDF(_) => true,
                 E::EmbeddedFile(EmbedError::Existence, _) => part_2,
                 E::EmbeddedFile(..) => !part_2,
@@ -598,15 +510,12 @@ impl Archival {
         } else {
             match error {
                 E::MissingCMYKProfile
-                | E::InconsistentSeparationFallback(_)
                 | E::ContainsNotDefGlyph(..)
                 | E::NoCodepointMapping(..)
                 | E::InvalidCodepointMapping(..)
                 | E::UnicodePrivateArea(..)
                 | E::RestrictedLicense(_)
                 | E::MissingDocumentDate
-                | E::ImageInterpolation(_)
-                | E::AnnotationHasConditionalAppearance(_)
                 | E::EmbeddedPDF(_) => true,
                 E::EmbeddedFile(EmbedError::Existence | EmbedError::MissingDescription, _) => {
                     self == Self::A4
@@ -630,23 +539,6 @@ impl Archival {
 
     fn uses_xmp_2005_predefined_schemas(self) -> bool {
         self.is_part(2) || self.is_part(3)
-    }
-
-    /// The name of the standard, such as `PDF/A-2b`.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::A1_A => "PDF/A-1a",
-            Self::A1_B => "PDF/A-1b",
-            Self::A2_A => "PDF/A-2a",
-            Self::A2_B => "PDF/A-2b",
-            Self::A2_U => "PDF/A-2u",
-            Self::A3_A => "PDF/A-3a",
-            Self::A3_B => "PDF/A-3b",
-            Self::A3_U => "PDF/A-3u",
-            Self::A4 => "PDF/A-4",
-            Self::A4F => "PDF/A-4f",
-            Self::A4E => "PDF/A-4e",
-        }
     }
 
     /// The oldest PDF version of the level.
@@ -718,11 +610,6 @@ impl Accessibility {
                 .internal(),
             ),
         ]
-    }
-
-    /// The name of the standard.
-    pub fn as_str(self) -> &'static str {
-        "PDF/UA-1"
     }
 
     /// The oldest PDF version of the level.

@@ -453,13 +453,6 @@ pub struct Instruction<'b, 'a> {
     pub operator: &'b Operator<'a>,
 }
 
-impl<'b, 'a> Instruction<'b, 'a> {
-    /// An iterator over the operands of the instruction.
-    pub fn operands(&self) -> OperandIterator<'b, 'a> {
-        OperandIterator::new(self.operands)
-    }
-}
-
 /// A stack holding the arguments of an operator.
 #[derive(Clone, PartialEq)]
 pub struct Stack<'a> {
@@ -581,35 +574,6 @@ impl<'b, 'a> Operand<'b, 'a> for &'b Stream<'a> {
 impl<'b, 'a> Operand<'b, 'a> for &'b Object<'a> {
     fn from_object(object: &'b Object<'a>) -> Option<Self> {
         Some(object)
-    }
-}
-
-/// An iterator over the operands of an operator.
-pub struct OperandIterator<'b, 'a> {
-    stack: &'b Stack<'a>,
-    cur_index: usize,
-}
-
-impl<'b, 'a> OperandIterator<'b, 'a> {
-    fn new(stack: &'b Stack<'a>) -> Self {
-        Self {
-            stack,
-            cur_index: 0,
-        }
-    }
-}
-
-impl<'b, 'a> Iterator for OperandIterator<'b, 'a> {
-    type Item = &'b Object<'a>;
-
-    fn next(&mut self) -> Option<Self::Item> {
-        if let Some(item) = self.stack.as_slice().get(self.cur_index) {
-            self.cur_index += 1;
-
-            Some(item)
-        } else {
-            None
-        }
     }
 }
 

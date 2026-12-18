@@ -78,11 +78,6 @@ impl<'a> BitReader<'a> {
         Some(item)
     }
 
-    /// Whether the bit reader has read all bytes.
-    pub fn at_end(&self) -> bool {
-        self.byte_pos() >= self.data.len()
-    }
-
     /// Get the current byte position.
     #[inline]
     pub fn byte_pos(&self) -> usize {
@@ -93,12 +88,6 @@ impl<'a> BitReader<'a> {
     #[inline]
     pub fn bit_pos(&self) -> usize {
         self.cur_pos % 8
-    }
-
-    /// Get the current position in bits.
-    #[inline]
-    pub fn cur_pos(&self) -> usize {
-        self.cur_pos
     }
 }
 

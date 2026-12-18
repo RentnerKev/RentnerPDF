@@ -1,24 +1,23 @@
 import { subscribeAbort, throwIfAborted } from '../engine/abort.ts'
+import { arrayBufferBytes } from '../engine/array-buffer-bytes.ts'
 import { encodeDocument } from '../engine/encode.ts'
 import { RentnerPdfError, toRentnerPdfError } from '../engine/errors.ts'
 import { fontList } from '../engine/fonts.ts'
 import { prepareInput } from '../engine/prepare.ts'
 import type { DocumentInput } from '../ir/Types/input.ts'
-import { blobPart } from './blobs.ts'
 import type { ViewerInput } from './Types/protocol.ts'
 import type {
     OpenPdfOptions,
     PdfInvoiceFile,
     PdfSource,
 } from './Types/viewer.ts'
+import { maxPdfBytes } from './limits.ts'
 import { blockSize, contentRange, PdfRanges, version } from './ranges.ts'
 
 interface SourceOptions {
     readonly onProgress?: OpenPdfOptions['onProgress']
     readonly onRanges?: (ranges: PdfRanges) => void
 }
-
-const inputLimit = 128 * 1024 * 1024
 
 const invalid = (message: string, cause?: unknown) =>
     new RentnerPdfError(
@@ -29,7 +28,7 @@ const invalid = (message: string, cause?: unknown) =>
     )
 
 function checkLimit(bytes: number): void {
-    if (bytes > inputLimit)
+    if (bytes > maxPdfBytes)
         throw new RentnerPdfError(
             'LIMIT_EXCEEDED',
             'PDF exceeds the viewer input limit of 128 MiB',
@@ -107,7 +106,7 @@ async function readPdf(
                 checkLimit(size)
                 if (expected !== undefined && size > expected)
                     throw invalid('PDF range exceeds its declared length')
-                chunks.push(blobPart(result.value))
+                chunks.push(arrayBufferBytes(result.value))
                 progress?.(
                     total && size <= total
                         ? { loaded: size, total }
@@ -152,7 +151,7 @@ async function downloadPdf(
             : fetch(url.href, { signal }))
         if (useRanges && (response.status === 206 || response.status === 416)) {
             const range = contentRange(response)
-            if (range && range.total > inputLimit) {
+            if (range && range.total > maxPdfBytes) {
                 if (response.body) cancelDownload(response.body)
                 checkLimit(range.total)
             }
@@ -206,9 +205,10 @@ function invoiceOf({
         ? undefined
         : {
               name,
-              xml: new Blob([src instanceof Uint8Array ? blobPart(src) : src], {
-                  type: 'text/xml',
-              }),
+              xml: new Blob(
+                  [src instanceof Uint8Array ? arrayBufferBytes(src) : src],
+                  { type: 'text/xml' },
+              ),
           }
 }
 
@@ -237,7 +237,8 @@ export async function snapshot(
         checkSize(source.byteLength)
         // Snapshot the view without detaching the caller's bytes. Workers can
         // clone the same immutable Blob when they restart.
-        const bytes = source instanceof Uint8Array ? blobPart(source) : source
+        const bytes =
+            source instanceof Uint8Array ? arrayBufferBytes(source) : source
         const pdf = new Blob([bytes])
         options.onProgress?.({ loaded: pdf.size, total: pdf.size })
         return { pdf }
@@ -252,11 +253,11 @@ export async function snapshot(
         const encoded = encodeDocument(document)
         return {
             layout: {
-                ir: new Blob([blobPart(encoded.ir)]),
+                ir: new Blob([arrayBufferBytes(encoded.ir)]),
                 assets: encoded.assets.map(
-                    (asset) => new Blob([blobPart(asset)]),
+                    (asset) => new Blob([arrayBufferBytes(asset)]),
                 ),
-                fonts: fonts.map((font) => new Blob([blobPart(font)])),
+                fonts: fonts.map((font) => new Blob([arrayBufferBytes(font)])),
                 hasDefaultFonts: source.defaultFont !== false,
                 fontFallback: structuredClone(source.fontFallback ?? []),
                 invoice: invoiceOf(document),

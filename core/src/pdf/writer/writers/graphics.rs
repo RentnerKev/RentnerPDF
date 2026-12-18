@@ -113,7 +113,7 @@ impl FormXObject<'_> {
 impl ImageXObject<'_> {
     fields! {
         width(i32) => b"Width", height(i32) => b"Height", bits_per_component(i32) => b"BitsPerComponent",
-        interpolate(bool) => b"Interpolate", s_mask(Ref) => b"SMask",
+        s_mask(Ref) => b"SMask",
     }
     array_fields! { decode(f32) => b"Decode" }
 }

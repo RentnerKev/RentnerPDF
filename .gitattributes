@@ -3,7 +3,6 @@
 *.jpg binary
 *.gif binary
 *.webp binary
-*.woff2 binary
 # Letterhead fixtures, including malformed regression inputs whose bytes must stay exact.
 *.pdf binary
 # Columnar channel buffers of corpus documents: raw bytes, never line-ending converted.

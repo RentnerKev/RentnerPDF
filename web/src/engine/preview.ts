@@ -1,5 +1,5 @@
 // What `PdfPreview` has to know about the bytes of `renderPreview`.
-import { pdfBytes } from './render-result.ts'
+import { arrayBufferBytes } from './array-buffer-bytes.ts'
 import type { PdfBytes } from './Types/render-result.ts'
 
 const local = new WeakSet<object>()
@@ -10,7 +10,7 @@ const local = new WeakSet<object>()
  * not send it a second one before the first is done.
  */
 export function localPreview(bytes: Uint8Array): PdfBytes {
-    const preview = pdfBytes(bytes)
+    const preview = arrayBufferBytes(bytes)
     local.add(preview)
     return preview
 }

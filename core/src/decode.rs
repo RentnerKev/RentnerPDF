@@ -206,9 +206,7 @@ fn validate(
     assets: &[impl AsRef<[u8]>],
     limits: &Limits,
 ) -> Result<(), Error> {
-    if document.v != IR_VERSION {
-        return Err(unsupported_version(document.v));
-    }
+    // `read_ir` checked the IR version already, and markup always produces the current one.
     if document.pages.len() > limits.max_pages {
         return Err(Error::new(
             ErrorCode::LimitExceeded,

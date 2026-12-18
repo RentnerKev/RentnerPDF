@@ -470,7 +470,6 @@ pub(crate) mod keys {
     key!(IMAGE, b"Image");
     key!(IMAGE_MASK, b"ImageMask");
     key!(INDEXED, b"Indexed");
-    key!(INTERPOLATE, b"Interpolate");
     key!(ITALIC_ANGLE, b"ItalicAngle");
 
     // J

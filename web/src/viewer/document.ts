@@ -1,8 +1,9 @@
 import { abortedError, throwIfAborted } from '../engine/abort.ts'
+import { arrayBufferBytes } from '../engine/array-buffer-bytes.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
 import { fontBytes } from '../engine/fonts.ts'
 import { encodeAnnotations } from './annotations.ts'
-import { blobPart, mergeFile } from './blobs.ts'
+import { mergeFile } from './blobs.ts'
 import type { ViewerFileRequest } from './Types/protocol.ts'
 import type {
     PdfInvoiceFile,
@@ -401,7 +402,9 @@ export function createDocument(
             const fonts = options.formFonts?.map(
                 (font, index) =>
                     new Blob([
-                        blobPart(fontBytes(font, `formFonts[${index}]`)),
+                        arrayBufferBytes(
+                            fontBytes(font, `formFonts[${index}]`),
+                        ),
                     ]),
             )
             const pages = options.pages && [...options.pages]

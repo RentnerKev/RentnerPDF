@@ -174,7 +174,7 @@ mod tests {
     fn decoded_samples_become_a_png_with_the_same_pixels() {
         let rows = [0, 10, 20, 30, 128, 40, 50, 60, 255];
         let source = png_file((2, 1), 8, png::Color::Rgba, None, &encode_zlib(&rows));
-        let image = Image::from_png(source.into(), false).expect("valid PNG");
+        let image = Image::from_png(source.into()).expect("valid PNG");
         let file = image.web_file().expect("a web file");
         let png = png::Png::read(&file).expect("valid PNG");
         assert_eq!(png.header.size, (2, 1));
@@ -186,7 +186,7 @@ mod tests {
         let rows = encode_zlib(&[0, 0, 1]);
         let palette = [255, 0, 0, 0, 0, 255];
         let source = png_file((2, 1), 8, png::Color::Indexed, Some(&palette), &rows);
-        let image = Image::from_png(source.clone().into(), false).expect("valid PNG");
+        let image = Image::from_png(source.clone().into()).expect("valid PNG");
         assert_eq!(image.web_file().as_deref(), Some(source.as_slice()));
     }
 

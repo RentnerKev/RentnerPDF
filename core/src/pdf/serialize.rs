@@ -68,8 +68,6 @@ pub struct SerializeSettings {
     /// Whether colours are written device-independent (`ICCBased`). Validators that require
     /// this override a `false`.
     pub no_device_cs: bool,
-    /// Whether the file consists of ASCII characters only (as far as the standards allow).
-    pub ascii_compatible: bool,
     /// Whether to write XMP metadata.
     pub xmp_metadata: bool,
     /// The ICC profile for CMYK colours. Required for CMYK when `no_device_cs` is set.
@@ -96,7 +94,6 @@ impl Default for SerializeSettings {
             pretty: false,
             compress_content_streams: true,
             no_device_cs: false,
-            ascii_compatible: false,
             xmp_metadata: true,
             cmyk_profile: None,
             configuration: Configuration::default(),
@@ -121,20 +118,6 @@ impl SerializeSettings {
     pub(crate) fn supports_associated_files(&self) -> bool {
         self.configuration.version().specifies_associated_files()
             || self.configuration.validators().specifies_associated_files()
-    }
-}
-
-/// The index of the container of each font in `Serializer::fonts`.
-#[derive(Default)]
-struct FontIndex(HashMap<Font, usize>);
-
-impl FontIndex {
-    fn get(&self, font: &Font) -> Option<usize> {
-        self.0.get(font).copied()
-    }
-
-    fn insert(&mut self, font: Font, index: usize) {
-        self.0.insert(font, index);
     }
 }
 
@@ -217,7 +200,8 @@ pub(crate) struct Serializer {
     first_pending_page: usize,
     /// The PDF fonts of the fonts that were drawn with, in the order they were first used.
     fonts: Vec<Rc<RefCell<FontContainer>>>,
-    font_index: FontIndex,
+    /// The index of the container of each font in `fonts`.
+    font_index: HashMap<Font, usize>,
     /// The references of the font objects, allocated when a content stream first uses them.
     font_refs: HashMap<FontIdentifier, Ref>,
     /// The standard fonts that form fields use.
@@ -283,7 +267,7 @@ impl Serializer {
             defer_page_compression: false,
             first_pending_page: 0,
             fonts: Vec::new(),
-            font_index: FontIndex::default(),
+            font_index: HashMap::new(),
             font_refs: HashMap::new(),
             standard_font_refs: HashMap::new(),
             metadata: None,
@@ -353,7 +337,7 @@ impl Serializer {
 
     /// The PDF fonts of a font in this document.
     pub(crate) fn register_font_container(&mut self, font: &Font) -> Rc<RefCell<FontContainer>> {
-        if let Some(index) = self.font_index.get(font) {
+        if let Some(&index) = self.font_index.get(font) {
             return Rc::clone(&self.fonts[index]);
         }
         let container = Rc::new(RefCell::new(FontContainer::new(font.clone())));
@@ -696,9 +680,6 @@ impl Serializer {
         let settings = Arc::clone(&self.settings);
         let version = settings.pdf_version();
         version.set_version(&mut pdf);
-        if settings.ascii_compatible && !settings.validators().requires_binary_header() {
-            pdf.set_binary_marker(b"AAAA");
-        }
         for chunk in &ordered {
             chunk.renumber_into(&mut pdf, map);
         }
@@ -716,14 +697,10 @@ impl Serializer {
 
         let instance_id = stable_hash_base64(pdf.as_bytes());
         let document_id = match &metadata {
-            Some(metadata) => match (&metadata.document_id, &metadata.title, &metadata.authors) {
-                (Some(document_id), _, _) => stable_hash_base64(&(version.as_str(), document_id)),
-                (None, Some(_), Some(_)) => {
-                    stable_hash_base64(&(version.as_str(), &metadata.title, &metadata.authors))
-                }
-                _ => instance_id.clone(),
-            },
-            None => instance_id.clone(),
+            Some(metadata) if metadata.title.is_some() && metadata.authors.is_some() => {
+                stable_hash_base64(&(version.as_str(), &metadata.title, &metadata.authors))
+            }
+            _ => instance_id.clone(),
         };
 
         let mut xmp = XmpWriter::new(settings.pretty);
@@ -778,33 +755,8 @@ impl Serializer {
             mark_info.finish();
         }
 
-        let display_doc_title = validators.requires_display_doc_title()
-            || metadata
-                .as_ref()
-                .is_some_and(|metadata| metadata.display_doc_title);
-        let text_direction = metadata
-            .as_ref()
-            .and_then(|metadata| metadata.text_direction);
-        if display_doc_title || text_direction.is_some() {
-            let mut preferences = catalog.viewer_preferences();
-            if display_doc_title {
-                preferences.display_doc_title(true);
-            }
-            if let Some(direction) = text_direction {
-                preferences.direction(direction.to_pdf());
-            }
-        }
-        if let Some(layout) = metadata.as_ref().and_then(|metadata| metadata.page_layout) {
-            // The two-page layouts are new in PDF 1.5.
-            if version >= PdfVersion::Pdf15
-                || !matches!(
-                    layout,
-                    crate::pdf::metadata::PageLayout::TwoPageLeft
-                        | crate::pdf::metadata::PageLayout::TwoPageRight
-                )
-            {
-                catalog.page_layout(layout.to_pdf());
-            }
+        if validators.requires_display_doc_title() {
+            catalog.viewer_preferences().display_doc_title(true);
         }
         if let Some(outline) = parts.outline {
             catalog.outlines(map(outline));

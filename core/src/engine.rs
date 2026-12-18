@@ -284,19 +284,8 @@ impl<'a> RenderInput<'a> {
     }
 
     #[must_use]
-    pub fn channel(&self) -> Option<DataChannel> {
-        self.channel
-    }
-
-    #[must_use]
     pub fn cancel_token(&self) -> Option<&CancelToken> {
         self.cancel.as_ref()
-    }
-
-    /// The font set of [`RenderInput::with_fonts`].
-    #[must_use]
-    pub fn fonts(&self) -> Option<&FontSet> {
-        self.fonts.as_ref()
     }
 }
 

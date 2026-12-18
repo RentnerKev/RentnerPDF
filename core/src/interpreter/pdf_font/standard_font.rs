@@ -50,26 +50,6 @@ pub enum StandardFont {
 }
 
 impl StandardFont {
-    /// Return the postscrit name of the font.
-    pub fn postscript_name(&self) -> &'static str {
-        match self {
-            Self::Helvetica => "Helvetica",
-            Self::HelveticaBold => "Helvetica-Bold",
-            Self::HelveticaOblique => "Helvetica-Oblique",
-            Self::HelveticaBoldOblique => "Helvetica-BoldOblique",
-            Self::Courier => "Courier",
-            Self::CourierBold => "Courier-Bold",
-            Self::CourierOblique => "Courier-Oblique",
-            Self::CourierBoldOblique => "Courier-BoldOblique",
-            Self::TimesRoman => "Times-Roman",
-            Self::TimesBold => "Times-Bold",
-            Self::TimesItalic => "Times-Italic",
-            Self::TimesBoldItalic => "Times-BoldItalic",
-            Self::ZapfDingBats => "ZapfDingbats",
-            Self::Symbol => "Symbol",
-        }
-    }
-
     pub(crate) fn code_to_name(&self, code: u8) -> Option<&'static str> {
         match self {
             Self::Symbol => symbol::get(code),

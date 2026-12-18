@@ -6,7 +6,6 @@ use crate::interpreter::syntax::content::{TypedIter, UntypedIter};
 use crate::interpreter::syntax::object::Dict;
 use crate::interpreter::syntax::object::Name;
 use crate::interpreter::syntax::object::Object;
-use crate::interpreter::syntax::object::Rect;
 use crate::interpreter::syntax::object::Stream;
 use crate::interpreter::syntax::object::dict::keys::*;
 use crate::interpreter::syntax::reader::ReaderContext;
@@ -17,7 +16,6 @@ use core::ops::Deref;
 /// The typed pages, borrowing their dictionaries from one document index.
 pub struct Pages<'a> {
     pages: Vec<Page<'a>>,
-    xref: &'a XRef,
 }
 
 impl<'a> Pages<'a> {
@@ -32,12 +30,7 @@ impl<'a> Pages<'a> {
                     .collect()
             })
             .unwrap_or_default();
-        Self { pages, xref }
-    }
-
-    /// Return the xref table (of the document the pages belong to).
-    pub fn xref(&self) -> &'a XRef {
-        self.xref
+        Self { pages }
     }
 }
 
@@ -49,25 +42,9 @@ impl<'a> Deref for Pages<'a> {
     }
 }
 
-/// The rotation of the page.
-#[derive(Debug, Copy, Clone)]
-pub enum Rotation {
-    /// No rotation.
-    None,
-    /// A rotation of 90 degrees.
-    Horizontal,
-    /// A rotation of 180 degrees.
-    Flipped,
-    /// A rotation of 270 degrees.
-    FlippedHorizontal,
-}
-
 /// A PDF page.
 pub struct Page<'a> {
     inner: Dict<'a>,
-    media_box: Rect,
-    crop_box: Rect,
-    rotation: Rotation,
     source: &'a syntax::Page,
     resources: Resources<'a>,
     ctx: ReaderContext<'a>,
@@ -93,7 +70,6 @@ impl<'a> Page<'a> {
             }
             Dict::from_imported(source, &context)
         };
-        let rect = |r: syntax::Rect| Rect::new(r.x0, r.y0, r.x1, r.y1);
         let [
             states,
             shadings,
@@ -114,14 +90,6 @@ impl<'a> Page<'a> {
         };
         Self {
             inner: typed_dict(source.raw()),
-            media_box: rect(source.media_box()),
-            crop_box: rect(source.crop_box()),
-            rotation: match source.rotation() {
-                90 => Rotation::Horizontal,
-                180 => Rotation::Flipped,
-                270 => Rotation::FlippedHorizontal,
-                _ => Rotation::None,
-            },
             resources,
             source,
             ctx: ctx.clone(),
@@ -143,32 +111,6 @@ impl<'a> Page<'a> {
     /// Get the resources of the page.
     pub fn resources(&self) -> &Resources<'a> {
         &self.resources
-    }
-
-    /// Get the media box of the page.
-    pub fn media_box(&self) -> Rect {
-        self.media_box
-    }
-
-    /// Get the rotation of the page.
-    pub fn rotation(&self) -> Rotation {
-        self.rotation
-    }
-
-    /// Get the crop box of the page.
-    pub fn crop_box(&self) -> Rect {
-        self.crop_box
-    }
-
-    /// Return the intersection of crop box and media box.
-    pub fn intersected_crop_box(&self) -> Rect {
-        self.crop_box().intersect(self.media_box())
-    }
-
-    /// Return the base dimensions of the page (same as `intersected_crop_box`, but with special
-    /// handling applied for zero-area pages).
-    pub fn base_dimensions(&self) -> (f32, f32) {
-        self.source.base_dimensions()
     }
 
     /// Return the with and height of the page that should be assumed when rendering the page.
@@ -280,15 +222,3 @@ impl<'a> Resources<'a> {
         self.shadings.get(name)
     }
 }
-
-// <https://github.com/apache/pdfbox/blob/a53a70db16ea3133994120bcf1e216b9e760c05b/pdfbox/src/main/java/org/apache/pdfbox/pdmodel/common/PDRectangle.java#L38>
-const POINTS_PER_INCH: f64 = 72.0;
-const POINTS_PER_MM: f64 = 1.0 / (10.0 * 2.54) * POINTS_PER_INCH;
-
-/// The dimension of an A4 page.
-pub const A4: Rect = Rect {
-    x0: 0.0,
-    y0: 0.0,
-    x1: 210.0 * POINTS_PER_MM,
-    y1: 297.0 * POINTS_PER_MM,
-};

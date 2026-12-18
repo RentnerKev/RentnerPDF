@@ -308,15 +308,6 @@ impl OutlineGlyph {
         }
     }
 
-    /// Return the identifier of the glyph. You can use this to calculate the cache key
-    /// for the outline of the glyph.
-    pub fn identifier(&self) -> GlyphIdentifier {
-        GlyphIdentifier {
-            program: self.program.clone(),
-            glyph: (!self.hidden).then_some(self.id),
-        }
-    }
-
     #[cfg(feature = "viewer")]
     pub(crate) fn outline_key(&self) -> Option<(u128, u32)> {
         (!self.hidden).then(|| (self.program.content_hash(), self.id.to_u32()))
@@ -325,16 +316,6 @@ impl OutlineGlyph {
     /// Returns the Unicode code point for this glyph, if available.
     pub fn as_unicode(&self) -> Option<BfString> {
         self.font.char_code_to_unicode(self.char_code)
-    }
-
-    /// Get the glyph ID within the font.
-    pub fn glyph_id(&self) -> GlyphId {
-        self.id
-    }
-
-    /// Get the original character code that selected this glyph.
-    pub fn char_code(&self) -> u32 {
-        self.char_code
     }
 
     /// Get the advance width for this glyph.
@@ -353,20 +334,6 @@ impl OutlineGlyph {
             font,
             char_code,
         }
-    }
-}
-
-/// An identifier that uniquely identifies the outline of a glyph, for caching purposes.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct GlyphIdentifier {
-    program: FontProgram,
-    glyph: Option<GlyphId>,
-}
-
-impl GlyphIdentifier {
-    /// Return the cache key of the glyph.
-    pub fn cache_key(&self) -> u128 {
-        hash128(self)
     }
 }
 

@@ -17,7 +17,6 @@ pub(crate) struct ImageXObject<'a> {
     height: u32,
     pub(crate) color_space: Option<ColorSpace>,
     pub(crate) cache: Cache,
-    pub(crate) interpolate: bool,
     pub(crate) kind: ImageKind,
     pub(crate) stream: Stream<'a>,
     pub(crate) transfer_function: Option<ActiveTransferFunction>,
@@ -103,11 +102,6 @@ impl<'a> ImageXObject<'a> {
                 })
         };
 
-        let interpolate = dict
-            .get::<bool>(I)
-            .or_else(|| dict.get::<bool>(INTERPOLATE))
-            .unwrap_or(false);
-
         let width = dict.get::<u32>(W).or_else(|| dict.get::<u32>(WIDTH))?;
         let height = dict.get::<u32>(H).or_else(|| dict.get::<u32>(HEIGHT))?;
 
@@ -122,7 +116,6 @@ impl<'a> ImageXObject<'a> {
             color_space: image_cs,
             warning_sink: warning_sink.clone(),
             transfer_function,
-            interpolate,
             stream: stream.clone(),
             kind,
         })
@@ -226,10 +219,6 @@ impl<'a> ImageXObject<'a> {
 
     pub(crate) fn height(&self) -> u32 {
         self.height
-    }
-
-    pub(crate) fn stream(&self) -> &Stream<'a> {
-        &self.stream
     }
 
     fn has_mask(&self) -> bool {

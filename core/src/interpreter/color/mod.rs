@@ -90,22 +90,9 @@ impl AlphaColor {
     /// A transparent color.
     pub const TRANSPARENT: Self = Self::new([0., 0., 0., 0.]);
 
-    /// A white color.
-    pub const WHITE: Self = Self::new([1., 1., 1., 1.]);
-
     /// Create a new color from the given components.
     pub const fn new(components: [f32; 4]) -> Self {
         Self { components }
-    }
-
-    /// Return the color as premulitplied RGBF32.
-    pub fn premultiplied(&self) -> [f32; 4] {
-        [
-            self.components[0] * self.components[3],
-            self.components[1] * self.components[3],
-            self.components[2] * self.components[3],
-            self.components[3],
-        ]
     }
 
     /// Create a new color from RGBA8 values.
@@ -151,10 +138,6 @@ pub(crate) enum ColorSpaceType {
 
 impl ColorSpaceType {
     fn new(object: Object<'_>, cache: &Cache) -> Option<Self> {
-        Self::new_inner(object, cache)
-    }
-
-    fn new_inner(object: Object<'_>, cache: &Cache) -> Option<Self> {
         if let Object::Name(name) = object {
             return Self::new_from_name(&name);
         } else if let Object::Array(color_array) = object {
@@ -591,15 +574,6 @@ impl Color {
     /// If a transfer function was applied to the color, this is `DeviceRGB`.
     pub fn color_space(&self) -> &ColorSpace {
         &self.color_space
-    }
-
-    /// Return the components of the color, in its color space.
-    ///
-    /// These are the values given in the PDF, for example the operands of `scn`,
-    /// so in invalid files there can be fewer or more of them than the color space
-    /// has components.
-    pub fn components(&self) -> &[f32] {
-        &self.components
     }
 
     /// Return the color as an RGBA color.

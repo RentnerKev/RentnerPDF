@@ -10,17 +10,9 @@ use core::ops::Mul;
 pub struct Transform([f64; 6]);
 
 impl Transform {
-    /// The identity transform.
-    pub const IDENTITY: Self = Self::scale(1.0);
-
     #[inline(always)]
     pub(crate) const fn new(c: [f64; 6]) -> Self {
         Self(c)
-    }
-
-    #[inline(always)]
-    pub(crate) const fn scale(s: f64) -> Self {
-        Self([s, 0.0, 0.0, s, 0.0, 0.0])
     }
 
     /// Get the coefficients of the transform.

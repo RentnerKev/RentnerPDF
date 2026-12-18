@@ -12,7 +12,7 @@ use std::sync::Arc;
 use crate::hash::Prehashed;
 use crate::pdf::configure::{PdfVersion, ValidationError};
 use crate::pdf::error::Error;
-use crate::pdf::import::{ImportError, ImportPage, PageImporter};
+use crate::pdf::import::{ImportError, PageImporter};
 use crate::pdf::serialize::Serializer;
 use crate::pdf::surface::Location;
 use crate::pdf::syntax::{Page, Pdf};
@@ -174,7 +174,7 @@ impl EmbeddedPdfs {
             mappings.insert(importer.parent(), page_tree);
             let mut failed = None;
             for request in &info.requests {
-                match importer.add(ImportPage::Form(request.page)) {
+                match importer.add(request.page) {
                     Ok(assigned) => {
                         mappings.insert(assigned, request.target);
                     }

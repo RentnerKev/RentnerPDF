@@ -207,15 +207,6 @@ fn appearance_stream<'a>(annot: &Dict<'a>) -> Option<Stream<'a>> {
 }
 
 /// Interpret the instructions from `ops` and render them into the device.
-pub fn interpret<'a>(
-    ops: TypedIter<'_>,
-    resources: &Resources<'a>,
-    context: &mut Context<'a>,
-    device: &mut impl Device<'a>,
-) {
-    interpret_dyn(ops, resources, context, device);
-}
-
 pub(crate) fn interpret_dyn<'a>(
     mut ops: TypedIter<'_>,
     resources: &Resources<'a>,

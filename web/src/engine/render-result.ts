@@ -1,3 +1,4 @@
+import { arrayBufferBytes } from './array-buffer-bytes.ts'
 import type {
     BackendImageDiagnostic,
     BackendRenderResult,
@@ -8,23 +9,12 @@ import type { SourceLocator } from './Types/errors.ts'
 import type {
     ImageDiagnostic,
     ImageEmbedding,
-    PdfBytes,
     RenderResult,
     RenderWarning,
     RentnerPdfWarningCode,
     WrapDiagnostic,
     WrapReason,
 } from './Types/render-result.ts'
-
-/**
- * The bindings return fresh buffers backed by an `ArrayBuffer` (a Node.js
- * `Buffer` or a copy out of WebAssembly memory); this states it for the
- * types and copies anything else.
- */
-export const pdfBytes = (bytes: Uint8Array): PdfBytes =>
-    bytes.buffer instanceof ArrayBuffer
-        ? (bytes as PdfBytes)
-        : new Uint8Array(bytes)
 
 const warningCodes: ReadonlySet<string> =
     /* @__PURE__ */ new Set<RentnerPdfWarningCode>([
@@ -126,7 +116,7 @@ export const toRenderResult = (
     result: BackendRenderResult,
     locate?: SourceLocator,
 ): RenderResult => ({
-    pdf: pdfBytes(result.pdf),
+    pdf: arrayBufferBytes(result.pdf),
     pageCount: result.pageCount,
     warnings:
         result.warnings.length === 0

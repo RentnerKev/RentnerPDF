@@ -19,16 +19,6 @@ pub trait Float32Ext: Sized + Sub<f32, Output = f32> + Copy + PartialOrd<f32> {
         (*self - other).is_nearly_zero()
     }
 
-    /// Whether the number is nearly equal to another number.
-    fn is_nearly_less_or_equal(&self, other: f32) -> bool {
-        (*self - other).is_nearly_zero() || *self < other
-    }
-
-    /// Whether the number is nearly equal to another number.
-    fn is_nearly_greater_or_equal(&self, other: f32) -> bool {
-        (*self - other).is_nearly_zero() || *self > other
-    }
-
     /// Whether the number is approximately 0, with a given tolerance.
     fn is_nearly_zero_within_tolerance(&self, tolerance: f32) -> bool;
 }

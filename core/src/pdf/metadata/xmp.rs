@@ -83,7 +83,6 @@ impl Namespace {
 pub struct Schema {
     pub(crate) namespace: Namespace,
     pub(crate) name: Option<String>,
-    pub(crate) description: Option<String>,
     pub(crate) properties: Vec<PropertyDescription>,
 }
 
@@ -93,7 +92,6 @@ impl Schema {
         Self {
             namespace,
             name: None,
-            description: None,
             properties: Vec::new(),
         }
     }
@@ -102,12 +100,6 @@ impl Schema {
     /// `"<prefix> schema"`.
     pub fn name(mut self, name: impl Into<String>) -> Self {
         self.name = Some(name.into());
-        self
-    }
-
-    /// A human-readable description of the schema.
-    pub fn description(mut self, description: impl Into<String>) -> Self {
-        self.description = Some(description.into());
         self
     }
 
@@ -300,14 +292,6 @@ pub enum SimpleType {
     Url,
     /// A rational number, written as `numerator/denominator`.
     Rational,
-    /// A frame rate, written as `f<frames>` or `f<frames>s<basis>`.
-    FrameRate,
-    /// A number of frames at a given frame rate.
-    FrameCount,
-    /// A path identifying a portion of a resource, e.g. `/content/audio`.
-    Part,
-    /// An XPath expression.
-    XPath,
 }
 
 impl SimpleType {
@@ -328,10 +312,6 @@ impl SimpleType {
             Self::Uri => "URI",
             Self::Url => "URL",
             Self::Rational => "Rational",
-            Self::FrameRate => "FrameRate",
-            Self::FrameCount => "FrameCount",
-            Self::Part => "Part",
-            Self::XPath => "XPath",
         }
     }
 }
@@ -341,33 +321,15 @@ impl SimpleType {
 pub enum PredefinedStruct {
     /// The dimensions of a document (`stDim`).
     Dimensions,
-    /// A thumbnail image (`xmpGImg`).
-    Thumbnail,
     /// A high-level event in the history of a resource (`stEvt`).
     ResourceEvent,
-    /// A reference to another resource (`stRef`).
-    ResourceRef,
-    /// A version of a document (`stVer`).
-    Version,
-    /// A job (`stJob`).
-    Job,
-    /// A colorant (`xmpG`).
-    Colorant,
-    /// A font (`stFnt`).
-    Font,
 }
 
 impl PredefinedStruct {
     pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::Dimensions => "Dimensions",
-            Self::Thumbnail => "Thumbnail",
             Self::ResourceEvent => "ResourceEvent",
-            Self::ResourceRef => "ResourceRef",
-            Self::Version => "Version",
-            Self::Job => "Job",
-            Self::Colorant => "Colorant",
-            Self::Font => "Font",
         }
     }
 }

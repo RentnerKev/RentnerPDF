@@ -133,7 +133,7 @@ fn paint(out: &mut Sink, fill: &Fill, path: &OutlinePath) {
     let opacity = fill.opacity.get();
     match &fill.paint.0 {
         InnerPaint::Color(color) => {
-            let Some(color) = color.as_rgb() else { return };
+            let color = color.as_rgb();
             out.u8(op::FILL);
             out.u8(rule);
             out.color(channels(color), opacity);
@@ -193,7 +193,7 @@ fn gradient_head(out: &mut Sink, rule: u8, opacity: f32, transform: &Affine, spr
 fn stops(out: &mut Sink, stops: &[Stop]) {
     out.count(stops.len());
     for stop in stops {
-        let color = stop.color.as_rgb().map_or([0.0; 3], channels);
+        let color = channels(stop.color.as_rgb());
         out.f32(stop.offset.get());
         out.color(color, stop.opacity.get());
     }

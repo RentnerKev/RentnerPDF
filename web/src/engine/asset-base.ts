@@ -53,3 +53,18 @@ export function assetUrl(path: string, base: string): URL {
     url.search = new URL(base).search
     return url
 }
+
+/**
+ * Reads a `file:` URL from disk, which fetch cannot load. Only Node.js and Bun
+ * can; `what` names the file in the error, for example `fonts`.
+ */
+export async function readFileUrl(url: URL, what: string): Promise<Uint8Array> {
+    const files = globalThis.process?.getBuiltinModule?.('fs')
+    if (files === undefined) {
+        throw new Error(
+            `Loading ${what} from file URLs requires Node.js or Bun`,
+        )
+    }
+    const bytes = await files.promises.readFile(url)
+    return new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+}

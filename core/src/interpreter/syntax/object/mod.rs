@@ -1,7 +1,6 @@
 //! Parsing and reading from PDF objects.
 
 pub use crate::interpreter::syntax::object::array::Array;
-pub use crate::interpreter::syntax::object::date::DateTime;
 pub use crate::interpreter::syntax::object::dict::Dict;
 pub use crate::interpreter::syntax::object::name::Name;
 use crate::interpreter::syntax::object::name::skip_name_like;
@@ -18,7 +17,6 @@ use core::fmt::{Debug, Display, Formatter};
 const MAX_OBJECT_NESTING_DEPTH: usize = 512;
 
 mod bool;
-mod date;
 mod null;
 mod number;
 mod rect;

@@ -6,6 +6,7 @@ import * as binding from '../wasm/abi.ts'
 import { compile } from '../wasm/instance.ts'
 import type { WasmEngine } from '../wasm/values.ts'
 import { toWorkerError } from '../worker/protocol.ts'
+import { maxPdfBytes } from './limits.ts'
 import type {
     ViewerFileParts,
     ViewerFileRequest,
@@ -580,8 +581,6 @@ const loadWriter = () =>
         withScriptQuery(new URL('./rentnerpdf_wasm_bg.wasm', import.meta.url)),
     )
 
-const maxFileBytes = 128 * 1024 * 1024
-
 /** The PDF that `produce` gets from an engine with the fonts of a layout. */
 function writePdf(
     produce: (engine: WasmEngine) => Uint8Array,
@@ -594,7 +593,7 @@ function writePdf(
     })
     const options = new binding.EngineOptions()
     options.setLimit('maxInputBytes', 32 * 1024 * 1024)
-    options.setLimit('maxAssetBytes', maxFileBytes)
+    options.setLimit('maxAssetBytes', maxPdfBytes)
     for (const rule of fontFallback)
         options.addFontFallback(rule.script, [...rule.families], rule.language)
     const engine = values.instantiateEngine(options, fonts)
@@ -642,7 +641,7 @@ async function writeParts(
         const merged = [...before, { pdf, pages }, ...after]
         const size = merged.reduce((sum, file) => sum + file.pdf.size, 0)
         // Before all of them are in memory. The engine has the same limit.
-        if (size > maxFileBytes)
+        if (size > maxPdfBytes)
             throw engineError(
                 'LIMIT_EXCEEDED',
                 'The PDFs to merge exceed the limit of 128 MiB',
