@@ -402,9 +402,6 @@ fn marks_after_a_non_joiner_get_no_dotted_circle() {
         let runs: Vec<_> = script
             .signs
             .iter()
-            // HarfRust moves a pre-base sign before the base in front of the
-            // non-joiner, which the shaper does not yet.
-            .filter(|&&sign| scripts::role(sign) != scripts::Role::PreBase)
             .map(|&sign| Run {
                 text: format!("{}\u{200C}{sign}", script.bases[0]),
                 script: script.name,

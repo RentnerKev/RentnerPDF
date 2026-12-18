@@ -4,9 +4,8 @@ use super::accel::GlyphDigest;
 use super::matching::{
     Atom, BASE, Classes, Filter, LIGATURE, MARK, PreparedLookup, Syllables, contextual, coverage,
 };
-use super::scripts::{
-    DOTTED_CIRCLE, Role, Scalar, ScriptKind, find_universal_syllables, flags, reposition_reph, role,
-};
+use super::scripts::{ScriptKind, flags, reposition_reph};
+use super::universal;
 use super::{Glyph, LookupStep, MAX_CONTEXT, MAX_LOOKUP_DEPTH, Work, offset, u16_at};
 
 #[allow(clippy::too_many_arguments)]
@@ -45,10 +44,10 @@ pub(super) fn apply(
     for step in steps {
         if kind == ScriptKind::Universal {
             if early && step.stage >= SYLLABLES {
-                resegment(buffer.items, buffer.work, universal.script)?;
+                universal::resegment(buffer.items, buffer.work, universal.script)?;
                 early = false;
             }
-            if pause_universal(buffer.items, buffer.work, stage, step.stage, universal)? {
+            if universal::pause(buffer.items, buffer.work, stage, step.stage, universal)? {
                 any_mutated = true;
                 universal.add_dotted_circle(run_digest);
             }
@@ -135,9 +134,9 @@ pub(super) fn apply(
     }
     if kind == ScriptKind::Universal {
         if early {
-            resegment(buffer.items, buffer.work, universal.script)?;
+            universal::resegment(buffer.items, buffer.work, universal.script)?;
         }
-        if pause_universal(buffer.items, buffer.work, stage, u8::MAX, universal)? {
+        if universal::pause(buffer.items, buffer.work, stage, u8::MAX, universal)? {
             any_mutated = true;
             universal.add_dotted_circle(run_digest);
         }
@@ -177,209 +176,9 @@ impl Universal<'_> {
 /// works on syllables.
 const SYLLABLES: u8 = 2;
 
-/// Finds the syllables of the Universal Shaping Engine in `items` again.
-fn resegment(items: &mut [Glyph], work: &mut Work, script: &[u8; 4]) -> Option<()> {
-    work.spend(items.len())?;
-    let mut scalars: Vec<Scalar> = items.iter().map(|glyph| glyph.scalar).collect();
-    find_universal_syllables(&mut scalars, script);
-    for (glyph, scalar) in items.iter_mut().zip(scalars) {
-        glyph.scalar = scalar;
-    }
-    Some(())
-}
-
-/// Does what the Universal Shaping Engine does between the stages `from` and
-/// `to` of [`super::features`], and returns whether it added dotted circles.
-pub(super) fn pause_universal(
-    items: &mut Vec<Glyph>,
-    work: &mut Work,
-    from: u8,
-    to: u8,
-    universal: Universal<'_>,
-) -> Option<bool> {
-    const RPHF: u8 = 3;
-    const PREF: u8 = 4;
-    const BASIC: u8 = 5;
-    const TOPOGRAPHICAL: u8 = 10;
-    let crosses = |stage: u8| from < stage && stage <= to;
-    let clear = |items: &mut [Glyph]| {
-        for glyph in items {
-            glyph.scalar.flags &= !flags::SUBSTITUTED;
-        }
-    };
-    if crosses(RPHF) {
-        work.spend(items.len())?;
-        clear(items);
-    }
-    if crosses(PREF) {
-        work.spend(items.len())?;
-        if universal.repha {
-            // The first glyph that `rphf` replaced at the start of a syllable
-            // becomes a repha.
-            for_each_syllable(items, |syllable| {
-                for glyph in syllable {
-                    if glyph.scalar.flags & flags::REPH_RANGE == 0 {
-                        break;
-                    }
-                    if glyph.scalar.flags & flags::SUBSTITUTED != 0 {
-                        glyph.scalar.flags |= flags::REPHA;
-                        break;
-                    }
-                }
-            });
-        }
-        clear(items);
-    }
-    if crosses(BASIC) {
-        // The first glyph of a syllable that `pref` replaced goes before the
-        // base, like a vowel sign written there.
-        work.spend(items.len())?;
-        for_each_syllable(items, |syllable| {
-            if let Some(glyph) = syllable
-                .iter_mut()
-                .find(|glyph| glyph.scalar.flags & flags::SUBSTITUTED != 0)
-            {
-                glyph.scalar.flags |= flags::PRE_BASE;
-            }
-        });
-    }
-    let mut inserted = false;
-    if crosses(TOPOGRAPHICAL) {
-        if let Some(circle) = universal.dotted_circle {
-            inserted = insert_dotted_circles(items, work, circle)?;
-        }
-        let mut start = 0;
-        while start < items.len() {
-            let syllable = items[start].scalar.syllable;
-            let end = items[start..]
-                .iter()
-                .position(|glyph| glyph.scalar.syllable != syllable)
-                .map_or(items.len(), |length| start + length);
-            work.spend(end - start)?;
-            if items[start].scalar.flags & flags::REORDERED != 0 {
-                reorder_syllable(items, work, start, end)?;
-            }
-            start = end;
-        }
-        // The features after this apply across syllables.
-        for glyph in items.iter_mut() {
-            glyph.scalar.syllable = 0;
-        }
-    }
-    Some(inserted)
-}
-
-/// Writes the glyph `circle` for the missing base of each broken syllable,
-/// and returns whether there was one.
-///
-/// Like in HarfRust, the circle goes before the first glyph of the syllable,
-/// behind a repha that starts it. It belongs to the cluster of the first
-/// glyph and takes its form, but has no class.
-fn insert_dotted_circles(items: &mut Vec<Glyph>, work: &mut Work, circle: u16) -> Option<bool> {
-    if items
-        .iter()
-        .all(|glyph| glyph.scalar.flags & flags::BROKEN == 0)
-    {
-        return Some(false);
-    }
-    work.spend(items.len())?;
-    let mut output = Vec::with_capacity(items.len() + 1);
-    let mut start = 0;
-    while let Some(&first) = items.get(start) {
-        let end = items[start..]
-            .iter()
-            .position(|glyph| glyph.scalar.syllable != first.scalar.syllable)
-            .map_or(items.len(), |length| start + length);
-        if first.scalar.flags & flags::BROKEN != 0 {
-            let base = start
-                + items[start..end]
-                    .iter()
-                    .take_while(|glyph| current_role(glyph) == Role::Repha)
-                    .count();
-            output.extend_from_slice(&items[start..base]);
-            output.push(Glyph::new(
-                circle,
-                Scalar {
-                    ch: DOTTED_CIRCLE,
-                    flags: (first.scalar.flags & (flags::REORDERED | flags::BROKEN))
-                        | flags::UNCLASSIFIED,
-                    ..first.scalar
-                },
-            ));
-            output.extend_from_slice(&items[base..end]);
-        } else {
-            output.extend_from_slice(&items[start..end]);
-        }
-        start = end;
-    }
-    *items = output;
-    Some(true)
-}
-
-fn for_each_syllable(items: &mut [Glyph], mut action: impl FnMut(&mut [Glyph])) {
-    let mut rest = items;
-    while let Some(first) = rest.first() {
-        let syllable = first.scalar.syllable;
-        let end = rest
-            .iter()
-            .position(|glyph| glyph.scalar.syllable != syllable)
-            .unwrap_or(rest.len());
-        let (current, next) = rest.split_at_mut(end);
-        action(current);
-        rest = next;
-    }
-}
-
-/// The role of a glyph, which the stages of `rphf` and `pref` can change.
-fn current_role(glyph: &Glyph) -> Role {
-    if glyph.scalar.flags & flags::PRE_BASE != 0 {
-        Role::PreBase
-    } else if glyph.scalar.flags & flags::REPHA != 0 {
-        Role::Repha
-    } else {
-        role(glyph.scalar.ch)
-    }
-}
-
-fn is_halant(glyph: &Glyph) -> bool {
-    // The sakot of Tai Tham joins consonants, but vowel signs move over it.
-    current_role(glyph) == Role::Halant && glyph.scalar.ch != '\u{1A60}' && !glyph.ligated
-}
-
-/// Moves a repha behind the base and pre-base glyphs before it, as the
-/// specification of the Universal Shaping Engine says.
-fn reorder_syllable(items: &mut [Glyph], work: &mut Work, start: usize, end: usize) -> Option<()> {
-    if current_role(&items[start]) == Role::Repha && end - start > 1 {
-        // Before the first glyph after the base, or at the end.
-        for at in start + 1..end {
-            let after_base = matches!(current_role(&items[at]), Role::PreBase | Role::PostBase)
-                || is_halant(&items[at]);
-            if after_base || at == end - 1 {
-                let last = if after_base { at - 1 } else { at };
-                merge_clusters(items, work, start, last + 1)?;
-                items[start..=last].rotate_left(1);
-                break;
-            }
-        }
-    }
-    // After the last halant before them, or at the start. Only the first
-    // glyph of a multiple substitution moves.
-    let mut first = start;
-    for at in start..end {
-        let glyph = items[at];
-        if is_halant(&glyph) {
-            first = at + 1;
-        } else if current_role(&glyph) == Role::PreBase && glyph.component == 0 && first < at {
-            merge_clusters(items, work, first, at + 1)?;
-            items[first..=at].rotate_right(1);
-        }
-    }
-    Some(())
-}
-
 /// Gives the glyphs from `start` to `end` one cluster, and with them those
 /// outside that share a cluster with the first or the last one.
-fn merge_clusters(
+pub(super) fn merge_clusters(
     items: &mut [Glyph],
     work: &mut Work,
     mut start: usize,
@@ -597,8 +396,7 @@ impl Buffer<'_, '_> {
     ///
     /// The marks between the components and behind them remember to which
     /// component they belong, also when ligatures become part of others. The
-    /// components are counted in full, where HarfRust has four bits for them
-    /// and three for the number of the ligature.
+    /// components are counted in full, where HarfRust has four bits for them.
     fn ligate(&mut self, at: usize, rest: &[usize], id: u16) -> Option<()> {
         // In-place deletion also moves the tail of the buffer.
         self.work.spend(
@@ -770,8 +568,11 @@ impl Buffer<'_, '_> {
         Some(at + 1)
     }
 
+    /// The number of a new ligature. Like HarfRust, which has three bits for
+    /// it, the numbers go from 1 to 7 and start again, so that marks of two
+    /// ligatures can count as marks of one.
     fn allocate(&mut self) -> u32 {
-        self.ligatures += 1;
+        self.ligatures = self.ligatures % 7 + 1;
         self.ligatures
     }
 }
