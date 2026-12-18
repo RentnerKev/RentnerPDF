@@ -80,6 +80,10 @@ jobs:
               if: ${{ !inputs.release }}
               working-directory: examples/nextjs
               run: bun audit --audit-level=high
+            - name: Audit TanStack Start example dependencies
+              if: ${{ !inputs.release }}
+              working-directory: examples/tanstack-start
+              run: bun audit --audit-level=high
             - name: Audit Cloudflare Workers fixture dependencies
               if: ${{ !inputs.release }}
               working-directory: .github/fixtures/cloudflare-workers

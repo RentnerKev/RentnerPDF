@@ -38,6 +38,10 @@ benchmarks/results/
 .github/fixtures/*/playwright-report/
 tools/text-oracle/target/
 
-# Files Next.js writes when the example runs in place
+# Files Next.js and TanStack Start write when an example runs in place
 examples/*/.next/
 examples/*/AGENTS.md
+examples/*/.output/
+examples/*/.nitro/
+examples/*/.tanstack/
+examples/*/src/routeTree.gen.ts
