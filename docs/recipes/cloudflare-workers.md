@@ -1,6 +1,6 @@
 # Cloudflare Workers
 
-Verified with Wrangler 4.171.0 and its workerd: in CI on Linux with the fixture in [`.github/fixtures/cloudflare-workers`](../../.github/fixtures/cloudflare-workers). `wrangler deploy --dry-run` bundles the Worker below, and `wrangler dev` renders a two-page invoice in local workerd. The Worker was not deployed to Cloudflare from CI.
+Verified with Wrangler 4.171.0 and its workerd: in CI on Linux with the fixture in [`.github/fixtures/cloudflare-workers`](../../.github/fixtures/cloudflare-workers). `wrangler deploy --dry-run` bundles the fixture's Worker, which creates its engine like the one below, and `wrangler dev` renders its two-page invoice in local workerd. The Worker was not deployed to Cloudflare from CI.
 
 ## How it works
 
@@ -48,6 +48,8 @@ fallthrough = true
 
 The rule makes Wrangler import `.ttf` files as `ArrayBuffer`s. Wrangler's own rules already take `.wasm` files as compiled modules. The Worker needs no `nodejs_compat` flag. For TypeScript, declare the font imports (`src/fonts.d.ts`):
 
+<!-- snippet: web/src/tests/docs/recipes/cloudflare-workers/fonts.d.ts#fonts -->
+
 ```ts
 declare module '*.ttf' {
     const bytes: ArrayBuffer
@@ -58,6 +60,8 @@ declare module '*.ttf' {
 ## Worker
 
 `src/index.tsx`:
+
+<!-- snippet: web/src/tests/docs/recipes/cloudflare-workers/index.tsx#worker -->
 
 ```tsx
 import {
