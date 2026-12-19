@@ -179,11 +179,14 @@ jobs:
 
             - name: Measure first visible pages and edits in Chromium
               # Both releases run in turns on this runner, with the same
-              # browser and documents.
+              # browser and documents. The baseline build has no packages of
+              # its own, so it lies inside the checkout: its imports such as
+              # `react-dom/static` resolve from the root `node_modules`, as
+              # those of the candidate do.
               timeout-minutes: 30
               shell: bash
               run: |
-                  export RENTNERPDF_BASELINE="$RUNNER_TEMP/viewer-baseline"
+                  export RENTNERPDF_BASELINE=rentnerpdf-baseline
                   mkdir -p "$RENTNERPDF_BASELINE"
                   builds="$RUNNER_TEMP/benchmark-builds"
                   tar -xf "$builds/benchmark-build-candidate/benchmark-engines.tar"
