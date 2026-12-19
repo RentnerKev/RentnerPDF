@@ -139,7 +139,7 @@ The npm workflow uses Trusted Publishing with Sigstore provenance for all seven 
 To verify a published package, select its version and run these commands with npm and the GitHub CLI. Use the same version of an optional native package to verify that package.
 
 ```sh
-version=1.3.0
+version=1.3.1
 repo=RentnerKev/RentnerPDF
 gh release download "v$version" --repo "$repo" --pattern 'npm-provenance.intoto.jsonl'
 tarball=$(npm pack "@rentnerkev/pdf@$version" --ignore-scripts --silent)
@@ -174,7 +174,7 @@ Up to 1.3.0, the Windows addons contain the build time and a random debug ID. Th
 Use a fresh clone, because the MSVC linker counts the builds in an existing target folder. Leave `RUSTFLAGS`, `CARGO_ENCODED_RUSTFLAGS` and `RUSTC_WORKSPACE_WRAPPER` unset. Cargo hashes even an empty workspace wrapper into the engine. These commands repeat the main package and the Linux x64 package:
 
 ```sh
-version=1.3.0
+version=1.3.1
 git clone --depth 1 --branch "v$version" https://github.com/RentnerKev/RentnerPDF.git release
 cd release
 bun install --frozen-lockfile --ignore-scripts
