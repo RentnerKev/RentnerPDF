@@ -14,14 +14,12 @@ RentnerPDF is a PDF engine for JavaScript and TypeScript with a Rust core. Build
 
 ## Performance
 
-The native RentnerPDF results and the measurements for pdfmake 0.3.16 and React-PDF 4.9.2 use the same runner and Node.js version for each focus area. Change compares the RentnerPDF releases on invoice throughput, timer drift p99 and the warm median for the two documents. Memory figures show peak RSS. [v1.3.0 (`f12ccef`)](https://github.com/RentnerKev/RentnerPDF/commit/f12ccefbdd884beb34d50e3e5c591f5417ec5518) · [v1.3.1 (`37add9c`)](https://github.com/RentnerKev/RentnerPDF/commit/37add9caf0626e6c431261fc243202669c1b20b7) · [Benchmark run](https://github.com/RentnerKev/RentnerPDF/actions/runs/50516759484)
-
 | Focus area                                          | RentnerPDF v1.3.0        | RentnerPDF v1.3.1        | Change | pdfmake                 | React-PDF               |
 | --------------------------------------------------- | ------------------------ | ------------------------ | ------ | ----------------------- | ----------------------- |
-| 10,000 invoices, 4 concurrent renders               | 1302.8 docs/s, 131.6 MiB | 1337.6 docs/s, 129.7 MiB | +2.7%  | 54.5 docs/s, 1.27 GiB   | 45.7 docs/s, 7.70 GiB   |
-| HTTP invoice server, timer drift p99                | 2.49 ms at 2144.5 PDFs/s | 2.06 ms at 2314.6 PDFs/s | -17.4% | 313.9 ms at 27.1 PDFs/s | 417.2 ms at 20.9 PDFs/s |
-| 500-page statement, 24,000 rows with running totals | 279.7 ms, 310.7 MiB      | 267.5 ms, 316.7 MiB      | -4.4%  | Not supported           | Not supported           |
-| 100-page text report                                | 37.0 ms, 175.3 MiB       | 36.9 ms, 178.6 MiB       | -0.3%  | 959.0 ms, 567.7 MiB     | 3997.0 ms, 1023.4 MiB   |
+| 10,000 invoices, 4 concurrent renders               | 1822.4 docs/s, 125.6 MiB | 1871.1 docs/s, 123.9 MiB | +2.7%  | 76.3 docs/s, 1.21 GiB   | 63.9 docs/s, 7.35 GiB   |
+| HTTP invoice server, timer drift p99                | 1.30 ms at 3460.5 PDFs/s | 1.08 ms at 3735.0 PDFs/s | -17.4% | 164.3 ms at 43.7 PDFs/s | 218.4 ms at 33.7 PDFs/s |
+| 500-page statement, 24,000 rows with running totals | 266.1 ms, 304.2 MiB      | 254.5 ms, 310.0 MiB      | -4.4%  | Not supported           | Not supported           |
+| 100-page text report                                | 29.9 ms, 178.6 MiB       | 29.8 ms, 182.0 MiB       | -0.3%  | 776.0 ms, 578.6 MiB     | 3234.3 ms, 1.02 GiB     |
 
 ### PDF viewers
 
