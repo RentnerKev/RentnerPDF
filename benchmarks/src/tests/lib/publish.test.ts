@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process'
 import manifest from '../../../package.json' with { type: 'json' }
 import readmeReference from '../../../references/v1.2.0-readme.json' with { type: 'json' }
 import v121Readme from '../../../references/v1.2.1-readme.json' with { type: 'json' }
+import v130Readme from '../../../references/v1.3.0-readme.json' with { type: 'json' }
 import { referenceIds } from '../../lib/publish-focus.ts'
 import { publishedReport } from '../../lib/publish.ts'
 import {
@@ -192,6 +193,11 @@ const withReferences = (...ids: ScenarioId[]) => {
 const fromV121 = (result: BenchmarkResults): BenchmarkResults => ({
     ...result,
     environment: { ...result.environment, commit: v121Readme.baselineCommit },
+})
+/** The same result, measured from the published v1.3.0 commit. */
+const fromV130 = (result: BenchmarkResults): BenchmarkResults => ({
+    ...result,
+    environment: { ...result.environment, commit: v130Readme.baselineCommit },
 })
 const onlyNode = (result: BenchmarkResults): BenchmarkResults => ({
     ...result,
@@ -465,6 +471,9 @@ describe('release benchmark publication', () => {
         expect(report).toContain(
             '| 100-page text report | 36.5 ms, 176.6 MiB | 5.00 ms, 5.0 MiB | ×7.309, ×35.313 | 29.2 ms, 141.3 MiB |',
         )
+        expect(report).toContain(
+            'The published v1.2.1 HTTP values were themselves projected for the v1.2.0 runner.',
+        )
         // Another baseline keeps the measured values and their description.
         const unprojected = performanceSection(
             compareReleases([group]),
@@ -472,6 +481,34 @@ describe('release benchmark publication', () => {
         )
         expect(unprojected).toContain('use the same runner and Node.js version')
         expect(unprojected).toContain('200.0 docs/s, 5.0 MiB | 250.0 docs/s')
+    })
+
+    test('projects paired v1.3.0 comparisons onto the published v1.3.0 run', () => {
+        const group = withReferences('s8', 's12', 's3', 's13')
+        const comparison = compareReleases([
+            { ...group, baseline: fromV130(group.baseline) },
+        ])
+        const section = performanceSection(comparison, options)
+        expect(section).toContain(
+            '| 10,000 invoices, 4 concurrent renders | 1822.4 docs/s, 125.6 MiB | 2278.1 docs/s, 100.5 MiB | +25.0% | 911.2 docs/s, 251.3 MiB | 455.6 docs/s, 502.6 MiB |',
+        )
+        expect(section).toContain(
+            '| HTTP invoice server, timer drift p99 | 1.30 ms at 3460.5 PDFs/s | 1.04 ms at 4325.7 PDFs/s | -20.0% | 2.61 ms at 1730.3 PDFs/s | 5.22 ms at 865.1 PDFs/s |',
+        )
+        expect(section).toContain(
+            '| 500-page statement, 24,000 rows with running totals | 266.1 ms, 304.2 MiB | 212.9 ms, 243.3 MiB | -20.0% | Not supported | Not supported |',
+        )
+        expect(section).toStartWith('## Performance\n\n| Focus area |')
+        const report = publishedReport(comparison, options)
+        expect(report).toContain(
+            `${repository}/blob/${v130Readme.baselineCommit}/README.md#performance`,
+        )
+        expect(report).toContain(
+            '| 100-page text report | 29.9 ms, 178.6 MiB | 5.00 ms, 5.0 MiB | ×5.984, ×35.723 | 23.9 ms, 142.9 MiB |',
+        )
+        expect(report).toContain(
+            'The published v1.3.0 values were themselves projected onto the published v1.2.1 run.',
+        )
     })
 
     test('requires reference versions, runner, candidate commit, complete Node.js rows and valid gates', () => {

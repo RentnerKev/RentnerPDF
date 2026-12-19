@@ -1,6 +1,7 @@
 import readmeReference from '../../references/v1.2.0-readme.json' with { type: 'json' }
 import s13Readme from '../../references/v1.2.1-s13-readme.json' with { type: 'json' }
 import publishedV121 from '../../references/v1.2.1-readme.json' with { type: 'json' }
+import publishedV130 from '../../references/v1.3.0-readme.json' with { type: 'json' }
 import type { RunRecord, LibraryInfo } from '../measure/Types/result.ts'
 import { formatBytes, formatMs, formatRate, known } from './format.ts'
 import type { ReleaseComparison } from './release-comparison.ts'
@@ -126,24 +127,30 @@ export const focusValue = (record: RunRecord) => {
 }
 
 /**
- * Projects paired results onto the published v1.2.1 run, so the README
- * keeps the published v1.2.1 values. Every figure of a focus area is
- * multiplied by the ratio between the published and the re-measured v1.2.1
+ * The README figures each release published since paired runs began, by the
+ * commit that a later run measures as its baseline.
+ */
+const publishedRuns = [publishedV121, publishedV130]
+
+/**
+ * Projects paired results onto the published run of the baseline release,
+ * so the README keeps its published values. Every figure of a focus area is
+ * multiplied by the ratio between the published and the re-measured baseline
  * figure. The change between releases stays the same-runner change.
  */
 export function publishedRunnerProjection(
     comparison: ReleaseComparison,
     repository: string,
 ) {
-    if (
-        comparison.mode !== 'paired' ||
-        comparison.baseline.commit !== publishedV121.baselineCommit
+    const reference = publishedRuns.find(
+        ({ baselineCommit }) => baselineCommit === comparison.baseline.commit,
     )
-        return undefined
+    if (comparison.mode !== 'paired' || !reference) return undefined
     return {
-        link: `[Published v${comparison.baseline.version} results](${repository}/blob/${publishedV121.baselineCommit}/README.md#performance)`,
+        link: `[Published v${comparison.baseline.version} results](${repository}/blob/${reference.baselineCommit}/README.md#performance)`,
+        note: reference.note,
         scale: (id: FocusId, baseline: RunRecord) => {
-            const published = publishedV121.rows[id]
+            const published = reference.rows[id]
             const [primary, secondary] = focusFigures(baseline)
             const factors = [
                 published.primary / primary,
