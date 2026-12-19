@@ -82,9 +82,10 @@ test('release reporting measures baseline and candidate on one runner and publis
 
 test('the live preview of both revisions is measured in one viewer job', () => {
     const viewer = workflow.jobs.viewer.steps.map(({ run }) => run).join('\n')
-    expect(viewer).toContain(
-        'export RENTNERPDF_BASELINE="$RUNNER_TEMP/viewer-baseline"',
-    )
+    // Inside the checkout, the baseline's imports resolve from the root
+    // node_modules; below RUNNER_TEMP they do not resolve at all.
+    expect(viewer).toContain('export RENTNERPDF_BASELINE=rentnerpdf-baseline')
+    expect(viewer).not.toContain('RENTNERPDF_BASELINE="$RUNNER_TEMP')
     for (const variant of ['baseline', 'candidate'])
         expect(viewer).toContain(
             `"$builds/benchmark-build-${variant}/benchmark-engines.tar"`,
