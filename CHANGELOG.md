@@ -1,5 +1,51 @@
 # Changelog
 
+## v1.3.1
+
+[v1.3.0...v1.3.1](https://github.com/RentnerKev/RentnerPDF/compare/v1.3.0...v1.3.1)
+
+### Highlights
+
+- **Preview a document while it is edited.** With `input` and `render`, `PdfPreview` draws the pages of the engine's layout on a canvas instead of reloading a PDF in an iframe. A server can create them with `renderPreview()`, so the browser loads no WebAssembly, and lines and page breaks match the exported PDF. Page, scroll position, zoom and search stay in place, and `onElementClick` reports elements with an `id` or `data-*` attributes. [#326](https://github.com/RentnerKev/RentnerPDF/pull/326) · [#329](https://github.com/RentnerKev/RentnerPDF/pull/329)
+- **Export and merge existing PDFs.** `exportPages()` writes selected pages in any order, turned in steps of 90 degrees, and `mergePdfs()` combines whole files or page ranges. Text stays selectable, links and bookmarks follow their pages, and form fields keep their values. The new Export tab of the viewer selects, reorders and turns pages and adds files from the device. [#338](https://github.com/RentnerKev/RentnerPDF/pull/338) · [#340](https://github.com/RentnerKev/RentnerPDF/pull/340) · [#341](https://github.com/RentnerKev/RentnerPDF/pull/341) · [#342](https://github.com/RentnerKev/RentnerPDF/pull/342)
+- **Highlight text and add comments in the viewer.** A new Comments tab lists them, and printed or downloaded PDFs contain them as annotations that other PDF programs show. [#351](https://github.com/RentnerKev/RentnerPDF/pull/351)
+- **Read embedded e-invoices.** With `toolbar={{ invoice: true }}`, a sidebar tab shows the number, type, date, seller, buyer, currency, totals and profile of an embedded Factur-X, ZUGFeRD or XRechnung CII invoice and downloads its XML byte for byte. The data stays in the browser. [#352](https://github.com/RentnerKev/RentnerPDF/pull/352)
+- **End long text with an ellipsis.** `truncate`, `text-ellipsis` and `line-clamp-*` cut text with `…` as in the browser, also in table and data-table cells. [#347](https://github.com/RentnerKev/RentnerPDF/pull/347)
+
+### Viewer
+
+- `PdfViewer` takes `page`, `scale` and `searchQuery` with their change callbacks, so the app's own navigation and the toolbar of the viewer stay in step. [#346](https://github.com/RentnerKev/RentnerPDF/pull/346)
+- Printed and downloaded forms shape values in Arabic, Devanagari and other complex scripts and break their lines. `formFonts` adds fonts for scripts that neither the PDF nor the bundled Noto Sans covers. The browser loads the shaping engine only when a value needs it. [#350](https://github.com/RentnerKev/RentnerPDF/pull/350)
+- A `{ document }` source accepts `fonts`, `defaultFont` and `fontFallback`. [#326](https://github.com/RentnerKev/RentnerPDF/pull/326)
+- `getPdfBlob()` of an opened PDF takes a page selection, other PDFs `before` and `after`, `formFonts` and `annotations`. `getInvoiceFile()` returns the name and bytes of the embedded invoice. [#340](https://github.com/RentnerKev/RentnerPDF/pull/340) · [#342](https://github.com/RentnerKev/RentnerPDF/pull/342) · [#350](https://github.com/RentnerKev/RentnerPDF/pull/350) · [#351](https://github.com/RentnerKev/RentnerPDF/pull/351) · [#352](https://github.com/RentnerKev/RentnerPDF/pull/352)
+
+### API
+
+- `exportPages()`, `mergePdfs()` and `renderPreview()` are available as functions, on `Engine` and on `WorkerEngine`. `@rentnerkev/pdf/react` adds `renderToPreview()`. The Rust core adds `Engine::export_pages` and `Engine::merge_pdfs`, and the new error codes are `INVALID_PAGE_SELECTION` and `UNSUPPORTED_PDF`. [#326](https://github.com/RentnerKev/RentnerPDF/pull/326) · [#338](https://github.com/RentnerKev/RentnerPDF/pull/338) · [#341](https://github.com/RentnerKev/RentnerPDF/pull/341)
+- `onProgress` (experimental) reports the stage, the page and an estimated fraction of a render in `render`, `renderDetailed`, `renderPreview`, `renderToStream`, the React render functions and the worker engine. `renderMany` reports one batch, and `usePdf` keeps the latest update in `state.progress`. [#364](https://github.com/RentnerKev/RentnerPDF/pull/364)
+- The live preview is experimental, like `PdfPreview`. Elements gain an optional `dataset`, which never reaches the PDF. All IR changes are additive, and the worker protocol stays `rentnerpdf-worker/1` with new requests. [#326](https://github.com/RentnerKev/RentnerPDF/pull/326) · [#341](https://github.com/RentnerKev/RentnerPDF/pull/341) · [#364](https://github.com/RentnerKev/RentnerPDF/pull/364)
+
+### Behavior changes
+
+Existing documents and viewers can look different:
+
+- `truncate` and `text-ellipsis` show `…` where they only clipped before. The PDF contains only the visible text of such a line, so search and copy do not find the rest. A font without `…` gets three periods. [#347](https://github.com/RentnerKev/RentnerPDF/pull/347)
+- Where the OpenType specification leaves a case open, the text shaper now does what HarfRust 0.16.2, a port of HarfBuzz, does: marks, ligatures, vertical text, default ignorable characters and dotted circles for broken syllables. About ninety scripts use the Universal Shaping Engine, including Sinhala, Mongolian and N'Ko, so their glyphs and positions can change. [#349](https://github.com/RentnerKev/RentnerPDF/pull/349) · [#356](https://github.com/RentnerKev/RentnerPDF/pull/356) · [#360](https://github.com/RentnerKev/RentnerPDF/pull/360) · [#361](https://github.com/RentnerKev/RentnerPDF/pull/361) · [#362](https://github.com/RentnerKev/RentnerPDF/pull/362)
+- The sidebar of `PdfViewer` gets the Export and Comments tabs and is up to 20 pixels wider. Both tabs follow the `download` option of `toolbar`, and `exportPages` and `annotations` set them separately. While the viewer has the focus, `H` and `C` add a highlight or a comment. [#340](https://github.com/RentnerKev/RentnerPDF/pull/340) · [#351](https://github.com/RentnerKev/RentnerPDF/pull/351)
+
+### Fixes and compatibility
+
+- Vertical text in TrueType fonts without a `VORG` table stands at the right height, and contextual lookups with a nested ligature shape the rest of the text. TrueType hinting in the viewer and in drawn letterheads gives the same points as skrifa. [#344](https://github.com/RentnerKev/RentnerPDF/pull/344)
+- In Next.js, `PdfPreview` returns its `fallback` on the server instead of failing, and `createWorkerEngine()` starts with Turbopack without copied files or `assetBaseUrl`. [#329](https://github.com/RentnerKev/RentnerPDF/pull/329)
+- Runnable Next.js and TanStack Start examples show the viewer and the live preview from a server route or a Web Worker. The code of the Node.js, Bun and Cloudflare Workers recipes is now type-checked and tested. [#329](https://github.com/RentnerKev/RentnerPDF/pull/329) · [#353](https://github.com/RentnerKev/RentnerPDF/pull/353) · [#354](https://github.com/RentnerKev/RentnerPDF/pull/354)
+
+### Build and verification
+
+- Two builds of one commit give the same bytes for every release artifact, and the `Repeatable builds` workflow checks it. [Repeat a release build](.github/AUTOMATION.md#repeat-a-release-build) · [#337](https://github.com/RentnerKev/RentnerPDF/pull/337)
+- CI measures the statement coverage, which is above 90 % for Rust and TypeScript. [#339](https://github.com/RentnerKev/RentnerPDF/pull/339) · [#345](https://github.com/RentnerKev/RentnerPDF/pull/345)
+- The toolchain moves to Bun 1.5.0, and Bun's built-in linter replaces oxlint. Applications still need Bun 1.4.0 or later. Unused code and duplicate helpers are removed without changing the public API. [#355](https://github.com/RentnerKev/RentnerPDF/pull/355) · [#365](https://github.com/RentnerKev/RentnerPDF/pull/365)
+- New pages describe the governance, architecture, security model and roadmap of the project. [#335](https://github.com/RentnerKev/RentnerPDF/pull/335)
+
 ## v1.3.0
 
 [v1.2.1...v1.3.0](https://github.com/RentnerKev/RentnerPDF/compare/v1.2.1...v1.3.0)
