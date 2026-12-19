@@ -16,12 +16,12 @@ impl Document {
     /// first XML file that looks like such an invoice.
     pub fn invoice(&self) -> Result<Option<InvoiceFile>, Error> {
         let mut meter = Meter::new(MAX_WORK);
-        embedded_invoice::find(self.indexed.xref(), &self.parse, &mut meter, None).map_err(
-            |stop| match stop {
+        embedded_invoice::find(self.indexed.xref(), &self.parse, &mut meter, None).map_err(|stop| {
+            match stop {
                 Stop::Invalid => Error::InvalidPdf,
                 Stop::Refused(_) | Stop::Aborted(_) => Error::Limit,
-            },
-        )
+            }
+        })
     }
 }
 

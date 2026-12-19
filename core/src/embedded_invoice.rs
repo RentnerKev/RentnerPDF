@@ -98,7 +98,9 @@ impl Engine {
         let damaged = page_export::unreadable(&source);
         let mut meter = Meter::new(budget);
         let parse = syntax::parse_work(&source, budget).map_err(refused)?;
-        meter.charge(parse.bytes).map_err(|_| refused(Refusal::Budget))?;
+        meter
+            .charge(parse.bytes)
+            .map_err(|_| refused(Refusal::Budget))?;
         let pdf = Pdf::new(source).map_err(|error| match error {
             LoadPdfError::Encrypted => refused(Refusal::Encrypted),
             LoadPdfError::Invalid => page_export::unsupported(damaged),
@@ -200,7 +202,10 @@ impl Files<'_> {
 
     fn charge(&mut self, bytes: usize) -> Result<(), Stop> {
         self.proceed()?;
-        Ok(self.meter.charge_bytes(bytes.max(1), 1).map_err(Refusal::from)?)
+        Ok(self
+            .meter
+            .charge_bytes(bytes.max(1), 1)
+            .map_err(Refusal::from)?)
     }
 
     /// The object of an entry, unless it was already there.
@@ -216,7 +221,9 @@ impl Files<'_> {
 
     fn tree(&mut self, node: &Dict, depth: usize) -> Result<(), Stop> {
         if depth >= MAX_DEPTH {
-            return Err(Refusal::Structure("the name tree of its files is nested too deeply").into());
+            return Err(
+                Refusal::Structure("the name tree of its files is nested too deeply").into(),
+            );
         }
         self.charge(node.data().len())?;
         if let Some(names) = node.get::<Array>(b"Names") {

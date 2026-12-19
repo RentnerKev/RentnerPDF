@@ -663,7 +663,10 @@ fn the_invoice_of_a_pdf_has_its_name_in_the_metadata() {
         .expect("a PDF with an attachment");
     call(&mut runtime, 15, engine, &Request::default(), &[&source]).expect("a search");
     let mut metadata = Reader::new(runtime.result.part(0));
-    assert_eq!(metadata.option(Reader::string).unwrap().as_deref(), Some("factur-x.xml"));
+    assert_eq!(
+        metadata.option(Reader::string).unwrap().as_deref(),
+        Some("factur-x.xml")
+    );
     metadata.finish().expect("nothing after the name");
     assert_eq!(runtime.result.part(1), xml);
 
@@ -675,7 +678,8 @@ fn the_invoice_of_a_pdf_has_its_name_in_the_metadata() {
     assert_eq!(runtime.result.part(0), [0]);
     assert!(runtime.result.part(1).is_empty());
 
-    let error = call(&mut runtime, 15, engine, &Request::default(), &[b"text"]).expect_err("no PDF");
+    let error =
+        call(&mut runtime, 15, engine, &Request::default(), &[b"text"]).expect_err("no PDF");
     assert_eq!(error.code, "UNSUPPORTED_PDF");
     let request = Request::default().u32(0);
     let error = call(&mut runtime, 15, engine, &request, &[&source]).expect_err("extra metadata");

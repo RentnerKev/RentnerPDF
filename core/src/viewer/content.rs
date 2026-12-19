@@ -17,12 +17,12 @@ use crate::interpreter::{Context, InterpreterCache, TransformExt, interpret_page
 use crate::pdf::syntax::object::{Array, Dict, MaybeRef, Object};
 
 use super::{Document, Error};
+pub use crate::embedded_invoice::InvoiceFile;
 #[cfg(target_arch = "wasm32")]
 pub(super) use forms::relay;
 #[cfg(rentnerpdf_layout_viewer)]
 pub(super) use forms::shaper;
 pub use forms::{FieldOption, FieldRegion, FieldType};
-pub use crate::embedded_invoice::InvoiceFile;
 
 const MAX_CONTENT_WORK: u64 = 128 * 1024 * 1024;
 const MAX_LAYOUT_OPERATIONS: usize = 1_000_000;

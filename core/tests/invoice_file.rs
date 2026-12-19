@@ -163,7 +163,10 @@ fn refuses_files_it_cannot_read() {
     let unsupported = ErrorCode::UnsupportedPdf;
     assert_refused(&engine, b"GIF89a", unsupported, "not a PDF");
     assert_refused(&engine, b"%PDF-1.7\n%%EOF", unsupported, "cannot be read");
-    let source = pdf_with(&names("(a) 4 0 R"), vec![file("factur-x.xml", 5), stream("", XML)]);
+    let source = pdf_with(
+        &names("(a) 4 0 R"),
+        vec![file("factur-x.xml", 5), stream("", XML)],
+    );
     let encrypted = String::from_utf8_lossy(&source).replace(
         "/Root 1 0 R",
         "/Root 1 0 R/Encrypt<</Filter/Standard/V 1/R 2/O()/U()/P -44>>",
@@ -189,7 +192,10 @@ fn the_engine_limits_apply() {
         max_asset_bytes: 100,
         ..Limits::default()
     });
-    let message = format!("the PDF has {} bytes, the limit is 100 (maxAssetBytes)", source.len());
+    let message = format!(
+        "the PDF has {} bytes, the limit is 100 (maxAssetBytes)",
+        source.len()
+    );
     assert_refused(&small, &source, ErrorCode::LimitExceeded, &message);
     // The source is read, but the XML expands beyond the work allowed.
     let work = limited(Limits {
@@ -202,7 +208,9 @@ fn the_engine_limits_apply() {
         ErrorCode::LimitExceeded,
         "reading the files of the PDF takes more work than the limit of 1048576 bytes (maxLetterheadParseBytes)",
     );
-    let found = engine().invoice_file(InvoiceSearch::new(source)).expect("within the defaults");
+    let found = engine()
+        .invoice_file(InvoiceSearch::new(source))
+        .expect("within the defaults");
     assert_eq!(found.map(|file| file.xml.len()), Some(xml.len()));
 }
 
@@ -214,7 +222,12 @@ fn refuses_a_name_tree_beyond_its_depth() {
         .collect();
     nodes.push(b"<< /Names [(a) 99 0 R] >>".to_vec());
     let pdf = pdf_with("/Names << /EmbeddedFiles 4 0 R >>", nodes);
-    assert_refused(&engine(), &pdf, ErrorCode::LimitExceeded, "nested too deeply");
+    assert_refused(
+        &engine(),
+        &pdf,
+        ErrorCode::LimitExceeded,
+        "nested too deeply",
+    );
 }
 
 #[test]
