@@ -46,6 +46,12 @@ Existing documents and viewers can look different:
 - The toolchain moves to Bun 1.5.0, and Bun's built-in linter replaces oxlint. Applications still need Bun 1.4.0 or later. Unused code and duplicate helpers are removed without changing the public API. [#355](https://github.com/RentnerKev/RentnerPDF/pull/355) · [#365](https://github.com/RentnerKev/RentnerPDF/pull/365)
 - New pages describe the governance, architecture, security model and roadmap of the project. [#335](https://github.com/RentnerKev/RentnerPDF/pull/335)
 
+### Performance measurements
+
+v1.3.0 and v1.3.1 ran back to back on the same GitHub Actions runner for each scenario group, and all 48 paired measurements passed the PDF correctness checks. The [performance table](README.md#performance) now shows both releases from this run without a projection, so its v1.3.0 figures differ from the v1.3.0 README. This release has no performance work, and generation stays close to v1.3.0: throughput for 10,000 invoices went from 1,302.8 to 1,337.6 documents per second, the HTTP invoice server from 2,144.5 to 2,314.6 PDFs per second with 2.06 instead of 2.49 ms of p99 timer drift, and the 500-page statement from 279.7 to 267.5 ms. Some small documents are slower: the one-page invoice took 1.67 instead of 1.43 ms on native Node.js, and parallel `render()` calls of it on the native engines reached 2–7 % fewer documents per second. [#366](https://github.com/RentnerKev/RentnerPDF/pull/366)
+
+The live preview shows an edit of the two-page invoice after a median of 73.7 ms through a server route that waits 50 ms and answers at 10 Mbit/s, and after 14.6 ms with the engine in a Web Worker. v1.3.0 reloaded the PDF and needed 464.2 ms. For the 100-page report, the times are 92.9 and 53.3 ms instead of 606.9 ms. In the [viewer comparison](README.md#pdf-viewers), RentnerPDF had the lowest median time to the first visible page for all three documents, for example 174 ms for the one-page invoice against 199 ms with PDF.js. The [benchmark report](docs/benchmarks.md) includes runner details, raw data and reproduction steps, and `benchmarks/references/viewer.json` holds every viewer sample. [#326](https://github.com/RentnerKev/RentnerPDF/pull/326) · [#366](https://github.com/RentnerKev/RentnerPDF/pull/366)
+
 ## v1.3.0
 
 [v1.2.1...v1.3.0](https://github.com/RentnerKev/RentnerPDF/compare/v1.2.1...v1.3.0)
