@@ -35,7 +35,7 @@ reviews:
           instructions: |
               Focus on TypeScript correctness, the public API, parity between the native and the
               WebAssembly engine, async behavior, cleanup and safe server/client separation.
-              Ignore formatting-only feedback and issues already enforced by Bun fmt or Oxlint.
+              Ignore formatting-only feedback and issues already enforced by Bun fmt or bun lint.
         - path: 'scripts/**'
           instructions: |
               Focus on failure propagation, cleanup, command injection, path handling and reliable
@@ -51,7 +51,7 @@ reviews:
         docstrings:
             mode: 'off'
     tools:
-        # Oxlint and Bun fmt own these files.
+        # bun lint and Bun fmt own these files.
         biome:
             enabled: false
         markdownlint:

@@ -246,10 +246,10 @@ describe('schedulePdfRender', () => {
                 debounceMs: 0,
                 update: holder.update,
             })
-            // oxlint-disable-next-line no-await-in-loop -- one engine at a time
+            // eslint-disable-next-line no-await-in-loop -- one engine at a time
             await tick()
             calls.at(-1)?.resolve(result('a'))
-            // oxlint-disable-next-line no-await-in-loop -- one engine at a time
+            // eslint-disable-next-line no-await-in-loop -- one engine at a time
             await tick()
             expect(holder.current().status).toBe('done')
         }

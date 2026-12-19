@@ -42,7 +42,7 @@ export async function eventually(
     const end = performance.now() + ms
     while (!condition()) {
         if (performance.now() > end) return false
-        // oxlint-disable-next-line no-await-in-loop -- polling waits between checks
+        // eslint-disable-next-line no-await-in-loop -- polling waits between checks
         await new Promise((resolve) => setTimeout(resolve, 5))
     }
     return true

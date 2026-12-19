@@ -31,7 +31,7 @@ export const measureBudgets = async (
     const samples: Record<string, number[]> = {}
     for (const budget of active) {
         if (budget.metric.kind !== 'binary-size') continue
-        // oxlint-disable-next-line no-await-in-loop -- small files, read in order
+        // eslint-disable-next-line no-await-in-loop -- small files, read in order
         samples[budget.id] = [await binarySize(budget.metric)]
     }
     await mkdir(budgetResultsDir, { recursive: true })
@@ -51,9 +51,9 @@ export const measureBudgets = async (
             log(
                 `repeat ${repeat}/${repeats}: ${run.scenario} ${run.runtime} ${libraries.join(',')}`,
             )
-            // oxlint-disable-next-line no-await-in-loop -- clear last run's result before reusing its path
+            // eslint-disable-next-line no-await-in-loop -- clear last run's result before reusing its path
             await rm(out, { force: true })
-            // oxlint-disable-next-line no-await-in-loop -- measurements must never overlap
+            // eslint-disable-next-line no-await-in-loop -- measurements must never overlap
             const outcome = await runChild(
                 'bun',
                 runScript,
@@ -74,7 +74,7 @@ export const measureBudgets = async (
                 3_600_000,
             )
             try {
-                // oxlint-disable-next-line no-await-in-loop -- see above
+                // eslint-disable-next-line no-await-in-loop -- see above
                 const parsed: unknown = JSON.parse(await readFile(out, 'utf8'))
                 if (isBenchmarkResults(parsed)) results.push(parsed)
             } catch {

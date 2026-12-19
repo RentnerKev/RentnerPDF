@@ -145,7 +145,7 @@ describe('exportPages', () => {
         ]
         for (const each of engines) {
             for (const [pages, path, message] of cases) {
-                // oxlint-disable-next-line no-await-in-loop -- one case at a time
+                // eslint-disable-next-line no-await-in-loop -- one case at a time
                 const error = await settle(
                     each.exportPages(source, {
                         pages: pages as readonly PageSelection[],
@@ -163,7 +163,7 @@ describe('exportPages', () => {
 
     test('refuses files it cannot read and files beyond the limits', async () => {
         for (const each of engines) {
-            // oxlint-disable-next-line no-await-in-loop -- one engine at a time
+            // eslint-disable-next-line no-await-in-loop -- one engine at a time
             const errors = await Promise.all(
                 [fixture('images/rgb.png'), source.subarray(0, 40)].map(
                     (file) => settle(each.exportPages(file, { pages: [0] })),
@@ -199,19 +199,19 @@ describe('exportPages', () => {
     test('stops with its signal and with the engine', async () => {
         const reason = new Error('the tab was closed')
         for (const backend of ['native', 'wasm'] as const) {
-            // oxlint-disable-next-line no-await-in-loop -- one engine at a time
+            // eslint-disable-next-line no-await-in-loop -- one engine at a time
             const closing = await createEngine({ backend })
             const signal = AbortSignal.abort(reason)
             expect(
-                // oxlint-disable-next-line no-await-in-loop
+                // eslint-disable-next-line no-await-in-loop
                 await settle(
                     closing.exportPages(source, { pages: [0], signal }),
                 ),
             ).toMatchObject({ code: 'ABORTED', cause: reason })
-            // oxlint-disable-next-line no-await-in-loop
+            // eslint-disable-next-line no-await-in-loop
             await closing.close()
             expect(
-                // oxlint-disable-next-line no-await-in-loop
+                // eslint-disable-next-line no-await-in-loop
                 await settle(closing.exportPages(source, { pages: [0] })),
             ).toMatchObject({ code: 'ENGINE_CLOSED' })
         }

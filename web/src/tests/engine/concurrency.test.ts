@@ -44,7 +44,7 @@ describe('S9-style concurrency', () => {
                 mostActive = Math.max(mostActive, stats.rendersActive)
                 mostQueued = Math.max(mostQueued, stats.rendersQueued)
             })
-            // oxlint-disable-next-line no-await-in-loop -- one level of parallelism at a time
+            // eslint-disable-next-line no-await-in-loop -- one level of parallelism at a time
             const pdfs = await Promise.all(
                 Array.from({ length: parallel }, () => engine.render(document)),
             )

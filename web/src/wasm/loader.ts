@@ -123,7 +123,7 @@ async function instantiate(
     assetBaseUrl: string | undefined,
 ): Promise<WasmBinding> {
     const failures: unknown[] = []
-    /* oxlint-disable no-await-in-loop -- try the next candidate only after a failed glue import */
+    /* eslint-disable no-await-in-loop -- try the next candidate only after a failed glue import */
     for (const url of await candidates(assetBaseUrl)) {
         const bytes =
             module === undefined && url.startsWith('file:')
@@ -156,7 +156,7 @@ async function instantiate(
         else await binding.default({ module_or_path: source })
         return binding
     }
-    /* oxlint-enable no-await-in-loop */
+    /* eslint-enable no-await-in-loop */
     throw new Error(
         'Cannot load the RentnerPDF WebAssembly engine. Install @rentnerkev/pdf or build the WebAssembly engine; browsers load dist/wasm/pkg from EngineOptions.assetBaseUrl. RENTNERPDF_WASM_PATH can point to rentnerpdf_wasm.js.',
         { cause: failures },

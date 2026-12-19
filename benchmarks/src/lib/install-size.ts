@@ -76,7 +76,7 @@ export const installSize = async (
     let bytes = 0
     while (level.length > 0) {
         const current = level
-        // oxlint-disable-next-line no-await-in-loop -- each level depends on the manifests of the previous one
+        // eslint-disable-next-line no-await-in-loop -- each level depends on the manifests of the previous one
         const visited = await Promise.all(
             current.map(async (dir) => {
                 const [size, manifest] = await Promise.all([

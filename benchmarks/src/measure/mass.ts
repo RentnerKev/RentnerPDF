@@ -49,7 +49,7 @@ const nativeBatch = async (
             const index = next
             next += 1
             if (index >= job.documents) return
-            // oxlint-disable-next-line no-await-in-loop -- each lane renders one document at a time
+            // eslint-disable-next-line no-await-in-loop -- each lane renders one document at a time
             check(index, await renderer.render(batchScenario(index)))
         }
     }
@@ -118,7 +118,7 @@ const poolBatch = async (job: MassJob): Promise<BatchOutcome> => {
                     cpu = process.cpuUsage()
                     start = performance.now()
                     for (const worker of workers) {
-                        // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker_threads port, not a window
+                        // eslint-disable-next-line unicorn/require-post-message-target-origin -- a worker_threads port, not a window
                         worker.postMessage('start')
                     }
                 } else if (message.type === 'sample') {

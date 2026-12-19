@@ -83,7 +83,7 @@ const abandon = (parts: readonly Items[] | undefined): void => {
 
 const settleParts = (parts: Items[], tail: Item[]): Promise<Item[]> => {
     parts.push(tail)
-    // oxlint-disable-next-line typescript/await-thenable -- synchronous parts keep their place in document order
+    // eslint-disable-next-line @typescript-eslint/await-thenable -- synchronous parts keep their place in document order
     return Promise.all(parts).then((settled) => settled.flat())
 }
 

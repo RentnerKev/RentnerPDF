@@ -76,7 +76,7 @@ export async function readStream(stream: PreludeStream): Promise<Uint8Array> {
         const reader = stream.getReader()
         try {
             for (;;) {
-                // oxlint-disable-next-line no-await-in-loop -- the reader delivers chunks in order
+                // eslint-disable-next-line no-await-in-loop -- the reader delivers chunks in order
                 const { done, value } = await reader.read()
                 if (done) break
                 chunks.push(value)

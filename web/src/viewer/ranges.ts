@@ -198,7 +198,7 @@ export class PdfRanges {
         )
         if (!all && escalate && !gaps.length) gaps = this.#gaps(0, total)
         for (let i = 0; i < gaps.length; i += 4) {
-            // oxlint-disable-next-line no-await-in-loop -- Bounded batches of up to 4 concurrent ranges.
+            // eslint-disable-next-line no-await-in-loop -- Bounded batches of up to 4 concurrent ranges.
             await Promise.all(
                 gaps
                     .slice(i, i + 4)

@@ -80,7 +80,7 @@ describe('buildPlayground', () => {
         )
         const withElements: string[] = []
         for (const file of scripts) {
-            // oxlint-disable-next-line no-await-in-loop -- a few small files
+            // eslint-disable-next-line no-await-in-loop -- a few small files
             const code = await Bun.file(join(lib, file)).text()
             if (code.includes('rentnerpdf.element')) withElements.push(file)
         }

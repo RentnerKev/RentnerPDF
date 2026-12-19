@@ -395,20 +395,20 @@ test('shapes form text with the fonts of the application', async () => {
             ['漢字', 'fonts/NotoSansCJKjp-Subset.otf'],
         ] as const) {
             const formValues = { notes }
-            // oxlint-disable-next-line no-await-in-loop -- One document answers one request at a time.
+            // eslint-disable-next-line no-await-in-loop -- One document answers one request at a time.
             expect(await failure({ formValues })).toMatchObject({
                 code: 'INCOMPLETE_RENDER',
                 message: expect.stringContaining('formFonts'),
             })
-            // oxlint-disable-next-line no-await-in-loop -- As above.
+            // eslint-disable-next-line no-await-in-loop -- As above.
             const filled = await pdf.getPdfBlob({
                 formValues,
                 formFonts: [fixture(font)],
             })
-            // oxlint-disable-next-line no-await-in-loop -- As above.
+            // eslint-disable-next-line no-await-in-loop -- As above.
             const reopened = await openPdf(filled)
             try {
-                // oxlint-disable-next-line no-await-in-loop -- As above.
+                // eslint-disable-next-line no-await-in-loop -- As above.
                 const { fields, text } = await reopened.getPageContent(0)
                 expect(fields).toMatchObject([{ name: 'notes', value: notes }])
                 expect(text.map((run) => run.text)).toContain(notes)

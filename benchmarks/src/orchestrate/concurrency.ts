@@ -37,7 +37,7 @@ export const measureConcurrency = async (
             warmup: plan.warmup,
             out: join(outDir, `${library}-s9-${runtime}-${level}.pdf`),
         }
-        // oxlint-disable-next-line no-await-in-loop -- measurements must never overlap
+        // eslint-disable-next-line no-await-in-loop -- measurements must never overlap
         const result = await runJobPoint(
             runtime,
             childScripts.concurrency,
@@ -49,11 +49,11 @@ export const measureConcurrency = async (
             return { ...base, concurrency: points, error: result.error }
         }
         points.push(result.point)
-        // oxlint-disable-next-line no-await-in-loop -- one gate at a time
+        // eslint-disable-next-line no-await-in-loop -- one gate at a time
         const bytes = new Uint8Array(await readFile(job.out))
         gates.push({
             label,
-            // oxlint-disable-next-line no-await-in-loop -- see above
+            // eslint-disable-next-line no-await-in-loop -- see above
             gate: await runGate(bytes, job.out, invoiceScenario),
         })
     }

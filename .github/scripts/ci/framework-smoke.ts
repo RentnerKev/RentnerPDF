@@ -393,7 +393,7 @@ async function frameworkSmoke(options: FrameworkSmokeOptions): Promise<void> {
         for (const [index, preset] of options.presets.entries()) {
             const runtime = presetRuntime(preset)
             rmSync(join(project, '.output'), { recursive: true, force: true })
-            // oxlint-disable-next-line no-await-in-loop -- presets build one after another into the same .output
+            // eslint-disable-next-line no-await-in-loop -- presets build one after another into the same .output
             await run(
                 runtime,
                 [...(runtime === 'bun' ? ['--bun'] : []), vite, 'build'],
@@ -405,7 +405,7 @@ async function frameworkSmoke(options: FrameworkSmokeOptions): Promise<void> {
             )
             // The fixture's routeTree.gen.ts comes from the first build.
             if (index === 0 && prepared.temporary)
-                // oxlint-disable-next-line no-await-in-loop -- runs once, after the first build
+                // eslint-disable-next-line no-await-in-loop -- runs once, after the first build
                 await typecheck(project, env)
             // Run the output away from the project, as a deployment would.
             const deployed = mkdtempSync(join(tmpdir(), 'rentnerpdf-output-'))
@@ -415,9 +415,9 @@ async function frameworkSmoke(options: FrameworkSmokeOptions): Promise<void> {
                 verbatimSymlinks: true,
             })
             checkOutput(join(deployed, '.output'), preset)
-            // oxlint-disable-next-line no-await-in-loop -- one server at a time
+            // eslint-disable-next-line no-await-in-loop -- one server at a time
             const port = await freePort()
-            // oxlint-disable-next-line no-await-in-loop -- one server at a time
+            // eslint-disable-next-line no-await-in-loop -- one server at a time
             await serve(
                 runtime,
                 ['.output/server/index.mjs'],

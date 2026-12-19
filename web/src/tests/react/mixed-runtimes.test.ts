@@ -31,7 +31,7 @@ describe('mixed runtimes', () => {
             ['InvoiceAmount', Own.InvoiceAmount, {}],
             ['InvoiceDate', Own.InvoiceDate, {}],
         ] as const) {
-            // oxlint-disable-next-line no-await-in-loop -- one render per component
+            // eslint-disable-next-line no-await-in-loop -- one render per component
             await expect(
                 renderToMarkup(
                     react(

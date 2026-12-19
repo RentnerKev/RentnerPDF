@@ -34,7 +34,7 @@ describe('cancellation', () => {
             () => engine.renderDetailed(labelDocument('x'), { signal }),
             () => render(labelDocument('x'), { signal }),
         ]) {
-            // oxlint-disable-next-line no-await-in-loop -- one case at a time
+            // eslint-disable-next-line no-await-in-loop -- one case at a time
             const error = await settle(run())
             expect(error).toBeInstanceOf(RentnerPdfError)
             expect(error).toMatchObject({ code: 'ABORTED', cause: reason })
@@ -127,10 +127,10 @@ describe('cancellation', () => {
         ]) {
             const pending = new AbortController()
             const rendering = settle(run(pending.signal))
-            // oxlint-disable-next-line no-await-in-loop -- one case at a time
+            // eslint-disable-next-line no-await-in-loop -- one case at a time
             await new Promise((resolve) => setTimeout(resolve, 5))
             pending.abort()
-            // oxlint-disable-next-line no-await-in-loop -- one case at a time
+            // eslint-disable-next-line no-await-in-loop -- one case at a time
             expect(await rendering).toMatchObject({ code: 'ABORTED' })
         }
         const timedOut = await settle(

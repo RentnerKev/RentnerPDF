@@ -55,10 +55,10 @@ const wasm = (
 // The copy import may follow a user-supplied byte source callback. Use
 // captured intrinsics to initialize the complete Rust allocation.
 const ByteArray = Uint8Array
-// oxlint-disable-next-line typescript/unbound-method -- called with the destination as its receiver
+// eslint-disable-next-line @typescript-eslint/unbound-method -- called with the destination as its receiver
 const copyBytes = Uint8Array.prototype.set
 const apply = Reflect.apply
-// oxlint-disable-next-line typescript/unbound-method -- invoked with the actual WebAssembly memory
+// eslint-disable-next-line @typescript-eslint/unbound-method -- invoked with the actual WebAssembly memory
 const memoryBuffer = Object.getOwnPropertyDescriptor(
     wasm.Memory.prototype,
     'buffer',

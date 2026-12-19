@@ -862,10 +862,10 @@ describe('WebAssembly backend', () => {
         const embedded = await native.render(letter())
         expect(Buffer.compare(await wasm.render(letter()), embedded)).toBe(0)
         for (const standard of ['pdf-a-3b', 'pdf-ua-1'] as const) {
-            // oxlint-disable-next-line no-await-in-loop -- one standard after another
+            // eslint-disable-next-line no-await-in-loop -- one standard after another
             const drawn = await native.render(letter(standard))
             expect(pageCount(drawn)).toBe(1)
-            // oxlint-disable-next-line no-await-in-loop -- one standard after another
+            // eslint-disable-next-line no-await-in-loop -- one standard after another
             const refused = await wasm
                 .render(letter(standard))
                 .catch((caught: unknown) => caught)

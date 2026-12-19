@@ -12,7 +12,7 @@ Report vulnerabilities privately using the [security policy](../SECURITY.md), ne
 
 Fork the repository and create a branch such as `fix/table-page-break` or `feat/running-totals`. You need:
 
-- Bun as declared in `package.json` (currently 1.4.5).
+- Bun as declared in `package.json` (currently 1.5.0).
 - Rust via [rustup](https://rustup.rs). The toolchain, components and the `wasm32-unknown-unknown` target are pinned in `core/rust-toolchain.toml`; rustup installs them on first use inside `core/`.
 
 ```bash

@@ -50,14 +50,14 @@ const counted = (documents: readonly RenderInput[]) => {
 /** An async input that yields a document every few milliseconds. */
 async function* slowDocuments(count: number): AsyncGenerator<DocumentInput> {
     for (let index = 0; index < count; index += 1) {
-        // oxlint-disable-next-line no-await-in-loop -- a slow source, like a database cursor
+        // eslint-disable-next-line no-await-in-loop -- a slow source, like a database cursor
         await new Promise((resolve) => setTimeout(resolve, 2))
         yield labelDocument(`async ${index}`)
     }
 }
 
 const pdfOf = (item: BatchResult | undefined): Uint8Array => {
-    // oxlint-disable-next-line typescript/no-base-to-string -- any value describes the failure
+    // eslint-disable-next-line @typescript-eslint/no-base-to-string -- any value describes the failure
     if (item?.ok !== true) throw new Error(`not rendered: ${String(item)}`)
     return item.pdf
 }
@@ -421,7 +421,7 @@ describe('renderMany', () => {
     test('concurrency must be a positive integer', async () => {
         const engine = await createEngine()
         for (const concurrency of [0, -1, 1.5, Number.NaN]) {
-            // oxlint-disable-next-line no-await-in-loop -- one case at a time
+            // eslint-disable-next-line no-await-in-loop -- one case at a time
             await expect(
                 collect(engine.renderMany([], { concurrency })),
             ).rejects.toBeInstanceOf(RangeError)

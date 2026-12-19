@@ -173,7 +173,7 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
             thirdPartyNoticesFile,
         ]) {
             const { [`package/${missing}`]: _missing, ...incomplete } = contents
-            // oxlint-disable-next-line no-await-in-loop -- test each incomplete version of the same bundle
+            // eslint-disable-next-line no-await-in-loop -- test each incomplete version of the same bundle
             await Bun.Archive.write(bundle, incomplete, { compress: 'gzip' })
             expect(() =>
                 inspectReleaseArtifacts(directory, commit, manifest),

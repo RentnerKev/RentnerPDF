@@ -27,7 +27,7 @@ export function datasetOf(
         const value: unknown = Reflect.get(attributes, name)
         if (value === undefined || value === null) continue
         result ??= {}
-        // oxlint-disable-next-line typescript/no-base-to-string -- attributes become text like in the DOM
+        // eslint-disable-next-line @typescript-eslint/no-base-to-string -- attributes become text like in the DOM
         result[camelCase(name.slice(5))] = String(value)
     }
     return result

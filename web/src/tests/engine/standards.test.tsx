@@ -211,7 +211,7 @@ describe('standards', () => {
         const engine = await createEngine()
         for (const standard of ['pdf-a-3b', 'pdf-a-4f', 'pdf-ua-1'] as const) {
             const pdf = pdfText(
-                // oxlint-disable-next-line no-await-in-loop -- one standard after another
+                // eslint-disable-next-line no-await-in-loop -- one standard after another
                 await engine.render(
                     <Document
                         title="Letter"

@@ -73,14 +73,14 @@ const main = async (): Promise<void> => {
     // is measured.
     for (const scenario of args.scenarios) {
         if (!isDocumentScenarioId(scenario)) continue
-        // oxlint-disable-next-line no-await-in-loop -- one scenario at a time keeps the output ordered
+        // eslint-disable-next-line no-await-in-loop -- one scenario at a time keeps the output ordered
         await scenarios[scenario].prepare?.()
     }
     for (const scenario of args.scenarios) {
         for (const library of args.libraries) {
             for (const runtime of args.runtimes) {
                 process.stdout.write(`${scenario} ${library} ${runtime} … `)
-                // oxlint-disable-next-line no-await-in-loop -- measurements must never overlap
+                // eslint-disable-next-line no-await-in-loop -- measurements must never overlap
                 const record = await measureRecord(
                     library,
                     scenario,
@@ -90,7 +90,7 @@ const main = async (): Promise<void> => {
                 records.push(record)
                 process.stdout.write(recordStatus(record))
                 // Partial results survive a run that is stopped later.
-                // oxlint-disable-next-line no-await-in-loop -- see above
+                // eslint-disable-next-line no-await-in-loop -- see above
                 await writeFile(file, json())
             }
         }

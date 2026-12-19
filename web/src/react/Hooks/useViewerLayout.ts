@@ -50,7 +50,7 @@ export function useViewerLayout(
                 const next = waiting
                 waiting = undefined
                 try {
-                    // oxlint-disable-next-line no-await-in-loop -- One layout at a time.
+                    // eslint-disable-next-line no-await-in-loop -- One layout at a time.
                     const document = await openPdf(next, {
                         assetBaseUrl: session.assetBaseUrl,
                         signal,

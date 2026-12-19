@@ -70,12 +70,12 @@ async function consumeBody(
     const reader = body.getReader()
     let bytes = 0
     while (true) {
-        // oxlint-disable-next-line no-await-in-loop -- consume one bounded download in order
+        // eslint-disable-next-line no-await-in-loop -- consume one bounded download in order
         const { done, value } = await reader.read()
         if (done) break
         bytes += value.byteLength
         if (bytes > limit) {
-            // oxlint-disable-next-line no-await-in-loop -- discard the rest of the response
+            // eslint-disable-next-line no-await-in-loop -- discard the rest of the response
             await reader.cancel()
             throw new Error(
                 'Public npm registry response exceeds the release size limit',

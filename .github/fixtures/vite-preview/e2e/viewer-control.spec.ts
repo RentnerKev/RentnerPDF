@@ -45,7 +45,7 @@ test('an app and the toolbar move through the same pages', async ({ page }) => {
     const top = () => viewport(page).evaluate((element) => element.scrollTop)
     const before = await top()
     for (let step = 0; step < 5; step++) {
-        // oxlint-disable-next-line no-await-in-loop -- One wheel turn after another.
+        // eslint-disable-next-line no-await-in-loop -- One wheel turn after another.
         await page.mouse.wheel(0, 120)
     }
     await expect.poll(top).toBe(before + 600)

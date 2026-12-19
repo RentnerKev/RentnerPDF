@@ -81,7 +81,7 @@ describe('backend selection', () => {
             wasm: async () => ({ ...wasm, irVersion: () => 7 }),
         }
         for (const backend of ['native', 'wasm'] as const) {
-            // oxlint-disable-next-line no-await-in-loop -- one backend at a time
+            // eslint-disable-next-line no-await-in-loop -- one backend at a time
             await expect(createBackend(backend, loaders)).rejects.toThrow(
                 'reads IR version 7, but this package writes version 1',
             )
@@ -149,7 +149,7 @@ describe('both bindings', () => {
             `<rpdf-document><rpdf-page debug="0">${views.join('')}${'</rpdf-view>'.repeat(depth)}</rpdf-page></rpdf-document>`,
         )
         for (const choice of backends) {
-            // oxlint-disable-next-line no-await-in-loop -- one backend at a time
+            // eslint-disable-next-line no-await-in-loop -- one backend at a time
             const backend = (await loadBackend(choice, undefined, loaders))({
                 ...options,
                 limits: { maxDepth: 200 },
@@ -172,7 +172,7 @@ describe('both bindings', () => {
             '<rpdf-document><rpdf-page></rpdf-page></rpdf-document>',
         )
         for (const choice of backends) {
-            // oxlint-disable-next-line no-await-in-loop -- one backend at a time
+            // eslint-disable-next-line no-await-in-loop -- one backend at a time
             const backend = (await loadBackend(choice, undefined, loaders))(
                 options,
             )
@@ -185,7 +185,7 @@ describe('both bindings', () => {
                             assets: [new Uint8Array(1)],
                             channel: { text },
                         })
-                    // oxlint-disable-next-line no-await-in-loop -- one case at a time
+                    // eslint-disable-next-line no-await-in-loop -- one case at a time
                     await expect(render()).rejects.toThrow(
                         'INVALID_DOCUMENT: channel.text must be an asset index',
                     )

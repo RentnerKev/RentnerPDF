@@ -98,7 +98,7 @@ async function readPdf(
             let size = 0
             const chunks: Uint8Array<ArrayBuffer>[] = []
             while (true) {
-                // oxlint-disable-next-line no-await-in-loop -- A stream must be read sequentially so the limit can stop the next read.
+                // eslint-disable-next-line no-await-in-loop -- A stream must be read sequentially so the limit can stop the next read.
                 const result = await reader.read()
                 throwIfAborted(signal)
                 if (result.done) break

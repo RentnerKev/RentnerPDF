@@ -56,7 +56,7 @@ function serve(failures = 0) {
     const post = (message: unknown) => channel.port1.postMessage(message)
     const settled = async (count: number) => {
         while (answers.length < count) {
-            // oxlint-disable-next-line no-await-in-loop -- waits for answers
+            // eslint-disable-next-line no-await-in-loop -- waits for answers
             await new Promise((resolve) => setTimeout(resolve, 1))
         }
         return answers

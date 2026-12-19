@@ -150,7 +150,7 @@ export function useViewerSearch(
                 page++
             ) {
                 try {
-                    // oxlint-disable-next-line no-await-in-loop -- Keep at most one background request ahead of visible pages.
+                    // eslint-disable-next-line no-await-in-loop -- Keep at most one background request ahead of visible pages.
                     const content = await document.getPageContent(page, {
                         signal,
                         priority: 'background',

@@ -312,7 +312,7 @@ const describe = (node: ReactNode): string => {
     }
     return typeof node === 'string'
         ? `text ${JSON.stringify(node)}`
-        : // oxlint-disable-next-line typescript/no-base-to-string -- describes any other node in the error message
+        : // eslint-disable-next-line @typescript-eslint/no-base-to-string -- describes any other node in the error message
           String(node)
 }
 

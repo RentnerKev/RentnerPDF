@@ -17,7 +17,7 @@ permissions:
     contents: read
 
 env:
-    BUN_VERSION: 1.4.5
+    BUN_VERSION: 1.5.0
     CARGO_TERM_COLOR: always
     # Cargo >= 1.97 fails the build on any warning, including Clippy lints.
     CARGO_BUILD_WARNINGS: deny

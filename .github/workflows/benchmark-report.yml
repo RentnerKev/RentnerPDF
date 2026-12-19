@@ -23,7 +23,7 @@ permissions:
     contents: read
 
 env:
-    BUN_VERSION: 1.4.5
+    BUN_VERSION: 1.5.0
     NODE_VERSION: '24.23.0'
     CARGO_TERM_COLOR: always
     # The candidate is the commit GitHub records as the run's head_sha. On a

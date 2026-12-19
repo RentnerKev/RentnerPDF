@@ -35,7 +35,7 @@ async function readGraphic(reader: ListReader): Promise<Op[]> {
     while (!reader.done) {
         const start = reader.offset
         const code = reader.u8()
-        /* oxlint-disable no-await-in-loop -- the operations follow each other */
+        /* eslint-disable no-await-in-loop -- the operations follow each other */
         if (code === 12) {
             const mask = await readGraphic(new ListReader(reader.block()))
             ops.push({ op: 'mask', ops: mask })
@@ -44,7 +44,7 @@ async function readGraphic(reader: ListReader): Promise<Op[]> {
             const resource = await decodeImage(reader.block())
             ops.push({ op: 'resource', resource, rect })
         } else ops.push(readOperation(reader, code, start, noTables))
-        /* oxlint-enable no-await-in-loop */
+        /* eslint-enable no-await-in-loop */
     }
     return ops
 }

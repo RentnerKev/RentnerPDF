@@ -532,20 +532,20 @@ async function consumerSmoke(options: SmokeOptions): Promise<void> {
                 const script = [install, ...repeat, ...commands]
                     .map((command) => command.join(' '))
                     .join(' && ')
-                // oxlint-disable-next-line no-await-in-loop -- managers and runtimes run one after another against one registry
+                // eslint-disable-next-line no-await-in-loop -- managers and runtimes run one after another against one registry
                 await runInDocker(options.dockerImage, project, script)
             } else {
-                // oxlint-disable-next-line no-await-in-loop -- managers and runtimes run one after another against one registry
+                // eslint-disable-next-line no-await-in-loop -- managers and runtimes run one after another against one registry
                 await run(install[0]!, install.slice(1), project)
                 if (options.runtimes.includes('deno'))
-                    // oxlint-disable-next-line no-await-in-loop -- managers and runtimes run one after another against one registry
+                    // eslint-disable-next-line no-await-in-loop -- managers and runtimes run one after another against one registry
                     await run(
                         'deno',
                         ['run', '--allow-read', denoResolverProbe(project)],
                         project,
                     )
                 for (const [program, ...args] of [...repeat, ...commands])
-                    // oxlint-disable-next-line no-await-in-loop -- the lockfile reinstall precedes rendering
+                    // eslint-disable-next-line no-await-in-loop -- the lockfile reinstall precedes rendering
                     await run(program!, args, project)
             }
             if (registry && mode !== 'wasm') {

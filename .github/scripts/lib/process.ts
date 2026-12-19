@@ -83,11 +83,11 @@ export async function waitForServer(
                 `The server exited with ${child.exitCode ?? child.signalCode}`,
             )
         try {
-            // oxlint-disable-next-line no-await-in-loop -- polls one server until it answers
+            // eslint-disable-next-line no-await-in-loop -- polls one server until it answers
             await fetch(url, { signal: AbortSignal.timeout(5_000) })
             return
         } catch {
-            // oxlint-disable-next-line no-await-in-loop -- polls one server until it answers
+            // eslint-disable-next-line no-await-in-loop -- polls one server until it answers
             await delay(250)
         }
     }

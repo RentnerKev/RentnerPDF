@@ -137,7 +137,7 @@ describe('a live preview', () => {
         expect(live.page(39)).toBeDefined()
         expect(live.page(42)).toBeDefined()
         for (let index = 0; index < 90; index++) {
-            // oxlint-disable-next-line no-await-in-loop -- like the search
+            // eslint-disable-next-line no-await-in-loop -- like the search
             const content = await live.getPageContent(index, {
                 priority: 'background',
             })
@@ -300,7 +300,7 @@ test('memory stays bounded over 500 updates with a changing image', async () => 
     const { signal } = new AbortController()
     const surface = canvas()
     for (let count = 0; count < 500; count++) {
-        // oxlint-disable-next-line no-await-in-loop -- one edit after another
+        // eslint-disable-next-line no-await-in-loop -- one edit after another
         const live = await show(
             document({ title: 'Edits' }, [
                 page({}, [
@@ -311,7 +311,7 @@ test('memory stays bounded over 500 updates with a changing image', async () => 
                 ]),
             ]),
         )
-        // oxlint-disable-next-line no-await-in-loop -- one edit after another
+        // eslint-disable-next-line no-await-in-loop -- one edit after another
         await paint(live, surface, 0, signal)
     }
     const { cache } = session

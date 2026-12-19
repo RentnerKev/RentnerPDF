@@ -11,7 +11,7 @@ const main = async (): Promise<void> => {
     const job = parseJob(process.argv.slice(2), isConcurrencyJob)
     const { renderer } = await setupRenderer(job.library)
     for (let index = 0; index < job.warmup; index += 1) {
-        // oxlint-disable-next-line no-await-in-loop -- the warm-up is sequential
+        // eslint-disable-next-line no-await-in-loop -- the warm-up is sequential
         await renderer.render(invoiceScenario)
     }
     const latencies: number[] = []
@@ -21,7 +21,7 @@ const main = async (): Promise<void> => {
         while (started < job.renders) {
             started += 1
             const start = performance.now()
-            // oxlint-disable-next-line no-await-in-loop -- each lane keeps one render in flight
+            // eslint-disable-next-line no-await-in-loop -- each lane keeps one render in flight
             const bytes = await renderer.render(invoiceScenario)
             latencies.push(performance.now() - start)
             first ??= bytes

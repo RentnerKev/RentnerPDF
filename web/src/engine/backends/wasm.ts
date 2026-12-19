@@ -39,7 +39,7 @@ const restarts = new WeakMap<() => void, number>()
 
 /** The reset function of the glue; builds without it cannot recover. */
 const resetOf = (binding: WasmBinding): (() => void) | undefined => {
-    // oxlint-disable-next-line no-underscore-dangle -- same-IR legacy glue
+    // eslint-disable-next-line no-underscore-dangle -- same-IR legacy glue
     return binding.resetWasm ?? binding.__wbg_reset_state
 }
 

@@ -447,7 +447,7 @@ clientTest('says why there is no invoice data to show', async () => {
                         : invoiceFile(content)
                 },
             })
-            // oxlint-disable-next-line no-await-in-loop -- One viewer after another.
+            // eslint-disable-next-line no-await-in-loop -- One viewer after another.
             await withViewer(
                 ready(document),
                 async ({ get, until, errors }) => {
@@ -901,7 +901,7 @@ clientTest('a page outside the document becomes one inside it', async () => {
         [Number.NaN, 1],
     ] as const) {
         const reported: number[] = []
-        // oxlint-disable-next-line no-await-in-loop -- One viewer at a time.
+        // eslint-disable-next-line no-await-in-loop -- One viewer at a time.
         await withViewer(
             ready(fakeDocument()),
             async ({ get }) => {

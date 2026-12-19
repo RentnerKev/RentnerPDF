@@ -99,7 +99,7 @@ async function measure(
     )
     let sample = await samplePaint(page, revision)
     while (!sample.painted && sample.at - readyAt < 10_000) {
-        // oxlint-disable-next-line no-await-in-loop -- successive samples of the same paint
+        // eslint-disable-next-line no-await-in-loop -- successive samples of the same paint
         sample = await samplePaint(page, revision)
     }
     const loadAt = await page.evaluate(() => {
@@ -137,11 +137,11 @@ for (const size of ['invoice', 'large']) {
                 revision < revisionColors.length;
                 revision += 1
             ) {
-                // oxlint-disable-next-line no-await-in-loop -- each edit starts after the previous observation
+                // eslint-disable-next-line no-await-in-loop -- each edit starts after the previous observation
                 await page
                     .getByRole('button', { name: 'Revise invoice' })
                     .click()
-                // oxlint-disable-next-line no-await-in-loop -- each edit starts after the previous observation
+                // eslint-disable-next-line no-await-in-loop -- each edit starts after the previous observation
                 const update = await measure(page, mode, revision, url)
                 url = update.url
                 updates.push(update.timing)

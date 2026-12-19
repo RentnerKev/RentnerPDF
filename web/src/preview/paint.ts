@@ -333,7 +333,7 @@ class Replay {
         context.setTransform(...multiply(this.#matrix, gradient.transform))
         context.fillStyle = createGradient(context, gradient)
         context.globalAlpha = gradient.opacity
-        // oxlint-disable-next-line unicorn/no-array-fill-with-reference-type -- a canvas
+        // eslint-disable-next-line unicorn/no-array-fill-with-reference-type -- a canvas
         context.fill(moved, rule)
         context.globalAlpha = 1
     }
@@ -353,7 +353,7 @@ class Replay {
         layer.globalCompositeOperation = 'source-in'
         layer.setTransform(...matrix)
         layer.fillStyle = createGradient(layer, gradient)
-        // oxlint-disable-next-line unicorn/no-array-fill-with-reference-type -- a canvas
+        // eslint-disable-next-line unicorn/no-array-fill-with-reference-type -- a canvas
         layer.fill(everything)
         this.#composite(layer, gradient.opacity, 'source-over')
     }
