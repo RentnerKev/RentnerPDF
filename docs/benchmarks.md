@@ -2,7 +2,7 @@
 
 Each measurement reads **v1.3.0 → v1.3.1**. Both versions ran the same workload on the same machine within each group. All required PDF correctness checks passed for the 48 paired measurements. [v1.3.0 (`f12ccef`)](https://github.com/RentnerKev/RentnerPDF/commit/f12ccefbdd884beb34d50e3e5c591f5417ec5518) · [v1.3.1 (`37add9c`)](https://github.com/RentnerKev/RentnerPDF/commit/37add9caf0626e6c431261fc243202669c1b20b7) · [Benchmark run](https://github.com/RentnerKev/RentnerPDF/actions/runs/50516759484) · [Raw results](benchmark-results.json)
 
-The [README performance table](../README.md#performance) includes pdfmake 0.3.16 and React-PDF 4.9.2 for the four focus areas. Each reference used the same runner and Node.js version as the RentnerPDF releases for its scenario. The [raw results](benchmark-results.json) include their measurements and unsupported workloads.
+The [README performance table](../README.md#performance) includes pdfmake 0.3.16 and React-PDF 4.9.2 for the four focus areas. Each reference used the same runner and Node.js version as the RentnerPDF releases for its scenario. The [raw results](benchmark-results.json) include their measurements and unsupported workloads. The README projects its figures onto the published v1.3.0 run, as the [README projection](#readme-projection) describes.
 
 Warm timings measure repeated renders in one process. When a scenario has no throughput batch, its rate is calculated from the warm median. Cold timings include starting a fresh process, loading the engine and rendering once. Peak RSS is the highest resident memory reported by the process. Timings on shared runners can vary between runs.
 
@@ -145,6 +145,17 @@ Warm timings measure repeated renders in one process. When a scenario has no thr
 | Node.js | WASM   | 8           | 9.59 ms → 10.0 ms | 19.0 ms → 19.1 ms | 19.0 ms → 19.4 ms | 800.0 → 787.8   | 157.4 MiB → 180.4 MiB |
 | Bun     | Native | 8           | 4.53 ms → 3.45 ms | 6.97 ms → 5.60 ms | 9.50 ms → 7.36 ms | 1749.1 → 2032.9 | 92.3 MiB → 93.1 MiB   |
 | Bun     | WASM   | 8           | 10.7 ms → 10.3 ms | 18.9 ms → 18.1 ms | 17.2 ms → 17.6 ms | 888.9 → 876.2   | 137.5 MiB → 136.8 MiB |
+
+## README projection
+
+The README table keeps the published v1.3.0 values. Each figure in a focus area is multiplied by the ratio between the published and the re-measured v1.3.0 figure: the first factor scales throughput or time, the second peak RSS or server throughput. The same factors apply to v1.3.1, pdfmake and React-PDF, so the change between releases is the change measured on one runner. The published v1.3.0 values were themselves projected onto the published v1.2.1 run. [Published v1.3.0 results](https://github.com/RentnerKev/RentnerPDF/blob/f12ccefbdd884beb34d50e3e5c591f5417ec5518/README.md#performance)
+
+| Focus area                                          | Published v1.3.0         | Re-measured v1.3.0       | Factors        | Projected v1.3.1         |
+| --------------------------------------------------- | ------------------------ | ------------------------ | -------------- | ------------------------ |
+| 10,000 invoices, 4 concurrent renders               | 1822.4 docs/s, 125.6 MiB | 1302.8 docs/s, 131.6 MiB | ×1.399, ×0.955 | 1871.1 docs/s, 123.9 MiB |
+| HTTP invoice server, timer drift p99                | 1.30 ms at 3460.5 PDFs/s | 2.49 ms at 2144.5 PDFs/s | ×0.524, ×1.614 | 1.08 ms at 3735.0 PDFs/s |
+| 500-page statement, 24,000 rows with running totals | 266.1 ms, 304.2 MiB      | 279.7 ms, 310.7 MiB      | ×0.952, ×0.979 | 254.5 ms, 310.0 MiB      |
+| 100-page text report                                | 29.9 ms, 178.6 MiB       | 37.0 ms, 175.3 MiB       | ×0.809, ×1.019 | 29.8 ms, 182.0 MiB       |
 
 ## Measurement environments
 

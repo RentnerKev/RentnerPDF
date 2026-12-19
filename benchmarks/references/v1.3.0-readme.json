@@ -1,0 +1,23 @@
+{
+    "baselineCommit": "f12ccefbdd884beb34d50e3e5c591f5417ec5518",
+    "run": "49504622041",
+    "note": "The published v1.3.0 values were themselves projected onto the published v1.2.1 run.",
+    "rows": {
+        "s8": {
+            "primary": 1822.4406149713507,
+            "secondary": 131745642.90864097
+        },
+        "s13": {
+            "primary": 1.3046429423428072,
+            "secondary": 3460.5391490911948
+        },
+        "s12": {
+            "primary": 266.1023294080391,
+            "secondary": 318948191.71318424
+        },
+        "s3": {
+            "primary": 29.919236446348087,
+            "secondary": 187289009.9579606
+        }
+    }
+}

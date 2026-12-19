@@ -1,6 +1,7 @@
 {
     "baselineCommit": "bd57c5ad5dd49fb2581af11747405122f92cb3d0",
     "run": "48531847623",
+    "note": "The published v1.2.1 HTTP values were themselves projected for the v1.2.0 runner.",
     "rows": {
         "s8": {
             "primary": 1620.847683411723,

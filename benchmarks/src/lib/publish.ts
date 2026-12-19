@@ -320,7 +320,7 @@ export const publishedReport = (
         ? [
               '## README projection',
               '',
-              `The README table keeps the published v${baseline.version} values. Each figure in a focus area is multiplied by the ratio between the published and the re-measured v${baseline.version} figure: the first factor scales throughput or time, the second peak RSS or server throughput. The same factors apply to v${candidate.version}, pdfmake and React-PDF, so the change between releases is the change measured on one runner. The published v${baseline.version} HTTP values were themselves projected for the v1.2.0 runner. ${runner.link}`,
+              `The README table keeps the published v${baseline.version} values. Each figure in a focus area is multiplied by the ratio between the published and the re-measured v${baseline.version} figure: the first factor scales throughput or time, the second peak RSS or server throughput. The same factors apply to v${candidate.version}, pdfmake and React-PDF, so the change between releases is the change measured on one runner. ${runner.note} ${runner.link}`,
               '',
               table(
                   [
