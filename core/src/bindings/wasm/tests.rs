@@ -243,7 +243,7 @@ fn engines_report_their_limits_and_close() {
     runtime.drop_engine(1);
     runtime.drop_engine(1);
     let none = Request::default();
-    for op in [3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14] {
+    for op in [3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15] {
         let error = call(&mut runtime, op, 1, &none, &[]).expect_err("a closed engine");
         assert_eq!(error.code, "ENGINE_CLOSED", "{op}");
     }
@@ -252,7 +252,7 @@ fn engines_report_their_limits_and_close() {
     runtime.last_handle = u32::MAX;
     let error = call(&mut runtime, 2, 0, &engine_request(false, &[]), &[]).expect_err("no handle");
     assert_eq!(error.code, "INTERNAL");
-    let error = call(&mut runtime, 15, 2, &none, &[]).expect_err("an unknown operation");
+    let error = call(&mut runtime, 16, 2, &none, &[]).expect_err("an unknown operation");
     assert_eq!(error.message, "unknown WebAssembly operation");
 }
 
@@ -649,4 +649,35 @@ fn selected_pages_become_a_new_document() {
     let request = Request::default().u32(1).u32(0).u32(0).u32(0);
     let error = call(&mut runtime, 13, engine, &request, &[b"text"]).expect_err("no PDF");
     assert_eq!(error.code, "UNSUPPORTED_PDF");
+}
+
+#[test]
+fn the_invoice_of_a_pdf_has_its_name_in_the_metadata() {
+    let (mut runtime, engine) = runtime();
+    let attachments = r#"{"v":1,"attachments":[{"asset":0,"name":"factur-x.xml","mimeType":"text/xml"}],"pages":[{}]}"#;
+    let xml = b"<rsm:CrossIndustryInvoice/>";
+    let input = crate::RenderInput::new(attachments.as_bytes()).with_assets(vec![xml.to_vec()]);
+    let source = crate::Engine::new(crate::EngineOptions::default())
+        .unwrap()
+        .render(input)
+        .expect("a PDF with an attachment");
+    call(&mut runtime, 15, engine, &Request::default(), &[&source]).expect("a search");
+    let mut metadata = Reader::new(runtime.result.part(0));
+    assert_eq!(metadata.option(Reader::string).unwrap().as_deref(), Some("factur-x.xml"));
+    metadata.finish().expect("nothing after the name");
+    assert_eq!(runtime.result.part(1), xml);
+
+    let plain = crate::Engine::new(crate::EngineOptions::default())
+        .unwrap()
+        .render(br#"{"v":1,"pages":[{}]}"#)
+        .expect("a PDF");
+    call(&mut runtime, 15, engine, &Request::default(), &[&plain]).expect("a search");
+    assert_eq!(runtime.result.part(0), [0]);
+    assert!(runtime.result.part(1).is_empty());
+
+    let error = call(&mut runtime, 15, engine, &Request::default(), &[b"text"]).expect_err("no PDF");
+    assert_eq!(error.code, "UNSUPPORTED_PDF");
+    let request = Request::default().u32(0);
+    let error = call(&mut runtime, 15, engine, &request, &[&source]).expect_err("extra metadata");
+    assert_eq!(error.code, "INVALID_DOCUMENT");
 }

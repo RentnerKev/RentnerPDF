@@ -2086,6 +2086,8 @@ export async function readInvoiceXml(file: File): Promise<string | undefined> {
 }
 ```
 
+On a server, [`getInvoiceFile()`](recipes/zugferd.md#uploaded-invoices) reads the same file from the bytes of a PDF.
+
 ### PDF files in the page
 
 In browsers, the WebAssembly engine renders in a Web Worker, so the page stays responsive while a document renders. `createWorkerEngine()` on the page and `serveRenderWorker()` in the worker connect the two.

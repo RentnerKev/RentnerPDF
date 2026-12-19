@@ -107,6 +107,7 @@ export function serveWorker(port: RenderWorkerPort, open: OpenBackend): void {
                         version,
                         themeWarnings,
                         exportsPages: true,
+                        readsInvoices: true,
                         protocol: WORKER_PROTOCOL,
                         id,
                     },
@@ -141,6 +142,24 @@ export function serveWorker(port: RenderWorkerPort, open: OpenBackend): void {
                 send({ type: 'rendered', pdf, protocol: WORKER_PROTOCOL, id }, [
                     pdf.buffer,
                 ])
+                return
+            }
+            if (request.type === 'getInvoiceFile') {
+                const engine = await backend
+                const found = await engine.getInvoiceFile(request.source)
+                const file = found && {
+                    name: found.name,
+                    xml: transferable(found.xml),
+                }
+                send(
+                    {
+                        type: 'invoiceFile',
+                        ...(file === undefined ? {} : { file }),
+                        protocol: WORKER_PROTOCOL,
+                        id,
+                    },
+                    file === undefined ? [] : [file.xml.buffer],
+                )
                 return
             }
             // Posted while the engine renders; the page shows them at once.

@@ -22,7 +22,7 @@ pub(super) use forms::relay;
 #[cfg(rentnerpdf_layout_viewer)]
 pub(super) use forms::shaper;
 pub use forms::{FieldOption, FieldRegion, FieldType};
-pub use invoice::InvoiceFile;
+pub use crate::embedded_invoice::InvoiceFile;
 
 const MAX_CONTENT_WORK: u64 = 128 * 1024 * 1024;
 const MAX_LAYOUT_OPERATIONS: usize = 1_000_000;

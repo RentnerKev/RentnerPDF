@@ -1,6 +1,9 @@
 // The raw binding bundled as rentnerpdf_wasm.js next to the ABI v1 module.
 import { isLimitName } from '../engine/options.ts'
-import type { BackendImageDiagnostic } from '../engine/Types/backend.ts'
+import type {
+    BackendImageDiagnostic,
+    BackendInvoiceFile,
+} from '../engine/Types/backend.ts'
 import {
     compile,
     type InitInput,
@@ -49,6 +52,7 @@ const Operation = {
     RenderMarkupPreview: 12,
     ExportPages: 13,
     MergePdfs: 14,
+    InvoiceFile: 15,
 } as const
 
 let active: WasmInstance | undefined
@@ -583,6 +587,22 @@ export class Engine {
             request,
             { read: (index) => sources[index] as Uint8Array },
             (result) => result(1).slice(),
+        )
+    }
+
+    /** The embedded invoice XML of a PDF, undefined without one. */
+    getInvoiceFile(source: Uint8Array): BackendInvoiceFile | undefined {
+        return this.#instance().call(
+            Operation.InvoiceFile,
+            this.#handle,
+            undefined,
+            { read: () => source },
+            (result) => {
+                const name = new WireReader(result(0)).optionalString()
+                return name === undefined
+                    ? undefined
+                    : { name, xml: result(1).slice() }
+            },
         )
     }
 

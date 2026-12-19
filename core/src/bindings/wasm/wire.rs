@@ -144,7 +144,7 @@ impl Writer {
         self.write(value.as_bytes())
     }
 
-    fn optional_str(&mut self, value: Option<&str>) -> Result<(), Error> {
+    pub(super) fn optional_str(&mut self, value: Option<&str>) -> Result<(), Error> {
         self.write(&[u8::from(value.is_some())])?;
         if let Some(value) = value {
             self.str(value)?;

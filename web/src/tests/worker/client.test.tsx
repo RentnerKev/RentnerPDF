@@ -839,6 +839,36 @@ describe('createWorkerEngine', () => {
         await engine.close()
     })
 
+    test('getInvoiceFile() copies the source at the call and transfers the XML', async () => {
+        const worker = serve()
+        const engine = await createWorkerEngine({ worker: worker.port })
+        const source = new TextEncoder().encode(' <xml> ').subarray(1, 6)
+        const reading = engine.getInvoiceFile(source)
+        // The caller reuses the buffer at once.
+        source.fill(0)
+        const file = await reading
+        expect(file?.name).toBe('factur-x.xml')
+        expect(new TextDecoder().decode(file?.xml)).toBe('<xml>')
+        expect(file?.xml.buffer).toBeInstanceOf(ArrayBuffer)
+        expect(worker.log.returned[0]?.byteLength).toBe(0)
+        expect(await engine.getInvoiceFile(new ArrayBuffer(0))).toBeUndefined()
+        expect(
+            await settle(engine.getInvoiceFile('file' as never)),
+        ).toBeInstanceOf(TypeError)
+        const reason = new Error('the upload was cancelled')
+        expect(
+            await settle(
+                engine.getInvoiceFile(source, {
+                    signal: AbortSignal.abort(reason),
+                }),
+            ),
+        ).toMatchObject({ code: 'ABORTED', cause: reason })
+        await engine.close()
+        expect(await settle(engine.getInvoiceFile(source))).toMatchObject({
+            code: 'ENGINE_CLOSED',
+        })
+    })
+
     test('exportPages() fails at once with a worker that does not know it', async () => {
         const port = recordingPort()
         const creation = createWorkerEngine({ worker: port })
@@ -863,6 +893,12 @@ describe('createWorkerEngine', () => {
         ).toMatchObject({
             message:
                 'the render worker has version 1.3.0, which cannot merge PDFs: update its script',
+        })
+        expect(
+            await settle(engine.getInvoiceFile(new Uint8Array(1))),
+        ).toMatchObject({
+            message:
+                'the render worker has version 1.3.0, which cannot read invoice files: update its script',
         })
         expect(port.posted.map(({ type }) => type)).toEqual(['init'])
         await engine.close()

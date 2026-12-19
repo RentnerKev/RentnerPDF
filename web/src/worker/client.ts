@@ -25,6 +25,7 @@ import { localPreview } from '../engine/preview.ts'
 import { progressReporter, withProgressEnd } from '../engine/progress.ts'
 import { toRenderResult } from '../engine/render-result.ts'
 import type { RenderInput } from '../engine/Types/engine.ts'
+import type { InvoiceFile } from '../engine/Types/invoice-file.ts'
 import type { SourceLocator } from '../engine/Types/errors.ts'
 import type { RenderOptions } from '../engine/Types/render-options.ts'
 import type { PdfBytes, RenderResult } from '../engine/Types/render-result.ts'
@@ -51,6 +52,12 @@ const stop = (worker: RenderWorkerPort): void => {
 const readPdf = (reply: WorkerReply): PdfBytes => {
     if (reply.type !== 'rendered') throw unexpected(reply)
     return arrayBufferBytes(reply.pdf)
+}
+
+const readInvoice = (reply: WorkerReply): InvoiceFile | undefined => {
+    if (reply.type !== 'invoiceFile') throw unexpected(reply)
+    const { file } = reply
+    return file && { name: file.name, xml: arrayBufferBytes(file.xml) }
 }
 
 const readResult = (
@@ -134,6 +141,7 @@ export async function createWorkerEngine({
     let connection: WorkerConnection | undefined
     let version: string
     let exportsPages: boolean
+    let readsInvoices: boolean
     let themeWarnings: WorkerEngine['themeWarnings']
     try {
         const prepared = prepareEngineOptions(options)
@@ -166,6 +174,7 @@ export async function createWorkerEngine({
         if (reply.type !== 'ready') throw unexpected(reply)
         version = reply.version
         exportsPages = reply.exportsPages === true
+        readsInvoices = reply.readsInvoices === true
         themeWarnings = engineThemeWarnings(
             prepared.themeWarnings,
             reply.themeWarnings,
@@ -188,25 +197,35 @@ export async function createWorkerEngine({
             stop(worker)
         })
 
-    /** Has the worker write a PDF from others; `prepare` copies them. */
-    const writeInWorker = async (
+    /**
+     * Has the worker read PDFs or write one from others; `prepare` copies
+     * them. A worker that does not know the request fails it at once.
+     */
+    const askWorker = async <T>(
         signal: AbortSignal,
-        task: string,
+        { known, task }: { readonly known: boolean; readonly task: string },
         prepare: WorkerRequestFactory,
-    ): Promise<PdfBytes> => {
+        read: (reply: WorkerReply) => T,
+    ): Promise<T> => {
         throwIfAborted(signal)
         try {
             const request = prepare()
-            if (!exportsPages) {
+            if (!known) {
                 throw new Error(
                     `the render worker has version ${version}, which cannot ${task}: update its script`,
                 )
             }
-            return readPdf(await connected.request(() => request, signal))
+            return read(await connected.request(() => request, signal))
         } catch (error) {
             throw toRentnerPdfError(error)
         }
     }
+    const writeInWorker = (
+        signal: AbortSignal,
+        task: string,
+        prepare: WorkerRequestFactory,
+    ): Promise<PdfBytes> =>
+        askWorker(signal, { known: exportsPages, task }, prepare, readPdf)
 
     return {
         backend: 'wasm',
@@ -270,6 +289,22 @@ export async function createWorkerEngine({
                         copies.map(({ buffer }) => buffer),
                     ]
                 }),
+            ),
+        getInvoiceFile: (source, { signal } = {}) =>
+            lifecycle.run(signal, (call) =>
+                askWorker(
+                    call,
+                    { known: readsInvoices, task: 'read invoice files' },
+                    () => {
+                        // Copied at the call and transferred, like a font.
+                        const bytes = new Uint8Array(pdfSourceBytes(source))
+                        return [
+                            { type: 'getInvoiceFile', source: bytes },
+                            [bytes.buffer],
+                        ]
+                    },
+                    readInvoice,
+                ),
             ),
         // Queued before it returns, so it takes its turn before every
         // render called after it.

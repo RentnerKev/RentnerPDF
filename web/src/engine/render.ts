@@ -1,6 +1,7 @@
 import { createEngine } from './create-engine.ts'
 import type { PdfSource } from '../ir/Types/input.ts'
 import type { Engine, RenderInput } from './Types/engine.ts'
+import type { GetInvoiceFileOptions, InvoiceFile } from './Types/invoice-file.ts'
 import type {
     ExportPagesOptions,
     MergePdfsOptions,
@@ -71,4 +72,16 @@ export async function mergePdfs(
 ): Promise<PdfBytes> {
     const engine = await getDefaultEngine()
     return engine.mergePdfs(sources, options)
+}
+
+/**
+ * @experimental Reads the embedded invoice XML of a Factur-X or ZUGFeRD PDF
+ * with the engine of {@link render}; see `Engine.getInvoiceFile`.
+ */
+export async function getInvoiceFile(
+    source: PdfSource,
+    options?: GetInvoiceFileOptions,
+): Promise<InvoiceFile | undefined> {
+    const engine = await getDefaultEngine()
+    return engine.getInvoiceFile(source, options)
 }

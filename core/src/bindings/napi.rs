@@ -22,8 +22,9 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use crate::{
-    CancelToken, Engine, EngineOptions, ErrorCode, FontSet, InputFormat, Limits, PageExport,
-    PageSelection, PdfMerge, ProgressSink, RenderInput, RenderOutput,
+    CancelToken, Engine, EngineOptions, ErrorCode, FontSet, InputFormat, InvoiceFile,
+    InvoiceSearch, Limits, PageExport, PageSelection, PdfMerge, ProgressSink, RenderInput,
+    RenderOutput,
 };
 
 use completion::{Completions, Output, OutputKind};
@@ -106,6 +107,17 @@ fn render_result<'js>(env: &Env<'js>, output: RenderOutput) -> Result<Value<'js>
         Field::named(c"warnings", warnings),
         Field::named(c"diagnostics", diagnostics),
         Field::named(c"imageDiagnostics", image_diagnostics),
+    ])
+}
+
+/// `{ name, xml }` with the XML as a `Buffer`; `undefined` without a file.
+fn invoice_result<'js>(env: &Env<'js>, file: Option<InvoiceFile>) -> Result<Value<'js>> {
+    let Some(InvoiceFile { name, xml }) = file else {
+        return env.undefined();
+    };
+    env.object_with(&[
+        Field::named(c"name", env.string(&name)?),
+        Field::named(c"xml", env.buffer(xml)?),
     ])
 }
 
@@ -421,6 +433,32 @@ impl NativeEngine {
         self.spawn(env, None, move |engine, _| {
             let merge = merge?;
             guarded(|| engine.merge_pdfs(merge).map(Output::Pdf))
+        })
+    }
+
+    /// Searches a PDF for its invoice on the render threads, like an export.
+    fn invoice_file<'js>(
+        &self,
+        env: &mut Env<'js>,
+        source: ByteView<'js>,
+        cancel: Option<CancelToken>,
+    ) -> Result<Value<'js>> {
+        let initial = self.open()?;
+        let cancel = cancel.unwrap_or_default();
+        let checked = cancel
+            .check()
+            .and_then(|()| crate::page_export::check_size(source.len(), initial.engine.limits()));
+        let search = match checked {
+            Err(error) => Err(error),
+            Ok(()) => {
+                let source = env.snapshot_shared(source)?;
+                let source = env.bytes().view(source)?.to_vec();
+                Ok(InvoiceSearch::new(source).with_cancel(cancel))
+            }
+        };
+        self.spawn(env, None, move |engine, _| {
+            let search = search?;
+            guarded(|| engine.invoice_file(search).map(Output::Invoice))
         })
     }
 

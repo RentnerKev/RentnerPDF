@@ -123,6 +123,26 @@ For XML from another system, use `attachments` and `facturX` on their own with P
 
 The PDF viewer can [show the data of such an invoice](../usage.md#invoice-data) beside its pages.
 
+## Uploaded invoices
+
+On a server, `getInvoiceFile()` returns the name and the original bytes of the XML in a Factur-X or ZUGFeRD PDF, or `undefined` for any other PDF. It finds the file like the viewer does and does not check the XML. The function is experimental.
+
+<!-- snippet: web/src/tests/docs/recipes/zugferd-upload.ts#upload -->
+
+```ts
+import { getInvoiceFile } from '@rentnerkev/pdf'
+
+/** The XML of a Factur-X or ZUGFeRD PDF, or undefined for any other PDF. */
+export async function readInvoiceXml(
+    upload: Uint8Array,
+): Promise<string | undefined> {
+    const invoice = await getInvoiceFile(upload)
+    return invoice && new TextDecoder().decode(invoice.xml)
+}
+```
+
+`engine.getInvoiceFile()` and the worker engine of `createWorkerEngine()` have the method too, with a `signal` option. A damaged or encrypted file rejects with `UNSUPPORTED_PDF`. The [limits](../usage.md#resource-limits) `maxAssetBytes` and `maxLetterheadParseBytes` apply to the size of the file and the work of reading its files.
+
 ## Amounts and validation
 
 - Supply non-negative decimal strings for quantities, unit prices, VAT rates and allowances. Use positive quantities and represent credits with `type: 'credit-note'`. Line net amounts and VAT breakdown amounts round half up to two decimals. The invoice totals sum those rounded values and deduct document-level allowances before VAT.

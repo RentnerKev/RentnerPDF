@@ -95,7 +95,8 @@ const selections = [
             // 1.2.1: the loader reads file: URLs and keeps the asset query,
             // and the WebAssembly engine keeps copies of the fonts.
             // 1.3.1: draw lists for the canvas preview, page export and merging.
-            budget: 9 * 1024 + 768,
+            // 1.3.2: the embedded invoice XML of a PDF.
+            budget: 10 * 1024 + 256,
             excluded: [
                 'jsx/evaluate',
                 'engine/encode',
@@ -122,7 +123,8 @@ const selections = [
         // 1.3.1: `data-*` attributes and draw lists for the canvas preview,
         // page export and merging with the checks of their selections;
         // render progress with its throttle for the WebAssembly engine.
-        budget: 49 * 1024,
+        // 1.3.2: the embedded invoice XML of a PDF.
+        budget: 49 * 1024 + 256,
         excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
     },
 ]
