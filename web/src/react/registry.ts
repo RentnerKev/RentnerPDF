@@ -37,6 +37,8 @@ export class RenderRegistry {
     readonly #attachments = new Map<AttachmentSource, number[]>()
     /** Owner stacks of elements by their `debug` id (development builds). */
     readonly #stacks: string[] = []
+    /** Full validations of invoice XML that the render waits for. */
+    readonly #validations: Promise<void>[] = []
     #finished = false
 
     readonly #cells: ChannelCells = {
@@ -103,6 +105,22 @@ export class RenderRegistry {
     /** Whether any element recorded an owner stack. */
     get hasStacks(): boolean {
         return this.#stacks.length > 0
+    }
+
+    /**
+     * Makes the render wait for the full validation of an invoice's XML;
+     * its rejection fails the render once React has finished.
+     */
+    validation(validation: Promise<void>): void {
+        this.#open()
+        // Read by `validated()`; React may fail first.
+        validation.catch(() => undefined)
+        this.#validations.push(validation)
+    }
+
+    /** Settles once every validation has passed, or rejects with the first failure. */
+    async validated(): Promise<void> {
+        await Promise.all(this.#validations)
     }
 
     /** Ends the render: the asset buffers, the channel's buffers last. */

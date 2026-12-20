@@ -19,6 +19,18 @@ export function invoiceError(
     })
 }
 
+/** A broken rule of the basic set that `validateInvoice()` reports. */
+const basicRuleError = ({
+    rule,
+    path,
+    message,
+}: InvoiceIssue): RentnerPdfError =>
+    rule === 'INVOICE_INPUT'
+        ? invoiceError(rule, path, message)
+        : new RentnerPdfError('INVOICE_INVALID', message, path, {
+              details: { rule, validation: 'basic' },
+          })
+
 /** Whether `profile` is one of the supported e-invoice profiles. */
 export const isInvoiceProfile = (profile: unknown): profile is InvoiceProfile =>
     profile === 'EN 16931' || profile === 'XRECHNUNG'
@@ -231,10 +243,16 @@ function collectIssues(
 }
 
 /**
- * @experimental Checks the supported EN 16931 and XRechnung business rules
- * of an `Invoice` before RentnerPDF writes its XML. Use
- * `validateXmlInvoice()` to check the XML of an invoice, from RentnerPDF or
- * from any other producer, with the complete rules and code lists.
+ * @experimental Checks a basic set of EN 16931 and XRechnung business rules
+ * on an `Invoice`, with the path of the input that breaks each, such as
+ * `seller.vatId`. It runs synchronously in every runtime, without loading
+ * the validation module, so a form can show the issues as they arise.
+ *
+ * It keeps this set on purpose: the full rules check XML, name business
+ * terms and XML positions instead of input paths, and differ by syntax
+ * (CII or UBL). The outputs (`invoiceToXml()` and `eInvoice` on
+ * `Document`) check this set first and then the XML they write with the
+ * full rules; `validateXmlInvoice()` checks XML from any producer.
  */
 export function validateInvoice(
     invoice: Invoice,
@@ -250,6 +268,5 @@ export function assertValidInvoice(
     profile: InvoiceProfile,
 ): void {
     const [issue] = validationIssues(invoice, profile)
-    if (issue !== undefined)
-        throw invoiceError(issue.rule, issue.path, issue.message)
+    if (issue !== undefined) throw basicRuleError(issue)
 }

@@ -1,5 +1,6 @@
 import type { DocumentAttributes } from '../components/Types/props.ts'
 import { validatedInvoiceToCii } from './cii.ts'
+import { checkGeneratedXml } from './generated-xml-validation.ts'
 import type { Invoice, InvoiceProfile } from './Types/invoice.ts'
 import type { PreparedInvoiceDocument } from './Types/presentation.ts'
 import { invoiceError, isInvoiceProfile } from './validation.ts'
@@ -19,11 +20,16 @@ const localeOf = (lang: string | undefined): string => {
     }
 }
 
-/** Resolves automatic electronic invoice metadata and its child context together. */
+/**
+ * Resolves automatic electronic invoice metadata and its child context
+ * together, after the basic rules of the invoice and the full validation
+ * of its XML: at once for a `sync` output where it can, else as a promise.
+ */
 export function invoiceDocumentAttributes(
     invoice: Invoice,
     attributes: DocumentAttributes,
     profile: InvoiceProfile,
+    sync: boolean,
 ): PreparedInvoiceDocument {
     const { standard, facturX, attachments, lang } = attributes
     if (!isInvoiceProfile(profile)) {
@@ -69,6 +75,10 @@ export function invoiceDocumentAttributes(
     const xRechnung = profile === 'XRECHNUNG'
     const name = xRechnung ? xRechnungName : facturXName
     const src = validatedInvoiceToCii(invoice, profile)
+    const validation = checkGeneratedXml(
+        { invoice, profile, syntax: 'cii', xml: src },
+        sync,
+    )
     return {
         attributes: {
             ...attributes,
@@ -88,5 +98,6 @@ export function invoiceDocumentAttributes(
             ],
         },
         presentation: { invoice, locale: localeOf(lang) },
+        validation,
     }
 }

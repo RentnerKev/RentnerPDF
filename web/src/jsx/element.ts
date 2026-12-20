@@ -1,7 +1,9 @@
 import { hostName } from '../components/host.ts'
 import { InvoiceContext } from '../components/invoice-context.ts'
+import { InvoiceSyncContext } from '../components/invoice-sync-context.ts'
 import type { DocumentProps } from '../components/Types/props.ts'
 import { prepareInvoiceDocument } from '../invoice/document.ts'
+import { useContext } from './context.ts'
 import { sourceOf } from './source.ts'
 import type {
     Component,
@@ -77,8 +79,13 @@ function withInvoice(host: PdfElement): PdfElement {
     return element
 }
 
-/** Renders the host document with its invoice data in context. */
-function InvoiceDocument(props: DocumentProps<PdfNode>): PdfNode {
+/**
+ * Renders the host document with its invoice data in context, once the
+ * full validation of its XML has passed where the evaluation can wait.
+ */
+function InvoiceDocument(
+    props: DocumentProps<PdfNode>,
+): PdfNode | Promise<PdfNode> {
     const element = invoiceElements.get(props)
     const host: PdfElement = {
         $$typeof: ELEMENT,
@@ -89,11 +96,16 @@ function InvoiceDocument(props: DocumentProps<PdfNode>): PdfNode {
     }
     const { children, eInvoice, ...attributes } = props
     if (eInvoice === undefined) return host
-    const { attributes: prepared, presentation } = prepareInvoiceDocument(
+    const {
+        attributes: prepared,
+        presentation,
+        validation,
+    } = prepareInvoiceDocument(
         attributes,
         eInvoice,
+        useContext(InvoiceSyncContext),
     )
-    return {
+    const document: PdfElement = {
         ...host,
         props: {
             ...prepared,
@@ -103,6 +115,7 @@ function InvoiceDocument(props: DocumentProps<PdfNode>): PdfNode {
             }),
         },
     }
+    return validation === undefined ? document : validation.then(() => document)
 }
 
 /** Whether a value is an element created by JSX or `jsx()`. */

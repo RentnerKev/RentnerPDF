@@ -1,8 +1,14 @@
+import type { GeneratedInvoiceXml } from './Types/generated-xml.ts'
 import type { Invoice, InvoiceIssue, InvoiceProfile } from './Types/invoice.ts'
+import type { XmlInvoiceFinding } from './Types/xml-invoice-validation.ts'
 
 interface ProfileCache {
     issues?: readonly InvoiceIssue[]
     cii?: string
+    /** The findings of the full validation of the XML in each syntax. */
+    findings?: Partial<
+        Record<GeneratedInvoiceXml['syntax'], readonly XmlInvoiceFinding[]>
+    >
 }
 
 type ProfileCaches = Partial<Record<InvoiceProfile, ProfileCache>>

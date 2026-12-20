@@ -92,6 +92,10 @@ export async function renderToMarkup(
     }
 }
 
+/**
+ * Renders the markup; a document with `eInvoice` waits for the full
+ * validation of its XML.
+ */
 async function renderMarkup(
     element: ReactNode,
     signal: AbortSignal | undefined,
@@ -132,6 +136,7 @@ async function renderMarkup(
             'React postponed parts of the document; a PDF needs the complete render',
         )
     }
+    await raceAbort(registry.validated(), signal)
     return { markup: prerendered.markup, ...registry.finish(), registry }
 }
 

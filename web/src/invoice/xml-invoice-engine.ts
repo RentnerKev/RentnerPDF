@@ -37,7 +37,7 @@ function limitsOf(limits: XmlInvoiceLimits = {}): XmlInvoiceReadLimits {
  * The reader writes every field, an absent value as null; the model has
  * the field with the value undefined.
  */
-function withUndefined(node: unknown): void {
+export function withUndefined(node: unknown): void {
     if (typeof node !== 'object' || node === null) return
     if (Array.isArray(node)) {
         for (const item of node) withUndefined(item)

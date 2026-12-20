@@ -34,8 +34,9 @@ function documentAttributes(
     this: Invoice,
     attributes: DocumentAttributes,
     profile: InvoiceProfile,
+    sync = true,
 ): PreparedInvoiceDocument {
-    return invoiceDocumentAttributes(this, attributes, profile)
+    return invoiceDocumentAttributes(this, attributes, profile, sync)
 }
 
 interface TaxGroup {

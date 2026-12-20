@@ -18,6 +18,18 @@ export interface InvoiceValidationOptions {
     readonly profile: InvoiceProfile
 }
 
+/** @experimental Where `loadInvoiceValidation()` loads the validation. */
+export interface InvoiceValidationLoadOptions {
+    /**
+     * Browsers: the URL of a directory with a copy of the package's
+     * `dist/wasm/pkg/`, such as `'/rentnerpdf/'`, which holds
+     * `rentnerpdf_invoice.wasm`, as for `readXmlInvoice()`. A relative URL
+     * resolves against the page. Node.js and Bun validate with the native
+     * addon when it is installed.
+     */
+    readonly assetBaseUrl?: string | URL
+}
+
 /** @experimental */
 export interface InvoiceIssue {
     readonly rule: string
@@ -157,6 +169,7 @@ export interface Invoice extends InvoiceInput {
     readonly [invoiceDocument]: (
         attributes: DocumentAttributes,
         profile: InvoiceProfile,
+        sync?: boolean,
     ) => PreparedInvoiceDocument
     readonly type: InvoiceType
     readonly lines: readonly InvoiceLine[]
