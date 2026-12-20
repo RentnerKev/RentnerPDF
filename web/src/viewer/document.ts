@@ -47,6 +47,29 @@ export interface ViewerInvoiceReader {
     ) => Promise<string>
 }
 
+/** What the invoice tab reads: a document, or the XML of a source. */
+export type ViewerInvoiceDocument = Pick<
+    PdfViewerDocument,
+    'getInvoiceFile'
+> & {
+    readonly [invoiceReader]?: ViewerInvoiceReader
+}
+
+/** The XML that a source of the viewer holds instead of a PDF. */
+export interface ViewerXmlFile {
+    readonly xml: Blob
+    readonly reader: ViewerInvoiceReader
+}
+
+/** The XML of a source for the invoice tab, saved under `name`. */
+export const xmlInvoiceDocument = (
+    { xml, reader }: ViewerXmlFile,
+    name: string,
+): ViewerInvoiceDocument => ({
+    getInvoiceFile: async () => ({ name, xml }),
+    [invoiceReader]: reader,
+})
+
 export type InternalViewerDocument = PdfViewerDocument & {
     readonly [renderPageView]?: (
         index: number,

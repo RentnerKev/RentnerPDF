@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { XmlInvoiceReading } from '../../invoice/Types/xml-invoice.ts'
-import type { PdfInvoiceFile, PdfViewerDocument } from '../../viewer/core.ts'
+import type { PdfInvoiceFile } from '../../viewer/core.ts'
+import type { ViewerInvoiceDocument } from '../../viewer/document.ts'
 import { readDocumentInvoice } from '../../viewer/read-invoice.ts'
 import { downloadBlob, safeFileName } from '../viewer-files.ts'
 
@@ -18,7 +19,7 @@ interface InvoiceOutcome {
 }
 
 async function readInvoice(
-    document: PdfViewerDocument,
+    document: ViewerInvoiceDocument,
     signal: AbortSignal,
     onFile: (file: PdfInvoiceFile) => void,
 ): Promise<InvoiceOutcome> {
@@ -46,11 +47,11 @@ async function readInvoice(
 }
 
 export function useViewerInvoice(
-    document: PdfViewerDocument,
+    document: ViewerInvoiceDocument,
     onError: (error: unknown) => void,
 ) {
     const [result, setResult] = useState<{
-        readonly document: PdfViewerDocument
+        readonly document: ViewerInvoiceDocument
         readonly invoice: ViewerInvoiceState
     }>()
     const invoice = result?.document === document ? result.invoice : loading

@@ -1,0 +1,249 @@
+import { expect, test, type Page } from '@playwright/test'
+import {
+    button,
+    canvas,
+    choose,
+    download,
+    pdfFromObjects,
+} from './viewer-helpers.ts'
+
+const cii =
+    'xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100" xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100"'
+
+/** An XRechnung in CII syntax, as an invoice or a credit note. */
+const ciiInvoice = (number: string, type: '380' | '381') =>
+    `<?xml version="1.0" encoding="UTF-8"?>
+<rsm:CrossIndustryInvoice ${cii}>
+<rsm:ExchangedDocumentContext><ram:GuidelineSpecifiedDocumentContextParameter><ram:ID>urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0</ram:ID></ram:GuidelineSpecifiedDocumentContextParameter></rsm:ExchangedDocumentContext>
+<rsm:ExchangedDocument><ram:ID>${number}</ram:ID><ram:TypeCode>${type}</ram:TypeCode><ram:IssueDateTime><udt:DateTimeString format="102">20261220</udt:DateTimeString></ram:IssueDateTime></rsm:ExchangedDocument>
+<rsm:SupplyChainTradeTransaction>
+<ram:ApplicableHeaderTradeAgreement><ram:BuyerReference>04011000-12345-34</ram:BuyerReference><ram:SellerTradeParty><ram:Name>Example Seller GmbH</ram:Name></ram:SellerTradeParty><ram:BuyerTradeParty><ram:Name>Example Buyer AG</ram:Name></ram:BuyerTradeParty></ram:ApplicableHeaderTradeAgreement>
+<ram:ApplicableHeaderTradeDelivery/>
+<ram:ApplicableHeaderTradeSettlement><ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode><ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:TaxBasisTotalAmount>100.00</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID="EUR">19.00</ram:TaxTotalAmount><ram:GrandTotalAmount>119.00</ram:GrandTotalAmount><ram:DuePayableAmount>119.00</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation></ram:ApplicableHeaderTradeSettlement>
+</rsm:SupplyChainTradeTransaction>
+</rsm:CrossIndustryInvoice>`
+
+/** An XRechnung in UBL syntax, as an invoice or a credit note. */
+const ublInvoice = (number: string, root: 'Invoice' | 'CreditNote') =>
+    `<?xml version="1.0" encoding="UTF-8"?>
+<${root} xmlns="urn:oasis:names:specification:ubl:schema:xsd:${root}-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+<cbc:CustomizationID>urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0</cbc:CustomizationID>
+<cbc:ID>${number}</cbc:ID>
+<cbc:IssueDate>2026-12-20</cbc:IssueDate>
+<cbc:${root}TypeCode>${root === 'Invoice' ? '380' : '381'}</cbc:${root}TypeCode>
+<cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>
+<cac:AccountingSupplierParty><cac:Party><cac:PartyLegalEntity><cbc:RegistrationName>Example Seller GmbH</cbc:RegistrationName></cac:PartyLegalEntity></cac:Party></cac:AccountingSupplierParty>
+<cac:AccountingCustomerParty><cac:Party><cac:PartyLegalEntity><cbc:RegistrationName>Example Buyer AG</cbc:RegistrationName></cac:PartyLegalEntity></cac:Party></cac:AccountingCustomerParty>
+<cac:LegalMonetaryTotal><cbc:TaxExclusiveAmount currencyID="EUR">100.00</cbc:TaxExclusiveAmount><cbc:PayableAmount currencyID="EUR">119.00</cbc:PayableAmount></cac:LegalMonetaryTotal>
+</${root}>`
+
+/** A PDF with one empty page. */
+const pdf = pdfFromObjects([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Count 1 /Kids [3 0 R] >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] >>',
+])
+
+/** The WebAssembly invoice reader as Vite emits it. */
+const invoiceReader = /\/rentnerpdf_invoice-[\w-]+\.wasm$/
+/** The PDF engine: the worker script, its WebAssembly modules and fonts. */
+const pdfEngine = /\/rentnerpdf_(?!invoice)|\.(?:ttf|pfb)$/
+
+const panel = (page: Page) => page.getByRole('region', { name: 'Invoice data' })
+const fields = (page: Page) =>
+    panel(page).locator('dl').first().locator(':scope > div')
+
+/** What the page loads and starts from here on. */
+function watch(page: Page) {
+    const requests: string[] = []
+    const workers: string[] = []
+    page.on('request', (request) => {
+        const url = new URL(request.url())
+        if (url.protocol !== 'blob:') requests.push(url.pathname)
+    })
+    page.on('worker', (worker) => workers.push(worker.url()))
+    return {
+        workers,
+        engine: () => requests.filter((path) => pdfEngine.test(path)),
+        readers: () => requests.filter((path) => invoiceReader.test(path)),
+    }
+}
+
+async function openSources(page: Page, query = '') {
+    await page.goto(`/viewer.html?mode=sources${query}`)
+    await expect(page.getByText('Choose a PDF.')).toBeVisible()
+}
+
+test('shows an XRechnung file as the invoice and loads only its reader', async ({
+    page,
+}) => {
+    await openSources(page)
+    const loaded = watch(page)
+    // The file input names it source.pdf with the PDF type.
+    const xml = ciiInvoice('RE-2026-0042', '380')
+    await choose(page, Buffer.from(xml))
+    await expect(fields(page).first()).toHaveText('Invoice numberRE-2026-0042')
+    await expect(fields(page).nth(1)).toHaveText('Document typeInvoice (380)')
+    await expect(panel(page).getByRole('heading', { level: 3 })).toHaveText([
+        'Document',
+        'Parties',
+        'References',
+        'Totals',
+    ])
+    // Without pages, the toolbar keeps fullscreen and the theme.
+    await expect(
+        page.getByRole('group', { name: 'PDF toolbar' }).getByRole('button'),
+    ).toHaveText(['Fullscreen'])
+    await expect(page.getByRole('combobox', { name: 'Theme' })).toBeVisible()
+    for (const name of [
+        'Toggle sidebar',
+        'Next page',
+        'Zoom in',
+        'Search PDF',
+        'Download PDF',
+        'Print PDF',
+    ])
+        // eslint-disable-next-line no-await-in-loop -- One control after another.
+        await expect(button(page, name)).toHaveCount(0)
+    await expect(page.getByRole('region', { name: 'PDF pages' })).toBeHidden()
+    expect((await download(page, 'Download XML')).toString()).toBe(xml)
+
+    expect(loaded.workers).toEqual([])
+    expect(loaded.engine()).toEqual([])
+    expect(loaded.readers()).toHaveLength(1)
+})
+
+test('shows UBL invoices and CII and UBL credit notes', async ({ page }) => {
+    await openSources(page)
+    const loaded = watch(page)
+    for (const [xml, number, type, syntax] of [
+        [
+            ublInvoice('RE-2026-0100', 'Invoice'),
+            'RE-2026-0100',
+            'Invoice (380)',
+            'UBL invoice',
+        ],
+        [
+            ublInvoice('CN-2026-0010', 'CreditNote'),
+            'CN-2026-0010',
+            'Credit note (381)',
+            'UBL credit note',
+        ],
+        [
+            ciiInvoice('CN-2026-0011', '381'),
+            'CN-2026-0011',
+            'Credit note (381)',
+            'Cross Industry Invoice (CII)',
+        ],
+    ] as const) {
+        // eslint-disable-next-line no-await-in-loop -- One file after another.
+        await choose(page, Buffer.from(xml))
+        // eslint-disable-next-line no-await-in-loop -- One file after another.
+        await expect(fields(page)).toContainText([
+            `Invoice number${number}`,
+            `Document type${type}`,
+            `Syntax${syntax}`,
+        ])
+    }
+    expect(loaded.workers).toEqual([])
+    expect(loaded.engine()).toEqual([])
+})
+
+test('recognizes XML from a URL by its content and names the saved file', async ({
+    page,
+}) => {
+    const xml = ublInvoice('RE-2026-0101', 'Invoice')
+    await page.route('**/api/invoices/101', (route) =>
+        route.fulfill({
+            body: xml,
+            contentType: 'application/octet-stream',
+        }),
+    )
+    await openSources(page, '&fileName=RE-2026-0101')
+    const loaded = watch(page)
+    await page.evaluate(() => window.openViewerSource('/api/invoices/101'))
+    await expect(fields(page).first()).toHaveText('Invoice numberRE-2026-0101')
+    const [file] = await Promise.all([
+        page.waitForEvent('download'),
+        button(page, 'Download XML').click(),
+    ])
+    expect(file.suggestedFilename()).toBe('RE-2026-0101.xml')
+    expect(loaded.workers).toEqual([])
+    expect(loaded.engine()).toEqual([])
+})
+
+test('says what is wrong with other XML and opens the next PDF', async ({
+    page,
+}) => {
+    await openSources(page)
+    const status = panel(page).getByRole('status')
+    for (const [xml, message] of [
+        [
+            '<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"/>',
+            'This XML file contains no invoice that the viewer can show.',
+        ],
+        [
+            '<r:CrossIndustryDocument xmlns:r="urn:ferd:CrossIndustryDocument:invoice:1p0"/>',
+            'This XML file contains no invoice that the viewer can show.',
+        ],
+        [
+            ciiInvoice('RE-1', '380').replace('</rsm:ExchangedDocument>', ''),
+            'This XML file is damaged.',
+        ],
+        [
+            '<?xml version="1.0" encoding="Shift_JIS"?><Invoice/>',
+            'This XML file uses the encoding Shift_JIS, which is not supported.',
+        ],
+    ] as const) {
+        // eslint-disable-next-line no-await-in-loop -- One file after another.
+        await choose(page, Buffer.from(xml))
+        // eslint-disable-next-line no-await-in-loop -- One file after another.
+        await expect(status).toHaveText(message)
+        // eslint-disable-next-line no-await-in-loop -- One file after another.
+        expect((await download(page, 'Download XML')).toString()).toBe(xml)
+    }
+
+    await choose(page, pdf)
+    await expect(canvas(page, 1)).toBeVisible()
+    await expect(panel(page)).toHaveCount(0)
+    await expect(button(page, 'Toggle sidebar')).toBeVisible()
+})
+
+test('reads in a worker of its own where the page may not compile WebAssembly', async ({
+    page,
+}) => {
+    // A policy without 'wasm-unsafe-eval' for the page. The worker script
+    // comes with no policy of its own, so the worker may compile.
+    await page.route(
+        ({ pathname }) => pathname === '/viewer.html',
+        async (route) => {
+            const response = await route.fetch()
+            await route.fulfill({
+                response,
+                headers: {
+                    ...response.headers(),
+                    'content-security-policy': "script-src 'self'",
+                },
+            })
+        },
+    )
+    await openSources(page)
+    expect(
+        await page.evaluate(() =>
+            WebAssembly.compile(
+                new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]),
+            ).then(
+                () => 'compiled',
+                (error: unknown) => (error as Error).name,
+            ),
+        ),
+    ).toBe('CompileError')
+    const loaded = watch(page)
+    const xml = ublInvoice('RE-2026-0102', 'Invoice')
+    await choose(page, Buffer.from(xml))
+    await expect(fields(page).first()).toHaveText('Invoice numberRE-2026-0102')
+    expect((await download(page, 'Download XML')).toString()).toBe(xml)
+    // The worker loads the invoice reader, not the PDF engine.
+    expect(loaded.workers).toHaveLength(1)
+    expect(loaded.engine().filter((path) => !path.endsWith('.js'))).toEqual([])
+})

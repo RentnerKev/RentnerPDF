@@ -2,10 +2,13 @@
 // and files that arrive in parts.
 import { describe, expect, test } from 'bun:test'
 import { PDF } from '@libpdf/core'
+import { openViewerSource } from '../../viewer/client.ts'
 import { openPdf, PdfPasswordError } from '../../viewer/core.ts'
 import {
     invoiceReader,
+    xmlInvoiceDocument,
     type InternalViewerDocument,
+    type ViewerXmlFile,
 } from '../../viewer/document.ts'
 import { readDocumentInvoice } from '../../viewer/read-invoice.ts'
 import type {
@@ -420,6 +423,121 @@ describe('invoice data', () => {
                 },
             ),
         )
+    })
+})
+
+/** Fails the test if anything starts a viewer worker. */
+async function withoutWorkers(run: () => Promise<void>): Promise<void> {
+    const { Worker } = globalThis
+    globalThis.Worker = new Proxy(Worker, {
+        construct() {
+            throw new Error('A viewer worker started')
+        },
+    })
+    try {
+        await run()
+    } finally {
+        globalThis.Worker = Worker
+    }
+}
+
+async function openXml(
+    source: Parameters<typeof openViewerSource>[0],
+    assetBaseUrl?: string,
+): Promise<ViewerXmlFile> {
+    const result = await openViewerSource(source, { assetBaseUrl })
+    if (!('xml' in result)) throw new Error('Expected XML')
+    return result
+}
+
+describe('a source of XML', () => {
+    const xml = new Uint8Array(fixture('zugferd/factur-x.xml'))
+    const limits = {
+        maxInputBytes: 32 * 1024 * 1024,
+        maxDepth: 64,
+        maxElements: 1_000_000,
+        maxAttributes: 1_000_000,
+    }
+    const read = (
+        source: ViewerXmlFile,
+        signal = new AbortController().signal,
+    ) =>
+        readDocumentInvoice(
+            xmlInvoiceDocument(source, 'invoice.xml'),
+            xml,
+            signal,
+        )
+
+    test('opens and reads on the page without a worker or the PDF engine', async () => {
+        await withoutWorkers(async () => {
+            const source = await openXml(new Blob([xml]))
+            expect(new Uint8Array(await source.xml.arrayBuffer())).toEqual(xml)
+            expect(await read(source)).toMatchObject({
+                status: 'ready',
+                invoice: { number: { value: 'RE-2026-0042' } },
+            })
+            const document = xmlInvoiceDocument(source, 'RE-42.xml')
+            expect(await document.getInvoiceFile()).toEqual({
+                name: 'RE-42.xml',
+                xml: source.xml,
+            })
+            // openPdf() still reads every source as a PDF.
+            await expect(openPdf(xml)).rejects.toThrow(
+                'A viewer worker started',
+            )
+        })
+    })
+
+    test('reads in a worker of its own where the page cannot', async () => {
+        const asked: ViewerRequest[] = []
+        await withRefusedReader(async (assetBaseUrl, downloads) =>
+            withWorkers(
+                (request, worker) => {
+                    asked.push(request)
+                    // The second worker never answers.
+                    return worker === 2
+                        ? new Event('idle')
+                        : {
+                              type: 'invoiceReading',
+                              json: JSON.stringify({ status: 'unsupported' }),
+                          }
+                },
+                async (terminated) => {
+                    const source = await openXml(xml, assetBaseUrl)
+                    expect(await read(source)).toEqual({
+                        status: 'unsupported',
+                    })
+                    // Only the reading, and the worker ends with it.
+                    expect(asked).toEqual([
+                        { type: 'readInvoice', xml, limits },
+                    ])
+                    expect(terminated).toEqual([1])
+                    expect(downloads()).toBe(1)
+
+                    const controller = new AbortController()
+                    const reading = read(source, controller.signal)
+                    await Bun.sleep(10)
+                    controller.abort()
+                    await expect(reading).rejects.toMatchObject({
+                        code: 'ABORTED',
+                    })
+                    expect(terminated).toEqual([1, 2])
+                    await expect(
+                        read(source, AbortSignal.abort()),
+                    ).rejects.toMatchObject({ name: 'AbortError' })
+                    expect(asked).toHaveLength(2)
+                },
+            ),
+        )
+    })
+
+    test('the bundled worker reads without opening a document', async () => {
+        const source = await openXml(new Blob([xml]))
+        const json = await source.reader.read(xml, limits)
+        expect(JSON.parse(json)).toMatchObject({
+            status: 'ready',
+            invoice: { number: { value: 'RE-2026-0042' } },
+        })
     })
 })
 

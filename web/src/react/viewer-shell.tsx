@@ -11,6 +11,13 @@ import { ViewerOpening } from './viewer-opening.tsx'
 const styles = {
     container: { display: 'flex', flexDirection: 'column', minWidth: 0 },
     body: { display: 'flex', flex: '1 1 0%', minWidth: 0, minHeight: 0 },
+    // The invoice of an XML source scrolls above its actions.
+    source: {
+        display: 'flex',
+        flexDirection: 'column',
+        flex: '1 1 0%',
+        minWidth: 0,
+    },
     fullscreen: {
         width: '100%',
         height: '100%',
@@ -34,7 +41,7 @@ const styles = {
 export function ViewerShell(props: ViewerShellProps): ReactElement {
     const { title = 'PDF viewer', style } = props
     const { state, handler, refs } = usePdfViewerLogic(props)
-    const { document, pageCount, part, unstyled } = state
+    const { document, pageCount, part, unstyled, xmlDocument } = state
     const { annotations } = state
     const { Toolbar, SearchBar, Sidebar, Export, Invoice } = props.tools
     const annotationTools = props.tools.annotations
@@ -127,16 +134,31 @@ export function ViewerShell(props: ViewerShellProps): ReactElement {
                             )}
                         </Sidebar>
                     )}
+                {xmlDocument && Invoice && (
+                    <div {...part('invoiceSource')} style={styles.source}>
+                        <Invoice
+                            part={part}
+                            document={xmlDocument}
+                            onError={handler.handleError}
+                            unstyled={unstyled}
+                            nonce={props.nonce}
+                            isSource
+                        />
+                    </div>
+                )}
+                {/* Stays for the pages of the next PDF. */}
                 <div
                     {...part('viewport')}
                     aria-label="PDF pages"
                     role="region"
                     tabIndex={0}
+                    hidden={xmlDocument !== undefined}
                     ref={refs.viewport}
                     style={styles.viewport}
                     onScroll={handler.handleScroll}
                 >
-                    {document.status === 'ready' && pageCount > 0 ? (
+                    {xmlDocument ? undefined : document.status === 'ready' &&
+                      pageCount > 0 ? (
                         <div
                             {...part('pages')}
                             style={{
