@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
 import type { Checks } from '../src/checks/main.ts'
 
-// The XML reader of the invoice data next to the DOMParser of the browser.
+// The XML reader of the invoice data next to the DOMParser of the browser,
+// and the PDF view of invoice XML.
 
 type Comparison = Awaited<ReturnType<Checks['xmlInvoices']>>
 
@@ -50,5 +51,22 @@ test('reads the invoice data as the DOMParser of the browser does', async ({
             xml,
             reader: domError ? 'unreadable' : 'unsupported',
         })
+    expect(errors).toEqual([])
+})
+
+test('renders invoice XML as a PDF view without the XML', async ({ page }) => {
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.goto('/checks.html')
+    await expect(page.locator('body')).toHaveAttribute('data-ready', 'true')
+    const view = await page.evaluate(() =>
+        window.rentnerPdfChecks.renderXmlInvoices(),
+    )
+    expect(view).toEqual({
+        header: '%PDF-',
+        title: 'Gutschrift CN-2026-0008',
+        embeddedFiles: false,
+        refusal: 'INVOICE_INVALID unsupported',
+    })
     expect(errors).toEqual([])
 })

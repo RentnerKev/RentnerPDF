@@ -1,9 +1,17 @@
 // The `workerd` entry (Cloudflare Workers): the root API, with its own
-// createEngine() and a render() that explains why it has no default engine.
+// createEngine() and a render() and renderXmlInvoice() that explain why they
+// have no default engine.
 import { describe, expect, test } from 'bun:test'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { document, page, render as rootRender, text } from '../index.ts'
+import {
+    document,
+    page,
+    render as rootRender,
+    renderXmlInvoice as rootRenderXmlInvoice,
+    text,
+} from '../index.ts'
+import { fixture } from './fixtures.ts'
 import * as workerd from '../workerd.ts'
 import { settle } from './settle.ts'
 
@@ -36,5 +44,22 @@ describe('workerd entry', () => {
                 'createEngine({ fonts, defaultFont: false })',
             ),
         })
+    })
+
+    test('renderXmlInvoice() needs an engine and renders with the one it gets', async () => {
+        expect(workerd.renderXmlInvoice).not.toBe(rootRenderXmlInvoice)
+        const xml = fixture('zugferd/factur-x.xml')
+        const error = await settle(
+            workerd.renderXmlInvoice(xml, { fileName: 'factur-x.xml' }),
+        )
+        expect(error).toBeInstanceOf(TypeError)
+        expect(error).toMatchObject({
+            message: expect.stringContaining('needs options.engine'),
+        })
+        const pdf = await workerd.renderXmlInvoice(xml, {
+            fileName: 'factur-x.xml',
+            engine: { render: () => Promise.resolve(new Uint8Array([1])) },
+        })
+        expect([...pdf]).toEqual([1])
     })
 })

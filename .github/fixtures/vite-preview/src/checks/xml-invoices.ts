@@ -1,15 +1,18 @@
 // readXmlInvoice() next to the DOMParser of the browser: every value of the
 // invoice data has the text that the DOM has at the value's path, and the
-// reader refuses the malformed XML that the DOMParser refuses.
+// reader refuses the malformed XML that the DOMParser refuses. And
+// renderXmlInvoice() with the reader's module and a worker engine.
 import {
     createInvoice,
     type InvoiceInput,
     invoiceToXml,
     type InvoiceXmlFormat,
     readXmlInvoice,
+    renderXmlInvoice,
+    RentnerPdfError,
     type XmlInvoiceValue,
 } from '@rentnerkev/pdf'
-import { ASSET_BASE_URL } from '../pdf/engine.ts'
+import { ASSET_BASE_URL, createPdfEngine } from '../pdf/engine.ts'
 
 const standardVat = { category: 'S', rate: '19' } as const
 
@@ -301,4 +304,40 @@ export async function compareXmlInvoices() {
         })),
     )
     return { documents: read, values, mismatches, refusals }
+}
+
+/**
+ * Renders the hand-written UBL credit note as a PDF view in German, and
+ * refuses XML of another kind.
+ */
+export async function renderXmlInvoices() {
+    const engine = await createPdfEngine()
+    try {
+        const options = {
+            fileName: 'credit-note.xml',
+            locale: 'de',
+            assetBaseUrl: ASSET_BASE_URL,
+            engine,
+        } as const
+        const pdf = await renderXmlInvoice(
+            new TextEncoder().encode(handWrittenUbl),
+            options,
+        )
+        const text = new TextDecoder('latin1').decode(pdf)
+        const refusal = await renderXmlInvoice('<a/>', options).then(
+            () => 'rendered',
+            (error: unknown) =>
+                error instanceof RentnerPdfError
+                    ? `${error.code} ${error.details?.['status']}`
+                    : String(error),
+        )
+        return {
+            header: text.slice(0, 5),
+            title: /\/Title\((Gutschrift [^)]*)\)\/Subject/.exec(text)?.[1],
+            embeddedFiles: text.includes('/EmbeddedFiles'),
+            refusal,
+        }
+    } finally {
+        await engine.close()
+    }
 }

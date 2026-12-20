@@ -117,8 +117,11 @@ export type {
     InvoiceComponentProps,
     InvoiceDateProps,
     InvoicePartyProps,
+    InvoiceTableProps,
 } from './invoice/Types/presentation.ts'
 export { readXmlInvoice } from './invoice/read-xml-invoice.ts'
+export { renderXmlInvoice } from './invoice/render-xml-invoice.ts'
+export type { XmlInvoiceRenderOptions } from './invoice/Types/render-xml-invoice.ts'
 export type {
     XmlInvoice,
     XmlInvoiceAddress,

@@ -17,6 +17,7 @@ import type {
     InvoiceLineRow,
     InvoicePartyProps,
     InvoicePresentation,
+    InvoiceTableProps,
     InvoiceTotalRow,
 } from '../invoice/Types/presentation.ts'
 import { Table, Text, View } from './components.ts'
@@ -58,7 +59,7 @@ export const InvoiceParty = /*#__PURE__*/ invoiceComponent<InvoicePartyProps>(
 
 /** Shows the invoice lines in a table with repeating headers. @experimental */
 export const InvoiceLines =
-    /*#__PURE__*/ invoiceComponent<InvoiceComponentProps>(
+    /*#__PURE__*/ invoiceComponent<InvoiceTableProps>(
         'InvoiceLines',
         (presentation, props) =>
             createElement(
@@ -69,7 +70,7 @@ export const InvoiceLines =
 
 /** Shows document totals and VAT breakdown from the computed invoice. @experimental */
 export const InvoiceTotals =
-    /*#__PURE__*/ invoiceComponent<InvoiceComponentProps>(
+    /*#__PURE__*/ invoiceComponent<InvoiceTableProps>(
         'InvoiceTotals',
         (presentation, props) =>
             createElement(
