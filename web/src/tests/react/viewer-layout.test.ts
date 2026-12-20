@@ -9,6 +9,7 @@ import {
     thumbnailRowHeight,
     viewerAnchor,
     viewerDestination,
+    viewerFitLimit,
     viewerPageAt,
     viewerScrollHeight,
     viewerSheetTransform,
@@ -48,11 +49,13 @@ test('fits the width without a page that rounds into a scroll bar', () => {
     // From 400 pixels on, the spread fits above the smallest zoom.
     for (const ratio of [1, 1.25, 1.5, 2])
         for (let width = 400; width < 1_400; width += 7) {
-            for (const [mode, second] of [
-                ['single', undefined],
-                ['spread', narrow],
+            for (const [mode, second, limit] of [
+                ['single', undefined, 1],
+                ['spread', narrow, 1],
+                ['single', undefined, viewerFitLimit('page-width')],
+                ['spread', narrow, viewerFitLimit('page-width')],
             ] as const) {
-                const scale = fitViewerScale(a4, width, 0, second, ratio)
+                const scale = fitViewerScale(a4, width, 0, second, ratio, limit)
                 const layout = layoutViewerPages(
                     [a4, narrow],
                     scale,
@@ -63,6 +66,21 @@ test('fits the width without a page that rounds into a scroll bar', () => {
                 expect(layout.width).toBeLessThanOrEqual(width)
             }
         }
+})
+
+test('fits the page width beyond 100% only for page-width', () => {
+    expect(viewerFitLimit(undefined)).toBe(1)
+    expect(viewerFitLimit(1.5)).toBe(1)
+    const limit = viewerFitLimit('page-width')
+    expect(fitViewerScale(a4, 1_400, 0)).toBe(1)
+    const scale = fitViewerScale(a4, 1_400, 0, undefined, 1, limit)
+    expect(scale).toBeGreaterThan(2.28)
+    expect(layoutViewerPages([a4], scale).width).toBeLessThanOrEqual(1_400)
+    // A narrow window still fits below 100%, a very wide one stops at 400%.
+    expect(fitViewerScale(a4, 340, 0, undefined, 1, limit)).toBe(
+        fitViewerScale(a4, 340, 0),
+    )
+    expect(fitViewerScale(a4, 10_000, 0, undefined, 1, limit)).toBe(4)
 })
 
 test('turns a sheet from its corner by whole sides of the page box', () => {

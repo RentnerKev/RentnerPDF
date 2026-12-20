@@ -84,7 +84,7 @@ export function usePdfViewerLogic(
         undefined,
     )
     const zoomChoice = useViewerScale(props)
-    const { selectedScale } = zoomChoice.state
+    const { selectedScale, fitLimit } = zoomChoice.state
     const { setOwnScale } = zoomChoice.setter
     const [pageEntry, setPageEntry] = useState<string>()
     const [selectedPage, setSelectedPage] = useState<number>()
@@ -149,6 +149,7 @@ export function usePdfViewerLogic(
         sizes,
         session,
         selectedScale,
+        fitLimit,
         rotation,
         pageMode,
         selectedPage,
@@ -286,6 +287,7 @@ export function usePdfViewerLogic(
                 nextRotation,
                 nextPageMode === 'spread' ? sizes[1] : undefined,
                 ratio,
+                fitLimit,
             )
         const target = layoutViewerPages(
             sizes,
