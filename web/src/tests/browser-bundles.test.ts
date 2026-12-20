@@ -27,8 +27,10 @@ const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 // instantiate the invoice reader. PdfViewer also takes invoice XML as its
 // source: it tells it from a PDF by the first bytes, which a URL source has
 // to deliver before the engine starts, and reads it without a document.
-const viewerCoreBudget = 46 * 1024 + 128
-const viewerBudget = 121 * 1024
+// A page asks its worker for the engine module only where it may compile
+// WebAssembly, which an empty module tells once (#392): 135 bytes.
+const viewerCoreBudget = 46 * 1024 + 256
+const viewerBudget = 121 * 1024 + 128
 // The canvas preview (1.3.1) and the parts of the viewer it shares, without
 // its toolbar, search field, sidebar and the tools for comments.
 // 1.3.2: pages keep whole device pixels and can fill the width beyond 100%,

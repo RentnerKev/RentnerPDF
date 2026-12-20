@@ -336,11 +336,15 @@ function instantiate(compiled: object): PdfExports | LayoutExports {
 async function open({
     source,
     cachedModule,
+    returnModule,
     password,
     partial,
 }: Extract<ViewerRequest, { type: 'open' }>): Promise<
     ViewerExports | undefined
 > {
+    // The page keeps the module this worker compiles, unless it sent one or
+    // may not compile WebAssembly.
+    const isReturned = returnModule === true && cachedModule === undefined
     if ('layout' in source) {
         const [compiled, { ir, assets, fonts }] = await Promise.all([
             viewerModule(true, cachedModule),
@@ -368,7 +372,7 @@ async function open({
         }
         write(layoutViewer, ir)
         check(layoutViewer.rpdf_viewer_open_layout())
-        return emitOpened(layoutViewer, compiled, cachedModule)
+        return emitOpened(layoutViewer, compiled, isReturned)
     }
 
     let [compiled, pdf] = (await Promise.all([
@@ -395,25 +399,25 @@ async function open({
         post({
             type: 'missing',
             id: missing,
-            cachedModule: cachedModule ? undefined : compiled,
+            cachedModule: isReturned ? compiled : undefined,
         })
         return undefined
     }
     if (status === 2) {
         post({
             type: 'locked',
-            cachedModule: cachedModule ? undefined : compiled,
+            cachedModule: isReturned ? compiled : undefined,
         })
         return undefined
     }
     check(status)
-    return emitOpened(pdfViewer, compiled, cachedModule)
+    return emitOpened(pdfViewer, compiled, isReturned)
 }
 
 function emitOpened(
     viewer: ViewerExports,
     compiled: object,
-    cachedModule: object | undefined,
+    isReturned: boolean,
 ): ViewerExports {
     const sizes = new Float64Array(viewer.rpdf_viewer_page_count() * 2)
     for (let i = 0; i < sizes.length; i += 2) {
@@ -427,7 +431,7 @@ function emitOpened(
                 'rpdf_viewer_is_encrypted' in viewer &&
                 Boolean((viewer as PdfExports).rpdf_viewer_is_encrypted()),
             sizes,
-            cachedModule: cachedModule ? undefined : compiled,
+            cachedModule: isReturned ? compiled : undefined,
         },
         [sizes.buffer],
     )

@@ -1,4 +1,5 @@
 import { expect, type Page, type Request, test } from '@playwright/test'
+import { choose, pdfFromObjects, stream } from './viewer-helpers.ts'
 
 const pageCanvas = (page: Page, number: number) =>
     page.getByRole('img', { name: `Page ${number}`, exact: true })
@@ -123,6 +124,71 @@ test('starts the PDF engine while the URL is pending and reuses each viewer modu
     await openLayout()
     await expect(text).toBeVisible()
     expect(assets).toEqual(['pdf', 'layout'])
+})
+
+/** A PDF with one page of Helvetica text. */
+const textPdf = (text: string): Buffer =>
+    pdfFromObjects([
+        '<< /Type /Catalog /Pages 2 0 R >>',
+        '<< /Type /Pages /Count 1 /Kids [3 0 R] >>',
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Resources << /Font << /F 5 0 R >> >> /Contents 4 0 R >>',
+        stream(`BT /F 18 Tf 40 100 Td (${text}) Tj ET`),
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    ])
+
+test('opens PDFs and direct layouts where the page may not compile WebAssembly', async ({
+    page,
+}) => {
+    // A policy without 'wasm-unsafe-eval' for the page. The worker script
+    // comes with no policy of its own, so the worker may compile. Firefox
+    // cannot pass the module it compiled to such a page (#392).
+    await page.route(
+        ({ pathname }) => pathname === '/viewer.html',
+        async (route) => {
+            const response = await route.fetch()
+            await route.fulfill({
+                response,
+                headers: {
+                    ...response.headers(),
+                    'content-security-policy': "script-src 'self'",
+                },
+            })
+        },
+    )
+    await openSourceFixture(page)
+    expect(
+        await page.evaluate(() =>
+            WebAssembly.compile(
+                new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]),
+            ).then(
+                () => 'compiled',
+                (error: unknown) => (error as Error).name,
+            ),
+        ),
+    ).toBe('CompileError')
+    const text = (value: string) =>
+        page.locator('[data-text-layer]').getByText(value)
+    const openLayout = (value: string) =>
+        page.evaluate(
+            (line) =>
+                window.openViewerSource({
+                    document: {
+                        pages: [{ children: [{ t: 'text', text: line }] }],
+                    },
+                }),
+            value,
+        )
+
+    // Each document compiles its engine in a worker of its own.
+    await choose(page, textPdf('First PDF'))
+    await expect(text('First PDF')).toBeVisible()
+    await choose(page, textPdf('Second PDF'))
+    await expect(text('Second PDF')).toBeVisible()
+    await openLayout('First layout')
+    await expect(text('First layout')).toBeVisible()
+    await openLayout('Second layout')
+    await expect(text('Second layout')).toBeVisible()
+    await expect(page.getByTestId('viewer-error')).toBeEmpty()
 })
 
 test('opens a relative URL string and then a URL instance', async ({

@@ -360,14 +360,7 @@ test('shows many line items and opens their details with the keyboard', async ({
 
 test('reads the invoice data in the worker where the page may not compile WebAssembly', async ({
     page,
-    browserName,
 }) => {
-    // Firefox refuses the compiled PDF engine that the worker hands back to
-    // such a page ("Cannot read PDF viewer reply"), so no PDF opens there.
-    test.skip(
-        browserName === 'firefox',
-        'Firefox pages without wasm-unsafe-eval cannot receive the engine module',
-    )
     // A policy without 'wasm-unsafe-eval' for the page. The worker script
     // comes with no policy of its own, so the worker may compile.
     await page.route(

@@ -53,6 +53,12 @@ export type ViewerRequest =
           type: 'open'
           source: ViewerInput
           cachedModule?: object
+          /**
+           * Reply with the module the worker compiles, for the page to keep.
+           * Firefox cannot pass one to a page that may not compile
+           * WebAssembly: the reply would fail with `messageerror` (#392).
+           */
+          returnModule?: boolean
           password?: string
           partial?: boolean
       }
