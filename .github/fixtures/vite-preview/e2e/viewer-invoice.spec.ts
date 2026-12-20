@@ -69,8 +69,66 @@ const pdfWith = (xml?: string, name = 'factur-x.xml'): Buffer =>
         stream(xml ?? ''),
     ])
 
+/** An invoice whose two pages show its values, but another due date. */
+const comparedXml = `<?xml version="1.0" encoding="UTF-8"?>
+<rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100" xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">
+<rsm:ExchangedDocument><ram:ID>RE-2026-0101</ram:ID><ram:TypeCode>380</ram:TypeCode><ram:IssueDateTime><udt:DateTimeString format="102">20261217</udt:DateTimeString></ram:IssueDateTime></rsm:ExchangedDocument>
+<rsm:SupplyChainTradeTransaction>
+<ram:ApplicableHeaderTradeAgreement><ram:SellerTradeParty><ram:Name>Example Seller GmbH</ram:Name><ram:SpecifiedTaxRegistration><ram:ID schemeID="VA">DE123456789</ram:ID></ram:SpecifiedTaxRegistration></ram:SellerTradeParty><ram:BuyerTradeParty><ram:Name>Example Buyer AG</ram:Name></ram:BuyerTradeParty></ram:ApplicableHeaderTradeAgreement>
+<ram:ApplicableHeaderTradeDelivery/>
+<ram:ApplicableHeaderTradeSettlement><ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>
+<ram:SpecifiedTradeSettlementPaymentMeans><ram:TypeCode>58</ram:TypeCode><ram:PayeePartyCreditorFinancialAccount><ram:IBANID>DE02120300000000202051</ram:IBANID></ram:PayeePartyCreditorFinancialAccount></ram:SpecifiedTradeSettlementPaymentMeans>
+<ram:ApplicableTradeTax><ram:CalculatedAmount>19.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>100.00</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>
+<ram:SpecifiedTradePaymentTerms><ram:DueDateDateTime><udt:DateTimeString format="102">20261231</udt:DateTimeString></ram:DueDateDateTime></ram:SpecifiedTradePaymentTerms>
+<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>100.00</ram:LineTotalAmount><ram:TaxBasisTotalAmount>100.00</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID="EUR">19.00</ram:TaxTotalAmount><ram:GrandTotalAmount>119.00</ram:GrandTotalAmount><ram:DuePayableAmount>119.00</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+</ram:ApplicableHeaderTradeSettlement>
+</rsm:SupplyChainTradeTransaction>
+</rsm:CrossIndustryInvoice>`
+
+/** Lines of Helvetica text, each at its x and y. */
+const textLines = (texts: readonly (readonly [number, number, string])[]) =>
+    stream(
+        texts
+            .map(([x, y, text]) => `BT /F 12 Tf ${x} ${y} Td (${text}) Tj ET`)
+            .join('\n'),
+    )
+
+const textPage = (contents: number) =>
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 800] /Resources << /Font << /F 5 0 R >> >> /Contents ${contents} 0 R >>`
+
+/** The invoice on two pages: the header first, the totals second. */
+const comparedPdf = (): Buffer =>
+    pdfFromObjects([
+        '<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles << /Names [(factur-x.xml) 8 0 R] >> >> /AF [8 0 R] >>',
+        '<< /Type /Pages /Count 2 /Kids [3 0 R 4 0 R] >>',
+        textPage(6),
+        textPage(7),
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+        textLines([
+            [40, 760, 'Example Seller GmbH'],
+            [40, 740, 'Example Buyer AG'],
+            [40, 700, 'Invoice RE-2026-0101'],
+            [40, 680, 'Invoice date: 17.12.2026'],
+            [40, 660, 'Due date: 30.12.2026'],
+        ]),
+        textLines([
+            [40, 760, 'Total excluding VAT'],
+            [260, 760, '100,00 EUR'],
+            [40, 740, 'VAT 19 %'],
+            [260, 740, '19,00 EUR'],
+            [40, 720, 'Amount due'],
+            [260, 720, '119,00 EUR'],
+            [40, 680, 'IBAN: DE02 1203 0000 0000 2020 51'],
+            [40, 660, 'VAT ID: DE123456789'],
+        ]),
+        '<< /Type /Filespec /F (factur-x.xml) /UF (factur-x.xml) /AFRelationship /Alternative /EF << /F 9 0 R >> >>',
+        stream(comparedXml),
+    ])
+
 /** The WebAssembly invoice reader as Vite emits it. */
 const invoiceReader = /\/rentnerpdf_invoice-[\w-]+\.wasm$/
+/** The code of the comparison with the pages, which the tab loads on first use. */
+const comparisonCode = /\/invoice-comparison-[\w-]+\.js$/
 
 const panel = (page: Page) => page.getByRole('region', { name: 'Invoice data' })
 
@@ -93,6 +151,7 @@ test('shows the invoice beside the page and saves the original XML', async ({
     page.on('request', (request) => requests.push(request.url()))
     const data = panel(page)
     await expect(data.getByRole('heading', { level: 3 })).toHaveText([
+        'Comparison with the pages',
         'Document',
         'Parties',
         'Totals',
@@ -128,12 +187,14 @@ test('shows the invoice beside the page and saves the original XML', async ({
     ).toBeGreaterThan(212)
     await expect(canvas(page, 1)).toBeVisible()
     expect((await download(page, 'Download XML')).toString()).toBe(invoice)
-    // The tab loads the invoice reader on first use; the XML never leaves the page.
+    // The tab loads the invoice reader and the comparison on first use; the
+    // XML never leaves the page.
     expect(
         requests.filter(
             (url) =>
                 !url.startsWith('blob:') &&
-                !invoiceReader.test(new URL(url).pathname),
+                !invoiceReader.test(new URL(url).pathname) &&
+                !comparisonCode.test(new URL(url).pathname),
         ),
     ).toEqual([])
 })
@@ -144,6 +205,7 @@ test('shows a UBL credit note in tables and with the original values', async ({
     await open(page, pdfWith(creditNote, 'xrechnung.xml'))
     const data = panel(page)
     await expect(data.getByRole('heading', { level: 3 })).toHaveText([
+        'Comparison with the pages',
         'Document',
         'Parties',
         'References',
@@ -201,6 +263,62 @@ test('shows a UBL credit note in tables and with the original values', async ({
     await expect(fields(data.locator('dl').first()).nth(2)).toHaveText(
         'Issue dateDec 18, 2026',
     )
+})
+
+test('compares the invoice with the pages, marks its values and goes to them', async ({
+    page,
+}) => {
+    await open(page, comparedPdf())
+    const data = panel(page)
+    await expect(
+        data.getByRole('status').filter({ hasText: 'matching' }),
+    ).toHaveText('1 different, 14 matching')
+    await expect(data).toContainText(
+        'it does not replace a validation of the invoice',
+    )
+    const compared = page
+        .getByRole('list', { name: 'Comparison with the pages' })
+        .getByRole('listitem')
+    await expect(compared).toHaveCount(15)
+    await expect(compared.first()).toHaveText(
+        'Due dateDec 31, 2026DiffersThe page shows “30.12.2026”.Page 1',
+    )
+    await expect(compared.first()).toHaveAttribute('data-status', 'different')
+
+    // The values of the first page are marked on their text.
+    const marks = (number: number) =>
+        page.locator(`[data-page-number="${number}"] [data-pdf-part="mark"]`)
+    await expect(marks(1)).toHaveCount(5)
+    const numberLine = page
+        .locator('[data-page-number="1"] [data-text-layer] > span')
+        .filter({ hasText: 'Invoice RE-2026-0101' })
+    const [mark, text] = await Promise.all(
+        [marks(1).first(), numberLine].map((locator) => locator.boundingBox()),
+    )
+    // The number is the end of its line: 12 of its 20 letters.
+    expect(Math.abs(mark!.y - text!.y)).toBeLessThan(4)
+    expect(
+        Math.abs(mark!.x + mark!.width - (text!.x + text!.width)),
+    ).toBeLessThan(4)
+    expect(mark!.width / text!.width).toBeCloseTo(0.6, 1)
+
+    // The button goes to the amount, below the top of the second page.
+    const viewport = page.getByRole('region', { name: 'PDF pages' })
+    const scrollTop = () => viewport.evaluate((element) => element.scrollTop)
+    const firstPage = await canvas(page, 1).boundingBox()
+    await button(page, 'Amount due on page 2').click()
+    await expect.poll(scrollTop).toBeGreaterThan(firstPage!.height)
+    await expect(
+        page
+            .locator('[data-page-number="2"] [data-text-layer] > span')
+            .filter({ hasText: '119,00 EUR' }),
+    ).toBeInViewport()
+    await expect(marks(2)).toHaveCount(6)
+
+    // The marks belong to the tab, not to the comments of the PDF.
+    await button(page, 'Thumbnails').click()
+    await expect(marks(2)).toHaveCount(0)
+    await expect(marks(1)).toHaveCount(0)
 })
 
 test('shows many line items and opens their details with the keyboard', async ({

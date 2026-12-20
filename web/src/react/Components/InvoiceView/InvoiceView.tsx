@@ -1,6 +1,7 @@
 /** @jsxImportSource react */
 import { memo, type ReactElement } from 'react'
 import { InvoiceAllowanceCharges } from './Components/InvoiceAllowanceCharges.tsx'
+import { InvoiceComparison } from './Components/InvoiceComparison.tsx'
 import { InvoiceFieldGroups } from './Components/InvoiceFieldGroups.tsx'
 import { InvoiceFieldList } from './Components/InvoiceFieldList.tsx'
 import { InvoiceLines } from './Components/InvoiceLines.tsx'
@@ -12,11 +13,13 @@ import type { InvoiceViewProps } from './Types/invoice-view.ts'
 
 /**
  * The whole invoice in sections, each left out without data. Findings of a
- * validation belong before the sections, above the data they point to.
+ * validation belong before the sections, above the data they point to. With
+ * pages, the comparison with them comes first.
  */
 export const InvoiceView = memo(function InvoiceView({
     part,
     invoice,
+    pages,
 }: InvoiceViewProps): ReactElement {
     const { state, handler } = useInvoiceViewLogic(invoice)
     const { view, original, headingIds } = state
@@ -31,6 +34,13 @@ export const InvoiceView = memo(function InvoiceView({
             >
                 Show original values
             </button>
+            {pages && (
+                <InvoiceComparison
+                    {...values}
+                    invoice={invoice}
+                    pages={pages}
+                />
+            )}
             {view.document.length > 0 && (
                 <InvoiceSection
                     part={part}

@@ -197,6 +197,12 @@ export type PdfViewerPart =
     | 'invoiceAmount'
     | 'invoiceLineButton'
     | 'invoiceLineDetails'
+    | 'invoiceNote'
+    | 'invoiceComparisonSummary'
+    | 'invoiceComparison'
+    | 'invoiceComparedField'
+    | 'invoiceComparisonStatus'
+    | 'invoiceJumpButton'
     | 'invoiceFooter'
     | 'downloadInvoiceButton'
     | 'pages'
@@ -389,6 +395,10 @@ export interface ViewerTools {
 export interface ViewerInvoiceProps extends ViewerToolProps {
     readonly part: ViewerPart
     readonly document: PdfViewerDocument
+    /** Goes to a value of the invoice on a page. */
+    readonly goToPage: ViewerPageNavigation
+    /** Marks the values of the invoice that the pages show. */
+    readonly onMarks: ViewerAnnotations['handler']['handleMarks']
     /** The tab brings the styles of its view, as the viewer brings its own. */
     readonly unstyled: boolean
     readonly nonce: string | undefined

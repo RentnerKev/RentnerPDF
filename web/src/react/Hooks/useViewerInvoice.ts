@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { XmlInvoiceReading } from '../../invoice/Types/xml-invoice.ts'
 import type { PdfInvoiceFile, PdfViewerDocument } from '../../viewer/core.ts'
 import { readDocumentInvoice } from '../../viewer/read-invoice.ts'
+import type { InvoicePages } from '../Components/InvoiceView/Types/invoice-comparison.ts'
+import type { ViewerInvoiceProps } from '../Types/viewer.ts'
 import { downloadBlob, safeFileName } from '../viewer-files.ts'
 
 /** What the reader of the PDF learns about its invoice data. */
@@ -45,10 +47,12 @@ async function readInvoice(
     }
 }
 
-export function useViewerInvoice(
-    document: PdfViewerDocument,
-    onError: (error: unknown) => void,
-) {
+export function useViewerInvoice({
+    document,
+    goToPage,
+    onMarks,
+    onError,
+}: Pick<ViewerInvoiceProps, 'document' | 'goToPage' | 'onMarks' | 'onError'>) {
     const [result, setResult] = useState<{
         readonly document: PdfViewerDocument
         readonly invoice: ViewerInvoiceState
@@ -87,5 +91,11 @@ export function useViewerInvoice(
         if (file) downloadBlob(file.xml, safeFileName(file.name))
     }, [file])
 
-    return { state: { invoice }, handler: { handleDownload } }
+    // The view compares the invoice with the pages of the document.
+    const pages = useMemo<InvoicePages>(
+        () => ({ document, goToPage, onMarks, onError }),
+        [document, goToPage, onMarks, onError],
+    )
+
+    return { state: { invoice, pages }, handler: { handleDownload } }
 }

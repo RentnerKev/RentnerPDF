@@ -30,12 +30,11 @@ const messageOf = (
 /** Shows the invoice that a Factur-X, ZUGFeRD or XRechnung file contains. */
 export const ViewerInvoice = memo(function ViewerInvoice({
     part,
-    document,
-    onError,
     unstyled,
     nonce,
+    ...props
 }: ViewerInvoiceProps): ReactElement {
-    const { state, handler } = useViewerInvoice(document, onError)
+    const { state, handler } = useViewerInvoice(props)
     const { invoice: reading } = state
     return (
         <>
@@ -48,7 +47,11 @@ export const ViewerInvoice = memo(function ViewerInvoice({
                 style={thumbnailScroll}
             >
                 {reading.status === 'ready' ? (
-                    <InvoiceView part={part} invoice={reading.invoice} />
+                    <InvoiceView
+                        part={part}
+                        invoice={reading.invoice}
+                        pages={state.pages}
+                    />
                 ) : (
                     <p role="status" {...part('sidebarMessage')}>
                         {messageOf(reading)}

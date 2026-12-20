@@ -393,6 +393,17 @@ test('loads the invoice tab of PdfViewer on demand', async () => {
     expect(viewer.has(chunkOf('viewer-invoice'))).toBe(false)
     expect(tab).toContain(chunkOf('Components/InvoiceView/InvoiceView'))
     // 1.3.2: the tab reads the invoice XML and shows the whole invoice with
-    // its own styles.
-    expect(total(tab)).toBeLessThanOrEqual(23 * 1024 + 512)
+    // its own styles, and the comparison with the pages (#373) adds its
+    // section, which reads the pages: 23,512 to 27,105 bytes.
+    expect(total(tab)).toBeLessThanOrEqual(27 * 1024 + 512)
+    // The matching of the comparison, 17,699 bytes, comes while the tab
+    // reads the pages.
+    const matching = [
+        ...loadedWith(chunkOf('Components/InvoiceView/invoice-comparison')),
+    ].filter((chunk) => !viewer.has(chunk) && !tab.includes(chunk))
+    expect(tab).not.toContain(
+        chunkOf('Components/InvoiceView/invoice-comparison'),
+    )
+    expect(total(matching)).toBeGreaterThan(8 * 1024)
+    expect(total(matching)).toBeLessThanOrEqual(18 * 1024 + 512)
 })

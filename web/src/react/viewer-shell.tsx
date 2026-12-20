@@ -120,6 +120,8 @@ export function ViewerShell(props: ViewerShellProps): ReactElement {
                                 <Invoice
                                     part={part}
                                     document={document.document}
+                                    goToPage={handler.goToPage}
+                                    onMarks={annotations.handler.handleMarks}
                                     onError={handler.handleError}
                                     unstyled={unstyled}
                                     nonce={props.nonce}
