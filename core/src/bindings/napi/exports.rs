@@ -318,9 +318,14 @@ fn invoice_limit(value: f64) -> usize {
     value as usize
 }
 
-// The JSON of the reading of an invoice's XML, a string or bytes.
-callback!(read_xml_invoice, 6, |env, args| {
-    use crate::invoice::{Limits, Source, read};
+/// The JSON that `run` makes of an invoice's XML, a string or bytes, with
+/// the arguments of `readXmlInvoice()` and `validateXmlInvoice()`.
+fn invoice_json<'js>(
+    env: &mut Env<'js>,
+    args: &js::Args<'js, 6>,
+    run: fn(crate::invoice::Source<'_>, &crate::invoice::Limits) -> String,
+) -> Result<Value<'js>> {
+    use crate::invoice::{Limits, Source};
     let mut limits = [0; 4];
     for (index, limit) in limits.iter_mut().enumerate() {
         *limit = invoice_limit(env.read_double(args.required(index + 2)?)?);
@@ -334,14 +339,28 @@ callback!(read_xml_invoice, 6, |env, args| {
     };
     let json = if env.read_bool(args.required(1)?)? {
         let text = env.read_string(args.required(0)?)?;
-        guarded(|| Ok(read(Source::Text(&text), &limits).to_json()))?
+        guarded(|| Ok(run(Source::Text(&text), &limits)))?
     } else {
         let bytes = env.inspect_bytes(args.required(0)?)?;
         let bytes = env.snapshot_shared(bytes)?;
         let view = env.bytes().view(bytes)?;
-        guarded(|| Ok(read(Source::Bytes(view), &limits).to_json()))?
+        guarded(|| Ok(run(Source::Bytes(view), &limits)))?
     };
     env.string(&json)
+}
+
+// The JSON of the reading of an invoice's XML, a string or bytes.
+callback!(read_xml_invoice, 6, |env, args| {
+    invoice_json(env, &args, |source, limits| {
+        crate::invoice::read(source, limits).to_json()
+    })
+});
+
+// The JSON of the validation of an invoice's XML, a string or bytes.
+callback!(validate_xml_invoice, 6, |env, args| {
+    invoice_json(env, &args, |source, limits| {
+        crate::invoice::validate(source, limits).to_json()
+    })
 });
 
 #[unsafe(no_mangle)]
@@ -414,6 +433,10 @@ pub(super) unsafe extern "C" fn napi_register_module_v1(
                     Field::named(
                         c"readXmlInvoice",
                         env.function(c"readXmlInvoice", read_xml_invoice)?,
+                    ),
+                    Field::named(
+                        c"validateXmlInvoice",
+                        env.function(c"validateXmlInvoice", validate_xml_invoice)?,
                     ),
                 ],
             )?;

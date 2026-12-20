@@ -143,6 +143,36 @@ export async function readInvoiceXml(
 
 `engine.getInvoiceFile()` and the worker engine of `createWorkerEngine()` have the method too, with a `signal` option. A damaged or encrypted file rejects with `UNSUPPORTED_PDF`. The [limits](../usage.md#resource-limits) `maxAssetBytes` and `maxLetterheadParseBytes` apply to the size of the file and the work of reading its files.
 
+The experimental `validateXmlInvoice()` checks such XML against the rules of its profile: the schema structure, the syntax binding, the business rules of EN 16931 with their code lists and, for XRechnung, the rules of XRechnung 3.0.2. Each finding names its rule, such as `BR-CO-10`, the business terms and the line, column and path in the XML. The [usage guide](../usage.md#validate-invoice-xml) lists what it checks.
+
+<!-- snippet: web/src/tests/docs/recipes/zugferd-validate.ts#validate -->
+
+```ts
+import { validateXmlInvoice } from '@rentnerkev/pdf'
+
+/** The errors of an invoice's XML, empty when it is valid. */
+export async function invoiceErrors(
+    xml: string | Uint8Array,
+): Promise<string[]> {
+    const validation = await validateXmlInvoice(xml)
+    switch (validation.status) {
+        case 'valid':
+        case 'invalid':
+            return validation.findings
+                .filter((finding) => finding.severity === 'error')
+                .map(
+                    ({ rule, line, column, message }) =>
+                        `${rule} at ${line}:${column}: ${message}`,
+                )
+        case 'not-validatable':
+        case 'unreadable':
+            return [validation.message]
+        case 'unsupported':
+            return ['The XML is no invoice of EN 16931.']
+    }
+}
+```
+
 ## Invoices as XML
 
 An invoice that arrives as XML only, such as an XRechnung, has no pages to read or print. The experimental `renderXmlInvoice()` renders its content as a PDF. It reads CII or UBL 2.1 XML, as a string or as bytes, with `readXmlInvoice()` and lays it out with the invoice components, in English or, with `locale: 'de'`, in German.
@@ -166,15 +196,15 @@ await writeFile('xrechnung.pdf', pdf)
 - The first page says so and names the original file with the SHA-256 hash of its bytes, so a printout can be matched to the file. A string is hashed as UTF-8. The footer of each page names the file again.
 - The PDF embeds no XML and has no Factur-X, ZUGFeRD or XRechnung metadata: `getInvoiceFile()` returns `undefined` for it. It is not PDF/A.
 - It shows the data that the viewer's [invoice tab](../usage.md#invoice-data) shows. What the invoice components do not cover, such as references, delivery, the payee, the tax representative and the details of line items, appears in sections of labeled values. Codes keep their value beside the name, for example "Credit note (381)". Amounts, rates and dates are formatted in the language of the PDF; the original values stay in the XML.
-- It does not validate the invoice. Use a validator such as Mustang or KoSIT for that.
+- It does not validate the invoice. `validateXmlInvoice()` checks the XML, as [received invoices](#uploaded-invoices) describe.
 - XML that the reader refuses rejects with `INVOICE_INVALID`. `details.status` is `'unsupported'` for other XML, such as ZUGFeRD 1.0 or Order-X, or `'unreadable'` with the `reason`, `message`, `line`, `column` and `encoding` of the reading. `options.limits` sets the reader's limits.
-- Node.js and Bun read and render with the native addon and the default engine of `render()`; `engine` renders with another one, such as one with your own fonts. A Cloudflare Worker bundles the reader but has no default engine: pass `engine` from `createEngine({ fonts, defaultFont: false })`, otherwise the call rejects with a `TypeError`. In a browser, pass `assetBaseUrl` for the reader and an `engine` from `createWorkerEngine()` or `createEngine({ backend: 'wasm', assetBaseUrl })`, as the [browser assets](../usage.md#browser-assets) describe.
+- Node.js and Bun read and render with the native addon and the default engine of `render()`; `engine` renders with another one, such as one with your own fonts. A Cloudflare Worker bundles the reader but has no default engine: pass `engine` from `createEngine({ fonts, defaultFont: false })`, otherwise the call rejects with a `TypeError`. In a browser, pass `assetBaseUrl` for the reader and an `engine` from `createWorkerEngine()` or `createEngine({ backend: 'wasm', assetBaseUrl })`, as the [browser assets](../usage.md#browser-assets) describe. The function holds the code of the default engine, so the [Vite plugin](tanstack-start.md#configuration) accepts it in a client bundle only with `rentnerPdf({ client: 'allow' })`, like `render()`; otherwise render the view on the server.
 
 ## Amounts and validation
 
 - Supply non-negative decimal strings for quantities, unit prices, VAT rates and allowances. Use positive quantities and represent credits with `type: 'credit-note'`. Line net amounts and VAT breakdown amounts round half up to two decimals. The invoice totals sum those rounded values and deduct document-level allowances before VAT.
 - Use `S` for standard-rated VAT, `Z` for zero-rated VAT, `E` for exempt VAT and `AE` for reverse charge. Provide an exemption reason or reason code for `E`. Reverse-charge invoices need the seller's tax identifier and a buyer VAT or legal registration identifier.
-- `validateInvoice(invoice, { profile })` returns the locally checked rule violations with paths and messages. Output functions report a failing rule in `RentnerPdfError.details.rule` with code `INVOICE_INVALID`. The reference validators check the full rules and code lists for generated documents.
+- `validateInvoice(invoice, { profile })` returns the locally checked rule violations of an `Invoice` object with paths and messages, before RentnerPDF writes its XML. Output functions report a failing rule in `RentnerPdfError.details.rule` with code `INVOICE_INVALID`. `validateXmlInvoice(xml)` checks XML itself, from RentnerPDF or any other producer, with the full rules and code lists; the reference validators remain the authority for generated documents.
 
 ```sh
 bun scripts/validate-pdf.ts --install

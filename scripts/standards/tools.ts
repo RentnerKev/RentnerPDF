@@ -84,10 +84,14 @@ export function verifiedTool(
 }
 
 /**
- * Downloads the tools that are missing from `directory` and verifies their
- * checksums; a download with another checksum is deleted and fails.
+ * Downloads the tools that are missing from `directory`, by default all of
+ * them, and verifies their checksums; a download with another checksum is
+ * deleted and fails.
  */
-export async function installTools(directory: string): Promise<void> {
+export async function installTools(
+    directory: string,
+    wanted: readonly Tool[] = tools,
+): Promise<void> {
     mkdirSync(directory, { recursive: true })
     const install = async (tool: Tool): Promise<void> => {
         if (verifiedTool(tool, directory) !== undefined) return
@@ -109,5 +113,14 @@ export async function installTools(directory: string): Promise<void> {
         rmSync(path, { force: true })
         renameSync(partial, path)
     }
-    await Promise.all(tools.map(install))
+    await Promise.all(wanted.map(install))
+}
+
+/** The path of the tool in `directory`, installed as `installTools`. */
+export async function installTool(
+    tool: Tool,
+    directory: string,
+): Promise<string> {
+    await installTools(directory, [tool])
+    return join(directory, tool.file)
 }

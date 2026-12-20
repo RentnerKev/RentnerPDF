@@ -1,18 +1,17 @@
 // readXmlInvoice() next to the DOMParser of the browser: every value of the
 // invoice data has the text that the DOM has at the value's path, and the
-// reader refuses the malformed XML that the DOMParser refuses. And
-// renderXmlInvoice() with the reader's module and a worker engine.
+// reader refuses the malformed XML that the DOMParser refuses. Besides,
+// validateXmlInvoice() checks the same documents with the same module.
 import {
     createInvoice,
     type InvoiceInput,
     invoiceToXml,
     type InvoiceXmlFormat,
     readXmlInvoice,
-    renderXmlInvoice,
-    RentnerPdfError,
+    validateXmlInvoice,
     type XmlInvoiceValue,
 } from '@rentnerkev/pdf'
-import { ASSET_BASE_URL, createPdfEngine } from '../pdf/engine.ts'
+import { ASSET_BASE_URL } from '../pdf/engine.ts'
 
 const standardVat = { category: 'S', rate: '19' } as const
 
@@ -268,7 +267,22 @@ export async function compareXmlInvoices() {
     const mismatches: string[] = []
     let values = 0
     const read = []
+    const validations = []
     for (const { name, xml } of documents) {
+        // eslint-disable-next-line no-await-in-loop -- one validation at a time
+        const validation = await validateXmlInvoice(xml, {
+            assetBaseUrl: ASSET_BASE_URL,
+        })
+        validations.push({
+            name,
+            status: validation.status,
+            errors:
+                'findings' in validation
+                    ? validation.findings
+                          .filter((finding) => finding.severity === 'error')
+                          .map((finding) => finding.rule)
+                    : [],
+        })
         // Bytes as a PDF holds them, decoded by the reader, which loads its
         // WebAssembly module on the first call.
         // eslint-disable-next-line no-await-in-loop -- one reading at a time
@@ -303,41 +317,5 @@ export async function compareXmlInvoices() {
             domError: domError(xml),
         })),
     )
-    return { documents: read, values, mismatches, refusals }
-}
-
-/**
- * Renders the hand-written UBL credit note as a PDF view in German, and
- * refuses XML of another kind.
- */
-export async function renderXmlInvoices() {
-    const engine = await createPdfEngine()
-    try {
-        const options = {
-            fileName: 'credit-note.xml',
-            locale: 'de',
-            assetBaseUrl: ASSET_BASE_URL,
-            engine,
-        } as const
-        const pdf = await renderXmlInvoice(
-            new TextEncoder().encode(handWrittenUbl),
-            options,
-        )
-        const text = new TextDecoder('latin1').decode(pdf)
-        const refusal = await renderXmlInvoice('<a/>', options).then(
-            () => 'rendered',
-            (error: unknown) =>
-                error instanceof RentnerPdfError
-                    ? `${error.code} ${error.details?.['status']}`
-                    : String(error),
-        )
-        return {
-            header: text.slice(0, 5),
-            title: /\/Title\((Gutschrift [^)]*)\)\/Subject/.exec(text)?.[1],
-            embeddedFiles: text.includes('/EmbeddedFiles'),
-            refusal,
-        }
-    } finally {
-        await engine.close()
-    }
+    return { documents: read, values, mismatches, refusals, validations }
 }

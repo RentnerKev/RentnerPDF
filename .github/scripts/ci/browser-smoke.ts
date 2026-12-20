@@ -160,8 +160,12 @@ async function checkClientGuard(
  */
 const wasmAssetUrl = /rentnerpdf_wasm_bg-[\w-]+\.wasm/g
 
-/** Raw bytes of `rentnerpdf_invoice.wasm`, which pages load on first use. */
-const invoiceWasmBudget = 256 * 1024
+/**
+ * Raw bytes of `rentnerpdf_invoice.wasm`, which pages load on first use:
+ * the reader and the validation of invoice XML in one module, so that the
+ * viewer, which shows both, loads the reader once.
+ */
+const invoiceWasmBudget = 384 * 1024
 
 /** Checks the production build: engine code only in the render worker. */
 export function checkBuild(dist: string): void {
@@ -244,7 +248,7 @@ export function checkBuild(dist: string): void {
     if (!invoiceWasm)
         throw new Error('Expected the bundled WASM file of the invoice reader')
     if (statSync(join(assets, invoiceWasm)).size > invoiceWasmBudget)
-        throw new Error('The invoice reader exceeds its 256 KiB WASM budget')
+        throw new Error('The invoice module exceeds its 384 KiB WASM budget')
     const viewer = readFileSync(join(assets, viewers[0]!), 'utf8')
     // The worker reads invoice XML for a page that cannot instantiate the
     // reader, with the same copy.

@@ -1,0 +1,90 @@
+import type {
+    XmlInvoiceLocation,
+    XmlInvoiceProfile,
+    XmlInvoiceReading,
+    XmlInvoiceSyntax,
+} from './xml-invoice.ts'
+
+/**
+ * @experimental The rules that `validateXmlInvoice()` checked: those of
+ * EN 16931 with its syntax bindings, and for XRechnung those of XRechnung
+ * 3.0.2 besides.
+ */
+export type XmlInvoiceRuleSet = 'EN 16931' | 'XRechnung 3.0.2'
+
+/**
+ * @experimental A rule that the XML breaks, at the element that breaks it
+ * or at the group that lacks it.
+ */
+export interface XmlInvoiceFinding extends XmlInvoiceLocation {
+    /**
+     * The identifier of the rule in its specification, such as `BR-CO-10`
+     * of EN 16931, `CII-SR-001` of a syntax binding or `BR-DE-15` of
+     * XRechnung. Findings of the schema structure start with `XSD-`.
+     */
+    readonly rule: string
+    /** An error makes the invoice invalid; a warning does not. */
+    readonly severity: 'error' | 'warning'
+    /**
+     * The business terms and groups of EN 16931 that the rule concerns,
+     * such as `BT-106`; empty for rules of the syntax.
+     */
+    readonly fields: readonly string[]
+    /** What is wrong and how to fix it, in English. */
+    readonly message: string
+}
+
+/** @experimental What a validation did not check, and why. */
+export interface XmlInvoiceUnchecked {
+    /**
+     * - `profile-schema`: the stricter schema of a Factur-X profile
+     *   (BASIC, EXTENDED); the invoice is checked against EN 16931.
+     * - `extended-rules`: the rules of the EXTENDED profile beyond EN 16931.
+     * - `xrechnung-extension`: the rules of the XRechnung extension.
+     * - `xrechnung-cvd`: the rules of the XRechnung CVD profile.
+     * - `unknown-specification`: the specification identifier (BT-24) names
+     *   no known profile; the invoice is checked against EN 16931.
+     * - `unused-elements`: the warnings about elements that EN 16931 does
+     *   not use (UBL-CR and CII-SR).
+     */
+    readonly code:
+        | 'profile-schema'
+        | 'extended-rules'
+        | 'xrechnung-extension'
+        | 'xrechnung-cvd'
+        | 'unknown-specification'
+        | 'unused-elements'
+    readonly message: string
+}
+
+/** @experimental The findings of a validation of an EN 16931 invoice. */
+export interface XmlInvoiceValidationReport {
+    /** `valid` without errors; warnings may remain. */
+    readonly status: 'valid' | 'invalid'
+    readonly syntax: XmlInvoiceSyntax
+    readonly profile: XmlInvoiceProfile | undefined
+    /** The specification identifier (BT-24) as written. */
+    readonly specificationId: string | undefined
+    readonly rules: XmlInvoiceRuleSet
+    /** In the order of the checks: structure, syntax, business rules. */
+    readonly findings: readonly XmlInvoiceFinding[]
+    readonly unchecked: readonly XmlInvoiceUnchecked[]
+    /** True if more findings were dropped after the first 1,000. */
+    readonly truncated: boolean
+}
+
+/** @experimental The result of `validateXmlInvoice()`. */
+export type XmlInvoiceValidation =
+    | XmlInvoiceValidationReport
+    /**
+     * MINIMUM and BASIC WL do not conform to EN 16931: they are no
+     * complete invoices, so its rules do not apply.
+     */
+    | {
+          readonly status: 'not-validatable'
+          readonly syntax: XmlInvoiceSyntax
+          readonly profile: 'MINIMUM' | 'BASIC WL'
+          readonly specificationId: string
+          readonly message: string
+      }
+    | Exclude<XmlInvoiceReading, { readonly status: 'ready' }>

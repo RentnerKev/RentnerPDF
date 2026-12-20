@@ -1,0 +1,1250 @@
+[
+    {
+        "name": "xrechnung-payment-instructions-missing-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:SpecifiedTradeSettlementPaymentMeans><ram:TypeCode>58</ram:TypeCode><ram:PayeePartyCreditorFinancialAccount><ram:IBANID>DE02120300000000202051</ram:IBANID></ram:PayeePartyCreditorFinancialAccount></ram:SpecifiedTradeSettlementPaymentMeans>",
+                ""
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-DE-1"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-payment-instructions-missing-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cac:PaymentMeans><cbc:PaymentMeansCode>58</cbc:PaymentMeansCode><cac:PayeeFinancialAccount><cbc:ID>DE02120300000000202051</cbc:ID></cac:PayeeFinancialAccount></cac:PaymentMeans>",
+                ""
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-DE-1"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-seller-contact-missing-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:DefinedTradeContact><ram:PersonName>Accounts Receivable</ram:PersonName><ram:TelephoneUniversalCommunication><ram:CompleteNumber>+49 30 12345678</ram:CompleteNumber></ram:TelephoneUniversalCommunication><ram:EmailURIUniversalCommunication><ram:URIID>accounts@example.com</ram:URIID></ram:EmailURIUniversalCommunication></ram:DefinedTradeContact>",
+                ""
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-DE-2"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-seller-contact-missing-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cac:Contact><cbc:Name>Accounts Receivable</cbc:Name><cbc:Telephone>+49 30 12345678</cbc:Telephone><cbc:ElectronicMail>accounts@example.com</cbc:ElectronicMail></cac:Contact>",
+                ""
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-DE-2"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-seller-address-incomplete-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            ["<ram:PostcodeCode>10115</ram:PostcodeCode>", ""],
+            ["<ram:CityName>Berlin</ram:CityName>", ""]
+        ],
+        "expected": {
+            "errors": ["BR-DE-3", "BR-DE-4"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-seller-address-incomplete-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            ["<cbc:CityName>Berlin</cbc:CityName>", ""],
+            ["<cbc:PostalZone>10115</cbc:PostalZone>", ""]
+        ],
+        "expected": {
+            "errors": ["BR-DE-3", "BR-DE-4"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-contact-telephone-only-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:DefinedTradeContact><ram:PersonName>Accounts Receivable</ram:PersonName><ram:TelephoneUniversalCommunication><ram:CompleteNumber>+49 30 12345678</ram:CompleteNumber></ram:TelephoneUniversalCommunication><ram:EmailURIUniversalCommunication><ram:URIID>accounts@example.com</ram:URIID></ram:EmailURIUniversalCommunication></ram:DefinedTradeContact>",
+                "<ram:DefinedTradeContact><ram:TelephoneUniversalCommunication><ram:CompleteNumber>12</ram:CompleteNumber></ram:TelephoneUniversalCommunication></ram:DefinedTradeContact>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-DE-5", "BR-DE-7"],
+            "warnings": ["BR-DE-27", "BR-DE-28"]
+        }
+    },
+    {
+        "name": "xrechnung-contact-telephone-only-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cac:Contact><cbc:Name>Accounts Receivable</cbc:Name><cbc:Telephone>+49 30 12345678</cbc:Telephone><cbc:ElectronicMail>accounts@example.com</cbc:ElectronicMail></cac:Contact>",
+                "<cac:Contact><cbc:Telephone>12</cbc:Telephone></cac:Contact>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-DE-5", "BR-DE-7"],
+            "warnings": ["BR-DE-27", "BR-DE-28"]
+        }
+    },
+    {
+        "name": "xrechnung-contact-email-only-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:DefinedTradeContact><ram:PersonName>Accounts Receivable</ram:PersonName><ram:TelephoneUniversalCommunication><ram:CompleteNumber>+49 30 12345678</ram:CompleteNumber></ram:TelephoneUniversalCommunication><ram:EmailURIUniversalCommunication><ram:URIID>accounts@example.com</ram:URIID></ram:EmailURIUniversalCommunication></ram:DefinedTradeContact>",
+                "<ram:DefinedTradeContact><ram:DepartmentName>Accounts</ram:DepartmentName><ram:EmailURIUniversalCommunication><ram:URIID>accounts@example</ram:URIID></ram:EmailURIUniversalCommunication></ram:DefinedTradeContact>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-DE-6"],
+            "warnings": ["BR-DE-27", "BR-DE-28"]
+        }
+    },
+    {
+        "name": "xrechnung-contact-email-only-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cac:Contact><cbc:Name>Accounts Receivable</cbc:Name><cbc:Telephone>+49 30 12345678</cbc:Telephone><cbc:ElectronicMail>accounts@example.com</cbc:ElectronicMail></cac:Contact>",
+                "<cac:Contact><cbc:Name>Accounts</cbc:Name><cbc:ElectronicMail>accounts@example</cbc:ElectronicMail></cac:Contact>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-DE-6"],
+            "warnings": ["BR-DE-27", "BR-DE-28"]
+        }
+    },
+    {
+        "name": "xrechnung-buyer-address-incomplete-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            ["<ram:PostcodeCode>20095</ram:PostcodeCode>", ""],
+            ["<ram:CityName>Hamburg</ram:CityName>", ""]
+        ],
+        "expected": {
+            "errors": ["BR-DE-8", "BR-DE-9"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-buyer-address-incomplete-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            ["<cbc:CityName>Hamburg</cbc:CityName>", ""],
+            ["<cbc:PostalZone>20095</cbc:PostalZone>", ""]
+        ],
+        "expected": {
+            "errors": ["BR-DE-8", "BR-DE-9"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-deliver-to-address-incomplete-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableHeaderTradeDelivery><ram:ActualDeliverySupplyChainEvent>",
+                "<ram:ApplicableHeaderTradeDelivery><ram:ShipToTradeParty><ram:PostalTradeAddress><ram:CountryID>DE</ram:CountryID></ram:PostalTradeAddress></ram:ShipToTradeParty><ram:ActualDeliverySupplyChainEvent>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-DE-10", "BR-DE-11"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-deliver-to-address-incomplete-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cbc:ActualDeliveryDate>2026-11-30</cbc:ActualDeliveryDate></cac:Delivery>",
+                "<cbc:ActualDeliveryDate>2026-11-30</cbc:ActualDeliveryDate><cac:DeliveryLocation><cac:Address><cac:Country><cbc:IdentificationCode>DE</cbc:IdentificationCode></cac:Country></cac:Address></cac:DeliveryLocation></cac:Delivery>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-DE-10", "BR-DE-11"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-vat-breakdown-rate-missing-cii",
+        "base": "small-business-exemption.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:CategoryCode>E</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax><ram:SpecifiedTradePaymentTerms>",
+                "<ram:CategoryCode>E</ram:CategoryCode></ram:ApplicableTradeTax><ram:SpecifiedTradePaymentTerms>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-48", "BR-DE-14"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-vat-breakdown-rate-missing-ubl",
+        "base": "small-business-exemption.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cbc:Percent>0</cbc:Percent><cbc:TaxExemptionReason>",
+                "<cbc:TaxExemptionReason>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-48", "BR-DE-14"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-buyer-reference-missing-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            ["<ram:BuyerReference>BUYER-2026-42</ram:BuyerReference>", ""]
+        ],
+        "expected": {
+            "errors": ["BR-DE-15"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-buyer-reference-missing-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            ["<cbc:BuyerReference>BUYER-2026-42</cbc:BuyerReference>", ""]
+        ],
+        "expected": {
+            "errors": ["BR-DE-15"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-seller-tax-number-missing-cii",
+        "base": "small-business-exemption.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:SpecifiedTaxRegistration><ram:ID schemeID=\"FC\">11234567890</ram:ID></ram:SpecifiedTaxRegistration>",
+                ""
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-DE-16", "BR-E-02"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-seller-tax-number-missing-ubl",
+        "base": "small-business-exemption.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cac:PartyTaxScheme><cbc:CompanyID>11234567890</cbc:CompanyID><cac:TaxScheme><cbc:ID>FC</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>",
+                ""
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-DE-16", "BR-E-02"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-type-code-unknown-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:TypeCode>380</ram:TypeCode>",
+                "<ram:TypeCode>383</ram:TypeCode>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": ["BR-DE-17"]
+        }
+    },
+    {
+        "name": "xrechnung-type-code-unknown-ubl-credit-note",
+        "base": "credit-note.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cbc:CreditNoteTypeCode>381</cbc:CreditNoteTypeCode>",
+                "<cbc:CreditNoteTypeCode>396</cbc:CreditNoteTypeCode>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": ["BR-DE-17"]
+        }
+    },
+    {
+        "name": "xrechnung-skonto-invalid-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:Description>Pay by the due date.</ram:Description>",
+                "<ram:Description>#SKONTO#TAGE=14#PROZENT=2#\n</ram:Description>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-DE-18"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-skonto-without-line-break-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cbc:Note>Pay by the due date.</cbc:Note>",
+                "<cbc:Note>#SKONTO#TAGE=14#PROZENT=2.00#</cbc:Note>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-DE-18"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-skonto-valid-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:Description>Pay by the due date.</ram:Description>",
+                "<ram:Description>#SKONTO#TAGE=14#PROZENT=2.00#BASISBETRAG=116.77#\nPay by the due date.</ram:Description>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-skonto-valid-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cbc:Note>Pay by the due date.</cbc:Note>",
+                "<cbc:Note>Pay by the due date.\n#SKONTO#TAGE=7#PROZENT=3.00#\n</cbc:Note>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-iban-invalid-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:IBANID>DE02120300000000202051</ram:IBANID>",
+                "<ram:IBANID>DE03120300000000202051</ram:IBANID>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": ["BR-DE-19"]
+        }
+    },
+    {
+        "name": "xrechnung-iban-invalid-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cbc:ID>DE02120300000000202051</cbc:ID>",
+                "<cbc:ID>DE03120300000000202051</cbc:ID>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": ["BR-DE-19"]
+        }
+    },
+    {
+        "name": "xrechnung-direct-debit-incomplete-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:SpecifiedTradeSettlementPaymentMeans><ram:TypeCode>58</ram:TypeCode><ram:PayeePartyCreditorFinancialAccount><ram:IBANID>DE02120300000000202051</ram:IBANID></ram:PayeePartyCreditorFinancialAccount></ram:SpecifiedTradeSettlementPaymentMeans>",
+                "<ram:SpecifiedTradeSettlementPaymentMeans><ram:TypeCode>59</ram:TypeCode><ram:PayerPartyDebtorFinancialAccount><ram:IBANID>DE03120300000000202051</ram:IBANID></ram:PayerPartyDebtorFinancialAccount></ram:SpecifiedTradeSettlementPaymentMeans>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-DE-30", "BR-DE-31", "PEPPOL-EN16931-R061"],
+            "warnings": ["BR-DE-20"]
+        }
+    },
+    {
+        "name": "xrechnung-direct-debit-with-transfer-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:TypeCode>58</ram:TypeCode>",
+                "<ram:TypeCode>59</ram:TypeCode>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-DE-25-a", "BR-DE-25-b", "PEPPOL-EN16931-R061"],
+            "warnings": ["BR-DE-20"]
+        }
+    },
+    {
+        "name": "xrechnung-creditor-id-with-transfer-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableHeaderTradeSettlement><ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>",
+                "<ram:ApplicableHeaderTradeSettlement><ram:CreditorReferenceID>DE98ZZZ09999999999</ram:CreditorReferenceID><ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-DE-23-b", "BR-DE-30", "BR-DE-31"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-direct-debit-valid-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableHeaderTradeSettlement><ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>",
+                "<ram:ApplicableHeaderTradeSettlement><ram:CreditorReferenceID>DE98ZZZ09999999999</ram:CreditorReferenceID><ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>"
+            ],
+            [
+                "<ram:SpecifiedTradeSettlementPaymentMeans><ram:TypeCode>58</ram:TypeCode><ram:PayeePartyCreditorFinancialAccount><ram:IBANID>DE02120300000000202051</ram:IBANID></ram:PayeePartyCreditorFinancialAccount></ram:SpecifiedTradeSettlementPaymentMeans>",
+                "<ram:SpecifiedTradeSettlementPaymentMeans><ram:TypeCode>59</ram:TypeCode><ram:PayerPartyDebtorFinancialAccount><ram:IBANID>DE02120300000000202051</ram:IBANID></ram:PayerPartyDebtorFinancialAccount></ram:SpecifiedTradeSettlementPaymentMeans>"
+            ],
+            [
+                "</ram:DueDateDateTime>",
+                "</ram:DueDateDateTime><ram:DirectDebitMandateID>MANDATE-1</ram:DirectDebitMandateID>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-direct-debit-incomplete-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cac:PaymentMeans><cbc:PaymentMeansCode>58</cbc:PaymentMeansCode><cac:PayeeFinancialAccount><cbc:ID>DE02120300000000202051</cbc:ID></cac:PayeeFinancialAccount></cac:PaymentMeans>",
+                "<cac:PaymentMeans><cbc:PaymentMeansCode>59</cbc:PaymentMeansCode><cac:PaymentMandate><cac:PayerFinancialAccount><cbc:ID>DE03120300000000202051</cbc:ID></cac:PayerFinancialAccount></cac:PaymentMandate></cac:PaymentMeans>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-DE-30", "PEPPOL-EN16931-R061"],
+            "warnings": ["BR-DE-20"]
+        }
+    },
+    {
+        "name": "xrechnung-direct-debit-with-transfer-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cbc:PaymentMeansCode>58</cbc:PaymentMeansCode>",
+                "<cbc:PaymentMeansCode>59</cbc:PaymentMeansCode>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-DE-25-a", "BR-DE-25-b", "PEPPOL-EN16931-R061"],
+            "warnings": ["BR-DE-20"]
+        }
+    },
+    {
+        "name": "xrechnung-mandate-with-transfer-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "</cac:PayeeFinancialAccount></cac:PaymentMeans>",
+                "</cac:PayeeFinancialAccount><cac:PaymentMandate><cbc:ID>MANDATE-1</cbc:ID></cac:PaymentMandate></cac:PaymentMeans>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-DE-23-b", "BR-DE-30", "BR-DE-31"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-direct-debit-valid-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cac:PaymentMeans><cbc:PaymentMeansCode>58</cbc:PaymentMeansCode><cac:PayeeFinancialAccount><cbc:ID>DE02120300000000202051</cbc:ID></cac:PayeeFinancialAccount></cac:PaymentMeans>",
+                "<cac:PaymentMeans><cbc:PaymentMeansCode>59</cbc:PaymentMeansCode><cac:PaymentMandate><cbc:ID>MANDATE-1</cbc:ID><cac:PayerFinancialAccount><cbc:ID>DE02120300000000202051</cbc:ID></cac:PayerFinancialAccount></cac:PaymentMandate></cac:PaymentMeans>"
+            ],
+            [
+                "<cbc:EndpointID schemeID=\"EM\">seller@example.com</cbc:EndpointID>",
+                "<cbc:EndpointID schemeID=\"EM\">seller@example.com</cbc:EndpointID><cac:PartyIdentification><cbc:ID schemeID=\"SEPA\">DE98ZZZ09999999999</cbc:ID></cac:PartyIdentification>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-attachments-same-filename-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "</ram:BuyerTradeParty></ram:ApplicableHeaderTradeAgreement>",
+                "</ram:BuyerTradeParty><ram:AdditionalReferencedDocument><ram:IssuerAssignedID>DOC-1</ram:IssuerAssignedID><ram:TypeCode>916</ram:TypeCode><ram:AttachmentBinaryObject mimeCode=\"application/pdf\" filename=\"a.pdf\">JVBERi0=</ram:AttachmentBinaryObject></ram:AdditionalReferencedDocument><ram:AdditionalReferencedDocument><ram:IssuerAssignedID>DOC-2</ram:IssuerAssignedID><ram:TypeCode>916</ram:TypeCode><ram:AttachmentBinaryObject mimeCode=\"application/pdf\" filename=\"a.pdf\">JVBERi0=</ram:AttachmentBinaryObject></ram:AdditionalReferencedDocument></ram:ApplicableHeaderTradeAgreement>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-DE-22"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-attachments-same-filename-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "</cbc:BuyerReference><cac:AccountingSupplierParty>",
+                "</cbc:BuyerReference><cac:AdditionalDocumentReference><cbc:ID>DOC-1</cbc:ID><cac:Attachment><cbc:EmbeddedDocumentBinaryObject mimeCode=\"application/pdf\" filename=\"a.pdf\">JVBERi0=</cbc:EmbeddedDocumentBinaryObject></cac:Attachment></cac:AdditionalDocumentReference><cac:AdditionalDocumentReference><cbc:ID>DOC-2</cbc:ID><cac:Attachment><cbc:EmbeddedDocumentBinaryObject mimeCode=\"application/pdf\" filename=\"a.pdf\">JVBERi0=</cbc:EmbeddedDocumentBinaryObject></cac:Attachment></cac:AdditionalDocumentReference><cac:AccountingSupplierParty>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-DE-22"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-card-for-transfer-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:SpecifiedTradeSettlementPaymentMeans><ram:TypeCode>58</ram:TypeCode><ram:PayeePartyCreditorFinancialAccount><ram:IBANID>DE02120300000000202051</ram:IBANID></ram:PayeePartyCreditorFinancialAccount></ram:SpecifiedTradeSettlementPaymentMeans>",
+                "<ram:SpecifiedTradeSettlementPaymentMeans><ram:TypeCode>30</ram:TypeCode><ram:ApplicableTradeSettlementFinancialCard><ram:ID>1234</ram:ID></ram:ApplicableTradeSettlementFinancialCard></ram:SpecifiedTradeSettlementPaymentMeans>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-DE-23-a", "BR-DE-23-b", "CII-SR-470"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-card-for-transfer-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cbc:PaymentMeansCode>58</cbc:PaymentMeansCode><cac:PayeeFinancialAccount>",
+                "<cbc:PaymentMeansCode>30</cbc:PaymentMeansCode><cac:CardAccount><cbc:PrimaryAccountNumberID>1234</cbc:PrimaryAccountNumberID><cbc:NetworkID>VISA</cbc:NetworkID></cac:CardAccount><cac:PayeeFinancialAccount>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-DE-23-b"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-card-payment-without-card-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:TypeCode>58</ram:TypeCode>",
+                "<ram:TypeCode>48</ram:TypeCode>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-DE-24-a", "BR-DE-24-b"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-card-payment-without-card-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cbc:PaymentMeansCode>58</cbc:PaymentMeansCode>",
+                "<cbc:PaymentMeansCode>48</cbc:PaymentMeansCode>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-DE-24-a", "BR-DE-24-b"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-corrected-without-reference-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:TypeCode>380</ram:TypeCode>",
+                "<ram:TypeCode>384</ram:TypeCode>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": ["BR-DE-26"]
+        }
+    },
+    {
+        "name": "xrechnung-corrected-without-reference-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>",
+                "<cbc:InvoiceTypeCode>384</cbc:InvoiceTypeCode>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": ["BR-DE-26"]
+        }
+    },
+    {
+        "name": "xrechnung-external-document-url-invalid-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "</cbc:BuyerReference><cac:AccountingSupplierParty>",
+                "</cbc:BuyerReference><cac:AdditionalDocumentReference><cbc:ID>DOC-1</cbc:ID><cac:Attachment><cac:ExternalReference><cbc:URI>example.com/doc</cbc:URI></cac:ExternalReference></cac:Attachment></cac:AdditionalDocumentReference><cac:AccountingSupplierParty>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-TMP-2"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-supporting-document-repeated-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "</ram:BuyerTradeParty></ram:ApplicableHeaderTradeAgreement>",
+                "</ram:BuyerTradeParty><ram:AdditionalReferencedDocument><ram:IssuerAssignedID>DOC-1</ram:IssuerAssignedID><ram:URIID>example.com/doc</ram:URIID><ram:TypeCode>916</ram:TypeCode><ram:Name>Timesheet</ram:Name><ram:Name>Report</ram:Name><ram:AttachmentBinaryObject mimeCode=\"application/pdf\" filename=\"a.pdf\">JVBERi0=</ram:AttachmentBinaryObject><ram:AttachmentBinaryObject mimeCode=\"application/pdf\" filename=\"b.pdf\">JVBERi0=</ram:AttachmentBinaryObject></ram:AdditionalReferencedDocument></ram:ApplicableHeaderTradeAgreement>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-TMP-2"],
+            "warnings": ["BR-TMP-4", "BR-TMP-5"]
+        }
+    },
+    {
+        "name": "xrechnung-price-base-quantities-differ-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:NetPriceProductTradePrice><ram:ChargeAmount>82.5</ram:ChargeAmount></ram:NetPriceProductTradePrice>",
+                "<ram:GrossPriceProductTradePrice><ram:ChargeAmount>82.5</ram:ChargeAmount><ram:BasisQuantity unitCode=\"HUR\">1</ram:BasisQuantity></ram:GrossPriceProductTradePrice><ram:NetPriceProductTradePrice><ram:ChargeAmount>82.5</ram:ChargeAmount><ram:BasisQuantity unitCode=\"HUR\">1.0</ram:BasisQuantity></ram:NetPriceProductTradePrice>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-TMP-3"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-date-with-time-zone-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cbc:IssueDate>2026-12-01</cbc:IssueDate>",
+                "<cbc:IssueDate>2026-12-01+01:00</cbc:IssueDate>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": ["BR-TMP-6"]
+        }
+    },
+    {
+        "name": "xrechnung-date-format-203-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<udt:DateTimeString format=\"102\">20261130</udt:DateTimeString>",
+                "<udt:DateTimeString format=\"203\">202611301200</udt:DateTimeString>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": ["BR-TMP-7"]
+        }
+    },
+    {
+        "name": "xrechnung-business-process-missing-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:BusinessProcessSpecifiedDocumentContextParameter><ram:ID>urn:fdc:peppol.eu:2017:poacc:billing:01:1.0</ram:ID></ram:BusinessProcessSpecifiedDocumentContextParameter>",
+                ""
+            ]
+        ],
+        "expected": {
+            "errors": ["PEPPOL-EN16931-R001"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-business-process-missing-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cbc:ProfileID>urn:fdc:peppol.eu:2017:poacc:billing:01:1.0</cbc:ProfileID>",
+                ""
+            ]
+        ],
+        "expected": {
+            "errors": ["PEPPOL-EN16931-R001"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-tax-currency-same-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableHeaderTradeSettlement><ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>",
+                "<ram:ApplicableHeaderTradeSettlement><ram:TaxCurrencyCode>EUR</ram:TaxCurrencyCode><ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>"
+            ],
+            [
+                "<ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount>",
+                "<ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount><ram:TaxTotalAmount currencyID=\"USD\">20.00</ram:TaxTotalAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-53", "PEPPOL-EN16931-R005"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-tax-currency-same-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>",
+                "<cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode><cbc:TaxCurrencyCode>EUR</cbc:TaxCurrencyCode>"
+            ],
+            [
+                "</cac:TaxTotal><cac:LegalMonetaryTotal>",
+                "</cac:TaxTotal><cac:TaxTotal><cbc:TaxAmount currencyID=\"USD\">20.00</cbc:TaxAmount></cac:TaxTotal><cac:LegalMonetaryTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": ["PEPPOL-EN16931-R005"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-tax-total-twice-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount>",
+                "<ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CO-15", "PEPPOL-EN16931-R053"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-tax-total-twice-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "</cac:TaxTotal><cac:LegalMonetaryTotal>",
+                "</cac:TaxTotal><cac:TaxTotal><cbc:TaxAmount currencyID=\"USD\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"USD\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"USD\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal><cac:LegalMonetaryTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": ["PEPPOL-EN16931-R053"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-tax-total-without-tax-currency-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount>",
+                "<ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount><ram:TaxTotalAmount currencyID=\"USD\">20.00</ram:TaxTotalAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": ["PEPPOL-EN16931-R054"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-tax-total-without-tax-currency-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "</cac:TaxTotal><cac:LegalMonetaryTotal>",
+                "</cac:TaxTotal><cac:TaxTotal><cbc:TaxAmount currencyID=\"USD\">20.00</cbc:TaxAmount></cac:TaxTotal><cac:LegalMonetaryTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": ["PEPPOL-EN16931-R054"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-tax-totals-signs-differ-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableHeaderTradeSettlement><ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>",
+                "<ram:ApplicableHeaderTradeSettlement><ram:TaxCurrencyCode>USD</ram:TaxCurrencyCode><ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>"
+            ],
+            [
+                "<ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount>",
+                "<ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount><ram:TaxTotalAmount currencyID=\"USD\">-20.00</ram:TaxTotalAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": ["PEPPOL-EN16931-R055"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-tax-totals-signs-differ-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>",
+                "<cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode><cbc:TaxCurrencyCode>USD</cbc:TaxCurrencyCode>"
+            ],
+            [
+                "</cac:TaxTotal><cac:LegalMonetaryTotal>",
+                "</cac:TaxTotal><cac:TaxTotal><cbc:TaxAmount currencyID=\"USD\">-20.00</cbc:TaxAmount></cac:TaxTotal><cac:LegalMonetaryTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": ["PEPPOL-EN16931-R055"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-electronic-addresses-missing-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:URIUniversalCommunication><ram:URIID schemeID=\"EM\">seller@example.com</ram:URIID></ram:URIUniversalCommunication>",
+                ""
+            ],
+            [
+                "<ram:URIUniversalCommunication><ram:URIID schemeID=\"EM\">buyer@example.com</ram:URIID></ram:URIUniversalCommunication>",
+                ""
+            ]
+        ],
+        "expected": {
+            "errors": ["PEPPOL-EN16931-R010", "PEPPOL-EN16931-R020"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-electronic-addresses-missing-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cbc:EndpointID schemeID=\"EM\">seller@example.com</cbc:EndpointID>",
+                ""
+            ],
+            [
+                "<cbc:EndpointID schemeID=\"EM\">buyer@example.com</cbc:EndpointID>",
+                ""
+            ]
+        ],
+        "expected": {
+            "errors": ["PEPPOL-EN16931-R010", "PEPPOL-EN16931-R020"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-allowance-amount-differs-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<udt:Indicator>false</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>5.00</ram:ActualAmount>",
+                "<udt:Indicator>false</udt:Indicator></ram:ChargeIndicator><ram:CalculationPercent>10</ram:CalculationPercent><ram:BasisAmount>103.13</ram:BasisAmount><ram:ActualAmount>5.00</ram:ActualAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": ["PEPPOL-EN16931-R040"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-allowance-amount-differs-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cbc:AllowanceChargeReason>Volume discount</cbc:AllowanceChargeReason><cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount>",
+                "<cbc:AllowanceChargeReason>Volume discount</cbc:AllowanceChargeReason><cbc:MultiplierFactorNumeric>10</cbc:MultiplierFactorNumeric><cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount><cbc:BaseAmount currencyID=\"EUR\">103.13</cbc:BaseAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": ["PEPPOL-EN16931-R040"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-allowance-percentage-without-base-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<udt:Indicator>false</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>5.00</ram:ActualAmount>",
+                "<udt:Indicator>false</udt:Indicator></ram:ChargeIndicator><ram:CalculationPercent>10</ram:CalculationPercent><ram:ActualAmount>5.00</ram:ActualAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": ["PEPPOL-EN16931-R041"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-allowance-percentage-without-base-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cbc:AllowanceChargeReason>Volume discount</cbc:AllowanceChargeReason><cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount>",
+                "<cbc:AllowanceChargeReason>Volume discount</cbc:AllowanceChargeReason><cbc:MultiplierFactorNumeric>10</cbc:MultiplierFactorNumeric><cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount>"
+            ]
+        ],
+        "expected": {
+            "errors": ["PEPPOL-EN16931-R041"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-allowance-base-without-percentage-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<udt:Indicator>false</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>5.00</ram:ActualAmount>",
+                "<udt:Indicator>false</udt:Indicator></ram:ChargeIndicator><ram:BasisAmount>103.13</ram:BasisAmount><ram:ActualAmount>5.00</ram:ActualAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": ["PEPPOL-EN16931-R042"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-allowance-base-without-percentage-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cbc:AllowanceChargeReason>Volume discount</cbc:AllowanceChargeReason><cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount>",
+                "<cbc:AllowanceChargeReason>Volume discount</cbc:AllowanceChargeReason><cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount><cbc:BaseAmount currencyID=\"EUR\">103.13</cbc:BaseAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": ["PEPPOL-EN16931-R042"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-allowance-indicator-numeric-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<udt:Indicator>false</udt:Indicator>",
+                "<udt:Indicator>0</udt:Indicator>"
+            ]
+        ],
+        "expected": {
+            "errors": ["PEPPOL-EN16931-R043-1"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-allowance-indicator-numeric-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cbc:ChargeIndicator>false</cbc:ChargeIndicator>",
+                "<cbc:ChargeIndicator>0</cbc:ChargeIndicator>"
+            ]
+        ],
+        "expected": {
+            "errors": ["PEPPOL-EN16931-R043"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-price-discount-indicator-numeric-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:NetPriceProductTradePrice><ram:ChargeAmount>82.5</ram:ChargeAmount></ram:NetPriceProductTradePrice>",
+                "<ram:GrossPriceProductTradePrice><ram:ChargeAmount>82.5</ram:ChargeAmount><ram:AppliedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>0</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>0</ram:ActualAmount></ram:AppliedTradeAllowanceCharge></ram:GrossPriceProductTradePrice><ram:NetPriceProductTradePrice><ram:ChargeAmount>82.5</ram:ChargeAmount></ram:NetPriceProductTradePrice>"
+            ]
+        ],
+        "expected": {
+            "errors": ["PEPPOL-EN16931-R043-2", "PEPPOL-EN16931-R044"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-price-discount-as-charge-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cac:Price><cbc:PriceAmount currencyID=\"EUR\">82.5</cbc:PriceAmount></cac:Price>",
+                "<cac:Price><cbc:PriceAmount currencyID=\"EUR\">82.5</cbc:PriceAmount><cac:AllowanceCharge><cbc:ChargeIndicator>true</cbc:ChargeIndicator><cbc:Amount currencyID=\"EUR\">0</cbc:Amount><cbc:BaseAmount currencyID=\"EUR\">90</cbc:BaseAmount></cac:AllowanceCharge></cac:Price>"
+            ]
+        ],
+        "expected": {
+            "errors": ["PEPPOL-EN16931-R044", "PEPPOL-EN16931-R046"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-price-discount-valid-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:NetPriceProductTradePrice><ram:ChargeAmount>82.5</ram:ChargeAmount></ram:NetPriceProductTradePrice>",
+                "<ram:GrossPriceProductTradePrice><ram:ChargeAmount>85</ram:ChargeAmount><ram:AppliedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>false</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>2.5</ram:ActualAmount></ram:AppliedTradeAllowanceCharge></ram:GrossPriceProductTradePrice><ram:NetPriceProductTradePrice><ram:ChargeAmount>82.5</ram:ChargeAmount></ram:NetPriceProductTradePrice>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-price-discount-valid-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cac:Price><cbc:PriceAmount currencyID=\"EUR\">82.5</cbc:PriceAmount></cac:Price>",
+                "<cac:Price><cbc:PriceAmount currencyID=\"EUR\">82.5</cbc:PriceAmount><cac:AllowanceCharge><cbc:ChargeIndicator>false</cbc:ChargeIndicator><cbc:Amount currencyID=\"EUR\">2.5</cbc:Amount><cbc:BaseAmount currencyID=\"EUR\">85</cbc:BaseAmount></cac:AllowanceCharge></cac:Price>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-gross-price-differs-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:NetPriceProductTradePrice><ram:ChargeAmount>82.5</ram:ChargeAmount></ram:NetPriceProductTradePrice>",
+                "<ram:GrossPriceProductTradePrice><ram:ChargeAmount>90</ram:ChargeAmount></ram:GrossPriceProductTradePrice><ram:NetPriceProductTradePrice><ram:ChargeAmount>82.5</ram:ChargeAmount></ram:NetPriceProductTradePrice>"
+            ]
+        ],
+        "expected": {
+            "errors": ["PEPPOL-EN16931-R046"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-direct-debit-code-49-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:TypeCode>58</ram:TypeCode>",
+                "<ram:TypeCode>49</ram:TypeCode>"
+            ]
+        ],
+        "expected": {
+            "errors": ["PEPPOL-EN16931-R061"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-direct-debit-code-49-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cbc:PaymentMeansCode>58</cbc:PaymentMeansCode>",
+                "<cbc:PaymentMeansCode>49</cbc:PaymentMeansCode>"
+            ]
+        ],
+        "expected": {
+            "errors": ["PEPPOL-EN16931-R061"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-line-document-type-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "</ram:SpecifiedTradeSettlementLineMonetarySummation></ram:SpecifiedLineTradeSettlement>",
+                "</ram:SpecifiedTradeSettlementLineMonetarySummation><ram:AdditionalReferencedDocument><ram:IssuerAssignedID>OBJ-1</ram:IssuerAssignedID><ram:TypeCode>916</ram:TypeCode></ram:AdditionalReferencedDocument></ram:SpecifiedLineTradeSettlement>"
+            ]
+        ],
+        "expected": {
+            "errors": ["PEPPOL-EN16931-R101"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-line-document-type-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cac:Item>",
+                "<cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cac:DocumentReference><cbc:ID>OBJ-1</cbc:ID><cbc:DocumentTypeCode>916</cbc:DocumentTypeCode></cac:DocumentReference><cac:Item>"
+            ]
+        ],
+        "expected": {
+            "errors": ["PEPPOL-EN16931-R101"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-line-period-outside-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "</ram:ApplicableTradeTax><ram:SpecifiedTradeAllowanceCharge>",
+                "</ram:ApplicableTradeTax><ram:BillingSpecifiedPeriod><ram:StartDateTime><udt:DateTimeString format=\"102\">20261101</udt:DateTimeString></ram:StartDateTime><ram:EndDateTime><udt:DateTimeString format=\"102\">20261130</udt:DateTimeString></ram:EndDateTime></ram:BillingSpecifiedPeriod><ram:SpecifiedTradeAllowanceCharge>"
+            ],
+            [
+                "</ram:ApplicableTradeTax><ram:SpecifiedTradeSettlementLineMonetarySummation>",
+                "</ram:ApplicableTradeTax><ram:BillingSpecifiedPeriod><ram:StartDateTime><udt:DateTimeString format=\"102\">20261020</udt:DateTimeString></ram:StartDateTime><ram:EndDateTime><udt:DateTimeString format=\"102\">20261205</udt:DateTimeString></ram:EndDateTime></ram:BillingSpecifiedPeriod><ram:SpecifiedTradeSettlementLineMonetarySummation>"
+            ]
+        ],
+        "expected": {
+            "errors": ["PEPPOL-EN16931-R110", "PEPPOL-EN16931-R111"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-line-period-outside-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "</cbc:BuyerReference><cac:AccountingSupplierParty>",
+                "</cbc:BuyerReference><cac:InvoicePeriod><cbc:StartDate>2026-11-01</cbc:StartDate><cbc:EndDate>2026-11-30</cbc:EndDate></cac:InvoicePeriod><cac:AccountingSupplierParty>"
+            ],
+            [
+                "<cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cac:Item>",
+                "<cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cac:InvoicePeriod><cbc:StartDate>2026-10-20</cbc:StartDate><cbc:EndDate>2026-12-05</cbc:EndDate></cac:InvoicePeriod><cac:Item>"
+            ]
+        ],
+        "expected": {
+            "errors": ["PEPPOL-EN16931-R110", "PEPPOL-EN16931-R111"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-line-amount-differs-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:ChargeAmount>82.5</ram:ChargeAmount>",
+                "<ram:ChargeAmount>80</ram:ChargeAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": ["PEPPOL-EN16931-R120"]
+        }
+    },
+    {
+        "name": "xrechnung-line-amount-differs-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cbc:PriceAmount currencyID=\"EUR\">82.5</cbc:PriceAmount>",
+                "<cbc:PriceAmount currencyID=\"EUR\">80</cbc:PriceAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": ["PEPPOL-EN16931-R120"]
+        }
+    },
+    {
+        "name": "xrechnung-price-base-quantity-zero-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:NetPriceProductTradePrice><ram:ChargeAmount>82.5</ram:ChargeAmount></ram:NetPriceProductTradePrice>",
+                "<ram:NetPriceProductTradePrice><ram:ChargeAmount>82.5</ram:ChargeAmount><ram:BasisQuantity unitCode=\"DAY\">0</ram:BasisQuantity></ram:NetPriceProductTradePrice>"
+            ]
+        ],
+        "expected": {
+            "errors": ["PEPPOL-EN16931-R121", "PEPPOL-EN16931-R130"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-price-base-quantity-zero-ubl-credit-note",
+        "base": "credit-note.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cac:Price><cbc:PriceAmount currencyID=\"EUR\">82.5</cbc:PriceAmount></cac:Price>",
+                "<cac:Price><cbc:PriceAmount currencyID=\"EUR\">82.5</cbc:PriceAmount><cbc:BaseQuantity unitCode=\"DAY\">0</cbc:BaseQuantity></cac:Price>"
+            ]
+        ],
+        "expected": {
+            "errors": ["PEPPOL-EN16931-R121", "PEPPOL-EN16931-R130"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-price-base-quantity-valid-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cac:Price><cbc:PriceAmount currencyID=\"EUR\">82.5</cbc:PriceAmount></cac:Price>",
+                "<cac:Price><cbc:PriceAmount currencyID=\"EUR\">165</cbc:PriceAmount><cbc:BaseQuantity unitCode=\"HUR\">2</cbc:BaseQuantity></cac:Price>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-empty-element-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:LineOne>Example Street 1</ram:LineOne>",
+                "<ram:LineOne></ram:LineOne>"
+            ]
+        ],
+        "expected": {
+            "errors": ["PEPPOL-EN16931-R008"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "xrechnung-empty-element-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cbc:StreetName>Example Street 1</cbc:StreetName>",
+                "<cbc:StreetName> </cbc:StreetName>"
+            ]
+        ],
+        "expected": {
+            "errors": ["PEPPOL-EN16931-R008"],
+            "warnings": []
+        }
+    }
+]

@@ -127,6 +127,24 @@ const selections = [
             'react/',
         ],
     },
+    {
+        entry: 'index',
+        symbol: 'validateXmlInvoice',
+        // 1.3.2: the validation shares the loader of the invoice reader and
+        // its WebAssembly module.
+        budget: 4 * 1024,
+        excluded: [
+            'engine/backend',
+            'engine/default-fonts',
+            'engine/encode',
+            'native/',
+            'wasm/',
+            'jsx/',
+            'components/',
+            'viewer/',
+            'react/',
+        ],
+    },
     ...['index', 'tailwind-merge'].map((entry) => ({
         entry,
         symbol: 'rentnerPdfMergeConfig',

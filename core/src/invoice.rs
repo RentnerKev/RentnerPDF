@@ -4,8 +4,9 @@
 //!
 //! Bytes are decoded by their byte order mark or encoding declaration, in
 //! UTF-8 without either. The reader refuses document type declarations and
-//! XML beyond the [`Limits`]. It does not validate the invoice: every value
-//! keeps its original text and its location in the XML for that.
+//! XML beyond the [`Limits`]. [`validate`] checks the invoice against the
+//! rules of its profile; every value keeps its original text and its
+//! location in the XML for the findings.
 //!
 //! ```
 //! use rentnerpdf::invoice::{Limits, Reading, Source, read};
@@ -24,6 +25,7 @@ mod json;
 mod model;
 mod query;
 mod ubl;
+mod validate;
 #[cfg(all(target_arch = "wasm32", target_os = "unknown", rentnerpdf_invoice))]
 #[allow(unsafe_code, reason = "The invoice ABI exports unmangled symbols.")]
 mod wasm;
@@ -32,6 +34,9 @@ mod wasm;
 mod tests;
 
 pub use model::*;
+pub use validate::{
+    Finding, NotValidatable, Report, RuleSet, Severity, Unchecked, Validation, validate,
+};
 
 use crate::xml::{self, DecodeError, Detail, ErrorKind};
 use query::Reader;
@@ -133,13 +138,65 @@ fn unreadable(reason: Reason, message: String, position: Option<(u32, u32)>) -> 
 /// Reads the business data of an electronic invoice from its XML.
 #[must_use]
 pub fn read(source: Source<'_>, limits: &Limits) -> Reading {
+    match parse(source, limits, |parsed| parsed.invoice()) {
+        Ok(Ok(invoice)) => Reading::Ready(Box::new(invoice)),
+        Ok(Err(reading)) | Err(reading) => reading,
+    }
+}
+
+/// The parsed XML of an invoice in a supported syntax.
+struct Parsed<'a, 'input> {
+    root: xml::Node<'a, 'input>,
+    syntax: Syntax,
+    reader: Reader,
+    path_budget: usize,
+}
+
+impl Parsed<'_, '_> {
+    /// The locations of the elements, within the budget of the paths.
+    fn reader(&self) -> &Reader {
+        &self.reader
+    }
+
+    /// The business data, or the refusal when the paths took the budget.
+    fn invoice(&self) -> Result<Invoice, Reading> {
+        let invoice = match self.syntax {
+            Syntax::Cii => cii::read(&self.reader, self.root),
+            Syntax::UblInvoice | Syntax::UblCreditNote => {
+                ubl::read(&self.reader, self.root, self.syntax)
+            }
+        };
+        self.paths_fit()?;
+        Ok(invoice)
+    }
+
+    /// The refusal once a path did not fit the budget.
+    fn paths_fit(&self) -> Result<(), Reading> {
+        if self.reader.exhausted() {
+            let message = format!(
+                "The paths of the values are longer than {} bytes",
+                self.path_budget
+            );
+            return Err(unreadable(Reason::Limit, message, None));
+        }
+        Ok(())
+    }
+}
+
+/// Parses the XML within the limits and hands an invoice of a supported
+/// syntax to `use_parsed`; the reading of other XML.
+fn parse<T>(
+    source: Source<'_>,
+    limits: &Limits,
+    use_parsed: impl FnOnce(&Parsed<'_, '_>) -> T,
+) -> Result<T, Reading> {
     let size = match source {
         Source::Bytes(bytes) => bytes.len(),
         Source::Text(text) => text.chars().map(char::len_utf16).sum(),
     };
     if size > limits.input_bytes {
         let message = format!("The XML is larger than {} bytes", limits.input_bytes);
-        return unreadable(Reason::Limit, message, None);
+        return Err(unreadable(Reason::Limit, message, None));
     }
     let text = match source {
         Source::Bytes(bytes) => match xml::decode(bytes) {
@@ -149,12 +206,12 @@ pub fn read(source: Source<'_>, limits: &Limits) -> Reading {
                     DecodeError::Unsupported(label) => Some(label.clone()),
                     DecodeError::Invalid(_) | DecodeError::Utf16WithoutByteOrderMark(_) => None,
                 };
-                return Reading::Unreadable(Unreadable {
+                return Err(Reading::Unreadable(Unreadable {
                     reason: Reason::Encoding,
                     message: error.to_string(),
                     position: None,
                     encoding,
-                });
+                }));
             }
         },
         Source::Text(text) => text.strip_prefix('\u{FEFF}').unwrap_or(text).into(),
@@ -176,31 +233,32 @@ pub fn read(source: Source<'_>, limits: &Limits) -> Reading {
                 ErrorKind::Limit(_) => Reason::Limit,
             };
             let position = xml::line_column(&text, error.offset);
-            return unreadable(reason, error.message(&text, &xml_limits), Some(position));
+            return Err(unreadable(
+                reason,
+                error.message(&text, &xml_limits),
+                Some(position),
+            ));
         }
     };
     let Some(root) = document.root_element() else {
-        return Reading::Unsupported;
+        return Err(Reading::Unsupported);
     };
     let name = root.tag_name();
     let syntax = match (name.namespace(), name.name()) {
         (Some(query::CII), "CrossIndustryInvoice") => Syntax::Cii,
         (Some(query::UBL_INVOICE), "Invoice") => Syntax::UblInvoice,
         (Some(query::UBL_CREDIT_NOTE), "CreditNote") => Syntax::UblCreditNote,
-        _ => return Reading::Unsupported,
+        _ => return Err(Reading::Unsupported),
     };
     let path_budget = text
         .len()
         .saturating_mul(PATH_BYTES_PER_XML_BYTE)
         .max(MIN_PATH_BYTES);
-    let reader = Reader::new(&document, path_budget);
-    let invoice = match syntax {
-        Syntax::Cii => cii::read(&reader, root),
-        Syntax::UblInvoice | Syntax::UblCreditNote => ubl::read(&reader, root, syntax),
+    let parsed = Parsed {
+        root,
+        syntax,
+        reader: Reader::new(&document, path_budget),
+        path_budget,
     };
-    if reader.exhausted() {
-        let message = format!("The paths of the values are longer than {path_budget} bytes");
-        return unreadable(Reason::Limit, message, None);
-    }
-    Reading::Ready(Box::new(invoice))
+    Ok(use_parsed(&parsed))
 }
