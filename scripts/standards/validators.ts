@@ -80,6 +80,68 @@ export interface XRechnungSample {
     readonly scenario: 'CII' | 'UBL Invoice' | 'UBL CreditNote'
 }
 
+/**
+ * Extracts the verified KoSIT configuration into a new temporary directory,
+ * which the caller removes.
+ */
+export function extractKositConfiguration(configuration: string): string {
+    const workspace = mkdtempSync(join(tmpdir(), 'rentnerpdf-kosit-'))
+    const extracted =
+        process.platform === 'win32'
+            ? spawnSync(
+                  'tar.exe',
+                  ['-xf', configuration, '-C', workspace],
+                  outputOptions,
+              )
+            : spawnSync(
+                  'unzip',
+                  ['-q', configuration, '-d', workspace],
+                  outputOptions,
+              )
+    if (extracted.status !== 0) {
+        rmSync(workspace, { recursive: true, force: true })
+        throw new Error('Could not extract the verified KoSIT configuration.', {
+            cause: extracted.error ?? extracted.stderr,
+        })
+    }
+    return workspace
+}
+
+/**
+ * Runs the KoSIT Validator on the files with the scenarios of the extracted
+ * configuration in `workspace`; it writes `<name>-report.xml` into `out`.
+ */
+export function runKosit(
+    java: string,
+    jar: string,
+    workspace: string,
+    out: string,
+    files: readonly string[],
+): ReturnType<typeof spawnSync> {
+    // On Windows KoSIT's stdin probe requires a file handle, even when
+    // validating named files instead of data from stdin.
+    const stdin = openSync(join(workspace, 'empty-stdin'), 'w+')
+    try {
+        return spawnSync(
+            java,
+            [
+                '-jar',
+                jar,
+                '-s',
+                join(workspace, 'scenarios.xml'),
+                '-r',
+                workspace,
+                '-o',
+                out,
+                ...files,
+            ],
+            { ...outputOptions, stdio: [stdin, 'pipe', 'pipe'] },
+        )
+    } finally {
+        closeSync(stdin)
+    }
+}
+
 export function validateXRechnungen(
     java: string,
     jar: string,
@@ -87,27 +149,8 @@ export function validateXRechnungen(
     out: string,
     files: readonly XRechnungSample[],
 ): boolean {
-    const workspace = mkdtempSync(join(tmpdir(), 'rentnerpdf-kosit-'))
+    const workspace = extractKositConfiguration(configuration)
     try {
-        const extracted =
-            process.platform === 'win32'
-                ? spawnSync(
-                      'tar.exe',
-                      ['-xf', configuration, '-C', workspace],
-                      outputOptions,
-                  )
-                : spawnSync(
-                      'unzip',
-                      ['-q', configuration, '-d', workspace],
-                      outputOptions,
-                  )
-        if (extracted.status !== 0) {
-            throw new Error(
-                'Could not extract the verified KoSIT configuration.',
-                { cause: extracted.error ?? extracted.stderr },
-            )
-        }
-
         const samples = files.map(({ file, scenario }) => ({
             file,
             scenario,
@@ -115,54 +158,37 @@ export function validateXRechnungen(
         }))
         for (const { report } of samples) rmSync(report, { force: true })
 
-        // On Windows KoSIT's stdin probe requires a file handle, even when
-        // validating named files instead of data from stdin.
-        const stdin = openSync(join(workspace, 'empty-stdin'), 'w+')
-        try {
-            console.log(
-                `KoSIT ${kosit.version}: ${files.length} XRechnung documents`,
-            )
-            const result = spawnSync(
-                java,
-                [
-                    '-jar',
-                    jar,
-                    '-s',
-                    join(workspace, 'scenarios.xml'),
-                    '-r',
-                    workspace,
-                    '-o',
-                    out,
-                    ...files.map(({ file }) => file),
-                ],
-                { ...outputOptions, stdio: [stdin, 'pipe', 'pipe'] },
-            )
-            process.stdout.write(result.stdout ?? '')
-            process.stderr.write(result.stderr ?? '')
-            if (result.error !== undefined) console.error(result.error)
+        console.log(
+            `KoSIT ${kosit.version}: ${files.length} XRechnung documents`,
+        )
+        const result = runKosit(
+            java,
+            jar,
+            workspace,
+            out,
+            files.map(({ file }) => file),
+        )
+        process.stdout.write(result.stdout ?? '')
+        process.stderr.write(result.stderr ?? '')
+        if (result.error !== undefined) console.error(result.error)
 
-            const accepted = samples.map(({ file, scenario, report }) => {
-                const xml = existsSync(report)
-                    ? readFileSync(report, 'utf8')
-                    : ''
-                const matched =
-                    /<rep:scenarioMatched>\s*<s:scenario>\s*<s:name>([^<]+)<\/s:name>/.exec(
-                        xml,
-                    )
-                const valid =
-                    matched?.[1] === `EN16931 XRechnung (${scenario})` &&
-                    /<rep:assessment>\s*<rep:accept>/.test(xml)
-                if (!valid) {
-                    console.error(
-                        `KoSIT did not accept ${file} as XRechnung (${scenario}); report: ${report}`,
-                    )
-                }
-                return valid
-            })
-            return result.status === 0 && accepted.every(Boolean)
-        } finally {
-            closeSync(stdin)
-        }
+        const accepted = samples.map(({ file, scenario, report }) => {
+            const xml = existsSync(report) ? readFileSync(report, 'utf8') : ''
+            const matched =
+                /<rep:scenarioMatched>\s*<s:scenario>\s*<s:name>([^<]+)<\/s:name>/.exec(
+                    xml,
+                )
+            const valid =
+                matched?.[1] === `EN16931 XRechnung (${scenario})` &&
+                /<rep:assessment>\s*<rep:accept>/.test(xml)
+            if (!valid) {
+                console.error(
+                    `KoSIT did not accept ${file} as XRechnung (${scenario}); report: ${report}`,
+                )
+            }
+            return valid
+        })
+        return result.status === 0 && accepted.every(Boolean)
     } finally {
         rmSync(workspace, { recursive: true, force: true })
     }

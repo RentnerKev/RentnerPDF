@@ -138,6 +138,11 @@ impl Reader {
         self.exhausted.get()
     }
 
+    /// The lines, columns and paths of the elements, without a budget.
+    pub(super) fn locations(&self) -> &Locations {
+        &self.locations
+    }
+
     /// The path of an element followed by `suffix`; empty beyond the budget.
     fn path(&self, element: Node<'_, '_>, suffix: &str) -> String {
         let length = self
