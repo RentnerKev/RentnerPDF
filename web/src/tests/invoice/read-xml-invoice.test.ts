@@ -517,9 +517,9 @@ describe('the invoice data of CII', () => {
         ])
             // eslint-disable-next-line no-await-in-loop -- one reading per encoding
             expect((await invoiceOf(bytes)).number?.value).toBe('Käufer 1')
-        expect(
-            (await invoiceOf(`\uFEFF${cii('x', body)}`)).number?.value,
-        ).toBe('Käufer 1')
+        expect((await invoiceOf(`\uFEFF${cii('x', body)}`)).number?.value).toBe(
+            'Käufer 1',
+        )
     })
 })
 

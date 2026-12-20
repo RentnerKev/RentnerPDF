@@ -213,7 +213,9 @@ function table(name: string): readonly number[] {
     const decoder = decoderFor(name, { fatal: true })
     return Array.from({ length: 128 }, (_, index) => {
         try {
-            return decoder.decode(new Uint8Array([0x80 + index])).codePointAt(0)!
+            return decoder
+                .decode(new Uint8Array([0x80 + index]))
+                .codePointAt(0)!
         } catch {
             return 0
         }
@@ -228,11 +230,13 @@ for (const [name, names] of Object.entries(encodings)) {
         if (encoding !== name.toLowerCase())
             throw new Error(`The label ${label} names ${encoding}, not ${name}`)
     }
-    const variant =
-        variants[name] ?? `SingleByte(&${tableName(name)})`
+    const variant = variants[name] ?? `SingleByte(&${tableName(name)})`
     if (variants[name] === undefined) {
         const values = table(name)
-            .map((value) => `0x${value.toString(16).toUpperCase().padStart(4, '0')}`)
+            .map(
+                (value) =>
+                    `0x${value.toString(16).toUpperCase().padStart(4, '0')}`,
+            )
             .join(', ')
         tables.push(
             `/// ${name}: the characters of the bytes 0x80 to 0xFF, 0 for none.\nstatic ${tableName(name)}: [u16; 128] = [${values}];`,

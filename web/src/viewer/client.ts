@@ -93,8 +93,9 @@ function invoiceWasmUrl(base: string | undefined): URL {
 const invoiceWasm = new WeakMap<PdfViewerDocument, URL>()
 
 /** Where the invoice tab reads the XML of `document` with. */
-export const invoiceWasmUrlOf = (document: PdfViewerDocument): URL | undefined =>
-    invoiceWasm.get(document)
+export const invoiceWasmUrlOf = (
+    document: PdfViewerDocument,
+): URL | undefined => invoiceWasm.get(document)
 
 // Keep the literal Worker and URL together. Bundlers can then emit the
 // worker and follow its own WASM and font references, including hashed URLs.

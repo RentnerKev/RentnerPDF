@@ -143,7 +143,11 @@ async function copyStatic(outDir: string): Promise<void> {
         copyInto(wasmPackage, engineWasmFiles, resolve(outDir, 'lib/pkg')),
         copyInto(
             wasmPackage,
-            [...viewerWasmFiles, ...invoiceWasmFiles, 'rentnerpdf_wasm_bg.wasm'],
+            [
+                ...viewerWasmFiles,
+                ...invoiceWasmFiles,
+                'rentnerpdf_wasm_bg.wasm',
+            ],
             resolve(outDir, 'wasm/pkg'),
         ),
         copyInto(fonts, fontFiles, resolve(outDir, 'fonts')),
