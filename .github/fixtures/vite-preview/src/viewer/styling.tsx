@@ -2,6 +2,7 @@ import PdfViewer, {
     PdfViewerProvider,
     type PdfViewerClassNames,
     type PdfViewerTheme,
+    type PdfViewerToolbarIcons,
 } from '@rentnerkev/pdf/viewer'
 import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -23,6 +24,29 @@ const classes = {
     activeHighlight: 'fixture-current-match',
 } satisfies PdfViewerClassNames
 
+// SVG icons as icon sets such as lucide-react draw them.
+const icon = (path: string) => (
+    <svg
+        width={16}
+        height={16}
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={2}
+        aria-hidden="true"
+        data-fixture-icon=""
+    >
+        <path d={path} />
+    </svg>
+)
+const icons = {
+    previousPageButton: icon('M10 3 5 8l5 5'),
+    nextPageButton: icon('m6 3 5 5-5 5'),
+    zoomOutButton: icon('M3 8h10'),
+    zoomInButton: icon('M3 8h10M8 3v10'),
+    downloadButton: icon('M8 2v9M4 7l4 4 4-4M2 14h12'),
+} satisfies PdfViewerToolbarIcons
+
 function StyledViewers() {
     const [theme, setTheme] = useState<PdfViewerTheme>('dark')
     return (
@@ -39,6 +63,7 @@ function StyledViewers() {
                         title="Custom viewer"
                         style={style}
                         classNames={{ downloadButton: 'fixture-download' }}
+                        toolbarIcons={icons}
                     />
                 </PdfViewerProvider>
                 <PdfViewer
