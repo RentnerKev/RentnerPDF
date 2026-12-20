@@ -92,17 +92,6 @@ impl<'a> Findings<'a> {
         self.push(rule, Severity::Error, fields, location, message);
     }
 
-    /// Adds a warning at `location`.
-    pub(super) fn warning(
-        &mut self,
-        rule: &'static str,
-        fields: &'static [&'static str],
-        location: &Location,
-        message: impl Into<String>,
-    ) {
-        self.push(rule, Severity::Warning, fields, location, message);
-    }
-
     /// Adds an error at the value when there is one, else at `fallback`.
     pub(super) fn error_at(
         &mut self,

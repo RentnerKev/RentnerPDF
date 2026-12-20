@@ -383,6 +383,13 @@
         "expected": {
             "errors": ["CII-SR-454"],
             "warnings": []
+        },
+        "deviation": {
+            "reason": "EN 16931 gives a line one VAT category (BT-151). RentnerPDF reads the first ram:ApplicableTradeTax of a CII line, here one without a category, so the line counts for no breakdown; KoSIT's rules take the category and rate from any of them.",
+            "findings": {
+                "errors": ["BR-S-08", "CII-SR-454"],
+                "warnings": []
+            }
         }
     },
     {

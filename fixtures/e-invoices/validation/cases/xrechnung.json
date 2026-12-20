@@ -9,9 +9,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-DE-1"
-            ],
+            "errors": ["BR-DE-1"],
             "warnings": []
         }
     },
@@ -25,9 +23,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-DE-1"
-            ],
+            "errors": ["BR-DE-1"],
             "warnings": []
         }
     },
@@ -41,9 +37,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-DE-2"
-            ],
+            "errors": ["BR-DE-2"],
             "warnings": []
         }
     },
@@ -57,9 +51,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-DE-2"
-            ],
+            "errors": ["BR-DE-2"],
             "warnings": []
         }
     },
@@ -67,20 +59,11 @@
         "name": "xrechnung-seller-address-incomplete-cii",
         "base": "document-allowance.xrechnung.cii.xml",
         "edits": [
-            [
-                "<ram:PostcodeCode>10115</ram:PostcodeCode>",
-                ""
-            ],
-            [
-                "<ram:CityName>Berlin</ram:CityName>",
-                ""
-            ]
+            ["<ram:PostcodeCode>10115</ram:PostcodeCode>", ""],
+            ["<ram:CityName>Berlin</ram:CityName>", ""]
         ],
         "expected": {
-            "errors": [
-                "BR-DE-3",
-                "BR-DE-4"
-            ],
+            "errors": ["BR-DE-3", "BR-DE-4"],
             "warnings": []
         }
     },
@@ -88,20 +71,11 @@
         "name": "xrechnung-seller-address-incomplete-ubl",
         "base": "document-allowance.xrechnung.ubl.xml",
         "edits": [
-            [
-                "<cbc:CityName>Berlin</cbc:CityName>",
-                ""
-            ],
-            [
-                "<cbc:PostalZone>10115</cbc:PostalZone>",
-                ""
-            ]
+            ["<cbc:CityName>Berlin</cbc:CityName>", ""],
+            ["<cbc:PostalZone>10115</cbc:PostalZone>", ""]
         ],
         "expected": {
-            "errors": [
-                "BR-DE-3",
-                "BR-DE-4"
-            ],
+            "errors": ["BR-DE-3", "BR-DE-4"],
             "warnings": []
         }
     },
@@ -115,14 +89,8 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-DE-5",
-                "BR-DE-7"
-            ],
-            "warnings": [
-                "BR-DE-27",
-                "BR-DE-28"
-            ]
+            "errors": ["BR-DE-5", "BR-DE-7"],
+            "warnings": ["BR-DE-27", "BR-DE-28"]
         }
     },
     {
@@ -135,14 +103,8 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-DE-5",
-                "BR-DE-7"
-            ],
-            "warnings": [
-                "BR-DE-27",
-                "BR-DE-28"
-            ]
+            "errors": ["BR-DE-5", "BR-DE-7"],
+            "warnings": ["BR-DE-27", "BR-DE-28"]
         }
     },
     {
@@ -155,13 +117,8 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-DE-6"
-            ],
-            "warnings": [
-                "BR-DE-27",
-                "BR-DE-28"
-            ]
+            "errors": ["BR-DE-6"],
+            "warnings": ["BR-DE-27", "BR-DE-28"]
         }
     },
     {
@@ -174,33 +131,19 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-DE-6"
-            ],
-            "warnings": [
-                "BR-DE-27",
-                "BR-DE-28"
-            ]
+            "errors": ["BR-DE-6"],
+            "warnings": ["BR-DE-27", "BR-DE-28"]
         }
     },
     {
         "name": "xrechnung-buyer-address-incomplete-cii",
         "base": "document-allowance.xrechnung.cii.xml",
         "edits": [
-            [
-                "<ram:PostcodeCode>20095</ram:PostcodeCode>",
-                ""
-            ],
-            [
-                "<ram:CityName>Hamburg</ram:CityName>",
-                ""
-            ]
+            ["<ram:PostcodeCode>20095</ram:PostcodeCode>", ""],
+            ["<ram:CityName>Hamburg</ram:CityName>", ""]
         ],
         "expected": {
-            "errors": [
-                "BR-DE-8",
-                "BR-DE-9"
-            ],
+            "errors": ["BR-DE-8", "BR-DE-9"],
             "warnings": []
         }
     },
@@ -208,20 +151,11 @@
         "name": "xrechnung-buyer-address-incomplete-ubl",
         "base": "document-allowance.xrechnung.ubl.xml",
         "edits": [
-            [
-                "<cbc:CityName>Hamburg</cbc:CityName>",
-                ""
-            ],
-            [
-                "<cbc:PostalZone>20095</cbc:PostalZone>",
-                ""
-            ]
+            ["<cbc:CityName>Hamburg</cbc:CityName>", ""],
+            ["<cbc:PostalZone>20095</cbc:PostalZone>", ""]
         ],
         "expected": {
-            "errors": [
-                "BR-DE-8",
-                "BR-DE-9"
-            ],
+            "errors": ["BR-DE-8", "BR-DE-9"],
             "warnings": []
         }
     },
@@ -235,10 +169,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-DE-10",
-                "BR-DE-11"
-            ],
+            "errors": ["BR-DE-10", "BR-DE-11"],
             "warnings": []
         }
     },
@@ -252,10 +183,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-DE-10",
-                "BR-DE-11"
-            ],
+            "errors": ["BR-DE-10", "BR-DE-11"],
             "warnings": []
         }
     },
@@ -269,10 +197,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-48",
-                "BR-DE-14"
-            ],
+            "errors": ["BR-48", "BR-DE-14"],
             "warnings": []
         }
     },
@@ -286,10 +211,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-48",
-                "BR-DE-14"
-            ],
+            "errors": ["BR-48", "BR-DE-14"],
             "warnings": []
         }
     },
@@ -297,15 +219,10 @@
         "name": "xrechnung-buyer-reference-missing-cii",
         "base": "document-allowance.xrechnung.cii.xml",
         "edits": [
-            [
-                "<ram:BuyerReference>BUYER-2026-42</ram:BuyerReference>",
-                ""
-            ]
+            ["<ram:BuyerReference>BUYER-2026-42</ram:BuyerReference>", ""]
         ],
         "expected": {
-            "errors": [
-                "BR-DE-15"
-            ],
+            "errors": ["BR-DE-15"],
             "warnings": []
         }
     },
@@ -313,15 +230,10 @@
         "name": "xrechnung-buyer-reference-missing-ubl",
         "base": "document-allowance.xrechnung.ubl.xml",
         "edits": [
-            [
-                "<cbc:BuyerReference>BUYER-2026-42</cbc:BuyerReference>",
-                ""
-            ]
+            ["<cbc:BuyerReference>BUYER-2026-42</cbc:BuyerReference>", ""]
         ],
         "expected": {
-            "errors": [
-                "BR-DE-15"
-            ],
+            "errors": ["BR-DE-15"],
             "warnings": []
         }
     },
@@ -335,10 +247,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-DE-16",
-                "BR-E-02"
-            ],
+            "errors": ["BR-DE-16", "BR-E-02"],
             "warnings": []
         }
     },
@@ -352,10 +261,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-DE-16",
-                "BR-E-02"
-            ],
+            "errors": ["BR-DE-16", "BR-E-02"],
             "warnings": []
         }
     },
@@ -370,9 +276,7 @@
         ],
         "expected": {
             "errors": [],
-            "warnings": [
-                "BR-DE-17"
-            ]
+            "warnings": ["BR-DE-17"]
         }
     },
     {
@@ -386,9 +290,7 @@
         ],
         "expected": {
             "errors": [],
-            "warnings": [
-                "BR-DE-17"
-            ]
+            "warnings": ["BR-DE-17"]
         }
     },
     {
@@ -401,9 +303,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-DE-18"
-            ],
+            "errors": ["BR-DE-18"],
             "warnings": []
         }
     },
@@ -417,9 +317,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-DE-18"
-            ],
+            "errors": ["BR-DE-18"],
             "warnings": []
         }
     },
@@ -462,9 +360,7 @@
         ],
         "expected": {
             "errors": [],
-            "warnings": [
-                "BR-DE-19"
-            ]
+            "warnings": ["BR-DE-19"]
         }
     },
     {
@@ -478,9 +374,7 @@
         ],
         "expected": {
             "errors": [],
-            "warnings": [
-                "BR-DE-19"
-            ]
+            "warnings": ["BR-DE-19"]
         }
     },
     {
@@ -493,14 +387,8 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-DE-30",
-                "BR-DE-31",
-                "PEPPOL-EN16931-R061"
-            ],
-            "warnings": [
-                "BR-DE-20"
-            ]
+            "errors": ["BR-DE-30", "BR-DE-31", "PEPPOL-EN16931-R061"],
+            "warnings": ["BR-DE-20"]
         }
     },
     {
@@ -513,14 +401,8 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-DE-25-a",
-                "BR-DE-25-b",
-                "PEPPOL-EN16931-R061"
-            ],
-            "warnings": [
-                "BR-DE-20"
-            ]
+            "errors": ["BR-DE-25-a", "BR-DE-25-b", "PEPPOL-EN16931-R061"],
+            "warnings": ["BR-DE-20"]
         }
     },
     {
@@ -533,11 +415,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-DE-23-b",
-                "BR-DE-30",
-                "BR-DE-31"
-            ],
+            "errors": ["BR-DE-23-b", "BR-DE-30", "BR-DE-31"],
             "warnings": []
         }
     },
@@ -573,13 +451,8 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-DE-30",
-                "PEPPOL-EN16931-R061"
-            ],
-            "warnings": [
-                "BR-DE-20"
-            ]
+            "errors": ["BR-DE-30", "PEPPOL-EN16931-R061"],
+            "warnings": ["BR-DE-20"]
         }
     },
     {
@@ -592,14 +465,8 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-DE-25-a",
-                "BR-DE-25-b",
-                "PEPPOL-EN16931-R061"
-            ],
-            "warnings": [
-                "BR-DE-20"
-            ]
+            "errors": ["BR-DE-25-a", "BR-DE-25-b", "PEPPOL-EN16931-R061"],
+            "warnings": ["BR-DE-20"]
         }
     },
     {
@@ -612,11 +479,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-DE-23-b",
-                "BR-DE-30",
-                "BR-DE-31"
-            ],
+            "errors": ["BR-DE-23-b", "BR-DE-30", "BR-DE-31"],
             "warnings": []
         }
     },
@@ -648,12 +511,8 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-DE-22"
-            ],
-            "warnings": [
-                "CII-SR-476"
-            ]
+            "errors": ["BR-DE-22"],
+            "warnings": []
         }
     },
     {
@@ -666,9 +525,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-DE-22"
-            ],
+            "errors": ["BR-DE-22"],
             "warnings": []
         }
     },
@@ -682,11 +539,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-DE-23-a",
-                "BR-DE-23-b",
-                "CII-SR-470"
-            ],
+            "errors": ["BR-DE-23-a", "BR-DE-23-b", "CII-SR-470"],
             "warnings": []
         }
     },
@@ -700,9 +553,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-DE-23-b"
-            ],
+            "errors": ["BR-DE-23-b"],
             "warnings": []
         }
     },
@@ -716,10 +567,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-DE-24-a",
-                "BR-DE-24-b"
-            ],
+            "errors": ["BR-DE-24-a", "BR-DE-24-b"],
             "warnings": []
         }
     },
@@ -733,10 +581,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-DE-24-a",
-                "BR-DE-24-b"
-            ],
+            "errors": ["BR-DE-24-a", "BR-DE-24-b"],
             "warnings": []
         }
     },
@@ -751,9 +596,7 @@
         ],
         "expected": {
             "errors": [],
-            "warnings": [
-                "BR-DE-26"
-            ]
+            "warnings": ["BR-DE-26"]
         }
     },
     {
@@ -767,9 +610,7 @@
         ],
         "expected": {
             "errors": [],
-            "warnings": [
-                "BR-DE-26"
-            ]
+            "warnings": ["BR-DE-26"]
         }
     },
     {
@@ -782,9 +623,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-TMP-2"
-            ],
+            "errors": ["BR-TMP-2"],
             "warnings": []
         }
     },
@@ -798,15 +637,8 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-TMP-2"
-            ],
-            "warnings": [
-                "BR-TMP-4",
-                "BR-TMP-5",
-                "CII-SR-475",
-                "CII-SR-476"
-            ]
+            "errors": ["BR-TMP-2"],
+            "warnings": ["BR-TMP-4", "BR-TMP-5"]
         }
     },
     {
@@ -819,9 +651,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-TMP-3"
-            ],
+            "errors": ["BR-TMP-3"],
             "warnings": []
         }
     },
@@ -836,9 +666,7 @@
         ],
         "expected": {
             "errors": [],
-            "warnings": [
-                "BR-TMP-6"
-            ]
+            "warnings": ["BR-TMP-6"]
         }
     },
     {
@@ -852,9 +680,7 @@
         ],
         "expected": {
             "errors": [],
-            "warnings": [
-                "BR-TMP-7"
-            ]
+            "warnings": ["BR-TMP-7"]
         }
     },
     {
@@ -867,9 +693,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "PEPPOL-EN16931-R001"
-            ],
+            "errors": ["PEPPOL-EN16931-R001"],
             "warnings": []
         }
     },
@@ -883,9 +707,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "PEPPOL-EN16931-R001"
-            ],
+            "errors": ["PEPPOL-EN16931-R001"],
             "warnings": []
         }
     },
@@ -903,10 +725,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-53",
-                "PEPPOL-EN16931-R005"
-            ],
+            "errors": ["BR-53", "PEPPOL-EN16931-R005"],
             "warnings": []
         }
     },
@@ -924,9 +743,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "PEPPOL-EN16931-R005"
-            ],
+            "errors": ["PEPPOL-EN16931-R005"],
             "warnings": []
         }
     },
@@ -940,10 +757,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-CO-15",
-                "PEPPOL-EN16931-R053"
-            ],
+            "errors": ["BR-CO-15", "PEPPOL-EN16931-R053"],
             "warnings": []
         }
     },
@@ -957,9 +771,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "PEPPOL-EN16931-R053"
-            ],
+            "errors": ["PEPPOL-EN16931-R053"],
             "warnings": []
         }
     },
@@ -973,9 +785,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "PEPPOL-EN16931-R054"
-            ],
+            "errors": ["PEPPOL-EN16931-R054"],
             "warnings": []
         }
     },
@@ -989,9 +799,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "PEPPOL-EN16931-R054"
-            ],
+            "errors": ["PEPPOL-EN16931-R054"],
             "warnings": []
         }
     },
@@ -1009,9 +817,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "PEPPOL-EN16931-R055"
-            ],
+            "errors": ["PEPPOL-EN16931-R055"],
             "warnings": []
         }
     },
@@ -1029,9 +835,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "PEPPOL-EN16931-R055"
-            ],
+            "errors": ["PEPPOL-EN16931-R055"],
             "warnings": []
         }
     },
@@ -1049,10 +853,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "PEPPOL-EN16931-R010",
-                "PEPPOL-EN16931-R020"
-            ],
+            "errors": ["PEPPOL-EN16931-R010", "PEPPOL-EN16931-R020"],
             "warnings": []
         }
     },
@@ -1070,10 +871,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "PEPPOL-EN16931-R010",
-                "PEPPOL-EN16931-R020"
-            ],
+            "errors": ["PEPPOL-EN16931-R010", "PEPPOL-EN16931-R020"],
             "warnings": []
         }
     },
@@ -1087,9 +885,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "PEPPOL-EN16931-R040"
-            ],
+            "errors": ["PEPPOL-EN16931-R040"],
             "warnings": []
         }
     },
@@ -1103,9 +899,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "PEPPOL-EN16931-R040"
-            ],
+            "errors": ["PEPPOL-EN16931-R040"],
             "warnings": []
         }
     },
@@ -1119,9 +913,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "PEPPOL-EN16931-R041"
-            ],
+            "errors": ["PEPPOL-EN16931-R041"],
             "warnings": []
         }
     },
@@ -1135,9 +927,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "PEPPOL-EN16931-R041"
-            ],
+            "errors": ["PEPPOL-EN16931-R041"],
             "warnings": []
         }
     },
@@ -1151,9 +941,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "PEPPOL-EN16931-R042"
-            ],
+            "errors": ["PEPPOL-EN16931-R042"],
             "warnings": []
         }
     },
@@ -1167,9 +955,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "PEPPOL-EN16931-R042"
-            ],
+            "errors": ["PEPPOL-EN16931-R042"],
             "warnings": []
         }
     },
@@ -1183,9 +969,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "PEPPOL-EN16931-R043-1"
-            ],
+            "errors": ["PEPPOL-EN16931-R043-1"],
             "warnings": []
         }
     },
@@ -1199,9 +983,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "PEPPOL-EN16931-R043"
-            ],
+            "errors": ["PEPPOL-EN16931-R043"],
             "warnings": []
         }
     },
@@ -1215,10 +997,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "PEPPOL-EN16931-R043-2",
-                "PEPPOL-EN16931-R044"
-            ],
+            "errors": ["PEPPOL-EN16931-R043-2", "PEPPOL-EN16931-R044"],
             "warnings": []
         }
     },
@@ -1232,10 +1011,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "PEPPOL-EN16931-R044",
-                "PEPPOL-EN16931-R046"
-            ],
+            "errors": ["PEPPOL-EN16931-R044", "PEPPOL-EN16931-R046"],
             "warnings": []
         }
     },
@@ -1277,9 +1053,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "PEPPOL-EN16931-R046"
-            ],
+            "errors": ["PEPPOL-EN16931-R046"],
             "warnings": []
         }
     },
@@ -1293,9 +1067,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "PEPPOL-EN16931-R061"
-            ],
+            "errors": ["PEPPOL-EN16931-R061"],
             "warnings": []
         }
     },
@@ -1309,9 +1081,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "PEPPOL-EN16931-R061"
-            ],
+            "errors": ["PEPPOL-EN16931-R061"],
             "warnings": []
         }
     },
@@ -1325,9 +1095,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "PEPPOL-EN16931-R101"
-            ],
+            "errors": ["PEPPOL-EN16931-R101"],
             "warnings": []
         }
     },
@@ -1341,9 +1109,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "PEPPOL-EN16931-R101"
-            ],
+            "errors": ["PEPPOL-EN16931-R101"],
             "warnings": []
         }
     },
@@ -1361,10 +1127,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "PEPPOL-EN16931-R110",
-                "PEPPOL-EN16931-R111"
-            ],
+            "errors": ["PEPPOL-EN16931-R110", "PEPPOL-EN16931-R111"],
             "warnings": []
         }
     },
@@ -1382,10 +1145,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "PEPPOL-EN16931-R110",
-                "PEPPOL-EN16931-R111"
-            ],
+            "errors": ["PEPPOL-EN16931-R110", "PEPPOL-EN16931-R111"],
             "warnings": []
         }
     },
@@ -1400,9 +1160,7 @@
         ],
         "expected": {
             "errors": [],
-            "warnings": [
-                "PEPPOL-EN16931-R120"
-            ]
+            "warnings": ["PEPPOL-EN16931-R120"]
         }
     },
     {
@@ -1416,9 +1174,7 @@
         ],
         "expected": {
             "errors": [],
-            "warnings": [
-                "PEPPOL-EN16931-R120"
-            ]
+            "warnings": ["PEPPOL-EN16931-R120"]
         }
     },
     {
@@ -1431,10 +1187,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "PEPPOL-EN16931-R121",
-                "PEPPOL-EN16931-R130"
-            ],
+            "errors": ["PEPPOL-EN16931-R121", "PEPPOL-EN16931-R130"],
             "warnings": []
         }
     },
@@ -1448,10 +1201,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "PEPPOL-EN16931-R121",
-                "PEPPOL-EN16931-R130"
-            ],
+            "errors": ["PEPPOL-EN16931-R121", "PEPPOL-EN16931-R130"],
             "warnings": []
         }
     },
@@ -1479,9 +1229,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "PEPPOL-EN16931-R008"
-            ],
+            "errors": ["PEPPOL-EN16931-R008"],
             "warnings": []
         }
     },
@@ -1495,9 +1243,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "PEPPOL-EN16931-R008"
-            ],
+            "errors": ["PEPPOL-EN16931-R008"],
             "warnings": []
         }
     }

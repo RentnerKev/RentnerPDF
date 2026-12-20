@@ -107,6 +107,9 @@ export function differences(
     return issues
 }
 
+/** Invoices per run of the KoSIT Validator. */
+const kositBatch = 100
+
 interface Options {
     readonly java: string
     readonly out: string
@@ -137,8 +140,13 @@ function validateWithKosit(
     const workspace = extractKositConfiguration(configuration)
     try {
         console.log(`KoSIT ${kosit.version}: ${paths.length} invoices`)
-        const result = runKosit(java, jar, workspace, files, paths)
-        if (result.error !== undefined) throw result.error
+        // In batches, since Windows limits a command line to 32,767
+        // characters.
+        for (let start = 0; start < paths.length; start += kositBatch) {
+            const batch = paths.slice(start, start + kositBatch)
+            const result = runKosit(java, jar, workspace, files, batch)
+            if (result.error !== undefined) throw result.error
+        }
     } finally {
         rmSync(workspace, { recursive: true, force: true })
     }
