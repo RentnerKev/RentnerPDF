@@ -1,0 +1,1986 @@
+[
+    {
+        "name": "vat-s-line-in-exempt-invoice-cii",
+        "base": "small-business-exemption.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>E</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-E-01",
+                "BR-E-08",
+                "BR-S-01"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-s-line-in-exempt-invoice-ubl",
+        "base": "small-business-exemption.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:ClassifiedTaxCategory><cbc:ID>E</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>",
+                "<cac:ClassifiedTaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-E-08",
+                "BR-S-01"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-e-line-in-reverse-charge-invoice-cii",
+        "base": "reverse-charge.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>AE</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>E</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-AE-01",
+                "BR-AE-08",
+                "BR-E-01"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-e-line-in-reverse-charge-invoice-ubl",
+        "base": "reverse-charge.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:ClassifiedTaxCategory><cbc:ID>AE</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>",
+                "<cac:ClassifiedTaxCategory><cbc:ID>E</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-AE-08",
+                "BR-E-01"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-s-seller-without-vat-id-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:SpecifiedTaxRegistration><ram:ID schemeID=\"VA\">DE123456789</ram:ID></ram:SpecifiedTaxRegistration>",
+                ""
+            ],
+            [
+                "<ram:SellerTradeParty><ram:Name>",
+                "<ram:SellerTradeParty><ram:ID>S-1</ram:ID><ram:Name>"
+            ],
+            [
+                "<ram:SpecifiedTradePaymentTerms>",
+                "<ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>true</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>0.00</ram:ActualAmount><ram:Reason>Test</ram:Reason><ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:CategoryTradeTax></ram:SpecifiedTradeAllowanceCharge><ram:SpecifiedTradePaymentTerms>"
+            ],
+            [
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:AllowanceTotalAmount>5.00</ram:AllowanceTotalAmount><ram:TaxBasisTotalAmount>98.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount><ram:GrandTotalAmount>116.77</ram:GrandTotalAmount><ram:DuePayableAmount>116.77</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>",
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:ChargeTotalAmount>0.00</ram:ChargeTotalAmount><ram:AllowanceTotalAmount>5.00</ram:AllowanceTotalAmount><ram:TaxBasisTotalAmount>98.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount><ram:GrandTotalAmount>116.77</ram:GrandTotalAmount><ram:DuePayableAmount>116.77</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-S-02",
+                "BR-S-03",
+                "BR-S-04"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-s-seller-without-vat-id-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:PartyTaxScheme><cbc:CompanyID>DE123456789</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>",
+                ""
+            ],
+            [
+                "<cbc:RegistrationName>Example Seller</cbc:RegistrationName>",
+                "<cbc:RegistrationName>Example Seller</cbc:RegistrationName><cbc:CompanyID>HRB 12345</cbc:CompanyID>"
+            ],
+            [
+                "<cac:TaxTotal>",
+                "<cac:AllowanceCharge><cbc:ChargeIndicator>true</cbc:ChargeIndicator><cbc:AllowanceChargeReason>Test</cbc:AllowanceChargeReason><cbc:Amount currencyID=\"EUR\">0.00</cbc:Amount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:AllowanceCharge><cac:TaxTotal>"
+            ],
+            [
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">98.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">116.77</cbc:TaxInclusiveAmount><cbc:AllowanceTotalAmount currencyID=\"EUR\">5.00</cbc:AllowanceTotalAmount><cbc:PayableAmount currencyID=\"EUR\">116.77</cbc:PayableAmount></cac:LegalMonetaryTotal>",
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">98.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">116.77</cbc:TaxInclusiveAmount><cbc:AllowanceTotalAmount currencyID=\"EUR\">5.00</cbc:AllowanceTotalAmount><cbc:ChargeTotalAmount currencyID=\"EUR\">0.00</cbc:ChargeTotalAmount><cbc:PayableAmount currencyID=\"EUR\">116.77</cbc:PayableAmount></cac:LegalMonetaryTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-S-02",
+                "BR-S-03",
+                "BR-S-04"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-s-rates-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:SpecifiedTradePaymentTerms>",
+                "<ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>false</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>0.00</ram:ActualAmount><ram:Reason>Test</ram:Reason><ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:CategoryTradeTax></ram:SpecifiedTradeAllowanceCharge><ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>true</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>0.00</ram:ActualAmount><ram:Reason>Test</ram:Reason><ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:CategoryTradeTax></ram:SpecifiedTradeAllowanceCharge><ram:SpecifiedTradePaymentTerms>"
+            ],
+            [
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:AllowanceTotalAmount>5.00</ram:AllowanceTotalAmount><ram:TaxBasisTotalAmount>98.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount><ram:GrandTotalAmount>116.77</ram:GrandTotalAmount><ram:DuePayableAmount>116.77</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>",
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:ChargeTotalAmount>0.00</ram:ChargeTotalAmount><ram:AllowanceTotalAmount>5.00</ram:AllowanceTotalAmount><ram:TaxBasisTotalAmount>98.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount><ram:GrandTotalAmount>116.77</ram:GrandTotalAmount><ram:DuePayableAmount>116.77</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-S-05",
+                "BR-S-06",
+                "BR-S-07",
+                "BR-S-08"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-s-rates-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:ClassifiedTaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>",
+                "<cac:ClassifiedTaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>"
+            ],
+            [
+                "<cac:TaxTotal>",
+                "<cac:AllowanceCharge><cbc:ChargeIndicator>false</cbc:ChargeIndicator><cbc:AllowanceChargeReason>Test</cbc:AllowanceChargeReason><cbc:Amount currencyID=\"EUR\">0.00</cbc:Amount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:AllowanceCharge><cac:AllowanceCharge><cbc:ChargeIndicator>true</cbc:ChargeIndicator><cbc:AllowanceChargeReason>Test</cbc:AllowanceChargeReason><cbc:Amount currencyID=\"EUR\">0.00</cbc:Amount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:AllowanceCharge><cac:TaxTotal>"
+            ],
+            [
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">98.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">116.77</cbc:TaxInclusiveAmount><cbc:AllowanceTotalAmount currencyID=\"EUR\">5.00</cbc:AllowanceTotalAmount><cbc:PayableAmount currencyID=\"EUR\">116.77</cbc:PayableAmount></cac:LegalMonetaryTotal>",
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">98.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">116.77</cbc:TaxInclusiveAmount><cbc:AllowanceTotalAmount currencyID=\"EUR\">5.00</cbc:AllowanceTotalAmount><cbc:ChargeTotalAmount currencyID=\"EUR\">0.00</cbc:ChargeTotalAmount><cbc:PayableAmount currencyID=\"EUR\">116.77</cbc:PayableAmount></cac:LegalMonetaryTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-S-05",
+                "BR-S-06",
+                "BR-S-07",
+                "BR-S-08"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-s-taxable-amount-off-by-half-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>18.64</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>98.13</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>18.64</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>98.63</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-S-08"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-s-taxable-amount-off-by-half-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.63</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-s-taxable-amount-off-by-more-than-one-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">99.14</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-S-08"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-s-breakdown-without-lines-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "</ram:SpecifiedTradeSettlementPaymentMeans>",
+                "</ram:SpecifiedTradeSettlementPaymentMeans><ram:ApplicableTradeTax><ram:CalculatedAmount>0.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>0.00</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>16</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-s-breakdown-without-lines-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "</cac:TaxSubtotal></cac:TaxTotal>",
+                "</cac:TaxSubtotal><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">0.00</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>16</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-S-08"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-s-exemption-reason-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>18.64</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>98.13</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>18.64</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:ExemptionReason>Test</ram:ExemptionReason><ram:BasisAmount>98.13</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-S-10"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-s-exemption-reason-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cbc:TaxExemptionReason>Test</cbc:TaxExemptionReason><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-S-10"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-z-two-breakdowns-cii",
+        "base": "multiple-vat-rates.en16931.cii.xml",
+        "edits": [
+            [
+                "</ram:SpecifiedTradeSettlementPaymentMeans>",
+                "</ram:SpecifiedTradeSettlementPaymentMeans><ram:ApplicableTradeTax><ram:CalculatedAmount>0.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>0.00</ram:BasisAmount><ram:CategoryCode>Z</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-Z-01",
+                "BR-Z-08"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-z-two-breakdowns-ubl",
+        "base": "multiple-vat-rates.en16931.ubl.xml",
+        "edits": [
+            [
+                "</cac:TaxSubtotal></cac:TaxTotal>",
+                "</cac:TaxSubtotal><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">0.00</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>Z</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-Z-01",
+                "BR-Z-08"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-z-parties-and-rates-cii",
+        "base": "multiple-vat-rates.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:SpecifiedTaxRegistration><ram:ID schemeID=\"VA\">DE123456789</ram:ID></ram:SpecifiedTaxRegistration>",
+                ""
+            ],
+            [
+                "<ram:SellerTradeParty><ram:Name>",
+                "<ram:SellerTradeParty><ram:ID>S-1</ram:ID><ram:Name>"
+            ],
+            [
+                "<ram:CategoryCode>Z</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax><ram:SpecifiedTradeSettlementLineMonetarySummation>",
+                "<ram:CategoryCode>Z</ram:CategoryCode><ram:RateApplicablePercent>5</ram:RateApplicablePercent></ram:ApplicableTradeTax><ram:SpecifiedTradeSettlementLineMonetarySummation>"
+            ],
+            [
+                "<ram:SpecifiedTradePaymentTerms>",
+                "<ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>false</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>0.00</ram:ActualAmount><ram:Reason>Test</ram:Reason><ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>Z</ram:CategoryCode><ram:RateApplicablePercent>5</ram:RateApplicablePercent></ram:CategoryTradeTax></ram:SpecifiedTradeAllowanceCharge><ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>true</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>0.00</ram:ActualAmount><ram:Reason>Test</ram:Reason><ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>Z</ram:CategoryCode><ram:RateApplicablePercent>5</ram:RateApplicablePercent></ram:CategoryTradeTax></ram:SpecifiedTradeAllowanceCharge><ram:SpecifiedTradePaymentTerms>"
+            ],
+            [
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>240.03</ram:LineTotalAmount><ram:TaxBasisTotalAmount>240.03</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">20.98</ram:TaxTotalAmount><ram:GrandTotalAmount>261.01</ram:GrandTotalAmount><ram:DuePayableAmount>261.01</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>",
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>240.03</ram:LineTotalAmount><ram:ChargeTotalAmount>0.00</ram:ChargeTotalAmount><ram:AllowanceTotalAmount>0.00</ram:AllowanceTotalAmount><ram:TaxBasisTotalAmount>240.03</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">20.98</ram:TaxTotalAmount><ram:GrandTotalAmount>261.01</ram:GrandTotalAmount><ram:DuePayableAmount>261.01</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-S-02",
+                "BR-Z-02",
+                "BR-Z-03",
+                "BR-Z-04",
+                "BR-Z-05",
+                "BR-Z-06",
+                "BR-Z-07"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-z-parties-and-rates-ubl",
+        "base": "multiple-vat-rates.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:PartyTaxScheme><cbc:CompanyID>DE123456789</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>",
+                ""
+            ],
+            [
+                "<cbc:RegistrationName>Example Seller</cbc:RegistrationName>",
+                "<cbc:RegistrationName>Example Seller</cbc:RegistrationName><cbc:CompanyID>HRB 12345</cbc:CompanyID>"
+            ],
+            [
+                "<cac:ClassifiedTaxCategory><cbc:ID>Z</cbc:ID><cbc:Percent>0</cbc:Percent>",
+                "<cac:ClassifiedTaxCategory><cbc:ID>Z</cbc:ID><cbc:Percent>5</cbc:Percent>"
+            ],
+            [
+                "<cac:TaxTotal>",
+                "<cac:AllowanceCharge><cbc:ChargeIndicator>false</cbc:ChargeIndicator><cbc:AllowanceChargeReason>Test</cbc:AllowanceChargeReason><cbc:Amount currencyID=\"EUR\">0.00</cbc:Amount><cac:TaxCategory><cbc:ID>Z</cbc:ID><cbc:Percent>5</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:AllowanceCharge><cac:AllowanceCharge><cbc:ChargeIndicator>true</cbc:ChargeIndicator><cbc:AllowanceChargeReason>Test</cbc:AllowanceChargeReason><cbc:Amount currencyID=\"EUR\">0.00</cbc:Amount><cac:TaxCategory><cbc:ID>Z</cbc:ID><cbc:Percent>5</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:AllowanceCharge><cac:TaxTotal>"
+            ],
+            [
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">240.03</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">240.03</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">261.01</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">261.01</cbc:PayableAmount></cac:LegalMonetaryTotal>",
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">240.03</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">240.03</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">261.01</cbc:TaxInclusiveAmount><cbc:AllowanceTotalAmount currencyID=\"EUR\">0.00</cbc:AllowanceTotalAmount><cbc:ChargeTotalAmount currencyID=\"EUR\">0.00</cbc:ChargeTotalAmount><cbc:PayableAmount currencyID=\"EUR\">261.01</cbc:PayableAmount></cac:LegalMonetaryTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-S-02",
+                "BR-Z-02",
+                "BR-Z-03",
+                "BR-Z-04",
+                "BR-Z-05",
+                "BR-Z-06",
+                "BR-Z-07"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-z-taxable-amount-off-by-half-cii",
+        "base": "multiple-vat-rates.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:BasisAmount>117.00</ram:BasisAmount>",
+                "<ram:BasisAmount>117.50</ram:BasisAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-z-taxable-amount-off-by-half-ubl",
+        "base": "multiple-vat-rates.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:TaxableAmount currencyID=\"EUR\">117.00</cbc:TaxableAmount>",
+                "<cbc:TaxableAmount currencyID=\"EUR\">117.50</cbc:TaxableAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-Z-08"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-z-tax-amount-cii",
+        "base": "multiple-vat-rates.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:CalculatedAmount>0.00</ram:CalculatedAmount>",
+                "<ram:CalculatedAmount>0.40</ram:CalculatedAmount>"
+            ],
+            [
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>240.03</ram:LineTotalAmount><ram:TaxBasisTotalAmount>240.03</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">20.98</ram:TaxTotalAmount><ram:GrandTotalAmount>261.01</ram:GrandTotalAmount><ram:DuePayableAmount>261.01</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>",
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>240.03</ram:LineTotalAmount><ram:TaxBasisTotalAmount>240.03</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">21.38</ram:TaxTotalAmount><ram:GrandTotalAmount>261.41</ram:GrandTotalAmount><ram:DuePayableAmount>261.41</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-Z-09"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-z-tax-amount-ubl",
+        "base": "multiple-vat-rates.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount>",
+                "<cbc:TaxAmount currencyID=\"EUR\">0.40</cbc:TaxAmount>"
+            ],
+            [
+                "<cbc:TaxAmount currencyID=\"EUR\">20.98</cbc:TaxAmount>",
+                "<cbc:TaxAmount currencyID=\"EUR\">21.38</cbc:TaxAmount>"
+            ],
+            [
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">240.03</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">240.03</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">261.01</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">261.01</cbc:PayableAmount></cac:LegalMonetaryTotal>",
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">240.03</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">240.03</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">261.41</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">261.41</cbc:PayableAmount></cac:LegalMonetaryTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-Z-09"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-z-exemption-reason-ubl",
+        "base": "multiple-vat-rates.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:ID>Z</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal>",
+                "<cbc:ID>Z</cbc:ID><cbc:Percent>0</cbc:Percent><cbc:TaxExemptionReason>Test</cbc:TaxExemptionReason><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-Z-10"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-e-parties-and-rates-cii",
+        "base": "small-business-exemption.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:SpecifiedTaxRegistration><ram:ID schemeID=\"FC\">11234567890</ram:ID></ram:SpecifiedTaxRegistration>",
+                ""
+            ],
+            [
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>E</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>E</ram:CategoryCode><ram:RateApplicablePercent>7</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:SpecifiedTradePaymentTerms>",
+                "<ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>false</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>0.00</ram:ActualAmount><ram:Reason>Test</ram:Reason><ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>E</ram:CategoryCode><ram:RateApplicablePercent>7</ram:RateApplicablePercent></ram:CategoryTradeTax></ram:SpecifiedTradeAllowanceCharge><ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>true</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>0.00</ram:ActualAmount><ram:Reason>Test</ram:Reason><ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>E</ram:CategoryCode><ram:RateApplicablePercent>7</ram:RateApplicablePercent></ram:CategoryTradeTax></ram:SpecifiedTradeAllowanceCharge><ram:SpecifiedTradePaymentTerms>"
+            ],
+            [
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:TaxBasisTotalAmount>103.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">0.00</ram:TaxTotalAmount><ram:GrandTotalAmount>103.13</ram:GrandTotalAmount><ram:DuePayableAmount>103.13</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>",
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:ChargeTotalAmount>0.00</ram:ChargeTotalAmount><ram:AllowanceTotalAmount>0.00</ram:AllowanceTotalAmount><ram:TaxBasisTotalAmount>103.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">0.00</ram:TaxTotalAmount><ram:GrandTotalAmount>103.13</ram:GrandTotalAmount><ram:DuePayableAmount>103.13</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-E-02",
+                "BR-E-03",
+                "BR-E-04",
+                "BR-E-05",
+                "BR-E-06",
+                "BR-E-07"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-e-parties-and-rates-ubl",
+        "base": "small-business-exemption.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:PartyTaxScheme><cbc:CompanyID>11234567890</cbc:CompanyID><cac:TaxScheme><cbc:ID>FC</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>",
+                ""
+            ],
+            [
+                "<cac:ClassifiedTaxCategory><cbc:ID>E</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>",
+                "<cac:ClassifiedTaxCategory><cbc:ID>E</cbc:ID><cbc:Percent>7</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>"
+            ],
+            [
+                "<cac:TaxTotal>",
+                "<cac:AllowanceCharge><cbc:ChargeIndicator>false</cbc:ChargeIndicator><cbc:AllowanceChargeReason>Test</cbc:AllowanceChargeReason><cbc:Amount currencyID=\"EUR\">0.00</cbc:Amount><cac:TaxCategory><cbc:ID>E</cbc:ID><cbc:Percent>7</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:AllowanceCharge><cac:AllowanceCharge><cbc:ChargeIndicator>true</cbc:ChargeIndicator><cbc:AllowanceChargeReason>Test</cbc:AllowanceChargeReason><cbc:Amount currencyID=\"EUR\">0.00</cbc:Amount><cac:TaxCategory><cbc:ID>E</cbc:ID><cbc:Percent>7</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:AllowanceCharge><cac:TaxTotal>"
+            ],
+            [
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">103.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">103.13</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">103.13</cbc:PayableAmount></cac:LegalMonetaryTotal>",
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">103.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">103.13</cbc:TaxInclusiveAmount><cbc:AllowanceTotalAmount currencyID=\"EUR\">0.00</cbc:AllowanceTotalAmount><cbc:ChargeTotalAmount currencyID=\"EUR\">0.00</cbc:ChargeTotalAmount><cbc:PayableAmount currencyID=\"EUR\">103.13</cbc:PayableAmount></cac:LegalMonetaryTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-E-02",
+                "BR-E-03",
+                "BR-E-04",
+                "BR-E-05",
+                "BR-E-06",
+                "BR-E-07"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-e-breakdown-cii",
+        "base": "small-business-exemption.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>0.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:ExemptionReason>Steuerbefreiung gemäß § 19 UStG</ram:ExemptionReason><ram:BasisAmount>103.13</ram:BasisAmount><ram:CategoryCode>E</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>1.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>103.63</ram:BasisAmount><ram:CategoryCode>E</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:TaxBasisTotalAmount>103.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">0.00</ram:TaxTotalAmount><ram:GrandTotalAmount>103.13</ram:GrandTotalAmount><ram:DuePayableAmount>103.13</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>",
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:TaxBasisTotalAmount>103.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">1.00</ram:TaxTotalAmount><ram:GrandTotalAmount>104.13</ram:GrandTotalAmount><ram:DuePayableAmount>104.13</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-CO-17",
+                "BR-E-09",
+                "BR-E-10"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-e-breakdown-ubl",
+        "base": "small-business-exemption.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">103.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>E</cbc:ID><cbc:Percent>0</cbc:Percent><cbc:TaxExemptionReason>Steuerbefreiung gemäß § 19 UStG</cbc:TaxExemptionReason><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">1.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">103.63</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">1.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>E</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ],
+            [
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">103.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">103.13</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">103.13</cbc:PayableAmount></cac:LegalMonetaryTotal>",
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">103.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">104.13</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">104.13</cbc:PayableAmount></cac:LegalMonetaryTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-CO-17",
+                "BR-E-08",
+                "BR-E-09",
+                "BR-E-10"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-ae-parties-and-rates-cii",
+        "base": "reverse-charge.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:SpecifiedTaxRegistration><ram:ID schemeID=\"VA\">ATU12345678</ram:ID></ram:SpecifiedTaxRegistration>",
+                ""
+            ],
+            [
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>AE</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>AE</ram:CategoryCode><ram:RateApplicablePercent>1</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:SpecifiedTradePaymentTerms>",
+                "<ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>false</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>0.00</ram:ActualAmount><ram:Reason>Test</ram:Reason><ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>AE</ram:CategoryCode><ram:RateApplicablePercent>1</ram:RateApplicablePercent></ram:CategoryTradeTax></ram:SpecifiedTradeAllowanceCharge><ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>true</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>0.00</ram:ActualAmount><ram:Reason>Test</ram:Reason><ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>AE</ram:CategoryCode><ram:RateApplicablePercent>1</ram:RateApplicablePercent></ram:CategoryTradeTax></ram:SpecifiedTradeAllowanceCharge><ram:SpecifiedTradePaymentTerms>"
+            ],
+            [
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:TaxBasisTotalAmount>103.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">0.00</ram:TaxTotalAmount><ram:GrandTotalAmount>103.13</ram:GrandTotalAmount><ram:DuePayableAmount>103.13</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>",
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:ChargeTotalAmount>0.00</ram:ChargeTotalAmount><ram:AllowanceTotalAmount>0.00</ram:AllowanceTotalAmount><ram:TaxBasisTotalAmount>103.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">0.00</ram:TaxTotalAmount><ram:GrandTotalAmount>103.13</ram:GrandTotalAmount><ram:DuePayableAmount>103.13</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-AE-02",
+                "BR-AE-03",
+                "BR-AE-04",
+                "BR-AE-05",
+                "BR-AE-06",
+                "BR-AE-07"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-ae-parties-and-rates-ubl",
+        "base": "reverse-charge.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:PartyTaxScheme><cbc:CompanyID>ATU12345678</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>",
+                ""
+            ],
+            [
+                "<cac:ClassifiedTaxCategory><cbc:ID>AE</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>",
+                "<cac:ClassifiedTaxCategory><cbc:ID>AE</cbc:ID><cbc:Percent>1</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>"
+            ],
+            [
+                "<cac:TaxTotal>",
+                "<cac:AllowanceCharge><cbc:ChargeIndicator>false</cbc:ChargeIndicator><cbc:AllowanceChargeReason>Test</cbc:AllowanceChargeReason><cbc:Amount currencyID=\"EUR\">0.00</cbc:Amount><cac:TaxCategory><cbc:ID>AE</cbc:ID><cbc:Percent>1</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:AllowanceCharge><cac:AllowanceCharge><cbc:ChargeIndicator>true</cbc:ChargeIndicator><cbc:AllowanceChargeReason>Test</cbc:AllowanceChargeReason><cbc:Amount currencyID=\"EUR\">0.00</cbc:Amount><cac:TaxCategory><cbc:ID>AE</cbc:ID><cbc:Percent>1</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:AllowanceCharge><cac:TaxTotal>"
+            ],
+            [
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">103.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">103.13</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">103.13</cbc:PayableAmount></cac:LegalMonetaryTotal>",
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">103.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">103.13</cbc:TaxInclusiveAmount><cbc:AllowanceTotalAmount currencyID=\"EUR\">0.00</cbc:AllowanceTotalAmount><cbc:ChargeTotalAmount currencyID=\"EUR\">0.00</cbc:ChargeTotalAmount><cbc:PayableAmount currencyID=\"EUR\">103.13</cbc:PayableAmount></cac:LegalMonetaryTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-AE-02",
+                "BR-AE-03",
+                "BR-AE-04",
+                "BR-AE-05",
+                "BR-AE-06",
+                "BR-AE-07"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-ae-breakdown-cii",
+        "base": "reverse-charge.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>0.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:ExemptionReason>Reverse charge</ram:ExemptionReason><ram:BasisAmount>103.13</ram:BasisAmount><ram:CategoryCode>AE</ram:CategoryCode><ram:ExemptionReasonCode>VATEX-EU-AE</ram:ExemptionReasonCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>0.50</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>105.00</ram:BasisAmount><ram:CategoryCode>AE</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:TaxBasisTotalAmount>103.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">0.00</ram:TaxTotalAmount><ram:GrandTotalAmount>103.13</ram:GrandTotalAmount><ram:DuePayableAmount>103.13</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>",
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:TaxBasisTotalAmount>103.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">0.50</ram:TaxTotalAmount><ram:GrandTotalAmount>103.63</ram:GrandTotalAmount><ram:DuePayableAmount>103.63</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-AE-08",
+                "BR-AE-09",
+                "BR-AE-10",
+                "BR-CO-17"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-ae-breakdown-ubl",
+        "base": "reverse-charge.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">103.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>AE</cbc:ID><cbc:Percent>0</cbc:Percent><cbc:TaxExemptionReasonCode>VATEX-EU-AE</cbc:TaxExemptionReasonCode><cbc:TaxExemptionReason>Reverse charge</cbc:TaxExemptionReason><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">0.50</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">105.00</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">0.50</cbc:TaxAmount><cac:TaxCategory><cbc:ID>AE</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ],
+            [
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">103.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">103.13</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">103.13</cbc:PayableAmount></cac:LegalMonetaryTotal>",
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">103.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">103.63</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">103.63</cbc:PayableAmount></cac:LegalMonetaryTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-AE-08",
+                "BR-AE-09",
+                "BR-AE-10",
+                "BR-CO-17"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-ae-two-breakdowns-ubl",
+        "base": "reverse-charge.en16931.ubl.xml",
+        "edits": [
+            [
+                "</cac:TaxSubtotal></cac:TaxTotal>",
+                "</cac:TaxSubtotal><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">0.00</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>AE</cbc:ID><cbc:Percent>0</cbc:Percent><cbc:TaxExemptionReason>Reverse charge</cbc:TaxExemptionReason><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-AE-01",
+                "BR-AE-08"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-ic-cii",
+        "base": "reverse-charge.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>AE</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>K</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>0.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:ExemptionReason>Reverse charge</ram:ExemptionReason><ram:BasisAmount>103.13</ram:BasisAmount><ram:CategoryCode>AE</ram:CategoryCode><ram:ExemptionReasonCode>VATEX-EU-AE</ram:ExemptionReasonCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>0.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:ExemptionReason>Intra-community supply</ram:ExemptionReason><ram:BasisAmount>103.13</ram:BasisAmount><ram:CategoryCode>K</ram:CategoryCode><ram:ExemptionReasonCode>VATEX-EU-IC</ram:ExemptionReasonCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-IC-12"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-ic-ubl",
+        "base": "reverse-charge.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:ClassifiedTaxCategory><cbc:ID>AE</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>",
+                "<cac:ClassifiedTaxCategory><cbc:ID>K</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>"
+            ],
+            [
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">103.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>AE</cbc:ID><cbc:Percent>0</cbc:Percent><cbc:TaxExemptionReasonCode>VATEX-EU-AE</cbc:TaxExemptionReasonCode><cbc:TaxExemptionReason>Reverse charge</cbc:TaxExemptionReason><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">103.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>K</cbc:ID><cbc:Percent>0</cbc:Percent><cbc:TaxExemptionReasonCode>VATEX-EU-IC</cbc:TaxExemptionReasonCode><cbc:TaxExemptionReason>Intra-community supply</cbc:TaxExemptionReason><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-IC-12"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-ic-without-delivery-date-cii",
+        "base": "reverse-charge.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>AE</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>K</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>0.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:ExemptionReason>Reverse charge</ram:ExemptionReason><ram:BasisAmount>103.13</ram:BasisAmount><ram:CategoryCode>AE</ram:CategoryCode><ram:ExemptionReasonCode>VATEX-EU-AE</ram:ExemptionReasonCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>0.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:ExemptionReason>Intra-community supply</ram:ExemptionReason><ram:BasisAmount>103.13</ram:BasisAmount><ram:CategoryCode>K</ram:CategoryCode><ram:ExemptionReasonCode>VATEX-EU-IC</ram:ExemptionReasonCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:ApplicableHeaderTradeDelivery><ram:ActualDeliverySupplyChainEvent><ram:OccurrenceDateTime><udt:DateTimeString format=\"102\">20261130</udt:DateTimeString></ram:OccurrenceDateTime></ram:ActualDeliverySupplyChainEvent></ram:ApplicableHeaderTradeDelivery>",
+                "<ram:ApplicableHeaderTradeDelivery><ram:ShipToTradeParty><ram:PostalTradeAddress><ram:CountryID>AT</ram:CountryID></ram:PostalTradeAddress></ram:ShipToTradeParty></ram:ApplicableHeaderTradeDelivery>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-IC-11"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-ic-without-delivery-date-ubl",
+        "base": "reverse-charge.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:ClassifiedTaxCategory><cbc:ID>AE</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>",
+                "<cac:ClassifiedTaxCategory><cbc:ID>K</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>"
+            ],
+            [
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">103.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>AE</cbc:ID><cbc:Percent>0</cbc:Percent><cbc:TaxExemptionReasonCode>VATEX-EU-AE</cbc:TaxExemptionReasonCode><cbc:TaxExemptionReason>Reverse charge</cbc:TaxExemptionReason><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">103.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>K</cbc:ID><cbc:Percent>0</cbc:Percent><cbc:TaxExemptionReasonCode>VATEX-EU-IC</cbc:TaxExemptionReasonCode><cbc:TaxExemptionReason>Intra-community supply</cbc:TaxExemptionReason><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ],
+            [
+                "<cac:Delivery><cbc:ActualDeliveryDate>2026-11-30</cbc:ActualDeliveryDate></cac:Delivery>",
+                "<cac:Delivery><cac:DeliveryLocation><cac:Address><cac:Country><cbc:IdentificationCode>AT</cbc:IdentificationCode></cac:Country></cac:Address></cac:DeliveryLocation></cac:Delivery>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-IC-11"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-ic-parties-and-rates-cii",
+        "base": "reverse-charge.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:SpecifiedTaxRegistration><ram:ID schemeID=\"VA\">ATU12345678</ram:ID></ram:SpecifiedTaxRegistration>",
+                ""
+            ],
+            [
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>AE</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>K</ram:CategoryCode><ram:RateApplicablePercent>1</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>0.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:ExemptionReason>Reverse charge</ram:ExemptionReason><ram:BasisAmount>103.13</ram:BasisAmount><ram:CategoryCode>AE</ram:CategoryCode><ram:ExemptionReasonCode>VATEX-EU-AE</ram:ExemptionReasonCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>0.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:ExemptionReason>Intra-community supply</ram:ExemptionReason><ram:BasisAmount>103.13</ram:BasisAmount><ram:CategoryCode>K</ram:CategoryCode><ram:ExemptionReasonCode>VATEX-EU-IC</ram:ExemptionReasonCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:SpecifiedTradePaymentTerms>",
+                "<ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>false</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>0.00</ram:ActualAmount><ram:Reason>Test</ram:Reason><ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>K</ram:CategoryCode><ram:RateApplicablePercent>1</ram:RateApplicablePercent></ram:CategoryTradeTax></ram:SpecifiedTradeAllowanceCharge><ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>true</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>0.00</ram:ActualAmount><ram:Reason>Test</ram:Reason><ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>K</ram:CategoryCode><ram:RateApplicablePercent>1</ram:RateApplicablePercent></ram:CategoryTradeTax></ram:SpecifiedTradeAllowanceCharge><ram:SpecifiedTradePaymentTerms>"
+            ],
+            [
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:TaxBasisTotalAmount>103.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">0.00</ram:TaxTotalAmount><ram:GrandTotalAmount>103.13</ram:GrandTotalAmount><ram:DuePayableAmount>103.13</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>",
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:ChargeTotalAmount>0.00</ram:ChargeTotalAmount><ram:AllowanceTotalAmount>0.00</ram:AllowanceTotalAmount><ram:TaxBasisTotalAmount>103.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">0.00</ram:TaxTotalAmount><ram:GrandTotalAmount>103.13</ram:GrandTotalAmount><ram:DuePayableAmount>103.13</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-IC-02",
+                "BR-IC-03",
+                "BR-IC-04",
+                "BR-IC-05",
+                "BR-IC-06",
+                "BR-IC-07",
+                "BR-IC-12"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-ic-breakdown-ubl",
+        "base": "reverse-charge.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:ClassifiedTaxCategory><cbc:ID>AE</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>",
+                "<cac:ClassifiedTaxCategory><cbc:ID>K</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>"
+            ],
+            [
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">103.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>AE</cbc:ID><cbc:Percent>0</cbc:Percent><cbc:TaxExemptionReasonCode>VATEX-EU-AE</cbc:TaxExemptionReasonCode><cbc:TaxExemptionReason>Reverse charge</cbc:TaxExemptionReason><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">0.50</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">105.00</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">0.50</cbc:TaxAmount><cac:TaxCategory><cbc:ID>K</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">0.00</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>K</cbc:ID><cbc:Percent>0</cbc:Percent><cbc:TaxExemptionReason>Intra-community supply</cbc:TaxExemptionReason><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ],
+            [
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">103.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">103.13</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">103.13</cbc:PayableAmount></cac:LegalMonetaryTotal>",
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">103.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">103.63</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">103.63</cbc:PayableAmount></cac:LegalMonetaryTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-CO-17",
+                "BR-IC-01",
+                "BR-IC-08",
+                "BR-IC-09",
+                "BR-IC-10",
+                "BR-IC-12"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-g-parties-and-rates-cii",
+        "base": "small-business-exemption.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>E</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>G</ram:CategoryCode><ram:RateApplicablePercent>1</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>0.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:ExemptionReason>Steuerbefreiung gemäß § 19 UStG</ram:ExemptionReason><ram:BasisAmount>103.13</ram:BasisAmount><ram:CategoryCode>E</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>0.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:ExemptionReason>Export outside the EU</ram:ExemptionReason><ram:BasisAmount>103.13</ram:BasisAmount><ram:CategoryCode>G</ram:CategoryCode><ram:ExemptionReasonCode>VATEX-EU-G</ram:ExemptionReasonCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:SpecifiedTradePaymentTerms>",
+                "<ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>false</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>0.00</ram:ActualAmount><ram:Reason>Test</ram:Reason><ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>G</ram:CategoryCode><ram:RateApplicablePercent>1</ram:RateApplicablePercent></ram:CategoryTradeTax></ram:SpecifiedTradeAllowanceCharge><ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>true</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>0.00</ram:ActualAmount><ram:Reason>Test</ram:Reason><ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>G</ram:CategoryCode><ram:RateApplicablePercent>1</ram:RateApplicablePercent></ram:CategoryTradeTax></ram:SpecifiedTradeAllowanceCharge><ram:SpecifiedTradePaymentTerms>"
+            ],
+            [
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:TaxBasisTotalAmount>103.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">0.00</ram:TaxTotalAmount><ram:GrandTotalAmount>103.13</ram:GrandTotalAmount><ram:DuePayableAmount>103.13</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>",
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:ChargeTotalAmount>0.00</ram:ChargeTotalAmount><ram:AllowanceTotalAmount>0.00</ram:AllowanceTotalAmount><ram:TaxBasisTotalAmount>103.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">0.00</ram:TaxTotalAmount><ram:GrandTotalAmount>103.13</ram:GrandTotalAmount><ram:DuePayableAmount>103.13</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-G-02",
+                "BR-G-03",
+                "BR-G-04",
+                "BR-G-05",
+                "BR-G-06",
+                "BR-G-07"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-g-parties-and-rates-ubl",
+        "base": "small-business-exemption.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:ClassifiedTaxCategory><cbc:ID>E</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>",
+                "<cac:ClassifiedTaxCategory><cbc:ID>G</cbc:ID><cbc:Percent>1</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>"
+            ],
+            [
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">103.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>E</cbc:ID><cbc:Percent>0</cbc:Percent><cbc:TaxExemptionReason>Steuerbefreiung gemäß § 19 UStG</cbc:TaxExemptionReason><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">103.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>G</cbc:ID><cbc:Percent>0</cbc:Percent><cbc:TaxExemptionReasonCode>VATEX-EU-G</cbc:TaxExemptionReasonCode><cbc:TaxExemptionReason>Export outside the EU</cbc:TaxExemptionReason><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ],
+            [
+                "<cac:TaxTotal>",
+                "<cac:AllowanceCharge><cbc:ChargeIndicator>false</cbc:ChargeIndicator><cbc:AllowanceChargeReason>Test</cbc:AllowanceChargeReason><cbc:Amount currencyID=\"EUR\">0.00</cbc:Amount><cac:TaxCategory><cbc:ID>G</cbc:ID><cbc:Percent>1</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:AllowanceCharge><cac:AllowanceCharge><cbc:ChargeIndicator>true</cbc:ChargeIndicator><cbc:AllowanceChargeReason>Test</cbc:AllowanceChargeReason><cbc:Amount currencyID=\"EUR\">0.00</cbc:Amount><cac:TaxCategory><cbc:ID>G</cbc:ID><cbc:Percent>1</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:AllowanceCharge><cac:TaxTotal>"
+            ],
+            [
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">103.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">103.13</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">103.13</cbc:PayableAmount></cac:LegalMonetaryTotal>",
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">103.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">103.13</cbc:TaxInclusiveAmount><cbc:AllowanceTotalAmount currencyID=\"EUR\">0.00</cbc:AllowanceTotalAmount><cbc:ChargeTotalAmount currencyID=\"EUR\">0.00</cbc:ChargeTotalAmount><cbc:PayableAmount currencyID=\"EUR\">103.13</cbc:PayableAmount></cac:LegalMonetaryTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-G-02",
+                "BR-G-03",
+                "BR-G-04",
+                "BR-G-05",
+                "BR-G-06",
+                "BR-G-07"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-g-breakdown-cii",
+        "base": "reverse-charge.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>AE</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>G</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>0.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:ExemptionReason>Reverse charge</ram:ExemptionReason><ram:BasisAmount>103.13</ram:BasisAmount><ram:CategoryCode>AE</ram:CategoryCode><ram:ExemptionReasonCode>VATEX-EU-AE</ram:ExemptionReasonCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>0.50</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>105.00</ram:BasisAmount><ram:CategoryCode>G</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax><ram:ApplicableTradeTax><ram:CalculatedAmount>0.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:ExemptionReason>Export outside the EU</ram:ExemptionReason><ram:BasisAmount>0.00</ram:BasisAmount><ram:CategoryCode>G</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:TaxBasisTotalAmount>103.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">0.00</ram:TaxTotalAmount><ram:GrandTotalAmount>103.13</ram:GrandTotalAmount><ram:DuePayableAmount>103.13</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>",
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:TaxBasisTotalAmount>103.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">0.50</ram:TaxTotalAmount><ram:GrandTotalAmount>103.63</ram:GrandTotalAmount><ram:DuePayableAmount>103.63</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-CO-17",
+                "BR-G-01",
+                "BR-G-08",
+                "BR-G-09",
+                "BR-G-10"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-o-cii",
+        "base": "small-business-exemption.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:SpecifiedTaxRegistration><ram:ID schemeID=\"VA\">DE987654321</ram:ID></ram:SpecifiedTaxRegistration>",
+                ""
+            ],
+            [
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>E</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>O</ram:CategoryCode></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>0.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:ExemptionReason>Steuerbefreiung gemäß § 19 UStG</ram:ExemptionReason><ram:BasisAmount>103.13</ram:BasisAmount><ram:CategoryCode>E</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>0.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:ExemptionReason>Not subject to VAT</ram:ExemptionReason><ram:BasisAmount>103.13</ram:BasisAmount><ram:CategoryCode>O</ram:CategoryCode></ram:ApplicableTradeTax>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-o-ubl",
+        "base": "small-business-exemption.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:PartyTaxScheme><cbc:CompanyID>DE987654321</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>",
+                ""
+            ],
+            [
+                "<cac:ClassifiedTaxCategory><cbc:ID>E</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>",
+                "<cac:ClassifiedTaxCategory><cbc:ID>O</cbc:ID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>"
+            ],
+            [
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">103.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>E</cbc:ID><cbc:Percent>0</cbc:Percent><cbc:TaxExemptionReason>Steuerbefreiung gemäß § 19 UStG</cbc:TaxExemptionReason><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">103.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>O</cbc:ID><cbc:TaxExemptionReason>Not subject to VAT</cbc:TaxExemptionReason><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-o-parties-and-rates-cii",
+        "base": "small-business-exemption.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>E</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>O</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>0.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:ExemptionReason>Steuerbefreiung gemäß § 19 UStG</ram:ExemptionReason><ram:BasisAmount>103.13</ram:BasisAmount><ram:CategoryCode>E</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>0.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:ExemptionReason>Not subject to VAT</ram:ExemptionReason><ram:BasisAmount>103.13</ram:BasisAmount><ram:CategoryCode>O</ram:CategoryCode></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:SpecifiedTradePaymentTerms>",
+                "<ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>false</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>0.00</ram:ActualAmount><ram:Reason>Test</ram:Reason><ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>O</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:CategoryTradeTax></ram:SpecifiedTradeAllowanceCharge><ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>true</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>0.00</ram:ActualAmount><ram:Reason>Test</ram:Reason><ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>O</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:CategoryTradeTax></ram:SpecifiedTradeAllowanceCharge><ram:SpecifiedTradePaymentTerms>"
+            ],
+            [
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:TaxBasisTotalAmount>103.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">0.00</ram:TaxTotalAmount><ram:GrandTotalAmount>103.13</ram:GrandTotalAmount><ram:DuePayableAmount>103.13</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>",
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:ChargeTotalAmount>0.00</ram:ChargeTotalAmount><ram:AllowanceTotalAmount>0.00</ram:AllowanceTotalAmount><ram:TaxBasisTotalAmount>103.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">0.00</ram:TaxTotalAmount><ram:GrandTotalAmount>103.13</ram:GrandTotalAmount><ram:DuePayableAmount>103.13</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-O-02",
+                "BR-O-03",
+                "BR-O-04",
+                "BR-O-05",
+                "BR-O-06",
+                "BR-O-07"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-o-parties-and-rates-ubl",
+        "base": "small-business-exemption.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:ClassifiedTaxCategory><cbc:ID>E</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>",
+                "<cac:ClassifiedTaxCategory><cbc:ID>O</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>"
+            ],
+            [
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">103.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>E</cbc:ID><cbc:Percent>0</cbc:Percent><cbc:TaxExemptionReason>Steuerbefreiung gemäß § 19 UStG</cbc:TaxExemptionReason><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">103.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>O</cbc:ID><cbc:TaxExemptionReason>Not subject to VAT</cbc:TaxExemptionReason><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ],
+            [
+                "<cac:TaxTotal>",
+                "<cac:AllowanceCharge><cbc:ChargeIndicator>false</cbc:ChargeIndicator><cbc:AllowanceChargeReason>Test</cbc:AllowanceChargeReason><cbc:Amount currencyID=\"EUR\">0.00</cbc:Amount><cac:TaxCategory><cbc:ID>O</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:AllowanceCharge><cac:AllowanceCharge><cbc:ChargeIndicator>true</cbc:ChargeIndicator><cbc:AllowanceChargeReason>Test</cbc:AllowanceChargeReason><cbc:Amount currencyID=\"EUR\">0.00</cbc:Amount><cac:TaxCategory><cbc:ID>O</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:AllowanceCharge><cac:TaxTotal>"
+            ],
+            [
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">103.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">103.13</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">103.13</cbc:PayableAmount></cac:LegalMonetaryTotal>",
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">103.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">103.13</cbc:TaxInclusiveAmount><cbc:AllowanceTotalAmount currencyID=\"EUR\">0.00</cbc:AllowanceTotalAmount><cbc:ChargeTotalAmount currencyID=\"EUR\">0.00</cbc:ChargeTotalAmount><cbc:PayableAmount currencyID=\"EUR\">103.13</cbc:PayableAmount></cac:LegalMonetaryTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-O-02",
+                "BR-O-03",
+                "BR-O-04",
+                "BR-O-05",
+                "BR-O-06",
+                "BR-O-07"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-o-breakdown-cii",
+        "base": "small-business-exemption.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:SpecifiedTaxRegistration><ram:ID schemeID=\"VA\">DE987654321</ram:ID></ram:SpecifiedTaxRegistration>",
+                ""
+            ],
+            [
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>E</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>O</ram:CategoryCode></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>0.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:ExemptionReason>Steuerbefreiung gemäß § 19 UStG</ram:ExemptionReason><ram:BasisAmount>103.13</ram:BasisAmount><ram:CategoryCode>E</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>0.50</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>103.63</ram:BasisAmount><ram:CategoryCode>O</ram:CategoryCode></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:TaxBasisTotalAmount>103.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">0.00</ram:TaxTotalAmount><ram:GrandTotalAmount>103.13</ram:GrandTotalAmount><ram:DuePayableAmount>103.13</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>",
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:TaxBasisTotalAmount>103.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">0.50</ram:TaxTotalAmount><ram:GrandTotalAmount>103.63</ram:GrandTotalAmount><ram:DuePayableAmount>103.63</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-O-08",
+                "BR-O-09",
+                "BR-O-10"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-o-breakdown-ubl",
+        "base": "small-business-exemption.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:PartyTaxScheme><cbc:CompanyID>DE987654321</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>",
+                ""
+            ],
+            [
+                "<cac:ClassifiedTaxCategory><cbc:ID>E</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>",
+                "<cac:ClassifiedTaxCategory><cbc:ID>O</cbc:ID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>"
+            ],
+            [
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">103.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>E</cbc:ID><cbc:Percent>0</cbc:Percent><cbc:TaxExemptionReason>Steuerbefreiung gemäß § 19 UStG</cbc:TaxExemptionReason><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">0.50</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">103.63</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">0.50</cbc:TaxAmount><cac:TaxCategory><cbc:ID>O</cbc:ID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ],
+            [
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">103.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">103.13</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">103.13</cbc:PayableAmount></cac:LegalMonetaryTotal>",
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">103.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">103.63</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">103.63</cbc:PayableAmount></cac:LegalMonetaryTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-CO-17",
+                "BR-O-08",
+                "BR-O-09",
+                "BR-O-10"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-o-with-a-z-line-cii",
+        "base": "small-business-exemption.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:SpecifiedTaxRegistration><ram:ID schemeID=\"VA\">DE987654321</ram:ID></ram:SpecifiedTaxRegistration>",
+                ""
+            ],
+            [
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>E</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>O</ram:CategoryCode></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>0.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:ExemptionReason>Steuerbefreiung gemäß § 19 UStG</ram:ExemptionReason><ram:BasisAmount>103.13</ram:BasisAmount><ram:CategoryCode>E</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>0.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:ExemptionReason>Not subject to VAT</ram:ExemptionReason><ram:BasisAmount>103.13</ram:BasisAmount><ram:CategoryCode>O</ram:CategoryCode></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>O</ram:CategoryCode></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>Z</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-O-01",
+                "BR-O-08",
+                "BR-O-11",
+                "BR-O-12",
+                "BR-Z-01"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-o-with-a-z-line-ubl",
+        "base": "small-business-exemption.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:PartyTaxScheme><cbc:CompanyID>DE987654321</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>",
+                ""
+            ],
+            [
+                "<cac:ClassifiedTaxCategory><cbc:ID>E</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>",
+                "<cac:ClassifiedTaxCategory><cbc:ID>O</cbc:ID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>"
+            ],
+            [
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">103.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>E</cbc:ID><cbc:Percent>0</cbc:Percent><cbc:TaxExemptionReason>Steuerbefreiung gemäß § 19 UStG</cbc:TaxExemptionReason><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">103.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>O</cbc:ID><cbc:TaxExemptionReason>Not subject to VAT</cbc:TaxExemptionReason><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ],
+            [
+                "<cac:ClassifiedTaxCategory><cbc:ID>O</cbc:ID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>",
+                "<cac:ClassifiedTaxCategory><cbc:ID>Z</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-O-08",
+                "BR-O-12",
+                "BR-Z-01"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-o-with-s-allowance-and-charge-cii",
+        "base": "small-business-exemption.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:SpecifiedTaxRegistration><ram:ID schemeID=\"VA\">DE987654321</ram:ID></ram:SpecifiedTaxRegistration>",
+                ""
+            ],
+            [
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>E</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>O</ram:CategoryCode></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>0.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:ExemptionReason>Steuerbefreiung gemäß § 19 UStG</ram:ExemptionReason><ram:BasisAmount>103.13</ram:BasisAmount><ram:CategoryCode>E</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>0.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:ExemptionReason>Not subject to VAT</ram:ExemptionReason><ram:BasisAmount>103.13</ram:BasisAmount><ram:CategoryCode>O</ram:CategoryCode></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:SpecifiedTradePaymentTerms>",
+                "<ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>false</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>0.00</ram:ActualAmount><ram:Reason>Test</ram:Reason><ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:CategoryTradeTax></ram:SpecifiedTradeAllowanceCharge><ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>true</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>0.00</ram:ActualAmount><ram:Reason>Test</ram:Reason><ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:CategoryTradeTax></ram:SpecifiedTradeAllowanceCharge><ram:SpecifiedTradePaymentTerms>"
+            ],
+            [
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:TaxBasisTotalAmount>103.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">0.00</ram:TaxTotalAmount><ram:GrandTotalAmount>103.13</ram:GrandTotalAmount><ram:DuePayableAmount>103.13</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>",
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:ChargeTotalAmount>0.00</ram:ChargeTotalAmount><ram:AllowanceTotalAmount>0.00</ram:AllowanceTotalAmount><ram:TaxBasisTotalAmount>103.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">0.00</ram:TaxTotalAmount><ram:GrandTotalAmount>103.13</ram:GrandTotalAmount><ram:DuePayableAmount>103.13</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-O-13",
+                "BR-O-14"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-o-with-s-allowance-and-charge-ubl",
+        "base": "small-business-exemption.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:PartyTaxScheme><cbc:CompanyID>DE987654321</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>",
+                ""
+            ],
+            [
+                "<cac:ClassifiedTaxCategory><cbc:ID>E</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>",
+                "<cac:ClassifiedTaxCategory><cbc:ID>O</cbc:ID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>"
+            ],
+            [
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">103.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>E</cbc:ID><cbc:Percent>0</cbc:Percent><cbc:TaxExemptionReason>Steuerbefreiung gemäß § 19 UStG</cbc:TaxExemptionReason><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">103.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>O</cbc:ID><cbc:TaxExemptionReason>Not subject to VAT</cbc:TaxExemptionReason><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ],
+            [
+                "<cac:TaxTotal>",
+                "<cac:AllowanceCharge><cbc:ChargeIndicator>false</cbc:ChargeIndicator><cbc:AllowanceChargeReason>Test</cbc:AllowanceChargeReason><cbc:Amount currencyID=\"EUR\">0.00</cbc:Amount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:AllowanceCharge><cac:AllowanceCharge><cbc:ChargeIndicator>true</cbc:ChargeIndicator><cbc:AllowanceChargeReason>Test</cbc:AllowanceChargeReason><cbc:Amount currencyID=\"EUR\">0.00</cbc:Amount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:AllowanceCharge><cac:TaxTotal>"
+            ],
+            [
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">103.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">103.13</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">103.13</cbc:PayableAmount></cac:LegalMonetaryTotal>",
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">103.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">103.13</cbc:TaxInclusiveAmount><cbc:AllowanceTotalAmount currencyID=\"EUR\">0.00</cbc:AllowanceTotalAmount><cbc:ChargeTotalAmount currencyID=\"EUR\">0.00</cbc:ChargeTotalAmount><cbc:PayableAmount currencyID=\"EUR\">103.13</cbc:PayableAmount></cac:LegalMonetaryTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-O-13",
+                "BR-O-14",
+                "BR-S-01"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-o-with-a-z-breakdown-cii",
+        "base": "small-business-exemption.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:SpecifiedTaxRegistration><ram:ID schemeID=\"VA\">DE987654321</ram:ID></ram:SpecifiedTaxRegistration>",
+                ""
+            ],
+            [
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>E</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>O</ram:CategoryCode></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>0.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:ExemptionReason>Steuerbefreiung gemäß § 19 UStG</ram:ExemptionReason><ram:BasisAmount>103.13</ram:BasisAmount><ram:CategoryCode>E</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>0.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:ExemptionReason>Not subject to VAT</ram:ExemptionReason><ram:BasisAmount>103.13</ram:BasisAmount><ram:CategoryCode>O</ram:CategoryCode></ram:ApplicableTradeTax>"
+            ],
+            [
+                "</ram:SpecifiedTradeSettlementPaymentMeans>",
+                "</ram:SpecifiedTradeSettlementPaymentMeans><ram:ApplicableTradeTax><ram:CalculatedAmount>0.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>0.00</ram:BasisAmount><ram:CategoryCode>Z</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-O-11",
+                "BR-O-12",
+                "BR-Z-01"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-o-with-a-z-breakdown-ubl",
+        "base": "small-business-exemption.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:PartyTaxScheme><cbc:CompanyID>DE987654321</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>",
+                ""
+            ],
+            [
+                "<cac:ClassifiedTaxCategory><cbc:ID>E</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>",
+                "<cac:ClassifiedTaxCategory><cbc:ID>O</cbc:ID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>"
+            ],
+            [
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">103.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>E</cbc:ID><cbc:Percent>0</cbc:Percent><cbc:TaxExemptionReason>Steuerbefreiung gemäß § 19 UStG</cbc:TaxExemptionReason><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">103.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>O</cbc:ID><cbc:TaxExemptionReason>Not subject to VAT</cbc:TaxExemptionReason><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ],
+            [
+                "</cac:TaxSubtotal></cac:TaxTotal>",
+                "</cac:TaxSubtotal><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">0.00</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>Z</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-O-11"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-af-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>L</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode>",
+                "<ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>L</ram:CategoryCode>"
+            ],
+            [
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>18.64</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>98.13</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>18.64</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>98.13</ram:BasisAmount><ram:CategoryCode>L</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-af-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:ClassifiedTaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent>",
+                "<cac:ClassifiedTaxCategory><cbc:ID>L</cbc:ID><cbc:Percent>19</cbc:Percent>"
+            ],
+            [
+                "<cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount><cac:TaxCategory><cbc:ID>S</cbc:ID>",
+                "<cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount><cac:TaxCategory><cbc:ID>L</cbc:ID>"
+            ],
+            [
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>L</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-af-rates-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>L</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode>",
+                "<ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>L</ram:CategoryCode>"
+            ],
+            [
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>18.64</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>98.13</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>18.64</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>98.13</ram:BasisAmount><ram:CategoryCode>L</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:SpecifiedTradePaymentTerms>",
+                "<ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>false</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>0.00</ram:ActualAmount><ram:Reason>Test</ram:Reason><ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>L</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:CategoryTradeTax></ram:SpecifiedTradeAllowanceCharge><ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>true</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>0.00</ram:ActualAmount><ram:Reason>Test</ram:Reason><ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>L</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:CategoryTradeTax></ram:SpecifiedTradeAllowanceCharge><ram:SpecifiedTradePaymentTerms>"
+            ],
+            [
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:AllowanceTotalAmount>5.00</ram:AllowanceTotalAmount><ram:TaxBasisTotalAmount>98.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount><ram:GrandTotalAmount>116.77</ram:GrandTotalAmount><ram:DuePayableAmount>116.77</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>",
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:ChargeTotalAmount>0.00</ram:ChargeTotalAmount><ram:AllowanceTotalAmount>5.00</ram:AllowanceTotalAmount><ram:TaxBasisTotalAmount>98.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount><ram:GrandTotalAmount>116.77</ram:GrandTotalAmount><ram:DuePayableAmount>116.77</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-AF-06",
+                "BR-AF-07"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-af-rates-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:ClassifiedTaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent>",
+                "<cac:ClassifiedTaxCategory><cbc:ID>L</cbc:ID><cbc:Percent>19</cbc:Percent>"
+            ],
+            [
+                "<cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount><cac:TaxCategory><cbc:ID>S</cbc:ID>",
+                "<cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount><cac:TaxCategory><cbc:ID>L</cbc:ID>"
+            ],
+            [
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>L</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ],
+            [
+                "<cac:TaxTotal>",
+                "<cac:AllowanceCharge><cbc:ChargeIndicator>false</cbc:ChargeIndicator><cbc:AllowanceChargeReason>Test</cbc:AllowanceChargeReason><cbc:Amount currencyID=\"EUR\">0.00</cbc:Amount><cac:TaxCategory><cbc:ID>L</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:AllowanceCharge><cac:AllowanceCharge><cbc:ChargeIndicator>true</cbc:ChargeIndicator><cbc:AllowanceChargeReason>Test</cbc:AllowanceChargeReason><cbc:Amount currencyID=\"EUR\">0.00</cbc:Amount><cac:TaxCategory><cbc:ID>L</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:AllowanceCharge><cac:TaxTotal>"
+            ],
+            [
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">98.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">116.77</cbc:TaxInclusiveAmount><cbc:AllowanceTotalAmount currencyID=\"EUR\">5.00</cbc:AllowanceTotalAmount><cbc:PayableAmount currencyID=\"EUR\">116.77</cbc:PayableAmount></cac:LegalMonetaryTotal>",
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">98.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">116.77</cbc:TaxInclusiveAmount><cbc:AllowanceTotalAmount currencyID=\"EUR\">5.00</cbc:AllowanceTotalAmount><cbc:ChargeTotalAmount currencyID=\"EUR\">0.00</cbc:ChargeTotalAmount><cbc:PayableAmount currencyID=\"EUR\">116.77</cbc:PayableAmount></cac:LegalMonetaryTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-af-parties-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>L</ram:CategoryCode><ram:RateApplicablePercent>-1</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode>",
+                "<ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>L</ram:CategoryCode>"
+            ],
+            [
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>18.64</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>98.13</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>18.64</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>98.13</ram:BasisAmount><ram:CategoryCode>L</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:SpecifiedTaxRegistration><ram:ID schemeID=\"VA\">DE123456789</ram:ID></ram:SpecifiedTaxRegistration>",
+                ""
+            ],
+            [
+                "<ram:SellerTradeParty><ram:Name>",
+                "<ram:SellerTradeParty><ram:ID>S-1</ram:ID><ram:Name>"
+            ],
+            [
+                "<ram:SpecifiedTradePaymentTerms>",
+                "<ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>true</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>0.00</ram:ActualAmount><ram:Reason>Test</ram:Reason><ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>L</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:CategoryTradeTax></ram:SpecifiedTradeAllowanceCharge><ram:SpecifiedTradePaymentTerms>"
+            ],
+            [
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:AllowanceTotalAmount>5.00</ram:AllowanceTotalAmount><ram:TaxBasisTotalAmount>98.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount><ram:GrandTotalAmount>116.77</ram:GrandTotalAmount><ram:DuePayableAmount>116.77</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>",
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:ChargeTotalAmount>0.00</ram:ChargeTotalAmount><ram:AllowanceTotalAmount>5.00</ram:AllowanceTotalAmount><ram:TaxBasisTotalAmount>98.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount><ram:GrandTotalAmount>116.77</ram:GrandTotalAmount><ram:DuePayableAmount>116.77</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-AF-02",
+                "BR-AF-03",
+                "BR-AF-04",
+                "BR-AF-05"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-af-parties-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:ClassifiedTaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent>",
+                "<cac:ClassifiedTaxCategory><cbc:ID>L</cbc:ID><cbc:Percent>-1</cbc:Percent>"
+            ],
+            [
+                "<cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount><cac:TaxCategory><cbc:ID>S</cbc:ID>",
+                "<cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount><cac:TaxCategory><cbc:ID>L</cbc:ID>"
+            ],
+            [
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>L</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ],
+            [
+                "<cac:PartyTaxScheme><cbc:CompanyID>DE123456789</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>",
+                ""
+            ],
+            [
+                "<cbc:RegistrationName>Example Seller</cbc:RegistrationName>",
+                "<cbc:RegistrationName>Example Seller</cbc:RegistrationName><cbc:CompanyID>HRB 12345</cbc:CompanyID>"
+            ],
+            [
+                "<cac:TaxTotal>",
+                "<cac:AllowanceCharge><cbc:ChargeIndicator>true</cbc:ChargeIndicator><cbc:AllowanceChargeReason>Test</cbc:AllowanceChargeReason><cbc:Amount currencyID=\"EUR\">0.00</cbc:Amount><cac:TaxCategory><cbc:ID>L</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:AllowanceCharge><cac:TaxTotal>"
+            ],
+            [
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">98.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">116.77</cbc:TaxInclusiveAmount><cbc:AllowanceTotalAmount currencyID=\"EUR\">5.00</cbc:AllowanceTotalAmount><cbc:PayableAmount currencyID=\"EUR\">116.77</cbc:PayableAmount></cac:LegalMonetaryTotal>",
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">98.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">116.77</cbc:TaxInclusiveAmount><cbc:AllowanceTotalAmount currencyID=\"EUR\">5.00</cbc:AllowanceTotalAmount><cbc:ChargeTotalAmount currencyID=\"EUR\">0.00</cbc:ChargeTotalAmount><cbc:PayableAmount currencyID=\"EUR\">116.77</cbc:PayableAmount></cac:LegalMonetaryTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-AF-02",
+                "BR-AF-03",
+                "BR-AF-04",
+                "BR-AF-05",
+                "BR-AF-08"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-af-breakdown-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>L</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode>",
+                "<ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>L</ram:CategoryCode>"
+            ],
+            [
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>18.64</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>98.13</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>20.64</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:ExemptionReason>Test</ram:ExemptionReason><ram:BasisAmount>100.13</ram:BasisAmount><ram:CategoryCode>L</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:AllowanceTotalAmount>5.00</ram:AllowanceTotalAmount><ram:TaxBasisTotalAmount>98.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount><ram:GrandTotalAmount>116.77</ram:GrandTotalAmount><ram:DuePayableAmount>116.77</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>",
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:AllowanceTotalAmount>5.00</ram:AllowanceTotalAmount><ram:TaxBasisTotalAmount>98.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">20.64</ram:TaxTotalAmount><ram:GrandTotalAmount>118.77</ram:GrandTotalAmount><ram:DuePayableAmount>118.77</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-AF-10"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-af-breakdown-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:ClassifiedTaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent>",
+                "<cac:ClassifiedTaxCategory><cbc:ID>L</cbc:ID><cbc:Percent>19</cbc:Percent>"
+            ],
+            [
+                "<cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount><cac:TaxCategory><cbc:ID>S</cbc:ID>",
+                "<cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount><cac:TaxCategory><cbc:ID>L</cbc:ID>"
+            ],
+            [
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">20.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">100.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">20.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>L</cbc:ID><cbc:Percent>19</cbc:Percent><cbc:TaxExemptionReason>Test</cbc:TaxExemptionReason><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ],
+            [
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">98.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">116.77</cbc:TaxInclusiveAmount><cbc:AllowanceTotalAmount currencyID=\"EUR\">5.00</cbc:AllowanceTotalAmount><cbc:PayableAmount currencyID=\"EUR\">116.77</cbc:PayableAmount></cac:LegalMonetaryTotal>",
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">98.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">118.77</cbc:TaxInclusiveAmount><cbc:AllowanceTotalAmount currencyID=\"EUR\">5.00</cbc:AllowanceTotalAmount><cbc:PayableAmount currencyID=\"EUR\">118.77</cbc:PayableAmount></cac:LegalMonetaryTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-AF-08",
+                "BR-AF-09",
+                "BR-AF-10",
+                "BR-CO-17"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-af-without-breakdown-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>L</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode>",
+                "<ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>L</ram:CategoryCode>"
+            ],
+            [
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>18.64</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>98.13</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>18.64</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>98.13</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-AF-01",
+                "BR-S-08"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-af-without-breakdown-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:ClassifiedTaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent>",
+                "<cac:ClassifiedTaxCategory><cbc:ID>L</cbc:ID><cbc:Percent>19</cbc:Percent>"
+            ],
+            [
+                "<cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount><cac:TaxCategory><cbc:ID>S</cbc:ID>",
+                "<cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount><cac:TaxCategory><cbc:ID>L</cbc:ID>"
+            ],
+            [
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-AF-01",
+                "BR-S-01",
+                "BR-S-08"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-ag-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>M</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode>",
+                "<ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>M</ram:CategoryCode>"
+            ],
+            [
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>18.64</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>98.13</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>18.64</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>98.13</ram:BasisAmount><ram:CategoryCode>M</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-ag-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:ClassifiedTaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent>",
+                "<cac:ClassifiedTaxCategory><cbc:ID>M</cbc:ID><cbc:Percent>19</cbc:Percent>"
+            ],
+            [
+                "<cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount><cac:TaxCategory><cbc:ID>S</cbc:ID>",
+                "<cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount><cac:TaxCategory><cbc:ID>M</cbc:ID>"
+            ],
+            [
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>M</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-ag-rates-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>M</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode>",
+                "<ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>M</ram:CategoryCode>"
+            ],
+            [
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>18.64</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>98.13</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>18.64</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>98.13</ram:BasisAmount><ram:CategoryCode>M</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:SpecifiedTradePaymentTerms>",
+                "<ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>false</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>0.00</ram:ActualAmount><ram:Reason>Test</ram:Reason><ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>M</ram:CategoryCode><ram:RateApplicablePercent>-1</ram:RateApplicablePercent></ram:CategoryTradeTax></ram:SpecifiedTradeAllowanceCharge><ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>true</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>0.00</ram:ActualAmount><ram:Reason>Test</ram:Reason><ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>M</ram:CategoryCode><ram:RateApplicablePercent>-1</ram:RateApplicablePercent></ram:CategoryTradeTax></ram:SpecifiedTradeAllowanceCharge><ram:SpecifiedTradePaymentTerms>"
+            ],
+            [
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:AllowanceTotalAmount>5.00</ram:AllowanceTotalAmount><ram:TaxBasisTotalAmount>98.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount><ram:GrandTotalAmount>116.77</ram:GrandTotalAmount><ram:DuePayableAmount>116.77</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>",
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:ChargeTotalAmount>0.00</ram:ChargeTotalAmount><ram:AllowanceTotalAmount>5.00</ram:AllowanceTotalAmount><ram:TaxBasisTotalAmount>98.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount><ram:GrandTotalAmount>116.77</ram:GrandTotalAmount><ram:DuePayableAmount>116.77</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-AG-06",
+                "BR-AG-07"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-ag-rates-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:ClassifiedTaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent>",
+                "<cac:ClassifiedTaxCategory><cbc:ID>M</cbc:ID><cbc:Percent>19</cbc:Percent>"
+            ],
+            [
+                "<cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount><cac:TaxCategory><cbc:ID>S</cbc:ID>",
+                "<cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount><cac:TaxCategory><cbc:ID>M</cbc:ID>"
+            ],
+            [
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>M</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ],
+            [
+                "<cac:TaxTotal>",
+                "<cac:AllowanceCharge><cbc:ChargeIndicator>false</cbc:ChargeIndicator><cbc:AllowanceChargeReason>Test</cbc:AllowanceChargeReason><cbc:Amount currencyID=\"EUR\">0.00</cbc:Amount><cac:TaxCategory><cbc:ID>M</cbc:ID><cbc:Percent>-1</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:AllowanceCharge><cac:AllowanceCharge><cbc:ChargeIndicator>true</cbc:ChargeIndicator><cbc:AllowanceChargeReason>Test</cbc:AllowanceChargeReason><cbc:Amount currencyID=\"EUR\">0.00</cbc:Amount><cac:TaxCategory><cbc:ID>M</cbc:ID><cbc:Percent>-1</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:AllowanceCharge><cac:TaxTotal>"
+            ],
+            [
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">98.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">116.77</cbc:TaxInclusiveAmount><cbc:AllowanceTotalAmount currencyID=\"EUR\">5.00</cbc:AllowanceTotalAmount><cbc:PayableAmount currencyID=\"EUR\">116.77</cbc:PayableAmount></cac:LegalMonetaryTotal>",
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">98.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">116.77</cbc:TaxInclusiveAmount><cbc:AllowanceTotalAmount currencyID=\"EUR\">5.00</cbc:AllowanceTotalAmount><cbc:ChargeTotalAmount currencyID=\"EUR\">0.00</cbc:ChargeTotalAmount><cbc:PayableAmount currencyID=\"EUR\">116.77</cbc:PayableAmount></cac:LegalMonetaryTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-AG-06",
+                "BR-AG-07"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-ag-parties-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>M</ram:CategoryCode><ram:RateApplicablePercent>-1</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode>",
+                "<ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>M</ram:CategoryCode>"
+            ],
+            [
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>18.64</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>98.13</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>18.64</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>98.13</ram:BasisAmount><ram:CategoryCode>M</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:SpecifiedTaxRegistration><ram:ID schemeID=\"VA\">DE123456789</ram:ID></ram:SpecifiedTaxRegistration>",
+                ""
+            ],
+            [
+                "<ram:SellerTradeParty><ram:Name>",
+                "<ram:SellerTradeParty><ram:ID>S-1</ram:ID><ram:Name>"
+            ],
+            [
+                "<ram:SpecifiedTradePaymentTerms>",
+                "<ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>true</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>0.00</ram:ActualAmount><ram:Reason>Test</ram:Reason><ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>M</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:CategoryTradeTax></ram:SpecifiedTradeAllowanceCharge><ram:SpecifiedTradePaymentTerms>"
+            ],
+            [
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:AllowanceTotalAmount>5.00</ram:AllowanceTotalAmount><ram:TaxBasisTotalAmount>98.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount><ram:GrandTotalAmount>116.77</ram:GrandTotalAmount><ram:DuePayableAmount>116.77</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>",
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:ChargeTotalAmount>0.00</ram:ChargeTotalAmount><ram:AllowanceTotalAmount>5.00</ram:AllowanceTotalAmount><ram:TaxBasisTotalAmount>98.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount><ram:GrandTotalAmount>116.77</ram:GrandTotalAmount><ram:DuePayableAmount>116.77</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-AG-02",
+                "BR-AG-03",
+                "BR-AG-04",
+                "BR-AG-05"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-ag-parties-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:ClassifiedTaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent>",
+                "<cac:ClassifiedTaxCategory><cbc:ID>M</cbc:ID><cbc:Percent>-1</cbc:Percent>"
+            ],
+            [
+                "<cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount><cac:TaxCategory><cbc:ID>S</cbc:ID>",
+                "<cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount><cac:TaxCategory><cbc:ID>M</cbc:ID>"
+            ],
+            [
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>M</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ],
+            [
+                "<cac:PartyTaxScheme><cbc:CompanyID>DE123456789</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>",
+                ""
+            ],
+            [
+                "<cbc:RegistrationName>Example Seller</cbc:RegistrationName>",
+                "<cbc:RegistrationName>Example Seller</cbc:RegistrationName><cbc:CompanyID>HRB 12345</cbc:CompanyID>"
+            ],
+            [
+                "<cac:TaxTotal>",
+                "<cac:AllowanceCharge><cbc:ChargeIndicator>true</cbc:ChargeIndicator><cbc:AllowanceChargeReason>Test</cbc:AllowanceChargeReason><cbc:Amount currencyID=\"EUR\">0.00</cbc:Amount><cac:TaxCategory><cbc:ID>M</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:AllowanceCharge><cac:TaxTotal>"
+            ],
+            [
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">98.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">116.77</cbc:TaxInclusiveAmount><cbc:AllowanceTotalAmount currencyID=\"EUR\">5.00</cbc:AllowanceTotalAmount><cbc:PayableAmount currencyID=\"EUR\">116.77</cbc:PayableAmount></cac:LegalMonetaryTotal>",
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">98.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">116.77</cbc:TaxInclusiveAmount><cbc:AllowanceTotalAmount currencyID=\"EUR\">5.00</cbc:AllowanceTotalAmount><cbc:ChargeTotalAmount currencyID=\"EUR\">0.00</cbc:ChargeTotalAmount><cbc:PayableAmount currencyID=\"EUR\">116.77</cbc:PayableAmount></cac:LegalMonetaryTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-AG-02",
+                "BR-AG-03",
+                "BR-AG-04",
+                "BR-AG-05",
+                "BR-AG-08"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-ag-breakdown-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>M</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode>",
+                "<ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>M</ram:CategoryCode>"
+            ],
+            [
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>18.64</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>98.13</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>20.64</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:ExemptionReason>Test</ram:ExemptionReason><ram:BasisAmount>100.13</ram:BasisAmount><ram:CategoryCode>M</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:AllowanceTotalAmount>5.00</ram:AllowanceTotalAmount><ram:TaxBasisTotalAmount>98.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount><ram:GrandTotalAmount>116.77</ram:GrandTotalAmount><ram:DuePayableAmount>116.77</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>",
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:AllowanceTotalAmount>5.00</ram:AllowanceTotalAmount><ram:TaxBasisTotalAmount>98.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">20.64</ram:TaxTotalAmount><ram:GrandTotalAmount>118.77</ram:GrandTotalAmount><ram:DuePayableAmount>118.77</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-AG-10"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-ag-breakdown-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:ClassifiedTaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent>",
+                "<cac:ClassifiedTaxCategory><cbc:ID>M</cbc:ID><cbc:Percent>19</cbc:Percent>"
+            ],
+            [
+                "<cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount><cac:TaxCategory><cbc:ID>S</cbc:ID>",
+                "<cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount><cac:TaxCategory><cbc:ID>M</cbc:ID>"
+            ],
+            [
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">20.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">100.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">20.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>M</cbc:ID><cbc:Percent>19</cbc:Percent><cbc:TaxExemptionReason>Test</cbc:TaxExemptionReason><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ],
+            [
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">98.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">116.77</cbc:TaxInclusiveAmount><cbc:AllowanceTotalAmount currencyID=\"EUR\">5.00</cbc:AllowanceTotalAmount><cbc:PayableAmount currencyID=\"EUR\">116.77</cbc:PayableAmount></cac:LegalMonetaryTotal>",
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">98.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">118.77</cbc:TaxInclusiveAmount><cbc:AllowanceTotalAmount currencyID=\"EUR\">5.00</cbc:AllowanceTotalAmount><cbc:PayableAmount currencyID=\"EUR\">118.77</cbc:PayableAmount></cac:LegalMonetaryTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-AG-08",
+                "BR-AG-09",
+                "BR-AG-10",
+                "BR-CO-17"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-ag-without-breakdown-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>M</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode>",
+                "<ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>M</ram:CategoryCode>"
+            ],
+            [
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>18.64</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>98.13</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>18.64</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>98.13</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-AG-01",
+                "BR-S-08"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-ag-without-breakdown-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:ClassifiedTaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent>",
+                "<cac:ClassifiedTaxCategory><cbc:ID>M</cbc:ID><cbc:Percent>19</cbc:Percent>"
+            ],
+            [
+                "<cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount><cac:TaxCategory><cbc:ID>S</cbc:ID>",
+                "<cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount><cac:TaxCategory><cbc:ID>M</cbc:ID>"
+            ],
+            [
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-AG-01",
+                "BR-S-01",
+                "BR-S-08"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-b-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:SpecifiedTradePaymentTerms>",
+                "<ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>false</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>0.00</ram:ActualAmount><ram:Reason>Test</ram:Reason><ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>B</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:CategoryTradeTax></ram:SpecifiedTradeAllowanceCharge><ram:SpecifiedTradePaymentTerms>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-B-01",
+                "BR-B-02"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "vat-b-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:TaxTotal>",
+                "<cac:AllowanceCharge><cbc:ChargeIndicator>false</cbc:ChargeIndicator><cbc:AllowanceChargeReason>Test</cbc:AllowanceChargeReason><cbc:Amount currencyID=\"EUR\">0.00</cbc:Amount><cac:TaxCategory><cbc:ID>B</cbc:ID><cbc:Percent>0</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:AllowanceCharge><cac:TaxTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-B-01",
+                "BR-B-02"
+            ],
+            "warnings": []
+        }
+    }
+]

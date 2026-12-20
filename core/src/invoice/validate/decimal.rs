@@ -132,6 +132,22 @@ impl Decimal {
         Self::new(quotient + i128::from(up), digits)
     }
 
+    /// The same value with at least `digits` fraction digits, for showing
+    /// amounts as invoices write them, such as `98.10`.
+    pub(super) fn padded(self, digits: u32) -> Self {
+        let units = digits
+            .checked_sub(self.scale)
+            .and_then(power_of_ten)
+            .and_then(|factor| self.units.checked_mul(factor));
+        match units {
+            Some(units) => Self {
+                units,
+                scale: digits,
+            },
+            None => self,
+        }
+    }
+
     pub(super) fn abs(self) -> Self {
         Self {
             units: self.units.saturating_abs(),
