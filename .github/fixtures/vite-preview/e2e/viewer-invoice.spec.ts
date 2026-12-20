@@ -79,6 +79,48 @@ test('shows the invoice data beside the page and saves the original XML', async 
     ).toEqual([])
 })
 
+test('reads the invoice data in the worker where the page may not compile WebAssembly', async ({
+    page,
+    browserName,
+}) => {
+    // Firefox refuses the compiled PDF engine that the worker hands back to
+    // such a page ("Cannot read PDF viewer reply"), so no PDF opens there.
+    test.skip(
+        browserName === 'firefox',
+        'Firefox pages without wasm-unsafe-eval cannot receive the engine module',
+    )
+    // A policy without 'wasm-unsafe-eval' for the page. The worker script
+    // comes with no policy of its own, so the worker may compile.
+    await page.route(
+        ({ pathname }) => pathname === '/viewer.html',
+        async (route) => {
+            const response = await route.fetch()
+            await route.fulfill({
+                response,
+                headers: {
+                    ...response.headers(),
+                    'content-security-policy': "script-src 'self'",
+                },
+            })
+        },
+    )
+    await open(page, pdfWith(invoice))
+    expect(
+        await page.evaluate(() =>
+            WebAssembly.compile(
+                new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]),
+            ).then(
+                () => 'compiled',
+                (error: unknown) => (error as Error).name,
+            ),
+        ),
+    ).toBe('CompileError')
+    await expect(panel(page).locator('dl > div').first()).toHaveText(
+        'Invoice numberCN-2026-0007',
+    )
+    expect((await download(page, 'Download XML')).toString()).toBe(invoice)
+})
+
 test('says what is wrong with other files', async ({ page }) => {
     await open(page, pdfWith())
     const status = panel(page).getByRole('status')

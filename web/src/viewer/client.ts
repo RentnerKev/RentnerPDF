@@ -6,6 +6,7 @@ import {
 } from '../engine/abort.ts'
 import { assetUrl, resolveAssetBaseUrl } from '../engine/asset-base.ts'
 import { toRentnerPdfError } from '../engine/errors.ts'
+import type { XmlInvoiceReadLimits } from '../invoice/Types/xml-invoice-reader.ts'
 import { fromWorkerError } from '../worker/protocol.ts'
 import { createDocument } from './document.ts'
 import type { PdfRanges } from './ranges.ts'
@@ -82,20 +83,14 @@ function compileOnPage(base: string | undefined): boolean {
 
 /**
  * The invoice reader for the invoice tab: under `assetBaseUrl`, or the copy
- * that bundlers emit next to the viewer's files for this literal URL.
+ * that bundlers emit next to the viewer's files for this literal URL. The
+ * worker reads with its own copy where the page cannot instantiate it.
  */
 function invoiceWasmUrl(base: string | undefined): URL {
     if (base !== undefined)
         return assetUrl('wasm/pkg/rentnerpdf_invoice.wasm', base)
     return new URL('../wasm/pkg/rentnerpdf_invoice.wasm', import.meta.url)
 }
-
-const invoiceWasm = new WeakMap<PdfViewerDocument, URL>()
-
-/** Where the invoice tab reads the XML of `document` with. */
-export const invoiceWasmUrlOf = (
-    document: PdfViewerDocument,
-): URL | undefined => invoiceWasm.get(document)
 
 // Keep the literal Worker and URL together. Bundlers can then emit the
 // worker and follow its own WASM and font references, including hashed URLs.
@@ -357,6 +352,16 @@ class ViewerClient {
         return reply.file
     }
 
+    async readInvoice(
+        xml: Uint8Array | string,
+        limits: XmlInvoiceReadLimits,
+    ): Promise<string> {
+        const reply = await this.#run({ type: 'readInvoice', xml, limits })
+        if (reply.type !== 'invoiceReading')
+            throw new Error('Expected a reading of invoice data')
+        return reply.json
+    }
+
     async file({
         values,
         fonts,
@@ -483,9 +488,12 @@ export async function openPdf(
                 // eslint-disable-next-line no-await-in-loop -- Retry only with a password provided by the caller.
                 const sizes = await client.open(input, supplied)
                 throwIfAborted(signal)
-                const document = createDocument(client, sizes, cacheBytes)
-                invoiceWasm.set(document, invoiceWasmUrl(base))
-                return document
+                return createDocument(
+                    client,
+                    sizes,
+                    cacheBytes,
+                    invoiceWasmUrl(base),
+                )
             } catch (error) {
                 throwIfAborted(signal)
                 if (!(error instanceof PdfPasswordError) || !onPassword)

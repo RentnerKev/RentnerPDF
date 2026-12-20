@@ -1,6 +1,8 @@
 import { describe, expect, mock, test } from 'bun:test'
+import type { XmlInvoiceReadLimits } from '../../invoice/Types/xml-invoice-reader.ts'
 import {
     createDocument,
+    invoiceReader,
     renderPageView,
     retireDocument,
     type InternalViewerDocument,
@@ -9,6 +11,7 @@ import type { ViewerFileRequest } from '../../viewer/Types/protocol.ts'
 import { openPdf, type PdfPageFrame } from '../../viewer.ts'
 
 const sizes = new Float64Array([100, 200, 300, 400, 500, 600])
+const invoiceWasm = new URL('https://example.test/rentnerpdf_invoice.wasm')
 const frame = (value: number): PdfPageFrame => ({
     width: 1,
     height: 1,
@@ -35,13 +38,20 @@ function fixture(cacheBytes = 8) {
             }),
         ),
         invoice: mock(() => Promise.resolve(undefined)),
+        readInvoice: mock(
+            (_xml: Uint8Array | string, _limits: XmlInvoiceReadLimits) =>
+                Promise.resolve('{"status":"unsupported"}'),
+        ),
         file: mock((_request: ViewerFileRequest) =>
             Promise.resolve(new Blob(['PDF'])),
         ),
         interrupt: mock(() => {}),
         close: mock(() => {}),
     }
-    return { pdf: createDocument(renderer, sizes, cacheBytes), renderer }
+    return {
+        pdf: createDocument(renderer, sizes, cacheBytes, invoiceWasm),
+        renderer,
+    }
 }
 
 describe('PDF viewer', () => {
@@ -204,6 +214,47 @@ describe('PDF viewer', () => {
         })
         expect(renderer.render).toHaveBeenCalledTimes(4)
         expect(renderer.close).toHaveBeenCalledTimes(1)
+    })
+})
+
+test('reads invoice XML in the worker in turn with other work', async () => {
+    const { pdf, renderer } = fixture()
+    const reader = (pdf as InternalViewerDocument)[invoiceReader]!
+    expect(reader.wasm).toBe(invoiceWasm)
+    const limits = {
+        maxInputBytes: 64,
+        maxDepth: 2,
+        maxElements: 3,
+        maxAttributes: 4,
+    }
+    const pixels = Promise.withResolvers<PdfPageFrame>()
+    renderer.render.mockImplementationOnce(() => pixels.promise)
+    const page = pdf.renderPage(0)
+    const reading = reader.read('<a/>', limits)
+    await Promise.resolve()
+    expect(renderer.readInvoice).not.toHaveBeenCalled()
+    pixels.resolve(frame(1))
+    await page
+    expect(await reading).toBe('{"status":"unsupported"}')
+    expect(renderer.readInvoice.mock.calls).toEqual([['<a/>', limits]])
+
+    // A reading given up stops the worker, as other work does.
+    renderer.readInvoice.mockImplementationOnce(
+        () => Promise.withResolvers<string>().promise,
+    )
+    const controller = new AbortController()
+    const given = reader.read('<b/>', limits, { signal: controller.signal })
+    await Promise.resolve()
+    controller.abort()
+    await expect(given).rejects.toMatchObject({ code: 'ABORTED' })
+    expect(renderer.interrupt).toHaveBeenCalledTimes(1)
+    await expect(
+        reader.read('<c/>', limits, { signal: AbortSignal.abort() }),
+    ).rejects.toMatchObject({ code: 'ABORTED' })
+    expect(renderer.readInvoice).toHaveBeenCalledTimes(2)
+    pdf.close()
+    await expect(reader.read('<a/>', limits)).rejects.toMatchObject({
+        code: 'ENGINE_CLOSED',
     })
 })
 

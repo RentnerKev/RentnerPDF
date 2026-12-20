@@ -23,8 +23,10 @@ const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 // An app can control the page, the zoom and the search. Readers can highlight
 // text and add comments. Opened PDFs return the XML of an invoice, and the
 // sidebar loads the tab for it on demand.
-const viewerCoreBudget = 45 * 1024 + 512
-const viewerBudget = 119 * 1024
+// 1.3.2: the worker of a document reads invoice XML for a page that cannot
+// instantiate the invoice reader.
+const viewerCoreBudget = 45 * 1024 + 768
+const viewerBudget = 119 * 1024 + 512
 // The canvas preview (1.3.1) and the parts of the viewer it shares, without
 // its toolbar, search field, sidebar and the tools for comments.
 // 1.3.2: pages keep whole device pixels and can fill the width beyond 100%,
@@ -293,6 +295,8 @@ test('only the viewer requests automatic worker, WASM and font assets', () => {
             "viewer/worker.js: './rentnerpdf_viewer.wasm'",
             "viewer/worker.js: './rentnerpdf_viewer_layout.wasm'",
             "viewer/worker.js: './rentnerpdf_wasm_bg.wasm'",
+            // The worker reads for a page that cannot instantiate the reader.
+            "viewer/worker.js: './rentnerpdf_invoice.wasm'",
             "viewer/worker.js: '../../fonts/NotoSans-Regular.ttf'",
             "viewer/worker.js: '../../fonts/NotoSans-Bold.ttf'",
             "viewer/worker.js: '../../fonts/NotoSans-Italic.ttf'",

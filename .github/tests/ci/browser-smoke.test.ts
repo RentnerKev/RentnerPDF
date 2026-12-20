@@ -79,7 +79,7 @@ const build = (
             writeFileSync(join(dist, path), '')
         writeFileSync(
             join(dist, 'assets/rentnerpdf_viewer-worker.js'),
-            'rpdf_viewer_open; NotoSans; /assets/rentnerpdf_viewer-test.wasm; /assets/rentnerpdf_viewer_layout-test.wasm',
+            'rpdf_viewer_open; NotoSans; /assets/rentnerpdf_viewer-test.wasm; /assets/rentnerpdf_viewer_layout-test.wasm; /assets/rentnerpdf_invoice-test.wasm',
         )
     }
     return {
@@ -115,10 +115,16 @@ test('requires a separate viewer worker pointing to its bundled WASM', () => {
             'WASM file of the invoice reader',
         )
         writeFileSync(invoiceReader, '')
+        const worker = join(output.dist, 'assets/rentnerpdf_viewer-worker.js')
+        // The worker reads invoice XML for pages that cannot.
         writeFileSync(
-            join(output.dist, 'assets/rentnerpdf_viewer-worker.js'),
-            'rpdf_viewer_open',
+            worker,
+            'rpdf_viewer_open; /assets/rentnerpdf_viewer-test.wasm; /assets/rentnerpdf_viewer_layout-test.wasm',
         )
+        expect(() => checkBuild(output.dist)).toThrow(
+            'does not use the bundled WASM',
+        )
+        writeFileSync(worker, 'rpdf_viewer_open')
         expect(() => checkBuild(output.dist)).toThrow(
             'does not use the bundled WASM',
         )
