@@ -7,8 +7,8 @@ export const xmlHeadLength = 1024
 /** A start tag after XML white space, but not that of an HTML page. */
 const markup = /^[\t\n\r ]*<(?!!doctype[\t\n\r ]+html|html[\t\n\r />])/i
 
-/** XML declares itself or names a namespace, as invoices do; HTML neither. */
-const declared = /^[\t\n\r ]*<\?xml[\t\n\r ]|xmlns/
+/** The XML declaration, which comes first in the file. */
+const declaration = /^[\t\n\r ]*<\?xml[\t\n\r ]/
 
 /**
  * Whether the first bytes of a viewer source, up to `xmlHeadLength`, are XML
@@ -23,7 +23,13 @@ export function isXmlHead(head: Uint8Array): boolean {
     const text = bytes
         .replace(/^(?:\xef\xbb\xbf|\xfe\xff|\xff\xfe)/, '')
         .replaceAll('\0', '')
-    return !bytes.includes('%PDF-') && markup.test(text) && declared.test(text)
+    // XML declares itself or names a namespace anywhere in the head, as
+    // invoices do; HTML does neither.
+    return (
+        !bytes.includes('%PDF-') &&
+        markup.test(text) &&
+        (declaration.test(text) || text.includes('xmlns'))
+    )
 }
 
 /** Whether a file of a viewer source is XML, by `isXmlHead()`. */
