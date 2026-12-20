@@ -111,13 +111,7 @@ impl Engine {
 
 /// Reads a source document.
 fn open(source: Vec<u8>, shared: &Shared<'_>) -> copy::Result<(Pdf, ParseWork)> {
-    // Files without the header can still be read, so this only picks the
-    // message for those that cannot.
-    let invalid = if source.starts_with(b"%PDF-") {
-        "the PDF is damaged and cannot be read"
-    } else {
-        "the file is not a PDF"
-    };
+    let invalid = unreadable(&source);
     let parse = syntax::parse_work(&source, shared.left())?;
     shared.charge(parse.bytes)?;
     let pdf = Pdf::new(source).map_err(|error| match error {
@@ -125,6 +119,16 @@ fn open(source: Vec<u8>, shared: &Shared<'_>) -> copy::Result<(Pdf, ParseWork)> 
         LoadPdfError::Invalid => Stop::Failed(unsupported(invalid)),
     })?;
     Ok((pdf, parse))
+}
+
+/// What to say about a source that cannot be read. Files without the header
+/// can still be read, so this only picks the message for those that cannot.
+pub(crate) fn unreadable(source: &[u8]) -> &'static str {
+    if source.starts_with(b"%PDF-") {
+        "the PDF is damaged and cannot be read"
+    } else {
+        "the file is not a PDF"
+    }
 }
 
 /// Checks the size of the sources before a binding copies them.
@@ -141,7 +145,7 @@ pub(crate) fn check_size(bytes: usize, limits: &Limits) -> Result<(), Error> {
     Ok(())
 }
 
-fn unsupported(message: &str) -> Error {
+pub(crate) fn unsupported(message: &str) -> Error {
     Error::new(ErrorCode::UnsupportedPdf, message)
 }
 
@@ -154,7 +158,7 @@ impl Stop {
     }
 }
 
-fn refused(refusal: Refusal, budget: u64) -> Error {
+pub(crate) fn refused(refusal: Refusal, budget: u64) -> Error {
     let message = match refusal {
         Refusal::Encrypted => {
             return unsupported(

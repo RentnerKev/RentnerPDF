@@ -8,6 +8,7 @@ import type {
     EngineOptions,
     EngineStats,
     FontSource,
+    InvoiceFile,
     ir,
     Limits,
     MergeSource,
@@ -18,7 +19,7 @@ import type {
     RentnerPdfWarningCode,
     Style,
 } from '../../index.ts'
-import { exportPages, mergePdfs } from '../../index.ts'
+import { exportPages, getInvoiceFile, mergePdfs } from '../../index.ts'
 // @ts-expect-error: replaced by `Engine.version`
 import type { engineVersion } from '../../index.ts'
 import type {
@@ -130,6 +131,19 @@ export const merging: Promise<PdfBytes>[] = [
         signal: AbortSignal.timeout(1),
     }),
 ]
+// The invoice XML of a PDF, as bytes for a server's reader.
+export const invoices: Promise<InvoiceFile | undefined>[] = [
+    getInvoiceFile(new ArrayBuffer(4)),
+    engine.getInvoiceFile(new Uint8Array(4), {
+        signal: AbortSignal.timeout(1),
+    }),
+]
+export async function invoiceXml(): Promise<Uint8Array<ArrayBuffer>> {
+    const file = await engine.getInvoiceFile(new Uint8Array(4))
+    // @ts-expect-error: undefined without an invoice
+    file.name satisfies string
+    return file?.xml ?? new Uint8Array()
+}
 // @ts-expect-error: a selection needs its PDF
 export const unknownSource: MergeSource = { pages: selection }
 // @ts-expect-error: pages turn in quarter turns
@@ -145,6 +159,8 @@ export async function workerLifecycle(worker: WorkerEngine): Promise<void> {
         pages: selection,
     })
     void pdf
+    const file: InvoiceFile | undefined = await worker.getInvoiceFile(pdf)
+    void file
     await worker.close()
     worker satisfies Disposable & AsyncDisposable
     // @ts-expect-error: renamed to close()

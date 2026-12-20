@@ -343,6 +343,8 @@ export function createWasmBackend(
             guard((target) => target.exportPages(source, pages)),
         mergePdfs: async (sources, parts) =>
             guard((target) => target.mergePdfs(sources, parts)),
+        getInvoiceFile: async (source) =>
+            guard((target) => target.getInvoiceFile(source)),
         markupDebugPaths: (markup) => {
             const view =
                 values === undefined

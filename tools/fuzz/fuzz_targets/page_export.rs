@@ -1,11 +1,12 @@
 //! Page export: copying pages, links, form fields and bookmarks out of any
 //! PDF, or out of two copies of it, must never panic or fail with an internal
-//! error, and the engine can export every result again (seeds:
-//! `fixtures/pdf`).
+//! error, and the engine can export every result again. The engine's search
+//! for invoice XML, which the `viewer` target runs through the viewer, must
+//! not either (seeds: `fixtures/pdf`).
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use rentnerpdf::{Error, ErrorCode, PageExport, PageSelection, PdfMerge};
+use rentnerpdf::{Error, ErrorCode, InvoiceSearch, PageExport, PageSelection, PdfMerge};
 
 #[path = "engine.rs"]
 mod engine;
@@ -39,4 +40,7 @@ fuzz_target!(|pdf: &[u8]| {
         .document(pdf.to_vec())
         .pages(pdf.to_vec(), vec![first]);
     export_again(checked(engine::engine().merge_pdfs(merge)));
+    if let Err(error) = engine::engine().invoice_file(InvoiceSearch::new(pdf.to_vec())) {
+        assert_ne!(error.code(), ErrorCode::Internal, "{error}");
+    }
 });

@@ -6,6 +6,10 @@ import type {
 } from '../../engine/Types/engine.ts'
 import type { PdfSource } from '../../ir/Types/input.ts'
 import type {
+    GetInvoiceFileOptions,
+    InvoiceFile,
+} from '../../engine/Types/invoice-file.ts'
+import type {
     ExportPagesOptions,
     MergePdfsOptions,
     MergeSource,
@@ -132,6 +136,15 @@ export interface WorkerEngine {
         sources: readonly MergeSource[],
         options?: MergePdfsOptions,
     ): Promise<PdfBytes>
+    /**
+     * @experimental Reads the embedded invoice XML of a PDF in the worker,
+     * like `Engine.getInvoiceFile`. The bytes of the source are copied at
+     * the call.
+     */
+    getInvoiceFile(
+        source: PdfSource,
+        options?: GetInvoiceFileOptions,
+    ): Promise<InvoiceFile | undefined>
     /**
      * Registers another font file in the worker, like
      * `Engine.registerFont`. It takes its turn with the renders: renders
