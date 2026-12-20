@@ -29,6 +29,11 @@ export interface InvoiceCase {
     readonly edits: readonly (readonly [string, string])[]
     /** What KoSIT reported; empty lists for a valid invoice. */
     readonly expected: ExpectedFindings
+    /** Why and what RentnerPDF reports instead, where it deviates on purpose. */
+    readonly deviation?: {
+        readonly reason: string
+        readonly findings: ExpectedFindings
+    }
 }
 
 interface CaseFile {
@@ -86,12 +91,17 @@ export function recordExpected(
 ): void {
     for (const { file, cases } of caseFiles()) {
         const updated = cases.map(
-            ({ name, base, edits, expected: recorded }): InvoiceCase => ({
-                name,
-                base,
-                edits,
-                expected: expected.get(name) ?? recorded,
-            }),
+            ({ name, base, edits, expected: recorded, deviation }) => {
+                const found: InvoiceCase = {
+                    name,
+                    base,
+                    edits,
+                    expected: expected.get(name) ?? recorded,
+                }
+                return deviation === undefined
+                    ? found
+                    : Object.assign(found, { deviation })
+            },
         )
         writeFileSync(
             join(casesDirectory, file),

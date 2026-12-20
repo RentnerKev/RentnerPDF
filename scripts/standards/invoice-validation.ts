@@ -2,7 +2,8 @@
 // 3.0.2 configuration (whose scenarios cover EN 16931 too) and compares
 // what it reports with the recorded findings of each case and with
 // RentnerPDF's `validateXmlInvoice()`. Disagreement on validity or on the
-// rule identifiers fails, except for the deliberate deviations below.
+// rule identifiers fails, except for the deliberate deviations below and
+// the cases whose `deviation` records what RentnerPDF reports instead.
 //
 //     bun scripts/standards/invoice-validation.ts --java <java>            # compare
 //     bun scripts/standards/invoice-validation.ts --java <java> --record   # record KoSIT's findings
@@ -202,8 +203,13 @@ export async function compareInvoiceValidation(
             ...differences(invoiceCase.expected, reported).map(
                 (issue) => `KoSIT differs from the recorded findings: ${issue}`,
             ),
-            ...differences(reported, ours.get(invoiceCase.name)!).map(
-                (issue) => `RentnerPDF differs from KoSIT: ${issue}`,
+            ...differences(
+                invoiceCase.deviation?.findings ?? reported,
+                ours.get(invoiceCase.name)!,
+            ).map((issue) =>
+                invoiceCase.deviation === undefined
+                    ? `RentnerPDF differs from KoSIT: ${issue}`
+                    : `RentnerPDF differs from its deliberate deviation: ${issue}`,
             ),
         ]
         if (problems.length === 0) continue

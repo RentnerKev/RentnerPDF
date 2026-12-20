@@ -1805,5 +1805,50 @@
             "errors": ["BR-B-01", "BR-B-02"],
             "warnings": []
         }
+    },
+    {
+        "name": "vat-standard-taxable-amount-off-by-one-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:Amount currencyID=\"EUR\">5.00<",
+                "<cbc:Amount currencyID=\"EUR\">39.14<"
+            ],
+            [
+                "<cbc:AllowanceTotalAmount currencyID=\"EUR\">5.00<",
+                "<cbc:AllowanceTotalAmount currencyID=\"EUR\">39.14<"
+            ],
+            [
+                "<cbc:TaxExclusiveAmount currencyID=\"EUR\">98.13<",
+                "<cbc:TaxExclusiveAmount currencyID=\"EUR\">63.99<"
+            ],
+            [
+                "<cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64<",
+                "<cbc:TaxableAmount currencyID=\"EUR\">64.99</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">12.35<"
+            ],
+            [
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64<",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">12.35<"
+            ],
+            [
+                "<cbc:TaxInclusiveAmount currencyID=\"EUR\">116.77<",
+                "<cbc:TaxInclusiveAmount currencyID=\"EUR\">76.34<"
+            ],
+            [
+                "<cbc:PayableAmount currencyID=\"EUR\">116.77<",
+                "<cbc:PayableAmount currencyID=\"EUR\">76.34<"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        },
+        "deviation": {
+            "reason": "BR-S-08 allows the taxable amount to differ from the sum by less than 1. KoSIT subtracts the 1 in floating point, so 64.99 - 1 becomes 63.989999999999995 and a difference of exactly 1.00 passes; RentnerPDF computes exactly and reports it.",
+            "findings": {
+                "errors": ["BR-S-08"],
+                "warnings": []
+            }
+        }
     }
 ]

@@ -18,7 +18,8 @@ fn corpus() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/e-invoices/validation")
 }
 
-/// A case of the corpus: its XML and the rules that KoSIT reported.
+/// A case of the corpus: its XML and the rules that KoSIT reported, or
+/// that the validation reports instead where it deviates on purpose.
 struct Case {
     name: String,
     xml: String,
@@ -75,11 +76,18 @@ fn cases() -> Vec<Case> {
                 assert_eq!(xml.matches(find).count(), 1, "{name}: {find}");
                 xml = xml.replacen(find, replace, 1);
             }
+            let deviation = &case["deviation"];
+            let findings = if deviation.is_null() {
+                &case["expected"]
+            } else {
+                assert!(deviation["reason"].is_string(), "{name}: a reason");
+                &deviation["findings"]
+            };
             cases.push(Case {
                 name,
                 xml,
-                errors: rules(&case["expected"]["errors"]),
-                warnings: rules(&case["expected"]["warnings"]),
+                errors: rules(&findings["errors"]),
+                warnings: rules(&findings["warnings"]),
             });
         }
     }
