@@ -53,22 +53,39 @@ export function viewerZoomStops(scale: number): {
     }
 }
 
+/**
+ * The pixels of `points` on a page canvas drawn at `pixelScale`: what the
+ * live preview and the viewer engine allocate for a page, whole pixels
+ * rounded up.
+ */
+export function pagePixels(points: number, pixelScale: number): number {
+    return Math.max(1, Math.ceil(points * pixelScale))
+}
+
+/**
+ * Lays out the pages at `scale` for a screen with `ratio` device pixels per
+ * CSS pixel. Each page is as large as its canvas at `scale * ratio`, so the
+ * browser shows the canvas pixel for pixel instead of resampling it.
+ */
 export function layoutViewerPages(
     sizes: readonly PdfPageSize[],
     scale: number,
     rotation: ViewerRotation = 0,
     mode: PdfViewerPageMode = 'single',
+    ratio = 1,
 ): ViewerLayout {
     let top = pageInset
     let maxWidth = 0
     const swap = rotation === 90 || rotation === 270
+    const pixelScale = scale * ratio
+    const length = (points: number) => pagePixels(points, pixelScale) / ratio
     const pages: ViewerPageLayout[] = []
     for (let index = 0; index < sizes.length; index += 1) {
         const first = sizes[index]
         if (first === undefined) break
         const second = mode === 'spread' ? sizes[index + 1] : undefined
-        const width = (swap ? first.height : first.width) * scale
-        const height = (swap ? first.width : first.height) * scale
+        const width = length(swap ? first.height : first.width)
+        const height = length(swap ? first.width : first.height)
         const rowStart = index
         if (second === undefined) {
             pages.push({
@@ -83,8 +100,8 @@ export function layoutViewerPages(
             maxWidth = Math.max(maxWidth, width)
             top += height + pageGap
         } else {
-            const secondWidth = (swap ? second.height : second.width) * scale
-            const secondHeight = (swap ? second.width : second.height) * scale
+            const secondWidth = length(swap ? second.height : second.width)
+            const secondHeight = length(swap ? second.width : second.height)
             const rowHeight = Math.max(height, secondHeight)
             pages.push(
                 {
@@ -123,14 +140,51 @@ export function fitViewerScale(
     width: number,
     rotation: ViewerRotation,
     second?: PdfPageSize,
+    ratio = 1,
 ): number {
     if (size === undefined || width <= 0) return 1
     const swap = rotation === 90 || rotation === 270
-    const pageWidth =
-        (swap ? size.height : size.width) +
-        (second === undefined ? 0 : swap ? second.height : second.width)
+    const widths = [size, second].flatMap((page) =>
+        page === undefined ? [] : [swap ? page.height : page.width],
+    )
+    const pageWidth = widths.reduce((sum, points) => sum + points, 0)
     const inset = 2 * pageInset + (second === undefined ? 0 : pageGap)
-    return normalizeViewerScale(Math.min(1, (width - inset) / pageWidth))
+    // The pages round up to whole pixels (see `layoutViewerPages`): a row
+    // that grew by a pixel would need a horizontal scroll bar.
+    const room = Math.floor((width - inset) * ratio)
+    const rowPixels = (scale: number) =>
+        widths.reduce(
+            (sum, points) => sum + pagePixels(points, scale * ratio),
+            0,
+        )
+    const fit = room / (pageWidth * ratio)
+    const scale =
+        rowPixels(fit) > room
+            ? (room - widths.length) / (pageWidth * ratio)
+            : fit
+    return normalizeViewerScale(Math.min(1, scale))
+}
+
+/**
+ * Turns the unrotated sheet into the page box of `width` and `height` from
+ * its top left corner. The moves are whole sides of the box, so the canvas
+ * keeps whole pixels; an unturned sheet needs no transform at all.
+ */
+export function viewerSheetTransform(
+    rotation: ViewerRotation,
+    width: number,
+    height: number,
+): string | undefined {
+    switch (rotation) {
+        case 0:
+            return undefined
+        case 90:
+            return `translate(${width}px, 0px) rotate(90deg)`
+        case 180:
+            return `translate(${width}px, ${height}px) rotate(180deg)`
+        case 270:
+            return `translate(0px, ${height}px) rotate(270deg)`
+    }
 }
 
 export function rotateViewerPage(rotation: ViewerRotation): ViewerRotation {

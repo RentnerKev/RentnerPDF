@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
 import { createEngine, type Engine } from '@rentnerkev/pdf'
 import { liveInvoice, type LiveDraft } from '../src/live/documents.ts'
+import { canvasOnScreen, pixelForPixel } from './viewer-helpers.ts'
 
 // The live preview (#315) in a browser: the pages on the canvas against the
 // exported PDF, updates while typing, clicks, keys and the reader's place.
@@ -215,6 +216,28 @@ test('a page never disappears while someone types', async ({ page }) => {
     expect(typing.frames).toBeGreaterThan(10)
     expect(typing.blank).toBe(0)
 })
+
+// A4 is 595.28 points wide: a canvas squeezed into that width blurs the text.
+for (const deviceScaleFactor of [1, 1.5])
+    test.describe(`at ${deviceScaleFactor} device pixels per CSS pixel`, () => {
+        test.use({ deviceScaleFactor })
+
+        test('pages show their canvas pixel for pixel', async ({ page }) => {
+            await open(page)
+            const canvas = firstCanvas(page)
+            await expect
+                .poll(() => canvasOnScreen(canvas))
+                .toMatch(pixelForPixel)
+            // A transform could move the page by part of a pixel.
+            const transforms = await canvas.evaluate((element) =>
+                [
+                    element.parentElement,
+                    element.parentElement?.parentElement,
+                ].map((part) => part && getComputedStyle(part).transform),
+            )
+            expect(transforms).toEqual(['none', 'none'])
+        })
+    })
 
 test('a click reports the id and the data attributes', async ({ page }) => {
     await open(page)

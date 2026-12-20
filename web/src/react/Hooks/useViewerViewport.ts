@@ -108,6 +108,7 @@ export function useViewerViewport(
             w,
             rotation,
             pageMode === 'spread' ? sizes?.[1] : undefined,
+            metrics.ratio,
         )
     const scale = fit(metrics.width)
     const rasterScale = fit(settledWidth || metrics.width)
@@ -115,8 +116,14 @@ export function useViewerViewport(
         () =>
             sizes === undefined
                 ? emptyLayout
-                : layoutViewerPages(sizes, scale, rotation, pageMode),
-        [scale, sizes, rotation, pageMode],
+                : layoutViewerPages(
+                      sizes,
+                      scale,
+                      rotation,
+                      pageMode,
+                      metrics.ratio,
+                  ),
+        [scale, sizes, rotation, pageMode, metrics.ratio],
     )
     const activePage = activeViewerPage(
         layout,

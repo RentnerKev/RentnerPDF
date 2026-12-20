@@ -416,7 +416,7 @@ export interface PdfViewerPageProps {
     readonly session: object
     readonly Overlay: ComponentType<ViewerPageOverlayProps> | undefined
     readonly page: ViewerPagePlacement
-    readonly rotation: number
+    readonly rotation: ViewerRotation
     readonly goToPage: ViewerPageNavigation
     readonly matches: readonly PdfSearchMatch[]
     readonly activeMatch: PdfSearchMatch | undefined

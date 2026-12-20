@@ -801,9 +801,8 @@ clientTest('a new document starts at its first page', async () => {
         await update({ document: ready(fakeDocument()) })
         expect(get('Page number').value).toBe('1')
         expect(viewport.scrollTop).toBe(0)
-        expect(get('Page 1').parentNode?.style.transform).toEndWith(
-            'rotate(0deg)',
-        )
+        // An unturned page has no transform that could move it off whole pixels.
+        expect(get('Page 1').parentNode?.style.transform).toBe('')
     })
 })
 

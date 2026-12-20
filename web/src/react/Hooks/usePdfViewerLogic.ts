@@ -285,12 +285,14 @@ export function usePdfViewerLogic(
                 element.clientWidth,
                 nextRotation,
                 nextPageMode === 'spread' ? sizes[1] : undefined,
+                ratio,
             )
         const target = layoutViewerPages(
             sizes,
             nextScale,
             nextRotation,
             nextPageMode,
+            ratio,
         )
         const nextPage = target.pages[activePage]
         if (nextPage === undefined) return

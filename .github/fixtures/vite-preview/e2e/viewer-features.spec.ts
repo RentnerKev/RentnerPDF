@@ -2,9 +2,11 @@ import { expect, test, type Page } from '@playwright/test'
 import {
     button,
     canvas,
+    canvasOnScreen,
     choose,
     download,
     pdfFromObjects,
+    pixelForPixel,
     protectedPage,
     stream,
 } from './viewer-helpers.ts'
@@ -156,6 +158,33 @@ test('reveals spread pages when navigation starts with only an edge visible', as
     await button(page, 'Previous page').click()
     await expect(page.getByLabel('Page number')).toHaveValue('1')
     await expect(canvas(page, 1)).toBeInViewport({ ratio: 0.4 })
+})
+
+test('fits a page with fractional points pixel for pixel and without a scroll bar', async ({
+    page,
+}) => {
+    await choose(
+        page,
+        pdfFromObjects([
+            '<< /Type /Catalog /Pages 2 0 R >>',
+            '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+            '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << >> /Contents 4 0 R >>',
+            stream('0 0 1 rg 40 40 200 20 re f'),
+        ]),
+    )
+    await expect(canvas(page, 1)).toBeInViewport()
+    // Narrower than the page at 100 %, so it fits the width.
+    for (const width of [501, 523]) {
+        const pane = await resizePdfViewport(page, width)
+        await expect
+            .poll(() => canvasOnScreen(canvas(page, 1)))
+            .toMatch(pixelForPixel)
+        expect(
+            await pane.evaluate(
+                (element) => element.scrollWidth - element.clientWidth,
+            ),
+        ).toBe(0)
+    }
 })
 
 test('jumps to both coordinates of an internal link on a wide page', async ({
