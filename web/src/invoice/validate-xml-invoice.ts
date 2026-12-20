@@ -1,6 +1,8 @@
 import type { XmlInvoiceReadOptions } from './Types/xml-invoice.ts'
 import type { XmlInvoiceValidation } from './Types/xml-invoice-validation.ts'
+import { readWithin } from './wasm-invoice-reader.ts'
 import { runXmlInvoice, wasmUrlOf } from './xml-invoice-engine.ts'
+import { xmlInvoiceEngine } from './xml-invoice-reader.ts'
 
 /**
  * @experimental Validates the XML of an electronic invoice that someone
@@ -24,8 +26,10 @@ export async function validateXmlInvoice(
     options: XmlInvoiceReadOptions = {},
 ): Promise<XmlInvoiceValidation> {
     return (await runXmlInvoice(
-        'validate',
-        wasmUrlOf(options),
+        async () => {
+            const { validate } = await xmlInvoiceEngine(wasmUrlOf(options))
+            return (input, limits) => readWithin(validate, input, limits)
+        },
         xml,
         options,
     )) as XmlInvoiceValidation

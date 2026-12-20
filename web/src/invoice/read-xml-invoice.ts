@@ -1,8 +1,11 @@
+import type { XmlInvoiceJsonReader } from './Types/xml-invoice-reader.ts'
 import type {
     XmlInvoiceReading,
     XmlInvoiceReadOptions,
 } from './Types/xml-invoice.ts'
+import { readWithin } from './wasm-invoice-reader.ts'
 import { runXmlInvoice, wasmUrlOf } from './xml-invoice-engine.ts'
+import { xmlInvoiceReader } from './xml-invoice-reader.ts'
 
 /**
  * @experimental Reads the business data of an electronic invoice from its
@@ -25,10 +28,9 @@ export async function readXmlInvoice(
 }
 
 /**
- * `readXmlInvoice()` with the WebAssembly module at `wasm`, such as the copy
- * that bundlers emit for the viewer; the package's own without it. An
- * aborted `signal` rejects once the reader has loaded, before the XML is
- * read.
+ * `readXmlInvoice()` with the WebAssembly module at `wasm`; the package's
+ * own without it. An aborted `signal` rejects once the reader has loaded,
+ * before the XML is read.
  */
 export async function readXmlInvoiceFrom(
     wasm: URL | undefined,
@@ -36,9 +38,30 @@ export async function readXmlInvoiceFrom(
     options: XmlInvoiceReadOptions = {},
     signal?: AbortSignal,
 ): Promise<XmlInvoiceReading> {
+    return readXmlInvoiceWith(
+        async () => {
+            const read = await xmlInvoiceReader(wasm)
+            return (input, limits) => readWithin(read, input, limits)
+        },
+        xml,
+        options,
+        signal,
+    )
+}
+
+/**
+ * `readXmlInvoice()` with the reader that `load` gives, such as one in the
+ * viewer's worker. An aborted `signal` rejects once the reader has loaded,
+ * before the XML is read.
+ */
+export async function readXmlInvoiceWith(
+    load: () => Promise<XmlInvoiceJsonReader>,
+    xml: string | Uint8Array,
+    options: XmlInvoiceReadOptions = {},
+    signal?: AbortSignal,
+): Promise<XmlInvoiceReading> {
     return (await runXmlInvoice(
-        'read',
-        wasm,
+        load,
         xml,
         options,
         signal,

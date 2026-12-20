@@ -2,6 +2,7 @@ import { abortedError, throwIfAborted } from '../engine/abort.ts'
 import { arrayBufferBytes } from '../engine/array-buffer-bytes.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
 import { fontBytes } from '../engine/fonts.ts'
+import type { XmlInvoiceReadLimits } from '../invoice/Types/xml-invoice-reader.ts'
 import { encodeAnnotations } from './annotations.ts'
 import { mergeFile } from './blobs.ts'
 import type { ViewerFileRequest } from './Types/protocol.ts'
@@ -23,9 +24,27 @@ export const paintPageView = Symbol('rentnerpdf.paintPageView')
 /** Closes a document that a newer one replaces, after its exports. */
 export const retireDocument = Symbol('rentnerpdf.retireDocument')
 
+/** How the invoice tab reads the XML of the document. */
+export const invoiceReader = Symbol('rentnerpdf.invoiceReader')
+
 export interface InternalRenderOptions extends RenderPageOptions {
     /** Leave out the white paper, so the page can lie on another one. */
     readonly isTransparent?: boolean
+}
+
+/**
+ * The page reads invoice XML with the viewer's copy of the reader. A page
+ * that cannot instantiate it lets the document's worker read instead.
+ */
+export interface ViewerInvoiceReader {
+    /** The viewer's copy of `rentnerpdf_invoice.wasm`. */
+    readonly wasm: URL
+    /** The JSON of the reading in the worker, in turn with its other work. */
+    readonly read: (
+        xml: Uint8Array | string,
+        limits: XmlInvoiceReadLimits,
+        options?: { readonly signal?: AbortSignal },
+    ) => Promise<string>
 }
 
 export type InternalViewerDocument = PdfViewerDocument & {
@@ -39,6 +58,7 @@ export type InternalViewerDocument = PdfViewerDocument & {
         options: RenderPageOptions,
     ) => Promise<boolean>
     readonly [retireDocument]?: () => void
+    readonly [invoiceReader]?: ViewerInvoiceReader
 }
 
 interface PageRenderer {
@@ -51,6 +71,10 @@ interface PageRenderer {
     readonly encrypted: boolean
     outline(): Promise<readonly PdfOutlineItem[]>
     invoice(): Promise<PdfInvoiceFile | undefined>
+    readInvoice(
+        xml: Uint8Array | string,
+        limits: XmlInvoiceReadLimits,
+    ): Promise<string>
     file(request: ViewerFileRequest): Promise<Blob>
     interrupt(): void
     close(): void
@@ -176,6 +200,7 @@ export function createDocument(
     renderer: PageRenderer,
     sizes: Float64Array,
     cacheBytes: number,
+    invoiceWasm: URL,
 ): PdfViewerDocument {
     const frames = createCache<PdfPageFrame>(cacheBytes, 128, copy)
     const content = createCache<PdfPageContent>(
@@ -379,6 +404,15 @@ export function createDocument(
         async getInvoiceFile(options = {}) {
             checkOpen()
             return schedule('invoice', options, () => renderer.invoice())
+        },
+        [invoiceReader]: {
+            wasm: invoiceWasm,
+            async read(xml, limits, { signal } = {}) {
+                checkOpen()
+                return schedule('', { signal }, () =>
+                    renderer.readInvoice(xml, limits),
+                )
+            },
         },
         getPageSize(index) {
             checkPage(index)

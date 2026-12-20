@@ -1,3 +1,5 @@
+import type { XmlInvoiceLimits } from './xml-invoice.ts'
+
 /**
  * A function of the Rust reader of invoice XML: the JSON of what it makes
  * of bytes, or of a string when `text` is true.
@@ -20,6 +22,18 @@ export interface XmlInvoiceEngine {
     readonly read: XmlInvoiceReader
     readonly validate: XmlInvoiceReader
 }
+
+/** The limits of one reading, each of them given. */
+export type XmlInvoiceReadLimits = Required<XmlInvoiceLimits>
+
+/**
+ * Reads or validates `xml` within `limits` into JSON: at once with a loaded
+ * reader, or later in a worker.
+ */
+export type XmlInvoiceJsonReader = (
+    xml: Uint8Array | string,
+    limits: XmlInvoiceReadLimits,
+) => string | Promise<string>
 
 /** The exports of `rentnerpdf_invoice.wasm`. */
 export interface InvoiceWasmExports {

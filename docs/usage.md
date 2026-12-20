@@ -2072,7 +2072,7 @@ The tab is off by default. `toolbar={{ invoice: true }}` adds it, and `sidebar="
 - The tab shows the values of the XML as they are. A value that the XML does not have is "Not specified", for example the address of the buyer in the MINIMUM profile.
 - It does not validate the invoice or compare it with the pages. [`validateXmlInvoice()`](#validate-invoice-xml) checks the XML against the rules of its profile.
 - The tab does not show line items, payment details and attachments of the invoice yet.
-- The tab reads the XML on the page, not in the viewer's worker. A Content Security Policy of the page needs `'wasm-unsafe-eval'` in `script-src` for it. Without it, the tab reports that it could not read the invoice data, with the XML to save.
+- The tab reads the XML with the WebAssembly module of the reader on the page. Where the page cannot instantiate it, for example under a Content Security Policy without `'wasm-unsafe-eval'` in `script-src`, the viewer's worker reads the XML instead, as it compiles the PDF engine for such a page. The XML stays in the browser either way.
 - The [live preview](#live-preview) has no such tab.
 
 Without the interface, `getInvoiceFile()` of an opened PDF returns the name and the original XML:

@@ -250,9 +250,12 @@ export function checkBuild(dist: string): void {
     if (statSync(join(assets, invoiceWasm)).size > invoiceWasmBudget)
         throw new Error('The invoice module exceeds its 384 KiB WASM budget')
     const viewer = readFileSync(join(assets, viewers[0]!), 'utf8')
+    // The worker reads invoice XML for a page that cannot instantiate the
+    // reader, with the same copy.
     if (
         !viewer.includes(viewerWasm) ||
         !viewer.includes(layoutWasm) ||
+        !viewer.includes(invoiceWasm) ||
         !viewer.includes('rpdf_viewer_open')
     )
         throw new Error('The viewer worker does not use the bundled WASM file')
