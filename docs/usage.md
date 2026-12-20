@@ -2079,6 +2079,7 @@ The tab is off by default. `toolbar={{ invoice: true }}` adds it, and `sidebar="
 - Supporting documents appear with their references and file names; the tab does not save files embedded in the XML.
 - The tab reads the XML with the WebAssembly module of the reader on the page. Where the page cannot instantiate it, for example under a Content Security Policy without `'wasm-unsafe-eval'` in `script-src`, the viewer's worker reads the XML instead, as it compiles the PDF engine for such a page. The XML stays in the browser either way.
 - The [live preview](#live-preview) has no such tab.
+- An [invoice XML file](#invoice-xml-files) as the source shows the same view in place of the pages.
 
 **Comparison with the pages** comes first in the tab. It looks for the main values of the invoice data in the text of the pages: the invoice number, the issue and due dates, the names and VAT identifiers of the parties, the IBANs, the totals, and the rate, taxable amount and VAT amount of each VAT breakdown. Allowances, charges, prepaid and rounding amounts count when they are not zero; a VAT rate of zero does not, because pages name the exemption instead. Each value is **Matches**, **Differs**, **Not found** or **Not comparable**, values that differ first. A **Page** button beside a value goes to where the pages show it, and the pages highlight what the comparison found while the tab is open. The highlights are not in the list of marks and not in a saved PDF.
 
@@ -2140,6 +2141,22 @@ The validation follows the rules as the KoSIT Validator 1.6.3 checks them with t
 - The code lists are those of the KoSIT configuration. Newer lists of the European Commission follow with an update of KoSIT.
 - Amounts are computed exactly. KoSIT computes some tolerances of UBL in floating point, so a VAT breakdown whose taxable amount is off by exactly 1.00 can pass there and fails here (BR-S-08 and the like).
 - A CII line with more than one VAT entry counts with its first one.
+
+#### Invoice XML files
+
+`PdfViewer` also takes the XML of an electronic invoice as its `source`, such as an XRechnung file that arrives without a PDF. It tells XML from a PDF by the first KiB of the file, not by its name or MIME type: XML starts with markup, declares itself as XML or names a namespace, and holds no `%PDF-` header. A file named `invoice.pdf` that holds XML is shown as XML, and an HTML page, such as the error page of a server, still fails as a PDF.
+
+The viewer shows the invoice in place of the pages, as the [Invoice tab](#invoice-data) does and without `toolbar={{ invoice: true }}`. XML that holds no invoice the viewer can show, damaged XML and unsupported encodings get the same states as in the tab. **Download XML** saves the file byte for byte, named after `fileName` with `.xml`, the `File` or the URL, or else `document.xml`.
+
+For such a source, the browser loads only the WebAssembly module of the reader, `rentnerpdf_invoice.wasm`: not the PDF engine, its WebAssembly modules or the viewer's worker. For a URL whose path ends in `.pdf`, `PdfViewer` starts the PDF engine while the request is pending, as `openPdf()` does, and stops it again if the file is XML. For any other URL, it starts the engine once the first bytes show a PDF. Under a Content Security Policy without `'wasm-unsafe-eval'` in `script-src`, the viewer starts its worker only to read the XML: the worker loads the reader without the PDF engine and ends after reading.
+
+| Props for an XML source                                                                                                                                                                              | Effect                                                                                                            |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `source`, `assetBaseUrl`, `rangeRequests`, `onProgress`, `onError`                                                                                                                                   | As for a PDF; an XML file that the first range does not hold is downloaded whole                                  |
+| `fileName`                                                                                                                                                                                           | The name for **Download XML**                                                                                     |
+| `toolbar`                                                                                                                                                                                            | Only `fullscreen` and `theme`; the controls for pages, search, files and the sidebar and their shortcuts are gone |
+| `title`, `toolbarIcons`, `toolbarSelect`, `tooltip`, `nonce`, `className`, `style`, `classNames`, `theme`, `unstyled`                                                                                | As for a PDF; `classNames.invoiceSource` styles the container of the invoice                                      |
+| `initialScale`, `page`, `onPageChange`, `scale`, `onScaleChange`, `searchQuery`, `onSearchQueryChange`, `sidebar`, `initialPageMode`, `password`, `formFonts`, `onFormChange`, `onAnnotationsChange` | None; they apply to the next PDF source                                                                           |
 
 ### PDF files in the page
 

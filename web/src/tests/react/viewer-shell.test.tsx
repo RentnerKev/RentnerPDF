@@ -1481,3 +1481,230 @@ clientTest('disables the shortcuts of hidden tools', async () => {
         { toolbar: false },
     )
 })
+
+/** An XML source that the page reads with the package's copy of the reader. */
+const xmlSource = (
+    xml: string | Uint8Array | Blob,
+    reader: ViewerInvoiceReader = {
+        wasm: new URL(
+            '../../wasm/pkg/rentnerpdf_invoice.wasm',
+            import.meta.url,
+        ),
+        read: () => Promise.reject(new Error('The page reads the XML')),
+    },
+): ViewerDocumentState => ({
+    status: 'xml',
+    file: { xml: xml instanceof Blob ? xml : invoiceFile(xml).xml, reader },
+})
+
+/** The tools for pages and files that an XML source has no use for. */
+const pageTools = [
+    'Toggle sidebar',
+    'Previous page',
+    'Page number',
+    'Next page',
+    'Zoom out',
+    'Zoom in',
+    'Search PDF',
+    'Rotate clockwise',
+    'Download PDF',
+    'Print PDF',
+    'Page layout',
+]
+
+clientTest(
+    'shows an XML source as the invoice in place of the pages',
+    async () => {
+        const xml = fixture('zugferd/factur-x.xml')
+        await withViewer(
+            xmlSource(xml),
+            async ({ all, get, until, viewport, errors }) => {
+                const panel = get('Invoice data')
+                await until(() => byTag(panel, 'H3').length > 0)
+                expect(panel.parentNode?.getAttribute('data-pdf-part')).toBe(
+                    'invoiceSource',
+                )
+                expect(fieldRows(byTag(panel, 'DL')[0]!)[0]).toEqual([
+                    'Invoice number',
+                    'RE-2026-0042',
+                ])
+                // Without pages, there is nothing to compare the invoice with.
+                expect(headings(panel)[0]).toBe('Document')
+                expect(headings(panel)).not.toContain(
+                    'Comparison with the pages',
+                )
+                // The pages wait for the next PDF out of sight.
+                expect(viewport.getAttribute('hidden')).toBe('')
+                expect(viewport.children).toEqual([])
+                for (const tool of pageTools) expect(all(tool)).toEqual([])
+                expect(all('Enter fullscreen')).toHaveLength(1)
+                expect(all('Theme')).toHaveLength(1)
+                // The shortcuts of pages and files do nothing.
+                for (const [key, modifiers] of [
+                    ['PageDown'],
+                    ['+'],
+                    ['b'],
+                    ['r'],
+                    ['h'],
+                    ['f', control],
+                    ['s', control],
+                    ['p', control],
+                ] as const) {
+                    // eslint-disable-next-line no-await-in-loop -- One key after another.
+                    const event = await fire(panel, 'keydown', {
+                        key,
+                        ...modifiers,
+                    })
+                    expect(event.defaultPrevented).toBe(false)
+                }
+                expect(all('PDF sidebar')).toEqual([])
+                expect(invoiceStyles(get('PDF viewer'))).toHaveLength(1)
+                await withPageDocument(async ({ downloads }) => {
+                    await fire(
+                        byText(panel.parentNode!, 'Download XML'),
+                        'click',
+                    )
+                    expect(downloads[0]?.name).toBe('RE-2026-0042.xml')
+                    expect(await downloads[0]!.file).toEqual(xml)
+                })
+                expect(errors).toEqual([])
+            },
+            {
+                tools: invoiceTools,
+                fileName: 'RE-2026-0042',
+                // Neither the tab nor the sidebar is needed.
+                sidebar: 'thumbnails',
+            },
+        )
+    },
+)
+
+clientTest('names the saved XML after the file it came from', async () => {
+    const xml = new File(['<Invoice/>'], 'Rechnung 7.xml')
+    for (const [source, name] of [
+        [xml, 'Rechnung 7.xml'],
+        [new File(['<Invoice/>'], 'scan'), 'scan.xml'],
+        ['https://example.test/files/RE-7.xml?download', 'RE-7.xml'],
+        ['https://example.test/api/invoices/7', 'document.xml'],
+    ] as const)
+        // eslint-disable-next-line no-await-in-loop -- One viewer after another.
+        await withViewer(
+            xmlSource(xml),
+            async ({ get, until }) => {
+                const panel = get('Invoice data')
+                await until(() =>
+                    labels(panel.parentNode!).includes('Download XML'),
+                )
+                await withPageDocument(async ({ downloads }) => {
+                    await fire(
+                        byText(panel.parentNode!, 'Download XML'),
+                        'click',
+                    )
+                    expect(downloads[0]?.name).toBe(name)
+                })
+            },
+            { tools: invoiceTools, source },
+        )
+})
+
+clientTest('says what is wrong with an XML source', async () => {
+    const failure = new Error('no reader')
+    const cases = [
+        [
+            '<Order xmlns="urn:oasis:names:specification:ubl:schema:xsd:Order-2"/>',
+            'This XML file contains no invoice that the viewer can show.',
+        ],
+        // ZUGFeRD 1.0 is an invoice of another kind.
+        [
+            '<r:CrossIndustryDocument xmlns:r="urn:ferd:CrossIndustryDocument:invoice:1p0"/>',
+            'This XML file contains no invoice that the viewer can show.',
+        ],
+        ['<Invoice><ID>1</Invoice>', 'This XML file is damaged.'],
+        [
+            '<?xml version="1.0"?><!DOCTYPE Invoice><Invoice/>',
+            'This XML file is damaged.',
+        ],
+        [
+            '<?xml version="1.0" encoding="Shift_JIS"?><Invoice/>',
+            'This XML file uses the encoding Shift_JIS, which is not supported.',
+        ],
+        // A file whose bytes the reader cannot get.
+        [
+            new (class extends Blob {
+                override arrayBuffer(): Promise<ArrayBuffer> {
+                    return Promise.reject(failure)
+                }
+            })(['<Invoice/>']),
+            'Could not read the XML file.',
+        ],
+    ] as const
+    for (const [xml, message] of cases)
+        // eslint-disable-next-line no-await-in-loop -- One viewer after another.
+        await withViewer(
+            xmlSource(xml),
+            async ({ get, until, errors }) => {
+                const panel = get('Invoice data')
+                await until(() => panel.textContent === message)
+                expect(
+                    byTag(panel, 'P')[0]?.getAttribute('data-pdf-part'),
+                ).toBe('message')
+                expect(labels(panel.parentNode!)).toContain('Download XML')
+                expect(errors).toEqual(xml instanceof Blob ? [failure] : [])
+            },
+            { tools: invoiceTools },
+        )
+})
+
+clientTest(
+    'reads an XML source in a worker where the page cannot',
+    async () => {
+        const xml = fixture('e-invoices/all-fields-credit-note.ubl.xml')
+        const wasm = invoiceWasmReader(
+            new URL('../../wasm/pkg/rentnerpdf_invoice.wasm', import.meta.url),
+        )
+        const asked: (Uint8Array | string)[] = []
+        await withViewer(
+            xmlSource(xml, {
+                // A copy that no page compiles.
+                wasm: new URL('data:application/wasm;base64,AA=='),
+                read: async (input, limits) => {
+                    asked.push(input)
+                    return readWithin(await wasm, input, limits)
+                },
+            }),
+            async ({ get, until, errors }) => {
+                const panel = get('Invoice data')
+                await until(() => byTag(panel, 'H3').length > 0)
+                expect(
+                    Object.fromEntries(fieldRows(byTag(panel, 'DL')[0]!)),
+                ).toMatchObject({
+                    'Invoice number': 'CN-2026-0099',
+                    'Document type': 'Credit note (381)',
+                    Syntax: 'UBL credit note',
+                })
+                expect(asked).toEqual([new Uint8Array(xml)])
+                expect(errors).toEqual([])
+            },
+            { tools: invoiceTools },
+        )
+    },
+)
+
+clientTest('shows the pages of a PDF that follows an XML source', async () => {
+    const xml = xmlSource(fixture('zugferd/factur-x.xml'))
+    await withViewer(
+        xml,
+        async ({ all, get, until, update, viewport }) => {
+            await until(() => byTag(get('Invoice data'), 'H3').length > 0)
+            await update({ document: ready(fakeDocument()) })
+            expect(viewport.getAttribute('hidden')).toBeUndefined()
+            expect(all('Invoice data')).toEqual([])
+            await until(() => all('Page 1').length > 0)
+            expect(all('Toggle sidebar')).toHaveLength(1)
+            await update({ document: xml })
+            await until(() => all('Invoice data').length > 0)
+            expect(viewport.getAttribute('hidden')).toBe('')
+        },
+        { tools: invoiceTools },
+    )
+})

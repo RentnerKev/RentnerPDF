@@ -42,10 +42,14 @@ const browser = globalThis as unknown as {
 export const safeFileName = (name: string): string =>
     name.replace(/[\\/:*?"<>|\p{Cc}]/gu, '_').trim()
 
+/** The name to save a source under, with the extension of its kind. */
 export function downloadName(
     source: PdfSource | undefined,
     fileName?: string,
+    extension: '.pdf' | '.xml' = '.pdf',
 ): string {
+    const hasExtension = (file: string) =>
+        file.toLowerCase().endsWith(extension)
     let name = fileName?.trim()
     if (
         !name &&
@@ -66,13 +70,13 @@ export function downloadName(
                 new URL(url, 'https://localhost/').pathname.split('/').pop() ??
                     '',
             )
-            if (/\.pdf$/i.test(last)) name = last
+            if (hasExtension(last)) name = last
         } catch {
             /* Fall back to the default for an invalid percent escape. */
         }
     }
     const clean = safeFileName(name ?? '') || 'document'
-    return /\.pdf$/i.test(clean) ? clean : clean + '.pdf'
+    return hasExtension(clean) ? clean : clean + extension
 }
 
 export function downloadBlob(blob: Blob, name: string): void {

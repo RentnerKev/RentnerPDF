@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { XmlInvoiceReading } from '../../invoice/Types/xml-invoice.ts'
-import type { PdfInvoiceFile, PdfViewerDocument } from '../../viewer/core.ts'
+import type { PdfInvoiceFile } from '../../viewer/core.ts'
+import type { ViewerInvoiceDocument } from '../../viewer/document.ts'
 import { readDocumentInvoice } from '../../viewer/read-invoice.ts'
 import type { InvoicePages } from '../Components/InvoiceView/Types/invoice-comparison.ts'
 import type { ViewerInvoiceProps } from '../Types/viewer.ts'
@@ -20,7 +21,7 @@ interface InvoiceOutcome {
 }
 
 async function readInvoice(
-    document: PdfViewerDocument,
+    document: ViewerInvoiceDocument,
     signal: AbortSignal,
     onFile: (file: PdfInvoiceFile) => void,
 ): Promise<InvoiceOutcome> {
@@ -47,14 +48,15 @@ async function readInvoice(
     }
 }
 
-export function useViewerInvoice({
-    document,
-    goToPage,
-    onMarks,
-    onError,
-}: Pick<ViewerInvoiceProps, 'document' | 'goToPage' | 'onMarks' | 'onError'>) {
+export function useViewerInvoice(props: ViewerInvoiceProps) {
+    const { document, onError } = props
+    // An XML source has no pages to compare the invoice with.
+    const tab = props.isSource ? undefined : props
+    const pageDocument = tab?.document
+    const goToPage = tab?.goToPage
+    const onMarks = tab?.onMarks
     const [result, setResult] = useState<{
-        readonly document: PdfViewerDocument
+        readonly document: ViewerInvoiceDocument
         readonly invoice: ViewerInvoiceState
     }>()
     const invoice = result?.document === document ? result.invoice : loading
@@ -92,9 +94,12 @@ export function useViewerInvoice({
     }, [file])
 
     // The view compares the invoice with the pages of the document.
-    const pages = useMemo<InvoicePages>(
-        () => ({ document, goToPage, onMarks, onError }),
-        [document, goToPage, onMarks, onError],
+    const pages = useMemo<InvoicePages | undefined>(
+        () =>
+            pageDocument && goToPage && onMarks
+                ? { document: pageDocument, goToPage, onMarks, onError }
+                : undefined,
+        [pageDocument, goToPage, onMarks, onError],
     )
 
     return { state: { invoice, pages }, handler: { handleDownload } }

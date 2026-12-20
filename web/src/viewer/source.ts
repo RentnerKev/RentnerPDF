@@ -13,11 +13,27 @@ import type {
 } from './Types/viewer.ts'
 import { maxPdfBytes } from './limits.ts'
 import { blockSize, contentRange, PdfRanges, version } from './ranges.ts'
+import { xmlHeadLength } from './xml-source.ts'
 
 interface SourceOptions {
     readonly onProgress?: OpenPdfOptions['onProgress']
     readonly onRanges?: (ranges: PdfRanges) => void
 }
+
+/** Tells XML from a PDF by the first bytes of a file. */
+type XmlTest = (head: Blob) => Promise<boolean>
+
+/** A source that holds XML instead of a PDF. */
+export interface ViewerXmlInput {
+    readonly xml: Blob
+}
+
+/** The file as XML or as a PDF, by its first bytes. */
+const typed = async (
+    file: Blob,
+    isXml: XmlTest | undefined,
+): Promise<ViewerInput | ViewerXmlInput> =>
+    (await isXml?.(file)) ? { xml: file } : { pdf: file }
 
 const invalid = (message: string, cause?: unknown) =>
     new RentnerPdfError(
@@ -76,6 +92,7 @@ async function readPdf(
     signal: AbortSignal | undefined,
     expected?: number,
     progress?: OpenPdfOptions['onProgress'],
+    onHead?: (head: Blob) => Promise<void>,
 ): Promise<Blob> {
     const body = response.body
     let finished = false
@@ -107,6 +124,11 @@ async function readPdf(
                 if (expected !== undefined && size > expected)
                     throw invalid('PDF range exceeds its declared length')
                 chunks.push(arrayBufferBytes(result.value))
+                if (onHead && size >= xmlHeadLength) {
+                    // eslint-disable-next-line no-await-in-loop -- Once, before the rest of the file arrives.
+                    await onHead(new Blob(chunks))
+                    onHead = undefined
+                }
                 progress?.(
                     total && size <= total
                         ? { loaded: size, total }
@@ -115,6 +137,7 @@ async function readPdf(
             }
             finished = true
             checkSize(size)
+            await onHead?.(new Blob(chunks))
             if (expected !== undefined && size !== expected)
                 throw invalid('Incomplete PDF range')
             if (total !== size) progress?.({ loaded: size, total: size })
@@ -133,9 +156,21 @@ async function downloadPdf(
     signal: AbortSignal | undefined,
     prepare: ((kind: 'pdf' | 'layout') => void) | undefined,
     { onProgress, onRanges }: SourceOptions,
-): Promise<Blob> {
+    isXml: XmlTest | undefined,
+): Promise<ViewerInput | ViewerXmlInput> {
     const url = resolvePdfUrl(source)
-    prepare?.('pdf')
+    // The engine starts while the file downloads: at once for a PDF or a
+    // path that names one, or else once the first bytes show a PDF. The
+    // first bytes decide what the file is either way.
+    const early = !isXml || url.pathname.toLowerCase().endsWith('.pdf')
+    if (early) prepare?.('pdf')
+    let xml = false
+    const recognize =
+        isXml &&
+        (async (head: Blob) => {
+            xml = await isXml(head)
+            if (!xml && !early) prepare?.('pdf')
+        })
     try {
         const useRanges = onRanges && url.protocol !== 'blob:'
         let response = await (useRanges
@@ -161,32 +196,43 @@ async function downloadPdf(
                 range.end === Math.min(blockSize, range.total) &&
                 (validator || range.end === range.total)
             ) {
-                const head = await readPdf(response, signal, range.end)
+                const head = await readPdf(
+                    response,
+                    signal,
+                    range.end,
+                    undefined,
+                    recognize,
+                )
                 if (!validator || range.end === range.total) {
                     onProgress?.({ loaded: head.size, total: head.size })
-                    return head
+                    return typed(head, isXml)
                 }
-                const ranges = new PdfRanges(
-                    url.href,
-                    head,
-                    range.total,
-                    validator,
-                    readPdf,
-                    (loaded, total) => onProgress?.({ loaded, total }),
-                )
-                const first = await ranges.start(signal)
-                if (!ranges.complete) onRanges(ranges)
-                return first
-            }
+                if (!xml) {
+                    const ranges = new PdfRanges(
+                        url.href,
+                        head,
+                        range.total,
+                        validator,
+                        readPdf,
+                        (loaded, total) => onProgress?.({ loaded, total }),
+                    )
+                    const first = await ranges.start(signal)
+                    if (!ranges.complete) onRanges(ranges)
+                    return { pdf: first }
+                }
+                // XML has no parts to load on demand: read all of it.
+            } else if (response.body) cancelDownload(response.body)
             // Missing range metadata or a strong ETag requires a single response.
-            if (response.body) cancelDownload(response.body)
             response = await fetch(url.href, { signal })
         }
         if (response.status === 206) {
             if (response.body) cancelDownload(response.body)
             throw invalid('Unexpected partial PDF response')
         }
-        return await readPdf(response, signal, undefined, onProgress)
+        return typed(
+            await readPdf(response, signal, undefined, onProgress, recognize),
+            isXml,
+        )
     } catch (error) {
         throwIfAborted(signal)
         if (error instanceof RentnerPdfError) throw error
@@ -212,26 +258,33 @@ function invoiceOf({
           }
 }
 
+/**
+ * The input of a source for the worker. With `isXml`, a source whose first
+ * bytes are XML comes back as such, and a URL whose path does not end in
+ * `.pdf` starts the engine (`prepare`) only once its first bytes show a PDF.
+ */
 export async function snapshot(
     source: PdfSource,
     signal?: AbortSignal,
     prepare?: (kind: 'pdf' | 'layout') => void,
     options: SourceOptions = {},
-): Promise<ViewerInput> {
+    isXml?: XmlTest,
+): Promise<ViewerInput | ViewerXmlInput> {
     throwIfAborted(signal)
     if (typeof source === 'string' || 'href' in source)
-        return {
-            pdf: await downloadPdf(
-                typeof source === 'string' ? source : source.href,
-                signal,
-                prepare,
-                options,
-            ),
-        }
+        return downloadPdf(
+            typeof source === 'string' ? source : source.href,
+            signal,
+            prepare,
+            options,
+            isXml,
+        )
     if ('size' in source) {
         checkSize(source.size)
+        const input = await typed(source, isXml)
+        throwIfAborted(signal)
         options.onProgress?.({ loaded: source.size, total: source.size })
-        return { pdf: source }
+        return input
     }
     if (source instanceof Uint8Array || source instanceof ArrayBuffer) {
         checkSize(source.byteLength)
@@ -241,7 +294,7 @@ export async function snapshot(
             source instanceof Uint8Array ? arrayBufferBytes(source) : source
         const pdf = new Blob([bytes])
         options.onProgress?.({ loaded: pdf.size, total: pdf.size })
-        return { pdf }
+        return typed(pdf, isXml)
     }
     prepare?.('layout')
     const fonts = fontList(source.fonts)

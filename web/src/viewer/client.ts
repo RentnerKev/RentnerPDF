@@ -8,9 +8,9 @@ import { assetUrl, resolveAssetBaseUrl } from '../engine/asset-base.ts'
 import { toRentnerPdfError } from '../engine/errors.ts'
 import type { XmlInvoiceReadLimits } from '../invoice/Types/xml-invoice-reader.ts'
 import { fromWorkerError } from '../worker/protocol.ts'
-import { createDocument } from './document.ts'
+import { createDocument, type ViewerXmlFile } from './document.ts'
 import type { PdfRanges } from './ranges.ts'
-import { snapshot } from './source.ts'
+import { snapshot, type ViewerXmlInput } from './source.ts'
 import type {
     ViewerFileRequest,
     ViewerInput,
@@ -27,6 +27,7 @@ import type {
     PdfSource,
     PdfViewerDocument,
 } from './Types/viewer.ts'
+import { isXmlSource } from './xml-source.ts'
 
 declare const Worker: new (
     url: URL,
@@ -356,7 +357,11 @@ class ViewerClient {
         xml: Uint8Array | string,
         limits: XmlInvoiceReadLimits,
     ): Promise<string> {
-        const reply = await this.#run({ type: 'readInvoice', xml, limits })
+        const request: ViewerRequest = { type: 'readInvoice', xml, limits }
+        // Without a document, the worker loads the invoice reader alone.
+        const reply = await (this.#source
+            ? this.#run(request)
+            : this.#request(this.#start(), request))
         if (reply.type !== 'invoiceReading')
             throw new Error('Expected a reading of invoice data')
         return reply.json
@@ -445,7 +450,63 @@ class ViewerClient {
  * }
  * ```
  */
-export async function openPdf(
+export function openPdf(
+    source: PdfSource,
+    options: OpenPdfOptions = {},
+): Promise<PdfViewerDocument> {
+    return openSource(source, options)
+}
+
+/**
+ * `openPdf()` for `PdfViewer`: a source whose first bytes are XML comes back
+ * as the XML, with no worker or PDF engine loaded.
+ */
+export async function openViewerSource(
+    source: PdfSource,
+    options: OpenPdfOptions,
+): Promise<PdfViewerDocument | ViewerXmlFile> {
+    const opened = await openSource(source, options, isXmlSource)
+    return 'xml' in opened
+        ? xmlFile(opened.xml, resolveAssetBaseUrl(options.assetBaseUrl))
+        : opened
+}
+
+/**
+ * XML that the page reads with the viewer's copy of the reader, or else in a
+ * worker that loads only the reader.
+ */
+const xmlFile = (xml: Blob, base: string | undefined): ViewerXmlFile => ({
+    xml,
+    reader: {
+        wasm: invoiceWasmUrl(base),
+        async read(input, limits, { signal } = {}) {
+            throwIfAborted(signal)
+            const client = new ViewerClient(base)
+            const unsubscribe =
+                signal &&
+                subscribeAbort(signal, () =>
+                    client.interrupt(abortedError(signal.reason)),
+                )
+            try {
+                return await client.readInvoice(input, limits)
+            } finally {
+                unsubscribe?.()
+                client.close()
+            }
+        },
+    },
+})
+
+function openSource(
+    source: PdfSource,
+    options: OpenPdfOptions,
+): Promise<PdfViewerDocument>
+function openSource(
+    source: PdfSource,
+    options: OpenPdfOptions,
+    isXml: (head: Blob) => Promise<boolean>,
+): Promise<PdfViewerDocument | ViewerXmlInput>
+async function openSource(
     source: PdfSource,
     {
         assetBaseUrl,
@@ -455,8 +516,9 @@ export async function openPdf(
         onProgress,
         rangeRequests = true,
         cacheBytes = 32 * 1024 * 1024,
-    }: OpenPdfOptions = {},
-): Promise<PdfViewerDocument> {
+    }: OpenPdfOptions,
+    isXml?: (head: Blob) => Promise<boolean>,
+): Promise<PdfViewerDocument | ViewerXmlInput> {
     throwIfAborted(signal)
     if (!Number.isSafeInteger(cacheBytes) || cacheBytes < 0)
         throw new RangeError('cacheBytes must be a non-negative safe integer')
@@ -480,7 +542,13 @@ export async function openPdf(
                       }
                     : undefined,
             },
+            isXml,
         )
+        if ('xml' in input) {
+            // A path that names a PDF has started the engine: stop it.
+            client.close()
+            return input
+        }
         let supplied = password
         for (;;) {
             throwIfAborted(signal)

@@ -2,10 +2,14 @@ import { rules } from '../../viewer-styles.ts'
 
 // The styles of the invoice tab come with its code, so that viewers without
 // the tab do not load them. As the viewer's own, they sit in the base layer
-// and apply to styled viewers only. The sidebar widens while it shows the tab.
+// and apply to styled viewers only. The sidebar widens while it shows the tab;
+// an XML source shows the invoice in a column in place of the pages.
 export const invoiceCss = `@layer base{${rules(
     `:where(¶){` +
         `§sidebar¨:has(>[data-pdf-part~="invoicePanel"]){width:min(60%,440px)}` +
+        `§invoiceSource¨{¬¦surface)}` +
+        `§invoiceSource¨ [data-pdf-part~="invoiceData"]{±;width:min(100%,760px);margin-inline:auto;font-size:14px}` +
+        `§invoiceSource¨ [data-pdf-part~="invoiceFooter"]{display:flex;justify-content:center}` +
         `§invoiceData¨{display:grid;°6px 10px 12px;font-size:13px;line-height:1.35;overflow-wrap:anywhere}` +
         `§originalValuesButton¨{justify-self:start}` +
         `§originalValuesButton¨[aria-pressed="true"]{¬¦selected);color:¦accent)}` +

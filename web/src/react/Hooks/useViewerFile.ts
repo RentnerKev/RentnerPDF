@@ -1,9 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import {
-    openPdf,
-    type PdfPageSize,
-    type PdfViewerDocument,
-} from '../../viewer/core.ts'
+import { openViewerSource } from '../../viewer/client.ts'
+import type { PdfPageSize, PdfViewerDocument } from '../../viewer/core.ts'
 import type { PdfViewerProps, ViewerDocumentState } from '../Types/viewer.ts'
 
 export type ViewerFileSource = Exclude<
@@ -18,7 +15,7 @@ export const pageSizes = (document: PdfViewerDocument): PdfPageSize[] =>
         document.getPageSize(index),
     )
 
-/** Opens a PDF file; each source starts over. */
+/** Opens a PDF or XML file; each source starts over. */
 export function useViewerFile(
     source: ViewerFileSource | undefined,
     assetBaseUrl: string | undefined,
@@ -57,7 +54,7 @@ export function useViewerFile(
         let opened: PdfViewerDocument | undefined
         const complete = async () => {
             try {
-                const document = await openPdf(file, {
+                const document = await openViewerSource(file, {
                     assetBaseUrl: request.assetBaseUrl,
                     password: request.password,
                     rangeRequests: request.rangeRequests,
@@ -88,6 +85,15 @@ export function useViewerFile(
                     },
                     signal: controller.signal,
                 })
+                if ('xml' in document) {
+                    // XML has no worker to close.
+                    if (!controller.signal.aborted)
+                        setResult({
+                            request,
+                            state: { status: 'xml', file: document },
+                        })
+                    return
+                }
                 if (controller.signal.aborted) {
                     document.close()
                     return

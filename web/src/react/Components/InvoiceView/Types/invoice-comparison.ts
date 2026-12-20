@@ -1,6 +1,6 @@
 import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.ts'
-import type { PdfTextRun, PdfViewerDocument } from '../../../../viewer/core.ts'
-import type { ViewerInvoiceProps } from '../../../Types/viewer.ts'
+import type { PdfTextRun } from '../../../../viewer/core.ts'
+import type { ViewerInvoiceTabProps } from '../../../Types/viewer.ts'
 import type { ViewerAnnotation } from '../../../viewer-annotations.ts'
 import type { InvoiceText, InvoiceValueProps } from './invoice-view.ts'
 
@@ -8,12 +8,10 @@ import type { InvoiceText, InvoiceValueProps } from './invoice-view.ts'
  * The pages of the PDF that holds the invoice. Invoice data without pages,
  * such as an XML file of its own, has nothing to compare.
  */
-export interface InvoicePages extends Pick<
-    ViewerInvoiceProps,
-    'goToPage' | 'onMarks' | 'onError'
-> {
-    readonly document: PdfViewerDocument
-}
+export type InvoicePages = Pick<
+    ViewerInvoiceTabProps,
+    'document' | 'goToPage' | 'onMarks' | 'onError'
+>
 
 /**
  * How a value of the invoice data compares with the text of the pages:

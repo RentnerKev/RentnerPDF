@@ -21,6 +21,10 @@ import type {
     PdfViewerProgress,
 } from '../../viewer/core.ts'
 import type { PageRotation } from '../../engine/Types/page-export.ts'
+import type {
+    ViewerInvoiceDocument,
+    ViewerXmlFile,
+} from '../../viewer/document.ts'
 import type { ViewerPart } from '../viewer-styles.ts'
 import type { ViewerAnnotations } from '../Hooks/useViewerAnnotations.ts'
 import type { ViewerForms } from '../Hooks/useViewerForms.ts'
@@ -186,6 +190,7 @@ export type PdfViewerPart =
     | 'annotationText'
     | 'commentInput'
     | 'removeAnnotationButton'
+    | 'invoiceSource'
     | 'invoicePanel'
     | 'invoiceData'
     | 'originalValuesButton'
@@ -250,7 +255,11 @@ export interface PdfViewerProviderProps extends PdfViewerAppearance {
 }
 
 export interface PdfViewerProps extends PdfViewerAppearance {
-    /** Keep this value stable while the document remains unchanged. */
+    /**
+     * Keep this value stable while the document remains unchanged. The
+     * viewer also shows the XML of an electronic invoice, such as an
+     * XRechnung, which it tells from a PDF by its first bytes.
+     */
     readonly source: PdfSource
     /** Optional override for deployments that serve the worker and WASM separately. */
     readonly assetBaseUrl?: string | URL
@@ -302,7 +311,10 @@ export interface PdfViewerProps extends PdfViewerAppearance {
     readonly toolbarSelect?: ComponentType<PdfViewerToolbarSelectProps>
     /** Optional tooltip for built-in controls and external PDF links. */
     readonly tooltip?: ComponentType<PdfViewerTooltipProps>
-    /** Optional name to suggest when downloading the PDF. */
+    /**
+     * Optional name to suggest when downloading the PDF, or the XML of an
+     * XML source.
+     */
     readonly fileName?: string
     /** The sidebar starts collapsed. Pass a tab to open it or false to hide the toggle. */
     readonly sidebar?: boolean | PdfViewerSidebarTab
@@ -392,17 +404,31 @@ export interface ViewerTools {
     readonly Invoice?: ComponentType<ViewerInvoiceProps>
 }
 
-export interface ViewerInvoiceProps extends ViewerToolProps {
+interface ViewerInvoiceBaseProps extends ViewerToolProps {
     readonly part: ViewerPart
+    /** The tab brings the styles of its view, as the viewer brings its own. */
+    readonly unstyled: boolean
+    readonly nonce: string | undefined
+}
+
+/** The tab beside the pages, which compares the invoice with them. */
+export interface ViewerInvoiceTabProps extends ViewerInvoiceBaseProps {
     readonly document: PdfViewerDocument
     /** Goes to a value of the invoice on a page. */
     readonly goToPage: ViewerPageNavigation
     /** Marks the values of the invoice that the pages show. */
     readonly onMarks: ViewerAnnotations['handler']['handleMarks']
-    /** The tab brings the styles of its view, as the viewer brings its own. */
-    readonly unstyled: boolean
-    readonly nonce: string | undefined
+    readonly isSource?: false
 }
+
+/** The invoice of an XML source, which has no pages to compare it with. */
+interface ViewerInvoiceSourceProps extends ViewerInvoiceBaseProps {
+    readonly document: ViewerInvoiceDocument
+    /** Shows the invoice of an XML source in place of the pages. */
+    readonly isSource: true
+}
+
+export type ViewerInvoiceProps = ViewerInvoiceTabProps | ViewerInvoiceSourceProps
 
 export interface ViewerAnnotationTools {
     readonly List: ComponentType<ViewerAnnotationListProps>
@@ -495,6 +521,8 @@ export type ViewerDocumentState =
            */
           readonly session: object
       }
+    /** A source that holds XML, such as an invoice, instead of a PDF. */
+    | { readonly status: 'xml'; readonly file: ViewerXmlFile }
 
 export interface ViewerToolbarProps {
     readonly part: ViewerPart
@@ -645,6 +673,8 @@ export interface PdfViewerLogicResult {
         readonly exportPages: PageArrangement
         readonly canAnnotate: boolean
         readonly canReadInvoice: boolean
+        /** The XML of an XML source, which the viewer shows as an invoice. */
+        readonly xmlDocument: ViewerInvoiceDocument | undefined
         readonly annotations: ViewerAnnotations
         readonly search: ViewerSearch
         readonly forms: ViewerForms
