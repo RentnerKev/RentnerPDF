@@ -216,18 +216,21 @@ test('saves the invoice as a PDF that the PDF engine writes in a worker', async 
     await expect(button(page, 'Download PDF')).toBeEnabled()
 
     // A view of the XML, not an electronic invoice.
-    const written = await page.evaluate(async (data) => {
-        const opened = await window.openViewerCore(new Uint8Array(data))
-        try {
-            const { text } = await opened.getPageContent(0)
-            return {
-                invoice: (await opened.getInvoiceFile()) ?? null,
-                text: text.map((run) => run.text).join(' '),
+    const written = await page.evaluate(
+        async (data) => {
+            const opened = await window.openViewerCore(new Uint8Array(data))
+            try {
+                const { text } = await opened.getPageContent(0)
+                return {
+                    invoice: (await opened.getInvoiceFile()) ?? null,
+                    text: text.map((run) => run.text).join(' '),
+                }
+            } finally {
+                opened.close()
             }
-        } finally {
-            opened.close()
-        }
-    }, [...saved])
+        },
+        [...saved],
+    )
     expect(written.invoice).toBeNull()
     expect(written.text).toContain('RE-2026-0042.xml')
     expect(written.text).toContain('RE-2026-0042')
