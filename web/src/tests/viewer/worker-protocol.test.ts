@@ -66,6 +66,7 @@ const openFile = (
         type: 'open',
         source: { pdf: new Blob([new Uint8Array(bytes)]) },
         cachedModule: pdfModule,
+        returnModule: true,
         ...options,
     })
 
@@ -353,9 +354,14 @@ describe('viewer worker messages', () => {
 })
 
 const fileName = (url: unknown) => String(url).split('/').pop()!
-/** Opens a document without an engine from the page. */
-const openOwn = async (source: ViewerRequest & { type: 'open' }) =>
-    send({ ...source, cachedModule: undefined })
+/**
+ * Opens a document without an engine from the page, which keeps the one the
+ * worker compiles where it may compile WebAssembly itself.
+ */
+const openOwn = async (
+    source: ViewerRequest & { type: 'open' },
+    returnModule = true,
+) => send({ ...source, cachedModule: undefined, returnModule })
 const pdfFile = (path: string): ViewerRequest & { type: 'open' } => ({
     type: 'open',
     source: { pdf: new Blob([new Uint8Array(fixture(path))]) },
@@ -517,5 +523,25 @@ describe('the files next to the worker', () => {
                 layout: layout({ ir: new Blob(['{}']) }),
             }),
         ).toMatchObject({ type: 'failed' })
+    })
+
+    test('stay with a page that may not compile WebAssembly', async () => {
+        // Firefox cannot pass a module to such a page: the reply would not
+        // arrive (#392).
+        for (const source of [
+            pdfFile('pdf/letterhead.pdf'),
+            { type: 'open', source: defaultLayout } as const,
+        ]) {
+            // eslint-disable-next-line no-await-in-loop -- One document after another.
+            const opened = await openOwn(source, false)
+            if (opened.type !== 'opened') throw new Error('not opened')
+            expect(opened.cachedModule).toBeUndefined()
+        }
+        const pdf = await PDF.load(fixture('pdf/viewer-form.pdf'))
+        pdf.setProtection({ userPassword: 'geheim' })
+        const locked = new Blob([new Uint8Array(await pdf.save())])
+        expect(
+            await openOwn({ type: 'open', source: { pdf: locked } }, false),
+        ).toEqual({ type: 'locked', cachedModule: undefined })
     })
 })

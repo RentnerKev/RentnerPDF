@@ -34,6 +34,7 @@ declare const Worker: new (
     url: URL,
     options: { type: 'module' },
 ) => ViewerWorker
+declare const WebAssembly: { Module: new (bytes: Uint8Array) => object }
 
 // Bound the cache to one module per input kind. Each worker still owns
 // its own instance, document bytes and frames.
@@ -47,10 +48,27 @@ function cachedModule(kind: keyof typeof compiled, base: string | undefined) {
 
 // A page compiles the PDF engine while the worker script loads, instead of
 // after it, and sends the module with the open request. `null` marks a
-// page that cannot compile it: a failed download, a server without the
-// application/wasm type or a policy without 'wasm-unsafe-eval'. Its worker
-// compiles the engine and applies its own checks and policy.
+// page that cannot compile it: a failed download or a server without the
+// application/wasm type. Its worker compiles the engine and applies its own
+// checks and policy.
 const compiling = new Map<string | undefined, Promise<void> | null>()
+
+// A page under a policy without 'wasm-unsafe-eval' may not compile
+// WebAssembly, and Firefox cannot pass it a compiled module either: the reply
+// that carries one fails with `messageerror` (#392). Its workers compile
+// the engines. An empty module tells once whether the page may.
+let pageCompiles: boolean | undefined
+
+function mayCompile(): boolean {
+    try {
+        pageCompiles ??= !!new WebAssembly.Module(
+            Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0),
+        )
+    } catch {
+        pageCompiles = false
+    }
+    return pageCompiles
+}
 
 function viewerWasmUrl(base: string | undefined): URL {
     if (base !== undefined)
@@ -69,7 +87,8 @@ function compileOnPage(base: string | undefined): boolean {
     if (
         entry === null ||
         page.document === undefined ||
-        !page.WebAssembly?.compileStreaming
+        !page.WebAssembly?.compileStreaming ||
+        !mayCompile()
     )
         return false
     if (entry === undefined)
@@ -249,6 +268,7 @@ class ViewerClient {
                     password,
                     partial: !!this.ranges,
                     cachedModule: cachedModule(kind, this.#base),
+                    returnModule: mayCompile(),
                 })
                 this.#checkWorker(worker)
                 if (

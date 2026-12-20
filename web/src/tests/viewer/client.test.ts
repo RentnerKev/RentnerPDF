@@ -233,6 +233,68 @@ describe('replies of the viewer worker', () => {
     })
 })
 
+describe('the engine a worker compiled', () => {
+    const engine = { compiled: 'PDF engine' }
+
+    /** The engine each file is opened with and whether the page asks for it. */
+    async function openTwice(
+        open: typeof openPdf,
+    ): Promise<[object | undefined, boolean | undefined][]> {
+        const asked: [object | undefined, boolean | undefined][] = []
+        // A base of its own keeps the engine of these workers from others.
+        const assetBaseUrl = `https://engine.test/${crypto.randomUUID()}/`
+        await withWorkers(
+            (request) => {
+                if (request.type !== 'open') return undefined
+                asked.push([request.cachedModule, request.returnModule])
+                return {
+                    ...opened(),
+                    cachedModule: request.returnModule ? engine : undefined,
+                }
+            },
+            async () => {
+                const first = await open(file, { assetBaseUrl })
+                first.close()
+                const next = await open(file, { assetBaseUrl })
+                next.close()
+            },
+        )
+        return asked
+    }
+
+    test('stays with a page that may compile WebAssembly for its next file', async () => {
+        expect(await openTwice(openPdf)).toEqual([
+            [undefined, true],
+            [engine, true],
+        ])
+    })
+
+    test('stays in the workers where the page may not compile WebAssembly', async () => {
+        // As under a policy without 'wasm-unsafe-eval', which Firefox also
+        // applies to modules that a worker passes to the page (#392).
+        const { Module } = WebAssembly
+        let probes = 0
+        Reflect.set(WebAssembly, 'Module', function refuse() {
+            probes++
+            throw new WebAssembly.CompileError('blocked by CSP')
+        })
+        try {
+            // A client of its own, which has not asked the page yet.
+            const fresh = `../../viewer/client.ts?${crypto.randomUUID()}`
+            const client = (await import(
+                fresh
+            )) as typeof import('../../viewer/client.ts')
+            expect(await openTwice(client.openPdf)).toEqual([
+                [undefined, false],
+                [undefined, false],
+            ])
+            expect(probes).toBe(1)
+        } finally {
+            WebAssembly.Module = Module
+        }
+    })
+})
+
 describe('a locked file', () => {
     test('says whether a password was missing or wrong', async () => {
         const source = await locked()
@@ -345,12 +407,18 @@ describe('invoice data', () => {
     })
 
     test('a reading given up stops the worker, and the next one gets another', async () => {
+        // Give up once the first worker has the XML. Before, while the page
+        // still tries its own copy of the reader, the reading rejects with
+        // the reason of the signal and no worker reads.
+        const isReading = Promise.withResolvers<void>()
         await withRefusedReader(async (assetBaseUrl) =>
             withWorkers(
                 (request, worker) => {
                     if (request.type === 'open') return opened()
+                    if (worker !== 1) return readInWorker
                     // The first worker never answers.
-                    return worker === 1 ? new Event('idle') : readInWorker
+                    isReading.resolve()
+                    return new Event('idle')
                 },
                 async (terminated) => {
                     const pdf = await openPdf(file, { assetBaseUrl })
@@ -360,7 +428,7 @@ describe('invoice data', () => {
                         xml,
                         controller.signal,
                     )
-                    await Bun.sleep(10)
+                    await Promise.race([isReading.promise, reading])
                     controller.abort()
                     await expect(reading).rejects.toMatchObject({
                         code: 'ABORTED',

@@ -28,9 +28,11 @@ const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 // source: it tells it from a PDF by the first bytes, which a URL source has
 // to deliver before the engine starts, and reads it without a document. A
 // worker of its own writes the PDF of such an invoice (+263 B for PdfViewer,
-// 124,064 bytes).
-const viewerCoreBudget = 46 * 1024 + 128
-const viewerBudget = 121 * 1024 + 256
+// 124,064 bytes). A page asks its worker for the engine module only where it
+// may compile WebAssembly, which an empty module tells once (#392): +135 B,
+// 47,349 bytes for openPdf and 124,199 for PdfViewer.
+const viewerCoreBudget = 46 * 1024 + 256
+const viewerBudget = 121 * 1024 + 384
 // The canvas preview (1.3.1) and the parts of the viewer it shares, without
 // its toolbar, search field, sidebar and the tools for comments.
 // 1.3.2: pages keep whole device pixels and can fill the width beyond 100%,
