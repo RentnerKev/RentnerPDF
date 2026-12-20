@@ -1,6 +1,10 @@
 import { isRecord } from '../lib/runtime.ts'
 import { basename } from 'node:path'
-import { layoutBinary, viewerBinary } from '../../../scripts/engine-inputs.ts'
+import {
+    invoiceBinary,
+    layoutBinary,
+    viewerBinary,
+} from '../../../scripts/engine-inputs.ts'
 import type {
     NpmPackOutput,
     PackageIdentity,
@@ -65,7 +69,13 @@ export const viewerWasmFiles = [
     viewerBinary,
     layoutBinary,
 ] as const
-export const wasmFiles = [...engineWasmFiles, ...viewerWasmFiles] as const
+/** The invoice reader of `readXmlInvoice()`, loaded on first use. */
+export const invoiceWasmFiles = [invoiceBinary] as const
+export const wasmFiles = [
+    ...engineWasmFiles,
+    ...viewerWasmFiles,
+    ...invoiceWasmFiles,
+] as const
 const packageVersion = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
 
 export const npmPackageName = '@rentnerkev/pdf'

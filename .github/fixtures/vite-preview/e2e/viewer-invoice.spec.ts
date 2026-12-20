@@ -34,6 +34,9 @@ const pdfWith = (xml?: string): Buffer =>
         stream(xml ?? ''),
     ])
 
+/** The WebAssembly invoice reader as Vite emits it. */
+const invoiceReader = /\/rentnerpdf_invoice-[\w-]+\.wasm$/
+
 const panel = (page: Page) => page.getByRole('region', { name: 'Invoice data' })
 
 async function open(page: Page, pdf: Buffer) {
@@ -66,7 +69,14 @@ test('shows the invoice data beside the page and saves the original XML', async 
     ])
     await expect(canvas(page, 1)).toBeVisible()
     expect((await download(page, 'Download XML')).toString()).toBe(invoice)
-    expect(requests.filter((url) => !url.startsWith('blob:'))).toEqual([])
+    // The tab loads the invoice reader on first use; the XML never leaves the page.
+    expect(
+        requests.filter(
+            (url) =>
+                !url.startsWith('blob:') &&
+                !invoiceReader.test(new URL(url).pathname),
+        ),
+    ).toEqual([])
 })
 
 test('says what is wrong with other files', async ({ page }) => {

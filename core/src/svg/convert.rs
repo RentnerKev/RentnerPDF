@@ -19,7 +19,6 @@ use super::transform::{
     AspectRatio, Matrix, ViewBox, parse_aspect_ratio, parse_view_box, view_box_transform,
 };
 use super::tree::{Tree, href, is_svg, local_id};
-use super::xml::{Node, NodeId};
 use super::{
     ANIMATION_WARNING, Axis, ConversionContext, EXTERNAL_REFERENCE_WARNING, MAX_DEPTH,
     MAX_PATH_SEGMENTS, Rect, SEGMENTS_PER_ELEMENT, STOPS_PER_ELEMENT, Viewport, cycle, too_complex,
@@ -35,6 +34,7 @@ use crate::error::Error;
 use crate::hash::FxHashMap;
 use crate::limits::Limits;
 use crate::text::{TextContext, Typesetter};
+use crate::xml::{Node, NodeId};
 
 mod clip;
 

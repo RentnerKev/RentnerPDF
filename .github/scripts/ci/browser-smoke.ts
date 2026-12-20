@@ -160,6 +160,9 @@ async function checkClientGuard(
  */
 const wasmAssetUrl = /rentnerpdf_wasm_bg-[\w-]+\.wasm/g
 
+/** Raw bytes of `rentnerpdf_invoice.wasm`, which pages load on first use. */
+const invoiceWasmBudget = 256 * 1024
+
 /** Checks the production build: engine code only in the render worker. */
 export function checkBuild(dist: string): void {
     const nativeFiles = outputFiles(dist).flatMap(({ path }) => {
@@ -215,6 +218,7 @@ export function checkBuild(dist: string): void {
         'rentnerpdf/wasm/pkg/rentnerpdf_viewer.js',
         'rentnerpdf/wasm/pkg/rentnerpdf_viewer.wasm',
         'rentnerpdf/wasm/pkg/rentnerpdf_viewer_layout.wasm',
+        'rentnerpdf/wasm/pkg/rentnerpdf_invoice.wasm',
         'rentnerpdf/fonts/NotoSans-Regular.ttf',
     ].filter((path) => !existsSync(join(dist, path)))
     if (engineFiles.length > 0)
@@ -232,6 +236,15 @@ export function checkBuild(dist: string): void {
     // Limit the bytes needed for the first page of a PDF in production.
     if (statSync(join(assets, viewerWasm)).size > 2 * 1024 * 1024)
         throw new Error('PDF viewer exceeds its 2 MiB WASM budget')
+    // The viewer's invoice tab loads the invoice reader on first use, from
+    // the copy that the bundler emits for the viewer.
+    const invoiceWasm = files.find((name) =>
+        /^rentnerpdf_invoice-[\w-]+\.wasm$/.test(name),
+    )
+    if (!invoiceWasm)
+        throw new Error('Expected the bundled WASM file of the invoice reader')
+    if (statSync(join(assets, invoiceWasm)).size > invoiceWasmBudget)
+        throw new Error('The invoice reader exceeds its 256 KiB WASM budget')
     const viewer = readFileSync(join(assets, viewers[0]!), 'utf8')
     if (
         !viewer.includes(viewerWasm) ||

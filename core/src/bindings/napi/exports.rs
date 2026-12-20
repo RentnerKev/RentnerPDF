@@ -308,6 +308,42 @@ callback!(markup_debug_paths, 1, |env, args| {
     })
 });
 
+/// A limit of `readXmlInvoice()`: a number of at least 0, or Infinity.
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "the conversion saturates, and Infinity lifts the limit"
+)]
+fn invoice_limit(value: f64) -> usize {
+    value as usize
+}
+
+// The JSON of the reading of an invoice's XML, a string or bytes.
+callback!(read_xml_invoice, 6, |env, args| {
+    use crate::invoice::{Limits, Source, read};
+    let mut limits = [0; 4];
+    for (index, limit) in limits.iter_mut().enumerate() {
+        *limit = invoice_limit(env.read_double(args.required(index + 2)?)?);
+    }
+    let [input_bytes, depth, elements, attributes] = limits;
+    let limits = Limits {
+        input_bytes,
+        depth,
+        elements,
+        attributes,
+    };
+    let json = if env.read_bool(args.required(1)?)? {
+        let text = env.read_string(args.required(0)?)?;
+        guarded(|| Ok(read(Source::Text(&text), &limits).to_json()))?
+    } else {
+        let bytes = env.inspect_bytes(args.required(0)?)?;
+        let bytes = env.snapshot_shared(bytes)?;
+        let view = env.bytes().view(bytes)?;
+        guarded(|| Ok(read(Source::Bytes(view), &limits).to_json()))?
+    };
+    env.string(&json)
+});
+
 #[unsafe(no_mangle)]
 pub(super) extern "C" fn node_api_module_get_api_version_v1() -> i32 {
     // Type tags are available from Node-API version 8.
@@ -374,6 +410,10 @@ pub(super) unsafe extern "C" fn napi_register_module_v1(
                     Field::named(
                         c"markupDebugPaths",
                         env.function(c"markupDebugPaths", markup_debug_paths)?,
+                    ),
+                    Field::named(
+                        c"readXmlInvoice",
+                        env.function(c"readXmlInvoice", read_xml_invoice)?,
                     ),
                 ],
             )?;

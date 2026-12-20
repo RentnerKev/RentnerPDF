@@ -134,6 +134,20 @@ export interface NativeInvoiceFile {
 }
 
 /**
+ * The JSON of the reading of an invoice's XML (`XmlInvoiceReading`): bytes,
+ * or a string when `text` is true. The limits are numbers of at least 0;
+ * Infinity lifts one.
+ */
+export declare function readXmlInvoice(
+  xml: Uint8Array | string,
+  text: boolean,
+  maxInputBytes: number,
+  maxDepth: number,
+  maxElements: number,
+  maxAttributes: number,
+): string
+
+/**
  * Where the columnar channel's buffers are among a markup render's
  * assets (IR `DataChannel`): the cells of data-driven tables.
  */

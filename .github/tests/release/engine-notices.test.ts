@@ -9,6 +9,8 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
+    invoiceBinary,
+    invoiceTarget,
     layoutBinary,
     layoutTarget,
     viewerBinary,
@@ -92,7 +94,7 @@ test('rejects extra or substituted release inputs', () => {
     })
 })
 
-test('checks separate Cargo receipts for PDF, layout and writer binaries', () => {
+test('checks separate Cargo receipts for PDF, layout, invoice and writer binaries', () => {
     withBuild((core, inputs, engine) => {
         const viewer = join(core, viewerBinary)
         writeFileSync(viewer, 'viewer')
@@ -116,6 +118,23 @@ test('checks separate Cargo receipts for PDF, layout and writer binaries', () =>
             layout,
         )
         expect(notices(core, layout)).toContain(layoutTarget)
+        // The invoice reader is built without default features and the viewer.
+        const invoice = join(core, invoiceBinary)
+        writeFileSync(invoice, 'invoice')
+        writeCargoInputs(
+            core,
+            core,
+            { ...inputs, crates: [['path:Cargo.toml', ['viewer']]] },
+            invoice,
+        )
+        expect(() => notices(core, invoice)).toThrow('WebAssembly features')
+        writeCargoInputs(
+            core,
+            core,
+            { ...inputs, crates: [['path:Cargo.toml', []]] },
+            invoice,
+        )
+        expect(notices(core, invoice)).toContain(invoiceTarget)
         expect(notices(core, engine)).toContain('default')
         expect(notices(core, viewer)).toContain(viewerTarget)
         writeFileSync(viewer, 'other')

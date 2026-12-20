@@ -1,8 +1,9 @@
 // The entry Cloudflare Workers bundlers resolve through the `workerd`
 // export condition: the root API, with createEngine() on the WebAssembly
-// engine. The glue and its module are imported statically, so Wrangler
-// bundles them into the Worker; the root entry loads them at runtime from
-// files or URLs, which a Worker does not have.
+// engine. The glue and its module, and the invoice reader's module, are
+// imported statically, so Wrangler bundles them into the Worker; the root
+// entry loads them at runtime from files or URLs, which a Worker does not
+// have.
 import { createEngine as createHostEngine } from './engine/create-engine.ts'
 import type {
     Engine,
@@ -11,11 +12,15 @@ import type {
 } from './engine/Types/engine.ts'
 import type { RenderOptions } from './engine/Types/render-options.ts'
 import type { PdfBytes } from './engine/Types/render-result.ts'
+import { useBundledInvoiceWasm } from './invoice/xml-invoice-reader.ts'
+import invoiceModule from './wasm/pkg/rentnerpdf_invoice.wasm?module'
 import * as glue from './wasm/pkg/rentnerpdf_wasm.js'
 import wasmModule from './wasm/pkg/rentnerpdf_wasm_bg.wasm?module'
 import { useBundledWasm, type WasmBinding } from './wasm/loader.ts'
 
 export * from './index.ts'
+
+useBundledInvoiceWasm(invoiceModule)
 
 let instantiated: Promise<WasmBinding> | undefined
 

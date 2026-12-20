@@ -10,6 +10,7 @@
 #   rasterization
 # - theme: theme CSS; channel: the columnar channel's buffers
 # - fields: metadata, attachments, standards and link fields (structured)
+# - xml_invoice: the XML reader and the invoice model of e-invoices
 #
 # A standalone test tool:
 # libFuzzer needs a nightly toolchain and sanitizer flags. Run from here,
@@ -115,6 +116,13 @@ bench = false
 [[bin]]
 name = "fields"
 path = "fuzz_targets/fields.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "xml_invoice"
+path = "fuzz_targets/xml_invoice.rs"
 test = false
 doc = false
 bench = false

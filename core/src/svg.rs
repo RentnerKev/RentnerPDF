@@ -40,7 +40,6 @@ mod style;
 mod text;
 mod transform;
 mod tree;
-mod xml;
 
 #[cfg(test)]
 mod tests;
@@ -53,7 +52,7 @@ use crate::display::{Drawing, VectorOp};
 use crate::error::{Error, ErrorCode};
 use crate::limits::Limits;
 use crate::text::TextContext;
-use xml::{Document, Node, NodeId};
+use crate::xml::{self, Document, Node, NodeId};
 
 pub(crate) use transform::AspectRatio;
 
@@ -370,13 +369,16 @@ fn parse<'a>(
         xml::Limits {
             nodes: (budget * 4) as usize,
             elements: budget as usize,
+            // The symbol budget above bounds the attributes.
+            attributes: usize::MAX,
             depth: MAX_DEPTH as usize,
         },
+        xml::Detail::Full,
     )
-    .map_err(|error| match error {
-        xml::Error::NodeLimit | xml::Error::ElementLimit => too_complex(limits),
-        xml::Error::DepthLimit => too_deep(),
-        error => unsupported(format!("the SVG is not valid XML: {error}")),
+    .map_err(|error| match error.kind {
+        xml::ErrorKind::Limit(xml::Limit::Nodes | xml::Limit::Elements) => too_complex(limits),
+        xml::ErrorKind::Limit(xml::Limit::Depth) => too_deep(),
+        _ => unsupported(format!("the SVG is not valid XML: {error}")),
     })?;
     let root = svg_root(&document)?;
     if !tree::is_svg(root) || root.tag_name().name() != "svg" {

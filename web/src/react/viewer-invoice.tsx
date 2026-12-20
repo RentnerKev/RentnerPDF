@@ -1,9 +1,11 @@
 /** @jsxImportSource react */
 import { memo, type ReactElement, type ReactNode } from 'react'
 import type {
-    InvoiceSummary,
-    InvoiceSummaryParty,
-} from '../invoice/Types/summary.ts'
+    XmlInvoice,
+    XmlInvoiceAmount,
+    XmlInvoiceParty,
+    XmlInvoiceValue,
+} from '../invoice/Types/xml-invoice.ts'
 import {
     useViewerInvoice,
     type ViewerInvoiceState,
@@ -22,6 +24,14 @@ const messages: Readonly<
     failed: 'Could not read the invoice data.',
 }
 
+/** Why the tab shows no invoice data; the file is fine in another encoding. */
+const messageOf = (
+    reading: Exclude<ViewerInvoiceState, { readonly status: 'ready' }>,
+): string =>
+    reading.status === 'unreadable' && reading.encoding !== undefined
+        ? `The invoice data uses the encoding ${reading.encoding}, which is not supported.`
+        : messages[reading.status]
+
 /** Names of the codes that these invoices usually have. */
 const documentTypes: Readonly<Record<string, string>> = {
     380: 'Invoice',
@@ -31,18 +41,28 @@ const documentTypes: Readonly<Record<string, string>> = {
     389: 'Self-billed invoice',
 }
 
-const partyDetails = ({
-    name,
-    address,
-    vatId,
-    taxRegistrationId,
-}: InvoiceSummaryParty): ReactNode => {
+/** The value of the XML, or undefined for an absent or empty one. */
+const shown = (value: XmlInvoiceValue | undefined): string | undefined =>
+    value?.value || undefined
+
+/** The name of a document type code, its own entries only. */
+const documentType = (code: string): string =>
+    (Object.hasOwn(documentTypes, code) && documentTypes[code]) ||
+    `Code ${code}`
+
+const partyDetails = (party: XmlInvoiceParty | undefined): ReactNode => {
+    const address = party?.address
+    const vatId = shown(party?.vatId)
+    const taxRegistrationId = shown(party?.taxRegistrationId)
     const lines = [
-        name,
-        address.line1,
-        address.line2,
-        [address.postalCode, address.city].filter(Boolean).join(' '),
-        address.countryCode,
+        shown(party?.name),
+        shown(address?.line1),
+        shown(address?.line2),
+        shown(address?.line3),
+        [shown(address?.postalCode), shown(address?.city)]
+            .filter(Boolean)
+            .join(' '),
+        shown(address?.countryCode),
         vatId && `VAT ID ${vatId}`,
         taxRegistrationId && `Tax number ${taxRegistrationId}`,
     ].filter(Boolean)
@@ -69,48 +89,58 @@ function Field({
 
 function Summary({
     part,
-    summary,
+    invoice,
 }: {
     readonly part: ViewerPart
-    readonly summary: InvoiceSummary
+    readonly invoice: XmlInvoice
 }): ReactElement {
-    const { profile, number, typeCode, issueDate, currency, totals } = summary
-    const amount = (value: string | undefined) =>
-        value && [value, currency].filter(Boolean).join(' ')
+    const { totals } = invoice
+    const typeCode = shown(invoice.typeCode)
+    const currency = shown(invoice.currency)
+    // An amount in another currency, such as VAT, names its own.
+    const amount = (value: XmlInvoiceAmount | undefined) =>
+        shown(value) &&
+        [shown(value), shown(value?.currency) ?? currency]
+            .filter(Boolean)
+            .join(' ')
     return (
         <dl {...part('invoiceData')}>
-            <Field label="Invoice number">{number}</Field>
+            <Field label="Invoice number">{shown(invoice.number)}</Field>
             <Field label="Document type">
-                {typeCode && (documentTypes[typeCode] ?? `Code ${typeCode}`)}
+                {typeCode && documentType(typeCode)}
             </Field>
-            <Field label="Issue date">{issueDate}</Field>
-            <Field label="Seller">{partyDetails(summary.seller)}</Field>
-            <Field label="Buyer">{partyDetails(summary.buyer)}</Field>
+            <Field label="Issue date">{shown(invoice.issueDate)}</Field>
+            <Field label="Seller">{partyDetails(invoice.seller)}</Field>
+            <Field label="Buyer">{partyDetails(invoice.buyer)}</Field>
             <Field label="Currency">{currency}</Field>
             <Field label="Total without VAT">
                 {amount(totals.taxExclusive)}
             </Field>
-            {totals.taxTotal && (
+            {shown(totals.taxTotal) && (
                 <Field label="VAT">{amount(totals.taxTotal)}</Field>
             )}
             <Field label="Total with VAT">{amount(totals.taxInclusive)}</Field>
-            {totals.prepaid && (
-                <Field label="Paid in advance">{amount(totals.prepaid)}</Field>
+            {shown(totals.prepaidAmount) && (
+                <Field label="Paid in advance">
+                    {amount(totals.prepaidAmount)}
+                </Field>
             )}
             <Field label="Amount due">{amount(totals.payableAmount)}</Field>
-            <Field label="Profile">{profile}</Field>
+            <Field label="Profile">
+                {invoice.profile ?? shown(invoice.specificationId)}
+            </Field>
         </dl>
     )
 }
 
-/** Shows the invoice data that a Factur-X or ZUGFeRD file contains. */
+/** Shows the invoice data that a Factur-X, ZUGFeRD or XRechnung file contains. */
 export const ViewerInvoice = memo(function ViewerInvoice({
     part,
     document,
     onError,
 }: ViewerInvoiceProps): ReactElement {
     const { state, handler } = useViewerInvoice(document, onError)
-    const { invoice } = state
+    const { invoice: reading } = state
     return (
         <>
             <div
@@ -119,15 +149,15 @@ export const ViewerInvoice = memo(function ViewerInvoice({
                 tabIndex={0}
                 style={thumbnailScroll}
             >
-                {invoice.status === 'ready' ? (
-                    <Summary part={part} summary={invoice.summary} />
+                {reading.status === 'ready' ? (
+                    <Summary part={part} invoice={reading.invoice} />
                 ) : (
                     <p role="status" {...part('sidebarMessage')}>
-                        {messages[invoice.status]}
+                        {messageOf(reading)}
                     </p>
                 )}
             </div>
-            {invoice.file && (
+            {reading.file && (
                 <div {...part('invoiceFooter')}>
                     <button
                         type="button"

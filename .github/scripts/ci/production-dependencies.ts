@@ -24,6 +24,11 @@ const graphs: CargoGraph[] = [
         features: ['--no-default-features', '--features', 'viewer'],
     },
     {
+        name: 'WASM invoice reader',
+        target: wasmTarget,
+        features: ['--no-default-features'],
+    },
+    {
         name: 'Engine with all features',
         target: 'all',
         features: ['--all-features'],

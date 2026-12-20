@@ -13,9 +13,9 @@
 use std::ops::Range;
 
 use super::source_range;
-use super::xml::{Document, Node, NodeId};
 use crate::hash::FxHashMap;
 use crate::style::{CssValueSyntax, split_top_level_with};
+use crate::xml::{Document, Node, NodeId};
 
 /// Element × selector term steps the matching may take.
 pub(super) const MAX_SELECTOR_STEPS: u64 = 50_000_000;

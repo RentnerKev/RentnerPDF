@@ -30,7 +30,6 @@ import {
 } from './client-root.ts'
 import { withPageDocument } from './page-document.ts'
 import { fixture } from '../fixtures.ts'
-import { withDomParser } from '../invoice/dom-parser.ts'
 
 // React exposes act() in its development build.
 const clientTest = test.skipIf(process.env.NODE_ENV === 'production')
@@ -386,44 +385,71 @@ clientTest('shows the invoice data of the PDF and saves its XML', async () => {
     const document = fakeDocument({
         getInvoiceFile: async () => invoiceFile(xml),
     })
-    const show = () =>
-        withViewer(
-            ready(document),
-            async ({ get, until, viewport, errors }) => {
-                const panel = get('Invoice data')
-                await until(() => byTag(panel, 'DL').length === 1)
-                const rows = byTag(panel, 'DL')[0]!.children.map((row) =>
-                    row.children.map(({ textContent }) => textContent),
+    await withViewer(
+        ready(document),
+        async ({ get, until, viewport, errors }) => {
+            const panel = get('Invoice data')
+            await until(() => byTag(panel, 'DL').length === 1)
+            const rows = byTag(panel, 'DL')[0]!.children.map((row) =>
+                row.children.map(({ textContent }) => textContent),
+            )
+            expect(rows).toEqual([
+                ['Invoice number', 'RE-2026-0042'],
+                ['Document type', 'Invoice'],
+                ['Issue date', '2026-12-01'],
+                [
+                    'Seller',
+                    'Muster IT GmbHMusterstraße 112345 MusterstadtDEVAT ID DE123456789',
+                ],
+                ['Buyer', 'Beispiel AGBeispielweg 254321 BeispielstadtDE'],
+                ['Currency', 'EUR'],
+                ['Total without VAT', '705.00 EUR'],
+                ['VAT', '133.95 EUR'],
+                ['Total with VAT', '838.95 EUR'],
+                ['Amount due', '838.95 EUR'],
+                ['Profile', 'EN 16931'],
+            ])
+            await withPageDocument(async ({ downloads }) => {
+                await fire(
+                    byText(viewport.parentNode!, 'Download XML'),
+                    'click',
                 )
-                expect(rows).toEqual([
-                    ['Invoice number', 'RE-2026-0042'],
-                    ['Document type', 'Invoice'],
-                    ['Issue date', '2026-12-01'],
-                    [
-                        'Seller',
-                        'Muster IT GmbHMusterstraße 112345 MusterstadtDEVAT ID DE123456789',
-                    ],
-                    ['Buyer', 'Beispiel AGBeispielweg 254321 BeispielstadtDE'],
-                    ['Currency', 'EUR'],
-                    ['Total without VAT', '705.00 EUR'],
-                    ['VAT', '133.95 EUR'],
-                    ['Total with VAT', '838.95 EUR'],
-                    ['Amount due', '838.95 EUR'],
-                    ['Profile', 'EN 16931'],
-                ])
-                await withPageDocument(async ({ downloads }) => {
-                    await fire(
-                        byText(viewport.parentNode!, 'Download XML'),
-                        'click',
-                    )
-                    expect(downloads[0]?.name).toBe('ZUGFeRD_invoice.xml')
-                    expect(await downloads[0]!.file).toEqual(xml)
-                })
-                expect(errors).toEqual([])
-            },
-            { tools: invoiceTools, sidebar: 'invoice' },
-        )
-    await withDomParser(show)
+                expect(downloads[0]?.name).toBe('ZUGFeRD_invoice.xml')
+                expect(await downloads[0]!.file).toEqual(xml)
+            })
+            expect(errors).toEqual([])
+        },
+        { tools: invoiceTools, sidebar: 'invoice' },
+    )
+})
+
+clientTest('shows the invoice data of a UBL credit note', async () => {
+    const document = fakeDocument({
+        getInvoiceFile: async () =>
+            invoiceFile(fixture('e-invoices/all-fields-credit-note.ubl.xml')),
+    })
+    await withViewer(
+        ready(document),
+        async ({ get, until, errors }) => {
+            const panel = get('Invoice data')
+            await until(() => byTag(panel, 'DL').length === 1)
+            const rows = Object.fromEntries(
+                byTag(panel, 'DL')[0]!.children.map((row) =>
+                    row.children.map(({ textContent }) => textContent),
+                ),
+            )
+            expect(rows).toMatchObject({
+                'Invoice number': 'CN-2026-0099',
+                'Document type': 'Credit note',
+                'Issue date': '2026-12-18',
+                'Paid in advance': '20.00 EUR',
+                'Amount due': '256.11 EUR',
+                Profile: 'XRECHNUNG',
+            })
+            expect(errors).toEqual([])
+        },
+        { tools: invoiceTools, sidebar: 'invoice' },
+    )
 })
 
 clientTest('says why there is no invoice data to show', async () => {
@@ -432,40 +458,132 @@ clientTest('says why there is no invoice data to show', async () => {
         [undefined, 'contains no invoice data', false],
         ['', 'is damaged', false],
         ['<Invoice>', 'is damaged', true],
+        // The reader refuses the multi-byte encodings of Chinese, Japanese and Korean.
+        [
+            '<?xml version="1.0" encoding="Shift_JIS"?><Invoice/>',
+            'The invoice data uses the encoding Shift_JIS, which is not supported.',
+            true,
+        ],
+        // Bytes invalid in a supported encoding are damaged.
+        [Buffer.from('<Invoice>\xE4</Invoice>', 'latin1'), 'is damaged', true],
         ['<Invoice/>', 'cannot show this kind', true],
         [failure, 'Could not read', false],
     ] as const
-    await withDomParser(async () => {
-        for (const [content, message, hasFile] of cases) {
-            const reading = Promise.withResolvers<void>()
-            const document = fakeDocument({
-                getInvoiceFile: async () => {
-                    await reading.promise
-                    if (content instanceof Error) throw content
-                    return content === undefined
-                        ? undefined
-                        : invoiceFile(content)
-                },
-            })
-            // eslint-disable-next-line no-await-in-loop -- One viewer after another.
-            await withViewer(
-                ready(document),
-                async ({ get, until, errors }) => {
-                    const panel = get('Invoice data')
-                    expect(panel.textContent).toBe('Reading the invoice data…')
-                    reading.resolve()
-                    await until(() => panel.textContent.includes(message))
-                    expect(
-                        labels(panel.parentNode!).includes('Download XML'),
-                    ).toBe(hasFile)
-                    expect(errors).toEqual(
-                        content instanceof Error ? [failure] : [],
-                    )
-                },
-                { tools: invoiceTools, sidebar: 'invoice' },
-            )
+    for (const [content, message, hasFile] of cases) {
+        const reading = Promise.withResolvers<void>()
+        const document = fakeDocument({
+            getInvoiceFile: async () => {
+                await reading.promise
+                if (content instanceof Error) throw content
+                return content === undefined ? undefined : invoiceFile(content)
+            },
+        })
+        // eslint-disable-next-line no-await-in-loop -- One viewer after another.
+        await withViewer(
+            ready(document),
+            async ({ get, until, errors }) => {
+                const panel = get('Invoice data')
+                expect(panel.textContent).toBe('Reading the invoice data…')
+                reading.resolve()
+                await until(() => panel.textContent.includes(message))
+                expect(labels(panel.parentNode!).includes('Download XML')).toBe(
+                    hasFile,
+                )
+                expect(errors).toEqual(
+                    content instanceof Error ? [failure] : [],
+                )
+            },
+            { tools: invoiceTools, sidebar: 'invoice' },
+        )
+    }
+})
+
+clientTest(
+    'names other type codes and the currency of each amount',
+    async () => {
+        const xml = `<rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100">
+<rsm:ExchangedDocument><ram:TypeCode>constructor</ram:TypeCode></rsm:ExchangedDocument>
+<rsm:SupplyChainTradeTransaction><ram:ApplicableHeaderTradeSettlement><ram:InvoiceCurrencyCode>CHF</ram:InvoiceCurrencyCode>
+<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:TaxBasisTotalAmount>50.00</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID="EUR">8.50</ram:TaxTotalAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+</ram:ApplicableHeaderTradeSettlement></rsm:SupplyChainTradeTransaction></rsm:CrossIndustryInvoice>`
+        const document = fakeDocument({
+            getInvoiceFile: async () => invoiceFile(xml),
+        })
+        await withViewer(
+            ready(document),
+            async ({ get, until, errors }) => {
+                const panel = get('Invoice data')
+                await until(() => byTag(panel, 'DL').length === 1)
+                const rows = Object.fromEntries(
+                    byTag(panel, 'DL')[0]!.children.map((row) =>
+                        row.children.map(({ textContent }) => textContent),
+                    ),
+                )
+                expect(rows).toMatchObject({
+                    'Document type': 'Code constructor',
+                    Currency: 'CHF',
+                    'Total without VAT': '50.00 CHF',
+                    VAT: '8.50 EUR',
+                })
+                expect(errors).toEqual([])
+            },
+            { tools: invoiceTools, sidebar: 'invoice' },
+        )
+    },
+)
+
+clientTest('keeps the XML to save when the invoice reader fails', async () => {
+    const failure = new Error('no reader')
+    // A file whose bytes the reader cannot get, as when its module fails to load.
+    const xml = new (class extends Blob {
+        override arrayBuffer(): Promise<ArrayBuffer> {
+            return Promise.reject(failure)
         }
+    })(['<Invoice/>'])
+    const document = fakeDocument({
+        getInvoiceFile: async () => ({ name: 'invoice.xml', xml }),
     })
+    await withViewer(
+        ready(document),
+        async ({ get, until, errors }) => {
+            const panel = get('Invoice data')
+            await until(() => panel.textContent.includes('Could not read'))
+            expect(labels(panel.parentNode!).includes('Download XML')).toBe(
+                true,
+            )
+            expect(errors).toEqual([failure])
+        },
+        { tools: invoiceTools, sidebar: 'invoice' },
+    )
+})
+
+clientTest('offers the XML to save while the invoice is read', async () => {
+    const bytes = Promise.withResolvers<ArrayBuffer>()
+    // Bytes that arrive late stand in for a reader that loads slowly.
+    const xml = new (class extends Blob {
+        override arrayBuffer(): Promise<ArrayBuffer> {
+            return bytes.promise
+        }
+    })(['<Invoice/>'])
+    const document = fakeDocument({
+        getInvoiceFile: async () => ({ name: 'invoice.xml', xml }),
+    })
+    await withViewer(
+        ready(document),
+        async ({ get, until, errors }) => {
+            const panel = get('Invoice data')
+            await until(() =>
+                labels(panel.parentNode!).includes('Download XML'),
+            )
+            expect(panel.textContent).toBe('Reading the invoice data…')
+            bytes.resolve(await new Blob(['<Invoice/>']).arrayBuffer())
+            await until(() =>
+                panel.textContent.includes('cannot show this kind'),
+            )
+            expect(errors).toEqual([])
+        },
+        { tools: invoiceTools, sidebar: 'invoice' },
+    )
 })
 
 clientTest(

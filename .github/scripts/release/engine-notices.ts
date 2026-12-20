@@ -5,6 +5,7 @@ import {
     engineInputsFile,
     sha256,
     engineTarget,
+    invoiceTarget,
     layoutTarget,
     viewerTarget,
     wasmTarget,
@@ -70,12 +71,12 @@ function readEngineInputs(
         )
     if (target === wasmTarget) {
         const variant = engineTarget(target, binary)
-        const viewer = variant !== wasmTarget
+        const viewer = variant === viewerTarget || variant === layoutTarget
         if (receipt.crates[0][1].includes('viewer') !== viewer)
             throw new Error(
                 'WebAssembly features do not match the packaged binary',
             )
-        if (viewer) return { ...receipt, target: variant }
+        if (variant !== wasmTarget) return { ...receipt, target: variant }
     }
     return receipt
 }
@@ -83,7 +84,8 @@ function readEngineInputs(
 function engineReleaseProfile(target: string): string {
     return target === wasmTarget ||
         target === viewerTarget ||
-        target === layoutTarget
+        target === layoutTarget ||
+        target === invoiceTarget
         ? 'wasm-release'
         : 'release'
 }

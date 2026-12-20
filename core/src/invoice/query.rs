@@ -1,0 +1,323 @@
+//! Finding the elements of an invoice and turning them into located values.
+//! Paths name elements by qualified names such as `ram:ID`, whose prefixes
+//! the syntaxes define; the prefixes of the document do not matter.
+
+use std::cell::Cell;
+
+use crate::xml::{Document, Locations, Node};
+
+use super::model::{
+    AllowanceCharge, Amount, BinaryObject, Classification, Date, Identifier, Location, Profile,
+    Quantity, Value,
+};
+
+pub(super) const CII: &str = "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100";
+pub(super) const UBL_INVOICE: &str = "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2";
+pub(super) const UBL_CREDIT_NOTE: &str =
+    "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2";
+
+fn namespace(prefix: &str) -> Option<&'static str> {
+    Some(match prefix {
+        "rsm" => CII,
+        "ram" => {
+            "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100"
+        }
+        "udt" => "urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100",
+        "qdt" => "urn:un:unece:uncefact:data:standard:QualifiedDataType:100",
+        "cac" => "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2",
+        "cbc" => "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2",
+        _ => return None,
+    })
+}
+
+/// True if `node` is an element of the qualified name `step`.
+fn matches(node: Node<'_, '_>, step: &str) -> bool {
+    if !node.is_element() {
+        return false;
+    }
+    let Some((prefix, local)) = step.split_once(':') else {
+        return false;
+    };
+    let name = node.tag_name();
+    name.name() == local && name.namespace().is_some() && name.namespace() == namespace(prefix)
+}
+
+/// Element lookups along a path of qualified names separated by `/`.
+pub(super) trait Query<'a, 'input>: Copy {
+    fn element(self) -> Option<Node<'a, 'input>>;
+
+    /// The first element along the path.
+    fn first(self, path: &str) -> Option<Node<'a, 'input>> {
+        path.split('/').try_fold(self.element()?, |element, step| {
+            element.children().find(|child| matches(*child, step))
+        })
+    }
+
+    /// Every child of the last name of the path in the first element along
+    /// the rest of it.
+    fn all(self, path: &str) -> Vec<Node<'a, 'input>> {
+        let (container, last) = match path.rsplit_once('/') {
+            Some((rest, last)) => (self.first(rest), last),
+            None => (self.element(), path),
+        };
+        container.map_or_else(Vec::new, |container| {
+            container
+                .children()
+                .filter(|child| matches(*child, last))
+                .collect()
+        })
+    }
+}
+
+impl<'a, 'input> Query<'a, 'input> for Node<'a, 'input> {
+    fn element(self) -> Option<Node<'a, 'input>> {
+        Some(self)
+    }
+}
+
+impl<'a, 'input> Query<'a, 'input> for Option<Node<'a, 'input>> {
+    fn element(self) -> Option<Node<'a, 'input>> {
+        self
+    }
+}
+
+/// The first element along the path in any of the parents.
+pub(super) fn first_in<'a, 'input>(
+    parents: &[Node<'a, 'input>],
+    path: &str,
+) -> Option<Node<'a, 'input>> {
+    parents.iter().find_map(|parent| parent.first(path))
+}
+
+fn trim(text: &str) -> &str {
+    text.trim_matches([' ', '\t', '\n', '\r'])
+}
+
+/// True if the first element along the path has the value `expected`.
+pub(super) fn has_value<'a, 'input: 'a>(
+    parent: impl Query<'a, 'input>,
+    path: &str,
+    expected: &str,
+) -> bool {
+    parent
+        .first(path)
+        .is_some_and(|element| trim(&element.own_text()) == expected)
+}
+
+/// The value of an attribute without a prefix, without surrounding space.
+pub(super) fn attribute_value<'a>(element: Option<Node<'a, '_>>, local: &str) -> Option<&'a str> {
+    element?
+        .attributes()
+        .find(|attribute| attribute.namespace().is_none() && attribute.name() == local)
+        .map(|attribute| trim(attribute.value()))
+}
+
+/// Turns elements into values with their locations.
+pub(super) struct Reader {
+    locations: Locations,
+    /// The bytes that the paths of the locations may still take. Each value
+    /// repeats the names of its ancestors, so paths can take far more than
+    /// the XML: long names on many values.
+    path_budget: Cell<usize>,
+    /// True once a path did not fit the budget.
+    exhausted: Cell<bool>,
+}
+
+impl Reader {
+    /// A reader whose paths take at most `path_budget` bytes.
+    pub(super) fn new(document: &Document<'_>, path_budget: usize) -> Self {
+        Self {
+            locations: Locations::new(document),
+            path_budget: Cell::new(path_budget),
+            exhausted: Cell::new(false),
+        }
+    }
+
+    /// True if the paths took more than the budget: the reading is incomplete.
+    pub(super) fn exhausted(&self) -> bool {
+        self.exhausted.get()
+    }
+
+    /// The path of an element followed by `suffix`; empty beyond the budget.
+    fn path(&self, element: Node<'_, '_>, suffix: &str) -> String {
+        let length = self
+            .locations
+            .path_len(element)
+            .saturating_add(suffix.len());
+        let left = self.path_budget.get();
+        if self.exhausted.get() || length > left {
+            self.exhausted.set(true);
+            return String::new();
+        }
+        self.path_budget.set(left - length);
+        let mut path = String::with_capacity(length);
+        self.locations.write_path(element, &mut path);
+        path.push_str(suffix);
+        path
+    }
+
+    pub(super) fn location(&self, element: Node<'_, '_>) -> Location {
+        let (line, column) = self.locations.line_column(element);
+        Location {
+            line,
+            column,
+            path: self.path(element, ""),
+        }
+    }
+
+    /// The value of an element, or None without one.
+    pub(super) fn value(&self, element: Option<Node<'_, '_>>) -> Option<Value> {
+        let element = element?;
+        let text = element.own_text().into_owned();
+        Some(Value {
+            value: trim(&text).to_owned(),
+            text,
+            location: self.location(element),
+        })
+    }
+
+    /// The value of the first element along the path.
+    pub(super) fn text<'a, 'input>(
+        &self,
+        parent: impl Query<'a, 'input>,
+        path: &str,
+    ) -> Option<Value>
+    where
+        'input: 'a,
+    {
+        self.value(parent.first(path))
+    }
+
+    /// The value of an attribute without a prefix.
+    pub(super) fn attribute(&self, element: Option<Node<'_, '_>>, local: &str) -> Option<Value> {
+        let element = element?;
+        let attribute = element
+            .attributes()
+            .find(|attribute| attribute.namespace().is_none() && attribute.name() == local)?;
+        let (line, column) = self.locations.line_column(element);
+        let path = self.path(element, &format!("/@{}", attribute.name()));
+        Some(Value {
+            value: trim(attribute.value()).to_owned(),
+            text: attribute.value().to_owned(),
+            location: Location { line, column, path },
+        })
+    }
+
+    pub(super) fn amount(&self, element: Option<Node<'_, '_>>) -> Option<Amount> {
+        Some(Amount {
+            value: self.value(element)?,
+            currency: self.attribute(element, "currencyID"),
+        })
+    }
+
+    pub(super) fn quantity(&self, element: Option<Node<'_, '_>>) -> Option<Quantity> {
+        Some(Quantity {
+            value: self.value(element)?,
+            unit_code: self.attribute(element, "unitCode"),
+        })
+    }
+
+    pub(super) fn identifier(&self, element: Option<Node<'_, '_>>) -> Option<Identifier> {
+        Some(Identifier {
+            value: self.value(element)?,
+            scheme: self.attribute(element, "schemeID"),
+        })
+    }
+
+    pub(super) fn classification(&self, element: Option<Node<'_, '_>>) -> Option<Classification> {
+        Some(Classification {
+            value: self.value(element)?,
+            scheme: self.attribute(element, "listID"),
+            scheme_version: self.attribute(element, "listVersionID"),
+        })
+    }
+
+    pub(super) fn binary_object(&self, element: Option<Node<'_, '_>>) -> Option<BinaryObject> {
+        Some(BinaryObject {
+            value: self.value(element)?,
+            mime_code: self.attribute(element, "mimeCode"),
+            filename: self.attribute(element, "filename"),
+        })
+    }
+
+    /// A date of UBL (YYYY-MM-DD) or of CII with its format code.
+    pub(super) fn date(&self, element: Option<Node<'_, '_>>) -> Option<Date> {
+        let mut value = self.value(element)?;
+        let format = self.attribute(element, "format");
+        // Format 102 of UN/CEFACT, which EN 16931 requires in CII, is YYYYMMDD.
+        let digits = value.value.as_bytes();
+        if format.as_ref().is_some_and(|format| format.value == "102")
+            && digits.len() == 8
+            && digits.iter().all(u8::is_ascii_digit)
+        {
+            let date = &value.value;
+            value.value = format!("{}-{}-{}", &date[..4], &date[4..6], &date[6..]);
+        }
+        Some(Date { value, format })
+    }
+}
+
+/// The specifications of XRechnung, its extension included.
+const XRECHNUNG: [&str; 3] = [
+    "urn:xoev-de:kosit:standard:xrechnung_",
+    "urn:xeinkauf.de:kosit:xrechnung_",
+    "urn:xeinkauf.de:kosit:extension:xrechnung_",
+];
+
+/// The profiles of Factur-X and ZUGFeRD 2.x by their specifications.
+const FACTUR_X: [&str; 2] = ["urn:factur-x.eu:1p0:", "urn:zugferd.de:2p0:"];
+
+/// True for the specification `family` of XRechnung with a version such as
+/// `3.0`: numbers separated by dots, at least two of them.
+fn is_xrechnung(part: &str, family: &str) -> bool {
+    part.strip_prefix(family).is_some_and(|version| {
+        let mut numbers = version.split('.');
+        let all_digits = numbers
+            .clone()
+            .all(|number| !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit()));
+        all_digits && numbers.nth(1).is_some()
+    })
+}
+
+/// The known profile that a specification identifier (BT-24) names, case
+/// ignored. Each `#` adds a specification that the identifier conforms to;
+/// the last one names the profile of Factur-X and ZUGFeRD.
+pub(super) fn profile(specification_id: Option<&Value>) -> Option<Profile> {
+    let id = specification_id
+        .map_or("", |id| id.value.as_str())
+        .to_ascii_lowercase();
+    if id == "urn:cen.eu:en16931:2017" {
+        return Some(Profile::En16931);
+    }
+    if id
+        .split('#')
+        .any(|part| XRECHNUNG.iter().any(|family| is_xrechnung(part, family)))
+    {
+        return Some(Profile::XRechnung);
+    }
+    let last = id.rsplit('#').next()?;
+    match FACTUR_X
+        .iter()
+        .find_map(|family| last.strip_prefix(family))?
+    {
+        "minimum" => Some(Profile::Minimum),
+        "basicwl" => Some(Profile::BasicWl),
+        "basic" => Some(Profile::Basic),
+        "extended" => Some(Profile::Extended),
+        _ => None,
+    }
+}
+
+/// True for the indicator of a charge, as xs:boolean writes it.
+fn is_charge(indicator: Option<&Value>) -> bool {
+    indicator.is_some_and(|indicator| indicator.value == "true" || indicator.value == "1")
+}
+
+/// Allowances and charges apart, each in the order of the XML.
+pub(super) fn split_charges(
+    entries: Vec<AllowanceCharge>,
+) -> (Vec<AllowanceCharge>, Vec<AllowanceCharge>) {
+    entries
+        .into_iter()
+        .partition(|entry| !is_charge(entry.charge_indicator.as_ref()))
+}

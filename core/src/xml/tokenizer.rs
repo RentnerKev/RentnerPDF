@@ -1,5 +1,9 @@
 //! Borrowed tokens for XML 1.0, with namespace-qualified names and no DTDs.
 
+use std::ops::Range;
+
+use super::error::{Error, ErrorKind, Syntax};
+use super::source_range;
 use super::value::{RawValue, ValueKind};
 use crate::xml_name::{is_name_char, is_name_start};
 
@@ -7,6 +11,18 @@ use crate::xml_name::{is_name_char, is_name_start};
 pub(super) struct Name<'input> {
     pub(super) prefix: Option<&'input str>,
     pub(super) local: &'input str,
+}
+
+impl Name<'_> {
+    /// The qualified name as written, as a range of `source`.
+    pub(super) fn qualified(self, source: &str) -> Range<usize> {
+        let start = source_range(source, self.prefix.unwrap_or(self.local));
+        let end = source_range(source, self.local);
+        match (start, end) {
+            (Some(start), Some(end)) => start.start..end.end,
+            _ => 0..0,
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -32,16 +48,11 @@ pub(super) struct SpannedToken<'input> {
     pub(super) token: Token<'input>,
 }
 
-#[derive(Debug)]
-pub(super) struct SyntaxError {
-    pub(super) offset: usize,
-    pub(super) message: &'static str,
-}
-
 enum State {
     Initial,
     Content,
-    StartTag,
+    /// Inside the start tag whose qualified name has this range.
+    StartTag(Range<usize>),
 }
 
 pub(super) struct Tokenizer<'input> {
@@ -59,13 +70,16 @@ impl<'input> Tokenizer<'input> {
         }
     }
 
-    pub(super) fn next(&mut self) -> Result<Option<SpannedToken<'input>>, SyntaxError> {
-        match self.state {
+    pub(super) fn next(&mut self) -> Result<Option<SpannedToken<'input>>, Error> {
+        match &self.state {
             State::Initial => {
                 self.declaration()?;
                 self.state = State::Content;
             }
-            State::StartTag => return self.start_tag().map(Some),
+            State::StartTag(name) => {
+                let name = name.clone();
+                return self.start_tag(name).map(Some);
+            }
             State::Content => {}
         }
 
@@ -76,36 +90,37 @@ impl<'input> Tokenizer<'input> {
         }
 
         let token = if self.consume("<!--") {
-            let comment = self.delimited("-->", "unterminated XML comment")?;
-            if comment.contains("--") || comment.ends_with('-') {
-                return Err(SyntaxError {
-                    offset,
-                    message: "invalid XML comment",
-                });
-            }
+            self.comment()?;
             Token::Comment
         } else if self.consume("<![CDATA[") {
             let (value, invalid) = self.scan_value(ValueKind::Cdata, |byte, tail| {
                 byte == b']' && tail.starts_with(b"]]>")
             });
             if value.raw.len() == self.remaining().len() {
-                return Err(self.error("unterminated CDATA section"));
+                return Err(Error::syntax(self.input.len(), Syntax::UnclosedCdata));
             }
             check_character(invalid)?;
             self.offset += value.raw.len() + 3;
             Token::Cdata(value)
-        } else if self.consume("<?") {
+        } else if remaining.starts_with("<?") {
             Token::Pi(self.processing_instruction()?)
         } else if self.consume("</") {
             let name = self.qualified_name()?;
             self.skip_space();
-            self.require(">", "expected '>' after XML closing tag")?;
+            if !self.consume(">") {
+                return Err(self.error(Syntax::ExpectedEndTagClose(name.qualified(self.input))));
+            }
             Token::End(name)
+        } else if remaining.starts_with("<!DOCTYPE") {
+            return Err(Error {
+                kind: ErrorKind::Doctype,
+                offset,
+            });
         } else if remaining.starts_with("<!") {
-            return Err(self.error("DTD and markup declarations are not supported"));
+            return Err(self.error(Syntax::MarkupDeclaration));
         } else if self.consume("<") {
             let name = self.qualified_name()?;
-            self.state = State::StartTag;
+            self.state = State::StartTag(name.qualified(self.input));
             Token::Start(name)
         } else {
             let mut cdata_end = None;
@@ -117,10 +132,7 @@ impl<'input> Tokenizer<'input> {
             });
             check_character(invalid)?;
             if let Some(position) = cdata_end {
-                return Err(SyntaxError {
-                    offset: offset + position,
-                    message: "unexpected ']]>' in XML text",
-                });
+                return Err(Error::syntax(offset + position, Syntax::CdataEndInText));
             }
             self.offset += text.raw.len();
             Token::Text(text)
@@ -129,7 +141,7 @@ impl<'input> Tokenizer<'input> {
         Ok(Some(SpannedToken { offset, token }))
     }
 
-    fn start_tag(&mut self) -> Result<SpannedToken<'input>, SyntaxError> {
+    fn start_tag(&mut self, name: Range<usize>) -> Result<SpannedToken<'input>, Error> {
         let has_space = self.skip_space();
         let offset = self.offset;
         let token = if self.consume("/>") {
@@ -140,36 +152,62 @@ impl<'input> Tokenizer<'input> {
             Token::OpenEnd { empty: false }
         } else {
             if self.remaining().is_empty() {
-                return Err(self.error("unterminated XML start tag"));
+                return Err(self.error(Syntax::UnclosedStartTag(name)));
             }
             if !has_space {
-                return Err(self.error("expected whitespace before XML attribute"));
+                return Err(self.error(Syntax::ExpectedSpaceBeforeAttribute));
             }
             let name = self.qualified_name()?;
-            let value = self.quoted_value()?;
+            let value = self.quoted_value(name.qualified(self.input))?;
             Token::Attribute { name, value }
         };
         Ok(SpannedToken { offset, token })
     }
 
-    fn declaration(&mut self) -> Result<(), SyntaxError> {
+    /// The comment after `<!--`, which ends at its first `--`.
+    fn comment(&mut self) -> Result<(), Error> {
+        let remaining = self.remaining();
+        let end = remaining
+            .find("--")
+            .ok_or_else(|| Error::syntax(self.input.len(), Syntax::UnclosedComment))?;
+        if remaining.as_bytes().get(end + 2) != Some(&b'>') {
+            return Err(Error::syntax(
+                self.offset + end,
+                Syntax::DoubleHyphenInComment,
+            ));
+        }
+        validate_characters(&remaining[..end], self.offset)?;
+        self.offset += end + 3;
+        Ok(())
+    }
+
+    /// The XML declaration, which only the start of the document may have.
+    fn declaration(&mut self) -> Result<(), Error> {
+        let start = self.offset;
         if !self
             .remaining()
             .strip_prefix("<?xml")
             .and_then(|tail| tail.as_bytes().first().copied())
-            .is_some_and(is_xml_space)
+            .is_some_and(|byte| byte == b'?' || is_xml_space(byte))
         {
             return Ok(());
         }
-
         self.offset += "<?xml".len();
-        self.skip_space();
+        self.declaration_fields()
+            .map_err(|_| Error::syntax(start, Syntax::InvalidDeclaration))
+    }
+
+    fn declaration_fields(&mut self) -> Result<(), Error> {
+        let invalid = || Error::syntax(0, Syntax::InvalidDeclaration);
+        if !self.skip_space() {
+            return Err(invalid());
+        }
         let version = self.declaration_value("version")?;
         if !version
             .strip_prefix("1.")
             .is_some_and(|digits| !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
         {
-            return Err(self.error("invalid XML version"));
+            return Err(invalid());
         }
 
         let mut has_space = self.skip_space();
@@ -179,42 +217,52 @@ impl<'input> Tokenizer<'input> {
             if !bytes.next().is_some_and(|b| b.is_ascii_alphabetic())
                 || !bytes.all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
             {
-                return Err(self.error("invalid XML encoding name"));
+                return Err(invalid());
             }
             has_space = self.skip_space();
         }
         if has_space && self.remaining().starts_with("standalone") {
             let standalone = self.declaration_value("standalone")?;
             if !matches!(standalone, "yes" | "no") {
-                return Err(self.error("invalid XML standalone value"));
+                return Err(invalid());
             }
             self.skip_space();
         }
-        self.require("?>", "expected '?>' after XML declaration")
+        if self.consume("?>") {
+            Ok(())
+        } else {
+            Err(invalid())
+        }
     }
 
-    fn declaration_value(&mut self, field: &'static str) -> Result<&'input str, SyntaxError> {
-        self.require(field, "expected XML declaration field")?;
-        self.quoted_value().map(|value| value.raw)
+    fn declaration_value(&mut self, field: &'static str) -> Result<&'input str, Error> {
+        if !self.consume(field) {
+            return Err(Error::syntax(0, Syntax::InvalidDeclaration));
+        }
+        self.quoted_value(0..0).map(|value| value.raw)
     }
 
-    fn processing_instruction(&mut self) -> Result<&'input str, SyntaxError> {
-        let offset = self.offset;
+    /// A processing instruction from its `<?`; returns its target.
+    fn processing_instruction(&mut self) -> Result<&'input str, Error> {
+        let start = self.offset;
+        self.offset += "<?".len();
         let target = self.name_part()?;
         if target.eq_ignore_ascii_case("xml") {
-            return Err(SyntaxError {
-                offset,
-                message: "unexpected XML declaration or reserved PI target",
-            });
+            return Err(Error::syntax(start, Syntax::LateDeclaration));
         }
-        if !self.skip_space() && !self.remaining().starts_with("?>") {
-            return Err(self.error("expected whitespace or '?>' after XML PI target"));
+        let remaining = self.remaining();
+        let end = remaining.find("?>").ok_or_else(|| {
+            Error::syntax(self.input.len(), Syntax::UnclosedProcessingInstruction)
+        })?;
+        if end > 0 && !remaining.starts_with(|c: char| c.is_ascii() && is_xml_space(c as u8)) {
+            return Err(self.error(Syntax::ExpectedSpaceAfterTarget));
         }
-        self.delimited("?>", "unterminated XML processing instruction")?;
+        validate_characters(&remaining[..end], self.offset)?;
+        self.offset += end + 2;
         Ok(target)
     }
 
-    fn qualified_name(&mut self) -> Result<Name<'input>, SyntaxError> {
+    fn qualified_name(&mut self) -> Result<Name<'input>, Error> {
         let first = self.name_part()?;
         if !self.consume(":") {
             return Ok(Name {
@@ -224,7 +272,7 @@ impl<'input> Tokenizer<'input> {
         }
         let local = self.name_part()?;
         if self.remaining().starts_with(':') {
-            return Err(self.error("multiple colons in XML name"));
+            return Err(self.error(Syntax::MultipleColons));
         }
         Ok(Name {
             prefix: Some(first),
@@ -232,7 +280,7 @@ impl<'input> Tokenizer<'input> {
         })
     }
 
-    fn name_part(&mut self) -> Result<&'input str, SyntaxError> {
+    fn name_part(&mut self) -> Result<&'input str, Error> {
         let remaining = self.remaining();
         let bytes = remaining.as_bytes();
         let first = match bytes.first().copied() {
@@ -245,7 +293,7 @@ impl<'input> Tokenizer<'input> {
             _ => None,
         };
         let Some(first) = first else {
-            return Err(self.error("invalid XML name"));
+            return Err(self.error(Syntax::ExpectedName));
         };
         let ascii_end = first
             + bytes[first..]
@@ -270,29 +318,28 @@ impl<'input> Tokenizer<'input> {
         Ok(&remaining[..end])
     }
 
-    fn quoted_value(&mut self) -> Result<RawValue<'input>, SyntaxError> {
+    /// `= "value"` after the attribute whose qualified name has `name`.
+    fn quoted_value(&mut self, name: Range<usize>) -> Result<RawValue<'input>, Error> {
         self.skip_space();
-        self.require("=", "expected '=' in XML attribute")?;
+        if !self.consume("=") {
+            return Err(self.error(Syntax::ExpectedEquals(name)));
+        }
         self.skip_space();
         let quote = match self.remaining().as_bytes().first() {
             Some(&quote @ (b'\'' | b'"')) => quote,
-            _ => return Err(self.error("expected quoted XML value")),
+            _ => return Err(self.error(Syntax::ExpectedQuotedValue(name))),
         };
         self.offset += 1;
 
-        let (value, invalid) = self.scan_value(ValueKind::Attribute, |byte, _| {
-            byte == quote || byte == b'<'
-        });
-        let delimiter = self.remaining().as_bytes().get(value.raw.len()).copied();
-        let Some(delimiter) = delimiter else {
-            return Err(self.error("unterminated quoted XML value"));
-        };
-        check_character(invalid)?;
-        self.offset += value.raw.len();
-        if delimiter == b'<' {
-            return Err(self.error("unexpected '<' in quoted XML value"));
+        let (value, invalid) = self.scan_value(ValueKind::Attribute, |byte, _| byte == quote);
+        if value.raw.len() == self.remaining().len() {
+            return Err(Error::syntax(self.input.len(), Syntax::UnclosedValue(name)));
         }
-        self.offset += 1;
+        check_character(invalid)?;
+        if let Some(less) = value.raw.find('<') {
+            return Err(Error::syntax(self.offset + less, Syntax::LessThanInValue));
+        }
+        self.offset += value.raw.len() + 1;
         Ok(value)
     }
 
@@ -335,21 +382,6 @@ impl<'input> Tokenizer<'input> {
         )
     }
 
-    fn delimited(
-        &mut self,
-        delimiter: &str,
-        message: &'static str,
-    ) -> Result<&'input str, SyntaxError> {
-        let remaining = self.remaining();
-        let end = remaining
-            .find(delimiter)
-            .ok_or_else(|| self.error(message))?;
-        let value = &remaining[..end];
-        validate_characters(value, self.offset)?;
-        self.offset += end + delimiter.len();
-        Ok(value)
-    }
-
     fn remaining(&self) -> &'input str {
         &self.input[self.offset..]
     }
@@ -363,14 +395,6 @@ impl<'input> Tokenizer<'input> {
         }
     }
 
-    fn require(&mut self, literal: &str, message: &'static str) -> Result<(), SyntaxError> {
-        if self.consume(literal) {
-            Ok(())
-        } else {
-            Err(self.error(message))
-        }
-    }
-
     fn skip_space(&mut self) -> bool {
         let length = self
             .remaining()
@@ -381,11 +405,8 @@ impl<'input> Tokenizer<'input> {
         length != 0
     }
 
-    fn error(&self, message: &'static str) -> SyntaxError {
-        SyntaxError {
-            offset: self.offset,
-            message,
-        }
+    fn error(&self, syntax: Syntax) -> Error {
+        Error::syntax(self.offset, syntax)
     }
 }
 
@@ -398,21 +419,37 @@ pub(super) fn is_xml_char(ch: char) -> bool {
         || matches!(ch as u32, 0x20..=0xD7FF | 0xE000..=0xFFFD | 0x10000..=0x10FFFF)
 }
 
-fn validate_characters(text: &str, offset: usize) -> Result<(), SyntaxError> {
-    check_character(
-        text.char_indices()
-            .find_map(|(index, ch)| (!is_xml_char(ch)).then_some(offset + index)),
-    )
+/// The offset of the first character that XML does not allow in `text`,
+/// which starts at `offset`.
+pub(super) fn invalid_character(text: &str, offset: usize) -> Option<usize> {
+    let bytes = text.as_bytes();
+    let mut index = 0;
+    while let Some(&byte) = bytes.get(index) {
+        if byte.is_ascii() {
+            if byte < b' ' && !is_xml_space(byte) {
+                return Some(offset + index);
+            }
+            index += 1;
+        } else {
+            let ch = text[index..].chars().next()?;
+            if !is_xml_char(ch) {
+                return Some(offset + index);
+            }
+            index += ch.len_utf8();
+        }
+    }
+    None
 }
 
-fn check_character(invalid: Option<usize>) -> Result<(), SyntaxError> {
-    if let Some(offset) = invalid {
-        return Err(SyntaxError {
-            offset,
-            message: "invalid XML character",
-        });
+fn validate_characters(text: &str, offset: usize) -> Result<(), Error> {
+    check_character(invalid_character(text, offset))
+}
+
+fn check_character(invalid: Option<usize>) -> Result<(), Error> {
+    match invalid {
+        Some(offset) => Err(Error::syntax(offset, Syntax::InvalidCharacter)),
+        None => Ok(()),
     }
-    Ok(())
 }
 
 fn is_ascii_name_start(byte: u8) -> bool {

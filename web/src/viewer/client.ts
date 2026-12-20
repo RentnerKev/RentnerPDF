@@ -80,6 +80,23 @@ function compileOnPage(base: string | undefined): boolean {
     return true
 }
 
+/**
+ * The invoice reader for the invoice tab: under `assetBaseUrl`, or the copy
+ * that bundlers emit next to the viewer's files for this literal URL.
+ */
+function invoiceWasmUrl(base: string | undefined): URL {
+    if (base !== undefined)
+        return assetUrl('wasm/pkg/rentnerpdf_invoice.wasm', base)
+    return new URL('../wasm/pkg/rentnerpdf_invoice.wasm', import.meta.url)
+}
+
+const invoiceWasm = new WeakMap<PdfViewerDocument, URL>()
+
+/** Where the invoice tab reads the XML of `document` with. */
+export const invoiceWasmUrlOf = (
+    document: PdfViewerDocument,
+): URL | undefined => invoiceWasm.get(document)
+
 // Keep the literal Worker and URL together. Bundlers can then emit the
 // worker and follow its own WASM and font references, including hashed URLs.
 function createWorker(base: string | undefined): ViewerWorker {
@@ -466,7 +483,9 @@ export async function openPdf(
                 // eslint-disable-next-line no-await-in-loop -- Retry only with a password provided by the caller.
                 const sizes = await client.open(input, supplied)
                 throwIfAborted(signal)
-                return createDocument(client, sizes, cacheBytes)
+                const document = createDocument(client, sizes, cacheBytes)
+                invoiceWasm.set(document, invoiceWasmUrl(base))
+                return document
             } catch (error) {
                 throwIfAborted(signal)
                 if (!(error instanceof PdfPasswordError) || !onPassword)

@@ -107,6 +107,24 @@ const selections = [
             ],
         },
     ]),
+    {
+        entry: 'index',
+        symbol: 'readXmlInvoice',
+        // 1.3.2: the loader of the invoice reader, which is Rust in its own
+        // WebAssembly module.
+        budget: 4 * 1024,
+        excluded: [
+            'engine/backend',
+            'engine/default-fonts',
+            'engine/encode',
+            'native/',
+            'wasm/',
+            'jsx/',
+            'components/',
+            'viewer/',
+            'react/',
+        ],
+    },
     ...['index', 'tailwind-merge'].map((entry) => ({
         entry,
         symbol: 'rentnerPdfMergeConfig',
@@ -270,6 +288,8 @@ test('only the viewer requests automatic worker, WASM and font assets', () => {
             "viewer/client.js: '../wasm/pkg/rentnerpdf_viewer.js'",
             // The page compiles the engine while the worker script loads.
             "viewer/client.js: '../wasm/pkg/rentnerpdf_viewer.wasm'",
+            // The invoice tab reads the XML of a PDF on demand.
+            "viewer/client.js: '../wasm/pkg/rentnerpdf_invoice.wasm'",
             "viewer/worker.js: './rentnerpdf_viewer.wasm'",
             "viewer/worker.js: './rentnerpdf_viewer_layout.wasm'",
             "viewer/worker.js: './rentnerpdf_wasm_bg.wasm'",
