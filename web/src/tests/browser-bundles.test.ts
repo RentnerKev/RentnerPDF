@@ -27,15 +27,17 @@ const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 // instantiate the invoice reader. PdfViewer also takes invoice XML as its
 // source: it tells it from a PDF by the first bytes, which a URL source has
 // to deliver before the engine starts, and reads it without a document. A
-// worker of its own writes the PDF of such an invoice (+263 B for PdfViewer).
+// worker of its own writes the PDF of such an invoice (+263 B for PdfViewer,
+// 124,064 bytes).
 const viewerCoreBudget = 46 * 1024 + 128
-const viewerBudget = 121 * 1024 + 128
+const viewerBudget = 121 * 1024 + 256
 // The canvas preview (1.3.1) and the parts of the viewer it shares, without
 // its toolbar, search field, sidebar and the tools for comments.
 // 1.3.2: pages keep whole device pixels and can fill the width beyond 100%,
 // and the shared styles center custom toolbar icons. The shared shell shows
-// invoice XML in place of the pages.
-const livePreviewBudget = 90 * 1024 + 256
+// invoice XML in place of the pages and holds the writer for its PDF (+52 B,
+// 92,435 bytes).
+const livePreviewBudget = 90 * 1024 + 384
 
 const selections = [
     {
@@ -427,10 +429,21 @@ test('loads the invoice tab of PdfViewer on demand', async () => {
     expect(viewer.has(chunkOf('viewer-invoice'))).toBe(false)
     expect(tab).toContain(chunkOf('Components/InvoiceView/InvoiceView'))
     // 1.3.2: the tab reads the invoice XML and shows the whole invoice with
-    // its own styles. It also shows an XML source, with its own messages,
-    // and saves it as a PDF (+881 B: the action, and the formats that it
-    // shares with the view of the PDF in a chunk of their own).
-    expect(total(tab)).toBeLessThanOrEqual(25 * 1024)
+    // its own styles. It also shows an XML source, with its own messages.
+    // The comparison with the pages (#373) adds its section, which reads
+    // the pages, and an XML source saves its invoice as a PDF (+1,079 B: the
+    // action and its hook): 29,021 bytes in all.
+    expect(total(tab)).toBeLessThanOrEqual(28 * 1024 + 512)
+    // The matching of the comparison, 17,733 bytes, comes while the tab
+    // reads the pages.
+    const matching = [
+        ...loadedWith(chunkOf('Components/InvoiceView/invoice-comparison')),
+    ].filter((chunk) => !viewer.has(chunk) && !tab.includes(chunk))
+    expect(tab).not.toContain(
+        chunkOf('Components/InvoiceView/invoice-comparison'),
+    )
+    expect(total(matching)).toBeGreaterThan(8 * 1024)
+    expect(total(matching)).toBeLessThanOrEqual(18 * 1024 + 512)
 })
 
 test('loads the PDF view of an XML source with its first PDF', async () => {

@@ -46,15 +46,11 @@ const messageOf = (
  * Shows the invoice that a Factur-X, ZUGFeRD or XRechnung file contains, in
  * the tab beside the pages or in their place for an XML source.
  */
-export const ViewerInvoice = memo(function ViewerInvoice({
-    part,
-    document,
-    onError,
-    unstyled,
-    nonce,
-    isSource = false,
-}: ViewerInvoiceProps): ReactElement {
-    const { state, handler } = useViewerInvoice(document, onError)
+export const ViewerInvoice = memo(function ViewerInvoice(
+    props: ViewerInvoiceProps,
+): ReactElement {
+    const { part, unstyled, nonce, isSource = false } = props
+    const { state, handler } = useViewerInvoice(props)
     const { invoice: reading } = state
     return (
         <>
@@ -67,7 +63,11 @@ export const ViewerInvoice = memo(function ViewerInvoice({
                 style={thumbnailScroll}
             >
                 {reading.status === 'ready' ? (
-                    <InvoiceView part={part} invoice={reading.invoice} />
+                    <InvoiceView
+                        part={part}
+                        invoice={reading.invoice}
+                        pages={state.pages}
+                    />
                 ) : (
                     <p
                         role="status"

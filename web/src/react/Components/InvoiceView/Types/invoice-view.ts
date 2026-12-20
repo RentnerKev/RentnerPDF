@@ -1,5 +1,6 @@
 import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.ts'
 import type { ViewerPart } from '../../../viewer-styles.ts'
+import type { InvoicePages } from './invoice-comparison.ts'
 
 /** A value of the invoice as the view shows it and as its XML has it. */
 export interface InvoiceText {
@@ -89,6 +90,8 @@ export type InvoiceSectionKey =
 export interface InvoiceViewProps {
     readonly part: ViewerPart
     readonly invoice: XmlInvoice
+    /** The pages to compare the invoice with, absent for an XML file alone. */
+    readonly pages?: InvoicePages
 }
 
 export interface InvoiceViewLogicResult {

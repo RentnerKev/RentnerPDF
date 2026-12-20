@@ -5,6 +5,7 @@
 //! indicator.
 
 use crate::invoice::validate::decimal::Decimal;
+use crate::invoice::validate::rules::compare_dates;
 use crate::xml::Node;
 
 use super::formats::normalize;
@@ -503,10 +504,16 @@ fn period(xml: &Xml<'_, '_>, line: Node<'_, '_>, end: bool, findings: &mut Findi
     };
     for date in select(settlement, xml.pick(cii, ubl)) {
         let own = dates(vec![date]);
+        // CII compares the text of the dates, UBL their values.
         let inside = own.iter().any(|own| {
-            invoice
-                .iter()
-                .any(|invoice| if end { own <= invoice } else { own >= invoice })
+            invoice.iter().any(|invoice| {
+                let order = if xml.cii {
+                    own.cmp(invoice)
+                } else {
+                    compare_dates(own, invoice)
+                };
+                if end { order.is_le() } else { order.is_ge() }
+            })
         });
         if !inside {
             rule.at(findings, date);

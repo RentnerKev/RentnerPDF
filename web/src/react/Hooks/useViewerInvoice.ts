@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { XmlInvoiceReading } from '../../invoice/Types/xml-invoice.ts'
 import type { PdfInvoiceFile } from '../../viewer/core.ts'
 import {
@@ -6,7 +6,10 @@ import {
     type ViewerInvoiceDocument,
 } from '../../viewer/document.ts'
 import { readDocumentInvoice } from '../../viewer/read-invoice.ts'
-import { downloadBlob, downloadName, safeFileName } from '../viewer-files.ts'
+import type { InvoicePages } from '../Components/InvoiceView/Types/invoice-comparison.ts'
+import type { ViewerInvoiceProps } from '../Types/viewer.ts'
+import { downloadBlob, safeFileName } from '../viewer-files.ts'
+import { useViewerInvoicePdf } from './useViewerInvoicePdf.ts'
 
 /** What the reader of the PDF learns about its invoice data. */
 export type ViewerInvoiceState = { readonly file?: PdfInvoiceFile } & (
@@ -49,10 +52,13 @@ async function readInvoice(
     }
 }
 
-export function useViewerInvoice(
-    document: ViewerInvoiceDocument,
-    onError: (error: unknown) => void,
-) {
+export function useViewerInvoice(props: ViewerInvoiceProps) {
+    const { document, onError } = props
+    // An XML source has no pages to compare the invoice with.
+    const tab = props.isSource ? undefined : props
+    const pageDocument = tab?.document
+    const goToPage = tab?.goToPage
+    const onMarks = tab?.onMarks
     const [result, setResult] = useState<{
         readonly document: ViewerInvoiceDocument
         readonly invoice: ViewerInvoiceState
@@ -91,59 +97,29 @@ export function useViewerInvoice(
         if (file) downloadBlob(file.xml, safeFileName(file.name))
     }, [file])
 
-    const write = document[layoutWriter]
-    const [writing, setWriting] = useState<ViewerInvoiceDocument>()
-    const request = useRef<AbortController | undefined>(undefined)
-    // Another document or leaving the view stops its PDF.
-    useEffect(
-        () => () => {
-            request.current?.abort()
-            request.current = undefined
-        },
-        [document],
+    // The view compares the invoice with the pages of the document.
+    const pages = useMemo<InvoicePages | undefined>(
+        () =>
+            pageDocument && goToPage && onMarks
+                ? { document: pageDocument, goToPage, onMarks, onError }
+                : undefined,
+        [pageDocument, goToPage, onMarks, onError],
     )
-
-    const handleDownloadPdf = useCallback(async () => {
-        if (!write || !file || invoice.status !== 'ready' || request.current)
-            return
-        const controller = new AbortController()
-        request.current = controller
-        const { signal } = controller
-        setWriting(document)
-        try {
-            // The view loads with the first PDF, the PDF engine in a worker.
-            const { xmlInvoiceLayout } =
-                await import('../../viewer/xml-invoice-layout.ts')
-            // The PDF speaks the language of the viewer.
-            const layout = await xmlInvoiceLayout(file, invoice, {
-                locale: 'en',
-                signal,
-            })
-            const pdf = await write(layout, { signal })
-            if (!signal.aborted)
-                downloadBlob(
-                    pdf,
-                    downloadName(undefined, file.name.replace(/\.xml$/i, '')),
-                )
-        } catch (error) {
-            if (!signal.aborted) onError(error)
-        } finally {
-            if (request.current === controller) {
-                request.current = undefined
-                setWriting(undefined)
-            }
-        }
-    }, [document, write, file, invoice, onError])
+    // Only an XML source becomes a PDF; a document already is one.
+    const pdf = useViewerInvoicePdf(
+        document,
+        props.isSource ? props.document[layoutWriter] : undefined,
+        invoice,
+        onError,
+    )
 
     return {
         state: {
             invoice,
-            canDownloadPdf: write !== undefined && invoice.status === 'ready',
-            isWritingPdf: writing === document,
+            pages,
+            canDownloadPdf: pdf.canDownloadPdf,
+            isWritingPdf: pdf.isWritingPdf,
         },
-        handler: {
-            handleDownload,
-            handleDownloadPdf: () => void handleDownloadPdf(),
-        },
+        handler: { handleDownload, handleDownloadPdf: pdf.handleDownloadPdf },
     }
 }

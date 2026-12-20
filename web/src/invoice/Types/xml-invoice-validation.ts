@@ -69,7 +69,10 @@ export interface XmlInvoiceValidationReport {
     /** In the order of the checks: structure, syntax, business rules. */
     readonly findings: readonly XmlInvoiceFinding[]
     readonly unchecked: readonly XmlInvoiceUnchecked[]
-    /** True if more findings were dropped after the first 1,000. */
+    /**
+     * True if more findings were dropped after the first 1,000. An error
+     * among them replaces the last warning, so `status` stays right.
+     */
     readonly truncated: boolean
 }
 

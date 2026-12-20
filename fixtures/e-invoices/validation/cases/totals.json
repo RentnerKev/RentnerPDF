@@ -502,5 +502,65 @@
             "errors": ["UBL-DT-01"],
             "warnings": []
         }
+    },
+    {
+        "name": "totals-tax-totals-eur-usd-eur-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount>",
+                "<ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount><ram:TaxTotalAmount currencyID=\"USD\">20.00</ram:TaxTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">18.65</ram:TaxTotalAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CO-14", "BR-CO-15"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "totals-tax-totals-eur-usd-eur-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal><cac:TaxTotal><cbc:TaxAmount currencyID=\"USD\">20.00</cbc:TaxAmount></cac:TaxTotal><cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.65</cbc:TaxAmount></cac:TaxTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CO-15"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "totals-tax-total-own-subtotals-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal><cac:TaxTotal><cbc:TaxAmount currencyID=\"USD\">20.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CO-14"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "totals-decimals-tax-totals-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>",
+                "<ram:TaxCurrencyCode>USD</ram:TaxCurrencyCode><ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>"
+            ],
+            [
+                "<ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount>",
+                "<ram:TaxTotalAmount currencyID=\"EUR\">18.645</ram:TaxTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">18.646</ram:TaxTotalAmount><ram:TaxTotalAmount currencyID=\"USD\">20.00</ram:TaxTotalAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CO-14", "BR-CO-15"],
+            "warnings": []
+        }
     }
 ]

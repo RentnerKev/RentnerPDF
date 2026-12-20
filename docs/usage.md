@@ -2075,11 +2075,21 @@ The tab is off by default. `toolbar={{ invoice: true }}` adds it, and `sidebar="
 - Each formatted value has the text of the XML as its tooltip. **Show original values** shows every value as the XML has it.
 - Line items, allowances and charges, the VAT breakdown and the totals are tables. The item name of a line with more data, such as a description, identifiers or allowances, is a button that opens it below the line.
 - The sidebar is wider while the tab is open.
-- It does not validate the invoice or compare it with the pages. [`validateXmlInvoice()`](#validate-invoice-xml) checks the XML against the rules of its profile.
+- It does not validate the invoice. [`validateXmlInvoice()`](#validate-invoice-xml) checks the XML against the rules of its profile.
 - Supporting documents appear with their references and file names; the tab does not save files embedded in the XML.
 - The tab reads the XML with the WebAssembly module of the reader on the page. Where the page cannot instantiate it, for example under a Content Security Policy without `'wasm-unsafe-eval'` in `script-src`, the viewer's worker reads the XML instead, as it compiles the PDF engine for such a page. The XML stays in the browser either way.
 - The [live preview](#live-preview) has no such tab.
 - An [invoice XML file](#invoice-xml-files) as the source shows the same view in place of the pages.
+
+**Comparison with the pages** comes first in the tab. It looks for the main values of the invoice data in the text of the pages: the invoice number, the issue and due dates, the names and VAT identifiers of the parties, the IBANs, the totals, and the rate, taxable amount and VAT amount of each VAT breakdown. Allowances, charges, prepaid and rounding amounts count when they are not zero; a VAT rate of zero does not, because pages name the exemption instead. Each value is **Matches**, **Differs**, **Not found** or **Not comparable**, values that differ first. A **Page** button beside a value goes to where the pages show it, and the pages highlight what the comparison found while the tab is open. The highlights are not in the list of marks and not in a saved PDF.
+
+The comparison is a heuristic. It reads the text of the pages, so it can miss a value, for example in an unusual layout, or take one from the wrong place. It does not replace a validation of the invoice with [`validateXmlInvoice()`](#validate-invoice-xml). Its rules:
+
+- Amounts, rates and dates count in German and English formats: `1.234,50`, `1,234.50`, `1234,50`, `19 %`, `7,5%`, `01.12.2026`, `1.12.26`, `2026-12-01`, `1. Dezember 2026`, `1 December 2026` and `Dec 1, 2026`. An amount needs exactly two decimals; its sign and currency are not compared. A date with slashes, such as `01/12/2026`, reads as day first or month first only where another slash date of the document can only be read one way, such as `25/12/2026`.
+- A value must stand on its own: `42` is not found in `RE-42`, and `Muster GmbH` not in `Muster GmbH & Co. KG`. IBANs and VAT identifiers may be written in groups. Invoice numbers and names with fewer than four letters or digits are compared only beside a label.
+- A German or English label, such as `Rechnungsnummer`, `Fällig am`, `USt-IdNr.` or `Amount due`, names the value after it on the same line. A short or common label, such as `Total` or `Datum`, counts only at the start of its line or cell, with no other words in that cell.
+- A value differs when a label for it shows another value. Where a label can name several values, such as `Gesamt` for the total with VAT and the amount due, another value under it counts only if the value itself is found nowhere.
+- A value is not comparable when no page has text, as on a scan, when the same label shows it and another value, when the pages write it only ambiguously, or when it is not found but a page has no text. Nothing counts as a match on a partial or ambiguous hit.
 
 Without the interface, `getInvoiceFile()` of an opened PDF returns the name and the original XML:
 
@@ -2121,7 +2131,7 @@ The experimental `validateXmlInvoice()` of the root entry checks the XML of an e
 | Factur-X MINIMUM and BASIC WL                         | `not-validatable`: these profiles do not conform to EN 16931                                                                                       |
 | Another specification identifier with the same syntax | As EN 16931; `unchecked` names the unknown specification                                                                                           |
 
-The result has `status` `valid` or `invalid` and the `findings` in the order of the checks. Each finding has the identifier of its rule (`BR-CO-10`, `UBL-SR-07`, `BR-DE-15`, or `XSD-MISSING` and the other `XSD-` rules of the schema structure), `error` or `warning`, the business terms such as `BT-106`, a message in English, and the line, column and path of the element. An invoice is valid without errors. At most 1,000 findings are returned; `truncated` tells when more were dropped.
+The result has `status` `valid` or `invalid` and the `findings` in the order of the checks. Each finding has the identifier of its rule (`BR-CO-10`, `UBL-SR-07`, `BR-DE-15`, or `XSD-MISSING` and the other `XSD-` rules of the schema structure), `error` or `warning`, the business terms such as `BT-106`, a message in English, and the line, column and path of the element. An invoice is valid without errors. At most 1,000 findings are returned; `truncated` tells when more were dropped. Warnings never push out every error: when they fill the list, the last one gives way to the first error, so `status` stays right.
 
 The validation follows the rules as the KoSIT Validator 1.6.3 checks them with the XRechnung 3.0.2 configuration, and CI compares the two on a corpus of valid and invalid invoices. It differs on purpose:
 

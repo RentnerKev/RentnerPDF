@@ -9,13 +9,16 @@
 //! validation artefacts 1.3.16 differ between CII and UBL, the check
 //! follows the KoSIT Validator, and the comments name the differences.
 
+use std::collections::HashMap;
+use std::num::NonZeroU16;
+
 use crate::invoice::model::{
-    AllowanceCharge, Invoice, Location, Party, Syntax, Tax, TaxSubtotal, Value,
+    AllowanceCharge, Amount, Invoice, Location, Party, Syntax, Tax, TaxSubtotal, Value,
 };
 use crate::invoice::validate::decimal::Decimal;
 use crate::invoice::validate::finding::Findings;
 
-use super::totals::{computed_tax, is_vat, near, shown, sum, tax_message};
+use super::totals::{computed_tax, is_vat, near, shown, tax_message};
 use super::{Context, amount, category, number, present};
 
 /// The party identifiers that lines, allowances and charges of a category
@@ -212,6 +215,115 @@ impl<'a> Taxes<'a> {
     }
 }
 
+/// The bases of the rule 08 by keys of text: the index of the category in
+/// [`CATEGORIES`] with the kind of key (all rates, a rate of zero or more,
+/// a rate below zero), and the digits of the rate. It is the map type of
+/// the reader's sibling counts, so that the module has one copy of its
+/// code.
+type BaseKeys<'a> = HashMap<(Option<NonZeroU16>, &'a str), u32>;
+
+/// What the rule 08 adds up for a key: the line net amounts, the document
+/// charges and the document allowances, None once a sum does not fit; and
+/// whether a line, allowance or charge of the document or of a line has the
+/// key.
+#[derive(Clone, Copy)]
+struct Base {
+    parts: [Option<Decimal>; 3],
+    used: bool,
+}
+
+const NO_BASE: Base = Base {
+    parts: [Some(Decimal::ZERO); 3],
+    used: false,
+};
+
+/// The bases of the rule 08 by category and rate and by category alone,
+/// from one pass over the invoice: each VAT breakdown looks up its own
+/// instead of adding up every line again.
+struct Bases<'a> {
+    keys: BaseKeys<'a>,
+    bases: Vec<Base>,
+}
+
+/// The key of a category of [`CATEGORIES`], for all its rates or for one;
+/// None for another category or a rate that is no number.
+fn base_key<'a>(code: &str, rate: Option<&'a str>) -> Option<(Option<NonZeroU16>, &'a str)> {
+    let index = CATEGORIES
+        .iter()
+        .position(|category| category.code == code)?;
+    let (kind, digits) = match rate {
+        None => (0, ""),
+        Some(rate) => {
+            let (negative, digits) = Decimal::digits(rate)?;
+            (1 + usize::from(negative), digits)
+        }
+    };
+    Some((NonZeroU16::new((index * 3 + kind + 1) as u16), digits))
+}
+
+impl<'a> Bases<'a> {
+    fn of(invoice: &'a Invoice, taxes: &Taxes<'a>) -> Self {
+        let mut bases = Self {
+            keys: HashMap::new(),
+            bases: Vec::new(),
+        };
+        for line in &invoice.lines {
+            bases.add(0, line.tax.as_ref(), line.net_amount.as_ref());
+        }
+        for (part, list) in [(1, &invoice.charges), (2, &invoice.allowances)] {
+            for entry in list {
+                bases.add(part, entry.tax.as_ref(), entry.amount.as_ref());
+            }
+        }
+        for &(_, tax) in &taxes.uses {
+            for index in bases.indices(tax).into_iter().flatten() {
+                bases.bases[index].used = true;
+            }
+        }
+        bases
+    }
+
+    /// Adds `value` to the part of the tax's bases; as in `totals::sum`, an
+    /// amount that is no number does not count.
+    fn add(&mut self, part: usize, tax: Option<&'a Tax>, value: Option<&Amount>) {
+        if let (Some(tax), Some(value)) = (tax, amount(value)) {
+            for index in self.indices(tax).into_iter().flatten() {
+                let sum = &mut self.bases[index].parts[part];
+                *sum = sum.and_then(|sum| sum.checked_add(value));
+            }
+        }
+    }
+
+    /// The indices of the bases of the tax's category and of its rate,
+    /// made on first use.
+    fn indices(&mut self, tax: &'a Tax) -> [Option<usize>; 2] {
+        let code = category(Some(tax)).unwrap_or_default();
+        let rate = tax.rate.as_ref().map(|rate| rate.value.as_str());
+        let keys = [
+            base_key(code, None),
+            rate.and_then(|rate| base_key(code, Some(rate))),
+        ];
+        keys.map(|key| {
+            let next = self.bases.len() as u32;
+            let index = *self.keys.entry(key?).or_insert(next);
+            if index == next {
+                self.bases.push(NO_BASE);
+            }
+            Some(index as usize)
+        })
+    }
+
+    /// The bases of a category, for one rate when given.
+    fn get(&self, code: &str, rate: Option<&str>) -> Base {
+        let keys: &HashMap<(Option<NonZeroU16>, &str), u32> = &self.keys;
+        base_key(code, rate)
+            .and_then(|key| keys.get(&key))
+            .and_then(|&index| self.bases.get(index as usize))
+            .copied()
+            .unwrap_or(NO_BASE)
+    }
+}
+
 /// True for a VAT breakdown of CII that KoSIT's rules of every breakdown
 /// skip: Schematron fires one rule per element and pattern, and the rules
 /// of the categories L, M and O match these breakdowns first, so BR-CO-17,
@@ -223,8 +335,9 @@ pub(super) fn shadowed(tax: &Tax) -> bool {
 pub(super) fn check(context: &Context<'_, '_>, findings: &mut Findings<'_>) {
     let invoice = context.invoice;
     let taxes = Taxes::of(invoice);
+    let bases = Bases::of(invoice, &taxes);
     for category in &CATEGORIES {
-        check_category(category, invoice, &taxes, findings);
+        check_category(category, invoice, &taxes, &bases, findings);
     }
     split_payment(invoice, &taxes, findings);
 }
@@ -233,6 +346,7 @@ fn check_category(
     category: &Category,
     invoice: &Invoice,
     taxes: &Taxes<'_>,
+    bases: &Bases<'_>,
     findings: &mut Findings<'_>,
 ) {
     let cii = invoice.syntax == Syntax::Cii;
@@ -275,13 +389,19 @@ fn check_category(
         }
     }
 
+    // Found once for all breakdowns of O, which each report them.
+    let excluded = if code == "O" {
+        excluded_by_o(cii, taxes)
+    } else {
+        [None; 4]
+    };
     for &(breakdown, tax) in &taxes.breakdowns {
         // The CII rules of the breakdowns of S and Z do not ask for VAT.
         let scheme = is_vat(tax) || (cii && matches!(code, "S" | "Z"));
         if !of_code(tax) || !scheme {
             continue;
         }
-        taxable_amount(category, invoice, taxes, breakdown, tax, findings);
+        taxable_amount(category, invoice, bases, breakdown, tax, findings);
         tax_amount(category, cii, breakdown, tax, findings);
         let reason = tax.exemption_reason.as_ref();
         match (category.exempt, reason.or(tax.exemption_reason_code.as_ref())) {
@@ -305,7 +425,7 @@ fn check_category(
         }
         match code {
             "K" => intra_community(invoice, cii, &tax.location, findings),
-            "O" => not_subject(cii, taxes, findings),
+            "O" => not_subject(&excluded, findings),
             _ => {}
         }
     }
@@ -460,7 +580,7 @@ fn rate_fits(rate: Rate, value: Option<&Value>) -> bool {
 fn taxable_amount(
     category: &Category,
     invoice: &Invoice,
-    taxes: &Taxes<'_>,
+    bases: &Bases<'_>,
     breakdown: &TaxSubtotal,
     tax: &Tax,
     findings: &mut Findings<'_>,
@@ -477,31 +597,20 @@ fn taxable_amount(
     if category.rated && rate.is_none() {
         return;
     }
+    // The lines, allowances and charges of the category, and of the rate
+    // for the categories with one.
+    let base = bases.get(
+        code,
+        tax.rate
+            .as_ref()
+            .filter(|_| category.rated)
+            .map(|rate| rate.value.as_str()),
+    );
     let rate = rate.filter(|_| category.rated);
-    let fits = |other: Option<&Tax>| {
-        other.is_some_and(|other| {
-            super::category(Some(other)) == Some(code)
-                && rate.is_none_or(|rate| number(other.rate.as_ref()) == Some(rate))
-        })
-    };
-    let lines = sum(invoice
-        .lines
-        .iter()
-        .filter(|line| fits(line.tax.as_ref()))
-        .map(|line| line.net_amount.as_ref()));
-    let entries = |list: &[AllowanceCharge]| {
-        sum(list
-            .iter()
-            .filter(|entry| fits(entry.tax.as_ref()))
-            .map(|entry| entry.amount.as_ref()))
-    };
     // CII rounds each part to two decimals, UBL does not round.
-    let parts = [
-        lines,
-        entries(&invoice.charges),
-        entries(&invoice.allowances),
-    ]
-    .map(|part| part.map(|part| if cii { part.round(2) } else { part }));
+    let parts = base
+        .parts
+        .map(|part| part.map(|part| if cii { part.round(2) } else { part }));
     let [Some(lines), Some(charges), Some(allowances)] = parts else {
         return;
     };
@@ -523,7 +632,7 @@ fn taxable_amount(
     // rate.
     let used = cii
         || if code == "S" {
-            taxes.uses.iter().any(|&(_, other)| fits(Some(other)))
+            base.used
         } else {
             !invoice.lines.is_empty()
         };
@@ -649,9 +758,9 @@ fn intra_community(invoice: &Invoice, cii: bool, at: &Location, findings: &mut F
     }
 }
 
-/// BR-O-11 to BR-O-14: an invoice with the category O has no other
-/// category.
-fn not_subject(cii: bool, taxes: &Taxes<'_>, findings: &mut Findings<'_>) {
+/// The taxes of other categories that BR-O-11 to BR-O-14 report, in the
+/// order of the rules.
+fn excluded_by_o<'a>(cii: bool, taxes: &Taxes<'a>) -> [Option<&'a Tax>; 4] {
     // CII counts the taxes with another code, UBL the taxes of the scheme
     // VAT without the code O.
     let other = |tax: &Tax| match super::category(Some(tax)) {
@@ -672,20 +781,25 @@ fn not_subject(cii: bool, taxes: &Taxes<'_>, findings: &mut Findings<'_>) {
     });
     // KoSIT's CII rules BR-O-11 and BR-O-12 both check the breakdowns and
     // the lines, BR-O-13 and BR-O-14 the allowances and the charges.
-    let found = if cii {
+    if cii {
         let taxes = breakdown.or(line);
         let entries = allowance.or(charge);
         [taxes, taxes, entries, entries]
     } else {
         [breakdown, line, allowance, charge]
-    };
+    }
+}
+
+/// BR-O-11 to BR-O-14: an invoice with the category O has no other
+/// category.
+fn not_subject(found: &[Option<&Tax>; 4], findings: &mut Findings<'_>) {
     let rules: [(&str, &'static [&'static str]); 4] = [
         ("BR-O-11", &["BG-23"]),
         ("BR-O-12", &["BT-151"]),
         ("BR-O-13", &["BT-95"]),
         ("BR-O-14", &["BT-102"]),
     ];
-    for ((rule, fields), tax) in rules.into_iter().zip(found) {
+    for ((rule, fields), tax) in rules.into_iter().zip(found.iter().copied()) {
         if let Some(tax) = tax {
             findings.error(
                 rule,

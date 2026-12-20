@@ -4,8 +4,10 @@
 //! variants of CII and UBL follow the KoSIT Validator.
 
 use crate::invoice::model::{Amount, Location, Syntax, Tax, Value};
+use crate::invoice::query::{Query, attribute_value};
 use crate::invoice::validate::decimal::Decimal;
 use crate::invoice::validate::finding::Findings;
+use crate::xml::Node;
 
 use super::{Context, amount, number, text, vat};
 
@@ -69,23 +71,64 @@ fn mismatch(
     expected: Option<Decimal>,
 ) {
     let value = value.map(|amount| &amount.value);
-    let expected = expected.map_or_else(|| "unknown".to_owned(), |sum| sum.padded(2).to_string());
-    findings.error_at(
-        rule,
-        fields,
-        value,
-        fallback,
-        format!("{label} is {}, but {how} {expected}.", shown(value)),
+    let location = value.map_or(fallback, |value| &value.location);
+    report_mismatch(
+        findings,
+        (rule, fields),
+        location,
+        shown(value),
+        format_args!("{label} is"),
+        how,
+        expected,
     );
 }
 
-/// The amount in the currency `currency`.
-fn in_currency(amount: &Amount, currency: Option<&Value>) -> bool {
-    matches!((&amount.currency, currency), (Some(left), Some(right)) if left.value == right.value)
+#[allow(clippy::too_many_arguments, reason = "the parts of the message")]
+fn report_mismatch(
+    findings: &mut Findings<'_>,
+    (rule, fields): (&'static str, &'static [&'static str]),
+    location: &Location,
+    shown: &str,
+    label: std::fmt::Arguments<'_>,
+    how: &str,
+    expected: Option<Decimal>,
+) {
+    let expected = expected.map_or_else(|| "unknown".to_owned(), |sum| sum.padded(2).to_string());
+    findings.error(
+        rule,
+        fields,
+        location,
+        format!("{label} {shown}, but {how} {expected}."),
+    );
+}
+
+/// The total VAT amounts of the XML (BT-110 and BT-111): the elements of CII
+/// or the `cac:TaxTotal` of UBL. The reader keeps two of them; the rules
+/// check all.
+pub(super) fn tax_totals_of<'a, 'input>(context: &Context<'a, 'input>) -> Vec<Node<'a, 'input>> {
+    if context.invoice.syntax == Syntax::Cii {
+        context.root.all(concat!(
+            "rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeSettlement/",
+            "ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:TaxTotalAmount"
+        ))
+    } else {
+        context.root.all("cac:TaxTotal")
+    }
+}
+
+/// True for an amount element whose currency is `currency`.
+pub(super) fn has_currency(amount: Option<Node<'_, '_>>, currency: Option<&Value>) -> bool {
+    matches!((attribute_value(amount, "currencyID"), currency), (Some(left), Some(right)) if left == right.value)
+}
+
+/// The decimal of an element, None for other text.
+pub(super) fn decimal_of(element: Option<Node<'_, '_>>) -> Option<Decimal> {
+    Decimal::parse(&element?.own_text())
 }
 
 pub(super) fn check(context: &Context<'_, '_>, findings: &mut Findings<'_>) {
     let invoice = context.invoice;
+    let tax_totals = tax_totals_of(context);
     let cii = invoice.syntax == Syntax::Cii;
     let totals = &invoice.totals;
     let root = &invoice.location;
@@ -158,36 +201,44 @@ pub(super) fn check(context: &Context<'_, '_>, findings: &mut Findings<'_>) {
         );
     }
 
-    // BR-CO-14: CII checks each total VAT amount in the invoice currency,
-    // UBL each total with a VAT breakdown.
+    // BR-CO-14: CII checks each total VAT amount in the invoice currency
+    // against the breakdowns, UBL each `cac:TaxTotal` with subtotals
+    // against its own.
     let breakdown_tax = rounded(sum(invoice
         .tax_breakdown
         .iter()
         .map(|breakdown| breakdown.tax_amount.as_ref())));
-    let tax_totals = [
-        totals.tax_total.as_ref(),
-        totals.tax_total_in_tax_currency.as_ref(),
-    ];
-    let checked: &[Option<&Amount>] = if cii {
-        &tax_totals
-    } else if invoice.tax_breakdown.is_empty() {
-        &[]
-    } else {
-        &tax_totals[..1]
-    };
-    for &total in checked {
-        let applies =
-            !cii || total.is_some_and(|total| in_currency(total, invoice.currency.as_ref()));
-        if applies && amount(total) != breakdown_tax {
-            mismatch(
+    for &total in &tax_totals {
+        let (element, expected) = if cii {
+            if !has_currency(Some(total), invoice.currency.as_ref()) {
+                continue;
+            }
+            (Some(total), breakdown_tax)
+        } else {
+            let subtotals = total.all("cac:TaxSubtotal");
+            if subtotals.is_empty() {
+                continue;
+            }
+            let amounts = subtotals
+                .iter()
+                .filter_map(|subtotal| decimal_of(subtotal.first("cbc:TaxAmount")));
+            (total.first("cbc:TaxAmount"), rounded(Decimal::sum(amounts)))
+        };
+        if decimal_of(element) != expected {
+            let location = findings.location_of(element.unwrap_or(total));
+            let text = element.map(|element| element.own_text());
+            let shown = text
+                .as_deref()
+                .map(str::trim_ascii)
+                .filter(|text| !text.is_empty());
+            report_mismatch(
                 findings,
-                "BR-CO-14",
-                &["BT-110", "BT-117"],
-                total,
-                root,
-                "The total VAT amount (BT-110)",
+                ("BR-CO-14", &["BT-110", "BT-117"]),
+                &location,
+                shown.unwrap_or("missing"),
+                format_args!("The total VAT amount (BT-110) is"),
                 "the VAT category tax amounts (BT-117) add up to",
-                breakdown_tax,
+                expected,
             );
         }
     }
@@ -195,22 +246,29 @@ pub(super) fn check(context: &Context<'_, '_>, findings: &mut Findings<'_>) {
     // BR-CO-15: one total VAT amount in the invoice currency; CII also
     // accepts a total with VAT that equals the total without VAT.
     if invoice.currency.is_some() {
-        let in_invoice_currency: Vec<&Amount> = tax_totals
-            .into_iter()
-            .flatten()
-            .filter(|total| in_currency(total, invoice.currency.as_ref()))
-            .collect();
+        let in_invoice_currency = tax_totals
+            .iter()
+            .filter(|&&total| {
+                let amount = if cii {
+                    Some(total)
+                } else {
+                    total.first("cbc:TaxAmount")
+                };
+                has_currency(amount, invoice.currency.as_ref())
+            })
+            .count();
         let grand = amount(totals.tax_inclusive.as_ref());
-        let expected = match in_invoice_currency.as_slice() {
-            [tax] => tax_exclusive
-                .zip(amount(Some(tax)))
-                .and_then(|(basis, tax)| basis.checked_add(tax)),
-            _ => None,
-        };
+        // With one total in the invoice currency, the reader keeps it first.
+        let expected = totals
+            .tax_total
+            .as_ref()
+            .filter(|_| in_invoice_currency == 1)
+            .and_then(|tax| tax_exclusive.zip(amount(Some(tax))))
+            .and_then(|(basis, tax)| basis.checked_add(tax));
         let expected = rounded(expected);
         let valid = grand
             .is_some_and(|grand| Some(grand) == expected || (cii && Some(grand) == tax_exclusive));
-        if !valid && in_invoice_currency.len() != 1 {
+        if !valid && in_invoice_currency != 1 {
             findings.error_at(
                 "BR-CO-15",
                 &["BT-110", "BT-112"],

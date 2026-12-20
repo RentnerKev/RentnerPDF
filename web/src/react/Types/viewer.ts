@@ -202,6 +202,12 @@ export type PdfViewerPart =
     | 'invoiceAmount'
     | 'invoiceLineButton'
     | 'invoiceLineDetails'
+    | 'invoiceNote'
+    | 'invoiceComparisonSummary'
+    | 'invoiceComparison'
+    | 'invoiceComparedField'
+    | 'invoiceComparisonStatus'
+    | 'invoiceJumpButton'
     | 'invoiceFooter'
     | 'downloadInvoiceButton'
     | 'downloadInvoicePdfButton'
@@ -399,15 +405,32 @@ export interface ViewerTools {
     readonly Invoice?: ComponentType<ViewerInvoiceProps>
 }
 
-export interface ViewerInvoiceProps extends ViewerToolProps {
+interface ViewerInvoiceBaseProps extends ViewerToolProps {
     readonly part: ViewerPart
-    readonly document: ViewerInvoiceDocument
     /** The tab brings the styles of its view, as the viewer brings its own. */
     readonly unstyled: boolean
     readonly nonce: string | undefined
-    /** Shows the invoice of an XML source in place of the pages. */
-    readonly isSource?: boolean
 }
+
+/** The tab beside the pages, which compares the invoice with them. */
+export interface ViewerInvoiceTabProps extends ViewerInvoiceBaseProps {
+    readonly document: PdfViewerDocument
+    /** Goes to a value of the invoice on a page. */
+    readonly goToPage: ViewerPageNavigation
+    /** Marks the values of the invoice that the pages show. */
+    readonly onMarks: ViewerAnnotations['handler']['handleMarks']
+    readonly isSource?: false
+}
+
+/** The invoice of an XML source, which has no pages to compare it with. */
+interface ViewerInvoiceSourceProps extends ViewerInvoiceBaseProps {
+    readonly document: ViewerInvoiceDocument
+    /** Shows the invoice of an XML source in place of the pages. */
+    readonly isSource: true
+}
+
+export type ViewerInvoiceProps =
+    ViewerInvoiceTabProps | ViewerInvoiceSourceProps
 
 export interface ViewerAnnotationTools {
     readonly List: ComponentType<ViewerAnnotationListProps>

@@ -1,0 +1,168 @@
+import { describe, expect, test } from 'bun:test'
+import {
+    accountAfter,
+    accountPlaces,
+    amountTokens,
+    canonicalDate,
+    canonicalNumber,
+    dateTokens,
+    identifierAfter,
+    identifierPlaces,
+    namePlaces,
+    rateTokens,
+} from '../../../../react/Components/InvoiceView/invoice-page-values.ts'
+import { pageOf } from './invoice-pages.ts'
+
+const readingsOf = (
+    tokens: readonly { readonly readings: readonly string[] }[],
+) => tokens.map(({ readings }) => readings)
+
+const amountsOf = (line: string) => readingsOf(amountTokens(pageOf(0, [line])))
+const ratesOf = (line: string) => readingsOf(rateTokens(pageOf(0, [line])))
+const datesOf = (...lines: string[]) =>
+    readingsOf(dateTokens([pageOf(0, lines)]).get(0)!)
+
+describe('canonical values', () => {
+    test('drops signs and zeros that do not change a number', () => {
+        expect(canonicalNumber('0838.950')).toBe('838.95')
+        expect(canonicalNumber('-5.00')).toBe('5')
+        expect(canonicalNumber('19')).toBe('19')
+        expect(canonicalNumber('1,5')).toBeUndefined()
+    })
+
+    test('takes only days of the calendar', () => {
+        expect(canonicalDate('2026-12-01')).toBe('2026-12-01')
+        expect(canonicalDate('2026-02-30')).toBeUndefined()
+        expect(canonicalDate('20261201')).toBeUndefined()
+    })
+})
+
+describe('amounts', () => {
+    test('reads German and English amounts with two decimals', () => {
+        expect(
+            amountsOf('1.234,50 € · €1,234.50 · 1234,50 · 1\u202f234,50'),
+        ).toEqual([['1234.5'], ['1234.5'], ['1234.5'], ['1234.5']])
+        expect(amountsOf('-5,00 EUR')).toEqual([['5']])
+    })
+
+    test('leaves out numbers that are no amounts', () => {
+        // Three decimals, one separator twice, a percentage, part of a date.
+        expect(amountsOf('1.234 · 1.234.56 · 19,00 % · 01.12.2026')).toEqual([])
+        expect(amountsOf('Art. 12345,678')).toEqual([])
+    })
+})
+
+describe('rates', () => {
+    test('reads percentages with and without a space', () => {
+        expect(ratesOf('19 % · 7,5% · 0,00 %')).toEqual([
+            ['19'],
+            ['7.5'],
+            ['0'],
+        ])
+    })
+
+    test('does not take the end of a longer number', () => {
+        expect(ratesOf('1019 %')).toEqual([])
+    })
+})
+
+describe('dates', () => {
+    test('reads German and English dates', () => {
+        expect(
+            datesOf(
+                '01.12.2026 · 1.12.26 · 1. 12. 2026 · 2026-12-01',
+                '1. Dezember 2026 · 1 December 2026 · 01 Dec. 2026',
+                'Dec 1, 2026 · December 1st, 2026 · 1. Dez. 2026',
+            ),
+        ).toEqual(Array.from({ length: 10 }, () => ['2026-12-01']))
+    })
+
+    test('reads no day the calendar does not have', () => {
+        expect(datesOf('31.02.2026 · 2026-13-01')).toEqual([])
+    })
+
+    test('keeps a slash date open until another one decides the order', () => {
+        expect(datesOf('01/12/2026')).toEqual([['2026-12-01', '2026-01-12']])
+        expect(datesOf('01/12/2026', '25/12/2026')).toEqual([
+            ['2026-12-01'],
+            ['2026-12-25'],
+        ])
+        expect(datesOf('12/01/2026', '12/15/2026')).toEqual([
+            ['2026-12-01'],
+            ['2026-12-15'],
+        ])
+    })
+
+    test('lets a slash date on another page decide the order', () => {
+        const dates = dateTokens([
+            pageOf(0, ['01/12/2026']),
+            pageOf(1, ['25/12/2026']),
+        ])
+        expect(readingsOf(dates.get(0)!)).toEqual([['2026-12-01']])
+    })
+})
+
+describe('identifiers and names', () => {
+    const page = pageOf(0, [
+        'RE-42 · 42 · 1424 · 42-A',
+        'Muster GmbH & Co. KG',
+        'Neue Muster GmbH',
+        ['Kunde', 'Muster GmbH'],
+        'Muster',
+        'GmbH, Musterstadt',
+    ])
+
+    test('finds an identifier only on its own', () => {
+        const places = identifierPlaces(page, '42')
+        expect(places.map((range) => page.text.slice(...range))).toEqual(['42'])
+        expect(places[0]![0]).toBe(page.text.indexOf(' 42 ') + 1)
+    })
+
+    test('finds a name only at the start or end of its cell', () => {
+        const places = namePlaces(page, 'muster gmbh')
+        expect(places.map((range) => page.text.slice(...range))).toEqual([
+            'muster gmbh',
+            'muster\ngmbh',
+        ])
+    })
+
+    test('finds an account written in groups', () => {
+        const accounts = pageOf(0, [
+            'IBAN DE02 1203 0000 0000 2020 51',
+            'DE 123 456 789 · DE123456789 0',
+        ])
+        expect(
+            accountPlaces(accounts, 'de02120300000000202051').map((range) =>
+                accounts.text.slice(...range),
+            ),
+        ).toEqual(['de02 1203 0000 0000 2020 51'])
+        expect(
+            accountPlaces(accounts, 'de123456789').map((range) =>
+                accounts.text.slice(...range),
+            ),
+        ).toEqual(['de 123 456 789'])
+    })
+
+    test('reads the value right after a label on its line', () => {
+        const labelled = pageOf(0, [
+            'Rechnungsnr.: RE-2026-1, vom',
+            'IBAN: DE02 1203 0000 0000 2020 51 BIC: BYLADEM1001',
+            'USt-IdNr.:',
+            'DE123456789',
+        ])
+        const after = (label: string) =>
+            labelled.text.indexOf(label) + label.length
+        const text = (range: readonly [number, number] | undefined) =>
+            range && labelled.text.slice(...range)
+        expect(text(identifierAfter(labelled, after('rechnungsnr.')))).toBe(
+            're-2026-1',
+        )
+        expect(text(accountAfter(labelled, after('iban'), 'iban'))).toBe(
+            'de02 1203 0000 0000 2020 51',
+        )
+        // The value of a label stands on its line.
+        expect(
+            accountAfter(labelled, after('ust-idnr.'), 'vatId'),
+        ).toBeUndefined()
+    })
+})

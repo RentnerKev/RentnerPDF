@@ -15,7 +15,7 @@ use crate::xml::Node;
 
 use super::super::decimal::Decimal;
 use super::super::finding::{Findings, Severity};
-use super::Context;
+use super::{Context, compare_dates};
 
 /// Where a rule finds the elements it applies to. Paths are qualified
 /// names separated by `/`; `|` separates alternatives of a step.
@@ -1073,7 +1073,7 @@ fn ends_before_start(syntax: Syntax, period: Node<'_, '_>) -> bool {
                     .map(|date| normalized(&date.own_text()))
             };
             match (date("cbc:StartDate"), date("cbc:EndDate")) {
-                (Some(start), Some(end)) => end < start,
+                (Some(start), Some(end)) => compare_dates(&end, &start).is_lt(),
                 _ => false,
             }
         }
