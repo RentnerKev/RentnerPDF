@@ -172,6 +172,71 @@ test('recognizes XML from a URL by its content and names the saved file', async 
     expect(loaded.engine()).toEqual([])
 })
 
+/** Holds the response to `path` until the test releases it. */
+async function holdResponse(page: Page, path: string, body: string | Buffer) {
+    let release: (() => void) | undefined
+    const pending = new Promise<void>((resolve) => {
+        release = resolve
+    })
+    await page.route(
+        (url) => url.pathname === path,
+        async (route) => {
+            await pending
+            await route.fulfill({ body, contentType: 'application/pdf' })
+        },
+    )
+    return () => release?.()
+}
+
+test('waits for the first bytes of a URL that names no PDF', async ({
+    page,
+}) => {
+    const release = await holdResponse(page, '/api/documents/7', pdf)
+    await openSources(page)
+    const loaded = watch(page)
+    await Promise.all([
+        page.waitForRequest('**/api/documents/7'),
+        page.evaluate(() => window.openViewerSource('/api/documents/7')),
+    ])
+    // The response may be invoice XML, which needs no PDF engine.
+    await page.waitForTimeout(500)
+    expect(loaded.workers).toEqual([])
+    expect(loaded.engine()).toEqual([])
+    release()
+    await expect(canvas(page, 1)).toBeVisible()
+    expect(loaded.workers).toHaveLength(1)
+})
+
+test('stops the PDF engine that a URL named .pdf started for XML', async ({
+    page,
+}) => {
+    const path = '/invoices/RE-2026-0102.PDF'
+    const release = await holdResponse(
+        page,
+        path,
+        ciiInvoice('RE-2026-0102', '380'),
+    )
+    await openSources(page)
+    const loaded = watch(page)
+    let closed = 0
+    page.on('worker', (worker) => worker.on('close', () => closed++))
+    // The path decides when the engine starts, not its query.
+    await page.evaluate(
+        (url) => window.openViewerSource(url),
+        `${path}?copy=1#page=2`,
+    )
+    await expect.poll(() => loaded.workers.length).toBe(1)
+    expect(closed).toBe(0)
+    release()
+    // The first bytes decide what the viewer shows.
+    await expect(fields(page).first()).toHaveText('Invoice numberRE-2026-0102')
+    await expect.poll(() => closed).toBe(1)
+    expect(loaded.readers()).toHaveLength(1)
+
+    await choose(page, pdf)
+    await expect(canvas(page, 1)).toBeVisible()
+})
+
 test('says what is wrong with other XML and opens the next PDF', async ({
     page,
 }) => {

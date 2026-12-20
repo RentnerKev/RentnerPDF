@@ -407,6 +407,30 @@ test('opens large ranged PDFs from head and tail only, then fetches distant obje
 const startsWithMarkup = async (head: Blob) =>
     (await head.text()).startsWith('<')
 
+/** A fetch that streams `text` in two chunks once it is read. */
+const streamed = (steps: string[], text: string) =>
+    Object.assign(
+        async () => {
+            steps.push('fetch')
+            return new Response(
+                new ReadableStream<Uint8Array>(
+                    {
+                        pull(controller) {
+                            steps.push('read')
+                            // A short first chunk does not decide yet.
+                            const bytes = new TextEncoder().encode(text)
+                            controller.enqueue(bytes.subarray(0, 2))
+                            controller.enqueue(bytes.subarray(2))
+                            controller.close()
+                        },
+                    },
+                    { highWaterMark: 0 },
+                ),
+            )
+        },
+        { preconnect: fetch.preconnect },
+    )
+
 describe('a source that may hold XML', () => {
     const xml = '<?xml version="1.0"?><Invoice/>'
 
@@ -444,48 +468,63 @@ describe('a source that may hold XML', () => {
 
     test('starts the engine for a URL once its first bytes show a PDF', async () => {
         const steps: string[] = []
-        const respond = (text: string) =>
-            Object.assign(
-                async () => {
-                    steps.push('fetch')
-                    return new Response(
-                        new ReadableStream<Uint8Array>(
-                            {
-                                pull(controller) {
-                                    steps.push('read')
-                                    // A short first chunk does not decide yet.
-                                    const bytes = new TextEncoder().encode(text)
-                                    controller.enqueue(bytes.subarray(0, 2))
-                                    controller.enqueue(bytes.subarray(2))
-                                    controller.close()
-                                },
-                            },
-                            { highWaterMark: 0 },
-                        ),
-                    )
-                },
-                { preconnect: fetch.preconnect },
-            )
         spyOn(globalThis, 'fetch')
-            .mockImplementationOnce(respond(xml))
-            .mockImplementationOnce(respond('%PDF-1.7'))
-            .mockImplementationOnce(respond('%PDF-1.7'))
+            .mockImplementationOnce(streamed(steps, xml))
+            .mockImplementationOnce(streamed(steps, '%PDF-1.7'))
+            .mockImplementationOnce(streamed(steps, '%PDF-1.7'))
         const prepare = mock(() => void steps.push('prepare'))
         const isXml = mock(startsWithMarkup)
-        const source = await snapshot(endpoint, undefined, prepare, {}, isXml)
+        // Neither path names a PDF; the query does not count.
+        const api = 'https://files.example.test/api/invoices/7'
+        const source = await snapshot(api, undefined, prepare, {}, isXml)
         expect('xml' in source && (await source.xml.text())).toBe(xml)
         expect(steps).toEqual(['fetch', 'read'])
         // The test saw the whole file, which is shorter than its head.
         expect(isXml.mock.calls[0]?.[0].size).toBe(xml.length)
 
         steps.length = 0
-        const pdf = await snapshot(endpoint, undefined, prepare, {}, isXml)
+        const pdf = await snapshot(
+            `${api}?name=invoice.pdf`,
+            undefined,
+            prepare,
+            {},
+            isXml,
+        )
         expect('pdf' in pdf && (await pdf.pdf.text())).toBe('%PDF-1.7')
         expect(steps).toEqual(['fetch', 'read', 'prepare'])
 
         // Without the test, the engine starts while the file downloads.
         steps.length = 0
-        await snapshot(endpoint, undefined, prepare)
+        await snapshot(api, undefined, prepare)
+        expect(steps).toEqual(['prepare', 'fetch', 'read'])
+    })
+
+    test('starts the engine at once for a path that names a PDF', async () => {
+        const steps: string[] = []
+        spyOn(globalThis, 'fetch')
+            .mockImplementationOnce(streamed(steps, '%PDF-1.7'))
+            .mockImplementationOnce(streamed(steps, xml))
+        const prepare = mock(() => void steps.push('prepare'))
+        const pdf = await snapshot(
+            'https://files.example.test/scans/Invoice.PDF#page=2',
+            undefined,
+            prepare,
+            {},
+            startsWithMarkup,
+        )
+        expect('pdf' in pdf && (await pdf.pdf.text())).toBe('%PDF-1.7')
+        expect(steps).toEqual(['prepare', 'fetch', 'read'])
+
+        // The first bytes still decide what the file is.
+        steps.length = 0
+        const source = await snapshot(
+            endpoint,
+            undefined,
+            prepare,
+            {},
+            startsWithMarkup,
+        )
+        expect('xml' in source && (await source.xml.text())).toBe(xml)
         expect(steps).toEqual(['prepare', 'fetch', 'read'])
     })
 

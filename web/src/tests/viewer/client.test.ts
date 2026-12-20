@@ -531,6 +531,40 @@ describe('a source of XML', () => {
         )
     })
 
+    test('stops the engine that a URL named .pdf started for XML', async () => {
+        const server = Bun.serve({
+            port: 0,
+            fetch: () =>
+                new Response(xml, {
+                    headers: { 'content-type': 'application/pdf' },
+                }),
+        })
+        try {
+            // A path that names no PDF waits for the first bytes.
+            await withoutWorkers(async () => {
+                const source = await openXml(
+                    new URL('/api/invoices/42', server.url).href,
+                )
+                expect(source.xml.size).toBe(xml.byteLength)
+            })
+            await withWorkers(
+                () => new Error('Only the engine starts'),
+                async (terminated) => {
+                    const source = await openXml(
+                        new URL('/scans/RE-42.PDF?copy=1', server.url).href,
+                    )
+                    expect(
+                        new Uint8Array(await source.xml.arrayBuffer()),
+                    ).toEqual(xml)
+                    // The engine started while the file downloaded and ended.
+                    expect(terminated).toEqual([1])
+                },
+            )
+        } finally {
+            await server.stop(true)
+        }
+    })
+
     test('the bundled worker reads without opening a document', async () => {
         const source = await openXml(new Blob([xml]))
         const json = await source.reader.read(xml, limits)

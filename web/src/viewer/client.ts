@@ -544,7 +544,11 @@ async function openSource(
             },
             isXml,
         )
-        if ('xml' in input) return input
+        if ('xml' in input) {
+            // A path that names a PDF has started the engine: stop it.
+            client.close()
+            return input
+        }
         let supplied = password
         for (;;) {
             throwIfAborted(signal)

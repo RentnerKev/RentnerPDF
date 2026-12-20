@@ -70,7 +70,7 @@ test('opens direct layout with a loading state then displays the first page', as
     await expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled()
 })
 
-test('starts the PDF engine once a URL shows a PDF and reuses each viewer module', async ({
+test('starts the PDF engine while the URL is pending and reuses each viewer module', async ({
     page,
 }) => {
     await openSourceFixture(page)
@@ -98,13 +98,10 @@ test('starts the PDF engine once a URL shows a PDF and reuses each viewer module
             page.waitForRequest('**' + path),
             page.evaluate((url) => window.openViewerSource(url), path),
         ])
-        // The response may be invoice XML, which needs no PDF engine.
-        await page.waitForTimeout(500)
-        expect(assets).toEqual([])
+        await expect.poll(() => assets).toEqual(['pdf'])
     } finally {
         release?.()
     }
-    await expect.poll(() => assets).toEqual(['pdf'])
     await expectRevision(page, 0)
     expect(assets).toEqual(['pdf'])
 

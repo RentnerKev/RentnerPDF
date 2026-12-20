@@ -159,16 +159,18 @@ async function downloadPdf(
     isXml: XmlTest | undefined,
 ): Promise<ViewerInput | ViewerXmlInput> {
     const url = resolvePdfUrl(source)
-    // The engine starts while the file downloads: at once, or for a source
-    // that may be XML, once its first bytes show a PDF.
+    // The engine starts while the file downloads: at once for a PDF or a
+    // path that names one, or else once the first bytes show a PDF. The
+    // first bytes decide what the file is either way.
+    const early = !isXml || url.pathname.toLowerCase().endsWith('.pdf')
+    if (early) prepare?.('pdf')
     let xml = false
     const recognize =
         isXml &&
         (async (head: Blob) => {
             xml = await isXml(head)
-            if (!xml) prepare?.('pdf')
+            if (!xml && !early) prepare?.('pdf')
         })
-    if (!recognize) prepare?.('pdf')
     try {
         const useRanges = onRanges && url.protocol !== 'blob:'
         let response = await (useRanges
@@ -258,8 +260,8 @@ function invoiceOf({
 
 /**
  * The input of a source for the worker. With `isXml`, a source whose first
- * bytes are XML comes back as such, and a URL starts the engine (`prepare`)
- * only once its first bytes show a PDF.
+ * bytes are XML comes back as such, and a URL whose path does not end in
+ * `.pdf` starts the engine (`prepare`) only once its first bytes show a PDF.
  */
 export async function snapshot(
     source: PdfSource,
