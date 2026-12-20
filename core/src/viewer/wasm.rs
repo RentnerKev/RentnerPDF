@@ -198,7 +198,7 @@ impl From<Error> for Status {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn rpdf_viewer_abi_version() -> u32 {
-    4
+    5
 }
 
 // Returns and clears the first unresolved object number for range retries.
@@ -457,6 +457,38 @@ pub extern "C" fn rpdf_viewer_invoice() -> u32 {
             return Status::NoDocument as u32;
         };
         runtime.set_content(document.invoice().map(content::invoice::encode))
+    })
+}
+
+// Bits of the standard fonts that pages used without embedding them and
+// without a substitute so far, by slot of `STANDARD_FONT_FILES`.
+#[cfg(not(rentnerpdf_layout_viewer))]
+#[unsafe(no_mangle)]
+pub extern "C" fn rpdf_viewer_missing_fonts() -> u32 {
+    RUNTIME.with_borrow(|runtime| {
+        runtime
+            .document
+            .as_ref()
+            .map_or(0, Document::missing_standard_fonts)
+    })
+}
+
+// The input is the substitute for the standard font in `slot`. It stays with
+// the open document.
+#[cfg(not(rentnerpdf_layout_viewer))]
+#[unsafe(no_mangle)]
+pub extern "C" fn rpdf_viewer_standard_font(slot: u32) -> u32 {
+    RUNTIME.with_borrow_mut(|runtime| {
+        let Some(input) = runtime.input.take() else {
+            return Status::NoInput as u32;
+        };
+        let Some(document) = &runtime.document else {
+            return Status::NoDocument as u32;
+        };
+        match document.add_standard_font(slot as usize, input) {
+            Ok(()) => Status::Ok as u32,
+            Err(error) => Status::from(error) as u32,
+        }
     })
 }
 

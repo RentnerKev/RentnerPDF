@@ -63,6 +63,7 @@ describe('buildPlayground', () => {
             'wasm/pkg/rentnerpdf_viewer_layout.wasm',
             'fonts/NotoSans-Regular.ttf',
             'fonts/OFL.txt',
+            'fonts/standard/FoxitSans.pfb',
             'examples/invoice.tsx',
             'examples/report.tsx',
             'examples/form.tsx',

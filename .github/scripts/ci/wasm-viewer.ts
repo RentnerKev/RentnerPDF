@@ -36,6 +36,8 @@ for (const module of [viewer, layout]) {
         'release_form',
         'render_transparent',
         'fill',
+        'missing_fonts',
+        'standard_font',
     ]) {
         assert.equal(entries.includes('rpdf_viewer_' + name), module === viewer)
     }
@@ -56,7 +58,7 @@ function call(name: string, ...args: number[]): number {
     return (operation as (...args: number[]) => number)(...args)
 }
 
-assert.equal(call('abi_version'), 4)
+assert.equal(call('abi_version'), 5)
 const pdf = readFileSync('fixtures/pdf/letterhead.pdf')
 const pointer = call('input', pdf.length)
 assert.ok(pointer > 0)
@@ -78,6 +80,14 @@ assert.ok(
 )
 call('release_frame')
 assert.equal(call('frame_ptr'), 0)
+// The letterhead embeds its fonts. A substitute stays with the document.
+assert.equal(call('missing_fonts'), 0)
+const font = readFileSync('web/src/fonts/standard/FoxitSans.pfb')
+const fontPointer = call('input', font.length)
+assert.ok(fontPointer > 0)
+new Uint8Array(memory.buffer, fontPointer, font.length).set(font)
+assert.equal(call('standard_font', 0), 0)
+assert.equal(call('missing_fonts'), 0)
 assert.equal(call('page_content', 0), 0)
 const contentPtr = call('content_ptr')
 const contentLength = call('content_len')

@@ -1,6 +1,6 @@
 # Third-party notices
 
-RentnerPDF is MIT-licensed (see [LICENSE](LICENSE)). `@rentnerkev/pdf` ships this notice, the Noto Sans files and the WebAssembly engine. The native platform packages ship this notice and their respective native engine. The engines include Tailwind's default theme, hyphenation patterns and the sRGB ICC profiles of PDF/A output intents. Each third-party component is distributed under its own license.
+RentnerPDF is MIT-licensed (see [LICENSE](LICENSE)). `@rentnerkev/pdf` ships this notice, the Noto Sans files, the substitute fonts of the PDF viewer and the WebAssembly engine. The native platform packages ship this notice and their respective native engine. The engines include Tailwind's default theme, hyphenation patterns and the sRGB ICC profiles of PDF/A output intents. Each third-party component is distributed under its own license.
 
 Each engine tarball includes its build profile, enabled features and the license for the embedded ICC profiles.
 
@@ -360,6 +360,48 @@ The default font family (D-21), shipped as unmodified files in `dist/fonts/` (so
 | Integrity | Download URLs and SHA-256 hashes in `dist/fonts/sources.json`; the test suite verifies them                                                                                 |
 
 "Noto" is a trademark of Google LLC. The fonts are bundled unmodified; PDFs embed subsets of them, which the OFL permits for documents created with the fonts.
+
+## Standard font substitutes
+
+The PDF viewer draws text in the 14 standard PDF fonts that a PDF does not embed with these Type 1 fonts. They ship as unmodified files in `dist/fonts/standard/` (source: `web/src/fonts/standard/`), and the viewer loads them only when a page uses them.
+
+| Item      | Value                                                                                                                                                                  |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Files     | `FoxitSans*.pfb`, `FoxitSerif*.pfb`, `FoxitFixed*.pfb` (regular, bold, italic, bold italic), `FoxitSymbol.pfb`, `FoxitDingbats.pfb`                                    |
+| Copyright | Copyright 2014 PDFium Authors; original code copyright 2014 Foxit Software Inc.                                                                                        |
+| License   | BSD-style license of PDFium, below; full text in `dist/fonts/standard/LICENSE_FOXIT`                                                                                   |
+| Source    | Extracted from [PDFium](https://pdfium.googlesource.com/pdfium/), as vendored by [Hayro](https://github.com/LaurenzV/hayro) at commit `3edadef18b22fa36c9e836306beac99282fa1ff7` (hayro-font 0.6.0) |
+| Integrity | Download URLs and SHA-256 hashes in `dist/fonts/standard/sources.json`; the test suite verifies them                                                                    |
+
+```text
+Copyright 2014 PDFium Authors. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+   * Neither the name of Google Inc. nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
 
 ## Tailwind CSS default theme
 

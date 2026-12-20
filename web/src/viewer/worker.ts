@@ -54,6 +54,8 @@ interface PdfExports extends ViewerExports {
     rpdf_viewer_release_form(): void
     rpdf_viewer_render_transparent(index: number, scale: number): number
     rpdf_viewer_fill(): number
+    rpdf_viewer_missing_fonts(): number
+    rpdf_viewer_standard_font(slot: number): number
 }
 
 interface LayoutExports extends ViewerExports {
@@ -138,11 +140,32 @@ const fontUrls = {
         new URL('../../fonts/NotoSans-BoldItalic.ttf', import.meta.url),
     ),
 } as const
+// Substitutes for the 14 standard fonts, in the slot order of
+// STANDARD_FONT_FILES in core/src/viewer/standard_fonts.rs.
+const standardFontUrls = [
+    new URL('../../fonts/standard/FoxitSans.pfb', import.meta.url),
+    new URL('../../fonts/standard/FoxitSansBold.pfb', import.meta.url),
+    new URL('../../fonts/standard/FoxitSansItalic.pfb', import.meta.url),
+    new URL('../../fonts/standard/FoxitSansBoldItalic.pfb', import.meta.url),
+    new URL('../../fonts/standard/FoxitFixed.pfb', import.meta.url),
+    new URL('../../fonts/standard/FoxitFixedBold.pfb', import.meta.url),
+    new URL('../../fonts/standard/FoxitFixedItalic.pfb', import.meta.url),
+    new URL('../../fonts/standard/FoxitFixedBoldItalic.pfb', import.meta.url),
+    new URL('../../fonts/standard/FoxitSerif.pfb', import.meta.url),
+    new URL('../../fonts/standard/FoxitSerifBold.pfb', import.meta.url),
+    new URL('../../fonts/standard/FoxitSerifItalic.pfb', import.meta.url),
+    new URL('../../fonts/standard/FoxitSerifBoldItalic.pfb', import.meta.url),
+    new URL('../../fonts/standard/FoxitSymbol.pfb', import.meta.url),
+    new URL('../../fonts/standard/FoxitDingbats.pfb', import.meta.url),
+].map(withScriptQuery)
 
 let preparingPdf: Promise<object> | undefined
 let preparingLayout: Promise<object> | undefined
 let defaultFontsPromise: Promise<Uint8Array[]> | undefined
 let formFontPromise: Promise<Uint8Array[]> | undefined
+const standardFonts = new Map<number, Promise<Uint8Array>>()
+// The substitutes that failed to load for the open document.
+let failedStandardFonts = 0
 const formFontRequired = 11
 const formGlyphMissing = 12
 const formShapingRequired = 15
@@ -296,7 +319,7 @@ function acquireInstance(compiled: object): ViewerExports {
 
 function instantiate(compiled: object): PdfExports | LayoutExports {
     const exports = new WebAssembly.Instance(compiled).exports
-    if (exports.rpdf_viewer_abi_version?.() !== 4)
+    if (exports.rpdf_viewer_abi_version?.() !== 5)
         throw new Error('Incompatible RentnerPDF viewer WebAssembly interface')
     return exports
 }
@@ -664,6 +687,57 @@ async function writeParts(
     return writePdf((engine) => engine.exportPages(source, entries))
 }
 
+function loadStandardFont(slot: number, url: URL): Promise<Uint8Array> {
+    const cached = standardFonts.get(slot)
+    if (cached) return cached
+    const loading = readFontFiles([url])
+        .then(([font]) => {
+            if (!font) throw new Error(`Cannot read ${url.href}`)
+            return font
+        })
+        .catch((error: unknown) => {
+            standardFonts.delete(slot)
+            throw error
+        })
+    standardFonts.set(slot, loading)
+    return loading
+}
+
+/**
+ * Hands the engine the substitutes for the standard fonts that the open PDF
+ * uses without embedding them. Whether it got any new ones. Text in a font
+ * whose substitute cannot be loaded stays hidden, as before.
+ */
+async function supplyStandardFonts(viewer: ViewerExports): Promise<boolean> {
+    if (!('rpdf_viewer_missing_fonts' in viewer)) return false
+    const reader = viewer as PdfExports
+    const missing = reader.rpdf_viewer_missing_fonts() & ~failedStandardFonts
+    if (!missing) return false
+    const slots = standardFontUrls.flatMap((url, slot) =>
+        missing & (1 << slot) ? [{ slot, url }] : [],
+    )
+    const fonts = await Promise.allSettled(
+        slots.map(({ slot, url }) => loadStandardFont(slot, url)),
+    )
+    let isSupplied = false
+    for (const [index, font] of fonts.entries()) {
+        const { slot, url } = slots[index]!
+        if (font.status === 'fulfilled') {
+            write(reader, font.value)
+            if (reader.rpdf_viewer_standard_font(slot) === 0) {
+                isSupplied = true
+                continue
+            }
+        }
+        failedStandardFonts |= 1 << slot
+        console.warn(
+            `RentnerPDF viewer: cannot use the standard font substitute ${url.href}, so its text stays hidden`,
+            font.status === 'rejected' ? font.reason : undefined,
+        )
+    }
+    return isSupplied
+}
+
 let viewer: ViewerExports | undefined
 let partialFile = false
 
@@ -691,6 +765,7 @@ async function answer(request: ViewerRequest): Promise<void> {
             return
         case 'open':
             partialFile = request.partial === true
+            failedStandardFonts = 0
             viewer = await open(request)
             return
         case 'content': {
@@ -746,17 +821,23 @@ async function answer(request: ViewerRequest): Promise<void> {
         }
         case 'render': {
             if (!viewer) throw new Error('PDF viewer has no open document')
+            const reader = viewer
             const { index, scale } = request
-            const status =
+            const draw = () =>
                 request.isTransparent &&
-                'rpdf_viewer_render_transparent' in viewer
-                    ? (viewer as PdfExports).rpdf_viewer_render_transparent(
+                'rpdf_viewer_render_transparent' in reader
+                    ? (reader as PdfExports).rpdf_viewer_render_transparent(
                           index,
                           scale,
                       )
-                    : viewer.rpdf_viewer_render(index, scale)
-            if (needsData(viewer, status)) return
-            const frame = readFrame(viewer)
+                    : reader.rpdf_viewer_render(index, scale)
+            // Earlier pages and text requests may already name the fonts.
+            await supplyStandardFonts(reader)
+            let status = draw()
+            if (status === 0 && (await supplyStandardFonts(reader)))
+                status = draw()
+            if (needsData(reader, status)) return
+            const frame = readFrame(reader)
             post({ type: 'rendered', frame }, [frame.rgba.buffer])
             return
         }

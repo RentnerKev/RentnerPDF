@@ -275,6 +275,21 @@ test('only the viewer requests automatic worker, WASM and font assets', () => {
             "viewer/worker.js: '../../fonts/NotoSans-Bold.ttf'",
             "viewer/worker.js: '../../fonts/NotoSans-Italic.ttf'",
             "viewer/worker.js: '../../fonts/NotoSans-BoldItalic.ttf'",
+            // Substitutes for standard fonts, fetched when a PDF uses them.
+            "viewer/worker.js: '../../fonts/standard/FoxitSans.pfb'",
+            "viewer/worker.js: '../../fonts/standard/FoxitSansBold.pfb'",
+            "viewer/worker.js: '../../fonts/standard/FoxitSansItalic.pfb'",
+            "viewer/worker.js: '../../fonts/standard/FoxitSansBoldItalic.pfb'",
+            "viewer/worker.js: '../../fonts/standard/FoxitFixed.pfb'",
+            "viewer/worker.js: '../../fonts/standard/FoxitFixedBold.pfb'",
+            "viewer/worker.js: '../../fonts/standard/FoxitFixedItalic.pfb'",
+            "viewer/worker.js: '../../fonts/standard/FoxitFixedBoldItalic.pfb'",
+            "viewer/worker.js: '../../fonts/standard/FoxitSerif.pfb'",
+            "viewer/worker.js: '../../fonts/standard/FoxitSerifBold.pfb'",
+            "viewer/worker.js: '../../fonts/standard/FoxitSerifItalic.pfb'",
+            "viewer/worker.js: '../../fonts/standard/FoxitSerifBoldItalic.pfb'",
+            "viewer/worker.js: '../../fonts/standard/FoxitSymbol.pfb'",
+            "viewer/worker.js: '../../fonts/standard/FoxitDingbats.pfb'",
         ].toSorted(),
     )
 })
