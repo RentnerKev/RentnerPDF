@@ -384,7 +384,7 @@ for (const code of ublTextSubjectsMissing)
         throw new Error(`Text.gc lacks ${code} now`)
 
 /** A single code. */
-function single(name: string, title: string, code: string): string {
+function oneCode(name: string, title: string, code: string): string {
     tableBytes += code.length
     return `/// ${title}.\npub(super) static ${name}: &str = "${code}";`
 }
@@ -428,12 +428,12 @@ const tables = [
         codesOf('Item'),
     ),
     table('COUNTRIES', 'ISO 3166-1 alpha-2', countries),
-    single(
+    oneCode(
         'CII_COUNTRY_ADDED',
         'The country code that CII accepts in place of `CII_COUNTRY_REMOVED`',
         ciiCountries.added,
     ),
-    single(
+    oneCode(
         'CII_COUNTRY_REMOVED',
         'The country code that CII does not accept yet',
         ciiCountries.removed,
