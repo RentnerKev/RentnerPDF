@@ -70,6 +70,7 @@ const build = (
             'rentnerpdf/wasm/pkg/rentnerpdf_viewer.js',
             'rentnerpdf/wasm/pkg/rentnerpdf_viewer.wasm',
             'rentnerpdf/wasm/pkg/rentnerpdf_viewer_layout.wasm',
+            'rentnerpdf/wasm/pkg/rentnerpdf_invoice.wasm',
             'rentnerpdf/fonts/NotoSans-Regular.ttf',
             'assets/rentnerpdf_viewer-test.wasm',
             'assets/rentnerpdf_viewer_layout-test.wasm',

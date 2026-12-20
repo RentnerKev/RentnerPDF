@@ -218,6 +218,7 @@ export function checkBuild(dist: string): void {
         'rentnerpdf/wasm/pkg/rentnerpdf_viewer.js',
         'rentnerpdf/wasm/pkg/rentnerpdf_viewer.wasm',
         'rentnerpdf/wasm/pkg/rentnerpdf_viewer_layout.wasm',
+        'rentnerpdf/wasm/pkg/rentnerpdf_invoice.wasm',
         'rentnerpdf/fonts/NotoSans-Regular.ttf',
     ].filter((path) => !existsSync(join(dist, path)))
     if (engineFiles.length > 0)
@@ -235,7 +236,8 @@ export function checkBuild(dist: string): void {
     // Limit the bytes needed for the first page of a PDF in production.
     if (statSync(join(assets, viewerWasm)).size > 2 * 1024 * 1024)
         throw new Error('PDF viewer exceeds its 2 MiB WASM budget')
-    // readXmlInvoice() loads the invoice reader on first use.
+    // The viewer's invoice tab loads the invoice reader on first use, from
+    // the copy that the bundler emits for the viewer.
     const invoiceWasm = files.find((name) =>
         /^rentnerpdf_invoice-[\w-]+\.wasm$/.test(name),
     )
