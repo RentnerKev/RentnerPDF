@@ -204,6 +204,7 @@ export type PdfViewerPart =
     | 'invoiceLineDetails'
     | 'invoiceFooter'
     | 'downloadInvoiceButton'
+    | 'downloadInvoicePdfButton'
     | 'pages'
     | 'page'
     | 'canvas'

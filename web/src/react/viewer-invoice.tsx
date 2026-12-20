@@ -79,7 +79,6 @@ export const ViewerInvoice = memo(function ViewerInvoice({
             </div>
             {reading.file && (
                 <div {...part('invoiceFooter')}>
-                    {/* Other actions on the invoice belong beside this one. */}
                     <button
                         type="button"
                         {...part('button', 'downloadInvoiceButton')}
@@ -87,6 +86,17 @@ export const ViewerInvoice = memo(function ViewerInvoice({
                     >
                         Download XML
                     </button>
+                    {state.canDownloadPdf && (
+                        <button
+                            type="button"
+                            {...part('button', 'downloadInvoicePdfButton')}
+                            disabled={state.isWritingPdf}
+                            aria-busy={state.isWritingPdf}
+                            onClick={handler.handleDownloadPdf}
+                        >
+                            Download PDF
+                        </button>
+                    )}
                 </div>
             )}
         </>

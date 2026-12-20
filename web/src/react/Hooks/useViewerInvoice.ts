@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { XmlInvoiceReading } from '../../invoice/Types/xml-invoice.ts'
 import type { PdfInvoiceFile } from '../../viewer/core.ts'
-import type { ViewerInvoiceDocument } from '../../viewer/document.ts'
+import {
+    layoutWriter,
+    type ViewerInvoiceDocument,
+} from '../../viewer/document.ts'
 import { readDocumentInvoice } from '../../viewer/read-invoice.ts'
-import { downloadBlob, safeFileName } from '../viewer-files.ts'
+import { downloadBlob, downloadName, safeFileName } from '../viewer-files.ts'
 
 /** What the reader of the PDF learns about its invoice data. */
 export type ViewerInvoiceState = { readonly file?: PdfInvoiceFile } & (
@@ -88,5 +91,59 @@ export function useViewerInvoice(
         if (file) downloadBlob(file.xml, safeFileName(file.name))
     }, [file])
 
-    return { state: { invoice }, handler: { handleDownload } }
+    const write = document[layoutWriter]
+    const [writing, setWriting] = useState<ViewerInvoiceDocument>()
+    const request = useRef<AbortController | undefined>(undefined)
+    // Another document or leaving the view stops its PDF.
+    useEffect(
+        () => () => {
+            request.current?.abort()
+            request.current = undefined
+        },
+        [document],
+    )
+
+    const handleDownloadPdf = useCallback(async () => {
+        if (!write || !file || invoice.status !== 'ready' || request.current)
+            return
+        const controller = new AbortController()
+        request.current = controller
+        const { signal } = controller
+        setWriting(document)
+        try {
+            // The view loads with the first PDF, the PDF engine in a worker.
+            const { xmlInvoiceLayout } =
+                await import('../../viewer/xml-invoice-layout.ts')
+            // The PDF speaks the language of the viewer.
+            const layout = await xmlInvoiceLayout(file, invoice, {
+                locale: 'en',
+                signal,
+            })
+            const pdf = await write(layout, { signal })
+            if (!signal.aborted)
+                downloadBlob(
+                    pdf,
+                    downloadName(undefined, file.name.replace(/\.xml$/i, '')),
+                )
+        } catch (error) {
+            if (!signal.aborted) onError(error)
+        } finally {
+            if (request.current === controller) {
+                request.current = undefined
+                setWriting(undefined)
+            }
+        }
+    }, [document, write, file, invoice, onError])
+
+    return {
+        state: {
+            invoice,
+            canDownloadPdf: write !== undefined && invoice.status === 'ready',
+            isWritingPdf: writing === document,
+        },
+        handler: {
+            handleDownload,
+            handleDownloadPdf: () => void handleDownloadPdf(),
+        },
+    }
 }

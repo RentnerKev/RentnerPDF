@@ -8,6 +8,7 @@ import {
 import {
     invoiceReader,
     type ViewerInvoiceReader,
+    type ViewerLayoutWriter,
 } from '../../viewer/document.ts'
 import type {
     PdfAnnotation,
@@ -454,6 +455,10 @@ clientTest('shows the invoice data of the PDF and saves its XML', async () => {
                 'Total with VAT': '€838.95',
                 'Amount due': '€838.95',
             })
+            // The PDF is already there.
+            expect(footerLabels(viewport.parentNode!)).toEqual([
+                'Download XML',
+            ])
             await withPageDocument(async ({ downloads }) => {
                 await fire(
                     byText(viewport.parentNode!, 'Download XML'),
@@ -1429,20 +1434,35 @@ clientTest('disables the shortcuts of hidden tools', async () => {
     )
 })
 
+/** The reader of an XML source on the page, with the package's copy. */
+const pageReader: ViewerInvoiceReader = {
+    wasm: new URL('../../wasm/pkg/rentnerpdf_invoice.wasm', import.meta.url),
+    read: () => Promise.reject(new Error('The page reads the XML')),
+}
+
 /** An XML source that the page reads with the package's copy of the reader. */
 const xmlSource = (
     xml: string | Uint8Array | Blob,
-    reader: ViewerInvoiceReader = {
-        wasm: new URL(
-            '../../wasm/pkg/rentnerpdf_invoice.wasm',
-            import.meta.url,
-        ),
-        read: () => Promise.reject(new Error('The page reads the XML')),
-    },
+    reader: ViewerInvoiceReader = pageReader,
+    write: ViewerLayoutWriter = () =>
+        Promise.reject(new Error('No PDF of the invoice')),
 ): ViewerDocumentState => ({
     status: 'xml',
-    file: { xml: xml instanceof Blob ? xml : invoiceFile(xml).xml, reader },
+    file: {
+        xml: xml instanceof Blob ? xml : invoiceFile(xml).xml,
+        reader,
+        write,
+    },
 })
+
+/** The labels of the actions below the invoice. */
+const footerLabels = (root: HostElement) =>
+    root
+        .findAll(
+            (element) =>
+                element.getAttribute('data-pdf-part') === 'invoiceFooter',
+        )
+        .flatMap((footer) => labels(footer))
 
 /** The tools for pages and files that an XML source has no use for. */
 const pageTools = [
@@ -1549,6 +1569,158 @@ clientTest('names the saved XML after the file it came from', async () => {
         )
 })
 
+/** A PDF writer for XML sources that keeps what it is asked to write. */
+function pdfWriter(
+    pdf: (signal: AbortSignal | undefined) => Promise<Blob> = async () =>
+        new Blob(['%PDF-1.7'], { type: 'application/pdf' }),
+) {
+    const asked: {
+        readonly layout: Parameters<ViewerLayoutWriter>[0]
+        readonly signal?: AbortSignal
+    }[] = []
+    const write: ViewerLayoutWriter = (layout, { signal } = {}) => {
+        asked.push({ layout, signal })
+        return pdf(signal)
+    }
+    return { asked, write }
+}
+
+clientTest('saves an XML source as a PDF beside its XML', async () => {
+    const xml = fixture('zugferd/factur-x.xml')
+    const writer = pdfWriter()
+    for (const [props, xmlName, pdfName] of [
+        [{ fileName: 'RE-2026-0042' }, 'RE-2026-0042.xml', 'RE-2026-0042.pdf'],
+        [
+            { source: new File([xml], 'Rechnung 7.XML') },
+            'Rechnung 7.XML',
+            'Rechnung 7.pdf',
+        ],
+        [
+            { source: 'https://example.test/api/invoices/7' },
+            'document.xml',
+            'document.pdf',
+        ],
+    ] as const) {
+        writer.asked.length = 0
+        // eslint-disable-next-line no-await-in-loop -- One viewer after another.
+        await withViewer(
+            xmlSource(xml, pageReader, writer.write),
+            async ({ get, until, errors }) => {
+                const panel = get('Invoice data')
+                await until(() => byTag(panel, 'H3').length > 0)
+                const footer = panel.parentNode!
+                expect(footerLabels(footer)).toEqual([
+                    'Download XML',
+                    'Download PDF',
+                ])
+                const button = byText(footer, 'Download PDF')
+                expect(button.getAttribute('data-pdf-part')).toBe(
+                    'button downloadInvoicePdfButton',
+                )
+                await withPageDocument(async ({ downloads }) => {
+                    await fire(button, 'click')
+                    await until(() => downloads.length > 0)
+                    expect(downloads[0]?.name).toBe(pdfName)
+                    expect(new TextDecoder().decode(await downloads[0]!.file)).toBe(
+                        '%PDF-1.7',
+                    )
+                })
+                // The page lays out the view of renderXmlInvoice() for the
+                // worker, which brings Noto Sans for it.
+                const [{ layout }] = writer.asked as [
+                    (typeof writer.asked)[number],
+                ]
+                expect(layout).toMatchObject({
+                    fonts: [],
+                    hasDefaultFonts: true,
+                    fontFallback: [],
+                })
+                const ir = await layout.ir.text()
+                // In English, naming the XML file as the original invoice.
+                expect(JSON.parse(ir).meta).toEqual({
+                    title: 'Invoice RE-2026-0042',
+                    subject: `View of the electronic invoice ${xmlName}`,
+                    lang: 'en',
+                })
+                expect(ir).toContain(
+                    new Bun.CryptoHasher('sha256').update(xml).digest('hex'),
+                )
+                expect(isDisabled(button)).toBe(false)
+                expect(errors).toEqual([])
+            },
+            { tools: invoiceTools, ...props },
+        )
+    }
+})
+
+clientTest(
+    'writes one PDF of an XML source at a time and stops it with the source',
+    async () => {
+        // A PDF that takes until the viewer stops it.
+        const writer = pdfWriter(
+            (signal) =>
+                new Promise((_, reject) =>
+                    signal?.addEventListener('abort', () =>
+                        reject(signal.reason),
+                    ),
+                ),
+        )
+        const source = xmlSource(
+            fixture('zugferd/factur-x.xml'),
+            pageReader,
+            writer.write,
+        )
+        await withViewer(
+            source,
+            async ({ all, get, until, update, errors }) => {
+                const shown = async () => {
+                    await until(() => all('Invoice data').length > 0)
+                    await until(
+                        () => byTag(get('Invoice data'), 'H3').length > 0,
+                    )
+                }
+                const button = () =>
+                    byText(get('Invoice data').parentNode!, 'Download PDF')
+                await shown()
+                await fire(button(), 'click')
+                await until(() => isDisabled(button()))
+                expect(button().getAttribute('aria-busy')).toBe('true')
+                await fire(button(), 'click')
+                expect(writer.asked).toHaveLength(1)
+                // Another document stops the PDF without an error.
+                await update({ document: ready(fakeDocument()) })
+                expect(writer.asked[0]?.signal?.aborted).toBe(true)
+                await update({ document: source })
+                await shown()
+                expect(isDisabled(button())).toBe(false)
+                expect(errors).toEqual([])
+            },
+            { tools: invoiceTools },
+        )
+    },
+)
+
+clientTest('says why the PDF of an XML source failed', async () => {
+    const failure = new Error('The PDF writer did not load')
+    const writer = pdfWriter(() => Promise.reject(failure))
+    await withViewer(
+        xmlSource(fixture('zugferd/factur-x.xml'), pageReader, writer.write),
+        async ({ get, until, errors }) => {
+            const panel = get('Invoice data')
+            await until(() => byTag(panel, 'H3').length > 0)
+            const button = byText(panel.parentNode!, 'Download PDF')
+            await withPageDocument(async ({ downloads }) => {
+                await fire(button, 'click')
+                await until(() => errors.length > 0)
+                expect(downloads).toEqual([])
+            })
+            expect(errors).toEqual([failure])
+            expect(isDisabled(button)).toBe(false)
+        },
+        { tools: invoiceTools },
+    )
+})
+
 clientTest('says what is wrong with an XML source', async () => {
     const failure = new Error('no reader')
     const cases = [
@@ -1590,7 +1762,10 @@ clientTest('says what is wrong with an XML source', async () => {
                 expect(
                     byTag(panel, 'P')[0]?.getAttribute('data-pdf-part'),
                 ).toBe('message')
-                expect(labels(panel.parentNode!)).toContain('Download XML')
+                // Only an invoice that the viewer shows becomes a PDF.
+                expect(footerLabels(panel.parentNode!)).toEqual([
+                    'Download XML',
+                ])
                 expect(errors).toEqual(xml instanceof Blob ? [failure] : [])
             },
             { tools: invoiceTools },

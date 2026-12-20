@@ -5,7 +5,10 @@ import { fontBytes } from '../engine/fonts.ts'
 import type { XmlInvoiceReadLimits } from '../invoice/Types/xml-invoice-reader.ts'
 import { encodeAnnotations } from './annotations.ts'
 import { mergeFile } from './blobs.ts'
-import type { ViewerFileRequest } from './Types/protocol.ts'
+import type {
+    ViewerFileRequest,
+    ViewerLayoutInput,
+} from './Types/protocol.ts'
 import type {
     PdfInvoiceFile,
     PdfOutlineItem,
@@ -27,6 +30,9 @@ export const retireDocument = Symbol('rentnerpdf.retireDocument')
 /** How the invoice tab reads the XML of the document. */
 export const invoiceReader = Symbol('rentnerpdf.invoiceReader')
 
+/** How the invoice of an XML source becomes a PDF. */
+export const layoutWriter = Symbol('rentnerpdf.layoutWriter')
+
 export interface InternalRenderOptions extends RenderPageOptions {
     /** Leave out the white paper, so the page can lie on another one. */
     readonly isTransparent?: boolean
@@ -47,27 +53,40 @@ export interface ViewerInvoiceReader {
     ) => Promise<string>
 }
 
+/**
+ * The PDF of a layout from a worker that loads the PDF writer and the fonts
+ * for it alone, so the page never loads the PDF engine.
+ */
+export type ViewerLayoutWriter = (
+    layout: ViewerLayoutInput,
+    options?: { readonly signal?: AbortSignal },
+) => Promise<Blob>
+
 /** What the invoice tab reads: a document, or the XML of a source. */
 export type ViewerInvoiceDocument = Pick<
     PdfViewerDocument,
     'getInvoiceFile'
 > & {
     readonly [invoiceReader]?: ViewerInvoiceReader
+    /** Only an XML source offers its invoice as a PDF. */
+    readonly [layoutWriter]?: ViewerLayoutWriter
 }
 
 /** The XML that a source of the viewer holds instead of a PDF. */
 export interface ViewerXmlFile {
     readonly xml: Blob
     readonly reader: ViewerInvoiceReader
+    readonly write: ViewerLayoutWriter
 }
 
 /** The XML of a source for the invoice tab, saved under `name`. */
 export const xmlInvoiceDocument = (
-    { xml, reader }: ViewerXmlFile,
+    { xml, reader, write }: ViewerXmlFile,
     name: string,
 ): ViewerInvoiceDocument => ({
     getInvoiceFile: async () => ({ name, xml }),
     [invoiceReader]: reader,
+    [layoutWriter]: write,
 })
 
 export type InternalViewerDocument = PdfViewerDocument & {

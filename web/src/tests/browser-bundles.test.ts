@@ -26,9 +26,10 @@ const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 // 1.3.2: the worker of a document reads invoice XML for a page that cannot
 // instantiate the invoice reader. PdfViewer also takes invoice XML as its
 // source: it tells it from a PDF by the first bytes, which a URL source has
-// to deliver before the engine starts, and reads it without a document.
+// to deliver before the engine starts, and reads it without a document. A
+// worker of its own writes the PDF of such an invoice (+263 B for PdfViewer).
 const viewerCoreBudget = 46 * 1024 + 128
-const viewerBudget = 121 * 1024
+const viewerBudget = 121 * 1024 + 128
 // The canvas preview (1.3.1) and the parts of the viewer it shares, without
 // its toolbar, search field, sidebar and the tools for comments.
 // 1.3.2: pages keep whole device pixels and can fill the width beyond 100%,
@@ -364,10 +365,13 @@ async function splitBuild(entry: string) {
             size,
         ]),
     )
-    const chunkOf = (module: string): string => {
+    /** The chunk of a module, by its path in `dist/react` or `folder`. */
+    const chunkOf = (module: string, folder = 'react'): string => {
         const [path] = Object.entries(outputs).find(([, { inputs }]) =>
             Object.keys(inputs).some((input) =>
-                input.replaceAll('\\', '/').endsWith(`dist/react/${module}.js`),
+                input
+                    .replaceAll('\\', '/')
+                    .endsWith(`dist/${folder}/${module}.js`),
             ),
         )!
         return path.replace(/^\.\//, '')
@@ -384,7 +388,16 @@ async function splitBuild(entry: string) {
     }
     const total = (chunks: Iterable<string>): number =>
         [...chunks].reduce((sum, chunk) => sum + (sizes.get(chunk) ?? 0), 0)
-    return { chunkOf, loadedWith, total }
+    /** The modules with code in the chunks. */
+    const modulesOf = (chunks: Iterable<string>): string[] =>
+        [...chunks].flatMap((chunk) =>
+            Object.entries(
+                (outputs[chunk] ?? outputs[`./${chunk}`])?.inputs ?? {},
+            )
+                .filter(([, { bytesInOutput }]) => bytesInOutput > 0)
+                .map(([input]) => input.replaceAll('\\', '/')),
+        )
+    return { chunkOf, loadedWith, total, modulesOf }
 }
 
 test('loads the canvas preview and the tools of PdfPreview on demand', async () => {
@@ -414,6 +427,28 @@ test('loads the invoice tab of PdfViewer on demand', async () => {
     expect(viewer.has(chunkOf('viewer-invoice'))).toBe(false)
     expect(tab).toContain(chunkOf('Components/InvoiceView/InvoiceView'))
     // 1.3.2: the tab reads the invoice XML and shows the whole invoice with
-    // its own styles. It also shows an XML source, with its own messages.
-    expect(total(tab)).toBeLessThanOrEqual(24 * 1024)
+    // its own styles. It also shows an XML source, with its own messages,
+    // and saves it as a PDF (+881 B: the action, and the formats that it
+    // shares with the view of the PDF in a chunk of their own).
+    expect(total(tab)).toBeLessThanOrEqual(25 * 1024)
+})
+
+test('loads the PDF view of an XML source with its first PDF', async () => {
+    const { chunkOf, loadedWith, total, modulesOf } =
+        await splitBuild('pdf-viewer')
+    const viewer = loadedWith(chunkOf('pdf-viewer'))
+    const tab = loadedWith(chunkOf('viewer-invoice'))
+    const layout = chunkOf('xml-invoice-layout', 'viewer')
+    const view = [...loadedWith(layout)].filter((chunk) => !tab.has(chunk))
+    expect(tab.has(layout)).toBe(false)
+    expect(view).toContain(chunkOf('xml-invoice-document', 'invoice'))
+    // The page lays out the view; the PDF engine stays in the worker.
+    expect(
+        modulesOf(loadedWith(layout)).filter((module) =>
+            engineModules.some((engine) => module.includes(`dist/${engine}`)),
+        ),
+    ).toEqual([])
+    expect(viewer.has(layout)).toBe(false)
+    // 1.3.2: the invoice components and the labels of renderXmlInvoice().
+    expect(total(view)).toBeLessThanOrEqual(28 * 1024)
 })
