@@ -11,10 +11,9 @@ import {
 } from '../invoice/wasm-invoice-reader.ts'
 import {
     invoiceReader,
-    type InternalViewerDocument,
+    type ViewerInvoiceDocument,
     type ViewerInvoiceReader,
 } from './document.ts'
-import type { PdfViewerDocument } from './Types/viewer.ts'
 
 // The copies of the reader that the page cannot instantiate, by URL: after
 // a failed download, or under a policy without 'wasm-unsafe-eval'. Their
@@ -40,17 +39,17 @@ async function loadReader(
 }
 
 /**
- * Reads the invoice XML of a document of the viewer with the viewer's copy
- * of the reader: on the page, or in the document's worker where the page
- * cannot instantiate it. A document that `openPdf()` did not open reads with
- * the package's reader. An aborted `signal` rejects.
+ * Reads the invoice XML of a document of the viewer, or of an XML source,
+ * with the viewer's copy of the reader: on the page, or in a worker where the
+ * page cannot instantiate it. A document that `openPdf()` did not open reads
+ * with the package's reader. An aborted `signal` rejects.
  */
 export async function readDocumentInvoice(
-    document: PdfViewerDocument,
+    document: ViewerInvoiceDocument,
     xml: Uint8Array,
     signal: AbortSignal,
 ): Promise<XmlInvoiceReading> {
-    const reader = (document as InternalViewerDocument)[invoiceReader]
+    const reader = document[invoiceReader]
     if (!reader) return readXmlInvoiceFrom(undefined, xml, {}, signal)
     return readXmlInvoiceWith(() => loadReader(reader, signal), xml, {}, signal)
 }

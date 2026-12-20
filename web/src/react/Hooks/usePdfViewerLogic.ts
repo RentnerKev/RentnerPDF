@@ -7,6 +7,7 @@ import {
     type ChangeEvent,
     type KeyboardEvent,
 } from 'react'
+import { xmlInvoiceDocument } from '../../viewer/document.ts'
 import type {
     PdfViewerLogicResult,
     PdfViewerPageMode,
@@ -21,8 +22,10 @@ import {
     targetValue,
     viewerCommand,
     viewerToolbarOptions,
+    xmlToolbarOptions,
     type ViewerCommand,
 } from '../viewer-commands.ts'
+import { downloadName } from '../viewer-files.ts'
 import {
     fitViewerScale,
     layoutViewerPages,
@@ -105,7 +108,17 @@ export function usePdfViewerLogic(
             ? { open: true, tab: sidebar }
             : { open: false, tab: 'thumbnails' },
     )
-    const tools = useMemo(() => viewerToolbarOptions(toolbar), [toolbar])
+    const xmlFile = document.status === 'xml' ? document.file : undefined
+    const isXml = xmlFile !== undefined
+    const tools = useMemo(() => {
+        const options = viewerToolbarOptions(toolbar)
+        return isXml ? xmlToolbarOptions(options) : options
+    }, [toolbar, isXml])
+    const xmlName = isXml ? downloadName(source, fileName, '.xml') : ''
+    const xmlDocument = useMemo(
+        () => xmlFile && xmlInvoiceDocument(xmlFile, xmlName),
+        [xmlFile, xmlName],
+    )
     const sidebarEnabled = sidebar !== false
     const canExportPages = tools.exportPages && props.tools.Export !== undefined
     const canAnnotate =
@@ -476,6 +489,7 @@ export function usePdfViewerLogic(
             exportPages: arrangement.pages,
             canAnnotate,
             canReadInvoice,
+            xmlDocument,
             annotations,
             search: exposedSearch,
             toolbar: tools,

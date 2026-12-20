@@ -24,14 +24,17 @@ const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 // text and add comments. Opened PDFs return the XML of an invoice, and the
 // sidebar loads the tab for it on demand.
 // 1.3.2: the worker of a document reads invoice XML for a page that cannot
-// instantiate the invoice reader.
-const viewerCoreBudget = 45 * 1024 + 768
-const viewerBudget = 119 * 1024 + 512
+// instantiate the invoice reader. PdfViewer also takes invoice XML as its
+// source: it tells it from a PDF by the first bytes, which a URL source has
+// to deliver before the engine starts, and reads it without a document.
+const viewerCoreBudget = 46 * 1024 + 128
+const viewerBudget = 121 * 1024
 // The canvas preview (1.3.1) and the parts of the viewer it shares, without
 // its toolbar, search field, sidebar and the tools for comments.
 // 1.3.2: pages keep whole device pixels and can fill the width beyond 100%,
-// and the shared styles center custom toolbar icons.
-const livePreviewBudget = 89 * 1024 + 512
+// and the shared styles center custom toolbar icons. The shared shell shows
+// invoice XML in place of the pages.
+const livePreviewBudget = 90 * 1024 + 256
 
 const selections = [
     {
@@ -411,6 +414,6 @@ test('loads the invoice tab of PdfViewer on demand', async () => {
     expect(viewer.has(chunkOf('viewer-invoice'))).toBe(false)
     expect(tab).toContain(chunkOf('Components/InvoiceView/InvoiceView'))
     // 1.3.2: the tab reads the invoice XML and shows the whole invoice with
-    // its own styles.
-    expect(total(tab)).toBeLessThanOrEqual(23 * 1024 + 512)
+    // its own styles. It also shows an XML source, with its own messages.
+    expect(total(tab)).toBeLessThanOrEqual(24 * 1024)
 })
