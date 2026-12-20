@@ -1,0 +1,441 @@
+[
+    {
+        "name": "structure-cii-unknown-element",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:BuyerReference>BUYER-2026-42</ram:BuyerReference>",
+                "<ram:BuyerReference>BUYER-2026-42</ram:BuyerReference><ram:BuyerNote>Unknown</ram:BuyerNote>"
+            ]
+        ],
+        "expected": {
+            "errors": ["XSD"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "structure-cii-wrong-order",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:TypeCode>380</ram:TypeCode><ram:IssueDateTime><udt:DateTimeString format=\"102\">20261201</udt:DateTimeString></ram:IssueDateTime>",
+                "<ram:IssueDateTime><udt:DateTimeString format=\"102\">20261201</udt:DateTimeString></ram:IssueDateTime><ram:TypeCode>380</ram:TypeCode>"
+            ]
+        ],
+        "expected": {
+            "errors": ["XSD"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "structure-cii-missing-element",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [["<ram:ID>INV-2026-05</ram:ID>", ""]],
+        "expected": {
+            "errors": ["XSD"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "structure-cii-missing-choice",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:IssueDateTime><udt:DateTimeString format=\"102\">20261201</udt:DateTimeString></ram:IssueDateTime>",
+                "<ram:IssueDateTime></ram:IssueDateTime>"
+            ]
+        ],
+        "expected": {
+            "errors": ["XSD"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "structure-cii-duplicate-element",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:TypeCode>380</ram:TypeCode>",
+                "<ram:TypeCode>380</ram:TypeCode><ram:TypeCode>380</ram:TypeCode>"
+            ]
+        ],
+        "expected": {
+            "errors": ["XSD"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "structure-cii-duplicate-choice",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<udt:Indicator>false</udt:Indicator>",
+                "<udt:Indicator>false</udt:Indicator><udt:IndicatorString>false</udt:IndicatorString>"
+            ]
+        ],
+        "expected": {
+            "errors": ["XSD"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "structure-cii-wrong-namespace",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:BuyerReference>BUYER-2026-42</ram:BuyerReference>",
+                "<udt:BuyerReference>BUYER-2026-42</udt:BuyerReference>"
+            ]
+        ],
+        "expected": {
+            "errors": ["XSD"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "structure-cii-text-in-element",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:SpecifiedTradeProduct><ram:Name>",
+                "<ram:SpecifiedTradeProduct>Product<ram:Name>"
+            ]
+        ],
+        "expected": {
+            "errors": ["XSD"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "structure-cii-element-in-value",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:LineID>1</ram:LineID>",
+                "<ram:LineID><ram:ID>1</ram:ID></ram:LineID>"
+            ]
+        ],
+        "expected": {
+            "errors": ["XSD"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "structure-cii-unknown-attribute",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:LineID>1</ram:LineID>",
+                "<ram:LineID schemeID=\"1\" lineNumber=\"1\">1</ram:LineID>"
+            ]
+        ],
+        "expected": {
+            "errors": ["XSD"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "structure-cii-attribute-on-group",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:SpecifiedTradeProduct>",
+                "<ram:SpecifiedTradeProduct languageID=\"de\">"
+            ]
+        ],
+        "expected": {
+            "errors": ["XSD"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "structure-cii-fixed-attribute",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:CityName>Berlin</ram:CityName><ram:CountryID>DE</ram:CountryID>",
+                "<ram:CityName>Berlin</ram:CityName><ram:CountryID schemeVersionID=\"first edition 1997\">DE</ram:CountryID>"
+            ]
+        ],
+        "expected": {
+            "errors": ["XSD"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "structure-cii-bad-decimal",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ChargeAmount>82.5</ram:ChargeAmount>",
+                "<ram:ChargeAmount>82,5</ram:ChargeAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": ["XSD"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "structure-cii-bad-date",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<udt:DateTimeString format=\"102\">20261201</udt:DateTimeString>",
+                "<udt:DateTime>2026-12-01</udt:DateTime>"
+            ]
+        ],
+        "expected": {
+            "errors": ["XSD"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "structure-cii-bad-boolean",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<udt:Indicator>false</udt:Indicator>",
+                "<udt:Indicator>no</udt:Indicator>"
+            ]
+        ],
+        "expected": {
+            "errors": ["XSD"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "structure-cii-schema-location",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<rsm:CrossIndustryInvoice ",
+                "<rsm:CrossIndustryInvoice xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:schemaLocation=\"urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100 CrossIndustryInvoice_100pD16B.xsd\" "
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "structure-ubl-unknown-element",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:BuyerReference>BUYER-2026-42</cbc:BuyerReference>",
+                "<cbc:BuyerReference>BUYER-2026-42</cbc:BuyerReference><cbc:BuyerNote>Unknown</cbc:BuyerNote>"
+            ]
+        ],
+        "expected": {
+            "errors": ["XSD"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "structure-ubl-wrong-order",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:ID>INV-2026-05</cbc:ID><cbc:IssueDate>2026-12-01</cbc:IssueDate>",
+                "<cbc:IssueDate>2026-12-01</cbc:IssueDate><cbc:ID>INV-2026-05</cbc:ID>"
+            ]
+        ],
+        "expected": {
+            "errors": ["XSD"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "structure-ubl-missing-element",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [["<cbc:IssueDate>2026-12-01</cbc:IssueDate>", ""]],
+        "expected": {
+            "errors": ["XSD"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "structure-ubl-duplicate-element",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:DueDate>2026-12-15</cbc:DueDate>",
+                "<cbc:DueDate>2026-12-15</cbc:DueDate><cbc:DueDate>2026-12-15</cbc:DueDate>"
+            ]
+        ],
+        "expected": {
+            "errors": ["XSD"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "structure-ubl-wrong-namespace",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:BuyerReference>BUYER-2026-42</cbc:BuyerReference>",
+                "<cac:BuyerReference>BUYER-2026-42</cac:BuyerReference>"
+            ]
+        ],
+        "expected": {
+            "errors": ["XSD"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "structure-ubl-unknown-attribute",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>",
+                "<cbc:InvoiceTypeCode listID=\"UNCL1001\" xml:lang=\"en\">380</cbc:InvoiceTypeCode>"
+            ]
+        ],
+        "expected": {
+            "errors": ["XSD"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "structure-ubl-missing-attribute",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount>",
+                "<cbc:Amount>5.00</cbc:Amount>"
+            ]
+        ],
+        "expected": {
+            "errors": ["XSD"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "structure-ubl-bad-decimal",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount>",
+                "<cbc:Amount currencyID=\"EUR\">5.00 EUR</cbc:Amount>"
+            ]
+        ],
+        "expected": {
+            "errors": ["XSD"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "structure-ubl-bad-date",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:IssueDate>2026-12-01</cbc:IssueDate>",
+                "<cbc:IssueDate>2026-02-30</cbc:IssueDate>"
+            ]
+        ],
+        "expected": {
+            "errors": ["XSD"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "structure-ubl-bad-boolean",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:ChargeIndicator>false</cbc:ChargeIndicator>",
+                "<cbc:ChargeIndicator>False</cbc:ChargeIndicator>"
+            ]
+        ],
+        "expected": {
+            "errors": ["XSD"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "structure-ubl-bad-language",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:Note>Pay by the due date.</cbc:Note>",
+                "<cbc:Note languageID=\"en_GB\">Pay by the due date.</cbc:Note>"
+            ]
+        ],
+        "expected": {
+            "errors": ["XSD"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "structure-ubl-bad-base64",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:AccountingSupplierParty>",
+                "<cac:AdditionalDocumentReference><cbc:ID>ATT-1</cbc:ID><cac:Attachment><cbc:EmbeddedDocumentBinaryObject mimeCode=\"text/csv\" filename=\"hours.csv\">QUJ=</cbc:EmbeddedDocumentBinaryObject></cac:Attachment></cac:AdditionalDocumentReference><cac:AccountingSupplierParty>"
+            ]
+        ],
+        "expected": {
+            "errors": ["XSD"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "structure-ubl-attachment",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:AccountingSupplierParty>",
+                "<cac:AdditionalDocumentReference><cbc:ID>ATT-1</cbc:ID><cac:Attachment><cbc:EmbeddedDocumentBinaryObject mimeCode=\"text/csv\" filename=\"hours.csv\">SG91cnMKMS4y\nNQo=</cbc:EmbeddedDocumentBinaryObject></cac:Attachment></cac:AdditionalDocumentReference><cac:AccountingSupplierParty>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "structure-ubl-extension",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:CustomizationID>",
+                "<ext:UBLExtensions xmlns:ext=\"urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2\"><ext:UBLExtension><ext:ExtensionContent><x:Note xmlns:x=\"urn:example:extension\"><x:Any unchecked=\"yes\"/></x:Note></ext:ExtensionContent></ext:UBLExtension></ext:UBLExtensions><cbc:CustomizationID>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": ["UBL-CR-001"]
+        }
+    },
+    {
+        "name": "structure-ubl-empty-extension",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:CustomizationID>",
+                "<ext:UBLExtensions xmlns:ext=\"urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2\"><ext:UBLExtension><ext:ExtensionContent/></ext:UBLExtension></ext:UBLExtensions><cbc:CustomizationID>"
+            ]
+        ],
+        "expected": {
+            "errors": ["XSD"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "structure-ubl-credit-note-order",
+        "base": "credit-note.en16931.ubl.xml",
+        "edits": [
+            ["<cbc:CreditNoteTypeCode>381</cbc:CreditNoteTypeCode>", ""],
+            [
+                "</cac:LegalMonetaryTotal>",
+                "</cac:LegalMonetaryTotal><cbc:CreditNoteTypeCode>381</cbc:CreditNoteTypeCode>"
+            ]
+        ],
+        "expected": {
+            "errors": ["XSD"],
+            "warnings": []
+        }
+    }
+]

@@ -143,11 +143,41 @@ export async function readInvoiceXml(
 
 `engine.getInvoiceFile()` and the worker engine of `createWorkerEngine()` have the method too, with a `signal` option. A damaged or encrypted file rejects with `UNSUPPORTED_PDF`. The [limits](../usage.md#resource-limits) `maxAssetBytes` and `maxLetterheadParseBytes` apply to the size of the file and the work of reading its files.
 
+The experimental `validateXmlInvoice()` checks such XML against the rules of its profile: the schema structure, the syntax binding, the business rules of EN 16931 with their code lists and, for XRechnung, the rules of XRechnung 3.0.2. Each finding names its rule, such as `BR-CO-10`, the business terms and the line, column and path in the XML. The [usage guide](../usage.md#validate-invoice-xml) lists what it checks.
+
+<!-- snippet: web/src/tests/docs/recipes/zugferd-validate.ts#validate -->
+
+```ts
+import { validateXmlInvoice } from '@rentnerkev/pdf'
+
+/** The errors of an invoice's XML, empty when it is valid. */
+export async function invoiceErrors(
+    xml: string | Uint8Array,
+): Promise<string[]> {
+    const validation = await validateXmlInvoice(xml)
+    switch (validation.status) {
+        case 'valid':
+        case 'invalid':
+            return validation.findings
+                .filter((finding) => finding.severity === 'error')
+                .map(
+                    ({ rule, line, column, message }) =>
+                        `${rule} at ${line}:${column}: ${message}`,
+                )
+        case 'not-validatable':
+        case 'unreadable':
+            return [validation.message]
+        case 'unsupported':
+            return ['The XML is no invoice of EN 16931.']
+    }
+}
+```
+
 ## Amounts and validation
 
 - Supply non-negative decimal strings for quantities, unit prices, VAT rates and allowances. Use positive quantities and represent credits with `type: 'credit-note'`. Line net amounts and VAT breakdown amounts round half up to two decimals. The invoice totals sum those rounded values and deduct document-level allowances before VAT.
 - Use `S` for standard-rated VAT, `Z` for zero-rated VAT, `E` for exempt VAT and `AE` for reverse charge. Provide an exemption reason or reason code for `E`. Reverse-charge invoices need the seller's tax identifier and a buyer VAT or legal registration identifier.
-- `validateInvoice(invoice, { profile })` returns the locally checked rule violations with paths and messages. Output functions report a failing rule in `RentnerPdfError.details.rule` with code `INVOICE_INVALID`. The reference validators check the full rules and code lists for generated documents.
+- `validateInvoice(invoice, { profile })` returns the locally checked rule violations of an `Invoice` object with paths and messages, before RentnerPDF writes its XML. Output functions report a failing rule in `RentnerPdfError.details.rule` with code `INVOICE_INVALID`. `validateXmlInvoice(xml)` checks XML itself, from RentnerPDF or any other producer, with the full rules and code lists; the reference validators remain the authority for generated documents.
 
 ```sh
 bun scripts/validate-pdf.ts --install

@@ -2073,7 +2073,7 @@ The tab is off by default. `toolbar={{ invoice: true }}` adds it, and `sidebar="
 - Each formatted value has the text of the XML as its tooltip. **Show original values** shows every value as the XML has it.
 - Line items, allowances and charges, the VAT breakdown and the totals are tables. The item name of a line with more data, such as a description, identifiers or allowances, is a button that opens it below the line.
 - The sidebar is wider while the tab is open.
-- It does not validate the invoice or compare it with the pages. Use a validator such as Mustang or KoSIT for that.
+- It does not validate the invoice or compare it with the pages. [`validateXmlInvoice()`](#validate-invoice-xml) checks the XML against the rules of its profile.
 - Supporting documents appear with their references and file names; the tab does not save files embedded in the XML.
 - The tab reads the XML with the WebAssembly module of the reader on the page. Where the page cannot instantiate it, for example under a Content Security Policy without `'wasm-unsafe-eval'` in `script-src`, the viewer's worker reads the XML instead, as it compiles the PDF engine for such a page. The XML stays in the browser either way.
 - The [live preview](#live-preview) has no such tab.
@@ -2103,6 +2103,30 @@ On a server, [`getInvoiceFile()`](recipes/zugferd.md#uploaded-invoices) reads th
 The experimental `readXmlInvoice()` of the root entry reads that XML, as a string or as bytes, into the invoice data of CII and UBL 2.1: header, parties, delivery, references, lines, allowances and charges, VAT breakdown, totals and payment instructions. The tab shows this data. Each value keeps its original text, line, column and path in the XML. The reader refuses document type declarations and stops at limits for the size, depth, elements and attributes of the XML. It decodes bytes by their byte order mark or encoding declaration: UTF-8, UTF-16 and the single-byte encodings of the WHATWG Encoding Standard. The multi-byte encodings of Chinese, Japanese and Korean, such as Shift_JIS, are refused as unreadable with reason `encoding` and their label in `encoding`.
 
 The reader is part of the Rust engine, so `readXmlInvoice()` returns a promise. Node.js and Bun read with the native addon. Elsewhere the reader loads its own WebAssembly module, `rentnerpdf_invoice.wasm`, on the first call. A Cloudflare Worker bundles it. The viewer's invoice tab brings it through the bundler or loads it from the viewer's `assetBaseUrl`. Other browser code passes `assetBaseUrl` with a copy of the package's `dist/wasm/pkg/`, as the [browser assets](#browser-assets) describe: `readXmlInvoice(xml, { assetBaseUrl: '/rentnerpdf/' })`.
+
+#### Validate invoice XML
+
+The experimental `validateXmlInvoice()` of the root entry checks the XML of an electronic invoice against the rules of its profile. It takes the same input, limits and `assetBaseUrl` as `readXmlInvoice()` and reads with the same Rust engine and WebAssembly module. `validateInvoice()` is a different function: it checks an `Invoice` object before RentnerPDF writes its XML.
+
+| Profile of the XML                                    | Checked                                                                                                                                            |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Factur-X and ZUGFeRD EN 16931, in CII                 | Schema structure, CII binding, EN 16931 business rules and code lists                                                                              |
+| EN 16931 in UBL 2.1 invoices and credit notes         | Schema structure, UBL binding, EN 16931 business rules and code lists                                                                              |
+| XRechnung 3.0.2 in CII or UBL                         | As EN 16931, and BR-DE, BR-TMP and the PEPPOL rules of XRechnung; `unchecked` names the rules of the extension and of the Clean Vehicles Directive |
+| Factur-X BASIC and EXTENDED                           | As EN 16931; `unchecked` names the profile schema and the rules of EXTENDED                                                                        |
+| Factur-X MINIMUM and BASIC WL                         | `not-validatable`: these profiles do not conform to EN 16931                                                                                       |
+| Another specification identifier with the same syntax | As EN 16931; `unchecked` names the unknown specification                                                                                           |
+
+The result has `status` `valid` or `invalid` and the `findings` in the order of the checks. Each finding has the identifier of its rule (`BR-CO-10`, `UBL-SR-07`, `BR-DE-15`, or `XSD-MISSING` and the other `XSD-` rules of the schema structure), `error` or `warning`, the business terms such as `BT-106`, a message in English, and the line, column and path of the element. An invoice is valid without errors. At most 1,000 findings are returned; `truncated` tells when more were dropped.
+
+The validation follows the rules as the KoSIT Validator 1.6.3 checks them with the XRechnung 3.0.2 configuration, and CI compares the two on a corpus of valid and invalid invoices. It differs on purpose:
+
+- It does not warn about elements that EN 16931 does not use (UBL-CR and the warnings of CII-SR), and `unchecked` says so.
+- It checks the rules of an invoice with schema errors too; KoSIT stops at the schema.
+- The schema structure leaves the formats of texts and URIs and the content of UBL extensions unchecked.
+- The code lists are those of the KoSIT configuration. Newer lists of the European Commission follow with an update of KoSIT.
+- Amounts are computed exactly. KoSIT computes some tolerances of UBL in floating point, so a VAT breakdown whose taxable amount is off by exactly 1.00 can pass there and fails here (BR-S-08 and the like).
+- A CII line with more than one VAT entry counts with its first one.
 
 #### Invoice XML files
 

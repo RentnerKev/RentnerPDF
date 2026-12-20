@@ -5,11 +5,12 @@
 import { readFileUrl } from '../engine/asset-base.ts'
 import type {
     InvoiceWasmExports,
+    XmlInvoiceEngine,
     XmlInvoiceReader,
     XmlInvoiceReadLimits,
 } from './Types/xml-invoice-reader.ts'
 
-const abiVersion = 1
+const abiVersion = 2
 
 interface WasmInstance {
     readonly exports: unknown
@@ -25,8 +26,8 @@ declare const WebAssembly: {
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
 
-/** Readers by the URL of their module, or by `bundledKey`. */
-const loaded = new Map<string, Promise<XmlInvoiceReader>>()
+/** Engines by the URL of their module, or by `bundledKey`. */
+const loaded = new Map<string, Promise<XmlInvoiceEngine>>()
 const bundledKey = 'bundled'
 
 async function wasmBytes(url: URL): Promise<ArrayBuffer | Uint8Array> {
@@ -39,9 +40,11 @@ async function wasmBytes(url: URL): Promise<ArrayBuffer | Uint8Array> {
     return response.arrayBuffer()
 }
 
-function wasmReader(wasm: InvoiceWasmExports): XmlInvoiceReader {
-    if (wasm.rpdf_invoice_abi_version() !== abiVersion)
-        throw new Error('Incompatible RentnerPDF invoice WebAssembly interface')
+/** A function of the module: `run` reads or validates its input. */
+function wasmFunction(
+    wasm: InvoiceWasmExports,
+    run: InvoiceWasmExports['rpdf_invoice_read'],
+): XmlInvoiceReader {
     return (xml, text, maxInputBytes, maxDepth, maxElements, maxAttributes) => {
         const bytes = typeof xml === 'string' ? encoder.encode(xml) : xml
         const pointer = wasm.rpdf_invoice_input(bytes.byteLength) >>> 0
@@ -53,7 +56,7 @@ function wasmReader(wasm: InvoiceWasmExports): XmlInvoiceReader {
             new Uint8Array(wasm.memory.buffer, pointer, bytes.byteLength).set(
                 bytes,
             )
-        const status = wasm.rpdf_invoice_read(
+        const status = run(
             text ? 1 : 0,
             maxInputBytes,
             maxDepth,
@@ -76,46 +79,63 @@ function wasmReader(wasm: InvoiceWasmExports): XmlInvoiceReader {
     }
 }
 
+function wasmEngine(wasm: InvoiceWasmExports): XmlInvoiceEngine {
+    if (wasm.rpdf_invoice_abi_version() !== abiVersion)
+        throw new Error('Incompatible RentnerPDF invoice WebAssembly interface')
+    return {
+        read: wasmFunction(wasm, wasm.rpdf_invoice_read),
+        validate: wasmFunction(wasm, wasm.rpdf_invoice_validate),
+    }
+}
+
 /** The module to instantiate: a compiled one or the one at a URL. */
 async function load(
     source: URL | object,
     key: string,
-): Promise<XmlInvoiceReader> {
+): Promise<XmlInvoiceEngine> {
     const exports =
         source instanceof URL
             ? (await WebAssembly.instantiate(await wasmBytes(source))).instance
                   .exports
             : (await WebAssembly.instantiate(source)).exports
-    const reader = wasmReader(exports as InvoiceWasmExports)
-    return (...args) => {
-        try {
-            return reader(...args)
-        } catch (error) {
-            // A trapped instance may hold broken state: load a new one.
-            loaded.delete(key)
-            throw error
+    const engine = wasmEngine(exports as InvoiceWasmExports)
+    const guarded =
+        (run: XmlInvoiceReader): XmlInvoiceReader =>
+        (...args) => {
+            try {
+                return run(...args)
+            } catch (error) {
+                // A trapped instance may hold broken state: load a new one.
+                loaded.delete(key)
+                throw error
+            }
         }
-    }
+    return { read: guarded(engine.read), validate: guarded(engine.validate) }
 }
 
 /**
- * The reader of the WebAssembly module at `source`, or of the compiled
- * module, loaded on first use. A failed load is tried again.
+ * The reader and validation of the WebAssembly module at `source`, or of
+ * the compiled module, loaded on first use. A failed load is tried again.
  */
-export function invoiceWasmReader(
+export function invoiceWasmEngine(
     source: URL | object,
-): Promise<XmlInvoiceReader> {
+): Promise<XmlInvoiceEngine> {
     const key = source instanceof URL ? source.href : bundledKey
-    let reader = loaded.get(key)
-    if (reader === undefined) {
-        reader = load(source, key).catch((error: unknown) => {
+    let engine = loaded.get(key)
+    if (engine === undefined) {
+        engine = load(source, key).catch((error: unknown) => {
             loaded.delete(key)
             throw error
         })
-        loaded.set(key, reader)
+        loaded.set(key, engine)
     }
-    return reader
+    return engine
 }
+
+/** The reader of the WebAssembly module at `source`, as `invoiceWasmEngine`. */
+export const invoiceWasmReader = async (
+    source: URL | object,
+): Promise<XmlInvoiceReader> => (await invoiceWasmEngine(source)).read
 
 /** What `read` makes of `xml` within `limits`. */
 export const readWithin = (
