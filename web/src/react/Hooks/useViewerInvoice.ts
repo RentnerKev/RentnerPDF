@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
-import { readCii } from '../../invoice/read-cii.ts'
-import type { InvoiceReading } from '../../invoice/Types/summary.ts'
+import { readXmlInvoice } from '../../invoice/read-xml-invoice.ts'
+import type { XmlInvoiceReading } from '../../invoice/Types/xml-invoice.ts'
 import type { PdfInvoiceFile, PdfViewerDocument } from '../../viewer/core.ts'
 import { downloadBlob, safeFileName } from '../viewer-files.ts'
 
 /** What the reader of the PDF learns about its invoice data. */
 export type ViewerInvoiceState = { readonly file?: PdfInvoiceFile } & (
-    InvoiceReading | { readonly status: 'loading' | 'absent' | 'failed' }
+    XmlInvoiceReading | { readonly status: 'loading' | 'absent' | 'failed' }
 )
 
 const loading: ViewerInvoiceState = { status: 'loading' }
@@ -17,9 +17,15 @@ async function readInvoice(
 ): Promise<ViewerInvoiceState> {
     const file = await document.getInvoiceFile({ signal })
     if (!file) return { status: 'absent' }
-    if (!file.xml.size) return { status: 'unreadable' }
+    // An empty file has nothing to save either.
+    if (!file.xml.size)
+        return {
+            status: 'unreadable',
+            reason: 'syntax',
+            message: 'The invoice file is empty',
+        }
     const bytes = new Uint8Array(await file.xml.arrayBuffer())
-    return { ...readCii(bytes), file }
+    return { ...readXmlInvoice(bytes), file }
 }
 
 export function useViewerInvoice(

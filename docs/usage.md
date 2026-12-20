@@ -2052,19 +2052,20 @@ The **Invoice** tab of the sidebar shows the data of an electronic invoice besid
 
 The tab is off by default. `toolbar={{ invoice: true }}` adds it, and `sidebar="invoice"` also opens the viewer with it.
 
-| Invoice data                                                                           | In the tab                                             |
-| -------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Factur-X 1.0 and ZUGFeRD 2.0 or later: MINIMUM, BASIC WL, BASIC, EN 16931 and EXTENDED | Shown                                                  |
-| XRechnung in CII syntax as a profile of ZUGFeRD                                        | Shown                                                  |
-| Another profile with the same XML structure                                            | Shown with the identifier of the profile               |
-| ZUGFeRD 1.0, Order-X, and other XML under one of the file names                        | Reported as another kind of data, with the XML to save |
-| Damaged XML or XML with a document type declaration                                    | Reported as damaged, with the XML to save              |
-| None                                                                                   | Reported                                               |
+| Invoice data                                                                                    | In the tab                                             |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Factur-X 1.0 and ZUGFeRD 2.0 or later: MINIMUM, BASIC WL, BASIC, EN 16931 and EXTENDED          | Shown                                                  |
+| XRechnung in CII syntax as a profile of ZUGFeRD                                                 | Shown                                                  |
+| Invoices and credit notes in UBL 2.1 syntax, such as XRechnung UBL, under one of the file names | Shown                                                  |
+| Another profile with the same XML structure                                                     | Shown with the identifier of the profile               |
+| ZUGFeRD 1.0, Order-X, and other XML under one of the file names                                 | Reported as another kind of data, with the XML to save |
+| Damaged XML or XML with a document type declaration                                             | Reported as damaged, with the XML to save              |
+| None                                                                                            | Reported                                               |
 
 - The viewer finds the file by its name: `factur-x.xml`, `xrechnung.xml`, `zugferd-invoice.xml` or `order-x.xml`. Without one of them, it takes the first embedded `.xml` file that contains such an invoice.
 - The tab shows the values of the XML as they are. A value that the XML does not have is "Not specified", for example the address of the buyer in the MINIMUM profile.
 - It does not validate the invoice or compare it with the pages. Use a validator such as Mustang or KoSIT for that.
-- Line items, payment details and attachments of the invoice are only in the XML.
+- The tab does not show line items, payment details and attachments of the invoice yet.
 - The [live preview](#live-preview) has no such tab.
 
 Without the interface, `getInvoiceFile()` of an opened PDF returns the name and the original XML:
@@ -2085,6 +2086,8 @@ export async function readInvoiceXml(file: File): Promise<string | undefined> {
     }
 }
 ```
+
+The experimental `readXmlInvoice()` of the root entry reads that XML, as a string or as bytes, into the invoice data that the tab shows: header, parties, delivery, references, lines, allowances and charges, VAT breakdown, totals and payment instructions of CII and UBL 2.1. Each value keeps its original text, line, column and path in the XML. It needs no browser API, refuses document type declarations and stops at limits for the size, depth, elements and attributes of the XML.
 
 ### PDF files in the page
 

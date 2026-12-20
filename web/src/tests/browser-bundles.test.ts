@@ -104,6 +104,21 @@ const selections = [
             ],
         },
     ]),
+    {
+        entry: 'index',
+        symbol: 'readXmlInvoice',
+        // 1.3.2: the XML reader with the CII and UBL bindings.
+        budget: 28 * 1024 + 512,
+        excluded: [
+            'engine/',
+            'native/',
+            'wasm/',
+            'jsx/',
+            'components/',
+            'viewer/',
+            'react/',
+        ],
+    },
     ...['index', 'tailwind-merge'].map((entry) => ({
         entry,
         symbol: 'rentnerPdfMergeConfig',
