@@ -14,8 +14,10 @@ import {
 export const wasmTarget = 'wasm32-unknown-unknown'
 export const viewerBinary = 'rentnerpdf_viewer.wasm'
 export const layoutBinary = 'rentnerpdf_viewer_layout.wasm'
+export const invoiceBinary = 'rentnerpdf_invoice.wasm'
 export const viewerTarget = `${wasmTarget}-viewer`
 export const layoutTarget = `${wasmTarget}-viewer-layout`
+export const invoiceTarget = `${wasmTarget}-invoice`
 export const cargoMessages = '--message-format=json-render-diagnostics'
 
 // All three builds share the Cargo target. Each binary has its own receipt.
@@ -26,6 +28,8 @@ export function engineTarget(target: string, binary: string): string {
             return viewerTarget
         case layoutBinary:
             return layoutTarget
+        case invoiceBinary:
+            return invoiceTarget
         default:
             return target
     }

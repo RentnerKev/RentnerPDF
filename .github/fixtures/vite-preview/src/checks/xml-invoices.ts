@@ -9,6 +9,7 @@ import {
     readXmlInvoice,
     type XmlInvoiceValue,
 } from '@rentnerkev/pdf'
+import { ASSET_BASE_URL } from '../pdf/engine.ts'
 
 const standardVat = { category: 'S', rate: '19' } as const
 
@@ -244,7 +245,7 @@ const domError = (xml: string): boolean =>
         .parseFromString(xml, 'application/xml')
         .getElementsByTagName('parsererror').length > 0
 
-export function compareXmlInvoices() {
+export async function compareXmlInvoices() {
     const invoice = createInvoice(invoiceInput)
     const creditNote = createInvoice({
         ...invoiceInput,
@@ -263,10 +264,18 @@ export function compareXmlInvoices() {
     ]
     const mismatches: string[] = []
     let values = 0
-    const read = documents.map(({ name, xml }) => {
-        // Bytes as a PDF holds them, decoded by the reader.
-        const reading = readXmlInvoice(new TextEncoder().encode(xml))
-        if (reading.status !== 'ready') return { name, status: reading.status }
+    const read = []
+    for (const { name, xml } of documents) {
+        // Bytes as a PDF holds them, decoded by the reader, which loads its
+        // WebAssembly module on the first call.
+        // eslint-disable-next-line no-await-in-loop -- one reading at a time
+        const reading = await readXmlInvoice(new TextEncoder().encode(xml), {
+            assetBaseUrl: ASSET_BASE_URL,
+        })
+        if (reading.status !== 'ready') {
+            read.push({ name, status: reading.status })
+            continue
+        }
         const document = new DOMParser().parseFromString(xml, 'application/xml')
         const starts = lineStarts(xml)
         for (const value of valuesOf(reading.invoice)) {
@@ -275,17 +284,20 @@ export function compareXmlInvoices() {
             if (mismatch !== undefined)
                 mismatches.push(`${name} ${value.path}: ${mismatch}`)
         }
-        return {
+        read.push({
             name,
             status: reading.status,
             syntax: reading.invoice.syntax,
             number: reading.invoice.number?.value,
-        }
-    })
-    const refusals = [...malformed, ...wellFormed].map((xml) => ({
-        xml,
-        reader: readXmlInvoice(xml).status,
-        domError: domError(xml),
-    }))
+        })
+    }
+    const refusals = await Promise.all(
+        [...malformed, ...wellFormed].map(async (xml) => ({
+            xml,
+            reader: (await readXmlInvoice(xml, { assetBaseUrl: ASSET_BASE_URL }))
+                .status,
+            domError: domError(xml),
+        })),
+    )
     return { documents: read, values, mismatches, refusals }
 }

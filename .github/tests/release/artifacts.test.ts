@@ -10,6 +10,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
+    invoiceTarget,
     layoutTarget,
     viewerTarget,
     wasmTarget,
@@ -87,6 +88,7 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
             'dist/wasm/pkg/rentnerpdf_viewer.js',
             'dist/wasm/pkg/rentnerpdf_viewer.wasm',
             'dist/wasm/pkg/rentnerpdf_viewer_layout.wasm',
+            'dist/wasm/pkg/rentnerpdf_invoice.wasm',
         ]
         const contents = Object.fromEntries(
             files.map((path) => [`package/${path}`, 'fixture']),
@@ -100,7 +102,7 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
                 '',
                 `| \`${target}\` | \`${profile}\` |`,
                 ...(target === wasmTarget
-                    ? [viewerTarget, layoutTarget].map(
+                    ? [viewerTarget, layoutTarget, invoiceTarget].map(
                           (variant) => `| \`${variant}\` | \`${profile}\` |`,
                       )
                     : []),
@@ -170,6 +172,7 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
             'dist/wasm/pkg/rentnerpdf_viewer.js',
             'dist/wasm/pkg/rentnerpdf_viewer.wasm',
             'dist/wasm/pkg/rentnerpdf_viewer_layout.wasm',
+            'dist/wasm/pkg/rentnerpdf_invoice.wasm',
             thirdPartyNoticesFile,
         ]) {
             const { [`package/${missing}`]: _missing, ...incomplete } = contents

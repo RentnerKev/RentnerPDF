@@ -13,10 +13,10 @@ use crate::svg::path;
 use crate::svg::style::Style;
 use crate::svg::transform::Matrix;
 use crate::svg::tree::{href, is_svg, local_id};
-use crate::svg::xml::{Node, NodeId};
 use crate::svg::{
     EXTERNAL_REFERENCE_WARNING, MAX_CLIP_DEPTH, MAX_DEPTH, Rect, Viewport, cycle, too_deep,
 };
+use crate::xml::{Node, NodeId};
 
 impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
     /// Whether the clip path `id` needs the bounding box of what it clips.

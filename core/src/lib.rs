@@ -55,6 +55,7 @@ mod hash;
     feature = "letterhead-redraw"
 ))]
 pub mod interpreter;
+pub mod invoice;
 #[forbid(unsafe_code)]
 pub mod ir;
 #[forbid(unsafe_code)]
@@ -106,6 +107,8 @@ mod warning;
 #[cfg(not(target_arch = "wasm32"))]
 #[forbid(unsafe_code)]
 mod workers;
+#[forbid(unsafe_code)]
+mod xml;
 #[forbid(unsafe_code)]
 mod xml_name;
 

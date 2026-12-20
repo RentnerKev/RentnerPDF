@@ -13,12 +13,12 @@ use super::convert::Converter;
 use super::number::Scanner;
 use super::style::{Style, TextAnchor};
 use super::tree::is_svg;
-use super::xml::Node;
 use super::{Axis, Rect, Viewport};
 use crate::display::{Fill, FillRule, Paint, TextItem, VectorFill, VectorOp};
 use crate::error::{Error, ErrorCode};
 use crate::text::unicode::is_upright_vertical;
 use crate::text::{ParagraphStyle, TextDirection};
+use crate::xml::Node;
 
 /// Font sizes are shaped at most at this size and scaled beyond it (the
 /// text pipeline's limit; SVG user units can be any size).

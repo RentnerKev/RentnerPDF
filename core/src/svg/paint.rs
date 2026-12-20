@@ -7,11 +7,11 @@ use std::sync::Arc;
 use super::number::{Length, Unit, parse_fraction, parse_length};
 use super::transform::{Matrix, parse_transform};
 use super::tree::{Tree, href, is_svg, local_id};
-use super::xml::{Node, NodeId};
 use super::{Axis, MAX_DEPTH, Rect, Viewport, cycle};
 use crate::display::{Affine, Gradient, GradientKind, Paint, Spread, Stop};
 use crate::error::{Error, ErrorCode};
 use crate::hash::FxHashMap;
+use crate::xml::{Node, NodeId};
 
 /// A gradient's attributes after following its `href` chain.
 #[derive(Debug)]

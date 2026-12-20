@@ -65,7 +65,7 @@ The main boundaries are the bindings between JavaScript and Rust, the message ch
 | Workflow injection                   | Titles and other event data are passed as environment variables. actionlint and zizmor check every workflow.                  |
 | Leaked credentials                   | Secret scanning with push protection, Gitleaks and the rules for [credentials](../.github/AUTOMATION.md#credentials).         |
 
-Twelve fuzz targets cover the parsers for documents, markup, SVG, images, fonts, themes and PDFs, and the page export with merging. They run for 60 seconds each on affected changes, and longer on demand. CI also runs CodeQL, dependency audits and the regression tests for earlier findings. The [automation guide](../.github/AUTOMATION.md#security-findings) sets the deadlines for new findings.
+Thirteen fuzz targets cover the parsers for documents, markup, SVG, images, fonts, themes, PDFs and invoice XML, and the page export with merging. They run for 60 seconds each on affected changes, and longer on demand. CI also runs CodeQL, dependency audits and the regression tests for earlier findings. The [automation guide](../.github/AUTOMATION.md#security-findings) sets the deadlines for new findings.
 
 ## What your application has to do
 

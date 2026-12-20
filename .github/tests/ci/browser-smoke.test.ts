@@ -73,6 +73,7 @@ const build = (
             'rentnerpdf/fonts/NotoSans-Regular.ttf',
             'assets/rentnerpdf_viewer-test.wasm',
             'assets/rentnerpdf_viewer_layout-test.wasm',
+            'assets/rentnerpdf_invoice-test.wasm',
         ])
             writeFileSync(join(dist, path), '')
         writeFileSync(
@@ -102,6 +103,17 @@ test('requires a separate viewer worker pointing to its bundled WASM', () => {
         writeFileSync(pdfEngine, new Uint8Array(2 * 1024 * 1024 + 1))
         expect(() => checkBuild(output.dist)).toThrow('2 MiB WASM budget')
         writeFileSync(pdfEngine, '')
+        const invoiceReader = join(
+            output.dist,
+            'assets/rentnerpdf_invoice-test.wasm',
+        )
+        writeFileSync(invoiceReader, new Uint8Array(256 * 1024 + 1))
+        expect(() => checkBuild(output.dist)).toThrow('256 KiB WASM budget')
+        rmSync(invoiceReader)
+        expect(() => checkBuild(output.dist)).toThrow(
+            'WASM file of the invoice reader',
+        )
+        writeFileSync(invoiceReader, '')
         writeFileSync(
             join(output.dist, 'assets/rentnerpdf_viewer-worker.js'),
             'rpdf_viewer_open',

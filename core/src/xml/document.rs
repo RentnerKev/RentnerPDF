@@ -3,15 +3,15 @@ use std::fmt;
 use std::num::{NonZeroU16, NonZeroU32};
 use std::ops::Range;
 
-use super::{Error, source_range};
+use super::{Error, range_of};
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-pub(in crate::svg) struct NodeId(NonZeroU32);
+pub(crate) struct NodeId(NonZeroU32);
 
 impl NodeId {
     pub(super) const ROOT: Self = Self(NonZeroU32::MIN);
 
-    pub(in crate::svg) fn get_usize(self) -> usize {
+    pub(crate) fn get_usize(self) -> usize {
         self.0.get() as usize - 1
     }
 
@@ -33,7 +33,7 @@ impl Value {
         offset: usize,
     ) -> Result<Self, Error> {
         match value {
-            Cow::Borrowed(value) => source_range(source, value, offset).map(Self::Source),
+            Cow::Borrowed(value) => range_of(source, value, offset).map(Self::Source),
             Cow::Owned(value) => Ok(Self::Normalized(value)),
         }
     }
@@ -63,6 +63,8 @@ impl Value {
 pub(super) enum Kind {
     Root,
     Element {
+        /// Offset of the `<` of the start tag.
+        start: usize,
         local: Range<usize>,
         namespace: Option<NonZeroU16>,
         attributes: Range<u32>,
@@ -88,7 +90,7 @@ struct NodeData {
     subtree_end: u32,
 }
 
-pub(in crate::svg) struct Document<'input> {
+pub(crate) struct Document<'input> {
     source: Cow<'input, str>,
     data: DocumentData,
 }
@@ -161,34 +163,43 @@ impl<'input> Document<'input> {
         Self { source, data }
     }
 
-    pub(in crate::svg) fn source_len(&self) -> usize {
+    pub(crate) fn source_len(&self) -> usize {
         self.source.len()
     }
 
-    pub(in crate::svg) fn root(&self) -> Node<'_, 'input> {
+    pub(crate) fn source(&self) -> &str {
+        &self.source
+    }
+
+    /// The number of nodes, the document node included; node IDs index them.
+    pub(crate) fn node_count(&self) -> usize {
+        self.data.nodes.len()
+    }
+
+    pub(crate) fn root(&self) -> Node<'_, 'input> {
         Node {
             doc: self,
             id: NodeId::ROOT,
         }
     }
 
-    pub(in crate::svg) fn root_element(&self) -> Option<Node<'_, 'input>> {
+    pub(crate) fn root_element(&self) -> Option<Node<'_, 'input>> {
         self.root().children().find(Node::is_element)
     }
 
-    pub(in crate::svg) fn get_node(&self, id: NodeId) -> Option<Node<'_, 'input>> {
+    pub(crate) fn get_node(&self, id: NodeId) -> Option<Node<'_, 'input>> {
         (id.get_usize() < self.data.nodes.len()).then_some(Node { doc: self, id })
     }
 
-    pub(in crate::svg) fn descendants(&self) -> impl ExactSizeIterator<Item = Node<'_, 'input>> {
+    pub(crate) fn descendants(&self) -> impl ExactSizeIterator<Item = Node<'_, 'input>> {
         self.root().descendants()
     }
 
-    pub(in crate::svg) fn element_count(&self) -> usize {
+    pub(crate) fn element_count(&self) -> usize {
         self.data.elements
     }
 
-    pub(in crate::svg) fn max_depth(&self) -> usize {
+    pub(crate) fn max_depth(&self) -> usize {
         self.data.max_depth
     }
 
@@ -215,25 +226,25 @@ impl fmt::Debug for Document<'_> {
 }
 
 #[derive(Clone, Copy)]
-pub(in crate::svg) struct Node<'a, 'input> {
+pub(crate) struct Node<'a, 'input> {
     doc: &'a Document<'input>,
     id: NodeId,
 }
 
 impl<'a, 'input> Node<'a, 'input> {
-    pub(in crate::svg) fn id(self) -> NodeId {
+    pub(crate) fn id(self) -> NodeId {
         self.id
     }
 
-    pub(in crate::svg) fn is_element(&self) -> bool {
+    pub(crate) fn is_element(&self) -> bool {
         matches!(self.data().kind, Kind::Element { .. })
     }
 
-    pub(in crate::svg) fn is_text(&self) -> bool {
+    pub(crate) fn is_text(&self) -> bool {
         matches!(self.data().kind, Kind::Text(_))
     }
 
-    pub(in crate::svg) fn tag_name(self) -> ExpandedName<'a, 'a> {
+    pub(crate) fn tag_name(self) -> ExpandedName<'a, 'a> {
         match &self.data().kind {
             Kind::Element {
                 local, namespace, ..
@@ -248,7 +259,48 @@ impl<'a, 'input> Node<'a, 'input> {
         }
     }
 
-    pub(in crate::svg) fn attribute<'ns, 'local>(
+    /// Offset of the `<` of an element's start tag in the source.
+    pub(crate) fn start(self) -> Option<usize> {
+        match &self.data().kind {
+            Kind::Element { start, .. } => Some(*start),
+            _ => None,
+        }
+    }
+
+    /// The qualified name of an element as written, such as `ram:ID`.
+    pub(crate) fn qualified_name(self) -> &'a str {
+        match &self.data().kind {
+            Kind::Element { start, local, .. } => self
+                .doc
+                .source
+                .get(start + 1..local.end)
+                .unwrap_or_default(),
+            _ => "",
+        }
+    }
+
+    /// The character data directly in an element, CDATA sections included,
+    /// without the text of its children.
+    pub(crate) fn own_text(self) -> Cow<'a, str> {
+        let mut texts = self.children().filter_map(|node| match &node.data().kind {
+            Kind::Text(text) => Some(text.text(&self.doc.source)),
+            _ => None,
+        });
+        let Some(first) = texts.next() else {
+            return Cow::Borrowed("");
+        };
+        match texts.next() {
+            None => Cow::Borrowed(first),
+            Some(second) => {
+                let mut text = String::from(first);
+                text.push_str(second);
+                texts.for_each(|more| text.push_str(more));
+                Cow::Owned(text)
+            }
+        }
+    }
+
+    pub(crate) fn attribute<'ns, 'local>(
         self,
         name: impl Into<ExpandedName<'ns, 'local>>,
     ) -> Option<&'a str> {
@@ -277,7 +329,7 @@ impl<'a, 'input> Node<'a, 'input> {
         prefixed.map(|attribute| attribute.value())
     }
 
-    pub(in crate::svg) fn attributes(self) -> impl Iterator<Item = Attribute<'a, 'input>> {
+    pub(crate) fn attributes(self) -> impl Iterator<Item = Attribute<'a, 'input>> {
         let attributes = match &self.data().kind {
             Kind::Element { attributes, .. } => {
                 &self.doc.data.attributes[attributes.start as usize..attributes.end as usize]
@@ -290,7 +342,7 @@ impl<'a, 'input> Node<'a, 'input> {
         })
     }
 
-    pub(in crate::svg) fn text(self) -> Option<&'a str> {
+    pub(crate) fn text(self) -> Option<&'a str> {
         let node = if self.is_element() {
             self.children().next()?
         } else {
@@ -302,7 +354,7 @@ impl<'a, 'input> Node<'a, 'input> {
         }
     }
 
-    pub(in crate::svg) fn pi(self) -> Option<ProcessingInstruction<'a>> {
+    pub(crate) fn pi(self) -> Option<ProcessingInstruction<'a>> {
         match &self.data().kind {
             Kind::Pi(target) => Some(ProcessingInstruction {
                 target: &self.doc.source[target.clone()],
@@ -311,15 +363,15 @@ impl<'a, 'input> Node<'a, 'input> {
         }
     }
 
-    pub(in crate::svg) fn parent(self) -> Option<Self> {
+    pub(crate) fn parent(self) -> Option<Self> {
         self.data().parent.map(|id| Self { doc: self.doc, id })
     }
 
-    pub(in crate::svg) fn ancestors(self) -> impl Iterator<Item = Self> {
+    pub(crate) fn ancestors(self) -> impl Iterator<Item = Self> {
         std::iter::successors(Some(self), |node| node.parent())
     }
 
-    pub(in crate::svg) fn children(self) -> impl DoubleEndedIterator<Item = Self> {
+    pub(crate) fn children(self) -> impl DoubleEndedIterator<Item = Self> {
         let last = self.data().last_child;
         Children {
             doc: self.doc,
@@ -328,7 +380,7 @@ impl<'a, 'input> Node<'a, 'input> {
         }
     }
 
-    pub(in crate::svg) fn descendants(self) -> impl ExactSizeIterator<Item = Self> {
+    pub(crate) fn descendants(self) -> impl ExactSizeIterator<Item = Self> {
         let count = self.data().subtree_end - self.id.0.get() + 1;
         (0..count).map(move |offset| Self {
             doc: self.doc,
@@ -391,17 +443,17 @@ impl DoubleEndedIterator for Children<'_, '_> {
     }
 }
 
-pub(in crate::svg) struct ExpandedName<'ns, 'local> {
+pub(crate) struct ExpandedName<'ns, 'local> {
     namespace: Option<&'ns str>,
     local: &'local str,
 }
 
 impl<'ns, 'local> ExpandedName<'ns, 'local> {
-    pub(in crate::svg) fn name(&self) -> &'local str {
+    pub(crate) fn name(&self) -> &'local str {
         self.local
     }
 
-    pub(in crate::svg) fn namespace(&self) -> Option<&'ns str> {
+    pub(crate) fn namespace(&self) -> Option<&'ns str> {
         self.namespace
     }
 }
@@ -424,25 +476,25 @@ impl<'ns, 'local> From<(&'ns str, &'local str)> for ExpandedName<'ns, 'local> {
     }
 }
 
-pub(in crate::svg) struct Attribute<'a, 'input> {
+pub(crate) struct Attribute<'a, 'input> {
     doc: &'a Document<'input>,
     data: &'a AttributeData,
 }
 
 impl<'a, 'input> Attribute<'a, 'input> {
-    pub(in crate::svg) fn name(&self) -> &'a str {
+    pub(crate) fn name(&self) -> &'a str {
         &self.doc.source[self.data.local.clone()]
     }
 
-    pub(in crate::svg) fn namespace(&self) -> Option<&'a str> {
+    pub(crate) fn namespace(&self) -> Option<&'a str> {
         self.doc.namespace(self.data.namespace)
     }
 
-    pub(in crate::svg) fn value(&self) -> &'a str {
+    pub(crate) fn value(&self) -> &'a str {
         self.data.value.text(&self.doc.source)
     }
 }
 
-pub(in crate::svg) struct ProcessingInstruction<'input> {
-    pub(in crate::svg) target: &'input str,
+pub(crate) struct ProcessingInstruction<'input> {
+    pub(crate) target: &'input str,
 }

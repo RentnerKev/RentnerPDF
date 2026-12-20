@@ -21,9 +21,16 @@ export interface XmlInvoiceLimits {
     readonly maxAttributes?: number
 }
 
-/** @experimental */
+/** @experimental Options of `readXmlInvoice()`. */
 export interface XmlInvoiceReadOptions {
     readonly limits?: XmlInvoiceLimits
+    /**
+     * Browsers: the URL of a directory with a copy of the package's
+     * `dist/wasm/pkg/`, such as `'/rentnerpdf/'`, which holds the reader's
+     * `rentnerpdf_invoice.wasm`. A relative URL resolves against the page.
+     * Node.js and Bun read with the native addon when it is installed.
+     */
+    readonly assetBaseUrl?: string | URL
 }
 
 /**

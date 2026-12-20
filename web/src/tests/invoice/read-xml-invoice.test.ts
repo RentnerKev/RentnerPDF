@@ -8,13 +8,11 @@ import {
     type XmlInvoice,
     type XmlInvoiceValue,
 } from '../../index.ts'
-import type { XmlElement } from '../../invoice/Types/xml-reader.ts'
-import { readXml } from '../../invoice/xml-reader.ts'
 import { fixture } from '../fixtures.ts'
 import { eInvoiceSamples } from '../standards/e-invoices.tsx'
 
-function invoiceOf(xml: string | Uint8Array): XmlInvoice {
-    const reading = readXmlInvoice(xml)
+async function invoiceOf(xml: string | Uint8Array): Promise<XmlInvoice> {
+    const reading = await readXmlInvoice(xml)
     if (reading.status !== 'ready') throw new Error(JSON.stringify(reading))
     return reading.invoice
 }
@@ -93,31 +91,6 @@ function expectLocated(xml: string, invoice: XmlInvoice): void {
             value.text,
         ])
     }
-}
-
-/**
- * The paths of the elements without element children and of the
- * attributes besides namespace declarations.
- */
-function leavesOf(
-    element: XmlElement,
-    parent = '',
-    found: string[] = [],
-): readonly string[] {
-    const path = `${parent}/${element.name}[${element.index}]`
-    for (const { name } of element.attributes)
-        if (name !== 'xmlns' && !name.startsWith('xmlns:'))
-            found.push(`${path}/@${name}`)
-    if (element.children.length === 0) found.push(path)
-    for (const child of element.children) leavesOf(child, path, found)
-    return found
-}
-
-const limits = {
-    maxInputBytes: Infinity,
-    maxDepth: 64,
-    maxElements: Infinity,
-    maxAttributes: Infinity,
 }
 
 const roles: Readonly<Record<string, string>> = {
@@ -208,9 +181,30 @@ const comparable = (invoice: XmlInvoice): Record<string, unknown> =>
         ),
     ) as Record<string, unknown>
 
+const creditNoteCases = [
+    ['cii', 'e-invoices/all-fields-credit-note.cii.xml'],
+    ['ubl', 'e-invoices/all-fields-credit-note.ubl.xml'],
+] as const
+
+/** The credit notes with every supported field, read by syntax. */
+const creditNotes = Object.fromEntries(
+    await Promise.all(
+        creditNoteCases.map(async ([syntax, path]) => {
+            const bytes = fixture(path)
+            return [
+                syntax,
+                { xml: text(bytes), invoice: await invoiceOf(bytes) },
+            ] as const
+        }),
+    ),
+) as Record<
+    (typeof creditNoteCases)[number][0],
+    { xml: string; invoice: XmlInvoice }
+>
+
 describe('the invoice data of the XML', () => {
-    test('has the values of the Factur-X fixture where the XML has them', () => {
-        const invoice = invoiceOf(facturX)
+    test('has the values of the Factur-X fixture where the XML has them', async () => {
+        const invoice = await invoiceOf(facturX)
         expect(plain(invoice)).toMatchObject({
             syntax: 'cii',
             profile: 'EN 16931',
@@ -292,11 +286,12 @@ describe('the invoice data of the XML', () => {
         expectLocated(text(facturX), invoice)
     })
 
-    test('has what the invoices of the package contain', () => {
+    test('has what the invoices of the package contain', async () => {
         for (const { invoice } of eInvoiceSamples())
             for (const format of formats) {
                 const xml = invoiceToXml(invoice, { format })
-                const read = invoiceOf(xml)
+                // eslint-disable-next-line no-await-in-loop -- one reading per format, in order
+                const read = await invoiceOf(xml)
                 const ubl = format === 'xrechnung-ubl'
                 const credit = invoice.type === 'credit-note'
                 expect([invoice.number, format, plain(read)]).toMatchObject([
@@ -385,22 +380,12 @@ describe('the invoice data of the XML', () => {
     })
 
     describe('of the credit notes with every supported field', () => {
-        const cases = [
-            ['cii', 'e-invoices/all-fields-credit-note.cii.xml'],
-            ['ubl', 'e-invoices/all-fields-credit-note.ubl.xml'],
-        ] as const
-        const read = Object.fromEntries(
-            cases.map(([syntax, path]) => {
-                const bytes = fixture(path)
-                return [syntax, { xml: text(bytes), invoice: invoiceOf(bytes) }]
-            }),
-        ) as Record<
-            (typeof cases)[number][0],
-            { xml: string; invoice: XmlInvoice }
-        >
-
-        test.each(cases)('%s gives each field a value', (syntax) => {
-            const fields = fieldsOf(read[syntax].invoice, 'invoice', new Map())
+        test.each(creditNoteCases)('%s gives each field a value', (syntax) => {
+            const fields = fieldsOf(
+                creditNotes[syntax].invoice,
+                'invoice',
+                new Map(),
+            )
             const absent = [...fields]
                 .filter(([, defined]) => !defined)
                 .map(([field]) => field)
@@ -411,48 +396,19 @@ describe('the invoice data of the XML', () => {
             )
         })
 
-        test.each(cases)('%s reads every element and attribute', (syntax) => {
-            const { xml, invoice } = read[syntax]
-            const located = new Set(
-                valuesOf(invoice).map(([, { path }]) => path),
-            )
-            const unread = new Set(
-                leavesOf(readXml(xml, limits))
-                    .filter((path) => !located.has(path))
-                    .map((path) => path.replace(/\[\d+\]/g, '')),
-            )
-            // Codes that choose the field of a value, and data that EN 16931 does not have.
-            expect([...unread]).toEqual(
-                syntax === 'cii'
-                    ? [
-                          '/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:IncludedSupplyChainTradeLineItem/ram:SpecifiedLineTradeAgreement/ram:GrossPriceProductTradePrice/ram:AppliedTradeAllowanceCharge/ram:ChargeIndicator/udt:Indicator',
-                          '/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:IncludedSupplyChainTradeLineItem/ram:SpecifiedLineTradeSettlement/ram:AdditionalReferencedDocument/ram:TypeCode',
-                          '/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:SellerTradeParty/ram:SpecifiedTaxRegistration/ram:ID/@schemeID',
-                          '/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:BuyerTradeParty/ram:SpecifiedTaxRegistration/ram:ID/@schemeID',
-                          '/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:SellerTaxRepresentativeTradeParty/ram:SpecifiedTaxRegistration/ram:ID/@schemeID',
-                          '/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:AdditionalReferencedDocument/ram:TypeCode',
-                          '/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:SpecifiedProcuringProject/ram:Name',
-                      ]
-                    : [
-                          '/CreditNote/cac:AdditionalDocumentReference/cbc:DocumentTypeCode',
-                          '/CreditNote/cac:AccountingSupplierParty/cac:Party/cac:PartyIdentification/cbc:ID/@schemeID',
-                          '/CreditNote/cac:AccountingSupplierParty/cac:Party/cac:PartyTaxScheme/cac:TaxScheme/cbc:ID',
-                          '/CreditNote/cac:AccountingCustomerParty/cac:Party/cac:PartyTaxScheme/cac:TaxScheme/cbc:ID',
-                          '/CreditNote/cac:TaxRepresentativeParty/cac:PartyTaxScheme/cac:TaxScheme/cbc:ID',
-                          '/CreditNote/cac:PaymentMeans/cac:CardAccount/cbc:NetworkID',
-                          '/CreditNote/cac:CreditNoteLine/cac:DocumentReference/cbc:DocumentTypeCode',
-                          '/CreditNote/cac:CreditNoteLine/cac:Price/cac:AllowanceCharge/cbc:ChargeIndicator',
-                      ],
-            )
+        // The XML reader's own test reads every element and attribute of
+        // these fixtures into a value (core/src/invoice/tests.rs).
+        test.each(creditNoteCases)('%s locates every value', (syntax) => {
+            const { xml, invoice } = creditNotes[syntax]
             expectLocated(xml, invoice)
         })
 
         test('are the same in CII and UBL', () => {
-            const cii = comparable(read.cii.invoice)
-            const ubl = comparable(read.ubl.invoice)
+            const cii = comparable(creditNotes.cii.invoice)
+            const ubl = comparable(creditNotes.ubl.invoice)
             // BT-8 uses the code lists of each syntax: 29 and 35 for the date of the invoice.
-            expect(read.cii.invoice.taxPointDateCode?.value).toBe('29')
-            expect(read.ubl.invoice.taxPointDateCode?.value).toBe('35')
+            expect(creditNotes.cii.invoice.taxPointDateCode?.value).toBe('29')
+            expect(creditNotes.ubl.invoice.taxPointDateCode?.value).toBe('35')
             expect(ubl).toEqual({
                 ...cii,
                 taxPointDateCode: ubl['taxPointDateCode'],
@@ -469,7 +425,7 @@ const cii = (profile: string, body: string, encoding = 'UTF-8') =>
 </CrossIndustryInvoice>`
 
 describe('the invoice data of CII', () => {
-    test('names the profile by its identifier', () => {
+    test('names the profile by its identifier', async () => {
         for (const [identifier, profile] of [
             ['urn:factur-x.eu:1p0:minimum', 'MINIMUM'],
             ['urn:zugferd.de:2p0:minimum', 'MINIMUM'],
@@ -489,14 +445,15 @@ describe('the invoice data of CII', () => {
             ],
             ['urn:example:profile', undefined],
         ] as const) {
-            const invoice = invoiceOf(cii(identifier, ''))
+            // eslint-disable-next-line no-await-in-loop -- one reading per identifier
+            const invoice = await invoiceOf(cii(identifier, ''))
             expect([identifier, invoice.profile]).toEqual([identifier, profile])
             expect(invoice.specificationId?.value).toBe(identifier)
         }
     })
 
-    test('keeps the prefixes of the XML in paths and empty elements as values', () => {
-        const invoice = invoiceOf(
+    test('keeps the prefixes of the XML in paths and empty elements as values', async () => {
+        const invoice = await invoiceOf(
             cii(
                 'x',
                 '<ExchangedDocument><a:ID/><a:TypeCode> 380 </a:TypeCode></ExchangedDocument>',
@@ -513,8 +470,8 @@ describe('the invoice data of CII', () => {
         expect(invoice.typeCode).toMatchObject({ value: '380', text: ' 380 ' })
     })
 
-    test('takes the VAT in the currency of the invoice and leaves out what is absent', () => {
-        const invoice = invoiceOf(
+    test('takes the VAT in the currency of the invoice and leaves out what is absent', async () => {
+        const invoice = await invoiceOf(
             cii(
                 'urn:factur-x.eu:1p0:minimum',
                 `<SupplyChainTradeTransaction><a:ApplicableHeaderTradeSettlement>
@@ -548,7 +505,7 @@ describe('the invoice data of CII', () => {
         })
     })
 
-    test('reads other encodings than UTF-8', () => {
+    test('reads other encodings than UTF-8', async () => {
         const body =
             '<ExchangedDocument><a:ID>Käufer 1</a:ID></ExchangedDocument>'
         const utf16 = `\uFEFF${cii('x', body, 'UTF-16')}`
@@ -558,15 +515,16 @@ describe('the invoice data of CII', () => {
             Buffer.from(utf16, 'utf16le').swap16(),
             Buffer.from(`\uFEFF${cii('x', body)}`),
         ])
-            expect(invoiceOf(bytes).number?.value).toBe('Käufer 1')
-        expect(invoiceOf(`\uFEFF${cii('x', body)}`).number?.value).toBe(
-            'Käufer 1',
-        )
+            // eslint-disable-next-line no-await-in-loop -- one reading per encoding
+            expect((await invoiceOf(bytes)).number?.value).toBe('Käufer 1')
+        expect(
+            (await invoiceOf(`\uFEFF${cii('x', body)}`)).number?.value,
+        ).toBe('Käufer 1')
     })
 })
 
-test('a UBL invoice without content has no values', () => {
-    const invoice = invoiceOf(
+test('a UBL invoice without content has no values', async () => {
+    const invoice = await invoiceOf(
         '<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"/>',
     )
     expect(invoice).toMatchObject({
@@ -582,7 +540,7 @@ test('a UBL invoice without content has no values', () => {
     expect(valuesOf(invoice)).toEqual([])
 })
 
-test('XML of another kind is unsupported', () => {
+test('XML of another kind is unsupported', async () => {
     for (const xml of [
         '<rsm:CrossIndustryDocument xmlns:rsm="urn:ferd:CrossIndustryDocument:invoice:1p0"/>',
         '<rsm:SCRDMCCBDACIOMessageStructure xmlns:rsm="urn:un:unece:uncefact:data:SCRDMCCBDACIOMessageStructure:100"/>',
@@ -591,11 +549,12 @@ test('XML of another kind is unsupported', () => {
         '<CrossIndustryInvoice/>',
         '<Invoice/>',
     ])
-        expect(readXmlInvoice(xml)).toEqual({ status: 'unsupported' })
+        // eslint-disable-next-line no-await-in-loop -- one reading per document
+        expect(await readXmlInvoice(xml)).toEqual({ status: 'unsupported' })
 })
 
 describe('XML that the reader refuses', () => {
-    test('is unreadable with the reason and position', () => {
+    test('is unreadable with the reason and position', async () => {
         for (const [xml, expected] of [
             [
                 '',
@@ -639,18 +598,19 @@ describe('XML that the reader refuses', () => {
                 },
             ],
         ] as const)
-            expect(readXmlInvoice(xml)).toEqual({
+            // eslint-disable-next-line no-await-in-loop -- one reading per document
+            expect(await readXmlInvoice(xml)).toEqual({
                 status: 'unreadable',
                 ...expected,
             })
     })
 
-    test('is unreadable beyond the limits', () => {
+    test('is unreadable beyond the limits', async () => {
         const nested = cii(
             'x',
             `${'<a:X>'.repeat(100_000)}${'</a:X>'.repeat(100_000)}`,
         )
-        expect(readXmlInvoice(nested)).toEqual({
+        expect(await readXmlInvoice(nested)).toEqual({
             status: 'unreadable',
             reason: 'limit',
             message: 'The elements are nested deeper than 64 levels',
@@ -659,46 +619,51 @@ describe('XML that the reader refuses', () => {
             column: 5 + 63 * 5,
         })
         expect(
-            readXmlInvoice(facturX, { limits: { maxInputBytes: 1024 } }),
+            await readXmlInvoice(facturX, { limits: { maxInputBytes: 1024 } }),
         ).toEqual({
             status: 'unreadable',
             reason: 'limit',
             message: 'The XML is larger than 1024 bytes',
         })
         expect(
-            readXmlInvoice(text(facturX), { limits: { maxInputBytes: 1024 } }),
+            await readXmlInvoice(text(facturX), {
+                limits: { maxInputBytes: 1024 },
+            }),
         ).toMatchObject({ status: 'unreadable', reason: 'limit' })
         expect(
-            readXmlInvoice(facturX, { limits: { maxElements: 10 } }),
+            await readXmlInvoice(facturX, { limits: { maxElements: 10 } }),
         ).toMatchObject({
             status: 'unreadable',
             reason: 'limit',
             message: 'The document has more than 10 elements',
         })
         expect(
-            readXmlInvoice(facturX, { limits: { maxAttributes: 3 } }),
+            await readXmlInvoice(facturX, { limits: { maxAttributes: 3 } }),
         ).toMatchObject({
             status: 'unreadable',
             reason: 'limit',
             message: 'The document has more than 3 attributes',
         })
         expect(
-            readXmlInvoice(facturX, {
-                limits: {
-                    maxInputBytes: facturX.byteLength,
-                    maxDepth: Infinity,
-                },
-            }).status,
+            (
+                await readXmlInvoice(facturX, {
+                    limits: {
+                        maxInputBytes: facturX.byteLength,
+                        maxDepth: Infinity,
+                    },
+                })
+            ).status,
         ).toBe('ready')
     })
 
-    test('with invalid limits is an error of the caller', () => {
+    test('with invalid limits is an error of the caller', async () => {
         for (const value of [-1, Number.NaN, '1'])
-            expect(() =>
+            // eslint-disable-next-line no-await-in-loop -- one call per value
+            await expect(
                 readXmlInvoice('<a/>', {
                     limits: { maxDepth: value as number },
                 }),
-            ).toThrow(
+            ).rejects.toThrow(
                 new TypeError('limits.maxDepth must be a number of at least 0'),
             )
     })

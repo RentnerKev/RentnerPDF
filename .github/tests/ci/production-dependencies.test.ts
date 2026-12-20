@@ -94,7 +94,7 @@ test('allows test dependencies and optional npm peers', () => {
                 peerDependenciesMeta: { react: { optional: true } },
             }),
         )
-        expect(checkProductionDependencies(root)).toBe(nativeTargets.length + 3)
+        expect(checkProductionDependencies(root)).toBe(nativeTargets.length + 4)
     })
 }, 30_000)
 

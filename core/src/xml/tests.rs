@@ -1,17 +1,37 @@
 #![allow(clippy::expect_used, reason = "asserts invariants of XML fixtures")]
 
-use super::{Document, Error, Limits, Node, parse};
+mod decoding;
+mod errors;
+mod locations;
+
+use super::error::Syntax;
+use super::{Detail, Document, Error, ErrorKind, Limit, Limits, Node};
 
 fn limits() -> Limits {
     Limits {
         nodes: 100,
         elements: 50,
+        attributes: 1000,
         depth: 10,
     }
 }
 
+fn parse(input: &str, limits: Limits) -> Result<Document<'_>, Error> {
+    super::parse(input, limits, Detail::Full)
+}
+
 fn read(input: &str) -> Document<'_> {
     parse(input, limits()).expect("valid XML")
+}
+
+fn syntax(input: &str) -> Option<(usize, Syntax)> {
+    match parse(input, limits()) {
+        Err(Error {
+            kind: ErrorKind::Syntax(syntax),
+            offset,
+        }) => Some((offset, syntax)),
+        _ => None,
+    }
 }
 
 #[test]
@@ -78,18 +98,12 @@ fn empty_default_namespace_unbinds_names_until_the_scope_ends() {
     assert_eq!(qualified.tag_name().namespace(), Some(SVG));
     assert_eq!(group.attribute((super::XML_NS, "lang")), Some("en"));
     assert!(matches!(
-        parse("<svg xmlns:p=''/>", limits()),
-        Err(Error::Invalid {
-            offset: 5,
-            reason: "empty XML namespace for a prefix",
-        })
+        syntax("<svg xmlns:p=''/>"),
+        Some((5, Syntax::EmptyPrefixNamespace(_)))
     ));
     assert!(matches!(
-        parse("<svg xmlns='' xmlns=''/>", limits()),
-        Err(Error::Invalid {
-            offset: 14,
-            reason: "duplicate XML namespace",
-        })
+        syntax("<svg xmlns='' xmlns=''/>"),
+        Some((14, Syntax::RepeatedNamespace(_)))
     ));
 }
 
@@ -107,11 +121,8 @@ fn many_namespace_declarations_preserve_aliases_and_shadowing() {
     }
     let duplicate = format!("{markup} xmlns:alias='urn:19' alias:a='duplicate'/>");
     assert!(matches!(
-        parse(&duplicate, limits()),
-        Err(Error::Invalid {
-            reason: "duplicate XML attribute",
-            ..
-        })
+        syntax(&duplicate),
+        Some((_, Syntax::RepeatedAttribute(_)))
     ));
     markup.push_str("><p19:g xmlns:p19='urn:inner'><p19:rect/></p19:g><p19:g/></svg>");
     let document = read(&markup);
@@ -172,14 +183,13 @@ fn scanning_reports_byte_offsets_and_checks_unicode_names_and_values() {
         ("<svg a='é\u{fffe}'/>", "\u{fffe}", "invalid XML character"),
         ("<svg>é]]>bad\u{1}</svg>", "\u{1}", "invalid XML character"),
         ("<svg>é]]></svg>", "]]>", "unexpected ']]>' in XML text"),
-        ("<svg a='é<'>", "<'>", "unexpected '<' in quoted XML value"),
+        ("<svg a='é<'/>", "<'", "unexpected '<' in quoted XML value"),
         ("<svg a='é&unknown;'/>", "&", "unknown XML entity"),
     ] {
         let expected = markup.find(marker).expect("marker");
-        assert!(matches!(
-            parse(markup, limits()),
-            Err(Error::Invalid { offset, reason: actual }) if offset == expected && actual == reason
-        ));
+        let error = parse(markup, limits()).expect_err("malformed");
+        assert_eq!(error.offset, expected, "{markup}");
+        assert_eq!(error.to_string(), format!("{reason} at byte {expected}"));
     }
 }
 
@@ -195,7 +205,13 @@ fn rejects_malformed_documents_and_enforces_exact_parse_limits() {
         "<svg xmlns:p='urn:&#120;' xmlns:q='urn:x' p:a='1' q:a='2'/>",
     ] {
         assert!(
-            matches!(parse(markup, limits()), Err(Error::Invalid { .. })),
+            matches!(
+                parse(markup, limits()),
+                Err(Error {
+                    kind: ErrorKind::Syntax(_) | ErrorKind::Doctype,
+                    ..
+                })
+            ),
             "{markup}"
         );
     }
@@ -203,29 +219,43 @@ fn rejects_malformed_documents_and_enforces_exact_parse_limits() {
     let small = || Limits {
         nodes: 3,
         elements: 1,
+        attributes: 1,
         depth: 2,
     };
+    let limit = |input, limits| match parse(input, limits) {
+        Err(Error {
+            kind: ErrorKind::Limit(limit),
+            ..
+        }) => Some(limit),
+        _ => None,
+    };
     assert!(parse("<svg>a<![CDATA[b]]>c</svg>", small()).is_ok());
-    assert!(matches!(
-        parse("<svg>a<!-- gap -->b</svg>", small()),
-        Err(Error::NodeLimit),
-    ));
-    assert!(matches!(
-        parse("<svg><g/></svg>", small()),
-        Err(Error::ElementLimit)
-    ));
+    assert_eq!(
+        limit("<svg>a<!-- gap -->b</svg>", small()),
+        Some(Limit::Nodes)
+    );
+    // Without comments in the document, their text is one node.
+    assert!(super::parse("<svg>a<!-- gap -->b</svg>", small(), Detail::Content).is_ok());
+    assert_eq!(limit("<svg><g/></svg>", small()), Some(Limit::Elements));
+    assert_eq!(
+        limit("<svg a='1' b='2'/>", small()),
+        Some(Limit::Attributes)
+    );
     assert!(matches!(
         parse("<svg><p:g/></svg>", small()),
-        Err(Error::Invalid { .. })
+        Err(Error {
+            kind: ErrorKind::Syntax(Syntax::UndeclaredPrefix(_)),
+            ..
+        })
     ));
-    assert!(matches!(
-        parse(
+    assert_eq!(
+        limit(
             "<svg><g><g/></g></svg>",
             Limits {
                 depth: 2,
                 ..limits()
             }
         ),
-        Err(Error::DepthLimit),
-    ));
+        Some(Limit::Depth),
+    );
 }

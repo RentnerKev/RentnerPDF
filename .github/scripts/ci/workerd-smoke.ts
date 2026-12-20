@@ -70,6 +70,7 @@ export function checkWorkerUpload(
     const expected = [
         'NotoSans-Bold.ttf',
         'NotoSans-Regular.ttf',
+        'rentnerpdf_invoice.wasm',
         'rentnerpdf_wasm_bg.wasm',
     ]
     if (modules.join() !== expected.join())

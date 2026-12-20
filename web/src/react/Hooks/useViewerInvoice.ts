@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { readXmlInvoice } from '../../invoice/read-xml-invoice.ts'
+import { readXmlInvoiceFrom } from '../../invoice/read-xml-invoice.ts'
 import type { XmlInvoiceReading } from '../../invoice/Types/xml-invoice.ts'
+import { invoiceWasmUrlOf } from '../../viewer/client.ts'
 import type { PdfInvoiceFile, PdfViewerDocument } from '../../viewer/core.ts'
 import { downloadBlob, safeFileName } from '../viewer-files.ts'
 
@@ -25,7 +26,8 @@ async function readInvoice(
             message: 'The invoice file is empty',
         }
     const bytes = new Uint8Array(await file.xml.arrayBuffer())
-    return { ...readXmlInvoice(bytes), file }
+    const wasm = invoiceWasmUrlOf(document)
+    return { ...(await readXmlInvoiceFrom(wasm, bytes)), file }
 }
 
 export function useViewerInvoice(

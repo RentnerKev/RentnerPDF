@@ -11,6 +11,7 @@ import {
 import { join, resolve } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import {
+    invoiceTarget,
     layoutTarget,
     viewerTarget,
     wasmTarget,
@@ -193,7 +194,7 @@ export function inspectReleaseArtifacts(
             manifest: releasePackageManifest(manifest),
             name: manifest.name,
             engineFiles: wasmFiles.map((file) => `dist/wasm/pkg/${file}`),
-            targets: [wasmTarget, viewerTarget, layoutTarget],
+            targets: [wasmTarget, viewerTarget, layoutTarget, invoiceTarget],
         },
         ...manifest.native.targets.map((triple) => {
             const target = nativeTarget(triple)

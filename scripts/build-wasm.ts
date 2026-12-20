@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import {
     cargoMessages,
     collectCargoInputs,
+    invoiceBinary,
     layoutBinary,
     remapStandardLibrary,
     sha256,
@@ -75,7 +76,7 @@ async function bundle(entry: string) {
 // sometimes fail to create the nested directories. Create it before they start.
 await mkdir(resolve(core, 'target'), { recursive: true })
 
-// Keep each cdylib in its own target directory so all three WebAssembly
+// Keep each cdylib in its own target directory so all four WebAssembly
 // binaries and both browser JS bundles build concurrently without contention.
 const viewerArgs = [
     '--no-default-features',
@@ -85,7 +86,8 @@ const viewerArgs = [
 ]
 // The PDF reader is on the first-page path. Optimize its release binary
 // for download and compilation size, keeping normal optimization for layout.
-const [engine, viewer, layout, facade, worker] = await Promise.all([
+// The invoice reader loads on first use; it is optimized for size too.
+const [engine, viewer, layout, invoice, facade, worker] = await Promise.all([
     compile('engine', ['--', '--cfg', 'rentnerpdf_wasm']),
     compile('viewer', [
         ...viewerArgs,
@@ -100,6 +102,15 @@ const [engine, viewer, layout, facade, worker] = await Promise.all([
         '--cfg',
         'rentnerpdf_layout_viewer',
     ]),
+    compile('invoice', [
+        '--no-default-features',
+        '--target-dir',
+        'target/invoice',
+        '--',
+        '--cfg',
+        'rentnerpdf_invoice',
+        ...(debug ? [] : ['-Copt-level=s']),
+    ]),
     bundle('wasm/abi.ts'),
     bundle('viewer/worker.ts'),
 ])
@@ -112,6 +123,7 @@ const binaries = [
     ['rentnerpdf_wasm_bg.wasm', engine],
     [viewerBinary, viewer],
     [layoutBinary, layout],
+    [invoiceBinary, invoice],
 ] as const
 await Promise.all([
     Bun.write(resolve(output, 'rentnerpdf_wasm.js'), facade),

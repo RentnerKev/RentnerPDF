@@ -3,7 +3,7 @@ import type { Checks } from '../src/checks/main.ts'
 
 // The XML reader of the invoice data next to the DOMParser of the browser.
 
-type Comparison = ReturnType<Checks['xmlInvoices']>
+type Comparison = Awaited<ReturnType<Checks['xmlInvoices']>>
 
 test('reads the invoice data as the DOMParser of the browser does', async ({
     page,

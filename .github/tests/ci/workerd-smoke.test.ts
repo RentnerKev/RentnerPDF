@@ -31,6 +31,7 @@ test('measures the upload without source maps and README', () => {
         'index.js.map',
         'README.md',
         `${hash}-rentnerpdf_wasm_bg.wasm`,
+        `${hash}-rentnerpdf_invoice.wasm`,
         `${hash}-NotoSans-Regular.ttf`,
         `${hash}-NotoSans-Bold.ttf`,
     )
@@ -38,17 +39,19 @@ test('measures the upload without source maps and README', () => {
     expect(result.modules).toEqual([
         'NotoSans-Bold.ttf',
         'NotoSans-Regular.ttf',
+        'rentnerpdf_invoice.wasm',
         'rentnerpdf_wasm_bg.wasm',
     ])
-    expect(result.bytes).toBe(400)
+    expect(result.bytes).toBe(500)
     expect(result.gzipBytes).toBeGreaterThan(0)
 })
 
-test('requires the bundled WebAssembly engine and only the imported fonts', () => {
+test('requires the bundled WebAssembly modules and only the imported fonts', () => {
     expect(() =>
         checkWorkerUpload(
             upload(
                 'index.js',
+                `${hash}-rentnerpdf_invoice.wasm`,
                 `${hash}-NotoSans-Regular.ttf`,
                 `${hash}-NotoSans-Bold.ttf`,
             ),
@@ -60,6 +63,18 @@ test('requires the bundled WebAssembly engine and only the imported fonts', () =
             upload(
                 'index.js',
                 `${hash}-rentnerpdf_wasm_bg.wasm`,
+                `${hash}-NotoSans-Regular.ttf`,
+                `${hash}-NotoSans-Bold.ttf`,
+            ),
+            bytes,
+        ),
+    ).toThrow('rentnerpdf_invoice.wasm')
+    expect(() =>
+        checkWorkerUpload(
+            upload(
+                'index.js',
+                `${hash}-rentnerpdf_wasm_bg.wasm`,
+                `${hash}-rentnerpdf_invoice.wasm`,
                 `${hash}-NotoSans-Regular.ttf`,
                 `${hash}-NotoSans-Bold.ttf`,
                 `${hash}-NotoSans-Italic.ttf`,
@@ -84,9 +99,10 @@ test('the fixture imports the fonts the check expects', () => {
 
 test('enforces the 64 MiB uncompressed bundle limit', () => {
     const limit = 64 * 1024 * 1024
-    const entry = { path: join('dist', 'index.js'), size: limit - 300 }
+    const entry = { path: join('dist', 'index.js'), size: limit - 400 }
     const modules = upload(
         `${hash}-rentnerpdf_wasm_bg.wasm`,
+        `${hash}-rentnerpdf_invoice.wasm`,
         `${hash}-NotoSans-Regular.ttf`,
         `${hash}-NotoSans-Bold.ttf`,
     )

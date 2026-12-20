@@ -7,9 +7,9 @@ use std::rc::Rc;
 use super::color::Color;
 use super::css::{self, MatchedStyles};
 use super::style::{self, Style};
-use super::xml::{Document, Node, NodeId};
 use crate::error::Error;
 use crate::hash::FxHashMap;
+use crate::xml::{Document, Node, NodeId};
 
 pub(super) const SVG_NS: &str = "http://www.w3.org/2000/svg";
 const XLINK_NS: &str = "http://www.w3.org/1999/xlink";
