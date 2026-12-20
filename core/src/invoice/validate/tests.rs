@@ -11,8 +11,11 @@ use std::path::{Path, PathBuf};
 use serde_json::Value as Json;
 
 use super::decimal::Decimal;
+use super::finding::{Findings, MAX_FINDINGS};
 use super::{Severity, Validation, validate};
+use crate::invoice::model::Location;
 use crate::invoice::{Limits, Source};
+use crate::xml::{self, Detail, Locations};
 
 fn corpus() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/e-invoices/validation")
@@ -249,4 +252,110 @@ fn computes_decimals_exactly() {
     assert!(Decimal::parse(".").is_none());
     assert_eq!(Decimal::fraction_digits("1.000"), 3);
     assert!(parse("1").cmp(&parse("0.99")).is_gt());
+}
+
+#[test]
+fn multiplies_beyond_128_bits() {
+    fn parse(text: &str) -> Decimal {
+        Decimal::parse(text).expect(text)
+    }
+    fn product(left: &str, right: &str) -> Decimal {
+        parse(left).checked_mul(parse(right)).expect("a product")
+    }
+    // 38 decimals that round to 30, the last dropped digit a 5 with more
+    // after it.
+    let quantity = "9.1234567890123456789";
+    assert_eq!(
+        product(quantity, quantity).to_string(),
+        "83.237463780975461056950190519988"
+    );
+    assert_eq!(
+        product("-9.1234567890123456789", quantity).to_string(),
+        "-83.237463780975461056950190519988"
+    );
+    // Exactly a half: towards positive infinity, as round() rounds. The
+    // result has more digits than parse() reads.
+    assert_eq!(
+        product("1800.0000000000000005", "10000.000000000000001").to_string(),
+        "18000000.000000000006800000000000000001"
+    );
+    assert_eq!(
+        product("-1800.0000000000000005", "10000.000000000000001").to_string(),
+        "-18000000.0000000000068"
+    );
+    // Too large even without the decimals.
+    assert!(
+        parse("99999999999999999999999999999999")
+            .checked_mul(parse("99999999999999999999999999999999"))
+            .is_none()
+    );
+}
+
+#[test]
+fn warnings_that_fill_the_findings_keep_an_error() {
+    // 250 lines with four attributes that EN 16931 does not use: 1,000
+    // warnings of the syntax before the totals, which then do not add up.
+    let xml = fs::read_to_string(corpus().join("credit-note.en16931.cii.xml")).expect("fixture");
+    let (open, close) = (
+        "<ram:IncludedSupplyChainTradeLineItem>",
+        "</ram:IncludedSupplyChainTradeLineItem>",
+    );
+    let start = xml.find(open).expect("a line");
+    let end = xml.find(close).expect("the end of the line") + close.len();
+    let line = xml[start..end].replacen(
+        "<ram:CategoryCode>",
+        r#"<ram:CategoryCode listID="5305" listAgencyID="6" listVersionID="1" listURI="urn:test">"#,
+        1,
+    );
+    let xml = format!("{}{}{}", &xml[..start], line.repeat(250), &xml[end..]);
+    let Validation::Checked(report) = validate(Source::Text(&xml), &Limits::default()) else {
+        panic!("not checked");
+    };
+    assert_eq!(report.findings.len(), MAX_FINDINGS);
+    assert!(report.truncated);
+    assert!(!report.is_valid());
+    assert!(
+        report
+            .findings
+            .iter()
+            .any(|finding| finding.rule == "BR-CO-10" && finding.severity == Severity::Error)
+    );
+    let json: Json = serde_json::from_str(&Validation::Checked(report).to_json()).expect("JSON");
+    assert_eq!(json["status"], "invalid");
+}
+
+#[test]
+fn truncates_only_when_a_finding_is_left_out() {
+    let limits = xml::Limits {
+        nodes: 16,
+        elements: 16,
+        attributes: 16,
+        depth: 16,
+    };
+    let document = xml::parse("<a/>", limits, Detail::Content).expect("XML");
+    let locations = Locations::new(&document);
+    let at = Location::default();
+    let mut findings = Findings::new(&locations);
+    for _ in 0..MAX_FINDINGS {
+        findings.push("W", Severity::Warning, &[], &at, "A warning.");
+    }
+    // Exactly the limit: nothing left out, the checks go on.
+    assert!(!findings.full());
+    findings.push("W", Severity::Warning, &[], &at, "A warning.");
+    // A warning left out, but no error yet: the checks still go on.
+    assert!(!findings.full());
+    findings.error("E", &[], &at, "An error.");
+    assert!(findings.full());
+    let (list, truncated) = findings.into_parts();
+    assert!(truncated);
+    assert_eq!(list.len(), MAX_FINDINGS);
+    assert_eq!(list.last().map(|finding| finding.rule), Some("E"));
+
+    let mut findings = Findings::new(&locations);
+    for _ in 0..MAX_FINDINGS {
+        findings.push("W", Severity::Warning, &[], &at, "A warning.");
+    }
+    let (list, truncated) = findings.into_parts();
+    assert!(!truncated);
+    assert_eq!(list.len(), MAX_FINDINGS);
 }

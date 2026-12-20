@@ -10,6 +10,9 @@ mod formats;
 mod peppol;
 mod temporary;
 
+use std::collections::HashMap;
+use std::num::NonZeroU16;
+
 use crate::invoice::model::{Invoice, Location, Syntax};
 use crate::invoice::query::{Query, attribute_value};
 use crate::invoice::validate::Severity;
@@ -493,20 +496,29 @@ fn attachments<'a, 'input>(xml: &Xml<'a, 'input>, findings: &mut Findings<'_>) {
         "ram:AttachmentBinaryObject",
         "cac:Attachment/cbc:EmbeddedDocumentBinaryObject",
     );
-    let names = |document: &Node<'a, 'input>| -> Vec<&'a str> {
-        select(Some(*document), files)
+    // The parent of the last document with each filename, so that a
+    // document looks up its earlier siblings instead of reading them again:
+    // siblings follow each other in document order. It is the map type of
+    // the reader's sibling counts, so that the module has one copy of its
+    // code.
+    let mut last: HashMap<(Option<NonZeroU16>, &'a str), u32> = HashMap::new();
+    for document in documents {
+        let Some(parent) = document.parent() else {
+            continue;
+        };
+        let parent = parent.id().get_usize() as u32;
+        let names: Vec<&'a str> = select(Some(document), files)
             .into_iter()
             .filter_map(|file| file.attribute("filename"))
-            .collect()
-    };
-    for (index, document) in documents.iter().enumerate() {
-        let own = names(document);
-        let repeated = documents[..index]
+            .collect();
+        if names
             .iter()
-            .filter(|earlier| earlier.parent() == document.parent())
-            .any(|earlier| names(earlier).iter().any(|name| own.contains(name)));
-        if repeated {
-            BR_DE_22.at(findings, *document);
+            .any(|name| *last.entry((None, name)).or_insert(u32::MAX) == parent)
+        {
+            BR_DE_22.at(findings, document);
+        }
+        for name in names {
+            *last.entry((None, name)).or_insert(parent) = parent;
         }
     }
 }

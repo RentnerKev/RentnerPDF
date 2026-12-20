@@ -10,12 +10,15 @@ mod totals;
 mod vat;
 mod xrechnung;
 
+use std::cmp::Ordering;
+
 use crate::xml::Node;
 
 use super::super::model::{Amount, Invoice, Tax, Value};
 use super::decimal::Decimal;
 use super::finding::Findings;
 use super::scope::RuleSet;
+use super::structure::date_minutes;
 
 /// What the rules check.
 pub(super) struct Context<'a, 'input> {
@@ -40,6 +43,16 @@ pub(super) fn check(context: &Context<'_, '_>, findings: &mut Findings<'_>) {
 
 /// The value without surrounding white space, None when it is empty: what
 /// the rules call present.
+/// Two dates of UBL in their order, as XPath compares `xs:date` values: by
+/// the start of the day in its time zone. Text that is no date compares as
+/// text.
+pub(super) fn compare_dates(left: &str, right: &str) -> Ordering {
+    match (date_minutes(left), date_minutes(right)) {
+        (Some(left), Some(right)) => left.cmp(&right),
+        _ => left.cmp(right),
+    }
+}
+
 pub(super) fn text(value: Option<&Value>) -> Option<&str> {
     let value = value?.value.as_str();
     (!value.is_empty()).then_some(value)

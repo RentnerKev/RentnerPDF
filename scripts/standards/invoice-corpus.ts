@@ -36,6 +36,12 @@ export interface InvoiceCase {
     }
 }
 
+/** A case with the XML that its base and edits gave when it was read. */
+export interface CaseSnapshot {
+    readonly invoiceCase: InvoiceCase
+    readonly xml: string
+}
+
 interface CaseFile {
     readonly file: string
     readonly cases: InvoiceCase[]
@@ -85,10 +91,61 @@ export function invoiceCases(): InvoiceCase[] {
     return [...validCases(), ...caseFiles().flatMap(({ cases }) => cases)]
 }
 
-/** Writes the findings that KoSIT reported into the files of the cases. */
+/** Every case with its XML, read once so that each check sees the same. */
+export function caseSnapshots(): CaseSnapshot[] {
+    return invoiceCases().map((invoiceCase) => ({
+        invoiceCase,
+        xml: caseXml(invoiceCase),
+    }))
+}
+
+/**
+ * The names of the cases that differ between the snapshots and the cases
+ * now: added, removed, or with another base, other edits or other XML.
+ */
+export function changedCases(
+    snapshots: readonly CaseSnapshot[],
+    cases: readonly InvoiceCase[],
+): string[] {
+    const before = new Map(
+        snapshots.map((snapshot) => [snapshot.invoiceCase.name, snapshot]),
+    )
+    const now = new Set(cases.map(({ name }) => name))
+    const changed = cases
+        .filter((invoiceCase) => {
+            const snapshot = before.get(invoiceCase.name)
+            if (snapshot === undefined) return true
+            const { base, edits } = snapshot.invoiceCase
+            if (
+                base !== invoiceCase.base ||
+                JSON.stringify(edits) !== JSON.stringify(invoiceCase.edits)
+            )
+                return true
+            try {
+                return caseXml(invoiceCase) !== snapshot.xml
+            } catch {
+                return true
+            }
+        })
+        .map(({ name }) => name)
+    const removed = [...before.keys()].filter((name) => !now.has(name))
+    return [...changed, ...removed]
+}
+
+/**
+ * Writes the findings that KoSIT reported for the snapshots into the files
+ * of the cases. The cases must still be the ones that KoSIT checked: if one
+ * changed meanwhile, nothing is written.
+ */
 export function recordExpected(
+    snapshots: readonly CaseSnapshot[],
     expected: ReadonlyMap<string, ExpectedFindings>,
 ): void {
+    const changed = changedCases(snapshots, invoiceCases())
+    if (changed.length > 0)
+        throw new Error(
+            `The corpus changed while KoSIT checked it: ${changed.join(', ')}; nothing was recorded`,
+        )
     for (const { file, cases } of caseFiles()) {
         const updated = cases.map(
             ({ name, base, edits, expected: recorded, deviation }) => {

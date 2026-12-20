@@ -437,5 +437,19 @@
             "errors": ["XSD"],
             "warnings": []
         }
+    },
+    {
+        "name": "structure-ubl-time-zone-beyond-14",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:IssueDate>2026-12-01</cbc:IssueDate>",
+                "<cbc:IssueDate>2026-12-01+14:01</cbc:IssueDate>"
+            ]
+        ],
+        "expected": {
+            "errors": ["XSD"],
+            "warnings": []
+        }
     }
 ]

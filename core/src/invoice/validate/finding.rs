@@ -41,6 +41,8 @@ const PATH_BUDGET: usize = 1 << 20;
 pub(super) struct Findings<'a> {
     list: Vec<Finding>,
     truncated: bool,
+    /// True once an error was found, kept in the list or not.
+    invalid: bool,
     locations: &'a Locations,
     path_budget: usize,
 }
@@ -50,6 +52,7 @@ impl<'a> Findings<'a> {
         Self {
             list: Vec::new(),
             truncated: false,
+            invalid: false,
             locations,
             path_budget: PATH_BUDGET,
         }
@@ -68,17 +71,29 @@ impl<'a> Findings<'a> {
         location: &Location,
         message: impl Into<String>,
     ) {
-        if self.list.len() >= MAX_FINDINGS {
-            self.truncated = true;
-            return;
-        }
-        self.list.push(Finding {
+        let error = severity == Severity::Error;
+        let finding = || Finding {
             rule,
             severity,
             fields,
             message: message.into(),
             location: location.clone(),
-        });
+        };
+        if self.list.len() < MAX_FINDINGS {
+            self.invalid |= error;
+            self.list.push(finding());
+            return;
+        }
+        self.truncated = true;
+        // Warnings that fill the list must not hide that the XML is
+        // invalid: the last of them gives way to the first error.
+        if error
+            && !self.invalid
+            && let Some(last) = self.list.last_mut()
+        {
+            self.invalid = true;
+            *last = finding();
+        }
     }
 
     /// Adds an error at `location`.
@@ -105,9 +120,13 @@ impl<'a> Findings<'a> {
         self.error(rule, fields, location, message);
     }
 
-    /// True once the findings reached [`MAX_FINDINGS`]: checks may stop.
+    /// True once a finding was left out and the list holds an error: more
+    /// findings change neither the list nor the result, so checks may
+    /// stop. Until then they go on, so that a list of exactly
+    /// [`MAX_FINDINGS`] is not truncated and an error after many warnings
+    /// still counts.
     pub(super) fn full(&self) -> bool {
-        self.list.len() >= MAX_FINDINGS
+        self.truncated && self.invalid
     }
 
     /// The location of an element of the XML, with an empty path beyond the

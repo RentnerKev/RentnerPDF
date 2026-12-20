@@ -81,8 +81,9 @@ pub struct Report {
     /// What the validation did not check, for example the parts of the
     /// EXTENDED profile beyond EN 16931.
     pub unchecked: Vec<Unchecked>,
-    /// True when there were more than 1,000 findings; later ones are left
-    /// out.
+    /// True when there were more than 1,000 findings: the checks left out
+    /// the rest. An error among them takes the place of the last warning,
+    /// so that [`Report::is_valid`] stays right.
     pub truncated: bool,
 }
 
