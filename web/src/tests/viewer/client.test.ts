@@ -2,6 +2,7 @@
 // and files that arrive in parts.
 import { describe, expect, test } from 'bun:test'
 import { PDF } from '@libpdf/core'
+import { renderXmlInvoice } from '../../invoice/render-xml-invoice.ts'
 import { openViewerSource } from '../../viewer/client.ts'
 import { openPdf, PdfPasswordError } from '../../viewer/core.ts'
 import {
@@ -12,9 +13,12 @@ import {
 } from '../../viewer/document.ts'
 import { readDocumentInvoice } from '../../viewer/read-invoice.ts'
 import type {
+    ViewerLayoutInput,
     ViewerRequest,
     ViewerResponse,
 } from '../../viewer/Types/protocol.ts'
+import type { PdfViewerDocument } from '../../viewer/Types/viewer.ts'
+import { xmlInvoiceLayout } from '../../viewer/xml-invoice-layout.ts'
 import { fixture } from '../fixtures.ts'
 
 type Reply = ViewerResponse | Event | Error | undefined | object
@@ -441,6 +445,14 @@ async function withoutWorkers(run: () => Promise<void>): Promise<void> {
     }
 }
 
+/** The text runs of each page. */
+const pageTexts = (document: PdfViewerDocument) =>
+    Promise.all(
+        Array.from({ length: document.pageCount }, async (_, index) =>
+            (await document.getPageContent(index)).text.map(({ text }) => text),
+        ),
+    )
+
 async function openXml(
     source: Parameters<typeof openViewerSource>[0],
     assetBaseUrl?: string,
@@ -573,6 +585,88 @@ describe('a source of XML', () => {
             invoice: { number: { value: 'RE-2026-0042' } },
         })
     })
+
+    test('writes the PDF of its invoice in a worker of its own', async () => {
+        const layout: ViewerLayoutInput = {
+            ir: new Blob(['{}']),
+            assets: [],
+            fonts: [],
+            hasDefaultFonts: true,
+            fontFallback: [],
+        }
+        const pdf = new Blob(['%PDF-1.7'], { type: 'application/pdf' })
+        const asked: ViewerRequest[] = []
+        await withWorkers(
+            (request, worker) => {
+                asked.push(request)
+                // The second worker never answers, the third fails.
+                if (worker === 2) return new Event('idle')
+                if (worker === 3)
+                    return {
+                        type: 'failed',
+                        error: { name: 'Error', message: 'no writer' },
+                    }
+                return { type: 'exported', pdf }
+            },
+            async (terminated) => {
+                const source = await openXml(new Blob([xml]))
+                expect(await source.write(layout)).toBe(pdf)
+                // Only the layout, and the worker ends with it.
+                expect(asked).toEqual([{ type: 'writeLayout', layout }])
+                expect(terminated).toEqual([1])
+
+                const controller = new AbortController()
+                const writing = source.write(layout, {
+                    signal: controller.signal,
+                })
+                await Bun.sleep(10)
+                controller.abort()
+                await expect(writing).rejects.toMatchObject({
+                    code: 'ABORTED',
+                })
+                expect(terminated).toEqual([1, 2])
+                await expect(source.write(layout)).rejects.toThrow('no writer')
+                expect(terminated).toEqual([1, 2, 3])
+                await expect(
+                    source.write(layout, { signal: AbortSignal.abort() }),
+                ).rejects.toMatchObject({ code: 'ABORTED' })
+                expect(asked).toHaveLength(3)
+            },
+        )
+    })
+
+    test.each(['en', 'de'] as const)(
+        'the bundled worker writes the PDF that renderXmlInvoice() renders in %s',
+        async (locale) => {
+            const source = await openXml(new Blob([xml]))
+            const name = 'RE-2026-0042.xml'
+            const layout = await xmlInvoiceLayout(
+                { name, xml: source.xml },
+                await read(source),
+                { locale },
+            )
+            const [written, rendered] = await Promise.all([
+                source.write(layout).then(openPdf),
+                renderXmlInvoice(xml, { fileName: name, locale }).then(
+                    (bytes) => openPdf(bytes),
+                ),
+            ])
+            try {
+                const [text, expected, invoice] = await Promise.all([
+                    pageTexts(written),
+                    pageTexts(rendered),
+                    written.getInvoiceFile(),
+                ])
+                expect(text).toEqual(expected)
+                expect(text.flat().join(' ')).toContain(name)
+                // A view of the XML, not an electronic invoice.
+                expect(invoice).toBeUndefined()
+            } finally {
+                written.close()
+                rendered.close()
+            }
+        },
+    )
 })
 
 describe('a file that arrives in parts', () => {

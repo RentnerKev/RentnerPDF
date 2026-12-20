@@ -606,8 +606,8 @@ async function shape(requests: Uint8Array): Promise<Uint8Array> {
     return readContent(layout, copyBytes)
 }
 
-// Only a print or download of a direct layout, an export of selected pages and
-// merging need the PDF writer.
+// Only a print or download of a direct layout, the PDF of invoice XML, an
+// export of selected pages and merging need the PDF writer.
 const loadWriter = () =>
     binding.default(
         withScriptQuery(new URL('./rentnerpdf_wasm_bg.wasm', import.meta.url)),
@@ -837,6 +837,10 @@ async function answer(request: ViewerRequest): Promise<void> {
             post({ type: 'exported', pdf: await writeParts(pdf, parts) })
             return
         }
+        case 'writeLayout':
+            // Only the PDF writer and the fonts load, apart from any document.
+            post({ type: 'exported', pdf: await exportLayout(request.layout) })
+            return
         case 'render': {
             if (!viewer) throw new Error('PDF viewer has no open document')
             const reader = viewer
@@ -876,7 +880,8 @@ function isViewerRequest(value: unknown): value is ViewerRequest {
         type === 'outline' ||
         type === 'invoice' ||
         type === 'readInvoice' ||
-        type === 'export'
+        type === 'export' ||
+        type === 'writeLayout'
     )
 }
 

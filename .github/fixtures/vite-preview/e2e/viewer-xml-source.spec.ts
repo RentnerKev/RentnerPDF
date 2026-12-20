@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
+import { buffer } from 'node:stream/consumers'
+import { expect, test, type Download, type Page } from '@playwright/test'
 import {
     button,
     canvas,
@@ -48,6 +49,8 @@ const pdf = pdfFromObjects([
 const invoiceReader = /\/rentnerpdf_invoice-[\w-]+\.wasm$/
 /** The PDF engine: the worker script, its WebAssembly modules and fonts. */
 const pdfEngine = /\/rentnerpdf_(?!invoice)|\.(?:ttf|pfb)$/
+/** The modules that read and draw a PDF, apart from the PDF writer. */
+const pdfReader = /\/rentnerpdf_viewer(?:_layout)?-[\w-]+\.wasm$/
 
 const panel = (page: Page) => page.getByRole('region', { name: 'Invoice data' })
 const fields = (page: Page) =>
@@ -100,11 +103,15 @@ test('shows an XRechnung file as the invoice and loads only its reader', async (
         'Next page',
         'Zoom in',
         'Search PDF',
-        'Download PDF',
         'Print PDF',
     ])
         // eslint-disable-next-line no-await-in-loop -- One control after another.
         await expect(button(page, name)).toHaveCount(0)
+    // Only the invoice offers a PDF.
+    await expect(button(page, 'Download PDF')).toHaveAttribute(
+        'data-pdf-part',
+        'button downloadInvoicePdfButton',
+    )
     await expect(page.getByRole('region', { name: 'PDF pages' })).toBeHidden()
     expect((await download(page, 'Download XML')).toString()).toBe(xml)
 
@@ -170,6 +177,63 @@ test('recognizes XML from a URL by its content and names the saved file', async 
     expect(file.suggestedFilename()).toBe('RE-2026-0101.xml')
     expect(loaded.workers).toEqual([])
     expect(loaded.engine()).toEqual([])
+})
+
+/** Saves the PDF of the invoice; the download names it. */
+async function downloadPdf(page: Page): Promise<[Download, Buffer]> {
+    const [file] = await Promise.all([
+        page.waitForEvent('download'),
+        button(page, 'Download PDF').click(),
+    ])
+    return [file, await buffer(await file.createReadStream())]
+}
+
+test('saves the invoice as a PDF that the PDF engine writes in a worker', async ({
+    page,
+}) => {
+    await openSources(page, '&fileName=RE-2026-0042')
+    const loaded = watch(page)
+    let closed = 0
+    page.on('worker', (worker) => worker.on('close', () => closed++))
+    const xml = ciiInvoice('RE-2026-0042', '380')
+    await choose(page, Buffer.from(xml))
+    await expect(fields(page).first()).toHaveText('Invoice numberRE-2026-0042')
+    await expect(button(page, 'Download PDF')).toBeEnabled()
+    // The button alone loads nothing of the PDF engine.
+    expect(loaded.workers).toEqual([])
+    expect(loaded.engine()).toEqual([])
+
+    const [file, saved] = await downloadPdf(page)
+    expect(file.suggestedFilename()).toBe('RE-2026-0042.pdf')
+    expect(saved.subarray(0, 5).toString('latin1')).toBe('%PDF-')
+    // A worker of its own writes the PDF and ends; nothing reads a PDF.
+    expect(loaded.workers).toHaveLength(1)
+    await expect.poll(() => closed).toBe(1)
+    expect(loaded.engine()).toContainEqual(
+        expect.stringMatching(/\/rentnerpdf_viewer-[\w-]+\.js$/),
+    )
+    expect(loaded.engine().filter((path) => pdfReader.test(path))).toEqual([])
+    await expect(button(page, 'Download PDF')).toBeEnabled()
+
+    // A view of the XML, not an electronic invoice.
+    const written = await page.evaluate(
+        async (data) => {
+            const opened = await window.openViewerCore(new Uint8Array(data))
+            try {
+                const { text } = await opened.getPageContent(0)
+                return {
+                    invoice: (await opened.getInvoiceFile()) ?? null,
+                    text: text.map((run) => run.text).join(' '),
+                }
+            } finally {
+                opened.close()
+            }
+        },
+        [...saved],
+    )
+    expect(written.invoice).toBeNull()
+    expect(written.text).toContain('RE-2026-0042.xml')
+    expect(written.text).toContain('RE-2026-0042')
 })
 
 /** Holds the response to `path` until the test releases it. */
@@ -311,4 +375,10 @@ test('reads in a worker of its own where the page may not compile WebAssembly', 
     // The worker loads the invoice reader, not the PDF engine.
     expect(loaded.workers).toHaveLength(1)
     expect(loaded.engine().filter((path) => !path.endsWith('.js'))).toEqual([])
+
+    // Another worker writes the PDF, and the page gets only the file.
+    const [, saved] = await downloadPdf(page)
+    expect(saved.subarray(0, 5).toString('latin1')).toBe('%PDF-')
+    expect(loaded.workers).toHaveLength(2)
+    expect(loaded.engine().filter((path) => pdfReader.test(path))).toEqual([])
 })

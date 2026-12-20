@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { XmlInvoiceReading } from '../../invoice/Types/xml-invoice.ts'
 import type { PdfInvoiceFile } from '../../viewer/core.ts'
-import type { ViewerInvoiceDocument } from '../../viewer/document.ts'
+import {
+    layoutWriter,
+    type ViewerInvoiceDocument,
+} from '../../viewer/document.ts'
 import { readDocumentInvoice } from '../../viewer/read-invoice.ts'
 import type { InvoicePages } from '../Components/InvoiceView/Types/invoice-comparison.ts'
 import type { ViewerInvoiceProps } from '../Types/viewer.ts'
 import { downloadBlob, safeFileName } from '../viewer-files.ts'
+import { useViewerInvoicePdf } from './useViewerInvoicePdf.ts'
 
 /** What the reader of the PDF learns about its invoice data. */
 export type ViewerInvoiceState = { readonly file?: PdfInvoiceFile } & (
@@ -101,6 +105,21 @@ export function useViewerInvoice(props: ViewerInvoiceProps) {
                 : undefined,
         [pageDocument, goToPage, onMarks, onError],
     )
+    // Only an XML source becomes a PDF; a document already is one.
+    const pdf = useViewerInvoicePdf(
+        document,
+        props.isSource ? props.document[layoutWriter] : undefined,
+        invoice,
+        onError,
+    )
 
-    return { state: { invoice, pages }, handler: { handleDownload } }
+    return {
+        state: {
+            invoice,
+            pages,
+            canDownloadPdf: pdf.canDownloadPdf,
+            isWritingPdf: pdf.isWritingPdf,
+        },
+        handler: { handleDownload, handleDownloadPdf: pdf.handleDownloadPdf },
+    }
 }

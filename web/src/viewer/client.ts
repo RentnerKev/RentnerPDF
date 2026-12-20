@@ -14,6 +14,7 @@ import { snapshot, type ViewerXmlInput } from './source.ts'
 import type {
     ViewerFileRequest,
     ViewerInput,
+    ViewerLayoutInput,
     ViewerRequest,
     ViewerResponse,
     ViewerWorker,
@@ -104,6 +105,11 @@ function createWorker(base: string | undefined): ViewerWorker {
         new URL('../wasm/pkg/rentnerpdf_viewer.js', import.meta.url),
         { type: 'module' },
     )
+}
+
+function exportedPdf(reply: ViewerResponse): Blob {
+    if (reply.type !== 'exported') throw new Error('Expected a PDF file')
+    return reply.pdf
 }
 
 export class PdfPasswordError extends Error {
@@ -367,6 +373,13 @@ class ViewerClient {
         return reply.json
     }
 
+    /** The PDF of a layout, from a worker without a document. */
+    async writeLayout(layout: ViewerLayoutInput): Promise<Blob> {
+        return exportedPdf(
+            await this.#request(this.#start(), { type: 'writeLayout', layout }),
+        )
+    }
+
     async file({
         values,
         fonts,
@@ -408,8 +421,7 @@ class ViewerClient {
                 : { type: 'export', source, annotations, parts },
             partial,
         )
-        if (reply.type !== 'exported') throw new Error('Expected a PDF file')
-        return reply.pdf
+        return exportedPdf(reply)
     }
 
     // No cross-origin isolation or shared memory required. Stopping the
@@ -471,30 +483,43 @@ export async function openViewerSource(
         : opened
 }
 
+/** Runs `task` in a worker of its own, which the signal stops. */
+async function inOwnWorker<T>(
+    base: string | undefined,
+    signal: AbortSignal | undefined,
+    task: (client: ViewerClient) => Promise<T>,
+): Promise<T> {
+    throwIfAborted(signal)
+    const client = new ViewerClient(base)
+    const unsubscribe =
+        signal &&
+        subscribeAbort(signal, () =>
+            client.interrupt(abortedError(signal.reason)),
+        )
+    try {
+        return await task(client)
+    } finally {
+        unsubscribe?.()
+        client.close()
+    }
+}
+
 /**
  * XML that the page reads with the viewer's copy of the reader, or else in a
- * worker that loads only the reader.
+ * worker that loads only the reader. A worker of its own also writes the PDF
+ * of the invoice.
  */
 const xmlFile = (xml: Blob, base: string | undefined): ViewerXmlFile => ({
     xml,
     reader: {
         wasm: invoiceWasmUrl(base),
-        async read(input, limits, { signal } = {}) {
-            throwIfAborted(signal)
-            const client = new ViewerClient(base)
-            const unsubscribe =
-                signal &&
-                subscribeAbort(signal, () =>
-                    client.interrupt(abortedError(signal.reason)),
-                )
-            try {
-                return await client.readInvoice(input, limits)
-            } finally {
-                unsubscribe?.()
-                client.close()
-            }
-        },
+        read: (input, limits, { signal } = {}) =>
+            inOwnWorker(base, signal, (client) =>
+                client.readInvoice(input, limits),
+            ),
     },
+    write: (layout, { signal } = {}) =>
+        inOwnWorker(base, signal, (client) => client.writeLayout(layout)),
 })
 
 function openSource(

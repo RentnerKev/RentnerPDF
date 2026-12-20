@@ -493,4 +493,29 @@ describe('the files next to the worker', () => {
         if (read.type !== 'content') throw new Error('no content')
         expect(read.content.text.map(({ text }) => text)).toEqual(['Export'])
     })
+
+    test('write the PDF of a layout apart from the open document', async () => {
+        await openOwn(pdfFile('pdf/letterhead.pdf'))
+        const before = await send({ type: 'content', index: 0 })
+        const reply = await send({
+            type: 'writeLayout',
+            layout: layout({ fonts: [], hasDefaultFonts: true }, 'Rechnung'),
+        })
+        if (reply.type !== 'exported') throw new Error('not exported')
+        expect(reply.pdf.type).toBe('application/pdf')
+        // The open document stays as it was.
+        expect(before.type).toBe('content')
+        expect(await send({ type: 'content', index: 0 })).toEqual(before)
+
+        await openOwn({ type: 'open', source: { pdf: reply.pdf } })
+        const read = await send({ type: 'content', index: 0 })
+        if (read.type !== 'content') throw new Error('no content')
+        expect(read.content.text.map(({ text }) => text)).toEqual(['Rechnung'])
+        expect(
+            await send({
+                type: 'writeLayout',
+                layout: layout({ ir: new Blob(['{}']) }),
+            }),
+        ).toMatchObject({ type: 'failed' })
+    })
 })

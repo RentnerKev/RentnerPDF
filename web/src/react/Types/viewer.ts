@@ -210,6 +210,7 @@ export type PdfViewerPart =
     | 'invoiceJumpButton'
     | 'invoiceFooter'
     | 'downloadInvoiceButton'
+    | 'downloadInvoicePdfButton'
     | 'pages'
     | 'page'
     | 'canvas'
