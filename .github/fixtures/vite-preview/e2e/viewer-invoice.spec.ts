@@ -173,7 +173,10 @@ test('shows a UBL credit note in tables and with the original values', async ({
         'Standard rate (S)19%€90.00€17.10',
     ])
     await expect(
-        page.getByRole('table', { name: 'Allowances and charges' }).getByRole('row').nth(1),
+        page
+            .getByRole('table', { name: 'Allowances and charges' })
+            .getByRole('row')
+            .nth(1),
     ).toHaveText('AllowanceLoyalty discountS 19%€10.00')
     await expect(fields(data.locator('dl').nth(2))).toHaveText([
         'NameExample Buyer GmbH',
@@ -218,7 +221,9 @@ test('shows many line items and opens their details with the keyboard', async ({
     await expect(details).toHaveAttribute('aria-expanded', 'false')
     await page.keyboard.press('Enter')
     await expect(details).toHaveAttribute('aria-expanded', 'true')
-    const row = page.locator(`[id="${await details.getAttribute('aria-controls')}"]`)
+    const row = page.locator(
+        `[id="${await details.getAttribute('aria-controls')}"]`,
+    )
     await expect(row).toHaveText('DescriptionBatch 1')
     await expect(lines.getByRole('row')).toHaveCount(502)
     await page.keyboard.press('Space')
