@@ -31,7 +31,7 @@ fn namespace(prefix: &str) -> Option<&'static str> {
 }
 
 /// True if `node` is an element of the qualified name `step`.
-fn matches(node: Node<'_, '_>, step: &str) -> bool {
+pub(super) fn matches(node: Node<'_, '_>, step: &str) -> bool {
     if !node.is_element() {
         return false;
     }
