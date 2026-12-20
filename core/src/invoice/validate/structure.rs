@@ -18,9 +18,11 @@ use std::ops::Range;
 
 use crate::xml::Node;
 
-use super::super::model::{Location, Syntax};
+use super::super::model::Syntax;
 use super::finding::Findings;
 use schema::{Lexical, Model, Particle, Particles, Schema};
+
+pub(super) use lexical::date_minutes;
 
 const UNEXPECTED: &str = "XSD-UNEXPECTED";
 const MISSING: &str = "XSD-MISSING";
@@ -91,9 +93,6 @@ struct Walker<'f, 'l, 'a, 'input> {
 impl<'a, 'input> Walker<'_, '_, 'a, 'input> {
     fn report(&mut self, rule: &'static str, node: Node<'_, '_>, message: Arguments<'_>) {
         if self.findings.full() {
-            // Marks the report as truncated.
-            self.findings
-                .error(rule, &[], &Location::default(), String::new());
             return;
         }
         let location = self.findings.location_of(node);

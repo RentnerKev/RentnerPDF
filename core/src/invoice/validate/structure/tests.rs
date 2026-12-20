@@ -7,7 +7,7 @@
 use std::fs;
 use std::path::Path;
 
-use super::lexical::is_valid;
+use super::lexical::{date_minutes, is_valid};
 use super::schema::Lexical;
 use super::{cii, ubl};
 use crate::invoice::validate::{Validation, validate};
@@ -125,6 +125,8 @@ fn checks_lexical_forms_as_xerces() {
             "12024-01-01",
             "2024-01-31Z",
             "2024-01-31+14:00",
+            "2024-01-31-14:00",
+            "2024-01-31+13:59",
         ],
     );
     invalid(
@@ -140,6 +142,9 @@ fn checks_lexical_forms_as_xerces() {
             "20240101",
             "2024-01-01T00:00:00",
             "2024-01-01+15:00",
+            "2024-01-01+14:01",
+            "2024-01-01-14:30",
+            "2024-01-01+13:60",
         ],
     );
     valid(
@@ -157,10 +162,14 @@ fn checks_lexical_forms_as_xerces() {
             "2024-01-01T24:00:01",
             "2024-01-01T12:60:00",
             "2024-01-01T12:00:00.",
+            "2024-01-01T12:00:00+14:01",
         ],
     );
-    valid(Lexical::Time, &["00:00:00", "23:59:59.5Z"]);
-    invalid(Lexical::Time, &["24:30:00", "12:00", "12:00:60"]);
+    valid(Lexical::Time, &["00:00:00", "23:59:59.5Z", "12:00:00-14:00"]);
+    invalid(
+        Lexical::Time,
+        &["24:30:00", "12:00", "12:00:60", "12:00:00-14:01"],
+    );
     valid(Lexical::Boolean, &["true", " false ", "1", "0"]);
     invalid(Lexical::Boolean, &["TRUE", "yes", ""]);
     valid(
@@ -182,7 +191,7 @@ fn checks_lexical_forms_as_xerces() {
 }
 
 /// The single structure finding that each case of structure.json has.
-const CASES: [(&str, &str); 32] = [
+const CASES: [(&str, &str); 33] = [
     ("structure-cii-unknown-element", "XSD-UNEXPECTED"),
     ("structure-cii-wrong-order", "XSD-UNEXPECTED"),
     ("structure-cii-missing-element", "XSD-MISSING"),
@@ -215,6 +224,7 @@ const CASES: [(&str, &str); 32] = [
     ("structure-ubl-extension", ""),
     ("structure-ubl-empty-extension", "XSD-MISSING"),
     ("structure-ubl-credit-note-order", "XSD-UNEXPECTED"),
+    ("structure-ubl-time-zone-beyond-14", "XSD-VALUE"),
 ];
 
 #[test]
@@ -242,4 +252,19 @@ fn reports_one_finding_per_mistake() {
         let expected: &[&str] = if rule.is_empty() { &[] } else { &[rule] };
         assert_eq!(rules, expected, "{name}: {findings:?}");
     }
+}
+
+#[test]
+fn compares_dates_by_their_start() {
+    let minutes = |text| date_minutes(text).expect(text);
+    assert_eq!(minutes("1970-01-01"), 0);
+    assert_eq!(minutes(" 1970-01-02Z "), 1440);
+    assert_eq!(minutes("2000-03-01") - minutes("2000-02-28"), 2 * 1440);
+    // The day starts at 10:00 and 12:00 UTC.
+    assert!(minutes("2026-01-01+14:00") < minutes("2025-12-31-12:00"));
+    // The year before 0001 is -0001.
+    assert_eq!(minutes("0001-01-01") - minutes("-0001-12-31"), 1440);
+    assert!(date_minutes("2026-02-30").is_none());
+    assert!(date_minutes("20261231").is_none());
+    assert!(date_minutes("2026-12-31+14:01").is_none());
 }

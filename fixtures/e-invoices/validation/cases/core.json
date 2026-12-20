@@ -904,5 +904,23 @@
             "errors": ["BR-04", "BR-23", "BR-CL-01"],
             "warnings": []
         }
+    },
+    {
+        "name": "core-ubl-periods-time-zones",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "</cbc:BuyerReference><cac:AccountingSupplierParty>",
+                "</cbc:BuyerReference><cac:InvoicePeriod><cbc:StartDate>2026-11-01-12:00</cbc:StartDate><cbc:EndDate>2026-11-02+14:00</cbc:EndDate></cac:InvoicePeriod><cac:AccountingSupplierParty>"
+            ],
+            [
+                "<cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cac:Item>",
+                "<cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cac:InvoicePeriod><cbc:StartDate>2026-11-02+14:00</cbc:StartDate><cbc:EndDate>2026-11-01-12:00</cbc:EndDate></cac:InvoicePeriod><cac:Item>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-29"],
+            "warnings": []
+        }
     }
 ]

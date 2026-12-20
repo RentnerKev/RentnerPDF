@@ -22,6 +22,37 @@ fn power_of_ten(exponent: u32) -> Option<i128> {
     10_i128.checked_pow(exponent)
 }
 
+/// The product of two magnitudes in four limbs of 64 bits, the lowest
+/// first.
+fn wide_product(left: u128, right: u128) -> [u64; 4] {
+    let halves = |value: u128| [value as u64, (value >> 64) as u64];
+    let (left, right) = (halves(left), halves(right));
+    let mut limbs = [0_u64; 4];
+    for (i, &x) in left.iter().enumerate() {
+        let mut carry = 0_u128;
+        for (j, &y) in right.iter().enumerate() {
+            // At most (2^64 - 1)^2 + 2 (2^64 - 1) = 2^128 - 1.
+            let sum = u128::from(x) * u128::from(y) + u128::from(limbs[i + j]) + carry;
+            limbs[i + j] = sum as u64;
+            carry = sum >> 64;
+        }
+        limbs[i + 2] = carry as u64;
+    }
+    limbs
+}
+
+/// Divides the limbs by `divisor` and returns the remainder.
+fn divide_limbs(limbs: &mut [u64; 4], divisor: u64) -> u64 {
+    let divisor = u128::from(divisor);
+    let mut remainder = 0_u128;
+    for limb in limbs.iter_mut().rev() {
+        let current = (remainder << 64) | u128::from(*limb);
+        *limb = (current / divisor) as u64;
+        remainder = current % divisor;
+    }
+    remainder as u64
+}
+
 impl Decimal {
     pub(super) const ZERO: Self = Self { units: 0, scale: 0 };
 
@@ -61,6 +92,22 @@ impl Decimal {
         })
     }
 
+    /// Whether the decimal of `text` is below zero, and its digits without
+    /// the sign and the zeros that do not count, as a part of the text:
+    /// `+019.50` has `19.5`. Equal values have equal digits. None for text
+    /// that is no decimal.
+    pub(super) fn digits(text: &str) -> Option<(bool, &str)> {
+        let negative = Self::parse(text)?.is_negative();
+        let text = trim(text);
+        let digits = text.strip_prefix(['-', '+']).unwrap_or(text).trim_start_matches('0');
+        let digits = if digits.contains('.') {
+            digits.trim_end_matches('0').trim_end_matches('.')
+        } else {
+            digits
+        };
+        Some((negative, digits))
+    }
+
     /// The digits after the decimal point as the text writes them, trailing
     /// zeros included, as the rules on decimals count them.
     pub(super) fn fraction_digits(text: &str) -> usize {
@@ -90,13 +137,48 @@ impl Decimal {
     }
 
     pub(super) fn checked_mul(self, other: Self) -> Option<Self> {
-        let units = self.units.checked_mul(other.units)?;
         let scale = self.scale.checked_add(other.scale)?;
+        let Some(units) = self.units.checked_mul(other.units) else {
+            return self.rounded_product(other, scale);
+        };
         let value = Self::new(units, scale);
         if value.scale > MAX_SCALE {
             return Some(value.round(MAX_SCALE));
         }
         Some(value)
+    }
+
+    /// The product of `checked_mul` whose units do not fit, such as that of
+    /// two quantities with 19 decimals: rounded to [`MAX_SCALE`] digits as
+    /// [`Decimal::round`] rounds, None when it does not fit even then.
+    fn rounded_product(self, other: Self, scale: u32) -> Option<Self> {
+        let excess = scale.checked_sub(MAX_SCALE).filter(|excess| *excess > 0)?;
+        let mut limbs = wide_product(self.units.unsigned_abs(), other.units.unsigned_abs());
+        // All digits but the last to drop, then the last, which rounds.
+        let mut sticky = false;
+        let mut left = excess - 1;
+        while left > 0 {
+            let step = left.min(19);
+            sticky |= divide_limbs(&mut limbs, 10_u64.pow(step)) != 0;
+            left -= step;
+        }
+        let digit = divide_limbs(&mut limbs, 10);
+        if limbs[2] != 0 || limbs[3] != 0 {
+            return None;
+        }
+        let magnitude = i128::try_from(u128::from(limbs[0]) | u128::from(limbs[1]) << 64).ok()?;
+        let negative = self.units.is_negative() != other.units.is_negative();
+        // A half rounds towards positive infinity.
+        let away = if negative {
+            digit > 5 || digit == 5 && sticky
+        } else {
+            digit >= 5
+        };
+        let magnitude = magnitude.checked_add(i128::from(away))?;
+        Some(Self::new(
+            if negative { -magnitude } else { magnitude },
+            MAX_SCALE,
+        ))
     }
 
     /// The value divided by ten to the power of `exponent`.

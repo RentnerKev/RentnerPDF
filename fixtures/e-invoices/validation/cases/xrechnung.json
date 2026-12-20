@@ -1246,5 +1246,41 @@
             "errors": ["PEPPOL-EN16931-R008"],
             "warnings": []
         }
+    },
+    {
+        "name": "xrechnung-line-period-time-zones-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "</cbc:BuyerReference><cac:AccountingSupplierParty>",
+                "</cbc:BuyerReference><cac:InvoicePeriod><cbc:StartDate>2026-11-02+14:00</cbc:StartDate><cbc:EndDate>2026-11-30+14:00</cbc:EndDate></cac:InvoicePeriod><cac:AccountingSupplierParty>"
+            ],
+            [
+                "<cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cac:Item>",
+                "<cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cac:InvoicePeriod><cbc:StartDate>2026-11-01-12:00</cbc:StartDate><cbc:EndDate>2026-11-29-12:00</cbc:EndDate></cac:InvoicePeriod><cac:Item>"
+            ]
+        ],
+        "expected": {
+            "errors": ["PEPPOL-EN16931-R111"],
+            "warnings": ["BR-TMP-6"]
+        }
+    },
+    {
+        "name": "xrechnung-line-amount-wide-product-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cbc:InvoicedQuantity unitCode=\"HUR\">1.25</cbc:InvoicedQuantity>",
+                "<cbc:InvoicedQuantity unitCode=\"HUR\">9.1234567890123456789</cbc:InvoicedQuantity>"
+            ],
+            [
+                "<cbc:PriceAmount currencyID=\"EUR\">82.5</cbc:PriceAmount>",
+                "<cbc:PriceAmount currencyID=\"EUR\">9.1234567890123456789</cbc:PriceAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": ["PEPPOL-EN16931-R120"]
+        }
     }
 ]

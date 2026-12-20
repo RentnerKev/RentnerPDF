@@ -10,7 +10,7 @@ use super::Check::{Custom, Rules};
 use super::Kind::{AbsentUnless, AtMostOnce, AtMostOnceWhere, ExactlyOnce, Required, Same};
 use super::Level::Error;
 use super::Select::{Paths, Root, Suffix};
-use super::{Group, Run, attribute, ends_with, has_text, is, nth, nth_where, pairs, text};
+use super::{Group, Run, attribute, each, ends_with, has_text, is, nth, nth_where, pairs, text};
 
 /// The attributes that EN 16931 does not use anywhere (UBL-DT-08 to 28).
 const UNUSED_ATTRIBUTES: &str = concat!(
@@ -352,18 +352,27 @@ fn decimals(run: &mut Run<'_, '_, '_, '_>, amount: Node<'_, '_>) {
 /// UBL-SR-19 to 21: the payee has a name other than the seller's legal
 /// name.
 fn payee(run: &mut Run<'_, '_, '_, '_>, payee: Node<'_, '_>) {
-    // XPath compares the sequences of names: some pair has to differ.
+    // XPath compares the sequences of names: some pair has to differ. Each
+    // sequence is read once: with two different legal names any payee name
+    // differs from one, with one it has to differ from that.
     let legal = "AccountingSupplierParty/Party/PartyLegalEntity/RegistrationName";
     let mut distinct = false;
     if let Some(parent) = payee.parent() {
-        let mut names = 0;
-        while let Some(name) = nth(payee, "PartyName/Name", names) {
-            let mut sellers = 0;
-            while let Some(seller) = nth(parent, legal, sellers) {
-                distinct |= seller.own_text() != name.own_text();
-                sellers += 1;
+        let mut first = None;
+        let mut several = false;
+        each(parent, legal, &mut |seller| {
+            let name = seller.own_text();
+            match &first {
+                None => first = Some(name),
+                Some(first) => several = *first != name,
             }
-            names += 1;
+            several
+        });
+        if let Some(first) = first {
+            each(payee, "PartyName/Name", &mut |name| {
+                distinct = several || name.own_text() != first;
+                distinct
+            });
         }
     }
     if !distinct {

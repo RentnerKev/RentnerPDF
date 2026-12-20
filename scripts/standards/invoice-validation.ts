@@ -1,15 +1,18 @@
 // Validates the invoice corpus with the KoSIT Validator and the XRechnung
 // 3.0.2 configuration (whose scenarios cover EN 16931 too) and compares
 // what it reports with the recorded findings of each case and with
-// RentnerPDF's `validateXmlInvoice()`. Disagreement on validity or on the
-// rule identifiers fails, except for the deliberate deviations below and
-// the cases whose `deviation` records what RentnerPDF reports instead.
+// RentnerPDF's `validateXmlInvoice()`. Each report must come from the
+// scenario of the case's profile and syntax and carry an assessment. The
+// verdicts must agree and so must the rule identifiers, except for the
+// deliberate deviations below and the cases whose `deviation` records what
+// RentnerPDF reports instead.
 //
 //     bun scripts/standards/invoice-validation.ts --java <java>            # compare
 //     bun scripts/standards/invoice-validation.ts --java <java> --record   # record KoSIT's findings
 import {
     existsSync,
     mkdirSync,
+    mkdtempSync,
     readFileSync,
     rmSync,
     writeFileSync,
@@ -17,10 +20,10 @@ import {
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import {
-    caseXml,
+    type CaseSnapshot,
+    caseSnapshots,
     type ExpectedFindings,
     type InvoiceCase,
-    invoiceCases,
     recordExpected,
 } from './invoice-corpus.ts'
 import {
@@ -69,6 +72,62 @@ export function kositFindings(report: string): ExpectedFindings {
     }
 }
 
+/** KoSIT's verdict on an invoice and the findings it reported. */
+export interface KositAssessment {
+    readonly accepted: boolean
+    readonly findings: ExpectedFindings
+}
+
+/**
+ * The scenario that KoSIT must choose for a case: the base file's name
+ * gives the profile and the syntax, such as `x.xrechnung.ubl.xml`.
+ */
+export function expectedScenario(base: string): RegExp {
+    const [, profile, syntax] =
+        /\.(en16931|xrechnung)\.(cii|ubl)\.xml$/.exec(base) ?? []
+    if (profile === undefined || syntax === undefined)
+        throw new Error(`${base}: the name gives no profile and syntax`)
+    const name = profile === 'xrechnung' ? 'EN16931 XRechnung' : 'EN16931'
+    return syntax === 'cii'
+        ? new RegExp(`^${name} \\(CII\\)$`)
+        : new RegExp(`^${name} \\(UBL (?:Invoice|CreditNote)\\)$`)
+}
+
+/**
+ * KoSIT's assessment of a case from its report. A report must name the
+ * matched scenario, which must be the case's, and accept or reject the
+ * invoice; without a scenario it has no findings of the Schematron rules.
+ * The verdict must follow from the findings: KoSIT rejects an invoice with
+ * an error.
+ */
+export function kositAssessment(
+    report: string,
+    { name, base }: Pick<InvoiceCase, 'name' | 'base'>,
+): KositAssessment {
+    const scenario =
+        /<rep:scenarioMatched>\s*<(?:\w+:)?scenario>\s*<(?:\w+:)?name>([^<]*)</.exec(
+            report,
+        )?.[1]
+    if (scenario === undefined)
+        throw new Error(`KoSIT matched no scenario for ${name}`)
+    if (!expectedScenario(base).test(scenario.trim()))
+        throw new Error(
+            `KoSIT chose the scenario ${scenario.trim()} for ${name}`,
+        )
+    const verdict = /<rep:assessment>\s*<rep:(accept|reject)\b/.exec(
+        report,
+    )?.[1]
+    if (verdict === undefined)
+        throw new Error(`KoSIT assessed nothing for ${name}`)
+    const findings = kositFindings(report)
+    const accepted = verdict === 'accept'
+    if (accepted !== (findings.errors.length === 0))
+        throw new Error(
+            `KoSIT's verdict on ${name} (${verdict}) does not follow from its errors [${findings.errors.join(', ')}]`,
+        )
+    return { accepted, findings }
+}
+
 const sameRules = (left: readonly string[], right: readonly string[]) =>
     left.length === right.length && left.every((rule, i) => rule === right[i])
 
@@ -113,6 +172,12 @@ export function differences(
 /** Invoices per run of the KoSIT Validator. */
 const kositBatch = 100
 
+/** RentnerPDF's verdict on an invoice and the findings it reported. */
+interface Validation {
+    readonly valid: boolean
+    readonly findings: ExpectedFindings
+}
+
 interface Options {
     readonly java: string
     readonly out: string
@@ -120,11 +185,15 @@ interface Options {
     readonly tools?: string
 }
 
-/** KoSIT's findings for each case, by case name. */
+/**
+ * KoSIT's assessment of each case, by case name. Each run writes into a
+ * directory of its own under `out`, so that runs side by side keep their
+ * reports.
+ */
 function validateWithKosit(
     { java, out, tools }: Options,
-    cases: readonly InvoiceCase[],
-): Map<string, ExpectedFindings> {
+    snapshots: readonly CaseSnapshot[],
+): Map<string, KositAssessment> {
     const directory = tools ?? defaultToolsDirectory
     const jar = verifiedTool(kosit, directory)
     const configuration = verifiedTool(xrechnung, directory)
@@ -132,12 +201,12 @@ function validateWithKosit(
         throw new Error(
             'The KoSIT Validator is missing: run bun scripts/validate-pdf.ts --install',
         )
-    const files = join(out, 'cases')
-    rmSync(files, { recursive: true, force: true })
-    mkdirSync(files, { recursive: true })
-    const paths = cases.map((invoiceCase) => {
+    mkdirSync(out, { recursive: true })
+    const files = mkdtempSync(join(out, 'cases-'))
+    console.log(`Reports: ${files}`)
+    const paths = snapshots.map(({ invoiceCase, xml }) => {
         const path = join(files, `${invoiceCase.name}.xml`)
-        writeFileSync(path, caseXml(invoiceCase))
+        writeFileSync(path, xml)
         return path
     })
     const workspace = extractKositConfiguration(configuration)
@@ -154,24 +223,27 @@ function validateWithKosit(
         rmSync(workspace, { recursive: true, force: true })
     }
     return new Map(
-        cases.map(({ name }) => {
-            const report = join(files, `${name}-report.xml`)
+        snapshots.map(({ invoiceCase }) => {
+            const report = join(files, `${invoiceCase.name}-report.xml`)
             if (!existsSync(report))
-                throw new Error(`KoSIT wrote no report for ${name}`)
-            return [name, kositFindings(readFileSync(report, 'utf8'))]
+                throw new Error(`KoSIT wrote no report for ${invoiceCase.name}`)
+            return [
+                invoiceCase.name,
+                kositAssessment(readFileSync(report, 'utf8'), invoiceCase),
+            ]
         }),
     )
 }
 
-/** RentnerPDF's findings for each case, by case name. */
+/** RentnerPDF's verdict and findings for each case, by case name. */
 async function validateWithRentnerPdf(
-    cases: readonly InvoiceCase[],
-): Promise<Map<string, ExpectedFindings>> {
+    snapshots: readonly CaseSnapshot[],
+): Promise<Map<string, Validation>> {
     const { validateXmlInvoice } = await import('../../web/src/index.ts')
-    const results = new Map<string, ExpectedFindings>()
-    for (const invoiceCase of cases) {
+    const results = new Map<string, Validation>()
+    for (const { invoiceCase, xml } of snapshots) {
         // eslint-disable-next-line no-await-in-loop -- one case after the other
-        const validation = await validateXmlInvoice(caseXml(invoiceCase))
+        const validation = await validateXmlInvoice(xml)
         if (validation.status !== 'valid' && validation.status !== 'invalid')
             throw new Error(
                 `${invoiceCase.name}: RentnerPDF did not check the invoice (${validation.status})`,
@@ -189,35 +261,75 @@ async function validateWithRentnerPdf(
                 ),
             ].toSorted()
         results.set(invoiceCase.name, {
-            errors: rules('error'),
-            warnings: rules('warning'),
+            valid: validation.status === 'valid',
+            findings: { errors: rules('error'), warnings: rules('warning') },
         })
     }
     return results
+}
+
+const verdict = (valid: boolean) => (valid ? 'valid' : 'invalid')
+
+/**
+ * Differences in the verdicts on a case: KoSIT's against the recorded
+ * findings, RentnerPDF's against KoSIT's or, for a deliberate deviation,
+ * against the findings it records.
+ */
+export function verdictDifferences(
+    invoiceCase: InvoiceCase,
+    assessment: KositAssessment,
+    ours: Validation,
+): string[] {
+    const issues: string[] = []
+    const recorded = invoiceCase.expected.errors.length === 0
+    if (assessment.accepted !== recorded)
+        issues.push(
+            `KoSIT finds the invoice ${verdict(assessment.accepted)}, the recorded findings ${verdict(recorded)}`,
+        )
+    const expected =
+        invoiceCase.deviation === undefined
+            ? assessment.accepted
+            : invoiceCase.deviation.findings.errors.length === 0
+    if (ours.valid !== expected)
+        issues.push(
+            `RentnerPDF finds the invoice ${verdict(ours.valid)}, ${invoiceCase.deviation === undefined ? 'KoSIT' : 'its deliberate deviation'} ${verdict(expected)}`,
+        )
+    return issues
 }
 
 /** Compares KoSIT with the recorded findings and with RentnerPDF. */
 export async function compareInvoiceValidation(
     options: Options,
 ): Promise<boolean> {
-    const cases = invoiceCases()
-    const kositResults = validateWithKosit(options, cases)
+    const snapshots = caseSnapshots()
+    const cases = snapshots.map(({ invoiceCase }) => invoiceCase)
+    const kositResults = validateWithKosit(options, snapshots)
     if (options.record) {
-        recordExpected(kositResults)
+        recordExpected(
+            snapshots,
+            new Map(
+                [...kositResults].map(([name, { findings }]) => [
+                    name,
+                    findings,
+                ]),
+            ),
+        )
         console.log(`Recorded KoSIT's findings for ${cases.length} invoices`)
         return true
     }
-    const ours = await validateWithRentnerPdf(cases)
+    const ours = await validateWithRentnerPdf(snapshots)
     let agreed = true
     for (const invoiceCase of cases) {
-        const reported = kositResults.get(invoiceCase.name)!
+        const assessment = kositResults.get(invoiceCase.name)!
+        const validation = ours.get(invoiceCase.name)!
         const problems = [
-            ...differences(invoiceCase.expected, reported).map(
+            ...verdictDifferences(invoiceCase, assessment, validation),
+            ...differences(invoiceCase.expected, assessment.findings).map(
                 (issue) => `KoSIT differs from the recorded findings: ${issue}`,
             ),
             ...differences(
-                invoiceCase.deviation?.findings ?? reported,
-                ours.get(invoiceCase.name)!,
+                invoiceCase.deviation?.findings ?? assessment.findings,
+                validation.findings,
             ).map((issue) =>
                 invoiceCase.deviation === undefined
                     ? `RentnerPDF differs from KoSIT: ${issue}`

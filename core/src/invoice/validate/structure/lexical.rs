@@ -120,16 +120,51 @@ fn time(value: &str) -> Option<&str> {
 
 /// An empty rest or a time zone: `Z` or an offset of up to 14 hours.
 fn timezone(rest: &str) -> bool {
+    offset_minutes(rest).is_some()
+}
+
+/// The offset of a time zone in minutes: `Z` or up to `+14:00` and
+/// `-14:00`, 0 for an empty rest; None for other text.
+fn offset_minutes(rest: &str) -> Option<i64> {
     if rest.is_empty() || rest == "Z" {
-        return true;
+        return Some(0);
     }
-    let Some(offset) = rest.strip_prefix('+').or_else(|| rest.strip_prefix('-')) else {
-        return false;
+    let (sign, offset) = match rest.split_at_checked(1)? {
+        ("+", offset) => (1, offset),
+        ("-", offset) => (-1, offset),
+        _ => return None,
     };
-    let Some((_, minutes)) = field(offset, 14, ':') else {
-        return false;
-    };
-    two_digits(minutes).is_some_and(|(minute, rest)| minute <= 59 && rest.is_empty())
+    let (hour, minutes) = field(offset, 14, ':')?;
+    let (minute, rest) = two_digits(minutes)?;
+    (minute <= 59 && rest.is_empty() && (hour < 14 || minute == 0))
+        .then(|| sign * i64::from(hour * 60 + minute))
+}
+
+/// The start of an `xs:date` in minutes from 1970-01-01T00:00Z, to compare
+/// dates as XPath does. A date without a time zone counts as UTC, the
+/// implicit time zone of the KoSIT Validator in CI. None for text that is
+/// no date or a year beyond nine digits.
+pub(in crate::invoice::validate) fn date_minutes(text: &str) -> Option<i64> {
+    let value = text.trim_ascii();
+    let rest = date(value)?;
+    let offset = offset_minutes(rest)?;
+    let date = &value[..value.len() - rest.len()];
+    let (negative, date) = date.strip_prefix('-').map_or((false, date), |date| (true, date));
+    let mut fields = date.rsplitn(3, '-');
+    let day: i64 = fields.next()?.parse().ok()?;
+    let month: i64 = fields.next()?.parse().ok()?;
+    let year = fields.next().filter(|year| year.len() <= 9)?;
+    let year: i64 = year.parse().ok()?;
+    // XML Schema 1.0 has no year 0: -0001 is the year before 0001.
+    let year = if negative { 1 - year } else { year };
+    // Days from the civil date in the proleptic Gregorian calendar.
+    let year = if month <= 2 { year - 1 } else { year };
+    let era = year.div_euclid(400);
+    let of_era = year.rem_euclid(400);
+    let of_year = (153 * ((month + 9) % 12) + 2) / 5 + day - 1;
+    let of_era = of_era * 365 + of_era / 4 - of_era / 100 + of_year;
+    let days = era * 146_097 + of_era - 719_468;
+    Some(days * 1440 - offset)
 }
 
 /// The value of a Base64 character.

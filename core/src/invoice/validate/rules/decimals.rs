@@ -6,8 +6,10 @@ use std::fmt::Arguments;
 use crate::invoice::model::{AllowanceCharge, Amount, Syntax, Value};
 use crate::invoice::validate::decimal::Decimal;
 use crate::invoice::validate::finding::Findings;
+use crate::xml::Node;
 
-use super::{Context, amount, vat};
+use super::totals::{decimal_of, has_currency, tax_totals_of};
+use super::{Context, vat};
 
 type Rule = (&'static str, &'static [&'static str; 1]);
 
@@ -92,9 +94,9 @@ fn allowances_and_charges(
 
 /// True for a total VAT amount in `currency` with at most two decimals of
 /// value, as CII's BR-DEC-13 and BR-DEC-15 compare.
-fn has_cents(total: &Amount, currency: Option<&Value>) -> bool {
-    let same = matches!((&total.currency, currency), (Some(left), Some(right)) if left.value == right.value);
-    same && amount(Some(total)).is_some_and(|value| value == value.round(2))
+fn has_cents(total: Node<'_, '_>, currency: Option<&Value>) -> bool {
+    has_currency(Some(total), currency)
+        && decimal_of(Some(total)).is_some_and(|value| value == value.round(2))
 }
 
 pub(super) fn check(context: &Context<'_, '_>, findings: &mut Findings<'_>) {
@@ -153,40 +155,36 @@ pub(super) fn check(context: &Context<'_, '_>, findings: &mut Findings<'_>) {
         // child of the amount, which has none, so they never fail. The CII
         // rules accept the value with trailing zeros, and BR-DEC-13 any total
         // in another currency.
-        let tax_totals: Vec<&Amount> = [
-            totals.tax_total.as_ref(),
-            totals.tax_total_in_tax_currency.as_ref(),
-        ]
-        .into_iter()
-        .flatten()
-        .collect();
+        // Every total of the XML: the reader keeps two of them.
+        let tax_totals = tax_totals_of(context);
         let invoice_currency = invoice.currency.as_ref();
-        let other_currency = |total: &&Amount| !matches!((&total.currency, invoice_currency), (Some(left), Some(right)) if left.value == right.value);
-        if let Some(first) = tax_totals.first()
-            && !tax_totals
-                .iter()
-                .any(|total| other_currency(total) || has_cents(total, invoice_currency))
+        if let Some(&first) = tax_totals.first()
+            && !tax_totals.iter().any(|&total| {
+                !has_currency(Some(total), invoice_currency) || has_cents(total, invoice_currency)
+            })
         {
+            let location = findings.location_of(first);
             findings.error(
                 "BR-DEC-13",
                 &["BT-110"],
-                &first.value.location,
+                &location,
                 format!(
                     "The total VAT amount (BT-110) has more than 2 decimals: {}.",
-                    first.value.value
+                    first.own_text().trim_ascii()
                 ),
             );
         }
         let tax_currency = invoice.tax_currency.as_ref();
-        if let (Some(first), Some(currency)) = (tax_totals.first(), tax_currency)
+        if let (Some(&first), Some(currency)) = (tax_totals.first(), tax_currency)
             && !tax_totals
                 .iter()
-                .any(|total| has_cents(total, tax_currency))
+                .any(|&total| has_cents(total, tax_currency))
         {
+            let location = findings.location_of(first);
             findings.error(
                 "BR-DEC-15",
                 &["BT-111"],
-                &first.value.location,
+                &location,
                 format!(
                     "The total VAT amount in the VAT accounting currency {} (BT-111) is missing or has more than 2 decimals.",
                     currency.value
