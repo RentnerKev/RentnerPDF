@@ -2052,15 +2052,16 @@ The **Invoice** tab of the sidebar shows the data of an electronic invoice besid
 
 The tab is off by default. `toolbar={{ invoice: true }}` adds it, and `sidebar="invoice"` also opens the viewer with it.
 
-| Invoice data                                                                                    | In the tab                                             |
-| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Factur-X 1.0 and ZUGFeRD 2.0 or later: MINIMUM, BASIC WL, BASIC, EN 16931 and EXTENDED          | Shown                                                  |
-| XRechnung in CII syntax as a profile of ZUGFeRD                                                 | Shown                                                  |
-| Invoices and credit notes in UBL 2.1 syntax, such as XRechnung UBL, under one of the file names | Shown                                                  |
-| Another profile with the same XML structure                                                     | Shown with the identifier of the profile               |
-| ZUGFeRD 1.0, Order-X, and other XML under one of the file names                                 | Reported as another kind of data, with the XML to save |
-| Damaged XML or XML with a document type declaration                                             | Reported as damaged, with the XML to save              |
-| None                                                                                            | Reported                                               |
+| Invoice data                                                                                    | In the tab                                                   |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Factur-X 1.0 and ZUGFeRD 2.0 or later: MINIMUM, BASIC WL, BASIC, EN 16931 and EXTENDED          | Shown                                                        |
+| XRechnung in CII syntax as a profile of ZUGFeRD                                                 | Shown                                                        |
+| Invoices and credit notes in UBL 2.1 syntax, such as XRechnung UBL, under one of the file names | Shown                                                        |
+| Another profile with the same XML structure                                                     | Shown with the identifier of the profile                     |
+| ZUGFeRD 1.0, Order-X, and other XML under one of the file names                                 | Reported as another kind of data, with the XML to save       |
+| Damaged XML or XML with a document type declaration                                             | Reported as damaged, with the XML to save                    |
+| XML in an encoding that the reader does not support, such as Shift_JIS                          | Reported with the name of the encoding, with the XML to save |
+| None                                                                                            | Reported                                                     |
 
 - The viewer finds the file by its name: `factur-x.xml`, `xrechnung.xml`, `zugferd-invoice.xml` or `order-x.xml`. Without one of them, it takes the first embedded `.xml` file that contains such an invoice.
 - The tab shows the values of the XML as they are. A value that the XML does not have is "Not specified", for example the address of the buyer in the MINIMUM profile.
@@ -2089,7 +2090,7 @@ export async function readInvoiceXml(file: File): Promise<string | undefined> {
 
 On a server, [`getInvoiceFile()`](recipes/zugferd.md#uploaded-invoices) reads the same file from the bytes of a PDF.
 
-The experimental `readXmlInvoice()` of the root entry reads that XML, as a string or as bytes, into the invoice data of CII and UBL 2.1: header, parties, delivery, references, lines, allowances and charges, VAT breakdown, totals and payment instructions. The tab shows a summary of it; the lines and payment instructions, for example, only the reader returns. Each value keeps its original text, line, column and path in the XML. The reader refuses document type declarations and stops at limits for the size, depth, elements and attributes of the XML. It decodes bytes by their byte order mark or encoding declaration: UTF-8, UTF-16 and the single-byte encodings of the WHATWG Encoding Standard. The multi-byte encodings of Chinese, Japanese and Korean, such as Shift_JIS, are refused as unreadable.
+The experimental `readXmlInvoice()` of the root entry reads that XML, as a string or as bytes, into the invoice data of CII and UBL 2.1: header, parties, delivery, references, lines, allowances and charges, VAT breakdown, totals and payment instructions. The tab shows a summary of it; the lines and payment instructions, for example, only the reader returns. Each value keeps its original text, line, column and path in the XML. The reader refuses document type declarations and stops at limits for the size, depth, elements and attributes of the XML. It decodes bytes by their byte order mark or encoding declaration: UTF-8, UTF-16 and the single-byte encodings of the WHATWG Encoding Standard. The multi-byte encodings of Chinese, Japanese and Korean, such as Shift_JIS, are refused as unreadable with reason `encoding` and their label in `encoding`.
 
 The reader is part of the Rust engine, so `readXmlInvoice()` returns a promise. Node.js and Bun read with the native addon. Elsewhere the reader loads its own WebAssembly module, `rentnerpdf_invoice.wasm`, on the first call. A Cloudflare Worker bundles it. The viewer's invoice tab brings it through the bundler or loads it from the viewer's `assetBaseUrl`. Other browser code passes `assetBaseUrl` with a copy of the package's `dist/wasm/pkg/`, as the [browser assets](#browser-assets) describe: `readXmlInvoice(xml, { assetBaseUrl: '/rentnerpdf/' })`.
 

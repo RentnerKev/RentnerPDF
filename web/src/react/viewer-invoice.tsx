@@ -24,6 +24,14 @@ const messages: Readonly<
     failed: 'Could not read the invoice data.',
 }
 
+/** Why the tab shows no invoice data; the file is fine in another encoding. */
+const messageOf = (
+    reading: Exclude<ViewerInvoiceState, { readonly status: 'ready' }>,
+): string =>
+    reading.status === 'unreadable' && reading.encoding !== undefined
+        ? `The invoice data uses the encoding ${reading.encoding}, which is not supported.`
+        : messages[reading.status]
+
 /** Names of the codes that these invoices usually have. */
 const documentTypes: Readonly<Record<string, string>> = {
     380: 'Invoice',
@@ -145,7 +153,7 @@ export const ViewerInvoice = memo(function ViewerInvoice({
                     <Summary part={part} invoice={reading.invoice} />
                 ) : (
                     <p role="status" {...part('sidebarMessage')}>
-                        {messages[reading.status]}
+                        {messageOf(reading)}
                     </p>
                 )}
             </div>

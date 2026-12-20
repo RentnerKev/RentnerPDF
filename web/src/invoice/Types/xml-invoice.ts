@@ -394,11 +394,17 @@ export type XmlInvoiceReading =
     | {
           readonly status: 'unreadable'
           /**
-           * An encoding that the runtime cannot decode or bytes invalid in
-           * it, a document type declaration, a limit, or the markup.
+           * An encoding that the reader does not support or bytes invalid
+           * in it, a document type declaration, a limit, or the markup.
            */
           readonly reason: 'encoding' | 'doctype' | 'limit' | 'syntax'
           readonly message: string
           readonly line?: number
           readonly column?: number
+          /**
+           * With reason `encoding`: the label of an encoding that the reader
+           * does not support, as the XML declares it, such as `Shift_JIS`.
+           * Absent for bytes that are invalid in a supported encoding.
+           */
+          readonly encoding?: string
       }

@@ -593,6 +593,7 @@ describe('XML that the reader refuses', () => {
                 {
                     reason: 'encoding',
                     message: 'The encoding x-unknown is not supported',
+                    encoding: 'x-unknown',
                 },
             ],
             [
@@ -630,6 +631,7 @@ describe('XML that the reader refuses', () => {
             status: 'unreadable',
             reason: 'encoding',
             message: 'The encoding Shift_JIS is not supported',
+            encoding: 'Shift_JIS',
         })
         for (const label of [
             'EUC-JP',
@@ -646,6 +648,7 @@ describe('XML that the reader refuses', () => {
                 status: 'unreadable',
                 reason: 'encoding',
                 message: `The encoding ${label} is not supported`,
+                encoding: label,
             })
         }
     })

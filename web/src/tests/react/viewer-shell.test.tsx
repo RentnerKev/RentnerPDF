@@ -461,9 +461,11 @@ clientTest('says why there is no invoice data to show', async () => {
         // The reader refuses the multi-byte encodings of Chinese, Japanese and Korean.
         [
             '<?xml version="1.0" encoding="Shift_JIS"?><Invoice/>',
-            'is damaged',
+            'The invoice data uses the encoding Shift_JIS, which is not supported.',
             true,
         ],
+        // Bytes invalid in a supported encoding are damaged.
+        [Buffer.from('<Invoice>\xE4</Invoice>', 'latin1'), 'is damaged', true],
         ['<Invoice/>', 'cannot show this kind', true],
         [failure, 'Could not read', false],
     ] as const

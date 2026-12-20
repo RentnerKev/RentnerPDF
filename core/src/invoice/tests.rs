@@ -317,7 +317,7 @@ fn other_xml_is_unsupported() {
 #[test]
 fn refused_xml_is_unreadable_with_its_reason() {
     let empty_ubl = r#"<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"/>"#;
-    let cases: [(Source<'_>, Limits, Json); 6] = [
+    let cases: [(Source<'_>, Limits, Json); 8] = [
         (
             Source::Text(""),
             Limits::default(),
@@ -336,7 +336,19 @@ fn refused_xml_is_unreadable_with_its_reason() {
         (
             Source::Bytes(b"<?xml version=\"1.0\" encoding=\"x-unknown\"?><a/>"),
             Limits::default(),
-            json!({"reason": "encoding", "message": "The encoding x-unknown is not supported"}),
+            json!({"reason": "encoding", "message": "The encoding x-unknown is not supported", "encoding": "x-unknown"}),
+        ),
+        // A multi-byte encoding of Chinese, Japanese or Korean: 請求 in Shift_JIS.
+        (
+            Source::Bytes(b"<?xml version=\"1.0\" encoding=\"Shift_JIS\"?><a>\x90\xbf\x8b\x81</a>"),
+            Limits::default(),
+            json!({"reason": "encoding", "message": "The encoding Shift_JIS is not supported", "encoding": "Shift_JIS"}),
+        ),
+        // Bytes invalid in a supported encoding name none.
+        (
+            Source::Bytes(b"<a>\xE4</a>"),
+            Limits::default(),
+            json!({"reason": "encoding", "message": "The XML is not valid utf-8"}),
         ),
         (
             Source::Text(empty_ubl),

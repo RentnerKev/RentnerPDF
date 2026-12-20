@@ -33,7 +33,7 @@ mod tests;
 
 pub use model::*;
 
-use crate::xml::{self, Detail, ErrorKind};
+use crate::xml::{self, DecodeError, Detail, ErrorKind};
 use query::Reader;
 
 /// The XML of an invoice.
@@ -103,11 +103,15 @@ pub struct Unreadable {
     pub message: String,
     /// One-based line and column (in UTF-16 code units) of the problem.
     pub position: Option<(u32, u32)>,
+    /// With [`Reason::Encoding`]: the label of an encoding that the reader
+    /// does not support, as the XML declares it, such as `Shift_JIS`. None
+    /// for bytes that are invalid in a supported encoding.
+    pub encoding: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Reason {
-    /// An encoding that the reader cannot decode, or bytes invalid in it.
+    /// An encoding that the reader does not support, or bytes invalid in it.
     Encoding,
     /// A document type declaration.
     Doctype,
@@ -122,6 +126,7 @@ fn unreadable(reason: Reason, message: String, position: Option<(u32, u32)>) -> 
         reason,
         message,
         position,
+        encoding: None,
     })
 }
 
@@ -139,7 +144,18 @@ pub fn read(source: Source<'_>, limits: &Limits) -> Reading {
     let text = match source {
         Source::Bytes(bytes) => match xml::decode(bytes) {
             Ok(text) => text,
-            Err(error) => return unreadable(Reason::Encoding, error.to_string(), None),
+            Err(error) => {
+                let encoding = match &error {
+                    DecodeError::Unsupported(label) => Some(label.clone()),
+                    DecodeError::Invalid(_) | DecodeError::Utf16WithoutByteOrderMark(_) => None,
+                };
+                return Reading::Unreadable(Unreadable {
+                    reason: Reason::Encoding,
+                    message: error.to_string(),
+                    position: None,
+                    encoding,
+                });
+            }
         },
         Source::Text(text) => text.strip_prefix('\u{FEFF}').unwrap_or(text).into(),
     };

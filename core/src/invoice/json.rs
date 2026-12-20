@@ -393,6 +393,9 @@ impl Fields for Reading {
                     object.number("line", line);
                     object.number("column", column);
                 }
+                if let Some(encoding) = &unreadable.encoding {
+                    object.string("encoding", encoding);
+                }
             }
         }
     }

@@ -20,7 +20,7 @@ use std::collections::HashSet;
 use std::num::NonZeroU16;
 use std::ops::Range;
 
-pub(crate) use decode::decode;
+pub(crate) use decode::{DecodeError, decode};
 pub(crate) use document::{Document, Node, NodeId};
 pub(crate) use error::{Error, ErrorKind, Limit};
 pub(crate) use location::{Locations, line_column};
