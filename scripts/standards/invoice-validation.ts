@@ -41,24 +41,25 @@ const isDeviation = (rule: string) =>
     deviations.some((pattern) => pattern.test(rule))
 
 /**
- * The findings of a KoSIT report by severity; information is left out. The
- * custom levels of the matched scenario apply: the messages keep the level
- * of their Schematron, while KoSIT assesses them by the custom level.
+ * The findings of a KoSIT report by severity; information is left out. A
+ * message keeps the level of its Schematron flag; the custom levels of the
+ * scenario, such as XRechnung's errors for CII-SR-452, apply on top as in
+ * KoSIT's assessment.
  */
 export function kositFindings(report: string): ExpectedFindings {
     const customLevels = new Map<string, string>()
-    for (const [, level, code] of report.matchAll(
+    for (const [, level, rule] of report.matchAll(
         /<(?:\w+:)?customLevel\b[^>]*?\blevel="(\w+)"[^>]*>([^<]*)</g,
     ))
-        customLevels.set(code!.trim(), level!)
+        customLevels.set(rule!.trim(), level!)
     const errors = new Set<string>()
     const warnings = new Set<string>()
-    for (const [, reported, code] of report.matchAll(
+    for (const [, flagged, code] of report.matchAll(
         /<rep:message\b[^>]*?\blevel="(\w+)"[^>]*?\bcode="([^"]*)"/g,
     )) {
         // Messages of the XML Schema have codes such as cvc-complex-type.2.4.a.
         const rule = code!.startsWith('cvc-') ? 'XSD' : code!
-        const level = customLevels.get(code!) ?? reported
+        const level = customLevels.get(rule) ?? flagged
         if (level === 'error') errors.add(rule)
         else if (level === 'warning') warnings.add(rule)
     }
@@ -68,10 +69,10 @@ export function kositFindings(report: string): ExpectedFindings {
 const sameRules = (left: readonly string[], right: readonly string[]) =>
     left.length === right.length && left.every((rule, i) => rule === right[i])
 
-/** The findings without the deliberate deviations. */
+/** The findings without the deliberate deviations, which are warnings. */
 function comparable(findings: ExpectedFindings): ExpectedFindings {
     return {
-        errors: findings.errors.filter((rule) => !isDeviation(rule)),
+        errors: findings.errors,
         warnings: findings.warnings.filter((rule) => !isDeviation(rule)),
     }
 }

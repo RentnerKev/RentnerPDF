@@ -16,7 +16,7 @@ pub(super) const UBL_INVOICE: &str = "urn:oasis:names:specification:ubl:schema:x
 pub(super) const UBL_CREDIT_NOTE: &str =
     "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2";
 
-fn namespace(prefix: &str) -> Option<&'static str> {
+pub(super) fn namespace(prefix: &str) -> Option<&'static str> {
     Some(match prefix {
         "rsm" => CII,
         "ram" => {

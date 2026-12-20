@@ -1,0 +1,728 @@
+[
+    {
+        "name": "syntax-cii-identifier-scheme-name",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ID>INV-2026-05</ram:ID>",
+                "<ram:ID schemeName=\"Invoice\">INV-2026-05</ram:ID>"
+            ]
+        ],
+        "expected": {
+            "errors": ["CII-DT-001"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-cii-other-identifier-agency",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ID schemeID=\"VA\">DE123456789</ram:ID>",
+                "<ram:ID schemeID=\"VA\" schemeAgencyName=\"Tax office\">DE123456789</ram:ID>"
+            ]
+        ],
+        "expected": {
+            "errors": ["CII-DT-102"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-cii-amount-currency",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ChargeAmount>82.5</ram:ChargeAmount>",
+                "<ram:ChargeAmount currencyID=\"EUR\">82.5</ram:ChargeAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": ["CII-DT-031"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-cii-quantity-unit-list",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:BilledQuantity unitCode=\"HUR\">1.25</ram:BilledQuantity>",
+                "<ram:BilledQuantity unitCode=\"HUR\" unitCodeListID=\"Rec20\">1.25</ram:BilledQuantity>"
+            ]
+        ],
+        "expected": {
+            "errors": ["CII-DT-034"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-cii-type-code-name",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:TypeCode>380</ram:TypeCode>",
+                "<ram:TypeCode name=\"Commercial invoice\">380</ram:TypeCode>"
+            ]
+        ],
+        "expected": {
+            "errors": ["CII-DT-008"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-cii-document-type-list",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:TypeCode>380</ram:TypeCode>",
+                "<ram:TypeCode listID=\"1001\">380</ram:TypeCode>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-cii-line-category-list",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax><ram:SpecifiedTradeSettlementLineMonetarySummation>",
+                "<ram:CategoryCode listID=\"5305\">S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax><ram:SpecifiedTradeSettlementLineMonetarySummation>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": ["CII-DT-045"]
+        }
+    },
+    {
+        "name": "syntax-cii-line-tax-basis",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode>",
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>103.13</ram:BasisAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": ["CII-DT-041"]
+        }
+    },
+    {
+        "name": "syntax-cii-tax-type",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ChargeAmount>82.5</ram:ChargeAmount>",
+                "<ram:ChargeAmount>82.5</ram:ChargeAmount><ram:IncludedTradeTax><ram:TypeCode>GST</ram:TypeCode></ram:IncludedTradeTax>"
+            ]
+        ],
+        "expected": {
+            "errors": ["CII-DT-037"],
+            "warnings": ["CII-SR-446"]
+        }
+    },
+    {
+        "name": "syntax-cii-buyer-order-uri",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "</ram:BuyerTradeParty></ram:ApplicableHeaderTradeAgreement>",
+                "</ram:BuyerTradeParty><ram:BuyerOrderReferencedDocument><ram:IssuerAssignedID>PO-7</ram:IssuerAssignedID><ram:URIID>https://example.com/po/7</ram:URIID></ram:BuyerOrderReferencedDocument></ram:ApplicableHeaderTradeAgreement>"
+            ]
+        ],
+        "expected": {
+            "errors": ["CII-DT-015"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-cii-attachment-uri",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "</ram:BuyerTradeParty></ram:ApplicableHeaderTradeAgreement>",
+                "</ram:BuyerTradeParty><ram:AdditionalReferencedDocument><ram:IssuerAssignedID>DOC-1</ram:IssuerAssignedID><ram:URIID>https://example.com/doc/1</ram:URIID><ram:TypeCode>916</ram:TypeCode><ram:Name>Timesheet</ram:Name></ram:AdditionalReferencedDocument></ram:ApplicableHeaderTradeAgreement>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-cii-invoiced-object-status",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "</ram:BuyerTradeParty></ram:ApplicableHeaderTradeAgreement>",
+                "</ram:BuyerTradeParty><ram:AdditionalReferencedDocument><ram:IssuerAssignedID>OBJ-1</ram:IssuerAssignedID><ram:StatusCode>1</ram:StatusCode><ram:TypeCode>130</ram:TypeCode><ram:Name>Meter</ram:Name></ram:AdditionalReferencedDocument></ram:ApplicableHeaderTradeAgreement>"
+            ]
+        ],
+        "expected": {
+            "errors": ["CII-DT-016", "CII-DT-021"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-cii-billing-period-description",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "</ram:ApplicableTradeTax><ram:SpecifiedTradeAllowanceCharge>",
+                "</ram:ApplicableTradeTax><ram:BillingSpecifiedPeriod><ram:Description>November</ram:Description><ram:StartDateTime><udt:DateTimeString format=\"102\">20261101</udt:DateTimeString></ram:StartDateTime></ram:BillingSpecifiedPeriod><ram:SpecifiedTradeAllowanceCharge>"
+            ]
+        ],
+        "expected": {
+            "errors": ["CII-DT-071"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-cii-address-line-four",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:LineOne>Example Street 1</ram:LineOne>",
+                "<ram:LineOne>Example Street 1</ram:LineOne><ram:LineFour>Rear building</ram:LineFour>"
+            ]
+        ],
+        "expected": {
+            "errors": ["CII-DT-086"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-cii-date-month",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [["20261130", "20261330"]],
+        "expected": {
+            "errors": ["CII-DT-097"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-cii-date-without-calendar",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [["20261130", "20261131"]],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-cii-information-amount-twice",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:GrandTotalAmount>116.77</ram:GrandTotalAmount>",
+                "<ram:GrandTotalAmount>116.77</ram:GrandTotalAmount><ram:InformationAmount>1.00</ram:InformationAmount><ram:InformationAmount>2.00</ram:InformationAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": ["CII-SR-483"],
+            "warnings": ["CII-SR-411"]
+        }
+    },
+    {
+        "name": "syntax-cii-net-price-twice",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ChargeAmount>82.5</ram:ChargeAmount>",
+                "<ram:ChargeAmount>82.5</ram:ChargeAmount><ram:ChargeAmount>82.5</ram:ChargeAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": ["CII-SR-439", "CII-SR-441"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-cii-seller-contact-twice",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "</ram:DefinedTradeContact>",
+                "</ram:DefinedTradeContact><ram:DefinedTradeContact><ram:PersonName>Sales</ram:PersonName></ram:DefinedTradeContact>"
+            ]
+        ],
+        "expected": {
+            "errors": ["CII-SR-455"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-cii-characteristic-descriptions",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:SpecifiedTradeProduct><ram:Name>Consulting</ram:Name>",
+                "<ram:SpecifiedTradeProduct><ram:Name>Consulting</ram:Name><ram:ApplicableProductCharacteristic><ram:Description>Level</ram:Description><ram:Description>Stufe</ram:Description><ram:Value>Senior</ram:Value></ram:ApplicableProductCharacteristic>"
+            ]
+        ],
+        "expected": {
+            "errors": ["CII-SR-069"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-cii-origin-without-code",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:SpecifiedTradeProduct><ram:Name>Consulting</ram:Name>",
+                "<ram:SpecifiedTradeProduct><ram:Name>Consulting</ram:Name><ram:OriginTradeCountry><ram:Name>Germany</ram:Name></ram:OriginTradeCountry>"
+            ]
+        ],
+        "expected": {
+            "errors": ["CII-SR-090"],
+            "warnings": ["CII-SR-091"]
+        }
+    },
+    {
+        "name": "syntax-cii-payment-means-differ",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "</ram:SpecifiedTradeSettlementPaymentMeans>",
+                "</ram:SpecifiedTradeSettlementPaymentMeans><ram:SpecifiedTradeSettlementPaymentMeans><ram:TypeCode>30</ram:TypeCode><ram:PayeePartyCreditorFinancialAccount><ram:IBANID>DE75512108001245126199</ram:IBANID></ram:PayeePartyCreditorFinancialAccount></ram:SpecifiedTradeSettlementPaymentMeans>"
+            ]
+        ],
+        "expected": {
+            "errors": ["CII-SR-467"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-cii-payment-means-spaces",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "</ram:SpecifiedTradeSettlementPaymentMeans>",
+                "</ram:SpecifiedTradeSettlementPaymentMeans><ram:SpecifiedTradeSettlementPaymentMeans><ram:TypeCode> 58 </ram:TypeCode><ram:PayeePartyCreditorFinancialAccount><ram:IBANID>DE75512108001245126199</ram:IBANID></ram:PayeePartyCreditorFinancialAccount></ram:SpecifiedTradeSettlementPaymentMeans>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-cii-due-date-codes",
+        "base": "multiple-vat-rates.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax><ram:ApplicableTradeTax><ram:CalculatedAmount>1.39",
+                "<ram:CategoryCode>S</ram:CategoryCode><ram:DueDateTypeCode>5</ram:DueDateTypeCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax><ram:ApplicableTradeTax><ram:CalculatedAmount>1.39"
+            ],
+            [
+                "<ram:RateApplicablePercent>7</ram:RateApplicablePercent></ram:ApplicableTradeTax><ram:ApplicableTradeTax><ram:CalculatedAmount>0.00",
+                "<ram:DueDateTypeCode>29</ram:DueDateTypeCode><ram:RateApplicablePercent>7</ram:RateApplicablePercent></ram:ApplicableTradeTax><ram:ApplicableTradeTax><ram:CalculatedAmount>0.00"
+            ]
+        ],
+        "expected": {
+            "errors": ["CII-SR-462"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-cii-two-payment-terms",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "</ram:SpecifiedTradePaymentTerms>",
+                "</ram:SpecifiedTradePaymentTerms><ram:SpecifiedTradePaymentTerms><ram:Description>2 % discount within 7 days.</ram:Description></ram:SpecifiedTradePaymentTerms>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": ["CII-SR-452", "CII-SR-453"]
+        }
+    },
+    {
+        "name": "syntax-cii-xrechnung-two-payment-terms",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "</ram:SpecifiedTradePaymentTerms>",
+                "</ram:SpecifiedTradePaymentTerms><ram:SpecifiedTradePaymentTerms><ram:Description>2 % discount within 7 days.</ram:Description></ram:SpecifiedTradePaymentTerms>"
+            ]
+        ],
+        "expected": {
+            "errors": ["CII-SR-452", "CII-SR-453"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-cii-xrechnung-two-term-descriptions",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:Description>Pay by the due date.</ram:Description>",
+                "<ram:Description>Pay by the due date.</ram:Description><ram:Description>No deductions.</ram:Description>"
+            ]
+        ],
+        "expected": {
+            "errors": ["CII-SR-453"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-cii-xrechnung-two-line-taxes",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode>",
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode></ram:ApplicableTradeTax><ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode>"
+            ]
+        ],
+        "expected": {
+            "errors": ["CII-SR-454"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-cii-contact-department",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:PersonName>Accounts Receivable</ram:PersonName>",
+                "<ram:PersonName>Accounts Receivable</ram:PersonName><ram:DepartmentName>Accounting</ram:DepartmentName>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": ["CII-SR-465"]
+        }
+    },
+    {
+        "name": "syntax-cii-xrechnung-contact-department",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:PersonName>Accounts Receivable</ram:PersonName>",
+                "<ram:PersonName>Accounts Receivable</ram:PersonName><ram:DepartmentName>Accounting</ram:DepartmentName>"
+            ]
+        ],
+        "expected": {
+            "errors": ["CII-SR-465"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-ubl-amount-decimals",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:PayableAmount currencyID=\"EUR\">116.77</cbc:PayableAmount>",
+                "<cbc:PayableAmount currencyID=\"EUR\">116.77</cbc:PayableAmount><cbc:PayableAlternativeAmount currencyID=\"EUR\">116.775</cbc:PayableAlternativeAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": ["UBL-DT-01"],
+            "warnings": ["UBL-CR-514"]
+        }
+    },
+    {
+        "name": "syntax-ubl-price-decimals",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:PriceAmount currencyID=\"EUR\">82.5</cbc:PriceAmount>",
+                "<cbc:PriceAmount currencyID=\"EUR\">82.500</cbc:PriceAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-ubl-attachment-filename",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:BuyerReference>BUYER-2026-42</cbc:BuyerReference>",
+                "<cbc:BuyerReference>BUYER-2026-42</cbc:BuyerReference><cac:AdditionalDocumentReference><cbc:ID>DOC-1</cbc:ID><cac:Attachment><cbc:EmbeddedDocumentBinaryObject mimeCode=\"application/pdf\">JVBERi0xLjcK</cbc:EmbeddedDocumentBinaryObject></cac:Attachment></cac:AdditionalDocumentReference>"
+            ]
+        ],
+        "expected": {
+            "errors": ["UBL-DT-07"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-ubl-scheme-name",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:ID>INV-2026-05</cbc:ID>",
+                "<cbc:ID schemeName=\"Invoice\">INV-2026-05</cbc:ID>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": ["UBL-DT-08"]
+        }
+    },
+    {
+        "name": "syntax-ubl-payment-means-name",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:PaymentMeansCode>58</cbc:PaymentMeansCode>",
+                "<cbc:PaymentMeansCode name=\"SEPA credit transfer\">58</cbc:PaymentMeansCode>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-ubl-type-code-name",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>",
+                "<cbc:InvoiceTypeCode name=\"Commercial invoice\">380</cbc:InvoiceTypeCode>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": ["UBL-DT-18"]
+        }
+    },
+    {
+        "name": "syntax-ubl-line-notes",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:InvoiceLine><cbc:ID>1</cbc:ID>",
+                "<cac:InvoiceLine><cbc:ID>1</cbc:ID><cbc:Note>First</cbc:Note><cbc:Note>Second</cbc:Note>"
+            ]
+        ],
+        "expected": {
+            "errors": ["UBL-SR-34"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-ubl-line-tax-categories",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "</cac:ClassifiedTaxCategory>",
+                "</cac:ClassifiedTaxCategory><cac:ClassifiedTaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory>"
+            ]
+        ],
+        "expected": {
+            "errors": ["UBL-SR-48"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-ubl-allowance-reasons",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:AllowanceChargeReason>Volume discount</cbc:AllowanceChargeReason>",
+                "<cbc:AllowanceChargeReason>Volume discount</cbc:AllowanceChargeReason><cbc:AllowanceChargeReason>Loyalty</cbc:AllowanceChargeReason>"
+            ]
+        ],
+        "expected": {
+            "errors": ["UBL-SR-30"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-ubl-tax-scheme-without-identifier",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:CompanyID>DE123456789</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>",
+                "<cbc:CompanyID>DE123456789</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme><cac:PartyTaxScheme><cac:TaxScheme><cbc:ID>FC</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>"
+            ]
+        ],
+        "expected": {
+            "errors": ["UBL-SR-53"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-ubl-seller-tax-schemes",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:CompanyID>DE123456789</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>",
+                "<cbc:CompanyID>DE123456789</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme><cac:PartyTaxScheme><cbc:CompanyID>201/113/40209</cbc:CompanyID><cac:TaxScheme><cbc:ID>FC</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme><cac:PartyTaxScheme><cbc:CompanyID>201/113/40210</cbc:CompanyID><cac:TaxScheme><cbc:ID>LOC</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>"
+            ]
+        ],
+        "expected": {
+            "errors": ["UBL-SR-13", "UBL-SR-42"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-ubl-payee-is-seller",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "</cac:AccountingCustomerParty>",
+                "</cac:AccountingCustomerParty><cac:PayeeParty><cac:PartyName><cbc:Name>Example Seller</cbc:Name></cac:PartyName></cac:PayeeParty>"
+            ]
+        ],
+        "expected": {
+            "errors": ["UBL-SR-19", "UBL-SR-20", "UBL-SR-21"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-ubl-payee-other",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "</cac:AccountingCustomerParty>",
+                "</cac:AccountingCustomerParty><cac:PayeeParty><cac:PartyName><cbc:Name>Example Factoring</cbc:Name></cac:PartyName></cac:PayeeParty>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-ubl-document-type-916",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:BuyerReference>BUYER-2026-42</cbc:BuyerReference>",
+                "<cbc:BuyerReference>BUYER-2026-42</cbc:BuyerReference><cac:AdditionalDocumentReference><cbc:ID>DOC-1</cbc:ID><cbc:DocumentTypeCode>916</cbc:DocumentTypeCode></cac:AdditionalDocumentReference>"
+            ]
+        ],
+        "expected": {
+            "errors": ["UBL-SR-43"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-ubl-invoiced-object-attachment",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:BuyerReference>BUYER-2026-42</cbc:BuyerReference>",
+                "<cbc:BuyerReference>BUYER-2026-42</cbc:BuyerReference><cac:AdditionalDocumentReference><cbc:ID>OBJ-1</cbc:ID><cbc:DocumentTypeCode>130</cbc:DocumentTypeCode><cac:Attachment><cac:ExternalReference><cbc:URI>https://example.com/obj/1</cbc:URI></cac:ExternalReference></cac:Attachment></cac:AdditionalDocumentReference>"
+            ]
+        ],
+        "expected": {
+            "errors": ["UBL-CR-666"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-ubl-credit-note-tender",
+        "base": "credit-note.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:BuyerReference>BUYER-2026-42</cbc:BuyerReference>",
+                "<cbc:BuyerReference>BUYER-2026-42</cbc:BuyerReference><cac:AdditionalDocumentReference><cbc:ID>TENDER-1</cbc:ID><cbc:DocumentTypeCode>50</cbc:DocumentTypeCode></cac:AdditionalDocumentReference>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-ubl-address-lines",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:PostalZone>10115</cbc:PostalZone>",
+                "<cbc:PostalZone>10115</cbc:PostalZone><cac:AddressLine><cbc:Line>Rear building</cbc:Line></cac:AddressLine><cac:AddressLine><cbc:Line>Second floor</cbc:Line></cac:AddressLine>"
+            ]
+        ],
+        "expected": {
+            "errors": ["UBL-SR-51"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-ubl-payment-identifiers",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:PaymentMeansCode>58</cbc:PaymentMeansCode>",
+                "<cbc:PaymentMeansCode>58</cbc:PaymentMeansCode><cbc:PaymentID>REF-1</cbc:PaymentID>"
+            ],
+            [
+                "</cac:PaymentMeans>",
+                "</cac:PaymentMeans><cac:PaymentMeans><cbc:PaymentMeansCode>58</cbc:PaymentMeansCode><cbc:PaymentID>REF-2</cbc:PaymentID><cac:PayeeFinancialAccount><cbc:ID>DE75512108001245126199</cbc:ID></cac:PayeeFinancialAccount></cac:PaymentMeans>"
+            ]
+        ],
+        "expected": {
+            "errors": ["UBL-SR-44"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-ubl-creditor-identifiers",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:EndpointID schemeID=\"EM\">seller@example.com</cbc:EndpointID>",
+                "<cbc:EndpointID schemeID=\"EM\">seller@example.com</cbc:EndpointID><cac:PartyIdentification><cbc:ID schemeID=\"SEPA\">DE98ZZZ09999999999</cbc:ID></cac:PartyIdentification><cac:PartyIdentification><cbc:ID schemeID=\"SEPA\">DE98ZZZ09999999998</cbc:ID></cac:PartyIdentification>"
+            ]
+        ],
+        "expected": {
+            "errors": ["UBL-SR-29"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-ubl-two-deliveries",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "</cac:Delivery>",
+                "</cac:Delivery><cac:Delivery><cbc:ActualDeliveryDate>2026-11-29</cbc:ActualDeliveryDate></cac:Delivery>"
+            ]
+        ],
+        "expected": {
+            "errors": ["UBL-SR-24"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "syntax-ubl-sub-line",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "</cac:Price></cac:InvoiceLine>",
+                "</cac:Price><cac:SubInvoiceLine><cbc:ID>1.1</cbc:ID><cbc:LineExtensionAmount currencyID=\"EUR\">0</cbc:LineExtensionAmount><cac:Item><cbc:Name>Travel time</cbc:Name></cac:Item></cac:SubInvoiceLine></cac:InvoiceLine>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": ["UBL-CR-646"]
+        }
+    },
+    {
+        "name": "syntax-ubl-xrechnung-sub-line",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "</cac:Price></cac:InvoiceLine>",
+                "</cac:Price><cac:SubInvoiceLine><cbc:ID>1.1</cbc:ID><cbc:LineExtensionAmount currencyID=\"EUR\">0</cbc:LineExtensionAmount><cac:Item><cbc:Name>Travel time</cbc:Name></cac:Item></cac:SubInvoiceLine></cac:InvoiceLine>"
+            ]
+        ],
+        "expected": {
+            "errors": ["UBL-CR-646"],
+            "warnings": []
+        }
+    }
+]

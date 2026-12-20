@@ -1,6 +1,395 @@
-//! TODO
+//! The rules of the syntax bindings of EN 16931: CII-SR and CII-DT for CII,
+//! UBL-SR, UBL-DT and UBL-CR for UBL. They check the XML itself, such as
+//! elements that may occur only once or attributes that EN 16931 does not
+//! use, so they read the elements instead of the model.
+//!
+//! Most rules are rows of tables: a rule identifier and a path from the
+//! element that a group selects. One walk visits every element and applies
+//! the groups that select it. Rules that compare values or need a condition
+//! of their own have code.
+//!
+//! The warnings about elements that EN 16931 does not use (UBL-CR and the
+//! warnings of CII-SR) are left out, except those that XRechnung raises to
+//! errors.
+
+mod cii;
+mod ubl;
+
+#[cfg(test)]
+mod tests;
+
+use crate::invoice::model::Syntax;
+use crate::invoice::query::{matches, namespace};
+use crate::invoice::validate::finding::{Findings, Severity};
+use crate::invoice::validate::scope::RuleSet;
+use crate::xml::Node;
 
 use super::Context;
-use crate::invoice::validate::finding::Findings;
 
-pub(super) fn check(_context: &Context<'_, '_>, _findings: &mut Findings<'_>) {}
+/// The elements that a group checks.
+#[derive(Clone, Copy)]
+enum Select {
+    /// The root element.
+    Root,
+    /// The elements at the end of any of the paths, separated by one space
+    /// each, wherever they are. The syntax bindings name absolute paths;
+    /// the names here are unique in the schemas, so the elements are the
+    /// same.
+    Paths(&'static str),
+    /// The elements whose local name ends with the local part of the
+    /// qualified name, in its namespace; the prefix `*` stands for any.
+    Suffix(&'static str),
+}
+
+impl Select {
+    fn matches(self, element: Node<'_, '_>) -> bool {
+        match self {
+            Self::Root => element.parent().is_some_and(|parent| !parent.is_element()),
+            Self::Paths(paths) => words(paths).any(|path| ends_with(element, path)),
+            Self::Suffix(name) => {
+                let Some((prefix, suffix)) = name.split_once(':') else {
+                    return false;
+                };
+                let tag = element.tag_name();
+                tag.name().ends_with(suffix)
+                    && (prefix == "*"
+                        || (tag.namespace().is_some() && tag.namespace() == namespace(prefix)))
+            }
+        }
+    }
+}
+
+/// What the path of a rule must select from the element of its group.
+#[derive(Clone, Copy)]
+enum Kind {
+    /// Nothing: EN 16931 does not use the element or attribute.
+    Absent,
+    /// Nothing, unless the element of the group passes the test.
+    AbsentUnless(fn(Node<'_, '_>) -> bool),
+    /// At most one element.
+    AtMostOnce,
+    /// At most one element that passes the test.
+    AtMostOnceWhere(fn(Node<'_, '_>) -> bool),
+    /// Exactly one element.
+    ExactlyOnce,
+    /// At least one element.
+    Required,
+    /// Elements with the same text, wherever below the element of the group
+    /// they end the path: exactly the same or, when `normalized`, the same
+    /// apart from white space (`normalize-space`).
+    Same { normalized: bool },
+}
+
+/// When a rule applies and how much it matters.
+#[derive(Clone, Copy)]
+enum Level {
+    Error,
+    Warning,
+    /// An error under the rules of XRechnung, whose scenario raises a
+    /// warning of the syntax binding; else not reported.
+    XRechnung,
+}
+
+/// The checks of a group.
+#[derive(Clone, Copy)]
+enum Check {
+    /// Rules of one kind and level: pairs of a rule identifier and a path,
+    /// separated by one space each. A path names elements separated by `/`
+    /// (see [`is`]); a last step `@name` stands for the elements with that
+    /// attribute (without a namespace).
+    Rules(Kind, Level, &'static str),
+    /// Rules with code of their own.
+    Custom(fn(&mut Run<'_, '_, '_, '_>, Node<'_, '_>)),
+}
+
+/// Checks of the elements that a group selects.
+struct Group {
+    select: Select,
+    /// A further condition on the selected elements.
+    when: Option<fn(Node<'_, '_>) -> bool>,
+    checks: &'static [Check],
+}
+
+impl Group {
+    const fn new(select: Select, checks: &'static [Check]) -> Self {
+        Self {
+            select,
+            when: None,
+            checks,
+        }
+    }
+
+    const fn when(
+        select: Select,
+        when: fn(Node<'_, '_>) -> bool,
+        checks: &'static [Check],
+    ) -> Self {
+        Self {
+            select,
+            when: Some(when),
+            checks,
+        }
+    }
+}
+
+/// One check of an invoice.
+struct Run<'r, 'f, 'a, 'input> {
+    findings: &'r mut Findings<'f>,
+    root: Node<'a, 'input>,
+    /// True under the rules of XRechnung.
+    xrechnung: bool,
+    /// True for the extension of XRechnung, whose scenario leaves
+    /// UBL-CR-646 a mere note.
+    extension: bool,
+    /// Whether an invoiced quantity has a unit code, once a rule asked.
+    billed_units: Option<bool>,
+}
+
+impl Run<'_, '_, '_, '_> {
+    fn report(
+        &mut self,
+        rule: &'static str,
+        severity: Severity,
+        element: Node<'_, '_>,
+        message: String,
+    ) {
+        let location = self.findings.location_of(element);
+        self.findings.push(rule, severity, &[], &location, message);
+    }
+
+    fn error(&mut self, rule: &'static str, element: Node<'_, '_>, message: &str) {
+        self.report(rule, Severity::Error, element, message.to_owned());
+    }
+
+    /// Checks one row of a table.
+    fn rule(
+        &mut self,
+        kind: Kind,
+        level: Level,
+        rule: &'static str,
+        element: Node<'_, '_>,
+        path: &str,
+    ) {
+        let severity = match level {
+            Level::Error => Severity::Error,
+            Level::Warning => Severity::Warning,
+            Level::XRechnung if self.xrechnung => Severity::Error,
+            Level::XRechnung => return,
+        };
+        if let Some((node, before, after)) = broken(kind, element, path) {
+            let (subject, name) = match path.strip_prefix('@') {
+                Some(name) => ("The attribute ", name),
+                None => ("", path),
+            };
+            self.report(rule, severity, node, text(&[before, subject, name, after]));
+        }
+    }
+}
+
+/// Checks the rules of the syntax binding of the invoice.
+pub(super) fn check(context: &Context<'_, '_>, findings: &mut Findings<'_>) {
+    let extension = context.invoice.specification_id.as_ref().is_some_and(|id| {
+        id.value
+            .to_ascii_lowercase()
+            .contains("kosit:extension:xrechnung")
+    });
+    let groups = match context.invoice.syntax {
+        Syntax::Cii => cii::GROUPS,
+        Syntax::UblInvoice | Syntax::UblCreditNote => ubl::GROUPS,
+    };
+    let root = context.root;
+    let mut run = Run {
+        findings,
+        root,
+        xrechnung: context.rules == RuleSet::XRechnung,
+        extension,
+        billed_units: None,
+    };
+    for element in root.descendants().filter(Node::is_element) {
+        if run.findings.full() {
+            return;
+        }
+        for group in groups {
+            if !group.select.matches(element) || group.when.is_some_and(|when| !when(element)) {
+                continue;
+            }
+            for check in group.checks {
+                match *check {
+                    Check::Rules(kind, level, rules) => {
+                        for (rule, path) in pairs(rules) {
+                            run.rule(kind, level, rule, element, path);
+                        }
+                    }
+                    Check::Custom(custom) => custom(&mut run, element),
+                }
+            }
+        }
+    }
+}
+
+/// The parts one after the other.
+fn text(parts: &[&str]) -> String {
+    let mut text = String::new();
+    for part in parts {
+        text.push_str(part);
+    }
+    text
+}
+
+/// The words of a table, separated by one space each.
+fn words(table: &'static str) -> impl Iterator<Item = &'static str> {
+    table.split(' ')
+}
+
+/// The pairs of words of a table.
+fn pairs(table: &'static str) -> impl Iterator<Item = (&'static str, &'static str)> {
+    let mut words = words(table);
+    std::iter::from_fn(move || Some((words.next()?, words.next()?)))
+}
+
+/// Where the rule of `kind` with `path` from `element` is broken, with the
+/// text of the message before and after its subject; None when it holds.
+fn broken<'a, 'input>(
+    kind: Kind,
+    element: Node<'a, 'input>,
+    path: &str,
+) -> Option<(Node<'a, 'input>, &'static str, &'static str)> {
+    let (node, before, after) = match kind {
+        Kind::Absent => (nth(element, path, 0)?, "", " is not used in EN 16931."),
+        Kind::AbsentUnless(allowed) => {
+            let found = nth(element, path, 0).filter(|_| !allowed(element))?;
+            (found, "", " is not allowed here.")
+        }
+        Kind::AtMostOnce => (nth(element, path, 1)?, "", " may occur only once here."),
+        Kind::AtMostOnceWhere(keep) => (
+            nth_where(element, path, 1, keep)?,
+            "Only one ",
+            " of this kind is allowed here.",
+        ),
+        Kind::ExactlyOnce => {
+            let wrong = match nth(element, path, 0) {
+                None => element,
+                Some(_) => nth(element, path, 1)?,
+            };
+            (wrong, "", " must occur exactly once here.")
+        }
+        Kind::Required => match nth(element, path, 0) {
+            None => (element, "", " is missing."),
+            Some(_) => return None,
+        },
+        Kind::Same { normalized } => {
+            let mut values = element
+                .descendants()
+                .filter(|node| node.is_element() && ends_with(*node, path));
+            let first = values.next()?.own_text();
+            let same = |text: &str| {
+                if normalized {
+                    text.split_ascii_whitespace()
+                        .eq(first.split_ascii_whitespace())
+                } else {
+                    text == first
+                }
+            };
+            let differing = values.find(|node| !same(&node.own_text()))?;
+            (differing, "Every ", " must have the same value.")
+        }
+    };
+    Some((node, before, after))
+}
+
+/// True if `node` is an element named by `step`: a qualified name, or a
+/// local name in a namespace of the components of CII (`ram`) or UBL (`cac`
+/// and `cbc`). Each local name belongs to one of them.
+fn is(node: Node<'_, '_>, step: &str) -> bool {
+    if step.contains(':') {
+        return matches(node, step);
+    }
+    let tag = node.tag_name();
+    node.is_element()
+        && tag.name() == step
+        && ["ram", "cac", "cbc"]
+            .into_iter()
+            .any(|prefix| tag.namespace().is_some() && tag.namespace() == namespace(prefix))
+}
+
+/// Calls `visit` with each element along `path` from `element` until it
+/// returns true; a last step `@name` keeps the elements with that
+/// attribute. True if `visit` stopped the walk.
+fn each<'a, 'input>(
+    element: Node<'a, 'input>,
+    path: &str,
+    visit: &mut dyn FnMut(Node<'a, 'input>) -> bool,
+) -> bool {
+    let (step, rest) = match path.split_once('/') {
+        Some((step, rest)) => (step, Some(rest)),
+        None => (path, None),
+    };
+    if let Some(name) = step.strip_prefix('@') {
+        return attribute(element, name).is_some() && visit(element);
+    }
+    element
+        .children()
+        .filter(|child| is(*child, step))
+        .any(|child| match rest {
+            Some(rest) => each(child, rest, visit),
+            None => visit(child),
+        })
+}
+
+/// The `n`th element (counted from 0) along `path` from `element`.
+fn nth<'a, 'input>(element: Node<'a, 'input>, path: &str, n: usize) -> Option<Node<'a, 'input>> {
+    nth_where(element, path, n, |_| true)
+}
+
+/// The `n`th element (counted from 0) along `path` from `element` that
+/// passes the test.
+fn nth_where<'a, 'input>(
+    element: Node<'a, 'input>,
+    path: &str,
+    n: usize,
+    keep: fn(Node<'_, '_>) -> bool,
+) -> Option<Node<'a, 'input>> {
+    let mut left = n;
+    let mut found = None;
+    each(element, path, &mut |node| {
+        if !keep(node) {
+            return false;
+        }
+        if left == 0 {
+            found = Some(node);
+            return true;
+        }
+        left -= 1;
+        false
+    });
+    found
+}
+
+/// True if `element` and its ancestors have the names of the path, from its
+/// last name up.
+fn ends_with(element: Node<'_, '_>, path: &str) -> bool {
+    let mut current = Some(element);
+    path.rsplit('/').all(|step| {
+        let Some(node) = current else {
+            return false;
+        };
+        current = node.parent();
+        is(node, step)
+    })
+}
+
+/// The value of an attribute without a namespace, as the XML has it.
+fn attribute<'a>(element: Node<'a, '_>, name: &str) -> Option<&'a str> {
+    element
+        .attributes()
+        .find(|attribute| attribute.namespace().is_none() && attribute.name() == name)
+        .map(|attribute| attribute.value())
+}
+
+/// True if a child named `step` has exactly one of the texts, as XPath
+/// compares untyped values with strings.
+fn has_text(element: Node<'_, '_>, step: &str, texts: &[&str]) -> bool {
+    element
+        .children()
+        .any(|child| is(child, step) && texts.contains(&child.own_text().as_ref()))
+}
