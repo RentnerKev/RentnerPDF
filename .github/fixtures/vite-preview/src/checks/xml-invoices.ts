@@ -294,8 +294,9 @@ export async function compareXmlInvoices() {
     const refusals = await Promise.all(
         [...malformed, ...wellFormed].map(async (xml) => ({
             xml,
-            reader: (await readXmlInvoice(xml, { assetBaseUrl: ASSET_BASE_URL }))
-                .status,
+            reader: (
+                await readXmlInvoice(xml, { assetBaseUrl: ASSET_BASE_URL })
+            ).status,
             domError: domError(xml),
         })),
     )

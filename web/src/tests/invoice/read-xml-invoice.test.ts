@@ -58,7 +58,8 @@ const references: Readonly<Record<string, string>> = {
 }
 const unescape = (written: string) =>
     written.replace(/&(\w+);/g, (_, name: string) => references[name] ?? '')
-const escape = (name: string) => name.replace(/[.-]/g, '\\$&')
+/** `name` as a literal in a regular expression. */
+const escape = (name: string) => name.replace(/[\\^$.*+?()[\]{}|-]/g, '\\$&')
 
 /**
  * Checks the text, line, column and last step of the path of every value
