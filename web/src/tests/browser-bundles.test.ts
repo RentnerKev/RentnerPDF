@@ -414,6 +414,6 @@ test('loads the invoice tab of PdfViewer on demand', async () => {
     expect(viewer.has(chunkOf('viewer-invoice'))).toBe(false)
     expect(tab).toContain(chunkOf('Components/InvoiceView/InvoiceView'))
     // 1.3.2: the tab reads the invoice XML and shows the whole invoice with
-    // its own styles.
-    expect(total(tab)).toBeLessThanOrEqual(23 * 1024 + 512)
+    // its own styles. It also shows an XML source, with its own messages.
+    expect(total(tab)).toBeLessThanOrEqual(24 * 1024)
 })
