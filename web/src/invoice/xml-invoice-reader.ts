@@ -25,7 +25,9 @@ const decoder = new TextDecoder()
 
 let bundledModule: object | undefined
 let native: Promise<XmlInvoiceReader | undefined> | undefined
+/** Readers by the URL of their module, or by `bundledKey`. */
 const loaded = new Map<string, Promise<XmlInvoiceReader>>()
+const bundledKey = 'bundled'
 
 /**
  * Uses the compiled `rentnerpdf_invoice.wasm` that a Cloudflare Worker
@@ -94,12 +96,13 @@ function wasmReader(wasm: InvoiceWasmExports): XmlInvoiceReader {
     }
 }
 
-async function loadWasm(url: URL): Promise<XmlInvoiceReader> {
+/** The module to instantiate: the bundled one or the one at a URL. */
+async function loadWasm(source: URL | object): Promise<XmlInvoiceReader> {
     const exports =
-        bundledModule === undefined
-            ? (await WebAssembly.instantiate(await wasmBytes(url))).instance
+        source instanceof URL
+            ? (await WebAssembly.instantiate(await wasmBytes(source))).instance
                   .exports
-            : (await WebAssembly.instantiate(bundledModule)).exports
+            : (await WebAssembly.instantiate(source)).exports
     return wasmReader(exports as InvoiceWasmExports)
 }
 
@@ -126,38 +129,42 @@ async function loadNative(): Promise<XmlInvoiceReader | undefined> {
     }
 }
 
-async function load(url: URL): Promise<XmlInvoiceReader> {
-    if (bundledModule === undefined) {
+async function load(
+    source: URL | object,
+    key: string,
+): Promise<XmlInvoiceReader> {
+    if (source instanceof URL) {
         native ??= loadNative()
         const reader = await native
         if (reader !== undefined) return reader
     }
-    const reader = await loadWasm(url)
+    const reader = await loadWasm(source)
     return (...args) => {
         try {
             return reader(...args)
         } catch (error) {
             // A trapped instance may hold broken state: load a new one.
-            loaded.delete(url.href)
+            loaded.delete(key)
             throw error
         }
     }
 }
 
 /**
- * The reader, loaded on first use with the module at `url`, by default the
- * package's own; a failed load is tried again.
+ * The reader, loaded on first use: the bundled module, or else the module
+ * at `url`, by default the package's own. A failed load is tried again.
  */
-export function xmlInvoiceReader(
-    url: URL = packagedWasmUrl(),
-): Promise<XmlInvoiceReader> {
-    let reader = loaded.get(url.href)
+export function xmlInvoiceReader(url?: URL): Promise<XmlInvoiceReader> {
+    // The package's URL only when needed: a Worker may have no module URL.
+    const source = bundledModule ?? url ?? packagedWasmUrl()
+    const key = source instanceof URL ? source.href : bundledKey
+    let reader = loaded.get(key)
     if (reader === undefined) {
-        reader = load(url).catch((error: unknown) => {
-            loaded.delete(url.href)
+        reader = load(source, key).catch((error: unknown) => {
+            loaded.delete(key)
             throw error
         })
-        loaded.set(url.href, reader)
+        loaded.set(key, reader)
     }
     return reader
 }

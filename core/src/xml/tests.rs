@@ -241,6 +241,16 @@ fn rejects_malformed_documents_and_enforces_exact_parse_limits() {
         limit("<svg a='1' b='2'/>", small()),
         Some(Limit::Attributes)
     );
+    // The attribute limit applies before the reader keeps an attribute,
+    // namespace declarations included.
+    assert_eq!(
+        limit("<svg a='1' a='2'/>", small()),
+        Some(Limit::Attributes)
+    );
+    assert_eq!(
+        limit("<svg xmlns:p='urn:x' p:a='1'/>", small()),
+        Some(Limit::Attributes)
+    );
     assert!(matches!(
         parse("<svg><p:g/></svg>", small()),
         Err(Error {

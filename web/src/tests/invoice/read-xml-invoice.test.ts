@@ -445,6 +445,9 @@ describe('the invoice data of CII', () => {
                 'XRECHNUNG',
             ],
             ['urn:example:profile', undefined],
+            // Only the identifiers of the specifications, not similar ones.
+            ['urn:custom:basic', undefined],
+            ['urn:custom:not-xrechnung', undefined],
         ] as const) {
             // eslint-disable-next-line no-await-in-loop -- one reading per identifier
             const invoice = await invoiceOf(cii(identifier, ''))

@@ -149,13 +149,19 @@ fn period(r: &Reader, element: Element<'_, '_>) -> Option<Period> {
 
 fn delivery(r: &Reader, element: Element<'_, '_>) -> Option<Delivery> {
     let element = element?;
-    Some(Delivery {
+    let delivery = Delivery {
         party_name: r.text(element, "cac:DeliveryParty/cac:PartyName/cbc:Name"),
         location_id: r.identifier(element.first("cac:DeliveryLocation/cbc:ID")),
         date: r.date(element.first("cbc:ActualDeliveryDate")),
         address: address(r, element.first("cac:DeliveryLocation/cac:Address")),
         location: r.location(element),
-    })
+    };
+    // As in CII: a delivery without any of its values is absent.
+    let has_any = delivery.party_name.is_some()
+        || delivery.location_id.is_some()
+        || delivery.date.is_some()
+        || delivery.address.is_some();
+    has_any.then_some(delivery)
 }
 
 fn payment_means(r: &Reader, element: Node<'_, '_>) -> PaymentMeans {

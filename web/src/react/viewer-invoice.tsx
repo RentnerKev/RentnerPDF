@@ -2,6 +2,7 @@
 import { memo, type ReactElement, type ReactNode } from 'react'
 import type {
     XmlInvoice,
+    XmlInvoiceAmount,
     XmlInvoiceParty,
     XmlInvoiceValue,
 } from '../invoice/Types/xml-invoice.ts'
@@ -35,6 +36,11 @@ const documentTypes: Readonly<Record<string, string>> = {
 /** The value of the XML, or undefined for an absent or empty one. */
 const shown = (value: XmlInvoiceValue | undefined): string | undefined =>
     value?.value || undefined
+
+/** The name of a document type code, its own entries only. */
+const documentType = (code: string): string =>
+    (Object.hasOwn(documentTypes, code) && documentTypes[code]) ||
+    `Code ${code}`
 
 const partyDetails = (party: XmlInvoiceParty | undefined): ReactNode => {
     const address = party?.address
@@ -83,13 +89,17 @@ function Summary({
     const { totals } = invoice
     const typeCode = shown(invoice.typeCode)
     const currency = shown(invoice.currency)
-    const amount = (value: XmlInvoiceValue | undefined) =>
-        shown(value) && [shown(value), currency].filter(Boolean).join(' ')
+    // An amount in another currency, such as VAT, names its own.
+    const amount = (value: XmlInvoiceAmount | undefined) =>
+        shown(value) &&
+        [shown(value), shown(value?.currency) ?? currency]
+            .filter(Boolean)
+            .join(' ')
     return (
         <dl {...part('invoiceData')}>
             <Field label="Invoice number">{shown(invoice.number)}</Field>
             <Field label="Document type">
-                {typeCode && (documentTypes[typeCode] ?? `Code ${typeCode}`)}
+                {typeCode && documentType(typeCode)}
             </Field>
             <Field label="Issue date">{shown(invoice.issueDate)}</Field>
             <Field label="Seller">{partyDetails(invoice.seller)}</Field>

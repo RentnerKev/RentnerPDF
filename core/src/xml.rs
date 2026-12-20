@@ -158,6 +158,14 @@ impl<'input> Builder<'input> {
                 self.pending = Some((name, offset));
             }
             Token::Attribute { name, value } => {
+                // Before the reader keeps the attribute; namespace
+                // declarations count too. Syntax errors of the tag come
+                // before the limits of depth and elements, as in SVGs.
+                self.attribute_count = self.attribute_count.saturating_add(1);
+                if self.attribute_count > self.limits.attributes {
+                    let start = self.pending.map_or(offset, |(_, start)| start);
+                    return Err(Error::limit(start, Limit::Attributes));
+                }
                 let attribute = Attribute {
                     name,
                     value,
@@ -213,9 +221,6 @@ impl<'input> Builder<'input> {
             .pending
             .take()
             .ok_or_else(|| Error::syntax(offset, Syntax::Internal))?;
-        self.attribute_count = self
-            .attribute_count
-            .saturating_add(self.attributes.len() + self.declarations.len());
         let namespace_mark = self.namespaces.mark();
         // Declarations apply to every name in the tag, regardless of order.
         for (prefix, attribute) in self.declarations.drain(..) {
@@ -273,9 +278,6 @@ impl<'input> Builder<'input> {
         }
         if self.document.elements >= self.limits.elements {
             return Err(Error::limit(start, Limit::Elements));
-        }
-        if self.attribute_count > self.limits.attributes {
-            return Err(Error::limit(start, Limit::Attributes));
         }
         let first = u32::try_from(first).map_err(|_| Error::limit(start, Limit::Attributes))?;
         let end = u32::try_from(self.document.attributes.len())

@@ -12,22 +12,35 @@ export type ViewerInvoiceState = { readonly file?: PdfInvoiceFile } & (
 
 const loading: ViewerInvoiceState = { status: 'loading' }
 
+/** The state of the invoice and, if the reader failed, why. */
+interface InvoiceOutcome {
+    readonly invoice: ViewerInvoiceState
+    readonly failure?: { readonly error: unknown }
+}
+
 async function readInvoice(
     document: PdfViewerDocument,
     signal: AbortSignal,
-): Promise<ViewerInvoiceState> {
+): Promise<InvoiceOutcome> {
     const file = await document.getInvoiceFile({ signal })
-    if (!file) return { status: 'absent' }
+    if (!file) return { invoice: { status: 'absent' } }
     // An empty file has nothing to save either.
     if (!file.xml.size)
         return {
-            status: 'unreadable',
-            reason: 'syntax',
-            message: 'The invoice file is empty',
+            invoice: {
+                status: 'unreadable',
+                reason: 'syntax',
+                message: 'The invoice file is empty',
+            },
         }
-    const bytes = new Uint8Array(await file.xml.arrayBuffer())
-    const wasm = invoiceWasmUrlOf(document)
-    return { ...(await readXmlInvoiceFrom(wasm, bytes)), file }
+    try {
+        const bytes = new Uint8Array(await file.xml.arrayBuffer())
+        const wasm = invoiceWasmUrlOf(document)
+        return { invoice: { ...(await readXmlInvoiceFrom(wasm, bytes)), file } }
+    } catch (error) {
+        // Without the reader, the original XML can still be saved.
+        return { invoice: { status: 'failed', file }, failure: { error } }
+    }
 }
 
 export function useViewerInvoice(
@@ -46,8 +59,13 @@ export function useViewerInvoice(
         const { signal } = controller
         const load = async () => {
             try {
-                const next = await readInvoice(document, signal)
-                if (!signal.aborted) setResult({ document, invoice: next })
+                const { invoice: next, failure } = await readInvoice(
+                    document,
+                    signal,
+                )
+                if (signal.aborted) return
+                setResult({ document, invoice: next })
+                if (failure) onError(failure.error)
             } catch (error) {
                 if (signal.aborted) return
                 setResult({ document, invoice: { status: 'failed' } })

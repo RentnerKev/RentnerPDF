@@ -2,6 +2,8 @@
 //! Paths name elements by qualified names such as `ram:ID`, whose prefixes
 //! the syntaxes define; the prefixes of the document do not matter.
 
+use std::cell::Cell;
+
 use crate::xml::{Document, Locations, Node};
 
 use super::model::{
@@ -113,13 +115,45 @@ pub(super) fn attribute_value<'a>(element: Option<Node<'a, '_>>, local: &str) ->
 /// Turns elements into values with their locations.
 pub(super) struct Reader {
     locations: Locations,
+    /// The bytes that the paths of the locations may still take. Each value
+    /// repeats the names of its ancestors, so paths can take far more than
+    /// the XML: long names on many values.
+    path_budget: Cell<usize>,
+    /// True once a path did not fit the budget.
+    exhausted: Cell<bool>,
 }
 
 impl Reader {
-    pub(super) fn new(document: &Document<'_>) -> Self {
+    /// A reader whose paths take at most `path_budget` bytes.
+    pub(super) fn new(document: &Document<'_>, path_budget: usize) -> Self {
         Self {
             locations: Locations::new(document),
+            path_budget: Cell::new(path_budget),
+            exhausted: Cell::new(false),
         }
+    }
+
+    /// True if the paths took more than the budget: the reading is incomplete.
+    pub(super) fn exhausted(&self) -> bool {
+        self.exhausted.get()
+    }
+
+    /// The path of an element followed by `suffix`; empty beyond the budget.
+    fn path(&self, element: Node<'_, '_>, suffix: &str) -> String {
+        let length = self
+            .locations
+            .path_len(element)
+            .saturating_add(suffix.len());
+        let left = self.path_budget.get();
+        if self.exhausted.get() || length > left {
+            self.exhausted.set(true);
+            return String::new();
+        }
+        self.path_budget.set(left - length);
+        let mut path = String::with_capacity(length);
+        self.locations.write_path(element, &mut path);
+        path.push_str(suffix);
+        path
     }
 
     pub(super) fn location(&self, element: Node<'_, '_>) -> Location {
@@ -127,7 +161,7 @@ impl Reader {
         Location {
             line,
             column,
-            path: self.locations.path(element),
+            path: self.path(element, ""),
         }
     }
 
@@ -161,9 +195,7 @@ impl Reader {
             .attributes()
             .find(|attribute| attribute.namespace().is_none() && attribute.name() == local)?;
         let (line, column) = self.locations.line_column(element);
-        let mut path = self.locations.path(element);
-        path.push_str("/@");
-        path.push_str(attribute.name());
+        let path = self.path(element, &format!("/@{}", attribute.name()));
         Some(Value {
             value: trim(attribute.value()).to_owned(),
             text: attribute.value().to_owned(),
@@ -225,25 +257,42 @@ impl Reader {
     }
 }
 
-/// The known profile that a specification identifier (BT-24) names.
+/// The specifications of XRechnung, its extension included.
+const XRECHNUNG: [&str; 3] = [
+    "urn:xoev-de:kosit:standard:xrechnung_",
+    "urn:xeinkauf.de:kosit:xrechnung_",
+    "urn:xeinkauf.de:kosit:extension:xrechnung_",
+];
+
+/// The profiles of Factur-X and ZUGFeRD 2.x by their specifications.
+const FACTUR_X: [&str; 2] = ["urn:factur-x.eu:1p0:", "urn:zugferd.de:2p0:"];
+
+/// The known profile that a specification identifier (BT-24) names, case
+/// ignored. Each `#` adds a specification that the identifier conforms to;
+/// the last one names the profile of Factur-X and ZUGFeRD.
 pub(super) fn profile(specification_id: Option<&Value>) -> Option<Profile> {
     let id = specification_id
         .map_or("", |id| id.value.as_str())
         .to_ascii_lowercase();
-    if id.contains("xrechnung") {
-        Some(Profile::XRechnung)
-    } else if id.ends_with(":extended") {
-        Some(Profile::Extended)
-    } else if id.ends_with(":minimum") {
-        Some(Profile::Minimum)
-    } else if id.ends_with(":basicwl") || id.ends_with(":basic-wl") {
-        Some(Profile::BasicWl)
-    } else if id.ends_with(":basic") {
-        Some(Profile::Basic)
-    } else if id == "urn:cen.eu:en16931:2017" {
-        Some(Profile::En16931)
-    } else {
-        None
+    if id == "urn:cen.eu:en16931:2017" {
+        return Some(Profile::En16931);
+    }
+    if id
+        .split('#')
+        .any(|part| XRECHNUNG.iter().any(|family| part.starts_with(family)))
+    {
+        return Some(Profile::XRechnung);
+    }
+    let last = id.rsplit('#').next()?;
+    match FACTUR_X
+        .iter()
+        .find_map(|family| last.strip_prefix(family))?
+    {
+        "minimum" => Some(Profile::Minimum),
+        "basicwl" => Some(Profile::BasicWl),
+        "basic" => Some(Profile::Basic),
+        "extended" => Some(Profile::Extended),
+        _ => None,
     }
 }
 

@@ -89,9 +89,9 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<Cow<'_, str>, DecodeError> {
 }
 
 /// The encoding that a declaration at the start of `bytes` names, if any.
+/// The declaration may be of any length: white space in it is unbounded.
 fn declared(bytes: &[u8]) -> Option<&str> {
-    let head = bytes.get(..bytes.len().min(256))?;
-    let rest = head.strip_prefix(b"<?xml")?;
+    let rest = bytes.strip_prefix(b"<?xml")?;
     if !rest.first().is_some_and(|&byte| is_space(byte)) {
         return None;
     }

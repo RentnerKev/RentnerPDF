@@ -491,6 +491,65 @@ clientTest('says why there is no invoice data to show', async () => {
 })
 
 clientTest(
+    'names other type codes and the currency of each amount',
+    async () => {
+        const xml = `<rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100">
+<rsm:ExchangedDocument><ram:TypeCode>constructor</ram:TypeCode></rsm:ExchangedDocument>
+<rsm:SupplyChainTradeTransaction><ram:ApplicableHeaderTradeSettlement><ram:InvoiceCurrencyCode>CHF</ram:InvoiceCurrencyCode>
+<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:TaxBasisTotalAmount>50.00</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID="EUR">8.50</ram:TaxTotalAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+</ram:ApplicableHeaderTradeSettlement></rsm:SupplyChainTradeTransaction></rsm:CrossIndustryInvoice>`
+        const document = fakeDocument({
+            getInvoiceFile: async () => invoiceFile(xml),
+        })
+        await withViewer(
+            ready(document),
+            async ({ get, until, errors }) => {
+                const panel = get('Invoice data')
+                await until(() => byTag(panel, 'DL').length === 1)
+                const rows = Object.fromEntries(
+                    byTag(panel, 'DL')[0]!.children.map((row) =>
+                        row.children.map(({ textContent }) => textContent),
+                    ),
+                )
+                expect(rows).toMatchObject({
+                    'Document type': 'Code constructor',
+                    Currency: 'CHF',
+                    'Total without VAT': '50.00 CHF',
+                    VAT: '8.50 EUR',
+                })
+                expect(errors).toEqual([])
+            },
+            { tools: invoiceTools, sidebar: 'invoice' },
+        )
+    },
+)
+
+clientTest('keeps the XML to save when the invoice reader fails', async () => {
+    const failure = new Error('no reader')
+    // A file whose bytes the reader cannot get, as when its module fails to load.
+    const xml = new (class extends Blob {
+        override arrayBuffer(): Promise<ArrayBuffer> {
+            return Promise.reject(failure)
+        }
+    })(['<Invoice/>'])
+    const document = fakeDocument({
+        getInvoiceFile: async () => ({ name: 'invoice.xml', xml }),
+    })
+    await withViewer(
+        ready(document),
+        async ({ get, until, errors }) => {
+            const panel = get('Invoice data')
+            await until(() => panel.textContent.includes('Could not read'))
+            expect(labels(panel.parentNode!).includes('Download XML')).toBe(
+                true,
+            )
+            expect(errors).toEqual([failure])
+        },
+        { tools: invoiceTools, sidebar: 'invoice' },
+    )
+})
+
+clientTest(
     'offers the invoice data only when the app asks for it',
     async () => {
         const viewer = ready(fakeDocument())

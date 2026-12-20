@@ -5,6 +5,7 @@
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
+use std::num::NonZeroU16;
 
 use super::{Document, Node};
 
@@ -77,8 +78,7 @@ impl Locations {
             if node.is_element() || node.parent().is_none() {
                 counts.clear();
                 for child in node.children().filter(Node::is_element) {
-                    let name = child.tag_name();
-                    let index = counts.next((name.namespace(), name.name()));
+                    let index = counts.next(child.expanded_id());
                     if let Some(slot) = indices.get_mut(child.id().get_usize()) {
                         *slot = index;
                     }
@@ -98,22 +98,49 @@ impl Locations {
 
     /// The path of an element with its qualified names as written and its
     /// position among siblings, such as `/rsm:Root[1]/ram:ID[2]`.
+    #[cfg(test)]
     pub(crate) fn path(&self, node: Node<'_, '_>) -> String {
-        let steps: Vec<_> = node.ancestors().filter(Node::is_element).collect();
-        let mut path = String::new();
-        for step in steps.iter().rev() {
-            let index = self.indices.get(step.id().get_usize()).copied();
-            let _ = write!(path, "/{}[{}]", step.qualified_name(), index.unwrap_or(0));
-        }
+        let mut path = String::with_capacity(self.path_len(node));
+        self.write_path(node, &mut path);
         path
     }
+
+    /// The length in bytes of the [`Self::path`] of an element.
+    pub(crate) fn path_len(&self, node: Node<'_, '_>) -> usize {
+        node.ancestors()
+            .filter(Node::is_element)
+            .map(|step| {
+                let digits = self.index(step).checked_ilog10().unwrap_or(0) as usize + 1;
+                // `/`, the name, `[`, the digits and `]`.
+                step.qualified_name().len() + digits + 3
+            })
+            .fold(0, usize::saturating_add)
+    }
+
+    /// Appends the [`Self::path`] of an element to `path`.
+    pub(crate) fn write_path(&self, node: Node<'_, '_>, path: &mut String) {
+        let steps: Vec<_> = node.ancestors().filter(Node::is_element).collect();
+        for step in steps.iter().rev() {
+            let _ = write!(path, "/{}[{}]", step.qualified_name(), self.index(*step));
+        }
+    }
+
+    fn index(&self, node: Node<'_, '_>) -> u32 {
+        self.indices
+            .get(node.id().get_usize())
+            .copied()
+            .unwrap_or(0)
+    }
 }
+
+/// A namespace ID, which aliases share, and a local name.
+type Key<'a> = (Option<NonZeroU16>, &'a str);
 
 /// Counts siblings by namespace and local name. Small sets stay a list.
 #[derive(Default)]
 struct Counts<'a> {
-    flat: Vec<((Option<&'a str>, &'a str), u32)>,
-    hashed: Option<HashMap<(Option<&'a str>, &'a str), u32>>,
+    flat: Vec<(Key<'a>, u32)>,
+    hashed: Option<HashMap<Key<'a>, u32>>,
 }
 
 impl<'a> Counts<'a> {
@@ -123,7 +150,7 @@ impl<'a> Counts<'a> {
         self.hashed = None;
     }
 
-    fn next(&mut self, key: (Option<&'a str>, &'a str)) -> u32 {
+    fn next(&mut self, key: Key<'a>) -> u32 {
         if let Some(hashed) = &mut self.hashed {
             let count = hashed.entry(key).or_insert(0);
             *count = count.saturating_add(1);

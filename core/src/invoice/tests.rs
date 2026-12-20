@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 
 use serde_json::{Value as Json, json};
 
-use super::{Limits, Reading, Source, read};
+use super::{Limits, Reading, Reason, Source, read};
 use crate::xml::{self, Detail, Locations, Node};
 
 const FACTUR_X: &[u8] = include_bytes!("../../../fixtures/zugferd/factur-x.xml");
@@ -256,7 +256,21 @@ fn profiles_follow_the_specification_identifier() {
             "urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic",
             Some("BASIC"),
         ),
+        (
+            "urn:cen.eu:en16931:2017#conformant#urn:zugferd.de:2p0:extended",
+            Some("EXTENDED"),
+        ),
+        (
+            "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0#conformant#urn:xeinkauf.de:kosit:extension:xrechnung_3.0",
+            Some("XRECHNUNG"),
+        ),
         ("urn:example:other", None),
+        // Only the identifiers of the specifications, not similar ones.
+        ("urn:custom:basic", None),
+        ("urn:custom:extended", None),
+        ("urn:custom:not-xrechnung", None),
+        ("urn:factur-x.eu:1p0:other", None),
+        ("urn:factur-x.eu:1p0:basic#urn:custom:basic", None),
     ];
     for (id, profile) in cases {
         let xml = format!(
@@ -367,6 +381,53 @@ fn absent_values_are_null() {
     assert_eq!(
         [&invoice["line"], &invoice["column"], &invoice["path"]],
         [&json!(1), &json!(1), &json!("/Invoice[1]")]
+    );
+}
+
+#[test]
+fn a_delivery_without_values_is_absent() {
+    let cac = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2";
+    for (root, namespace) in [
+        ("Invoice", super::query::UBL_INVOICE),
+        ("CreditNote", super::query::UBL_CREDIT_NOTE),
+    ] {
+        let xml =
+            format!(r#"<{root} xmlns="{namespace}" xmlns:cac="{cac}"><cac:Delivery/></{root}>"#);
+        let json = json_of(&reading(Source::Text(&xml)));
+        assert_eq!(json["invoice"].get("delivery"), Some(&Json::Null), "{root}");
+    }
+    let xml = r#"<rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"
+        xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100">
+        <rsm:SupplyChainTradeTransaction><ram:ApplicableHeaderTradeDelivery/></rsm:SupplyChainTradeTransaction>
+        </rsm:CrossIndustryInvoice>"#;
+    let json = json_of(&reading(Source::Text(xml)));
+    assert_eq!(json["invoice"].get("delivery"), Some(&Json::Null));
+}
+
+#[test]
+fn paths_beyond_their_budget_are_refused() {
+    let ubl = super::query::UBL_INVOICE;
+    let cac = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2";
+    let lines = "<cac:InvoiceLine/>".repeat(1000);
+    // Each line repeats the long name of the root in its path.
+    let prefix = "p".repeat(4096);
+    let xml = format!(
+        r#"<{prefix}:Invoice xmlns:{prefix}="{ubl}" xmlns:cac="{cac}">{lines}</{prefix}:Invoice>"#
+    );
+    let Reading::Unreadable(unreadable) = reading(Source::Text(&xml)) else {
+        panic!("a reading beyond the budget");
+    };
+    assert_eq!(unreadable.reason, Reason::Limit);
+    assert!(
+        unreadable
+            .message
+            .starts_with("The paths of the values are longer than ")
+    );
+    let xml = format!(r#"<Invoice xmlns="{ubl}" xmlns:cac="{cac}">{lines}</Invoice>"#);
+    let json = json_of(&reading(Source::Text(&xml)));
+    assert_eq!(
+        json["invoice"]["lines"].as_array().map(Vec::len),
+        Some(1000)
     );
 }
 

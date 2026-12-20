@@ -259,6 +259,17 @@ impl<'a, 'input> Node<'a, 'input> {
         }
     }
 
+    /// The namespace of an element and its local name. Namespaces are IDs,
+    /// one per URI, so aliases share one and comparing it is cheap.
+    pub(super) fn expanded_id(self) -> (Option<NonZeroU16>, &'a str) {
+        match &self.data().kind {
+            Kind::Element {
+                local, namespace, ..
+            } => (*namespace, &self.doc.source[local.clone()]),
+            _ => (None, ""),
+        }
+    }
+
     /// Offset of the `<` of an element's start tag in the source.
     pub(crate) fn start(self) -> Option<usize> {
         match &self.data().kind {

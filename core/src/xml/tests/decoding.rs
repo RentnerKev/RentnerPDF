@@ -60,6 +60,13 @@ fn bytes_follow_the_byte_order_mark_or_the_declaration() {
 }
 
 #[test]
+fn a_long_declaration_keeps_its_encoding() {
+    let spaces = " ".repeat(4096);
+    let xml = format!("<?xml version=\"1.0\"{spaces}encoding=\"windows-1252\"?><a>Käufer</a>");
+    assert!(decode(&latin1(&xml)).is_ok_and(|text| text.contains("<a>Käufer</a>")));
+}
+
+#[test]
 fn unknown_encodings_and_invalid_bytes_are_refused() {
     assert_eq!(
         decode(declared("x-unknown", "").as_bytes()),

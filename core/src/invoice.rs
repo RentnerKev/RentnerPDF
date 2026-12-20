@@ -45,7 +45,15 @@ pub enum Source<'a> {
     Text(&'a str),
 }
 
-/// Resource limits of [`read`].
+/// The bytes that the paths of the values may take per byte of XML text.
+/// Invoices take one to two: each value repeats the names of its
+/// ancestors, so this bounds documents with long names on many values.
+const PATH_BYTES_PER_XML_BYTE: usize = 8;
+/// The bytes that the paths may take in any document, however small.
+const MIN_PATH_BYTES: usize = 64 * 1024;
+
+/// Resource limits of [`read`]. The paths of the values take at most eight
+/// bytes per byte of the XML besides.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Limits {
     /// Bytes of the XML, or UTF-16 code units of text. Default 32 MiB.
@@ -165,9 +173,18 @@ pub fn read(source: Source<'_>, limits: &Limits) -> Reading {
         (Some(query::UBL_CREDIT_NOTE), "CreditNote") => Syntax::UblCreditNote,
         _ => return Reading::Unsupported,
     };
-    let reader = Reader::new(&document);
-    Reading::Ready(Box::new(match syntax {
+    let path_budget = text
+        .len()
+        .saturating_mul(PATH_BYTES_PER_XML_BYTE)
+        .max(MIN_PATH_BYTES);
+    let reader = Reader::new(&document, path_budget);
+    let invoice = match syntax {
         Syntax::Cii => cii::read(&reader, root),
         Syntax::UblInvoice | Syntax::UblCreditNote => ubl::read(&reader, root, syntax),
-    }))
+    };
+    if reader.exhausted() {
+        let message = format!("The paths of the values are longer than {path_budget} bytes");
+        return unreadable(Reason::Limit, message, None);
+    }
+    Reading::Ready(Box::new(invoice))
 }
