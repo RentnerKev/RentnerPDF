@@ -510,9 +510,7 @@ describe('the files next to the worker', () => {
         await openOwn({ type: 'open', source: { pdf: reply.pdf } })
         const read = await send({ type: 'content', index: 0 })
         if (read.type !== 'content') throw new Error('no content')
-        expect(read.content.text.map(({ text }) => text)).toEqual([
-            'Rechnung',
-        ])
+        expect(read.content.text.map(({ text }) => text)).toEqual(['Rechnung'])
         expect(
             await send({
                 type: 'writeLayout',

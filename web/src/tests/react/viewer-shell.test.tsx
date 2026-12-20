@@ -456,9 +456,7 @@ clientTest('shows the invoice data of the PDF and saves its XML', async () => {
                 'Amount due': '€838.95',
             })
             // The PDF is already there.
-            expect(footerLabels(viewport.parentNode!)).toEqual([
-                'Download XML',
-            ])
+            expect(footerLabels(viewport.parentNode!)).toEqual(['Download XML'])
             await withPageDocument(async ({ downloads }) => {
                 await fire(
                     byText(viewport.parentNode!, 'Download XML'),
@@ -1621,9 +1619,9 @@ clientTest('saves an XML source as a PDF beside its XML', async () => {
                     await fire(button, 'click')
                     await until(() => downloads.length > 0)
                     expect(downloads[0]?.name).toBe(pdfName)
-                    expect(new TextDecoder().decode(await downloads[0]!.file)).toBe(
-                        '%PDF-1.7',
-                    )
+                    expect(
+                        new TextDecoder().decode(await downloads[0]!.file),
+                    ).toBe('%PDF-1.7')
                 })
                 // The page lays out the view of renderXmlInvoice() for the
                 // worker, which brings Noto Sans for it.

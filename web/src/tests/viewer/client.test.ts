@@ -625,9 +625,7 @@ describe('a source of XML', () => {
                     code: 'ABORTED',
                 })
                 expect(terminated).toEqual([1, 2])
-                await expect(source.write(layout)).rejects.toThrow(
-                    'no writer',
-                )
+                await expect(source.write(layout)).rejects.toThrow('no writer')
                 expect(terminated).toEqual([1, 2, 3])
                 await expect(
                     source.write(layout, { signal: AbortSignal.abort() }),

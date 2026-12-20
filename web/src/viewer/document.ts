@@ -5,10 +5,7 @@ import { fontBytes } from '../engine/fonts.ts'
 import type { XmlInvoiceReadLimits } from '../invoice/Types/xml-invoice-reader.ts'
 import { encodeAnnotations } from './annotations.ts'
 import { mergeFile } from './blobs.ts'
-import type {
-    ViewerFileRequest,
-    ViewerLayoutInput,
-} from './Types/protocol.ts'
+import type { ViewerFileRequest, ViewerLayoutInput } from './Types/protocol.ts'
 import type {
     PdfInvoiceFile,
     PdfOutlineItem,
