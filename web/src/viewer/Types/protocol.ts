@@ -88,6 +88,11 @@ export type ViewerRequest =
           annotations?: Blob
           parts?: ViewerFileParts
       }
+    /**
+     * The PDF of a layout without an open document, such as the view of
+     * invoice XML that a source holds instead of a PDF.
+     */
+    | { type: 'writeLayout'; layout: ViewerLayoutInput }
 
 export type ViewerResponse =
     | {
