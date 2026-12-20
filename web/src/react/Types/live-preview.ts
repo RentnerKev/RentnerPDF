@@ -22,6 +22,8 @@ export interface PdfLivePreviewProps<Input> extends Pick<
     | 'toolbarSelect'
     | 'tooltip'
     | 'initialScale'
+    | 'scale'
+    | 'onScaleChange'
     | 'initialPageMode'
     | 'fileName'
     | 'assetBaseUrl'

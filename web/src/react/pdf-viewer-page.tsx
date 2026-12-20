@@ -2,12 +2,14 @@
 import { memo, type CSSProperties, type ReactElement } from 'react'
 import { usePdfViewerPage } from './Hooks/usePdfViewerPage.ts'
 import { samePlacement } from './Hooks/useViewerViewport.ts'
+import { viewerSheetTransform } from './viewer-layout.ts'
 import { ViewerPageLayer } from './viewer-page-layer.tsx'
 import type { PdfViewerPageProps } from './Types/viewer.ts'
 
+// No transform moves the page by part of a pixel: the browser places the
+// canvas on whole device pixels and shows it without resampling.
 const sheet: CSSProperties = {
     position: 'absolute',
-    transform: 'translateX(-50%)',
     overflow: 'hidden',
     display: 'grid',
     placeItems: 'center',
@@ -58,7 +60,7 @@ export const PdfViewerPage = memo(function PdfViewerPage(
                 top,
                 width,
                 height,
-                left: `calc(50% + ${props.page.centerOffset}px)`,
+                left: `calc(50% + ${props.page.centerOffset - width / 2}px)`,
             }}
         >
             {/* The opaque canvas covers this message in the frame of its first paint. */}
@@ -84,12 +86,14 @@ export const PdfViewerPage = memo(function PdfViewerPage(
                     position: 'absolute',
                     width: sheetWidth,
                     height: sheetHeight,
-                    left: '50%',
-                    top: '50%',
-                    transform:
-                        'translate(-50%, -50%) rotate(' +
-                        props.rotation +
-                        'deg)',
+                    left: 0,
+                    top: 0,
+                    transformOrigin: '0 0',
+                    transform: viewerSheetTransform(
+                        props.rotation,
+                        width,
+                        height,
+                    ),
                 }}
             >
                 <canvas

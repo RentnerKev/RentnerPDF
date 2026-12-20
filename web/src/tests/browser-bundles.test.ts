@@ -27,7 +27,9 @@ const viewerCoreBudget = 45 * 1024 + 512
 const viewerBudget = 119 * 1024
 // The canvas preview (1.3.1) and the parts of the viewer it shares, without
 // its toolbar, search field, sidebar and the tools for comments.
-const livePreviewBudget = 89 * 1024
+// 1.3.2: pages keep whole device pixels and can fill the width beyond 100%,
+// and the shared styles center custom toolbar icons.
+const livePreviewBudget = 89 * 1024 + 512
 
 const selections = [
     {

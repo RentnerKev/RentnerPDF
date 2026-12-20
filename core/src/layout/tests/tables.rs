@@ -8,7 +8,8 @@ use super::super::paginate::{FragmentKind, WrapReason};
 use super::super::table::shape_totals;
 use super::super::tree::{BoxId, BoxKind, BoxTree};
 use super::{
-    FONTS, Laid, STYLES, assert_close, document, lay_out, load_assets, row, text_context, text_node,
+    FONTS, Laid, STYLES, assert_close, document, invariants, lay_out, load_assets, row,
+    text_context, text_node,
 };
 use crate::decode::decode;
 use crate::limits::Limits;
@@ -626,6 +627,42 @@ fn breaks_at_the_first_and_last_row_apply_to_the_table() {
     assert_eq!(pages(rows("", "")), [0, 0, 0]);
     assert_eq!(pages(rows("break-before-page", "")), [0, 1, 1]);
     assert_eq!(pages(rows("", "break-after-page")), [0, 0, 1]);
+}
+
+#[test]
+fn a_table_that_fits_ends_on_its_page_without_room_for_running_totals() {
+    // Below its first body row, the carried-forward row and the repeated
+    // footer would take 24 pt; the rest of the table, an empty row and the
+    // footer, takes 12 pt. The property tests found such a table in a
+    // `break-inside-avoid` box that fit its page but spanned two.
+    let table = json!({
+        "t": "table",
+        "columns": [{ "width": "1fr" }, { "width": 80, "sum": true, "align": "right" }],
+        "runningTotals": { "carryForwardLabel": "Carry", "broughtForwardLabel": "Brought" },
+        "children": [
+            row(vec![text_cell("Row 1"), json!({ "t": "cell", "value": 100 })]),
+            row(vec![text_cell(""), text_cell("")]),
+            { "t": "row", "footer": true,
+              "children": [{ "t": "cell", "colSpan": 2, "children": [text_node("Footer")] }] },
+        ],
+    });
+    let kept = json!({
+        "t": "view",
+        "className": "break-inside-avoid",
+        "children": [text_node("Before"), table.clone()],
+    });
+    // The intro and the 24 pt table fill 36 pt; with a line before the
+    // table in the kept box, 48 pt.
+    for (height, content, path) in [
+        (36.0, table, "pages[0].children[1]"),
+        (48.0, kept, "pages[0].children[1]"),
+    ] {
+        let laid = lay_out(&document(200.0, height, vec![text_node("Intro"), content]));
+        assert_eq!(laid.page_count(), 1, "{height} pt page");
+        assert_eq!(laid.pages_of(laid.node(path)), [0], "{height} pt page");
+        assert!(laid.totals().is_empty(), "{height} pt page");
+        invariants::check(&laid).unwrap_or_else(|message| panic!("{message}"));
+    }
 }
 
 fn text_of(laid: &Laid, id: BoxId) -> String {
