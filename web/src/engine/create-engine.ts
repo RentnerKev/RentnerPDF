@@ -151,36 +151,57 @@ export async function createEngine(
         batch: BatchOptions = {},
     ) => renderBatch(documents, batch, batchThreads, renderDetailed, lifecycle)
 
-    const exportPages: Engine['exportPages'] = (source, { pages, signal }) =>
+    /**
+     * Runs the backend's work on existing PDFs that `start` begins, which
+     * also checks the input, and reads its result with `read`.
+     */
+    const withPdfs = <T, R>(
+        signal: AbortSignal | undefined,
+        start: (call: AbortSignal) => Promise<T>,
+        read: (result: T) => R,
+    ): Promise<R> =>
         lifecycle.run(signal, async (call) => {
             throwIfAborted(call)
             try {
-                const work = lifecycle.track(
-                    backend.exportPages(
-                        pdfSourceBytes(source),
-                        pageEntries(pages),
-                        call,
-                    ),
-                )
-                return arrayBufferBytes(await raceAbort(work, call))
+                const work = lifecycle.track(start(call))
+                return read(await raceAbort(work, call))
             } catch (error) {
                 return onError(error)
             }
         })
 
+    const exportPages: Engine['exportPages'] = (source, { pages, signal }) =>
+        withPdfs(
+            signal,
+            (call) =>
+                backend.exportPages(
+                    pdfSourceBytes(source),
+                    pageEntries(pages),
+                    call,
+                ),
+            arrayBufferBytes,
+        )
+
     const mergePdfs: Engine['mergePdfs'] = (sources, { signal } = {}) =>
-        lifecycle.run(signal, async (call) => {
-            throwIfAborted(call)
-            try {
+        withPdfs(
+            signal,
+            (call) => {
                 const { files, parts } = mergeParts(sources)
-                const work = lifecycle.track(
-                    backend.mergePdfs(files, parts, call),
-                )
-                return arrayBufferBytes(await raceAbort(work, call))
-            } catch (error) {
-                return onError(error)
-            }
-        })
+                return backend.mergePdfs(files, parts, call)
+            },
+            arrayBufferBytes,
+        )
+
+    const getInvoiceFile: Engine['getInvoiceFile'] = (
+        source,
+        { signal } = {},
+    ) =>
+        withPdfs(
+            signal,
+            (call) => backend.getInvoiceFile(pdfSourceBytes(source), call),
+            (file) =>
+                file && { name: file.name, xml: arrayBufferBytes(file.xml) },
+        )
 
     const close = (): Promise<void> => lifecycle.close(() => backend.close())
 
@@ -234,6 +255,7 @@ export async function createEngine(
             ),
         exportPages,
         mergePdfs,
+        getInvoiceFile,
         stats: () => {
             lifecycle.assertOpen()
             return backend.stats()

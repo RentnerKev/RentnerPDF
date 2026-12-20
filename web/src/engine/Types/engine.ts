@@ -4,6 +4,7 @@ import type { ThemeInput } from '../../theme/Types/theme.ts'
 import type { PdfElement } from '../../jsx/Types/element.ts'
 import type { WasmModuleSource } from '../../wasm/loader.ts'
 import type { BackendChoice, BackendName } from './backend.ts'
+import type { GetInvoiceFileOptions, InvoiceFile } from './invoice-file.ts'
 import type { LimitsInput } from './limits.ts'
 import type {
     ExportPagesOptions,
@@ -282,6 +283,27 @@ export interface Engine {
         sources: readonly MergeSource[],
         options?: MergePdfsOptions,
     ): Promise<PdfBytes>
+    /**
+     * @experimental Reads the embedded XML of a Factur-X or ZUGFeRD invoice:
+     * its name and its original bytes, or undefined without one. A file
+     * with a standard name such as `factur-x.xml` or `xrechnung.xml` wins;
+     * without one, it is the first XML file that looks like such an
+     * invoice. The XML is not checked. The ZUGFeRD recipe describes it
+     * under "Uploaded invoices".
+     *
+     * ```ts
+     * const file = await engine.getInvoiceFile(upload)
+     * if (file === undefined) throw new Error('not an e-invoice')
+     * ```
+     *
+     * Rejects with `UNSUPPORTED_PDF` for a damaged or encrypted file and
+     * `LIMIT_EXCEEDED` beyond `limits.maxAssetBytes` or
+     * `maxLetterheadParseBytes`.
+     */
+    getInvoiceFile(
+        source: PdfSource,
+        options?: GetInvoiceFileOptions,
+    ): Promise<InvoiceFile | undefined>
     /** Cache sizes and hit counts, and the renders in progress. */
     stats(): EngineStats
     /**

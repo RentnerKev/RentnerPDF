@@ -2,6 +2,7 @@ import type { DataChannel } from '../engine/channel.ts'
 import type {
     BackendDebugPath,
     BackendImageDiagnostic,
+    BackendInvoiceFile,
     BackendProgress,
     BackendRenderResult,
     BackendWarning,
@@ -67,6 +68,7 @@ export interface WasmEngine {
         sources: readonly Uint8Array[],
         parts: readonly number[],
     ): Uint8Array
+    getInvoiceFile(source: Uint8Array): BackendInvoiceFile | undefined
     stats(): EngineStats
     themeWarnings(): readonly BackendWarning[]
     registerFont(font: Uint8Array): void
@@ -383,6 +385,12 @@ export function createWasmValues(
                             fixedView(source, byteViewLength(source)),
                         ),
                         parts,
+                    ),
+                ),
+            getInvoiceFile: (source) =>
+                invoke(() =>
+                    engine.getInvoiceFile(
+                        fixedView(source, byteViewLength(source)),
                     ),
                 ),
             stats: () => stats(invoke(() => engine.stats())),

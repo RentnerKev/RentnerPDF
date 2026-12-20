@@ -74,6 +74,7 @@ const modules = [
     'migration/pdfmake.ts',
     'migration/pdfkit.tsx',
     'recipes/zugferd.tsx',
+    'recipes/zugferd-upload.ts',
     'recipes/node-and-bun/frameworks.tsx',
 ] as const
 
@@ -487,6 +488,17 @@ describe('recipe snippets', () => {
         expect(text).toContain(
             '<fx:DocumentFileName>factur-x.xml</fx:DocumentFileName>',
         )
+    })
+
+    test('the ZUGFeRD recipe reads the XML of an uploaded invoice', async () => {
+        const readInvoiceXml = exported<
+            (upload: Uint8Array) => Promise<string | undefined>
+        >('recipes/zugferd-upload.ts', 'readInvoiceXml')
+        const xml = await readInvoiceXml(cleanResult('recipes/zugferd.tsx').pdf)
+        expect(xml).toContain('<ram:ID>RE-2026-0042</ram:ID>')
+        expect(
+            await readInvoiceXml(await render({ pages: [{}] })),
+        ).toBeUndefined()
     })
 
     test('the Express, Fastify and Hono handlers send the same PDF', async () => {

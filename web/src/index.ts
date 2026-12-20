@@ -160,6 +160,7 @@ export type {
 export { RentnerPdfError } from './engine/errors.ts'
 export {
     exportPages,
+    getInvoiceFile,
     mergePdfs,
     render,
     renderPreview,
@@ -173,6 +174,10 @@ export type {
     FontSource,
     RenderInput,
 } from './engine/Types/engine.ts'
+export type {
+    GetInvoiceFileOptions,
+    InvoiceFile,
+} from './engine/Types/invoice-file.ts'
 export type { Limits, LimitsInput } from './engine/Types/limits.ts'
 export type {
     ExportPagesOptions,

@@ -38,6 +38,8 @@ mod diagnostic;
 #[forbid(unsafe_code)]
 mod display;
 #[forbid(unsafe_code)]
+mod embedded_invoice;
+#[forbid(unsafe_code)]
 mod engine;
 #[forbid(unsafe_code)]
 mod error;
@@ -114,6 +116,7 @@ mod xml_name;
 
 pub use cancel::CancelToken;
 pub use diagnostic::{ImageDiagnostic, ImageEmbedding, WrapDiagnostic, WrapReason};
+pub use embedded_invoice::{InvoiceFile, InvoiceSearch};
 pub use engine::{
     CacheOptions, Engine, EngineOptions, EngineStats, FontSet, InputFormat, RenderInput,
     RenderOutput, Threads,

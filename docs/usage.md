@@ -2087,6 +2087,8 @@ export async function readInvoiceXml(file: File): Promise<string | undefined> {
 }
 ```
 
+On a server, [`getInvoiceFile()`](recipes/zugferd.md#uploaded-invoices) reads the same file from the bytes of a PDF.
+
 The experimental `readXmlInvoice()` of the root entry reads that XML, as a string or as bytes, into the invoice data that the tab shows: header, parties, delivery, references, lines, allowances and charges, VAT breakdown, totals and payment instructions of CII and UBL 2.1. Each value keeps its original text, line, column and path in the XML. The reader refuses document type declarations and stops at limits for the size, depth, elements and attributes of the XML.
 
 The reader is part of the Rust engine, so `readXmlInvoice()` returns a promise. Node.js and Bun read with the native addon. Elsewhere the reader loads its own WebAssembly module, `rentnerpdf_invoice.wasm`, on the first call. A Cloudflare Worker bundles it. The viewer's invoice tab brings it through the bundler or loads it from the viewer's `assetBaseUrl`. Other browser code passes `assetBaseUrl` with a copy of the package's `dist/wasm/pkg/`, as the [browser assets](#browser-assets) describe: `readXmlInvoice(xml, { assetBaseUrl: '/rentnerpdf/' })`.
