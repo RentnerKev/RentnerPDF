@@ -1,6 +1,6 @@
 // PDFs and steps that the browser tests of the viewer share.
 import { buffer } from 'node:stream/consumers'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 // One synthetic AES-128 page with a red marker, created separately with qpdf.
 export const protectedPage = Buffer.from(
@@ -25,6 +25,31 @@ export function pdfFromObjects(objects: readonly string[]): Buffer {
 
 export const canvas = (page: Page, n: number) =>
     page.getByRole('img', { name: `Page ${n}`, exact: true })
+
+/**
+ * The pixels of a page canvas and the device pixels it covers, as
+ * "width x height on width x height".
+ */
+export const canvasOnScreen = (target: Locator): Promise<string> =>
+    target.evaluate((element) => {
+        const { width, height } = element as HTMLCanvasElement
+        const box = element.getBoundingClientRect()
+        const sides: [css: number, pixels: number][] = [
+            [box.width, width],
+            [box.height, height],
+        ]
+        const screen = sides.map(([css, pixels]) => {
+            const length = css * devicePixelRatio
+            // Browsers keep lengths in fractions of a pixel (1/64, 1/60).
+            return Math.abs(length - pixels) < 0.05
+                ? String(pixels)
+                : length.toFixed(2)
+        })
+        return `${width}x${height} on ${screen.join('x')}`
+    })
+
+/** A canvas that the browser shows pixel for pixel, without resampling. */
+export const pixelForPixel = /^(\d+x\d+) on \1$/
 export const button = (page: Page, name: string) =>
     page.getByRole('button', { name, exact: true })
 export const choose = async (page: Page, bytes: Buffer) => {

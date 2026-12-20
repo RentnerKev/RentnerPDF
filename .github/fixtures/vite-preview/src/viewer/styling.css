@@ -6,6 +6,14 @@
     gap: 12px;
 }
 
+/* Like Tailwind's preflight, which makes every SVG a block box. */
+@layer base {
+    svg {
+        display: block;
+        vertical-align: middle;
+    }
+}
+
 @layer utilities {
     .fixture-root {
         background-color: rgb(8, 47, 73);

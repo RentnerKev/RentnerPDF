@@ -42,6 +42,23 @@ const fontFiles = [
     'NotoSans-BoldItalic.ttf',
     'OFL.txt',
     'sources.json',
+    // The PDF viewer's substitutes for the standard fonts.
+    'FoxitSans.pfb',
+    'FoxitSansBold.pfb',
+    'FoxitSansItalic.pfb',
+    'FoxitSansBoldItalic.pfb',
+    'FoxitFixed.pfb',
+    'FoxitFixedBold.pfb',
+    'FoxitFixedItalic.pfb',
+    'FoxitFixedBoldItalic.pfb',
+    'FoxitSerif.pfb',
+    'FoxitSerifBold.pfb',
+    'FoxitSerifItalic.pfb',
+    'FoxitSerifBoldItalic.pfb',
+    'FoxitSymbol.pfb',
+    'FoxitDingbats.pfb',
+    'LICENSE_FOXIT',
+    'foxit-sources.json',
 ]
 
 function readArtifact(path: string, maxBytes: number): Buffer {

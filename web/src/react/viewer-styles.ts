@@ -114,7 +114,8 @@ export const viewerCss = `@layer base{${rules(
         `§searchBar¨{gap:6px;font-size:13px}` +
         `§group¨{display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:center;¥}` +
         `§button¨,§input¨{±;min-height:32px;border-radius:5px;¤;¬¦controls);color:inherit;font:inherit;°0 9px;outline-offset:2px}` +
-        `§button¨{cursor:pointer;font-size:13px;line-height:1}` +
+        // Flex centering also holds block-level icons, such as SVGs under Tailwind's preflight.
+        `§button¨{display:inline-flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;font-size:13px;line-height:1}` +
         `§button¨:enabled:hover{¬¦hover)}` +
         `§button¨:is(:disabled,[aria-disabled]){cursor:default;opacity:.52}` +
         `§compactButton¨{width:32px;°0;font-size:19px}` +
@@ -128,14 +129,14 @@ export const viewerCss = `@layer base{${rules(
         `§sidebarTabs¨{°6px;µ}` +
         `§sidebarTab¨{padding-inline:6px}` +
         `§sidebarTab¨[aria-pressed="true"],§thumbnailButton¨[aria-current="page"]{¬¦selected);color:¦accent)}` +
-        `§thumbnailButton¨{°4px;border:0;border-radius:0;¬transparent}` +
+        `§thumbnailButton¨{°4px;gap:0;border:0;border-radius:0;¬transparent}` +
         `§thumbnailCanvas¨{¬#fff;box-shadow:0 1px 4px ¦shadow)}` +
         `§thumbnailNumber¨{margin-top:5px;¥}` +
         `§outlineList¨{list-style:none;margin:4px 0;°0 5px}` +
         `§outlineList¨ [data-pdf-part~="outlineList"]{padding-inline-start:13px}` +
         `§outlineItem¨>div{display:flex;align-items:start;gap:2px}` +
         `§outlineDisclosure¨,§outlineLink¨{border:0;¬transparent;min-height:28px;°4px}` +
-        `§outlineLink¨{text-align:start;line-height:1.35;overflow-wrap:anywhere}` +
+        `§outlineLink¨{justify-content:start;text-align:start;line-height:1.35;overflow-wrap:anywhere}` +
         `§sidebarMessage¨{°6px 10px;color:¦muted)}` +
         `§exportControls¨{°6px;µ}` +
         `§pageOption¨{±;°4px}` +

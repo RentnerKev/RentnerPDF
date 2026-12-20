@@ -595,21 +595,22 @@ clientTest('keeps its keys away from text fields', async () => {
     })
 })
 
+async function resize(viewport: HostElement, width: number) {
+    viewport.clientWidth = width
+    await React.act(async () => {
+        EventTarget.prototype.dispatchEvent.call(
+            globalThis,
+            new Event('resize'),
+        )
+    })
+}
+
 clientTest('fits the window until a zoom is chosen', async () => {
     const viewer = ready(fakeDocument())
     await withViewer(viewer, async ({ get, click, press, until, viewport }) => {
         const zoom = () => Number.parseInt(get('Zoom level').textContent, 10)
-        const resize = async (width: number) => {
-            viewport.clientWidth = width
-            await React.act(async () => {
-                EventTarget.prototype.dispatchEvent.call(
-                    globalThis,
-                    new Event('resize'),
-                )
-            })
-        }
         expect(zoom()).toBe(100)
-        await resize(340)
+        await resize(viewport, 340)
         expect(zoom()).toBe(50)
         // The pages shrink at once and are painted again after a pause.
         await until(() => get('Page 1').frames.at(-1)?.width === 300)
@@ -617,11 +618,34 @@ clientTest('fits the window until a zoom is chosen', async () => {
         await click('Zoom in')
         const chosen = zoom()
         expect(chosen).toBeGreaterThan(50)
-        await resize(800)
+        await resize(viewport, 800)
         expect(zoom()).toBe(chosen)
         await press('-')
         expect(zoom()).toBeLessThan(chosen)
     })
+})
+
+clientTest('fits the page width beyond 100% with page-width', async () => {
+    await withViewer(
+        ready(fakeDocument()),
+        async ({ get, press, viewport }) => {
+            const zoom = () => get('Zoom level').textContent
+            const sheet = () => get('Page 1').parentNode!.parentNode!.style
+            // 800 pixels less the inset on both sides.
+            expect(zoom()).toBe('127%')
+            expect(sheet().width).toBe('760px')
+            await resize(viewport, 2_000)
+            expect(zoom()).toBe('327%')
+            await resize(viewport, 5_000)
+            expect(zoom()).toBe('400%')
+
+            await press('-')
+            expect(zoom()).toBe('300%')
+            await resize(viewport, 800)
+            expect(zoom()).toBe('300%')
+        },
+        { initialScale: 'page-width' },
+    )
 })
 
 clientTest('turns the pages and places them side by side', async () => {
@@ -890,9 +914,8 @@ clientTest('a new document starts at its first page', async () => {
         await update({ document: ready(fakeDocument()) })
         expect(get('Page number').value).toBe('1')
         expect(viewport.scrollTop).toBe(0)
-        expect(get('Page 1').parentNode?.style.transform).toEndWith(
-            'rotate(0deg)',
-        )
+        // An unturned page has no transform that could move it off whole pixels.
+        expect(get('Page 1').parentNode?.style.transform).toBe('')
     })
 })
 

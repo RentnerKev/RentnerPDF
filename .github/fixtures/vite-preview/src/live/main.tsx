@@ -17,6 +17,7 @@ window.comparePixels = comparePixels
 const hasTools = query.has('tools')
 const usesViewer = query.has('viewer')
 const previewStyle = { width: 760, height: 700 }
+const initialScale = query.get('zoom') === 'page-width' ? 'page-width' : 1
 
 // These contain the parts of the viewer that the preview loads on demand.
 const Comparison = lazy(() => import('./Components/Comparison.tsx'))
@@ -60,7 +61,7 @@ function Editor() {
                     fallback={<p>Rendering…</p>}
                     toolbar={hasTools}
                     sidebar={hasTools}
-                    initialScale={1}
+                    initialScale={initialScale}
                     fileName="invoice.pdf"
                     style={previewStyle}
                     onElementClick={handler.chooseElement}
