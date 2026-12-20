@@ -34,6 +34,12 @@ export interface EncodedMarkup {
     readonly channel?: DataChannel
 }
 
+/** The invoice file of a PDF as the engine returns it. */
+export interface BackendInvoiceFile {
+    readonly name: string
+    readonly xml: Uint8Array
+}
+
 /** An element of rendered markup with a `debug` id and the IR path it became. */
 export interface BackendDebugPath {
     readonly path: string
@@ -159,6 +165,14 @@ export interface Backend {
         parts: number[],
         signal?: AbortSignal,
     ): Promise<Uint8Array>
+    /**
+     * The embedded invoice XML of a PDF, undefined without one
+     * (`rentnerpdf::Engine::invoice_file`).
+     */
+    getInvoiceFile(
+        source: Uint8Array,
+        signal?: AbortSignal,
+    ): Promise<BackendInvoiceFile | undefined>
     /** The IR paths of the markup's elements that carry a `debug` id. */
     markupDebugPaths(markup: Uint8Array): readonly BackendDebugPath[]
     stats(): EngineStats

@@ -129,6 +129,29 @@ describe('worker engine on WebAssembly', () => {
         })
     })
 
+    test('reads the same invoice as the WebAssembly engine on the page', async () => {
+        const [sample] = eInvoiceSamples()
+        if (sample === undefined)
+            throw new Error('Expected an electronic invoice fixture')
+        const worker = await inChannel()
+        using page = await createEngine({ backend: 'wasm', fonts: [notoSans] })
+        const pdf = await page.render(sample.document)
+        const [fromWorker, onPage] = await Promise.all([
+            worker.getInvoiceFile(pdf),
+            page.getInvoiceFile(pdf),
+        ])
+        expect(fromWorker?.name).toBe('factur-x.xml')
+        expect(fromWorker).toEqual(onPage)
+        expect(
+            await worker.getInvoiceFile(fixture('pdf/viewer-form.pdf')),
+        ).toBeUndefined()
+        const error = await worker
+            .getInvoiceFile(fixture('images/rgb.png'))
+            .catch((reason: unknown) => reason)
+        expect(error).toBeInstanceOf(RentnerPdfError)
+        expect(error).toMatchObject({ code: 'UNSUPPORTED_PDF' })
+    })
+
     test('engine errors keep their code and path', async () => {
         const worker = await inChannel()
         const error = await worker
