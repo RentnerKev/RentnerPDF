@@ -1066,3 +1066,133 @@ fn pdf_outline_caches_large_named_destination_leaf() {
     assert_eq!(outline.as_array().unwrap().len(), 300);
     assert_eq!(outline[299]["page"], 0);
 }
+
+/// A substitute for a standard font, as the npm package ships it.
+fn standard_font(slot: usize) -> Vec<u8> {
+    let name = rentnerpdf::viewer::STANDARD_FONT_FILES[slot];
+    std::fs::read(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../web/src/fonts")
+            .join(name),
+    )
+    .unwrap()
+}
+
+fn dark_pixels(frame: &Frame) -> usize {
+    frame
+        .rgba()
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|[red, green, blue, _]| {
+            0.299 * f64::from(*red) + 0.587 * f64::from(*green) + 0.114 * f64::from(*blue) < 100.0
+        })
+        .count()
+}
+
+#[test]
+fn draws_a_standard_font_once_its_substitute_is_supplied() {
+    // #383: 48 pt text in Helvetica, which the PDF does not embed, above a
+    // blue 4 pt line.
+    let pdf = make_pdf_with_objects(
+        1,
+        "/MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >>",
+        "BT /F1 48 Tf 72 700 Td (Hallo Welt) Tj ET\n0 0 1 RG 4 w 72 650 m 500 650 l S\n",
+        &["<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"],
+    );
+    let document = Document::open(pdf).unwrap();
+    assert_eq!(document.missing_standard_fonts(), 0);
+
+    let line = dark_pixels(&document.render_page(0, 1.0, None).unwrap());
+    assert!((1700..1800).contains(&line), "only the line: {line}");
+    assert_eq!(document.missing_standard_fonts(), 1);
+
+    document.add_standard_font(0, standard_font(0)).unwrap();
+    assert_eq!(document.missing_standard_fonts(), 0);
+    let text = dark_pixels(&document.render_page(0, 1.0, None).unwrap()) - line;
+    assert!(text > 1000, "the text adds {text} dark pixels");
+    assert_eq!(document.missing_standard_fonts(), 0);
+}
+
+/// A page that shows text in a font the PDF only names.
+fn named_font_pdf(subtype: &str, base_font: &str) -> Vec<u8> {
+    make_pdf_with_objects(
+        1,
+        "/MediaBox [0 0 200 60] /Resources << /Font << /F1 5 0 R >> >>",
+        "BT /F1 20 Tf 20 20 Td (abcAB) Tj ET",
+        &[&format!(
+            "<< /Type /Font /Subtype /{subtype} /BaseFont /{base_font} >>"
+        )],
+    )
+}
+
+#[test]
+fn draws_every_standard_font_with_its_own_substitute() {
+    let names = [
+        "Helvetica",
+        "Helvetica-Bold",
+        "Helvetica-Oblique",
+        "Helvetica-BoldOblique",
+        "Courier",
+        "Courier-Bold",
+        "Courier-Oblique",
+        "Courier-BoldOblique",
+        "Times-Roman",
+        "Times-Bold",
+        "Times-Italic",
+        "Times-BoldItalic",
+        "Symbol",
+        "ZapfDingbats",
+    ];
+    for (slot, name) in names.iter().enumerate() {
+        let document = Document::open(named_font_pdf("Type1", name)).unwrap();
+        // Text extraction asks as well; it needs the metrics only.
+        assert_eq!(document.page_content(0).unwrap().text.len(), 1, "{name}");
+        assert_eq!(document.missing_standard_fonts(), 1 << slot, "{name}");
+        assert_eq!(
+            dark_pixels(&document.render_page(0, 1.0, None).unwrap()),
+            0,
+            "{name}"
+        );
+        // The interpreter also asks for the fonts it falls back to, such as
+        // Helvetica.
+        assert_ne!(document.missing_standard_fonts() & 1 << slot, 0, "{name}");
+        document
+            .add_standard_font(slot, standard_font(slot))
+            .unwrap();
+        assert!(
+            dark_pixels(&document.render_page(0, 1.0, None).unwrap()) > 100,
+            "{name}"
+        );
+        assert_eq!(document.missing_standard_fonts() & 1 << slot, 0, "{name}");
+    }
+
+    // A simple font the PDF only names, like Arial in office documents, takes
+    // the closest standard font: Arial Bold takes Helvetica Bold.
+    let document = Document::open(named_font_pdf("TrueType", "Arial-BoldMT")).unwrap();
+    document.page_content(0).unwrap();
+    assert_eq!(document.missing_standard_fonts(), 1 << 1);
+    document.add_standard_font(1, standard_font(1)).unwrap();
+    assert!(dark_pixels(&document.render_page(0, 1.0, None).unwrap()) > 100);
+    assert_eq!(document.missing_standard_fonts(), 0);
+}
+
+#[test]
+fn refuses_substitutes_it_cannot_read() {
+    let document = Document::open(make_pdf(1, "/MediaBox [0 0 100 100]", "")).unwrap();
+    let font = standard_font(0);
+    assert_eq!(
+        document.add_standard_font(0, b"%!PS-AdobeFont-1.0: broken".to_vec()),
+        Err(Error::UnsupportedFont)
+    );
+    assert_eq!(
+        document.add_standard_font(14, font.clone()),
+        Err(Error::UnsupportedFont)
+    );
+    assert_eq!(
+        document.add_standard_font(0, vec![0; 2 * 1024 * 1024]),
+        Err(Error::Limit)
+    );
+    document.add_standard_font(13, standard_font(13)).unwrap();
+    document.add_standard_font(0, font).unwrap();
+}

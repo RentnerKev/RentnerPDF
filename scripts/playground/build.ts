@@ -29,7 +29,8 @@ import type { PlaygroundBuildOptions } from './Types/playground.ts'
 //   lib/pkg/                the WebAssembly engine next to the chunks
 //   wasm/pkg/               the standalone viewer worker and rasterizer, and
 //                           the engine that writes the pages it exports
-//   fonts/                  the default fonts at ../fonts from lib/
+//   fonts/                  the default fonts at ../fonts from lib/ and the
+//                           viewer's standard font substitutes
 //   examples/               the example documents as source text
 //
 // One build with code splitting: the app, the worker and the package
@@ -134,7 +135,7 @@ async function copyStatic(outDir: string): Promise<void> {
     const examples = resolve(playground, 'examples')
     const [fontFiles, exampleFiles] = await Promise.all([
         readdir(fonts).then((files) =>
-            files.filter((file) => /\.(ttf|txt)$/.test(file)),
+            files.filter((file) => /\.(ttf|pfb|txt)$/.test(file)),
         ),
         readdir(examples),
     ])

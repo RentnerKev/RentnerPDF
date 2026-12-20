@@ -512,8 +512,26 @@ impl FontStretch {
     }
 }
 
+/// Whether `data` holds a font program the interpreter can read.
+#[cfg(feature = "viewer")]
+pub(crate) fn is_font_program(data: &FontData) -> bool {
+    FontProgram::new(Arc::clone(data), 0).is_some()
+}
+
 #[derive(Clone, Default)]
 pub(crate) struct SharedProgramCache(Arc<std::sync::Mutex<FxHashMap<u128, Option<FontProgram>>>>);
+
+impl SharedProgramCache {
+    /// Drops the programs that could not be loaded, so a resolver that has
+    /// since received them is asked again.
+    #[cfg(feature = "viewer")]
+    pub(crate) fn forget_missing(&self) {
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .retain(|_, program| program.is_some());
+    }
+}
 
 #[derive(Default)]
 struct FontCacheInner<'a> {

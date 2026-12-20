@@ -76,24 +76,35 @@ test('applies per-part classes from a layered utility stylesheet', async ({
 
 test('centers block-level SVG toolbar icons', async ({ page }) => {
     await openStyleFixture(page)
-    const toolbar = page
-        .getByRole('region', { name: 'Custom viewer' })
-        .getByRole('group', { name: 'PDF toolbar' })
-    // The offset of the icon's center from the button's center.
+    const viewer = page.getByRole('region', { name: 'Custom viewer' })
+    const toolbar = viewer.getByRole('group', { name: 'PDF toolbar' })
+    // The centered toolbar moves when the page count arrives, so measure
+    // once the document shows its first page.
+    await expect(
+        viewer
+            .getByRole('region', { name: 'PDF pages' })
+            .locator('[data-page-number="1"]')
+            .getByRole('img', { name: 'Page 1', exact: true }),
+    ).toBeInViewport()
+    // The offset of the icon's center from the button's center, both read
+    // in the same frame.
     const offset = async (name: string) => {
         const button = toolbar.getByRole('button', { name, exact: true })
-        const icon = button.locator('[data-fixture-icon]')
-        await expect(icon).toHaveCSS('display', 'block')
-        const [outer, inner] = await Promise.all([
-            button.boundingBox(),
-            icon.boundingBox(),
-        ])
-        if (!outer || !inner) throw new Error(`${name} is not visible`)
-        return {
-            name,
-            x: inner.x + inner.width / 2 - (outer.x + outer.width / 2),
-            y: inner.y + inner.height / 2 - (outer.y + outer.height / 2),
-        }
+        await expect(button.locator('[data-fixture-icon]')).toHaveCSS(
+            'display',
+            'block',
+        )
+        return button.evaluate((element, label) => {
+            const icon = element.querySelector('[data-fixture-icon]')
+            if (!icon) throw new Error(`${label} has no icon`)
+            const outer = element.getBoundingClientRect()
+            const inner = icon.getBoundingClientRect()
+            return {
+                name: label,
+                x: inner.x + inner.width / 2 - (outer.x + outer.width / 2),
+                y: inner.y + inner.height / 2 - (outer.y + outer.height / 2),
+            }
+        }, name)
     }
     // Square buttons as well as buttons with padding.
     const offsets = await Promise.all(

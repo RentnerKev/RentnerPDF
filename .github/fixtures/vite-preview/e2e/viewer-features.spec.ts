@@ -491,3 +491,40 @@ test('reports password states, cancels a prompt and accepts an application passw
         exportDenied: true,
     })
 })
+
+test('draws text in a standard font that the PDF does not embed', async ({
+    page,
+}) => {
+    // #383: Helvetica as PDFKit and React-PDF write it, beside a blue line.
+    const pdf = pdfFromObjects([
+        '<< /Type /Catalog /Pages 2 0 R >>',
+        '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 120] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+        stream(
+            'BT /F1 40 Tf 20 60 Td (Hallo Welt) Tj ET 0 0 1 RG 4 w 20 30 m 280 30 l S',
+        ),
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    ])
+    await page.goto('/viewer.html?mode=sources')
+    await expect(page.getByLabel('PDF file')).toBeVisible()
+    await page.evaluate(
+        (bytes) => window.openViewerSource(new Uint8Array(bytes)),
+        [...pdf],
+    )
+    const first = canvas(page, 1)
+    await expect(first).toBeInViewport()
+    // Black text pixels, apart from the blue line.
+    const blackPixels = () =>
+        first.evaluate((element) => {
+            const { width, height } = element as HTMLCanvasElement
+            const { data } = (element as HTMLCanvasElement)
+                .getContext('2d')!
+                .getImageData(0, 0, width, height)
+            let count = 0
+            for (let i = 0; i < data.length; i += 4)
+                if (data[i]! < 96 && data[i + 1]! < 96 && data[i + 2]! < 96)
+                    count++
+            return count
+        })
+    await expect.poll(blackPixels).toBeGreaterThan(1000)
+})
