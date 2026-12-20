@@ -29,8 +29,8 @@ import type { PlaygroundBuildOptions } from './Types/playground.ts'
 //   lib/pkg/                the WebAssembly engine next to the chunks
 //   wasm/pkg/               the standalone viewer worker and rasterizer, and
 //                           the engine that writes the pages it exports
-//   fonts/                  the default fonts at ../fonts from lib/, and in
-//                           standard/ the viewer's standard font substitutes
+//   fonts/                  the default fonts at ../fonts from lib/ and the
+//                           viewer's standard font substitutes
 //   examples/               the example documents as source text
 //
 // One build with code splitting: the app, the worker and the package
@@ -132,14 +132,10 @@ async function copyInto(
 
 async function copyStatic(outDir: string): Promise<void> {
     const fonts = resolve(root, 'web/src/fonts')
-    const standardFonts = resolve(fonts, 'standard')
     const examples = resolve(playground, 'examples')
-    const [fontFiles, standardFontFiles, exampleFiles] = await Promise.all([
+    const [fontFiles, exampleFiles] = await Promise.all([
         readdir(fonts).then((files) =>
-            files.filter((file) => /\.(ttf|txt)$/.test(file)),
-        ),
-        readdir(standardFonts).then((files) =>
-            files.filter((file) => file.endsWith('.pfb')),
+            files.filter((file) => /\.(ttf|pfb|txt)$/.test(file)),
         ),
         readdir(examples),
     ])
@@ -151,11 +147,6 @@ async function copyStatic(outDir: string): Promise<void> {
             resolve(outDir, 'wasm/pkg'),
         ),
         copyInto(fonts, fontFiles, resolve(outDir, 'fonts')),
-        copyInto(
-            standardFonts,
-            standardFontFiles,
-            resolve(outDir, 'fonts/standard'),
-        ),
         copyInto(examples, exampleFiles, resolve(outDir, 'examples')),
         copyInto(playground, ['index.html'], outDir),
     ])

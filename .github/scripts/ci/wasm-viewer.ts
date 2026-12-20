@@ -82,7 +82,7 @@ call('release_frame')
 assert.equal(call('frame_ptr'), 0)
 // The letterhead embeds its fonts. A substitute stays with the document.
 assert.equal(call('missing_fonts'), 0)
-const font = readFileSync('web/src/fonts/standard/FoxitSans.pfb')
+const font = readFileSync('web/src/fonts/FoxitSans.pfb')
 const fontPointer = call('input', font.length)
 assert.ok(fontPointer > 0)
 new Uint8Array(memory.buffer, fontPointer, font.length).set(font)

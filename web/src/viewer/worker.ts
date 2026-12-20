@@ -143,20 +143,20 @@ const fontUrls = {
 // Substitutes for the 14 standard fonts, in the slot order of
 // STANDARD_FONT_FILES in core/src/viewer/standard_fonts.rs.
 const standardFontUrls = [
-    new URL('../../fonts/standard/FoxitSans.pfb', import.meta.url),
-    new URL('../../fonts/standard/FoxitSansBold.pfb', import.meta.url),
-    new URL('../../fonts/standard/FoxitSansItalic.pfb', import.meta.url),
-    new URL('../../fonts/standard/FoxitSansBoldItalic.pfb', import.meta.url),
-    new URL('../../fonts/standard/FoxitFixed.pfb', import.meta.url),
-    new URL('../../fonts/standard/FoxitFixedBold.pfb', import.meta.url),
-    new URL('../../fonts/standard/FoxitFixedItalic.pfb', import.meta.url),
-    new URL('../../fonts/standard/FoxitFixedBoldItalic.pfb', import.meta.url),
-    new URL('../../fonts/standard/FoxitSerif.pfb', import.meta.url),
-    new URL('../../fonts/standard/FoxitSerifBold.pfb', import.meta.url),
-    new URL('../../fonts/standard/FoxitSerifItalic.pfb', import.meta.url),
-    new URL('../../fonts/standard/FoxitSerifBoldItalic.pfb', import.meta.url),
-    new URL('../../fonts/standard/FoxitSymbol.pfb', import.meta.url),
-    new URL('../../fonts/standard/FoxitDingbats.pfb', import.meta.url),
+    new URL('../../fonts/FoxitSans.pfb', import.meta.url),
+    new URL('../../fonts/FoxitSansBold.pfb', import.meta.url),
+    new URL('../../fonts/FoxitSansItalic.pfb', import.meta.url),
+    new URL('../../fonts/FoxitSansBoldItalic.pfb', import.meta.url),
+    new URL('../../fonts/FoxitFixed.pfb', import.meta.url),
+    new URL('../../fonts/FoxitFixedBold.pfb', import.meta.url),
+    new URL('../../fonts/FoxitFixedItalic.pfb', import.meta.url),
+    new URL('../../fonts/FoxitFixedBoldItalic.pfb', import.meta.url),
+    new URL('../../fonts/FoxitSerif.pfb', import.meta.url),
+    new URL('../../fonts/FoxitSerifBold.pfb', import.meta.url),
+    new URL('../../fonts/FoxitSerifItalic.pfb', import.meta.url),
+    new URL('../../fonts/FoxitSerifBoldItalic.pfb', import.meta.url),
+    new URL('../../fonts/FoxitSymbol.pfb', import.meta.url),
+    new URL('../../fonts/FoxitDingbats.pfb', import.meta.url),
 ].map(withScriptQuery)
 
 let preparingPdf: Promise<object> | undefined

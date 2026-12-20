@@ -1072,7 +1072,7 @@ fn standard_font(slot: usize) -> Vec<u8> {
     let name = rentnerpdf::viewer::STANDARD_FONT_FILES[slot];
     std::fs::read(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../web/src/fonts/standard")
+            .join("../web/src/fonts")
             .join(name),
     )
     .unwrap()

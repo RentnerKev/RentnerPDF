@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
 type StandardFontSources = {
     readonly repository: string
@@ -12,10 +13,10 @@ type StandardFontSources = {
     }[]
 }
 
-const directory = new URL('../../fonts/standard/', import.meta.url)
+const directory = new URL('../../fonts/', import.meta.url)
 const text = (url: URL): string => readFileSync(url, 'utf8')
 const manifest = JSON.parse(
-    text(new URL('sources.json', directory)),
+    text(new URL('foxit-sources.json', directory)),
 ) as StandardFontSources
 
 /** The files in the slot order of the Rust viewer. */
@@ -35,10 +36,22 @@ describe('standard font substitutes', () => {
     test('the worker requests them in the slot order of the viewer', () => {
         const worker = text(new URL('../../viewer/worker.ts', import.meta.url))
         const requested = [
-            ...worker.matchAll(/'\.\.\/\.\.\/fonts\/standard\/(\w+\.pfb)'/g),
+            ...worker.matchAll(/'\.\.\/\.\.\/fonts\/(\w+\.pfb)'/g),
         ].map(([, name]) => name!)
         expect(slots).toHaveLength(14)
         expect(requested).toEqual(slots)
+    })
+
+    // Apps copy dist/fonts file by file into their static files, as the
+    // asset plugin of the TanStack Start recipe does, so it has no folders.
+    test('ship as files next to the default fonts', () => {
+        const entries = readdirSync(fileURLToPath(directory), {
+            withFileTypes: true,
+        })
+        expect(entries.filter((entry) => !entry.isFile())).toEqual([])
+        expect(entries.map((entry) => entry.name)).toEqual(
+            expect.arrayContaining([...slots, 'LICENSE_FOXIT']),
+        )
     })
 
     test('ship with their license and sources', () => {
