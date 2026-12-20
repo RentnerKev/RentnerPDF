@@ -5,6 +5,7 @@ mod content;
 mod layout;
 mod raster;
 mod security;
+mod standard_fonts;
 #[cfg(all(target_arch = "wasm32", target_os = "unknown", not(rentnerpdf_wasm)))]
 #[allow(unsafe_code, reason = "The viewer ABI exports unmangled symbols.")]
 mod wasm;
@@ -14,6 +15,7 @@ pub use content::{
     TextRegion,
 };
 pub use layout::{LayoutDocument, LayoutFonts};
+pub use standard_fonts::STANDARD_FONT_FILES;
 
 use std::fmt;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -31,6 +33,7 @@ use crate::pdf::syntax::{
     LoadPdfError as IndexError, ParseWork, Pdf as IndexedPdf, Refusal, content_work,
     has_encryption_trailer, has_missing, parse_work,
 };
+use crate::viewer::standard_fonts::StandardFonts;
 
 const MAX_FILE_BYTES: usize = 128 * 1024 * 1024;
 const MAX_PAGE_WORK: u64 = 256 * 1024 * 1024;
@@ -46,6 +49,7 @@ pub struct Document {
     settings: InterpreterSettings,
     object_cache: Cache,
     font_programs: SharedProgramCache,
+    standard_fonts: Arc<StandardFonts>,
     page_work: Box<[AtomicU64]>,
     has_acroform: OnceLock<bool>,
     destination_pages: OnceLock<FxHashMap<ObjRef, usize>>,
@@ -58,6 +62,9 @@ impl Document {
     }
 
     /// Open an unencrypted PDF with application-provided font and CMap resolvers.
+    ///
+    /// Standard fonts that the application's font resolver does not supply
+    /// use the substitutes from [`Document::add_standard_font`].
     pub fn open_with_settings(
         bytes: Vec<u8>,
         settings: InterpreterSettings,
@@ -72,12 +79,17 @@ impl Document {
 
     fn open_inner(
         bytes: Vec<u8>,
-        settings: InterpreterSettings,
+        mut settings: InterpreterSettings,
         password: Option<&str>,
     ) -> Result<Self, Error> {
         if bytes.len() > MAX_FILE_BYTES {
             return Err(Error::Limit);
         }
+        let standard_fonts = Arc::new(StandardFonts::default());
+        let application = settings.font_resolver;
+        let substitute = standard_fonts.resolver();
+        settings.font_resolver =
+            Arc::new(move |query| application(query).or_else(|| substitute(query)));
         let (indexed, parse, encrypted) = if has_encryption_trailer(&bytes) {
             let password = password.ok_or(Error::EncryptedPdf)?;
             let clear = Arc::new(security::decrypt(bytes, password)?);
@@ -112,6 +124,7 @@ impl Document {
             settings,
             object_cache: Cache::new(),
             font_programs: SharedProgramCache::default(),
+            standard_fonts,
             page_work,
             has_acroform: OnceLock::new(),
             destination_pages: OnceLock::new(),
@@ -166,6 +179,29 @@ impl Document {
             };
             form.get_raw::<Object>(b"XFA").is_none() && form.get::<Array>(b"Fields").is_some()
         })
+    }
+
+    /// The standard fonts that pages used without embedding them and that no
+    /// substitute has been supplied for yet. Bit `n` stands for slot `n` of
+    /// [`STANDARD_FONT_FILES`]. Rendering, text extraction and form exports set
+    /// the bits; text in these fonts is not drawn.
+    pub fn missing_standard_fonts(&self) -> u32 {
+        self.standard_fonts.missing()
+    }
+
+    /// Supply the substitute font program (SFNT, CFF or Type 1) for slot
+    /// `slot` of [`STANDARD_FONT_FILES`]. Pages render with it from the next
+    /// call on.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnsupportedFont`] if the slot does not exist or the program
+    /// cannot be read, [`Error::Limit`] if it exceeds 1 MiB.
+    pub fn add_standard_font(&self, slot: usize, program: Vec<u8>) -> Result<(), Error> {
+        self.standard_fonts.insert(slot, program)?;
+        // The pages before cached the missing program.
+        self.font_programs.forget_missing();
+        Ok(())
     }
 
     /// Whether this document was opened from an encrypted source.
@@ -353,7 +389,8 @@ pub enum Error {
     InvalidLayout,
     /// No font is available for the text of a RentnerPDF layout.
     FontNotFound,
-    /// A font of a RentnerPDF layout cannot be read.
+    /// A font of a RentnerPDF layout or a substitute for a standard font
+    /// cannot be read.
     UnsupportedFont,
     /// The document requires decryption.
     EncryptedPdf,
@@ -379,7 +416,7 @@ impl fmt::Display for Error {
             Self::InvalidPdf => "invalid PDF",
             Self::InvalidLayout => "invalid RentnerPDF layout",
             Self::FontNotFound => "no font is available for the text of the layout",
-            Self::UnsupportedFont => "a font of the layout cannot be read",
+            Self::UnsupportedFont => "a supplied font cannot be read",
             Self::EncryptedPdf => "encrypted PDF",
             Self::PageNotFound => "page not found",
             Self::InvalidScale => "the render scale must be positive and finite",

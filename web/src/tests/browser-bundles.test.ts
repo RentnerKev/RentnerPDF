@@ -27,7 +27,9 @@ const viewerCoreBudget = 45 * 1024 + 512
 const viewerBudget = 119 * 1024
 // The canvas preview (1.3.1) and the parts of the viewer it shares, without
 // its toolbar, search field, sidebar and the tools for comments.
-const livePreviewBudget = 89 * 1024
+// 1.3.2: pages keep whole device pixels and can fill the width beyond 100%,
+// and the shared styles center custom toolbar icons.
+const livePreviewBudget = 89 * 1024 + 512
 
 const selections = [
     {
@@ -295,6 +297,21 @@ test('only the viewer requests automatic worker, WASM and font assets', () => {
             "viewer/worker.js: '../../fonts/NotoSans-Bold.ttf'",
             "viewer/worker.js: '../../fonts/NotoSans-Italic.ttf'",
             "viewer/worker.js: '../../fonts/NotoSans-BoldItalic.ttf'",
+            // Substitutes for standard fonts, fetched when a PDF uses them.
+            "viewer/worker.js: '../../fonts/FoxitSans.pfb'",
+            "viewer/worker.js: '../../fonts/FoxitSansBold.pfb'",
+            "viewer/worker.js: '../../fonts/FoxitSansItalic.pfb'",
+            "viewer/worker.js: '../../fonts/FoxitSansBoldItalic.pfb'",
+            "viewer/worker.js: '../../fonts/FoxitFixed.pfb'",
+            "viewer/worker.js: '../../fonts/FoxitFixedBold.pfb'",
+            "viewer/worker.js: '../../fonts/FoxitFixedItalic.pfb'",
+            "viewer/worker.js: '../../fonts/FoxitFixedBoldItalic.pfb'",
+            "viewer/worker.js: '../../fonts/FoxitSerif.pfb'",
+            "viewer/worker.js: '../../fonts/FoxitSerifBold.pfb'",
+            "viewer/worker.js: '../../fonts/FoxitSerifItalic.pfb'",
+            "viewer/worker.js: '../../fonts/FoxitSerifBoldItalic.pfb'",
+            "viewer/worker.js: '../../fonts/FoxitSymbol.pfb'",
+            "viewer/worker.js: '../../fonts/FoxitDingbats.pfb'",
         ].toSorted(),
     )
 })

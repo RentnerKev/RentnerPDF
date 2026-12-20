@@ -1817,6 +1817,7 @@ export const renderInWorker: PreviewRender<Draft> = async (draft, options) =>
 - **Size of the answers:** `request` names the visible pages and the content the preview already has, so the engine sends only what changed. Pages of a long document follow when the reader scrolls to them.
 - **Clicks:** `onElementClick` reports elements with an `id`, a `dataset` or `data-*` attributes: their `id`, their `dataset` with values as text, the page and the box. An element that continues on another page can be chosen on both. The elements are also buttons for the keyboard and screen readers. `data-*` attributes never reach the PDF.
 - **Toolbar:** `toolbar` and `sidebar` add those of the [PDF viewer](#pdf-viewer) and load on demand. Text selection, links, search, printing and downloads work as in the viewer. A download or print renders the PDF of the pages on the screen.
+- **Zoom:** without a zoom, the first page fills the width up to 100 %, with `initialScale="page-width"` at any zoom up to 400 %. `scale` and `onScaleChange` set and report it as in the [viewer](#control-the-viewer-from-your-app).
 - **Form fields** appear with their values, but you cannot fill them in. A letterhead is a picture: its text cannot be selected or found.
 - **PDF instead of pages:** the component shows the PDF in an `<iframe>` when the engine has a version with another preview format, when it cannot draw a letterhead, or when the route returns a PDF.
 - **Standards:** the rules of PDF/A and PDF/UA are checked when you export the PDF, not in the preview.
@@ -1849,6 +1850,10 @@ export function InvoiceViewer({
 ```
 
 When the document changes, its current pages stay visible and keep their position until the new ones are ready.
+
+Without `initialScale`, the first page fills the width of the viewer up to 100 %. `initialScale="page-width"` fills it at any zoom up to 400 %, for example in a wide window, and a number from `0.25` to `4` starts at that zoom. A page that fills the width follows it until the reader zooms.
+
+PDFs may use the 14 standard fonts (Helvetica, Times, Courier with their bold and italic styles, Symbol and ZapfDingbats) without embedding them, as PDFKit and React-PDF do with their default Helvetica. The viewer draws such text with the Foxit fonts of PDFium, which have the same metrics. It loads them from `dist/fonts/` of the package, about 15 to 30 KB per style, only when a page uses them; fonts that a PDF only names, such as Arial, take the closest of them. Apps that copy `dist/fonts/` for an `assetBaseUrl` ([browser assets](#browser-assets)) copy them with it.
 
 #### Text in form fields
 

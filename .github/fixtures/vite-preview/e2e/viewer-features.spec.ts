@@ -2,9 +2,11 @@ import { expect, test, type Page } from '@playwright/test'
 import {
     button,
     canvas,
+    canvasOnScreen,
     choose,
     download,
     pdfFromObjects,
+    pixelForPixel,
     protectedPage,
     stream,
 } from './viewer-helpers.ts'
@@ -156,6 +158,35 @@ test('reveals spread pages when navigation starts with only an edge visible', as
     await button(page, 'Previous page').click()
     await expect(page.getByLabel('Page number')).toHaveValue('1')
     await expect(canvas(page, 1)).toBeInViewport({ ratio: 0.4 })
+})
+
+test('fits a page with fractional points pixel for pixel and without a scroll bar', async ({
+    page,
+}) => {
+    await choose(
+        page,
+        pdfFromObjects([
+            '<< /Type /Catalog /Pages 2 0 R >>',
+            '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+            '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << >> /Contents 4 0 R >>',
+            stream('0 0 1 rg 40 40 200 20 re f'),
+        ]),
+    )
+    await expect(canvas(page, 1)).toBeInViewport()
+    const fitsAt = async (width: number) => {
+        const pane = await resizePdfViewport(page, width)
+        await expect
+            .poll(() => canvasOnScreen(canvas(page, 1)))
+            .toMatch(pixelForPixel)
+        expect(
+            await pane.evaluate(
+                (element) => element.scrollWidth - element.clientWidth,
+            ),
+        ).toBe(0)
+    }
+    // Narrower than the page at 100 %, so it fits the width.
+    await fitsAt(501)
+    await fitsAt(523)
 })
 
 test('jumps to both coordinates of an internal link on a wide page', async ({
@@ -459,4 +490,41 @@ test('reports password states, cancels a prompt and accepts an application passw
         encrypted: true,
         exportDenied: true,
     })
+})
+
+test('draws text in a standard font that the PDF does not embed', async ({
+    page,
+}) => {
+    // #383: Helvetica as PDFKit and React-PDF write it, beside a blue line.
+    const pdf = pdfFromObjects([
+        '<< /Type /Catalog /Pages 2 0 R >>',
+        '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 120] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+        stream(
+            'BT /F1 40 Tf 20 60 Td (Hallo Welt) Tj ET 0 0 1 RG 4 w 20 30 m 280 30 l S',
+        ),
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    ])
+    await page.goto('/viewer.html?mode=sources')
+    await expect(page.getByLabel('PDF file')).toBeVisible()
+    await page.evaluate(
+        (bytes) => window.openViewerSource(new Uint8Array(bytes)),
+        [...pdf],
+    )
+    const first = canvas(page, 1)
+    await expect(first).toBeInViewport()
+    // Black text pixels, apart from the blue line.
+    const blackPixels = () =>
+        first.evaluate((element) => {
+            const { width, height } = element as HTMLCanvasElement
+            const { data } = (element as HTMLCanvasElement)
+                .getContext('2d')!
+                .getImageData(0, 0, width, height)
+            let count = 0
+            for (let i = 0; i < data.length; i += 4)
+                if (data[i]! < 96 && data[i + 1]! < 96 && data[i + 2]! < 96)
+                    count++
+            return count
+        })
+    await expect.poll(blackPixels).toBeGreaterThan(1000)
 })
