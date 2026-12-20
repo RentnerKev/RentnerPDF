@@ -74,6 +74,43 @@ test('applies per-part classes from a layered utility stylesheet', async ({
     ).toHaveCSS('background-color', 'rgb(254, 205, 211)')
 })
 
+test('centers block-level SVG toolbar icons', async ({ page }) => {
+    await openStyleFixture(page)
+    const toolbar = page
+        .getByRole('region', { name: 'Custom viewer' })
+        .getByRole('group', { name: 'PDF toolbar' })
+    // The offset of the icon's center from the button's center.
+    const offset = async (name: string) => {
+        const button = toolbar.getByRole('button', { name, exact: true })
+        const icon = button.locator('[data-fixture-icon]')
+        await expect(icon).toHaveCSS('display', 'block')
+        const [outer, inner] = await Promise.all([
+            button.boundingBox(),
+            icon.boundingBox(),
+        ])
+        if (!outer || !inner) throw new Error(`${name} is not visible`)
+        return {
+            name,
+            x: inner.x + inner.width / 2 - (outer.x + outer.width / 2),
+            y: inner.y + inner.height / 2 - (outer.y + outer.height / 2),
+        }
+    }
+    // Square buttons as well as buttons with padding.
+    const offsets = await Promise.all(
+        [
+            'Previous page',
+            'Next page',
+            'Zoom out',
+            'Zoom in',
+            'Download PDF',
+        ].map(offset),
+    )
+    for (const { name, x, y } of offsets) {
+        expect(Math.abs(x), name).toBeLessThanOrEqual(0.5)
+        expect(Math.abs(y), name).toBeLessThanOrEqual(0.5)
+    }
+})
+
 test('keeps selection, links and navigation with the default styling disabled', async ({
     page,
 }) => {
