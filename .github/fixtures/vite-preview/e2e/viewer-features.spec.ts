@@ -173,8 +173,7 @@ test('fits a page with fractional points pixel for pixel and without a scroll ba
         ]),
     )
     await expect(canvas(page, 1)).toBeInViewport()
-    // Narrower than the page at 100 %, so it fits the width.
-    for (const width of [501, 523]) {
+    const fitsAt = async (width: number) => {
         const pane = await resizePdfViewport(page, width)
         await expect
             .poll(() => canvasOnScreen(canvas(page, 1)))
@@ -185,6 +184,9 @@ test('fits a page with fractional points pixel for pixel and without a scroll ba
             ),
         ).toBe(0)
     }
+    // Narrower than the page at 100 %, so it fits the width.
+    await fitsAt(501)
+    await fitsAt(523)
 })
 
 test('jumps to both coordinates of an internal link on a wide page', async ({
