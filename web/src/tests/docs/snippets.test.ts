@@ -514,9 +514,7 @@ describe('recipe snippets', () => {
         const errors = await invoiceErrors(
             xml!.replace('<ram:ID>RE-2026-0042</ram:ID>', '<ram:ID></ram:ID>'),
         )
-        expect(errors.some((error) => error.startsWith('BR-02 at '))).toBe(
-            true,
-        )
+        expect(errors.some((error) => error.startsWith('BR-02 at '))).toBe(true)
     })
 
     test('the Express, Fastify and Hono handlers send the same PDF', async () => {

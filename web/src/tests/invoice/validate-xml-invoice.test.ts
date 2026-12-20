@@ -7,7 +7,9 @@ import {
 } from '../../index.ts'
 import { eInvoiceSamples } from '../standards/e-invoices.tsx'
 
-function reportOf(validation: XmlInvoiceValidation): XmlInvoiceValidationReport {
+function reportOf(
+    validation: XmlInvoiceValidation,
+): XmlInvoiceValidationReport {
     if (validation.status !== 'valid' && validation.status !== 'invalid')
         throw new Error(JSON.stringify(validation))
     return validation
@@ -28,8 +30,12 @@ describe('the validation of invoice XML', () => {
             rules: 'EN 16931',
             truncated: false,
         })
-        expect(cii.findings.filter(({ severity }) => severity === 'error')).toEqual([])
-        expect(cii.unchecked.map(({ code }) => code)).toEqual(['unused-elements'])
+        expect(
+            cii.findings.filter(({ severity }) => severity === 'error'),
+        ).toEqual([])
+        expect(cii.unchecked.map(({ code }) => code)).toEqual([
+            'unused-elements',
+        ])
         const ubl = reportOf(
             await validateXmlInvoice(new TextEncoder().encode(xrechnungUbl)),
         )
@@ -81,7 +87,9 @@ describe('the validation of invoice XML', () => {
             reason: 'syntax',
         })
         expect(
-            await validateXmlInvoice(facturX, { limits: { maxInputBytes: 10 } }),
+            await validateXmlInvoice(facturX, {
+                limits: { maxInputBytes: 10 },
+            }),
         ).toMatchObject({ status: 'unreadable', reason: 'limit' })
         await expect(
             validateXmlInvoice(facturX, { limits: { maxDepth: -1 } }),
