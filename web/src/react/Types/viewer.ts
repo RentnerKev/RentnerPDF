@@ -428,7 +428,8 @@ interface ViewerInvoiceSourceProps extends ViewerInvoiceBaseProps {
     readonly isSource: true
 }
 
-export type ViewerInvoiceProps = ViewerInvoiceTabProps | ViewerInvoiceSourceProps
+export type ViewerInvoiceProps =
+    ViewerInvoiceTabProps | ViewerInvoiceSourceProps
 
 export interface ViewerAnnotationTools {
     readonly List: ComponentType<ViewerAnnotationListProps>
