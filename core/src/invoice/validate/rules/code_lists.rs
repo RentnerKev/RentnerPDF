@@ -257,12 +257,12 @@ const CII: &[Entry] = &[
     on(
         "CountryID",
         None,
-        Check::text(&COUNTRY, code(CodeList::Country)),
+        Check::text(&COUNTRY, code(CodeList::CiiCountry)),
     ),
     on(
         "ID",
         Some((RAM, "OriginTradeCountry")),
-        Check::text(&ORIGIN, code(CodeList::Country)),
+        Check::text(&ORIGIN, code(CodeList::CiiCountry)),
     ),
     on(
         "TypeCode",
@@ -671,7 +671,7 @@ fn has_country_prefix(identifier: &str, syntax: Syntax) -> bool {
     if syntax != Syntax::Cii {
         return in_country_text(prefix);
     }
-    prefix.chars().count() == 2 && (prefix == "EL" || codes::contains(CodeList::Country, prefix))
+    prefix.chars().count() == 2 && (prefix == "EL" || codes::contains(CodeList::CiiCountry, prefix))
 }
 
 /// The subject code of a UBL note `#AAA#…`: three characters between its
@@ -724,7 +724,7 @@ pub(super) fn check(context: &Context<'_, '_>, findings: &mut Findings<'_>) {
             let note = node.own_text();
             if let Some(code) = note_subject(&note)
                 && !code.contains(' ')
-                && !codes::contains(CodeList::TextSubject, code)
+                && !codes::contains(CodeList::UblTextSubject, code)
             {
                 let location = findings.location_of(node);
                 findings.error(
@@ -735,7 +735,7 @@ pub(super) fn check(context: &Context<'_, '_>, findings: &mut Findings<'_>) {
                         "{} {} is not in {}.",
                         NOTE_SUBJECT.subject,
                         quoted(code),
-                        CodeList::TextSubject.name()
+                        CodeList::UblTextSubject.name()
                     ),
                 );
             }

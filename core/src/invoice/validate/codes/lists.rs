@@ -3,7 +3,8 @@
 // https://ec.europa.eu/digital-building-blocks/sites/download/attachments/467108974/digital-genericodes-2026-05-15.zip
 // © European Union, licensed under CC BY 4.0
 // (https://creativecommons.org/licenses/by/4.0/). Changed: the codes only, in
-// compact tables, with the additions that the generator lists. Do not edit.
+// compact tables, with the changes that the generator lists to match the
+// lists of the pinned KoSIT configuration. Do not edit.
 
 use super::Table;
 
@@ -41,7 +42,7 @@ pub(super) static CURRENCIES: Table = Table {
         74, 128, 166, 74, 53, 129, 179, 42, 129, 79, 128, 245, 45, 128, 214, 129, 225, 119, 100,
         128, 151, 81, 46, 33, 116, 108, 37, 30, 8, 33, 33, 129, 178, 128, 232, 75, 128, 218, 44,
         129, 100, 131, 134, 131, 141, 128, 160, 71, 42, 113, 33, 129, 218, 129, 236, 135, 91, 128,
-        138, 72, 78, 130, 55, 23, 51, 26, 41, 67, 49, 128, 137, 125, 49, 35, 63, 124, 33, 130, 181,
+        138, 72, 78, 130, 55, 23, 51, 26, 41, 67, 49, 128, 137, 125, 49, 25, 73, 124, 33, 130, 181,
         91, 112, 21, 49, 120, 53, 111, 126, 129, 177, 128, 238, 129, 168, 10, 128, 217, 12, 2, 33,
         130, 65, 15, 129, 62, 129, 21, 133, 13, 130, 177, 1, 14, 17, 1, 1, 37, 3, 48, 129, 139, 35,
         2, 14, 112, 35, 19, 128, 134, 130, 148, 132, 197, 129, 193, 129, 98,
@@ -121,6 +122,10 @@ pub(super) static TEXT_SUBJECTS: Table = Table {
     ],
 };
 
+/// The codes among them that UBL does not accept yet, separated by spaces.
+pub(super) static UBL_TEXT_SUBJECTS_MISSING: &str =
+    "BAT BAU BAV BAW BAX BAY BAZ BBA BBB BMF BMG BMH CCJ CCK CCL CCM CCN CCO";
+
 /// ISO 6523 ICD, identifier schemes: 243 codes.
 pub(super) static ICD: Table = Table {
     heads: &[2, 34, 66, 99, 132, 164, 198, 230],
@@ -177,6 +182,12 @@ pub(super) static COUNTRIES: Table = Table {
         129, 114,
     ],
 };
+
+/// The country code that CII accepts in place of `CII_COUNTRY_REMOVED`.
+pub(super) static CII_COUNTRY_ADDED: &str = "AN";
+
+/// The country code that CII does not accept yet.
+pub(super) static CII_COUNTRY_REMOVED: &str = "SS";
 
 /// UNTDID 4461, payment means codes: 84 codes.
 pub(super) static PAYMENT_MEANS: Table = Table {
@@ -328,15 +339,15 @@ pub(super) static UNITS: Table = Table {
     ],
 };
 
-/// Electronic address schemes: 102 codes.
+/// Electronic address schemes: 104 codes.
 pub(super) static EAS: Table = Table {
-    heads: &[2, 202, 9923, 9959],
+    heads: &[2, 202, 9920, 9953],
     offsets: &[0, 31, 63, 94],
     deltas: &[
         5, 2, 28, 23, 28, 8, 1, 9, 24, 5, 7, 5, 4, 3, 4, 12, 7, 6, 1, 4, 2, 1, 1, 1, 1, 1, 1, 2, 1,
-        1, 1, 1, 1, 1, 3, 1, 1, 1, 1, 1, 2, 1, 1, 1, 3, 4, 5, 5, 5, 2, 2, 1, 1, 2, 165, 190, 3, 1,
-        1, 3, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 4, 190, 116, 111, 74, 74, 148, 60,
+        1, 1, 1, 1, 1, 3, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 4, 5, 5, 5, 2, 2, 1, 1, 2, 165, 190,
+        3, 1, 1, 3, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 4, 2, 190, 116, 111, 74, 74, 148, 60,
     ],
 };
 

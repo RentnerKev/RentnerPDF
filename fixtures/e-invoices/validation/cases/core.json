@@ -3,30 +3,16 @@
         "name": "core-cii-header-texts",
         "base": "document-allowance.en16931.cii.xml",
         "edits": [
-            [
-                "<ram:ID>INV-2026-05</ram:ID>",
-                "<ram:ID> </ram:ID>"
-            ],
+            ["<ram:ID>INV-2026-05</ram:ID>", "<ram:ID> </ram:ID>"],
             [
                 "<udt:DateTimeString format=\"102\">20261201</udt:DateTimeString>",
                 "<udt:DateTimeString format=\"610\">202612</udt:DateTimeString>"
             ],
-            [
-                "<ram:Name>Example Seller</ram:Name>",
-                "<ram:Name></ram:Name>"
-            ],
-            [
-                "<ram:Name>Example Buyer</ram:Name>",
-                "<ram:Name> </ram:Name>"
-            ]
+            ["<ram:Name>Example Seller</ram:Name>", "<ram:Name></ram:Name>"],
+            ["<ram:Name>Example Buyer</ram:Name>", "<ram:Name> </ram:Name>"]
         ],
         "expected": {
-            "errors": [
-                "BR-02",
-                "BR-03",
-                "BR-06",
-                "BR-07"
-            ],
+            "errors": ["BR-02", "BR-03", "BR-06", "BR-07"],
             "warnings": []
         }
     },
@@ -44,11 +30,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-09",
-                "BR-10",
-                "BR-11"
-            ],
+            "errors": ["BR-09", "BR-10", "BR-11"],
             "warnings": []
         }
     },
@@ -56,25 +38,15 @@
         "name": "core-cii-line-texts",
         "base": "document-allowance.en16931.cii.xml",
         "edits": [
-            [
-                "<ram:LineID>1</ram:LineID>",
-                "<ram:LineID></ram:LineID>"
-            ],
-            [
-                "<ram:Name>Consulting</ram:Name>",
-                "<ram:Name> </ram:Name>"
-            ],
+            ["<ram:LineID>1</ram:LineID>", "<ram:LineID></ram:LineID>"],
+            ["<ram:Name>Consulting</ram:Name>", "<ram:Name> </ram:Name>"],
             [
                 "<ram:BilledQuantity unitCode=\"HUR\">1.25</ram:BilledQuantity>",
                 "<ram:BilledQuantity>1.25</ram:BilledQuantity>"
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-21",
-                "BR-23",
-                "BR-25"
-            ],
+            "errors": ["BR-21", "BR-23", "BR-25"],
             "warnings": []
         }
     },
@@ -88,11 +60,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-26",
-                "BR-27",
-                "CII-SR-439"
-            ],
+            "errors": ["BR-26", "BR-27", "CII-SR-439"],
             "warnings": []
         }
     },
@@ -106,10 +74,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-27",
-                "BR-28"
-            ],
+            "errors": ["BR-27", "BR-28"],
             "warnings": []
         }
     },
@@ -123,30 +88,16 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-32",
-                "BR-33",
-                "BR-CO-21",
-                "BR-S-08"
-            ],
+            "errors": ["BR-32", "BR-33", "BR-CO-21", "BR-S-08"],
             "warnings": []
         }
     },
     {
         "name": "core-cii-allowance-without-amount",
         "base": "document-allowance.en16931.cii.xml",
-        "edits": [
-            [
-                "<ram:ActualAmount>5.00</ram:ActualAmount>",
-                ""
-            ]
-        ],
+        "edits": [["<ram:ActualAmount>5.00</ram:ActualAmount>", ""]],
         "expected": {
-            "errors": [
-                "BR-31",
-                "BR-CO-11",
-                "BR-S-08"
-            ],
+            "errors": ["BR-31", "BR-CO-11", "BR-S-08"],
             "warnings": []
         }
     },
@@ -190,10 +141,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-41",
-                "BR-43"
-            ],
+            "errors": ["BR-41", "BR-43"],
             "warnings": []
         }
     },
@@ -207,12 +155,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-18",
-                "BR-19",
-                "BR-20",
-                "BR-56"
-            ],
+            "errors": ["BR-18", "BR-19", "BR-20", "BR-56"],
             "warnings": []
         }
     },
@@ -226,9 +169,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-17"
-            ],
+            "errors": ["BR-17"],
             "warnings": []
         }
     },
@@ -242,9 +183,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-17"
-            ],
+            "errors": ["BR-17"],
             "warnings": []
         }
     },
@@ -262,10 +201,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-50",
-                "BR-51"
-            ],
+            "errors": ["BR-50", "BR-51"],
             "warnings": []
         }
     },
@@ -279,27 +215,16 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-50",
-                "BR-61",
-                "CII-SR-470"
-            ],
+            "errors": ["BR-50", "BR-61", "CII-SR-470"],
             "warnings": []
         }
     },
     {
         "name": "core-cii-payment-means-without-code",
         "base": "document-allowance.en16931.cii.xml",
-        "edits": [
-            [
-                "<ram:TypeCode>58</ram:TypeCode>",
-                ""
-            ]
-        ],
+        "edits": [["<ram:TypeCode>58</ram:TypeCode>", ""]],
         "expected": {
-            "errors": [
-                "BR-49"
-            ],
+            "errors": ["BR-49"],
             "warnings": []
         }
     },
@@ -317,10 +242,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-29",
-                "BR-CO-20"
-            ],
+            "errors": ["BR-29", "BR-CO-20"],
             "warnings": []
         }
     },
@@ -338,11 +260,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-30",
-                "BR-CO-19",
-                "CII-DT-071"
-            ],
+            "errors": ["BR-30", "BR-CO-19", "CII-DT-071"],
             "warnings": []
         }
     },
@@ -356,9 +274,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-30"
-            ],
+            "errors": ["BR-30"],
             "warnings": []
         }
     },
@@ -411,11 +327,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-52",
-                "BR-55",
-                "BR-57"
-            ],
+            "errors": ["BR-52", "BR-55", "BR-57"],
             "warnings": []
         }
     },
@@ -429,9 +341,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-CO-26"
-            ],
+            "errors": ["BR-CO-26"],
             "warnings": []
         }
     },
@@ -445,9 +355,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-CO-03"
-            ],
+            "errors": ["BR-CO-03"],
             "warnings": []
         }
     },
@@ -461,12 +369,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-47",
-                "BR-48",
-                "BR-CO-17",
-                "BR-S-01"
-            ],
+            "errors": ["BR-47", "BR-48", "BR-CO-17", "BR-S-01"],
             "warnings": []
         }
     },
@@ -501,11 +404,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-CO-14",
-                "BR-CO-18",
-                "BR-S-01"
-            ],
+            "errors": ["BR-CO-14", "BR-CO-18", "BR-S-01"],
             "warnings": []
         }
     },
@@ -519,10 +418,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-CO-04",
-                "BR-S-08"
-            ],
+            "errors": ["BR-CO-04", "BR-S-08"],
             "warnings": []
         }
     },
@@ -534,10 +430,7 @@
                 "<ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:AllowanceTotalAmount>",
                 "<ram:AllowanceTotalAmount>"
             ],
-            [
-                "<ram:TaxBasisTotalAmount>98.13</ram:TaxBasisTotalAmount>",
-                ""
-            ],
+            ["<ram:TaxBasisTotalAmount>98.13</ram:TaxBasisTotalAmount>", ""],
             [
                 "<ram:GrandTotalAmount>116.77</ram:GrandTotalAmount><ram:DuePayableAmount>116.77</ram:DuePayableAmount>",
                 ""
@@ -567,11 +460,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-16",
-                "BR-CO-10",
-                "BR-S-08"
-            ],
+            "errors": ["BR-16", "BR-CO-10", "BR-S-08"],
             "warnings": []
         }
     },
@@ -585,10 +474,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-53",
-                "BR-DEC-15"
-            ],
+            "errors": ["BR-53", "BR-DEC-15"],
             "warnings": []
         }
     },
@@ -602,9 +488,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-53"
-            ],
+            "errors": ["BR-53"],
             "warnings": []
         }
     },
@@ -612,10 +496,7 @@
         "name": "core-ubl-header-texts",
         "base": "document-allowance.en16931.ubl.xml",
         "edits": [
-            [
-                "<cbc:ID>INV-2026-05</cbc:ID>",
-                "<cbc:ID> </cbc:ID>"
-            ],
+            ["<cbc:ID>INV-2026-05</cbc:ID>", "<cbc:ID> </cbc:ID>"],
             [
                 "<cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>",
                 "<cbc:InvoiceTypeCode></cbc:InvoiceTypeCode>"
@@ -630,13 +511,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-02",
-                "BR-04",
-                "BR-06",
-                "BR-07",
-                "BR-CL-01"
-            ],
+            "errors": ["BR-02", "BR-04", "BR-06", "BR-07", "BR-CL-01"],
             "warnings": []
         }
     },
@@ -654,10 +529,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-09",
-                "BR-10"
-            ],
+            "errors": ["BR-09", "BR-10"],
             "warnings": []
         }
     },
@@ -665,31 +537,19 @@
         "name": "core-ubl-line-texts-and-prices",
         "base": "document-allowance.en16931.ubl.xml",
         "edits": [
-            [
-                "<cbc:ID>1</cbc:ID>",
-                "<cbc:ID></cbc:ID>"
-            ],
+            ["<cbc:ID>1</cbc:ID>", "<cbc:ID></cbc:ID>"],
             [
                 "<cbc:InvoicedQuantity unitCode=\"HUR\">1.25</cbc:InvoicedQuantity>",
                 "<cbc:InvoicedQuantity>1.25</cbc:InvoicedQuantity>"
             ],
-            [
-                "<cbc:Name>Consulting</cbc:Name>",
-                "<cbc:Name> </cbc:Name>"
-            ],
+            ["<cbc:Name>Consulting</cbc:Name>", "<cbc:Name> </cbc:Name>"],
             [
                 "<cbc:PriceAmount currencyID=\"EUR\">82.5</cbc:PriceAmount>",
                 "<cbc:PriceAmount currencyID=\"EUR\">-82.5</cbc:PriceAmount><cac:AllowanceCharge><cbc:ChargeIndicator>false</cbc:ChargeIndicator><cbc:Amount currencyID=\"EUR\">0.00</cbc:Amount><cbc:BaseAmount currencyID=\"EUR\">-1</cbc:BaseAmount></cac:AllowanceCharge>"
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-21",
-                "BR-23",
-                "BR-25",
-                "BR-27",
-                "BR-28"
-            ],
+            "errors": ["BR-21", "BR-23", "BR-25", "BR-27", "BR-28"],
             "warnings": []
         }
     },
@@ -703,10 +563,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-26",
-                "BR-27"
-            ],
+            "errors": ["BR-26", "BR-27"],
             "warnings": []
         }
     },
@@ -720,12 +577,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-32",
-                "BR-33",
-                "BR-CO-21",
-                "BR-S-08"
-            ],
+            "errors": ["BR-32", "BR-33", "BR-CO-21", "BR-S-08"],
             "warnings": []
         }
     },
@@ -773,10 +625,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-29",
-                "BR-CO-20"
-            ],
+            "errors": ["BR-29", "BR-CO-20"],
             "warnings": []
         }
     },
@@ -794,10 +643,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-30",
-                "BR-CO-19"
-            ],
+            "errors": ["BR-30", "BR-CO-19"],
             "warnings": []
         }
     },
@@ -815,9 +661,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-CO-03"
-            ],
+            "errors": ["BR-CO-03"],
             "warnings": []
         }
     },
@@ -857,9 +701,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-20"
-            ],
+            "errors": ["BR-20"],
             "warnings": []
         }
     },
@@ -873,12 +715,8 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-50"
-            ],
-            "warnings": [
-                "BR-51"
-            ]
+            "errors": ["BR-50"],
+            "warnings": ["BR-51"]
         }
     },
     {
@@ -891,9 +729,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-61"
-            ],
+            "errors": ["BR-61"],
             "warnings": []
         }
     },
@@ -919,13 +755,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-54",
-                "BR-62",
-                "BR-63",
-                "BR-64",
-                "BR-65"
-            ],
+            "errors": ["BR-54", "BR-62", "BR-63", "BR-64", "BR-65"],
             "warnings": []
         }
     },
@@ -943,15 +773,8 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-52",
-                "BR-55",
-                "BR-57",
-                "UBL-SR-07"
-            ],
-            "warnings": [
-                "UBL-CR-038"
-            ]
+            "errors": ["BR-52", "BR-55", "BR-57", "UBL-SR-07"],
+            "warnings": ["UBL-CR-038"]
         }
     },
     {
@@ -968,11 +791,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-CO-26",
-                "BR-S-02",
-                "BR-S-03"
-            ],
+            "errors": ["BR-CO-26", "BR-S-02", "BR-S-03"],
             "warnings": []
         }
     },
@@ -986,12 +805,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-47",
-                "BR-48",
-                "BR-CO-17",
-                "BR-S-01"
-            ],
+            "errors": ["BR-47", "BR-48", "BR-CO-17", "BR-S-01"],
             "warnings": []
         }
     },
@@ -1005,12 +819,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-45",
-                "BR-CO-17",
-                "BR-S-08",
-                "BR-S-09"
-            ],
+            "errors": ["BR-45", "BR-CO-17", "BR-S-08", "BR-S-09"],
             "warnings": []
         }
     },
@@ -1024,10 +833,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-CO-18",
-                "BR-S-01"
-            ],
+            "errors": ["BR-CO-18", "BR-S-01"],
             "warnings": []
         }
     },
@@ -1041,11 +847,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-CO-04",
-                "BR-S-08",
-                "UBL-SR-48"
-            ],
+            "errors": ["BR-CO-04", "BR-S-08", "UBL-SR-48"],
             "warnings": []
         }
     },
@@ -1081,9 +883,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-53"
-            ],
+            "errors": ["BR-53"],
             "warnings": []
         }
     },
@@ -1101,11 +901,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-04",
-                "BR-23",
-                "BR-CL-01"
-            ],
+            "errors": ["BR-04", "BR-23", "BR-CL-01"],
             "warnings": []
         }
     }

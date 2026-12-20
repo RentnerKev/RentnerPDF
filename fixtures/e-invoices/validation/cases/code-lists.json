@@ -863,5 +863,133 @@
             "errors": ["BR-CO-09"],
             "warnings": []
         }
+    },
+    {
+        "name": "code-lists-kosit-currency-std-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            ["<ram:InvoiceCurrencyCode>EUR<", "<ram:InvoiceCurrencyCode>STD<"],
+            [
+                "<ram:TaxTotalAmount currencyID=\"EUR\">",
+                "<ram:TaxTotalAmount currencyID=\"STD\">"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-kosit-currency-stn-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            ["<ram:InvoiceCurrencyCode>EUR<", "<ram:InvoiceCurrencyCode>STN<"],
+            [
+                "<ram:TaxTotalAmount currencyID=\"EUR\">",
+                "<ram:TaxTotalAmount currencyID=\"STN\">"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-03", "BR-CL-04"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-kosit-country-an-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:CityName>Berlin</ram:CityName><ram:CountryID>DE<",
+                "<ram:CityName>Berlin</ram:CityName><ram:CountryID>AN<"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-kosit-country-ss-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:CityName>Berlin</ram:CityName><ram:CountryID>DE<",
+                "<ram:CityName>Berlin</ram:CityName><ram:CountryID>SS<"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-14"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-kosit-country-ss-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:PostalZone>10115</cbc:PostalZone><cac:Country><cbc:IdentificationCode>DE<",
+                "<cbc:PostalZone>10115</cbc:PostalZone><cac:Country><cbc:IdentificationCode>SS<"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-kosit-note-subject-newer-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "</ram:IssueDateTime>",
+                "</ram:IssueDateTime><ram:IncludedNote><ram:Content>A note</ram:Content><ram:SubjectCode>BAT</ram:SubjectCode></ram:IncludedNote>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-kosit-note-subject-newer-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "</cbc:InvoiceTypeCode>",
+                "</cbc:InvoiceTypeCode><cbc:Note>#BAT#A note</cbc:Note>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-08"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-kosit-endpoint-scheme-withdrawn-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:URIID schemeID=\"EM\">seller@example.com<",
+                "<ram:URIID schemeID=\"0219\">seller@example.com<"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-kosit-endpoint-scheme-withdrawn-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:EndpointID schemeID=\"EM\">seller@example.com<",
+                "<cbc:EndpointID schemeID=\"0220\">seller@example.com<"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
     }
 ]

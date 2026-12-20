@@ -18,12 +18,16 @@ pub(super) enum CodeList {
     Reference,
     /// UNTDID 4451 text subject codes.
     TextSubject,
+    /// The text subject codes that UBL accepts: an older UNTDID 4451.
+    UblTextSubject,
     /// ISO 6523 ICD identifier schemes.
     Icd,
     /// UNTDID 7143 item type identification codes.
     ItemType,
     /// ISO 3166-1 alpha-2 country codes.
     Country,
+    /// The country codes that CII accepts: AN in place of SS.
+    CiiCountry,
     /// UNTDID 4461 payment means codes.
     PaymentMeans,
     /// UNTDID 5305 VAT category codes.
@@ -56,10 +60,10 @@ impl CodeList {
             Self::CreditNoteType => "the credit note codes of UNTDID 1001",
             Self::Currency => "ISO 4217",
             Self::Reference => "UNTDID 1153",
-            Self::TextSubject => "UNTDID 4451",
+            Self::TextSubject | Self::UblTextSubject => "UNTDID 4451",
             Self::Icd => "ISO 6523 ICD",
             Self::ItemType => "UNTDID 7143",
-            Self::Country => "ISO 3166-1 alpha-2",
+            Self::Country | Self::CiiCountry => "ISO 3166-1 alpha-2",
             Self::PaymentMeans => "UNTDID 4461",
             Self::VatCategory => "UNTDID 5305",
             Self::AllowanceReason => "UNTDID 5189",
@@ -87,6 +91,17 @@ pub(super) fn contains(list: CodeList, code: &str) -> bool {
         // UNTDID 2475; the Commission's files have neither list.
         CodeList::TaxPointDate => return matches!(code, "3" | "35" | "432"),
         CodeList::DueDate => return matches!(code, "5" | "29" | "72"),
+        // The lists of the pinned KoSIT configuration differ by syntax here.
+        CodeList::UblTextSubject => {
+            return contains(CodeList::TextSubject, code)
+                && !lists::UBL_TEXT_SUBJECTS_MISSING
+                    .split(' ')
+                    .any(|entry| entry == code);
+        }
+        CodeList::CiiCountry => {
+            return code == lists::CII_COUNTRY_ADDED
+                || code != lists::CII_COUNTRY_REMOVED && contains(CodeList::Country, code);
+        }
         CodeList::DocumentType => &lists::DOCUMENT_TYPES,
         CodeList::CreditNoteType => &lists::CREDIT_NOTE_TYPES,
         CodeList::Currency => &lists::CURRENCIES,
@@ -215,6 +230,12 @@ mod tests {
             (CodeList::ItemType, "STI"),
             (CodeList::Country, "DE"),
             (CodeList::Country, "1A"),
+            (CodeList::Country, "SS"),
+            (CodeList::CiiCountry, "AN"),
+            (CodeList::CiiCountry, "DE"),
+            (CodeList::UblTextSubject, "AAI"),
+            (CodeList::Currency, "STD"),
+            (CodeList::Eas, "0219"),
             (CodeList::PaymentMeans, "58"),
             (CodeList::PaymentMeans, "ZZZ"),
             (CodeList::VatCategory, "S"),
@@ -245,6 +266,10 @@ mod tests {
             (CodeList::Icd, "88"),
             (CodeList::Country, "EL"),
             (CodeList::Country, "D"),
+            (CodeList::Country, "AN"),
+            (CodeList::CiiCountry, "SS"),
+            (CodeList::UblTextSubject, "BAT"),
+            (CodeList::Currency, "STN"),
             (CodeList::Unit, "C6"),
             (CodeList::Unit, "ZZZZ"),
             (CodeList::Eas, "EM "),

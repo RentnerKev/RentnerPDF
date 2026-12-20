@@ -9,10 +9,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-CO-10",
-                "BR-CO-13"
-            ],
+            "errors": ["BR-CO-10", "BR-CO-13"],
             "warnings": []
         }
     },
@@ -26,10 +23,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-CO-10",
-                "BR-CO-13"
-            ],
+            "errors": ["BR-CO-10", "BR-CO-13"],
             "warnings": []
         }
     },
@@ -43,10 +37,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-CO-11",
-                "BR-CO-13"
-            ],
+            "errors": ["BR-CO-11", "BR-CO-13"],
             "warnings": []
         }
     },
@@ -60,10 +51,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-CO-11",
-                "BR-CO-13"
-            ],
+            "errors": ["BR-CO-11", "BR-CO-13"],
             "warnings": []
         }
     },
@@ -77,10 +65,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-CO-11",
-                "BR-CO-13"
-            ],
+            "errors": ["BR-CO-11", "BR-CO-13"],
             "warnings": []
         }
     },
@@ -94,10 +79,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-CO-12",
-                "BR-CO-13"
-            ],
+            "errors": ["BR-CO-12", "BR-CO-13"],
             "warnings": []
         }
     },
@@ -111,10 +93,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-CO-12",
-                "BR-CO-13"
-            ],
+            "errors": ["BR-CO-12", "BR-CO-13"],
             "warnings": []
         }
     },
@@ -128,10 +107,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-CO-13",
-                "BR-CO-15"
-            ],
+            "errors": ["BR-CO-13", "BR-CO-15"],
             "warnings": []
         }
     },
@@ -145,10 +121,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-CO-13",
-                "BR-CO-15"
-            ],
+            "errors": ["BR-CO-13", "BR-CO-15"],
             "warnings": []
         }
     },
@@ -162,10 +135,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-CO-14",
-                "BR-CO-15"
-            ],
+            "errors": ["BR-CO-14", "BR-CO-15"],
             "warnings": []
         }
     },
@@ -179,10 +149,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-CO-14",
-                "BR-CO-15"
-            ],
+            "errors": ["BR-CO-14", "BR-CO-15"],
             "warnings": []
         }
     },
@@ -196,9 +163,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-CO-15"
-            ],
+            "errors": ["BR-CO-15"],
             "warnings": []
         }
     },
@@ -212,9 +177,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-CO-15"
-            ],
+            "errors": ["BR-CO-15"],
             "warnings": []
         }
     },
@@ -228,9 +191,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-CO-16"
-            ],
+            "errors": ["BR-CO-16"],
             "warnings": []
         }
     },
@@ -244,9 +205,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-CO-16"
-            ],
+            "errors": ["BR-CO-16"],
             "warnings": []
         }
     },
@@ -292,9 +251,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-S-09"
-            ],
+            "errors": ["BR-S-09"],
             "warnings": []
         }
     },
@@ -312,10 +269,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-CO-17",
-                "BR-S-09"
-            ],
+            "errors": ["BR-CO-17", "BR-S-09"],
             "warnings": []
         }
     },
@@ -333,10 +287,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-CO-17",
-                "BR-S-09"
-            ],
+            "errors": ["BR-CO-17", "BR-S-09"],
             "warnings": []
         }
     },
@@ -498,11 +449,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-CO-14",
-                "BR-CO-15",
-                "BR-DEC-13"
-            ],
+            "errors": ["BR-CO-14", "BR-CO-15", "BR-DEC-13"],
             "warnings": []
         }
     },
@@ -516,11 +463,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-CO-14",
-                "BR-CO-15",
-                "UBL-DT-01"
-            ],
+            "errors": ["BR-CO-14", "BR-CO-15", "UBL-DT-01"],
             "warnings": []
         }
     },
@@ -538,9 +481,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "BR-DEC-15"
-            ],
+            "errors": ["BR-DEC-15"],
             "warnings": []
         }
     },
@@ -558,9 +499,7 @@
             ]
         ],
         "expected": {
-            "errors": [
-                "UBL-DT-01"
-            ],
+            "errors": ["UBL-DT-01"],
             "warnings": []
         }
     }
