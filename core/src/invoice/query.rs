@@ -267,6 +267,18 @@ const XRECHNUNG: [&str; 3] = [
 /// The profiles of Factur-X and ZUGFeRD 2.x by their specifications.
 const FACTUR_X: [&str; 2] = ["urn:factur-x.eu:1p0:", "urn:zugferd.de:2p0:"];
 
+/// True for the specification `family` of XRechnung with a version such as
+/// `3.0`: numbers separated by dots, at least two of them.
+fn is_xrechnung(part: &str, family: &str) -> bool {
+    part.strip_prefix(family).is_some_and(|version| {
+        let mut numbers = version.split('.');
+        let all_digits = numbers
+            .clone()
+            .all(|number| !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit()));
+        all_digits && numbers.nth(1).is_some()
+    })
+}
+
 /// The known profile that a specification identifier (BT-24) names, case
 /// ignored. Each `#` adds a specification that the identifier conforms to;
 /// the last one names the profile of Factur-X and ZUGFeRD.
@@ -279,7 +291,7 @@ pub(super) fn profile(specification_id: Option<&Value>) -> Option<Profile> {
     }
     if id
         .split('#')
-        .any(|part| XRECHNUNG.iter().any(|family| part.starts_with(family)))
+        .any(|part| XRECHNUNG.iter().any(|family| is_xrechnung(part, family)))
     {
         return Some(Profile::XRechnung);
     }

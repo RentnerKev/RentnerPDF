@@ -269,6 +269,13 @@ fn profiles_follow_the_specification_identifier() {
         ("urn:custom:basic", None),
         ("urn:custom:extended", None),
         ("urn:custom:not-xrechnung", None),
+        ("urn:xeinkauf.de:kosit:xrechnung_not-a-version", None),
+        ("urn:xeinkauf.de:kosit:xrechnung_3", None),
+        ("urn:xeinkauf.de:kosit:xrechnung_3.", None),
+        (
+            "urn:xoev-de:kosit:standard:xrechnung_2.3.1",
+            Some("XRECHNUNG"),
+        ),
         ("urn:factur-x.eu:1p0:other", None),
         ("urn:factur-x.eu:1p0:basic#urn:custom:basic", None),
     ];
