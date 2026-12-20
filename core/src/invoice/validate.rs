@@ -25,6 +25,7 @@
 //! assert!(report.findings.iter().any(|finding| finding.rule == "BR-03"));
 //! ```
 
+mod codes;
 mod decimal;
 mod finding;
 mod json;
