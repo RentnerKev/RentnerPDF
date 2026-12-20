@@ -46,6 +46,11 @@ export interface ViewerAnnotations {
         readonly handleText: (id: number, text: string) => void
         readonly handleMove: (id: number, x: number, y: number) => void
         readonly handleRemove: (id: number) => void
+        /**
+         * Shows the marks of a tool, such as the values of an invoice, on
+         * the pages. They are neither in the list nor in the file.
+         */
+        readonly handleMarks: (marks: readonly ViewerAnnotation[]) => void
     }
 }
 
@@ -83,11 +88,13 @@ export function useViewerAnnotations(
     const [isPlacing, setPlacing] = useState(false)
     const [focused, setFocused] = useState<{ readonly id: number }>()
     const [message, setMessage] = useState<string>()
+    const [marks, setMarks] = useState(emptyAnnotations)
     if (current.session !== session) {
         setCurrent(initial)
         setPlacing(false)
         setFocused(undefined)
         setMessage(undefined)
+        setMarks(emptyAnnotations)
     }
     const items = current.session === session ? current.items : emptyAnnotations
     const latest = useRef({ ...options, items })
@@ -248,19 +255,20 @@ export function useViewerAnnotations(
                 change(present.filter((item) => item !== removed))
                 setMessage(`Removed the ${nameOf(removed.annotation)}`)
             },
+            handleMarks: setMarks,
         }
     }, [addComment, change, comment, highlight])
 
     const byPage = useMemo(() => {
         const pages = new Map<number, ViewerAnnotation[]>()
-        for (const item of items) {
+        for (const item of [...items, ...marks]) {
             const { pageIndex } = item.annotation
             const list = pages.get(pageIndex)
             if (list) list.push(item)
             else pages.set(pageIndex, [item])
         }
         return pages
-    }, [items])
+    }, [items, marks])
 
     return useMemo(
         () => ({

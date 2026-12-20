@@ -26,5 +26,14 @@ export const invoiceCss = `@layer base{${rules(
         `§invoiceTotals¨ tr:last-child>*{color:inherit;font-weight:600}` +
         `§invoiceLineButton¨{border:0;°0;¬transparent;color:¦accent);font:inherit;text-align:start;cursor:pointer}` +
         `§invoiceLineDetails¨{°2px 4px 8px 14px}` +
+        `§invoiceNote¨,§invoiceComparisonSummary¨{margin:0 0 6px;color:¦muted)}` +
+        `§invoiceComparison¨{display:grid;margin:0;°0;list-style:none}` +
+        `§invoiceComparedField¨{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:2px 8px;°4px 0;µ}` +
+        `§invoiceComparedField¨>:nth-child(odd){color:¦muted)}` +
+        `§invoiceComparedField¨>:last-child{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}` +
+        `§invoiceComparisonStatus¨{font-weight:600}` +
+        `& [data-status="different"]>[data-pdf-part~="invoiceComparisonStatus"]{color:#b42318;color:light-dark(#b42318,#fca5a5)}` +
+        `& [data-status="match"]>[data-pdf-part~="invoiceComparisonStatus"]{color:inherit;font-weight:500}` +
+        `§invoiceJumpButton¨{min-height:24px;°0 6px;font-size:12px}` +
         `}`,
 )}}`

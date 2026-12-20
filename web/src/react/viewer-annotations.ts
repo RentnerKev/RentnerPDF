@@ -143,7 +143,12 @@ export function markSelection(
 /** The boxes of a search match, with letters of equal width in a run. */
 export function markMatch(
     runs: readonly PdfTextRun[],
-    { firstRun, lastRun, start, end }: PdfSearchMatch,
+    {
+        firstRun,
+        lastRun,
+        start,
+        end,
+    }: Pick<PdfSearchMatch, 'firstRun' | 'lastRun' | 'start' | 'end'>,
 ): TextMark {
     const parts = []
     for (let index = firstRun; index <= lastRun; index++) {

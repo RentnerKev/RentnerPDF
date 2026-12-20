@@ -38,6 +38,7 @@ import {
 } from './client-root.ts'
 import { withPageDocument } from './page-document.ts'
 import { fixture } from '../fixtures.ts'
+import { germanPage, runsOf } from './Components/InvoiceView/invoice-pages.ts'
 
 // React exposes act() in its development build.
 const clientTest = test.skipIf(process.env.NODE_ENV === 'production')
@@ -420,6 +421,7 @@ clientTest('shows the invoice data of the PDF and saves its XML', async () => {
             await until(() => byTag(panel, 'H3').length > 0)
             expect(panel.getAttribute('data-pdf-part')).toBe('invoicePanel')
             expect(headings(panel)).toEqual([
+                'Comparison with the pages',
                 'Document',
                 'Parties',
                 'Delivery',
@@ -479,6 +481,7 @@ clientTest('shows the invoice data of a UBL credit note', async () => {
             const panel = get('Invoice data')
             await until(() => byTag(panel, 'H3').length > 0)
             expect(headings(panel)).toEqual([
+                'Comparison with the pages',
                 'Document',
                 'Parties',
                 'Delivery',
@@ -507,6 +510,56 @@ clientTest('shows the invoice data of a UBL credit note', async () => {
         { tools: invoiceTools, sidebar: 'invoice' },
     )
 })
+
+/** The marks on the pages. */
+const pageMarks = (viewport: HostElement) =>
+    viewport.findAll((element) =>
+        (element.getAttribute('data-pdf-part') ?? '')
+            .split(' ')
+            .includes('mark'),
+    )
+
+clientTest(
+    'marks the values of the invoice on the pages and goes to them',
+    async () => {
+        const pages = [germanPage.slice(0, 10), germanPage.slice(10), []]
+        const document = fakeDocument({
+            getInvoiceFile: async () =>
+                invoiceFile(fixture('zugferd/factur-x.xml')),
+            getPageContent: async (index) => ({
+                ...emptyPage,
+                text: runsOf(pages[index] ?? []),
+            }),
+        })
+        const changes: (readonly PdfAnnotation[])[] = []
+        await withViewer(
+            ready(document),
+            async ({ get, click, until, update, viewport, errors }) => {
+                const panel = get('Invoice data')
+                await until(() => panel.textContent.includes('15 matching'))
+                await until(() => pageMarks(viewport).length > 0)
+                // The first page shows the parties, the number and the date.
+                expect(pageMarks(viewport)).toHaveLength(4)
+                await click('Amount due on page 2')
+                // The amount stands on the third line of the second page.
+                expect(viewport.scrollTop).toBe(820 + 50 + 2 * 14)
+                await click('Invoice number on page 1')
+                expect(viewport.scrollTop).toBe(50 + 4 * 14)
+                // The marks are no highlights of the reader.
+                expect(changes).toEqual([])
+                await update({ sidebar: false })
+                await until(() => pageMarks(viewport).length === 0)
+                expect(errors).toEqual([])
+            },
+            {
+                tools: { ...invoiceTools, annotations: annotationTools },
+                sidebar: 'invoice',
+                onAnnotationsChange: (annotations) =>
+                    void changes.push(annotations),
+            },
+        )
+    },
+)
 
 clientTest('brings the styles of the invoice tab with the nonce', async () => {
     const document = fakeDocument({
@@ -1475,6 +1528,11 @@ clientTest(
                     'Invoice number',
                     'RE-2026-0042',
                 ])
+                // Without pages, there is nothing to compare the invoice with.
+                expect(headings(panel)[0]).toBe('Document')
+                expect(headings(panel)).not.toContain(
+                    'Comparison with the pages',
+                )
                 // The pages wait for the next PDF out of sight.
                 expect(viewport.getAttribute('hidden')).toBe('')
                 expect(viewport.children).toEqual([])
