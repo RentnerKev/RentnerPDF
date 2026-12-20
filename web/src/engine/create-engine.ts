@@ -3,6 +3,7 @@ import { arrayBufferBytes } from './array-buffer-bytes.ts'
 import { loadBackend } from './backend.ts'
 import { loadDefaultFonts } from './default-fonts.ts'
 import { withEncodedDocument } from './encode.ts'
+import { rememberAssetBase } from './engine-asset-base.ts'
 import { toRentnerPdfError } from './errors.ts'
 import { fontBytes } from './fonts.ts'
 import { ASYNC_DISPOSE, DISPOSE, EngineLifecycle } from './lifecycle.ts'
@@ -46,6 +47,7 @@ export async function createEngine(
     options: EngineOptions = {},
 ): Promise<Engine> {
     const prepared = prepareEngineOptions(options)
+    rememberAssetBase(prepared.assetBaseUrl)
     const lifecycle = new EngineLifecycle()
     const loadingBackend = loadBackend(options.backend ?? 'auto', {
         module: options.wasmModule,

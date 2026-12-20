@@ -19,6 +19,8 @@ import { megabytes, outputFiles, type OutputFile } from './traced-package.ts'
 // - the invoice route renders two pages on the WebAssembly engine,
 // - renderXmlInvoice() reads invoice XML with the bundled reader and renders
 //   its view without embedding the XML,
+// - invoiceToXml() validates the XML it writes with the bundled invoice
+//   module at once, with the full rules,
 // - createEngine() without fonts explains what a Worker must pass.
 
 interface WorkerdSmokeOptions {
@@ -119,6 +121,25 @@ async function checkXmlInvoice(origin: string): Promise<void> {
     console.log('ok: Cloudflare Workers: renderXmlInvoice() renders the view')
 }
 
+/** invoiceToXml() validates with the bundled invoice module, synchronously. */
+async function checkGeneratedInvoice(origin: string): Promise<void> {
+    const response = await fetch(`${origin}/generated-invoice`, {
+        signal: AbortSignal.timeout(30_000),
+    })
+    const text = await response.text()
+    const expected = JSON.stringify({
+        valid: true,
+        invalid: 'INVOICE_INVALID BR-CL-14 full',
+    })
+    if (response.status !== 200 || text !== expected)
+        throw new Error(
+            `Cloudflare Workers: invoiceToXml(): status ${response.status}, ${text.slice(0, 300)}`,
+        )
+    console.log(
+        'ok: Cloudflare Workers: invoiceToXml() checks the full rules at once',
+    )
+}
+
 /** Runs the Worker in local workerd and checks its routes. */
 async function serveWorker(
     project: string,
@@ -150,6 +171,7 @@ async function serveWorker(
                 'wasm',
             )
             await checkXmlInvoice(origin)
+            await checkGeneratedInvoice(origin)
             const response = await fetch(`${origin}/default-font`, {
                 signal: AbortSignal.timeout(30_000),
             })

@@ -7,9 +7,14 @@ import type {
 } from './Types/presentation.ts'
 import { invoiceError } from './validation.ts'
 
+/**
+ * The attributes and invoice context of a document with `eInvoice`; a
+ * `sync` output cannot wait for the validation of its XML to load.
+ */
 export function prepareInvoiceDocument(
     attributes: DocumentAttributes,
     options: EInvoiceOptions,
+    sync: boolean,
 ): PreparedInvoiceDocument {
     const invoice = options?.invoice
     if (typeof invoice?.[invoiceDocument] !== 'function') {
@@ -19,7 +24,7 @@ export function prepareInvoiceDocument(
             'Expected an invoice from createInvoice()',
         )
     }
-    return invoice[invoiceDocument](attributes, options.profile)
+    return invoice[invoiceDocument](attributes, options.profile, sync)
 }
 
 /** Resolves a component's invoice or reports the missing document context. */

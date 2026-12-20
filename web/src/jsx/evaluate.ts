@@ -6,6 +6,7 @@
 // rejects with `ABORTED` at once instead of waiting for pending components.
 import { hostName } from '../components/host.ts'
 import { inlineTextFields, linkDestination } from '../components/inline-text.ts'
+import { InvoiceSyncContext } from '../components/invoice-sync-context.ts'
 import { REACT_COMPONENT } from '../components/react-component.ts'
 import type { HostName } from '../components/Types/host.ts'
 import type {
@@ -943,14 +944,23 @@ export async function evaluate(
     return finish(items, evaluation)
 }
 
-/** Evaluates an element tree synchronously; async components are errors. */
+/**
+ * Evaluates an element tree synchronously; async components are errors. A
+ * document with `eInvoice` validates its XML only with a module that is
+ * loaded or loads at once.
+ */
 export function evaluateSync(element: PdfElement): Evaluated {
     const evaluation: Evaluation = {
         sync: true,
         elements: undefined,
         signal: undefined,
     }
-    const items = evaluateNode(element, null, evaluation)
+    const scope: Scope = {
+        context: InvoiceSyncContext as Scope['context'],
+        value: true,
+        parent: null,
+    }
+    const items = evaluateNode(element, scope, evaluation)
     if (items instanceof Promise) {
         void items.catch(ignore)
         throw invalid(

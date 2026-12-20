@@ -8,8 +8,10 @@ import type { RentnerPdfWarningCode } from './render-result.ts'
  * letterhead in a document with a `standard`, which only the native engine
  * draws. `INVALID_PAGE_SELECTION` and `UNSUPPORTED_PDF` come from
  * `exportPages` and `mergePdfs`. `INVOICE_INVALID` is an invoice that breaks
- * a business rule (`details.rule`), or invoice XML that `renderXmlInvoice()`
- * cannot read (`details.status`).
+ * a business rule (`details.rule`; `details.validation` is `basic` for the
+ * rules of the input and `full` for those of the written XML, with its
+ * findings as JSON in `details.findings`), or invoice XML that
+ * `renderXmlInvoice()` cannot read (`details.status`).
  */
 export type RentnerPdfErrorCode =
     | 'INVALID_DOCUMENT'

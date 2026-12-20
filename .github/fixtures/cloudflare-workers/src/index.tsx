@@ -4,6 +4,7 @@
 import { createEngine, type Engine, renderXmlInvoice } from '@rentnerkev/pdf'
 import bold from '@rentnerkev/pdf/fonts/NotoSans-Bold.ttf'
 import regular from '@rentnerkev/pdf/fonts/NotoSans-Regular.ttf'
+import { generatedInvoice } from './generated-invoice.ts'
 import { Invoice } from './invoice.tsx'
 import { invoiceXml } from './xml-invoice.ts'
 
@@ -72,6 +73,8 @@ export default {
                 return xmlInvoice()
             case '/default-font':
                 return defaultFont()
+            case '/generated-invoice':
+                return generatedInvoice()
             default:
                 return new Response('Not found', { status: 404 })
         }
