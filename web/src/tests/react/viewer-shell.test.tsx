@@ -1,6 +1,14 @@
 /** @jsxImportSource react */
 import { expect, test } from 'bun:test'
 import * as React from 'react'
+import {
+    invoiceWasmReader,
+    readWithin,
+} from '../../invoice/wasm-invoice-reader.ts'
+import {
+    invoiceReader,
+    type ViewerInvoiceReader,
+} from '../../viewer/document.ts'
 import type {
     PdfAnnotation,
     PdfFileOptions,
@@ -658,6 +666,42 @@ clientTest('offers the XML to save while the invoice is read', async () => {
         { tools: invoiceTools, sidebar: 'invoice' },
     )
 })
+
+clientTest(
+    'reads the invoice in the worker where the page cannot',
+    async () => {
+        const xml = fixture('zugferd/factur-x.xml')
+        const wasm = invoiceWasmReader(
+            new URL('../../wasm/pkg/rentnerpdf_invoice.wasm', import.meta.url),
+        )
+        const asked: (Uint8Array | string)[] = []
+        const reader: ViewerInvoiceReader = {
+            // A copy that no page compiles, as under a policy without
+            // 'wasm-unsafe-eval'.
+            wasm: new URL('data:application/wasm;base64,AA=='),
+            read: async (input, limits) => {
+                asked.push(input)
+                return readWithin(await wasm, input, limits)
+            },
+        }
+        const document = {
+            ...fakeDocument({ getInvoiceFile: async () => invoiceFile(xml) }),
+            [invoiceReader]: reader,
+        }
+        await withViewer(
+            ready(document),
+            async ({ get, until, errors }) => {
+                const panel = get('Invoice data')
+                await until(() => byTag(panel, 'H3').length > 0)
+                expect(panel.textContent).toContain('RE-2026-0042')
+                expect(labels(panel.parentNode!)).toContain('Download XML')
+                expect(asked).toEqual([new Uint8Array(xml)])
+                expect(errors).toEqual([])
+            },
+            { tools: invoiceTools, sidebar: 'invoice' },
+        )
+    },
+)
 
 clientTest(
     'offers the invoice data only when the app asks for it',

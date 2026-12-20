@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { readXmlInvoiceFrom } from '../../invoice/read-xml-invoice.ts'
 import type { XmlInvoiceReading } from '../../invoice/Types/xml-invoice.ts'
-import { invoiceWasmUrlOf } from '../../viewer/client.ts'
 import type { PdfInvoiceFile, PdfViewerDocument } from '../../viewer/core.ts'
+import { readDocumentInvoice } from '../../viewer/read-invoice.ts'
 import { downloadBlob, safeFileName } from '../viewer-files.ts'
 
 /** What the reader of the PDF learns about its invoice data. */
@@ -38,8 +37,7 @@ async function readInvoice(
     onFile(file)
     try {
         const bytes = new Uint8Array(await file.xml.arrayBuffer())
-        const wasm = invoiceWasmUrlOf(document)
-        const reading = await readXmlInvoiceFrom(wasm, bytes, {}, signal)
+        const reading = await readDocumentInvoice(document, bytes, signal)
         return { invoice: { ...reading, file } }
     } catch (error) {
         // Without the reader, the original XML can still be saved.

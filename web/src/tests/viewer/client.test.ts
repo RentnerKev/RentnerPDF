@@ -3,6 +3,11 @@
 import { describe, expect, test } from 'bun:test'
 import { PDF } from '@libpdf/core'
 import { openPdf, PdfPasswordError } from '../../viewer/core.ts'
+import {
+    invoiceReader,
+    type InternalViewerDocument,
+} from '../../viewer/document.ts'
+import { readDocumentInvoice } from '../../viewer/read-invoice.ts'
 import type {
     ViewerRequest,
     ViewerResponse,
@@ -42,6 +47,30 @@ async function withWorkers(
         await run(terminated)
     } finally {
         globalThis.Worker = Worker
+    }
+}
+
+/**
+ * Serves a copy of the invoice reader that no page compiles, as under a
+ * policy without 'wasm-unsafe-eval', and counts its downloads.
+ */
+async function withRefusedReader(
+    run: (assetBaseUrl: string, downloads: () => number) => Promise<void>,
+): Promise<void> {
+    let downloads = 0
+    const server = Bun.serve({
+        port: 0,
+        fetch() {
+            downloads++
+            return new Response('not WebAssembly', {
+                headers: { 'content-type': 'application/wasm' },
+            })
+        },
+    })
+    try {
+        await run(server.url.href, () => downloads)
+    } finally {
+        await server.stop(true)
     }
 }
 
@@ -235,6 +264,162 @@ describe('a locked file', () => {
             pdf.getPdfBlob({ formValues: { notes: 'x' } }),
         ).rejects.toThrow('Cannot modify encrypted PDF forms')
         pdf.close()
+    })
+})
+
+describe('invoice data', () => {
+    const xml = new Uint8Array(fixture('zugferd/factur-x.xml'))
+    const unsupported = { status: 'unsupported' } as const
+    const readInWorker = {
+        type: 'invoiceReading',
+        json: JSON.stringify(unsupported),
+    }
+
+    test('the page reads the XML where it can instantiate the reader', async () => {
+        await withWorkers(
+            (request) => (request.type === 'open' ? opened() : readInWorker),
+            async () => {
+                const pdf = await openPdf(file)
+                const reading = await readDocumentInvoice(
+                    pdf,
+                    xml,
+                    new AbortController().signal,
+                )
+                expect(reading).toMatchObject({
+                    status: 'ready',
+                    invoice: { number: { value: 'RE-2026-0042' } },
+                })
+                pdf.close()
+            },
+        )
+    })
+
+    test('the worker reads the XML that the page cannot', async () => {
+        const asked: ViewerRequest[] = []
+        await withRefusedReader(async (assetBaseUrl, downloads) =>
+            withWorkers(
+                (request) => {
+                    if (request.type === 'open') return opened()
+                    asked.push(request)
+                    return readInWorker
+                },
+                async () => {
+                    const pdf = await openPdf(file, { assetBaseUrl })
+                    const { signal } = new AbortController()
+                    expect(await readDocumentInvoice(pdf, xml, signal)).toEqual(
+                        unsupported,
+                    )
+                    expect(asked).toEqual([
+                        {
+                            type: 'readInvoice',
+                            xml,
+                            limits: {
+                                maxInputBytes: 32 * 1024 * 1024,
+                                maxDepth: 64,
+                                maxElements: 1_000_000,
+                                maxAttributes: 1_000_000,
+                            },
+                        },
+                    ])
+                    // The page does not try its copy again.
+                    expect(await readDocumentInvoice(pdf, xml, signal)).toEqual(
+                        unsupported,
+                    )
+                    expect(asked).toHaveLength(2)
+                    expect(downloads()).toBe(1)
+                    await expect(
+                        readDocumentInvoice(pdf, xml, AbortSignal.abort()),
+                    ).rejects.toMatchObject({ name: 'AbortError' })
+                    expect(asked).toHaveLength(2)
+                    pdf.close()
+                },
+            ),
+        )
+    })
+
+    test('a reading given up stops the worker, and the next one gets another', async () => {
+        await withRefusedReader(async (assetBaseUrl) =>
+            withWorkers(
+                (request, worker) => {
+                    if (request.type === 'open') return opened()
+                    // The first worker never answers.
+                    return worker === 1 ? new Event('idle') : readInWorker
+                },
+                async (terminated) => {
+                    const pdf = await openPdf(file, { assetBaseUrl })
+                    const controller = new AbortController()
+                    const reading = readDocumentInvoice(
+                        pdf,
+                        xml,
+                        controller.signal,
+                    )
+                    await Bun.sleep(10)
+                    controller.abort()
+                    await expect(reading).rejects.toMatchObject({
+                        code: 'ABORTED',
+                    })
+                    expect(terminated).toEqual([1])
+                    expect(
+                        await readDocumentInvoice(
+                            pdf,
+                            xml,
+                            new AbortController().signal,
+                        ),
+                    ).toEqual(unsupported)
+                    pdf.close()
+                },
+            ),
+        )
+    })
+
+    test('the bundled worker reads with the reader next to its script', async () => {
+        const pdf = await openPdf(fixture('pdf/letterhead.pdf'))
+        try {
+            const reader = (pdf as InternalViewerDocument)[invoiceReader]!
+            const json = await reader.read(xml, {
+                maxInputBytes: xml.byteLength,
+                maxDepth: 64,
+                maxElements: 10_000,
+                maxAttributes: 10_000,
+            })
+            expect(JSON.parse(json)).toMatchObject({
+                status: 'ready',
+                invoice: { number: { value: 'RE-2026-0042' } },
+            })
+            // The document stays open beside the reader.
+            expect((await pdf.renderPage(0)).width).toBeGreaterThan(0)
+        } finally {
+            pdf.close()
+        }
+    })
+
+    test('the worker answers with a reading or an error', async () => {
+        await withRefusedReader(async (assetBaseUrl) =>
+            withWorkers(
+                (request, worker) => {
+                    if (request.type === 'open') return opened()
+                    return worker === 1
+                        ? { type: 'outline', items: [] }
+                        : {
+                              type: 'failed',
+                              error: { name: 'Error', message: 'no reader' },
+                          }
+                },
+                async () => {
+                    const { signal } = new AbortController()
+                    const pdf = await openPdf(file, { assetBaseUrl })
+                    await expect(
+                        readDocumentInvoice(pdf, xml, signal),
+                    ).rejects.toThrow('Expected a reading of invoice data')
+                    pdf.close()
+                    const next = await openPdf(file, { assetBaseUrl })
+                    await expect(
+                        readDocumentInvoice(next, xml, signal),
+                    ).rejects.toThrow('no reader')
+                    next.close()
+                },
+            ),
+        )
     })
 })
 

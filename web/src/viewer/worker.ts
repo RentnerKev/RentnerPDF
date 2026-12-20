@@ -1,7 +1,12 @@
-// Bundled as a dedicated module worker next to the two viewer binaries.
+// Bundled as a dedicated module worker next to the two viewer binaries and
+// the invoice reader.
 import { defaultFontFiles, readFontFiles } from '../engine/default-fonts.ts'
 import { engineError, withEngineErrorData } from '../engine/errors.ts'
 import { mergeParts, pageEntries } from '../engine/page-export.ts'
+import {
+    invoiceWasmReader,
+    readWithin,
+} from '../invoice/wasm-invoice-reader.ts'
 import * as binding from '../wasm/abi.ts'
 import { compile } from '../wasm/instance.ts'
 import type { WasmEngine } from '../wasm/values.ts'
@@ -125,6 +130,10 @@ const viewerUrl = withScriptQuery(
 )
 const layoutUrl = withScriptQuery(
     new URL('./rentnerpdf_viewer_layout.wasm', import.meta.url),
+)
+// Read invoice XML for a page that cannot instantiate the reader itself.
+const invoiceUrl = withScriptQuery(
+    new URL('./rentnerpdf_invoice.wasm', import.meta.url),
 )
 const fontUrls = {
     'NotoSans-Regular.ttf': withScriptQuery(
@@ -799,6 +808,15 @@ async function answer(request: ViewerRequest): Promise<void> {
             post({ type: 'invoice', file: readInvoice(reader) })
             return
         }
+        case 'readInvoice': {
+            // The reader has its own module, apart from the open document.
+            const read = await invoiceWasmReader(invoiceUrl)
+            post({
+                type: 'invoiceReading',
+                json: readWithin(read, request.xml, request.limits),
+            })
+            return
+        }
         case 'fill': {
             if (!viewer) throw new Error('PDF viewer has no open document')
             const filled = await fill(viewer, request)
@@ -857,6 +875,7 @@ function isViewerRequest(value: unknown): value is ViewerRequest {
         type === 'fill' ||
         type === 'outline' ||
         type === 'invoice' ||
+        type === 'readInvoice' ||
         type === 'export'
     )
 }

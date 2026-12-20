@@ -4,16 +4,21 @@ import type {
     XmlInvoiceReading,
     XmlInvoiceReadOptions,
 } from './Types/xml-invoice.ts'
+import type {
+    XmlInvoiceJsonReader,
+    XmlInvoiceReadLimits,
+} from './Types/xml-invoice-reader.ts'
+import { readWithin } from './wasm-invoice-reader.ts'
 import { xmlInvoiceReader } from './xml-invoice-reader.ts'
 
-const defaultLimits: Required<XmlInvoiceLimits> = {
+const defaultLimits: XmlInvoiceReadLimits = {
     maxInputBytes: 32 * 1024 * 1024,
     maxDepth: 64,
     maxElements: 1_000_000,
     maxAttributes: 1_000_000,
 }
 
-function limitsOf(limits: XmlInvoiceLimits = {}): Required<XmlInvoiceLimits> {
+function limitsOf(limits: XmlInvoiceLimits = {}): XmlInvoiceReadLimits {
     const limit = (name: keyof XmlInvoiceLimits): number => {
         const value = limits[name] ?? defaultLimits[name]
         if (typeof value !== 'number' || !(value >= 0))
@@ -72,13 +77,34 @@ export async function readXmlInvoice(
 }
 
 /**
- * `readXmlInvoice()` with the WebAssembly module at `wasm`, such as the copy
- * that bundlers emit for the viewer; the package's own without it. An
- * aborted `signal` rejects once the reader has loaded, before the XML is
- * read.
+ * `readXmlInvoice()` with the WebAssembly module at `wasm`; the package's
+ * own without it. An aborted `signal` rejects once the reader has loaded,
+ * before the XML is read.
  */
 export async function readXmlInvoiceFrom(
     wasm: URL | undefined,
+    xml: string | Uint8Array,
+    options: XmlInvoiceReadOptions = {},
+    signal?: AbortSignal,
+): Promise<XmlInvoiceReading> {
+    return readXmlInvoiceWith(
+        async () => {
+            const read = await xmlInvoiceReader(wasm)
+            return (input, limits) => readWithin(read, input, limits)
+        },
+        xml,
+        options,
+        signal,
+    )
+}
+
+/**
+ * `readXmlInvoice()` with the reader that `load` gives, such as one in the
+ * viewer's worker. An aborted `signal` rejects once the reader has loaded,
+ * before the XML is read.
+ */
+export async function readXmlInvoiceWith(
+    load: () => Promise<XmlInvoiceJsonReader>,
     xml: string | Uint8Array,
     options: XmlInvoiceReadOptions = {},
     signal?: AbortSignal,
@@ -92,19 +118,10 @@ export async function readXmlInvoiceFrom(
             reason: 'limit',
             message: `The XML is larger than ${limits.maxInputBytes} bytes`,
         }
-    const read = await xmlInvoiceReader(wasm)
+    const read = await load()
     // Loading can take a while: skip the XML of a request given up meanwhile.
     signal?.throwIfAborted()
-    const reading: unknown = JSON.parse(
-        read(
-            xml,
-            typeof xml === 'string',
-            limits.maxInputBytes,
-            limits.maxDepth,
-            limits.maxElements,
-            limits.maxAttributes,
-        ),
-    )
+    const reading: unknown = JSON.parse(await read(xml, limits))
     withUndefined(reading)
     return reading as XmlInvoiceReading
 }
