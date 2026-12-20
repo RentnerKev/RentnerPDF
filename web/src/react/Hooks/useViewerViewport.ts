@@ -71,6 +71,7 @@ export function useViewerViewport(
     sizes: readonly PdfPageSize[] | undefined,
     session: object | undefined,
     selectedScale: number | undefined,
+    fitLimit: number,
     rotation: ViewerRotation,
     pageMode: PdfViewerPageMode,
     selectedPage: number | undefined,
@@ -109,6 +110,7 @@ export function useViewerViewport(
             rotation,
             pageMode === 'spread' ? sizes?.[1] : undefined,
             metrics.ratio,
+            fitLimit,
         )
     const scale = fit(metrics.width)
     const rasterScale = fit(settledWidth || metrics.width)

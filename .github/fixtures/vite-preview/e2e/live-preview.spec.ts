@@ -239,6 +239,27 @@ for (const deviceScaleFactor of [1, 1.5])
         })
     })
 
+test('page-width fills the width beyond 100% pixel for pixel', async ({
+    page,
+}) => {
+    await open(page, 'zoom=page-width')
+    const canvas = firstCanvas(page)
+    await expect.poll(() => canvasOnScreen(canvas)).toMatch(pixelForPixel)
+    const pane = preview(page).getByRole('region', { name: 'PDF pages' })
+    const room = await pane.evaluate((element) => ({
+        // The inset of 20 pixels on both sides stays free.
+        width: element.clientWidth - 40,
+        overflow: element.scrollWidth - element.clientWidth,
+    }))
+    const width = await canvas.evaluate(
+        (element) => element.getBoundingClientRect().width,
+    )
+    expect(width).toBeGreaterThan(596)
+    expect(room.width - width).toBeGreaterThanOrEqual(0)
+    expect(room.width - width).toBeLessThanOrEqual(1)
+    expect(room.overflow).toBe(0)
+})
+
 test('a click reports the id and the data attributes', async ({ page }) => {
     await open(page)
     await preview(page).getByText('Thank you').click()

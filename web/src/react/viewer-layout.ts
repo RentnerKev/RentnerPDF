@@ -1,6 +1,7 @@
 import type { PdfPageSize } from '../viewer/core.ts'
 import type {
     PdfViewerPageMode,
+    PdfViewerProps,
     ViewerLayout,
     ViewerPageLayout,
     ViewerPagePlacement,
@@ -34,6 +35,16 @@ export function normalizeViewerScale(scale: number): number {
     return Number.isFinite(scale)
         ? Math.min(maxZoom, Math.max(minZoom, scale))
         : 1
+}
+
+/**
+ * The largest zoom that fits the width while the reader has chosen none:
+ * 100%, or the largest zoom for `'page-width'`.
+ */
+export function viewerFitLimit(
+    initialScale: PdfViewerProps['initialScale'],
+): number {
+    return initialScale === 'page-width' ? maxZoom : 1
 }
 
 /** The page to show for `page`, counted from 1, in a document of `pageCount`. */
@@ -141,6 +152,7 @@ export function fitViewerScale(
     rotation: ViewerRotation,
     second?: PdfPageSize,
     ratio = 1,
+    limit = 1,
 ): number {
     if (size === undefined || width <= 0) return 1
     const swap = rotation === 90 || rotation === 270
@@ -162,7 +174,7 @@ export function fitViewerScale(
         rowPixels(fit) > room
             ? (room - widths.length) / (pageWidth * ratio)
             : fit
-    return normalizeViewerScale(Math.min(1, scale))
+    return normalizeViewerScale(Math.min(limit, scale))
 }
 
 /**

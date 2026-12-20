@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PdfViewerProps } from '../Types/viewer.ts'
-import { normalizeViewerScale } from '../viewer-layout.ts'
+import { normalizeViewerScale, viewerFitLimit } from '../viewer-layout.ts'
 
 /** The chosen zoom: the app's `scale`, or the viewer's own without one. */
 export function useViewerScale({
@@ -9,10 +9,11 @@ export function useViewerScale({
     onScaleChange,
 }: Pick<PdfViewerProps, 'initialScale' | 'scale' | 'onScaleChange'>) {
     const [ownScale, setOwnScale] = useState(() =>
-        initialScale === undefined
-            ? undefined
-            : normalizeViewerScale(initialScale),
+        typeof initialScale === 'number'
+            ? normalizeViewerScale(initialScale)
+            : undefined,
     )
+    const [fitLimit] = useState(() => viewerFitLimit(initialScale))
     const selectedScale =
         scale === undefined ? ownScale : normalizeViewerScale(scale)
     const report = useRef(onScaleChange)
@@ -31,5 +32,5 @@ export function useViewerScale({
             report.current?.(selectedScale)
     }, [scale, selectedScale])
 
-    return { state: { selectedScale }, setter: { setOwnScale } }
+    return { state: { selectedScale, fitLimit }, setter: { setOwnScale } }
 }
