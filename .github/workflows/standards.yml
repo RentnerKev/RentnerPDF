@@ -19,6 +19,7 @@ on:
             - web/src/**
             - fixtures/**
             - scripts/validate-pdf.ts
+            - scripts/generate-invoice-*.ts
             - scripts/standards/**
             - package.json
             - bun.lock
@@ -30,6 +31,7 @@ on:
             - web/src/**
             - fixtures/**
             - scripts/validate-pdf.ts
+            - scripts/generate-invoice-*.ts
             - scripts/standards/**
             - package.json
             - bun.lock
