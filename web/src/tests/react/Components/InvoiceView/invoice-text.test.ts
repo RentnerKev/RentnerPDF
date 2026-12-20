@@ -97,7 +97,10 @@ test('dates of the calendar are formatted, others kept', () => {
                 start === undefined
                     ? undefined
                     : { ...value(start), format: undefined },
-            end: end === undefined ? undefined : { ...value(end), format: undefined },
+            end:
+                end === undefined
+                    ? undefined
+                    : { ...value(end), format: undefined },
         })
     expect(period('2026-11-01', '2026-11-30')).toEqual({
         shown: 'Nov 1, 2026 – Nov 30, 2026',

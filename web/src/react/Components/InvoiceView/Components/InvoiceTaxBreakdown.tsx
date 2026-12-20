@@ -1,9 +1,6 @@
 /** @jsxImportSource react */
 import type { ReactElement } from 'react'
-import type {
-    InvoiceTaxRow,
-    InvoiceValueProps,
-} from '../Types/invoice-view.ts'
+import type { InvoiceTaxRow, InvoiceValueProps } from '../Types/invoice-view.ts'
 import { InvoiceValue } from './InvoiceValue.tsx'
 
 /** The VAT breakdown by category and rate. */

@@ -382,7 +382,9 @@ const invoiceFile = (xml: string | Uint8Array) => ({
 
 /** The labels and values of each entry of a list of the invoice view. */
 const fieldRows = (list: HostElement) =>
-    list.children.map((row) => row.children.map(({ textContent }) => textContent))
+    list.children.map((row) =>
+        row.children.map(({ textContent }) => textContent),
+    )
 const headings = (panel: HostElement) =>
     byTag(panel, 'H3').map(({ textContent }) => textContent)
 /** The style elements that the invoice tab brings. */
@@ -489,8 +491,9 @@ clientTest('shows the invoice data of a UBL credit note', async () => {
                 Profile: 'XRECHNUNG',
                 Syntax: 'UBL credit note',
             })
-            expect(byTag(panel, 'H4').map(({ textContent }) => textContent))
-                .toContain('Payee')
+            expect(
+                byTag(panel, 'H4').map(({ textContent }) => textContent),
+            ).toContain('Payee')
             expect(errors).toEqual([])
         },
         { tools: invoiceTools, sidebar: 'invoice' },
@@ -499,7 +502,8 @@ clientTest('shows the invoice data of a UBL credit note', async () => {
 
 clientTest('brings the styles of the invoice tab with the nonce', async () => {
     const document = fakeDocument({
-        getInvoiceFile: async () => invoiceFile(fixture('zugferd/factur-x.xml')),
+        getInvoiceFile: async () =>
+            invoiceFile(fixture('zugferd/factur-x.xml')),
     })
     await withViewer(
         ready(document),

@@ -77,7 +77,9 @@ clientTest('names its sections and their tables', async () => {
         expect(ids.size).toBe(headings.length)
         const tables = byTag(view, 'TABLE')
         expect(
-            tables.map((table) => ids.get(table.getAttribute('aria-labelledby'))),
+            tables.map((table) =>
+                ids.get(table.getAttribute('aria-labelledby')),
+            ),
         ).toEqual([
             'Line items (2)',
             'Allowances and charges',

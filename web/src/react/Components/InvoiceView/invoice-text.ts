@@ -70,8 +70,7 @@ export function rateText(
     rate: XmlInvoiceValue | undefined,
 ): InvoiceText | undefined {
     const text = plainText(rate)
-    if (text === undefined || decimalText(text.shown) === undefined)
-        return text
+    if (text === undefined || decimalText(text.shown) === undefined) return text
     const percent = invoiceRateFormat(
         locale,
         (value) => decimalText(value) ?? value,
@@ -166,7 +165,10 @@ export function quantityText(
     quantity: XmlInvoiceQuantity | undefined,
 ): InvoiceText | undefined {
     const number = numberText(quantity)
-    return number && joinedText(' ', number, codeText(quantity?.unitCode, unitNames))
+    return (
+        number &&
+        joinedText(' ', number, codeText(quantity?.unitCode, unitNames))
+    )
 }
 
 /** An identifier and its scheme, with the version of a classification list. */

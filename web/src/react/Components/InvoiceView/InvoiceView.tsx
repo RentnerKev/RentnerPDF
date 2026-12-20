@@ -130,7 +130,10 @@ export const InvoiceView = memo(function InvoiceView({
                     {view.payment.length > 0 && (
                         <InvoiceFieldList {...values} fields={view.payment} />
                     )}
-                    <InvoiceFieldGroups {...values} groups={view.paymentMeans} />
+                    <InvoiceFieldGroups
+                        {...values}
+                        groups={view.paymentMeans}
+                    />
                 </InvoiceSection>
             )}
             {view.notes.length > 0 && (

@@ -36,16 +36,25 @@ export function InvoiceAllowanceCharges({
                     <tr key={index}>
                         <td>{row.kind}</td>
                         <td>
-                            <InvoiceValue text={row.reason} original={original} />
+                            <InvoiceValue
+                                text={row.reason}
+                                original={original}
+                            />
                         </td>
                         <td>
-                            <InvoiceValue text={row.basis} original={original} />
+                            <InvoiceValue
+                                text={row.basis}
+                                original={original}
+                            />
                         </td>
                         <td>
                             <InvoiceValue text={row.vat} original={original} />
                         </td>
                         <td {...amount}>
-                            <InvoiceValue text={row.amount} original={original} />
+                            <InvoiceValue
+                                text={row.amount}
+                                original={original}
+                            />
                         </td>
                     </tr>
                 ))}

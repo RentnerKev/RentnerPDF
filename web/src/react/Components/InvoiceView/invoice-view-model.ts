@@ -10,11 +10,7 @@ import type {
     XmlInvoicePrice,
     XmlInvoiceTax,
 } from '../../../invoice/Types/xml-invoice.ts'
-import {
-    documentTypes,
-    paymentMeans,
-    taxCategories,
-} from './invoice-codes.ts'
+import { documentTypes, paymentMeans, taxCategories } from './invoice-codes.ts'
 import {
     accountText,
     amountText,
@@ -39,7 +35,9 @@ import type {
     InvoiceViewModel,
 } from './Types/invoice-view.ts'
 
-type Money = (amount: Parameters<typeof amountText>[0]) => InvoiceText | undefined
+type Money = (
+    amount: Parameters<typeof amountText>[0],
+) => InvoiceText | undefined
 
 /** A field with the values that exist, or undefined without any. */
 const field = (
@@ -153,7 +151,10 @@ const lineRow = (line: XmlInvoiceLine, money: Money): InvoiceLineRow => {
             field(
                 'Classification',
                 ...(item?.classifications ?? []).map((classification) =>
-                    identifierText(classification, classification.schemeVersion),
+                    identifierText(
+                        classification,
+                        classification.schemeVersion,
+                    ),
                 ),
             ),
             field('Country of origin', countryText(item?.originCountry)),
@@ -169,7 +170,10 @@ const lineRow = (line: XmlInvoiceLine, money: Money): InvoiceLineRow => {
             ),
             field('Invoicing period', periodText(line.period)),
             field('Order line', plainText(line.orderLineReference)),
-            field('Accounting reference', plainText(line.buyerAccountingReference)),
+            field(
+                'Accounting reference',
+                plainText(line.buyerAccountingReference),
+            ),
             field('Object identifier', identifierText(line.objectId)),
             field('Gross price', money(price.grossPrice)),
             field('Price discount', money(price.discount)),
@@ -245,7 +249,10 @@ export function invoiceViewModel(invoice: XmlInvoice): InvoiceViewModel {
             partyGroup('Seller', invoice.seller),
             partyGroup('Buyer', invoice.buyer),
             partyGroup('Payee', invoice.payee),
-            partyGroup("Seller's tax representative", invoice.taxRepresentative),
+            partyGroup(
+                "Seller's tax representative",
+                invoice.taxRepresentative,
+            ),
         ].filter((entry) => entry !== undefined),
         delivery: fields([
             field('Deliver to', plainText(invoice.delivery?.partyName)),
@@ -263,7 +270,10 @@ export function invoiceViewModel(invoice: XmlInvoice): InvoiceViewModel {
                 'Receiving advice',
                 plainText(invoice.receivingAdviceReference),
             ),
-            field('Despatch advice', plainText(invoice.despatchAdviceReference)),
+            field(
+                'Despatch advice',
+                plainText(invoice.despatchAdviceReference),
+            ),
             field('Tender or lot', plainText(invoice.tenderOrLotReference)),
             field('Invoiced object', identifierText(invoice.invoicedObjectId)),
             field(
@@ -334,8 +344,14 @@ export function invoiceViewModel(invoice: XmlInvoice): InvoiceViewModel {
         payment: fields([
             field('Payment terms', plainText(invoice.paymentTerms)),
             field('Due date', dateText(invoice.dueDate)),
-            field('Payment reference', plainText(payment.remittanceInformation)),
-            field('Mandate reference', plainText(payment.directDebit?.mandateReference)),
+            field(
+                'Payment reference',
+                plainText(payment.remittanceInformation),
+            ),
+            field(
+                'Mandate reference',
+                plainText(payment.directDebit?.mandateReference),
+            ),
             field('Creditor ID', plainText(payment.directDebit?.creditorId)),
             field(
                 'Debited account',

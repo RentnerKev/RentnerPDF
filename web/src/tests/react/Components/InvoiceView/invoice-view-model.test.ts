@@ -25,7 +25,10 @@ const listed = (fields: readonly InvoiceField[]) =>
 /** What a reader sees in each section. */
 const seen = (view: InvoiceViewModel) => ({
     document: listed(view.document),
-    parties: view.parties.map(({ title, fields }) => [title, ...listed(fields)]),
+    parties: view.parties.map(({ title, fields }) => [
+        title,
+        ...listed(fields),
+    ]),
     delivery: listed(view.delivery),
     references: listed(view.references),
     lines: view.lines.map((line) => ({
