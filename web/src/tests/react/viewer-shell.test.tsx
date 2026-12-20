@@ -1741,6 +1741,8 @@ clientTest(
                 await fire(button(), 'click')
                 await until(() => isDisabled(button()))
                 expect(button().getAttribute('aria-busy')).toBe('true')
+                // The view loads before the worker writes it.
+                await until(() => writer.asked.length > 0)
                 await fire(button(), 'click')
                 expect(writer.asked).toHaveLength(1)
                 // Another document stops the PDF without an error.
