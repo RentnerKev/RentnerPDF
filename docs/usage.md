@@ -1508,6 +1508,8 @@ const archived = (
 
 Use the experimental `createInvoice()` and `Document.eInvoice` APIs to generate invoice XML and visible amounts from one model. [ZUGFeRD recipe](recipes/zugferd.md)
 
+For an invoice that arrives as XML only, such as an XRechnung, the experimental `renderXmlInvoice(xml, { fileName, locale })` renders a PDF to read and print. The PDF is a view: it names the XML file with its SHA-256 hash as the original invoice and embeds neither the XML nor e-invoice metadata. The XML file has to be archived as it was received; the PDF does not replace it. [Invoices as XML](recipes/zugferd.md#invoices-as-xml)
+
 ### Custom XMP metadata
 
 `xmp` adds properties of your own namespaces to the XMP metadata, for example the identifiers of a document management system:
@@ -2102,6 +2104,8 @@ On a server, [`getInvoiceFile()`](recipes/zugferd.md#uploaded-invoices) reads th
 The experimental `readXmlInvoice()` of the root entry reads that XML, as a string or as bytes, into the invoice data of CII and UBL 2.1: header, parties, delivery, references, lines, allowances and charges, VAT breakdown, totals and payment instructions. The tab shows this data. Each value keeps its original text, line, column and path in the XML. The reader refuses document type declarations and stops at limits for the size, depth, elements and attributes of the XML. It decodes bytes by their byte order mark or encoding declaration: UTF-8, UTF-16 and the single-byte encodings of the WHATWG Encoding Standard. The multi-byte encodings of Chinese, Japanese and Korean, such as Shift_JIS, are refused as unreadable with reason `encoding` and their label in `encoding`.
 
 The reader is part of the Rust engine, so `readXmlInvoice()` returns a promise. Node.js and Bun read with the native addon. Elsewhere the reader loads its own WebAssembly module, `rentnerpdf_invoice.wasm`, on the first call. A Cloudflare Worker bundles it. The viewer's invoice tab brings it through the bundler or loads it from the viewer's `assetBaseUrl`. Other browser code passes `assetBaseUrl` with a copy of the package's `dist/wasm/pkg/`, as the [browser assets](#browser-assets) describe: `readXmlInvoice(xml, { assetBaseUrl: '/rentnerpdf/' })`.
+
+`renderXmlInvoice()` renders the same data as a PDF for reading and printing, with the XML file named as the original invoice. The [ZUGFeRD recipe](recipes/zugferd.md#invoices-as-xml) describes it.
 
 #### Validate invoice XML
 

@@ -1,0 +1,461 @@
+{
+    "v": 1,
+    "meta": {
+        "title": "Invoice INV-2026-01",
+        "subject": "View of the electronic invoice INV-2026-01.xml",
+        "lang": "en"
+    },
+    "pages": [
+        {
+            "size": "A4",
+            "className": "px-[18mm] pt-[15mm] pb-[12mm] text-[9pt]",
+            "footer": {
+                "t": "text",
+                "text": [
+                    "View of the electronic invoice INV-2026-01.xml · Page ",
+                    {
+                        "t": "pageNumber"
+                    },
+                    " of ",
+                    {
+                        "t": "totalPages"
+                    }
+                ],
+                "className": "border-t border-gray-400 pt-1 text-[7pt] text-gray-600"
+            },
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Invoice INV-2026-01",
+                    "className": "mb-3 text-[16pt] font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "view",
+                    "className": "mb-4 rounded border border-gray-400 bg-gray-100 p-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "This PDF shows the content of an electronic invoice for reading and printing. The original invoice is the XML file named below; this PDF contains no machine-readable invoice data.",
+                            "className": "mb-1"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-3",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Original file",
+                                    "className": "w-[48mm] shrink-0 text-gray-600"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex-1",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "INV-2026-01.xml"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-3",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "SHA-256",
+                                    "className": "w-[48mm] shrink-0 text-gray-600"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex-1",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "baa31a4e29fa39907eb7075c163e970cca53c8d47949f27a8b41739651f82ded"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-6",
+                    "children": [
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Seller"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Example Seller"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Example Street 1"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "10115 Berlin"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "DE"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "VAT ID: DE123456789"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Electronic address: seller@example.com (scheme EM)"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Accounts Receivable"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "+49 30 12345678"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "accounts@example.com"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Buyer"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Example Buyer"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Example Street 2"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "20095 Hamburg"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "DE"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "VAT ID: DE987654321"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Electronic address: buyer@example.com (scheme EM)"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Buyer reference: BUYER-2026-42"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3 flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Issue date",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Dec 1, 2026",
+                            "className": "font-bold"
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "Details",
+                    "className": "mt-5 mb-1 text-[11pt] font-bold",
+                    "role": "h2"
+                },
+                {
+                    "t": "text",
+                    "text": "Document",
+                    "className": "mt-2 mb-0.5 font-bold",
+                    "role": "h3"
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Document type",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Invoice (380)"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Currency",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "EUR"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Profile",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "XRECHNUNG"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Business process",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Syntax",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "UBL invoice"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "Delivery",
+                    "className": "mt-2 mb-0.5 font-bold",
+                    "role": "h3"
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Delivery date",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Nov 30, 2026"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "Line items",
+                    "className": "mt-5 mb-1 text-[11pt] font-bold",
+                    "role": "h2"
+                },
+                {
+                    "t": "table",
+                    "headerClassName": "font-bold",
+                    "cellClassName": "px-1 py-0.5",
+                    "rows": 3,
+                    "columns": [
+                        {
+                            "key": "id",
+                            "header": "No.",
+                            "text": {
+                                "at": 0,
+                                "len": 3
+                            }
+                        },
+                        {
+                            "key": "name",
+                            "header": "Description",
+                            "width": "1fr",
+                            "text": {
+                                "at": 3,
+                                "len": 3
+                            }
+                        },
+                        {
+                            "key": "quantity",
+                            "header": "Quantity",
+                            "align": "right",
+                            "text": {
+                                "at": 6,
+                                "len": 3
+                            }
+                        },
+                        {
+                            "key": "unitPrice",
+                            "header": "Unit price",
+                            "align": "right",
+                            "text": {
+                                "at": 9,
+                                "len": 3
+                            }
+                        },
+                        {
+                            "key": "tax",
+                            "header": "VAT",
+                            "align": "right",
+                            "text": {
+                                "at": 12,
+                                "len": 3
+                            }
+                        },
+                        {
+                            "key": "netAmount",
+                            "header": "Net amount",
+                            "align": "right",
+                            "text": {
+                                "at": 15,
+                                "len": 3
+                            }
+                        }
+                    ]
+                },
+                {
+                    "t": "table",
+                    "cellClassName": "px-1 py-0.5",
+                    "className": "mt-4 ml-auto w-[100mm]",
+                    "rows": 8,
+                    "columns": [
+                        {
+                            "key": "label",
+                            "width": "1fr",
+                            "text": {
+                                "at": 18,
+                                "len": 8
+                            }
+                        },
+                        {
+                            "key": "amount",
+                            "align": "right",
+                            "text": {
+                                "at": 26,
+                                "len": 8
+                            }
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Pay by the due date."
+                        },
+                        {
+                            "t": "text",
+                            "text": "Due date: Dec 15, 2026"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Payment means: SEPA credit transfer (58)"
+                        },
+                        {
+                            "t": "text",
+                            "text": "IBAN: DE02 1203 0000 0000 2020 51"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "channel": {
+        "text": 0,
+        "ends": 1,
+        "values": 2
+    }
+}

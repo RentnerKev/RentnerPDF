@@ -16,6 +16,7 @@ import type {
     InvoiceLineRow,
     InvoicePartyProps,
     InvoicePresentation,
+    InvoiceTableProps,
     InvoiceTotalRow,
 } from '../invoice/Types/presentation.ts'
 import { jsx } from '../jsx-runtime.ts'
@@ -54,7 +55,7 @@ export function InvoiceParty(props: InvoicePartyProps): PdfElement | null {
 }
 
 /** Shows the invoice lines in a table with repeating headers. @experimental */
-export function InvoiceLines(props: InvoiceComponentProps): PdfElement {
+export function InvoiceLines(props: InvoiceTableProps): PdfElement {
     return jsx(
         Table<InvoiceLineRow>,
         lineTable(useInvoiceContext('InvoiceLines'), props),
@@ -65,7 +66,7 @@ export function InvoiceLines(props: InvoiceComponentProps): PdfElement {
 export type InvoiceTotals = ComputedInvoiceTotals
 
 /** Shows document totals and VAT breakdown from the computed invoice. @experimental */
-export function InvoiceTotals(props: InvoiceComponentProps): PdfElement {
+export function InvoiceTotals(props: InvoiceTableProps): PdfElement {
     return jsx(
         Table<InvoiceTotalRow>,
         totalsTable(useInvoiceContext('InvoiceTotals'), props),

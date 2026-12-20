@@ -227,7 +227,16 @@ impl CorpusDocument {
 /// Every `fixtures/documents/<name>.json` with the assets from
 /// `<name>.assets.json`, sorted by name.
 pub fn corpus_documents() -> Vec<CorpusDocument> {
-    let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../fixtures/documents");
+    documents_in("documents")
+}
+
+/// Every `fixtures/<folder>/<name>.json` with the assets from
+/// `<name>.assets.json`, sorted by name: the corpus in `documents`, the PDF
+/// views of invoice XML in `invoice-views`.
+pub fn documents_in(folder: &str) -> Vec<CorpusDocument> {
+    let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../fixtures")
+        .join(folder);
     let entries = std::fs::read_dir(&directory)
         .unwrap_or_else(|error| panic!("read {}: {error}", directory.display()));
     let mut documents: Vec<CorpusDocument> = entries
@@ -244,7 +253,7 @@ pub fn corpus_documents() -> Vec<CorpusDocument> {
                 .expect("UTF-8 file name")
                 .to_owned();
             let assets = if directory.join(format!("{name}.assets.json")).exists() {
-                fixture_assets(&format!("documents/{name}"))
+                fixture_assets(&format!("{folder}/{name}"))
             } else {
                 Vec::new()
             };

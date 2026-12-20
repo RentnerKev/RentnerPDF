@@ -1,10 +1,11 @@
 // A Cloudflare Worker that renders PDFs. Wrangler resolves
 // `@rentnerkev/pdf` through its `workerd` export condition, which bundles
 // the WebAssembly engine; the fonts arrive as Data modules.
-import { createEngine, type Engine } from '@rentnerkev/pdf'
+import { createEngine, type Engine, renderXmlInvoice } from '@rentnerkev/pdf'
 import bold from '@rentnerkev/pdf/fonts/NotoSans-Bold.ttf'
 import regular from '@rentnerkev/pdf/fonts/NotoSans-Regular.ttf'
 import { Invoice } from './invoice.tsx'
+import { invoiceXml } from './xml-invoice.ts'
 
 let engine: Promise<Engine> | undefined
 
@@ -33,6 +34,22 @@ async function invoice(): Promise<Response> {
     })
 }
 
+/** A PDF view of invoice XML, rendered with the Worker's engine. */
+async function xmlInvoice(): Promise<Response> {
+    const pdf = await pdfEngine()
+    const bytes = await renderXmlInvoice(invoiceXml, {
+        fileName: 'RE-1002.xml',
+        engine: pdf,
+        signal: AbortSignal.timeout(10_000),
+    })
+    return new Response(bytes, {
+        headers: {
+            'content-type': 'application/pdf',
+            'x-pdf-backend': pdf.backend,
+        },
+    })
+}
+
 /** createEngine() with the bundled fonts must say what to pass instead. */
 async function defaultFont(): Promise<Response> {
     try {
@@ -51,6 +68,8 @@ export default {
         switch (new URL(request.url).pathname) {
             case '/invoice.pdf':
                 return invoice()
+            case '/xml-invoice.pdf':
+                return xmlInvoice()
             case '/default-font':
                 return defaultFont()
             default:
