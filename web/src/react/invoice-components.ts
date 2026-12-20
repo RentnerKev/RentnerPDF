@@ -58,26 +58,18 @@ export const InvoiceParty = /*#__PURE__*/ invoiceComponent<InvoicePartyProps>(
 )
 
 /** Shows the invoice lines in a table with repeating headers. @experimental */
-export const InvoiceLines =
-    /*#__PURE__*/ invoiceComponent<InvoiceTableProps>(
-        'InvoiceLines',
-        (presentation, props) =>
-            createElement(
-                Table<InvoiceLineRow>,
-                lineTable(presentation, props),
-            ),
-    )
+export const InvoiceLines = /*#__PURE__*/ invoiceComponent<InvoiceTableProps>(
+    'InvoiceLines',
+    (presentation, props) =>
+        createElement(Table<InvoiceLineRow>, lineTable(presentation, props)),
+)
 
 /** Shows document totals and VAT breakdown from the computed invoice. @experimental */
-export const InvoiceTotals =
-    /*#__PURE__*/ invoiceComponent<InvoiceTableProps>(
-        'InvoiceTotals',
-        (presentation, props) =>
-            createElement(
-                Table<InvoiceTotalRow>,
-                totalsTable(presentation, props),
-            ),
-    )
+export const InvoiceTotals = /*#__PURE__*/ invoiceComponent<InvoiceTableProps>(
+    'InvoiceTotals',
+    (presentation, props) =>
+        createElement(Table<InvoiceTotalRow>, totalsTable(presentation, props)),
+)
 
 /** Shows payment terms, due date and available transfer details. @experimental */
 export const InvoicePaymentTerms =

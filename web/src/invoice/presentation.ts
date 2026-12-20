@@ -71,10 +71,11 @@ const cityFirst: ReadonlySet<string> = new Set([
 ])
 
 export function cityLine(
-    { city, postalCode, countryCode }: Pick<
-        InvoiceAddress,
-        'city' | 'postalCode' | 'countryCode'
-    >,
+    {
+        city,
+        postalCode,
+        countryCode,
+    }: Pick<InvoiceAddress, 'city' | 'postalCode' | 'countryCode'>,
     locale: string,
 ): string {
     const postalFirst =

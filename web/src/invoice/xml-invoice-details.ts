@@ -61,7 +61,10 @@ export function addressLines(
         text.plain(address?.line2),
         text.plain(address?.line3),
         postalCode !== undefined && city !== undefined
-            ? cityLine({ postalCode, city, countryCode: countryCode ?? '' }, locale)
+            ? cityLine(
+                  { postalCode, city, countryCode: countryCode ?? '' },
+                  locale,
+              )
             : (postalCode ?? city),
         text.plain(address?.subdivision),
         countryCode,

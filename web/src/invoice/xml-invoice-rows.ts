@@ -188,7 +188,12 @@ export function xmlInvoiceRows(
         buyer: partyRows(
             labels.buyer,
             invoice.buyer,
-            [labelled(labels.buyerReference, text.plain(invoice.buyerReference))],
+            [
+                labelled(
+                    labels.buyerReference,
+                    text.plain(invoice.buyerReference),
+                ),
+            ],
             text,
             labels,
             locale,
@@ -223,9 +228,7 @@ export function xmlInvoiceRows(
                 labels.paymentReference,
                 text.plain(payment.remittanceInformation),
             ),
-            ...payment.means.flatMap((means) =>
-                meansRows(means, text, labels),
-            ),
+            ...payment.means.flatMap((means) => meansRows(means, text, labels)),
             labelled(
                 labels.mandateReference,
                 text.plain(payment.directDebit?.mandateReference),

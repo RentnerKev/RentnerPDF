@@ -145,7 +145,10 @@ export function xmlInvoiceDocument(
               }),
         ...(details.document.length === 0
             ? []
-            : [heading('h2', labels.details), ...fieldGroups(details.document)]),
+            : [
+                  heading('h2', labels.details),
+                  ...fieldGroups(details.document),
+              ]),
         rows.lines.length === 0 ? null : heading('h2', labels.lineItems),
         rows.lines.length === 0
             ? null

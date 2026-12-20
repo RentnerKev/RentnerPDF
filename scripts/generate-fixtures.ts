@@ -77,10 +77,13 @@ for (const [target, list] of [
     }
 }
 
-const format = Bun.spawnSync([process.execPath, 'fmt', directory, viewDirectory], {
-    stdout: 'inherit',
-    stderr: 'inherit',
-})
+const format = Bun.spawnSync(
+    [process.execPath, 'fmt', directory, viewDirectory],
+    {
+        stdout: 'inherit',
+        stderr: 'inherit',
+    },
+)
 if (format.exitCode !== 0) process.exit(format.exitCode)
 console.log(
     `Wrote ${corpusDocuments.length} documents to fixtures/documents and ${xmlInvoiceViews.length} to fixtures/invoice-views`,

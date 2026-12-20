@@ -282,7 +282,9 @@ describe('renderXmlInvoice', () => {
         const [title, notice] = ir.pages[0]?.children ?? []
         expect(JSON.stringify(title)).toContain('Rechnung RE-2026-0042')
         const marking = JSON.stringify(notice)
-        expect(marking).toContain('Die Originalrechnung ist die unten genannte XML-Datei')
+        expect(marking).toContain(
+            'Die Originalrechnung ist die unten genannte XML-Datei',
+        )
         expect(marking).toContain('factur-x.xml')
         expect(marking).toContain(hashOf(xml))
         expect(ir.attachments).toBeUndefined()
@@ -342,11 +344,7 @@ describe('renderXmlInvoice', () => {
 
     test.each([
         ['syntax', '<rsm:CrossIndustryInvoice>', { line: '1' }],
-        [
-            'doctype',
-            '<!DOCTYPE a [<!ENTITY b "c">]><a>&b;</a>',
-            {},
-        ],
+        ['doctype', '<!DOCTYPE a [<!ENTITY b "c">]><a>&b;</a>', {}],
         [
             'encoding',
             '<?xml version="1.0" encoding="x-unknown"?><CrossIndustryInvoice xmlns="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"/>',
@@ -430,7 +428,10 @@ describe('renderXmlInvoice', () => {
 const committed = (file: string): unknown =>
     JSON.parse(
         readFileSync(
-            new URL(`../../../../fixtures/invoice-views/${file}`, import.meta.url),
+            new URL(
+                `../../../../fixtures/invoice-views/${file}`,
+                import.meta.url,
+            ),
             'utf8',
         ),
     )

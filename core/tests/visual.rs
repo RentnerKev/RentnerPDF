@@ -29,9 +29,7 @@ use std::io::Cursor;
 use std::path::{Path, PathBuf};
 
 use common::raster::{Raster, rasterize_page};
-use common::{
-    CorpusDocument, corpus_documents, documents_engine, documents_in, noto_sans_family,
-};
+use common::{CorpusDocument, corpus_documents, documents_engine, documents_in, noto_sans_family};
 use hayro::RenderCache;
 use hayro::hayro_syntax::Pdf;
 use rentnerpdf::{Engine, EngineOptions};
