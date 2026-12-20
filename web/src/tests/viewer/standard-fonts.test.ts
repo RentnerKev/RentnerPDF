@@ -21,7 +21,10 @@ const manifest = JSON.parse(
 /** The files in the slot order of the Rust viewer. */
 const slots = [
     ...text(
-        new URL('../../../../core/src/viewer/standard_fonts.rs', import.meta.url),
+        new URL(
+            '../../../../core/src/viewer/standard_fonts.rs',
+            import.meta.url,
+        ),
     )
         .split('pub const STANDARD_FONT_FILES')[1]!
         .split('];')[0]!

@@ -365,13 +365,13 @@ The default font family (D-21), shipped as unmodified files in `dist/fonts/` (so
 
 The PDF viewer draws text in the 14 standard PDF fonts that a PDF does not embed with these Type 1 fonts. They ship as unmodified files in `dist/fonts/standard/` (source: `web/src/fonts/standard/`), and the viewer loads them only when a page uses them.
 
-| Item      | Value                                                                                                                                                                  |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Files     | `FoxitSans*.pfb`, `FoxitSerif*.pfb`, `FoxitFixed*.pfb` (regular, bold, italic, bold italic), `FoxitSymbol.pfb`, `FoxitDingbats.pfb`                                    |
-| Copyright | Copyright 2014 PDFium Authors; original code copyright 2014 Foxit Software Inc.                                                                                        |
-| License   | BSD-style license of PDFium, below; full text in `dist/fonts/standard/LICENSE_FOXIT`                                                                                   |
+| Item      | Value                                                                                                                                                                                               |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Files     | `FoxitSans*.pfb`, `FoxitSerif*.pfb`, `FoxitFixed*.pfb` (regular, bold, italic, bold italic), `FoxitSymbol.pfb`, `FoxitDingbats.pfb`                                                                 |
+| Copyright | Copyright 2014 PDFium Authors; original code copyright 2014 Foxit Software Inc.                                                                                                                     |
+| License   | BSD-style license of PDFium, below; full text in `dist/fonts/standard/LICENSE_FOXIT`                                                                                                                |
 | Source    | Extracted from [PDFium](https://pdfium.googlesource.com/pdfium/), as vendored by [Hayro](https://github.com/LaurenzV/hayro) at commit `3edadef18b22fa36c9e836306beac99282fa1ff7` (hayro-font 0.6.0) |
-| Integrity | Download URLs and SHA-256 hashes in `dist/fonts/standard/sources.json`; the test suite verifies them                                                                    |
+| Integrity | Download URLs and SHA-256 hashes in `dist/fonts/standard/sources.json`; the test suite verifies them                                                                                                |
 
 ```text
 Copyright 2014 PDFium Authors. All rights reserved.
