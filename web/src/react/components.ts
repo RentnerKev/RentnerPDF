@@ -417,7 +417,9 @@ export const Document = /*#__PURE__*/ component<DocumentProps<ReactNode>>(
                 children,
             )
         }
-        const prepared = prepareInvoiceDocument(attributes, eInvoice)
+        const prepared = prepareInvoiceDocument(attributes, eInvoice, false)
+        if (prepared.validation !== undefined)
+            registry.validation(prepared.validation)
         return element(
             registry,
             'rpdf-document',

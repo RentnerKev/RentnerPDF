@@ -1508,6 +1508,8 @@ const archived = (
 
 Use the experimental `createInvoice()` and `Document.eInvoice` APIs to generate invoice XML and visible amounts from one model. [ZUGFeRD recipe](recipes/zugferd.md)
 
+Before they return it, `invoiceToXml()` and `eInvoice` validate the XML they write with the full EN 16931 and XRechnung rules of [`validateXmlInvoice()`](#validate-invoice-xml) and fail with `INVOICE_INVALID` and the broken rule. Asynchronous outputs such as `render()` load the validation in every runtime, and Node.js, Bun and Cloudflare Workers also load it for synchronous ones. In a browser, `invoiceToXml()`, `renderSync()` and `renderToIrSync()` check only the basic rules of `validateInvoice()` until the experimental `loadInvoiceValidation({ assetBaseUrl })` has resolved. [Amounts and validation](recipes/zugferd.md#amounts-and-validation)
+
 For an invoice that arrives as XML only, such as an XRechnung, the experimental `renderXmlInvoice(xml, { fileName, locale })` renders a PDF to read and print. The PDF is a view: it names the XML file with its SHA-256 hash as the original invoice and embeds neither the XML nor e-invoice metadata. The XML file has to be archived as it was received; the PDF does not replace it. [Invoices as XML](recipes/zugferd.md#invoices-as-xml)
 
 ### Custom XMP metadata
@@ -2120,7 +2122,7 @@ The reader is part of the Rust engine, so `readXmlInvoice()` returns a promise. 
 
 #### Validate invoice XML
 
-The experimental `validateXmlInvoice()` of the root entry checks the XML of an electronic invoice against the rules of its profile. It takes the same input, limits and `assetBaseUrl` as `readXmlInvoice()` and reads with the same Rust engine and WebAssembly module. `validateInvoice()` is a different function: it checks an `Invoice` object before RentnerPDF writes its XML.
+The experimental `validateXmlInvoice()` of the root entry checks the XML of an electronic invoice against the rules of its profile. It takes the same input, limits and `assetBaseUrl` as `readXmlInvoice()` and reads with the same Rust engine and WebAssembly module. `invoiceToXml()` and `eInvoice` run the same validation on the XML they write. `validateInvoice()` is a different function: it checks a basic set of rules on an `Invoice` object, with the paths of its input.
 
 | Profile of the XML                                    | Checked                                                                                                                                            |
 | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |

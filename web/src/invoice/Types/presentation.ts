@@ -1,7 +1,12 @@
 import type { DocumentAttributes } from '../../components/Types/props.ts'
 import type { Invoice, InvoiceProfile, InvoiceTotals } from './invoice.ts'
 
-/** Automatic attachment and metadata for a document's electronic invoice. @experimental */
+/**
+ * Automatic attachment and metadata for a document's electronic invoice.
+ * The output validates the attached XML like `invoiceToXml()`: the basic
+ * rules of the input, then the full rules of the XML, where the output
+ * can load them. @experimental
+ */
 export interface EInvoiceOptions {
     readonly invoice: Invoice
     readonly profile: InvoiceProfile
@@ -71,6 +76,11 @@ export type InvoicePresentation =
 export interface PreparedInvoiceDocument {
     readonly attributes: DocumentAttributes
     readonly presentation: InvoiceModelPresentation
+    /**
+     * The full validation of the attached XML while its module loads, for
+     * an asynchronous output; rejects with `INVOICE_INVALID`.
+     */
+    readonly validation?: Promise<void> | undefined
 }
 
 export interface InvoiceLineRow {

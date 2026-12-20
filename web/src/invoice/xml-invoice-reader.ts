@@ -5,10 +5,15 @@ import type {
     XmlInvoiceEngine,
     XmlInvoiceReader,
 } from './Types/xml-invoice-reader.ts'
-import { invoiceWasmEngine } from './wasm-invoice-reader.ts'
+import {
+    invoiceWasmEngine,
+    invoiceWasmEngineSync,
+} from './wasm-invoice-reader.ts'
 
 let bundledModule: object | undefined
 let native: Promise<XmlInvoiceEngine | undefined> | undefined
+/** The engine loaded last in this realm, for synchronous callers. */
+let ready: XmlInvoiceEngine | undefined
 
 /**
  * Uses the compiled `rentnerpdf_invoice.wasm` that a Cloudflare Worker
@@ -30,6 +35,23 @@ const packagedWasmUrl = (): URL =>
         import.meta.url,
     )
 
+/** The native loader, next to this module in the package. */
+const nativeLoader = '../native/loader.js'
+
+type NativeLoader = typeof import('../native/loader.ts')
+
+/** The reader and validation of the addon, if it has both. */
+function nativeEngine({
+    nativeBinding,
+}: NativeLoader): XmlInvoiceEngine | undefined {
+    const binding = nativeBinding()
+    const read = binding.readXmlInvoice as XmlInvoiceReader | undefined
+    const validate = binding.validateXmlInvoice as XmlInvoiceReader | undefined
+    return typeof read === 'function' && typeof validate === 'function'
+        ? { read, validate }
+        : undefined
+}
+
 /**
  * The reader and validation of the native addon, in Node.js and Bun with
  * the platform package installed. The loader's URL is computed, so client
@@ -38,23 +60,36 @@ const packagedWasmUrl = (): URL =>
 async function loadNative(): Promise<XmlInvoiceEngine | undefined> {
     if (typeof globalThis.process?.getBuiltinModule !== 'function')
         return undefined
-    const loader = '../native/loader.js'
     try {
-        const { nativeBinding } = (await import(
-            /* @vite-ignore */ /* turbopackIgnore: true */ /* webpackIgnore: true */
-            new URL(loader, import.meta.url).href
-        )) as typeof import('../native/loader.ts')
-        const binding = nativeBinding()
-        const read = binding.readXmlInvoice as XmlInvoiceReader | undefined
-        const validate = binding.validateXmlInvoice as
-            XmlInvoiceReader | undefined
-        return typeof read === 'function' && typeof validate === 'function'
-            ? { read, validate }
-            : undefined
+        return nativeEngine(
+            (await import(
+                /* @vite-ignore */ /* turbopackIgnore: true */ /* webpackIgnore: true */
+                new URL(nativeLoader, import.meta.url).href
+            )) as NativeLoader,
+        )
     } catch {
         // Without the addon, the WebAssembly module reads the same way.
         return undefined
     }
+}
+
+/**
+ * `loadNative()` at once: Node.js and Bun require the ES module of the
+ * loader synchronously. The require function is made at runtime, so
+ * bundlers do not follow it.
+ */
+function loadNativeSync(): XmlInvoiceEngine | undefined {
+    const modules = globalThis.process?.getBuiltinModule?.('module')
+    if (modules === undefined) return undefined
+    let engine: XmlInvoiceEngine | undefined
+    try {
+        const load = modules.createRequire(import.meta.url)
+        engine = nativeEngine(load(nativeLoader) as NativeLoader)
+    } catch {
+        return undefined
+    }
+    if (engine !== undefined) native ??= Promise.resolve(engine)
+    return engine
 }
 
 /**
@@ -68,9 +103,57 @@ export async function xmlInvoiceEngine(url?: URL): Promise<XmlInvoiceEngine> {
     if (source instanceof URL) {
         native ??= loadNative()
         const engine = await native
-        if (engine !== undefined) return engine
+        if (engine !== undefined) return (ready = engine)
     }
-    return invoiceWasmEngine(source)
+    return (ready = await invoiceWasmEngine(source))
+}
+
+/** The engine loaded last in this realm, without loading one. */
+export const readyXmlInvoiceEngine = (): XmlInvoiceEngine | undefined => ready
+
+/**
+ * Forgets `engine` for synchronous callers after it threw: a trapped
+ * WebAssembly instance may hold broken state.
+ */
+export function forgetXmlInvoiceEngine(engine: XmlInvoiceEngine): void {
+    if (ready === engine) ready = undefined
+}
+
+/**
+ * The engine at once, for synchronous callers: the one loaded last in this
+ * realm, or else one that loads synchronously like `xmlInvoiceEngine()`:
+ * the module a Worker bundles, the native addon, or the package's own
+ * module from its file. Undefined where none can, as in a browser before
+ * the module has loaded.
+ */
+export function xmlInvoiceEngineSync(): XmlInvoiceEngine | undefined {
+    ready ??=
+        bundledModule === undefined
+            ? (loadNativeSync() ?? packagedWasmSync())
+            : wasmSync(bundledModule)
+    return ready
+}
+
+/** `invoiceWasmEngineSync(source)`, or undefined if it fails. */
+function wasmSync(source: URL | object): XmlInvoiceEngine | undefined {
+    try {
+        return invoiceWasmEngineSync(source)
+    } catch {
+        // As when it cannot load at all: the caller keeps what it has.
+        return undefined
+    }
+}
+
+/** The package's own module from its file, instantiated at once. */
+function packagedWasmSync(): XmlInvoiceEngine | undefined {
+    let url: URL
+    try {
+        url = packagedWasmUrl()
+    } catch {
+        // A bundle without a module URL has no file of its own.
+        return undefined
+    }
+    return wasmSync(url)
 }
 
 /** The reader of `xmlInvoiceEngine(url)`. */

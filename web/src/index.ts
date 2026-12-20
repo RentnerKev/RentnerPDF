@@ -88,6 +88,7 @@ export type {
 } from './components/Types/props.ts'
 export { createEngine } from './engine/create-engine.ts'
 export { createInvoice } from './invoice/create-invoice.ts'
+export { loadInvoiceValidation } from './invoice/generated-xml-validation.ts'
 export { invoiceToXml } from './invoice/invoice-to-xml.ts'
 export { validateInvoice } from './invoice/validation.ts'
 export type {
@@ -107,6 +108,7 @@ export type {
     InvoiceTaxCategory,
     InvoiceTaxSubtotal,
     InvoiceType,
+    InvoiceValidationLoadOptions,
     InvoiceValidationOptions,
     InvoiceXmlFormat,
     InvoiceXmlOptions,

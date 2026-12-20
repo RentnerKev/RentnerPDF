@@ -9,6 +9,7 @@ import { throwIfAborted } from '../engine/abort.ts'
 import { arrayBufferBytes } from '../engine/array-buffer-bytes.ts'
 import { resolveLocationUrl } from '../engine/asset-base.ts'
 import { prepareDocumentEncoding } from '../engine/encode.ts'
+import { rememberAssetBase } from '../engine/engine-asset-base.ts'
 import { fontBytes } from '../engine/fonts.ts'
 import { ASYNC_DISPOSE, DISPOSE, EngineLifecycle } from '../engine/lifecycle.ts'
 import {
@@ -145,6 +146,7 @@ export async function createWorkerEngine({
     let themeWarnings: WorkerEngine['themeWarnings']
     try {
         const prepared = prepareEngineOptions(options)
+        rememberAssetBase(prepared.assetBaseUrl)
         connection = connectWorker(worker)
         const reply = await connection.request(() => [
             {

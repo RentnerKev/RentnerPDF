@@ -21,6 +21,8 @@ declare const WebAssembly: {
         bytes: ArrayBuffer | Uint8Array,
     ): Promise<{ readonly instance: WasmInstance }>
     instantiate(module: object): Promise<WasmInstance>
+    readonly Module: new (bytes: ArrayBuffer | Uint8Array) => object
+    readonly Instance: new (module: object) => WasmInstance
 }
 
 const encoder = new TextEncoder()
@@ -114,6 +116,21 @@ async function load(
 }
 
 /**
+ * The module instantiated at once: a compiled one, or one in a file that
+ * the runtime reads through `process.getBuiltinModule('fs')`. Undefined
+ * for a module at an HTTP URL, which only loads asynchronously.
+ */
+function instantiateSync(source: URL | object): unknown {
+    if (!(source instanceof URL))
+        return new WebAssembly.Instance(source).exports
+    const files = globalThis.process?.getBuiltinModule?.('fs')
+    if (source.protocol !== 'file:' || files === undefined) return undefined
+    return new WebAssembly.Instance(
+        new WebAssembly.Module(files.readFileSync(source)),
+    ).exports
+}
+
+/**
  * The reader and validation of the WebAssembly module at `source`, or of
  * the compiled module, loaded on first use. A failed load is tried again.
  */
@@ -130,6 +147,20 @@ export function invoiceWasmEngine(
         loaded.set(key, engine)
     }
     return engine
+}
+
+/**
+ * An engine of the module at `source` or of the compiled module,
+ * instantiated at once where the runtime can (see `instantiateSync`). It
+ * has its own instance: the caller drops it after a trap.
+ */
+export function invoiceWasmEngineSync(
+    source: URL | object,
+): XmlInvoiceEngine | undefined {
+    const exports = instantiateSync(source)
+    return exports === undefined
+        ? undefined
+        : wasmEngine(exports as InvoiceWasmExports)
 }
 
 /** The reader of the WebAssembly module at `source`, as `invoiceWasmEngine`. */
