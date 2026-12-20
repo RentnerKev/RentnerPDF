@@ -149,7 +149,9 @@ pub(in crate::invoice::validate) fn date_minutes(text: &str) -> Option<i64> {
     let rest = date(value)?;
     let offset = offset_minutes(rest)?;
     let date = &value[..value.len() - rest.len()];
-    let (negative, date) = date.strip_prefix('-').map_or((false, date), |date| (true, date));
+    let (negative, date) = date
+        .strip_prefix('-')
+        .map_or((false, date), |date| (true, date));
     let mut fields = date.rsplitn(3, '-');
     let day: i64 = fields.next()?.parse().ok()?;
     let month: i64 = fields.next()?.parse().ok()?;

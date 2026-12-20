@@ -99,7 +99,10 @@ impl Decimal {
     pub(super) fn digits(text: &str) -> Option<(bool, &str)> {
         let negative = Self::parse(text)?.is_negative();
         let text = trim(text);
-        let digits = text.strip_prefix(['-', '+']).unwrap_or(text).trim_start_matches('0');
+        let digits = text
+            .strip_prefix(['-', '+'])
+            .unwrap_or(text)
+            .trim_start_matches('0');
         let digits = if digits.contains('.') {
             digits.trim_end_matches('0').trim_end_matches('.')
         } else {

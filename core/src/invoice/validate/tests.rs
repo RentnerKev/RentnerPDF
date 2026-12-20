@@ -265,12 +265,24 @@ fn multiplies_beyond_128_bits() {
     // 38 decimals that round to 30, the last dropped digit a 5 with more
     // after it.
     let quantity = "9.1234567890123456789";
-    assert_eq!(product(quantity, quantity).to_string(), "83.237463780975461056950190519988");
-    assert_eq!(product("-9.1234567890123456789", quantity).to_string(), "-83.237463780975461056950190519988");
+    assert_eq!(
+        product(quantity, quantity).to_string(),
+        "83.237463780975461056950190519988"
+    );
+    assert_eq!(
+        product("-9.1234567890123456789", quantity).to_string(),
+        "-83.237463780975461056950190519988"
+    );
     // Exactly a half: towards positive infinity, as round() rounds. The
     // result has more digits than parse() reads.
-    assert_eq!(product("1800.0000000000000005", "10000.000000000000001").to_string(), "18000000.000000000006800000000000000001");
-    assert_eq!(product("-1800.0000000000000005", "10000.000000000000001").to_string(), "-18000000.0000000000068");
+    assert_eq!(
+        product("1800.0000000000000005", "10000.000000000000001").to_string(),
+        "18000000.000000000006800000000000000001"
+    );
+    assert_eq!(
+        product("-1800.0000000000000005", "10000.000000000000001").to_string(),
+        "-18000000.0000000000068"
+    );
     // Too large even without the decimals.
     assert!(
         parse("99999999999999999999999999999999")

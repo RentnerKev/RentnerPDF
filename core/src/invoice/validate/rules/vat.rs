@@ -248,7 +248,9 @@ struct Bases<'a> {
 /// The key of a category of [`CATEGORIES`], for all its rates or for one;
 /// None for another category or a rate that is no number.
 fn base_key<'a>(code: &str, rate: Option<&'a str>) -> Option<(Option<NonZeroU16>, &'a str)> {
-    let index = CATEGORIES.iter().position(|category| category.code == code)?;
+    let index = CATEGORIES
+        .iter()
+        .position(|category| category.code == code)?;
     let (kind, digits) = match rate {
         None => (0, ""),
         Some(rate) => {
