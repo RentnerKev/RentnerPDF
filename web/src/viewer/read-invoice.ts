@@ -4,11 +4,17 @@ import {
     readXmlInvoiceWith,
 } from '../invoice/read-xml-invoice.ts'
 import type { XmlInvoiceReading } from '../invoice/Types/xml-invoice.ts'
-import type { XmlInvoiceJsonReader } from '../invoice/Types/xml-invoice-reader.ts'
+import type {
+    XmlInvoiceEngine,
+    XmlInvoiceJsonReader,
+} from '../invoice/Types/xml-invoice-reader.ts'
+import type { XmlInvoiceValidation } from '../invoice/Types/xml-invoice-validation.ts'
 import {
-    invoiceWasmReader,
+    invoiceWasmEngine,
     readWithin,
 } from '../invoice/wasm-invoice-reader.ts'
+import { runXmlInvoice } from '../invoice/xml-invoice-engine.ts'
+import { xmlInvoiceEngine } from '../invoice/xml-invoice-reader.ts'
 import {
     invoiceReader,
     type ViewerInvoiceDocument,
@@ -17,19 +23,28 @@ import {
 
 // The copies of the reader that the page cannot instantiate, by URL: after
 // a failed download, or under a policy without 'wasm-unsafe-eval'. Their
-// documents' workers read instead, as they compile the PDF engine for such
-// pages.
+// documents' workers read and validate instead, as they compile the PDF
+// engine for such pages.
 const refused = new Set<string>()
+
+/** What the reader does with the XML: read it, or validate it. */
+type InvoiceTask = keyof XmlInvoiceEngine
 
 async function loadReader(
     { wasm, read }: ViewerInvoiceReader,
     signal: AbortSignal,
+    task: InvoiceTask = 'read',
 ): Promise<XmlInvoiceJsonReader> {
+    // A reading asks the worker as before; only a validation says so.
     const inWorker: XmlInvoiceJsonReader = (xml, limits) =>
-        read(xml, limits, { signal })
+        read(
+            xml,
+            limits,
+            task === 'validate' ? { signal, validate: true } : { signal },
+        )
     if (refused.has(wasm.href)) return inWorker
     try {
-        const onPage = await invoiceWasmReader(wasm)
+        const onPage = (await invoiceWasmEngine(wasm))[task]
         return (xml, limits) => readWithin(onPage, xml, limits)
     } catch {
         // The worker reports its own failure if it cannot read either.
@@ -52,4 +67,29 @@ export async function readDocumentInvoice(
     const reader = document[invoiceReader]
     if (!reader) return readXmlInvoiceFrom(undefined, xml, {}, signal)
     return readXmlInvoiceWith(() => loadReader(reader, signal), xml, {}, signal)
+}
+
+/**
+ * Validates the invoice XML of a document like `validateXmlInvoice()`, with
+ * the same copy of the reader as `readDocumentInvoice()` and in the same
+ * place: on the page, or in a worker where the page cannot instantiate it.
+ * An aborted `signal` rejects.
+ */
+export async function validateDocumentInvoice(
+    document: ViewerInvoiceDocument,
+    xml: Uint8Array,
+    signal: AbortSignal,
+): Promise<XmlInvoiceValidation> {
+    const reader = document[invoiceReader]
+    return (await runXmlInvoice(
+        reader
+            ? () => loadReader(reader, signal, 'validate')
+            : async () => {
+                  const { validate } = await xmlInvoiceEngine()
+                  return (input, limits) => readWithin(validate, input, limits)
+              },
+        xml,
+        {},
+        signal,
+    )) as XmlInvoiceValidation
 }

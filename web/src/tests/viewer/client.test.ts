@@ -11,7 +11,10 @@ import {
     type InternalViewerDocument,
     type ViewerXmlFile,
 } from '../../viewer/document.ts'
-import { readDocumentInvoice } from '../../viewer/read-invoice.ts'
+import {
+    readDocumentInvoice,
+    validateDocumentInvoice,
+} from '../../viewer/read-invoice.ts'
 import type {
     ViewerLayoutInput,
     ViewerRequest,
@@ -363,6 +366,75 @@ describe('invoice data', () => {
         )
     })
 
+    test('the page validates the XML with the same copy of the reader', async () => {
+        const asked: ViewerRequest[] = []
+        await withWorkers(
+            (request) => {
+                if (request.type === 'open') return opened()
+                asked.push(request)
+                return readInWorker
+            },
+            async () => {
+                const pdf = await openPdf(file)
+                const validation = await validateDocumentInvoice(
+                    pdf,
+                    xml,
+                    new AbortController().signal,
+                )
+                expect(validation).toMatchObject({
+                    status: 'valid',
+                    profile: 'EN 16931',
+                    findings: [],
+                })
+                expect(asked).toEqual([])
+                pdf.close()
+            },
+        )
+    })
+
+    test('the worker validates the XML that the page cannot', async () => {
+        const asked: ViewerRequest[] = []
+        const reading: ViewerRequest = {
+            type: 'readInvoice',
+            xml,
+            limits: {
+                maxInputBytes: 32 * 1024 * 1024,
+                maxDepth: 64,
+                maxElements: 1_000_000,
+                maxAttributes: 1_000_000,
+            },
+        }
+        await withRefusedReader(async (assetBaseUrl, downloads) =>
+            withWorkers(
+                (request) => {
+                    if (request.type === 'open') return opened()
+                    asked.push(request)
+                    return readInWorker
+                },
+                async () => {
+                    const pdf = await openPdf(file, { assetBaseUrl })
+                    const { signal } = new AbortController()
+                    expect(
+                        await validateDocumentInvoice(pdf, xml, signal),
+                    ).toEqual(unsupported)
+                    expect(asked).toEqual([{ ...reading, validate: true }])
+                    // The reading that follows goes to the worker as well.
+                    expect(await readDocumentInvoice(pdf, xml, signal)).toEqual(
+                        unsupported,
+                    )
+                    expect(asked[1]).toEqual(reading)
+                    expect(asked[1]).not.toMatchObject({ validate: true })
+                    expect(downloads()).toBe(1)
+                    await expect(
+                        validateDocumentInvoice(pdf, xml, AbortSignal.abort()),
+                    ).rejects.toMatchObject({ name: 'AbortError' })
+                    expect(asked).toHaveLength(2)
+                    pdf.close()
+                },
+            ),
+        )
+    })
+
     test('the worker reads the XML that the page cannot', async () => {
         const asked: ViewerRequest[] = []
         await withRefusedReader(async (assetBaseUrl, downloads) =>
@@ -461,6 +533,22 @@ describe('invoice data', () => {
                 status: 'ready',
                 invoice: { number: { value: 'RE-2026-0042' } },
             })
+            // It validates with the same module.
+            const validation = await reader.read(
+                xml,
+                {
+                    maxInputBytes: xml.byteLength,
+                    maxDepth: 64,
+                    maxElements: 10_000,
+                    maxAttributes: 10_000,
+                },
+                { validate: true },
+            )
+            expect(JSON.parse(validation)).toMatchObject({
+                status: 'valid',
+                rules: 'EN 16931',
+                findings: [],
+            })
             // The document stays open beside the reader.
             expect((await pdf.renderPage(0)).width).toBeGreaterThan(0)
         } finally {
@@ -557,6 +645,13 @@ describe('a source of XML', () => {
                 invoice: { number: { value: 'RE-2026-0042' } },
             })
             const document = xmlInvoiceDocument(source, 'RE-42.xml')
+            expect(
+                await validateDocumentInvoice(
+                    document,
+                    xml,
+                    new AbortController().signal,
+                ),
+            ).toMatchObject({ status: 'valid', findings: [] })
             expect(await document.getInvoiceFile()).toEqual({
                 name: 'RE-42.xml',
                 xml: source.xml,
@@ -606,6 +701,22 @@ describe('a source of XML', () => {
                         read(source, AbortSignal.abort()),
                     ).rejects.toMatchObject({ name: 'AbortError' })
                     expect(asked).toHaveLength(2)
+
+                    // A worker of its own validates, and ends with it too.
+                    expect(
+                        await validateDocumentInvoice(
+                            xmlInvoiceDocument(source, 'invoice.xml'),
+                            xml,
+                            new AbortController().signal,
+                        ),
+                    ).toEqual({ status: 'unsupported' })
+                    expect(asked[2]).toEqual({
+                        type: 'readInvoice',
+                        xml,
+                        limits,
+                        validate: true,
+                    })
+                    expect(terminated).toEqual([1, 2, 3])
                 },
             ),
         )

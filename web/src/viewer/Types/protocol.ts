@@ -73,6 +73,8 @@ export type ViewerRequest =
           type: 'readInvoice'
           xml: Uint8Array | string
           limits: XmlInvoiceReadLimits
+          /** Validate the XML with the same module instead of reading it. */
+          validate?: boolean
       }
     | ({ type: 'fill' } & ViewerFileRequest & { values: PdfFormValues })
     | {
@@ -105,7 +107,7 @@ export type ViewerResponse =
     | { type: 'missing'; id: number; cachedModule?: object }
     | { type: 'outline'; items: readonly PdfOutlineItem[] }
     | { type: 'invoice'; file?: PdfInvoiceFile }
-    /** The JSON of the `XmlInvoiceReading`. */
+    /** The JSON of the `XmlInvoiceReading`, or of the `XmlInvoiceValidation`. */
     | { type: 'invoiceReading'; json: string }
     | { type: 'rendered'; frame: PdfPageFrame }
     | { type: 'content'; content: PdfPageContent }

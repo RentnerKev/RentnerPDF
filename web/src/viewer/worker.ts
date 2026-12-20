@@ -4,7 +4,7 @@ import { defaultFontFiles, readFontFiles } from '../engine/default-fonts.ts'
 import { engineError, withEngineErrorData } from '../engine/errors.ts'
 import { mergeParts, pageEntries } from '../engine/page-export.ts'
 import {
-    invoiceWasmReader,
+    invoiceWasmEngine,
     readWithin,
 } from '../invoice/wasm-invoice-reader.ts'
 import * as binding from '../wasm/abi.ts'
@@ -131,7 +131,8 @@ const viewerUrl = withScriptQuery(
 const layoutUrl = withScriptQuery(
     new URL('./rentnerpdf_viewer_layout.wasm', import.meta.url),
 )
-// Read invoice XML for a page that cannot instantiate the reader itself.
+// Read and validate invoice XML for a page that cannot instantiate the
+// reader itself.
 const invoiceUrl = withScriptQuery(
     new URL('./rentnerpdf_invoice.wasm', import.meta.url),
 )
@@ -813,11 +814,16 @@ async function answer(request: ViewerRequest): Promise<void> {
             return
         }
         case 'readInvoice': {
-            // The reader has its own module, apart from the open document.
-            const read = await invoiceWasmReader(invoiceUrl)
+            // The reader has its own module, apart from the open document,
+            // and validates with it too.
+            const engine = await invoiceWasmEngine(invoiceUrl)
             post({
                 type: 'invoiceReading',
-                json: readWithin(read, request.xml, request.limits),
+                json: readWithin(
+                    request.validate ? engine.validate : engine.read,
+                    request.xml,
+                    request.limits,
+                ),
             })
             return
         }

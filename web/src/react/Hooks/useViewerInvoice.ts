@@ -10,6 +10,7 @@ import type { InvoicePages } from '../Components/InvoiceView/Types/invoice-compa
 import type { ViewerInvoiceProps } from '../Types/viewer.ts'
 import { downloadBlob, safeFileName } from '../viewer-files.ts'
 import { useViewerInvoicePdf } from './useViewerInvoicePdf.ts'
+import { useViewerInvoiceValidation } from './useViewerInvoiceValidation.ts'
 
 /** What the reader of the PDF learns about its invoice data. */
 export type ViewerInvoiceState = { readonly file?: PdfInvoiceFile } & (
@@ -112,11 +113,13 @@ export function useViewerInvoice(props: ViewerInvoiceProps) {
         invoice,
         onError,
     )
+    const validation = useViewerInvoiceValidation(document, invoice, onError)
 
     return {
         state: {
             invoice,
             pages,
+            validation,
             canDownloadPdf: pdf.canDownloadPdf,
             isWritingPdf: pdf.isWritingPdf,
         },

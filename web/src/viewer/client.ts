@@ -382,8 +382,14 @@ class ViewerClient {
     async readInvoice(
         xml: Uint8Array | string,
         limits: XmlInvoiceReadLimits,
+        validate?: boolean,
     ): Promise<string> {
-        const request: ViewerRequest = { type: 'readInvoice', xml, limits }
+        const request: ViewerRequest = {
+            type: 'readInvoice',
+            xml,
+            limits,
+            validate,
+        }
         // Without a document, the worker loads the invoice reader alone.
         const reply = await (this.#source
             ? this.#run(request)
@@ -525,17 +531,17 @@ async function inOwnWorker<T>(
 }
 
 /**
- * XML that the page reads with the viewer's copy of the reader, or else in a
- * worker that loads only the reader. A worker of its own also writes the PDF
- * of the invoice.
+ * XML that the page reads and validates with the viewer's copy of the
+ * reader, or else in a worker that loads only the reader. A worker of its
+ * own also writes the PDF of the invoice.
  */
 const xmlFile = (xml: Blob, base: string | undefined): ViewerXmlFile => ({
     xml,
     reader: {
         wasm: invoiceWasmUrl(base),
-        read: (input, limits, { signal } = {}) =>
-            inOwnWorker(base, signal, (client) =>
-                client.readInvoice(input, limits),
+        read: (input, limits, options = {}) =>
+            inOwnWorker(base, options.signal, (client) =>
+                client.readInvoice(input, limits, options.validate),
             ),
     },
     write: (layout, { signal } = {}) =>

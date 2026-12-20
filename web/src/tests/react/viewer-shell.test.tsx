@@ -2,7 +2,7 @@
 import { expect, test } from 'bun:test'
 import * as React from 'react'
 import {
-    invoiceWasmReader,
+    invoiceWasmEngine,
     readWithin,
 } from '../../invoice/wasm-invoice-reader.ts'
 import {
@@ -402,6 +402,17 @@ const invoiceStyles = (root: HostElement) =>
     byTag(root, 'STYLE').filter(({ textContent }) =>
         textContent.includes('invoicePanel'),
     )
+/** The verdict of the validation section, once its code has loaded. */
+const verdictOf = (panel: HostElement) =>
+    panel.findAll(
+        (element) =>
+            element.getAttribute('data-pdf-part') === 'invoiceValidationStatus',
+    )[0]
+/** Whether the tab has validated the invoice. */
+const validated = (panel: HostElement) => () =>
+    !['validating', undefined].includes(
+        verdictOf(panel)?.getAttribute('data-verdict'),
+    )
 /** The totals: the last table of an invoice without notes. */
 const totals = (panel: HostElement) =>
     Object.fromEntries(
@@ -419,10 +430,11 @@ clientTest('shows the invoice data of the PDF and saves its XML', async () => {
         ready(document),
         async ({ get, until, viewport, errors }) => {
             const panel = get('Invoice data')
-            await until(() => byTag(panel, 'H3').length > 0)
+            await until(validated(panel))
             expect(panel.getAttribute('data-pdf-part')).toBe('invoicePanel')
             expect(headings(panel)).toEqual([
                 'Comparison with the pages',
+                'Validation',
                 'Document',
                 'Parties',
                 'Delivery',
@@ -440,6 +452,9 @@ clientTest('shows the invoice data of the PDF and saves its XML', async () => {
                 ['Profile', 'EN 16931'],
                 ['Syntax', 'Cross Industry Invoice (CII)'],
             ])
+            expect(verdictOf(panel)?.textContent).toBe(
+                'Valid: no errors or warnings.',
+            )
             expect(fieldRows(byTag(panel, 'DL')[1]!)).toEqual([
                 ['Name', 'Muster IT GmbH'],
                 [
@@ -482,9 +497,10 @@ clientTest('shows the invoice data of a UBL credit note', async () => {
         ready(document),
         async ({ get, until, errors }) => {
             const panel = get('Invoice data')
-            await until(() => byTag(panel, 'H3').length > 0)
+            await until(validated(panel))
             expect(headings(panel)).toEqual([
                 'Comparison with the pages',
+                'Validation',
                 'Document',
                 'Parties',
                 'Delivery',
@@ -505,6 +521,9 @@ clientTest('shows the invoice data of a UBL credit note', async () => {
                 Profile: 'XRECHNUNG',
                 Syntax: 'UBL credit note',
             })
+            expect(verdictOf(panel)?.textContent).toBe(
+                'Invalid: 3 errors, 1 warning.',
+            )
             expect(
                 byTag(panel, 'H4').map(({ textContent }) => textContent),
             ).toContain('Payee')
@@ -723,23 +742,32 @@ clientTest('offers the XML to save while the invoice is read', async () => {
     )
 })
 
+/**
+ * A reader in place of a worker, for a copy of the reader that no page
+ * compiles, as under a policy without 'wasm-unsafe-eval'. It records what
+ * it was asked to do with which XML.
+ */
+function workerReader() {
+    const engine = invoiceWasmEngine(
+        new URL('../../wasm/pkg/rentnerpdf_invoice.wasm', import.meta.url),
+    )
+    const asked: (readonly ['read' | 'validate', Uint8Array | string])[] = []
+    const reader: ViewerInvoiceReader = {
+        wasm: new URL('data:application/wasm;base64,AA=='),
+        read: async (input, limits, { validate = false } = {}) => {
+            asked.push([validate ? 'validate' : 'read', input])
+            const { read, validate: check } = await engine
+            return readWithin(validate ? check : read, input, limits)
+        },
+    }
+    return { reader, asked }
+}
+
 clientTest(
     'reads the invoice in the worker where the page cannot',
     async () => {
         const xml = fixture('zugferd/factur-x.xml')
-        const wasm = invoiceWasmReader(
-            new URL('../../wasm/pkg/rentnerpdf_invoice.wasm', import.meta.url),
-        )
-        const asked: (Uint8Array | string)[] = []
-        const reader: ViewerInvoiceReader = {
-            // A copy that no page compiles, as under a policy without
-            // 'wasm-unsafe-eval'.
-            wasm: new URL('data:application/wasm;base64,AA=='),
-            read: async (input, limits) => {
-                asked.push(input)
-                return readWithin(await wasm, input, limits)
-            },
-        }
+        const { reader, asked } = workerReader()
         const document = {
             ...fakeDocument({ getInvoiceFile: async () => invoiceFile(xml) }),
             [invoiceReader]: reader,
@@ -748,10 +776,17 @@ clientTest(
             ready(document),
             async ({ get, until, errors }) => {
                 const panel = get('Invoice data')
-                await until(() => byTag(panel, 'H3').length > 0)
+                await until(validated(panel))
                 expect(panel.textContent).toContain('RE-2026-0042')
                 expect(labels(panel.parentNode!)).toContain('Download XML')
-                expect(asked).toEqual([new Uint8Array(xml)])
+                // The worker validates the XML as well.
+                expect(verdictOf(panel)?.textContent).toBe(
+                    'Valid: no errors or warnings.',
+                )
+                expect(asked).toEqual([
+                    ['read', new Uint8Array(xml)],
+                    ['validate', new Uint8Array(xml)],
+                ])
                 expect(errors).toEqual([])
             },
             { tools: invoiceTools, sidebar: 'invoice' },
@@ -1538,7 +1573,7 @@ clientTest(
             xmlSource(xml),
             async ({ all, get, until, viewport, errors }) => {
                 const panel = get('Invoice data')
-                await until(() => byTag(panel, 'H3').length > 0)
+                await until(validated(panel))
                 expect(panel.parentNode?.getAttribute('data-pdf-part')).toBe(
                     'invoiceSource',
                 )
@@ -1547,7 +1582,13 @@ clientTest(
                     'RE-2026-0042',
                 ])
                 // Without pages, there is nothing to compare the invoice with.
-                expect(headings(panel)[0]).toBe('Document')
+                expect(headings(panel).slice(0, 2)).toEqual([
+                    'Validation',
+                    'Document',
+                ])
+                expect(verdictOf(panel)?.textContent).toBe(
+                    'Valid: no errors or warnings.',
+                )
                 expect(headings(panel)).not.toContain(
                     'Comparison with the pages',
                 )
@@ -1834,22 +1875,12 @@ clientTest(
     'reads an XML source in a worker where the page cannot',
     async () => {
         const xml = fixture('e-invoices/all-fields-credit-note.ubl.xml')
-        const wasm = invoiceWasmReader(
-            new URL('../../wasm/pkg/rentnerpdf_invoice.wasm', import.meta.url),
-        )
-        const asked: (Uint8Array | string)[] = []
+        const { reader, asked } = workerReader()
         await withViewer(
-            xmlSource(xml, {
-                // A copy that no page compiles.
-                wasm: new URL('data:application/wasm;base64,AA=='),
-                read: async (input, limits) => {
-                    asked.push(input)
-                    return readWithin(await wasm, input, limits)
-                },
-            }),
+            xmlSource(xml, reader),
             async ({ get, until, errors }) => {
                 const panel = get('Invoice data')
-                await until(() => byTag(panel, 'H3').length > 0)
+                await until(validated(panel))
                 expect(
                     Object.fromEntries(fieldRows(byTag(panel, 'DL')[0]!)),
                 ).toMatchObject({
@@ -1857,7 +1888,13 @@ clientTest(
                     'Document type': 'Credit note (381)',
                     Syntax: 'UBL credit note',
                 })
-                expect(asked).toEqual([new Uint8Array(xml)])
+                expect(verdictOf(panel)?.textContent).toBe(
+                    'Invalid: 3 errors, 1 warning.',
+                )
+                expect(asked).toEqual([
+                    ['read', new Uint8Array(xml)],
+                    ['validate', new Uint8Array(xml)],
+                ])
                 expect(errors).toEqual([])
             },
             { tools: invoiceTools },

@@ -2,7 +2,10 @@
 import type { ReactElement, ReactNode } from 'react'
 import type { ViewerPart } from '../../../viewer-styles.ts'
 
-/** A section of the invoice under a heading that also names its table. */
+/**
+ * A section of the invoice under a heading that also names its table. A
+ * finding of the validation moves the focus to the heading.
+ */
 export function InvoiceSection({
     part,
     title,
@@ -16,7 +19,7 @@ export function InvoiceSection({
 }): ReactElement {
     return (
         <section {...part('invoiceSection')}>
-            <h3 id={headingId} {...part('invoiceHeading')}>
+            <h3 id={headingId} tabIndex={-1} {...part('invoiceHeading')}>
                 {title}
             </h3>
             {children}

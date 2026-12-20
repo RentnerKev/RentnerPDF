@@ -30,7 +30,9 @@ const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 // worker of its own writes the PDF of such an invoice (+263 B for PdfViewer,
 // 124,064 bytes). A page asks its worker for the engine module only where it
 // may compile WebAssembly, which an empty module tells once (#392): +135 B,
-// 47,349 bytes for openPdf and 124,199 for PdfViewer.
+// 47,349 bytes for openPdf and 124,199 for PdfViewer. The worker validates
+// invoice XML as well, which a page asks for (#372): +6 B and +15 B, 47,355
+// and 124,214 bytes.
 const viewerCoreBudget = 46 * 1024 + 256
 const viewerBudget = 121 * 1024 + 384
 // The canvas preview (1.3.1) and the parts of the viewer it shares, without
@@ -434,8 +436,24 @@ test('loads the invoice tab of PdfViewer on demand', async () => {
     // its own styles. It also shows an XML source, with its own messages.
     // The comparison with the pages (#373) adds its section, which reads
     // the pages, and an XML source saves its invoice as a PDF (+1,079 B: the
-    // action and its hook): 29,021 bytes in all.
-    expect(total(tab)).toBeLessThanOrEqual(28 * 1024 + 512)
+    // action and its hook): 29,021 bytes in all. The tab validates the XML
+    // it reads (#372) with the same copy of the reader and holds the result
+    // (+902 B: the hook that validates, the task for the reader and the place
+    // of the section): 29,961 bytes.
+    expect(total(tab)).toBeLessThanOrEqual(29 * 1024 + 512)
+    // The section that shows the validation and its findings, 6,205 bytes,
+    // comes with the first validation.
+    const validation = chunkOf(
+        'Components/InvoiceView/Components/InvoiceValidation',
+    )
+    expect(tab).not.toContain(validation)
+    expect(
+        total(
+            [...loadedWith(validation)].filter(
+                (chunk) => !viewer.has(chunk) && !tab.includes(chunk),
+            ),
+        ),
+    ).toBeLessThanOrEqual(6 * 1024 + 512)
     // The matching of the comparison, 17,733 bytes, comes while the tab
     // reads the pages.
     const matching = [
