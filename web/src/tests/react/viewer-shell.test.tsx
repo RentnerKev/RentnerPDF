@@ -388,6 +388,26 @@ const invoiceFile = (xml: string | Uint8Array) => ({
     xml: new Blob([typeof xml === 'string' ? xml : new Uint8Array(xml)]),
 })
 
+/** The labels and values of each entry of a list of the invoice view. */
+const fieldRows = (list: HostElement) =>
+    list.children.map((row) =>
+        row.children.map(({ textContent }) => textContent),
+    )
+const headings = (panel: HostElement) =>
+    byTag(panel, 'H3').map(({ textContent }) => textContent)
+/** The style elements that the invoice tab brings. */
+const invoiceStyles = (root: HostElement) =>
+    byTag(root, 'STYLE').filter(({ textContent }) =>
+        textContent.includes('invoicePanel'),
+    )
+/** The totals: the last table of an invoice without notes. */
+const totals = (panel: HostElement) =>
+    Object.fromEntries(
+        byTag(byTag(panel, 'TABLE').at(-1)!, 'TR').map((row) =>
+            row.children.map(({ textContent }) => textContent),
+        ),
+    )
+
 clientTest('shows the invoice data of the PDF and saves its XML', async () => {
     const xml = fixture('zugferd/factur-x.xml')
     const document = fakeDocument({
@@ -397,26 +417,43 @@ clientTest('shows the invoice data of the PDF and saves its XML', async () => {
         ready(document),
         async ({ get, until, viewport, errors }) => {
             const panel = get('Invoice data')
-            await until(() => byTag(panel, 'DL').length === 1)
-            const rows = byTag(panel, 'DL')[0]!.children.map((row) =>
-                row.children.map(({ textContent }) => textContent),
-            )
-            expect(rows).toEqual([
-                ['Invoice number', 'RE-2026-0042'],
-                ['Document type', 'Invoice'],
-                ['Issue date', '2026-12-01'],
-                [
-                    'Seller',
-                    'Muster IT GmbHMusterstraße 112345 MusterstadtDEVAT ID DE123456789',
-                ],
-                ['Buyer', 'Beispiel AGBeispielweg 254321 BeispielstadtDE'],
-                ['Currency', 'EUR'],
-                ['Total without VAT', '705.00 EUR'],
-                ['VAT', '133.95 EUR'],
-                ['Total with VAT', '838.95 EUR'],
-                ['Amount due', '838.95 EUR'],
-                ['Profile', 'EN 16931'],
+            await until(() => byTag(panel, 'H3').length > 0)
+            expect(panel.getAttribute('data-pdf-part')).toBe('invoicePanel')
+            expect(headings(panel)).toEqual([
+                'Document',
+                'Parties',
+                'Delivery',
+                'References',
+                'Line items (2)',
+                'VAT breakdown',
+                'Totals',
+                'Payment',
             ])
+            expect(fieldRows(byTag(panel, 'DL')[0]!)).toEqual([
+                ['Invoice number', 'RE-2026-0042'],
+                ['Document type', 'Invoice (380)'],
+                ['Issue date', 'Dec 1, 2026'],
+                ['Currency', 'Euro (EUR)'],
+                ['Profile', 'EN 16931'],
+                ['Syntax', 'Cross Industry Invoice (CII)'],
+            ])
+            expect(fieldRows(byTag(panel, 'DL')[1]!)).toEqual([
+                ['Name', 'Muster IT GmbH'],
+                [
+                    'Address',
+                    'Musterstraße 1',
+                    '12345 Musterstadt',
+                    'Germany (DE)',
+                ],
+                ['VAT ID', 'DE123456789'],
+            ])
+            expect(totals(panel)).toEqual({
+                'Sum of line net amounts': '€705.00',
+                'Total without VAT': '€705.00',
+                VAT: '€133.95',
+                'Total with VAT': '€838.95',
+                'Amount due': '€838.95',
+            })
             await withPageDocument(async ({ downloads }) => {
                 await fire(
                     byText(viewport.parentNode!, 'Download XML'),
@@ -440,23 +477,60 @@ clientTest('shows the invoice data of a UBL credit note', async () => {
         ready(document),
         async ({ get, until, errors }) => {
             const panel = get('Invoice data')
-            await until(() => byTag(panel, 'DL').length === 1)
-            const rows = Object.fromEntries(
-                byTag(panel, 'DL')[0]!.children.map((row) =>
-                    row.children.map(({ textContent }) => textContent),
-                ),
-            )
-            expect(rows).toMatchObject({
+            await until(() => byTag(panel, 'H3').length > 0)
+            expect(headings(panel)).toEqual([
+                'Document',
+                'Parties',
+                'Delivery',
+                'References',
+                'Line items (2)',
+                'Allowances and charges',
+                'VAT breakdown',
+                'Totals',
+                'Payment',
+                'Notes',
+            ])
+            expect(
+                Object.fromEntries(fieldRows(byTag(panel, 'DL')[0]!)),
+            ).toMatchObject({
                 'Invoice number': 'CN-2026-0099',
-                'Document type': 'Credit note',
-                'Issue date': '2026-12-18',
-                'Paid in advance': '20.00 EUR',
-                'Amount due': '256.11 EUR',
+                'Document type': 'Credit note (381)',
+                'Issue date': 'Dec 18, 2026',
                 Profile: 'XRECHNUNG',
+                Syntax: 'UBL credit note',
             })
+            expect(
+                byTag(panel, 'H4').map(({ textContent }) => textContent),
+            ).toContain('Payee')
             expect(errors).toEqual([])
         },
         { tools: invoiceTools, sidebar: 'invoice' },
+    )
+})
+
+clientTest('brings the styles of the invoice tab with the nonce', async () => {
+    const document = fakeDocument({
+        getInvoiceFile: async () =>
+            invoiceFile(fixture('zugferd/factur-x.xml')),
+    })
+    await withViewer(
+        ready(document),
+        async ({ get, update, viewport }) => {
+            const root = viewport.parentNode!.parentNode!
+            const styles = invoiceStyles(root)
+            expect(styles).toHaveLength(1)
+            expect(styles[0]?.getAttribute('nonce')).toBe('n0nce')
+            // Only the tab brings them.
+            expect(
+                byTag(root, 'STYLE').filter(({ textContent }) =>
+                    textContent.includes('invoiceTable'),
+                ),
+            ).toEqual(styles)
+            expect(get('Invoice data').parentNode?.tagName).toBe('ASIDE')
+            await update({ unstyled: true })
+            expect(invoiceStyles(root)).toEqual([])
+        },
+        { tools: invoiceTools, sidebar: 'invoice', nonce: 'n0nce' },
     )
 })
 
@@ -521,17 +595,16 @@ clientTest(
             ready(document),
             async ({ get, until, errors }) => {
                 const panel = get('Invoice data')
-                await until(() => byTag(panel, 'DL').length === 1)
-                const rows = Object.fromEntries(
-                    byTag(panel, 'DL')[0]!.children.map((row) =>
-                        row.children.map(({ textContent }) => textContent),
-                    ),
-                )
-                expect(rows).toMatchObject({
-                    'Document type': 'Code constructor',
-                    Currency: 'CHF',
-                    'Total without VAT': '50.00 CHF',
-                    VAT: '8.50 EUR',
+                await until(() => byTag(panel, 'H3').length > 0)
+                expect(
+                    Object.fromEntries(fieldRows(byTag(panel, 'DL')[0]!)),
+                ).toMatchObject({
+                    'Document type': 'constructor',
+                    Currency: 'Swiss Franc (CHF)',
+                })
+                expect(totals(panel)).toEqual({
+                    'Total without VAT': 'CHF\u00a050.00',
+                    VAT: '€8.50',
                 })
                 expect(errors).toEqual([])
             },
@@ -619,7 +692,7 @@ clientTest(
             ready(document),
             async ({ get, until, errors }) => {
                 const panel = get('Invoice data')
-                await until(() => byTag(panel, 'DL').length === 1)
+                await until(() => byTag(panel, 'H3').length > 0)
                 expect(panel.textContent).toContain('RE-2026-0042')
                 expect(labels(panel.parentNode!)).toContain('Download XML')
                 expect(asked).toEqual([new Uint8Array(xml)])

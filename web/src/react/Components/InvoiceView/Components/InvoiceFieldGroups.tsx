@@ -1,0 +1,31 @@
+/** @jsxImportSource react */
+import type { ReactElement } from 'react'
+import type {
+    InvoiceFieldGroup,
+    InvoiceValueProps,
+} from '../Types/invoice-view.ts'
+import { InvoiceFieldList } from './InvoiceFieldList.tsx'
+
+/** Parties or payment means, each under a heading of its own. */
+export function InvoiceFieldGroups({
+    part,
+    original,
+    groups,
+}: InvoiceValueProps & {
+    readonly groups: readonly InvoiceFieldGroup[]
+}): ReactElement {
+    return (
+        <>
+            {groups.map((group) => (
+                <div key={group.title}>
+                    <h4 {...part('invoiceHeading')}>{group.title}</h4>
+                    <InvoiceFieldList
+                        part={part}
+                        original={original}
+                        fields={group.fields}
+                    />
+                </div>
+            ))}
+        </>
+    )
+}
