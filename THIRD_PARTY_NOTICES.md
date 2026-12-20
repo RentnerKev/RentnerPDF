@@ -1,6 +1,6 @@
 # Third-party notices
 
-RentnerPDF is MIT-licensed (see [LICENSE](LICENSE)). `@rentnerkev/pdf` ships this notice, the Noto Sans files, the substitute fonts of the PDF viewer and the WebAssembly engine. The native platform packages ship this notice and their respective native engine. The engines include Tailwind's default theme, hyphenation patterns and the sRGB ICC profiles of PDF/A output intents. Each third-party component is distributed under its own license.
+RentnerPDF is MIT-licensed (see [LICENSE](LICENSE)). `@rentnerkev/pdf` ships this notice, the Noto Sans files, the substitute fonts of the PDF viewer and the WebAssembly engine. The native platform packages ship this notice and their respective native engine. The engines include Tailwind's default theme, hyphenation patterns, the EN 16931 code lists, tables derived from the e-invoice XML schemas and the sRGB ICC profiles of PDF/A output intents. Each third-party component is distributed under its own license.
 
 Each engine tarball includes its build profile, enabled features and the license for the embedded ICC profiles.
 
@@ -347,6 +347,60 @@ ON AN "AS IS" BASIS, AND THE COPYRIGHT HOLDER HAS NO OBLIGATION TO
 PROVIDE MAINTENANCE, SUPPORT, UPDATES, ENHANCEMENTS, OR MODIFICATIONS.
 ```
 
+## E-invoice XML schema structure from UN/CEFACT and OASIS
+
+The schema check of the e-invoice validation uses tables in `core/src/invoice/validate/structure/` (`cii.rs`, `ubl.rs` and `words.rs`). `scripts/generate-invoice-schemas.ts` derives them from the XML schemas in the [KoSIT XRechnung configuration 3.0.2 (2026-08-31)](https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/tag/v2026-08-31): the element names, their order and number, the attributes and the value types. The tables keep none of the schemas' annotations or documentation. Each generated file names its source schemas and repeats their notices.
+
+| Tables   | Source schemas                                                                                       | Copyright                         |
+| -------- | ---------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `cii.rs` | UN/CEFACT Cross Industry Invoice D16B (`resources/cii/16b/xsd/`)                                     | UN/CEFACT (2016)                  |
+| `ubl.rs` | OASIS UBL 2.1 Invoice and CreditNote (`resources/ubl/2.1/xsd/`), including the UN/CEFACT CCTS module | OASIS Open 2013, UN/CEFACT (2006) |
+
+The schemas are distributed under these terms:
+
+```text
+Copyright (C) UN/CEFACT (2016). All Rights Reserved.
+Copyright (C) UN/CEFACT (2006). All Rights Reserved.
+
+This document and translations of it may be copied and furnished to others,
+and derivative works that comment on or otherwise explain it or assist in its
+implementation may be prepared, copied, published and distributed, in whole or
+in part, without restriction of any kind, provided that the above copyright
+notice and this paragraph are included on all such copies and derivative
+works. However, this document itself may not be modified in any way, such as
+by removing the copyright notice or references to UN/CEFACT, except as needed for
+the purpose of developing UN/CEFACT specifications, in which case the procedures
+for copyrights defined in the UN/CEFACT Intellectual Property Rights document
+must be followed, or as required to translate it into languages other than
+English. The limited permissions granted above are perpetual and will not be
+revoked by UN/CEFACT or its successors or assigns. This document and the
+information contained herein is provided on an "AS IS" basis and UN/CEFACT
+DISCLAIMS ALL WARRANTIES, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY
+WARRANTY THAT THE USE OF THE INFORMATION HEREIN WILL NOT INFRINGE ANY RIGHTS OR
+ANY IMPLIED WARRANTIES OF MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE.
+```
+
+```text
+Copyright (c) OASIS Open 2013. All Rights Reserved.
+
+This document and translations of it may be copied and furnished to others,
+and derivative works that comment on or otherwise explain it or assist in its
+implementation may be prepared, copied, published and distributed, in whole or
+in part, without restriction of any kind, provided that the above copyright
+notice and this paragraph are included on all such copies and derivative
+works. However, this document itself may not be modified in any way, such as
+by removing the copyright notice or references to OASIS, except as needed for
+the purpose of developing OASIS specifications, in which case the procedures
+for copyrights defined in the OASIS Intellectual Property Rights document
+must be followed, or as required to translate it into languages other than
+English. The limited permissions granted above are perpetual and will not be
+revoked by OASIS or its successors or assigns. This document and the
+information contained herein is provided on an "AS IS" basis and OASIS
+DISCLAIMS ALL WARRANTIES, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY
+WARRANTY THAT THE USE OF THE INFORMATION HEREIN WILL NOT INFRINGE ANY RIGHTS OR
+ANY IMPLIED WARRANTIES OF MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE.
+```
+
 ## Noto Sans
 
 The default font family (D-21), shipped as unmodified files in `dist/fonts/` (source: `web/src/fonts/`) and registered unless `createEngine({ defaultFont: false })` is used.
@@ -487,6 +541,16 @@ PDF/A output (`standard="pdf-a-…"`, Phase 5) embeds an sRGB ICC profile as its
 | License | CC0 1.0 Universal (public domain dedication); no attribution required, listed here for provenance                                                      |
 
 The PDF interpreter (`core/assets/icc/`) compiles a compact CMYK profile, `CGATS001Compat-v2-micro.icc` from the same collection, into the native engine. It converts the DeviceCMYK colors of redrawn letterheads to sRGB and is available under CC0 1.0 Universal (`core/assets/icc/LICENSE`).
+
+## EN 16931 code lists
+
+The e-invoice validation checks codes against the code lists for EN 16931 that the European Commission publishes. `scripts/generate-invoice-code-lists.ts` downloads the genericode release of 15.05.2026 (`digital-genericodes-2026-05-15.zip`, pinned by its SHA-256) and generates `core/src/invoice/validate/codes/lists.rs`. Only the codes are kept, packed into compact tables. A few codes are changed so that the lists match those of the CEN validation artefacts 1.3.16 in the pinned KoSIT configuration, which the validation follows: B (transferred VAT, for Italy) is added to UNTDID 5305, STD replaces STN in ISO 4217, the withdrawn address schemes 0219 and 0220 stay, CII accepts AN in place of SS as a country, and UBL does not accept 18 newer codes of UNTDID 4451 yet. The generator lists each change.
+
+| Item      | Value                                                                                                                                                              |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Source    | [European Commission, eInvoicing code lists](https://ec.europa.eu/digital-building-blocks/sites/download/attachments/467108974/digital-genericodes-2026-05-15.zip) |
+| Copyright | © European Union                                                                                                                                                   |
+| License   | [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/)                                                         |
 
 ## Test fonts (repository only)
 

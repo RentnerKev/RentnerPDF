@@ -1508,6 +1508,8 @@ const archived = (
 
 Use the experimental `createInvoice()` and `Document.eInvoice` APIs to generate invoice XML and visible amounts from one model. [ZUGFeRD recipe](recipes/zugferd.md)
 
+For an invoice that arrives as XML only, such as an XRechnung, the experimental `renderXmlInvoice(xml, { fileName, locale })` renders a PDF to read and print. The PDF is a view: it names the XML file with its SHA-256 hash as the original invoice and embeds neither the XML nor e-invoice metadata. The XML file has to be archived as it was received; the PDF does not replace it. [Invoices as XML](recipes/zugferd.md#invoices-as-xml)
+
 ### Custom XMP metadata
 
 `xmp` adds properties of your own namespaces to the XMP metadata, for example the identifiers of a document management system:
@@ -2073,14 +2075,14 @@ The tab is off by default. `toolbar={{ invoice: true }}` adds it, and `sidebar="
 - Each formatted value has the text of the XML as its tooltip. **Show original values** shows every value as the XML has it.
 - Line items, allowances and charges, the VAT breakdown and the totals are tables. The item name of a line with more data, such as a description, identifiers or allowances, is a button that opens it below the line.
 - The sidebar is wider while the tab is open.
-- It does not validate the invoice. Use a validator such as Mustang or KoSIT for that.
+- It does not validate the invoice. [`validateXmlInvoice()`](#validate-invoice-xml) checks the XML against the rules of its profile.
 - Supporting documents appear with their references and file names; the tab does not save files embedded in the XML.
 - The tab reads the XML with the WebAssembly module of the reader on the page. Where the page cannot instantiate it, for example under a Content Security Policy without `'wasm-unsafe-eval'` in `script-src`, the viewer's worker reads the XML instead, as it compiles the PDF engine for such a page. The XML stays in the browser either way.
 - The [live preview](#live-preview) has no such tab.
 
 **Comparison with the pages** comes first in the tab. It looks for the main values of the invoice data in the text of the pages: the invoice number, the issue and due dates, the names and VAT identifiers of the parties, the IBANs, the totals, and the rate, taxable amount and VAT amount of each VAT breakdown. Allowances, charges, prepaid and rounding amounts count when they are not zero; a VAT rate of zero does not, because pages name the exemption instead. Each value is **Matches**, **Differs**, **Not found** or **Not comparable**, values that differ first. A **Page** button beside a value goes to where the pages show it, and the pages highlight what the comparison found while the tab is open. The highlights are not in the list of marks and not in a saved PDF.
 
-The comparison is a heuristic. It reads the text of the pages, so it can miss a value, for example in an unusual layout, or take one from the wrong place. It does not replace a validation of the invoice. Its rules:
+The comparison is a heuristic. It reads the text of the pages, so it can miss a value, for example in an unusual layout, or take one from the wrong place. It does not replace a validation of the invoice with [`validateXmlInvoice()`](#validate-invoice-xml). Its rules:
 
 - Amounts, rates and dates count in German and English formats: `1.234,50`, `1,234.50`, `1234,50`, `19 %`, `7,5%`, `01.12.2026`, `1.12.26`, `2026-12-01`, `1. Dezember 2026`, `1 December 2026` and `Dec 1, 2026`. An amount needs exactly two decimals; its sign and currency are not compared. A date with slashes, such as `01/12/2026`, reads as day first or month first only where another slash date of the document can only be read one way, such as `25/12/2026`.
 - A value must stand on its own: `42` is not found in `RE-42`, and `Muster GmbH` not in `Muster GmbH & Co. KG`. IBANs and VAT identifiers may be written in groups. Invoice numbers and names with fewer than four letters or digits are compared only beside a label.
@@ -2112,6 +2114,32 @@ On a server, [`getInvoiceFile()`](recipes/zugferd.md#uploaded-invoices) reads th
 The experimental `readXmlInvoice()` of the root entry reads that XML, as a string or as bytes, into the invoice data of CII and UBL 2.1: header, parties, delivery, references, lines, allowances and charges, VAT breakdown, totals and payment instructions. The tab shows this data. Each value keeps its original text, line, column and path in the XML. The reader refuses document type declarations and stops at limits for the size, depth, elements and attributes of the XML. It decodes bytes by their byte order mark or encoding declaration: UTF-8, UTF-16 and the single-byte encodings of the WHATWG Encoding Standard. The multi-byte encodings of Chinese, Japanese and Korean, such as Shift_JIS, are refused as unreadable with reason `encoding` and their label in `encoding`.
 
 The reader is part of the Rust engine, so `readXmlInvoice()` returns a promise. Node.js and Bun read with the native addon. Elsewhere the reader loads its own WebAssembly module, `rentnerpdf_invoice.wasm`, on the first call. A Cloudflare Worker bundles it. The viewer's invoice tab brings it through the bundler or loads it from the viewer's `assetBaseUrl`. Other browser code passes `assetBaseUrl` with a copy of the package's `dist/wasm/pkg/`, as the [browser assets](#browser-assets) describe: `readXmlInvoice(xml, { assetBaseUrl: '/rentnerpdf/' })`.
+
+`renderXmlInvoice()` renders the same data as a PDF for reading and printing, with the XML file named as the original invoice. The [ZUGFeRD recipe](recipes/zugferd.md#invoices-as-xml) describes it.
+
+#### Validate invoice XML
+
+The experimental `validateXmlInvoice()` of the root entry checks the XML of an electronic invoice against the rules of its profile. It takes the same input, limits and `assetBaseUrl` as `readXmlInvoice()` and reads with the same Rust engine and WebAssembly module. `validateInvoice()` is a different function: it checks an `Invoice` object before RentnerPDF writes its XML.
+
+| Profile of the XML                                    | Checked                                                                                                                                            |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Factur-X and ZUGFeRD EN 16931, in CII                 | Schema structure, CII binding, EN 16931 business rules and code lists                                                                              |
+| EN 16931 in UBL 2.1 invoices and credit notes         | Schema structure, UBL binding, EN 16931 business rules and code lists                                                                              |
+| XRechnung 3.0.2 in CII or UBL                         | As EN 16931, and BR-DE, BR-TMP and the PEPPOL rules of XRechnung; `unchecked` names the rules of the extension and of the Clean Vehicles Directive |
+| Factur-X BASIC and EXTENDED                           | As EN 16931; `unchecked` names the profile schema and the rules of EXTENDED                                                                        |
+| Factur-X MINIMUM and BASIC WL                         | `not-validatable`: these profiles do not conform to EN 16931                                                                                       |
+| Another specification identifier with the same syntax | As EN 16931; `unchecked` names the unknown specification                                                                                           |
+
+The result has `status` `valid` or `invalid` and the `findings` in the order of the checks. Each finding has the identifier of its rule (`BR-CO-10`, `UBL-SR-07`, `BR-DE-15`, or `XSD-MISSING` and the other `XSD-` rules of the schema structure), `error` or `warning`, the business terms such as `BT-106`, a message in English, and the line, column and path of the element. An invoice is valid without errors. At most 1,000 findings are returned; `truncated` tells when more were dropped.
+
+The validation follows the rules as the KoSIT Validator 1.6.3 checks them with the XRechnung 3.0.2 configuration, and CI compares the two on a corpus of valid and invalid invoices. It differs on purpose:
+
+- It does not warn about elements that EN 16931 does not use (UBL-CR and the warnings of CII-SR), and `unchecked` says so.
+- It checks the rules of an invoice with schema errors too; KoSIT stops at the schema.
+- The schema structure leaves the formats of texts and URIs and the content of UBL extensions unchecked.
+- The code lists are those of the KoSIT configuration. Newer lists of the European Commission follow with an update of KoSIT.
+- Amounts are computed exactly. KoSIT computes some tolerances of UBL in floating point, so a VAT breakdown whose taxable amount is off by exactly 1.00 can pass there and fails here (BR-S-08 and the like).
+- A CII line with more than one VAT entry counts with its first one.
 
 ### PDF files in the page
 

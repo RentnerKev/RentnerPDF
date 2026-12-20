@@ -19,6 +19,9 @@
 //! - Documents with more than [`FULL_PAGES`] pages (the 10,000-row data
 //!   table) have baselines for the first two, the middle and the last two
 //!   pages only; the snapshot suite hashes all of their pages.
+//! - The PDF views of invoice XML in `fixtures/invoice-views` (#378) render
+//!   with the bundled Noto Sans faces, as the package's default engine does,
+//!   and have their baselines in `tests/visual-invoice-views/<document>/`.
 
 mod common;
 
@@ -26,10 +29,10 @@ use std::io::Cursor;
 use std::path::{Path, PathBuf};
 
 use common::raster::{Raster, rasterize_page};
-use common::{CorpusDocument, corpus_documents, documents_engine};
+use common::{CorpusDocument, corpus_documents, documents_engine, documents_in, noto_sans_family};
 use hayro::RenderCache;
 use hayro::hayro_syntax::Pdf;
-use rentnerpdf::Engine;
+use rentnerpdf::{Engine, EngineOptions};
 
 /// Pixels per PDF point.
 const SCALE: f32 = 1.0;
@@ -414,6 +417,10 @@ fn baselines() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/visual")
 }
 
+fn invoice_view_baselines() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/visual-invoice-views")
+}
+
 fn page_file(page: usize) -> String {
     format!("page-{}.png", page + 1)
 }
@@ -444,13 +451,19 @@ fn stale_pages(directory: &Path, pages: &[usize]) -> Vec<PathBuf> {
     stale
 }
 
-/// Compares (or, in update mode, writes) the baselines of one document; returns the failures.
-fn check_document(engine: &Engine, document: &CorpusDocument, update: bool) -> Vec<String> {
+/// Compares (or, in update mode, writes) the baselines of one document in
+/// `root`; returns the failures.
+fn check_document(
+    engine: &Engine,
+    document: &CorpusDocument,
+    root: &Path,
+    update: bool,
+) -> Vec<String> {
     let pdf = engine
         .render(document.input())
         .unwrap_or_else(|error| panic!("{} does not render: {error}", document.name));
     let pages = rasterize(pdf);
-    let directory = baselines().join(&document.name);
+    let directory = root.join(&document.name);
     let output = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
         .join("visual")
         .join(&document.name);
@@ -523,15 +536,14 @@ fn check_document(engine: &Engine, document: &CorpusDocument, update: bool) -> V
     failures
 }
 
-#[test]
-fn corpus_pages_match_the_baselines() {
+/// Checks every document against its baselines in `root` and reports
+/// baseline directories of other documents; returns the failures.
+fn check_documents(engine: &Engine, documents: &[CorpusDocument], root: &Path) -> Vec<String> {
     let update = std::env::var_os(UPDATE_VARIABLE).is_some_and(|value| value == "1");
-    let documents = corpus_documents();
-    let engine = documents_engine();
     let mut failures: Vec<String> = std::thread::scope(|scope| {
         let handles: Vec<_> = documents
             .iter()
-            .map(|document| scope.spawn(|| check_document(&engine, document, update)))
+            .map(|document| scope.spawn(|| check_document(engine, document, root, update)))
             .collect();
         handles
             .into_iter()
@@ -543,7 +555,7 @@ fn corpus_pages_match_the_baselines() {
         .iter()
         .map(|document| document.name.as_str())
         .collect();
-    let entries = std::fs::read_dir(baselines()).map_or_else(
+    let entries = std::fs::read_dir(root).map_or_else(
         |_| Vec::new(),
         |entries| {
             entries
@@ -566,13 +578,35 @@ fn corpus_pages_match_the_baselines() {
             failures.push(format!("stale baselines at {}", path.display()));
         }
     }
+    failures
+}
 
+#[track_caller]
+fn assert_no_failures(failures: &[String]) {
     assert!(
         failures.is_empty(),
         "visual regression:\n  {}\nIf the change is intended, run `bun run test:visual:update` \
          (or set {UPDATE_VARIABLE}=1) and commit the new baselines.",
         failures.join("\n  ")
     );
+}
+
+#[test]
+fn corpus_pages_match_the_baselines() {
+    let failures = check_documents(&documents_engine(), &corpus_documents(), &baselines());
+    assert_no_failures(&failures);
+}
+
+#[test]
+fn invoice_view_pages_match_the_baselines() {
+    let engine = Engine::new(EngineOptions {
+        default_fonts: noto_sans_family(),
+        ..EngineOptions::default()
+    })
+    .expect("the bundled Noto Sans faces");
+    let documents = documents_in("invoice-views");
+    let failures = check_documents(&engine, &documents, &invoice_view_baselines());
+    assert_no_failures(&failures);
 }
 
 #[test]

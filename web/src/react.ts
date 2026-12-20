@@ -38,6 +38,7 @@ export type {
     InvoiceComponentProps,
     InvoiceDateProps,
     InvoicePartyProps,
+    InvoiceTableProps,
 } from './invoice/Types/presentation.ts'
 export {
     renderToPdf,

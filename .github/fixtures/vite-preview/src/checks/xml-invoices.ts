@@ -1,12 +1,14 @@
 // readXmlInvoice() next to the DOMParser of the browser: every value of the
 // invoice data has the text that the DOM has at the value's path, and the
-// reader refuses the malformed XML that the DOMParser refuses.
+// reader refuses the malformed XML that the DOMParser refuses. Besides,
+// validateXmlInvoice() checks the same documents with the same module.
 import {
     createInvoice,
     type InvoiceInput,
     invoiceToXml,
     type InvoiceXmlFormat,
     readXmlInvoice,
+    validateXmlInvoice,
     type XmlInvoiceValue,
 } from '@rentnerkev/pdf'
 import { ASSET_BASE_URL } from '../pdf/engine.ts'
@@ -265,7 +267,22 @@ export async function compareXmlInvoices() {
     const mismatches: string[] = []
     let values = 0
     const read = []
+    const validations = []
     for (const { name, xml } of documents) {
+        // eslint-disable-next-line no-await-in-loop -- one validation at a time
+        const validation = await validateXmlInvoice(xml, {
+            assetBaseUrl: ASSET_BASE_URL,
+        })
+        validations.push({
+            name,
+            status: validation.status,
+            errors:
+                'findings' in validation
+                    ? validation.findings
+                          .filter((finding) => finding.severity === 'error')
+                          .map((finding) => finding.rule)
+                    : [],
+        })
         // Bytes as a PDF holds them, decoded by the reader, which loads its
         // WebAssembly module on the first call.
         // eslint-disable-next-line no-await-in-loop -- one reading at a time
@@ -300,5 +317,5 @@ export async function compareXmlInvoices() {
             domError: domError(xml),
         })),
     )
-    return { documents: read, values, mismatches, refusals }
+    return { documents: read, values, mismatches, refusals, validations }
 }

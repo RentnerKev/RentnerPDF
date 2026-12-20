@@ -8,9 +8,10 @@ import { invoiceLabels } from './labels.ts'
 import type { InvoiceAddress } from './Types/invoice.ts'
 import type {
     InvoiceAmountProps,
-    InvoiceComponentProps,
+    InvoiceTableProps,
     InvoiceDateProps,
     InvoiceLineRow,
+    InvoiceModelPresentation,
     InvoicePartyProps,
     InvoicePresentation,
     InvoiceTotalRow,
@@ -69,8 +70,12 @@ const cityFirst: ReadonlySet<string> = new Set([
     'US',
 ])
 
-function cityLine(
-    { city, postalCode, countryCode }: InvoiceAddress,
+export function cityLine(
+    {
+        city,
+        postalCode,
+        countryCode,
+    }: Pick<InvoiceAddress, 'city' | 'postalCode' | 'countryCode'>,
     locale: string,
 ): string {
     const postalFirst =
@@ -81,7 +86,16 @@ function cityLine(
 }
 
 export function partyLines(
-    { invoice, locale }: InvoicePresentation,
+    presentation: InvoicePresentation,
+    props: InvoicePartyProps,
+): string[] {
+    return 'rows' in presentation
+        ? [...presentation.rows[props.party]]
+        : invoicePartyLines(presentation, props)
+}
+
+function invoicePartyLines(
+    { invoice, locale }: InvoiceModelPresentation,
     { party }: InvoicePartyProps,
 ): string[] {
     const labels = invoiceLabels(locale)
@@ -109,27 +123,39 @@ export function partyLines(
     ].filter(isString)
 }
 
-export function lineTable(
-    { invoice, locale }: InvoicePresentation,
-    { className }: InvoiceComponentProps,
-): DataTableAttributes<InvoiceLineRow, never> {
+function invoiceLineRows({
+    invoice,
+    locale,
+}: InvoiceModelPresentation): InvoiceLineRow[] {
     const labels = invoiceLabels(locale)
     const { decimal, money } = invoiceNumberFormats(locale, invoice.currency)
     const percent = invoiceRateFormat(locale, decimal)
+    return invoice.lines.map((line) => ({
+        id: line.id,
+        name: line.name,
+        quantity: `${decimal(line.quantity)} ${line.unitCode}`,
+        unitPrice: money(line.unitPrice),
+        tax:
+            line.tax.category === 'S'
+                ? percent(line.tax.rate)
+                : labels.taxCategories[line.tax.category],
+        netAmount: money(line.netAmount),
+    }))
+}
+
+export function lineTable(
+    presentation: InvoicePresentation,
+    { className, cellClassName }: InvoiceTableProps,
+): DataTableAttributes<InvoiceLineRow, never> {
+    const labels = invoiceLabels(presentation.locale)
     return {
         className,
+        ...(cellClassName === undefined ? {} : { cellClassName }),
         headerClassName: 'font-bold',
-        data: invoice.lines.map((line) => ({
-            id: line.id,
-            name: line.name,
-            quantity: `${decimal(line.quantity)} ${line.unitCode}`,
-            unitPrice: money(line.unitPrice),
-            tax:
-                line.tax.category === 'S'
-                    ? percent(line.tax.rate)
-                    : labels.taxCategories[line.tax.category],
-            netAmount: money(line.netAmount),
-        })),
+        data:
+            'rows' in presentation
+                ? presentation.rows.lines
+                : invoiceLineRows(presentation),
         columns: [
             { key: 'id', header: labels.position },
             { key: 'name', header: labels.name, width: '1fr' },
@@ -142,9 +168,27 @@ export function lineTable(
 }
 
 export function totalsTable(
-    { invoice, locale }: InvoicePresentation,
-    { className }: InvoiceComponentProps,
+    presentation: InvoicePresentation,
+    { className, cellClassName }: InvoiceTableProps,
 ): DataTableAttributes<InvoiceTotalRow, never> {
+    return {
+        className,
+        ...(cellClassName === undefined ? {} : { cellClassName }),
+        data:
+            'rows' in presentation
+                ? presentation.rows.totals
+                : invoiceTotalRows(presentation),
+        columns: [
+            { key: 'label', width: '1fr' },
+            { key: 'amount', align: 'right' },
+        ],
+    }
+}
+
+function invoiceTotalRows({
+    invoice,
+    locale,
+}: InvoiceModelPresentation): InvoiceTotalRow[] {
     const labels = invoiceLabels(locale)
     const { decimal, money } = invoiceNumberFormats(locale, invoice.currency)
     const percent = invoiceRateFormat(locale, decimal)
@@ -171,20 +215,12 @@ export function totalsTable(
         amountRow(labels.taxInclusive, totals.taxInclusive),
         amountRow(labels.payableAmount, totals.payableAmount),
     )
-    return {
-        className,
-        data,
-        columns: [
-            { key: 'label', width: '1fr' },
-            { key: 'amount', align: 'right' },
-        ],
-    }
+    return data
 }
 
-export function paymentLines({
-    invoice,
-    locale,
-}: InvoicePresentation): string[] {
+export function paymentLines(presentation: InvoicePresentation): string[] {
+    if ('rows' in presentation) return [...presentation.rows.payment]
+    const { invoice, locale } = presentation
     const labels = invoiceLabels(locale)
     const { dueDate, paymentTerms, payment } = invoice
     return [
@@ -199,7 +235,9 @@ export function paymentLines({
     ].filter(isString)
 }
 
-export function noteLines({ invoice, locale }: InvoicePresentation): string[] {
+export function noteLines(presentation: InvoicePresentation): string[] {
+    if ('rows' in presentation) return [...presentation.rows.notes]
+    const { invoice, locale } = presentation
     const labels = invoiceLabels(locale)
     const notes = new Set(invoice.notes)
     for (const { tax } of invoice.taxBreakdown) {
@@ -215,18 +253,22 @@ export function noteLines({ invoice, locale }: InvoicePresentation): string[] {
 }
 
 export function amountText(
-    { invoice, locale }: InvoicePresentation,
+    presentation: InvoicePresentation,
     { field = 'payableAmount' }: InvoiceAmountProps,
 ): string {
+    if ('rows' in presentation) return presentation.rows.amounts[field] ?? ''
+    const { invoice, locale } = presentation
     return invoiceNumberFormats(locale, invoice.currency).money(
         invoice.totals[field],
     )
 }
 
 export function dateText(
-    { invoice, locale }: InvoicePresentation,
+    presentation: InvoicePresentation,
     { field = 'issueDate' }: InvoiceDateProps,
 ): string | undefined {
+    if ('rows' in presentation) return presentation.rows.dates[field]
+    const { invoice, locale } = presentation
     const date = invoice[field]
     return date === undefined ? undefined : formatInvoiceDate(locale, date)
 }

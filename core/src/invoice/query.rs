@@ -16,7 +16,7 @@ pub(super) const UBL_INVOICE: &str = "urn:oasis:names:specification:ubl:schema:x
 pub(super) const UBL_CREDIT_NOTE: &str =
     "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2";
 
-fn namespace(prefix: &str) -> Option<&'static str> {
+pub(super) fn namespace(prefix: &str) -> Option<&'static str> {
     Some(match prefix {
         "rsm" => CII,
         "ram" => {
@@ -31,7 +31,7 @@ fn namespace(prefix: &str) -> Option<&'static str> {
 }
 
 /// True if `node` is an element of the qualified name `step`.
-fn matches(node: Node<'_, '_>, step: &str) -> bool {
+pub(super) fn matches(node: Node<'_, '_>, step: &str) -> bool {
     if !node.is_element() {
         return false;
     }
@@ -136,6 +136,11 @@ impl Reader {
     /// True if the paths took more than the budget: the reading is incomplete.
     pub(super) fn exhausted(&self) -> bool {
         self.exhausted.get()
+    }
+
+    /// The lines, columns and paths of the elements, without a budget.
+    pub(super) fn locations(&self) -> &Locations {
+        &self.locations
     }
 
     /// The path of an element followed by `suffix`; empty beyond the budget.

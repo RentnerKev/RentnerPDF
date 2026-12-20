@@ -17,6 +17,8 @@ import { megabytes, outputFiles, type OutputFile } from './traced-package.ts'
 //   engine as a compiled module and the imported fonts as Data modules,
 // - the uncompressed bundle stays within the Workers size limit,
 // - the invoice route renders two pages on the WebAssembly engine,
+// - renderXmlInvoice() reads invoice XML with the bundled reader and renders
+//   its view without embedding the XML,
 // - createEngine() without fonts explains what a Worker must pass.
 
 interface WorkerdSmokeOptions {
@@ -95,6 +97,28 @@ export function checkWorkerUpload(
 /** The explanation of the `workerd` entry's createEngine() without fonts. */
 const defaultFontMessage = 'a Worker cannot read the bundled fonts'
 
+/** The PDF view of the Worker's invoice XML. */
+async function checkXmlInvoice(origin: string): Promise<void> {
+    const response = await fetch(`${origin}/xml-invoice.pdf`, {
+        signal: AbortSignal.timeout(120_000),
+    })
+    const text = new TextDecoder('latin1').decode(await response.arrayBuffer())
+    const problems = [
+        response.status === 200 ? '' : `status ${response.status}`,
+        text.startsWith('%PDF-') ? '' : 'no %PDF- header',
+        response.headers.get('x-pdf-backend') === 'wasm'
+            ? ''
+            : `backend ${response.headers.get('x-pdf-backend')}`,
+        text.includes('/Title(Invoice RE-1002)') ? '' : 'no title',
+        text.includes('/EmbeddedFiles') ? 'embedded files' : '',
+    ].filter(Boolean)
+    if (problems.length > 0)
+        throw new Error(
+            `Cloudflare Workers: renderXmlInvoice(): ${problems.join(', ')}\n${text.slice(0, 600)}`,
+        )
+    console.log('ok: Cloudflare Workers: renderXmlInvoice() renders the view')
+}
+
 /** Runs the Worker in local workerd and checks its routes. */
 async function serveWorker(
     project: string,
@@ -125,6 +149,7 @@ async function serveWorker(
                 'Cloudflare Workers: invoice with Data module fonts',
                 'wasm',
             )
+            await checkXmlInvoice(origin)
             const response = await fetch(`${origin}/default-font`, {
                 signal: AbortSignal.timeout(30_000),
             })

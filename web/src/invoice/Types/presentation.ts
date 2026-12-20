@@ -12,6 +12,12 @@ export interface InvoiceComponentProps {
     readonly className?: string
 }
 
+/** Styling of the table of `InvoiceLines` or `InvoiceTotals`. @experimental */
+export interface InvoiceTableProps extends InvoiceComponentProps {
+    /** Classes every cell gets before its own, for example `px-1 py-0.5`. */
+    readonly cellClassName?: string
+}
+
 /** Selects the party whose name and address to show. @experimental */
 export interface InvoicePartyProps extends InvoiceComponentProps {
     readonly party: 'seller' | 'buyer'
@@ -30,14 +36,41 @@ export interface InvoiceDateProps extends InvoiceComponentProps {
 }
 
 /** The same invoice that was serialized, with the document's display language. */
-export interface InvoicePresentation {
+export interface InvoiceModelPresentation {
     readonly invoice: Invoice
     readonly locale: string
 }
 
+/**
+ * What the invoice components show of an invoice XML: its values formatted
+ * in the document's language, as `renderXmlInvoice()` maps them.
+ */
+export interface InvoiceRows {
+    readonly seller: readonly string[]
+    readonly buyer: readonly string[]
+    readonly lines: readonly InvoiceLineRow[]
+    readonly totals: readonly InvoiceTotalRow[]
+    readonly payment: readonly string[]
+    readonly notes: readonly string[]
+    readonly amounts: Readonly<Partial<Record<keyof InvoiceTotals, string>>>
+    readonly dates: Readonly<
+        Partial<Record<NonNullable<InvoiceDateProps['field']>, string>>
+    >
+}
+
+/** The rows of an invoice XML, with the document's display language. */
+export interface InvoiceRowsPresentation {
+    readonly rows: InvoiceRows
+    readonly locale: string
+}
+
+/** What the invoice components of a document show. */
+export type InvoicePresentation =
+    InvoiceModelPresentation | InvoiceRowsPresentation
+
 export interface PreparedInvoiceDocument {
     readonly attributes: DocumentAttributes
-    readonly presentation: InvoicePresentation
+    readonly presentation: InvoiceModelPresentation
 }
 
 export interface InvoiceLineRow {
