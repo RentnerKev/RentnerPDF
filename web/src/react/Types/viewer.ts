@@ -238,8 +238,12 @@ export interface PdfViewerProps extends PdfViewerAppearance {
     readonly source: PdfSource
     /** Optional override for deployments that serve the worker and WASM separately. */
     readonly assetBaseUrl?: string | URL
-    /** Defaults to fitting the first page's width up to 100%. Supports 25% through 400%. */
-    readonly initialScale?: number
+    /**
+     * The zoom to start with, as a factor from 0.25 to 4. Defaults to fitting
+     * the first page's width up to 100%; `'page-width'` fits it at any zoom
+     * up to 400%. A fitted page follows the width until the reader zooms.
+     */
+    readonly initialScale?: number | 'page-width'
     /**
      * The page to show, counted from 1. A new value moves the viewer, and a
      * new document opens at this page. Use it with `onPageChange`.
@@ -416,7 +420,7 @@ export interface PdfViewerPageProps {
     readonly session: object
     readonly Overlay: ComponentType<ViewerPageOverlayProps> | undefined
     readonly page: ViewerPagePlacement
-    readonly rotation: number
+    readonly rotation: ViewerRotation
     readonly goToPage: ViewerPageNavigation
     readonly matches: readonly PdfSearchMatch[]
     readonly activeMatch: PdfSearchMatch | undefined

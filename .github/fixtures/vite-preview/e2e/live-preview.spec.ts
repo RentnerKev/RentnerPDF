@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
 import { createEngine, type Engine } from '@rentnerkev/pdf'
 import { liveInvoice, type LiveDraft } from '../src/live/documents.ts'
+import { canvasOnScreen, pixelForPixel } from './viewer-helpers.ts'
 
 // The live preview (#315) in a browser: the pages on the canvas against the
 // exported PDF, updates while typing, clicks, keys and the reader's place.
@@ -214,6 +215,49 @@ test('a page never disappears while someone types', async ({ page }) => {
     )
     expect(typing.frames).toBeGreaterThan(10)
     expect(typing.blank).toBe(0)
+})
+
+// A4 is 595.28 points wide: a canvas squeezed into that width blurs the text.
+for (const deviceScaleFactor of [1, 1.5])
+    test.describe(`at ${deviceScaleFactor} device pixels per CSS pixel`, () => {
+        test.use({ deviceScaleFactor })
+
+        test('pages show their canvas pixel for pixel', async ({ page }) => {
+            await open(page)
+            const canvas = firstCanvas(page)
+            await expect
+                .poll(() => canvasOnScreen(canvas))
+                .toMatch(pixelForPixel)
+            // A transform could move the page by part of a pixel.
+            const transforms = await canvas.evaluate((element) =>
+                [
+                    element.parentElement,
+                    element.parentElement?.parentElement,
+                ].map((part) => part && getComputedStyle(part).transform),
+            )
+            expect(transforms).toEqual(['none', 'none'])
+        })
+    })
+
+test('page-width fills the width beyond 100% pixel for pixel', async ({
+    page,
+}) => {
+    await open(page, 'zoom=page-width')
+    const canvas = firstCanvas(page)
+    await expect.poll(() => canvasOnScreen(canvas)).toMatch(pixelForPixel)
+    const pane = preview(page).getByRole('region', { name: 'PDF pages' })
+    const room = await pane.evaluate((element) => ({
+        // The inset of 20 pixels on both sides stays free.
+        width: element.clientWidth - 40,
+        overflow: element.scrollWidth - element.clientWidth,
+    }))
+    const width = await canvas.evaluate(
+        (element) => element.getBoundingClientRect().width,
+    )
+    expect(width).toBeGreaterThan(596)
+    expect(room.width - width).toBeGreaterThanOrEqual(0)
+    expect(room.width - width).toBeLessThanOrEqual(1)
+    expect(room.overflow).toBe(0)
 })
 
 test('a click reports the id and the data attributes', async ({ page }) => {
