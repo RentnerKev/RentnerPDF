@@ -113,6 +113,155 @@ clientTest('says that a file is broken and opens the next one', async () => {
     })
 })
 
+/** A small XRechnung in UBL syntax. */
+const ublInvoice = `<?xml version="1.0" encoding="UTF-8"?>
+<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+<cbc:CustomizationID>urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0</cbc:CustomizationID>
+<cbc:ID>RE-2026-0100</cbc:ID>
+<cbc:IssueDate>2026-12-20</cbc:IssueDate>
+<cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>
+<cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>
+<cac:AccountingSupplierParty><cac:Party><cac:PartyLegalEntity><cbc:RegistrationName>Example Seller GmbH</cbc:RegistrationName></cac:PartyLegalEntity></cac:Party></cac:AccountingSupplierParty>
+<cac:AccountingCustomerParty><cac:Party><cac:PartyLegalEntity><cbc:RegistrationName>Example Buyer AG</cbc:RegistrationName></cac:PartyLegalEntity></cac:Party></cac:AccountingCustomerParty>
+<cac:LegalMonetaryTotal><cbc:PayableAmount currencyID="EUR">119.00</cbc:PayableAmount></cac:LegalMonetaryTotal>
+</Invoice>`
+
+/** Counts the viewer workers that start while `run` runs. */
+async function countingWorkers(
+    run: (workers: () => number) => Promise<void>,
+): Promise<void> {
+    const { Worker } = globalThis
+    let workers = 0
+    globalThis.Worker = new Proxy(Worker, {
+        construct(target, args: ConstructorParameters<typeof Worker>) {
+            workers++
+            return Reflect.construct(target, args)
+        },
+    })
+    try {
+        await run(() => workers)
+    } finally {
+        globalThis.Worker = Worker
+    }
+}
+
+/** The values of the first list of the invoice: its document data. */
+const documentFields = (root: HostElement) =>
+    Object.fromEntries(
+        root
+            .findAll(({ tagName }) => tagName === 'DL')[0]!
+            .children.map((row) =>
+                row.children.map(({ textContent }) => textContent),
+            ),
+    )
+
+clientTest(
+    'shows invoice XML in place of pages without the PDF engine',
+    async () => {
+        const cii = fixture('zugferd/factur-x.xml')
+        const sources = [
+            // Neither the name nor the type of a file decides.
+            [
+                new File([new Uint8Array(cii)], 'source.pdf', {
+                    type: 'application/pdf',
+                }),
+                {
+                    'Invoice number': 'RE-2026-0042',
+                    'Document type': 'Invoice (380)',
+                    Syntax: 'Cross Industry Invoice (CII)',
+                },
+            ],
+            [
+                new Uint8Array(
+                    fixture('e-invoices/all-fields-credit-note.cii.xml'),
+                ),
+                {
+                    'Invoice number': 'CN-2026-0099',
+                    'Document type': 'Credit note (381)',
+                    Syntax: 'Cross Industry Invoice (CII)',
+                },
+            ],
+            [
+                new Blob([
+                    fixture('e-invoices/all-fields-credit-note.ubl.xml'),
+                ]),
+                {
+                    'Document type': 'Credit note (381)',
+                    Syntax: 'UBL credit note',
+                },
+            ],
+            [
+                new TextEncoder().encode(ublInvoice).buffer,
+                {
+                    'Invoice number': 'RE-2026-0100',
+                    'Document type': 'Invoice (380)',
+                    Syntax: 'UBL invoice',
+                },
+            ],
+        ] as const
+        await countingWorkers(async (workers) => {
+            for (const [source, fields] of sources)
+                // eslint-disable-next-line no-await-in-loop -- One viewer after another.
+                await withViewer(
+                    { source },
+                    async ({ all, get, until, errors }) => {
+                        // The viewer reads the first bytes before it knows.
+                        await until(() => all('Invoice data').length > 0)
+                        const panel = get('Invoice data')
+                        await until(() =>
+                            panel.textContent.includes('Document'),
+                        )
+                        expect(documentFields(panel)).toMatchObject(fields)
+                        expect(get('PDF pages').getAttribute('hidden')).toBe('')
+                        expect(all('Toggle sidebar')).toEqual([])
+                        expect(all('Zoom in')).toEqual([])
+                        expect(errors).toEqual([])
+                    },
+                )
+            expect(workers()).toBe(0)
+        })
+    },
+)
+
+clientTest('says what an XML file is and opens the next PDF', async () => {
+    const cases = [
+        [
+            '<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"/>',
+            'This XML file contains no invoice that the viewer can show.',
+        ],
+        [
+            ublInvoice.replace('</cac:LegalMonetaryTotal>', ''),
+            'This XML file is damaged.',
+        ],
+    ] as const
+    await countingWorkers(async (workers) => {
+        for (const [xml, message] of cases)
+            // eslint-disable-next-line no-await-in-loop -- One viewer after another.
+            await withViewer(
+                { source: new TextEncoder().encode(xml) },
+                async ({ all, until, errors }) => {
+                    await until(
+                        () => all('Invoice data')[0]?.textContent === message,
+                    )
+                    expect(errors).toEqual([])
+                },
+            )
+        expect(workers()).toBe(0)
+        await withViewer(
+            { source: new TextEncoder().encode(ublInvoice) },
+            async (viewer) => {
+                const { all, get, update, until } = viewer
+                await until(() => all('Invoice data').length > 0)
+                await update({ source: letterhead })
+                await until(() => isPainted(viewer))
+                expect(all('Invoice data')).toEqual([])
+                expect(get('PDF pages').getAttribute('hidden')).toBeUndefined()
+                expect(workers()).toBe(1)
+            },
+        )
+    })
+})
+
 clientTest('asks for the password until it is right', async () => {
     const pdf = await PDF.load(letterhead)
     pdf.setProtection({ userPassword: 'geheim' })

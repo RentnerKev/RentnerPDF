@@ -1508,6 +1508,8 @@ const archived = (
 
 Use the experimental `createInvoice()` and `Document.eInvoice` APIs to generate invoice XML and visible amounts from one model. [ZUGFeRD recipe](recipes/zugferd.md)
 
+For an invoice that arrives as XML only, such as an XRechnung, the experimental `renderXmlInvoice(xml, { fileName, locale })` renders a PDF to read and print. The PDF is a view: it names the XML file with its SHA-256 hash as the original invoice and embeds neither the XML nor e-invoice metadata. The XML file has to be archived as it was received; the PDF does not replace it. [Invoices as XML](recipes/zugferd.md#invoices-as-xml)
+
 ### Custom XMP metadata
 
 `xmp` adds properties of your own namespaces to the XMP metadata, for example the identifiers of a document management system:
@@ -2077,6 +2079,7 @@ The tab is off by default. `toolbar={{ invoice: true }}` adds it, and `sidebar="
 - Supporting documents appear with their references and file names; the tab does not save files embedded in the XML.
 - The tab reads the XML with the WebAssembly module of the reader on the page. Where the page cannot instantiate it, for example under a Content Security Policy without `'wasm-unsafe-eval'` in `script-src`, the viewer's worker reads the XML instead, as it compiles the PDF engine for such a page. The XML stays in the browser either way.
 - The [live preview](#live-preview) has no such tab.
+- An [invoice XML file](#invoice-xml-files) as the source shows the same view in place of the pages.
 
 Without the interface, `getInvoiceFile()` of an opened PDF returns the name and the original XML:
 
@@ -2103,6 +2106,8 @@ The experimental `readXmlInvoice()` of the root entry reads that XML, as a strin
 
 The reader is part of the Rust engine, so `readXmlInvoice()` returns a promise. Node.js and Bun read with the native addon. Elsewhere the reader loads its own WebAssembly module, `rentnerpdf_invoice.wasm`, on the first call. A Cloudflare Worker bundles it. The viewer's invoice tab brings it through the bundler or loads it from the viewer's `assetBaseUrl`. Other browser code passes `assetBaseUrl` with a copy of the package's `dist/wasm/pkg/`, as the [browser assets](#browser-assets) describe: `readXmlInvoice(xml, { assetBaseUrl: '/rentnerpdf/' })`.
 
+`renderXmlInvoice()` renders the same data as a PDF for reading and printing, with the XML file named as the original invoice. The [ZUGFeRD recipe](recipes/zugferd.md#invoices-as-xml) describes it.
+
 #### Validate invoice XML
 
 The experimental `validateXmlInvoice()` of the root entry checks the XML of an electronic invoice against the rules of its profile. It takes the same input, limits and `assetBaseUrl` as `readXmlInvoice()` and reads with the same Rust engine and WebAssembly module. `validateInvoice()` is a different function: it checks an `Invoice` object before RentnerPDF writes its XML.
@@ -2126,6 +2131,22 @@ The validation follows the rules as the KoSIT Validator 1.6.3 checks them with t
 - The code lists are those of the KoSIT configuration. Newer lists of the European Commission follow with an update of KoSIT.
 - Amounts are computed exactly. KoSIT computes some tolerances of UBL in floating point, so a VAT breakdown whose taxable amount is off by exactly 1.00 can pass there and fails here (BR-S-08 and the like).
 - A CII line with more than one VAT entry counts with its first one.
+
+#### Invoice XML files
+
+`PdfViewer` also takes the XML of an electronic invoice as its `source`, such as an XRechnung file that arrives without a PDF. It tells XML from a PDF by the first KiB of the file, not by its name or MIME type: XML starts with markup, declares itself as XML or names a namespace, and holds no `%PDF-` header. A file named `invoice.pdf` that holds XML is shown as XML, and an HTML page, such as the error page of a server, still fails as a PDF.
+
+The viewer shows the invoice in place of the pages, as the [Invoice tab](#invoice-data) does and without `toolbar={{ invoice: true }}`. XML that holds no invoice the viewer can show, damaged XML and unsupported encodings get the same states as in the tab. **Download XML** saves the file byte for byte, named after `fileName` with `.xml`, the `File` or the URL, or else `document.xml`.
+
+For such a source, the browser loads only the WebAssembly module of the reader, `rentnerpdf_invoice.wasm`: not the PDF engine, its WebAssembly modules or the viewer's worker. For a URL whose path ends in `.pdf`, `PdfViewer` starts the PDF engine while the request is pending, as `openPdf()` does, and stops it again if the file is XML. For any other URL, it starts the engine once the first bytes show a PDF. Under a Content Security Policy without `'wasm-unsafe-eval'` in `script-src`, the viewer starts its worker only to read the XML: the worker loads the reader without the PDF engine and ends after reading.
+
+| Props for an XML source                                                                                                                                                                              | Effect                                                                                                            |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `source`, `assetBaseUrl`, `rangeRequests`, `onProgress`, `onError`                                                                                                                                   | As for a PDF; an XML file that the first range does not hold is downloaded whole                                  |
+| `fileName`                                                                                                                                                                                           | The name for **Download XML**                                                                                     |
+| `toolbar`                                                                                                                                                                                            | Only `fullscreen` and `theme`; the controls for pages, search, files and the sidebar and their shortcuts are gone |
+| `title`, `toolbarIcons`, `toolbarSelect`, `tooltip`, `nonce`, `className`, `style`, `classNames`, `theme`, `unstyled`                                                                                | As for a PDF; `classNames.invoiceSource` styles the container of the invoice                                      |
+| `initialScale`, `page`, `onPageChange`, `scale`, `onScaleChange`, `searchQuery`, `onSearchQueryChange`, `sidebar`, `initialPageMode`, `password`, `formFonts`, `onFormChange`, `onAnnotationsChange` | None; they apply to the next PDF source                                                                           |
 
 ### PDF files in the page
 

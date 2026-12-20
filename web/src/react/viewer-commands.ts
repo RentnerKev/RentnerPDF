@@ -60,6 +60,16 @@ export function viewerToolbarOptions(
     }
 }
 
+/** An XML source has no pages: only fullscreen and the theme apply. */
+export const xmlToolbarOptions = ({
+    fullscreen,
+    theme,
+}: Required<PdfViewerToolbarOptions>): Required<PdfViewerToolbarOptions> => ({
+    ...viewerToolbarOptions(false),
+    fullscreen,
+    theme,
+})
+
 export function viewerCommand(
     shortcut: Shortcut,
     tools: Required<PdfViewerToolbarOptions>,

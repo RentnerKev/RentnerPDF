@@ -30,7 +30,7 @@ import type {
     RenderProgress,
     RenderResult,
 } from '../../index.ts'
-import { render } from '../../index.ts'
+import { getInvoiceFile, render } from '../../index.ts'
 import { renderToPdfDetailed } from '../../react.ts'
 import type { WorkerEngine } from '../../worker.ts'
 import { pageCount, pdfText } from '../fixtures.ts'
@@ -76,6 +76,7 @@ const modules = [
     'recipes/zugferd.tsx',
     'recipes/zugferd-upload.ts',
     'recipes/zugferd-validate.ts',
+    'recipes/zugferd-xml-view.ts',
     'recipes/node-and-bun/frameworks.tsx',
 ] as const
 
@@ -104,6 +105,7 @@ beforeAll(async () => {
         copyFileSync(join(root, from), join(workspace, to))
     copy('fixtures/images/rgb.png', 'logo.png')
     copy('fixtures/pdf/letterhead.pdf', 'letterhead.pdf')
+    copy('fixtures/e-invoices/all-fields-credit-note.ubl.xml', 'xrechnung.xml')
     copy('web/src/fonts/NotoSans-Regular.ttf', 'fonts/Brand-Regular.ttf')
     copy('web/src/fonts/NotoSans-Bold.ttf', 'fonts/Brand-Bold.ttf')
     copy(
@@ -500,6 +502,16 @@ describe('recipe snippets', () => {
         expect(
             await readInvoiceXml(await render({ pages: [{}] })),
         ).toBeUndefined()
+    })
+
+    test('the ZUGFeRD recipe renders invoice XML as a PDF without the XML', async () => {
+        const pdf = exported<PdfBytes>('recipes/zugferd-xml-view.ts', 'pdf')
+        expect(isPdf(pdf)).toBe(true)
+        expect(
+            Buffer.compare(readFileSync(join(workspace, 'xrechnung.pdf')), pdf),
+        ).toBe(0)
+        expect(pdfText(pdf)).toContain('/Title(Gutschrift CN-2026-0099)')
+        expect(await getInvoiceFile(pdf)).toBeUndefined()
     })
 
     test('the ZUGFeRD recipe validates the XML of a received invoice', async () => {

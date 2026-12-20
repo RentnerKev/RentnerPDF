@@ -1,4 +1,4 @@
-import { afterEach, expect, mock, spyOn, test } from 'bun:test'
+import { afterEach, describe, expect, mock, spyOn, test } from 'bun:test'
 import type { PdfRanges } from '../../viewer/ranges.ts'
 import { snapshot } from '../../viewer/source.ts'
 
@@ -402,4 +402,181 @@ test('opens large ranged PDFs from head and tail only, then fetches distant obje
     expect(activeRanges!.complete).toBe(true)
     expect(transferred).toBe(full.length)
     expect(completed.size).toBe(full.length)
+})
+
+const startsWithMarkup = async (head: Blob) =>
+    (await head.text()).startsWith('<')
+
+/** A fetch that streams `text` in two chunks once it is read. */
+const streamed = (steps: string[], text: string) =>
+    Object.assign(
+        async () => {
+            steps.push('fetch')
+            return new Response(
+                new ReadableStream<Uint8Array>(
+                    {
+                        pull(controller) {
+                            steps.push('read')
+                            // A short first chunk does not decide yet.
+                            const bytes = new TextEncoder().encode(text)
+                            controller.enqueue(bytes.subarray(0, 2))
+                            controller.enqueue(bytes.subarray(2))
+                            controller.close()
+                        },
+                    },
+                    { highWaterMark: 0 },
+                ),
+            )
+        },
+        { preconnect: fetch.preconnect },
+    )
+
+describe('a source that may hold XML', () => {
+    const xml = '<?xml version="1.0"?><Invoice/>'
+
+    test('comes back as XML from bytes, Blobs and Files', async () => {
+        const file = new File([xml], 'invoice.pdf', { type: 'application/pdf' })
+        const prepare = mock(() => {})
+        const sources = await Promise.all(
+            [
+                new TextEncoder().encode(xml),
+                new TextEncoder().encode(xml).buffer,
+                new Blob([xml]),
+                file,
+            ].map((source) =>
+                snapshot(source, undefined, prepare, {}, startsWithMarkup),
+            ),
+        )
+        expect(
+            await Promise.all(
+                sources.map((source) => 'xml' in source && source.xml.text()),
+            ),
+        ).toEqual([xml, xml, xml, xml])
+        // A File stays itself, with its name.
+        expect('xml' in sources[3]! && sources[3].xml).toBe(file)
+        expect(prepare).not.toHaveBeenCalled()
+
+        const pdf = await snapshot(
+            new Blob(['%PDF-1.7']),
+            undefined,
+            prepare,
+            {},
+            startsWithMarkup,
+        )
+        expect('pdf' in pdf && (await pdf.pdf.text())).toBe('%PDF-1.7')
+    })
+
+    test('starts the engine for a URL once its first bytes show a PDF', async () => {
+        const steps: string[] = []
+        spyOn(globalThis, 'fetch')
+            .mockImplementationOnce(streamed(steps, xml))
+            .mockImplementationOnce(streamed(steps, '%PDF-1.7'))
+            .mockImplementationOnce(streamed(steps, '%PDF-1.7'))
+        const prepare = mock(() => void steps.push('prepare'))
+        const isXml = mock(startsWithMarkup)
+        // Neither path names a PDF; the query does not count.
+        const api = 'https://files.example.test/api/invoices/7'
+        const source = await snapshot(api, undefined, prepare, {}, isXml)
+        expect('xml' in source && (await source.xml.text())).toBe(xml)
+        expect(steps).toEqual(['fetch', 'read'])
+        // The test saw the whole file, which is shorter than its head.
+        expect(isXml.mock.calls[0]?.[0].size).toBe(xml.length)
+
+        steps.length = 0
+        const pdf = await snapshot(
+            `${api}?name=invoice.pdf`,
+            undefined,
+            prepare,
+            {},
+            isXml,
+        )
+        expect('pdf' in pdf && (await pdf.pdf.text())).toBe('%PDF-1.7')
+        expect(steps).toEqual(['fetch', 'read', 'prepare'])
+
+        // Without the test, the engine starts while the file downloads.
+        steps.length = 0
+        await snapshot(api, undefined, prepare)
+        expect(steps).toEqual(['prepare', 'fetch', 'read'])
+    })
+
+    test('starts the engine at once for a path that names a PDF', async () => {
+        const steps: string[] = []
+        spyOn(globalThis, 'fetch')
+            .mockImplementationOnce(streamed(steps, '%PDF-1.7'))
+            .mockImplementationOnce(streamed(steps, xml))
+        const prepare = mock(() => void steps.push('prepare'))
+        const pdf = await snapshot(
+            'https://files.example.test/scans/Invoice.PDF#page=2',
+            undefined,
+            prepare,
+            {},
+            startsWithMarkup,
+        )
+        expect('pdf' in pdf && (await pdf.pdf.text())).toBe('%PDF-1.7')
+        expect(steps).toEqual(['prepare', 'fetch', 'read'])
+
+        // The first bytes still decide what the file is.
+        steps.length = 0
+        const source = await snapshot(
+            endpoint,
+            undefined,
+            prepare,
+            {},
+            startsWithMarkup,
+        )
+        expect('xml' in source && (await source.xml.text())).toBe(xml)
+        expect(steps).toEqual(['prepare', 'fetch', 'read'])
+    })
+
+    test('reads all of a large XML file that the first range only begins', async () => {
+        const large = `<Invoice>${'x'.repeat(300_000)}</Invoice>`
+        const fetchXml = spyOn(globalThis, 'fetch')
+            .mockResolvedValueOnce(
+                new Response(large.slice(0, 262_144), {
+                    status: 206,
+                    headers: {
+                        'Content-Range': `bytes 0-262143/${large.length}`,
+                        ETag: '"one"',
+                    },
+                }),
+            )
+            .mockResolvedValueOnce(new Response(large))
+        const onRanges = mock(() => {})
+        const onProgress = mock(() => {})
+        const source = await snapshot(
+            endpoint,
+            undefined,
+            undefined,
+            { onRanges, onProgress },
+            startsWithMarkup,
+        )
+        expect('xml' in source && (await source.xml.text())).toBe(large)
+        expect(fetchXml).toHaveBeenCalledTimes(2)
+        expect(fetchXml.mock.calls[1]?.[1]?.headers).toBeUndefined()
+        expect(onRanges).not.toHaveBeenCalled()
+        expect(onProgress).toHaveBeenLastCalledWith({
+            loaded: large.length,
+            total: large.length,
+        })
+    })
+
+    test('returns a small XML file from the first range', async () => {
+        const fetchXml = spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+            new Response(xml, {
+                status: 206,
+                headers: {
+                    'Content-Range': `bytes 0-${xml.length - 1}/${xml.length}`,
+                },
+            }),
+        )
+        const source = await snapshot(
+            endpoint,
+            undefined,
+            undefined,
+            { onRanges: mock(() => {}) },
+            startsWithMarkup,
+        )
+        expect('xml' in source && (await source.xml.text())).toBe(xml)
+        expect(fetchXml).toHaveBeenCalledTimes(1)
+    })
 })

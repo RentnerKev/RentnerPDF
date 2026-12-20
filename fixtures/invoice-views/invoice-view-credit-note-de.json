@@ -1,0 +1,1615 @@
+{
+    "v": 1,
+    "meta": {
+        "title": "Gutschrift CN-2026-0099",
+        "subject": "Ansicht der elektronischen Rechnung all-fields-credit-note.cii.xml",
+        "lang": "de"
+    },
+    "pages": [
+        {
+            "size": "A4",
+            "className": "px-[18mm] pt-[15mm] pb-[12mm] text-[9pt]",
+            "footer": {
+                "t": "text",
+                "text": [
+                    "Ansicht der elektronischen Rechnung all-fields-credit-note.cii.xml · Seite ",
+                    {
+                        "t": "pageNumber"
+                    },
+                    " von ",
+                    {
+                        "t": "totalPages"
+                    }
+                ],
+                "className": "border-t border-gray-400 pt-1 text-[7pt] text-gray-600"
+            },
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Gutschrift CN-2026-0099",
+                    "className": "mb-3 text-[16pt] font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "view",
+                    "className": "mb-4 rounded border border-gray-400 bg-gray-100 p-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Diese PDF-Datei zeigt den Inhalt einer elektronischen Rechnung zum Lesen und Drucken. Die Originalrechnung ist die unten genannte XML-Datei; diese PDF-Datei enthält keine maschinenlesbaren Rechnungsdaten.",
+                            "className": "mb-1"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-3",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Originaldatei",
+                                    "className": "w-[48mm] shrink-0 text-gray-600"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex-1",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "all-fields-credit-note.cii.xml"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-3",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "SHA-256",
+                                    "className": "w-[48mm] shrink-0 text-gray-600"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex-1",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "72bee2c3d54e8326d51c36a2f2d851c402be7bf246d2a9ed9ae564e4d3c6a8c4"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-6",
+                    "children": [
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Verkäufer"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Example Seller GmbH"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Handelsname: Example Seller"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Example Street 1"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Building A"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Floor 3"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "10115 Berlin"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Berlin"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "DE"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "USt-IdNr.: DE123456789"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Steuernummer: 11/222/33333"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Registernummer: HRB 12345 (Schema 0002)"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Rechtliche Informationen: Registered at the local court of Example City"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Kennung: SELLER-1"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Kennung: 4000001000005 (Schema 0088)"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Elektronische Adresse: seller@example.com (Schema EM)"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Accounts Receivable"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "+49 30 1234567"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "billing@example.com"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Käufer"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Example Buyer AG"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Handelsname: Example Buyer"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Example Road 2"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Hall 5"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Gate 2"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "20095 Hamburg"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Hamburg"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "DE"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "USt-IdNr.: DE987654321"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Registernummer: HRB 67890 (Schema 0002)"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Kennung: 4000002000002 (Schema 0088)"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Elektronische Adresse: buyer@example.com (Schema EM)"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Purchasing"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "+49 40 7654321"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "purchasing@example.com"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Käuferreferenz: 04011000-12345-34"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3 flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Rechnungsdatum",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "text",
+                            "text": "18.12.2026",
+                            "className": "font-bold"
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "Details",
+                    "className": "mt-5 mb-1 text-[11pt] font-bold",
+                    "role": "h2"
+                },
+                {
+                    "t": "text",
+                    "text": "Dokument",
+                    "className": "mt-2 mb-0.5 font-bold",
+                    "role": "h3"
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Dokumentart",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Gutschrift (381)"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Abrechnungszeitraum",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "01.11.2026 – 30.11.2026"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Datum der Steuerfälligkeit",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "15.12.2026"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Code für das Datum der Steuerfälligkeit",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "29"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Währung",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "EUR"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Umsatzsteuer-Abrechnungswährung",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "USD"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Profil",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "XRECHNUNG"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Geschäftsprozess",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Syntax",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Cross Industry Invoice (CII)"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "Referenzen",
+                    "className": "mt-2 mb-0.5 font-bold",
+                    "role": "h3"
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Projekt",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "PROJ-2026-7"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Vertrag",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "CONTRACT-2026-3"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Bestellung",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "PO-2026-118"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Auftrag",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "SO-2026-55"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Wareneingangsmeldung",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "RA-2026-9"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Versandanzeige",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "DA-2026-12"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Vergabe oder Los",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "TENDER-LOT-4"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Abrechnungsobjekt",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "SUB-9988 (Schema AAG)"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Buchungsreferenz",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "4711-COST"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Vorausgegangene Rechnung",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "RE-2026-0042 vom 01.12.2026"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Rechnungsbegründende Unterlage",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "SUP-1: Timesheet"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "https://example.com/timesheet.pdf"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "timesheet.pdf, application/pdf"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "Lieferung",
+                    "className": "mt-2 mb-0.5 font-bold",
+                    "role": "h3"
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Lieferung an",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Example Warehouse"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Lieferort",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "4000003000009 (Schema 0088)"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Lieferdatum",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "30.11.2026"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Anschrift",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Dock Road 5"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Gate 1"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Ramp 3"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "28195 Bremen"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Bremen"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "DE"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "Positionen",
+                    "className": "mt-5 mb-1 text-[11pt] font-bold",
+                    "role": "h2"
+                },
+                {
+                    "t": "table",
+                    "headerClassName": "font-bold",
+                    "cellClassName": "px-1 py-0.5",
+                    "rows": 2,
+                    "columns": [
+                        {
+                            "key": "id",
+                            "header": "Pos.",
+                            "text": {
+                                "at": 0,
+                                "len": 2
+                            }
+                        },
+                        {
+                            "key": "name",
+                            "header": "Bezeichnung",
+                            "width": "1fr",
+                            "text": {
+                                "at": 2,
+                                "len": 2
+                            }
+                        },
+                        {
+                            "key": "quantity",
+                            "header": "Menge",
+                            "align": "right",
+                            "text": {
+                                "at": 4,
+                                "len": 2
+                            }
+                        },
+                        {
+                            "key": "unitPrice",
+                            "header": "Einzelpreis",
+                            "align": "right",
+                            "text": {
+                                "at": 6,
+                                "len": 2
+                            }
+                        },
+                        {
+                            "key": "tax",
+                            "header": "USt.",
+                            "align": "right",
+                            "text": {
+                                "at": 8,
+                                "len": 2
+                            }
+                        },
+                        {
+                            "key": "netAmount",
+                            "header": "Nettobetrag",
+                            "align": "right",
+                            "text": {
+                                "at": 10,
+                                "len": 2
+                            }
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "Nachlässe und Zuschläge",
+                    "className": "mt-5 mb-1 text-[11pt] font-bold",
+                    "role": "h2"
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Nachlass",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "10,00 €"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Loyalty discount (95)"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "10 % von 100,00 €"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "USt. 19 %"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Zuschlag",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "5,00 €"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Packing (ABL)"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "5 % von 100,00 €"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "USt. 19 %"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "table",
+                    "cellClassName": "px-1 py-0.5",
+                    "className": "mt-4 ml-auto w-[100mm]",
+                    "rows": 12,
+                    "columns": [
+                        {
+                            "key": "label",
+                            "width": "1fr",
+                            "text": {
+                                "at": 12,
+                                "len": 12
+                            }
+                        },
+                        {
+                            "key": "amount",
+                            "align": "right",
+                            "text": {
+                                "at": 24,
+                                "len": 12
+                            }
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Payment within 30 days."
+                        },
+                        {
+                            "t": "text",
+                            "text": "Fällig am: 17.01.2027"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Verwendungszweck: CN-2026-0099"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Zahlungsart: SEPA-Überweisung (58)"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Zahlungsinformation: SEPA credit transfer"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Kontoinhaber: Example Seller GmbH"
+                        },
+                        {
+                            "t": "text",
+                            "text": "IBAN: DE02 1203 0000 0000 2020 51"
+                        },
+                        {
+                            "t": "text",
+                            "text": "BIC: BYLADEM1001"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Zahlungsart: Bankkarte (48)"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Zahlungsinformation: Bank card"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Kartennummer: ************1234"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Karteninhaber: Card Holder"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Zahlungsart: SEPA-Lastschrift (59)"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Zahlungsinformation: SEPA direct debit"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Mandatsreferenz: MANDATE-2026-1"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Gläubiger-ID: DE98ZZZ09999999999"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Belastetes Konto: DE75 5121 0800 1245 1261 99"
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Bemerkung (AAI): Credit for the returned goods."
+                        },
+                        {
+                            "t": "text",
+                            "text": "Bemerkung (ADU): Questions: billing@example.com"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Umsatzsteuerbefreiung: Exempt from VAT (VATEX-EU-132)"
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "Weitere Angaben",
+                    "className": "mt-5 mb-1 text-[11pt] font-bold",
+                    "role": "h2"
+                },
+                {
+                    "t": "text",
+                    "text": "Zahlungsempfänger",
+                    "className": "mt-2 mb-0.5 font-bold",
+                    "role": "h3"
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Name",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Example Factoring GmbH"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Kennung",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "PAYEE-3"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Registernummer",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "HRB 24680 (Schema 0002)"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "Steuerbevollmächtigter des Verkäufers",
+                    "className": "mt-2 mb-0.5 font-bold",
+                    "role": "h3"
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Name",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Example Tax Representative Ltd"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Anschrift",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Example Lane 9"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Suite 1"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Wing B"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "80331 Munich"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Bavaria"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "DE"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "USt-IdNr.",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "DE111222333"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "Details zu den Positionen",
+                    "className": "mt-5 mb-1 text-[11pt] font-bold",
+                    "role": "h2"
+                },
+                {
+                    "t": "text",
+                    "text": "Pos. 1: Network switch",
+                    "className": "mt-2 mb-0.5 font-bold",
+                    "role": "h3"
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Artikelbeschreibung",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Managed switch with 24 ports"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Bemerkung",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Returned in the original packaging."
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Artikelnummer des Verkäufers",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "ART-1001"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Artikelnummer des Käufers",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "B-77"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Standardkennung",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "4000001234561 (Schema 0160)"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Klassifizierung",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "43222612 (Schema STI 1.0)"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Herkunftsland",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "DE"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Eigenschaft",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Colour: Black"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Abrechnungszeitraum",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "01.11.2026 – 30.11.2026"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Bestellposition",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "10"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Buchungsreferenz",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "4711-LINE"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Objektkennung",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "SN-0042 (Schema ABZ)"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Bruttopreis",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "110,00 €"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Preisnachlass",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "10,00 €"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Nachlass",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "10,00 €"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Discount (95)"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "5 % von 200,00 €"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex flex-row gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Zuschlag",
+                            "className": "w-[48mm] shrink-0 text-gray-600"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "5,00 €"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Freight (FC)"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "2,5 % von 200,00 €"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "channel": {
+        "text": 0,
+        "ends": 1,
+        "values": 2
+    }
+}

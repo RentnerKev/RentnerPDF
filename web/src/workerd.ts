@@ -12,6 +12,8 @@ import type {
 } from './engine/Types/engine.ts'
 import type { RenderOptions } from './engine/Types/render-options.ts'
 import type { PdfBytes } from './engine/Types/render-result.ts'
+import { renderXmlInvoice as renderXmlInvoiceOnRoot } from './invoice/render-xml-invoice.ts'
+import type { XmlInvoiceRenderOptions } from './invoice/Types/render-xml-invoice.ts'
 import { useBundledInvoiceWasm } from './invoice/xml-invoice-reader.ts'
 import invoiceModule from './wasm/pkg/rentnerpdf_invoice.wasm?module'
 import * as glue from './wasm/pkg/rentnerpdf_wasm.js'
@@ -68,4 +70,23 @@ export function render(
             'In Cloudflare Workers, render() has no default engine: a Worker cannot read the bundled fonts. Create an engine with createEngine({ fonts, defaultFont: false }) and call engine.render()',
         ),
     )
+}
+
+/**
+ * @experimental The root `renderXmlInvoice()`, which in Cloudflare Workers
+ * needs `options.engine`, such as one of
+ * `createEngine({ fonts, defaultFont: false })`: without it, it rejects with
+ * a `TypeError` like `render()`, which has no default engine here.
+ */
+export function renderXmlInvoice(
+    xml: string | Uint8Array,
+    options: XmlInvoiceRenderOptions,
+): Promise<PdfBytes> {
+    if (options.engine === undefined)
+        return Promise.reject(
+            new TypeError(
+                'In Cloudflare Workers, renderXmlInvoice() needs options.engine: a Worker cannot read the bundled fonts of the default engine. Pass an engine of createEngine({ fonts, defaultFont: false })',
+            ),
+        )
+    return renderXmlInvoiceOnRoot(xml, options)
 }
