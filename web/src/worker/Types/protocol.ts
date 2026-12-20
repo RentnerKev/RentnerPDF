@@ -1,4 +1,5 @@
 import type {
+    BackendInvoiceFile,
     BackendRenderResult,
     BackendSettings,
     BackendWarning,
@@ -61,6 +62,11 @@ export type WorkerRequestBody =
           /** Which pages of which source follow, as in `Backend.mergePdfs`. */
           readonly parts: number[]
       }
+    | {
+          readonly type: 'getInvoiceFile'
+          /** A copy of the caller's PDF. */
+          readonly source: Uint8Array
+      }
 
 /** A request as it is posted: the body with the protocol and its id. */
 export type WorkerRequest = WorkerRequestBody & {
@@ -93,8 +99,18 @@ export type WorkerReply =
            * unanswered.
            */
           readonly exportsPages?: boolean
+          /**
+           * Whether the worker answers `getInvoiceFile`. One of an older
+           * version does not say so.
+           */
+          readonly readsInvoices?: boolean
       }
     | { readonly type: 'rendered'; readonly pdf: Uint8Array }
+    | {
+          readonly type: 'invoiceFile'
+          /** The invoice of the PDF, absent without one; its XML is transferred. */
+          readonly file?: BackendInvoiceFile
+      }
     | {
           readonly type: 'renderedDetailed'
           readonly result: BackendRenderResult

@@ -131,6 +131,10 @@ export function createNativeBackend(
             cancellable((_: void, token) =>
                 native.mergePdfs(sources, parts, token),
             )(undefined, signal),
+        getInvoiceFile: (source, signal) =>
+            cancellable((_: void, token) =>
+                native.getInvoiceFile(source, token),
+            )(undefined, signal),
         markupDebugPaths: (markup) => binding.markupDebugPaths(markup),
         stats: () => native.stats(),
         registerFont: (font) => native.registerFont(font),

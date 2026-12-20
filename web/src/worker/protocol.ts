@@ -25,11 +25,13 @@ const requestTypes: ReadonlySet<unknown> = /* @__PURE__ */ new Set([
     'registerFont',
     'exportPages',
     'mergePdfs',
+    'getInvoiceFile',
 ])
 const responseTypes: ReadonlySet<unknown> = /* @__PURE__ */ new Set([
     'ready',
     'rendered',
     'renderedDetailed',
+    'invoiceFile',
     'fontRegistered',
     'failed',
     'progress',

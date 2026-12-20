@@ -15,7 +15,7 @@ use std::time::Instant;
 
 use super::js::{Env, Error, Result, Value, check};
 use super::progress::{Spacing, Throttle};
-use super::{EngineResult, js_error, raw, render_result};
+use super::{EngineResult, invoice_result, js_error, raw, render_result};
 use crate::{ProgressSink, RenderProgress};
 
 pub(super) enum OutputKind {
@@ -29,6 +29,7 @@ pub(super) enum OutputKind {
 pub(super) enum Output {
     Pdf(Vec<u8>),
     Detailed(crate::RenderOutput),
+    Invoice(Option<crate::InvoiceFile>),
 }
 
 type Rendered = EngineResult<Output>;
@@ -73,6 +74,7 @@ impl Resolver {
         let output = catch_unwind(AssertUnwindSafe(|| match rendered {
             Ok(Output::Pdf(pdf)) => env.buffer(pdf).map(|value| (value, true)),
             Ok(Output::Detailed(output)) => render_result(env, output).map(|value| (value, true)),
+            Ok(Output::Invoice(file)) => invoice_result(env, file).map(|value| (value, true)),
             Err(error) => js_error(env, &error).map(|value| (value, false)),
         }))
         .unwrap_or_else(|_| Err(Error::internal("could not convert the render result")));

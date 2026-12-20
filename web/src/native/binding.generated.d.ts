@@ -101,6 +101,11 @@ export declare class NativeEngine {
    * entries of the selection like `exportPages`.
    */
   mergePdfs(sources: Array<Uint8Array>, parts: Array<number>, cancel?: NativeCancelToken | undefined | null): Promise<Buffer>
+  /**
+   * Reads the embedded invoice XML of a Factur-X or ZUGFeRD PDF on the
+   * engine's render threads; undefined without one.
+   */
+  getInvoiceFile(source: Uint8Array, cancel?: NativeCancelToken | undefined | null): Promise<NativeInvoiceFile | undefined>
 }
 
 /** The version of the native RentnerPDF engine, read into `Engine.version`. */
@@ -119,6 +124,14 @@ export declare function irVersion(): number
  * the problem.
  */
 export declare function markupDebugPaths(markup: Uint8Array): Array<NativeDebugPath>
+
+/** The XML of an electronic invoice inside a PDF. */
+export interface NativeInvoiceFile {
+  /** Its name in the PDF, for example `factur-x.xml`. */
+  name: string
+  /** Its bytes; empty if the PDF has them in a damaged form. */
+  xml: Buffer
+}
 
 /**
  * Where the columnar channel's buffers are among a markup render's

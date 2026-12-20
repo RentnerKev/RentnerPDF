@@ -3,8 +3,8 @@
 
 use crate::ir::DataChannel;
 use crate::{
-    Engine, EngineOptions, Error, FontFallbackRule, InputFormat, Limits, PageExport, PageSelection,
-    PdfMerge, ProgressSink, RenderInput, ThemeStylesheet,
+    Engine, EngineOptions, Error, FontFallbackRule, InputFormat, InvoiceSearch, Limits, PageExport,
+    PageSelection, PdfMerge, ProgressSink, RenderInput, ThemeStylesheet,
 };
 
 use super::abi::{buffer_length, read_buffer, report_progress};
@@ -192,6 +192,24 @@ pub(super) fn merge_pdfs(
     let sources = sources.map(|(index, len)| read_buffer(index, len));
     let merge = PdfMerge::from_numbers(sources.collect::<Result<_, _>>()?, &parts)?;
     result.pdf = engine.merge_pdfs(merge)?;
+    Ok(())
+}
+
+/// The invoice of the PDF in buffer 0: its name in the metadata, absent
+/// without an invoice, and its XML as the result's bytes.
+pub(super) fn invoice_file(
+    engine: &Engine,
+    request: &[u8],
+    result: &mut ResultParts,
+) -> Result<(), Error> {
+    Reader::new(request).finish()?;
+    let len = buffer_length(0)?;
+    crate::page_export::check_size(len as usize, engine.limits())?;
+    let file = engine.invoice_file(InvoiceSearch::new(read_buffer(0, len)?))?;
+    result
+        .metadata
+        .optional_str(file.as_ref().map(|file| file.name.as_str()))?;
+    result.pdf = file.map(|file| file.xml).unwrap_or_default();
     Ok(())
 }
 

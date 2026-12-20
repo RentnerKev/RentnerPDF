@@ -259,6 +259,16 @@ callback!(merge_pdfs, 3, |env, args| {
         .merge_pdfs(env, sources, &parts, cancel)
 });
 
+callback!(get_invoice_file, 2, |env, args| {
+    let source = args.required(0)?;
+    env.require_byte_kind(source)?;
+    let cancel = cancel(env, args.arg(1))?;
+    let source = env.inspect_bytes(source)?;
+    ENGINE
+        .unwrap(env, args.this)?
+        .invoice_file(env, source, cancel)
+});
+
 callback!(new_cancel, 0, |env, args| {
     args.construct(env)?;
     CANCEL_TOKEN.wrap(env, args.this, CancelToken::default())?;
@@ -333,6 +343,7 @@ pub(super) unsafe extern "C" fn napi_register_module_v1(
                     method(c"close", close),
                     getter(c"closed", is_closed),
                     method(c"exportPages", export_pages),
+                    method(c"getInvoiceFile", get_invoice_file),
                     method(c"mergePdfs", merge_pdfs),
                     method(c"registerFont", register_font),
                     method(c"render", render),

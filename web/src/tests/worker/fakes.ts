@@ -92,6 +92,13 @@ export function fakeBackend(
             log.returned.push(pdf)
             return pdf
         },
+        // The source as the XML of `factur-x.xml`; none in an empty file.
+        getInvoiceFile: async (source) => {
+            if (source.length === 0) return undefined
+            const xml = source.slice()
+            log.returned.push(xml)
+            return { name: 'factur-x.xml', xml }
+        },
         stats: unused,
         registerFont: (font) => {
             if (new TextDecoder().decode(font) === 'not a font') {
