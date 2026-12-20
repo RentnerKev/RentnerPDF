@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import {
     button,
     canvas,
@@ -24,13 +24,48 @@ const invoice = `<?xml version="1.0" encoding="UTF-8"?>
 </i:SupplyChainTradeTransaction>
 </i:CrossIndustryInvoice>`
 
+// A UBL credit note with a line item, an allowance and payment details.
+const creditNote = `<?xml version="1.0" encoding="UTF-8"?>
+<CreditNote xmlns="urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+<cbc:CustomizationID>urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0</cbc:CustomizationID>
+<cbc:ID>CN-2026-0010</cbc:ID>
+<cbc:IssueDate>2026-12-18</cbc:IssueDate>
+<cbc:CreditNoteTypeCode>381</cbc:CreditNoteTypeCode>
+<cbc:Note>Credit for the returned goods.</cbc:Note>
+<cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>
+<cbc:BuyerReference>04011000-12345-34</cbc:BuyerReference>
+<cac:AccountingSupplierParty><cac:Party><cac:PostalAddress><cbc:CityName>Berlin</cbc:CityName><cbc:PostalZone>10115</cbc:PostalZone><cac:Country><cbc:IdentificationCode>DE</cbc:IdentificationCode></cac:Country></cac:PostalAddress><cac:PartyLegalEntity><cbc:RegistrationName>Example Seller GmbH</cbc:RegistrationName></cac:PartyLegalEntity></cac:Party></cac:AccountingSupplierParty>
+<cac:AccountingCustomerParty><cac:Party><cac:PostalAddress><cbc:CityName>Vienna</cbc:CityName><cbc:PostalZone>1010</cbc:PostalZone><cac:Country><cbc:IdentificationCode>AT</cbc:IdentificationCode></cac:Country></cac:PostalAddress><cac:PartyLegalEntity><cbc:RegistrationName>Example Buyer GmbH</cbc:RegistrationName></cac:PartyLegalEntity></cac:Party></cac:AccountingCustomerParty>
+<cac:PaymentMeans><cbc:PaymentMeansCode>58</cbc:PaymentMeansCode><cac:PayeeFinancialAccount><cbc:ID>DE02120300000000202051</cbc:ID></cac:PayeeFinancialAccount></cac:PaymentMeans>
+<cac:AllowanceCharge><cbc:ChargeIndicator>false</cbc:ChargeIndicator><cbc:AllowanceChargeReason>Loyalty discount</cbc:AllowanceChargeReason><cbc:Amount currencyID="EUR">10.00</cbc:Amount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:AllowanceCharge>
+<cac:TaxTotal><cbc:TaxAmount currencyID="EUR">17.10</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID="EUR">90.00</cbc:TaxableAmount><cbc:TaxAmount currencyID="EUR">17.10</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>
+<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID="EUR">100.00</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID="EUR">90.00</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID="EUR">107.10</cbc:TaxInclusiveAmount><cbc:AllowanceTotalAmount currencyID="EUR">10.00</cbc:AllowanceTotalAmount><cbc:PayableAmount currencyID="EUR">107.10</cbc:PayableAmount></cac:LegalMonetaryTotal>
+<cac:CreditNoteLine><cbc:ID>1</cbc:ID><cbc:CreditedQuantity unitCode="H87">4</cbc:CreditedQuantity><cbc:LineExtensionAmount currencyID="EUR">100.00</cbc:LineExtensionAmount><cac:Item><cbc:Description>Returned in the original packaging</cbc:Description><cbc:Name>Network cable</cbc:Name><cac:ClassifiedTaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory></cac:Item><cac:Price><cbc:PriceAmount currencyID="EUR">25.00</cbc:PriceAmount></cac:Price></cac:CreditNoteLine>
+</CreditNote>`
+
+/** A CII line item; every 50th has a description. */
+const line = (number: number) =>
+    `<a:IncludedSupplyChainTradeLineItem><a:AssociatedDocumentLineDocument><a:LineID>${number}</a:LineID></a:AssociatedDocumentLineDocument>` +
+    `<a:SpecifiedTradeProduct><a:Name>Item ${number}</a:Name>${number % 50 === 0 ? `<a:Description>Batch ${number / 50}</a:Description>` : ''}</a:SpecifiedTradeProduct>` +
+    `<a:SpecifiedLineTradeAgreement><a:NetPriceProductTradePrice><a:ChargeAmount>1.50</a:ChargeAmount></a:NetPriceProductTradePrice></a:SpecifiedLineTradeAgreement>` +
+    `<a:SpecifiedLineTradeDelivery><a:BilledQuantity unitCode="C62">2</a:BilledQuantity></a:SpecifiedLineTradeDelivery>` +
+    `<a:SpecifiedLineTradeSettlement><a:ApplicableTradeTax><a:TypeCode>VAT</a:TypeCode><a:CategoryCode>S</a:CategoryCode><a:RateApplicablePercent>19</a:RateApplicablePercent></a:ApplicableTradeTax>` +
+    `<a:SpecifiedTradeSettlementLineMonetarySummation><a:LineTotalAmount>3.00</a:LineTotalAmount></a:SpecifiedTradeSettlementLineMonetarySummation></a:SpecifiedLineTradeSettlement></a:IncludedSupplyChainTradeLineItem>`
+
+/** A CII invoice with many line items. */
+const manyLines = (count: number) =>
+    `<i:CrossIndustryInvoice xmlns:i="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" xmlns:a="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100">` +
+    `<i:ExchangedDocument><a:ID>RE-2026-0500</a:ID><a:TypeCode>380</a:TypeCode></i:ExchangedDocument><i:SupplyChainTradeTransaction>` +
+    Array.from({ length: count }, (_, index) => line(index + 1)).join('') +
+    `<a:ApplicableHeaderTradeSettlement><a:InvoiceCurrencyCode>EUR</a:InvoiceCurrencyCode></a:ApplicableHeaderTradeSettlement></i:SupplyChainTradeTransaction></i:CrossIndustryInvoice>`
+
 /** A PDF with one empty page and, if given, the XML of an invoice. */
-const pdfWith = (xml?: string): Buffer =>
+const pdfWith = (xml?: string, name = 'factur-x.xml'): Buffer =>
     pdfFromObjects([
-        `<< /Type /Catalog /Pages 2 0 R ${xml === undefined ? '' : '/Names << /EmbeddedFiles << /Names [(factur-x.xml) 4 0 R] >> >> /AF [4 0 R]'} >>`,
+        `<< /Type /Catalog /Pages 2 0 R ${xml === undefined ? '' : `/Names << /EmbeddedFiles << /Names [(${name}) 4 0 R] >> >> /AF [4 0 R]`} >>`,
         '<< /Type /Pages /Count 1 /Kids [3 0 R] >>',
         '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] >>',
-        '<< /Type /Filespec /F (factur-x.xml) /UF (factur-x.xml) /AFRelationship /Alternative /EF << /F 5 0 R >> >>',
+        `<< /Type /Filespec /F (${name}) /UF (${name}) /AFRelationship /Alternative /EF << /F 5 0 R >> >>`,
         stream(xml ?? ''),
     ])
 
@@ -47,26 +82,50 @@ async function open(page: Page, pdf: Buffer) {
     await button(page, 'Invoice').click()
 }
 
-test('shows the invoice data beside the page and saves the original XML', async ({
+/** The labels and values of a list of the invoice view. */
+const fields = (list: Locator) => list.locator(':scope > div')
+
+test('shows the invoice beside the page and saves the original XML', async ({
     page,
 }) => {
     const requests: string[] = []
     await open(page, pdfWith(invoice))
     page.on('request', (request) => requests.push(request.url()))
-    const rows = panel(page).locator('dl > div')
-    await expect(rows).toHaveText([
-        'Invoice numberCN-2026-0007',
-        'Document typeCredit note',
-        'Issue date2026-12-17',
-        'SellerMüller & Partner12345 MusterstadtDE',
-        'BuyerBeispiel <AG>',
-        'CurrencyEUR',
-        'Total without VAT100.00 EUR',
-        'VAT19.00 EUR',
-        'Total with VAT119.00 EUR',
-        'Amount due119.00 EUR',
-        'ProfileBASIC WL',
+    const data = panel(page)
+    await expect(data.getByRole('heading', { level: 3 })).toHaveText([
+        'Document',
+        'Parties',
+        'Totals',
     ])
+    await expect(fields(data.locator('dl').first())).toHaveText([
+        'Invoice numberCN-2026-0007',
+        'Document typeCredit note (381)',
+        'Issue dateDec 17, 2026',
+        'CurrencyEuro (EUR)',
+        'ProfileBASIC WL',
+        'SyntaxCross Industry Invoice (CII)',
+    ])
+    await expect(fields(data.locator('dl').nth(1))).toHaveText([
+        'NameMüller & Partner',
+        'Address12345 MusterstadtGermany (DE)',
+    ])
+    await expect(fields(data.locator('dl').nth(2))).toHaveText([
+        'NameBeispiel <AG>',
+    ])
+    await expect(
+        page.getByRole('table', { name: 'Totals' }).getByRole('row'),
+    ).toHaveText([
+        'Total without VAT€100.00',
+        'VAT€19.00',
+        'Total with VAT€119.00',
+        'Amount due€119.00',
+    ])
+    // The sidebar makes room for the invoice beside the page.
+    expect(
+        await page
+            .getByRole('complementary', { name: 'PDF sidebar' })
+            .evaluate((sidebar) => sidebar.getBoundingClientRect().width),
+    ).toBeGreaterThan(212)
     await expect(canvas(page, 1)).toBeVisible()
     expect((await download(page, 'Download XML')).toString()).toBe(invoice)
     // The tab loads the invoice reader on first use; the XML never leaves the page.
@@ -77,6 +136,93 @@ test('shows the invoice data beside the page and saves the original XML', async 
                 !invoiceReader.test(new URL(url).pathname),
         ),
     ).toEqual([])
+})
+
+test('shows a UBL credit note in tables and with the original values', async ({
+    page,
+}) => {
+    await open(page, pdfWith(creditNote, 'xrechnung.xml'))
+    const data = panel(page)
+    await expect(data.getByRole('heading', { level: 3 })).toHaveText([
+        'Document',
+        'Parties',
+        'References',
+        'Line items (1)',
+        'Allowances and charges',
+        'VAT breakdown',
+        'Totals',
+        'Payment',
+        'Notes',
+    ])
+    const lines = page.getByRole('table', { name: 'Line items (1)' })
+    await expect(lines.getByRole('columnheader')).toHaveText([
+        'No.',
+        'Item',
+        'Quantity',
+        'Unit price',
+        'VAT',
+        'Net amount',
+    ])
+    await expect(lines.getByRole('row').nth(1)).toHaveText(
+        '1▸ Network cable4 piece (H87)€25.00S 19%€100.00',
+    )
+    await expect(
+        page.getByRole('table', { name: 'VAT breakdown' }).getByRole('row'),
+    ).toHaveText([
+        'CategoryRateTaxable amountVAT amount',
+        'Standard rate (S)19%€90.00€17.10',
+    ])
+    await expect(
+        page.getByRole('table', { name: 'Allowances and charges' }).getByRole('row').nth(1),
+    ).toHaveText('AllowanceLoyalty discountS 19%€10.00')
+    await expect(fields(data.locator('dl').nth(2))).toHaveText([
+        'NameExample Buyer GmbH',
+        'Address1010 ViennaAustria (AT)',
+    ])
+    await expect(fields(data.locator('dl').last())).toHaveText([
+        'NoteCredit for the returned goods.',
+    ])
+    await expect(data.getByText('DE02 1203 0000 0000 2020 51')).toBeVisible()
+
+    // The keyboard switches to the values of the XML and back.
+    const original = button(page, 'Show original values')
+    await original.focus()
+    await page.keyboard.press('Space')
+    await expect(original).toHaveAttribute('aria-pressed', 'true')
+    await expect(fields(data.locator('dl').first()).nth(2)).toHaveText(
+        'Issue date2026-12-18',
+    )
+    await expect(data.getByText('DE02120300000000202051')).toBeVisible()
+    await page.keyboard.press('Enter')
+    await expect(original).toHaveAttribute('aria-pressed', 'false')
+    await expect(fields(data.locator('dl').first()).nth(2)).toHaveText(
+        'Issue dateDec 18, 2026',
+    )
+})
+
+test('shows many line items and opens their details with the keyboard', async ({
+    page,
+}) => {
+    await open(page, pdfWith(manyLines(500)))
+    const lines = page.getByRole('table', { name: 'Line items (500)' })
+    await expect(lines.getByRole('row')).toHaveCount(501)
+    await expect(lines.getByRole('row').last()).toHaveText(
+        '500▸ Item 5002 unit (C62)€1.50S 19%€3.00',
+    )
+    // Only the lines with more than their columns have details.
+    await expect(lines.getByRole('button')).toHaveCount(10)
+    await button(page, 'Show original values').focus()
+    await page.keyboard.press('Tab')
+    const details = button(page, 'Item 50')
+    await expect(details).toBeFocused()
+    await expect(details).toHaveAttribute('aria-expanded', 'false')
+    await page.keyboard.press('Enter')
+    await expect(details).toHaveAttribute('aria-expanded', 'true')
+    const row = page.locator(`[id="${await details.getAttribute('aria-controls')}"]`)
+    await expect(row).toHaveText('DescriptionBatch 1')
+    await expect(lines.getByRole('row')).toHaveCount(502)
+    await page.keyboard.press('Space')
+    await expect(row).toHaveCount(0)
 })
 
 test('says what is wrong with other files', async ({ page }) => {

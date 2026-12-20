@@ -1,0 +1,114 @@
+import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.ts'
+import type { ViewerPart } from '../../../viewer-styles.ts'
+
+/** A value of the invoice as the view shows it and as its XML has it. */
+export interface InvoiceText {
+    /** Formatted for reading, with the name beside a code. */
+    readonly shown: string
+    /** The character data of the XML, for the view of the original values. */
+    readonly original: string
+}
+
+/**
+ * A labelled entry of the invoice. Several values are lines of one entry,
+ * such as those of an address.
+ */
+export interface InvoiceField {
+    readonly label: string
+    readonly values: readonly InvoiceText[]
+}
+
+/** Fields under a heading of their own: a party or a payment means. */
+export interface InvoiceFieldGroup {
+    readonly title: string
+    readonly fields: readonly InvoiceField[]
+}
+
+/** An invoice line (BG-25) in the table of line items. */
+export interface InvoiceLineRow {
+    readonly id: InvoiceText | undefined
+    readonly name: InvoiceText | undefined
+    readonly quantity: InvoiceText | undefined
+    readonly price: InvoiceText | undefined
+    /** VAT category code and rate. */
+    readonly vat: InvoiceText | undefined
+    readonly netAmount: InvoiceText | undefined
+    /** What the table has no column for, shown on demand. */
+    readonly details: readonly InvoiceField[]
+}
+
+/** A document-level allowance (BG-20) or charge (BG-21). */
+export interface InvoiceAllowanceChargeRow {
+    readonly kind: 'Allowance' | 'Charge'
+    readonly reason: InvoiceText | undefined
+    /** Percentage and base amount. */
+    readonly basis: InvoiceText | undefined
+    readonly vat: InvoiceText | undefined
+    readonly amount: InvoiceText | undefined
+}
+
+/** A VAT breakdown (BG-23). */
+export interface InvoiceTaxRow {
+    readonly category: InvoiceText | undefined
+    readonly exemption: InvoiceText | undefined
+    readonly rate: InvoiceText | undefined
+    readonly taxableAmount: InvoiceText | undefined
+    readonly taxAmount: InvoiceText | undefined
+}
+
+/**
+ * The sections of the view in reading order. Each one leaves out what the
+ * invoice does not contain, and the view leaves out an empty section.
+ */
+export interface InvoiceViewModel {
+    readonly document: readonly InvoiceField[]
+    readonly parties: readonly InvoiceFieldGroup[]
+    readonly delivery: readonly InvoiceField[]
+    readonly references: readonly InvoiceField[]
+    readonly lines: readonly InvoiceLineRow[]
+    readonly allowanceCharges: readonly InvoiceAllowanceChargeRow[]
+    readonly taxBreakdown: readonly InvoiceTaxRow[]
+    readonly totals: readonly InvoiceField[]
+    readonly payment: readonly InvoiceField[]
+    readonly paymentMeans: readonly InvoiceFieldGroup[]
+    readonly notes: readonly InvoiceField[]
+}
+
+export type InvoiceSectionKey =
+    | 'document'
+    | 'parties'
+    | 'delivery'
+    | 'references'
+    | 'lines'
+    | 'allowanceCharges'
+    | 'taxBreakdown'
+    | 'totals'
+    | 'payment'
+    | 'notes'
+
+export interface InvoiceViewProps {
+    readonly part: ViewerPart
+    readonly invoice: XmlInvoice
+}
+
+export interface InvoiceViewLogicResult {
+    readonly state: {
+        readonly view: InvoiceViewModel
+        /** Shows the values as the XML has them instead of formatted. */
+        readonly original: boolean
+        /** Indices of the line items whose details are open. */
+        readonly expandedLines: ReadonlySet<number>
+        /** Element IDs of the section headings, which name their tables. */
+        readonly headingIds: Readonly<Record<InvoiceSectionKey, string>>
+    }
+    readonly handler: {
+        readonly handleOriginalToggle: () => void
+        readonly handleLineToggle: (index: number) => void
+    }
+}
+
+/** What every part of the view needs to show its values. */
+export interface InvoiceValueProps {
+    readonly part: ViewerPart
+    readonly original: boolean
+}

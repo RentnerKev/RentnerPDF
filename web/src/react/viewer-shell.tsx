@@ -121,6 +121,8 @@ export function ViewerShell(props: ViewerShellProps): ReactElement {
                                     part={part}
                                     document={document.document}
                                     onError={handler.handleError}
+                                    unstyled={unstyled}
+                                    nonce={props.nonce}
                                 />
                             )}
                         </Sidebar>

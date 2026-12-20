@@ -316,18 +316,19 @@ test('only the viewer requests automatic worker, WASM and font assets', () => {
     )
 })
 
-test('loads the canvas preview and the tools of PdfPreview on demand', async () => {
+/** The chunks of a React entry that a browser build splits off. */
+async function splitBuild(entry: string) {
     const build = await Bun.build({
         entrypoints: [
             fileURLToPath(
-                new URL('../../../dist/react/pdf-preview.js', import.meta.url),
+                new URL(`../../../dist/react/${entry}.js`, import.meta.url),
             ),
         ],
         target: 'browser',
         format: 'esm',
         minify: true,
         splitting: true,
-        external: ['react', 'react-dom'],
+        external: ['react', 'react-dom', 'react-dom/static'],
         metafile: true,
     })
     expect(build.success).toBe(true)
@@ -358,6 +359,11 @@ test('loads the canvas preview and the tools of PdfPreview on demand', async () 
     }
     const total = (chunks: Iterable<string>): number =>
         [...chunks].reduce((sum, chunk) => sum + (sizes.get(chunk) ?? 0), 0)
+    return { chunkOf, loadedWith, total }
+}
+
+test('loads the canvas preview and the tools of PdfPreview on demand', async () => {
+    const { chunkOf, loadedWith, total } = await splitBuild('pdf-preview')
 
     const entry = loadedWith(chunkOf('pdf-preview'))
     expect(total(entry)).toBeGreaterThan(1024)
@@ -372,4 +378,17 @@ test('loads the canvas preview and the tools of PdfPreview on demand', async () 
         'viewer-sidebar',
     ])
         expect(preview.has(chunkOf(tool))).toBe(false)
+})
+
+test('loads the invoice tab of PdfViewer on demand', async () => {
+    const { chunkOf, loadedWith, total } = await splitBuild('pdf-viewer')
+    const viewer = loadedWith(chunkOf('pdf-viewer'))
+    const tab = [...loadedWith(chunkOf('viewer-invoice'))].filter(
+        (chunk) => !viewer.has(chunk),
+    )
+    expect(viewer.has(chunkOf('viewer-invoice'))).toBe(false)
+    expect(tab).toContain(chunkOf('Components/InvoiceView/InvoiceView'))
+    // 1.3.2: the tab reads the invoice XML and shows the whole invoice with
+    // its own styles.
+    expect(total(tab)).toBeLessThanOrEqual(23 * 1024 + 512)
 })

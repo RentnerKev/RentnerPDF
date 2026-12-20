@@ -96,7 +96,8 @@ const tokens: readonly (readonly [string, string])[] = [
     ['¦', 'var(--pdf-viewer-'],
 ]
 
-const rules = (body: string) => {
+/** Expands the shorthand tokens of the viewer's stylesheets. */
+export const rules = (body: string) => {
     let css = body
     for (const [key, value] of tokens) css = css.replaceAll(key, value)
     return css
@@ -161,9 +162,6 @@ export const viewerCss = `@layer base{${rules(
         `§annotationText¨{font-size:13px;line-height:1.35;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}` +
         `§commentInput¨{display:block;width:100%;°5px 7px;font-size:13px;line-height:1.35;resize:vertical}` +
         `§commentMarker¨:focus-visible,§pageComment¨:focus-visible{outline:2px solid ¦accent);outline-offset:2px}` +
-        `§invoiceData¨{margin:0;°6px 10px;font-size:13px;line-height:1.35;overflow-wrap:anywhere}` +
-        `§invoiceData¨ dt{color:¦muted)}` +
-        `§invoiceData¨ dd{margin:0 0 8px}` +
         `§message¨{min-height:100%;display:grid;place-items:center;°16px;±;text-align:center}` +
         `§pageMessage¨{°8px;text-align:center;color:#475569}` +
         `§progress¨{accent-color:¦accent)}` +

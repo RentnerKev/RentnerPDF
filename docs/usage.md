@@ -2053,7 +2053,7 @@ The first export loads the WebAssembly engine in the worker of the viewer, as th
 
 #### Invoice data
 
-The **Invoice** tab of the sidebar shows the data of an electronic invoice beside its pages: number, type, date, seller, buyer, currency and totals. **Download XML** saves the embedded file byte for byte. Everything happens in the browser, and nothing is sent to a server.
+The **Invoice** tab of the sidebar shows the whole electronic invoice beside its pages: the document header, the parties (seller, buyer, payee and tax representative), delivery, references, line items, allowances and charges, the VAT breakdown, totals, payment instructions and notes. It leaves out what the invoice does not contain. **Download XML** saves the embedded file byte for byte. Everything happens in the browser, and nothing is sent to a server.
 
 The tab is off by default. `toolbar={{ invoice: true }}` adds it, and `sidebar="invoice"` also opens the viewer with it.
 
@@ -2069,9 +2069,12 @@ The tab is off by default. `toolbar={{ invoice: true }}` adds it, and `sidebar="
 | None                                                                                            | Reported                                                     |
 
 - The viewer finds the file by its name: `factur-x.xml`, `xrechnung.xml`, `zugferd-invoice.xml` or `order-x.xml`. Without one of them, it takes the first embedded `.xml` file that contains such an invoice.
-- The tab shows the values of the XML as they are. A value that the XML does not have is "Not specified", for example the address of the buyer in the MINIMUM profile.
+- The tab formats amounts, each in its own currency, quantities, rates and dates in English. It names codes beside their value, such as "Credit note (381)", "4 piece (H87)", "SEPA credit transfer (58)", "Standard rate (S)" or "Germany (DE)": document types, common UN/ECE Recommendation 20 units, payment means, VAT categories, countries and currencies. A code it does not know stays as it is.
+- Each formatted value has the text of the XML as its tooltip. **Show original values** shows every value as the XML has it.
+- Line items, allowances and charges, the VAT breakdown and the totals are tables. The item name of a line with more data, such as a description, identifiers or allowances, is a button that opens it below the line.
+- The sidebar is wider while the tab is open.
 - It does not validate the invoice or compare it with the pages. Use a validator such as Mustang or KoSIT for that.
-- The tab does not show line items, payment details and attachments of the invoice yet.
+- Supporting documents appear with their references and file names; the tab does not save files embedded in the XML.
 - The tab reads the XML on the page, not in the viewer's worker. A Content Security Policy of the page needs `'wasm-unsafe-eval'` in `script-src` for it. Without it, the tab reports that it could not read the invoice data, with the XML to save.
 - The [live preview](#live-preview) has no such tab.
 
@@ -2096,7 +2099,7 @@ export async function readInvoiceXml(file: File): Promise<string | undefined> {
 
 On a server, [`getInvoiceFile()`](recipes/zugferd.md#uploaded-invoices) reads the same file from the bytes of a PDF.
 
-The experimental `readXmlInvoice()` of the root entry reads that XML, as a string or as bytes, into the invoice data of CII and UBL 2.1: header, parties, delivery, references, lines, allowances and charges, VAT breakdown, totals and payment instructions. The tab shows a summary of it; the lines and payment instructions, for example, only the reader returns. Each value keeps its original text, line, column and path in the XML. The reader refuses document type declarations and stops at limits for the size, depth, elements and attributes of the XML. It decodes bytes by their byte order mark or encoding declaration: UTF-8, UTF-16 and the single-byte encodings of the WHATWG Encoding Standard. The multi-byte encodings of Chinese, Japanese and Korean, such as Shift_JIS, are refused as unreadable with reason `encoding` and their label in `encoding`.
+The experimental `readXmlInvoice()` of the root entry reads that XML, as a string or as bytes, into the invoice data of CII and UBL 2.1: header, parties, delivery, references, lines, allowances and charges, VAT breakdown, totals and payment instructions. The tab shows this data. Each value keeps its original text, line, column and path in the XML. The reader refuses document type declarations and stops at limits for the size, depth, elements and attributes of the XML. It decodes bytes by their byte order mark or encoding declaration: UTF-8, UTF-16 and the single-byte encodings of the WHATWG Encoding Standard. The multi-byte encodings of Chinese, Japanese and Korean, such as Shift_JIS, are refused as unreadable with reason `encoding` and their label in `encoding`.
 
 The reader is part of the Rust engine, so `readXmlInvoice()` returns a promise. Node.js and Bun read with the native addon. Elsewhere the reader loads its own WebAssembly module, `rentnerpdf_invoice.wasm`, on the first call. A Cloudflare Worker bundles it. The viewer's invoice tab brings it through the bundler or loads it from the viewer's `assetBaseUrl`. Other browser code passes `assetBaseUrl` with a copy of the package's `dist/wasm/pkg/`, as the [browser assets](#browser-assets) describe: `readXmlInvoice(xml, { assetBaseUrl: '/rentnerpdf/' })`.
 

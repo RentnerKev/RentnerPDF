@@ -1,0 +1,147 @@
+/** @jsxImportSource react */
+import { memo, type ReactElement } from 'react'
+import { InvoiceAllowanceCharges } from './Components/InvoiceAllowanceCharges.tsx'
+import { InvoiceFieldGroups } from './Components/InvoiceFieldGroups.tsx'
+import { InvoiceFieldList } from './Components/InvoiceFieldList.tsx'
+import { InvoiceLines } from './Components/InvoiceLines.tsx'
+import { InvoiceSection } from './Components/InvoiceSection.tsx'
+import { InvoiceTaxBreakdown } from './Components/InvoiceTaxBreakdown.tsx'
+import { InvoiceTotals } from './Components/InvoiceTotals.tsx'
+import { useInvoiceViewLogic } from './Hooks/useInvoiceViewLogic.ts'
+import type { InvoiceViewProps } from './Types/invoice-view.ts'
+
+/**
+ * The whole invoice in sections, each left out without data. Findings of a
+ * validation belong before the sections, above the data they point to.
+ */
+export const InvoiceView = memo(function InvoiceView({
+    part,
+    invoice,
+}: InvoiceViewProps): ReactElement {
+    const { state, handler } = useInvoiceViewLogic(invoice)
+    const { view, original, headingIds } = state
+    const values = { part, original }
+    return (
+        <div {...part('invoiceData')}>
+            <button
+                type="button"
+                {...part('button', 'originalValuesButton')}
+                aria-pressed={original}
+                onClick={handler.handleOriginalToggle}
+            >
+                Show original values
+            </button>
+            {view.document.length > 0 && (
+                <InvoiceSection
+                    part={part}
+                    title="Document"
+                    headingId={headingIds.document}
+                >
+                    <InvoiceFieldList {...values} fields={view.document} />
+                </InvoiceSection>
+            )}
+            {view.parties.length > 0 && (
+                <InvoiceSection
+                    part={part}
+                    title="Parties"
+                    headingId={headingIds.parties}
+                >
+                    <InvoiceFieldGroups {...values} groups={view.parties} />
+                </InvoiceSection>
+            )}
+            {view.delivery.length > 0 && (
+                <InvoiceSection
+                    part={part}
+                    title="Delivery"
+                    headingId={headingIds.delivery}
+                >
+                    <InvoiceFieldList {...values} fields={view.delivery} />
+                </InvoiceSection>
+            )}
+            {view.references.length > 0 && (
+                <InvoiceSection
+                    part={part}
+                    title="References"
+                    headingId={headingIds.references}
+                >
+                    <InvoiceFieldList {...values} fields={view.references} />
+                </InvoiceSection>
+            )}
+            {view.lines.length > 0 && (
+                <InvoiceSection
+                    part={part}
+                    title={`Line items (${view.lines.length})`}
+                    headingId={headingIds.lines}
+                >
+                    <InvoiceLines
+                        {...values}
+                        lines={view.lines}
+                        headingId={headingIds.lines}
+                        expandedLines={state.expandedLines}
+                        onToggle={handler.handleLineToggle}
+                    />
+                </InvoiceSection>
+            )}
+            {view.allowanceCharges.length > 0 && (
+                <InvoiceSection
+                    part={part}
+                    title="Allowances and charges"
+                    headingId={headingIds.allowanceCharges}
+                >
+                    <InvoiceAllowanceCharges
+                        {...values}
+                        rows={view.allowanceCharges}
+                        headingId={headingIds.allowanceCharges}
+                    />
+                </InvoiceSection>
+            )}
+            {view.taxBreakdown.length > 0 && (
+                <InvoiceSection
+                    part={part}
+                    title="VAT breakdown"
+                    headingId={headingIds.taxBreakdown}
+                >
+                    <InvoiceTaxBreakdown
+                        {...values}
+                        rows={view.taxBreakdown}
+                        headingId={headingIds.taxBreakdown}
+                    />
+                </InvoiceSection>
+            )}
+            {view.totals.length > 0 && (
+                <InvoiceSection
+                    part={part}
+                    title="Totals"
+                    headingId={headingIds.totals}
+                >
+                    <InvoiceTotals
+                        {...values}
+                        totals={view.totals}
+                        headingId={headingIds.totals}
+                    />
+                </InvoiceSection>
+            )}
+            {(view.payment.length > 0 || view.paymentMeans.length > 0) && (
+                <InvoiceSection
+                    part={part}
+                    title="Payment"
+                    headingId={headingIds.payment}
+                >
+                    {view.payment.length > 0 && (
+                        <InvoiceFieldList {...values} fields={view.payment} />
+                    )}
+                    <InvoiceFieldGroups {...values} groups={view.paymentMeans} />
+                </InvoiceSection>
+            )}
+            {view.notes.length > 0 && (
+                <InvoiceSection
+                    part={part}
+                    title="Notes"
+                    headingId={headingIds.notes}
+                >
+                    <InvoiceFieldList {...values} fields={view.notes} />
+                </InvoiceSection>
+            )}
+        </div>
+    )
+})
