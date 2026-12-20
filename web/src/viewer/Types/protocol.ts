@@ -1,5 +1,6 @@
 import type { FontFallbackRule } from '../../engine/Types/engine.ts'
 import type { PageSelection } from '../../engine/Types/page-export.ts'
+import type { XmlInvoiceReadLimits } from '../../invoice/Types/xml-invoice-reader.ts'
 import type { WorkerError } from '../../worker/Types/protocol.ts'
 import type {
     PdfInvoiceFile,
@@ -57,6 +58,16 @@ export type ViewerRequest =
       }
     | { type: 'outline' }
     | { type: 'invoice' }
+    /**
+     * Invoice XML that the page cannot read because it cannot instantiate
+     * the invoice reader, for example under a Content Security Policy
+     * without 'wasm-unsafe-eval'.
+     */
+    | {
+          type: 'readInvoice'
+          xml: Uint8Array | string
+          limits: XmlInvoiceReadLimits
+      }
     | ({ type: 'fill' } & ViewerFileRequest & { values: PdfFormValues })
     | {
           type: 'render'
@@ -83,6 +94,8 @@ export type ViewerResponse =
     | { type: 'missing'; id: number; cachedModule?: object }
     | { type: 'outline'; items: readonly PdfOutlineItem[] }
     | { type: 'invoice'; file?: PdfInvoiceFile }
+    /** The JSON of the `XmlInvoiceReading`. */
+    | { type: 'invoiceReading'; json: string }
     | { type: 'rendered'; frame: PdfPageFrame }
     | { type: 'content'; content: PdfPageContent }
     | { type: 'exported'; pdf: Blob }
