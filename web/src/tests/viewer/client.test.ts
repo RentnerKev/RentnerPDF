@@ -403,12 +403,18 @@ describe('invoice data', () => {
     })
 
     test('a reading given up stops the worker, and the next one gets another', async () => {
+        // Give up once the first worker has the XML. Before, while the page
+        // still tries its own copy of the reader, the reading rejects with
+        // the reason of the signal and no worker reads.
+        const isReading = Promise.withResolvers<void>()
         await withRefusedReader(async (assetBaseUrl) =>
             withWorkers(
                 (request, worker) => {
                     if (request.type === 'open') return opened()
+                    if (worker !== 1) return readInWorker
                     // The first worker never answers.
-                    return worker === 1 ? new Event('idle') : readInWorker
+                    isReading.resolve()
+                    return new Event('idle')
                 },
                 async (terminated) => {
                     const pdf = await openPdf(file, { assetBaseUrl })
@@ -418,7 +424,7 @@ describe('invoice data', () => {
                         xml,
                         controller.signal,
                     )
-                    await Bun.sleep(10)
+                    await Promise.race([isReading.promise, reading])
                     controller.abort()
                     await expect(reading).rejects.toMatchObject({
                         code: 'ABORTED',
