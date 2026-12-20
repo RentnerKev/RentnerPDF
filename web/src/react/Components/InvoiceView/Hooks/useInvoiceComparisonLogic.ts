@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useId, useState } from 'react'
 import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.ts'
-import type {
-    PdfTextRun,
-    PdfViewerDocument,
-} from '../../../../viewer/core.ts'
+import type { PdfTextRun, PdfViewerDocument } from '../../../../viewer/core.ts'
 import { emptyAnnotations } from '../../../Hooks/useViewerAnnotations.ts'
 import type {
     InvoiceComparison,
@@ -107,7 +104,11 @@ export function useInvoiceComparisonLogic(
                 })
             } catch (error) {
                 if (signal.aborted) return
-                setResult({ document, invoice, comparison: { status: 'failed' } })
+                setResult({
+                    document,
+                    invoice,
+                    comparison: { status: 'failed' },
+                })
                 onError(error)
             }
         }

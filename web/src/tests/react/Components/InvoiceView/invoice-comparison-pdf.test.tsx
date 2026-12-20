@@ -3,7 +3,14 @@
 // pages with changed values, a scan without text and an invoice over two
 // pages. The text comes from the viewer's page content, as in the reader.
 import { afterAll, describe, expect, test } from 'bun:test'
-import { createEngine, Document, Image, Page, Text, View } from '../../../../index.ts'
+import {
+    createEngine,
+    Document,
+    Image,
+    Page,
+    Text,
+    View,
+} from '../../../../index.ts'
 import { readXmlInvoice } from '../../../../invoice/read-xml-invoice.ts'
 import { compareInvoice } from '../../../../react/Components/InvoiceView/invoice-comparison.ts'
 import { invoicePageText } from '../../../../react/Components/InvoiceView/invoice-page-text.ts'
@@ -125,8 +132,9 @@ describe('the Factur-X fixture of #320', () => {
         expect(statuses(comparison)).toEqual(allMatching)
         for (const { annotation } of comparison.marks) {
             expect(annotation.pageIndex).toBe(0)
-            expect(annotation.type === 'highlight' && annotation.boxes.length)
-                .toBeGreaterThan(0)
+            expect(
+                annotation.type === 'highlight' && annotation.boxes.length,
+            ).toBeGreaterThan(0)
         }
     })
 
@@ -166,7 +174,9 @@ describe('the Factur-X fixture of #320', () => {
         expect(pageOf('totals.payableAmount')).toBe(1)
         expect(pageOf('iban.0')).toBe(1)
         expect(
-            new Set(comparison.marks.map(({ annotation }) => annotation.pageIndex)),
+            new Set(
+                comparison.marks.map(({ annotation }) => annotation.pageIndex),
+            ),
         ).toEqual(new Set([0, 1]))
     })
 
@@ -184,10 +194,13 @@ describe('the Factur-X fixture of #320', () => {
         )
         const comparison = await comparePdf(scan)
         expect(
-            comparison.fields.map(({ status, detail }) => `${status}: ${detail}`),
+            comparison.fields.map(
+                ({ status, detail }) => `${status}: ${detail}`,
+            ),
         ).toEqual(
             Object.keys(allMatching).map(
-                () => 'unclear: The pages have no text to compare, as in a scan.',
+                () =>
+                    'unclear: The pages have no text to compare, as in a scan.',
             ),
         )
         expect(comparison.marks).toEqual([])

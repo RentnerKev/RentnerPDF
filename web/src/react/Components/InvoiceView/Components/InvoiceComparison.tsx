@@ -34,9 +34,9 @@ export const InvoiceComparison = memo(function InvoiceComparison({
             headingId={state.headingId}
         >
             <p {...part('invoiceNote')}>
-                A heuristic look for these values in the text of the pages.
-                It can miss a value or find it in the wrong place, and it does
-                not replace a validation of the invoice.
+                A heuristic look for these values in the text of the pages. It
+                can miss a value or find it in the wrong place, and it does not
+                replace a validation of the invoice.
             </p>
             <p role="status" {...part('invoiceComparisonSummary')}>
                 {comparison.status === 'ready'

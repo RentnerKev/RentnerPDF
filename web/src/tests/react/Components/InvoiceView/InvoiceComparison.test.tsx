@@ -85,43 +85,46 @@ async function withComparison(
     return calls
 }
 
-clientTest('compares the invoice with the pages before its sections', async () => {
-    const invoice = await invoiceOf(facturXml())
-    const calls = await withComparison(
-        invoice,
-        documentOf([germanPage.slice(0, 10), germanPage.slice(10)]),
-        async (view, { marks, jumps }) => {
-            expect(
-                byTag(view, 'H3')
-                    .slice(0, 2)
-                    .map(({ textContent }) => textContent),
-            ).toEqual(['Comparison with the pages', 'Document'])
-            expect(summaryOf(view)).toBe('15 matching')
-            expect(view.textContent).toContain(
-                'it does not replace a validation of the invoice',
-            )
-            const list = byTag(view, 'UL')[0]!
-            const items = byTag(list, 'LI')
-            expect(items).toHaveLength(15)
-            expect(items[0]!.getAttribute('data-status')).toBe('match')
-            expect(items[0]!.textContent).toContain('Invoice number')
-            expect(items[0]!.textContent).toContain('Matches')
-            // The marks of the values are on the pages.
-            expect(marks.at(-1)!.length).toBeGreaterThan(10)
-            const screen = screenOf(view)
-            await fire(screen.get('Amount due on page 2'), 'click')
-            await fire(screen.get('Invoice number on page 1'), 'click')
-            expect(jumps.map(([page]) => page)).toEqual([1, 0])
-            for (const [, top, left] of jumps) {
-                expect(top).toBeNumber()
-                expect(left).toBeNumber()
-            }
-        },
-    )
-    // Closing the tab takes the marks off the pages.
-    expect(calls.marks.at(-1)).toBe(emptyAnnotations)
-    expect(calls.errors).toEqual([])
-})
+clientTest(
+    'compares the invoice with the pages before its sections',
+    async () => {
+        const invoice = await invoiceOf(facturXml())
+        const calls = await withComparison(
+            invoice,
+            documentOf([germanPage.slice(0, 10), germanPage.slice(10)]),
+            async (view, { marks, jumps }) => {
+                expect(
+                    byTag(view, 'H3')
+                        .slice(0, 2)
+                        .map(({ textContent }) => textContent),
+                ).toEqual(['Comparison with the pages', 'Document'])
+                expect(summaryOf(view)).toBe('15 matching')
+                expect(view.textContent).toContain(
+                    'it does not replace a validation of the invoice',
+                )
+                const list = byTag(view, 'UL')[0]!
+                const items = byTag(list, 'LI')
+                expect(items).toHaveLength(15)
+                expect(items[0]!.getAttribute('data-status')).toBe('match')
+                expect(items[0]!.textContent).toContain('Invoice number')
+                expect(items[0]!.textContent).toContain('Matches')
+                // The marks of the values are on the pages.
+                expect(marks.at(-1)!.length).toBeGreaterThan(10)
+                const screen = screenOf(view)
+                await fire(screen.get('Amount due on page 2'), 'click')
+                await fire(screen.get('Invoice number on page 1'), 'click')
+                expect(jumps.map(([page]) => page)).toEqual([1, 0])
+                for (const [, top, left] of jumps) {
+                    expect(top).toBeNumber()
+                    expect(left).toBeNumber()
+                }
+            },
+        )
+        // Closing the tab takes the marks off the pages.
+        expect(calls.marks.at(-1)).toBe(emptyAnnotations)
+        expect(calls.errors).toEqual([])
+    },
+)
 
 clientTest('shows the values that differ first, with their page', async () => {
     const invoice = await invoiceOf(facturXml())
@@ -148,8 +151,9 @@ clientTest('counts a page it cannot read as one without text', async () => {
             expect(view.textContent).toContain(
                 'The pages have no text to compare, as in a scan.',
             )
-            expect(byTag(view, 'BUTTON').map(({ textContent }) => textContent))
-                .not.toContain('Page 1')
+            expect(
+                byTag(view, 'BUTTON').map(({ textContent }) => textContent),
+            ).not.toContain('Page 1')
         },
     )
     expect(calls.errors).toHaveLength(1)

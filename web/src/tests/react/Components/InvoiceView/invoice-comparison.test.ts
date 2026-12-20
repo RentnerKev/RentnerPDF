@@ -60,24 +60,29 @@ const allMatching = {
 describe('the values it compares', () => {
     test('takes the values the pages of an invoice show', async () => {
         const values = comparedValues(await invoiceOf(facturXml()))
-        expect(values.map(({ key, label, text }) => [key, label, text.shown]))
-            .toEqual([
-                ['number', 'Invoice number', 'RE-2026-0042'],
-                ['issueDate', 'Issue date', 'Dec 1, 2026'],
-                ['dueDate', 'Due date', 'Dec 15, 2026'],
-                ['seller.name', 'Seller name', 'Muster IT GmbH'],
-                ['seller.vatId', 'Seller VAT ID', 'DE123456789'],
-                ['buyer.name', 'Buyer name', 'Beispiel AG'],
-                ['iban.0', 'IBAN', 'DE02 1203 0000 0000 2020 51'],
-                ['totals.lineNetAmount', 'Sum of line net amounts', '€705.00'],
-                ['totals.taxExclusive', 'Total without VAT', '€705.00'],
-                ['totals.taxTotal', 'VAT', '€133.95'],
-                ['totals.taxInclusive', 'Total with VAT', '€838.95'],
-                ['totals.payableAmount', 'Amount due', '€838.95'],
-                ['taxBreakdown.0.rate', 'VAT rate', '19%'],
-                ['taxBreakdown.0.taxableAmount', 'Taxable amount at 19%', '€705.00'],
-                ['taxBreakdown.0.taxAmount', 'VAT at 19%', '€133.95'],
-            ])
+        expect(
+            values.map(({ key, label, text }) => [key, label, text.shown]),
+        ).toEqual([
+            ['number', 'Invoice number', 'RE-2026-0042'],
+            ['issueDate', 'Issue date', 'Dec 1, 2026'],
+            ['dueDate', 'Due date', 'Dec 15, 2026'],
+            ['seller.name', 'Seller name', 'Muster IT GmbH'],
+            ['seller.vatId', 'Seller VAT ID', 'DE123456789'],
+            ['buyer.name', 'Buyer name', 'Beispiel AG'],
+            ['iban.0', 'IBAN', 'DE02 1203 0000 0000 2020 51'],
+            ['totals.lineNetAmount', 'Sum of line net amounts', '€705.00'],
+            ['totals.taxExclusive', 'Total without VAT', '€705.00'],
+            ['totals.taxTotal', 'VAT', '€133.95'],
+            ['totals.taxInclusive', 'Total with VAT', '€838.95'],
+            ['totals.payableAmount', 'Amount due', '€838.95'],
+            ['taxBreakdown.0.rate', 'VAT rate', '19%'],
+            [
+                'taxBreakdown.0.taxableAmount',
+                'Taxable amount at 19%',
+                '€705.00',
+            ],
+            ['taxBreakdown.0.taxAmount', 'VAT at 19%', '€133.95'],
+        ])
     })
 
     test('leaves out a rate of zero, which pages name instead', async () => {
@@ -131,7 +136,9 @@ describe('matching values', () => {
         expect(field(comparison, 'totals.payableAmount').jumps[0]!.page).toBe(1)
         expect(field(comparison, 'number').jumps[0]!.page).toBe(0)
         expect(
-            comparison.marks.some(({ annotation }) => annotation.pageIndex === 1),
+            comparison.marks.some(
+                ({ annotation }) => annotation.pageIndex === 1,
+            ),
         ).toBe(true)
     })
 
@@ -169,7 +176,8 @@ describe('changed values', () => {
             ...allMatching,
             number: 'different: The page shows “RE-2026-0043”.',
             issueDate: 'different: The page shows “02.12.2026”.',
-            'iban.0': 'different: The page shows “DE02 1203 0000 0000 2020 52”.',
+            'iban.0':
+                'different: The page shows “DE02 1203 0000 0000 2020 52”.',
             'totals.taxInclusive': 'different: The page shows “839,95”.',
             'totals.payableAmount': 'different: The page shows “839,95”.',
         })
@@ -279,7 +287,10 @@ describe('values the pages do not show reliably', () => {
 
     test('reports a value the pages leave out as not found', async () => {
         const comparison = await compare([
-            pageOf(0, germanPage.filter((_, index) => index !== 14)),
+            pageOf(
+                0,
+                germanPage.filter((_, index) => index !== 14),
+            ),
         ])
         expect(statuses(comparison)['iban.0']).toBe('missing')
     })

@@ -286,43 +286,41 @@ export function comparedValues(invoice: XmlInvoice): InvoiceComparedValue[] {
     const rates = invoice.taxBreakdown.map(
         ({ tax }) => rateText(tax?.rate)?.shown ?? tax?.category?.value ?? '',
     )
-    invoice.taxBreakdown.forEach(
-        ({ tax, taxableAmount, taxAmount }, index) => {
-            const rate = rates[index]!
-            const category = tax?.category?.value
-            // Two breakdowns of one rate differ by their category.
-            const at =
-                rates.indexOf(rate) !== rates.lastIndexOf(rate) && category
-                    ? `${rate} (${category})`
-                    : rate
-            const key = `taxBreakdown.${index}`
-            if (!isZero(tax?.rate))
-                add(
-                    `${key}.rate`,
-                    'VAT rate',
-                    'rate',
-                    'rate',
-                    tax?.rate,
-                    rateText(tax?.rate),
-                )
+    invoice.taxBreakdown.forEach(({ tax, taxableAmount, taxAmount }, index) => {
+        const rate = rates[index]!
+        const category = tax?.category?.value
+        // Two breakdowns of one rate differ by their category.
+        const at =
+            rates.indexOf(rate) !== rates.lastIndexOf(rate) && category
+                ? `${rate} (${category})`
+                : rate
+        const key = `taxBreakdown.${index}`
+        if (!isZero(tax?.rate))
             add(
-                `${key}.taxableAmount`,
-                `Taxable amount at ${at}`,
-                'amount',
-                'taxableAmount',
-                taxableAmount,
-                amountText(taxableAmount, currency),
+                `${key}.rate`,
+                'VAT rate',
+                'rate',
+                'rate',
+                tax?.rate,
+                rateText(tax?.rate),
             )
-            add(
-                `${key}.taxAmount`,
-                `VAT at ${at}`,
-                'amount',
-                'taxAmount',
-                taxAmount,
-                amountText(taxAmount, currency),
-            )
-        },
-    )
+        add(
+            `${key}.taxableAmount`,
+            `Taxable amount at ${at}`,
+            'amount',
+            'taxableAmount',
+            taxableAmount,
+            amountText(taxableAmount, currency),
+        )
+        add(
+            `${key}.taxAmount`,
+            `VAT at ${at}`,
+            'amount',
+            'taxAmount',
+            taxAmount,
+            amountText(taxAmount, currency),
+        )
+    })
     return values
 }
 
@@ -448,7 +446,12 @@ function labelledValues(
         }
         if (names.has('issueDate') || names.has('dueDate')) {
             const token = after(tokens.date)
-            add('date', label, token && tokenRange(token), () => token!.readings)
+            add(
+                'date',
+                label,
+                token && tokenRange(token),
+                () => token!.readings,
+            )
         }
         if (names.has('rate')) {
             // The rate may be part of the label, as in `zzgl. 19 % MwSt.`,
@@ -461,7 +464,12 @@ function labelledValues(
                         rate.end >= start - rateReach &&
                         !page.text.slice(rate.end, start).includes('\n'),
                 )
-            add('rate', label, token && tokenRange(token), () => token!.readings)
+            add(
+                'rate',
+                label,
+                token && tokenRange(token),
+                () => token!.readings,
+            )
         }
         if (label.names.some((name) => amountTargets.has(name))) {
             const token = after(tokens.amount)
@@ -637,7 +645,10 @@ function decide(
         }
     const { same, ambiguous, found } = evidence
     const isFound = same.length > 0 || found.length > 0
-    const differs = [...evidence.differs, ...(isFound ? [] : evidence.mayDiffer)]
+    const differs = [
+        ...evidence.differs,
+        ...(isFound ? [] : evidence.mayDiffer),
+    ]
     if (same.length && differs.length)
         return {
             status: 'unclear',

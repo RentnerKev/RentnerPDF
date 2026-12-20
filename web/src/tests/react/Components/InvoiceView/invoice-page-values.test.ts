@@ -39,9 +39,9 @@ describe('canonical values', () => {
 
 describe('amounts', () => {
     test('reads German and English amounts with two decimals', () => {
-        expect(amountsOf('1.234,50 € · €1,234.50 · 1234,50 · 1\u202f234,50')).toEqual(
-            [['1234.5'], ['1234.5'], ['1234.5'], ['1234.5']],
-        )
+        expect(
+            amountsOf('1.234,50 € · €1,234.50 · 1234,50 · 1\u202f234,50'),
+        ).toEqual([['1234.5'], ['1234.5'], ['1234.5'], ['1234.5']])
         expect(amountsOf('-5,00 EUR')).toEqual([['5']])
     })
 
@@ -54,7 +54,11 @@ describe('amounts', () => {
 
 describe('rates', () => {
     test('reads percentages with and without a space', () => {
-        expect(ratesOf('19 % · 7,5% · 0,00 %')).toEqual([['19'], ['7.5'], ['0']])
+        expect(ratesOf('19 % · 7,5% · 0,00 %')).toEqual([
+            ['19'],
+            ['7.5'],
+            ['0'],
+        ])
     })
 
     test('does not take the end of a longer number', () => {

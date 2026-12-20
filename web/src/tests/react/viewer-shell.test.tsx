@@ -519,44 +519,47 @@ const pageMarks = (viewport: HostElement) =>
             .includes('mark'),
     )
 
-clientTest('marks the values of the invoice on the pages and goes to them', async () => {
-    const pages = [germanPage.slice(0, 10), germanPage.slice(10), []]
-    const document = fakeDocument({
-        getInvoiceFile: async () =>
-            invoiceFile(fixture('zugferd/factur-x.xml')),
-        getPageContent: async (index) => ({
-            ...emptyPage,
-            text: runsOf(pages[index] ?? []),
-        }),
-    })
-    const changes: (readonly PdfAnnotation[])[] = []
-    await withViewer(
-        ready(document),
-        async ({ get, click, until, update, viewport, errors }) => {
-            const panel = get('Invoice data')
-            await until(() => panel.textContent.includes('15 matching'))
-            await until(() => pageMarks(viewport).length > 0)
-            // The first page shows the parties, the number and the date.
-            expect(pageMarks(viewport)).toHaveLength(4)
-            await click('Amount due on page 2')
-            // The amount stands on the third line of the second page.
-            expect(viewport.scrollTop).toBe(820 + 50 + 2 * 14)
-            await click('Invoice number on page 1')
-            expect(viewport.scrollTop).toBe(50 + 4 * 14)
-            // The marks are no highlights of the reader.
-            expect(changes).toEqual([])
-            await update({ sidebar: false })
-            await until(() => pageMarks(viewport).length === 0)
-            expect(errors).toEqual([])
-        },
-        {
-            tools: { ...invoiceTools, annotations: annotationTools },
-            sidebar: 'invoice',
-            onAnnotationsChange: (annotations) =>
-                void changes.push(annotations),
-        },
-    )
-})
+clientTest(
+    'marks the values of the invoice on the pages and goes to them',
+    async () => {
+        const pages = [germanPage.slice(0, 10), germanPage.slice(10), []]
+        const document = fakeDocument({
+            getInvoiceFile: async () =>
+                invoiceFile(fixture('zugferd/factur-x.xml')),
+            getPageContent: async (index) => ({
+                ...emptyPage,
+                text: runsOf(pages[index] ?? []),
+            }),
+        })
+        const changes: (readonly PdfAnnotation[])[] = []
+        await withViewer(
+            ready(document),
+            async ({ get, click, until, update, viewport, errors }) => {
+                const panel = get('Invoice data')
+                await until(() => panel.textContent.includes('15 matching'))
+                await until(() => pageMarks(viewport).length > 0)
+                // The first page shows the parties, the number and the date.
+                expect(pageMarks(viewport)).toHaveLength(4)
+                await click('Amount due on page 2')
+                // The amount stands on the third line of the second page.
+                expect(viewport.scrollTop).toBe(820 + 50 + 2 * 14)
+                await click('Invoice number on page 1')
+                expect(viewport.scrollTop).toBe(50 + 4 * 14)
+                // The marks are no highlights of the reader.
+                expect(changes).toEqual([])
+                await update({ sidebar: false })
+                await until(() => pageMarks(viewport).length === 0)
+                expect(errors).toEqual([])
+            },
+            {
+                tools: { ...invoiceTools, annotations: annotationTools },
+                sidebar: 'invoice',
+                onAnnotationsChange: (annotations) =>
+                    void changes.push(annotations),
+            },
+        )
+    },
+)
 
 clientTest('brings the styles of the invoice tab with the nonce', async () => {
     const document = fakeDocument({

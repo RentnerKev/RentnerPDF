@@ -62,10 +62,11 @@ export const invoiceLabels: readonly InvoiceLabel[] = [
         `summe_(?:ohne|exkl\\.?)_${taxWords}\\.?|(?:gesamt|summe)_netto|netto(?:summe|gesamt)|total_(?:excluding|excl\\.?|without)_${taxWords}|total_net|net_total`,
         ['taxExclusive'],
     ),
-    label(
-        'zwischensumme|sub_?total|nettobetrag|net_amount',
-        ['lineNet', 'taxExclusive', 'taxableAmount'],
-    ),
+    label('zwischensumme|sub_?total|nettobetrag|net_amount', [
+        'lineNet',
+        'taxExclusive',
+        'taxableAmount',
+    ]),
     label('netto|net', ['lineNet', 'taxExclusive', 'taxableAmount'], true),
     label(
         'positionssumme|summe_(?:der_)?positionen|warenwert|line_(?:subtotal|total)|sum_of_(?:line_net_amounts|lines)|items?_total',
@@ -93,7 +94,11 @@ export const invoiceLabels: readonly InvoiceLabel[] = [
         `(?:zzgl\\.?|plus)_(?:\\d{1,2}(?:[.,]\\d{1,2})?_?%_?)?${taxWords}\\.?`,
         ['taxTotal', 'taxAmount', 'rate'],
     ),
-    label(`${taxWords}\\.?|steuer(?:betrag)?`, ['taxTotal', 'taxAmount', 'rate'], true),
+    label(
+        `${taxWords}\\.?|steuer(?:betrag)?`,
+        ['taxTotal', 'taxAmount', 'rate'],
+        true,
+    ),
     label('steuersatz|(?:ust|mwst)-?_?satz|(?:vat|tax)_rate', ['rate']),
     label(
         'bemessungsgrundlage|steuerpflichtiger_betrag|taxable_amount|tax_bas(?:e|is)',

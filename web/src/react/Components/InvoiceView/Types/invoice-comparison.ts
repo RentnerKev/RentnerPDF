@@ -1,8 +1,5 @@
 import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.ts'
-import type {
-    PdfTextRun,
-    PdfViewerDocument,
-} from '../../../../viewer/core.ts'
+import type { PdfTextRun, PdfViewerDocument } from '../../../../viewer/core.ts'
 import type { ViewerInvoiceProps } from '../../../Types/viewer.ts'
 import type { ViewerAnnotation } from '../../../viewer-annotations.ts'
 import type { InvoiceText, InvoiceValueProps } from './invoice-view.ts'
@@ -24,10 +21,7 @@ export interface InvoicePages extends Pick<
  * comparable.
  */
 export type InvoiceComparisonStatus =
-    | 'match'
-    | 'different'
-    | 'missing'
-    | 'unclear'
+    'match' | 'different' | 'missing' | 'unclear'
 
 /** What a value is, which decides how the pages may write it. */
 export type InvoiceValueKind =

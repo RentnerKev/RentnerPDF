@@ -68,7 +68,11 @@ function opensNumber(text: string, start: number): boolean {
 function closesNumber(text: string, end: number): boolean {
     const after = text[end]
     if (isDigit(after)) return false
-    return !(after !== undefined && '.,/'.includes(after) && isDigit(text[end + 1]))
+    return !(
+        after !== undefined &&
+        '.,/'.includes(after) &&
+        isDigit(text[end + 1])
+    )
 }
 
 // Thousands in groups of three with a point, a comma or a narrow space, and
@@ -151,12 +155,16 @@ const datePatterns: readonly (readonly [
     // 2026-12-01
     [
         /(\d{4})-(\d{1,2})-(\d{1,2})/gu,
-        ([year, month, day]) => [isoDate(Number(year), Number(month), Number(day))],
+        ([year, month, day]) => [
+            isoDate(Number(year), Number(month), Number(day)),
+        ],
     ],
     // 01.12.2026, 1. 12. 26
     [
         /(\d{1,2})\.[ \u202f]?(\d{1,2})\.[ \u202f]?(\d{4}|\d{2})/gu,
-        ([day, month, year]) => [isoDate(yearOf(year!), Number(month), Number(day))],
+        ([day, month, year]) => [
+            isoDate(yearOf(year!), Number(month), Number(day)),
+        ],
     ],
     // 1 December 2026, 1. Dezember 2026, 01 Dec. 2026
     [
@@ -164,7 +172,9 @@ const datePatterns: readonly (readonly [
             `(\\d{1,2})\\.?[ \\u202f]*${monthNames}\\.?,?[ \\u202f]*(\\d{4})`,
             'gu',
         ),
-        ([day, month, year]) => [isoDate(Number(year), monthOf(month!), Number(day))],
+        ([day, month, year]) => [
+            isoDate(Number(year), monthOf(month!), Number(day)),
+        ],
     ],
     // Dec 1, 2026, December 1st 2026
     [
@@ -172,7 +182,9 @@ const datePatterns: readonly (readonly [
             `${monthNames}\\.?[ \\u202f]*(\\d{1,2})(?:st|nd|rd|th)?,?[ \\u202f]*(\\d{4})`,
             'gu',
         ),
-        ([month, day, year]) => [isoDate(Number(year), monthOf(month!), Number(day))],
+        ([month, day, year]) => [
+            isoDate(Number(year), monthOf(month!), Number(day)),
+        ],
     ],
 ]
 
@@ -220,7 +232,11 @@ export function dateTokens(
         pages.map(({ page, text }, index) => {
             const tokens: PageToken[] = slashes[index]!.map((date) => {
                 const reading =
-                    order === 'day' ? date.dayFirst : order === 'month' ? date.monthFirst : undefined
+                    order === 'day'
+                        ? date.dayFirst
+                        : order === 'month'
+                          ? date.monthFirst
+                          : undefined
                 return reading && date.readings.length > 1
                     ? { start: date.start, end: date.end, readings: [reading] }
                     : date
@@ -246,7 +262,8 @@ const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
 /** Ranges where a pattern matches, before the checks of their ends. */
 function* ranges(text: string, pattern: RegExp) {
     for (const match of text.matchAll(pattern))
-        if (match[0]) yield [match.index, match.index + match[0].length] as const
+        if (match[0])
+            yield [match.index, match.index + match[0].length] as const
 }
 
 const joiners = '-/_'
@@ -268,10 +285,18 @@ export function identifierPlaces(
         const before = text[start - 1]
         const after = text[end]
         if (isLetterOrDigit(before) || isLetterOrDigit(after)) return false
-        if (before !== undefined && joiners.includes(before) && isLetterOrDigit(text[start - 2]))
+        if (
+            before !== undefined &&
+            joiners.includes(before) &&
+            isLetterOrDigit(text[start - 2])
+        )
             return false
         if (before === '.' && isDigit(text[start - 2])) return false
-        if (after !== undefined && joiners.includes(after) && isLetterOrDigit(text[end + 1]))
+        if (
+            after !== undefined &&
+            joiners.includes(after) &&
+            isLetterOrDigit(text[end + 1])
+        )
             return false
         return !(after === '.' && isDigit(text[end + 1]))
     })
@@ -303,7 +328,8 @@ export function namePlaces(
         const closes =
             after >= text.length ||
             delimiters.includes(text[after]!) ||
-            (text[after] === '.' && (after + 1 >= text.length || /\s/u.test(text[after + 1]!)))
+            (text[after] === '.' &&
+                (after + 1 >= text.length || /\s/u.test(text[after + 1]!)))
         return opens && closes
     })
 }
@@ -331,7 +357,11 @@ export function accountPlaces(
         if (isLetterOrDigit(text[start - 1]) || isLetterOrDigit(text[end]))
             return false
         const after = text[end]
-        return !(after !== undefined && ' \u202f.-/'.includes(after) && isDigit(text[end + 1]))
+        return !(
+            after !== undefined &&
+            ' \u202f.-/'.includes(after) &&
+            isDigit(text[end + 1])
+        )
     })
 }
 

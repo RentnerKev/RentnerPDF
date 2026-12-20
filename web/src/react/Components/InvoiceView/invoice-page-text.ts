@@ -45,7 +45,7 @@ function separator(previous: PdfTextRun | undefined, run: PdfTextRun): string {
  */
 export function foldInvoiceText(source: string, offsets?: number[]): string {
     let text = ''
-    for (let index = 0; index < source.length; ) {
+    for (let index = 0; index < source.length;) {
         let next = index + (source.codePointAt(index)! > 0xffff ? 2 : 1)
         // A combining mark belongs to its base, even across runs.
         marks.lastIndex = next
@@ -110,7 +110,10 @@ function sourceRange(
     start: number,
     end: number,
 ): readonly [number, number] {
-    return [offsets[start]!, end < offsets.length ? offsets[end]! : source.length]
+    return [
+        offsets[start]!,
+        end < offsets.length ? offsets[end]! : source.length,
+    ]
 }
 
 /** A place of a page with the text it has there. */
