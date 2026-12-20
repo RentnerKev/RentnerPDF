@@ -110,11 +110,13 @@ fn found(validation: &Validation, severity: Severity) -> BTreeSet<String> {
         .collect()
 }
 
-fn comparable(rules: &BTreeSet<String>) -> BTreeSet<&str> {
+/// The rules without the deviations, which concern only warnings: the
+/// errors among UBL-CR and CII-SR count.
+fn comparable(rules: &BTreeSet<String>, warnings: bool) -> BTreeSet<&str> {
     rules
         .iter()
         .map(String::as_str)
-        .filter(|rule| !is_deviation(rule))
+        .filter(|rule| !(warnings && is_deviation(rule)))
         .collect()
 }
 
@@ -136,8 +138,8 @@ fn agrees_with_the_recorded_findings_of_kosit() {
             ("errors", &case.errors, &errors),
             ("warnings", &case.warnings, &warnings),
         ] {
-            let expected = comparable(expected);
-            let actual = comparable(actual);
+            let expected = comparable(expected, kind == "warnings");
+            let actual = comparable(actual, kind == "warnings");
             if expected != actual {
                 problems.push(format!(
                     "{}: {kind} missing {:?}, extra {:?}",
