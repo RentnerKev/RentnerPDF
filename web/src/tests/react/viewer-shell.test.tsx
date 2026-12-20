@@ -577,7 +577,9 @@ clientTest('offers the XML to save while the invoice is read', async () => {
             )
             expect(panel.textContent).toBe('Reading the invoice data…')
             bytes.resolve(await new Blob(['<Invoice/>']).arrayBuffer())
-            await until(() => panel.textContent.includes('cannot show this kind'))
+            await until(() =>
+                panel.textContent.includes('cannot show this kind'),
+            )
             expect(errors).toEqual([])
         },
         { tools: invoiceTools, sidebar: 'invoice' },
