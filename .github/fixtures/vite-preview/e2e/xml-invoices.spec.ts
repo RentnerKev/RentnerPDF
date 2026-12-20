@@ -44,6 +44,21 @@ test('reads the invoice data as the DOMParser of the browser does', async ({
         },
     ])
     expect(comparison.values).toBeGreaterThan(400)
+    // The invoices of the package are valid; the hand-written CII is of the
+    // profile BASIC WL, and the hand-written UBL lacks most of an invoice.
+    expect(
+        comparison.validations.map(({ name, status }) => ({ name, status })),
+    ).toEqual([
+        ...['RE-2026-0100', 'CN-2026-0101'].flatMap((number) =>
+            ['factur-x', 'xrechnung-cii', 'xrechnung-ubl'].map((format) => ({
+                name: `${number} ${format}`,
+                status: 'valid',
+            })),
+        ),
+        { name: 'hand-written CII', status: 'not-validatable' },
+        { name: 'hand-written UBL', status: 'invalid' },
+    ])
+    expect(comparison.validations.at(-1)!.errors).toContain('BR-07')
     // The reader refuses exactly what the browser cannot parse.
     for (const { xml, reader, domError } of comparison.refusals)
         expect({ xml, reader }).toEqual({

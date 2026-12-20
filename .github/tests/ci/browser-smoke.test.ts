@@ -108,8 +108,8 @@ test('requires a separate viewer worker pointing to its bundled WASM', () => {
             output.dist,
             'assets/rentnerpdf_invoice-test.wasm',
         )
-        writeFileSync(invoiceReader, new Uint8Array(256 * 1024 + 1))
-        expect(() => checkBuild(output.dist)).toThrow('256 KiB WASM budget')
+        writeFileSync(invoiceReader, new Uint8Array(384 * 1024 + 1))
+        expect(() => checkBuild(output.dist)).toThrow('384 KiB WASM budget')
         rmSync(invoiceReader)
         expect(() => checkBuild(output.dist)).toThrow(
             'WASM file of the invoice reader',

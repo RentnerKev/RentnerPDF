@@ -10,20 +10,20 @@ use super::model::{
     Payment, PaymentCard, PaymentMeans, Period, PrecedingInvoice, Price, Profile, Quantity,
     SupportingDocument, Syntax, Tax, TaxSubtotal, Totals, Value,
 };
-use super::{Reading, Reason};
+use super::{Reading, Reason, Unreadable};
 
 /// A type that the JSON has as an object.
-trait Fields {
+pub(super) trait Fields {
     fn fields(&self, object: &mut Object<'_>);
 }
 
-struct Object<'a> {
+pub(super) struct Object<'a> {
     out: &'a mut String,
     empty: bool,
 }
 
 impl Object<'_> {
-    fn key(&mut self, name: &str) {
+    pub(super) fn key(&mut self, name: &str) {
         if !self.empty {
             self.out.push(',');
         }
@@ -32,22 +32,45 @@ impl Object<'_> {
         self.out.push(':');
     }
 
-    fn string(&mut self, name: &str, value: &str) {
+    pub(super) fn string(&mut self, name: &str, value: &str) {
         self.key(name);
         string(self.out, value);
     }
 
-    fn number(&mut self, name: &str, value: u32) {
+    pub(super) fn null(&mut self, name: &str) {
+        self.key(name);
+        self.out.push_str("null");
+    }
+
+    pub(super) fn boolean(&mut self, name: &str, value: bool) {
+        self.key(name);
+        self.out.push_str(if value { "true" } else { "false" });
+    }
+
+    /// A list of strings.
+    pub(super) fn strings(&mut self, name: &str, values: &[&str]) {
+        self.key(name);
+        self.out.push('[');
+        for (index, value) in values.iter().enumerate() {
+            if index > 0 {
+                self.out.push(',');
+            }
+            string(self.out, value);
+        }
+        self.out.push(']');
+    }
+
+    pub(super) fn number(&mut self, name: &str, value: u32) {
         self.key(name);
         let _ = write!(self.out, "{value}");
     }
 
-    fn object<T: Fields>(&mut self, name: &str, value: &T) {
+    pub(super) fn object<T: Fields>(&mut self, name: &str, value: &T) {
         self.key(name);
         object(self.out, value);
     }
 
-    fn optional<T: Fields>(&mut self, name: &str, value: Option<&T>) {
+    pub(super) fn optional<T: Fields>(&mut self, name: &str, value: Option<&T>) {
         match value {
             Some(value) => self.object(name, value),
             None => {
@@ -57,7 +80,7 @@ impl Object<'_> {
         }
     }
 
-    fn list<T: Fields>(&mut self, name: &str, values: &[T]) {
+    pub(super) fn list<T: Fields>(&mut self, name: &str, values: &[T]) {
         self.key(name);
         self.out.push('[');
         for (index, value) in values.iter().enumerate() {
@@ -70,13 +93,13 @@ impl Object<'_> {
     }
 }
 
-fn object<T: Fields + ?Sized>(out: &mut String, value: &T) {
+pub(super) fn object<T: Fields + ?Sized>(out: &mut String, value: &T) {
     out.push('{');
     value.fields(&mut Object { out, empty: true });
     out.push('}');
 }
 
-fn string(out: &mut String, text: &str) {
+pub(super) fn string(out: &mut String, text: &str) {
     out.push('"');
     for character in text.chars() {
         match character {
@@ -349,7 +372,7 @@ impl Fields for Invoice {
     }
 }
 
-fn syntax(syntax: Syntax) -> &'static str {
+pub(super) fn syntax(syntax: Syntax) -> &'static str {
     match syntax {
         Syntax::Cii => "cii",
         Syntax::UblInvoice => "ubl-invoice",
@@ -357,7 +380,7 @@ fn syntax(syntax: Syntax) -> &'static str {
     }
 }
 
-fn profile(profile: Profile) -> &'static str {
+pub(super) fn profile(profile: Profile) -> &'static str {
     match profile {
         Profile::Minimum => "MINIMUM",
         Profile::BasicWl => "BASIC WL",
@@ -368,7 +391,7 @@ fn profile(profile: Profile) -> &'static str {
     }
 }
 
-fn reason(reason: Reason) -> &'static str {
+pub(super) fn reason(reason: Reason) -> &'static str {
     match reason {
         Reason::Encoding => "encoding",
         Reason::Doctype => "doctype",
@@ -385,18 +408,22 @@ impl Fields for Reading {
                 object.object("invoice", invoice.as_ref());
             }
             Reading::Unsupported => object.string("status", "unsupported"),
-            Reading::Unreadable(unreadable) => {
-                object.string("status", "unreadable");
-                object.string("reason", reason(unreadable.reason));
-                object.string("message", &unreadable.message);
-                if let Some((line, column)) = unreadable.position {
-                    object.number("line", line);
-                    object.number("column", column);
-                }
-                if let Some(encoding) = &unreadable.encoding {
-                    object.string("encoding", encoding);
-                }
-            }
+            Reading::Unreadable(unreadable) => unreadable.fields(object),
+        }
+    }
+}
+
+impl Fields for Unreadable {
+    fn fields(&self, object: &mut Object<'_>) {
+        object.string("status", "unreadable");
+        object.string("reason", reason(self.reason));
+        object.string("message", &self.message);
+        if let Some((line, column)) = self.position {
+            object.number("line", line);
+            object.number("column", column);
+        }
+        if let Some(encoding) = &self.encoding {
+            object.string("encoding", encoding);
         }
     }
 }

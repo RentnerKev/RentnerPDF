@@ -69,7 +69,7 @@ export const viewerWasmFiles = [
     viewerBinary,
     layoutBinary,
 ] as const
-/** The invoice reader of `readXmlInvoice()`, loaded on first use. */
+/** The invoice module of `readXmlInvoice()` and `validateXmlInvoice()`, loaded on first use. */
 export const invoiceWasmFiles = [invoiceBinary] as const
 export const wasmFiles = [
     ...engineWasmFiles,

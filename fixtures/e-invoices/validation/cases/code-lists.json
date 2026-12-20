@@ -1,0 +1,995 @@
+[
+    {
+        "name": "code-lists-type-code-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:TypeCode>380</ram:TypeCode>",
+                "<ram:TypeCode>999</ram:TypeCode>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-01"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-currency-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            ["<ram:InvoiceCurrencyCode>EUR<", "<ram:InvoiceCurrencyCode>EUX<"],
+            [
+                "<ram:TaxTotalAmount currencyID=\"EUR\">",
+                "<ram:TaxTotalAmount currencyID=\"EUX\">"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-03", "BR-CL-04"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-tax-currency-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>",
+                "<ram:TaxCurrencyCode>USX</ram:TaxCurrencyCode><ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>"
+            ],
+            [
+                "<ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount>",
+                "<ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount><ram:TaxTotalAmount currencyID=\"USX\">20.00</ram:TaxTotalAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-03", "BR-CL-05"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-due-date-code-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:BasisAmount>98.13</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode>",
+                "<ram:BasisAmount>98.13</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode><ram:DueDateTypeCode>3</ram:DueDateTypeCode>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-06"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-object-scheme-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "</ram:BuyerTradeParty>",
+                "</ram:BuyerTradeParty><ram:AdditionalReferencedDocument><ram:IssuerAssignedID>OBJ-1</ram:IssuerAssignedID><ram:TypeCode>130</ram:TypeCode><ram:ReferenceTypeCode>QQQ</ram:ReferenceTypeCode></ram:AdditionalReferencedDocument>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-07"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-note-subject-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "</ram:IssueDateTime>",
+                "</ram:IssueDateTime><ram:IncludedNote><ram:Content>A note</ram:Content><ram:SubjectCode>QQQ</ram:SubjectCode></ram:IncludedNote>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-08"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-party-scheme-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:Name>Example Seller</ram:Name>",
+                "<ram:GlobalID schemeID=\"0000\">4000001000005</ram:GlobalID><ram:Name>Example Seller</ram:Name>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-10"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-registration-scheme-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:Name>Example Seller</ram:Name>",
+                "<ram:Name>Example Seller</ram:Name><ram:SpecifiedLegalOrganization><ram:ID schemeID=\"0000\">HRB 1234</ram:ID></ram:SpecifiedLegalOrganization>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-11"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-classification-scheme-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:Name>Consulting</ram:Name>",
+                "<ram:Name>Consulting</ram:Name><ram:DesignatedProductClassification><ram:ClassCode listID=\"QQ\">12345</ram:ClassCode></ram:DesignatedProductClassification>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-13"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-country-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:CityName>Berlin</ram:CityName><ram:CountryID>DE<",
+                "<ram:CityName>Berlin</ram:CityName><ram:CountryID>XX<"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-14"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-origin-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:Name>Consulting</ram:Name>",
+                "<ram:Name>Consulting</ram:Name><ram:OriginTradeCountry><ram:ID>XX</ram:ID></ram:OriginTradeCountry>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-15"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-payment-means-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:TypeCode>58</ram:TypeCode>",
+                "<ram:TypeCode>71</ram:TypeCode>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-16"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-category-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax><ram:SpecifiedTradeSettlementLineMonetarySummation>",
+                "<ram:CategoryCode>Q</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax><ram:SpecifiedTradeSettlementLineMonetarySummation>"
+            ],
+            [
+                "<ram:BasisAmount>98.13</ram:BasisAmount><ram:CategoryCode>S<",
+                "<ram:BasisAmount>98.13</ram:BasisAmount><ram:CategoryCode>Q<"
+            ],
+            [
+                "<ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:CategoryTradeTax>",
+                "<ram:CategoryCode>Q</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:CategoryTradeTax>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-17", "BR-CL-18"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-allowance-reason-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:Reason>Volume discount</ram:Reason>",
+                "<ram:ReasonCode>99</ram:ReasonCode><ram:Reason>Volume discount</ram:Reason>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-19"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-charge-reason-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "</ram:SpecifiedTradeAllowanceCharge>",
+                "</ram:SpecifiedTradeAllowanceCharge><ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>true</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>0.00</ram:ActualAmount><ram:ReasonCode>QQQ</ram:ReasonCode><ram:Reason>Freight</ram:Reason><ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:CategoryTradeTax></ram:SpecifiedTradeAllowanceCharge>"
+            ],
+            [
+                "<ram:AllowanceTotalAmount>5.00</ram:AllowanceTotalAmount>",
+                "<ram:ChargeTotalAmount>0.00</ram:ChargeTotalAmount><ram:AllowanceTotalAmount>5.00</ram:AllowanceTotalAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-20"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-item-scheme-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:Name>Consulting</ram:Name>",
+                "<ram:GlobalID schemeID=\"0000\">4000001000005</ram:GlobalID><ram:Name>Consulting</ram:Name>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-21"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-item-scheme-xrechnung-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:Name>Consulting</ram:Name>",
+                "<ram:GlobalID schemeID=\"0000\">4000001000005</ram:GlobalID><ram:Name>Consulting</ram:Name>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": ["BR-CL-21"]
+        }
+    },
+    {
+        "name": "code-lists-exemption-cii",
+        "base": "reverse-charge.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ExemptionReasonCode>VATEX-EU-AE<",
+                "<ram:ExemptionReasonCode>VATEX-EU-XX<"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-22"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-exemption-lower-case-cii",
+        "base": "reverse-charge.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ExemptionReasonCode>VATEX-EU-AE<",
+                "<ram:ExemptionReasonCode>vatex-eu-ae<"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-unit-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [["unitCode=\"HUR\"", "unitCode=\"HRX\""]],
+        "expected": {
+            "errors": ["BR-CL-23"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-unit-xrechnung-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [["unitCode=\"HUR\"", "unitCode=\"HRX\""]],
+        "expected": {
+            "errors": [],
+            "warnings": ["BR-CL-23"]
+        }
+    },
+    {
+        "name": "code-lists-mime-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "</ram:BuyerTradeParty>",
+                "</ram:BuyerTradeParty><ram:AdditionalReferencedDocument><ram:IssuerAssignedID>DOC-1</ram:IssuerAssignedID><ram:TypeCode>916</ram:TypeCode><ram:AttachmentBinaryObject mimeCode=\"text/xml\" filename=\"a.xml\">PGE+PC9hPg==</ram:AttachmentBinaryObject></ram:AdditionalReferencedDocument>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-24"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-endpoint-scheme-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:URIID schemeID=\"EM\">seller@example.com<",
+                "<ram:URIID schemeID=\"XX\">seller@example.com<"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-25"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-location-scheme-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableHeaderTradeDelivery>",
+                "<ram:ApplicableHeaderTradeDelivery><ram:ShipToTradeParty><ram:GlobalID schemeID=\"0000\">4000001000005</ram:GlobalID></ram:ShipToTradeParty>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-26"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-vat-prefix-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ID schemeID=\"VA\">DE123456789<",
+                "<ram:ID schemeID=\"VA\">XX123456789<"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CO-09"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-vat-prefix-greece-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ID schemeID=\"VA\">DE123456789<",
+                "<ram:ID schemeID=\"VA\">EL123456789<"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-type-code-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [["<cbc:InvoiceTypeCode>380<", "<cbc:InvoiceTypeCode>381<"]],
+        "expected": {
+            "errors": ["BR-CL-01"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-type-code-81-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [["<cbc:InvoiceTypeCode>380<", "<cbc:InvoiceTypeCode>81<"]],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-credit-note-type-ubl",
+        "base": "credit-note.en16931.ubl.xml",
+        "edits": [
+            ["<cbc:CreditNoteTypeCode>381<", "<cbc:CreditNoteTypeCode>380<"]
+        ],
+        "expected": {
+            "errors": ["BR-CL-01"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-amount-currency-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:PriceAmount currencyID=\"EUR\">",
+                "<cbc:PriceAmount currencyID=\"EUX\">"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-03"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-currency-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:DocumentCurrencyCode>EUR<",
+                "<cbc:DocumentCurrencyCode>EUX<"
+            ],
+            [
+                "<cbc:Amount currencyID=\"EUR\"",
+                "<cbc:Amount currencyID=\"EUX\""
+            ],
+            [
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\"",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUX\""
+            ],
+            [
+                "<cbc:TaxableAmount currencyID=\"EUR\"",
+                "<cbc:TaxableAmount currencyID=\"EUX\""
+            ],
+            [
+                "</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\"",
+                "</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUX\""
+            ],
+            [
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\"",
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUX\""
+            ],
+            [
+                "<cbc:TaxExclusiveAmount currencyID=\"EUR\"",
+                "<cbc:TaxExclusiveAmount currencyID=\"EUX\""
+            ],
+            [
+                "<cbc:TaxInclusiveAmount currencyID=\"EUR\"",
+                "<cbc:TaxInclusiveAmount currencyID=\"EUX\""
+            ],
+            [
+                "<cbc:AllowanceTotalAmount currencyID=\"EUR\"",
+                "<cbc:AllowanceTotalAmount currencyID=\"EUX\""
+            ],
+            [
+                "<cbc:PayableAmount currencyID=\"EUR\"",
+                "<cbc:PayableAmount currencyID=\"EUX\""
+            ],
+            [
+                "</cbc:InvoicedQuantity><cbc:LineExtensionAmount currencyID=\"EUR\"",
+                "</cbc:InvoicedQuantity><cbc:LineExtensionAmount currencyID=\"EUX\""
+            ],
+            [
+                "<cbc:PriceAmount currencyID=\"EUR\"",
+                "<cbc:PriceAmount currencyID=\"EUX\""
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-03", "BR-CL-04"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-tax-currency-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>",
+                "<cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode><cbc:TaxCurrencyCode>USX</cbc:TaxCurrencyCode>"
+            ],
+            [
+                "<cac:LegalMonetaryTotal>",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"USX\">20.00</cbc:TaxAmount></cac:TaxTotal><cac:LegalMonetaryTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-03", "BR-CL-05"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-tax-point-date-code-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "</cbc:BuyerReference>",
+                "</cbc:BuyerReference><cac:InvoicePeriod><cbc:DescriptionCode>5</cbc:DescriptionCode></cac:InvoicePeriod>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-06"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-object-scheme-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:AccountingSupplierParty>",
+                "<cac:AdditionalDocumentReference><cbc:ID schemeID=\"QQQ\">OBJ-1</cbc:ID><cbc:DocumentTypeCode>130</cbc:DocumentTypeCode></cac:AdditionalDocumentReference><cac:AccountingSupplierParty>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-07"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-note-subject-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "</cbc:InvoiceTypeCode>",
+                "</cbc:InvoiceTypeCode><cbc:Note>#QQQ#A note</cbc:Note>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-08"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-note-subject-known-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "</cbc:InvoiceTypeCode>",
+                "</cbc:InvoiceTypeCode><cbc:Note>#AAI#A note</cbc:Note>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-party-scheme-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:EndpointID schemeID=\"EM\">seller@example.com</cbc:EndpointID>",
+                "<cbc:EndpointID schemeID=\"EM\">seller@example.com</cbc:EndpointID><cac:PartyIdentification><cbc:ID schemeID=\"0000\">123</cbc:ID></cac:PartyIdentification>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-10"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-party-sepa-seller-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:EndpointID schemeID=\"EM\">seller@example.com</cbc:EndpointID>",
+                "<cbc:EndpointID schemeID=\"EM\">seller@example.com</cbc:EndpointID><cac:PartyIdentification><cbc:ID schemeID=\"SEPA\">DE98ZZZ09999999999</cbc:ID></cac:PartyIdentification>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-party-sepa-buyer-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:EndpointID schemeID=\"EM\">buyer@example.com</cbc:EndpointID>",
+                "<cbc:EndpointID schemeID=\"EM\">buyer@example.com</cbc:EndpointID><cac:PartyIdentification><cbc:ID schemeID=\"SEPA\">DE98ZZZ09999999999</cbc:ID></cac:PartyIdentification>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-10"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-registration-scheme-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:RegistrationName>Example Seller</cbc:RegistrationName>",
+                "<cbc:RegistrationName>Example Seller</cbc:RegistrationName><cbc:CompanyID schemeID=\"0000\">HRB 1234</cbc:CompanyID>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-11"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-classification-scheme-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:Name>Consulting</cbc:Name>",
+                "<cbc:Name>Consulting</cbc:Name><cac:CommodityClassification><cbc:ItemClassificationCode listID=\"QQ\">12345</cbc:ItemClassificationCode></cac:CommodityClassification>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-13"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-country-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:PostalZone>10115</cbc:PostalZone><cac:Country><cbc:IdentificationCode>DE<",
+                "<cbc:PostalZone>10115</cbc:PostalZone><cac:Country><cbc:IdentificationCode>XX<"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-14"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-origin-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:Name>Consulting</cbc:Name>",
+                "<cbc:Name>Consulting</cbc:Name><cac:OriginCountry><cbc:IdentificationCode>XX</cbc:IdentificationCode></cac:OriginCountry>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-15"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-payment-means-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [["<cbc:PaymentMeansCode>58<", "<cbc:PaymentMeansCode>71<"]],
+        "expected": {
+            "errors": ["BR-CL-16"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-category-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "</cbc:Amount><cac:TaxCategory><cbc:ID>S<",
+                "</cbc:Amount><cac:TaxCategory><cbc:ID>Q<"
+            ],
+            [
+                "</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S<",
+                "</cbc:TaxAmount><cac:TaxCategory><cbc:ID>Q<"
+            ],
+            [
+                "<cac:ClassifiedTaxCategory><cbc:ID>S<",
+                "<cac:ClassifiedTaxCategory><cbc:ID>Q<"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-17", "BR-CL-18"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-allowance-reason-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:AllowanceChargeReason>Volume discount",
+                "<cbc:AllowanceChargeReasonCode>99</cbc:AllowanceChargeReasonCode><cbc:AllowanceChargeReason>Volume discount"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-19"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-charge-reason-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "</cac:AllowanceCharge>",
+                "</cac:AllowanceCharge><cac:AllowanceCharge><cbc:ChargeIndicator>true</cbc:ChargeIndicator><cbc:AllowanceChargeReasonCode>QQQ</cbc:AllowanceChargeReasonCode><cbc:AllowanceChargeReason>Freight</cbc:AllowanceChargeReason><cbc:Amount currencyID=\"EUR\">0.00</cbc:Amount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:AllowanceCharge>"
+            ],
+            [
+                "<cbc:AllowanceTotalAmount currencyID=\"EUR\">5.00</cbc:AllowanceTotalAmount>",
+                "<cbc:AllowanceTotalAmount currencyID=\"EUR\">5.00</cbc:AllowanceTotalAmount><cbc:ChargeTotalAmount currencyID=\"EUR\">0.00</cbc:ChargeTotalAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-20"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-item-scheme-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:Name>Consulting</cbc:Name>",
+                "<cbc:Name>Consulting</cbc:Name><cac:StandardItemIdentification><cbc:ID schemeID=\"0000\">4000001000005</cbc:ID></cac:StandardItemIdentification>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-21"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-item-scheme-xrechnung-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cbc:Name>Consulting</cbc:Name>",
+                "<cbc:Name>Consulting</cbc:Name><cac:StandardItemIdentification><cbc:ID schemeID=\"0000\">4000001000005</cbc:ID></cac:StandardItemIdentification>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": ["BR-CL-21"]
+        }
+    },
+    {
+        "name": "code-lists-exemption-ubl",
+        "base": "reverse-charge.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:TaxExemptionReasonCode>VATEX-EU-AE<",
+                "<cbc:TaxExemptionReasonCode>VATEX-EU-XX<"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-22"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-unit-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [["unitCode=\"HUR\"", "unitCode=\"HRX\""]],
+        "expected": {
+            "errors": ["BR-CL-23"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-unit-xrechnung-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [["unitCode=\"HUR\"", "unitCode=\"HRX\""]],
+        "expected": {
+            "errors": [],
+            "warnings": ["BR-CL-23"]
+        }
+    },
+    {
+        "name": "code-lists-credit-note-unit-ubl",
+        "base": "credit-note.en16931.ubl.xml",
+        "edits": [["unitCode=\"HUR\"", "unitCode=\"HRX\""]],
+        "expected": {
+            "errors": ["BR-CL-23"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-mime-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:AccountingSupplierParty>",
+                "<cac:AdditionalDocumentReference><cbc:ID>DOC-1</cbc:ID><cac:Attachment><cbc:EmbeddedDocumentBinaryObject mimeCode=\"text/xml\" filename=\"a.xml\">PGE+PC9hPg==</cbc:EmbeddedDocumentBinaryObject></cac:Attachment></cac:AdditionalDocumentReference><cac:AccountingSupplierParty>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-24"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-endpoint-scheme-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:EndpointID schemeID=\"EM\">seller@example.com<",
+                "<cbc:EndpointID schemeID=\"XX\">seller@example.com<"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-25"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-location-scheme-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:ActualDeliveryDate>2026-11-30</cbc:ActualDeliveryDate>",
+                "<cbc:ActualDeliveryDate>2026-11-30</cbc:ActualDeliveryDate><cac:DeliveryLocation><cbc:ID schemeID=\"0000\">4000001000005</cbc:ID></cac:DeliveryLocation>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-26"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-vat-prefix-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            ["<cbc:CompanyID>DE123456789<", "<cbc:CompanyID>XX123456789<"]
+        ],
+        "expected": {
+            "errors": ["BR-CO-09"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-vat-prefix-greece-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            ["<cbc:CompanyID>DE123456789<", "<cbc:CompanyID>EL123456789<"]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-vat-prefix-space-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            ["<cbc:CompanyID>DE123456789<", "<cbc:CompanyID> DE123456789<"]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-vat-prefix-space-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ID schemeID=\"VA\">DE123456789<",
+                "<ram:ID schemeID=\"VA\"> DE123456789<"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CO-09"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-kosit-currency-std-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            ["<ram:InvoiceCurrencyCode>EUR<", "<ram:InvoiceCurrencyCode>STD<"],
+            [
+                "<ram:TaxTotalAmount currencyID=\"EUR\">",
+                "<ram:TaxTotalAmount currencyID=\"STD\">"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-kosit-currency-stn-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            ["<ram:InvoiceCurrencyCode>EUR<", "<ram:InvoiceCurrencyCode>STN<"],
+            [
+                "<ram:TaxTotalAmount currencyID=\"EUR\">",
+                "<ram:TaxTotalAmount currencyID=\"STN\">"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-03", "BR-CL-04"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-kosit-country-an-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:CityName>Berlin</ram:CityName><ram:CountryID>DE<",
+                "<ram:CityName>Berlin</ram:CityName><ram:CountryID>AN<"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-kosit-country-ss-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:CityName>Berlin</ram:CityName><ram:CountryID>DE<",
+                "<ram:CityName>Berlin</ram:CityName><ram:CountryID>SS<"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-14"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-kosit-country-ss-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:PostalZone>10115</cbc:PostalZone><cac:Country><cbc:IdentificationCode>DE<",
+                "<cbc:PostalZone>10115</cbc:PostalZone><cac:Country><cbc:IdentificationCode>SS<"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-kosit-note-subject-newer-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "</ram:IssueDateTime>",
+                "</ram:IssueDateTime><ram:IncludedNote><ram:Content>A note</ram:Content><ram:SubjectCode>BAT</ram:SubjectCode></ram:IncludedNote>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-kosit-note-subject-newer-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "</cbc:InvoiceTypeCode>",
+                "</cbc:InvoiceTypeCode><cbc:Note>#BAT#A note</cbc:Note>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-08"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-kosit-endpoint-scheme-withdrawn-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:URIID schemeID=\"EM\">seller@example.com<",
+                "<ram:URIID schemeID=\"0219\">seller@example.com<"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "code-lists-kosit-endpoint-scheme-withdrawn-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:EndpointID schemeID=\"EM\">seller@example.com<",
+                "<cbc:EndpointID schemeID=\"0220\">seller@example.com<"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    }
+]
