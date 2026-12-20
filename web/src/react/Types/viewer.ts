@@ -186,7 +186,17 @@ export type PdfViewerPart =
     | 'annotationText'
     | 'commentInput'
     | 'removeAnnotationButton'
+    | 'invoicePanel'
     | 'invoiceData'
+    | 'originalValuesButton'
+    | 'invoiceSection'
+    | 'invoiceHeading'
+    | 'invoiceFields'
+    | 'invoiceTable'
+    | 'invoiceTotals'
+    | 'invoiceAmount'
+    | 'invoiceLineButton'
+    | 'invoiceLineDetails'
     | 'invoiceFooter'
     | 'downloadInvoiceButton'
     | 'pages'
@@ -379,6 +389,9 @@ export interface ViewerTools {
 export interface ViewerInvoiceProps extends ViewerToolProps {
     readonly part: ViewerPart
     readonly document: PdfViewerDocument
+    /** The tab brings the styles of its view, as the viewer brings its own. */
+    readonly unstyled: boolean
+    readonly nonce: string | undefined
 }
 
 export interface ViewerAnnotationTools {
