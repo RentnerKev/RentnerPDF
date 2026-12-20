@@ -63,7 +63,10 @@ export function kositFindings(report: string): ExpectedFindings {
         if (level === 'error') errors.add(rule)
         else if (level === 'warning') warnings.add(rule)
     }
-    return { errors: [...errors].toSorted(), warnings: [...warnings].toSorted() }
+    return {
+        errors: [...errors].toSorted(),
+        warnings: [...warnings].toSorted(),
+    }
 }
 
 const sameRules = (left: readonly string[], right: readonly string[]) =>
