@@ -8,6 +8,7 @@ import {
     type XmlInvoice,
     type XmlInvoiceValue,
 } from '../../index.ts'
+import { readXmlInvoiceFrom } from '../../invoice/read-xml-invoice.ts'
 import { fixture } from '../fixtures.ts'
 import { eInvoiceSamples } from '../standards/e-invoices.tsx'
 
@@ -715,4 +716,13 @@ describe('XML that the reader refuses', () => {
                 new TypeError('limits.maxDepth must be a number of at least 0'),
             )
     })
+})
+
+test('a request given up while the reader loads reads no XML', async () => {
+    const controller = new AbortController()
+    const reason = new Error('left the document')
+    controller.abort(reason)
+    await expect(
+        readXmlInvoiceFrom(undefined, '<a/>', {}, controller.signal),
+    ).rejects.toBe(reason)
 })

@@ -21,6 +21,7 @@ interface InvoiceOutcome {
 async function readInvoice(
     document: PdfViewerDocument,
     signal: AbortSignal,
+    onFile: (file: PdfInvoiceFile) => void,
 ): Promise<InvoiceOutcome> {
     const file = await document.getInvoiceFile({ signal })
     if (!file) return { invoice: { status: 'absent' } }
@@ -33,10 +34,13 @@ async function readInvoice(
                 message: 'The invoice file is empty',
             },
         }
+    // The XML can be saved while the reader loads.
+    onFile(file)
     try {
         const bytes = new Uint8Array(await file.xml.arrayBuffer())
         const wasm = invoiceWasmUrlOf(document)
-        return { invoice: { ...(await readXmlInvoiceFrom(wasm, bytes)), file } }
+        const reading = await readXmlInvoiceFrom(wasm, bytes, {}, signal)
+        return { invoice: { ...reading, file } }
     } catch (error) {
         // Without the reader, the original XML can still be saved.
         return { invoice: { status: 'failed', file }, failure: { error } }
@@ -57,11 +61,16 @@ export function useViewerInvoice(
     useEffect(() => {
         const controller = new AbortController()
         const { signal } = controller
+        const showFile = (file: PdfInvoiceFile) => {
+            if (!signal.aborted)
+                setResult({ document, invoice: { status: 'loading', file } })
+        }
         const load = async () => {
             try {
                 const { invoice: next, failure } = await readInvoice(
                     document,
                     signal,
+                    showFile,
                 )
                 if (signal.aborted) return
                 setResult({ document, invoice: next })

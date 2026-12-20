@@ -73,12 +73,15 @@ export async function readXmlInvoice(
 
 /**
  * `readXmlInvoice()` with the WebAssembly module at `wasm`, such as the copy
- * that bundlers emit for the viewer; the package's own without it.
+ * that bundlers emit for the viewer; the package's own without it. An
+ * aborted `signal` rejects once the reader has loaded, before the XML is
+ * read.
  */
 export async function readXmlInvoiceFrom(
     wasm: URL | undefined,
     xml: string | Uint8Array,
     options: XmlInvoiceReadOptions = {},
+    signal?: AbortSignal,
 ): Promise<XmlInvoiceReading> {
     const limits = limitsOf(options.limits)
     // Refuse what is too large before copying it to the reader.
@@ -90,6 +93,8 @@ export async function readXmlInvoiceFrom(
             message: `The XML is larger than ${limits.maxInputBytes} bytes`,
         }
     const read = await xmlInvoiceReader(wasm)
+    // Loading can take a while: skip the XML of a request given up meanwhile.
+    signal?.throwIfAborted()
     const reading: unknown = JSON.parse(
         read(
             xml,

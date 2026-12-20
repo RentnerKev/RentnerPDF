@@ -557,6 +557,33 @@ clientTest('keeps the XML to save when the invoice reader fails', async () => {
     )
 })
 
+clientTest('offers the XML to save while the invoice is read', async () => {
+    const bytes = Promise.withResolvers<ArrayBuffer>()
+    // Bytes that arrive late stand in for a reader that loads slowly.
+    const xml = new (class extends Blob {
+        override arrayBuffer(): Promise<ArrayBuffer> {
+            return bytes.promise
+        }
+    })(['<Invoice/>'])
+    const document = fakeDocument({
+        getInvoiceFile: async () => ({ name: 'invoice.xml', xml }),
+    })
+    await withViewer(
+        ready(document),
+        async ({ get, until, errors }) => {
+            const panel = get('Invoice data')
+            await until(() =>
+                labels(panel.parentNode!).includes('Download XML'),
+            )
+            expect(panel.textContent).toBe('Reading the invoice data…')
+            bytes.resolve(await new Blob(['<Invoice/>']).arrayBuffer())
+            await until(() => panel.textContent.includes('cannot show this kind'))
+            expect(errors).toEqual([])
+        },
+        { tools: invoiceTools, sidebar: 'invoice' },
+    )
+})
+
 clientTest(
     'offers the invoice data only when the app asks for it',
     async () => {
