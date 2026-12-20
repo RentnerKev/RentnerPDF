@@ -143,6 +143,14 @@ async function open(page: Page, pdf: Buffer) {
 /** The labels and values of a list of the invoice view. */
 const fields = (list: Locator) => list.locator(':scope > div')
 
+/** The section of the invoice view under a heading. */
+const section = (data: Locator, title: string) =>
+    data.locator('section').filter({
+        has: data
+            .page()
+            .getByRole('heading', { level: 3, name: title, exact: true }),
+    })
+
 test('shows the invoice beside the page and saves the original XML', async ({
     page,
 }) => {
@@ -247,7 +255,9 @@ test('shows a UBL credit note in tables and with the original values', async ({
     await expect(fields(data.locator('dl').last())).toHaveText([
         'NoteCredit for the returned goods.',
     ])
-    await expect(data.getByText('DE02 1203 0000 0000 2020 51')).toBeVisible()
+    // The comparison with the pages lists the IBAN as well.
+    const payment = section(data, 'Payment')
+    await expect(payment.getByText('DE02 1203 0000 0000 2020 51')).toBeVisible()
 
     // The keyboard switches to the values of the XML and back.
     const original = button(page, 'Show original values')
@@ -257,7 +267,7 @@ test('shows a UBL credit note in tables and with the original values', async ({
     await expect(fields(data.locator('dl').first()).nth(2)).toHaveText(
         'Issue date2026-12-18',
     )
-    await expect(data.getByText('DE02120300000000202051')).toBeVisible()
+    await expect(payment.getByText('DE02120300000000202051')).toBeVisible()
     await page.keyboard.press('Enter')
     await expect(original).toHaveAttribute('aria-pressed', 'false')
     await expect(fields(data.locator('dl').first()).nth(2)).toHaveText(
