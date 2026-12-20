@@ -15,8 +15,12 @@
 //! The space for item 4 is reserved while body blocks are placed, so the
 //! last block of a page is always followed by its totals and footer. A
 //! table that cannot start with its header, one body block and that
-//! reserve moves to the next page (`DoesNotFit`). A break between blocks
-//! moves back over `break-after-avoid` / `break-before-avoid` rows
+//! reserve moves to the next page (`DoesNotFit`). Where the rest of the
+//! table fits with its footer and bottom edges and no forced break
+//! separates its blocks, it ends on the page and needs no reserve: the
+//! carried-forward row and the repeated footer can take more room than the
+//! last body rows, and a table that fits must not break. A break between
+//! blocks moves back over `break-after-avoid` / `break-before-avoid` rows
 //! (`KeepWithNext`), and `break-before-page` / `break-after-page` rows
 //! force one.
 //!
@@ -160,7 +164,10 @@ impl Paginator<'_> {
         } else {
             first.height()
         };
-        if !page_empty && !self.fits(head + leading + first_height + after_first) {
+        if !page_empty
+            && !self.fits(head + leading + first_height + after_first)
+            && !self.rest_fits(table, start, head + leading, after_end)
+        {
             self.note(block_row(structure, first, id), WrapReason::DoesNotFit);
             return Step::Wrap;
         }
@@ -180,6 +187,9 @@ impl Paginator<'_> {
 
         let mut placed: Vec<Placed> = Vec::new();
         let mut index = start;
+        // Set once the rest of the table fits on this page; every later
+        // block fits then as well.
+        let mut ends_here = false;
         let split = loop {
             let Some(block) = table.body.get(index) else {
                 break None;
@@ -195,6 +205,9 @@ impl Paginator<'_> {
             let last = index + 1 == table.body.len();
             let after = if last { after_end } else { after_continue };
             let fits = self.fits(gap_before + block.height() + after);
+            ends_here = ends_here
+                || (!fits && !last && self.rest_fits(table, index, gap_before, after_end));
+            let fits = fits || ends_here;
             // Rolling back to this block requires crossing its outgoing
             // boundary. The first block stays so the page makes progress.
             let snapshot_sums = !sums.is_empty()
@@ -342,6 +355,32 @@ impl Paginator<'_> {
                 done.sums.take()
             });
         Some((target, restored))
+    }
+
+    /// Whether body blocks `from..` fit below the current position with
+    /// `above` before the first of them and `after_end` (the footer and the
+    /// bottom edges) after the last, and no forced break separates them:
+    /// the table then ends on this page.
+    fn rest_fits(&self, table: &TableFlow, from: usize, above: f32, after_end: f32) -> bool {
+        let rest = table.body.get(from..).unwrap_or(&[]);
+        let mut height = above + after_end;
+        let mut previous: Option<&RowBlock> = None;
+        for block in rest {
+            if let Some(previous) = previous {
+                if previous.break_after.max(block.break_before) == Break::Page {
+                    return false;
+                }
+                height += table.gap;
+            }
+            height += block.height();
+            // Stops at the first block below the page, so a long table
+            // costs only the blocks that fit.
+            if !self.fits(height) {
+                return false;
+            }
+            previous = Some(block);
+        }
+        self.fits(height)
     }
 
     /// Whether body block `block` splits across pages when it does not
