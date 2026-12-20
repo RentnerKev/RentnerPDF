@@ -6,6 +6,8 @@ name: Standards
 # PDF/UA-1, must pass veraPDF, and the ZUGFeRD recipe's EN 16931 invoice on
 # stationery and generated Factur-X PDFs must pass Mustang. The generated
 # XRechnung CII and UBL documents must pass the official KoSIT configuration.
+# validateXmlInvoice() must agree with KoSIT on the validity and the rule
+# identifiers of the invoice corpus in fixtures/e-invoices/validation.
 # The validator artifacts are pinned in scripts/standards/tools.ts.
 
 on:
@@ -99,6 +101,12 @@ jobs:
 
             - name: Validate generated Factur-X and XRechnung
               run: bun scripts/validate-pdf.ts --e-invoices --out standards-output
+
+            - name: Check the invoice corpus against its generator
+              run: bun scripts/generate-invoice-corpus.ts --check
+
+            - name: Compare the e-invoice validation with KoSIT
+              run: bun scripts/standards/invoice-validation.ts --out standards-output/invoices
 
             - name: Upload documents and validation reports
               if: failure()

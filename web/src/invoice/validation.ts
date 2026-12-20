@@ -231,9 +231,10 @@ function collectIssues(
 }
 
 /**
- * @experimental Checks the supported EN 16931 and XRechnung business rules.
- * Use the reference validators to check the complete rules and code lists
- * for the serialized document.
+ * @experimental Checks the supported EN 16931 and XRechnung business rules
+ * of an `Invoice` before RentnerPDF writes its XML. Use
+ * `validateXmlInvoice()` to check the XML of an invoice, from RentnerPDF or
+ * from any other producer, with the complete rules and code lists.
  */
 export function validateInvoice(
     invoice: Invoice,

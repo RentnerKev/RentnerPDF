@@ -119,6 +119,14 @@ export type {
     InvoicePartyProps,
 } from './invoice/Types/presentation.ts'
 export { readXmlInvoice } from './invoice/read-xml-invoice.ts'
+export { validateXmlInvoice } from './invoice/validate-xml-invoice.ts'
+export type {
+    XmlInvoiceFinding,
+    XmlInvoiceRuleSet,
+    XmlInvoiceUnchecked,
+    XmlInvoiceValidation,
+    XmlInvoiceValidationReport,
+} from './invoice/Types/xml-invoice-validation.ts'
 export type {
     XmlInvoice,
     XmlInvoiceAddress,

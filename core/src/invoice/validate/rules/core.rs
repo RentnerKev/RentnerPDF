@@ -1181,15 +1181,16 @@ fn payee(context: &Context<'_, '_>, findings: &mut Findings<'_>) {
 }
 
 /// True if a tax of the binding is VAT: CII by its type code, UBL by its
-/// tax scheme.
+/// tax scheme, case ignored. Only ASCII letters turn into `VAT` in upper
+/// case, so ASCII case folding compares as `upper-case` does.
 fn is_vat(syntax: Syntax, tax: Node<'_, '_>) -> bool {
     match syntax {
         Syntax::Cii => reach(tax, "ram:TypeCode")
             .first()
-            .is_some_and(|code| code.own_text().to_uppercase() == "VAT"),
+            .is_some_and(|code| code.own_text().eq_ignore_ascii_case("VAT")),
         Syntax::UblInvoice | Syntax::UblCreditNote => reach(tax, "cac:TaxScheme/cbc:ID")
             .into_iter()
-            .any(|id| normalized(&id.own_text().to_uppercase()) == "VAT"),
+            .any(|id| normalized(&id.own_text()).eq_ignore_ascii_case("VAT")),
     }
 }
 

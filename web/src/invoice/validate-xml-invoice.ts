@@ -1,0 +1,32 @@
+import type { XmlInvoiceReadOptions } from './Types/xml-invoice.ts'
+import type { XmlInvoiceValidation } from './Types/xml-invoice-validation.ts'
+import { runXmlInvoice, wasmUrlOf } from './xml-invoice-engine.ts'
+
+/**
+ * @experimental Validates the XML of an electronic invoice that someone
+ * sent you: Factur-X and ZUGFeRD 2.x of the profiles BASIC, EN 16931 and
+ * EXTENDED, and XRechnung 3.0.2, each in CII or UBL 2.1. It checks the
+ * structure of the schema, the rules of the syntax binding, the business
+ * rules of EN 16931 with their code lists and, for XRechnung, the rules of
+ * XRechnung. Each finding names its rule, the business terms and the
+ * position in the XML.
+ *
+ * MINIMUM and BASIC WL do not conform to EN 16931: their result is
+ * `not-validatable`. `unchecked` lists what the validation left out, such
+ * as the rules of EXTENDED beyond EN 16931.
+ *
+ * `validateInvoice()` checks an `Invoice` object before RentnerPDF writes
+ * its XML; this function checks XML as it is, from any producer. It reads
+ * with the same Rust engine and limits as `readXmlInvoice()`.
+ */
+export async function validateXmlInvoice(
+    xml: string | Uint8Array,
+    options: XmlInvoiceReadOptions = {},
+): Promise<XmlInvoiceValidation> {
+    return (await runXmlInvoice(
+        'validate',
+        wasmUrlOf(options),
+        xml,
+        options,
+    )) as XmlInvoiceValidation
+}

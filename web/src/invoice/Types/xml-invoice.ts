@@ -7,7 +7,8 @@ import type {
 } from './invoice.ts'
 
 /**
- * @experimental Resource limits of `readXmlInvoice()`. Absent fields keep
+ * @experimental Resource limits of `readXmlInvoice()` and
+ * `validateXmlInvoice()`. Absent fields keep
  * their defaults; `Infinity` lifts one. Besides, the paths of the values
  * may take at most eight bytes per byte of the XML.
  */
@@ -22,7 +23,7 @@ export interface XmlInvoiceLimits {
     readonly maxAttributes?: number
 }
 
-/** @experimental Options of `readXmlInvoice()`. */
+/** @experimental Options of `readXmlInvoice()` and `validateXmlInvoice()`. */
 export interface XmlInvoiceReadOptions {
     readonly limits?: XmlInvoiceLimits
     /**

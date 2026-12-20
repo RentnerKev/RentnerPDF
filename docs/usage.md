@@ -2070,7 +2070,7 @@ The tab is off by default. `toolbar={{ invoice: true }}` adds it, and `sidebar="
 
 - The viewer finds the file by its name: `factur-x.xml`, `xrechnung.xml`, `zugferd-invoice.xml` or `order-x.xml`. Without one of them, it takes the first embedded `.xml` file that contains such an invoice.
 - The tab shows the values of the XML as they are. A value that the XML does not have is "Not specified", for example the address of the buyer in the MINIMUM profile.
-- It does not validate the invoice or compare it with the pages. Use a validator such as Mustang or KoSIT for that.
+- It does not validate the invoice or compare it with the pages. [`validateXmlInvoice()`](#validate-invoice-xml) checks the XML against the rules of its profile.
 - The tab does not show line items, payment details and attachments of the invoice yet.
 - The tab reads the XML on the page, not in the viewer's worker. A Content Security Policy of the page needs `'wasm-unsafe-eval'` in `script-src` for it. Without it, the tab reports that it could not read the invoice data, with the XML to save.
 - The [live preview](#live-preview) has no such tab.
@@ -2099,6 +2099,21 @@ On a server, [`getInvoiceFile()`](recipes/zugferd.md#uploaded-invoices) reads th
 The experimental `readXmlInvoice()` of the root entry reads that XML, as a string or as bytes, into the invoice data of CII and UBL 2.1: header, parties, delivery, references, lines, allowances and charges, VAT breakdown, totals and payment instructions. The tab shows a summary of it; the lines and payment instructions, for example, only the reader returns. Each value keeps its original text, line, column and path in the XML. The reader refuses document type declarations and stops at limits for the size, depth, elements and attributes of the XML. It decodes bytes by their byte order mark or encoding declaration: UTF-8, UTF-16 and the single-byte encodings of the WHATWG Encoding Standard. The multi-byte encodings of Chinese, Japanese and Korean, such as Shift_JIS, are refused as unreadable with reason `encoding` and their label in `encoding`.
 
 The reader is part of the Rust engine, so `readXmlInvoice()` returns a promise. Node.js and Bun read with the native addon. Elsewhere the reader loads its own WebAssembly module, `rentnerpdf_invoice.wasm`, on the first call. A Cloudflare Worker bundles it. The viewer's invoice tab brings it through the bundler or loads it from the viewer's `assetBaseUrl`. Other browser code passes `assetBaseUrl` with a copy of the package's `dist/wasm/pkg/`, as the [browser assets](#browser-assets) describe: `readXmlInvoice(xml, { assetBaseUrl: '/rentnerpdf/' })`.
+
+#### Validate invoice XML
+
+The experimental `validateXmlInvoice()` of the root entry checks the XML of an electronic invoice against the rules of its profile. It takes the same input, limits and `assetBaseUrl` as `readXmlInvoice()` and reads with the same Rust engine and WebAssembly module. `validateInvoice()` is a different function: it checks an `Invoice` object before RentnerPDF writes its XML.
+
+| Profile of the XML                                     | Checked                                                                          |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| Factur-X and ZUGFeRD EN 16931, in CII                  | Schema structure, CII binding, EN 16931 business rules and code lists            |
+| EN 16931 in UBL 2.1 invoices and credit notes          | Schema structure, UBL binding, EN 16931 business rules and code lists            |
+| XRechnung 3.0.2 in CII or UBL                          | As EN 16931, and the rules of XRechnung                                           |
+| Factur-X BASIC and EXTENDED                            | As EN 16931; `unchecked` names the profile schema and the rules of EXTENDED      |
+| Factur-X MINIMUM and BASIC WL                          | `not-validatable`: these profiles do not conform to EN 16931                     |
+| Another specification identifier with the same syntax  | As EN 16931; `unchecked` names the unknown specification                         |
+
+The result has `status` `valid` or `invalid` and the `findings` in the order of the checks. Each finding has the identifier of its rule (`BR-CO-10`, `CII-SR-001`, `BR-DE-15`, or `XSD-` for the schema structure), `error` or `warning`, the business terms such as `BT-106`, a message in English, and the line, column and path of the element. An invoice is valid without errors. The validation follows the rules as the KoSIT Validator checks them with the XRechnung 3.0.2 configuration, and CI compares the two on a corpus of valid and invalid invoices. It leaves out the warnings about elements that EN 16931 does not use (UBL-CR and CII-SR), and `unchecked` says so. At most 1,000 findings are returned; `truncated` tells when more were dropped.
 
 ### PDF files in the page
 

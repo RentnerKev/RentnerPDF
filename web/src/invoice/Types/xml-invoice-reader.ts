@@ -1,6 +1,6 @@
 /**
- * The Rust reader of invoice XML behind `readXmlInvoice()`: the JSON of an
- * `XmlInvoiceReading` for bytes, or for a string when `text` is true.
+ * A function of the Rust reader of invoice XML: the JSON of what it makes
+ * of bytes, or of a string when `text` is true.
  */
 export type XmlInvoiceReader = (
     xml: Uint8Array | string,
@@ -11,6 +11,16 @@ export type XmlInvoiceReader = (
     maxAttributes: number,
 ) => string
 
+/**
+ * The Rust reader of invoice XML: `read` makes the JSON of an
+ * `XmlInvoiceReading` for `readXmlInvoice()`, `validate` that of an
+ * `XmlInvoiceValidation` for `validateXmlInvoice()`.
+ */
+export interface XmlInvoiceEngine {
+    readonly read: XmlInvoiceReader
+    readonly validate: XmlInvoiceReader
+}
+
 /** The exports of `rentnerpdf_invoice.wasm`. */
 export interface InvoiceWasmExports {
     readonly memory: { readonly buffer: ArrayBuffer }
@@ -19,6 +29,14 @@ export interface InvoiceWasmExports {
     readonly rpdf_invoice_input: (len: number) => number
     /** Reads the input into the output; 0 on success. */
     readonly rpdf_invoice_read: (
+        text: number,
+        maxInputBytes: number,
+        maxDepth: number,
+        maxElements: number,
+        maxAttributes: number,
+    ) => number
+    /** Validates the input into the output; 0 on success. */
+    readonly rpdf_invoice_validate: (
         text: number,
         maxInputBytes: number,
         maxDepth: number,

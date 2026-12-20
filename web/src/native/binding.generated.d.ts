@@ -148,6 +148,19 @@ export declare function readXmlInvoice(
 ): string
 
 /**
+ * The JSON of the validation of an invoice's XML (`XmlInvoiceValidation`),
+ * with the arguments of `readXmlInvoice`.
+ */
+export declare function validateXmlInvoice(
+  xml: Uint8Array | string,
+  text: boolean,
+  maxInputBytes: number,
+  maxDepth: number,
+  maxElements: number,
+  maxAttributes: number,
+): string
+
+/**
  * Where the columnar channel's buffers are among a markup render's
  * assets (IR `DataChannel`): the cells of data-driven tables.
  */

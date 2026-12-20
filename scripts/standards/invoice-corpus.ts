@@ -53,7 +53,7 @@ export function caseXml({ name, base, edits }: InvoiceCase): string {
 function caseFiles(): CaseFile[] {
     return readdirSync(casesDirectory)
         .filter((file) => file.endsWith('.json'))
-        .sort()
+        .toSorted()
         .map((file) => ({
             file,
             cases: JSON.parse(
@@ -66,7 +66,7 @@ function caseFiles(): CaseFile[] {
 function validCases(): InvoiceCase[] {
     return readdirSync(corpusDirectory)
         .filter((file) => file.endsWith('.xml'))
-        .sort()
+        .toSorted()
         .map((file) => ({
             name: file.replace(/\.xml$/, ''),
             base: file,
@@ -85,10 +85,14 @@ export function recordExpected(
     expected: ReadonlyMap<string, ExpectedFindings>,
 ): void {
     for (const { file, cases } of caseFiles()) {
-        const updated = cases.map((invoiceCase) => ({
-            ...invoiceCase,
-            expected: expected.get(invoiceCase.name) ?? invoiceCase.expected,
-        }))
+        const updated = cases.map(
+            ({ name, base, edits, expected: recorded }): InvoiceCase => ({
+                name,
+                base,
+                edits,
+                expected: expected.get(name) ?? recorded,
+            }),
+        )
         writeFileSync(
             join(casesDirectory, file),
             `${JSON.stringify(updated, null, 4)}\n`,
