@@ -7,7 +7,8 @@ name: Standards
 # stationery and generated Factur-X PDFs must pass Mustang. The generated
 # XRechnung CII and UBL documents must pass the official KoSIT configuration.
 # validateXmlInvoice() must agree with KoSIT on the validity and the rule
-# identifiers of the invoice corpus in fixtures/e-invoices/validation.
+# identifiers of the invoice corpus in fixtures/e-invoices/validation, and
+# its schema tables and code lists must match their pinned sources.
 # The validator artifacts are pinned in scripts/standards/tools.ts.
 
 on:
@@ -102,8 +103,11 @@ jobs:
             - name: Validate generated Factur-X and XRechnung
               run: bun scripts/validate-pdf.ts --e-invoices --out standards-output
 
-            - name: Check the invoice corpus against its generator
-              run: bun scripts/generate-invoice-corpus.ts --check
+            - name: Check the invoice corpus, schema tables and code lists against their generators
+              run: |
+                  bun scripts/generate-invoice-corpus.ts --check
+                  bun --no-env-file scripts/generate-invoice-schemas.ts --check
+                  bun --no-env-file scripts/generate-invoice-code-lists.ts --check
 
             - name: Compare the e-invoice validation with KoSIT
               run: bun scripts/standards/invoice-validation.ts --out standards-output/invoices

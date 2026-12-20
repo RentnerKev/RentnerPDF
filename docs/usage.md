@@ -2104,16 +2104,25 @@ The reader is part of the Rust engine, so `readXmlInvoice()` returns a promise. 
 
 The experimental `validateXmlInvoice()` of the root entry checks the XML of an electronic invoice against the rules of its profile. It takes the same input, limits and `assetBaseUrl` as `readXmlInvoice()` and reads with the same Rust engine and WebAssembly module. `validateInvoice()` is a different function: it checks an `Invoice` object before RentnerPDF writes its XML.
 
-| Profile of the XML                                     | Checked                                                                          |
-| ------------------------------------------------------ | -------------------------------------------------------------------------------- |
-| Factur-X and ZUGFeRD EN 16931, in CII                  | Schema structure, CII binding, EN 16931 business rules and code lists            |
-| EN 16931 in UBL 2.1 invoices and credit notes          | Schema structure, UBL binding, EN 16931 business rules and code lists            |
-| XRechnung 3.0.2 in CII or UBL                          | As EN 16931, and the rules of XRechnung                                           |
-| Factur-X BASIC and EXTENDED                            | As EN 16931; `unchecked` names the profile schema and the rules of EXTENDED      |
-| Factur-X MINIMUM and BASIC WL                          | `not-validatable`: these profiles do not conform to EN 16931                     |
-| Another specification identifier with the same syntax  | As EN 16931; `unchecked` names the unknown specification                         |
+| Profile of the XML                                    | Checked                                                                                                                                            |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Factur-X and ZUGFeRD EN 16931, in CII                 | Schema structure, CII binding, EN 16931 business rules and code lists                                                                              |
+| EN 16931 in UBL 2.1 invoices and credit notes         | Schema structure, UBL binding, EN 16931 business rules and code lists                                                                              |
+| XRechnung 3.0.2 in CII or UBL                         | As EN 16931, and BR-DE, BR-TMP and the PEPPOL rules of XRechnung; `unchecked` names the rules of the extension and of the Clean Vehicles Directive |
+| Factur-X BASIC and EXTENDED                           | As EN 16931; `unchecked` names the profile schema and the rules of EXTENDED                                                                        |
+| Factur-X MINIMUM and BASIC WL                         | `not-validatable`: these profiles do not conform to EN 16931                                                                                       |
+| Another specification identifier with the same syntax | As EN 16931; `unchecked` names the unknown specification                                                                                           |
 
-The result has `status` `valid` or `invalid` and the `findings` in the order of the checks. Each finding has the identifier of its rule (`BR-CO-10`, `CII-SR-001`, `BR-DE-15`, or `XSD-` for the schema structure), `error` or `warning`, the business terms such as `BT-106`, a message in English, and the line, column and path of the element. An invoice is valid without errors. The validation follows the rules as the KoSIT Validator checks them with the XRechnung 3.0.2 configuration, and CI compares the two on a corpus of valid and invalid invoices. It leaves out the warnings about elements that EN 16931 does not use (UBL-CR and CII-SR), and `unchecked` says so. At most 1,000 findings are returned; `truncated` tells when more were dropped.
+The result has `status` `valid` or `invalid` and the `findings` in the order of the checks. Each finding has the identifier of its rule (`BR-CO-10`, `UBL-SR-07`, `BR-DE-15`, or `XSD-MISSING` and the other `XSD-` rules of the schema structure), `error` or `warning`, the business terms such as `BT-106`, a message in English, and the line, column and path of the element. An invoice is valid without errors. At most 1,000 findings are returned; `truncated` tells when more were dropped.
+
+The validation follows the rules as the KoSIT Validator 1.6.3 checks them with the XRechnung 3.0.2 configuration, and CI compares the two on a corpus of valid and invalid invoices. It differs on purpose:
+
+- It does not warn about elements that EN 16931 does not use (UBL-CR and the warnings of CII-SR), and `unchecked` says so.
+- It checks the rules of an invoice with schema errors too; KoSIT stops at the schema.
+- The schema structure leaves the formats of texts and URIs and the content of UBL extensions unchecked.
+- The code lists are those of the KoSIT configuration. Newer lists of the European Commission follow with an update of KoSIT.
+- Amounts are computed exactly. KoSIT computes some tolerances of UBL in floating point, so a VAT breakdown whose taxable amount is off by exactly 1.00 can pass there and fails here (BR-S-08 and the like).
+- A CII line with more than one VAT entry counts with its first one.
 
 ### PDF files in the page
 
