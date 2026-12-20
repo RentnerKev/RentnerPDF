@@ -62,14 +62,14 @@ fn indicator(entry: &AllowanceCharge, cii: bool) -> Option<bool> {
     }
 }
 
-fn allowances_and_charges<'a>(
+fn allowances_and_charges(
     findings: &mut Findings<'_>,
-    entries: impl Iterator<Item = &'a AllowanceCharge>,
+    lists: [&[AllowanceCharge]; 2],
     cii: bool,
     level: &str,
     rules: ChargeRules,
 ) {
-    for entry in entries {
+    for entry in lists.into_iter().flatten() {
         let Some(charge) = indicator(entry, cii) else {
             continue;
         };
@@ -101,7 +101,7 @@ pub(super) fn check(context: &Context<'_, '_>, findings: &mut Findings<'_>) {
     let invoice = context.invoice;
     let cii = invoice.syntax == Syntax::Cii;
     let totals = &invoice.totals;
-    let documents = invoice.allowances.iter().chain(&invoice.charges);
+    let documents = [&invoice.allowances[..], &invoice.charges];
     allowances_and_charges(findings, documents, cii, "document", DOCUMENT);
     let sums: [(Rule, &str, Option<&Amount>); 8] = [
         (
@@ -188,7 +188,7 @@ pub(super) fn check(context: &Context<'_, '_>, findings: &mut Findings<'_>) {
                 &["BT-111"],
                 &first.value.location,
                 format!(
-                    "The total VAT amount in the accounting currency {} (BT-111) is missing or has more than 2 decimals.",
+                    "The total VAT amount in the VAT accounting currency {} (BT-111) is missing or has more than 2 decimals.",
                     currency.value
                 ),
             );
@@ -218,7 +218,7 @@ pub(super) fn check(context: &Context<'_, '_>, findings: &mut Findings<'_>) {
             format_args!("line net amount"),
             line.net_amount.as_ref(),
         );
-        let entries = line.allowances.iter().chain(&line.charges);
+        let entries = [&line.allowances[..], &line.charges];
         allowances_and_charges(findings, entries, cii, "line", LINE);
     }
 }

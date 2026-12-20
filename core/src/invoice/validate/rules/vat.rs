@@ -174,34 +174,41 @@ struct Taxes<'a> {
 
 impl<'a> Taxes<'a> {
     fn of(invoice: &'a Invoice) -> Self {
-        let entries = |kind, list: &'a [AllowanceCharge]| {
-            list.iter()
-                .filter_map(move |entry| Some((kind, entry.tax.as_ref()?)))
+        // Plain loops: iterator chains cost the WebAssembly module more.
+        let mut uses = Vec::new();
+        let mut add = |kind, tax: Option<&'a Tax>| {
+            if let Some(tax) = tax {
+                uses.push((kind, tax));
+            }
         };
-        let uses = invoice
-            .lines
-            .iter()
-            .filter_map(|line| Some((LINE, line.tax.as_ref()?)))
-            .chain(entries(1, &invoice.allowances))
-            .chain(entries(2, &invoice.charges))
-            .chain(
-                invoice
-                    .lines
-                    .iter()
-                    .flat_map(|line| entries(1, &line.allowances).chain(entries(2, &line.charges))),
-            )
-            .collect();
-        let breakdowns = invoice
-            .tax_breakdown
-            .iter()
-            .filter_map(|breakdown| Some((breakdown, breakdown.tax.as_ref()?)))
-            .collect();
+        for line in &invoice.lines {
+            add(LINE, line.tax.as_ref());
+        }
+        let mut entries = |allowances: &'a [AllowanceCharge], charges: &'a [AllowanceCharge]| {
+            for (kind, list) in [(1, allowances), (2, charges)] {
+                for entry in list {
+                    add(kind, entry.tax.as_ref());
+                }
+            }
+        };
+        entries(&invoice.allowances, &invoice.charges);
+        for line in &invoice.lines {
+            entries(&line.allowances, &line.charges);
+        }
+        let mut breakdowns = Vec::new();
+        for breakdown in &invoice.tax_breakdown {
+            if let Some(tax) = &breakdown.tax {
+                breakdowns.push((breakdown, tax));
+            }
+        }
         Self { uses, breakdowns }
     }
 
-    fn all(&self) -> impl Iterator<Item = &'a Tax> {
-        let uses = self.uses.iter().map(|&(_, tax)| tax);
-        uses.chain(self.breakdowns.iter().map(|&(_, tax)| tax))
+    /// The first tax of the category `code`.
+    fn find(&self, code: &str) -> Option<&'a Tax> {
+        let of_code = |tax: &&Tax| category(Some(tax)) == Some(code);
+        let uses = self.uses.iter().map(|&(_, tax)| tax).find(of_code);
+        uses.or_else(|| self.breakdowns.iter().map(|&(_, tax)| tax).find(of_code))
     }
 }
 
@@ -316,19 +323,21 @@ fn breakdown_count(
     // CII counts every scheme, UBL VAT only, except for S.
     let counted =
         |tax: &Tax| super::category(Some(tax)) == Some(code) && (cii || code == "S" || is_vat(tax));
-    let lines = taxes
-        .uses
-        .iter()
-        .filter(|&&(kind, tax)| kind == LINE && counted(tax))
-        .count();
-    let used = taxes.uses.iter().filter(|&&(_, tax)| counted(tax)).count();
+    let (mut lines, mut used, mut first_use) = (0, 0, None);
+    for &(kind, tax) in &taxes.uses {
+        if counted(tax) {
+            used += 1;
+            lines += usize::from(kind == LINE);
+            first_use = first_use.or(Some(tax));
+        }
+    }
     let entries = used - lines;
-    let breakdowns: Vec<&Tax> = taxes
-        .breakdowns
-        .iter()
-        .map(|&(_, tax)| tax)
-        .filter(|tax| counted(tax))
-        .collect();
+    let mut breakdowns = Vec::new();
+    for &(_, tax) in &taxes.breakdowns {
+        if counted(tax) {
+            breakdowns.push(tax);
+        }
+    }
     let count = breakdowns.len();
     let fails = match (cii, category.rated) {
         // KoSIT's CII rule accepts two lines, or an allowance and a charge,
@@ -346,11 +355,7 @@ fn breakdown_count(
     }
     let (tax, message) = if count == 0 {
         (
-            taxes
-                .uses
-                .iter()
-                .map(|&(_, tax)| tax)
-                .find(|tax| counted(tax)),
+            first_use,
             format!(
                 "Lines, allowances and charges of VAT category {code} need a VAT breakdown (BG-23) of the category."
             ),
@@ -698,12 +703,7 @@ fn not_subject(cii: bool, taxes: &Taxes<'_>, findings: &mut Findings<'_>) {
 /// BR-B-01 and BR-B-02: split payment is Italian and excludes the category
 /// S.
 fn split_payment(invoice: &Invoice, taxes: &Taxes<'_>, findings: &mut Findings<'_>) {
-    let find = |code| {
-        taxes
-            .all()
-            .find(move |tax| category(Some(*tax)) == Some(code))
-    };
-    if find("B").is_none() {
+    if taxes.find("B").is_none() {
         return;
     }
     let parties = [
@@ -742,7 +742,7 @@ fn split_payment(invoice: &Invoice, taxes: &Taxes<'_>, findings: &mut Findings<'
             ),
         );
     }
-    if let Some(standard) = find("S") {
+    if let Some(standard) = taxes.find("S") {
         findings.error(
             "BR-B-02",
             &["BT-118", "BT-151"],
