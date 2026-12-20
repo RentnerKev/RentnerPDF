@@ -84,30 +84,40 @@ export function verifiedTool(
 }
 
 /**
+ * The path of the tool in `directory`, downloaded first when it is missing
+ * there; a download with another checksum is not written and fails.
+ */
+export async function installTool(
+    tool: Tool,
+    directory: string,
+): Promise<string> {
+    const verified = verifiedTool(tool, directory)
+    if (verified !== undefined) return verified
+    mkdirSync(directory, { recursive: true })
+    console.log(`Downloading ${tool.name} ${tool.version} from ${tool.url}`)
+    const response = await fetch(tool.url)
+    if (!response.ok) {
+        throw new Error(`${tool.url}: HTTP ${response.status}`)
+    }
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    const actual = sha256(bytes)
+    if (actual !== tool.sha256) {
+        throw new Error(
+            `${tool.name} ${tool.version} has SHA-256 ${actual}, expected ${tool.sha256}; nothing was installed`,
+        )
+    }
+    const path = join(directory, tool.file)
+    const partial = `${path}.partial`
+    writeFileSync(partial, bytes)
+    rmSync(path, { force: true })
+    renameSync(partial, path)
+    return path
+}
+
+/**
  * Downloads the tools that are missing from `directory` and verifies their
  * checksums; a download with another checksum is deleted and fails.
  */
 export async function installTools(directory: string): Promise<void> {
-    mkdirSync(directory, { recursive: true })
-    const install = async (tool: Tool): Promise<void> => {
-        if (verifiedTool(tool, directory) !== undefined) return
-        console.log(`Downloading ${tool.name} ${tool.version} from ${tool.url}`)
-        const response = await fetch(tool.url)
-        if (!response.ok) {
-            throw new Error(`${tool.url}: HTTP ${response.status}`)
-        }
-        const bytes = new Uint8Array(await response.arrayBuffer())
-        const actual = sha256(bytes)
-        if (actual !== tool.sha256) {
-            throw new Error(
-                `${tool.name} ${tool.version} has SHA-256 ${actual}, expected ${tool.sha256}; nothing was installed`,
-            )
-        }
-        const path = join(directory, tool.file)
-        const partial = `${path}.partial`
-        writeFileSync(partial, bytes)
-        rmSync(path, { force: true })
-        renameSync(partial, path)
-    }
-    await Promise.all(tools.map(install))
+    await Promise.all(tools.map((tool) => installTool(tool, directory)))
 }

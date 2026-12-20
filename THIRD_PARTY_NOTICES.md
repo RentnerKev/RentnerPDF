@@ -1,6 +1,6 @@
 # Third-party notices
 
-RentnerPDF is MIT-licensed (see [LICENSE](LICENSE)). `@rentnerkev/pdf` ships this notice, the Noto Sans files, the substitute fonts of the PDF viewer and the WebAssembly engine. The native platform packages ship this notice and their respective native engine. The engines include Tailwind's default theme, hyphenation patterns and the sRGB ICC profiles of PDF/A output intents. Each third-party component is distributed under its own license.
+RentnerPDF is MIT-licensed (see [LICENSE](LICENSE)). `@rentnerkev/pdf` ships this notice, the Noto Sans files, the substitute fonts of the PDF viewer and the WebAssembly engine. The native platform packages ship this notice and their respective native engine. The engines include Tailwind's default theme, hyphenation patterns, the EN 16931 code lists and the sRGB ICC profiles of PDF/A output intents. Each third-party component is distributed under its own license.
 
 Each engine tarball includes its build profile, enabled features and the license for the embedded ICC profiles.
 
@@ -487,6 +487,16 @@ PDF/A output (`standard="pdf-a-…"`, Phase 5) embeds an sRGB ICC profile as its
 | License | CC0 1.0 Universal (public domain dedication); no attribution required, listed here for provenance                                                      |
 
 The PDF interpreter (`core/assets/icc/`) compiles a compact CMYK profile, `CGATS001Compat-v2-micro.icc` from the same collection, into the native engine. It converts the DeviceCMYK colors of redrawn letterheads to sRGB and is available under CC0 1.0 Universal (`core/assets/icc/LICENSE`).
+
+## EN 16931 code lists
+
+The e-invoice validation checks codes against the code lists for EN 16931 that the European Commission publishes. `scripts/generate-invoice-code-lists.ts` downloads the genericode release of 15.05.2026 (`digital-genericodes-2026-05-15.zip`, pinned by its SHA-256) and generates `core/src/invoice/validate/codes/lists.rs`. Only the codes are kept, packed into compact tables. One code is added that EN 16931 uses but the release lacks: B (transferred VAT, for Italy) in the VAT category codes of UNTDID 5305.
+
+| Item      | Value                                                                                                                                                              |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Source    | [European Commission, eInvoicing code lists](https://ec.europa.eu/digital-building-blocks/sites/download/attachments/467108974/digital-genericodes-2026-05-15.zip) |
+| Copyright | © European Union                                                                                                                                                   |
+| License   | [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/)                                                         |
 
 ## Test fonts (repository only)
 
