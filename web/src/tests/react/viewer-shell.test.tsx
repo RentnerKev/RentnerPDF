@@ -458,6 +458,12 @@ clientTest('says why there is no invoice data to show', async () => {
         [undefined, 'contains no invoice data', false],
         ['', 'is damaged', false],
         ['<Invoice>', 'is damaged', true],
+        // The reader refuses the multi-byte encodings of Chinese, Japanese and Korean.
+        [
+            '<?xml version="1.0" encoding="Shift_JIS"?><Invoice/>',
+            'is damaged',
+            true,
+        ],
         ['<Invoice/>', 'cannot show this kind', true],
         [failure, 'Could not read', false],
     ] as const

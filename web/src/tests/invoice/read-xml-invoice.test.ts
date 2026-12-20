@@ -610,6 +610,46 @@ describe('XML that the reader refuses', () => {
             })
     })
 
+    test('refuses the multi-byte encodings of Chinese, Japanese and Korean', async () => {
+        // 請求書 (invoice) in Shift_JIS.
+        const shiftJis = Buffer.from([0x90, 0xbf, 0x8b, 0x81, 0x8f, 0x91])
+        const [head, tail] = cii(
+            'x',
+            '<ExchangedDocument><a:ID>|</a:ID></ExchangedDocument>',
+            'Shift_JIS',
+        ).split('|')
+        expect(
+            await readXmlInvoice(
+                Buffer.concat([
+                    Buffer.from(head!),
+                    shiftJis,
+                    Buffer.from(tail!),
+                ]),
+            ),
+        ).toEqual({
+            status: 'unreadable',
+            reason: 'encoding',
+            message: 'The encoding Shift_JIS is not supported',
+        })
+        for (const label of [
+            'EUC-JP',
+            'ISO-2022-JP',
+            'GBK',
+            'gb18030',
+            'Big5',
+            'EUC-KR',
+        ]) {
+            const xml = Buffer.from(cii('x', '', label))
+            // eslint-disable-next-line no-await-in-loop -- one reading per encoding
+            const reading = await readXmlInvoice(xml)
+            expect(reading).toEqual({
+                status: 'unreadable',
+                reason: 'encoding',
+                message: `The encoding ${label} is not supported`,
+            })
+        }
+    })
+
     test('is unreadable beyond the limits', async () => {
         const nested = cii(
             'x',
