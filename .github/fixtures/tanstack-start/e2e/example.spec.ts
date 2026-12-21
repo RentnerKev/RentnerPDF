@@ -49,6 +49,10 @@ const verdict = (data: Locator): Locator =>
         })
         .getByRole('status')
 
+/** A button of the invoice, in the footer beside its panel. */
+const invoiceButton = (data: Locator, name: string): Locator =>
+    data.locator('xpath=..').getByRole('button', { name, exact: true })
+
 test('the viewer compares and validates the data of a Factur-X PDF', async ({
     page,
 }) => {
@@ -74,7 +78,7 @@ test('the viewer shows an XRechnung and saves it as a PDF', async ({
     await expect(verdict(data)).toHaveText('Valid: no errors or warnings.')
 
     const downloading = page.waitForEvent('download')
-    await data.getByRole('button', { name: 'Download PDF' }).click()
+    await invoiceButton(data, 'Download PDF').click()
     const download = await downloading
     expect(download.suggestedFilename()).toBe('xrechnung.pdf')
     const pdf = await readFile(await download.path())
