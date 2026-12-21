@@ -129,6 +129,8 @@ const comparedPdf = (): Buffer =>
 
 /** The WebAssembly invoice reader as Vite emits it. */
 const invoiceReader = /\/rentnerpdf_invoice-[\w-]+\.wasm$/
+/** The code of the invoice tab, which the viewer loads when it opens. */
+const tabCode = /\/(?:viewer-invoice|read-xml-invoice)-[\w-]+\.js$/
 /** The code of the comparison with the pages, which the tab loads on first use. */
 const comparisonCode = /\/invoice-comparison-[\w-]+\.js$/
 /**
@@ -139,11 +141,13 @@ const validationCode = /\/(?:InvoiceValidation|sha256)-[\w-]+\.js$/
 
 const panel = (page: Page) => page.getByRole('region', { name: 'Invoice data' })
 
-async function open(page: Page, pdf: Buffer) {
+/** Opens `pdf` and its invoice tab; `onTab` runs just before the tab opens. */
+async function open(page: Page, pdf: Buffer, onTab?: () => void) {
     await page.goto('/viewer.html?mode=sources&toolbar=invoice')
     await choose(page, pdf)
     await expect(canvas(page, 1)).toBeVisible()
     await button(page, 'Toggle sidebar').click()
+    onTab?.()
     await button(page, 'Invoice').click()
 }
 
@@ -189,8 +193,11 @@ test('shows the invoice beside the page and saves the original XML', async ({
     page,
 }) => {
     const requests: string[] = []
-    await open(page, pdfWith(invoice))
-    page.on('request', (request) => requests.push(request.url()))
+    // Record from the click on the tab: the tab's first requests can reach
+    // the test together with the end of that click.
+    await open(page, pdfWith(invoice), () =>
+        page.on('request', (request) => requests.push(request.url())),
+    )
     const data = panel(page)
     await expect(data.getByRole('heading', { level: 3 })).toHaveText([
         'Comparison with the pages',
@@ -242,12 +249,13 @@ test('shows the invoice beside the page and saves the original XML', async ({
     ).toBeGreaterThan(212)
     await expect(canvas(page, 1)).toBeVisible()
     expect((await download(page, 'Download XML')).toString()).toBe(invoice)
-    // The tab loads the invoice reader, the comparison and the validation on
-    // first use; the XML never leaves the page.
+    // The tab loads its code, the invoice reader, the comparison and the
+    // validation on first use; the XML never leaves the page.
     expect(
         requests.filter(
             (url) =>
                 !url.startsWith('blob:') &&
+                !tabCode.test(new URL(url).pathname) &&
                 !invoiceReader.test(new URL(url).pathname) &&
                 !comparisonCode.test(new URL(url).pathname) &&
                 !validationCode.test(new URL(url).pathname),
