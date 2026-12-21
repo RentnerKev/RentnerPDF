@@ -12,6 +12,7 @@ import {
 } from '../pdf/invoice.tsx'
 import { viewerInvoice } from '../viewer/invoice.ts'
 import { containsColor, revisionColors } from '../viewer/markers.ts'
+import { featureChecks } from './features.ts'
 import { compareXmlInvoices } from './xml-invoices.ts'
 
 /** How a call settled, as data Playwright can read. */
@@ -85,6 +86,9 @@ const throwingWorker = (): Worker =>
 const checks = {
     /** readXmlInvoice() next to the DOMParser of the browser. */
     xmlInvoices: compareXmlInvoices,
+
+    /** Page export, merging and render progress in the worker. */
+    ...featureChecks,
 
     /** The browser's isolation state; the worker engine must not need it. */
     isolation: () => ({

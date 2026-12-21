@@ -82,6 +82,34 @@ test('the WebAssembly smoke also renders through the worker from the root', () =
     expect(smokeSource('native')).not.toContain('@rentnerkev/pdf/worker')
 })
 
+test('both smokes export, merge and report progress with the installed engines', () => {
+    const native = smokeSource('native')
+    expect(native).toContain(
+        'await native.exportPages(source, { pages: exportedPages })',
+    )
+    expect(native).toContain(
+        "const wasmEngine = await createEngine({ backend: 'wasm' })",
+    )
+    expect(native).toContain(
+        "throw new Error('WebAssembly merged other bytes')",
+    )
+    for (const mode of ['wasm', 'omit-optional', 'foreign'] as const) {
+        const source = smokeSource(mode)
+        expect(source).toContain(
+            'await engine.mergePdfs([exported, { pdf: source, pages: [1] }])',
+        )
+        expect(source).toContain(
+            "throw new Error('The worker engine exported other bytes')",
+        )
+        expect(source).toContain('await worker.render(twoPages, { onProgress:')
+    }
+    for (const mode of ['native', 'wasm'] as const) {
+        const source = smokeSource(mode)
+        expect(source).toContain("error.code !== 'INVALID_PAGE_SELECTION'")
+        expect(source).toContain("updates.at(-1)?.stage !== 'done'")
+    }
+})
+
 test('both smokes check Engine.version against the package version', () => {
     const native = smokeSource('native')
     expect(native).toContain("createEngine({ backend: 'native' })")

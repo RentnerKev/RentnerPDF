@@ -1,0 +1,34 @@
+// Steps that the browser tests of the worker checks page share.
+import { expect, type Page, test } from '@playwright/test'
+import type { Checks } from '../src/checks/main.ts'
+
+/** Runs a check of checks.html in the page and returns its data. */
+export const runCheck = <Name extends keyof Checks>(
+    page: Page,
+    name: Name,
+): Promise<Awaited<ReturnType<Checks[Name]>>> =>
+    page.evaluate(
+        (check) =>
+            window.rentnerPdfChecks[check]() as Promise<
+                Awaited<ReturnType<Checks[Name]>>
+            >,
+        name,
+    )
+
+/**
+ * Opens checks.html before each test of the file and fails a test whose
+ * page threw.
+ */
+export function openChecksPage(): void {
+    const pageErrors = new WeakMap<Page, string[]>()
+    test.beforeEach(async ({ page }) => {
+        const errors: string[] = []
+        pageErrors.set(page, errors)
+        page.on('pageerror', (error) => errors.push(error.message))
+        await page.goto('/checks.html')
+        await expect(page.locator('body')).toHaveAttribute('data-ready', 'true')
+    })
+    test.afterEach(({ page }) => {
+        expect(pageErrors.get(page)).toEqual([])
+    })
+}

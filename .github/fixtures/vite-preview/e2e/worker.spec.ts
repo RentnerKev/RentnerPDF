@@ -1,38 +1,14 @@
-import { expect, type Page, test } from '@playwright/test'
-import type { Checks } from '../src/checks/main.ts'
+import { expect, test } from '@playwright/test'
+import { openChecksPage, runCheck } from './worker-helpers.ts'
 
 // The worker engine of the published package in a real browser: the
 // WebAssembly engine in a module worker, the worker protocol, cancellation
 // and the engine's lifecycle.
 
-const run = <Name extends keyof Checks>(
-    page: Page,
-    name: Name,
-): Promise<Awaited<ReturnType<Checks[Name]>>> =>
-    page.evaluate(
-        (check) =>
-            window.rentnerPdfChecks[check]() as Promise<
-                Awaited<ReturnType<Checks[Name]>>
-            >,
-        name,
-    )
-
-const pageErrors = new WeakMap<Page, string[]>()
-
-test.beforeEach(async ({ page }) => {
-    const errors: string[] = []
-    pageErrors.set(page, errors)
-    page.on('pageerror', (error) => errors.push(error.message))
-    await page.goto('/checks.html')
-    await expect(page.locator('body')).toHaveAttribute('data-ready', 'true')
-})
-
-test.afterEach(({ page }) => {
-    expect(pageErrors.get(page)).toEqual([])
-})
+openChecksPage()
 
 test('runs without cross-origin isolation', async ({ page }) => {
-    expect(await run(page, 'isolation')).toMatchObject({
+    expect(await runCheck(page, 'isolation')).toMatchObject({
         crossOriginIsolated: false,
     })
 })
@@ -40,7 +16,7 @@ test('runs without cross-origin isolation', async ({ page }) => {
 test('renders components, async data and context in the worker', async ({
     page,
 }) => {
-    const result = await run(page, 'render')
+    const result = await runCheck(page, 'render')
     expect(result.backend).toBe('wasm')
     expect(result.version).toMatch(/^\d+\.\d+\.\d+/)
     expect(result.header).toBe('%PDF-')
@@ -49,7 +25,7 @@ test('renders components, async data and context in the worker', async ({
 })
 
 test('keeps the page running while the worker renders', async ({ page }) => {
-    const { header, renderMs, ticks } = await run(page, 'responsive')
+    const { header, renderMs, ticks } = await runCheck(page, 'responsive')
     expect(header).toBe('%PDF-')
     // A blocked page would run no timer until the render ends.
     expect(ticks).toBeGreaterThanOrEqual(Math.floor(renderMs / 50))
@@ -58,7 +34,7 @@ test('keeps the page running while the worker renders', async ({ page }) => {
 test('engine errors from the worker become RentnerPdfErrors', async ({
     page,
 }) => {
-    expect(await run(page, 'engineError')).toMatchObject({
+    expect(await runCheck(page, 'engineError')).toMatchObject({
         ok: false,
         name: 'RentnerPdfError',
         code: 'UNSUPPORTED_IMAGE',
@@ -68,7 +44,7 @@ test('engine errors from the worker become RentnerPdfErrors', async ({
 test('a signal cancels a queued render at once; the render in the worker completes', async ({
     page,
 }) => {
-    const { aborted, abortMs, busy } = await run(page, 'cancelQueued')
+    const { aborted, abortMs, busy } = await runCheck(page, 'cancelQueued')
     expect(aborted).toMatchObject({
         ok: false,
         code: 'ABORTED',
@@ -79,7 +55,7 @@ test('a signal cancels a queued render at once; the render in the worker complet
 })
 
 test('a signal stops a component that waits for its data', async ({ page }) => {
-    const { aborted, abortMs, after } = await run(page, 'cancelEvaluation')
+    const { aborted, abortMs, after } = await runCheck(page, 'cancelEvaluation')
     expect(aborted).toMatchObject({ ok: false, code: 'ABORTED' })
     expect(abortMs).toBeLessThan(100)
     expect(after).toBe('%PDF-')
@@ -88,7 +64,7 @@ test('a signal stops a component that waits for its data', async ({ page }) => {
 test('close() cancels the render in progress and later calls; a new engine works', async ({
     page,
 }) => {
-    const { pending, later, font, recreated } = await run(
+    const { pending, later, font, recreated } = await runCheck(
         page,
         'closeWhileRendering',
     )
@@ -101,13 +77,13 @@ test('close() cancels the render in progress and later calls; a new engine works
 test('a worker that fails to load rejects createWorkerEngine()', async ({
     page,
 }) => {
-    const result = await run(page, 'failingWorker')
+    const result = await runCheck(page, 'failingWorker')
     expect(result).toMatchObject({ ok: false })
     expect(result.ok ? '' : result.message).toContain('render worker failed')
 })
 
 test('a wrong assetBaseUrl rejects createWorkerEngine()', async ({ page }) => {
-    const result = await run(page, 'missingAssets')
+    const result = await runCheck(page, 'missingAssets')
     expect(result).toMatchObject({ ok: false })
     expect(result.ok ? '' : result.message).toContain(
         'Cannot load the RentnerPDF WebAssembly engine',
@@ -115,7 +91,7 @@ test('a wrong assetBaseUrl rejects createWorkerEngine()', async ({ page }) => {
 })
 
 test('the caller’s font and image bytes stay usable', async ({ page }) => {
-    expect(await run(page, 'callerBuffers')).toEqual({
+    expect(await runCheck(page, 'callerBuffers')).toEqual({
         header: '%PDF-',
         kept: true,
     })
@@ -124,7 +100,7 @@ test('the caller’s font and image bytes stay usable', async ({ page }) => {
 test('wasmModule takes the module from @rentnerkev/pdf/wasm-binary?url', async ({
     page,
 }) => {
-    const { url, header } = await run(page, 'wasmModuleUrl')
+    const { url, header } = await runCheck(page, 'wasmModuleUrl')
     expect(url).toMatch(/\.wasm$/)
     expect(header).toBe('%PDF-')
 })
@@ -132,7 +108,7 @@ test('wasmModule takes the module from @rentnerkev/pdf/wasm-binary?url', async (
 test('opens PDF bytes and direct layout, scales pages, and cancels render work', async ({
     page,
 }) => {
-    const result = await run(page, 'viewer')
+    const result = await runCheck(page, 'viewer')
     expect(result).toMatchObject({
         pageCount: 1,
         callerKeptBytes: true,
