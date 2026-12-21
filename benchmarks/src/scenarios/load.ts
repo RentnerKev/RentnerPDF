@@ -17,9 +17,10 @@ export const massScenario: MassScenario = {
         workers: [1, 2, 4, 8, 16],
         scalingBatch: referenceMassRun.documents,
         largeBatch: 10_000,
+        eInvoiceWorkers: [1, referenceMassRun.workers],
     },
-    quick: { workers: [1, 2], scalingBatch: 24 },
-    note: 'Libraries that render on the calling thread run in a `worker_threads` pool (one engine per worker). The native engine measures concurrent `render()` calls and `renderMany()` on one engine. The 10,000-invoice batch runs with one worker per available CPU.',
+    quick: { workers: [1, 2], scalingBatch: 24, eInvoiceWorkers: [1] },
+    note: 'Libraries that render on the calling thread run in a `worker_threads` pool (one engine per worker). The native engine measures concurrent `render()` calls and `renderMany()` on one engine. The 10,000-invoice batch runs with one worker per available CPU. RentnerPDF also renders e-invoice batches that embed Factur-X XML.',
 }
 
 export const concurrencyScenario: ConcurrencyScenario = {

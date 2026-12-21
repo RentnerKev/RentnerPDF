@@ -87,6 +87,11 @@ export interface InvoiceScenario extends ScenarioBase {
     readonly invoice: InvoiceData
     /** Pre-formatted strings, built once outside the measured render. */
     readonly view: InvoiceView
+    /**
+     * Embeds the invoice as Factur-X XML (profile EN 16931): the S8
+     * e-invoice batches, rendered only by libraries with `eInvoice`.
+     */
+    readonly eInvoice?: boolean
 }
 
 export interface ReportScenario extends ScenarioBase {

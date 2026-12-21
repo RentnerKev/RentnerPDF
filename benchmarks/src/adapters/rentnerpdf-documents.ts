@@ -3,6 +3,7 @@
 // automatic runtime (`jsx(Text, { className, children })`). The own JSX
 // runtime, React and the factories each provide `h`, so S14 compares the
 // three authoring paths on the same trees (see the benchmark method in benchmarks/README.md).
+import type { EInvoiceOptions } from '../../../web/src/invoice/Types/presentation.ts'
 import { ledgerLayout } from '../lib/ledger.ts'
 import type { InvoiceView } from '../scenarios/Types/invoice-view.ts'
 import type { TableScenario } from '../scenarios/Types/scenario.ts'
@@ -64,7 +65,9 @@ export interface Logo {
 // margins, the item table with relative column widths, zebra rows and a rule
 // below the header row, totals in a 200 pt block, the footer with the bank
 // line and "Page x of y" 28 pt above the paper edge. Cells print the shared,
-// pre-formatted strings.
+// pre-formatted strings. The S8 e-invoices pass `eInvoice` to `Document`,
+// which embeds the invoice's Factur-X XML in a PDF/A-3b file; PDF/A needs
+// a creation date, the invoice's issue date.
 const muted = 'text-[7pt] text-[#6b7280]'
 const headerClass = 'border-b border-[#111827] py-[4pt] font-bold'
 const rowClass = 'py-[3pt] even:bg-[#f3f4f6]'
@@ -74,6 +77,7 @@ export function invoiceDocument<N>(
     h: Build<N>,
     view: InvoiceView,
     logo: Logo,
+    eInvoice?: EInvoiceOptions,
 ): N {
     const columns = view.columns.map((column) => ({
         width: `${column.weight}fr`,
@@ -85,6 +89,9 @@ export function invoiceDocument<N>(
         )
     return h('Document', {
         title: view.title,
+        ...(eInvoice === undefined
+            ? {}
+            : { eInvoice, creationDate: eInvoice.invoice.issueDate }),
         children: h('Page', {
             size: 'A4',
             className: 'pt-14 px-19 pb-[64pt] text-[9pt] leading-[normal]',

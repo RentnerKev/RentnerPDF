@@ -84,4 +84,9 @@ export interface Library {
      * engine's streaming batch API. Default: `workers`.
      */
     readonly parallelism?: Parallelism
+    /**
+     * Embeds an invoice scenario's Factur-X XML when it asks for it
+     * (`eInvoice`): runs the S8 e-invoice batches.
+     */
+    readonly eInvoice?: boolean
 }

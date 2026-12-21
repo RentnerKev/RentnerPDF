@@ -23,7 +23,7 @@ const renderBatch = async (): Promise<void> => {
         const index = Atomics.add(counter, 0, 1)
         if (index >= data.documents) break
         // eslint-disable-next-line no-await-in-loop -- a worker renders one document at a time
-        const bytes = await renderer.render(batchScenario(index))
+        const bytes = await renderer.render(batchScenario(index, data.eInvoice))
         rendered += 1
         if (!looksLikePdf(bytes)) invalid += 1
         if (wanted.has(index)) post({ type: 'sample', index, bytes })
@@ -32,7 +32,7 @@ const renderBatch = async (): Promise<void> => {
 }
 
 const { renderer } = await setupRenderer(data.library)
-await renderer.render(batchScenario(0))
+await renderer.render(batchScenario(0, data.eInvoice))
 port.once('message', () => {
     void renderBatch()
 })

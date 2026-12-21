@@ -19,6 +19,11 @@ export interface MassPlan {
      * rule 4); `undefined` skips it.
      */
     readonly largeBatch?: number
+    /**
+     * Workers of the e-invoice batches (`scalingBatch` invoices each) of
+     * the libraries with `eInvoice`.
+     */
+    readonly eInvoiceWorkers: readonly number[]
 }
 
 /**

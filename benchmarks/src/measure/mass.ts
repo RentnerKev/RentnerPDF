@@ -1,7 +1,8 @@
 // S8: renders one batch of distinct invoices in a fresh process and prints
 // a `MassPoint` as the last stdout line. Libraries with `parallelism:
 // 'workers'` render in a `worker_threads` pool (fairness rule 4), the
-// native engine with concurrent `render()` calls or `renderMany()`.
+// native engine with concurrent `render()` calls or `renderMany()`. An
+// e-invoice batch embeds every invoice's Factur-X XML.
 import { writeFile } from 'node:fs/promises'
 import { Worker } from 'node:worker_threads'
 import { libraries } from '../adapters/index.ts'
@@ -32,8 +33,9 @@ const nativeBatch = async (
     parallelism: Exclude<Parallelism, 'workers'>,
 ): Promise<BatchOutcome> => {
     const { renderer } = await setupRenderer(job.library)
+    const eInvoice = job.eInvoice === true
     // Warm-up, as in every pool worker.
-    await renderer.render(batchScenario(0))
+    await renderer.render(batchScenario(0, eInvoice))
     const wanted = new Set(job.samples)
     const samples = new Map<number, Uint8Array>()
     let next = 0
@@ -50,12 +52,12 @@ const nativeBatch = async (
             next += 1
             if (index >= job.documents) return
             // eslint-disable-next-line no-await-in-loop -- each lane renders one document at a time
-            check(index, await renderer.render(batchScenario(index)))
+            check(index, await renderer.render(batchScenario(index, eInvoice)))
         }
     }
     function* scenarios() {
         for (let index = 0; index < job.documents; index += 1) {
-            yield batchScenario(index)
+            yield batchScenario(index, eInvoice)
         }
     }
     const readyRssBytes = process.memoryUsage().rss
@@ -93,6 +95,7 @@ const poolBatch = async (job: MassJob): Promise<BatchOutcome> => {
         library: job.library,
         documents: job.documents,
         samples: job.samples,
+        eInvoice: job.eInvoice === true,
         counter: new SharedArrayBuffer(4),
     }
     const workers = Array.from(
@@ -150,7 +153,11 @@ const poolBatch = async (job: MassJob): Promise<BatchOutcome> => {
 
 const main = async (): Promise<void> => {
     const job = parseJob(process.argv.slice(2), isMassJob)
-    const parallelism = libraries[job.library].parallelism ?? 'workers'
+    const library = libraries[job.library]
+    if (job.eInvoice === true && library.eInvoice !== true) {
+        throw new Error(`${job.library} does not embed e-invoices`)
+    }
+    const parallelism = library.parallelism ?? 'workers'
     const outcome =
         parallelism === 'workers'
             ? await poolBatch(job)
@@ -179,6 +186,7 @@ const main = async (): Promise<void> => {
         cpuMsPerDocument: outcome.cpuMs / job.documents,
         maxRssBytes: maxRssBytes(),
         readyRssBytes: outcome.readyRssBytes,
+        ...(job.eInvoice === true ? { eInvoice: true } : {}),
     }
     printResult(point)
 }
