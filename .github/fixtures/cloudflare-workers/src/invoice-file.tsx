@@ -36,7 +36,10 @@ export async function invoiceFile(engine: Engine): Promise<Response> {
     const exported = await exportPages(pdf, { pages: [0] })
     const merged = await mergePdfs([pdf, exported])
     return Response.json({
-        invoice: invoice && [invoice.name, new TextDecoder().decode(invoice.xml)],
+        invoice: invoice && [
+            invoice.name,
+            new TextDecoder().decode(invoice.xml),
+        ],
         exported: isPdf(exported),
         merged: isPdf(merged),
     })
