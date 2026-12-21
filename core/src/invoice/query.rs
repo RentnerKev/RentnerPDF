@@ -7,8 +7,9 @@ use std::cell::Cell;
 use crate::xml::{Document, Locations, Node};
 
 use super::model::{
-    AllowanceCharge, Amount, BinaryObject, Classification, Date, Identifier, Location, Profile,
-    Quantity, Value,
+    AllowanceCharge, Amount, BinaryObject, Classification, Date, Identifier, ItemAttribute, Line,
+    Location, Note, PaymentMeans, PrecedingInvoice, Profile, Quantity, SupportingDocument,
+    TaxSubtotal, Value,
 };
 
 pub(super) const CII: &str = "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100";
@@ -112,28 +113,76 @@ pub(super) fn attribute_value<'a>(element: Option<Node<'a, '_>>, local: &str) ->
         .map(|attribute| trim(attribute.value()))
 }
 
+/// A part of the model that an element can repeat, with its size in bytes
+/// on 64-bit targets: the budget of the model is the same on every target.
+pub(super) trait Repeated {
+    const BYTES: usize;
+}
+
+impl Repeated for Line {
+    const BYTES: usize = 2944;
+}
+
+impl Repeated for AllowanceCharge {
+    const BYTES: usize = 1104;
+}
+
+impl Repeated for TaxSubtotal {
+    const BYTES: usize = 784;
+}
+
+impl Repeated for PaymentMeans {
+    const BYTES: usize = 592;
+}
+
+impl Repeated for SupportingDocument {
+    const BYTES: usize = 512;
+}
+
+impl Repeated for PrecedingInvoice {
+    const BYTES: usize = 272;
+}
+
+impl Repeated for Classification {
+    const BYTES: usize = 240;
+}
+
+impl Repeated for Note {
+    const BYTES: usize = 192;
+}
+
+impl Repeated for ItemAttribute {
+    const BYTES: usize = 192;
+}
+
+impl Repeated for Identifier {
+    const BYTES: usize = 160;
+}
+
 /// Turns elements into values with their locations.
 pub(super) struct Reader {
     locations: Locations,
-    /// The bytes that the paths of the locations may still take. Each value
-    /// repeats the names of its ancestors, so paths can take far more than
-    /// the XML: long names on many values.
-    path_budget: Cell<usize>,
-    /// True once a path did not fit the budget.
+    /// The bytes that the paths of the locations and the repeated parts of
+    /// the model may still take. Each value repeats the names of its
+    /// ancestors and each part has room for all of its values, so both can
+    /// take far more than the XML: long names on many values, or many
+    /// empty elements such as `<cac:InvoiceLine/>`.
+    budget: Cell<usize>,
+    /// True once the model did not fit the budget.
     exhausted: Cell<bool>,
 }
 
 impl Reader {
-    /// A reader whose paths take at most `path_budget` bytes.
-    pub(super) fn new(document: &Document<'_>, path_budget: usize) -> Self {
+    /// A reader whose model takes at most `budget` bytes.
+    pub(super) fn new(document: &Document<'_>, budget: usize) -> Self {
         Self {
             locations: Locations::new(document),
-            path_budget: Cell::new(path_budget),
+            budget: Cell::new(budget),
             exhausted: Cell::new(false),
         }
     }
 
-    /// True if the paths took more than the budget: the reading is incomplete.
+    /// True if the model took more than the budget: the reading is incomplete.
     pub(super) fn exhausted(&self) -> bool {
         self.exhausted.get()
     }
@@ -143,18 +192,41 @@ impl Reader {
         &self.locations
     }
 
+    /// Takes `bytes` of the budget, or nothing ever again once they do not
+    /// fit.
+    fn take(&self, bytes: usize) -> bool {
+        let left = self.budget.get();
+        if self.exhausted.get() || bytes > left {
+            self.exhausted.set(true);
+            return false;
+        }
+        self.budget.set(left - bytes);
+        true
+    }
+
+    /// The elements of a repeated part of `bytes` each, as [`Repeated`]
+    /// has them, or none beyond the budget: they count before any is read.
+    pub(super) fn repeated<'a, 'input>(
+        &self,
+        elements: Vec<Node<'a, 'input>>,
+        bytes: usize,
+    ) -> Vec<Node<'a, 'input>> {
+        if self.take(elements.len().saturating_mul(bytes)) {
+            elements
+        } else {
+            Vec::new()
+        }
+    }
+
     /// The path of an element followed by `suffix`; empty beyond the budget.
     fn path(&self, element: Node<'_, '_>, suffix: &str) -> String {
         let length = self
             .locations
             .path_len(element)
             .saturating_add(suffix.len());
-        let left = self.path_budget.get();
-        if self.exhausted.get() || length > left {
-            self.exhausted.set(true);
+        if !self.take(length) {
             return String::new();
         }
-        self.path_budget.set(left - length);
         let mut path = String::with_capacity(length);
         self.locations.write_path(element, &mut path);
         path.push_str(suffix);
@@ -172,13 +244,16 @@ impl Reader {
 
     /// The value of an element, or None without one.
     pub(super) fn value(&self, element: Option<Node<'_, '_>>) -> Option<Value> {
-        let element = element?;
+        element.map(|element| self.value_of(element))
+    }
+
+    fn value_of(&self, element: Node<'_, '_>) -> Value {
         let text = element.own_text().into_owned();
-        Some(Value {
+        Value {
             value: trim(&text).to_owned(),
             text,
             location: self.location(element),
-        })
+        }
     }
 
     /// The value of the first element along the path.
@@ -223,18 +298,22 @@ impl Reader {
     }
 
     pub(super) fn identifier(&self, element: Option<Node<'_, '_>>) -> Option<Identifier> {
-        Some(Identifier {
-            value: self.value(element)?,
-            scheme: self.attribute(element, "schemeID"),
-        })
+        element.map(|element| self.identifier_of(element))
     }
 
-    pub(super) fn classification(&self, element: Option<Node<'_, '_>>) -> Option<Classification> {
-        Some(Classification {
-            value: self.value(element)?,
-            scheme: self.attribute(element, "listID"),
-            scheme_version: self.attribute(element, "listVersionID"),
-        })
+    pub(super) fn identifier_of(&self, element: Node<'_, '_>) -> Identifier {
+        Identifier {
+            value: self.value_of(element),
+            scheme: self.attribute(Some(element), "schemeID"),
+        }
+    }
+
+    pub(super) fn classification_of(&self, element: Node<'_, '_>) -> Classification {
+        Classification {
+            value: self.value_of(element),
+            scheme: self.attribute(Some(element), "listID"),
+            scheme_version: self.attribute(Some(element), "listVersionID"),
+        }
     }
 
     pub(super) fn binary_object(&self, element: Option<Node<'_, '_>>) -> Option<BinaryObject> {
@@ -313,16 +392,21 @@ pub(super) fn profile(specification_id: Option<&Value>) -> Option<Profile> {
     }
 }
 
-/// True for the indicator of a charge, as xs:boolean writes it.
-fn is_charge(indicator: Option<&Value>) -> bool {
-    indicator.is_some_and(|indicator| indicator.value == "true" || indicator.value == "1")
-}
-
-/// Allowances and charges apart, each in the order of the XML.
+/// The allowances and charges of `elements`, each in the order of the XML
+/// and read at their exact size: a charge has the indicator at `path` true,
+/// as xs:boolean writes it.
 pub(super) fn split_charges(
-    entries: Vec<AllowanceCharge>,
+    r: &Reader,
+    elements: Vec<Node<'_, '_>>,
+    path: &str,
+    read: impl Fn(Node<'_, '_>) -> AllowanceCharge,
 ) -> (Vec<AllowanceCharge>, Vec<AllowanceCharge>) {
-    entries
+    let (allowances, charges): (Vec<_>, Vec<_>) = r
+        .repeated(elements, AllowanceCharge::BYTES)
         .into_iter()
-        .partition(|entry| !is_charge(entry.charge_indicator.as_ref()))
+        .partition(|element| !has_value(*element, path, "true") && !has_value(*element, path, "1"));
+    (
+        allowances.into_iter().map(&read).collect(),
+        charges.into_iter().map(&read).collect(),
+    )
 }

@@ -53,15 +53,17 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<Cow<'_, str>, DecodeError> {
             None => (Cow::Borrowed("utf-8"), Encoding::Utf8),
             Some(label) => {
                 let lowercase = label.to_ascii_lowercase();
-                if lowercase.starts_with("utf16") || lowercase.starts_with("utf-16") {
-                    return Err(DecodeError::Utf16WithoutByteOrderMark(label.to_owned()));
-                }
                 let encoding = LABELS
                     .binary_search_by(|(known, _)| known.cmp(&lowercase.as_str()))
                     .ok()
                     .and_then(|index| LABELS.get(index))
                     .map(|(_, encoding)| *encoding)
                     .ok_or_else(|| DecodeError::Unsupported(label.to_owned()))?;
+                // The declaration was readable as ASCII: the bytes are no
+                // UTF-16, whichever of its labels it names.
+                if matches!(encoding, Encoding::Utf16Be | Encoding::Utf16Le) {
+                    return Err(DecodeError::Utf16WithoutByteOrderMark(label.to_owned()));
+                }
                 (Cow::Owned(label.to_owned()), encoding)
             }
         },
