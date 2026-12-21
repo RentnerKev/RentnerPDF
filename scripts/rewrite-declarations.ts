@@ -11,8 +11,8 @@ import {
     type Node,
     type SourceFile,
     type StringLiteral,
-} from 'typescript/unstable/ast'
-import { API } from 'typescript/unstable/async'
+} from 'typescript/ast'
+import { API } from 'typescript/async'
 
 /** Gets the literal from an import, re-export, import type or augmentation. */
 function moduleSpecifier(node: Node): Node | undefined {
@@ -99,7 +99,7 @@ export async function forEachDeclaration(
 ): Promise<void> {
     const api = new API({ cwd })
     try {
-        const snapshot = await api.updateSnapshot({ openFiles: files })
+        const snapshot = await api.createSnapshot({ openFiles: files })
         const sources = await Promise.all(
             files.map(async (file) => {
                 const project = await snapshot.getDefaultProjectForFile(file)
