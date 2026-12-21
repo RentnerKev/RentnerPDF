@@ -27,11 +27,11 @@
         "unpdf": "3.1.0"
     },
     "devDependencies": {
-        "@types/bun": "1.4.5",
+        "@types/bun": "1.5.0",
         "@types/node": "26.6.12",
         "@types/pdfkit": "0.17.7",
         "@types/pdfmake": "0.3.6",
         "@types/react": "19.3.4",
-        "typescript": "7.0.2"
+        "typescript": "7.1.2"
     }
 }
