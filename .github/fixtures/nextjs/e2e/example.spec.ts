@@ -1,8 +1,9 @@
 import { readFile } from 'node:fs/promises'
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
-// The example for React developers (#321): an existing PDF in the viewer and
-// the live preview of an invoice, laid out by the server or in the browser.
+// The example for React developers (#321): an existing PDF in the viewer, the
+// live preview of an invoice, laid out by the server or in the browser, and
+// e-invoices in the viewer (#374).
 
 const region = (page: Page, name: string): Locator =>
     page.getByRole('region', { name, exact: true })
@@ -34,6 +35,53 @@ test('the viewer opens an existing PDF', async ({ page }) => {
     await expect(pageText(viewer)).toContainText('Invoice 2026-001')
     await viewer.getByRole('button', { name: 'Next page' }).click()
     await expect(pageText(viewer, 1)).toContainText('Total')
+})
+
+/** The verdict of the validation in the invoice view. */
+const verdict = (data: Locator): Locator =>
+    data
+        .locator('section')
+        .filter({
+            has: data
+                .page()
+                .getByRole('heading', { level: 3, name: 'Validation' }),
+        })
+        .getByRole('status')
+
+/** A button of the invoice, in the footer beside its panel. */
+const invoiceButton = (data: Locator, name: string): Locator =>
+    data.locator('xpath=..').getByRole('button', { name, exact: true })
+
+test('the viewer compares and validates the data of a Factur-X PDF', async ({
+    page,
+}) => {
+    await page.goto('/e-invoice')
+    await expect(pageText(region(page, 'PDF viewer'))).toContainText(
+        'Rechnung RE-2026-0042',
+    )
+    const data = region(page, 'Invoice data')
+    await expect(
+        data.getByRole('status').filter({ hasText: 'matching' }),
+    ).toHaveText('15 matching')
+    await expect(verdict(data)).toHaveText('Valid: no errors or warnings.')
+})
+
+test('the viewer shows an XRechnung and saves it as a PDF', async ({
+    page,
+}) => {
+    await page.goto('/xrechnung')
+    const data = region(page, 'Invoice data')
+    await expect(data.locator('dl > div').first()).toHaveText(
+        'Invoice numberRE-2026-0042',
+    )
+    await expect(verdict(data)).toHaveText('Valid: no errors or warnings.')
+
+    const downloading = page.waitForEvent('download')
+    await invoiceButton(data, 'Download PDF').click()
+    const download = await downloading
+    expect(download.suggestedFilename()).toBe('xrechnung.pdf')
+    const pdf = await readFile(await download.path())
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
 })
 
 for (const { name, path, isLocal } of [

@@ -32,7 +32,7 @@ import type {
     RenderResult,
     XmlInvoiceReport,
 } from '../../index.ts'
-import { getInvoiceFile, render } from '../../index.ts'
+import { getInvoiceFile, render, validateXmlInvoice } from '../../index.ts'
 import { renderToPdfDetailed } from '../../react.ts'
 import type { WorkerEngine } from '../../worker.ts'
 import { pageCount, pdfText } from '../fixtures.ts'
@@ -48,6 +48,20 @@ const read = (file: string): string =>
 
 const isPdf = (bytes: Uint8Array): boolean =>
     new TextDecoder().decode(bytes.subarray(0, 5)) === '%PDF-'
+
+const sha256 = (bytes: Uint8Array): string =>
+    createHash('sha256').update(bytes).digest('hex')
+
+/** The Factur-X PDF and the XRechnung that an example app opens. */
+const exampleInvoices = (
+    example: string,
+): [pdf: Uint8Array<ArrayBuffer>, xml: Uint8Array<ArrayBuffer>] => {
+    const bytes = (name: string) =>
+        new Uint8Array(
+            readFileSync(join(root, 'examples', example, 'public', name)),
+        )
+    return [bytes('invoice.pdf'), bytes('xrechnung.xml')]
+}
 
 const modules = [
     'usage/quick-start.tsx',
@@ -532,33 +546,70 @@ describe('recipe snippets', () => {
         expect(errors.some((error) => error.startsWith('BR-02 at '))).toBe(true)
     })
 
-    test('the ZUGFeRD recipe stores the validation report of a received invoice', async () => {
+    test('the ZUGFeRD recipe stores the validation report of an uploaded PDF or XML invoice', async () => {
         const storeInvoiceReport = exported<
             (
-                upload: Uint8Array,
+                upload: File,
                 path: string,
             ) => Promise<XmlInvoiceReport | undefined>
         >('recipes/zugferd-report.ts', 'storeInvoiceReport')
         const pdf = cleanResult('recipes/zugferd.tsx').pdf
         const path = join(workspace, 'invoice-report.json')
-        const report = await storeInvoiceReport(pdf, path)
+        const report = await storeInvoiceReport(
+            new File([pdf], 'RE-2026-0042.pdf'),
+            path,
+        )
         const invoice = await getInvoiceFile(pdf)
         expect(report).toMatchObject({
             format: 'rentnerpdf-invoice-validation',
             file: {
                 name: invoice!.name,
                 size: invoice!.xml.byteLength,
-                sha256: createHash('sha256').update(invoice!.xml).digest('hex'),
+                sha256: sha256(invoice!.xml),
             },
             status: 'valid',
+            profile: 'EN 16931',
             errors: 0,
         })
         expect(readFileSync(path, 'utf8')).toBe(
             `${JSON.stringify(report, null, 2)}\n`,
         )
+
+        const [, xml] = exampleInvoices('nextjs')
         expect(
-            await storeInvoiceReport(await render({ pages: [{}] }), path),
+            await storeInvoiceReport(new File([xml], 'xrechnung.xml'), path),
+        ).toMatchObject({
+            file: { name: 'xrechnung.xml', sha256: sha256(xml) },
+            status: 'valid',
+            syntax: 'ubl-invoice',
+            profile: 'XRECHNUNG',
+        })
+        expect(
+            await storeInvoiceReport(
+                new File([await render({ pages: [{}] })], 'letter.pdf'),
+                path,
+            ),
         ).toBeUndefined()
+    })
+
+    test('the example apps open the same valid Factur-X PDF and XRechnung', async () => {
+        const [pdf, xml] = exampleInvoices('nextjs')
+        expect(exampleInvoices('tanstack-start')).toEqual([pdf, xml])
+        const embedded = await getInvoiceFile(pdf)
+        expect(embedded?.name).toBe('factur-x.xml')
+        const [inPdf, alone] = await Promise.all(
+            [embedded!.xml, xml].map((source) => validateXmlInvoice(source)),
+        )
+        expect(inPdf).toMatchObject({
+            status: 'valid',
+            profile: 'EN 16931',
+            findings: [],
+        })
+        expect(alone).toMatchObject({
+            status: 'valid',
+            profile: 'XRECHNUNG',
+            findings: [],
+        })
     })
 
     test('the Express, Fastify and Hono handlers send the same PDF', async () => {

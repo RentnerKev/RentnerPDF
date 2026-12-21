@@ -55,8 +55,9 @@ export interface PdfViewerToolbarOptions {
      */
     readonly annotations?: boolean
     /**
-     * The sidebar tab with the data of an embedded Factur-X or ZUGFeRD
-     * invoice. Off unless set here or opened with `sidebar="invoice"`.
+     * The sidebar tab with the data of an embedded Factur-X, ZUGFeRD or
+     * XRechnung invoice, its comparison with the pages and its validation.
+     * Off unless set here or opened with `sidebar="invoice"`.
      */
     readonly invoice?: boolean
     readonly print?: boolean
