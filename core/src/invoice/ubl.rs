@@ -4,11 +4,14 @@
 use crate::xml::Node;
 
 use super::model::{
-    Address, AllowanceCharge, Contact, CreditTransfer, Delivery, DirectDebit, Invoice, Item,
-    ItemAttribute, Line, Note, Party, Payment, PaymentCard, PaymentMeans, Period, PrecedingInvoice,
-    Price, SupportingDocument, Syntax, Tax, TaxSubtotal, Totals,
+    Address, AllowanceCharge, Classification, Contact, CreditTransfer, Delivery, DirectDebit,
+    Identifier, Invoice, Item, ItemAttribute, Line, Note, Party, Payment, PaymentCard,
+    PaymentMeans, Period, PrecedingInvoice, Price, SupportingDocument, Syntax, Tax, TaxSubtotal,
+    Totals,
 };
-use super::query::{Query, Reader, attribute_value, first_in, has_value, profile, split_charges};
+use super::query::{
+    Query, Reader, Repeated, attribute_value, first_in, has_value, profile, split_charges,
+};
 
 type Element<'a, 'input> = Option<Node<'a, 'input>>;
 
@@ -85,7 +88,8 @@ fn party(
             "cbc:CompanyID",
         ),
         tax_registration_id: r.text(other, "cbc:CompanyID"),
-        ids: party_ids(fields)
+        ids: r
+            .repeated(party_ids(fields), Identifier::BYTES)
             .into_iter()
             .filter(|id| !is_creditor_id(*id))
             .filter_map(|id| r.identifier(Some(id)))
@@ -130,8 +134,7 @@ fn allowances_and_charges(
     parent: Node<'_, '_>,
 ) -> (Vec<AllowanceCharge>, Vec<AllowanceCharge>) {
     split_charges(
-        parent
-            .all("cac:AllowanceCharge")
+        r.repeated(parent.all("cac:AllowanceCharge"), AllowanceCharge::BYTES)
             .into_iter()
             .map(|element| allowance_charge(r, element))
             .collect(),
@@ -187,7 +190,7 @@ fn payment_means(r: &Reader, element: Node<'_, '_>) -> PaymentMeans {
 }
 
 fn payment(r: &Reader, root: Node<'_, '_>) -> Payment {
-    let means = root.all("cac:PaymentMeans");
+    let means = r.repeated(root.all("cac:PaymentMeans"), PaymentMeans::BYTES);
     let creditor_id = party_ids(root.first("cac:AccountingSupplierParty/cac:Party"))
         .into_iter()
         .chain(party_ids(root.first("cac:PayeeParty")))
@@ -226,16 +229,22 @@ fn item(r: &Reader, element: Element<'_, '_>) -> Option<Item> {
         seller_id: r.text(element, "cac:SellersItemIdentification/cbc:ID"),
         buyer_id: r.text(element, "cac:BuyersItemIdentification/cbc:ID"),
         standard_id: r.identifier(element.first("cac:StandardItemIdentification/cbc:ID")),
-        classifications: element
-            .all("cac:CommodityClassification")
+        classifications: r
+            .repeated(
+                element.all("cac:CommodityClassification"),
+                Classification::BYTES,
+            )
             .into_iter()
             .filter_map(|classification| {
                 r.classification(classification.first("cbc:ItemClassificationCode"))
             })
             .collect(),
         origin_country: r.text(element, "cac:OriginCountry/cbc:IdentificationCode"),
-        attributes: element
-            .all("cac:AdditionalItemProperty")
+        attributes: r
+            .repeated(
+                element.all("cac:AdditionalItemProperty"),
+                ItemAttribute::BYTES,
+            )
             .into_iter()
             .map(|attribute| item_attribute(r, attribute))
             .collect(),
@@ -321,20 +330,32 @@ pub(super) fn read(r: &Reader, root: Node<'_, '_>, syntax: Syntax) -> Invoice {
     let credit_note = syntax == Syntax::UblCreditNote;
     let specification_id = r.text(root, "cbc:CustomizationID");
     let currency = r.text(root, "cbc:DocumentCurrencyCode");
-    let documents = root.all("cac:AdditionalDocumentReference");
+    let documents = r.repeated(
+        root.all("cac:AdditionalDocumentReference"),
+        SupportingDocument::BYTES,
+    );
     // A credit note has no ProjectReference but a document of type 50.
     let project_document = documents
         .iter()
         .position(|document| credit_note && has_type(*document, "50"));
-    // A second total can repeat the VAT in the currency of the tax office.
+    // A second total can repeat the VAT in the currency of the tax office,
+    // which may be the invoice currency too. The VAT of the invoice is the
+    // total with the breakdown; the currency tells two alike apart, and
+    // the first of the best rank wins.
     let tax_totals = root.all("cac:TaxTotal");
     let currency_value = currency.as_ref().map(|currency| currency.value.as_str());
-    let tax_total = tax_totals
-        .iter()
-        .position(|total| {
-            attribute_value(total.first("cbc:TaxAmount"), "currencyID") == currency_value
-        })
-        .or((!tax_totals.is_empty()).then_some(0));
+    let mut tax_total = None;
+    let mut best = u8::MAX;
+    for (index, total) in tax_totals.iter().enumerate() {
+        let rank = u8::from(total.first("cac:TaxSubtotal").is_none()) * 2
+            + u8::from(
+                attribute_value(total.first("cbc:TaxAmount"), "currencyID") != currency_value,
+            );
+        if rank < best {
+            best = rank;
+            tax_total = Some(index);
+        }
+    }
     let other_total = tax_totals
         .iter()
         .enumerate()
@@ -394,13 +415,13 @@ pub(super) fn read(r: &Reader, root: Node<'_, '_>, syntax: Syntax) -> Invoice {
         ),
         buyer_accounting_reference: r.text(root, "cbc:AccountingCost"),
         payment_terms: r.text(root, "cac:PaymentTerms/cbc:Note"),
-        notes: root
-            .all("cbc:Note")
+        notes: r
+            .repeated(root.all("cbc:Note"), Note::BYTES)
             .into_iter()
             .map(|element| note(r, element))
             .collect(),
-        preceding_invoices: root
-            .all("cac:BillingReference")
+        preceding_invoices: r
+            .repeated(root.all("cac:BillingReference"), PrecedingInvoice::BYTES)
             .into_iter()
             .map(|element| preceding_invoice(r, element))
             .collect(),
@@ -425,8 +446,8 @@ pub(super) fn read(r: &Reader, root: Node<'_, '_>, syntax: Syntax) -> Invoice {
             rounding_amount: amount("cbc:PayableRoundingAmount"),
             payable_amount: amount("cbc:PayableAmount"),
         },
-        tax_breakdown: tax_total
-            .all("cac:TaxSubtotal")
+        tax_breakdown: r
+            .repeated(tax_total.all("cac:TaxSubtotal"), TaxSubtotal::BYTES)
             .into_iter()
             .map(|element| tax_subtotal(r, element))
             .collect(),
@@ -438,12 +459,15 @@ pub(super) fn read(r: &Reader, root: Node<'_, '_>, syntax: Syntax) -> Invoice {
             })
             .map(|(_, element)| supporting_document(r, *element))
             .collect(),
-        lines: root
-            .all(if credit_note {
-                "cac:CreditNoteLine"
-            } else {
-                "cac:InvoiceLine"
-            })
+        lines: r
+            .repeated(
+                root.all(if credit_note {
+                    "cac:CreditNoteLine"
+                } else {
+                    "cac:InvoiceLine"
+                }),
+                Line::BYTES,
+            )
             .into_iter()
             .map(|element| line(r, element, credit_note))
             .collect(),

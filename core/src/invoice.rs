@@ -50,15 +50,19 @@ pub enum Source<'a> {
     Text(&'a str),
 }
 
-/// The bytes that the paths of the values may take per byte of XML text.
-/// Invoices take one to two: each value repeats the names of its
-/// ancestors, so this bounds documents with long names on many values.
-const PATH_BYTES_PER_XML_BYTE: usize = 8;
-/// The bytes that the paths may take in any document, however small.
-const MIN_PATH_BYTES: usize = 64 * 1024;
+/// The bytes that the model may take per byte of XML text: the paths of
+/// its values, and its repeated parts with their size on 64-bit targets.
+/// Invoices take two to four, compact ones without white space about
+/// eight. Each value repeats the names of its ancestors and each part has
+/// room for all of its values, so this bounds documents with long names on
+/// many values or with many empty elements.
+const MODEL_BYTES_PER_XML_BYTE: usize = 16;
+/// The bytes that the model may take in any document, however small.
+const MIN_MODEL_BYTES: usize = 64 * 1024;
 
-/// Resource limits of [`read`]. The paths of the values take at most eight
-/// bytes per byte of the XML besides.
+/// Resource limits of [`read`]. Besides, the model of the invoice takes at
+/// most sixteen bytes per byte of the XML: the paths of its values, and its
+/// repeated parts such as the lines with their size on 64-bit targets.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Limits {
     /// Bytes of the XML, or UTF-16 code units of text. Default 32 MiB.
@@ -149,16 +153,16 @@ struct Parsed<'a, 'input> {
     root: xml::Node<'a, 'input>,
     syntax: Syntax,
     reader: Reader,
-    path_budget: usize,
+    budget: usize,
 }
 
 impl Parsed<'_, '_> {
-    /// The locations of the elements, within the budget of the paths.
+    /// The locations of the elements, within the budget of the model.
     fn reader(&self) -> &Reader {
         &self.reader
     }
 
-    /// The business data, or the refusal when the paths took the budget.
+    /// The business data, or the refusal when it took more than the budget.
     fn invoice(&self) -> Result<Invoice, Reading> {
         let invoice = match self.syntax {
             Syntax::Cii => cii::read(&self.reader, self.root),
@@ -166,20 +170,14 @@ impl Parsed<'_, '_> {
                 ubl::read(&self.reader, self.root, self.syntax)
             }
         };
-        self.paths_fit()?;
-        Ok(invoice)
-    }
-
-    /// The refusal once a path did not fit the budget.
-    fn paths_fit(&self) -> Result<(), Reading> {
         if self.reader.exhausted() {
             let message = format!(
-                "The paths of the values are longer than {} bytes",
-                self.path_budget
+                "The model of the invoice is larger than {} bytes",
+                self.budget
             );
             return Err(unreadable(Reason::Limit, message, None));
         }
-        Ok(())
+        Ok(invoice)
     }
 }
 
@@ -250,15 +248,15 @@ fn parse<T>(
         (Some(query::UBL_CREDIT_NOTE), "CreditNote") => Syntax::UblCreditNote,
         _ => return Err(Reading::Unsupported),
     };
-    let path_budget = text
+    let budget = text
         .len()
-        .saturating_mul(PATH_BYTES_PER_XML_BYTE)
-        .max(MIN_PATH_BYTES);
+        .saturating_mul(MODEL_BYTES_PER_XML_BYTE)
+        .max(MIN_MODEL_BYTES);
     let parsed = Parsed {
         root,
         syntax,
-        reader: Reader::new(&document, path_budget),
-        path_budget,
+        reader: Reader::new(&document, budget),
+        budget,
     };
     Ok(use_parsed(&parsed))
 }

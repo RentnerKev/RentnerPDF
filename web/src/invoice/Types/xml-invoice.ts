@@ -9,8 +9,9 @@ import type {
 /**
  * @experimental Resource limits of `readXmlInvoice()` and
  * `validateXmlInvoice()`. Absent fields keep
- * their defaults; `Infinity` lifts one. Besides, the paths of the values
- * may take at most eight bytes per byte of the XML.
+ * their defaults; `Infinity` lifts one. Besides, the model of the invoice
+ * may take at most sixteen bytes per byte of the XML: the paths of its
+ * values and its repeated parts, such as the lines.
  */
 export interface XmlInvoiceLimits {
     /** Bytes of the XML, or UTF-16 code units of a string. Default 32 MiB. */

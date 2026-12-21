@@ -4,11 +4,14 @@
 use crate::xml::Node;
 
 use super::model::{
-    Address, AllowanceCharge, Contact, CreditTransfer, Date, Delivery, DirectDebit, Identifier,
-    Invoice, Item, ItemAttribute, Line, Note, Party, Payment, PaymentCard, PaymentMeans, Period,
-    PrecedingInvoice, Price, SupportingDocument, Syntax, Tax, TaxSubtotal, Totals, Value,
+    Address, AllowanceCharge, Classification, Contact, CreditTransfer, Date, Delivery, DirectDebit,
+    Identifier, Invoice, Item, ItemAttribute, Line, Note, Party, Payment, PaymentCard,
+    PaymentMeans, Period, PrecedingInvoice, Price, SupportingDocument, Syntax, Tax, TaxSubtotal,
+    Totals, Value,
 };
-use super::query::{Query, Reader, attribute_value, first_in, has_value, profile, split_charges};
+use super::query::{
+    Query, Reader, Repeated, attribute_value, first_in, has_value, profile, split_charges,
+};
 
 type Element<'a, 'input> = Option<Node<'a, 'input>>;
 
@@ -91,10 +94,10 @@ fn party(r: &Reader, element: Element<'_, '_>) -> Option<Party> {
         name: r.text(element, "ram:Name"),
         vat_id: registration("VA"),
         tax_registration_id: registration("FC"),
-        ids: element
-            .all("ram:ID")
+        ids: r
+            .repeated(element.all("ram:ID"), Identifier::BYTES)
             .into_iter()
-            .chain(element.all("ram:GlobalID"))
+            .chain(r.repeated(element.all("ram:GlobalID"), Identifier::BYTES))
             .filter_map(|id| r.identifier(Some(id)))
             .collect(),
         trading_name: r.text(legal, "ram:TradingBusinessName"),
@@ -137,11 +140,13 @@ fn allowances_and_charges(
     settlement: Element<'_, '_>,
 ) -> (Vec<AllowanceCharge>, Vec<AllowanceCharge>) {
     split_charges(
-        settlement
-            .all("ram:SpecifiedTradeAllowanceCharge")
-            .into_iter()
-            .map(|element| allowance_charge(r, element))
-            .collect(),
+        r.repeated(
+            settlement.all("ram:SpecifiedTradeAllowanceCharge"),
+            AllowanceCharge::BYTES,
+        )
+        .into_iter()
+        .map(|element| allowance_charge(r, element))
+        .collect(),
     )
 }
 
@@ -206,7 +211,10 @@ fn payment_means(r: &Reader, element: Node<'_, '_>) -> PaymentMeans {
 }
 
 fn payment(r: &Reader, settlement: Element<'_, '_>) -> Payment {
-    let means = settlement.all("ram:SpecifiedTradeSettlementPaymentMeans");
+    let means = r.repeated(
+        settlement.all("ram:SpecifiedTradeSettlementPaymentMeans"),
+        PaymentMeans::BYTES,
+    );
     let direct_debit = DirectDebit {
         mandate_reference: r.value(first_in(
             &settlement.all("ram:SpecifiedTradePaymentTerms"),
@@ -273,14 +281,20 @@ fn item(r: &Reader, element: Element<'_, '_>) -> Option<Item> {
         seller_id: r.text(element, "ram:SellerAssignedID"),
         buyer_id: r.text(element, "ram:BuyerAssignedID"),
         standard_id: r.identifier(element.first("ram:GlobalID")),
-        classifications: element
-            .all("ram:DesignatedProductClassification")
+        classifications: r
+            .repeated(
+                element.all("ram:DesignatedProductClassification"),
+                Classification::BYTES,
+            )
             .into_iter()
             .filter_map(|classification| r.classification(classification.first("ram:ClassCode")))
             .collect(),
         origin_country: r.text(element, "ram:OriginTradeCountry/ram:ID"),
-        attributes: element
-            .all("ram:ApplicableProductCharacteristic")
+        attributes: r
+            .repeated(
+                element.all("ram:ApplicableProductCharacteristic"),
+                ItemAttribute::BYTES,
+            )
             .into_iter()
             .map(|attribute| item_attribute(r, attribute))
             .collect(),
@@ -374,9 +388,12 @@ pub(super) fn read(r: &Reader, root: Node<'_, '_>) -> Invoice {
     let agreement = transaction.first("ram:ApplicableHeaderTradeAgreement");
     let delivery_terms = transaction.first("ram:ApplicableHeaderTradeDelivery");
     let settlement = transaction.first("ram:ApplicableHeaderTradeSettlement");
-    let documents = agreement.all("ram:AdditionalReferencedDocument");
+    let documents = r.repeated(
+        agreement.all("ram:AdditionalReferencedDocument"),
+        SupportingDocument::BYTES,
+    );
     let terms = settlement.all("ram:SpecifiedTradePaymentTerms");
-    let taxes = settlement.all("ram:ApplicableTradeTax");
+    let taxes = r.repeated(settlement.all("ram:ApplicableTradeTax"), TaxSubtotal::BYTES);
     let specification_id = r.text(
         context,
         "ram:GuidelineSpecifiedDocumentContextParameter/ram:ID",
@@ -427,13 +444,16 @@ pub(super) fn read(r: &Reader, root: Node<'_, '_>) -> Invoice {
             "ram:ReceivableSpecifiedTradeAccountingAccount/ram:ID",
         ),
         payment_terms: r.value(first_in(&terms, "ram:Description")),
-        notes: header
-            .all("ram:IncludedNote")
+        notes: r
+            .repeated(header.all("ram:IncludedNote"), Note::BYTES)
             .into_iter()
             .map(|element| note(r, element))
             .collect(),
-        preceding_invoices: settlement
-            .all("ram:InvoiceReferencedDocument")
+        preceding_invoices: r
+            .repeated(
+                settlement.all("ram:InvoiceReferencedDocument"),
+                PrecedingInvoice::BYTES,
+            )
             .into_iter()
             .map(|element| preceding_invoice(r, element))
             .collect(),
@@ -457,8 +477,11 @@ pub(super) fn read(r: &Reader, root: Node<'_, '_>) -> Invoice {
             .filter(|document| has_value(**document, "ram:TypeCode", "916"))
             .map(|element| supporting_document(r, *element))
             .collect(),
-        lines: transaction
-            .all("ram:IncludedSupplyChainTradeLineItem")
+        lines: r
+            .repeated(
+                transaction.all("ram:IncludedSupplyChainTradeLineItem"),
+                Line::BYTES,
+            )
             .into_iter()
             .map(|element| line(r, element))
             .collect(),

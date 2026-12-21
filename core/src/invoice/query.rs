@@ -7,8 +7,9 @@ use std::cell::Cell;
 use crate::xml::{Document, Locations, Node};
 
 use super::model::{
-    AllowanceCharge, Amount, BinaryObject, Classification, Date, Identifier, Location, Profile,
-    Quantity, Value,
+    AllowanceCharge, Amount, BinaryObject, Classification, Date, Identifier, ItemAttribute, Line,
+    Location, Note, PaymentMeans, PrecedingInvoice, Profile, Quantity, SupportingDocument,
+    TaxSubtotal, Value,
 };
 
 pub(super) const CII: &str = "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100";
@@ -112,28 +113,76 @@ pub(super) fn attribute_value<'a>(element: Option<Node<'a, '_>>, local: &str) ->
         .map(|attribute| trim(attribute.value()))
 }
 
+/// A part of the model that an element can repeat, with its size in bytes
+/// on 64-bit targets: the budget of the model is the same on every target.
+pub(super) trait Repeated {
+    const BYTES: usize;
+}
+
+impl Repeated for Line {
+    const BYTES: usize = 2944;
+}
+
+impl Repeated for AllowanceCharge {
+    const BYTES: usize = 1104;
+}
+
+impl Repeated for TaxSubtotal {
+    const BYTES: usize = 784;
+}
+
+impl Repeated for PaymentMeans {
+    const BYTES: usize = 592;
+}
+
+impl Repeated for SupportingDocument {
+    const BYTES: usize = 512;
+}
+
+impl Repeated for PrecedingInvoice {
+    const BYTES: usize = 272;
+}
+
+impl Repeated for Classification {
+    const BYTES: usize = 240;
+}
+
+impl Repeated for Note {
+    const BYTES: usize = 192;
+}
+
+impl Repeated for ItemAttribute {
+    const BYTES: usize = 192;
+}
+
+impl Repeated for Identifier {
+    const BYTES: usize = 160;
+}
+
 /// Turns elements into values with their locations.
 pub(super) struct Reader {
     locations: Locations,
-    /// The bytes that the paths of the locations may still take. Each value
-    /// repeats the names of its ancestors, so paths can take far more than
-    /// the XML: long names on many values.
-    path_budget: Cell<usize>,
-    /// True once a path did not fit the budget.
+    /// The bytes that the paths of the locations and the repeated parts of
+    /// the model may still take. Each value repeats the names of its
+    /// ancestors and each part has room for all of its values, so both can
+    /// take far more than the XML: long names on many values, or many
+    /// empty elements such as `<cac:InvoiceLine/>`.
+    budget: Cell<usize>,
+    /// True once the model did not fit the budget.
     exhausted: Cell<bool>,
 }
 
 impl Reader {
-    /// A reader whose paths take at most `path_budget` bytes.
-    pub(super) fn new(document: &Document<'_>, path_budget: usize) -> Self {
+    /// A reader whose model takes at most `budget` bytes.
+    pub(super) fn new(document: &Document<'_>, budget: usize) -> Self {
         Self {
             locations: Locations::new(document),
-            path_budget: Cell::new(path_budget),
+            budget: Cell::new(budget),
             exhausted: Cell::new(false),
         }
     }
 
-    /// True if the paths took more than the budget: the reading is incomplete.
+    /// True if the model took more than the budget: the reading is incomplete.
     pub(super) fn exhausted(&self) -> bool {
         self.exhausted.get()
     }
@@ -143,18 +192,41 @@ impl Reader {
         &self.locations
     }
 
+    /// Takes `bytes` of the budget, or nothing ever again once they do not
+    /// fit.
+    fn take(&self, bytes: usize) -> bool {
+        let left = self.budget.get();
+        if self.exhausted.get() || bytes > left {
+            self.exhausted.set(true);
+            return false;
+        }
+        self.budget.set(left - bytes);
+        true
+    }
+
+    /// The elements of a repeated part of `bytes` each, as [`Repeated`]
+    /// has them, or none beyond the budget: they count before any is read.
+    pub(super) fn repeated<'a, 'input>(
+        &self,
+        elements: Vec<Node<'a, 'input>>,
+        bytes: usize,
+    ) -> Vec<Node<'a, 'input>> {
+        if self.take(elements.len().saturating_mul(bytes)) {
+            elements
+        } else {
+            Vec::new()
+        }
+    }
+
     /// The path of an element followed by `suffix`; empty beyond the budget.
     fn path(&self, element: Node<'_, '_>, suffix: &str) -> String {
         let length = self
             .locations
             .path_len(element)
             .saturating_add(suffix.len());
-        let left = self.path_budget.get();
-        if self.exhausted.get() || length > left {
-            self.exhausted.set(true);
+        if !self.take(length) {
             return String::new();
         }
-        self.path_budget.set(left - length);
         let mut path = String::with_capacity(length);
         self.locations.write_path(element, &mut path);
         path.push_str(suffix);

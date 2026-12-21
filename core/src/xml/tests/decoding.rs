@@ -60,6 +60,42 @@ fn bytes_follow_the_byte_order_mark_or_the_declaration() {
 }
 
 #[test]
+fn utf16_without_a_byte_order_mark_is_refused_under_any_label() {
+    // The labels of UTF-16LE and UTF-16BE in the Encoding Standard.
+    for label in [
+        "UTF-16",
+        "utf-16le",
+        "UTF-16BE",
+        "ucs-2",
+        "unicode",
+        "csunicode",
+        "iso-10646-ucs-2",
+        "unicodefeff",
+        "unicodefffe",
+    ] {
+        // An even and an odd number of bytes.
+        for text in ["", "x"] {
+            assert_eq!(
+                decode(declared(label, text).as_bytes()),
+                Err(DecodeError::Utf16WithoutByteOrderMark(label.to_owned())),
+                "{label}"
+            );
+        }
+        // The byte order mark decides, whatever the declaration names.
+        let bytes = utf16le(&format!("\u{FEFF}{}", declared(label, "Käufer")));
+        assert!(
+            decode(&bytes).is_ok_and(|text| text.contains("<a>Käufer</a>")),
+            "{label}"
+        );
+    }
+    // A label of no encoding is unsupported, whatever it resembles.
+    assert_eq!(
+        decode(declared("utf16", "").as_bytes()),
+        Err(DecodeError::Unsupported("utf16".to_owned()))
+    );
+}
+
+#[test]
 fn a_long_declaration_keeps_its_encoding() {
     let spaces = " ".repeat(4096);
     let xml = format!("<?xml version=\"1.0\"{spaces}encoding=\"windows-1252\"?><a>Käufer</a>");
