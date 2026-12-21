@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
 import { memo, type ReactElement } from 'react'
+import { onDemand } from '../../on-demand.ts'
 import { InvoiceAllowanceCharges } from './Components/InvoiceAllowanceCharges.tsx'
 import { InvoiceComparison } from './Components/InvoiceComparison.tsx'
 import { InvoiceFieldGroups } from './Components/InvoiceFieldGroups.tsx'
@@ -11,15 +12,25 @@ import { InvoiceTotals } from './Components/InvoiceTotals.tsx'
 import { useInvoiceViewLogic } from './Hooks/useInvoiceViewLogic.ts'
 import type { InvoiceViewProps } from './Types/invoice-view.ts'
 
+// Its findings and their styles come with the first result.
+const InvoiceValidation = onDemand(
+    async () =>
+        (await import('./Components/InvoiceValidation.tsx')).InvoiceValidation,
+)
+
 /**
- * The whole invoice in sections, each left out without data. Findings of a
- * validation belong before the sections, above the data they point to. With
- * pages, the comparison with them comes first.
+ * The whole invoice in sections, each left out without data. The findings
+ * of the validation come before the sections, above the data they point
+ * to. With pages, the comparison with them comes first.
  */
 export const InvoiceView = memo(function InvoiceView({
     part,
     invoice,
     pages,
+    validation,
+    unstyled = false,
+    nonce,
+    onError,
 }: InvoiceViewProps): ReactElement {
     const { state, handler } = useInvoiceViewLogic(invoice)
     const { view, original, headingIds } = state
@@ -39,6 +50,17 @@ export const InvoiceView = memo(function InvoiceView({
                     {...values}
                     invoice={invoice}
                     pages={pages}
+                />
+            )}
+            {validation && (
+                <InvoiceValidation
+                    part={part}
+                    validation={validation}
+                    view={view}
+                    headingIds={headingIds}
+                    unstyled={unstyled}
+                    nonce={nonce}
+                    onError={onError}
                 />
             )}
             {view.document.length > 0 && (

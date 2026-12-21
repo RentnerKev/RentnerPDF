@@ -49,7 +49,7 @@ const messageOf = (
 export const ViewerInvoice = memo(function ViewerInvoice(
     props: ViewerInvoiceProps,
 ): ReactElement {
-    const { part, unstyled, nonce, isSource = false } = props
+    const { part, unstyled, nonce, onError, isSource = false } = props
     const { state, handler } = useViewerInvoice(props)
     const { invoice: reading } = state
     return (
@@ -67,6 +67,10 @@ export const ViewerInvoice = memo(function ViewerInvoice(
                         part={part}
                         invoice={reading.invoice}
                         pages={state.pages}
+                        validation={state.validation}
+                        unstyled={unstyled}
+                        nonce={nonce}
+                        onError={onError}
                     />
                 ) : (
                     <p

@@ -2077,21 +2077,36 @@ The tab is off by default. `toolbar={{ invoice: true }}` adds it, and `sidebar="
 - Each formatted value has the text of the XML as its tooltip. **Show original values** shows every value as the XML has it.
 - Line items, allowances and charges, the VAT breakdown and the totals are tables. The item name of a line with more data, such as a description, identifiers or allowances, is a button that opens it below the line.
 - The sidebar is wider while the tab is open.
-- It does not validate the invoice. [`validateXmlInvoice()`](#validate-invoice-xml) checks the XML against the rules of its profile.
 - Supporting documents appear with their references and file names; the tab does not save files embedded in the XML.
-- The tab reads the XML with the WebAssembly module of the reader on the page. Where the page cannot instantiate it, for example under a Content Security Policy without `'wasm-unsafe-eval'` in `script-src`, the viewer's worker reads the XML instead, as it compiles the PDF engine for such a page. The XML stays in the browser either way.
+- The tab reads and validates the XML with the WebAssembly module of the reader on the page. Where the page cannot instantiate it, for example under a Content Security Policy without `'wasm-unsafe-eval'` in `script-src`, the viewer's worker reads and validates the XML instead, as it compiles the PDF engine for such a page. The XML stays in the browser either way.
 - The [live preview](#live-preview) has no such tab.
 - An [invoice XML file](#invoice-xml-files) as the source shows the same view in place of the pages.
 
 **Comparison with the pages** comes first in the tab. It looks for the main values of the invoice data in the text of the pages: the invoice number, the issue and due dates, the names and VAT identifiers of the parties, the IBANs, the totals, and the rate, taxable amount and VAT amount of each VAT breakdown. Allowances, charges, prepaid and rounding amounts count when they are not zero; a VAT rate of zero does not, because pages name the exemption instead. Each value is **Matches**, **Differs**, **Not found** or **Not comparable**, values that differ first. A **Page** button beside a value goes to where the pages show it, and the pages highlight what the comparison found while the tab is open. The highlights are not in the list of marks and not in a saved PDF.
 
-The comparison is a heuristic. It reads the text of the pages, so it can miss a value, for example in an unusual layout, or take one from the wrong place. It does not replace a validation of the invoice with [`validateXmlInvoice()`](#validate-invoice-xml). Its rules:
+The comparison is a heuristic. It reads the text of the pages, so it can miss a value, for example in an unusual layout, or take one from the wrong place. It does not replace the validation of the invoice. Its rules:
 
 - Amounts, rates and dates count in German and English formats: `1.234,50`, `1,234.50`, `1234,50`, `19 %`, `7,5%`, `01.12.2026`, `1.12.26`, `2026-12-01`, `1. Dezember 2026`, `1 December 2026` and `Dec 1, 2026`. An amount needs exactly two decimals; its sign and currency are not compared. A date with slashes, such as `01/12/2026`, reads as day first or month first only where another slash date of the document can only be read one way, such as `25/12/2026`.
 - A value must stand on its own: `42` is not found in `RE-42`, and `Muster GmbH` not in `Muster GmbH & Co. KG`. IBANs and VAT identifiers may be written in groups. Invoice numbers and names with fewer than four letters or digits are compared only beside a label.
 - A German or English label, such as `Rechnungsnummer`, `Fällig am`, `USt-IdNr.` or `Amount due`, names the value after it on the same line. A short or common label, such as `Total` or `Datum`, counts only at the start of its line or cell, with no other words in that cell.
 - A value differs when a label for it shows another value. Where a label can name several values, such as `Gesamt` for the total with VAT and the amount due, another value under it counts only if the value itself is found nowhere.
 - A value is not comparable when no page has text, as on a scan, when the same label shows it and another value, when the pages write it only ambiguously, or when it is not found but a page has no text. Nothing counts as a match on a partial or ambiguous hit.
+
+**Validation** follows. Once the tab has read the invoice, it checks the XML with [`validateXmlInvoice()`](#validate-invoice-xml), with the same copy of the reader, and shows the result:
+
+| Result                              | The tab shows                                                                   |
+| ----------------------------------- | ------------------------------------------------------------------------------- |
+| No errors or warnings               | **Valid: no errors or warnings.**                                               |
+| Warnings only                       | **Valid with 2 warnings.**                                                      |
+| Errors                              | **Invalid: 3 errors, 1 warning.**                                               |
+| Factur-X MINIMUM or BASIC WL        | **Not validatable.** with the reason: these profiles do not conform to EN 16931 |
+| XML that the validation cannot read | **The validation could not read the XML.**                                      |
+
+- Below the verdict, the tab names the profile, the syntax and the rules: EN 16931, and for XRechnung also XRechnung 3.0.2. **Not checked** lists what the validation leaves out, such as elements the rules do not use and, for EXTENDED, the parts beyond EN 16931.
+- The findings follow in a list for each severity, errors first. Each list opens and closes with its summary, and only the first is open at first. A finding names its rule, the business terms it concerns (`BT-…` and `BG-…`), its message, and its line, column and path in the XML. A button for each section of the tab that shows those terms, such as **Parties**, moves the focus to that section.
+- At most 1,000 findings are listed; the tab says when there are more.
+- The validation is a technical check of the XML against these rules, not a legal or tax assessment of the invoice, and the tab says so.
+- The section and its findings load on demand with the first result. Another source or unmounting the viewer stops a validation without an error. Errors of the validation go to `onError`, and the tab says it could not validate the invoice.
 
 Without the interface, `getInvoiceFile()` of an opened PDF returns the name and the original XML:
 
@@ -2148,11 +2163,11 @@ The validation follows the rules as the KoSIT Validator 1.6.3 checks them with t
 
 `PdfViewer` also takes the XML of an electronic invoice as its `source`, such as an XRechnung file that arrives without a PDF. It tells XML from a PDF by the first KiB of the file, not by its name or MIME type: XML starts with markup, declares itself as XML or names a namespace, and holds no `%PDF-` header. A file named `invoice.pdf` that holds XML is shown as XML, and an HTML page, such as the error page of a server, still fails as a PDF.
 
-The viewer shows the invoice in place of the pages, as the [Invoice tab](#invoice-data) does and without `toolbar={{ invoice: true }}`. XML that holds no invoice the viewer can show, damaged XML and unsupported encodings get the same states as in the tab. **Download XML** saves the file byte for byte, named after `fileName` with `.xml`, the `File` or the URL, or else `document.xml`.
+The viewer shows the invoice in place of the pages, as the [Invoice tab](#invoice-data) does and without `toolbar={{ invoice: true }}`, with its validation first. XML that holds no invoice the viewer can show, damaged XML and unsupported encodings get the same states as in the tab. **Download XML** saves the file byte for byte, named after `fileName` with `.xml`, the `File` or the URL, or else `document.xml`.
 
 Once the viewer shows the invoice, **Download PDF** beside it saves the PDF that [`renderXmlInvoice()`](recipes/zugferd.md#invoices-as-xml) renders for the file, in English like the viewer, under the name of the XML file with `.pdf`, such as `RE-2026-0042.pdf` or `document.pdf`. The PDF is a view of the XML: it names the XML file and its SHA-256 hash as the original invoice and embeds no XML, so `getInvoiceFile()` finds nothing in it. While the PDF is written, the button is disabled; another source or unmounting the viewer stops it, and errors go to `onError`.
 
-For such a source, the browser loads only the WebAssembly module of the reader, `rentnerpdf_invoice.wasm`: not the PDF engine, its WebAssembly modules or the viewer's worker. For a URL whose path ends in `.pdf`, `PdfViewer` starts the PDF engine while the request is pending, as `openPdf()` does, and stops it again if the file is XML. For any other URL, it starts the engine once the first bytes show a PDF. Under a Content Security Policy without `'wasm-unsafe-eval'` in `script-src`, the viewer starts its worker only to read the XML: the worker loads the reader without the PDF engine and ends after reading.
+For such a source, the browser loads only the WebAssembly module of the reader, `rentnerpdf_invoice.wasm`: not the PDF engine, its WebAssembly modules or the viewer's worker. For a URL whose path ends in `.pdf`, `PdfViewer` starts the PDF engine while the request is pending, as `openPdf()` does, and stops it again if the file is XML. For any other URL, it starts the engine once the first bytes show a PDF. Under a Content Security Policy without `'wasm-unsafe-eval'` in `script-src`, the viewer starts its worker only to read the XML, and another to validate it: each loads the reader without the PDF engine and ends after its work.
 
 **Download PDF** loads the rest on its first click: a script that lays out the invoice on the page, and the viewer's worker, which writes the PDF with the PDF engine and Noto Sans and ends with it. The page itself never loads the PDF engine, so the button works under such a policy too, and the [Vite plugin](recipes/tanstack-start.md#configuration) needs no `client: 'allow'` for it.
 

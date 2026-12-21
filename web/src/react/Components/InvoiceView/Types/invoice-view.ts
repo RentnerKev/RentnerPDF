@@ -1,6 +1,7 @@
 import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.ts'
 import type { ViewerPart } from '../../../viewer-styles.ts'
 import type { InvoicePages } from './invoice-comparison.ts'
+import type { InvoiceValidationState } from './invoice-validation.ts'
 
 /** A value of the invoice as the view shows it and as its XML has it. */
 export interface InvoiceText {
@@ -92,6 +93,13 @@ export interface InvoiceViewProps {
     readonly invoice: XmlInvoice
     /** The pages to compare the invoice with, absent for an XML file alone. */
     readonly pages?: InvoicePages
+    /** The validation of the XML, absent where the view does not validate. */
+    readonly validation?: InvoiceValidationState
+    /** Leaves out the styles of the validation section. */
+    readonly unstyled?: boolean
+    readonly nonce?: string
+    /** Called when the code of the validation section cannot be loaded. */
+    readonly onError?: (error: unknown) => void
 }
 
 export interface InvoiceViewLogicResult {

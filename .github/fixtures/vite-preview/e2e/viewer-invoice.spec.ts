@@ -129,6 +129,8 @@ const comparedPdf = (): Buffer =>
 const invoiceReader = /\/rentnerpdf_invoice-[\w-]+\.wasm$/
 /** The code of the comparison with the pages, which the tab loads on first use. */
 const comparisonCode = /\/invoice-comparison-[\w-]+\.js$/
+/** The code of the validation section, which the tab loads with its first result. */
+const validationCode = /\/InvoiceValidation-[\w-]+\.js$/
 
 const panel = (page: Page) => page.getByRole('region', { name: 'Invoice data' })
 
@@ -151,6 +153,16 @@ const section = (data: Locator, title: string) =>
             .getByRole('heading', { level: 3, name: title, exact: true }),
     })
 
+/** The verdict of the validation. */
+const verdict = (page: Page) =>
+    section(panel(page), 'Validation').getByRole('status')
+
+/** The profile, syntax and rules of the validation. */
+const validationDetails = (page: Page) =>
+    section(panel(page), 'Validation').locator(
+        '[data-pdf-part~="invoiceValidationDetails"] > li',
+    )
+
 test('shows the invoice beside the page and saves the original XML', async ({
     page,
 }) => {
@@ -160,9 +172,22 @@ test('shows the invoice beside the page and saves the original XML', async ({
     const data = panel(page)
     await expect(data.getByRole('heading', { level: 3 })).toHaveText([
         'Comparison with the pages',
+        'Validation',
         'Document',
         'Parties',
         'Totals',
+    ])
+    // BASIC WL does not carry what the rules of EN 16931 ask for.
+    await expect(verdict(page)).toHaveText(
+        'Not validatable. The profile BASIC WL does not conform to EN 16931, so its rules do not apply.',
+    )
+    await expect(verdict(page)).toHaveAttribute(
+        'data-verdict',
+        'not-validatable',
+    )
+    await expect(validationDetails(page)).toHaveText([
+        'Profile: BASIC WL',
+        'Syntax: Cross Industry Invoice (CII)',
     ])
     await expect(fields(data.locator('dl').first())).toHaveText([
         'Invoice numberCN-2026-0007',
@@ -195,16 +220,20 @@ test('shows the invoice beside the page and saves the original XML', async ({
     ).toBeGreaterThan(212)
     await expect(canvas(page, 1)).toBeVisible()
     expect((await download(page, 'Download XML')).toString()).toBe(invoice)
-    // The tab loads the invoice reader and the comparison on first use; the
-    // XML never leaves the page.
+    // The tab loads the invoice reader, the comparison and the validation on
+    // first use; the XML never leaves the page.
     expect(
         requests.filter(
             (url) =>
                 !url.startsWith('blob:') &&
                 !invoiceReader.test(new URL(url).pathname) &&
-                !comparisonCode.test(new URL(url).pathname),
+                !comparisonCode.test(new URL(url).pathname) &&
+                !validationCode.test(new URL(url).pathname),
         ),
     ).toEqual([])
+    expect(
+        requests.filter((url) => invoiceReader.test(new URL(url).pathname)),
+    ).toHaveLength(1)
 })
 
 test('shows a UBL credit note in tables and with the original values', async ({
@@ -214,6 +243,7 @@ test('shows a UBL credit note in tables and with the original values', async ({
     const data = panel(page)
     await expect(data.getByRole('heading', { level: 3 })).toHaveText([
         'Comparison with the pages',
+        'Validation',
         'Document',
         'Parties',
         'References',
@@ -273,6 +303,75 @@ test('shows a UBL credit note in tables and with the original values', async ({
     await expect(fields(data.locator('dl').first()).nth(2)).toHaveText(
         'Issue dateDec 18, 2026',
     )
+})
+
+test('validates the invoice and goes from a finding to its section', async ({
+    page,
+}) => {
+    await open(page, pdfWith(creditNote, 'xrechnung.xml'))
+    const data = panel(page)
+    const validation = section(data, 'Validation')
+    await expect(verdict(page)).toHaveText('Invalid: 8 errors.')
+    await expect(verdict(page)).toHaveAttribute('data-verdict', 'invalid')
+    await expect(validation).toContainText(
+        'It is not a legal or tax assessment of the invoice.',
+    )
+    await expect(validationDetails(page)).toHaveText([
+        'Profile: XRECHNUNG',
+        'Syntax: UBL credit note',
+        'Rules: EN 16931 and XRechnung 3.0.2',
+    ])
+    await expect(
+        validation.getByRole('heading', { level: 4, name: 'Not checked' }),
+    ).toBeVisible()
+
+    // The errors come first and open, each with its rule, terms and place.
+    const errors = validation.getByRole('list', { name: 'Errors (8)' })
+    const findings = errors.getByRole('listitem')
+    await expect(findings).toHaveCount(8)
+    await expect(
+        findings.locator('[data-pdf-part~="invoiceFindingRule"]'),
+    ).toHaveText([
+        'BR-CO-26',
+        'BR-S-02',
+        'BR-S-03',
+        'BR-DE-16',
+        'BR-DE-2',
+        'PEPPOL-EN16931-R001',
+        'PEPPOL-EN16931-R010',
+        'PEPPOL-EN16931-R020',
+    ])
+    await expect(findings.first()).toContainText(
+        'BR-CO-26 · BT-29, BT-30, BT-31',
+    )
+    await expect(
+        findings.first().locator('[data-pdf-part~="invoiceFindingPosition"]'),
+    ).toHaveText(
+        'Line 10, column 1 /CreditNote[1]/cac:AccountingSupplierParty[1]',
+    )
+
+    // The keyboard closes and opens the list.
+    await validation.locator('summary').focus()
+    await page.keyboard.press('Enter')
+    await expect(errors).toBeHidden()
+    await page.keyboard.press('Space')
+    await expect(findings).toHaveCount(8)
+    await expect(errors).toBeVisible()
+
+    // A finding moves the focus to the section that shows its terms.
+    const document = data.getByRole('heading', {
+        level: 3,
+        name: 'Document',
+        exact: true,
+    })
+    await button(page, 'PEPPOL-EN16931-R001 in Document').focus()
+    await page.keyboard.press('Enter')
+    await expect(document).toBeFocused()
+    await expect(document).toBeInViewport()
+    await button(page, 'BR-DE-2 in Parties').click()
+    await expect(
+        data.getByRole('heading', { level: 3, name: 'Parties', exact: true }),
+    ).toBeFocused()
 })
 
 test('compares the invoice with the pages, marks its values and goes to them', async ({
@@ -342,7 +441,11 @@ test('shows many line items and opens their details with the keyboard', async ({
     )
     // Only the lines with more than their columns have details.
     await expect(lines.getByRole('button')).toHaveCount(10)
-    await button(page, 'Show original values').focus()
+    // From the heading, where a finding of the validation moves the focus,
+    // the keyboard goes on to the first line with details.
+    await panel(page)
+        .getByRole('heading', { level: 3, name: 'Line items (500)' })
+        .focus()
     await page.keyboard.press('Tab')
     const details = button(page, 'Item 50')
     await expect(details).toBeFocused()
@@ -391,6 +494,10 @@ test('reads the invoice data in the worker where the page may not compile WebAss
         'Invoice numberCN-2026-0007',
     )
     expect((await download(page, 'Download XML')).toString()).toBe(invoice)
+
+    // The worker validates as well.
+    await choose(page, pdfWith(creditNote, 'xrechnung.xml'))
+    await expect(verdict(page)).toHaveText('Invalid: 8 errors.')
 })
 
 test('says what is wrong with other files', async ({ page }) => {

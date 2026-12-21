@@ -39,8 +39,11 @@ function fixture(cacheBytes = 8) {
         ),
         invoice: mock(() => Promise.resolve(undefined)),
         readInvoice: mock(
-            (_xml: Uint8Array | string, _limits: XmlInvoiceReadLimits) =>
-                Promise.resolve('{"status":"unsupported"}'),
+            (
+                _xml: Uint8Array | string,
+                _limits: XmlInvoiceReadLimits,
+                _validate?: boolean,
+            ) => Promise.resolve('{"status":"unsupported"}'),
         ),
         file: mock((_request: ViewerFileRequest) =>
             Promise.resolve(new Blob(['PDF'])),
@@ -237,6 +240,11 @@ test('reads invoice XML in the worker in turn with other work', async () => {
     await page
     expect(await reading).toBe('{"status":"unsupported"}')
     expect(renderer.readInvoice.mock.calls).toEqual([['<a/>', limits]])
+    // The same worker validates with the same module.
+    expect(await reader.read('<v/>', limits, { validate: true })).toBe(
+        '{"status":"unsupported"}',
+    )
+    expect(renderer.readInvoice.mock.calls[1]).toEqual(['<v/>', limits, true])
 
     // A reading given up stops the worker, as other work does.
     renderer.readInvoice.mockImplementationOnce(
@@ -251,7 +259,7 @@ test('reads invoice XML in the worker in turn with other work', async () => {
     await expect(
         reader.read('<c/>', limits, { signal: AbortSignal.abort() }),
     ).rejects.toMatchObject({ code: 'ABORTED' })
-    expect(renderer.readInvoice).toHaveBeenCalledTimes(2)
+    expect(renderer.readInvoice).toHaveBeenCalledTimes(3)
     pdf.close()
     await expect(reader.read('<a/>', limits)).rejects.toMatchObject({
         code: 'ENGINE_CLOSED',
