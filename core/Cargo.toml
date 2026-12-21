@@ -54,7 +54,7 @@ fearless_simd = { version = "1.3.0", features = ["force_support_fallback"] }
 # Independent upstream PDF rasterizer for the visual suite (D-15).
 # Its pinned version and geometry determine the pixel baselines.
 hayro = "=0.10.0"
-kurbo = "=0.13.1"
+kurbo = "=0.13.2"
 # Reads and writes the visual baselines; already in the tree through hayro.
 png = "0.18.1"
 hayro-ccitt = "=0.6.0"

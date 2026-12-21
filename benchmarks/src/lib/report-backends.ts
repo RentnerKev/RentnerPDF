@@ -1,5 +1,6 @@
 import type { RunRecord } from '../measure/Types/result.ts'
 import { scenarioIds } from '../scenarios/index.ts'
+import { plainBatches } from './e-invoice-batches.ts'
 import {
     formatBytes,
     formatMs,
@@ -18,7 +19,7 @@ interface Metric {
 }
 
 const largestBatch = (record: RunRecord) =>
-    record.mass?.toSorted(
+    plainBatches(record.mass ?? []).toSorted(
         (a, b) => b.documents - a.documents || b.workers - a.workers,
     )[0]
 

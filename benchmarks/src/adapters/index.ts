@@ -106,6 +106,7 @@ export const libraries: Record<LibraryId, Library> = {
         installSize: async () => localInstallSize('native'),
         heapProbe: true,
         parallelism: 'async',
+        eInvoice: true,
     },
     'rentnerpdf-batch': {
         id: 'rentnerpdf-batch',
@@ -136,6 +137,7 @@ export const libraries: Record<LibraryId, Library> = {
         heapProbe: true,
         // The WebAssembly engine renders on the calling thread.
         parallelism: 'workers',
+        eInvoice: true,
     },
     'rentnerpdf-factories': {
         id: 'rentnerpdf-factories',

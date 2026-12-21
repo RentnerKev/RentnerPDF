@@ -88,7 +88,8 @@ const focusText = (
 function focusFigures(record: RunRecord): readonly [number, number] {
     if (record.scenario === 's8') {
         const batches = record.mass?.filter(
-            ({ documents, workers }) => documents === 10_000 && workers === 4,
+            ({ documents, workers, eInvoice }) =>
+                documents === 10_000 && workers === 4 && eInvoice !== true,
         )
         const batch = batches?.[0]
         if (

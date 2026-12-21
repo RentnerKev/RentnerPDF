@@ -66,6 +66,16 @@ describe('S8 batches', () => {
         expect(massRuns(massScenario.quick, 4)).toHaveLength(2)
     })
 
+    test('add the e-invoice batches for libraries that embed e-invoices', () => {
+        expect(massRuns(massScenario.full, 4, true).slice(6)).toEqual([
+            { workers: 1, documents: 1_000, eInvoice: true },
+            { workers: 4, documents: 1_000, eInvoice: true },
+        ])
+        expect(massRuns(massScenario.quick, 4, true).slice(2)).toEqual([
+            { workers: 1, documents: 24, eInvoice: true },
+        ])
+    })
+
     test('check every output cheaply', () => {
         const pdf = new TextEncoder().encode(
             `%PDF-1.7\n${'x'.repeat(100)}\n%%EOF\n`,
@@ -91,6 +101,18 @@ describe('load jobs', () => {
         )
         expect(() =>
             parseJob(['--job', '{"library":"nope"}'], isMassJob),
+        ).toThrow('invalid job')
+        const eInvoice = {
+            ...job,
+            library: 'rentnerpdf' as const,
+            eInvoice: true,
+        }
+        expect(parseJob(jobArgv(eInvoice), isMassJob)).toEqual(eInvoice)
+        expect(() =>
+            parseJob(
+                jobArgv({ ...job, eInvoice: 'yes' } as unknown as typeof job),
+                isMassJob,
+            ),
         ).toThrow('invalid job')
     })
 })
@@ -127,6 +149,69 @@ describe('load report', () => {
         )
     })
 
+    test('shows e-invoice batches next to the plain batch of the same size', () => {
+        const plain = [
+            { ...point(1, 400), parallelism: 'async' as const },
+            { ...point(4, 1_000), parallelism: 'async' as const },
+        ]
+        const eInvoice = [
+            {
+                ...point(1, 320),
+                parallelism: 'async' as const,
+                cpuMsPerDocument: 2.5,
+                eInvoice: true,
+            },
+            {
+                ...point(4, 900),
+                parallelism: 'async' as const,
+                cpuMsPerDocument: 3,
+                eInvoice: true,
+            },
+        ]
+        const section = massSection([
+            {
+                library: 'rentnerpdf',
+                scenario: 's8',
+                runtime: 'node',
+                mass: [...plain, ...eInvoice],
+                gate: passed,
+            },
+            {
+                library: 'pdfmake',
+                scenario: 's8',
+                runtime: 'node',
+                mass: [point(1, 100)],
+                gate: passed,
+            },
+        ])
+        const [main, extra] = section.split('### S8 e-invoices')
+        expect(main).toContain(
+            '| rentnerpdf | node | pass | concurrent render() | 4 | 1,000 | 1000.0 | 2.50× (63 %) |',
+        )
+        expect(main).not.toContain('320.0')
+        expect(extra).toContain(
+            '| rentnerpdf | node | concurrent render() | 1 | 1,000 | 320.0 | 0.80× | 2.50 ms | +0.50 ms (+25 %) |',
+        )
+        expect(extra).toContain(
+            '| rentnerpdf | node | concurrent render() | 4 | 1,000 | 900.0 | 0.90× | 3.00 ms | +1.00 ms (+50 %) |',
+        )
+        expect(extra).toContain('Plain batches only: pdfmake.')
+        expect(scaling(eInvoice[1] as MassPoint, [...plain, ...eInvoice])).toBe(
+            '2.81× (70 %)',
+        )
+        expect(
+            massSection([
+                {
+                    library: 'pdfmake',
+                    scenario: 's8',
+                    runtime: 'node',
+                    mass: plain,
+                    gate: passed,
+                },
+            ]),
+        ).not.toContain('### S8 e-invoices')
+    })
+
     test('charts gated records at the fixed batch size for the same runtime', () => {
         const base: RunRecord = {
             library: 'rentnerpdf',
@@ -149,11 +234,18 @@ describe('load report', () => {
                 gate: { passed: false, checks: [] },
             },
             { ...base, library: 'react-pdf', runtime: 'bun' },
+            {
+                ...base,
+                runtime: 'bun',
+                mass: [{ ...point(4, 100), eInvoice: true }],
+            },
         ])
         expect(section).toContain(
             '| rentnerpdf-batch | node | 250.0 | 0.50× | 2.0 MiB | 2.00× |',
         )
+        // The e-invoice batch of the same size is no baseline.
         expect(section).toContain('| react-pdf | bun | 500.0 | – |')
+        expect(section).not.toContain('| rentnerpdf | bun |')
         expect(section).toContain('bar [500.00, 250.00]')
         expect(section).toContain('bar [1.00, 2.00]')
         expect(section).not.toContain('pdfkit')

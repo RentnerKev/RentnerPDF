@@ -9,6 +9,8 @@ export interface MassJob {
     readonly samples: readonly number[]
     /** Sample `i` is written to `<outPrefix>-<i>.pdf`. */
     readonly outPrefix: string
+    /** Every invoice embeds its Factur-X XML. */
+    readonly eInvoice?: boolean
 }
 
 /** One S9 level: `measure/concurrency.ts`. */
@@ -31,6 +33,7 @@ export interface MassWorkerData {
     readonly library: LibraryId
     readonly documents: number
     readonly samples: readonly number[]
+    readonly eInvoice: boolean
     /** An `Int32Array` over it holds the next batch index. */
     readonly counter: SharedArrayBuffer
 }

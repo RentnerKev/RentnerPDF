@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
+import { libraries } from '../adapters/index.ts'
 import type { LibraryId } from '../adapters/Types/adapter.ts'
 import { combineGates, runGate } from '../lib/gate.ts'
 import { batchScenario } from '../lib/invoice-batch.ts'
@@ -21,13 +22,19 @@ import { childScripts, outDir } from './paths.ts'
 interface MassRun {
     readonly workers: number
     readonly documents: number
+    readonly eInvoice?: boolean
 }
 
 /**
  * The S8 batches: the scaling curve, then the long batch with one worker
- * per logical core (fairness rule 4).
+ * per logical core (fairness rule 4), then for libraries that embed
+ * e-invoices (`eInvoice`) the e-invoice batches.
  */
-export const massRuns = (plan: MassPlan, cores: number): MassRun[] => [
+export const massRuns = (
+    plan: MassPlan,
+    cores: number,
+    eInvoice = false,
+): MassRun[] => [
     ...plan.workers.map((workers) => ({
         workers,
         documents: plan.scalingBatch,
@@ -35,9 +42,19 @@ export const massRuns = (plan: MassPlan, cores: number): MassRun[] => [
     ...(plan.largeBatch === undefined
         ? []
         : [{ workers: cores, documents: plan.largeBatch }]),
+    ...(eInvoice
+        ? plan.eInvoiceWorkers.map((workers) => ({
+              workers,
+              documents: plan.scalingBatch,
+              eInvoice,
+          }))
+        : []),
 ]
 
-/** S8: every batch in a fresh process; its first and last PDF pass the gate. */
+/**
+ * S8: every batch in a fresh process; its first and last PDF pass the gate,
+ * an e-invoice's with its embedded XML.
+ */
 export const measureMass = async (
     library: LibraryId,
     runtime: Runtime,
@@ -47,11 +64,13 @@ export const measureMass = async (
     const plan = args.quick ? massScenario.quick : massScenario.full
     const points: MassPoint[] = []
     const gates: { label: string; gate: GateResult }[] = []
-    const runs = args.s8Reference
+    const runs: readonly MassRun[] = args.s8Reference
         ? [referenceMassRun]
-        : massRuns(plan, availableParallelism())
+        : massRuns(plan, availableParallelism(), libraries[library].eInvoice)
     for (const run of runs) {
-        const label = `${run.workers}×${run.documents}`
+        const eInvoice = run.eInvoice === true
+        const suffix = eInvoice ? '-e-invoice' : ''
+        const label = `${run.workers}×${run.documents}${eInvoice ? ' e-invoice' : ''}`
         const job: MassJob = {
             library,
             workers: run.workers,
@@ -59,8 +78,9 @@ export const measureMass = async (
             samples: [0, run.documents - 1],
             outPrefix: join(
                 outDir,
-                `${library}-s8-${runtime}-${run.workers}w-${run.documents}`,
+                `${library}-s8-${runtime}-${run.workers}w-${run.documents}${suffix}`,
             ),
+            ...(eInvoice ? { eInvoice } : {}),
         }
         // eslint-disable-next-line no-await-in-loop -- measurements must never overlap
         const result = await runJobPoint(
@@ -81,7 +101,11 @@ export const measureMass = async (
             gates.push({
                 label: `${label} #${index + 1}`,
                 // eslint-disable-next-line no-await-in-loop -- see above
-                gate: await runGate(bytes, path, batchScenario(index)),
+                gate: await runGate(
+                    bytes,
+                    path,
+                    batchScenario(index, eInvoice),
+                ),
             })
         }
     }

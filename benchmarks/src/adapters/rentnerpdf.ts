@@ -18,10 +18,16 @@ import type {
     BatchRendered,
 } from '../../../web/src/engine/Types/render-options.ts'
 import type {
+    Invoice,
+    InvoiceInput,
+} from '../../../web/src/invoice/Types/invoice.ts'
+import type { EInvoiceOptions } from '../../../web/src/invoice/Types/presentation.ts'
+import type {
     Component,
     PdfElement,
     PdfNode,
 } from '../../../web/src/jsx/Types/element.ts'
+import { eInvoiceInput } from '../lib/e-invoice.ts'
 import {
     localBuild,
     missingBuildMessage,
@@ -34,6 +40,7 @@ import type {
     CatalogCell,
     ChartsScenario,
     ImagesScenario,
+    InvoiceScenario,
     LedgerRow,
     Scenario,
     TableScenario,
@@ -74,6 +81,7 @@ interface RentnerPdf {
     Cell: Component<CellProps<PdfNode>>
     PageNumber: Component<PageNumberProps>
     TotalPages: Component<TotalPagesProps>
+    createInvoice(input: InvoiceInput): Invoice
 }
 
 /** `@rentnerkev/pdf/jsx-runtime`: what the JSX transform compiles to. */
@@ -368,7 +376,10 @@ const chartsComponent = (
 
 // The S2 invoice and the S4/S12 ledgers live in rentnerpdf-documents.ts,
 // shared with the factory and React adapters of S14; here they are
-// components whose `h` is the automatic runtime's `jsx()`.
+// components whose `h` is the automatic runtime's `jsx()`. An S8 e-invoice
+// is the same component with `eInvoice`:
+//
+//     <Invoice view={scenario.view} eInvoice={{ invoice, profile: 'EN 16931' }} />
 const jsxBuild =
     (pdf: RentnerPdf, { jsx }: JsxRuntime): Build<PdfElement> =>
     (name, props) =>
@@ -377,9 +388,9 @@ const jsxBuild =
 const invoiceComponent = (
     h: Build<PdfElement>,
     logo: Logo,
-): Component<{ view: InvoiceView }> =>
-    function Invoice({ view }) {
-        return invoiceDocument(h, view, logo)
+): Component<{ view: InvoiceView; eInvoice?: EInvoiceOptions }> =>
+    function Invoice({ view, eInvoice }) {
+        return invoiceDocument(h, view, logo, eInvoice)
     }
 
 const ledgerComponent = (
@@ -413,6 +424,21 @@ const rentnerPdfAdapterFor = (backend: Backend): Adapter => ({
         const h = jsxBuild(pdf, runtime)
         const Invoice = invoiceComponent(h, assets.logo)
         const Ledger = ledgerComponent(h)
+        // Building the invoice model is part of every e-invoice's render.
+        const invoiceElement = (scenario: InvoiceScenario): PdfElement =>
+            runtime.jsx(Invoice, {
+                view: scenario.view,
+                ...(scenario.eInvoice === true
+                    ? {
+                          eInvoice: {
+                              invoice: pdf.createInvoice(
+                                  eInvoiceInput(scenario.invoice),
+                              ),
+                              profile: 'EN 16931',
+                          },
+                      }
+                    : {}),
+            })
         const element = (scenario: Scenario): PdfElement => {
             switch (scenario.kind) {
                 case 'hello':
@@ -426,7 +452,7 @@ const rentnerPdfAdapterFor = (backend: Backend): Adapter => ({
                 case 'charts':
                     return runtime.jsx(Charts, { scenario })
                 case 'invoice':
-                    return runtime.jsx(Invoice, { view: scenario.view })
+                    return invoiceElement(scenario)
                 case 'table':
                     return runtime.jsx(Ledger, { scenario })
             }

@@ -12,6 +12,13 @@ import {
 } from '../scenarios/load.ts'
 import type { LoadScenario } from '../scenarios/Types/load.ts'
 import {
+    eInvoiceBatches,
+    extraCpu,
+    plainBatches,
+    plainCounterpart,
+    plainRatio,
+} from './e-invoice-batches.ts'
+import {
     formatBytes,
     formatMs,
     formatRate,
@@ -59,14 +66,18 @@ const notes = (scenario: LoadScenario, records: readonly RunRecord[]) => {
 
 /**
  * Speedup of `point` over the record's single-worker batch of the same
- * size, and the efficiency (speedup per worker).
+ * size and kind (plain or e-invoice), and the efficiency (speedup per
+ * worker).
  */
 export const scaling = (
     point: MassPoint,
     points: readonly MassPoint[],
 ): string => {
     const single = points.find(
-        (entry) => entry.workers === 1 && entry.documents === point.documents,
+        (entry) =>
+            entry.workers === 1 &&
+            entry.documents === point.documents &&
+            (entry.eInvoice === true) === (point.eInvoice === true),
     )
     if (single === undefined || point.workers === 1) return '–'
     const speedup = point.docsPerSecond / single.docsPerSecond
@@ -173,6 +184,68 @@ export const referenceBatchComparison = (
     ].join('\n')
 }
 
+/**
+ * The e-invoice batches next to the plain batch of the same size and
+ * parallelism, or no lines when no library rendered any; libraries with
+ * plain batches only are named.
+ */
+const eInvoiceSection = (records: readonly RunRecord[]): string[] => {
+    const rows = records.flatMap((record) => {
+        const points = record.mass ?? []
+        return eInvoiceBatches(points).map((point) => {
+            const plain = plainCounterpart(point, points)
+            return [
+                record.library,
+                record.runtime,
+                parallelismLabel[point.parallelism],
+                String(point.workers),
+                point.documents.toLocaleString('en-US'),
+                formatRate(point.docsPerSecond),
+                plainRatio(point, plain),
+                formatMs(point.cpuMsPerDocument),
+                extraCpu(point, plain),
+                formatBytes(point.maxRssBytes),
+            ]
+        })
+    })
+    if (rows.length === 0) return []
+    const plainOnly = new Set(
+        records
+            .filter(
+                ({ mass }) =>
+                    mass !== undefined &&
+                    mass.length > 0 &&
+                    eInvoiceBatches(mass).length === 0,
+            )
+            .map(({ library }) => library),
+    )
+    return [
+        '',
+        '### S8 e-invoices',
+        '',
+        table(
+            [
+                'Library',
+                'Runtime',
+                'Parallelism',
+                'Workers',
+                'Invoices',
+                'Docs/s',
+                'Docs/s vs plain',
+                'CPU per doc',
+                'Extra CPU per doc',
+                'Peak RSS',
+            ],
+            rows,
+        ),
+        ...(plainOnly.size === 0
+            ? []
+            : ['', `Plain batches only: ${[...plainOnly].join(', ')}.`]),
+        '',
+        'Each invoice embeds its Factur-X XML (profile EN 16931) through `eInvoice` on `Document`, in a PDF/A-3b file, validated as the measured build validates it. Docs/s vs plain and extra CPU per doc compare each batch with the plain batch of the same size and parallelism in the same run.',
+    ]
+}
+
 export const massSection = (records: readonly RunRecord[]): string => {
     const header = [
         'Library',
@@ -187,10 +260,11 @@ export const massSection = (records: readonly RunRecord[]): string => {
         'Peak RSS',
         'RSS before batch',
     ]
-    const rows = records.flatMap((record) =>
-        record.mass === undefined || record.mass.length === 0
+    const rows = records.flatMap((record) => {
+        const points = plainBatches(record.mass ?? [])
+        return points.length === 0
             ? [unmeasured(record, header.length)]
-            : record.mass.map((point) => [
+            : points.map((point) => [
                   record.library,
                   record.runtime,
                   gateLabel(record),
@@ -198,12 +272,12 @@ export const massSection = (records: readonly RunRecord[]): string => {
                   String(point.workers),
                   point.documents.toLocaleString('en-US'),
                   formatRate(point.docsPerSecond),
-                  scaling(point, record.mass ?? []),
+                  scaling(point, points),
                   formatMs(point.cpuMsPerDocument),
                   formatBytes(point.maxRssBytes),
                   formatBytes(point.readyRssBytes),
-              ]),
-    )
+              ])
+    })
     return [
         heading(massScenario),
         '',
@@ -211,6 +285,7 @@ export const massSection = (records: readonly RunRecord[]): string => {
         ...notes(massScenario, records),
         '',
         'Speedup: docs/s over the single-worker batch of the same size; efficiency: speedup per worker. CPU per doc: user and system time of the whole process (all threads) during the batch. Peak RSS: `maxRSS` of the process, setup included.',
+        ...eInvoiceSection(records),
     ].join('\n')
 }
 

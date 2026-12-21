@@ -87,6 +87,8 @@ export interface MassPoint {
     readonly maxRssBytes: number
     /** Resident memory when the pool was ready, before the batch. */
     readonly readyRssBytes: number
+    /** Every invoice embedded its Factur-X XML (an e-invoice batch). */
+    readonly eInvoice?: boolean
 }
 
 /** One S9 level in its own process. */
