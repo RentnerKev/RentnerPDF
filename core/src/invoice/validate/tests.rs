@@ -487,3 +487,46 @@ fn truncates_only_when_a_finding_is_left_out() {
     assert!(!truncated);
     assert_eq!(list.len(), MAX_FINDINGS);
 }
+
+#[test]
+fn messages_say_what_a_number_lacks() {
+    let xml =
+        fs::read_to_string(corpus().join("multiple-vat-rates.xrechnung.ubl.xml")).expect("fixture");
+    let message = |from: &str, to: &str, rule: &str| {
+        let xml = xml.replacen(from, to, 1);
+        let Validation::Checked(report) = validate(Source::Text(&xml), &Limits::default()) else {
+            panic!("not checked");
+        };
+        report
+            .findings
+            .iter()
+            .find(|finding| finding.rule == rule)
+            .map(|finding| finding.message.clone())
+            .unwrap_or_else(|| panic!("no {rule}"))
+    };
+    let price = r#"<cbc:PriceAmount currencyID="EUR">117</cbc:PriceAmount>"#;
+    let text = message(
+        price,
+        r#"<cbc:PriceAmount currencyID="EUR">a</cbc:PriceAmount>"#,
+        "XSD-VALUE",
+    );
+    assert!(text.contains("is not a decimal number: \"a\""), "{text}");
+    let long = format!(
+        r#"<cbc:PriceAmount currencyID="EUR">{}</cbc:PriceAmount>"#,
+        "9".repeat(101)
+    );
+    let text = message(price, &long, "XSD-VALUE");
+    assert!(
+        text.contains("is not a decimal number of up to 100 digits"),
+        "{text}"
+    );
+
+    // 19 % of an amount of 99 digits has 101 digits.
+    let basis = format!(
+        r#"<cbc:TaxableAmount currencyID="EUR">{}</cbc:TaxableAmount>"#,
+        "9".repeat(99)
+    );
+    let taxable = r#"<cbc:TaxableAmount currencyID="EUR">103.13</cbc:TaxableAmount>"#;
+    let text = message(taxable, &basis, "BR-S-09");
+    assert!(text.ends_with("rounds to unknown."), "{text}");
+}

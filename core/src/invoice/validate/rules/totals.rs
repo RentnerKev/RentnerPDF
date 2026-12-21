@@ -49,12 +49,11 @@ pub(super) fn shown(value: Option<&Value>) -> &str {
 /// The message of a VAT category tax amount (BT-117) that is not the
 /// computed tax.
 pub(super) fn tax_message(tax: Option<&Value>, rate: Decimal, basis: Decimal) -> String {
-    let expected = computed_tax(basis, rate).unwrap_or(Decimal::ZERO);
     format!(
         "The VAT category tax amount (BT-117) is {}, but {rate} % of {} rounds to {}.",
         shown(tax),
         basis.padded(2),
-        expected.padded(2)
+        shown_sum(computed_tax(basis, rate))
     )
 }
 
