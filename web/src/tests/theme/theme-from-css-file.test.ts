@@ -404,7 +404,9 @@ describe('themeFromCssFile', () => {
     })
 
     test('the entry file must exist', async () => {
-        expect(themeFromCssFile(join(project, 'nope.css'))).rejects.toThrow()
-        expect(themeFromCssFile('')).rejects.toThrow(TypeError)
+        await expect(
+            themeFromCssFile(join(project, 'nope.css')),
+        ).rejects.toThrow()
+        await expect(themeFromCssFile('')).rejects.toThrow(TypeError)
     })
 })
