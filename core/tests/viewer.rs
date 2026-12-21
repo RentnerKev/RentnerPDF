@@ -1195,7 +1195,11 @@ fn takes_the_symbol_substitute_under_its_other_names() {
             &[&format!("<< /Type /Font {font} >>")],
         ))
         .unwrap();
-        assert_eq!(document.page_content(0).unwrap().text[0].text, "α≤", "{font}");
+        assert_eq!(
+            document.page_content(0).unwrap().text[0].text,
+            "α≤",
+            "{font}"
+        );
         assert_eq!(document.missing_standard_fonts(), 1 << 12, "{font}");
         document.add_standard_font(12, standard_font(12)).unwrap();
         assert!(

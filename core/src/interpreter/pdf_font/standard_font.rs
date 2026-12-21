@@ -272,10 +272,7 @@ pub(crate) fn select_standard_font(
     // Symbol under the names that PDF.js and PDFium alias to it, such as
     // `SymbolMT` or `Symbol,Bold`: a style does not change its glyphs. The
     // keyword search below must not take it for a text font.
-    if matches!(
-        name.split([',', '-']).next(),
-        Some("Symbol" | "SymbolMT")
-    ) {
+    if matches!(name.split([',', '-']).next(), Some("Symbol" | "SymbolMT")) {
         return Some((StandardFont::Symbol, true));
     }
 

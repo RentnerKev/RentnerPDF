@@ -59,7 +59,10 @@ console.log(
         backend: engine.backend,
         rendered: pdf.byteLength > 0,
         fetches,
-        invoice: invoice && [invoice.name, new TextDecoder().decode(invoice.xml)],
+        invoice: invoice && [
+            invoice.name,
+            new TextDecoder().decode(invoice.xml),
+        ],
         exported: isPdf(exported),
         merged: isPdf(merged),
     }),
