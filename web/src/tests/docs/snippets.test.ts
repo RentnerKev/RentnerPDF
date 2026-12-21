@@ -53,10 +53,15 @@ const sha256 = (bytes: Uint8Array): string =>
     createHash('sha256').update(bytes).digest('hex')
 
 /** The Factur-X PDF and the XRechnung that an example app opens. */
-const exampleInvoices = (example: string): Buffer[] =>
-    ['invoice.pdf', 'xrechnung.xml'].map((name) =>
-        readFileSync(join(root, 'examples', example, 'public', name)),
-    )
+const exampleInvoices = (
+    example: string,
+): [pdf: Uint8Array<ArrayBuffer>, xml: Uint8Array<ArrayBuffer>] => {
+    const bytes = (name: string) =>
+        new Uint8Array(
+            readFileSync(join(root, 'examples', example, 'public', name)),
+        )
+    return [bytes('invoice.pdf'), bytes('xrechnung.xml')]
+}
 
 const modules = [
     'usage/quick-start.tsx',
@@ -589,11 +594,11 @@ describe('recipe snippets', () => {
 
     test('the example apps open the same valid Factur-X PDF and XRechnung', async () => {
         const [pdf, xml] = exampleInvoices('nextjs')
-        expect(exampleInvoices('tanstack-start')).toEqual([pdf!, xml!])
-        const embedded = await getInvoiceFile(pdf!)
+        expect(exampleInvoices('tanstack-start')).toEqual([pdf, xml])
+        const embedded = await getInvoiceFile(pdf)
         expect(embedded?.name).toBe('factur-x.xml')
         const [inPdf, alone] = await Promise.all(
-            [embedded!.xml, xml!].map((source) => validateXmlInvoice(source)),
+            [embedded!.xml, xml].map((source) => validateXmlInvoice(source)),
         )
         expect(inPdf).toMatchObject({
             status: 'valid',
