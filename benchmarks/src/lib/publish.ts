@@ -1,4 +1,8 @@
-import type { Environment, RunRecord } from '../measure/Types/result.ts'
+import type {
+    Environment,
+    MassPoint,
+    RunRecord,
+} from '../measure/Types/result.ts'
 import {
     isDocumentScenarioId,
     scenarioIds,
@@ -6,6 +10,13 @@ import {
 } from '../scenarios/index.ts'
 import { loadScenarios } from '../scenarios/load.ts'
 import type { ScenarioId } from '../scenarios/Types/scenario.ts'
+import {
+    eInvoiceBatches,
+    extraCpu,
+    plainBatches,
+    plainCounterpart,
+    plainRatio,
+} from './e-invoice-batches.ts'
 import { formatBytes, formatMs, formatRate, known, table } from './format.ts'
 import {
     archivedReadmeReference,
@@ -74,26 +85,36 @@ const columns = (id: ScenarioId): string[] => {
     }
 }
 
+/** Invoices, parallel renders and mode of an S8 batch. */
+const batchWorkload = (point: MassPoint): string[] => [
+    point.documents.toLocaleString('en-US'),
+    String(point.workers),
+    point.parallelism === 'async'
+        ? 'Async'
+        : point.parallelism === 'workers'
+          ? 'Workers'
+          : 'renderMany',
+]
+
+const bySize = (a: MassPoint, b: MassPoint): number =>
+    a.documents - b.documents || a.workers - b.workers
+
+/** Runtime and engine of a release record. */
+const releaseLabels = ({ runtime, library }: RunRecord): string[] => [
+    runtime === 'node' ? 'Node.js' : 'Bun',
+    library === 'rentnerpdf' ? 'Native' : 'WASM',
+]
+
 const measurements = (record: RunRecord): Measurement[] => {
     if (
         record.scenario === 's8' &&
         record.mass?.length &&
         record.mass.every(isMassPoint)
     ) {
-        return record.mass
-            .toSorted(
-                (a, b) => a.documents - b.documents || a.workers - b.workers,
-            )
+        return plainBatches(record.mass)
+            .toSorted(bySize)
             .map((point) => ({
-                workload: [
-                    point.documents.toLocaleString('en-US'),
-                    String(point.workers),
-                    point.parallelism === 'async'
-                        ? 'Async'
-                        : point.parallelism === 'workers'
-                          ? 'Workers'
-                          : 'renderMany',
-                ],
+                workload: batchWorkload(point),
                 values: [
                     formatRate(point.docsPerSecond),
                     formatMs(point.cpuMsPerDocument),
@@ -186,16 +207,77 @@ const comparisonRows = ({
         `workload in ${context}`,
     )
     return points.map((point) =>
-        [
-            baseline.runtime === 'node' ? 'Node.js' : 'Bun',
-            baseline.library === 'rentnerpdf' ? 'Native' : 'WASM',
-        ].concat(
+        releaseLabels(baseline).concat(
             point.baseline.workload,
             point.baseline.values.map(
                 (value, index) => `${value} → ${point.candidate.values[index]}`,
             ),
         ),
     )
+}
+
+/** The figures of an e-invoice batch and its comparison with the plain one. */
+const eInvoiceValues = (point: MassPoint, record: RunRecord): string[] => {
+    const plain = plainCounterpart(point, record.mass ?? [])
+    return [
+        formatRate(point.docsPerSecond),
+        plainRatio(point, plain),
+        formatMs(point.cpuMsPerDocument),
+        extraCpu(point, plain),
+        formatBytes(point.maxRssBytes),
+    ]
+}
+
+/** The e-invoice batches of both releases, paired like the plain ones. */
+const eInvoiceRows = ({ baseline, candidate }: Pair<RunRecord>): string[][] => {
+    const before = eInvoiceBatches(baseline.mass ?? [])
+    const after = eInvoiceBatches(candidate.mass ?? [])
+    if (before.length + after.length === 0) return []
+    const context = `${baseline.scenario}/${baseline.runtime}/${baseline.library}`
+    return pairByKey(
+        {
+            baseline: before.toSorted(bySize),
+            candidate: after,
+        },
+        (point) => batchWorkload(point).join('/'),
+        `e-invoice workload in ${context}`,
+    ).map((point) => {
+        const values = eInvoiceValues(point.candidate, candidate)
+        return releaseLabels(baseline).concat(
+            batchWorkload(point.baseline),
+            eInvoiceValues(point.baseline, baseline).map(
+                (value, index) => `${value} → ${values[index]}`,
+            ),
+        )
+    })
+}
+
+/** The S8 e-invoice table of the release report, if both releases ran it. */
+const eInvoiceTable = (pairs: readonly Pair<RunRecord>[]): string[] => {
+    const rows = pairs.flatMap(eInvoiceRows)
+    if (rows.length === 0) return []
+    return [
+        '### S8 e-invoices',
+        '',
+        'Each invoice in these batches embeds its Factur-X XML (profile EN 16931) through `eInvoice` on `Document`, in a PDF/A-3b file, checked by the validation that the release applies to every invoice it writes. Docs/s vs plain and extra CPU per invoice compare each batch with the plain batch of the same size and parallel renders in the same run; their change between the releases is the change in what writing, checking and embedding the XML costs.',
+        '',
+        table(
+            [
+                'Runtime',
+                'Engine',
+                'Invoices',
+                'Parallel renders',
+                'Mode',
+                'Docs/s',
+                'Docs/s vs plain',
+                'CPU per invoice',
+                'Extra CPU per invoice',
+                'Peak RSS',
+            ],
+            rows,
+        ),
+        '',
+    ]
 }
 
 export const releaseLinks = (
@@ -302,6 +384,7 @@ export const publishedReport = (
             ),
             '',
         ]
+        if (id === 's8') section.push(...eInvoiceTable(pairs))
         if (id === 's13' && projection) {
             section.push(
                 '### S13 projection',

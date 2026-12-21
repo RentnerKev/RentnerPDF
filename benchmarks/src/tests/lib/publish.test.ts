@@ -199,6 +199,25 @@ const fromV130 = (result: BenchmarkResults): BenchmarkResults => ({
     ...result,
     environment: { ...result.environment, commit: v130Readme.baselineCommit },
 })
+/** Adds an e-invoice batch beside each S8 record's 1,000-invoice batch. */
+const withEInvoices = (
+    result: BenchmarkResults,
+    docsPerSecond: number,
+    cpuMsPerDocument: number,
+): BenchmarkResults => ({
+    ...result,
+    records: result.records.map((record) => {
+        const [batch] = record.mass ?? []
+        if (record.scenario !== 's8' || batch === undefined) return record
+        return {
+            ...record,
+            mass: [
+                ...(record.mass ?? []),
+                { ...batch, docsPerSecond, cpuMsPerDocument, eInvoice: true },
+            ],
+        }
+    }),
+})
 const onlyNode = (result: BenchmarkResults): BenchmarkResults => ({
     ...result,
     records: result.records.filter((row) => row.runtime === 'node'),
@@ -414,6 +433,49 @@ describe('release benchmark publication', () => {
                 ),
             ).toThrow('workload in s8')
         }
+    })
+
+    test('reports the e-invoice batches beside the plain ones of the same run', () => {
+        const group = withReferences('s8', 's12', 's3', 's13')
+        const comparison = compareReleases([
+            {
+                ...group,
+                baseline: withEInvoices(group.baseline, 10, 6),
+                candidate: withEInvoices(group.candidate, 8, 6),
+            },
+        ])
+        const report = publishedReport(comparison, options)
+        const [plain, eInvoice] = report
+            .split('## S9')[0]
+            ?.split('### S8 e-invoices') ?? ['', '']
+        expect(plain).toContain(
+            '| Node.js | Native | 1,000 | 4 | Async | 11.0 → 11.0 | 5.00 ms → 4.00 ms |',
+        )
+        expect(eInvoice).toContain(
+            '| Runtime | Engine | Invoices | Parallel renders | Mode | Docs/s | Docs/s vs plain | CPU per invoice | Extra CPU per invoice | Peak RSS |',
+        )
+        expect(eInvoice).toContain(
+            '| Node.js | Native | 1,000 | 4 | Async | 10.0 → 8.00 | 0.91× → 0.73× | 6.00 ms → 6.00 ms | +1.00 ms (+20 %) → +2.00 ms (+50 %) | 5.0 MiB → 4.0 MiB |',
+        )
+        expect(eInvoice).toContain('| Bun | WASM | 1,000 | 4 | Workers |')
+        // The README keeps the plain 10,000-invoice batch as its focus.
+        expect(performanceSection(comparison, options)).toContain(
+            '| 10,000 invoices, 4 concurrent renders | 200.0 docs/s, 5.0 MiB | 250.0 docs/s, 4.0 MiB |',
+        )
+        expect(
+            publishedReport(compareReleases([group]), options),
+        ).not.toContain('e-invoice')
+        expect(() =>
+            publishedReport(
+                compareReleases([
+                    {
+                        ...group,
+                        baseline: withEInvoices(group.baseline, 10, 6),
+                    },
+                ]),
+                options,
+            ),
+        ).toThrow('Missing candidate e-invoice workload in s8')
     })
 
     test('uses the four native Node.js workloads and the 10,000-invoice four-in-flight measurement', () => {

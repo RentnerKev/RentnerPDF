@@ -39,7 +39,8 @@ export const isMassJob = (value: unknown): value is MassJob =>
     isCount(value.documents) &&
     Array.isArray(value.samples) &&
     value.samples.every(isCount) &&
-    typeof value.outPrefix === 'string'
+    typeof value.outPrefix === 'string' &&
+    (value.eInvoice === undefined || typeof value.eInvoice === 'boolean')
 
 export const isConcurrencyJob = (value: unknown): value is ConcurrencyJob =>
     isRecord(value) &&

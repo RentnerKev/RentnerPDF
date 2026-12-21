@@ -328,6 +328,12 @@ const readGate = async (
           }
         : findings
     const fonts = fontInfo(bytes)
+    const eInvoice =
+        scenario.kind === 'invoice' && scenario.eInvoice === true
+            ? await (
+                  await import('./e-invoice-gate.ts')
+              ).eInvoiceChecks(pdf, scenario)
+            : []
     return gateResult([
         headerCheck(bytes),
         check(
@@ -359,6 +365,7 @@ const readGate = async (
                 : `${lost.length} of ${scenario.allText.length} strings not extractable, e.g. ${lost.slice(0, 3).join(' | ')}`,
             false,
         ),
+        ...eInvoice,
         qpdfCheck(path),
     ])
 }

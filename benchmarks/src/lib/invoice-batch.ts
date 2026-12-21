@@ -28,10 +28,16 @@ export const batchInvoice = (index: number): InvoiceData => ({
 
 /**
  * The scenario of batch invoice `index`, built inside the measured loop
- * for every library alike (building it costs far less than a render).
+ * for every library alike (building it costs far less than a render);
+ * `eInvoice` embeds its Factur-X XML.
  */
-export const batchScenario = (index: number): InvoiceScenario =>
-    invoiceScenarioOf(batchInvoice(index))
+export const batchScenario = (
+    index: number,
+    eInvoice = false,
+): InvoiceScenario => {
+    const scenario = invoiceScenarioOf(batchInvoice(index))
+    return eInvoice ? { ...scenario, eInvoice } : scenario
+}
 
 /**
  * A cheap check of every batch output: a PDF header and an end-of-file
