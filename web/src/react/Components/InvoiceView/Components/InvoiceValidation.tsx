@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
 import { memo, type ReactElement } from 'react'
+import { validationNote } from '../../../../invoice/xml-invoice-report.ts'
 import { useInvoiceValidationLogic } from '../Hooks/useInvoiceValidationLogic.ts'
 import { validationCss } from '../invoice-validation-styles.ts'
 import type { InvoiceValidationProps } from '../Types/invoice-validation.ts'
@@ -24,11 +25,7 @@ export const InvoiceValidation = memo(function InvoiceValidation({
             headingId={state.headingId}
         >
             {!unstyled && <style nonce={nonce}>{validationCss}</style>}
-            <p {...part('invoiceNote')}>
-                A technical check of the XML against the rules of EN 16931 and,
-                for XRechnung, of XRechnung 3.0.2. It is not a legal or tax
-                assessment of the invoice.
-            </p>
+            <p {...part('invoiceNote')}>{validationNote}</p>
             <p
                 role="status"
                 {...part('invoiceValidationStatus')}
@@ -44,6 +41,17 @@ export const InvoiceValidation = memo(function InvoiceValidation({
                         </li>
                     ))}
                 </ul>
+            )}
+            {state.canDownloadReport && (
+                <div {...part('invoiceValidationActions')}>
+                    <button
+                        type="button"
+                        {...part('button', 'downloadInvoiceReportButton')}
+                        onClick={handler.handleDownloadReport}
+                    >
+                        Download report
+                    </button>
+                </div>
             )}
             {state.unchecked.length > 0 && (
                 <>

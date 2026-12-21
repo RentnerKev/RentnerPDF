@@ -52,6 +52,7 @@ const pageDocument = (): ViewerInvoiceDocument => ({
 interface Probe {
     readonly document: ViewerInvoiceDocument
     readonly invoice: ViewerInvoiceState
+    readonly pdfName?: string
 }
 
 /** Renders the hook and records every state it returns. */
@@ -68,8 +69,10 @@ async function withValidation(
     const states: (InvoiceValidationState | undefined)[] = []
     const errors: unknown[] = []
     const onError = (error: unknown) => void errors.push(error)
-    function Validation({ document, invoice }: Probe) {
-        states.push(useViewerInvoiceValidation(document, invoice, onError))
+    function Validation({ document, invoice, pdfName }: Probe) {
+        states.push(
+            useViewerInvoiceValidation(document, invoice, onError, pdfName),
+        )
         return null
     }
     await withReactRoot(async (root, container) => {
@@ -312,6 +315,36 @@ clientTest(
                     },
                 })
                 expect(errors).toEqual([])
+            },
+        )
+    },
+)
+
+clientTest(
+    'keeps the file and the PDF name for the report, without validating again',
+    async () => {
+        const document = pageDocument()
+        const invoice = await readingOf(validXml())
+        await withValidation(
+            { document, invoice, pdfName: 'Rechnung 4711.pdf' },
+            async ({ latest, until, update }) => {
+                await until(() => isDone(latest()))
+                const first = latest()
+                expect(first).toMatchObject({
+                    status: 'ready',
+                    file: invoice.file,
+                    pdfName: 'Rechnung 4711.pdf',
+                })
+                // Another name changes the report, not the result.
+                await update({ document, invoice, pdfName: 'RE-4712.pdf' })
+                const renamed = latest()
+                expect(renamed).toMatchObject({ pdfName: 'RE-4712.pdf' })
+                expect(renamed?.status === 'ready' && renamed.result).toBe(
+                    first?.status === 'ready' && first.result,
+                )
+                // An XML source has no PDF.
+                await update({ document, invoice })
+                expect(latest()).toMatchObject({ pdfName: undefined })
             },
         )
     },

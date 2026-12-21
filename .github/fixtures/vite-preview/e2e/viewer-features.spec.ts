@@ -173,16 +173,26 @@ test('fits a page with fractional points pixel for pixel and without a scroll ba
         ]),
     )
     await expect(canvas(page, 1)).toBeInViewport()
+    const zoom = page.getByLabel('Zoom level')
     const fitsAt = async (width: number) => {
+        const before = (await zoom.textContent()) ?? ''
         const pane = await resizePdfViewport(page, width)
+        // The viewer measures the pane in the animation frame after its
+        // ResizeObserver fires and paints the sharp canvas once the width
+        // settles. Until the zoom changes, the page of the old width is
+        // still on screen, also pixel for pixel.
+        await expect(zoom).not.toHaveText(before)
         await expect
-            .poll(() => canvasOnScreen(canvas(page, 1)))
-            .toMatch(pixelForPixel)
-        expect(
-            await pane.evaluate(
-                (element) => element.scrollWidth - element.clientWidth,
-            ),
-        ).toBe(0)
+            .poll(async () => ({
+                onScreen: await canvasOnScreen(canvas(page, 1)),
+                overflow: await pane.evaluate(
+                    (element) => element.scrollWidth - element.clientWidth,
+                ),
+            }))
+            .toEqual({
+                onScreen: expect.stringMatching(pixelForPixel),
+                overflow: 0,
+            })
     }
     // Narrower than the page at 100 %, so it fits the width.
     await fitsAt(501)

@@ -214,6 +214,36 @@ const document =
 const pdfCheck =
     "if (Buffer.from(pdf.subarray(0, 5)).toString() !== '%PDF-') throw new Error('No PDF from the engine')"
 
+/** Throws unless the progress updates in `updates` end with `done` of two pages. */
+const progressDone = (updates: string, engine: string): string =>
+    `if (${updates}.at(-1)?.stage !== 'done' || ${updates}.at(-1).pages !== 2 || ${updates}.at(-1).fraction !== 1) throw new Error(\`${engine} ended its render progress with \${JSON.stringify(${updates}.at(-1))}\`)`
+
+/**
+ * Page export, merging and render progress with the engine in `engine`: a
+ * PDF of two pages, its pages exported in another order and turned, and
+ * merged with a page of the source into three pages.
+ */
+function pageWorkflows(engine: string): string[] {
+    return [
+        "const twoPages = { pages: [{ children: [{ t: 'text', text: 'One' }] }, { children: [{ t: 'text', text: 'Two' }] }] }",
+        'const exportedPages = [{ pageIndex: 1, rotate: 90 }, 0]',
+        'const updates = []',
+        `const source = await ${engine}.render(twoPages, { onProgress: (update) => updates.push(update) })`,
+        progressDone('updates', 'The engine'),
+        `const exported = await ${engine}.exportPages(source, { pages: exportedPages })`,
+        `const merged = await ${engine}.mergePdfs([exported, { pdf: source, pages: [1] }])`,
+        '// Three pages: the third one exports, a fourth one does not exist.',
+        `await ${engine}.exportPages(merged, { pages: [2] })`,
+        `try { await ${engine}.exportPages(merged, { pages: [3] }); throw new Error('The merged PDF has more than three pages') } catch (error) { if (error.code !== 'INVALID_PAGE_SELECTION') throw error }`,
+    ]
+}
+
+/** Throws unless `engine` exports and merges the bytes of `pageWorkflows`. */
+const samePages = (engine: string, name: string): string[] => [
+    `if (Buffer.compare(await ${engine}.exportPages(source, { pages: exportedPages }), exported) !== 0) throw new Error('${name} exported other bytes')`,
+    `if (Buffer.compare(await ${engine}.mergePdfs([exported, { pdf: source, pages: [1] }]), merged) !== 0) throw new Error('${name} merged other bytes')`,
+]
+
 /**
  * The consumer project's `smoke.mjs`, run with each runtime. It imports
  * `process` and `Buffer`, which Deno does not provide as globals.
@@ -244,7 +274,14 @@ export function smokeSource(mode: SmokeMode, strict = false): string {
             "const auto = await createEngine({ backend: 'auto' })",
             "if (auto.backend !== 'native' || Buffer.compare(auto.renderSync(doc), pdf) !== 0) throw new Error('auto did not render the same native PDF')",
             'await auto.close()',
-            'console.log(`native Engine.version ${actual}; installed ${expected}`)',
+            '// The native binding of this platform writes the pages of WebAssembly.',
+            "const native = await createEngine({ backend: 'native' })",
+            ...pageWorkflows('native'),
+            'await native.close()',
+            "const wasmEngine = await createEngine({ backend: 'wasm' })",
+            ...samePages('wasmEngine', 'WebAssembly'),
+            'await wasmEngine.close()',
+            'console.log(`native Engine.version ${actual}; installed ${expected}; pages exported and merged as with WebAssembly`)',
             '',
         ].join('\n')
     const fallback = mode === 'omit-optional' || mode === 'foreign'
@@ -284,19 +321,25 @@ export function smokeSource(mode: SmokeMode, strict = false): string {
                   'await auto.close()',
               ]
             : []),
+        '// Page export, merging and render progress with WebAssembly.',
+        ...pageWorkflows('engine'),
         '// The browser worker protocol over a MessageChannel.',
         'const channel = new MessageChannel()',
         'serveRenderWorker(channel.port2)',
         'const worker = await createWorkerEngine({ worker: channel.port1, wasmModule: new Uint8Array(wasm) })',
         'if (worker.version !== actual) throw new Error(`WorkerEngine.version ${worker.version}, expected ${actual}`)',
         'const fromWorker = await worker.render(doc)',
+        ...samePages('worker', 'The worker engine'),
+        'const workerUpdates = []',
+        'await worker.render(twoPages, { onProgress: (update) => workerUpdates.push(update) })',
+        progressDone('workerUpdates', 'The worker engine'),
         'await worker.close()',
         'channel.port2.close()',
         "if (Buffer.compare(fromWorker, pdf) !== 0) throw new Error('the worker engine rendered different bytes')",
         '// A closed engine refuses further renders.',
         'await engine.close()',
         "try { engine.renderSync({ pages: [] }); throw new Error('the closed engine rendered') } catch (error) { if (error.code !== 'ENGINE_CLOSED') throw error }",
-        'console.log(`wasm Engine.version ${actual}, ${pdf.length} PDF bytes, worker engine identical`)',
+        'console.log(`wasm Engine.version ${actual}, ${pdf.length} PDF bytes, worker engine identical; pages exported and merged`)',
         '',
     ].join('\n')
 }

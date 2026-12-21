@@ -5,12 +5,13 @@ import type {
     XmlInvoiceValidation,
     XmlInvoiceValidationReport,
 } from '../../../invoice/Types/xml-invoice-validation.ts'
+import { safeFileName } from '../../viewer-files.ts'
 import { syntaxNames } from './invoice-view-model.ts'
 import type {
     InvoiceFindingGroup,
     InvoiceFindingTarget,
     InvoiceValidationDetail,
-    InvoiceValidationState,
+    InvoiceValidationOutcome,
     InvoiceVerdict,
 } from './Types/invoice-validation.ts'
 import type {
@@ -156,7 +157,11 @@ export function findingGroups(
 }
 
 /** The verdict and the sentence that states it. */
-export function validationVerdict(validation: InvoiceValidationState): {
+/** The name of a report: after the PDF or else the XML, as JSON. */
+export const reportNameOf = (name: string): string =>
+    `${safeFileName(name.replace(/\.(?:pdf|xml)$/i, '')) || 'document'}-validation.json`
+
+export function validationVerdict(validation: InvoiceValidationOutcome): {
     readonly verdict: InvoiceVerdict
     readonly summary: string
 } {

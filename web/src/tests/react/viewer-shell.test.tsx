@@ -481,10 +481,28 @@ clientTest('shows the invoice data of the PDF and saves its XML', async () => {
                 )
                 expect(downloads[0]?.name).toBe('ZUGFeRD_invoice.xml')
                 expect(await downloads[0]!.file).toEqual(xml)
+                // The report of the validation is named after the PDF.
+                await fire(byText(panel, 'Download report'), 'click')
+                await until(() => downloads.length === 2)
+                expect(downloads[1]?.name).toBe('RE-2026-0042-validation.json')
+                expect(
+                    JSON.parse(
+                        new TextDecoder().decode(await downloads[1]!.file),
+                    ),
+                ).toMatchObject({
+                    // The name as the PDF has it.
+                    file: { name: 'ZUGFeRD/invoice.xml', size: xml.byteLength },
+                    status: 'valid',
+                    profile: 'EN 16931',
+                })
             })
             expect(errors).toEqual([])
         },
-        { tools: invoiceTools, sidebar: 'invoice' },
+        {
+            tools: invoiceTools,
+            sidebar: 'invoice',
+            source: '/invoices/RE-2026-0042.pdf?download=1',
+        },
     )
 })
 

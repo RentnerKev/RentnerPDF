@@ -5,6 +5,7 @@
 // the files they read (logo.png, fonts/, letterhead.pdf, src/styles.css).
 // Snippets that start a server or need Wrangler are only type-checked.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import { createHash } from 'node:crypto'
 import {
     copyFileSync,
     mkdirSync,
@@ -29,6 +30,7 @@ import type {
     PdfBytes,
     RenderProgress,
     RenderResult,
+    XmlInvoiceReport,
 } from '../../index.ts'
 import { getInvoiceFile, render } from '../../index.ts'
 import { renderToPdfDetailed } from '../../react.ts'
@@ -76,6 +78,7 @@ const modules = [
     'recipes/zugferd.tsx',
     'recipes/zugferd-upload.ts',
     'recipes/zugferd-validate.ts',
+    'recipes/zugferd-report.ts',
     'recipes/zugferd-xml-view.ts',
     'recipes/node-and-bun/frameworks.tsx',
 ] as const
@@ -527,6 +530,35 @@ describe('recipe snippets', () => {
             xml!.replace('<ram:ID>RE-2026-0042</ram:ID>', '<ram:ID></ram:ID>'),
         )
         expect(errors.some((error) => error.startsWith('BR-02 at '))).toBe(true)
+    })
+
+    test('the ZUGFeRD recipe stores the validation report of a received invoice', async () => {
+        const storeInvoiceReport = exported<
+            (
+                upload: Uint8Array,
+                path: string,
+            ) => Promise<XmlInvoiceReport | undefined>
+        >('recipes/zugferd-report.ts', 'storeInvoiceReport')
+        const pdf = cleanResult('recipes/zugferd.tsx').pdf
+        const path = join(workspace, 'invoice-report.json')
+        const report = await storeInvoiceReport(pdf, path)
+        const invoice = await getInvoiceFile(pdf)
+        expect(report).toMatchObject({
+            format: 'rentnerpdf-invoice-validation',
+            file: {
+                name: invoice!.name,
+                size: invoice!.xml.byteLength,
+                sha256: createHash('sha256').update(invoice!.xml).digest('hex'),
+            },
+            status: 'valid',
+            errors: 0,
+        })
+        expect(readFileSync(path, 'utf8')).toBe(
+            `${JSON.stringify(report, null, 2)}\n`,
+        )
+        expect(
+            await storeInvoiceReport(await render({ pages: [{}] }), path),
+        ).toBeUndefined()
     })
 
     test('the Express, Fastify and Hono handlers send the same PDF', async () => {

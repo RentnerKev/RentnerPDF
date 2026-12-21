@@ -10,6 +10,7 @@ import {
     findingTargets,
     sectionOfTerm,
     validationDetails,
+    reportNameOf,
     validationVerdict,
 } from '../../../../react/Components/InvoiceView/invoice-validation.ts'
 import { invoiceViewModel } from '../../../../react/Components/InvoiceView/invoice-view-model.ts'
@@ -318,4 +319,18 @@ test('lists the errors before the warnings and opens the first group', async () 
     expect(findingGroups(await reportOf(validXml()), view, headingIds)).toEqual(
         [],
     )
+})
+
+test('names a report after the PDF or the XML', () => {
+    expect(reportNameOf('RE-2026-0042.pdf')).toBe(
+        'RE-2026-0042-validation.json',
+    )
+    expect(reportNameOf('Rechnung 4711.PDF')).toBe(
+        'Rechnung 4711-validation.json',
+    )
+    expect(reportNameOf('factur-x.xml')).toBe('factur-x-validation.json')
+    expect(reportNameOf('ZUGFeRD/invoice.xml')).toBe(
+        'ZUGFeRD_invoice-validation.json',
+    )
+    expect(reportNameOf('.xml')).toBe('document-validation.json')
 })
