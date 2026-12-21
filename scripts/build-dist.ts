@@ -115,22 +115,53 @@ async function bundleRoot(): Promise<void> {
 const importHelper = '__rewriteRelativeImportExtension'
 
 /**
+ * Modules whose computed imports only load absolute URLs: the engine's loader
+ * and the invoice reader's native addon.
+ */
+const absoluteImporters = ['wasm/loader.js', 'invoice/xml-invoice-reader.js']
+
+/** `import(helper(argument))` as `import(argument)`, for every call. */
+function withoutImportHelper(code: string): string {
+    const call = `import(${importHelper}(`
+    let rest = code
+    let result = ''
+    for (let start = rest.indexOf(call); start !== -1;) {
+        let depth = 1
+        let end = start + call.length
+        for (; end < rest.length && depth > 0; end++) {
+            if (rest[end] === '(') depth++
+            else if (rest[end] === ')') depth--
+        }
+        // `end` is one past the helper's closing parenthesis; the import's
+        // own must follow it.
+        if (depth > 0 || rest[end] !== ')') return code
+        result += `${rest.slice(0, start)}import(${rest.slice(start + call.length, end - 1)})`
+        rest = rest.slice(end + 1)
+        start = rest.indexOf(call)
+    }
+    return result + rest
+}
+
+/**
  * tsc passes the argument of a computed import through a helper for relative
  * paths. The comment that tells Turbopack to keep the import then sits inside
- * the helper's call, where Turbopack does not look. The engine's loader only
- * imports absolute URLs, so its imports go without the helper.
+ * the helper's call, where Turbopack does not look, and browser bundles carry
+ * the helper. These modules only import absolute URLs, so their imports go
+ * without it.
  */
-function unwrapEngineImports(): void {
-    const path = resolve(output, 'wasm/loader.js')
-    const code = readFileSync(path, 'utf8')
-        .replace(new RegExp(`^var ${importHelper} = [^]*?\\n};\\n`), '')
-        .replaceAll(
-            new RegExp(`import\\(${importHelper}\\(([^()]*)\\)\\)`, 'g'),
-            'import($1)',
+function unwrapAbsoluteImports(): void {
+    for (const file of absoluteImporters) {
+        const path = resolve(output, file)
+        const code = withoutImportHelper(
+            readFileSync(path, 'utf8').replace(
+                new RegExp(`^var ${importHelper} = [^]*?\\n};\\n`),
+                '',
+            ),
         )
-    if (code.includes(importHelper))
-        throw new Error(`Cannot remove ${importHelper} from wasm/loader.js`)
-    writeFileSync(path, code)
+        if (code.includes(importHelper))
+            throw new Error(`Cannot remove ${importHelper} from ${file}`)
+        writeFileSync(path, code)
+    }
 }
 
 rmSync(output, { recursive: true, force: true })
@@ -157,7 +188,7 @@ if (error !== undefined) throw error
 if (status !== 0) process.exit(status ?? 1)
 
 await rewriteDeclarations(output)
-unwrapEngineImports()
+unwrapAbsoluteImports()
 await bundleRoot()
 
 // Copy locally built engines and native declarations next to the loaders.

@@ -4,11 +4,13 @@
     reason = "asserts invariants of fixtures"
 )]
 
+mod model_budget;
+
 use std::collections::BTreeSet;
 
 use serde_json::{Value as Json, json};
 
-use super::{Limits, Reading, Reason, Source, read};
+use super::{Limits, Reading, Source, read};
 use crate::xml::{self, Detail, Locations, Node};
 
 const FACTUR_X: &[u8] = include_bytes!("../../../fixtures/zugferd/factur-x.xml");
@@ -317,7 +319,7 @@ fn other_xml_is_unsupported() {
 #[test]
 fn refused_xml_is_unreadable_with_its_reason() {
     let empty_ubl = r#"<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"/>"#;
-    let cases: [(Source<'_>, Limits, Json); 8] = [
+    let cases: [(Source<'_>, Limits, Json); 9] = [
         (
             Source::Text(""),
             Limits::default(),
@@ -337,6 +339,12 @@ fn refused_xml_is_unreadable_with_its_reason() {
             Source::Bytes(b"<?xml version=\"1.0\" encoding=\"x-unknown\"?><a/>"),
             Limits::default(),
             json!({"reason": "encoding", "message": "The encoding x-unknown is not supported", "encoding": "x-unknown"}),
+        ),
+        // Another label of UTF-16, without its byte order mark.
+        (
+            Source::Bytes(b"<?xml version=\"1.0\" encoding=\"unicode\"?><a/>"),
+            Limits::default(),
+            json!({"reason": "encoding", "message": "The XML declares unicode but has no byte order mark of it"}),
         ),
         // A multi-byte encoding of Chinese, Japanese or Korean: 請求 in Shift_JIS.
         (
@@ -424,30 +432,66 @@ fn a_delivery_without_values_is_absent() {
 }
 
 #[test]
-fn paths_beyond_their_budget_are_refused() {
-    let ubl = super::query::UBL_INVOICE;
-    let cac = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2";
-    let lines = "<cac:InvoiceLine/>".repeat(1000);
-    // Each line repeats the long name of the root in its path.
-    let prefix = "p".repeat(4096);
-    let xml = format!(
-        r#"<{prefix}:Invoice xmlns:{prefix}="{ubl}" xmlns:cac="{cac}">{lines}</{prefix}:Invoice>"#
-    );
-    let Reading::Unreadable(unreadable) = reading(Source::Text(&xml)) else {
-        panic!("a reading beyond the budget");
+fn the_ubl_tax_total_with_the_breakdown_is_the_vat_of_the_invoice() {
+    let total = |currency: &str, amount: &str, breakdown: bool| {
+        let subtotal = if breakdown {
+            format!(
+                r#"<cac:TaxSubtotal><cbc:TaxAmount currencyID="{currency}">{amount}</cbc:TaxAmount></cac:TaxSubtotal>"#
+            )
+        } else {
+            String::new()
+        };
+        format!(
+            r#"<cac:TaxTotal><cbc:TaxAmount currencyID="{currency}">{amount}</cbc:TaxAmount>{subtotal}</cac:TaxTotal>"#
+        )
     };
-    assert_eq!(unreadable.reason, Reason::Limit);
-    assert!(
-        unreadable
-            .message
-            .starts_with("The paths of the values are longer than ")
-    );
-    let xml = format!(r#"<Invoice xmlns="{ubl}" xmlns:cac="{cac}">{lines}</Invoice>"#);
-    let json = json_of(&reading(Source::Text(&xml)));
+    // The VAT of the invoice (BT-110), the one in the VAT accounting
+    // currency (BT-111) and the number of VAT breakdowns (BG-23).
+    let totals = |currency: &str, tax_currency: &str, totals: [String; 2]| {
+        let xml = format!(
+            r#"<Invoice xmlns="{}" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+                xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+                <cbc:DocumentCurrencyCode>{currency}</cbc:DocumentCurrencyCode>
+                <cbc:TaxCurrencyCode>{tax_currency}</cbc:TaxCurrencyCode>{}</Invoice>"#,
+            super::query::UBL_INVOICE,
+            totals.concat()
+        );
+        let Reading::Ready(invoice) = reading(Source::Text(&xml)) else {
+            panic!("a UBL invoice");
+        };
+        let amount = |amount: Option<super::Amount>| amount.map(|amount| amount.value.value);
+        (
+            amount(invoice.totals.tax_total),
+            amount(invoice.totals.tax_total_in_tax_currency),
+            invoice.tax_breakdown.len(),
+        )
+    };
+    let some = |amount: &str| Some(amount.to_owned());
+    // With the VAT accounting currency, BR-53 asks for a second total,
+    // here in the invoice currency too and before the breakdown.
     assert_eq!(
-        json["invoice"]["lines"].as_array().map(Vec::len),
-        Some(1000)
+        totals(
+            "EUR",
+            "EUR",
+            [total("EUR", "19.01", false), total("EUR", "19.00", true)]
+        ),
+        (some("19.00"), some("19.01"), 1)
     );
+    // Two totals alike: the currency tells them apart.
+    for breakdown in [false, true] {
+        assert_eq!(
+            totals(
+                "EUR",
+                "USD",
+                [
+                    total("USD", "20.00", breakdown),
+                    total("EUR", "19.00", breakdown)
+                ]
+            ),
+            (some("19.00"), some("20.00"), usize::from(breakdown)),
+            "{breakdown}"
+        );
+    }
 }
 
 #[test]

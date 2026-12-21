@@ -1282,5 +1282,31 @@
             "errors": [],
             "warnings": ["PEPPOL-EN16931-R120"]
         }
+    },
+    {
+        "name": "xrechnung-huge-amounts-ubl",
+        "base": "multiple-vat-rates.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cbc:LineExtensionAmount currencyID=\"EUR\">117.00</cbc:LineExtensionAmount>",
+                "<cbc:LineExtensionAmount currencyID=\"EUR\">1234567890123456789012345678901234567.00</cbc:LineExtensionAmount>"
+            ],
+            [
+                "<cbc:TaxableAmount currencyID=\"EUR\">117.00</cbc:TaxableAmount>",
+                "<cbc:TaxableAmount currencyID=\"EUR\">1234567890123456789012345678901234567.00</cbc:TaxableAmount>"
+            ],
+            [
+                "<cbc:LineExtensionAmount currencyID=\"EUR\">240.03</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">240.03</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">261.01</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">261.01</cbc:PayableAmount>",
+                "<cbc:LineExtensionAmount currencyID=\"EUR\">1234567890123456789012345678901234690.03</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">1234567890123456789012345678901234690.03</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">1234567890123456789012345678901234711.01</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">1234567890123456789012345678901234711.01</cbc:PayableAmount>"
+            ],
+            [
+                "<cbc:PriceAmount currencyID=\"EUR\">117</cbc:PriceAmount>",
+                "<cbc:PriceAmount currencyID=\"EUR\">1234567890123456789012345678901234567</cbc:PriceAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
     }
 ]

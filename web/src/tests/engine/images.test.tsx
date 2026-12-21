@@ -76,11 +76,13 @@ describe('images', () => {
         ]) {
             expect(Buffer.compare(pdf, first)).toBe(0)
         }
-        for (const imageBytesMax of [-1, 1.5, 2 ** 32]) {
-            expect(createEngine({ cache: { imageBytesMax } })).rejects.toThrow(
-                RangeError,
-            )
-        }
+        await Promise.all(
+            [-1, 1.5, 2 ** 32].map((imageBytesMax) =>
+                expect(
+                    createEngine({ cache: { imageBytesMax } }),
+                ).rejects.toThrow(RangeError),
+            ),
+        )
     })
 
     test('PageBreak starts a new page and Keep moves a group whole', async () => {

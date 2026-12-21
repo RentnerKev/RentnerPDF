@@ -981,8 +981,7 @@ fn report(
     element: Node<'_, '_>,
     message: &str,
 ) {
-    let location = findings.location_of(element);
-    findings.push(rule, severity, fields, &location, message);
+    findings.push_at(rule, severity, fields, element, None, message);
 }
 
 /// The texts of the elements along a path, as written.

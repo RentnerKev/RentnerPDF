@@ -31,6 +31,15 @@ const decoder = new TextDecoder()
 /** Engines by the URL of their module, or by `bundledKey`. */
 const loaded = new Map<string, Promise<XmlInvoiceEngine>>()
 const bundledKey = 'bundled'
+/**
+ * What each instance and its engine threw, once one did: a trapped
+ * instance may hold broken state.
+ */
+const trapped = new WeakMap<object, unknown>()
+
+/** Whether `engine` threw once, so that no caller may use it again. */
+export const hasTrapped = (engine: XmlInvoiceEngine): boolean =>
+    trapped.has(engine)
 
 async function wasmBytes(url: URL): Promise<ArrayBuffer | Uint8Array> {
     if (url.protocol === 'file:') return readFileUrl(url, 'the invoice reader')
@@ -42,77 +51,90 @@ async function wasmBytes(url: URL): Promise<ArrayBuffer | Uint8Array> {
     return response.arrayBuffer()
 }
 
-/** A function of the module: `run` reads or validates its input. */
+/**
+ * A function of the module: `run` reads or validates its input. Whatever it
+ * throws goes to `trap` first. After that, the instance does not run again:
+ * a caller that took the engine before gets the same error.
+ */
 function wasmFunction(
     wasm: InvoiceWasmExports,
     run: InvoiceWasmExports['rpdf_invoice_read'],
+    trap: (error: unknown) => void,
 ): XmlInvoiceReader {
     return (xml, text, maxInputBytes, maxDepth, maxElements, maxAttributes) => {
-        const bytes = typeof xml === 'string' ? encoder.encode(xml) : xml
-        const pointer = wasm.rpdf_invoice_input(bytes.byteLength) >>> 0
-        if (pointer === 0)
-            throw new RangeError(
-                'The RentnerPDF invoice reader has no memory for the XML',
-            )
-        if (bytes.byteLength > 0)
-            new Uint8Array(wasm.memory.buffer, pointer, bytes.byteLength).set(
-                bytes,
-            )
-        const status = run(
-            text ? 1 : 0,
-            maxInputBytes,
-            maxDepth,
-            maxElements,
-            maxAttributes,
-        )
-        if (status !== 0)
-            throw new Error(`Unexpected invoice reader status ${status}`)
+        if (trapped.has(wasm)) throw trapped.get(wasm)
         try {
-            return decoder.decode(
+            const bytes = typeof xml === 'string' ? encoder.encode(xml) : xml
+            const pointer = wasm.rpdf_invoice_input(bytes.byteLength) >>> 0
+            if (pointer === 0)
+                throw new RangeError(
+                    'The RentnerPDF invoice reader has no memory for the XML',
+                )
+            if (bytes.byteLength > 0)
                 new Uint8Array(
                     wasm.memory.buffer,
-                    wasm.rpdf_invoice_output_ptr() >>> 0,
-                    wasm.rpdf_invoice_output_len() >>> 0,
-                ),
+                    pointer,
+                    bytes.byteLength,
+                ).set(bytes)
+            const status = run(
+                text ? 1 : 0,
+                maxInputBytes,
+                maxDepth,
+                maxElements,
+                maxAttributes,
             )
-        } finally {
-            wasm.rpdf_invoice_release()
+            if (status !== 0)
+                throw new Error(`Unexpected invoice reader status ${status}`)
+            try {
+                return decoder.decode(
+                    new Uint8Array(
+                        wasm.memory.buffer,
+                        wasm.rpdf_invoice_output_ptr() >>> 0,
+                        wasm.rpdf_invoice_output_len() >>> 0,
+                    ),
+                )
+            } finally {
+                wasm.rpdf_invoice_release()
+            }
+        } catch (error) {
+            trap(error)
+            throw error
         }
     }
 }
 
-function wasmEngine(wasm: InvoiceWasmExports): XmlInvoiceEngine {
+/**
+ * The functions of the instance. Once one throws, the engine counts as
+ * trapped and `forget` drops it.
+ */
+function wasmEngine(
+    wasm: InvoiceWasmExports,
+    forget?: () => void,
+): XmlInvoiceEngine {
     if (wasm.rpdf_invoice_abi_version() !== abiVersion)
         throw new Error('Incompatible RentnerPDF invoice WebAssembly interface')
-    return {
-        read: wasmFunction(wasm, wasm.rpdf_invoice_read),
-        validate: wasmFunction(wasm, wasm.rpdf_invoice_validate),
+    const trap = (error: unknown) => {
+        trapped.set(wasm, error).set(engine, error)
+        forget?.()
     }
+    const engine: XmlInvoiceEngine = {
+        read: wasmFunction(wasm, wasm.rpdf_invoice_read, trap),
+        validate: wasmFunction(wasm, wasm.rpdf_invoice_validate, trap),
+    }
+    return engine
 }
 
 /** The module to instantiate: a compiled one or the one at a URL. */
 async function load(
     source: URL | object,
-    key: string,
+    forget: () => void,
 ): Promise<XmlInvoiceEngine> {
     const exports =
         source instanceof URL
             ? (await WebAssembly.instantiate(await wasmBytes(source))).instance
                   .exports
             : (await WebAssembly.instantiate(source)).exports
-    const engine = wasmEngine(exports as InvoiceWasmExports)
-    const guarded =
-        (run: XmlInvoiceReader): XmlInvoiceReader =>
-        (...args) => {
-            try {
-                return run(...args)
-            } catch (error) {
-                // A trapped instance may hold broken state: load a new one.
-                loaded.delete(key)
-                throw error
-            }
-        }
-    return { read: guarded(engine.read), validate: guarded(engine.validate) }
+    return wasmEngine(exports as InvoiceWasmExports, forget)
 }
 
 /**
@@ -132,18 +154,20 @@ function instantiateSync(source: URL | object): unknown {
 
 /**
  * The reader and validation of the WebAssembly module at `source`, or of
- * the compiled module, loaded on first use. A failed load is tried again.
+ * the compiled module, loaded on first use. A failed load is tried again,
+ * and a trapped engine is loaded anew.
  */
 export function invoiceWasmEngine(
     source: URL | object,
 ): Promise<XmlInvoiceEngine> {
     const key = source instanceof URL ? source.href : bundledKey
+    // When the load fails or the engine traps. Neither happens twice, as a
+    // trapped engine refuses to run, so a newer engine under the key stays.
+    const forget = () => loaded.delete(key)
     let engine = loaded.get(key)
-    if (engine === undefined) {
-        engine = load(source, key).catch((error: unknown) => {
-            loaded.delete(key)
-            throw error
-        })
+    if (!engine) {
+        engine = load(source, forget)
+        engine.catch(forget)
         loaded.set(key, engine)
     }
     return engine
@@ -152,7 +176,7 @@ export function invoiceWasmEngine(
 /**
  * An engine of the module at `source` or of the compiled module,
  * instantiated at once where the runtime can (see `instantiateSync`). It
- * has its own instance: the caller drops it after a trap.
+ * has its own instance, which `hasTrapped` reports after a trap.
  */
 export function invoiceWasmEngineSync(
     source: URL | object,

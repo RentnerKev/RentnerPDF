@@ -96,6 +96,37 @@ impl<'a> Findings<'a> {
         }
     }
 
+    /// True when the list keeps a finding of `severity`: while it has room,
+    /// and for the first error once warnings fill it.
+    pub(super) fn keeps(&self, severity: Severity) -> bool {
+        self.list.len() < MAX_FINDINGS || (severity == Severity::Error && !self.invalid)
+    }
+
+    /// Adds a finding at an element, or at its attribute `attribute`. Only a
+    /// finding that the list keeps computes its location, so that dropped
+    /// findings do not use up the budget of the paths.
+    pub(super) fn push_at(
+        &mut self,
+        rule: &'static str,
+        severity: Severity,
+        fields: &'static [&'static str],
+        node: Node<'_, '_>,
+        attribute: Option<&str>,
+        message: impl Into<String>,
+    ) {
+        let mut location = Location::default();
+        if self.keeps(severity) {
+            location = self.location_of(node);
+            if let Some(name) = attribute
+                && !location.path.is_empty()
+            {
+                location.path.push_str("/@");
+                location.path.push_str(name);
+            }
+        }
+        self.push(rule, severity, fields, &location, message);
+    }
+
     /// Adds an error at `location`.
     pub(super) fn error(
         &mut self,
@@ -131,7 +162,7 @@ impl<'a> Findings<'a> {
 
     /// The location of an element of the XML, with an empty path beyond the
     /// budget of the paths.
-    pub(super) fn location_of(&mut self, node: Node<'_, '_>) -> Location {
+    fn location_of(&mut self, node: Node<'_, '_>) -> Location {
         let (line, column) = self.locations.line_column(node);
         let length = self.locations.path_len(node);
         let mut path = String::new();

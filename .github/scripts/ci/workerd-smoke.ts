@@ -21,6 +21,8 @@ import { megabytes, outputFiles, type OutputFile } from './traced-package.ts'
 //   its view without embedding the XML,
 // - invoiceToXml() validates the XML it writes with the bundled invoice
 //   module at once, with the full rules,
+// - getInvoiceFile(), exportPages() and mergePdfs() of the root API work
+//   without the bundled fonts,
 // - createEngine() without fonts explains what a Worker must pass.
 
 interface WorkerdSmokeOptions {
@@ -140,6 +142,26 @@ async function checkGeneratedInvoice(origin: string): Promise<void> {
     )
 }
 
+/** The root functions on existing PDFs, which need no fonts. */
+async function checkInvoiceFile(origin: string): Promise<void> {
+    const response = await fetch(`${origin}/invoice-file`, {
+        signal: AbortSignal.timeout(60_000),
+    })
+    const text = await response.text()
+    const expected = JSON.stringify({
+        invoice: ['factur-x.xml', '<Invoice/>'],
+        exported: true,
+        merged: true,
+    })
+    if (response.status !== 200 || text !== expected)
+        throw new Error(
+            `Cloudflare Workers: getInvoiceFile(), exportPages(), mergePdfs(): status ${response.status}, ${text.slice(0, 300)}`,
+        )
+    console.log(
+        'ok: Cloudflare Workers: getInvoiceFile(), exportPages() and mergePdfs() need no fonts',
+    )
+}
+
 /** Runs the Worker in local workerd and checks its routes. */
 async function serveWorker(
     project: string,
@@ -172,6 +194,7 @@ async function serveWorker(
             )
             await checkXmlInvoice(origin)
             await checkGeneratedInvoice(origin)
+            await checkInvoiceFile(origin)
             const response = await fetch(`${origin}/default-font`, {
                 signal: AbortSignal.timeout(30_000),
             })

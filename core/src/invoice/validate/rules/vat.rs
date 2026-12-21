@@ -18,7 +18,7 @@ use crate::invoice::model::{
 use crate::invoice::validate::decimal::Decimal;
 use crate::invoice::validate::finding::Findings;
 
-use super::totals::{computed_tax, is_vat, near, shown, tax_message};
+use super::totals::{computed_tax, is_vat, near, shown, shown_sum, tax_message};
 use super::{Context, amount, category, number, present};
 
 /// The party identifiers that lines, allowances and charges of a category
@@ -611,15 +611,11 @@ fn taxable_amount(
     let parts = base
         .parts
         .map(|part| part.map(|part| if cii { part.round(2) } else { part }));
-    let [Some(lines), Some(charges), Some(allowances)] = parts else {
-        return;
-    };
-    let Some(expected) = lines
-        .checked_add(charges)
-        .and_then(|sum| sum.checked_sub(allowances))
-    else {
-        return;
-    };
+    // None when a sum has more digits than a decimal keeps: the rule fails.
+    let [lines, charges, allowances] = parts;
+    let expected = lines
+        .zip(charges)
+        .and_then(|(lines, charges)| lines.checked_add(charges)?.checked_sub(allowances?));
     // Exact in CII for S and O and in UBL for the categories with one
     // breakdown; otherwise less than 1 off. KoSIT's UBL rules compute the
     // bounds in floating point, so a difference of exactly 1 may pass there.
@@ -638,7 +634,7 @@ fn taxable_amount(
         };
     let actual = amount(breakdown.taxable_amount.as_ref());
     let valid = used
-        && actual.is_some_and(|actual| {
+        && actual.zip(expected).is_some_and(|(actual, expected)| {
             if exact {
                 actual == expected
             } else {
@@ -657,7 +653,7 @@ fn taxable_amount(
         format!(
             "The VAT category taxable amount (BT-116) of category {code}{at} is {}, but the lines, allowances and charges of the category add up to {}.",
             shown(value),
-            expected.padded(2)
+            shown_sum(expected)
         )
     } else {
         format!(

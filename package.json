@@ -185,7 +185,7 @@
     },
     "devDependencies": {
         "@libpdf/core": "0.5.4",
-        "@types/bun": "^1.4.5",
+        "@types/bun": "^1.5.0",
         "@types/node": "^26.6.12",
         "@types/react": "19.3.4",
         "@types/react-dom": "19.3.0",
@@ -196,6 +196,6 @@
         "react-dom": "19.3.1",
         "tailwind-merge": "3.7.3",
         "tailwindcss": "4.3.5",
-        "typescript": "7.0.2"
+        "typescript": "7.1.2"
     }
 }

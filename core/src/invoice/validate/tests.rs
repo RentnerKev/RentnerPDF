@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value as Json;
 
-use super::decimal::Decimal;
+use super::decimal::{DIGITS, Decimal};
 use super::finding::{Findings, MAX_FINDINGS};
 use super::{Severity, Validation, validate};
 use crate::invoice::model::Location;
@@ -252,43 +252,109 @@ fn computes_decimals_exactly() {
     assert!(Decimal::parse(".").is_none());
     assert_eq!(Decimal::fraction_digits("1.000"), 3);
     assert!(parse("1").cmp(&parse("0.99")).is_gt());
+    assert!(parse("-1").cmp(&parse("-0.99")).is_lt());
+    assert!(parse("-0.00").cmp(&parse("0")).is_eq());
+    assert!(!parse("-0.00").is_negative());
+    assert_eq!(parse("-2.51").round(0), parse("-3"));
+    assert_eq!(parse("9.995").round(2).padded(2).to_string(), "10.00");
+    assert_eq!(parse("0.05").to_string(), "0.05");
+    assert_eq!(parse("5").padded(2).to_string(), "5.00");
 }
 
 #[test]
-fn multiplies_beyond_128_bits() {
+fn counts_decimals_on_the_text_as_written() {
+    // As the Schematron's string-length(substring-after(., '.')): trailing
+    // white space counts, leading white space does not.
+    assert_eq!(Decimal::fraction_digits("100.00"), 2);
+    assert_eq!(Decimal::fraction_digits("100.00 "), 3);
+    assert_eq!(Decimal::fraction_digits("100.00\n"), 3);
+    assert_eq!(Decimal::fraction_digits(" \n100.00"), 2);
+    assert_eq!(Decimal::fraction_digits("100 "), 0);
+}
+
+#[test]
+fn computes_with_many_digits() {
+    fn parse(text: &str) -> Decimal {
+        Decimal::parse(text).expect(text)
+    }
+    let huge = format!("1{}.00", "0".repeat(40));
+    let sum = parse(&huge).checked_add(parse("100.00")).expect("a sum");
+    assert_eq!(sum.to_string(), format!("1{}100", "0".repeat(37)));
+    assert!(sum != parse(&huge));
+    assert!(sum > parse("100.00"));
+    assert_eq!(
+        sum.checked_sub(parse(&huge)).expect("a difference"),
+        parse("100")
+    );
+    let negative = format!("-{huge}");
+    assert!(parse(&negative) < parse("-1"));
+    assert!(parse(&negative) < parse(&huge));
+    assert!(!parse("1234567890123456789012345678901234567").is_negative());
+    // The digits besides leading and trailing zeros count.
+    let longest = "9".repeat(DIGITS);
+    assert!(Decimal::parse(&format!("00{longest}.000")).is_some());
+    assert!(Decimal::parse(&format!("{longest}1")).is_none());
+    assert!(Decimal::parse(&format!("0.{longest}1")).is_none());
+    // A result that does not fit is None.
+    let max = parse(&longest);
+    assert!(max.checked_add(parse("1")).is_none());
+    assert!(max.checked_sub(parse("-1")).is_none());
+    assert_eq!(
+        max.checked_sub(parse("1"))
+            .expect("a difference")
+            .to_string(),
+        format!("{}8", "9".repeat(DIGITS - 1))
+    );
+    // Values of very different magnitudes compare without fitting.
+    let tiny = parse(&format!("0.{}1", "0".repeat(DIGITS - 2)));
+    assert!(max > tiny);
+    assert!(tiny < max);
+    assert!(max.checked_add(tiny).is_none());
+}
+
+#[test]
+fn multiplies_exactly() {
     fn parse(text: &str) -> Decimal {
         Decimal::parse(text).expect(text)
     }
     fn product(left: &str, right: &str) -> Decimal {
         parse(left).checked_mul(parse(right)).expect("a product")
     }
-    // 38 decimals that round to 30, the last dropped digit a 5 with more
-    // after it.
     let quantity = "9.1234567890123456789";
     assert_eq!(
         product(quantity, quantity).to_string(),
-        "83.237463780975461056950190519988"
+        "83.23746378097546105695019051998750190521"
     );
     assert_eq!(
         product("-9.1234567890123456789", quantity).to_string(),
-        "-83.237463780975461056950190519988"
+        "-83.23746378097546105695019051998750190521"
     );
-    // Exactly a half: towards positive infinity, as round() rounds. The
-    // result has more digits than parse() reads.
     assert_eq!(
-        product("1800.0000000000000005", "10000.000000000000001").to_string(),
+        product("-9.1234567890123456789", quantity).round(30),
+        parse("-83.237463780975461056950190519988")
+    );
+    // Exactly a half at the 30th decimal: towards positive infinity.
+    let half = product("1800.0000000000000005", "10000.000000000000001");
+    assert_eq!(half.to_string(), "18000000.0000000000068000000000000000005");
+    assert_eq!(
+        half.round(30).to_string(),
         "18000000.000000000006800000000000000001"
     );
+    let negative = product("-1800.0000000000000005", "10000.000000000000001");
+    assert_eq!(negative.round(30), parse("-18000000.0000000000068"));
+    assert!(!product("0.5", "-0").is_negative());
+    let digits = "9".repeat(DIGITS / 2);
     assert_eq!(
-        product("-1800.0000000000000005", "10000.000000000000001").to_string(),
-        "-18000000.0000000000068"
+        product(&digits, &digits).to_string(),
+        format!(
+            "{}8{}1",
+            "9".repeat(DIGITS / 2 - 1),
+            "0".repeat(DIGITS / 2 - 1)
+        )
     );
-    // Too large even without the decimals.
-    assert!(
-        parse("99999999999999999999999999999999")
-            .checked_mul(parse("99999999999999999999999999999999"))
-            .is_none()
-    );
+    // Too large for the digits of a decimal.
+    let digits = "9".repeat(DIGITS / 2 + 1);
+    assert!(parse(&digits).checked_mul(parse(&digits)).is_none());
 }
 
 #[test]
@@ -325,6 +391,68 @@ fn warnings_that_fill_the_findings_keep_an_error() {
 }
 
 #[test]
+fn an_error_after_many_warnings_keeps_its_path() {
+    // 20,000 dates with a time zone in an extension, whose content the
+    // structure check leaves alone: BR-TMP-6 warnings whose paths take more
+    // than the budget of the paths. An empty element after them breaks
+    // PEPPOL-EN16931-R008; its path is longer than those of the dates, so it
+    // would not fit into what they leave of the budget.
+    let xml = fs::read_to_string(corpus().join("credit-note.xrechnung.ubl.xml")).expect("fixture");
+    let dates = "<cbc:IssueDate>2026-12-01Z</cbc:IssueDate>".repeat(20_000);
+    let empty = "AnEmptyElementWhoseNameMakesItsPathLongerThanThoseOfTheDates";
+    let extension = format!(
+        r#"<ext:UBLExtensions xmlns:ext="urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2"><ext:UBLExtension><ext:ExtensionContent><Dates>{dates}<{empty}/></Dates></ext:ExtensionContent></ext:UBLExtension></ext:UBLExtensions><cbc:CustomizationID>"#
+    );
+    let xml = xml.replacen("<cbc:CustomizationID>", &extension, 1);
+    let Validation::Checked(report) = validate(Source::Text(&xml), &Limits::default()) else {
+        panic!("not checked");
+    };
+    assert!(report.truncated);
+    assert!(!report.is_valid());
+    let last = report.findings.last().expect("findings");
+    assert_eq!(last.rule, "PEPPOL-EN16931-R008");
+    assert!(last.location.path.ends_with(&format!("/{empty}[1]")));
+    for finding in &report.findings {
+        assert!(
+            finding.location.path.starts_with('/'),
+            "{} at {:?}",
+            finding.rule,
+            finding.location
+        );
+    }
+}
+
+#[test]
+fn computes_the_location_only_of_a_kept_finding() {
+    let limits = xml::Limits {
+        nodes: 16,
+        elements: 16,
+        attributes: 16,
+        depth: 16,
+    };
+    let document = xml::parse("<a><b/></a>", limits, Detail::Content).expect("XML");
+    let locations = Locations::new(&document);
+    let element = document
+        .root_element()
+        .and_then(|root| root.children().next())
+        .expect("an element");
+    let mut findings = Findings::new(&locations);
+    // Warnings far beyond the list: their paths would take 2 MiB.
+    for _ in 0..(2 << 20) / "/a[1]/b[1]".len() {
+        findings.push_at("W", Severity::Warning, &[], element, None, "A warning.");
+    }
+    assert!(!findings.keeps(Severity::Warning));
+    assert!(findings.keeps(Severity::Error));
+    findings.push_at("E", Severity::Error, &[], element, Some("id"), "An error.");
+    assert!(!findings.keeps(Severity::Error));
+    let (list, truncated) = findings.into_parts();
+    assert!(truncated);
+    let last = list.last().expect("findings");
+    assert_eq!(last.rule, "E");
+    assert_eq!(last.location.path, "/a[1]/b[1]/@id");
+}
+
+#[test]
 fn truncates_only_when_a_finding_is_left_out() {
     let limits = xml::Limits {
         nodes: 16,
@@ -358,4 +486,47 @@ fn truncates_only_when_a_finding_is_left_out() {
     let (list, truncated) = findings.into_parts();
     assert!(!truncated);
     assert_eq!(list.len(), MAX_FINDINGS);
+}
+
+#[test]
+fn messages_say_what_a_number_lacks() {
+    let xml =
+        fs::read_to_string(corpus().join("multiple-vat-rates.xrechnung.ubl.xml")).expect("fixture");
+    let message = |from: &str, to: &str, rule: &str| {
+        let xml = xml.replacen(from, to, 1);
+        let Validation::Checked(report) = validate(Source::Text(&xml), &Limits::default()) else {
+            panic!("not checked");
+        };
+        report
+            .findings
+            .iter()
+            .find(|finding| finding.rule == rule)
+            .map(|finding| finding.message.clone())
+            .unwrap_or_else(|| panic!("no {rule}"))
+    };
+    let price = r#"<cbc:PriceAmount currencyID="EUR">117</cbc:PriceAmount>"#;
+    let text = message(
+        price,
+        r#"<cbc:PriceAmount currencyID="EUR">a</cbc:PriceAmount>"#,
+        "XSD-VALUE",
+    );
+    assert!(text.contains("is not a decimal number: \"a\""), "{text}");
+    let long = format!(
+        r#"<cbc:PriceAmount currencyID="EUR">{}</cbc:PriceAmount>"#,
+        "9".repeat(101)
+    );
+    let text = message(price, &long, "XSD-VALUE");
+    assert!(
+        text.contains("is not a decimal number of up to 100 digits"),
+        "{text}"
+    );
+
+    // 19 % of an amount of 99 digits has 101 digits.
+    let basis = format!(
+        r#"<cbc:TaxableAmount currencyID="EUR">{}</cbc:TaxableAmount>"#,
+        "9".repeat(99)
+    );
+    let taxable = r#"<cbc:TaxableAmount currencyID="EUR">103.13</cbc:TaxableAmount>"#;
+    let text = message(taxable, &basis, "BR-S-09");
+    assert!(text.ends_with("rounds to unknown."), "{text}");
 }

@@ -51,8 +51,14 @@ const fn warning(id: &'static str, fields: &'static [&'static str], message: &'s
 impl Rule {
     /// Reports the rule at an element.
     fn at(&self, findings: &mut Findings<'_>, node: Node<'_, '_>) {
-        let location = findings.location_of(node);
-        self.at_location(findings, &location);
+        findings.push_at(
+            self.id,
+            self.severity,
+            self.fields,
+            node,
+            None,
+            self.message,
+        );
     }
 
     fn at_location(&self, findings: &mut Findings<'_>, location: &Location) {

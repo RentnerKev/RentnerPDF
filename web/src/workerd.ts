@@ -1,6 +1,7 @@
 // The entry Cloudflare Workers bundlers resolve through the `workerd`
 // export condition: the root API, with createEngine() on the WebAssembly
-// engine. The glue and its module, and the invoice reader's module, are
+// engine and the root functions on existing PDFs on an engine without
+// fonts. The glue and its module, and the invoice reader's module, are
 // imported statically, so Wrangler bundles them into the Worker; the root
 // entry loads them at runtime from files or URLs, which a Worker does not
 // have.
@@ -10,8 +11,18 @@ import type {
     EngineOptions,
     RenderInput,
 } from './engine/Types/engine.ts'
+import type {
+    GetInvoiceFileOptions,
+    InvoiceFile,
+} from './engine/Types/invoice-file.ts'
+import type {
+    ExportPagesOptions,
+    MergePdfsOptions,
+    MergeSource,
+} from './engine/Types/page-export.ts'
 import type { RenderOptions } from './engine/Types/render-options.ts'
 import type { PdfBytes } from './engine/Types/render-result.ts'
+import type { PdfSource } from './ir/Types/input.ts'
 import { renderXmlInvoice as renderXmlInvoiceOnRoot } from './invoice/render-xml-invoice.ts'
 import type { XmlInvoiceRenderOptions } from './invoice/Types/render-xml-invoice.ts'
 import { useBundledInvoiceWasm } from './invoice/xml-invoice-reader.ts'
@@ -53,6 +64,53 @@ export async function createEngine(
         ...options,
         backend: options.backend === 'native' ? 'native' : 'wasm',
     })
+}
+
+let fontless: Promise<Engine> | undefined
+
+/**
+ * The engine of the root functions on existing PDFs, which need no fonts:
+ * created on first use without any and reused. A failed creation is tried
+ * again by the next call.
+ */
+function fontlessEngine(): Promise<Engine> {
+    fontless ??= createEngine({ defaultFont: false }).catch(
+        (error: unknown) => {
+            fontless = undefined
+            throw error
+        },
+    )
+    return fontless
+}
+
+/**
+ * The root `exportPages()`, on an engine without fonts: exporting pages of
+ * a PDF needs none, and a Worker cannot read the bundled ones.
+ */
+export async function exportPages(
+    source: PdfSource,
+    options: ExportPagesOptions,
+): Promise<PdfBytes> {
+    return (await fontlessEngine()).exportPages(source, options)
+}
+
+/** The root `mergePdfs()`, on an engine without fonts like `exportPages()`. */
+export async function mergePdfs(
+    sources: readonly MergeSource[],
+    options?: MergePdfsOptions,
+): Promise<PdfBytes> {
+    return (await fontlessEngine()).mergePdfs(sources, options)
+}
+
+/**
+ * @experimental The root `getInvoiceFile()`, on an engine without fonts
+ * like `exportPages()`.
+ */
+export async function getInvoiceFile(
+    source: PdfSource,
+    options?: GetInvoiceFileOptions,
+): Promise<InvoiceFile | undefined> {
+    return (await fontlessEngine()).getInvoiceFile(source, options)
 }
 
 /**
