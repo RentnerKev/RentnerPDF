@@ -125,7 +125,7 @@ function withoutImportHelper(code: string): string {
     const call = `import(${importHelper}(`
     let rest = code
     let result = ''
-    for (let start = rest.indexOf(call); start !== -1; ) {
+    for (let start = rest.indexOf(call); start !== -1;) {
         let depth = 1
         let end = start + call.length
         for (; end < rest.length && depth > 0; end++) {
