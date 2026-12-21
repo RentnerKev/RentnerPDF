@@ -125,6 +125,11 @@ export { readXmlInvoice } from './invoice/read-xml-invoice.ts'
 export { renderXmlInvoice } from './invoice/render-xml-invoice.ts'
 export type { XmlInvoiceRenderOptions } from './invoice/Types/render-xml-invoice.ts'
 export { validateXmlInvoice } from './invoice/validate-xml-invoice.ts'
+export { createXmlInvoiceReport } from './invoice/xml-invoice-report.ts'
+export type {
+    XmlInvoiceReport,
+    XmlInvoiceReportOptions,
+} from './invoice/Types/xml-invoice-report.ts'
 export type {
     XmlInvoiceFinding,
     XmlInvoiceRuleSet,

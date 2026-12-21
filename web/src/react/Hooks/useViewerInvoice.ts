@@ -8,7 +8,7 @@ import {
 import { readDocumentInvoice } from '../../viewer/read-invoice.ts'
 import type { InvoicePages } from '../Components/InvoiceView/Types/invoice-comparison.ts'
 import type { ViewerInvoiceProps } from '../Types/viewer.ts'
-import { downloadBlob, safeFileName } from '../viewer-files.ts'
+import { downloadBlob, downloadName, safeFileName } from '../viewer-files.ts'
 import { useViewerInvoicePdf } from './useViewerInvoicePdf.ts'
 import { useViewerInvoiceValidation } from './useViewerInvoiceValidation.ts'
 
@@ -113,7 +113,13 @@ export function useViewerInvoice(props: ViewerInvoiceProps) {
         invoice,
         onError,
     )
-    const validation = useViewerInvoiceValidation(document, invoice, onError)
+    const validation = useViewerInvoiceValidation(
+        document,
+        invoice,
+        onError,
+        // The report of a PDF is named after it, as its download is.
+        tab && downloadName(tab.source, tab.fileName),
+    )
 
     return {
         state: {

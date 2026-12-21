@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { buffer } from 'node:stream/consumers'
 import { expect, test, type Download, type Page } from '@playwright/test'
 import {
@@ -190,6 +191,20 @@ test('recognizes XML from a URL by its content and names the saved file', async 
     expect(loaded.engine()).toEqual([])
 })
 
+/** Saves the report of the validation: its name and its JSON. */
+async function downloadReport(page: Page) {
+    const [file] = await Promise.all([
+        page.waitForEvent('download'),
+        button(page, 'Download report').click(),
+    ])
+    return {
+        name: file.suggestedFilename(),
+        report: JSON.parse(
+            (await buffer(await file.createReadStream())).toString(),
+        ) as Record<string, unknown>,
+    }
+}
+
 /** Saves the PDF of the invoice; the download names it. */
 async function downloadPdf(page: Page): Promise<[Download, Buffer]> {
     const [file] = await Promise.all([
@@ -211,6 +226,23 @@ test('saves the invoice as a PDF that the PDF engine writes in a worker', async 
     await expect(fields(page).first()).toHaveText('Invoice numberRE-2026-0042')
     await expect(button(page, 'Download PDF')).toBeEnabled()
     // The button alone loads nothing of the PDF engine.
+    expect(loaded.workers).toEqual([])
+    expect(loaded.engine()).toEqual([])
+
+    // The report of the validation is named after the file, and needs no
+    // PDF engine either.
+    await expect(verdict(page)).toHaveText('Invalid: 15 errors.')
+    const { name, report } = await downloadReport(page)
+    expect(name).toBe('RE-2026-0042-validation.json')
+    expect(report).toMatchObject({
+        file: {
+            name: 'RE-2026-0042.xml',
+            sha256: createHash('sha256').update(xml, 'utf8').digest('hex'),
+        },
+        status: 'invalid',
+        profile: 'XRECHNUNG',
+        errors: 15,
+    })
     expect(loaded.workers).toEqual([])
     expect(loaded.engine()).toEqual([])
 
@@ -386,6 +418,12 @@ test('reads in a worker of its own where the page may not compile WebAssembly', 
     // One worker reads and another validates; they load the invoice reader,
     // not the PDF engine.
     await expect(verdict(page)).toHaveText('Invalid: 19 errors.')
+    expect(loaded.workers).toHaveLength(2)
+    // The page saves the report of the worker's result.
+    expect((await downloadReport(page)).report).toMatchObject({
+        status: 'invalid',
+        errors: 19,
+    })
     expect(loaded.workers).toHaveLength(2)
     expect(loaded.engine().filter((path) => !path.endsWith('.js'))).toEqual([])
 

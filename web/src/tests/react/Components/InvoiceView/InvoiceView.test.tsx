@@ -34,12 +34,20 @@ async function withInvoiceView(
     invoice: XmlInvoice,
     run: (view: HostElement) => Promise<void>,
 ): Promise<void> {
+    const errors: unknown[] = []
     await withReactRoot(async (root, container) => {
         await React.act(async () =>
-            root.render(<InvoiceView part={viewerParts()} invoice={invoice} />),
+            root.render(
+                <InvoiceView
+                    part={viewerParts()}
+                    invoice={invoice}
+                    onError={(error) => void errors.push(error)}
+                />,
+            ),
         )
         await run(container)
     })
+    expect(errors).toEqual([])
 }
 
 clientTest('names its sections and their tables', async () => {

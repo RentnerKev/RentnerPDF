@@ -1,6 +1,9 @@
 import { useCallback, useId, useMemo } from 'react'
+import { createXmlInvoiceReport } from '../../../../invoice/xml-invoice-report.ts'
+import { downloadBlob } from '../../../viewer-files.ts'
 import {
     findingGroups,
+    reportNameOf,
     validationDetails,
     validationVerdict,
 } from '../invoice-validation.ts'
@@ -22,9 +25,10 @@ export function useInvoiceValidationLogic({
     validation,
     view,
     headingIds,
+    onError,
 }: Pick<
     InvoiceValidationProps,
-    'validation' | 'view' | 'headingIds'
+    'validation' | 'view' | 'headingIds' | 'onError'
 >): InvoiceValidationLogicResult {
     const headingId = useId()
     const result = validation.status === 'ready' ? validation.result : undefined
@@ -56,6 +60,29 @@ export function useInvoiceValidationLogic({
         [],
     )
 
+    const handleDownloadReport = useCallback(() => {
+        if (validation.status !== 'ready') return
+        const { file, pdfName } = validation
+        const download = async () => {
+            try {
+                const json = await createXmlInvoiceReport(
+                    validation.result,
+                    new Uint8Array(await file.xml.arrayBuffer()),
+                    { fileName: file.name },
+                )
+                downloadBlob(
+                    new Blob([`${JSON.stringify(json, null, 2)}\n`], {
+                        type: 'application/json',
+                    }),
+                    reportNameOf(pdfName ?? file.name),
+                )
+            } catch (error) {
+                onError(error)
+            }
+        }
+        void download()
+    }, [validation, onError])
+
     return {
         state: {
             headingId,
@@ -65,7 +92,8 @@ export function useInvoiceValidationLogic({
             unchecked,
             isTruncated: report?.truncated ?? false,
             groups,
+            canDownloadReport: result !== undefined,
         },
-        handler: { handleShowSection },
+        handler: { handleShowSection, handleDownloadReport },
     }
 }

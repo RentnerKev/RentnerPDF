@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { ViewerInvoiceDocument } from '../../viewer/document.ts'
 import { validateDocumentInvoice } from '../../viewer/read-invoice.ts'
-import type { InvoiceValidationState } from '../Components/InvoiceView/Types/invoice-validation.ts'
+import type {
+    InvoiceValidationOutcome,
+    InvoiceValidationState,
+} from '../Components/InvoiceView/Types/invoice-validation.ts'
 import type { ViewerInvoiceState } from './useViewerInvoice.ts'
 
 const validating: InvoiceValidationState = { status: 'validating' }
@@ -10,16 +13,18 @@ const validating: InvoiceValidationState = { status: 'validating' }
  * Validates the XML of the invoice that the tab shows, with the copy of the
  * reader that read it, once the reading is ready. Another document or
  * reading, or leaving the tab, stops it without an error. Undefined while
- * there is no invoice to validate.
+ * there is no invoice to validate. A result keeps the file it checked and
+ * `pdfName`, which name its report.
  */
 export function useViewerInvoiceValidation(
     document: ViewerInvoiceDocument,
     invoice: ViewerInvoiceState,
     onError: (error: unknown) => void,
+    pdfName?: string,
 ): InvoiceValidationState | undefined {
-    const [result, setResult] = useState<{
+    const [outcome, setOutcome] = useState<{
         readonly invoice: ViewerInvoiceState
-        readonly validation: InvoiceValidationState
+        readonly validation: InvoiceValidationOutcome
     }>()
 
     useEffect(() => {
@@ -30,19 +35,16 @@ export function useViewerInvoiceValidation(
         const validate = async () => {
             try {
                 const bytes = new Uint8Array(await file.xml.arrayBuffer())
-                const validation = await validateDocumentInvoice(
+                const result = await validateDocumentInvoice(
                     document,
                     bytes,
                     signal,
                 )
                 if (signal.aborted) return
-                setResult({
-                    invoice,
-                    validation: { status: 'ready', result: validation },
-                })
+                setOutcome({ invoice, validation: { status: 'ready', result } })
             } catch (error) {
                 if (signal.aborted) return
-                setResult({ invoice, validation: { status: 'failed' } })
+                setOutcome({ invoice, validation: { status: 'failed' } })
                 onError(error)
             }
         }
@@ -50,7 +52,14 @@ export function useViewerInvoiceValidation(
         return () => controller.abort()
     }, [document, invoice, onError])
 
-    if (invoice.status !== 'ready') return undefined
     // A validation belongs to the reading it was made of.
-    return result?.invoice === invoice ? result.validation : validating
+    const validation =
+        outcome?.invoice === invoice ? outcome.validation : undefined
+    const { file } = invoice
+    return useMemo((): InvoiceValidationState | undefined => {
+        // A result comes only for a reading with its file.
+        if (invoice.status !== 'ready' || !file) return undefined
+        if (validation?.status !== 'ready') return validation ?? validating
+        return { ...validation, file, pdfName }
+    }, [invoice.status, validation, file, pdfName])
 }

@@ -216,9 +216,11 @@ export type PdfViewerPart =
     | 'invoiceFinding'
     | 'invoiceFindingRule'
     | 'invoiceFindingPosition'
+    | 'invoiceValidationActions'
     | 'invoiceFooter'
     | 'downloadInvoiceButton'
     | 'downloadInvoicePdfButton'
+    | 'downloadInvoiceReportButton'
     | 'pages'
     | 'page'
     | 'canvas'
@@ -427,6 +429,9 @@ export interface ViewerInvoiceTabProps extends ViewerInvoiceBaseProps {
     readonly goToPage: ViewerPageNavigation
     /** Marks the values of the invoice that the pages show. */
     readonly onMarks: ViewerAnnotations['handler']['handleMarks']
+    /** Name the report of the validation as the PDF downloads. */
+    readonly source: PdfSource | undefined
+    readonly fileName: string | undefined
     readonly isSource?: false
 }
 

@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { buffer } from 'node:stream/consumers'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import {
     button,
@@ -129,8 +131,11 @@ const comparedPdf = (): Buffer =>
 const invoiceReader = /\/rentnerpdf_invoice-[\w-]+\.wasm$/
 /** The code of the comparison with the pages, which the tab loads on first use. */
 const comparisonCode = /\/invoice-comparison-[\w-]+\.js$/
-/** The code of the validation section, which the tab loads with its first result. */
-const validationCode = /\/InvoiceValidation-[\w-]+\.js$/
+/**
+ * The code of the validation section, which the tab loads with its first
+ * result, and the hash of its report, which the PDF of an XML source shares.
+ */
+const validationCode = /\/(?:InvoiceValidation|sha256)-[\w-]+\.js$/
 
 const panel = (page: Page) => page.getByRole('region', { name: 'Invoice data' })
 
@@ -156,6 +161,23 @@ const section = (data: Locator, title: string) =>
 /** The verdict of the validation. */
 const verdict = (page: Page) =>
     section(panel(page), 'Validation').getByRole('status')
+
+/** Saves the report of the validation: its name and its JSON. */
+async function downloadReport(page: Page) {
+    const [file] = await Promise.all([
+        page.waitForEvent('download'),
+        button(page, 'Download report').click(),
+    ])
+    const text = (await buffer(await file.createReadStream())).toString()
+    return {
+        name: file.suggestedFilename(),
+        text,
+        report: JSON.parse(text) as Record<string, unknown>,
+    }
+}
+
+const sha256 = (text: string) =>
+    createHash('sha256').update(text, 'utf8').digest('hex')
 
 /** The profile, syntax and rules of the validation. */
 const validationDetails = (page: Page) =>
@@ -372,6 +394,60 @@ test('validates the invoice and goes from a finding to its section', async ({
     await expect(
         data.getByRole('heading', { level: 3, name: 'Parties', exact: true }),
     ).toBeFocused()
+
+    // The report saves the result, named after the PDF.
+    const { name, text, report } = await downloadReport(page)
+    expect(name).toBe('source-validation.json')
+    expect(text.endsWith('}\n')).toBe(true)
+    expect(Object.keys(report)).toEqual([
+        'format',
+        'formatVersion',
+        'generator',
+        'file',
+        'status',
+        'message',
+        'syntax',
+        'profile',
+        'specificationId',
+        'rules',
+        'errors',
+        'warnings',
+        'truncated',
+        'unchecked',
+        'findings',
+        'note',
+    ])
+    expect(report).toMatchObject({
+        format: 'rentnerpdf-invoice-validation',
+        formatVersion: 1,
+        generator: { name: 'RentnerPDF' },
+        file: {
+            name: 'xrechnung.xml',
+            size: Buffer.byteLength(creditNote),
+            sha256: sha256(creditNote),
+        },
+        status: 'invalid',
+        syntax: 'ubl-credit-note',
+        profile: 'XRECHNUNG',
+        rules: { checked: ['EN 16931', 'XRechnung 3.0.2'] },
+        errors: 8,
+        warnings: 0,
+        note: expect.stringContaining('not a legal or tax assessment'),
+    })
+    expect(
+        (report.findings as { rule: string }[]).map(({ rule }) => rule),
+    ).toEqual([
+        'BR-CO-26',
+        'BR-S-02',
+        'BR-S-03',
+        'BR-DE-16',
+        'BR-DE-2',
+        'PEPPOL-EN16931-R001',
+        'PEPPOL-EN16931-R010',
+        'PEPPOL-EN16931-R020',
+    ])
+    // The same result gives the same report.
+    expect((await downloadReport(page)).text).toBe(text)
 })
 
 test('compares the invoice with the pages, marks its values and goes to them', async ({
@@ -495,9 +571,15 @@ test('reads the invoice data in the worker where the page may not compile WebAss
     )
     expect((await download(page, 'Download XML')).toString()).toBe(invoice)
 
-    // The worker validates as well.
+    // The worker validates as well, and the page saves its report.
     await choose(page, pdfWith(creditNote, 'xrechnung.xml'))
     await expect(verdict(page)).toHaveText('Invalid: 8 errors.')
+    const { report } = await downloadReport(page)
+    expect(report).toMatchObject({
+        file: { name: 'xrechnung.xml', sha256: sha256(creditNote) },
+        status: 'invalid',
+        errors: 8,
+    })
 })
 
 test('says what is wrong with other files', async ({ page }) => {

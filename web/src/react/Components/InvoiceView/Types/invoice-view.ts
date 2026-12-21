@@ -98,8 +98,11 @@ export interface InvoiceViewProps {
     /** Leaves out the styles of the validation section. */
     readonly unstyled?: boolean
     readonly nonce?: string
-    /** Called when the code of the validation section cannot be loaded. */
-    readonly onError?: (error: unknown) => void
+    /**
+     * Called when the code of the validation section cannot be loaded or
+     * its report cannot be saved.
+     */
+    readonly onError: (error: unknown) => void
 }
 
 export interface InvoiceViewLogicResult {
