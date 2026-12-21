@@ -1,5 +1,5 @@
 // A trap of the invoice reader: no caller uses the trapped instance again,
-// and a trapped engine that throws once more leaves the newer one alone.
+// not even one that took its engine before, and the newer one stays.
 // In a child process, as its fake module replaces the bundled one.
 import { describe, expect, test } from 'bun:test'
 import { spawnSync } from 'node:child_process'
@@ -20,7 +20,7 @@ describe('the invoice reader after a trap', () => {
             sync: { instance: 2 },
             syncStays: true,
             second: { instance: 3 },
-            again: 'RuntimeError',
+            again: 'RuntimeError: unreachable',
             keepsSecond: true,
             after: { instance: 3 },
         })

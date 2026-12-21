@@ -17,7 +17,11 @@ const readingsOf = (
     tokens: readonly { readonly readings: readonly string[] }[],
 ) => tokens.map(({ readings }) => readings)
 
-const amountsOf = (line: string) => readingsOf(amountTokens(pageOf(0, [line])))
+/** The readings of each amount, then that of the amount it may end. */
+const amountsOf = (line: string) =>
+    amountTokens(pageOf(0, [line])).map(({ readings, grouped }) =>
+        readings.concat(grouped?.readings ?? []),
+    )
 const ratesOf = (line: string) => readingsOf(rateTokens(pageOf(0, [line])))
 const datesOf = (...lines: string[]) =>
     readingsOf(dateTokens([pageOf(0, lines)]).get(0)!)
@@ -45,19 +49,40 @@ describe('amounts', () => {
         expect(amountsOf('-5,00 EUR')).toEqual([['5']])
     })
 
-    test('reads thousands grouped with a space or an apostrophe', () => {
+    test('reads thousands grouped with a space or an apostrophe as well', () => {
         expect(
             amountsOf("Zahlbetrag 1 234,56 EUR · CHF 1'234.56 · 1’234’567.80"),
-        ).toEqual([['1234.56'], ['1234.56'], ['1234567.8']])
+        ).toEqual([
+            ['234.56', '1234.56'],
+            ['234.56', '1234.56'],
+            ['567.8', '1234567.8'],
+        ])
+        // Cells that the text joins with a space.
+        expect(amountsOf('MwSt 19 190,00')).toEqual([['190', '19190']])
+        expect(amountsOf('2 345,00 690,00')).toEqual([['345', '2345'], ['690']])
     })
 
-    test('does not take the end of a number in other groups', () => {
-        // Groups that are not three digits long.
-        expect(amountsOf("12 34,56 · 1 23,45 · 12'34.56")).toEqual([])
+    test('reads no thousands where the groups do not fit', () => {
+        // Groups that are not three digits long, or a leading zero.
+        expect(amountsOf("12 34,56 · 1 23,45 · 12'34.56 · 0 123,45")).toEqual([
+            ['34.56'],
+            ['23.45'],
+            ['34.56'],
+            ['123.45'],
+        ])
         // The decimals of an amount or a year are no group before it.
         expect(
             amountsOf('705,00 133,95 · 15.12.2026 838,95 · 1.12.26 838,95'),
         ).toEqual([['705'], ['133.95'], ['838.95'], ['838.95']])
+    })
+
+    test('reads amounts after numbers, dates, times and words', () => {
+        expect(amountsOf('Zahlung 2026-12-01 838,95')).toEqual([['838.95']])
+        expect(amountsOf('01/12/26 838,95')).toEqual([['838.95']])
+        expect(amountsOf('14:30 838,95')).toEqual([['838.95']])
+        expect(amountsOf('Art A12 45,00')).toEqual([['45']])
+        expect(amountsOf('Menge 1 1.234,56')).toEqual([['1234.56']])
+        expect(amountsOf('8 95,00')).toEqual([['95']])
     })
 
     test('leaves out numbers that are no amounts', () => {

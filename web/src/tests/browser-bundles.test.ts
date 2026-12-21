@@ -477,8 +477,9 @@ test('loads the invoice tab of PdfViewer on demand', async () => {
         ),
     ).toBeLessThanOrEqual(10 * 1024)
     // The matching of the comparison, 17,733 bytes, comes while the tab
-    // reads the pages. Amounts grouped with spaces or apostrophes and the
-    // due date after the date of a discount: +343 B, 18,076 bytes.
+    // reads the pages. Amounts grouped with spaces or apostrophes as a
+    // further reading and the due date after the date of a discount in its
+    // cell: +746 B, 18,479 bytes.
     const matching = [
         ...loadedWith(chunkOf('Components/InvoiceView/invoice-comparison')),
     ].filter((chunk) => !viewer.has(chunk) && !tab.includes(chunk))

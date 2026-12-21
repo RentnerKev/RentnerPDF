@@ -8,6 +8,11 @@ export interface PageToken {
     readonly start: number
     readonly end: number
     readonly readings: readonly string[]
+    /**
+     * The amount that ends with this one where a space or an apostrophe
+     * groups its thousands, as `1 234,56` does with `234,56`.
+     */
+    readonly grouped?: PageToken
 }
 
 /** A date with the order of its day and month left open, as in `03/04/2026`. */
@@ -64,12 +69,6 @@ function opensNumber(text: string, start: number): boolean {
     )
 }
 
-// One to three digits and a space or apostrophe right before an amount, as
-// in `12 34,56`: they may be the start of the same number, written in groups
-// the amounts do not take. The decimals of an amount or a year of four
-// digits before it, as in `705,00 133,95`, are no such start.
-const leadingGroup = /(?<![\d.,])\d{1,3}[ \u202f'’]$/u
-
 /** A number ends here and does not go on, as `01.12` does in `01.12.2026`. */
 function closesNumber(text: string, end: number): boolean {
     const after = text[end]
@@ -81,17 +80,36 @@ function closesNumber(text: string, end: number): boolean {
     )
 }
 
-// Thousands in groups of three with a point, a comma, a space or an
-// apostrophe, and exactly two decimals after the other separator:
-// `1.234,50`, `1,234.50`, `1234,50`, `1 234,50` or `1'234.50`. A number
-// with three decimals, such as `1.234`, could be either, so it is no amount.
-// It does not start inside a number, so that `26 838,95` in `1.12.26
-// 838,95` does not hide the amount.
+// Thousands in groups of three with a point, a comma or a narrow space, and
+// exactly two decimals after the other separator: `1.234,50`, `1,234.50`,
+// `1234,50` or `1 234,50`. A number with three decimals, such as `1.234`,
+// could be either, so it is no amount. It does not start inside a number.
 const amountPattern =
-    /(?<!\d[.,/-]?)[-+]?(?:\d{1,3}([.,\u202f '’])\d{3}(?:\1\d{3})*|\d+)([.,])(\d{2})(?!\d)/gu
+    /(?<!\d[.,/-]?)[-+]?(?:\d{1,3}([.,\u202f])\d{3}(?:\1\d{3})*|\d+)([.,])(\d{2})(?!\d)/gu
+// The same with thousands grouped by a space or an apostrophe, as in
+// `1 234,50` or `1'234.50`. The text of a page joins its cells with a space
+// as well, so this is only a further reading of the amount at its end:
+// `MwSt 19 190,00` still shows `190,00`. Its first group has no leading
+// zero and does not go on a number, date, time or word.
+const groupedPattern =
+    /(?<![\p{L}\p{N}.,:/-])[1-9]\d{0,2}([ '’])\d{3}(?:\1\d{3})*[.,]\d{2}(?!\d)/gu
 
 /** The amounts of a page, which are no percentages. */
 export function amountTokens({ text }: InvoicePageText): PageToken[] {
+    const grouped = new Map<number, PageToken>()
+    for (const match of text.matchAll(groupedPattern)) {
+        const end = match.index + match[0].length
+        // By the start of the amount at its end.
+        grouped.set(end - 6, {
+            start: match.index,
+            end,
+            readings: [
+                canonicalNumber(
+                    match[0].replaceAll(match[1]!, '').replace(',', '.'),
+                )!,
+            ],
+        })
+    }
     const tokens: PageToken[] = []
     for (const match of text.matchAll(amountPattern)) {
         const [written, thousands, separator] = match
@@ -99,15 +117,19 @@ export function amountTokens({ text }: InvoicePageText): PageToken[] {
         const end = start + written.length
         if (thousands === separator) continue
         if (!opensNumber(text, start) || !closesNumber(text, end)) continue
-        if (leadingGroup.test(text.slice(Math.max(0, start - 5), start)))
-            continue
         // A percentage is a rate.
         if (/^[ \u202f]?%/u.test(text.slice(end, end + 2))) continue
         const digits = written
             .replace(/^[-+]/u, '')
             .replaceAll(thousands ?? '\0', '')
             .replace(separator!, '.')
-        tokens.push({ start, end, readings: [canonicalNumber(digits)!] })
+        const group = grouped.get(start)
+        tokens.push({
+            start,
+            end,
+            readings: [canonicalNumber(digits)!],
+            ...(group && { grouped: group }),
+        })
     }
     return tokens
 }

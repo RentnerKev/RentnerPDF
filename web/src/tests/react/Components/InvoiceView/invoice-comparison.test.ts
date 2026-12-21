@@ -43,6 +43,18 @@ const changed = (changes: Readonly<Record<number, PageLine>>) =>
 const payableBy = (dates: string) =>
     pageOf(0, changed({ 13: `Zahlbar bis ${dates}` }))
 
+/** The status of an amount due on the German page with one more line. */
+const payableStatus = async (amount: string, line: string) =>
+    statuses(
+        await compare(
+            [pageOf(0, [...germanPage, line])],
+            facturXml().replace(
+                '<ram:DuePayableAmount>838.95</ram:DuePayableAmount>',
+                `<ram:DuePayableAmount>${amount}</ram:DuePayableAmount>`,
+            ),
+        ),
+    )['totals.payableAmount']
+
 /** The page with US dates for the invoice and its due date, and more lines. */
 const usPage = (...lines: string[]) =>
     pageOf(
@@ -156,7 +168,7 @@ describe('matching values', () => {
         ).toBe(true)
     })
 
-    test('finds the due date after the date of a discount on its line', async () => {
+    test('finds the due date after the date of a discount in its cell', async () => {
         const xml = facturXml().replace(
             '<udt:DateTimeString format="102">20261215</udt:DateTimeString>',
             '<udt:DateTimeString format="102">20261231</udt:DateTimeString>',
@@ -167,28 +179,52 @@ describe('matching values', () => {
         )
         expect(statuses(skonto)).toEqual(allMatching)
         expect(field(skonto, 'dueDate').jumps).toHaveLength(1)
+        // Without it, every date that the label names differs.
         const other = await compare(
             [payableBy('08.12.2026 mit 2 % Skonto, bis 30.12.2026 ohne Abzug')],
             xml,
         )
         expect(statuses(other).dueDate).toBe(
-            'different: The page shows “08.12.2026”.',
+            'different: The page shows “08.12.2026” and “30.12.2026”.',
         )
     })
 
-    test('reads amounts grouped with spaces and apostrophes', async () => {
-        const xml = facturXml().replace(
-            '<ram:DuePayableAmount>838.95</ram:DuePayableAmount>',
-            '<ram:DuePayableAmount>1234.56</ram:DuePayableAmount>',
+    test('takes no due date from the next cell', async () => {
+        // The due date of the invoice is the date of delivery here.
+        const comparison = await compare([
+            pageOf(
+                0,
+                changed({
+                    13: ['Fälligkeitsdatum: 31.12.2026', 'Lieferdatum: 15.12.2026'],
+                }),
+            ),
+        ])
+        expect(statuses(comparison).dueDate).toBe(
+            'different: The page shows “31.12.2026”.',
         )
-        const payable = async (line: string) =>
-            statuses(await compare([pageOf(0, [...germanPage, line])], xml))[
-                'totals.payableAmount'
-            ]
-        expect(await payable('Zahlbetrag 1 234,56 EUR')).toBe('match')
-        expect(await payable("Total CHF 1'234.56")).toBe('match')
-        // The end of a number in other groups is no amount.
-        expect(await payable('Zahlbetrag 12 34,56 EUR')).toBe('missing')
+    })
+
+    test('reads amounts grouped with spaces and apostrophes as well', async () => {
+        expect(await payableStatus('1234.56', 'Zahlbetrag 1 234,56 EUR')).toBe('match')
+        expect(await payableStatus('1234.56', "Total CHF 1'234.56")).toBe('match')
+        // The cells `1` and `234,56`.
+        expect(await payableStatus('234.56', 'Zahlbetrag 1 234,56 EUR')).toBe('match')
+        // A difference names the amount at the end.
+        expect(await payableStatus('999.99', 'Zahlbetrag 1 234,56 EUR')).toBe(
+            'different: The page shows “234,56”.',
+        )
+        expect(await payableStatus('1234.56', 'Zahlbetrag 12 34,56 EUR')).toBe(
+            'different: The page shows “34,56”.',
+        )
+    })
+
+    test('reads the amount of a cell after a number in the cell before', async () => {
+        // `19` and `133,95` are cells that the text joins with a space.
+        const comparison = await compare([
+            pageOf(0, changed({ 11: 'MwSt 19 133,95 €' })),
+        ])
+        expect(statuses(comparison)['totals.taxTotal']).toBe('match')
+        expect(statuses(comparison)['taxBreakdown.0.taxAmount']).toBe('match')
     })
 
     test('keeps the VAT IDs of the seller and the buyer apart', async () => {

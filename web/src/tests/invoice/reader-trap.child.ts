@@ -63,13 +63,13 @@ const trap = await readXmlInvoice('<x/>').then(
 const readyAfterTrap = readyXmlInvoiceEngine()
 const sync = xmlInvoiceEngineSync()
 const second = await invoiceWasmEngine(compiled)
-// The trapped engine throws again: the newer one under its key stays.
-trapNext = true
+// An engine taken before the trap does not run its instance again but
+// throws the error of the trap, and the newer engine under its key stays.
 const again = (() => {
     try {
         return read(first)
     } catch (error) {
-        return (error as Error).name
+        return `${(error as Error).name}: ${(error as Error).message}`
     }
 })()
 const third = await invoiceWasmEngine(compiled)
