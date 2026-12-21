@@ -129,6 +129,8 @@ export function ViewerShell(props: ViewerShellProps): ReactElement {
                                     document={document.document}
                                     goToPage={handler.goToPage}
                                     onMarks={annotations.handler.handleMarks}
+                                    source={props.source}
+                                    fileName={props.fileName}
                                     onError={handler.handleError}
                                     unstyled={unstyled}
                                     nonce={props.nonce}

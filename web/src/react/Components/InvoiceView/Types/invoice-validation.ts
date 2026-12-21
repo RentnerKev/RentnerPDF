@@ -2,17 +2,31 @@ import type {
     XmlInvoiceFinding,
     XmlInvoiceValidation,
 } from '../../../../invoice/Types/xml-invoice-validation.ts'
+import type { PdfInvoiceFile } from '../../../../viewer/core.ts'
 import type { ViewerPart } from '../../../viewer-styles.ts'
 import type { InvoiceSectionKey, InvoiceViewModel } from './invoice-view.ts'
 
 /**
- * The validation of the XML that the tab shows: while it runs, after it
- * failed, and then its result as `validateXmlInvoice()` returns it, so that
- * a report can save it as it is.
+ * A validation as far as its verdict goes: while it runs, after it failed,
+ * and then its result as `validateXmlInvoice()` returns it.
+ */
+export type InvoiceValidationOutcome =
+    | { readonly status: 'validating' | 'failed' }
+    | { readonly status: 'ready'; readonly result: XmlInvoiceValidation }
+
+/**
+ * The validation of the XML that the tab shows. A result comes with the
+ * file it checked, so that a report can save it as it is.
  */
 export type InvoiceValidationState =
     | { readonly status: 'validating' | 'failed' }
-    | { readonly status: 'ready'; readonly result: XmlInvoiceValidation }
+    | {
+          readonly status: 'ready'
+          readonly result: XmlInvoiceValidation
+          readonly file: PdfInvoiceFile
+          /** The name of the PDF that holds the XML; none for an XML source. */
+          readonly pdfName: string | undefined
+      }
 
 /**
  * What the tab says about the invoice: valid without findings, valid with
@@ -36,6 +50,7 @@ export interface InvoiceValidationProps {
     /** The section brings its styles, as the tab brings its own. */
     readonly unstyled: boolean
     readonly nonce: string | undefined
+    readonly onError: (error: unknown) => void
 }
 
 /** A section of the view that shows a business term of a finding. */
@@ -84,8 +99,12 @@ export interface InvoiceValidationLogicResult {
         /** More findings than the list holds. */
         readonly isTruncated: boolean
         readonly groups: readonly InvoiceFindingGroup[]
+        /** A result to save as a report. */
+        readonly canDownloadReport: boolean
     }
     readonly handler: {
+        /** Saves the report of the validation as JSON. */
+        readonly handleDownloadReport: () => void
         /** Moves the focus to a section of the view, by its heading. */
         readonly handleShowSection: (
             event: { readonly currentTarget: unknown },

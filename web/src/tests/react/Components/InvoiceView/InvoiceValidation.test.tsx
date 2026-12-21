@@ -7,6 +7,7 @@ import type {
     XmlInvoiceValidation,
 } from '../../../../invoice/Types/xml-invoice-validation.ts'
 import { validateXmlInvoice } from '../../../../invoice/validate-xml-invoice.ts'
+import { createXmlInvoiceReport } from '../../../../invoice/xml-invoice-report.ts'
 import { InvoiceView } from '../../../../react/Components/InvoiceView/InvoiceView.tsx'
 import type { InvoiceValidationState } from '../../../../react/Components/InvoiceView/Types/invoice-validation.ts'
 import { viewerParts } from '../../../../react/viewer-styles.ts'
@@ -16,6 +17,7 @@ import {
     withReactRoot,
     type HostElement,
 } from '../../client-root.ts'
+import { withPageDocument } from '../../page-document.ts'
 import {
     extendedXml,
     invalidXml,
@@ -87,10 +89,19 @@ async function withValidationView(
     })
 }
 
-const ready = async (xml: string): Promise<InvoiceValidationState> => ({
+/** A result with the file it checked, as the tab has it. */
+const readyWith = (
+    result: XmlInvoiceValidation,
+    xml = '',
+): InvoiceValidationState => ({
     status: 'ready',
-    result: await validateXmlInvoice(xml),
+    result,
+    file: { name: 'invoice.xml', xml: new Blob([xml]) },
+    pdfName: 'RE-2026-0042.pdf',
 })
+
+const ready = async (xml: string): Promise<InvoiceValidationState> =>
+    readyWith(await validateXmlInvoice(xml), xml)
 
 clientTest('shows nothing of a validation that it was not given', async () => {
     await withValidationView(validXml(), {}, async (_, { view }) => {
@@ -321,9 +332,7 @@ clientTest('says when the validation failed or dropped findings', async () => {
             expect(
                 byPart(section, 'invoiceValidationStatus')[0]?.textContent,
             ).toBe('Could not validate the invoice.')
-            await update({
-                validation: { status: 'ready', result: truncated },
-            })
+            await update({ validation: readyWith(truncated) })
             const shown = sectionOf(view)!
             expect(texts(byPart(shown, 'invoiceNote'))).toContain(
                 'The validation found more than the 1,000 findings listed here.',
@@ -336,6 +345,77 @@ clientTest('says when the validation failed or dropped findings', async () => {
         },
     )
 })
+
+/** The button that saves the report, if the section has one. */
+const reportButton = (section: HostElement) =>
+    byTag(section, 'BUTTON').find(
+        ({ textContent }) => textContent === 'Download report',
+    )
+
+clientTest('saves the report of its result as JSON', async () => {
+    const xml = invalidXml()
+    const validation = await ready(xml)
+    await withPageDocument(async ({ downloads }) => {
+        await withValidationView(
+            xml,
+            { validation },
+            async (section, { errors }) => {
+                const button = reportButton(section)!
+                expect(button.getAttribute('type')).toBe('button')
+                expect(button.getAttribute('data-pdf-part')).toBe(
+                    'button downloadInvoiceReportButton',
+                )
+                await fire(button, 'click')
+                await screenOf(section).until(() => downloads.length === 1)
+                expect(downloads[0]!.name).toBe('RE-2026-0042-validation.json')
+                const text = new TextDecoder().decode(await downloads[0]!.file)
+                // The same report as the function, with the name of the XML.
+                const report = await createXmlInvoiceReport(
+                    validation.status === 'ready'
+                        ? validation.result
+                        : { status: 'unsupported' },
+                    xml,
+                    { fileName: 'invoice.xml' },
+                )
+                expect(text).toBe(`${JSON.stringify(report, null, 2)}\n`)
+                expect(JSON.parse(text)).toMatchObject({
+                    status: 'invalid',
+                    errors: 3,
+                    warnings: 1,
+                })
+                expect(errors).toEqual([])
+            },
+        )
+    })
+})
+
+clientTest(
+    'offers a report only for a result, and reports a failed save',
+    async () => {
+        const xml = validXml()
+        await withPageDocument(async ({ downloads, refuse }) => {
+            await withValidationView(
+                xml,
+                { validation: { status: 'validating' } },
+                async (section, { errors, update, view }) => {
+                    expect(reportButton(section)).toBeUndefined()
+                    await update({ validation: { status: 'failed' } })
+                    expect(reportButton(sectionOf(view)!)).toBeUndefined()
+                    // A result that names no invoice can be saved too.
+                    await update({
+                        validation: readyWith({ status: 'unsupported' }),
+                    })
+                    const refused = new Error('No more elements')
+                    refuse(refused)
+                    await fire(reportButton(sectionOf(view)!)!, 'click')
+                    await screenOf(view).until(() => errors.length === 1)
+                    expect(errors).toEqual([refused])
+                    expect(downloads).toEqual([])
+                },
+            )
+        })
+    },
+)
 
 clientTest('brings its styles with the nonce unless unstyled', async () => {
     const validation = await ready(invalidXml())

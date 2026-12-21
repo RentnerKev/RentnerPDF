@@ -74,6 +74,7 @@ async function withComparison(
                     part={viewerParts()}
                     invoice={invoice}
                     pages={pages}
+                    onError={pages.onError}
                 />,
             ),
         )

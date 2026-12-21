@@ -173,6 +173,35 @@ export async function invoiceErrors(
 }
 ```
 
+The experimental `createXmlInvoiceReport()` turns a result into a JSON report, the one that the viewer's **Download report** saves. It names the file and holds its SHA-256 hash, the version of RentnerPDF and of the rules, and each finding. The [usage guide](../usage.md#validation-report) describes the format field by field.
+
+<!-- snippet: web/src/tests/docs/recipes/zugferd-report.ts#report -->
+
+```ts
+import { writeFile } from 'node:fs/promises'
+import {
+    createXmlInvoiceReport,
+    getInvoiceFile,
+    validateXmlInvoice,
+    type XmlInvoiceReport,
+} from '@rentnerkev/pdf'
+
+/** Validates the XML of an uploaded PDF and stores the report as JSON. */
+export async function storeInvoiceReport(
+    upload: Uint8Array,
+    path: string,
+): Promise<XmlInvoiceReport | undefined> {
+    const invoice = await getInvoiceFile(upload)
+    if (invoice === undefined) return undefined
+    const validation = await validateXmlInvoice(invoice.xml)
+    const report = await createXmlInvoiceReport(validation, invoice.xml, {
+        fileName: invoice.name,
+    })
+    await writeFile(path, `${JSON.stringify(report, null, 2)}\n`)
+    return report
+}
+```
+
 ## Invoices as XML
 
 An invoice that arrives as XML only, such as an XRechnung, has no pages to read or print. The experimental `renderXmlInvoice()` renders its content as a PDF. It reads CII or UBL 2.1 XML, as a string or as bytes, with `readXmlInvoice()` and lays it out with the invoice components, in English or, with `locale: 'de'`, in German.

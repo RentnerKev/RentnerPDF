@@ -2105,8 +2105,9 @@ The comparison is a heuristic. It reads the text of the pages, so it can miss a 
 - Below the verdict, the tab names the profile, the syntax and the rules: EN 16931, and for XRechnung also XRechnung 3.0.2. **Not checked** lists what the validation leaves out, such as elements the rules do not use and, for EXTENDED, the parts beyond EN 16931.
 - The findings follow in a list for each severity, errors first. Each list opens and closes with its summary, and only the first is open at first. A finding names its rule, the business terms it concerns (`BT-…` and `BG-…`), its message, and its line, column and path in the XML. A button for each section of the tab that shows those terms, such as **Parties**, moves the focus to that section.
 - At most 1,000 findings are listed; the tab says when there are more.
+- **Download report** saves the result as the JSON [validation report](#validation-report), named after the PDF, or for an [XML source](#invoice-xml-files) after the XML file, such as `RE-2026-0042-validation.json`. The report names the XML file as the PDF embeds it and holds its SHA-256 hash. Errors while saving go to `onError`.
 - The validation is a technical check of the XML against these rules, not a legal or tax assessment of the invoice, and the tab says so.
-- The section and its findings load on demand with the first result. Another source or unmounting the viewer stops a validation without an error. Errors of the validation go to `onError`, and the tab says it could not validate the invoice.
+- The section, its findings and the report builder load on demand with the first result. Another source or unmounting the viewer stops a validation without an error. Errors of the validation go to `onError`, and the tab says it could not validate the invoice.
 
 Without the interface, `getInvoiceFile()` of an opened PDF returns the name and the original XML:
 
@@ -2158,6 +2159,76 @@ The validation follows the rules as the KoSIT Validator 1.6.3 checks them with t
 - The code lists are those of the KoSIT configuration. Newer lists of the European Commission follow with an update of KoSIT.
 - Amounts are computed exactly. KoSIT computes some tolerances of UBL in floating point, so a VAT breakdown whose taxable amount is off by exactly 1.00 can pass there and fails here (BR-S-08 and the like).
 - A CII line with more than one VAT entry counts with its first one.
+
+#### Validation report
+
+The experimental `createXmlInvoiceReport(validation, xml, { fileName })` of the root entry builds a JSON report of a result of `validateXmlInvoice()`, for example to store it with a received invoice or to send it to the issuer. The viewer's **Download report** saves the same report. Pass the XML that was validated, as a string or as bytes: the report records its size and SHA-256 hash so that it can be matched to its file, and counts a string in UTF-8. The report holds no time, so the same input gives the same report, and `JSON.stringify(report, null, 2)` writes its fields in this order:
+
+| Field             | Content                                                                                                                                                         |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `format`          | `"rentnerpdf-invoice-validation"`                                                                                                                               |
+| `formatVersion`   | `1`. A new field keeps it; a field that is removed or changes its meaning raises it                                                                             |
+| `generator`       | `name` `"RentnerPDF"` and the `version` of the package that validated                                                                                           |
+| `file`            | The `name` given as `fileName`, or `null`; the `size` in bytes; the `sha256` hash in lowercase hexadecimal digits                                               |
+| `status`          | `valid`, `invalid`, `not-validatable`, `unsupported` or `unreadable`, as `validateXmlInvoice()` returns it                                                      |
+| `message`         | Why the XML is not validatable or unreadable; otherwise `null`                                                                                                  |
+| `syntax`          | `cii`, `ubl-invoice` or `ubl-credit-note`, or `null`                                                                                                            |
+| `profile`         | The profile, such as `EN 16931`, `XRECHNUNG` or `MINIMUM`, or `null` for an unknown specification and for XML that is no invoice                                |
+| `specificationId` | The specification identifier (BT-24) as written, or `null`                                                                                                      |
+| `rules`           | `checked`: `["EN 16931"]`, `["EN 16931", "XRechnung 3.0.2"]` or `[]` where no rules applied; `reference`: the validator and configuration that the rules follow |
+| `errors`          | The number of findings with severity `error`                                                                                                                    |
+| `warnings`        | The number of findings with severity `warning`                                                                                                                  |
+| `truncated`       | `true` if the validation dropped findings after the first 1,000                                                                                                 |
+| `unchecked`       | The `code` and `message` of each part that the validation did not check                                                                                         |
+| `findings`        | In the order of the checks, each with `rule`, `severity`, `fields`, `line`, `column`, `path` and `message`, as `XmlInvoiceFinding` describes them               |
+| `note`            | The same sentences as the tab: a technical check against the rules, not a legal or tax assessment of the invoice                                                |
+
+For release 1.3.2, `rules.reference` is `"KoSIT Validator 1.6.3, XRechnung configuration 3.0.2 (2026-08-31)"`, the reference that CI compares the validation with. The XML of the [ZUGFeRD recipe](recipes/zugferd.md)'s invoice with an empty invoice number gives:
+
+```json
+{
+    "format": "rentnerpdf-invoice-validation",
+    "formatVersion": 1,
+    "generator": { "name": "RentnerPDF", "version": "1.3.2" },
+    "file": {
+        "name": "factur-x.xml",
+        "size": 7229,
+        "sha256": "5e69924810255d9c5fc51aae43761b3a7c7948bd5de783ace141a20943964dad"
+    },
+    "status": "invalid",
+    "message": null,
+    "syntax": "cii",
+    "profile": "EN 16931",
+    "specificationId": "urn:cen.eu:en16931:2017",
+    "rules": {
+        "checked": ["EN 16931"],
+        "reference": "KoSIT Validator 1.6.3, XRechnung configuration 3.0.2 (2026-08-31)"
+    },
+    "errors": 1,
+    "warnings": 0,
+    "truncated": false,
+    "unchecked": [
+        {
+            "code": "unused-elements",
+            "message": "Elements that EN 16931 does not use get no warnings (UBL-CR and the warnings of CII-SR)."
+        }
+    ],
+    "findings": [
+        {
+            "rule": "BR-02",
+            "severity": "error",
+            "fields": ["BT-1"],
+            "line": 3,
+            "column": 1,
+            "path": "/rsm:CrossIndustryInvoice[1]",
+            "message": "Add the invoice number (BT-1)."
+        }
+    ],
+    "note": "A technical check of the XML against the rules of EN 16931 and, for XRechnung, of XRechnung 3.0.2. It is not a legal or tax assessment of the invoice."
+}
+```
+
+The [ZUGFeRD recipe](recipes/zugferd.md#uploaded-invoices) stores such a report on a server.
 
 #### Invoice XML files
 

@@ -32,7 +32,8 @@ const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 // may compile WebAssembly, which an empty module tells once (#392): +135 B,
 // 47,349 bytes for openPdf and 124,199 for PdfViewer. The worker validates
 // invoice XML as well, which a page asks for (#372): +6 B and +15 B, 47,355
-// and 124,214 bytes.
+// and 124,214 bytes. The tab names the report of a validation after the PDF,
+// which PdfViewer passes to it (#377): +36 B, 124,250 bytes.
 const viewerCoreBudget = 46 * 1024 + 256
 const viewerBudget = 121 * 1024 + 384
 // The canvas preview (1.3.1) and the parts of the viewer it shares, without
@@ -153,6 +154,24 @@ const selections = [
             'components/',
             'viewer/',
             'react/',
+        ],
+    },
+    {
+        entry: 'index',
+        symbol: 'createXmlInvoiceReport',
+        // 1.3.2: the report of a validation hashes its XML and needs
+        // neither the reader nor its WebAssembly module: 3,191 bytes.
+        budget: 4 * 1024,
+        excluded: [
+            'engine/',
+            'native/',
+            'wasm/',
+            'jsx/',
+            'components/',
+            'viewer/',
+            'react/',
+            'invoice/wasm-invoice-reader',
+            'invoice/xml-invoice-engine',
         ],
     },
     ...['index', 'tailwind-merge'].map((entry) => ({
@@ -439,10 +458,13 @@ test('loads the invoice tab of PdfViewer on demand', async () => {
     // action and its hook): 29,021 bytes in all. The tab validates the XML
     // it reads (#372) with the same copy of the reader and holds the result
     // (+902 B: the hook that validates, the task for the reader and the place
-    // of the section): 29,961 bytes.
+    // of the section): 29,961 bytes. It keeps the file and the name of the
+    // PDF for the report of the validation (#377): +160 B, 30,121 bytes.
     expect(total(tab)).toBeLessThanOrEqual(29 * 1024 + 512)
     // The section that shows the validation and its findings, 6,205 bytes,
-    // comes with the first validation.
+    // comes with the first validation. It saves the report of the validation
+    // (#377) with the report builder and its SHA-256, which the PDF of an XML
+    // source shares: 9,940 bytes.
     const validation = chunkOf(
         'Components/InvoiceView/Components/InvoiceValidation',
     )
@@ -453,7 +475,7 @@ test('loads the invoice tab of PdfViewer on demand', async () => {
                 (chunk) => !viewer.has(chunk) && !tab.includes(chunk),
             ),
         ),
-    ).toBeLessThanOrEqual(6 * 1024 + 512)
+    ).toBeLessThanOrEqual(10 * 1024)
     // The matching of the comparison, 17,733 bytes, comes while the tab
     // reads the pages.
     const matching = [
