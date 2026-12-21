@@ -922,5 +922,33 @@
             "errors": ["BR-29"],
             "warnings": []
         }
+    },
+    {
+        "name": "core-huge-net-price-cii",
+        "base": "multiple-vat-rates.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ChargeAmount>117</ram:ChargeAmount>",
+                "<ram:ChargeAmount>1234567890123456789012345678901234567</ram:ChargeAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "core-huge-net-price-ubl",
+        "base": "multiple-vat-rates.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:PriceAmount currencyID=\"EUR\">117</cbc:PriceAmount>",
+                "<cbc:PriceAmount currencyID=\"EUR\">1234567890123456789012345678901234567</cbc:PriceAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
     }
 ]

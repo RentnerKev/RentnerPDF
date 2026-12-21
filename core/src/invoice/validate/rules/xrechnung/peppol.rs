@@ -327,8 +327,9 @@ fn allowances(xml: &Xml<'_, '_>, slack: Decimal, findings: &mut Findings<'_>) {
                         decimal(percent),
                         decimal(base),
                     )
-                    && let Some(expected) = base.checked_mul(percent)
-                    && !within(amount, expected.shifted_right(2), slack)
+                    && base
+                        .checked_mul(percent)
+                        .is_none_or(|expected| !within(amount, expected.shifted_right(2), slack))
                 {
                     R040.at(findings, charge);
                 }
@@ -380,7 +381,7 @@ fn line(xml: &Xml<'_, '_>, line: Node<'_, '_>, slack: Decimal, findings: &mut Fi
     }
     period(xml, line, false, findings);
     period(xml, line, true, findings);
-    if net_amount_differs(xml, line, slack) == Some(true) {
+    if net_amount_differs(xml, line, slack) != Some(false) {
         R120.at(findings, line);
     }
     let prices = if xml.cii {
@@ -523,8 +524,10 @@ fn period(xml: &Xml<'_, '_>, line: Node<'_, '_>, end: bool, findings: &mut Findi
 
 /// R120: Some(true) if the line net amount differs from the quantity
 /// times the net price per base quantity plus charges minus allowances by
-/// more than the slack. The comparison multiplies instead of dividing by
-/// the base quantity, which KoSIT cuts after 18 decimals.
+/// more than the slack, None if a number does not parse or a result has
+/// more digits than a decimal keeps; the rule fails then. The comparison
+/// multiplies instead of dividing by the base quantity, which KoSIT cuts
+/// after 18 decimals.
 fn net_amount_differs(xml: &Xml<'_, '_>, line: Node<'_, '_>, slack: Decimal) -> Option<bool> {
     let p = |cii, ubl| xml.pick(cii, ubl);
     let one = Decimal::integer(1);

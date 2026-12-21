@@ -1,70 +1,63 @@
 //! Exact decimal numbers for the calculation rules, as XPath computes
-//! with `xs:decimal`: no binary floating point, rounding half up.
+//! with `xs:decimal`: no binary floating point, rounding half up. A number
+//! has up to [`DIGITS`] digits, far more than the amounts of any invoice;
+//! the structure check reports longer numbers, and a result that needs
+//! more digits is None, which the rules count as broken.
 
 use std::cmp::Ordering;
-use std::fmt;
+use std::fmt::{self, Write};
 
-/// The most fraction digits that a decimal keeps.
-const MAX_SCALE: u32 = 30;
+/// The most digits of a decimal, those of its fraction included.
+pub(super) const DIGITS: usize = 100;
 
-/// A decimal number: `units` divided by ten to the power of `scale`.
+/// A decimal number: its digits divided by ten to the power of `scale`.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Decimal {
-    units: i128,
+    /// The digits 0 to 9 of the magnitude, the lowest first.
+    digits: [u8; DIGITS],
     scale: u32,
+    /// False for zero.
+    negative: bool,
 }
 
 fn trim(text: &str) -> &str {
     text.trim_matches([' ', '\t', '\n', '\r'])
 }
 
-fn power_of_ten(exponent: u32) -> Option<i128> {
-    10_i128.checked_pow(exponent)
-}
-
-/// The product of two magnitudes in four limbs of 64 bits, the lowest
-/// first.
-fn wide_product(left: u128, right: u128) -> [u64; 4] {
-    let halves = |value: u128| [value as u64, (value >> 64) as u64];
-    let (left, right) = (halves(left), halves(right));
-    let mut limbs = [0_u64; 4];
-    for (i, &x) in left.iter().enumerate() {
-        let mut carry = 0_u128;
-        for (j, &y) in right.iter().enumerate() {
-            // At most (2^64 - 1)^2 + 2 (2^64 - 1) = 2^128 - 1.
-            let sum = u128::from(x) * u128::from(y) + u128::from(limbs[i + j]) + carry;
-            limbs[i + j] = sum as u64;
-            carry = sum >> 64;
-        }
-        limbs[i + 2] = carry as u64;
-    }
-    limbs
-}
-
-/// Divides the limbs by `divisor` and returns the remainder.
-fn divide_limbs(limbs: &mut [u64; 4], divisor: u64) -> u64 {
-    let divisor = u128::from(divisor);
-    let mut remainder = 0_u128;
-    for limb in limbs.iter_mut().rev() {
-        let current = (remainder << 64) | u128::from(*limb);
-        *limb = (current / divisor) as u64;
-        remainder = current % divisor;
-    }
-    remainder as u64
+/// The digits in order of magnitude, the highest first.
+fn magnitude(digits: &[u8; DIGITS]) -> impl Iterator<Item = &u8> {
+    digits.iter().rev()
 }
 
 impl Decimal {
-    pub(super) const ZERO: Self = Self { units: 0, scale: 0 };
+    pub(super) const ZERO: Self = Self::integer(0);
 
-    pub(super) const fn integer(value: i64) -> Self {
+    pub(super) const fn integer(mut value: u32) -> Self {
+        let mut digits = [0; DIGITS];
+        let mut place = 0;
+        while value > 0 {
+            digits[place] = (value % 10) as u8;
+            value /= 10;
+            place += 1;
+        }
         Self {
-            units: value as i128,
+            digits,
             scale: 0,
+            negative: false,
+        }
+    }
+
+    fn new(digits: [u8; DIGITS], scale: u32, negative: bool) -> Self {
+        Self {
+            digits,
+            scale,
+            negative: negative && digits != [0; DIGITS],
         }
     }
 
     /// The value of an `xs:decimal` without surrounding white space, such
-    /// as `-12.50`; None for other text or more than 36 digits.
+    /// as `-12.50`; None for other text or more than [`DIGITS`] digits
+    /// besides leading and trailing zeros.
     pub(super) fn parse(text: &str) -> Option<Self> {
         let text = trim(text);
         let (negative, digits) = match text.as_bytes().first() {
@@ -79,17 +72,15 @@ impl Decimal {
         }
         let whole = whole.trim_start_matches('0');
         let fraction = fraction.trim_end_matches('0');
-        if whole.len() + fraction.len() > 36 {
+        if whole.len() + fraction.len() > DIGITS {
             return None;
         }
-        let mut units: i128 = 0;
-        for byte in whole.bytes().chain(fraction.bytes()) {
-            units = units * 10 + i128::from(byte - b'0');
+        let mut digits = [0; DIGITS];
+        let written = fraction.bytes().rev().chain(whole.bytes().rev());
+        for (digit, byte) in digits.iter_mut().zip(written) {
+            *digit = byte - b'0';
         }
-        Some(Self {
-            units: if negative { -units } else { units },
-            scale: u32::try_from(fraction.len()).ok()?,
-        })
+        Some(Self::new(digits, fraction.len() as u32, negative))
     }
 
     /// Whether the decimal of `text` is below zero, and its digits without
@@ -111,123 +102,151 @@ impl Decimal {
         Some((negative, digits))
     }
 
-    /// The digits after the decimal point as the text writes them, trailing
-    /// zeros included, as the rules on decimals count them.
+    /// The characters after the decimal point of the text as it is, as the
+    /// rules on decimals count them: trailing zeros and white space
+    /// included.
     pub(super) fn fraction_digits(text: &str) -> usize {
-        trim(text)
-            .split_once('.')
-            .map_or(0, |(_, fraction)| fraction.len())
+        text.split_once('.')
+            .map_or(0, |(_, fraction)| fraction.chars().count())
     }
 
-    /// Both values with the same scale.
-    fn aligned(self, other: Self) -> Option<(i128, i128, u32)> {
+    /// The digits times ten to the power of `places`; None when they do
+    /// not fit.
+    fn shifted_up(&self, places: u32) -> Option<[u8; DIGITS]> {
+        let places = (places as usize).min(DIGITS);
+        let kept = DIGITS - places;
+        if self.digits[kept..].iter().any(|&digit| digit != 0) {
+            return None;
+        }
+        let mut digits = [0; DIGITS];
+        digits[places..].copy_from_slice(&self.digits[..kept]);
+        Some(digits)
+    }
+
+    /// The digits of both values with the same scale, and that scale. When
+    /// one does not fit, it is the larger: Err with the order of the
+    /// magnitudes.
+    fn aligned(&self, other: &Self) -> Result<([u8; DIGITS], [u8; DIGITS], u32), Ordering> {
         let scale = self.scale.max(other.scale);
-        let left = self.units.checked_mul(power_of_ten(scale - self.scale)?)?;
+        let left = self
+            .shifted_up(scale - self.scale)
+            .ok_or(Ordering::Greater)?;
         let right = other
-            .units
-            .checked_mul(power_of_ten(scale - other.scale)?)?;
-        Some((left, right, scale))
+            .shifted_up(scale - other.scale)
+            .ok_or(Ordering::Less)?;
+        Ok((left, right, scale))
+    }
+
+    /// The sum of the values, or with `subtract` their difference; None
+    /// when it does not fit.
+    fn combined(self, other: Self, subtract: bool) -> Option<Self> {
+        let (left, right, scale) = self.aligned(&other).ok()?;
+        let other_negative = other.negative != subtract;
+        // The larger magnitude first, so that a difference stays positive.
+        let ((large, negative), (small, small_negative)) =
+            if magnitude(&left).cmp(magnitude(&right)).is_lt() {
+                ((right, other_negative), (left, self.negative))
+            } else {
+                ((left, self.negative), (right, other_negative))
+            };
+        let sign = if negative == small_negative { 1 } else { -1 };
+        let mut digits = [0; DIGITS];
+        let mut carry = 0_i8;
+        for ((digit, &large), &small) in digits.iter_mut().zip(&large).zip(&small) {
+            let sum = large as i8 + sign * small as i8 + carry;
+            carry = sum.div_euclid(10);
+            *digit = sum.rem_euclid(10) as u8;
+        }
+        (carry == 0).then(|| Self::new(digits, scale, negative))
     }
 
     pub(super) fn checked_add(self, other: Self) -> Option<Self> {
-        let (left, right, scale) = self.aligned(other)?;
-        Some(Self::new(left.checked_add(right)?, scale))
+        self.combined(other, false)
     }
 
     pub(super) fn checked_sub(self, other: Self) -> Option<Self> {
-        let (left, right, scale) = self.aligned(other)?;
-        Some(Self::new(left.checked_sub(right)?, scale))
+        self.combined(other, true)
     }
 
+    /// The exact product; None when it does not fit.
     pub(super) fn checked_mul(self, other: Self) -> Option<Self> {
-        let scale = self.scale.checked_add(other.scale)?;
-        let Some(units) = self.units.checked_mul(other.units) else {
-            return self.rounded_product(other, scale);
-        };
-        let value = Self::new(units, scale);
-        if value.scale > MAX_SCALE {
-            return Some(value.round(MAX_SCALE));
+        // At most 100 products of 81 in each.
+        let mut sums = [0_u32; 2 * DIGITS];
+        for (low, &left) in self.digits.iter().enumerate() {
+            if left == 0 {
+                continue;
+            }
+            for (sum, &right) in sums[low..].iter_mut().zip(&other.digits) {
+                *sum += u32::from(left * right);
+            }
         }
-        Some(value)
-    }
-
-    /// The product of `checked_mul` whose units do not fit, such as that of
-    /// two quantities with 19 decimals: rounded to [`MAX_SCALE`] digits as
-    /// [`Decimal::round`] rounds, None when it does not fit even then.
-    fn rounded_product(self, other: Self, scale: u32) -> Option<Self> {
-        let excess = scale.checked_sub(MAX_SCALE).filter(|excess| *excess > 0)?;
-        let mut limbs = wide_product(self.units.unsigned_abs(), other.units.unsigned_abs());
-        // All digits but the last to drop, then the last, which rounds.
-        let mut sticky = false;
-        let mut left = excess - 1;
-        while left > 0 {
-            let step = left.min(19);
-            sticky |= divide_limbs(&mut limbs, 10_u64.pow(step)) != 0;
-            left -= step;
+        let mut digits = [0; DIGITS];
+        let mut carry = 0;
+        for (place, sum) in sums.into_iter().enumerate() {
+            let sum = sum + carry;
+            carry = sum / 10;
+            let digit = (sum % 10) as u8;
+            match digits.get_mut(place) {
+                Some(slot) => *slot = digit,
+                None if digit != 0 => return None,
+                None => {}
+            }
         }
-        let digit = divide_limbs(&mut limbs, 10);
-        if limbs[2] != 0 || limbs[3] != 0 {
-            return None;
-        }
-        let magnitude = i128::try_from(u128::from(limbs[0]) | u128::from(limbs[1]) << 64).ok()?;
-        let negative = self.units.is_negative() != other.units.is_negative();
-        // A half rounds towards positive infinity.
-        let away = if negative {
-            digit > 5 || digit == 5 && sticky
-        } else {
-            digit >= 5
-        };
-        let magnitude = magnitude.checked_add(i128::from(away))?;
         Some(Self::new(
-            if negative { -magnitude } else { magnitude },
-            MAX_SCALE,
+            digits,
+            self.scale.checked_add(other.scale)?,
+            self.negative != other.negative,
         ))
     }
 
     /// The value divided by ten to the power of `exponent`.
     pub(super) fn shifted_right(self, exponent: u32) -> Self {
-        let value = Self::new(self.units, self.scale.saturating_add(exponent));
-        if value.scale > MAX_SCALE {
-            return value.round(MAX_SCALE);
+        Self {
+            scale: self.scale.saturating_add(exponent),
+            ..self
         }
-        value
-    }
-
-    /// The value without trailing fraction zeros.
-    fn new(mut units: i128, mut scale: u32) -> Self {
-        while scale > 0 && units % 10 == 0 {
-            units /= 10;
-            scale -= 1;
-        }
-        Self { units, scale }
     }
 
     /// Rounded to `digits` fraction digits, a half towards positive
     /// infinity, as XPath's `round()` does.
     pub(super) fn round(self, digits: u32) -> Self {
-        if self.scale <= digits {
+        let Some(dropped) = self.scale.checked_sub(digits).filter(|&count| count > 0) else {
             return self;
-        }
-        let Some(divisor) = power_of_ten(self.scale - digits) else {
-            return Self::ZERO;
         };
-        let quotient = self.units.div_euclid(divisor);
-        let remainder = self.units.rem_euclid(divisor);
-        let up = remainder.saturating_mul(2) >= divisor;
-        Self::new(quotient + i128::from(up), digits)
+        let dropped = dropped as usize;
+        let at = |place: usize| self.digits.get(place).copied().unwrap_or(0);
+        let half = at(dropped - 1);
+        let more = self
+            .digits
+            .iter()
+            .take(dropped - 1)
+            .any(|&digit| digit != 0);
+        let up = if self.negative {
+            half > 5 || half == 5 && more
+        } else {
+            half >= 5
+        };
+        let mut rounded = [0; DIGITS];
+        let mut carry = u8::from(up);
+        for (place, digit) in rounded.iter_mut().enumerate() {
+            let sum = at(place.saturating_add(dropped)) + carry;
+            carry = sum / 10;
+            *digit = sum % 10;
+        }
+        Self::new(rounded, digits, self.negative)
     }
 
     /// The same value with at least `digits` fraction digits, for showing
     /// amounts as invoices write them, such as `98.10`.
     pub(super) fn padded(self, digits: u32) -> Self {
-        let units = digits
+        match digits
             .checked_sub(self.scale)
-            .and_then(power_of_ten)
-            .and_then(|factor| self.units.checked_mul(factor));
-        match units {
-            Some(units) => Self {
-                units,
+            .and_then(|places| self.shifted_up(places))
+        {
+            Some(shifted) => Self {
+                digits: shifted,
                 scale: digits,
+                ..self
             },
             None => self,
         }
@@ -235,17 +254,17 @@ impl Decimal {
 
     pub(super) fn abs(self) -> Self {
         Self {
-            units: self.units.saturating_abs(),
-            scale: self.scale,
+            negative: false,
+            ..self
         }
     }
 
     pub(super) fn is_negative(self) -> bool {
-        self.units < 0
+        self.negative
     }
 
     pub(super) fn is_zero(self) -> bool {
-        self.units == 0
+        self.digits == [0; DIGITS]
     }
 
     /// The sum of the values; None when one does not fit.
@@ -272,34 +291,40 @@ impl PartialOrd for Decimal {
 
 impl Ord for Decimal {
     fn cmp(&self, other: &Self) -> Ordering {
-        match self.aligned(*other) {
-            Some((left, right, _)) => left.cmp(&right),
-            // Values of very different magnitudes: the larger scale has no
-            // more digits than 36, so the one that did not fit is larger.
-            None => match (self.units.signum(), other.units.signum()) {
-                (left, right) if left != right => left.cmp(&right),
-                (sign, _) => {
-                    let larger = self.scale < other.scale;
-                    match (sign >= 0, larger) {
-                        (true, true) | (false, false) => Ordering::Greater,
-                        _ => Ordering::Less,
-                    }
-                }
-            },
+        if self.negative != other.negative {
+            return other.negative.cmp(&self.negative);
+        }
+        let order = match self.aligned(other) {
+            Ok((left, right, _)) => magnitude(&left).cmp(magnitude(&right)),
+            Err(order) => order,
+        };
+        if self.negative {
+            order.reverse()
+        } else {
+            order
         }
     }
 }
 
 impl fmt::Display for Decimal {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let sign = if self.units < 0 { "-" } else { "" };
-        let digits = self.units.unsigned_abs().to_string();
-        let scale = self.scale as usize;
-        if scale == 0 {
-            return write!(formatter, "{sign}{digits}");
+        if self.negative {
+            formatter.write_char('-')?;
         }
-        let digits = format!("{digits:0>width$}", width = scale + 1);
-        let (whole, fraction) = digits.split_at(digits.len() - scale);
-        write!(formatter, "{sign}{whole}.{fraction}")
+        let scale = self.scale as usize;
+        let length = self
+            .digits
+            .iter()
+            .rposition(|&digit| digit != 0)
+            .map_or(0, |top| top + 1)
+            .max(scale + 1);
+        for place in (0..length).rev() {
+            if place + 1 == scale {
+                formatter.write_char('.')?;
+            }
+            let digit = self.digits.get(place).copied().unwrap_or(0);
+            formatter.write_char(char::from(b'0' + digit))?;
+        }
+        Ok(())
     }
 }

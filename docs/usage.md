@@ -1614,7 +1614,8 @@ CI compares the validation with the KoSIT Validator, at the [state of the rules]
 - It checks the rules of an invoice with schema errors too; KoSIT stops at the schema.
 - The schema structure leaves the formats of texts and URIs and the content of UBL extensions unchecked.
 - The code lists are those of the KoSIT configuration. Newer lists of the European Commission follow with an update of KoSIT.
-- Amounts are computed exactly. KoSIT computes some tolerances of UBL in floating point, so a VAT breakdown whose taxable amount is off by exactly 1.00 can pass there and fails here (BR-S-08 and the like).
+- Amounts are computed exactly. KoSIT computes some sums and tolerances in floating point: a VAT breakdown of UBL whose taxable amount is off by exactly 1.00 can pass there and fails here (BR-S-08 and the like), and CII amounts beyond the about 15 significant digits of floating point can fail BR-CO-10 and the rule 08 of their VAT category there although they add up.
+- A number has up to 100 digits besides leading and trailing zeros. `xs:decimal` has no such limit, but a longer number is a structure error here (`XSD-VALUE`), and a rule whose calculation needs more digits fails, so that no rule passes on a number that it cannot compute. Tolerances, tax rates and sums add digits, so amounts in calculations are safe up to about 98 digits before the decimal point: a correct line amount of 99 such digits draws the warning PEPPOL-EN16931-R120 here, but not in KoSIT.
 - A CII line with more than one VAT entry counts with its first one.
 
 ### Validation report

@@ -703,11 +703,12 @@ pub(super) fn check(context: &Context<'_, '_>, findings: &mut Findings<'_>) {
         if let Some(identifier) = vat_identifier(node, syntax) {
             let value = identifier.own_text();
             if !has_country_prefix(&value, syntax) {
-                let location = findings.location_of(identifier);
-                findings.error(
+                findings.push_at(
                     "BR-CO-09",
+                    Severity::Error,
                     &["BT-31", "BT-48", "BT-63"],
-                    &location,
+                    identifier,
+                    None,
                     format!(
                         "The VAT identifier {} does not start with a country code of ISO 3166-1 alpha-2 or EL for Greece.",
                         quoted(&value)
@@ -726,11 +727,12 @@ pub(super) fn check(context: &Context<'_, '_>, findings: &mut Findings<'_>) {
                 && !code.contains(' ')
                 && !codes::contains(CodeList::UblTextSubject, code)
             {
-                let location = findings.location_of(node);
-                findings.error(
+                findings.push_at(
                     NOTE_SUBJECT.id,
+                    Severity::Error,
                     NOTE_SUBJECT.fields,
-                    &location,
+                    node,
+                    None,
                     format!(
                         "{} {} is not in {}.",
                         NOTE_SUBJECT.subject,
@@ -759,18 +761,12 @@ fn report(check: &Check, node: Node<'_, '_>, levels: &Levels, findings: &mut Fin
     let Some(severity) = levels.severity(check.rule.id) else {
         return;
     };
-    let mut location = findings.location_of(node);
-    if let Some(name) = check.attribute
-        && !location.path.is_empty()
-    {
-        location.path.push_str("/@");
-        location.path.push_str(name);
-    }
-    findings.push(
+    findings.push_at(
         check.rule.id,
         severity,
         check.rule.fields,
-        &location,
+        node,
+        check.attribute,
         format!(
             "{} {} is not in {}.",
             check.rule.subject,

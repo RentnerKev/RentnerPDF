@@ -19,7 +19,8 @@ use std::ops::Range;
 use crate::xml::Node;
 
 use super::super::model::Syntax;
-use super::finding::Findings;
+use super::decimal::{DIGITS, Decimal};
+use super::finding::{Findings, Severity};
 use schema::{Lexical, Model, Particle, Particles, Schema};
 
 pub(super) use lexical::date_minutes;
@@ -67,6 +68,11 @@ fn quoted(text: &str) -> String {
     }
 }
 
+/// What a decimal element value must be beyond its lexical form, for
+/// messages.
+const SHORT_DECIMAL: &str = "a decimal number of up to 100 digits";
+const _: () = assert!(DIGITS == 100, "SHORT_DECIMAL names the digits");
+
 /// What a value must be, for messages.
 fn kind(lexical: Lexical) -> &'static str {
     match lexical {
@@ -95,9 +101,8 @@ impl<'a, 'input> Walker<'_, '_, 'a, 'input> {
         if self.findings.full() {
             return;
         }
-        let location = self.findings.location_of(node);
         self.findings
-            .error(rule, &[], &location, fmt::format(message));
+            .push_at(rule, Severity::Error, &[], node, None, fmt::format(message));
     }
 
     fn element(&mut self, node: Node<'a, 'input>, type_index: u8) {
@@ -205,18 +210,25 @@ impl<'a, 'input> Walker<'_, '_, 'a, 'input> {
             return;
         }
         let text = node.own_text();
-        if !lexical::is_valid(lexical, &text) {
-            self.report(
-                VALUE,
-                node,
-                format_args!(
-                    "{} is not {}: {}",
-                    node.qualified_name(),
-                    kind(lexical),
-                    quoted(&text)
-                ),
-            );
-        }
+        let expected = if !lexical::is_valid(lexical, &text) {
+            kind(lexical)
+        } else if matches!(lexical, Lexical::Decimal) && Decimal::parse(&text).is_none() {
+            // The rules compute decimals of up to DIGITS digits; a longer
+            // one fails here, so that no rule passes on a number it cannot
+            // compute.
+            SHORT_DECIMAL
+        } else {
+            return;
+        };
+        self.report(
+            VALUE,
+            node,
+            format_args!(
+                "{} is not {expected}: {}",
+                node.qualified_name(),
+                quoted(&text)
+            ),
+        );
     }
 
     /// The child elements of an element with elements only; reports text
