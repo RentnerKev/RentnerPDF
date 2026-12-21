@@ -55,6 +55,14 @@ const pdfReader = /\/rentnerpdf_viewer(?:_layout)?-[\w-]+\.wasm$/
 const panel = (page: Page) => page.getByRole('region', { name: 'Invoice data' })
 const fields = (page: Page) =>
     panel(page).locator('dl').first().locator(':scope > div')
+/** The verdict of the validation. */
+const verdict = (page: Page) =>
+    panel(page)
+        .locator('section')
+        .filter({
+            has: page.getByRole('heading', { level: 3, name: 'Validation' }),
+        })
+        .getByRole('status')
 
 /** What the page loads and starts from here on. */
 function watch(page: Page) {
@@ -88,11 +96,14 @@ test('shows an XRechnung file as the invoice and loads only its reader', async (
     await expect(fields(page).first()).toHaveText('Invoice numberRE-2026-0042')
     await expect(fields(page).nth(1)).toHaveText('Document typeInvoice (380)')
     await expect(panel(page).getByRole('heading', { level: 3 })).toHaveText([
+        'Validation',
         'Document',
         'Parties',
         'References',
         'Totals',
     ])
+    // The page validates with the same copy of the reader.
+    await expect(verdict(page)).toHaveText('Invalid: 15 errors.')
     // Without pages, the toolbar keeps fullscreen and the theme.
     await expect(
         page.getByRole('group', { name: 'PDF toolbar' }).getByRole('button'),
@@ -372,13 +383,15 @@ test('reads in a worker of its own where the page may not compile WebAssembly', 
     await choose(page, Buffer.from(xml))
     await expect(fields(page).first()).toHaveText('Invoice numberRE-2026-0102')
     expect((await download(page, 'Download XML')).toString()).toBe(xml)
-    // The worker loads the invoice reader, not the PDF engine.
-    expect(loaded.workers).toHaveLength(1)
+    // One worker reads and another validates; they load the invoice reader,
+    // not the PDF engine.
+    await expect(verdict(page)).toHaveText('Invalid: 19 errors.')
+    expect(loaded.workers).toHaveLength(2)
     expect(loaded.engine().filter((path) => !path.endsWith('.js'))).toEqual([])
 
     // Another worker writes the PDF, and the page gets only the file.
     const [, saved] = await downloadPdf(page)
     expect(saved.subarray(0, 5).toString('latin1')).toBe('%PDF-')
-    expect(loaded.workers).toHaveLength(2)
+    expect(loaded.workers).toHaveLength(3)
     expect(loaded.engine().filter((path) => pdfReader.test(path))).toEqual([])
 })

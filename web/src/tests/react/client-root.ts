@@ -185,6 +185,17 @@ export class HostElement extends EventTarget {
         this.ownerDocument.activeElement = this
     }
 
+    /** The top of its tree, which finds elements by ID like a document. */
+    getRootNode(): { getElementById(id: string): HostElement | null } {
+        if (this.parentNode) return this.parentNode.getRootNode()
+        return {
+            getElementById: (id) =>
+                this.findAll(
+                    (element) => element.getAttribute('id') === id,
+                )[0] ?? null,
+        }
+    }
+
     select(): void {}
 
     async requestFullscreen(): Promise<void> {

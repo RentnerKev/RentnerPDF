@@ -36,17 +36,24 @@ export interface InternalRenderOptions extends RenderPageOptions {
 }
 
 /**
- * The page reads invoice XML with the viewer's copy of the reader. A page
- * that cannot instantiate it lets the document's worker read instead.
+ * The page reads and validates invoice XML with the viewer's copy of the
+ * reader. A page that cannot instantiate it lets the document's worker do
+ * so instead.
  */
 export interface ViewerInvoiceReader {
     /** The viewer's copy of `rentnerpdf_invoice.wasm`. */
     readonly wasm: URL
-    /** The JSON of the reading in the worker, in turn with its other work. */
+    /**
+     * The JSON of the reading in the worker, in turn with its other work;
+     * with `validate`, that of the validation.
+     */
     readonly read: (
         xml: Uint8Array | string,
         limits: XmlInvoiceReadLimits,
-        options?: { readonly signal?: AbortSignal },
+        options?: {
+            readonly signal?: AbortSignal
+            readonly validate?: boolean
+        },
     ) => Promise<string>
 }
 
@@ -113,6 +120,7 @@ interface PageRenderer {
     readInvoice(
         xml: Uint8Array | string,
         limits: XmlInvoiceReadLimits,
+        validate?: boolean,
     ): Promise<string>
     file(request: ViewerFileRequest): Promise<Blob>
     interrupt(): void
@@ -446,10 +454,10 @@ export function createDocument(
         },
         [invoiceReader]: {
             wasm: invoiceWasm,
-            async read(xml, limits, { signal } = {}) {
+            async read(xml, limits, options = {}) {
                 checkOpen()
-                return schedule('', { signal }, () =>
-                    renderer.readInvoice(xml, limits),
+                return schedule('', options, () =>
+                    renderer.readInvoice(xml, limits, options.validate),
                 )
             },
         },

@@ -60,7 +60,8 @@ const group = (
     return present.length === 0 ? undefined : { title, fields: present }
 }
 
-const syntaxNames: Readonly<Record<XmlInvoice['syntax'], string>> = {
+/** The names of the syntaxes of EN 16931. */
+export const syntaxNames: Readonly<Record<XmlInvoice['syntax'], string>> = {
     cii: 'Cross Industry Invoice (CII)',
     'ubl-invoice': 'UBL invoice',
     'ubl-credit-note': 'UBL credit note',
