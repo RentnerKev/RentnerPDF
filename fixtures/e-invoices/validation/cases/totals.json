@@ -562,5 +562,369 @@
             "errors": ["BR-CO-14", "BR-CO-15"],
             "warnings": []
         }
+    },
+    {
+        "name": "totals-decimals-trailing-white-space-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>18.64</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>98.13</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>18.64 </ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>98.13\n</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:AllowanceTotalAmount>5.00</ram:AllowanceTotalAmount><ram:TaxBasisTotalAmount>98.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount><ram:GrandTotalAmount>116.77</ram:GrandTotalAmount><ram:DuePayableAmount>116.77</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>",
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13\t</ram:LineTotalAmount><ram:AllowanceTotalAmount>5.00 \n </ram:AllowanceTotalAmount><ram:TaxBasisTotalAmount>98.13 </ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">18.64\n</ram:TaxTotalAmount><ram:GrandTotalAmount>116.77\t</ram:GrandTotalAmount><ram:DuePayableAmount>116.77 \n </ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>"
+            ],
+            [
+                "<ram:LineTotalAmount>103.13</ram:LineTotalAmount></ram:SpecifiedTradeSettlementLineMonetarySummation>",
+                "<ram:LineTotalAmount>103.13 </ram:LineTotalAmount></ram:SpecifiedTradeSettlementLineMonetarySummation>"
+            ],
+            [
+                "<ram:ActualAmount>5.00</ram:ActualAmount>",
+                "<ram:ActualAmount>5.00\n</ram:ActualAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-DEC-01",
+                "BR-DEC-09",
+                "BR-DEC-10",
+                "BR-DEC-12",
+                "BR-DEC-14",
+                "BR-DEC-18",
+                "BR-DEC-19",
+                "BR-DEC-20",
+                "BR-DEC-23"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "totals-decimals-leading-white-space-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>18.64</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>98.13</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount> 18.64</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>\n98.13</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:AllowanceTotalAmount>5.00</ram:AllowanceTotalAmount><ram:TaxBasisTotalAmount>98.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount><ram:GrandTotalAmount>116.77</ram:GrandTotalAmount><ram:DuePayableAmount>116.77</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>",
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>\t103.13</ram:LineTotalAmount><ram:AllowanceTotalAmount> \n 5.00</ram:AllowanceTotalAmount><ram:TaxBasisTotalAmount> 98.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">\n18.64</ram:TaxTotalAmount><ram:GrandTotalAmount>\t116.77</ram:GrandTotalAmount><ram:DuePayableAmount> \n 116.77</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>"
+            ],
+            [
+                "<ram:LineTotalAmount>103.13</ram:LineTotalAmount></ram:SpecifiedTradeSettlementLineMonetarySummation>",
+                "<ram:LineTotalAmount> 103.13</ram:LineTotalAmount></ram:SpecifiedTradeSettlementLineMonetarySummation>"
+            ],
+            [
+                "<ram:ActualAmount>5.00</ram:ActualAmount>",
+                "<ram:ActualAmount>\n5.00</ram:ActualAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "totals-decimals-trailing-white-space-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64 </cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13\n</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64\t</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ],
+            [
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">98.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">116.77</cbc:TaxInclusiveAmount><cbc:AllowanceTotalAmount currencyID=\"EUR\">5.00</cbc:AllowanceTotalAmount><cbc:PayableAmount currencyID=\"EUR\">116.77</cbc:PayableAmount></cac:LegalMonetaryTotal>",
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13 \n </cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">98.13 </cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">116.77\n</cbc:TaxInclusiveAmount><cbc:AllowanceTotalAmount currencyID=\"EUR\">5.00\t</cbc:AllowanceTotalAmount><cbc:PayableAmount currencyID=\"EUR\">116.77 \n </cbc:PayableAmount></cac:LegalMonetaryTotal>"
+            ],
+            [
+                "<cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cac:Item>",
+                "<cbc:LineExtensionAmount currencyID=\"EUR\">103.13 </cbc:LineExtensionAmount><cac:Item>"
+            ],
+            [
+                "<cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount>",
+                "<cbc:Amount currencyID=\"EUR\">5.00\n</cbc:Amount>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-DEC-01",
+                "BR-DEC-09",
+                "BR-DEC-10",
+                "BR-DEC-12",
+                "BR-DEC-14",
+                "BR-DEC-18",
+                "BR-DEC-19",
+                "BR-DEC-20",
+                "BR-DEC-23",
+                "UBL-DT-01"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "totals-decimals-leading-white-space-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\"> 18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">\n98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">\t18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ],
+            [
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">98.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">116.77</cbc:TaxInclusiveAmount><cbc:AllowanceTotalAmount currencyID=\"EUR\">5.00</cbc:AllowanceTotalAmount><cbc:PayableAmount currencyID=\"EUR\">116.77</cbc:PayableAmount></cac:LegalMonetaryTotal>",
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\"> \n 103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\"> 98.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">\n116.77</cbc:TaxInclusiveAmount><cbc:AllowanceTotalAmount currencyID=\"EUR\">\t5.00</cbc:AllowanceTotalAmount><cbc:PayableAmount currencyID=\"EUR\"> \n 116.77</cbc:PayableAmount></cac:LegalMonetaryTotal>"
+            ],
+            [
+                "<cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cac:Item>",
+                "<cbc:LineExtensionAmount currencyID=\"EUR\"> 103.13</cbc:LineExtensionAmount><cac:Item>"
+            ],
+            [
+                "<cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount>",
+                "<cbc:Amount currencyID=\"EUR\">\n5.00</cbc:Amount>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "totals-decimals-allowances-and-charges-trailing-white-space-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<udt:Indicator>false</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>5.00</ram:ActualAmount>",
+                "<udt:Indicator>false</udt:Indicator></ram:ChargeIndicator><ram:BasisAmount>100.00 </ram:BasisAmount><ram:ActualAmount>5.00</ram:ActualAmount>"
+            ],
+            [
+                "<ram:SpecifiedTradeSettlementLineMonetarySummation>",
+                "<ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>false</udt:Indicator></ram:ChargeIndicator><ram:BasisAmount>1.00\n</ram:BasisAmount><ram:ActualAmount>0.00\t</ram:ActualAmount><ram:Reason>Test</ram:Reason></ram:SpecifiedTradeAllowanceCharge><ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>true</udt:Indicator></ram:ChargeIndicator><ram:BasisAmount>1.00 \n </ram:BasisAmount><ram:ActualAmount>0.00 </ram:ActualAmount><ram:Reason>Test</ram:Reason></ram:SpecifiedTradeAllowanceCharge><ram:SpecifiedTradeSettlementLineMonetarySummation>"
+            ],
+            [
+                "<ram:SpecifiedTradePaymentTerms>",
+                "<ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>true</udt:Indicator></ram:ChargeIndicator><ram:BasisAmount>10.00\n</ram:BasisAmount><ram:ActualAmount>0.00\t</ram:ActualAmount><ram:Reason>Test</ram:Reason><ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:CategoryTradeTax></ram:SpecifiedTradeAllowanceCharge><ram:SpecifiedTradePaymentTerms>"
+            ],
+            [
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:AllowanceTotalAmount>5.00</ram:AllowanceTotalAmount><ram:TaxBasisTotalAmount>98.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount><ram:GrandTotalAmount>116.77</ram:GrandTotalAmount><ram:DuePayableAmount>116.77</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>",
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:ChargeTotalAmount>0.00 \n </ram:ChargeTotalAmount><ram:AllowanceTotalAmount>5.00</ram:AllowanceTotalAmount><ram:TaxBasisTotalAmount>98.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount><ram:RoundingAmount>0.00 </ram:RoundingAmount><ram:GrandTotalAmount>116.77</ram:GrandTotalAmount><ram:TotalPrepaidAmount>0.00\n</ram:TotalPrepaidAmount><ram:DuePayableAmount>116.77</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-DEC-02",
+                "BR-DEC-05",
+                "BR-DEC-06",
+                "BR-DEC-11",
+                "BR-DEC-16",
+                "BR-DEC-17",
+                "BR-DEC-24",
+                "BR-DEC-25",
+                "BR-DEC-27",
+                "BR-DEC-28"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "totals-decimals-allowances-and-charges-leading-white-space-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<udt:Indicator>false</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>5.00</ram:ActualAmount>",
+                "<udt:Indicator>false</udt:Indicator></ram:ChargeIndicator><ram:BasisAmount> 100.00</ram:BasisAmount><ram:ActualAmount>5.00</ram:ActualAmount>"
+            ],
+            [
+                "<ram:SpecifiedTradeSettlementLineMonetarySummation>",
+                "<ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>false</udt:Indicator></ram:ChargeIndicator><ram:BasisAmount>\n1.00</ram:BasisAmount><ram:ActualAmount>\t0.00</ram:ActualAmount><ram:Reason>Test</ram:Reason></ram:SpecifiedTradeAllowanceCharge><ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>true</udt:Indicator></ram:ChargeIndicator><ram:BasisAmount> \n 1.00</ram:BasisAmount><ram:ActualAmount> 0.00</ram:ActualAmount><ram:Reason>Test</ram:Reason></ram:SpecifiedTradeAllowanceCharge><ram:SpecifiedTradeSettlementLineMonetarySummation>"
+            ],
+            [
+                "<ram:SpecifiedTradePaymentTerms>",
+                "<ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>true</udt:Indicator></ram:ChargeIndicator><ram:BasisAmount>\n10.00</ram:BasisAmount><ram:ActualAmount>\t0.00</ram:ActualAmount><ram:Reason>Test</ram:Reason><ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:CategoryTradeTax></ram:SpecifiedTradeAllowanceCharge><ram:SpecifiedTradePaymentTerms>"
+            ],
+            [
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:AllowanceTotalAmount>5.00</ram:AllowanceTotalAmount><ram:TaxBasisTotalAmount>98.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount><ram:GrandTotalAmount>116.77</ram:GrandTotalAmount><ram:DuePayableAmount>116.77</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>",
+                "<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>103.13</ram:LineTotalAmount><ram:ChargeTotalAmount> \n 0.00</ram:ChargeTotalAmount><ram:AllowanceTotalAmount>5.00</ram:AllowanceTotalAmount><ram:TaxBasisTotalAmount>98.13</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID=\"EUR\">18.64</ram:TaxTotalAmount><ram:RoundingAmount> 0.00</ram:RoundingAmount><ram:GrandTotalAmount>116.77</ram:GrandTotalAmount><ram:TotalPrepaidAmount>\n0.00</ram:TotalPrepaidAmount><ram:DuePayableAmount>116.77</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "totals-decimals-allowances-and-charges-trailing-white-space-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount>",
+                "<cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount><cbc:BaseAmount currencyID=\"EUR\">100.00 </cbc:BaseAmount>"
+            ],
+            [
+                "<cac:Item>",
+                "<cac:AllowanceCharge><cbc:ChargeIndicator>false</cbc:ChargeIndicator><cbc:AllowanceChargeReason>Test</cbc:AllowanceChargeReason><cbc:Amount currencyID=\"EUR\">0.00\n</cbc:Amount><cbc:BaseAmount currencyID=\"EUR\">1.00\t</cbc:BaseAmount></cac:AllowanceCharge><cac:AllowanceCharge><cbc:ChargeIndicator>true</cbc:ChargeIndicator><cbc:AllowanceChargeReason>Test</cbc:AllowanceChargeReason><cbc:Amount currencyID=\"EUR\">0.00 \n </cbc:Amount><cbc:BaseAmount currencyID=\"EUR\">1.00 </cbc:BaseAmount></cac:AllowanceCharge><cac:Item>"
+            ],
+            [
+                "<cac:TaxTotal>",
+                "<cac:AllowanceCharge><cbc:ChargeIndicator>true</cbc:ChargeIndicator><cbc:AllowanceChargeReason>Test</cbc:AllowanceChargeReason><cbc:Amount currencyID=\"EUR\">0.00\n</cbc:Amount><cbc:BaseAmount currencyID=\"EUR\">10.00\t</cbc:BaseAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:AllowanceCharge><cac:TaxTotal>"
+            ],
+            [
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">98.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">116.77</cbc:TaxInclusiveAmount><cbc:AllowanceTotalAmount currencyID=\"EUR\">5.00</cbc:AllowanceTotalAmount><cbc:PayableAmount currencyID=\"EUR\">116.77</cbc:PayableAmount></cac:LegalMonetaryTotal>",
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">98.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">116.77</cbc:TaxInclusiveAmount><cbc:AllowanceTotalAmount currencyID=\"EUR\">5.00</cbc:AllowanceTotalAmount><cbc:ChargeTotalAmount currencyID=\"EUR\">0.00 \n </cbc:ChargeTotalAmount><cbc:PrepaidAmount currencyID=\"EUR\">0.00 </cbc:PrepaidAmount><cbc:PayableRoundingAmount currencyID=\"EUR\">0.00\n</cbc:PayableRoundingAmount><cbc:PayableAmount currencyID=\"EUR\">116.77</cbc:PayableAmount></cac:LegalMonetaryTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-DEC-02",
+                "BR-DEC-05",
+                "BR-DEC-06",
+                "BR-DEC-11",
+                "BR-DEC-16",
+                "BR-DEC-17",
+                "BR-DEC-24",
+                "BR-DEC-25",
+                "BR-DEC-27",
+                "BR-DEC-28",
+                "UBL-DT-01"
+            ],
+            "warnings": []
+        }
+    },
+    {
+        "name": "totals-decimals-allowances-and-charges-leading-white-space-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount>",
+                "<cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount><cbc:BaseAmount currencyID=\"EUR\"> 100.00</cbc:BaseAmount>"
+            ],
+            [
+                "<cac:Item>",
+                "<cac:AllowanceCharge><cbc:ChargeIndicator>false</cbc:ChargeIndicator><cbc:AllowanceChargeReason>Test</cbc:AllowanceChargeReason><cbc:Amount currencyID=\"EUR\">\n0.00</cbc:Amount><cbc:BaseAmount currencyID=\"EUR\">\t1.00</cbc:BaseAmount></cac:AllowanceCharge><cac:AllowanceCharge><cbc:ChargeIndicator>true</cbc:ChargeIndicator><cbc:AllowanceChargeReason>Test</cbc:AllowanceChargeReason><cbc:Amount currencyID=\"EUR\"> \n 0.00</cbc:Amount><cbc:BaseAmount currencyID=\"EUR\"> 1.00</cbc:BaseAmount></cac:AllowanceCharge><cac:Item>"
+            ],
+            [
+                "<cac:TaxTotal>",
+                "<cac:AllowanceCharge><cbc:ChargeIndicator>true</cbc:ChargeIndicator><cbc:AllowanceChargeReason>Test</cbc:AllowanceChargeReason><cbc:Amount currencyID=\"EUR\">\n0.00</cbc:Amount><cbc:BaseAmount currencyID=\"EUR\">\t10.00</cbc:BaseAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:AllowanceCharge><cac:TaxTotal>"
+            ],
+            [
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">98.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">116.77</cbc:TaxInclusiveAmount><cbc:AllowanceTotalAmount currencyID=\"EUR\">5.00</cbc:AllowanceTotalAmount><cbc:PayableAmount currencyID=\"EUR\">116.77</cbc:PayableAmount></cac:LegalMonetaryTotal>",
+                "<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">103.13</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">98.13</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">116.77</cbc:TaxInclusiveAmount><cbc:AllowanceTotalAmount currencyID=\"EUR\">5.00</cbc:AllowanceTotalAmount><cbc:ChargeTotalAmount currencyID=\"EUR\"> \n 0.00</cbc:ChargeTotalAmount><cbc:PrepaidAmount currencyID=\"EUR\"> 0.00</cbc:PrepaidAmount><cbc:PayableRoundingAmount currencyID=\"EUR\">\n0.00</cbc:PayableRoundingAmount><cbc:PayableAmount currencyID=\"EUR\">116.77</cbc:PayableAmount></cac:LegalMonetaryTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "totals-huge-line-net-amount-cii",
+        "base": "multiple-vat-rates.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:LineTotalAmount>117.00</ram:LineTotalAmount>",
+                "<ram:LineTotalAmount>10000000000000000000000000000000000000000.00</ram:LineTotalAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CO-10", "BR-Z-08"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "totals-huge-line-net-amount-ubl",
+        "base": "multiple-vat-rates.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:LineExtensionAmount currencyID=\"EUR\">117.00</cbc:LineExtensionAmount>",
+                "<cbc:LineExtensionAmount currencyID=\"EUR\">10000000000000000000000000000000000000000.00</cbc:LineExtensionAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CO-10", "BR-Z-08"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "totals-huge-amounts-cii",
+        "base": "multiple-vat-rates.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:LineTotalAmount>117.00</ram:LineTotalAmount>",
+                "<ram:LineTotalAmount>1234567890123456789012345678901234567.00</ram:LineTotalAmount>"
+            ],
+            [
+                "<ram:BasisAmount>117.00</ram:BasisAmount>",
+                "<ram:BasisAmount>1234567890123456789012345678901234567.00</ram:BasisAmount>"
+            ],
+            [
+                "<ram:LineTotalAmount>240.03</ram:LineTotalAmount><ram:TaxBasisTotalAmount>240.03</ram:TaxBasisTotalAmount>",
+                "<ram:LineTotalAmount>1234567890123456789012345678901234690.03</ram:LineTotalAmount><ram:TaxBasisTotalAmount>1234567890123456789012345678901234690.03</ram:TaxBasisTotalAmount>"
+            ],
+            [
+                "<ram:GrandTotalAmount>261.01</ram:GrandTotalAmount><ram:DuePayableAmount>261.01</ram:DuePayableAmount>",
+                "<ram:GrandTotalAmount>1234567890123456789012345678901234711.01</ram:GrandTotalAmount><ram:DuePayableAmount>1234567890123456789012345678901234711.01</ram:DuePayableAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CO-10", "BR-Z-08"],
+            "warnings": []
+        },
+        "deviation": {
+            "reason": "BR-CO-10 adds the line net amounts of CII with sum(), which XPath computes in floating point for the untyped values of the XML, and BR-Z-08 subtracts 1 from the taxable amount in floating point. A sum of 37 digits loses its last digits there, so KoSIT reports both rules for totals that add up. RentnerPDF computes exactly and finds them right, as KoSIT does for UBL.",
+            "findings": {
+                "errors": [],
+                "warnings": []
+            }
+        }
+    },
+    {
+        "name": "totals-huge-amounts-ubl",
+        "base": "multiple-vat-rates.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:LineExtensionAmount currencyID=\"EUR\">117.00</cbc:LineExtensionAmount>",
+                "<cbc:LineExtensionAmount currencyID=\"EUR\">1234567890123456789012345678901234567.00</cbc:LineExtensionAmount>"
+            ],
+            [
+                "<cbc:TaxableAmount currencyID=\"EUR\">117.00</cbc:TaxableAmount>",
+                "<cbc:TaxableAmount currencyID=\"EUR\">1234567890123456789012345678901234567.00</cbc:TaxableAmount>"
+            ],
+            [
+                "<cbc:LineExtensionAmount currencyID=\"EUR\">240.03</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">240.03</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">261.01</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">261.01</cbc:PayableAmount>",
+                "<cbc:LineExtensionAmount currencyID=\"EUR\">1234567890123456789012345678901234690.03</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">1234567890123456789012345678901234690.03</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">1234567890123456789012345678901234711.01</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">1234567890123456789012345678901234711.01</cbc:PayableAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "totals-amounts-of-more-than-100-digits-ubl",
+        "base": "multiple-vat-rates.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:LineExtensionAmount currencyID=\"EUR\">117.00</cbc:LineExtensionAmount>",
+                "<cbc:LineExtensionAmount currencyID=\"EUR\">12345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901.00</cbc:LineExtensionAmount>"
+            ],
+            [
+                "<cbc:TaxableAmount currencyID=\"EUR\">117.00</cbc:TaxableAmount>",
+                "<cbc:TaxableAmount currencyID=\"EUR\">12345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901.00</cbc:TaxableAmount>"
+            ],
+            [
+                "<cbc:LineExtensionAmount currencyID=\"EUR\">240.03</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">240.03</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">261.01</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">261.01</cbc:PayableAmount>",
+                "<cbc:LineExtensionAmount currencyID=\"EUR\">12345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345679024.03</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">12345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345679024.03</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">12345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345679045.01</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">12345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345679045.01</cbc:PayableAmount>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        },
+        "deviation": {
+            "reason": "xs:decimal has no limit of digits, and KoSIT computes the amounts of UBL exactly. RentnerPDF computes decimals of up to 100 digits and reports a longer one as a structure error, so that no rule passes on a number that it cannot compute.",
+            "findings": {
+                "errors": ["XSD"],
+                "warnings": []
+            }
+        }
     }
 ]

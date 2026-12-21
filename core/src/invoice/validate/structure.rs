@@ -19,7 +19,8 @@ use std::ops::Range;
 use crate::xml::Node;
 
 use super::super::model::Syntax;
-use super::finding::Findings;
+use super::decimal::{DIGITS, Decimal};
+use super::finding::{Findings, Severity};
 use schema::{Lexical, Model, Particle, Particles, Schema};
 
 pub(super) use lexical::date_minutes;
@@ -67,11 +68,13 @@ fn quoted(text: &str) -> String {
     }
 }
 
+const _: () = assert!(DIGITS == 100, "the message of decimals names the digits");
+
 /// What a value must be, for messages.
 fn kind(lexical: Lexical) -> &'static str {
     match lexical {
         Lexical::Text => "text",
-        Lexical::Decimal => "a decimal number",
+        Lexical::Decimal => "a decimal number of up to 100 digits",
         Lexical::Date => "a date (YYYY-MM-DD)",
         Lexical::DateTime => "a date and time",
         Lexical::Time => "a time",
@@ -95,9 +98,8 @@ impl<'a, 'input> Walker<'_, '_, 'a, 'input> {
         if self.findings.full() {
             return;
         }
-        let location = self.findings.location_of(node);
         self.findings
-            .error(rule, &[], &location, fmt::format(message));
+            .push_at(rule, Severity::Error, &[], node, None, fmt::format(message));
     }
 
     fn element(&mut self, node: Node<'a, 'input>, type_index: u8) {
@@ -205,7 +207,10 @@ impl<'a, 'input> Walker<'_, '_, 'a, 'input> {
             return;
         }
         let text = node.own_text();
-        if !lexical::is_valid(lexical, &text) {
+        // The rules compute decimals of up to DIGITS digits; a longer one
+        // fails here, so that no rule passes on a number it cannot compute.
+        let decimal = matches!(lexical, Lexical::Decimal);
+        if !lexical::is_valid(lexical, &text) || (decimal && Decimal::parse(&text).is_none()) {
             self.report(
                 VALUE,
                 node,

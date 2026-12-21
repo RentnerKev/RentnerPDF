@@ -153,8 +153,8 @@ impl Run<'_, '_, '_, '_> {
         element: Node<'_, '_>,
         message: String,
     ) {
-        let location = self.findings.location_of(element);
-        self.findings.push(rule, severity, &[], &location, message);
+        self.findings
+            .push_at(rule, severity, &[], element, None, message);
     }
 
     fn error(&mut self, rule: &'static str, element: Node<'_, '_>, message: &str) {

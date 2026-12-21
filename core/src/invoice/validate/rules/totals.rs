@@ -6,7 +6,7 @@
 use crate::invoice::model::{Amount, Location, Syntax, Tax, Value};
 use crate::invoice::query::{Query, attribute_value};
 use crate::invoice::validate::decimal::Decimal;
-use crate::invoice::validate::finding::Findings;
+use crate::invoice::validate::finding::{Findings, Severity};
 use crate::xml::Node;
 
 use super::{Context, amount, number, text, vat};
@@ -72,34 +72,20 @@ fn mismatch(
 ) {
     let value = value.map(|amount| &amount.value);
     let location = value.map_or(fallback, |value| &value.location);
-    report_mismatch(
-        findings,
-        (rule, fields),
-        location,
-        shown(value),
-        format_args!("{label} is"),
-        how,
-        expected,
-    );
+    let message = mismatch_message(shown(value), label, how, expected);
+    findings.error(rule, fields, location, message);
 }
 
-#[allow(clippy::too_many_arguments, reason = "the parts of the message")]
-fn report_mismatch(
-    findings: &mut Findings<'_>,
-    (rule, fields): (&'static str, &'static [&'static str]),
-    location: &Location,
-    shown: &str,
-    label: std::fmt::Arguments<'_>,
-    how: &str,
-    expected: Option<Decimal>,
-) {
-    let expected = expected.map_or_else(|| "unknown".to_owned(), |sum| sum.padded(2).to_string());
-    findings.error(
-        rule,
-        fields,
-        location,
-        format!("{label} {shown}, but {how} {expected}."),
-    );
+/// A computed amount with at least two decimals for messages, `unknown`
+/// for one that has more digits than a decimal keeps.
+pub(super) fn shown_sum(sum: Option<Decimal>) -> String {
+    sum.map_or_else(|| "unknown".to_owned(), |sum| sum.padded(2).to_string())
+}
+
+/// The message of an amount, as `shown`, that is not the `expected` result
+/// of `how`.
+fn mismatch_message(shown: &str, label: &str, how: &str, expected: Option<Decimal>) -> String {
+    format!("{label} is {shown}, but {how} {}.", shown_sum(expected))
 }
 
 /// The total VAT amounts of the XML (BT-110 and BT-111): the elements of CII
@@ -139,7 +125,7 @@ pub(super) fn check(context: &Context<'_, '_>, findings: &mut Findings<'_>) {
         .lines
         .iter()
         .map(|line| line.net_amount.as_ref())));
-    if line_total != lines {
+    if lines.is_none() || line_total != lines {
         mismatch(
             findings,
             "BR-CO-10",
@@ -172,7 +158,8 @@ pub(super) fn check(context: &Context<'_, '_>, findings: &mut Findings<'_>) {
     ];
     for (rule, fields, entries, total, label, how) in sums {
         let expected = rounded(sum(entries.iter().map(|entry| entry.amount.as_ref())));
-        if (entries.is_empty() && total.is_none()) || amount(total) == expected {
+        let equal = expected.is_some() && amount(total) == expected;
+        if (entries.is_empty() && total.is_none()) || equal {
             continue;
         }
         mismatch(findings, rule, fields, total, root, label, how, expected);
@@ -224,21 +211,25 @@ pub(super) fn check(context: &Context<'_, '_>, findings: &mut Findings<'_>) {
                 .filter_map(|subtotal| decimal_of(subtotal.first("cbc:TaxAmount")));
             (total.first("cbc:TaxAmount"), rounded(Decimal::sum(amounts)))
         };
-        if decimal_of(element) != expected {
-            let location = findings.location_of(element.unwrap_or(total));
+        if expected.is_none() || decimal_of(element) != expected {
             let text = element.map(|element| element.own_text());
             let shown = text
                 .as_deref()
                 .map(str::trim_ascii)
                 .filter(|text| !text.is_empty());
-            report_mismatch(
-                findings,
-                ("BR-CO-14", &["BT-110", "BT-117"]),
-                &location,
+            let message = mismatch_message(
                 shown.unwrap_or("missing"),
-                format_args!("The total VAT amount (BT-110) is"),
+                "The total VAT amount (BT-110)",
                 "the VAT category tax amounts (BT-117) add up to",
                 expected,
+            );
+            findings.push_at(
+                "BR-CO-14",
+                Severity::Error,
+                &["BT-110", "BT-117"],
+                element.unwrap_or(total),
+                None,
+                message,
             );
         }
     }

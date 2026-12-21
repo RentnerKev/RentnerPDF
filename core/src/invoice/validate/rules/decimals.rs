@@ -1,11 +1,13 @@
 //! The rules on decimals (BR-DEC): amounts have at most two decimals,
-//! counted as the XML writes them, trailing zeros included.
+//! counted as the XML writes them. The Schematron counts the characters
+//! after the decimal point of the text, so trailing zeros and white space
+//! count too, leading white space does not.
 
 use std::fmt::Arguments;
 
 use crate::invoice::model::{AllowanceCharge, Amount, Syntax, Value};
 use crate::invoice::validate::decimal::Decimal;
-use crate::invoice::validate::finding::Findings;
+use crate::invoice::validate::finding::{Findings, Severity};
 use crate::xml::Node;
 
 use super::totals::{decimal_of, has_currency, tax_totals_of};
@@ -37,15 +39,15 @@ fn digits(
     let Some(value) = value.map(|amount| &amount.value) else {
         return;
     };
-    let count = Decimal::fraction_digits(&value.value);
+    let count = Decimal::fraction_digits(&value.text);
     if count > 2 {
         findings.error(
             rule,
             field,
             &value.location,
             format!(
-                "The {label} ({}) has {count} decimals: {}. Use at most 2.",
-                field[0], value.value
+                "The {label} ({}) {:?} has {count} characters after the decimal point. Use at most 2 decimals.",
+                field[0], value.text
             ),
         );
     }
@@ -163,11 +165,12 @@ pub(super) fn check(context: &Context<'_, '_>, findings: &mut Findings<'_>) {
                 !has_currency(Some(total), invoice_currency) || has_cents(total, invoice_currency)
             })
         {
-            let location = findings.location_of(first);
-            findings.error(
+            findings.push_at(
                 "BR-DEC-13",
+                Severity::Error,
                 &["BT-110"],
-                &location,
+                first,
+                None,
                 format!(
                     "The total VAT amount (BT-110) has more than 2 decimals: {}.",
                     first.own_text().trim_ascii()
@@ -180,11 +183,12 @@ pub(super) fn check(context: &Context<'_, '_>, findings: &mut Findings<'_>) {
                 .iter()
                 .any(|&total| has_cents(total, tax_currency))
         {
-            let location = findings.location_of(first);
-            findings.error(
+            findings.push_at(
                 "BR-DEC-15",
+                Severity::Error,
                 &["BT-111"],
-                &location,
+                first,
+                None,
                 format!(
                     "The total VAT amount in the VAT accounting currency {} (BT-111) is missing or has more than 2 decimals.",
                     currency.value
