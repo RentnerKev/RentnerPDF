@@ -1990,7 +1990,7 @@ When the document changes, its current pages stay visible and keep their positio
 
 Without `initialScale`, the first page fills the width of the viewer up to 100 %. `initialScale="page-width"` fills it at any zoom up to 400 %, for example in a wide window, and a number from `0.25` to `4` starts at that zoom. A page that fills the width follows it until the reader zooms.
 
-PDFs may use the 14 standard fonts (Helvetica, Times, Courier with their bold and italic styles, Symbol and ZapfDingbats) without embedding them, as PDFKit and React-PDF do with their default Helvetica. The viewer draws such text with the Foxit fonts of PDFium, which have the same metrics. It loads them from `dist/fonts/` of the package, about 15 to 30 KB per style, only when a page uses them; fonts that a PDF only names, such as Arial, take the closest of them. Apps that copy `dist/fonts/` for an `assetBaseUrl` ([browser assets](#browser-assets)) copy them with it.
+PDFs may use the 14 standard fonts (Helvetica, Times, Courier with their bold and italic styles, Symbol and ZapfDingbats) without embedding them, as PDFKit and React-PDF do with their default Helvetica. The viewer draws such text with the Foxit fonts of PDFium, which have the same metrics. It loads them from `dist/fonts/` of the package, about 15 to 30 KB per style, only when a page uses them; fonts that a PDF only names, such as Arial, take the closest of them, and Symbol under names such as `SymbolMT` takes the Symbol font. Text in a font whose file cannot load stays hidden: the viewer warns once and does not ask for the file again while it shows the PDF. Apps that copy `dist/fonts/` for an `assetBaseUrl` ([browser assets](#browser-assets)) copy them with it.
 
 #### Text in form fields
 

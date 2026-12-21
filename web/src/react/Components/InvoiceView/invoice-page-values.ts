@@ -64,6 +64,12 @@ function opensNumber(text: string, start: number): boolean {
     )
 }
 
+// One to three digits and a space or apostrophe right before an amount, as
+// in `12 34,56`: they may be the start of the same number, written in groups
+// the amounts do not take. The decimals of an amount or a year of four
+// digits before it, as in `705,00 133,95`, are no such start.
+const leadingGroup = /(?<![\d.,])\d{1,3}[ \u202f'’]$/u
+
 /** A number ends here and does not go on, as `01.12` does in `01.12.2026`. */
 function closesNumber(text: string, end: number): boolean {
     const after = text[end]
@@ -75,12 +81,14 @@ function closesNumber(text: string, end: number): boolean {
     )
 }
 
-// Thousands in groups of three with a point, a comma or a narrow space, and
-// exactly two decimals after the other separator: `1.234,50`, `1,234.50`,
-// `1234,50` or `1 234,50`. A number with three decimals, such as `1.234`,
-// could be either, so it is no amount.
+// Thousands in groups of three with a point, a comma, a space or an
+// apostrophe, and exactly two decimals after the other separator:
+// `1.234,50`, `1,234.50`, `1234,50`, `1 234,50` or `1'234.50`. A number
+// with three decimals, such as `1.234`, could be either, so it is no amount.
+// It does not start inside a number, so that `26 838,95` in `1.12.26
+// 838,95` does not hide the amount.
 const amountPattern =
-    /[-+]?(?:\d{1,3}([.,\u202f])\d{3}(?:\1\d{3})*|\d+)([.,])(\d{2})(?!\d)/gu
+    /(?<!\d[.,/-]?)[-+]?(?:\d{1,3}([.,\u202f '’])\d{3}(?:\1\d{3})*|\d+)([.,])(\d{2})(?!\d)/gu
 
 /** The amounts of a page, which are no percentages. */
 export function amountTokens({ text }: InvoicePageText): PageToken[] {
@@ -91,6 +99,8 @@ export function amountTokens({ text }: InvoicePageText): PageToken[] {
         const end = start + written.length
         if (thousands === separator) continue
         if (!opensNumber(text, start) || !closesNumber(text, end)) continue
+        if (leadingGroup.test(text.slice(Math.max(0, start - 5), start)))
+            continue
         // A percentage is a rate.
         if (/^[ \u202f]?%/u.test(text.slice(end, end + 2))) continue
         const digits = written
@@ -216,6 +226,7 @@ function slashDates(text: string): SlashDate[] {
 /**
  * The dates of the pages. Where a slash date can only be read one way,
  * such as `25/12/2026`, the other slash dates of the document follow it.
+ * A date whose day is its month, such as `12/12/2026`, decides nothing.
  */
 export function dateTokens(
     pages: readonly InvoicePageText[],
@@ -224,7 +235,10 @@ export function dateTokens(
     const orders = new Set(
         slashes
             .flat()
-            .filter(({ readings }) => readings.length === 1)
+            .filter(
+                ({ dayFirst, monthFirst }) =>
+                    (dayFirst === undefined) !== (monthFirst === undefined),
+            )
             .map(({ dayFirst }) => (dayFirst ? 'day' : 'month')),
     )
     const order = orders.size === 1 ? [...orders][0] : undefined

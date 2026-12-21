@@ -159,7 +159,7 @@ Use the native engine to render PDF/A on imported stationery. Its fonts must be 
 
 ## Uploaded invoices
 
-On a server, `getInvoiceFile()` returns the name and the original bytes of the XML in a Factur-X or ZUGFeRD PDF, or `undefined` for any other PDF. It finds the file [by its name](../usage.md#e-invoice-support), as the viewer does, and does not check the XML. The function is experimental.
+On a server, `getInvoiceFile()` returns the name and the original bytes of the XML in a Factur-X or ZUGFeRD PDF, or `undefined` for any other PDF. It finds the file [by its name](../usage.md#e-invoice-support), as the viewer does, and does not check the XML. It needs no fonts, so it also works in a [Cloudflare Worker](cloudflare-workers.md) without them. The function is experimental.
 
 <!-- snippet: web/src/tests/docs/recipes/zugferd-upload.ts#upload -->
 

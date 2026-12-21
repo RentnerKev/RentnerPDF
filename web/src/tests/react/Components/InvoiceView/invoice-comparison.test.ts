@@ -39,6 +39,20 @@ const field = ({ fields }: InvoiceComparison, key: string) =>
 const changed = (changes: Readonly<Record<number, PageLine>>) =>
     germanPage.map((line, index) => changes[index] ?? line)
 
+/** The German page with the dates of its payment terms replaced. */
+const payableBy = (dates: string) =>
+    pageOf(0, changed({ 13: `Zahlbar bis ${dates}` }))
+
+/** The page with US dates for the invoice and its due date, and more lines. */
+const usPage = (...lines: string[]) =>
+    pageOf(
+        0,
+        changed({
+            5: ['Invoice date:', '12/12/2026'],
+            13: 'Due date: 01/11/2027',
+        }).concat(lines),
+    )
+
 const allMatching = {
     number: 'match',
     issueDate: 'match',
@@ -140,6 +154,41 @@ describe('matching values', () => {
                 ({ annotation }) => annotation.pageIndex === 1,
             ),
         ).toBe(true)
+    })
+
+    test('finds the due date after the date of a discount on its line', async () => {
+        const xml = facturXml().replace(
+            '<udt:DateTimeString format="102">20261215</udt:DateTimeString>',
+            '<udt:DateTimeString format="102">20261231</udt:DateTimeString>',
+        )
+        const skonto = await compare(
+            [payableBy('08.12.2026 mit 2 % Skonto, bis 31.12.2026 ohne Abzug')],
+            xml,
+        )
+        expect(statuses(skonto)).toEqual(allMatching)
+        expect(field(skonto, 'dueDate').jumps).toHaveLength(1)
+        const other = await compare(
+            [payableBy('08.12.2026 mit 2 % Skonto, bis 30.12.2026 ohne Abzug')],
+            xml,
+        )
+        expect(statuses(other).dueDate).toBe(
+            'different: The page shows “08.12.2026”.',
+        )
+    })
+
+    test('reads amounts grouped with spaces and apostrophes', async () => {
+        const xml = facturXml().replace(
+            '<ram:DuePayableAmount>838.95</ram:DuePayableAmount>',
+            '<ram:DuePayableAmount>1234.56</ram:DuePayableAmount>',
+        )
+        const payable = async (line: string) =>
+            statuses(await compare([pageOf(0, [...germanPage, line])], xml))[
+                'totals.payableAmount'
+            ]
+        expect(await payable('Zahlbetrag 1 234,56 EUR')).toBe('match')
+        expect(await payable("Total CHF 1'234.56")).toBe('match')
+        // The end of a number in other groups is no amount.
+        expect(await payable('Zahlbetrag 12 34,56 EUR')).toBe('missing')
     })
 
     test('keeps the VAT IDs of the seller and the buyer apart', async () => {
@@ -263,6 +312,19 @@ describe('values the pages do not show reliably', () => {
             ),
         ])
         expect(statuses(decided).issueDate).toBe('match')
+        expect(statuses(decided).dueDate).toBe('match')
+    })
+
+    test('does not let a slash date whose day is its month decide the order', async () => {
+        const xml = facturXml()
+            .replace('>20261201<', '>20261212<')
+            .replace('>20261215<', '>20270111<')
+        const open = await compare([usPage()], xml)
+        expect(statuses(open).issueDate).toBe('match')
+        expect(statuses(open).dueDate).toBe(
+            'unclear: The pages show “01/11/2027”, which can be read in more than one way.',
+        )
+        const decided = await compare([usPage('Delivered 12/25/2026')], xml)
         expect(statuses(decided).dueDate).toBe('match')
     })
 

@@ -1178,6 +1178,39 @@ fn draws_every_standard_font_with_its_own_substitute() {
 }
 
 #[test]
+fn takes_the_symbol_substitute_under_its_other_names() {
+    // Office documents name Symbol `SymbolMT` and do not embed it; with a
+    // text font in its place, `α` and `≤` showed as `a` and `£`.
+    for font in [
+        "/Subtype /TrueType /BaseFont /SymbolMT",
+        "/Subtype /TrueType /BaseFont /SymbolMT /Encoding /WinAnsiEncoding",
+        "/Subtype /TrueType /BaseFont /SymbolMT,BoldItalic",
+        "/Subtype /Type1 /BaseFont /Symbol,Bold",
+        "/Subtype /Type1 /BaseFont /ABCDEF+Symbol-Italic",
+    ] {
+        let document = Document::open(make_pdf_with_objects(
+            1,
+            "/MediaBox [0 0 200 60] /Resources << /Font << /F1 5 0 R >> >>",
+            "BT /F1 20 Tf 20 20 Td (a\\243) Tj ET",
+            &[&format!("<< /Type /Font {font} >>")],
+        ))
+        .unwrap();
+        assert_eq!(document.page_content(0).unwrap().text[0].text, "α≤", "{font}");
+        assert_eq!(document.missing_standard_fonts(), 1 << 12, "{font}");
+        document.add_standard_font(12, standard_font(12)).unwrap();
+        assert!(
+            dark_pixels(&document.render_page(0, 1.0, None).unwrap()) > 50,
+            "{font}"
+        );
+        assert_eq!(document.missing_standard_fonts(), 0, "{font}");
+    }
+    // A font that only has the word in its name is no Symbol.
+    let document = Document::open(named_font_pdf("TrueType", "OpenSymbol")).unwrap();
+    document.page_content(0).unwrap();
+    assert_eq!(document.missing_standard_fonts(), 1);
+}
+
+#[test]
 fn refuses_substitutes_it_cannot_read() {
     let document = Document::open(make_pdf(1, "/MediaBox [0 0 100 100]", "")).unwrap();
     let font = standard_font(0);

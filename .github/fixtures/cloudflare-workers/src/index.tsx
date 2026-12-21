@@ -6,6 +6,7 @@ import bold from '@rentnerkev/pdf/fonts/NotoSans-Bold.ttf'
 import regular from '@rentnerkev/pdf/fonts/NotoSans-Regular.ttf'
 import { generatedInvoice } from './generated-invoice.ts'
 import { Invoice } from './invoice.tsx'
+import { invoiceFile } from './invoice-file.tsx'
 import { invoiceXml } from './xml-invoice.ts'
 
 let engine: Promise<Engine> | undefined
@@ -75,6 +76,8 @@ export default {
                 return defaultFont()
             case '/generated-invoice':
                 return generatedInvoice()
+            case '/invoice-file':
+                return pdfEngine().then(invoiceFile)
             default:
                 return new Response('Not found', { status: 404 })
         }

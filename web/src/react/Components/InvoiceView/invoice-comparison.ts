@@ -9,19 +9,22 @@
 //   the rate, taxable amount and VAT amount of each VAT breakdown. A rate of
 //   zero is left out, because pages name the exemption instead of `0 %`.
 // - Numbers and dates count in German and English formats: `1.234,50`,
-//   `1,234.50`, `1234,50`; `19 %`, `7,5%`; `01.12.2026`, `1.12.26`,
-//   `2026-12-01`, `1 December 2026`, `1. Dezember 2026`, `Dec 1, 2026` and
-//   slash dates. An amount has exactly two decimals, and its sign and
-//   currency are not compared. A slash date reads as day first or month
-//   first only where another slash date of the document decides the order,
-//   such as `25/12/2026`; else it is ambiguous.
+//   `1,234.50`, `1234,50`, `1 234,50`, `1'234.50`; `19 %`, `7,5%`;
+//   `01.12.2026`, `1.12.26`, `2026-12-01`, `1 December 2026`,
+//   `1. Dezember 2026`, `Dec 1, 2026` and slash dates. An amount has
+//   exactly two decimals, and its sign and currency are not compared. A
+//   slash date reads as day first or month first only where another slash
+//   date of the document decides the order, such as `25/12/2026`; else it
+//   is ambiguous.
 // - A value must stand on its own: `42` is not found in `RE-42` or `1424`,
-//   and `Muster GmbH` not in `Muster GmbH & Co. KG`. A name must start and
-//   end its line or cell, or stand beside punctuation.
+//   `34,56` not in `12 34,56`, and `Muster GmbH` not in
+//   `Muster GmbH & Co. KG`. A name must start and end its line or cell, or
+//   stand beside punctuation.
 // - A label of the pages, such as `Rechnungsnummer:` or `Amount due`, names
 //   the value after it on the same line. A short or common label, such as
 //   `Total` or `Datum`, counts only at the start of its line or cell and
-//   with no other words in that cell.
+//   with no other words in that cell. A label of the due date names each
+//   date after it on the line, as the date of a discount may come first.
 // - The status of a value, by the first rule that applies:
 //   1. not comparable when no page has text, as in a scan;
 //   2. not comparable when labels for the value show it and another value;
@@ -98,6 +101,8 @@ interface LabelledValue {
     readonly label: InvoiceLabel
     readonly place: InvoicePagePlace
     readonly readings: readonly string[]
+    /** Further dates that a label of the due date names on its line. */
+    readonly later?: readonly PageToken[]
 }
 
 /** The values of a page, and the labels with the values they show. */
@@ -407,6 +412,7 @@ function labelledValues(
         label: InvoiceLabel,
         range: readonly [number, number] | undefined,
         readings: (written: string) => readonly string[],
+        later?: readonly PageToken[],
     ) => {
         if (!range) return
         const place = pagePlace(page, ...range)
@@ -415,6 +421,7 @@ function labelledValues(
             label,
             place,
             readings: readings(page.text.slice(...range)),
+            ...(later?.length && { later }),
         })
         labelled.set(kind, list)
     }
@@ -422,8 +429,10 @@ function labelledValues(
         const { label, start, end } = hit
         const reach = reachOf(hits, index)
         const names = new Set(label.names)
+        const within = (list: readonly PageToken[], from = end) =>
+            list.filter((token) => token.start >= from && token.start < reach)
         const after = (list: readonly PageToken[], from = end) =>
-            list.find((token) => token.start >= from && token.start < reach)
+            within(list, from)[0]
         if (names.has('number')) {
             const range = identifierAfter(page, end)
             // A label as common as `Invoice` takes only a longer number.
@@ -445,12 +454,15 @@ function labelledValues(
             add('account', label, range, (written) => [compactAccount(written)])
         }
         if (names.has('issueDate') || names.has('dueDate')) {
-            const token = after(tokens.date)
+            // A due date may follow the date of a discount on its line, as
+            // in `Zahlbar bis 08.12.2026 mit 2 % Skonto, bis 31.12.2026`.
+            const [token, ...later] = within(tokens.date)
             add(
                 'date',
                 label,
                 token && tokenRange(token),
                 () => token!.readings,
+                names.has('dueDate') ? later : undefined,
             )
         }
         if (names.has('rate')) {
@@ -555,15 +567,20 @@ function evidenceOf(
         (other) => other !== value && other.kind === value.kind,
     )
     for (const page of pages) {
-        for (const { label, place, readings } of page.labelled.get(
+        for (const { label, place, readings, later } of page.labelled.get(
             value.kind,
         ) ?? []) {
             if (!value.target || !label.names.includes(value.target)) continue
-            if (readings.includes(own)) {
-                ;(readings.length === 1
+            const date = readings.includes(own)
+                ? undefined
+                : later?.find((token) => token.readings.includes(own))
+            if (date || readings.includes(own)) {
+                ;((date ?? { readings }).readings.length === 1
                     ? evidence.same
                     : evidence.ambiguous
-                ).push(place)
+                ).push(
+                    date ? pagePlace(page.page, date.start, date.end) : place,
+                )
                 continue
             }
             // A value of another field that the label can name, or that a

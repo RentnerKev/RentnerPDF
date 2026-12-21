@@ -1,11 +1,15 @@
 // The `workerd` entry (Cloudflare Workers): the root API, with its own
-// createEngine() and a render() and renderXmlInvoice() that explain why they
-// have no default engine.
+// createEngine(), exportPages(), mergePdfs() and getInvoiceFile() (the last
+// three on an engine without fonts), and a render() and renderXmlInvoice()
+// that explain why they have no default engine.
 import { describe, expect, test } from 'bun:test'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import {
     document,
+    exportPages as rootExportPages,
+    getInvoiceFile as rootGetInvoiceFile,
+    mergePdfs as rootMergePdfs,
     page,
     render as rootRender,
     renderXmlInvoice as rootRenderXmlInvoice,
@@ -17,6 +21,8 @@ import { settle } from './settle.ts'
 
 describe('workerd entry', () => {
     test('createEngine() instantiates the bundled module again after a failure', () => {
+        // The root functions on existing PDFs run on the bundled module as
+        // well, without the fonts that a Worker cannot read.
         const run = spawnSync(
             process.execPath,
             [fileURLToPath(new URL('./workerd.child.ts', import.meta.url))],
@@ -28,7 +34,13 @@ describe('workerd entry', () => {
             backend: 'wasm',
             rendered: true,
             fetches: 2,
+            invoice: ['factur-x.xml', '<x/>'],
+            exported: true,
+            merged: true,
         })
+        expect(workerd.exportPages).not.toBe(rootExportPages)
+        expect(workerd.mergePdfs).not.toBe(rootMergePdfs)
+        expect(workerd.getInvoiceFile).not.toBe(rootGetInvoiceFile)
     })
 
     test('render() rejects with a TypeError that points to createEngine()', async () => {

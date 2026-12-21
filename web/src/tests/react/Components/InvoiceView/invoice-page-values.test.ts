@@ -45,6 +45,21 @@ describe('amounts', () => {
         expect(amountsOf('-5,00 EUR')).toEqual([['5']])
     })
 
+    test('reads thousands grouped with a space or an apostrophe', () => {
+        expect(
+            amountsOf("Zahlbetrag 1 234,56 EUR · CHF 1'234.56 · 1’234’567.80"),
+        ).toEqual([['1234.56'], ['1234.56'], ['1234567.8']])
+    })
+
+    test('does not take the end of a number in other groups', () => {
+        // Groups that are not three digits long.
+        expect(amountsOf("12 34,56 · 1 23,45 · 12'34.56")).toEqual([])
+        // The decimals of an amount or a year are no group before it.
+        expect(
+            amountsOf('705,00 133,95 · 15.12.2026 838,95 · 1.12.26 838,95'),
+        ).toEqual([['705'], ['133.95'], ['838.95'], ['838.95']])
+    })
+
     test('leaves out numbers that are no amounts', () => {
         // Three decimals, one separator twice, a percentage, part of a date.
         expect(amountsOf('1.234 · 1.234.56 · 19,00 % · 01.12.2026')).toEqual([])
@@ -90,6 +105,18 @@ describe('dates', () => {
         expect(datesOf('12/01/2026', '12/15/2026')).toEqual([
             ['2026-12-01'],
             ['2026-12-15'],
+        ])
+    })
+
+    test('does not let a date whose day is its month decide the order', () => {
+        expect(datesOf('12/12/2026', '01/11/2027')).toEqual([
+            ['2026-12-12'],
+            ['2027-11-01', '2027-01-11'],
+        ])
+        expect(datesOf('12/12/2026', '01/11/2027', '12/25/2026')).toEqual([
+            ['2026-12-12'],
+            ['2027-01-11'],
+            ['2026-12-25'],
         ])
     })
 
