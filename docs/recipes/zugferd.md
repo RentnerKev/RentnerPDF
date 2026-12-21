@@ -1,10 +1,12 @@
-# ZUGFeRD and Factur-X invoices
+# ZUGFeRD, Factur-X and XRechnung
 
-A ZUGFeRD (2.1 or later) or Factur-X invoice is a PDF/A-3 file with a visible invoice and a machine-readable XML attachment. Use the experimental `createInvoice()` API to calculate the amounts once. The invoice components and the XML serializer use the same immutable model.
-
-The `Standards` workflow renders this example on [sample stationery](../../fixtures/pdf/letterhead.pdf) and checks the resulting PDF and XML with Mustang.
+A ZUGFeRD (2.1 or later) or Factur-X invoice is a PDF/A-3 file with a visible invoice and a machine-readable XML attachment; an XRechnung is usually the XML alone. This recipe writes such invoices and, on a server, reads, validates and prints the ones you receive. [E-invoices in the viewer](invoice-viewer.md) shows them in the browser. The [support table](../usage.md#e-invoice-support) lists the profiles and versions, and what the checks do not cover.
 
 ## The invoice
+
+Use the experimental `createInvoice()` API to calculate the amounts once. The invoice components and the XML serializer use the same immutable model.
+
+The `Standards` workflow renders this example on [sample stationery](../../fixtures/pdf/letterhead.pdf) and checks the resulting PDF and XML with Mustang.
 
 <!-- snippet: web/src/tests/docs/recipes/zugferd.tsx#invoice -->
 
@@ -121,113 +123,7 @@ Choose `profile: 'XRECHNUNG'` for a PDF/A-3 file containing `xrechnung.xml` in C
 
 For XML from another system, use `attachments` and `facturX` on their own with PDF/A-3. [Sample external Factur-X XML](../../fixtures/zugferd/factur-x.xml)
 
-The PDF viewer can [show the data of such an invoice](../usage.md#invoice-data) beside its pages.
-
-## Uploaded invoices
-
-On a server, `getInvoiceFile()` returns the name and the original bytes of the XML in a Factur-X or ZUGFeRD PDF, or `undefined` for any other PDF. It finds the file like the viewer does and does not check the XML. The function is experimental.
-
-<!-- snippet: web/src/tests/docs/recipes/zugferd-upload.ts#upload -->
-
-```ts
-import { getInvoiceFile } from '@rentnerkev/pdf'
-
-/** The XML of a Factur-X or ZUGFeRD PDF, or undefined for any other PDF. */
-export async function readInvoiceXml(
-    upload: Uint8Array,
-): Promise<string | undefined> {
-    const invoice = await getInvoiceFile(upload)
-    return invoice && new TextDecoder().decode(invoice.xml)
-}
-```
-
-`engine.getInvoiceFile()` and the worker engine of `createWorkerEngine()` have the method too, with a `signal` option. A damaged or encrypted file rejects with `UNSUPPORTED_PDF`. The [limits](../usage.md#resource-limits) `maxAssetBytes` and `maxLetterheadParseBytes` apply to the size of the file and the work of reading its files.
-
-The experimental `validateXmlInvoice()` checks such XML against the rules of its profile: the schema structure, the syntax binding, the business rules of EN 16931 with their code lists and, for XRechnung, the rules of XRechnung 3.0.2. Each finding names its rule, such as `BR-CO-10`, the business terms and the line, column and path in the XML. The [usage guide](../usage.md#validate-invoice-xml) lists what it checks.
-
-<!-- snippet: web/src/tests/docs/recipes/zugferd-validate.ts#validate -->
-
-```ts
-import { validateXmlInvoice } from '@rentnerkev/pdf'
-
-/** The errors of an invoice's XML, empty when it is valid. */
-export async function invoiceErrors(
-    xml: string | Uint8Array,
-): Promise<string[]> {
-    const validation = await validateXmlInvoice(xml)
-    switch (validation.status) {
-        case 'valid':
-        case 'invalid':
-            return validation.findings
-                .filter((finding) => finding.severity === 'error')
-                .map(
-                    ({ rule, line, column, message }) =>
-                        `${rule} at ${line}:${column}: ${message}`,
-                )
-        case 'not-validatable':
-        case 'unreadable':
-            return [validation.message]
-        case 'unsupported':
-            return ['The XML is no invoice of EN 16931.']
-    }
-}
-```
-
-The experimental `createXmlInvoiceReport()` turns a result into a JSON report, the one that the viewer's **Download report** saves. It names the file and holds its SHA-256 hash, the version of RentnerPDF and of the rules, and each finding. The [usage guide](../usage.md#validation-report) describes the format field by field.
-
-<!-- snippet: web/src/tests/docs/recipes/zugferd-report.ts#report -->
-
-```ts
-import { writeFile } from 'node:fs/promises'
-import {
-    createXmlInvoiceReport,
-    getInvoiceFile,
-    validateXmlInvoice,
-    type XmlInvoiceReport,
-} from '@rentnerkev/pdf'
-
-/** Validates the XML of an uploaded PDF and stores the report as JSON. */
-export async function storeInvoiceReport(
-    upload: Uint8Array,
-    path: string,
-): Promise<XmlInvoiceReport | undefined> {
-    const invoice = await getInvoiceFile(upload)
-    if (invoice === undefined) return undefined
-    const validation = await validateXmlInvoice(invoice.xml)
-    const report = await createXmlInvoiceReport(validation, invoice.xml, {
-        fileName: invoice.name,
-    })
-    await writeFile(path, `${JSON.stringify(report, null, 2)}\n`)
-    return report
-}
-```
-
-## Invoices as XML
-
-An invoice that arrives as XML only, such as an XRechnung, has no pages to read or print. The experimental `renderXmlInvoice()` renders its content as a PDF. It reads CII or UBL 2.1 XML, as a string or as bytes, with `readXmlInvoice()` and lays it out with the invoice components, in English or, with `locale: 'de'`, in German.
-
-<!-- snippet: web/src/tests/docs/recipes/zugferd-xml-view.ts#view -->
-
-```ts
-import { readFile, writeFile } from 'node:fs/promises'
-import { renderXmlInvoice } from '@rentnerkev/pdf'
-
-const xml = await readFile('xrechnung.xml')
-export const pdf = await renderXmlInvoice(xml, {
-    fileName: 'xrechnung.xml',
-    locale: 'de',
-})
-// The PDF is for reading and printing; xrechnung.xml stays the invoice.
-await writeFile('xrechnung.pdf', pdf)
-```
-
-- The PDF is a view of the XML, not the invoice. The XML file stays the original invoice and has to be archived as it was received; the PDF does not replace it.
-- The first page says so and names the original file with the SHA-256 hash of its bytes, so a printout can be matched to the file. A string is hashed as UTF-8. The footer of each page names the file again.
-- The PDF embeds no XML and has no Factur-X, ZUGFeRD or XRechnung metadata: `getInvoiceFile()` returns `undefined` for it. It is not PDF/A.
-- It shows the data that the viewer's [invoice tab](../usage.md#invoice-data) shows. What the invoice components do not cover, such as references, delivery, the payee, the tax representative and the details of line items, appears in sections of labeled values. Codes keep their value beside the name, for example "Credit note (381)". Amounts, rates and dates are formatted in the language of the PDF; the original values stay in the XML.
-- It does not validate the invoice. `validateXmlInvoice()` checks the XML, as [received invoices](#uploaded-invoices) describe.
-- XML that the reader refuses rejects with `INVOICE_INVALID`. `details.status` is `'unsupported'` for other XML, such as ZUGFeRD 1.0 or Order-X, or `'unreadable'` with the `reason`, `message`, `line`, `column` and `encoding` of the reading. `options.limits` sets the reader's limits.
-- Node.js and Bun read and render with the native addon and the default engine of `render()`; `engine` renders with another one, such as one with your own fonts. A Cloudflare Worker bundles the reader but has no default engine: pass `engine` from `createEngine({ fonts, defaultFont: false })`, otherwise the call rejects with a `TypeError`. In a browser, pass `assetBaseUrl` for the reader and an `engine` from `createWorkerEngine()` or `createEngine({ backend: 'wasm', assetBaseUrl })`, as the [browser assets](../usage.md#browser-assets) describe. The function holds the code of the default engine, so the [Vite plugin](tanstack-start.md#configuration) accepts it in a client bundle only with `rentnerPdf({ client: 'allow' })`, like `render()`; otherwise render the view on the server. `PdfViewer` offers the same PDF in English for an [invoice XML source](../usage.md#invoice-xml-files) with **Download PDF**, without `client: 'allow'`: its worker writes the PDF.
+The PDF viewer shows the data of such an invoice beside its pages, compares the two and validates the XML: [E-invoices in the viewer](invoice-viewer.md).
 
 ## Amounts and validation
 
@@ -260,3 +156,120 @@ These repository commands install the pinned validators and check the recipe and
 ## Stationery
 
 Use the native engine to render PDF/A on imported stationery. Its fonts must be embedded. The native engine redraws the stationery, including its text as vector outlines. Invoices without stationery work with both the native and WebAssembly engines.
+
+## Uploaded invoices
+
+On a server, `getInvoiceFile()` returns the name and the original bytes of the XML in a Factur-X or ZUGFeRD PDF, or `undefined` for any other PDF. It finds the file [by its name](../usage.md#e-invoice-support), as the viewer does, and does not check the XML. The function is experimental.
+
+<!-- snippet: web/src/tests/docs/recipes/zugferd-upload.ts#upload -->
+
+```ts
+import { getInvoiceFile } from '@rentnerkev/pdf'
+
+/** The XML of a Factur-X or ZUGFeRD PDF, or undefined for any other PDF. */
+export async function readInvoiceXml(
+    upload: Uint8Array,
+): Promise<string | undefined> {
+    const invoice = await getInvoiceFile(upload)
+    return invoice && new TextDecoder().decode(invoice.xml)
+}
+```
+
+`engine.getInvoiceFile()` and the worker engine of `createWorkerEngine()` have the method too, with a `signal` option. A damaged or encrypted file rejects with `UNSUPPORTED_PDF`. The [limits](../usage.md#resource-limits) `maxAssetBytes` and `maxLetterheadParseBytes` apply to the size of the file and the work of reading its files.
+
+The experimental `validateXmlInvoice()` checks such XML against the rules of its profile, as the [support table](../usage.md#e-invoice-support) lists them. Each finding names its rule, such as `BR-CO-10`, the business terms and the line, column and path in the XML, as [Validate invoice XML](../usage.md#validate-invoice-xml) describes.
+
+<!-- snippet: web/src/tests/docs/recipes/zugferd-validate.ts#validate -->
+
+```ts
+import { validateXmlInvoice } from '@rentnerkev/pdf'
+
+/** The errors of an invoice's XML, empty when it is valid. */
+export async function invoiceErrors(
+    xml: string | Uint8Array,
+): Promise<string[]> {
+    const validation = await validateXmlInvoice(xml)
+    switch (validation.status) {
+        case 'valid':
+        case 'invalid':
+            return validation.findings
+                .filter((finding) => finding.severity === 'error')
+                .map(
+                    ({ rule, line, column, message }) =>
+                        `${rule} at ${line}:${column}: ${message}`,
+                )
+        case 'not-validatable':
+        case 'unreadable':
+            return [validation.message]
+        case 'unsupported':
+            return ['The XML is no invoice of EN 16931.']
+    }
+}
+```
+
+The experimental `createXmlInvoiceReport()` turns a result into the JSON [validation report](../usage.md#validation-report) that the viewer's **Download report** saves: the file with its SHA-256 hash, the versions of RentnerPDF and of the rules, and each finding. This server example validates an upload, a Factur-X or ZUGFeRD PDF or an XML file such as an XRechnung, and stores the report beside it. Pass it the `File` of a form, such as `(await request.formData()).get('invoice')`:
+
+<!-- snippet: web/src/tests/docs/recipes/zugferd-report.ts#report -->
+
+```ts
+import { writeFile } from 'node:fs/promises'
+import {
+    createXmlInvoiceReport,
+    getInvoiceFile,
+    validateXmlInvoice,
+    type InvoiceFile,
+    type XmlInvoiceReport,
+} from '@rentnerkev/pdf'
+
+/** The invoice XML of an upload: the file in a PDF, or the upload itself. */
+async function invoiceOf(upload: File): Promise<InvoiceFile | undefined> {
+    const bytes = new Uint8Array(await upload.arrayBuffer())
+    const head = new TextDecoder().decode(bytes.subarray(0, 1024))
+    if (!head.includes('%PDF-')) return { name: upload.name, xml: bytes }
+    return await getInvoiceFile(bytes)
+}
+
+/** Validates an uploaded PDF or XML invoice and stores the report as JSON. */
+export async function storeInvoiceReport(
+    upload: File,
+    path: string,
+): Promise<XmlInvoiceReport | undefined> {
+    const invoice = await invoiceOf(upload)
+    if (invoice === undefined) return undefined
+    const validation = await validateXmlInvoice(invoice.xml)
+    const report = await createXmlInvoiceReport(validation, invoice.xml, {
+        fileName: invoice.name,
+    })
+    await writeFile(path, `${JSON.stringify(report, null, 2)}\n`)
+    return report
+}
+```
+
+The reader stops at 32 MiB of XML by default (`limits` of `validateXmlInvoice()`), and `getInvoiceFile()` at the [resource limits](../usage.md#resource-limits) of the engine. Limit the size of uploads in your proxy or host as well.
+
+## Invoices as XML
+
+An invoice that arrives as XML only, such as an XRechnung, has no pages to read or print. The experimental `renderXmlInvoice()` renders its content as a PDF. It reads CII or UBL 2.1 XML, as a string or as bytes, with `readXmlInvoice()` and lays it out with the invoice components, in English or, with `locale: 'de'`, in German.
+
+<!-- snippet: web/src/tests/docs/recipes/zugferd-xml-view.ts#view -->
+
+```ts
+import { readFile, writeFile } from 'node:fs/promises'
+import { renderXmlInvoice } from '@rentnerkev/pdf'
+
+const xml = await readFile('xrechnung.xml')
+export const pdf = await renderXmlInvoice(xml, {
+    fileName: 'xrechnung.xml',
+    locale: 'de',
+})
+// The PDF is for reading and printing; xrechnung.xml stays the invoice.
+await writeFile('xrechnung.pdf', pdf)
+```
+
+- The PDF is a view of the XML, not the invoice. The XML file stays the original invoice and has to be archived as it was received; the PDF does not replace it.
+- The first page says so and names the original file with the SHA-256 hash of its bytes, so a printout can be matched to the file. A string is hashed as UTF-8. The footer of each page names the file again.
+- The PDF embeds no XML and has no Factur-X, ZUGFeRD or XRechnung metadata: `getInvoiceFile()` returns `undefined` for it. It is not PDF/A.
+- It shows the data that the viewer's [invoice tab](../usage.md#invoice-data) shows. What the invoice components do not cover, such as references, delivery, the payee, the tax representative and the details of line items, appears in sections of labeled values. Codes keep their value beside the name, for example "Credit note (381)". Amounts, rates and dates are formatted in the language of the PDF; the original values stay in the XML.
+- It does not validate the invoice. `validateXmlInvoice()` checks the XML, as [received invoices](#uploaded-invoices) describe.
+- XML that the reader refuses rejects with `INVOICE_INVALID`. `details.status` is `'unsupported'` for other XML, such as ZUGFeRD 1.0 or Order-X, or `'unreadable'` with the `reason`, `message`, `line`, `column` and `encoding` of the reading. `options.limits` sets the reader's limits.
+- Node.js and Bun read and render with the native addon and the default engine of `render()`; `engine` renders with another one, such as one with your own fonts. A Cloudflare Worker bundles the reader but has no default engine: pass `engine` from `createEngine({ fonts, defaultFont: false })`, otherwise the call rejects with a `TypeError`. In a browser, pass `assetBaseUrl` for the reader and an `engine` from `createWorkerEngine()` or `createEngine({ backend: 'wasm', assetBaseUrl })`, as the [browser assets](../usage.md#browser-assets) describe. The function holds the code of the default engine, so the [Vite plugin](tanstack-start.md#configuration) accepts it in a client bundle only with `rentnerPdf({ client: 'allow' })`, like `render()`; otherwise render the view on the server. `PdfViewer` offers the same PDF in English for an [invoice XML source](../usage.md#invoice-xml-files) with **Download PDF**, without `client: 'allow'`: its worker writes the PDF.

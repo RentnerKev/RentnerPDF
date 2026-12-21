@@ -1,16 +1,17 @@
 # Recipes: RentnerPDF in existing projects
 
-Each recipe covers installation, configuration and common pitfalls for a supported or experimental server setup. The [compatibility matrix](../usage.md#compatibility) lists the runtimes and frameworks checked in CI.
+Each recipe covers installation, configuration and common pitfalls for a supported or experimental setup. The [compatibility matrix](../usage.md#compatibility) lists the runtimes and frameworks checked in CI.
 
-| Stack                                        | Recipe                                      | Configuration                                         | Verified                  |
-| -------------------------------------------- | ------------------------------------------- | ----------------------------------------------------- | ------------------------- |
-| Node.js: `node:http`, Express, Fastify, Hono | [Node.js and Bun](node-and-bun.md)          | none                                                  | locally                   |
-| Bun: `Bun.serve`                             | [Node.js and Bun](node-and-bun.md#bun)      | none                                                  | locally                   |
-| Deno                                         | [Node.js and Bun](node-and-bun.md#deno)     | `--allow-read --allow-env` (`--allow-ffi` for native) | CI (Linux)                |
-| TanStack Start (Vite + Nitro)                | [TanStack Start](tanstack-start.md)         | `rentnerPdf()` in `vite.config.ts`                    | CI (Linux, Windows)       |
-| Next.js                                      | [Next.js](nextjs.md)                        | `serverExternalPackages: ['@rentnerkev/pdf']`         | CI (Linux)                |
-| Cloudflare Workers (Wrangler)                | [Cloudflare Workers](cloudflare-workers.md) | fonts as Data modules, `defaultFont: false`           | CI (Linux, local workerd) |
-| E-invoices: ZUGFeRD 2.1+ and Factur-X        | [ZUGFeRD and Factur-X](zugferd.md)          | `standard`, `attachments`, `facturX`                  | CI (veraPDF and Mustang)  |
+| Stack                                            | Recipe                                        | Configuration                                          | Verified                        |
+| ------------------------------------------------ | --------------------------------------------- | ------------------------------------------------------ | ------------------------------- |
+| Node.js: `node:http`, Express, Fastify, Hono     | [Node.js and Bun](node-and-bun.md)            | none                                                   | locally                         |
+| Bun: `Bun.serve`                                 | [Node.js and Bun](node-and-bun.md#bun)        | none                                                   | locally                         |
+| Deno                                             | [Node.js and Bun](node-and-bun.md#deno)       | `--allow-read --allow-env` (`--allow-ffi` for native)  | CI (Linux)                      |
+| TanStack Start (Vite + Nitro)                    | [TanStack Start](tanstack-start.md)           | `rentnerPdf()` in `vite.config.ts`                     | CI (Linux, Windows)             |
+| Next.js                                          | [Next.js](nextjs.md)                          | `serverExternalPackages: ['@rentnerkev/pdf']`          | CI (Linux)                      |
+| Cloudflare Workers (Wrangler)                    | [Cloudflare Workers](cloudflare-workers.md)   | fonts as Data modules, `defaultFont: false`            | CI (Linux, local workerd)       |
+| E-invoices: ZUGFeRD 2.1+, Factur-X and XRechnung | [ZUGFeRD, Factur-X and XRechnung](zugferd.md) | `eInvoice`, `getInvoiceFile()`, `validateXmlInvoice()` | CI (veraPDF, Mustang and KoSIT) |
+| E-invoices in the browser: `PdfViewer`           | [E-invoices in the viewer](invoice-viewer.md) | `toolbar={{ invoice: true }}`                          | CI (Chromium, Firefox)          |
 
 ## What every recipe shares
 

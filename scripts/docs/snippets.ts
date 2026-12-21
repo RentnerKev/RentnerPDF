@@ -21,6 +21,7 @@ export const snippetDocuments = [
     'docs/recipes/nextjs.md',
     'docs/recipes/tanstack-start.md',
     'docs/recipes/zugferd.md',
+    'docs/recipes/invoice-viewer.md',
     'docs/recipes/node-and-bun.md',
     'docs/recipes/cloudflare-workers.md',
 ] as const

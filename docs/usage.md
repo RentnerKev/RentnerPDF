@@ -6,7 +6,7 @@ How to build PDFs with RentnerPDF from TypeScript and React. Coming from another
 > RentnerPDF `1.0.0` establishes the stable TypeScript API and [IR v1 contract](#ir-versioning).
 
 > [!NOTE]
-> **Experimental** parts are exempt from SemVer in 1.x until promoted and may change in a minor release. They include the render worker (`createWorkerEngine()`, `serveRenderWorker()` and their protocol), `usePdf()`, `<PdfPreview>`, `renderPreview()` and `renderToPreview()`, `@rentnerkev/pdf/vite`, `renderToStream()` and the optional Dutch hyphenation patterns (the Rust feature `hyphenation-dutch`).
+> **Experimental** parts are exempt from SemVer in 1.x until promoted and may change in a minor release. They include the render worker (`createWorkerEngine()`, `serveRenderWorker()` and their protocol), `usePdf()`, `<PdfPreview>`, `renderPreview()` and `renderToPreview()`, `@rentnerkev/pdf/vite`, `renderToStream()`, the [e-invoice](#e-invoices) functions and the optional Dutch hyphenation patterns (the Rust feature `hyphenation-dutch`).
 
 Every TypeScript example in this guide is a region of a file in [`web/src/tests/docs/`](../web/src/tests/docs/), type-checked and rendered by `bun test`.
 
@@ -24,7 +24,8 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [Page templates and placeholders](#page-templates-and-placeholders): headers, footers, page numbers, letterheads
 - [Images, SVG, links and bookmarks](#images-svg-links-and-bookmarks)
 - [Languages, scripts and typography](#languages-scripts-and-typography): fonts, right-to-left, white space, word breaking, truncated text, hyphenation, justification
-- [PDF/A and attachments](#pdfa-and-attachments): archiving, e-invoices
+- [PDF/A and attachments](#pdfa-and-attachments): archiving, attachments, XMP metadata
+- [E-invoices](#e-invoices): what is supported, writing, reading, validation and reports
 - [Forms and signatures](#forms-and-signatures)
 - [Export pages of a PDF](#export-pages-of-a-pdf): selection, order and rotation
 - [Merge PDFs](#merge-pdfs): order, page selections, forms and bookmarks
@@ -1506,11 +1507,7 @@ const archived = (
 
 `relationship` (`Source`, `Data`, `Alternative`, `Supplement`, `Unspecified`) is written in PDF/A-3 and PDF/A-4. `modificationDate` is optional and defaults to `creationDate`. Attachments are embedded as opaque bytes. Their names have at most 255 bytes and no slashes. `facturX` adds the Factur-X / ZUGFeRD descriptor for attachments supplied by the caller in PDF/A-3. Its invoice attachment needs the MIME type `text/xml` (or `application/xml`) and the relationship `Alternative` (the default for it), `Data` or `Source`; other values fail with `INVALID_DOCUMENT`. The same props work with React and the `document()` factory.
 
-Use the experimental `createInvoice()` and `Document.eInvoice` APIs to generate invoice XML and visible amounts from one model. [ZUGFeRD recipe](recipes/zugferd.md)
-
-Before they return it, `invoiceToXml()` and `eInvoice` validate the XML they write with the full EN 16931 and XRechnung rules of [`validateXmlInvoice()`](#validate-invoice-xml) and fail with `INVOICE_INVALID` and the broken rule. Asynchronous outputs such as `render()` load the validation in every runtime, and Node.js, Bun and Cloudflare Workers also load it for synchronous ones. In a browser, `invoiceToXml()`, `renderSync()` and `renderToIrSync()` check only the basic rules of `validateInvoice()` until the experimental `loadInvoiceValidation({ assetBaseUrl })` has resolved. [Amounts and validation](recipes/zugferd.md#amounts-and-validation)
-
-For an invoice that arrives as XML only, such as an XRechnung, the experimental `renderXmlInvoice(xml, { fileName, locale })` renders a PDF to read and print. The PDF is a view: it names the XML file with its SHA-256 hash as the original invoice and embeds neither the XML nor e-invoice metadata. The XML file has to be archived as it was received; the PDF does not replace it. [Invoices as XML](recipes/zugferd.md#invoices-as-xml)
+`eInvoice` writes the XML, the attachment and the Factur-X metadata of an [e-invoice](#e-invoices) from one invoice model.
 
 ### Custom XMP metadata
 
@@ -1553,6 +1550,142 @@ const filed = (
 - Values are text, numbers (written as `Integer` when whole, else `Real`), booleans or lists of text (`seq Text`).
 - PDF/A-1 to PDF/A-3 need a `description` of every property, which the engine writes to the PDF/A extension schema; a missing one fails with `STANDARD_VIOLATION`. PDF/A-4f and PDF/A-4e get a RELAX NG schema of the described properties as an associated file (`xmp-metadata.rng`).
 - The namespaces the engine writes itself (Dublin Core, XMP, Adobe PDF, PDF/A, PDF/UA, Factur-X and the other schemas of the XMP specification) and their prefixes are reserved: use `title`, `author` and the other `Document` props, or `facturX`. Namespaces and prefixes are unique in the document, property names in their schema; prefixes and names are XML names without a colon. Anything else fails with `INVALID_DOCUMENT` and the path.
+
+## E-invoices
+
+RentnerPDF writes electronic invoices of EN 16931 and reads, validates and shows the ones you receive: Factur-X and ZUGFeRD as PDF/A-3 with their XML, and XRechnung and other invoices as XML in CII or UBL 2.1. The functions of this section are experimental and come from the root entry `@rentnerkev/pdf`. They read and validate with the Rust engine: the native addon in Node.js and Bun, and the WebAssembly module `rentnerpdf_invoice.wasm` elsewhere.
+
+| Task                                       | API                                                                   | Guide                                                                                                              |
+| ------------------------------------------ | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Write a Factur-X PDF or an XRechnung       | `createInvoice()`, `eInvoice` on `Document`, `invoiceToXml()`         | [ZUGFeRD recipe](recipes/zugferd.md), [written invoices](#written-invoices)                                        |
+| Take the XML out of a received PDF         | `getInvoiceFile()`, and `getInvoiceFile()` of `openPdf()` in browsers | [Uploaded invoices](recipes/zugferd.md#uploaded-invoices)                                                          |
+| Read the data of invoice XML               | `readXmlInvoice()`                                                    | [Read invoice XML](#read-invoice-xml)                                                                              |
+| Validate invoice XML                       | `validateXmlInvoice()`                                                | [Validate invoice XML](#validate-invoice-xml)                                                                      |
+| Store or send the result of the validation | `createXmlInvoiceReport()`                                            | [Validation report](#validation-report)                                                                            |
+| Print an invoice that arrived as XML       | `renderXmlInvoice()`                                                  | [Invoices as XML](recipes/zugferd.md#invoices-as-xml)                                                              |
+| Show, compare and validate in the browser  | `PdfViewer`                                                           | [Invoice data](#invoice-data), [invoice XML files](#invoice-xml-files), [viewer recipe](recipes/invoice-viewer.md) |
+
+### E-invoice support
+
+| Invoice                                                                            | Written                                                                                                    | Read and shown           | Validated                                                                                                                                      |
+| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| EN 16931 in CII, such as Factur-X 1.0 and ZUGFeRD 2.x EN 16931, or in UBL 2.1      | `eInvoice` with `profile: 'EN 16931'`; `invoiceToXml()` with `'factur-x'`                                  | Yes                      | Schema structure, syntax binding, business rules and code lists of EN 16931                                                                    |
+| XRechnung in CII or UBL 2.1                                                        | `eInvoice` with `profile: 'XRECHNUNG'` (CII); `invoiceToXml()` with `'xrechnung-cii'` or `'xrechnung-ubl'` | Yes                      | As EN 16931, and BR-DE, BR-TMP and the PEPPOL rules of XRechnung 3.0.2; not the extension (BR-DEX) or the Clean Vehicles Directive (BR-DE-CVD) |
+| Factur-X and ZUGFeRD BASIC                                                         | No                                                                                                         | Yes                      | As EN 16931, against the full CII schema instead of the narrower one of the profile                                                            |
+| Factur-X and ZUGFeRD EXTENDED                                                      | No                                                                                                         | The data of EN 16931     | As EN 16931; the data beyond it against the CII schema only, not against the rules of EXTENDED                                                 |
+| Factur-X and ZUGFeRD MINIMUM and BASIC WL                                          | No                                                                                                         | Yes                      | No: `not-validatable`, as these profiles do not conform to EN 16931                                                                            |
+| Another specification identifier in CII or UBL 2.1, such as Peppol BIS Billing 3.0 | No                                                                                                         | Yes, with the identifier | As EN 16931; `unchecked` names the unknown specification, whose own rules are not checked                                                      |
+| ZUGFeRD 1.0, Order-X and other XML                                                 | No                                                                                                         | No: `unsupported`        | No: `unsupported`                                                                                                                              |
+
+- **Rules:** the validation follows the rules and code lists of EN 16931 and XRechnung 3.0.2 as the KoSIT Validator 1.6.3 checks them with the XRechnung configuration 3.0.2 (2026-08-31). An XRechnung of an earlier version gets the rules of 3.0.2 too. [Validate invoice XML](#validate-invoice-xml) lists where RentnerPDF differs on purpose, such as amounts computed exactly (BR-S-08 and the like).
+- **Encodings:** UTF-8, UTF-16 and the single-byte encodings of the WHATWG Encoding Standard, by byte order mark or encoding declaration. The multi-byte encodings of Chinese, Japanese and Korean, such as Shift_JIS, are refused as unreadable.
+- **In a PDF:** `getInvoiceFile()` and the viewer take the embedded file named `factur-x.xml`, `xrechnung.xml`, `zugferd-invoice.xml` or `order-x.xml`, and without one the first embedded `.xml` file that starts with the root of a CII invoice. UBL in a PDF is found only under one of these names.
+
+What the checks do not cover:
+
+- The validation is a technical check of the XML against these rules. It is not a legal or tax assessment: it does not say whether an invoice meets the obligations of a country or a contract, or whether its VAT treatment is right.
+- It checks the XML only: not the PDF/A-3 conformance or the Factur-X metadata of a received PDF, and not whether its pages show the same invoice.
+- The [comparison with the pages](#invoice-data) in the viewer is a heuristic: it looks for the main values of the XML in the text of the pages, can miss a value or take one from the wrong place, and cannot compare a scan. It is no part of the validation or of its report.
+- The data of EXTENDED beyond EN 16931 is neither shown nor checked against the rules of EXTENDED, and MINIMUM and BASIC WL are not validated.
+
+### Written invoices
+
+`createInvoice()` calculates an invoice once; the invoice components show it, and `eInvoice` on `Document` or `invoiceToXml()` write its XML. The [ZUGFeRD recipe](recipes/zugferd.md) shows a complete invoice.
+
+Before they return it, `invoiceToXml()` and `eInvoice` validate the XML they write with the full rules of [`validateXmlInvoice()`](#validate-invoice-xml) and fail with `INVOICE_INVALID` and the broken rule; `details.validation` is `'basic'` or `'full'` for the check that found it. Asynchronous outputs such as `render()` load the validation in every runtime, and Node.js, Bun and Cloudflare Workers also load it for synchronous ones. In a browser, `invoiceToXml()`, `renderSync()` and `renderToIrSync()` check only the basic rules of `validateInvoice()` until `loadInvoiceValidation({ assetBaseUrl })` has resolved. [Amounts and validation](recipes/zugferd.md#amounts-and-validation)
+
+### Read invoice XML
+
+`readXmlInvoice()` reads the XML of an invoice, as a string or as bytes, into the invoice data of CII and UBL 2.1: header, parties, delivery, references, lines, allowances and charges, VAT breakdown, totals and payment instructions. The [invoice tab](#invoice-data) of the viewer shows this data. Each value keeps its original text, line, column and path in the XML. The reader refuses document type declarations and stops at limits for the size, depth, elements and attributes of the XML. It decodes bytes in the [encodings](#e-invoice-support) of the support table; XML in another one is unreadable with reason `encoding` and its label in `encoding`.
+
+The reader is part of the Rust engine, so `readXmlInvoice()` returns a promise. Node.js and Bun read with the native addon. Elsewhere the reader loads its own WebAssembly module, `rentnerpdf_invoice.wasm`, on the first call. A Cloudflare Worker bundles it. The viewer's invoice tab brings it through the bundler or loads it from the viewer's `assetBaseUrl`. Other browser code passes `assetBaseUrl` with a copy of the package's `dist/wasm/pkg/`, as the [browser assets](#browser-assets) describe: `readXmlInvoice(xml, { assetBaseUrl: '/rentnerpdf/' })`.
+
+`renderXmlInvoice(xml, { fileName, locale })` renders the same data as a PDF to read and print. The PDF is a view: it names the XML file with its SHA-256 hash as the original invoice and embeds neither the XML nor e-invoice metadata. The XML file has to be archived as it was received; the PDF does not replace it. [Invoices as XML](recipes/zugferd.md#invoices-as-xml)
+
+### Validate invoice XML
+
+`validateXmlInvoice()` checks the XML of an electronic invoice against the rules of its profile, as the [support table](#e-invoice-support) lists them. It takes the same input, limits and `assetBaseUrl` as `readXmlInvoice()` and reads with the same Rust engine and WebAssembly module. `invoiceToXml()` and `eInvoice` run the same validation on the XML they write. `validateInvoice()` is a different function: it checks a basic set of rules on an `Invoice` object, with the paths of its input.
+
+The result has `status` `valid` or `invalid` and the `findings` in the order of the checks; MINIMUM and BASIC WL are `not-validatable`, other XML `unsupported`, and XML that the reader refuses `unreadable`. Each finding has the identifier of its rule (`BR-CO-10`, `UBL-SR-07`, `BR-DE-15`, or `XSD-MISSING` and the other `XSD-` rules of the schema structure), `error` or `warning`, the business terms such as `BT-106`, a message in English, and the line, column and path of the element. An invoice is valid without errors. At most 1,000 findings are returned; `truncated` tells when more were dropped. Warnings never push out every error: when they fill the list, the last one gives way to the first error, so `status` stays right.
+
+CI compares the validation with the KoSIT Validator, at the [state of the rules](#e-invoice-support), on a corpus of valid and invalid invoices. It differs on purpose:
+
+- It does not warn about elements that EN 16931 does not use (UBL-CR and the warnings of CII-SR), and `unchecked` says so.
+- It checks the rules of an invoice with schema errors too; KoSIT stops at the schema.
+- The schema structure leaves the formats of texts and URIs and the content of UBL extensions unchecked.
+- The code lists are those of the KoSIT configuration. Newer lists of the European Commission follow with an update of KoSIT.
+- Amounts are computed exactly. KoSIT computes some tolerances of UBL in floating point, so a VAT breakdown whose taxable amount is off by exactly 1.00 can pass there and fails here (BR-S-08 and the like).
+- A CII line with more than one VAT entry counts with its first one.
+
+### Validation report
+
+`createXmlInvoiceReport(validation, xml, { fileName })` builds a JSON report of a result of `validateXmlInvoice()`, for example to store it with a received invoice or to send it to the issuer. The viewer's **Download report** saves the same report. Pass the XML that was validated, as a string or as bytes: the report records its size and SHA-256 hash so that it can be matched to its file, and counts a string in UTF-8. The report holds no time, so the same input gives the same report, and `JSON.stringify(report, null, 2)` writes its fields in this order:
+
+| Field             | Content                                                                                                                                                         |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `format`          | `"rentnerpdf-invoice-validation"`                                                                                                                               |
+| `formatVersion`   | `1`. A new field keeps it; a field that is removed or changes its meaning raises it                                                                             |
+| `generator`       | `name` `"RentnerPDF"` and the `version` of the package that validated                                                                                           |
+| `file`            | The `name` given as `fileName`, or `null`; the `size` in bytes; the `sha256` hash in lowercase hexadecimal digits                                               |
+| `status`          | `valid`, `invalid`, `not-validatable`, `unsupported` or `unreadable`, as `validateXmlInvoice()` returns it                                                      |
+| `message`         | Why the XML is not validatable or unreadable; otherwise `null`                                                                                                  |
+| `syntax`          | `cii`, `ubl-invoice` or `ubl-credit-note`, or `null`                                                                                                            |
+| `profile`         | The profile, such as `EN 16931`, `XRECHNUNG` or `MINIMUM`, or `null` for an unknown specification and for XML that is no invoice                                |
+| `specificationId` | The specification identifier (BT-24) as written, or `null`                                                                                                      |
+| `rules`           | `checked`: `["EN 16931"]`, `["EN 16931", "XRechnung 3.0.2"]` or `[]` where no rules applied; `reference`: the validator and configuration that the rules follow |
+| `errors`          | The number of findings with severity `error`                                                                                                                    |
+| `warnings`        | The number of findings with severity `warning`                                                                                                                  |
+| `truncated`       | `true` if the validation dropped findings after the first 1,000                                                                                                 |
+| `unchecked`       | The `code` and `message` of each part that the validation did not check                                                                                         |
+| `findings`        | In the order of the checks, each with `rule`, `severity`, `fields`, `line`, `column`, `path` and `message`, as `XmlInvoiceFinding` describes them               |
+| `note`            | The same sentences as the tab: a technical check against the rules, not a legal or tax assessment of the invoice                                                |
+
+For release 1.3.2, `rules.reference` is `"KoSIT Validator 1.6.3, XRechnung configuration 3.0.2 (2026-08-31)"`, the reference that CI compares the validation with. The XML of the [ZUGFeRD recipe](recipes/zugferd.md)'s invoice with an empty invoice number gives:
+
+```json
+{
+    "format": "rentnerpdf-invoice-validation",
+    "formatVersion": 1,
+    "generator": { "name": "RentnerPDF", "version": "1.3.2" },
+    "file": {
+        "name": "factur-x.xml",
+        "size": 7229,
+        "sha256": "5e69924810255d9c5fc51aae43761b3a7c7948bd5de783ace141a20943964dad"
+    },
+    "status": "invalid",
+    "message": null,
+    "syntax": "cii",
+    "profile": "EN 16931",
+    "specificationId": "urn:cen.eu:en16931:2017",
+    "rules": {
+        "checked": ["EN 16931"],
+        "reference": "KoSIT Validator 1.6.3, XRechnung configuration 3.0.2 (2026-08-31)"
+    },
+    "errors": 1,
+    "warnings": 0,
+    "truncated": false,
+    "unchecked": [
+        {
+            "code": "unused-elements",
+            "message": "Elements that EN 16931 does not use get no warnings (UBL-CR and the warnings of CII-SR)."
+        }
+    ],
+    "findings": [
+        {
+            "rule": "BR-02",
+            "severity": "error",
+            "fields": ["BT-1"],
+            "line": 3,
+            "column": 1,
+            "path": "/rsm:CrossIndustryInvoice[1]",
+            "message": "Add the invoice number (BT-1)."
+        }
+    ],
+    "note": "A technical check of the XML against the rules of EN 16931 and, for XRechnung, of XRechnung 3.0.2. It is not a legal or tax assessment of the invoice."
+}
+```
+
+The [ZUGFeRD recipe](recipes/zugferd.md#uploaded-invoices) stores such a report on a server.
 
 ## Forms and signatures
 
@@ -2061,18 +2194,15 @@ The **Invoice** tab of the sidebar shows the whole electronic invoice beside its
 
 The tab is off by default. `toolbar={{ invoice: true }}` adds it, and `sidebar="invoice"` also opens the viewer with it.
 
-| Invoice data                                                                                    | In the tab                                                   |
-| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| Factur-X 1.0 and ZUGFeRD 2.0 or later: MINIMUM, BASIC WL, BASIC, EN 16931 and EXTENDED          | Shown                                                        |
-| XRechnung in CII syntax as a profile of ZUGFeRD                                                 | Shown                                                        |
-| Invoices and credit notes in UBL 2.1 syntax, such as XRechnung UBL, under one of the file names | Shown                                                        |
-| Another profile with the same XML structure                                                     | Shown with the identifier of the profile                     |
-| ZUGFeRD 1.0, Order-X, and other XML under one of the file names                                 | Reported as another kind of data, with the XML to save       |
-| Damaged XML or XML with a document type declaration                                             | Reported as damaged, with the XML to save                    |
-| XML in an encoding that the reader does not support, such as Shift_JIS                          | Reported with the name of the encoding, with the XML to save |
-| None                                                                                            | Reported                                                     |
+| The PDF holds                                                          | In the tab                                                   |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------ |
+| An invoice that the [support table](#e-invoice-support) lists as read  | Shown; an unknown profile with its identifier                |
+| ZUGFeRD 1.0, Order-X, and other XML under one of the file names        | Reported as another kind of data, with the XML to save       |
+| Damaged XML or XML with a document type declaration                    | Reported as damaged, with the XML to save                    |
+| XML in an encoding that the reader does not support, such as Shift_JIS | Reported with the name of the encoding, with the XML to save |
+| None                                                                   | Reported                                                     |
 
-- The viewer finds the file by its name: `factur-x.xml`, `xrechnung.xml`, `zugferd-invoice.xml` or `order-x.xml`. Without one of them, it takes the first embedded `.xml` file that contains such an invoice.
+- The viewer finds the invoice file [by its name](#e-invoice-support), as `getInvoiceFile()` does.
 - The tab formats amounts, each in its own currency, quantities, rates and dates in English. It names codes beside their value, such as "Credit note (381)", "4 piece (H87)", "SEPA credit transfer (58)", "Standard rate (S)" or "Germany (DE)": document types, common UN/ECE Recommendation 20 units, payment means, VAT categories, countries and currencies. A code it does not know stays as it is.
 - Each formatted value has the text of the XML as its tooltip. **Show original values** shows every value as the XML has it.
 - Line items, allowances and charges, the VAT breakdown and the totals are tables. The item name of a line with more data, such as a description, identifiers or allowances, is a button that opens it below the line.
@@ -2129,106 +2259,6 @@ export async function readInvoiceXml(file: File): Promise<string | undefined> {
 ```
 
 On a server, [`getInvoiceFile()`](recipes/zugferd.md#uploaded-invoices) reads the same file from the bytes of a PDF.
-
-The experimental `readXmlInvoice()` of the root entry reads that XML, as a string or as bytes, into the invoice data of CII and UBL 2.1: header, parties, delivery, references, lines, allowances and charges, VAT breakdown, totals and payment instructions. The tab shows this data. Each value keeps its original text, line, column and path in the XML. The reader refuses document type declarations and stops at limits for the size, depth, elements and attributes of the XML. It decodes bytes by their byte order mark or encoding declaration: UTF-8, UTF-16 and the single-byte encodings of the WHATWG Encoding Standard. The multi-byte encodings of Chinese, Japanese and Korean, such as Shift_JIS, are refused as unreadable with reason `encoding` and their label in `encoding`.
-
-The reader is part of the Rust engine, so `readXmlInvoice()` returns a promise. Node.js and Bun read with the native addon. Elsewhere the reader loads its own WebAssembly module, `rentnerpdf_invoice.wasm`, on the first call. A Cloudflare Worker bundles it. The viewer's invoice tab brings it through the bundler or loads it from the viewer's `assetBaseUrl`. Other browser code passes `assetBaseUrl` with a copy of the package's `dist/wasm/pkg/`, as the [browser assets](#browser-assets) describe: `readXmlInvoice(xml, { assetBaseUrl: '/rentnerpdf/' })`.
-
-`renderXmlInvoice()` renders the same data as a PDF for reading and printing, with the XML file named as the original invoice. The [ZUGFeRD recipe](recipes/zugferd.md#invoices-as-xml) describes it.
-
-#### Validate invoice XML
-
-The experimental `validateXmlInvoice()` of the root entry checks the XML of an electronic invoice against the rules of its profile. It takes the same input, limits and `assetBaseUrl` as `readXmlInvoice()` and reads with the same Rust engine and WebAssembly module. `invoiceToXml()` and `eInvoice` run the same validation on the XML they write. `validateInvoice()` is a different function: it checks a basic set of rules on an `Invoice` object, with the paths of its input.
-
-| Profile of the XML                                    | Checked                                                                                                                                            |
-| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Factur-X and ZUGFeRD EN 16931, in CII                 | Schema structure, CII binding, EN 16931 business rules and code lists                                                                              |
-| EN 16931 in UBL 2.1 invoices and credit notes         | Schema structure, UBL binding, EN 16931 business rules and code lists                                                                              |
-| XRechnung 3.0.2 in CII or UBL                         | As EN 16931, and BR-DE, BR-TMP and the PEPPOL rules of XRechnung; `unchecked` names the rules of the extension and of the Clean Vehicles Directive |
-| Factur-X BASIC and EXTENDED                           | As EN 16931; `unchecked` names the profile schema and the rules of EXTENDED                                                                        |
-| Factur-X MINIMUM and BASIC WL                         | `not-validatable`: these profiles do not conform to EN 16931                                                                                       |
-| Another specification identifier with the same syntax | As EN 16931; `unchecked` names the unknown specification                                                                                           |
-
-The result has `status` `valid` or `invalid` and the `findings` in the order of the checks. Each finding has the identifier of its rule (`BR-CO-10`, `UBL-SR-07`, `BR-DE-15`, or `XSD-MISSING` and the other `XSD-` rules of the schema structure), `error` or `warning`, the business terms such as `BT-106`, a message in English, and the line, column and path of the element. An invoice is valid without errors. At most 1,000 findings are returned; `truncated` tells when more were dropped. Warnings never push out every error: when they fill the list, the last one gives way to the first error, so `status` stays right.
-
-The validation follows the rules as the KoSIT Validator 1.6.3 checks them with the XRechnung 3.0.2 configuration, and CI compares the two on a corpus of valid and invalid invoices. It differs on purpose:
-
-- It does not warn about elements that EN 16931 does not use (UBL-CR and the warnings of CII-SR), and `unchecked` says so.
-- It checks the rules of an invoice with schema errors too; KoSIT stops at the schema.
-- The schema structure leaves the formats of texts and URIs and the content of UBL extensions unchecked.
-- The code lists are those of the KoSIT configuration. Newer lists of the European Commission follow with an update of KoSIT.
-- Amounts are computed exactly. KoSIT computes some tolerances of UBL in floating point, so a VAT breakdown whose taxable amount is off by exactly 1.00 can pass there and fails here (BR-S-08 and the like).
-- A CII line with more than one VAT entry counts with its first one.
-
-#### Validation report
-
-The experimental `createXmlInvoiceReport(validation, xml, { fileName })` of the root entry builds a JSON report of a result of `validateXmlInvoice()`, for example to store it with a received invoice or to send it to the issuer. The viewer's **Download report** saves the same report. Pass the XML that was validated, as a string or as bytes: the report records its size and SHA-256 hash so that it can be matched to its file, and counts a string in UTF-8. The report holds no time, so the same input gives the same report, and `JSON.stringify(report, null, 2)` writes its fields in this order:
-
-| Field             | Content                                                                                                                                                         |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `format`          | `"rentnerpdf-invoice-validation"`                                                                                                                               |
-| `formatVersion`   | `1`. A new field keeps it; a field that is removed or changes its meaning raises it                                                                             |
-| `generator`       | `name` `"RentnerPDF"` and the `version` of the package that validated                                                                                           |
-| `file`            | The `name` given as `fileName`, or `null`; the `size` in bytes; the `sha256` hash in lowercase hexadecimal digits                                               |
-| `status`          | `valid`, `invalid`, `not-validatable`, `unsupported` or `unreadable`, as `validateXmlInvoice()` returns it                                                      |
-| `message`         | Why the XML is not validatable or unreadable; otherwise `null`                                                                                                  |
-| `syntax`          | `cii`, `ubl-invoice` or `ubl-credit-note`, or `null`                                                                                                            |
-| `profile`         | The profile, such as `EN 16931`, `XRECHNUNG` or `MINIMUM`, or `null` for an unknown specification and for XML that is no invoice                                |
-| `specificationId` | The specification identifier (BT-24) as written, or `null`                                                                                                      |
-| `rules`           | `checked`: `["EN 16931"]`, `["EN 16931", "XRechnung 3.0.2"]` or `[]` where no rules applied; `reference`: the validator and configuration that the rules follow |
-| `errors`          | The number of findings with severity `error`                                                                                                                    |
-| `warnings`        | The number of findings with severity `warning`                                                                                                                  |
-| `truncated`       | `true` if the validation dropped findings after the first 1,000                                                                                                 |
-| `unchecked`       | The `code` and `message` of each part that the validation did not check                                                                                         |
-| `findings`        | In the order of the checks, each with `rule`, `severity`, `fields`, `line`, `column`, `path` and `message`, as `XmlInvoiceFinding` describes them               |
-| `note`            | The same sentences as the tab: a technical check against the rules, not a legal or tax assessment of the invoice                                                |
-
-For release 1.3.2, `rules.reference` is `"KoSIT Validator 1.6.3, XRechnung configuration 3.0.2 (2026-08-31)"`, the reference that CI compares the validation with. The XML of the [ZUGFeRD recipe](recipes/zugferd.md)'s invoice with an empty invoice number gives:
-
-```json
-{
-    "format": "rentnerpdf-invoice-validation",
-    "formatVersion": 1,
-    "generator": { "name": "RentnerPDF", "version": "1.3.2" },
-    "file": {
-        "name": "factur-x.xml",
-        "size": 7229,
-        "sha256": "5e69924810255d9c5fc51aae43761b3a7c7948bd5de783ace141a20943964dad"
-    },
-    "status": "invalid",
-    "message": null,
-    "syntax": "cii",
-    "profile": "EN 16931",
-    "specificationId": "urn:cen.eu:en16931:2017",
-    "rules": {
-        "checked": ["EN 16931"],
-        "reference": "KoSIT Validator 1.6.3, XRechnung configuration 3.0.2 (2026-08-31)"
-    },
-    "errors": 1,
-    "warnings": 0,
-    "truncated": false,
-    "unchecked": [
-        {
-            "code": "unused-elements",
-            "message": "Elements that EN 16931 does not use get no warnings (UBL-CR and the warnings of CII-SR)."
-        }
-    ],
-    "findings": [
-        {
-            "rule": "BR-02",
-            "severity": "error",
-            "fields": ["BT-1"],
-            "line": 3,
-            "column": 1,
-            "path": "/rsm:CrossIndustryInvoice[1]",
-            "message": "Add the invoice number (BT-1)."
-        }
-    ],
-    "note": "A technical check of the XML against the rules of EN 16931 and, for XRechnung, of XRechnung 3.0.2. It is not a legal or tax assessment of the invoice."
-}
-```
-
-The [ZUGFeRD recipe](recipes/zugferd.md#uploaded-invoices) stores such a report on a server.
 
 #### Invoice XML files
 

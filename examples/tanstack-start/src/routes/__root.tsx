@@ -33,6 +33,8 @@ function RootDocument({ children }: { children: ReactNode }) {
                     <Link to="/viewer">PDF viewer</Link>
                     <Link to="/editor">Live preview</Link>
                     <Link to="/editor/local">Local preview</Link>
+                    <Link to="/e-invoice">E-invoice</Link>
+                    <Link to="/xrechnung">XRechnung</Link>
                 </nav>
                 <main className="min-h-0 flex-1">{children}</main>
                 <Scripts />

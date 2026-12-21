@@ -25,6 +25,19 @@ function Home() {
                 </Link>{' '}
                 is the same editor with the engine in the browser.
             </p>
+            <p>
+                <Link to="/e-invoice" className="underline">
+                    E-invoice
+                </Link>{' '}
+                opens a Factur-X PDF with its invoice data, checked against the
+                pages and the rules of EN 16931.
+            </p>
+            <p>
+                <Link to="/xrechnung" className="underline">
+                    XRechnung
+                </Link>{' '}
+                shows an invoice that arrives as XML, without a PDF.
+            </p>
         </div>
     )
 }

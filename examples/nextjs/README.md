@@ -1,18 +1,22 @@
 # RentnerPDF with Next.js
 
-An existing PDF in the viewer, and an invoice editor whose pages follow every keystroke. One document definition serves the preview and the PDF.
+An existing PDF and two e-invoices in the viewer, and an invoice editor whose pages follow every keystroke. One document definition serves the preview and the PDF.
 
-| Page            | What it shows                                                          | Start reading at                                                                                                             |
-| --------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `/viewer`       | `PdfViewer` opens `public/sample.pdf`                                  | [`app/viewer/page.tsx`](src/app/viewer/page.tsx)                                                                             |
-| `/editor`       | `PdfPreview` with pages from the server, no WebAssembly in the browser | [`render-on-server.ts`](src/pdf/render-on-server.ts), [`api/invoice-preview/route.ts`](src/app/api/invoice-preview/route.ts) |
-| `/editor/local` | The same editor with the WebAssembly engine in a Web Worker            | [`render-in-browser.ts`](src/pdf/render-in-browser.ts)                                                                       |
+| Page            | What it shows                                                                     | Start reading at                                                                                                             |
+| --------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `/viewer`       | `PdfViewer` opens `public/sample.pdf`                                             | [`app/viewer/page.tsx`](src/app/viewer/page.tsx)                                                                             |
+| `/editor`       | `PdfPreview` with pages from the server, no WebAssembly in the browser            | [`render-on-server.ts`](src/pdf/render-on-server.ts), [`api/invoice-preview/route.ts`](src/app/api/invoice-preview/route.ts) |
+| `/editor/local` | The same editor with the WebAssembly engine in a Web Worker                       | [`render-in-browser.ts`](src/pdf/render-in-browser.ts)                                                                       |
+| `/e-invoice`    | `PdfViewer` opens `public/invoice.pdf`, a Factur-X invoice, with its invoice data | [`features/invoice-viewer`](src/features/invoice-viewer/index.tsx)                                                           |
+| `/xrechnung`    | The same viewer with `public/xrechnung.xml`, an XRechnung without a PDF           | [`app/xrechnung/page.tsx`](src/app/xrechnung/page.tsx)                                                                       |
 
-The invoice is in [`invoice-document.ts`](src/pdf/invoice-document.ts). **Download** in the toolbar of the preview exports it.
+The editor's invoice is in [`invoice-document.ts`](src/pdf/invoice-document.ts). **Download** in the toolbar of the preview exports it.
+
+`/e-invoice` and `/xrechnung` open one invoice that RentnerPDF wrote twice: as a Factur-X PDF and as an XRechnung. The [e-invoice recipe](../../docs/recipes/invoice-viewer.md) explains what the viewer shows.
 
 ## Run it
 
-Needs Node.js 22.14 or later and `@rentnerkev/pdf` 1.3.1 or later.
+Needs Node.js 22.14 or later and `@rentnerkev/pdf` 1.3.2 or later.
 
 ```sh
 npx create-next-app@latest pdf-example --example https://github.com/RentnerKev/RentnerPDF/tree/main/examples/nextjs

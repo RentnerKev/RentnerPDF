@@ -12,6 +12,9 @@ import { xmlInvoiceReader } from './xml-invoice-reader.ts'
  * XML: the CII of Factur-X and ZUGFeRD 2.x from MINIMUM to EXTENDED and of
  * XRechnung, and UBL 2.1 invoices and credit notes. Bytes are decoded by
  * their byte order mark or encoding declaration, in UTF-8 without either.
+ * UTF-16 and the single-byte encodings of the WHATWG Encoding Standard are
+ * read too; the multi-byte encodings of Chinese, Japanese and Korean are
+ * unreadable, with reason `encoding`.
  *
  * The reader is the Rust engine's: the native addon in Node.js and Bun, or
  * a WebAssembly module of its own in browsers, Deno and Cloudflare Workers,

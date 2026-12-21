@@ -13,6 +13,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                     <Link href="/viewer">PDF viewer</Link>
                     <Link href="/editor">Live preview</Link>
                     <Link href="/editor/local">Local preview</Link>
+                    <Link href="/e-invoice">E-invoice</Link>
+                    <Link href="/xrechnung">XRechnung</Link>
                 </nav>
                 <main className="min-h-0 flex-1">{children}</main>
             </body>
