@@ -77,6 +77,8 @@ fn party(
         .find(|(index, _)| Some(*index) != vat)
         .map(|(_, scheme)| *scheme);
     let party_name = r.text(fields, "cac:PartyName/cbc:Name");
+    let mut ids = party_ids(fields);
+    ids.retain(|id| !is_creditor_id(*id));
     Some(Party {
         name: if legal_name {
             r.text(legal, "cbc:RegistrationName")
@@ -89,10 +91,9 @@ fn party(
         ),
         tax_registration_id: r.text(other, "cbc:CompanyID"),
         ids: r
-            .repeated(party_ids(fields), Identifier::BYTES)
+            .repeated(ids, Identifier::BYTES)
             .into_iter()
-            .filter(|id| !is_creditor_id(*id))
-            .filter_map(|id| r.identifier(Some(id)))
+            .map(|id| r.identifier_of(id))
             .collect(),
         trading_name: legal_name.then_some(party_name).flatten(),
         legal_registration_id: r.identifier(legal.first("cbc:CompanyID")),
@@ -134,10 +135,10 @@ fn allowances_and_charges(
     parent: Node<'_, '_>,
 ) -> (Vec<AllowanceCharge>, Vec<AllowanceCharge>) {
     split_charges(
-        r.repeated(parent.all("cac:AllowanceCharge"), AllowanceCharge::BYTES)
-            .into_iter()
-            .map(|element| allowance_charge(r, element))
-            .collect(),
+        r,
+        parent.all("cac:AllowanceCharge"),
+        "cbc:ChargeIndicator",
+        |element| allowance_charge(r, element),
     )
 }
 
@@ -223,6 +224,11 @@ fn item_attribute(r: &Reader, element: Node<'_, '_>) -> ItemAttribute {
 
 fn item(r: &Reader, element: Element<'_, '_>) -> Option<Item> {
     let element = element?;
+    let codes: Vec<_> = element
+        .all("cac:CommodityClassification")
+        .into_iter()
+        .filter_map(|classification| classification.first("cbc:ItemClassificationCode"))
+        .collect();
     Some(Item {
         name: r.text(element, "cbc:Name"),
         description: r.text(element, "cbc:Description"),
@@ -230,14 +236,9 @@ fn item(r: &Reader, element: Element<'_, '_>) -> Option<Item> {
         buyer_id: r.text(element, "cac:BuyersItemIdentification/cbc:ID"),
         standard_id: r.identifier(element.first("cac:StandardItemIdentification/cbc:ID")),
         classifications: r
-            .repeated(
-                element.all("cac:CommodityClassification"),
-                Classification::BYTES,
-            )
+            .repeated(codes, Classification::BYTES)
             .into_iter()
-            .filter_map(|classification| {
-                r.classification(classification.first("cbc:ItemClassificationCode"))
-            })
+            .map(|code| r.classification_of(code))
             .collect(),
         origin_country: r.text(element, "cac:OriginCountry/cbc:IdentificationCode"),
         attributes: r
@@ -330,14 +331,19 @@ pub(super) fn read(r: &Reader, root: Node<'_, '_>, syntax: Syntax) -> Invoice {
     let credit_note = syntax == Syntax::UblCreditNote;
     let specification_id = r.text(root, "cbc:CustomizationID");
     let currency = r.text(root, "cbc:DocumentCurrencyCode");
-    let documents = r.repeated(
-        root.all("cac:AdditionalDocumentReference"),
-        SupportingDocument::BYTES,
-    );
+    let documents = root.all("cac:AdditionalDocumentReference");
     // A credit note has no ProjectReference but a document of type 50.
     let project_document = documents
         .iter()
         .position(|document| credit_note && has_type(*document, "50"));
+    let supporting_documents: Vec<_> = documents
+        .iter()
+        .enumerate()
+        .filter(|(index, document)| {
+            Some(*index) != project_document && !has_type(**document, "130")
+        })
+        .map(|(_, document)| *document)
+        .collect();
     // A second total can repeat the VAT in the currency of the tax office,
     // which may be the invoice currency too. The VAT of the invoice is the
     // total with the breakdown; the currency tells two alike apart, and
@@ -451,13 +457,10 @@ pub(super) fn read(r: &Reader, root: Node<'_, '_>, syntax: Syntax) -> Invoice {
             .into_iter()
             .map(|element| tax_subtotal(r, element))
             .collect(),
-        supporting_documents: documents
-            .iter()
-            .enumerate()
-            .filter(|(index, document)| {
-                Some(*index) != project_document && !has_type(**document, "130")
-            })
-            .map(|(_, element)| supporting_document(r, *element))
+        supporting_documents: r
+            .repeated(supporting_documents, SupportingDocument::BYTES)
+            .into_iter()
+            .map(|element| supporting_document(r, element))
             .collect(),
         lines: r
             .repeated(

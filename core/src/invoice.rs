@@ -50,19 +50,21 @@ pub enum Source<'a> {
     Text(&'a str),
 }
 
-/// The bytes that the model may take per byte of XML text: the paths of
-/// its values, and its repeated parts with their size on 64-bit targets.
-/// Invoices take two to four, compact ones without white space about
-/// eight. Each value repeats the names of its ancestors and each part has
-/// room for all of its values, so this bounds documents with long names on
-/// many values or with many empty elements.
+/// The bytes that the model may take per byte of the XML as
+/// [`Limits::input_bytes`] counts it, or per byte of the decoded text where
+/// that is less: the paths of its values, and its repeated parts with their
+/// size on 64-bit targets. Invoices take two to four, compact ones without
+/// white space about eight. Each value repeats the names of its ancestors
+/// and each part has room for all of its values, so this bounds documents
+/// with long names on many values or with many empty elements.
 const MODEL_BYTES_PER_XML_BYTE: usize = 16;
 /// The bytes that the model may take in any document, however small.
 const MIN_MODEL_BYTES: usize = 64 * 1024;
 
 /// Resource limits of [`read`]. Besides, the model of the invoice takes at
-/// most sixteen bytes per byte of the XML: the paths of its values, and its
-/// repeated parts such as the lines with their size on 64-bit targets.
+/// most sixteen bytes per byte of the XML as `input_bytes` counts it: the
+/// paths of its values, and its repeated parts such as the lines with their
+/// size on 64-bit targets.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Limits {
     /// Bytes of the XML, or UTF-16 code units of text. Default 32 MiB.
@@ -248,8 +250,10 @@ fn parse<T>(
         (Some(query::UBL_CREDIT_NOTE), "CreditNote") => Syntax::UblCreditNote,
         _ => return Err(Reading::Unsupported),
     };
-    let budget = text
-        .len()
+    // A byte that decodes to several, such as 0x80 of windows-1252 to the
+    // euro sign, adds no budget; UTF-16 of ASCII has as much as UTF-8.
+    let budget = size
+        .min(text.len())
         .saturating_mul(MODEL_BYTES_PER_XML_BYTE)
         .max(MIN_MODEL_BYTES);
     let parsed = Parsed {

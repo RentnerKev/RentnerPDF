@@ -244,13 +244,16 @@ impl Reader {
 
     /// The value of an element, or None without one.
     pub(super) fn value(&self, element: Option<Node<'_, '_>>) -> Option<Value> {
-        let element = element?;
+        element.map(|element| self.value_of(element))
+    }
+
+    fn value_of(&self, element: Node<'_, '_>) -> Value {
         let text = element.own_text().into_owned();
-        Some(Value {
+        Value {
             value: trim(&text).to_owned(),
             text,
             location: self.location(element),
-        })
+        }
     }
 
     /// The value of the first element along the path.
@@ -295,18 +298,22 @@ impl Reader {
     }
 
     pub(super) fn identifier(&self, element: Option<Node<'_, '_>>) -> Option<Identifier> {
-        Some(Identifier {
-            value: self.value(element)?,
-            scheme: self.attribute(element, "schemeID"),
-        })
+        element.map(|element| self.identifier_of(element))
     }
 
-    pub(super) fn classification(&self, element: Option<Node<'_, '_>>) -> Option<Classification> {
-        Some(Classification {
-            value: self.value(element)?,
-            scheme: self.attribute(element, "listID"),
-            scheme_version: self.attribute(element, "listVersionID"),
-        })
+    pub(super) fn identifier_of(&self, element: Node<'_, '_>) -> Identifier {
+        Identifier {
+            value: self.value_of(element),
+            scheme: self.attribute(Some(element), "schemeID"),
+        }
+    }
+
+    pub(super) fn classification_of(&self, element: Node<'_, '_>) -> Classification {
+        Classification {
+            value: self.value_of(element),
+            scheme: self.attribute(Some(element), "listID"),
+            scheme_version: self.attribute(Some(element), "listVersionID"),
+        }
     }
 
     pub(super) fn binary_object(&self, element: Option<Node<'_, '_>>) -> Option<BinaryObject> {
@@ -385,16 +392,21 @@ pub(super) fn profile(specification_id: Option<&Value>) -> Option<Profile> {
     }
 }
 
-/// True for the indicator of a charge, as xs:boolean writes it.
-fn is_charge(indicator: Option<&Value>) -> bool {
-    indicator.is_some_and(|indicator| indicator.value == "true" || indicator.value == "1")
-}
-
-/// Allowances and charges apart, each in the order of the XML.
+/// The allowances and charges of `elements`, each in the order of the XML
+/// and read at their exact size: a charge has the indicator at `path` true,
+/// as xs:boolean writes it.
 pub(super) fn split_charges(
-    entries: Vec<AllowanceCharge>,
+    r: &Reader,
+    elements: Vec<Node<'_, '_>>,
+    path: &str,
+    read: impl Fn(Node<'_, '_>) -> AllowanceCharge,
 ) -> (Vec<AllowanceCharge>, Vec<AllowanceCharge>) {
-    entries
+    let (allowances, charges): (Vec<_>, Vec<_>) = r
+        .repeated(elements, AllowanceCharge::BYTES)
         .into_iter()
-        .partition(|entry| !is_charge(entry.charge_indicator.as_ref()))
+        .partition(|element| !has_value(*element, path, "true") && !has_value(*element, path, "1"));
+    (
+        allowances.into_iter().map(&read).collect(),
+        charges.into_iter().map(&read).collect(),
+    )
 }

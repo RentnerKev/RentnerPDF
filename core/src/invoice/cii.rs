@@ -98,7 +98,7 @@ fn party(r: &Reader, element: Element<'_, '_>) -> Option<Party> {
             .repeated(element.all("ram:ID"), Identifier::BYTES)
             .into_iter()
             .chain(r.repeated(element.all("ram:GlobalID"), Identifier::BYTES))
-            .filter_map(|id| r.identifier(Some(id)))
+            .map(|id| r.identifier_of(id))
             .collect(),
         trading_name: r.text(legal, "ram:TradingBusinessName"),
         legal_registration_id: r.identifier(legal.first("ram:ID")),
@@ -140,13 +140,10 @@ fn allowances_and_charges(
     settlement: Element<'_, '_>,
 ) -> (Vec<AllowanceCharge>, Vec<AllowanceCharge>) {
     split_charges(
-        r.repeated(
-            settlement.all("ram:SpecifiedTradeAllowanceCharge"),
-            AllowanceCharge::BYTES,
-        )
-        .into_iter()
-        .map(|element| allowance_charge(r, element))
-        .collect(),
+        r,
+        settlement.all("ram:SpecifiedTradeAllowanceCharge"),
+        "ram:ChargeIndicator/udt:Indicator",
+        |element| allowance_charge(r, element),
     )
 }
 
@@ -275,6 +272,11 @@ fn item_attribute(r: &Reader, element: Node<'_, '_>) -> ItemAttribute {
 
 fn item(r: &Reader, element: Element<'_, '_>) -> Option<Item> {
     let element = element?;
+    let codes: Vec<_> = element
+        .all("ram:DesignatedProductClassification")
+        .into_iter()
+        .filter_map(|classification| classification.first("ram:ClassCode"))
+        .collect();
     Some(Item {
         name: r.text(element, "ram:Name"),
         description: r.text(element, "ram:Description"),
@@ -282,12 +284,9 @@ fn item(r: &Reader, element: Element<'_, '_>) -> Option<Item> {
         buyer_id: r.text(element, "ram:BuyerAssignedID"),
         standard_id: r.identifier(element.first("ram:GlobalID")),
         classifications: r
-            .repeated(
-                element.all("ram:DesignatedProductClassification"),
-                Classification::BYTES,
-            )
+            .repeated(codes, Classification::BYTES)
             .into_iter()
-            .filter_map(|classification| r.classification(classification.first("ram:ClassCode")))
+            .map(|code| r.classification_of(code))
             .collect(),
         origin_country: r.text(element, "ram:OriginTradeCountry/ram:ID"),
         attributes: r
@@ -388,10 +387,9 @@ pub(super) fn read(r: &Reader, root: Node<'_, '_>) -> Invoice {
     let agreement = transaction.first("ram:ApplicableHeaderTradeAgreement");
     let delivery_terms = transaction.first("ram:ApplicableHeaderTradeDelivery");
     let settlement = transaction.first("ram:ApplicableHeaderTradeSettlement");
-    let documents = r.repeated(
-        agreement.all("ram:AdditionalReferencedDocument"),
-        SupportingDocument::BYTES,
-    );
+    let documents = agreement.all("ram:AdditionalReferencedDocument");
+    let mut supporting_documents = documents.clone();
+    supporting_documents.retain(|document| has_value(*document, "ram:TypeCode", "916"));
     let terms = settlement.all("ram:SpecifiedTradePaymentTerms");
     let taxes = r.repeated(settlement.all("ram:ApplicableTradeTax"), TaxSubtotal::BYTES);
     let specification_id = r.text(
@@ -472,10 +470,10 @@ pub(super) fn read(r: &Reader, root: Node<'_, '_>) -> Invoice {
             .iter()
             .map(|element| tax_subtotal(r, *element))
             .collect(),
-        supporting_documents: documents
-            .iter()
-            .filter(|document| has_value(**document, "ram:TypeCode", "916"))
-            .map(|element| supporting_document(r, *element))
+        supporting_documents: r
+            .repeated(supporting_documents, SupportingDocument::BYTES)
+            .into_iter()
+            .map(|element| supporting_document(r, element))
             .collect(),
         lines: r
             .repeated(

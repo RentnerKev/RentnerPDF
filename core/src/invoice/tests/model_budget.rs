@@ -2,14 +2,15 @@
 //! sixteen bytes per byte of the XML. Empty elements such as
 //! `<cac:InvoiceLine/>` would take far more; they are refused before the
 //! parts are read, the same way on every target, and large invoices still
-//! read.
+//! read. Each part is allocated once at the size that it counts, and the
+//! budget follows the size of the input, not of the decoded text.
 
 use std::mem::size_of;
 
 use serde_json::json;
 
 use super::super::model::{
-    AllowanceCharge, Classification, Identifier, ItemAttribute, Line, Note, PaymentMeans,
+    AllowanceCharge, Classification, Identifier, Invoice, ItemAttribute, Line, Note, PaymentMeans,
     PrecedingInvoice, SupportingDocument, Syntax, TaxSubtotal,
 };
 use super::super::query::{CII, Reader, Repeated, UBL_CREDIT_NOTE, UBL_INVOICE};
@@ -21,6 +22,7 @@ const CAC: &str = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateC
 const CBC: &str = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2";
 const RAM: &str =
     "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100";
+const UDT: &str = "urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100";
 
 /// A document of `syntax` with `count` copies of `element` in place of the
 /// `{}` of `around`, which is the content of the root element.
@@ -93,7 +95,7 @@ const PARTS: [(Syntax, &str, &str, usize); 23] = [
     (
         Syntax::UblInvoice,
         "<cac:InvoiceLine><cac:Item>{}</cac:Item></cac:InvoiceLine>",
-        "<cac:CommodityClassification/>",
+        "<cac:CommodityClassification><cbc:ItemClassificationCode/></cac:CommodityClassification>",
         Classification::BYTES,
     ),
     (
@@ -135,7 +137,7 @@ const PARTS: [(Syntax, &str, &str, usize); 23] = [
     (
         Syntax::Cii,
         "<rsm:SupplyChainTradeTransaction><ram:ApplicableHeaderTradeAgreement>{}</ram:ApplicableHeaderTradeAgreement></rsm:SupplyChainTradeTransaction>",
-        "<ram:AdditionalReferencedDocument/>",
+        "<ram:AdditionalReferencedDocument><ram:TypeCode>916</ram:TypeCode></ram:AdditionalReferencedDocument>",
         SupportingDocument::BYTES,
     ),
     (
@@ -159,7 +161,7 @@ const PARTS: [(Syntax, &str, &str, usize); 23] = [
     (
         Syntax::Cii,
         "<rsm:SupplyChainTradeTransaction><ram:IncludedSupplyChainTradeLineItem><ram:SpecifiedTradeProduct>{}</ram:SpecifiedTradeProduct></ram:IncludedSupplyChainTradeLineItem></rsm:SupplyChainTradeTransaction>",
-        "<ram:DesignatedProductClassification/>",
+        "<ram:DesignatedProductClassification><ram:ClassCode/></ram:DesignatedProductClassification>",
         Classification::BYTES,
     ),
     (
@@ -340,4 +342,216 @@ fn large_invoices_read() {
         };
         assert_eq!(invoice.lines.len(), count, "{name}");
     }
+}
+
+/// The name, length and capacity of each repeated part of the model.
+fn repeated_parts(invoice: &Invoice) -> Vec<(&'static str, usize, usize)> {
+    fn part<T>(name: &'static str, parts: &Vec<T>) -> (&'static str, usize, usize) {
+        (name, parts.len(), parts.capacity())
+    }
+    let mut parts = vec![
+        part("lines", &invoice.lines),
+        part("notes", &invoice.notes),
+        part("preceding invoices", &invoice.preceding_invoices),
+        part("payment means", &invoice.payment.means),
+        part("allowances", &invoice.allowances),
+        part("charges", &invoice.charges),
+        part("tax breakdown", &invoice.tax_breakdown),
+        part("supporting documents", &invoice.supporting_documents),
+    ];
+    let parties = [
+        &invoice.seller,
+        &invoice.buyer,
+        &invoice.payee,
+        &invoice.tax_representative,
+    ];
+    for party in parties.into_iter().flatten() {
+        parts.push(part("party ids", &party.ids));
+    }
+    for line in &invoice.lines {
+        parts.push(part("line allowances", &line.allowances));
+        parts.push(part("line charges", &line.charges));
+        if let Some(item) = &line.item {
+            parts.push(part("classifications", &item.classifications));
+            parts.push(part("item attributes", &item.attributes));
+        }
+    }
+    parts
+}
+
+/// Allowances and charges in turns: five of each, as xs:boolean writes
+/// their indicators, in an element that `indicator` wraps around the value.
+fn allowances_and_charges(element: &str, indicator: &str) -> String {
+    [
+        "false", "true", "0", "1", "false", "true", "false", "1", "0", "true",
+    ]
+    .map(|value| format!("<{element}>{}</{element}>", indicator.replace("{}", value)))
+    .concat()
+}
+
+/// An invoice of `syntax` with five of each repeated part, among elements
+/// that the reader leaves out, such as the SEPA creditor identifier.
+fn five_of_each(syntax: Syntax) -> String {
+    let five = |element: &str| element.repeat(5);
+    if syntax == Syntax::Cii {
+        let line = format!(
+            "<ram:IncludedSupplyChainTradeLineItem><ram:SpecifiedTradeProduct>{}{}{}</ram:SpecifiedTradeProduct><ram:SpecifiedLineTradeSettlement>{}</ram:SpecifiedLineTradeSettlement></ram:IncludedSupplyChainTradeLineItem>",
+            five(
+                "<ram:DesignatedProductClassification><ram:ClassCode>1</ram:ClassCode></ram:DesignatedProductClassification>"
+            ),
+            "<ram:DesignatedProductClassification/>".repeat(2),
+            five("<ram:ApplicableProductCharacteristic/>"),
+            allowances_and_charges(
+                "ram:SpecifiedTradeAllowanceCharge",
+                "<ram:ChargeIndicator><udt:Indicator>{}</udt:Indicator></ram:ChargeIndicator>",
+            ),
+        );
+        let content = format!(
+            r#"<rsm:ExchangedDocument>{}</rsm:ExchangedDocument><rsm:SupplyChainTradeTransaction xmlns:udt="{UDT}">{}<ram:ApplicableHeaderTradeAgreement><ram:SellerTradeParty>{}{}</ram:SellerTradeParty>{}{}</ram:ApplicableHeaderTradeAgreement><ram:ApplicableHeaderTradeSettlement>{}{}{}{}</ram:ApplicableHeaderTradeSettlement></rsm:SupplyChainTradeTransaction>"#,
+            five("<ram:IncludedNote/>"),
+            five(&line),
+            "<ram:ID>1</ram:ID>".repeat(3),
+            "<ram:GlobalID>1</ram:GlobalID>".repeat(2),
+            five(
+                "<ram:AdditionalReferencedDocument><ram:TypeCode>916</ram:TypeCode></ram:AdditionalReferencedDocument>"
+            ),
+            "<ram:AdditionalReferencedDocument><ram:TypeCode>50</ram:TypeCode></ram:AdditionalReferencedDocument><ram:AdditionalReferencedDocument><ram:TypeCode>130</ram:TypeCode></ram:AdditionalReferencedDocument>",
+            five("<ram:SpecifiedTradeSettlementPaymentMeans/>"),
+            five("<ram:ApplicableTradeTax/>"),
+            allowances_and_charges(
+                "ram:SpecifiedTradeAllowanceCharge",
+                "<ram:ChargeIndicator><udt:Indicator>{}</udt:Indicator></ram:ChargeIndicator>",
+            ),
+            five("<ram:InvoiceReferencedDocument/>"),
+        );
+        return document(syntax, "{}", &content, 1);
+    }
+    let (line, project) = if syntax == Syntax::UblCreditNote {
+        (
+            "cac:CreditNoteLine",
+            "<cac:AdditionalDocumentReference><cbc:ID>1</cbc:ID><cbc:DocumentTypeCode>50</cbc:DocumentTypeCode></cac:AdditionalDocumentReference>",
+        )
+    } else {
+        ("cac:InvoiceLine", "")
+    };
+    let charges = allowances_and_charges(
+        "cac:AllowanceCharge",
+        "<cbc:ChargeIndicator>{}</cbc:ChargeIndicator>",
+    );
+    let line = format!(
+        "<{line}>{charges}<cac:Item>{}{}{}</cac:Item></{line}>",
+        five(
+            "<cac:CommodityClassification><cbc:ItemClassificationCode>1</cbc:ItemClassificationCode></cac:CommodityClassification>"
+        ),
+        "<cac:CommodityClassification/>".repeat(2),
+        five("<cac:AdditionalItemProperty/>"),
+    );
+    let content = format!(
+        r#"{}{}{}<cac:AdditionalDocumentReference><cbc:ID>1</cbc:ID><cbc:DocumentTypeCode>130</cbc:DocumentTypeCode></cac:AdditionalDocumentReference>{project}<cac:AccountingSupplierParty><cac:Party>{}{}</cac:Party></cac:AccountingSupplierParty>{}{charges}<cac:TaxTotal>{}</cac:TaxTotal>{}"#,
+        five("<cbc:Note/>"),
+        five("<cac:BillingReference/>"),
+        five("<cac:AdditionalDocumentReference/>"),
+        five("<cac:PartyIdentification><cbc:ID>1</cbc:ID></cac:PartyIdentification>"),
+        r#"<cac:PartyIdentification><cbc:ID schemeID="SEPA">1</cbc:ID></cac:PartyIdentification>"#
+            .repeat(2),
+        five("<cac:PaymentMeans/>"),
+        five("<cac:TaxSubtotal/>"),
+        five(&line),
+    );
+    document(syntax, "{}", &content, 1)
+}
+
+#[test]
+fn repeated_parts_are_allocated_at_the_size_that_they_count() {
+    // Vectors that grow as they collect would take up to twice the size
+    // that the budget counts: five parts would take room for eight.
+    for syntax in [Syntax::UblInvoice, Syntax::UblCreditNote, Syntax::Cii] {
+        let xml = five_of_each(syntax);
+        let Reading::Ready(invoice) = read(Source::Text(&xml), &Limits::default()) else {
+            panic!("{syntax:?}: an invoice");
+        };
+        let parts = repeated_parts(&invoice);
+        assert_eq!(parts.len(), 8 + 1 + 5 * 4, "{syntax:?}");
+        for (name, len, capacity) in parts {
+            assert_eq!((len, capacity), (5, 5), "{syntax:?}: {name}");
+        }
+    }
+}
+
+#[test]
+fn the_parts_of_the_fixtures_are_allocated_at_their_size() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../fixtures");
+    let mut folders = vec![std::path::PathBuf::from(root).join("e-invoices")];
+    let mut files = vec![std::path::PathBuf::from(root).join("zugferd/factur-x.xml")];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(folder).expect("a fixture folder") {
+            let path = entry.expect("a fixture").path();
+            if path.is_dir() {
+                folders.push(path);
+            } else if path.extension().is_some_and(|extension| extension == "xml") {
+                files.push(path);
+            }
+        }
+    }
+    assert!(files.len() > 20);
+    for file in files {
+        let bytes = std::fs::read(&file).expect("a fixture");
+        let Reading::Ready(invoice) = read(Source::Bytes(&bytes), &Limits::default()) else {
+            panic!("{}: an invoice", file.display());
+        };
+        for (name, len, capacity) in repeated_parts(&invoice) {
+            assert_eq!(len, capacity, "{}: {name}", file.display());
+        }
+    }
+}
+
+#[test]
+fn bytes_that_decode_to_more_add_no_budget() {
+    // In windows-1252 the byte 0x80 is the euro sign, three bytes of
+    // UTF-8, and in a string one UTF-16 code unit: a comment of them would
+    // triple the budget, and the empty lines would fit in the decoded text.
+    let filler = format!("<!--{}-->{{}}", "~".repeat(100_000));
+    let xml = document(Syntax::UblInvoice, &filler, "<cac:InvoiceLine/>", 1_000);
+    let declared = format!(r#"<?xml version="1.0" encoding="windows-1252"?>{xml}"#);
+    let bytes: Vec<u8> = declared
+        .bytes()
+        .map(|byte| if byte == b'~' { 0x80 } else { byte })
+        .collect();
+    let text = xml.replace('~', "\u{20AC}");
+    let needed = needed_budget(&text, Syntax::UblInvoice);
+    assert!(16 * xml.len() < needed && needed <= 16 * text.len());
+    let readings = [
+        (read(Source::Bytes(&bytes), &Limits::default()), bytes.len()),
+        (read(Source::Text(&text), &Limits::default()), xml.len()),
+    ];
+    for (reading, size) in readings {
+        assert_eq!(
+            json_of(&reading),
+            json!({
+                "status": "unreadable",
+                "reason": "limit",
+                "message": format!("The model of the invoice is larger than {} bytes", 16 * size),
+            })
+        );
+    }
+}
+
+#[test]
+fn utf16_of_ascii_has_the_budget_of_utf8() {
+    let xml = document(Syntax::UblInvoice, "{}", "<cac:InvoiceLine/>", 10_000);
+    let bytes: Vec<u8> = "\u{FEFF}"
+        .encode_utf16()
+        .chain(xml.encode_utf16())
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    let Reading::Unreadable(unreadable) = read(Source::Bytes(&bytes), &Limits::default()) else {
+        panic!("a reading beyond the budget");
+    };
+    assert_eq!(
+        unreadable.message,
+        format!(
+            "The model of the invoice is larger than {} bytes",
+            16 * xml.len()
+        )
+    );
 }
