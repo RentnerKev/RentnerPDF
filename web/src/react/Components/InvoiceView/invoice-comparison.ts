@@ -12,16 +12,22 @@
 //   `1,234.50`, `1234,50`; `19 %`, `7,5%`; `01.12.2026`, `1.12.26`,
 //   `2026-12-01`, `1 December 2026`, `1. Dezember 2026`, `Dec 1, 2026` and
 //   slash dates. An amount has exactly two decimals, and its sign and
-//   currency are not compared. A slash date reads as day first or month
-//   first only where another slash date of the document decides the order,
-//   such as `25/12/2026`; else it is ambiguous.
+//   currency are not compared. Thousands grouped by a space or an
+//   apostrophe, as in `1 234,50` or `1'234.50`, are a second reading: the
+//   pages join cells with a space too, so `234,50` stays a reading as well.
+//   A slash date reads as day first or month first only where another
+//   slash date of the document decides the order, such as `25/12/2026`;
+//   else it is ambiguous.
 // - A value must stand on its own: `42` is not found in `RE-42` or `1424`,
 //   and `Muster GmbH` not in `Muster GmbH & Co. KG`. A name must start and
 //   end its line or cell, or stand beside punctuation.
 // - A label of the pages, such as `Rechnungsnummer:` or `Amount due`, names
 //   the value after it on the same line. A short or common label, such as
 //   `Total` or `Datum`, counts only at the start of its line or cell and
-//   with no other words in that cell.
+//   with no other words in that cell. A label of the due date names each
+//   date in the cell of the first one, as the date of a discount may come
+//   first. A label shows the value when one of its readings is the value,
+//   and else shows its dates or the first reading of its amount.
 // - The status of a value, by the first rule that applies:
 //   1. not comparable when no page has text, as in a scan;
 //   2. not comparable when labels for the value show it and another value;
@@ -98,6 +104,12 @@ interface LabelledValue {
     readonly label: InvoiceLabel
     readonly place: InvoicePagePlace
     readonly readings: readonly string[]
+    /**
+     * Further values that the label names, each at its own place: the later
+     * dates in the cell of a label of the due date, or the amount with the
+     * thousands before this one.
+     */
+    readonly further?: readonly PageToken[]
 }
 
 /** The values of a page, and the labels with the values they show. */
@@ -407,6 +419,7 @@ function labelledValues(
         label: InvoiceLabel,
         range: readonly [number, number] | undefined,
         readings: (written: string) => readonly string[],
+        further?: readonly PageToken[],
     ) => {
         if (!range) return
         const place = pagePlace(page, ...range)
@@ -415,6 +428,7 @@ function labelledValues(
             label,
             place,
             readings: readings(page.text.slice(...range)),
+            ...(further?.length && { further }),
         })
         labelled.set(kind, list)
     }
@@ -422,8 +436,10 @@ function labelledValues(
         const { label, start, end } = hit
         const reach = reachOf(hits, index)
         const names = new Set(label.names)
+        const within = (list: readonly PageToken[], from = end) =>
+            list.filter((token) => token.start >= from && token.start < reach)
         const after = (list: readonly PageToken[], from = end) =>
-            list.find((token) => token.start >= from && token.start < reach)
+            within(list, from)[0]
         if (names.has('number')) {
             const range = identifierAfter(page, end)
             // A label as common as `Invoice` takes only a longer number.
@@ -445,12 +461,22 @@ function labelledValues(
             add('account', label, range, (written) => [compactAccount(written)])
         }
         if (names.has('issueDate') || names.has('dueDate')) {
-            const token = after(tokens.date)
+            // A due date may follow the date of a discount in its cell, as
+            // in `Zahlbar bis 08.12.2026 mit 2 % Skonto, bis 31.12.2026`.
+            const [token, ...later] = within(tokens.date)
             add(
                 'date',
                 label,
                 token && tokenRange(token),
                 () => token!.readings,
+                names.has('dueDate')
+                    ? later.filter(
+                          (date) =>
+                              !page.text
+                                  .slice(token!.end, date.start)
+                                  .includes('\t'),
+                      )
+                    : undefined,
             )
         }
         if (names.has('rate')) {
@@ -478,6 +504,7 @@ function labelledValues(
                 label,
                 token && tokenRange(token),
                 () => token!.readings,
+                token?.grouped && [token.grouped],
             )
         }
     })
@@ -510,12 +537,16 @@ function foundPlaces(
         case 'amount':
         case 'rate':
         case 'date':
-            for (const token of tokens[value.kind])
-                if (token.readings.includes(wanted))
-                    (token.readings.length === 1
+            for (const token of tokens[value.kind]) {
+                const shown = [token, token.grouped].find((each) =>
+                    each?.readings.includes(wanted),
+                )
+                if (shown)
+                    (shown.readings.length === 1
                         ? evidence.found
                         : evidence.ambiguous
-                    ).push(place([token.start, token.end]))
+                    ).push(place(tokenRange(shown)))
+            }
             return
         case 'account':
             evidence.found.push(
@@ -555,15 +586,26 @@ function evidenceOf(
         (other) => other !== value && other.kind === value.kind,
     )
     for (const page of pages) {
-        for (const { label, place, readings } of page.labelled.get(
-            value.kind,
-        ) ?? []) {
+        for (const {
+            label,
+            place,
+            readings,
+            further = [],
+        } of page.labelled.get(value.kind) ?? []) {
             if (!value.target || !label.names.includes(value.target)) continue
-            if (readings.includes(own)) {
-                ;(readings.length === 1
+            const shown = [
+                { place, readings },
+                ...further.map((token) => ({
+                    place: pagePlace(page.page, ...tokenRange(token)),
+                    readings: token.readings,
+                })),
+            ]
+            const same = shown.find((each) => each.readings.includes(own))
+            if (same) {
+                ;(same.readings.length === 1
                     ? evidence.same
                     : evidence.ambiguous
-                ).push(place)
+                ).push(same.place)
                 continue
             }
             // A value of another field that the label can name, or that a
@@ -575,7 +617,9 @@ function evidenceOf(
             )
             if (
                 named.some((other) =>
-                    readings.includes(wanted.get(other) ?? '\0'),
+                    shown.some((each) =>
+                        each.readings.includes(wanted.get(other) ?? '\0'),
+                    ),
                 )
             )
                 continue
@@ -584,10 +628,16 @@ function evidenceOf(
                     other.target !== undefined &&
                     label.names.includes(other.target),
             )
+            // A difference names the dates that the label compared, and
+            // the plain reading of an amount.
             ;(isShared || label.isGeneric
                 ? evidence.mayDiffer
                 : evidence.differs
-            ).push(place)
+            ).push(
+                ...(value.kind === 'date' ? shown : shown.slice(0, 1)).map(
+                    (each) => each.place,
+                ),
+            )
         }
         const isShort =
             (value.kind === 'identifier' || value.kind === 'name') &&
@@ -658,7 +708,7 @@ function decide(
     if (differs.length)
         return {
             status: 'different',
-            detail: `The ${differs.length === 1 ? 'page shows' : 'pages show'} ${quoted(differs)}.`,
+            detail: `The ${new Set(differs.map(({ page }) => page)).size === 1 ? 'page shows' : 'pages show'} ${quoted(differs)}.`,
             places: differs,
         }
     if (isFound)

@@ -174,7 +174,9 @@ let preparingLayout: Promise<object> | undefined
 let defaultFontsPromise: Promise<Uint8Array[]> | undefined
 let formFontPromise: Promise<Uint8Array[]> | undefined
 const standardFonts = new Map<number, Promise<Uint8Array>>()
-// The substitutes that failed to load for the open document.
+// The substitutes that failed to load or that the engine refused. Their
+// URLs stay the same for the worker, so no document and no reopening after
+// a missing range asks for them again.
 let failedStandardFonts = 0
 const formFontRequired = 11
 const formGlyphMissing = 12
@@ -702,18 +704,14 @@ async function writeParts(
 }
 
 function loadStandardFont(slot: number, url: URL): Promise<Uint8Array> {
-    const cached = standardFonts.get(slot)
-    if (cached) return cached
-    const loading = readFontFiles([url])
-        .then(([font]) => {
+    let loading = standardFonts.get(slot)
+    if (!loading) {
+        loading = readFontFiles([url]).then(([font]) => {
             if (!font) throw new Error(`Cannot read ${url.href}`)
             return font
         })
-        .catch((error: unknown) => {
-            standardFonts.delete(slot)
-            throw error
-        })
-    standardFonts.set(slot, loading)
+        standardFonts.set(slot, loading)
+    }
     return loading
 }
 
@@ -779,7 +777,6 @@ async function answer(request: ViewerRequest): Promise<void> {
             return
         case 'open':
             partialFile = request.partial === true
-            failedStandardFonts = 0
             viewer = await open(request)
             return
         case 'content': {

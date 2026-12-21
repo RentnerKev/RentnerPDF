@@ -6,6 +6,7 @@ import type {
     XmlInvoiceReader,
 } from './Types/xml-invoice-reader.ts'
 import {
+    hasTrapped,
     invoiceWasmEngine,
     invoiceWasmEngineSync,
 } from './wasm-invoice-reader.ts'
@@ -108,15 +109,14 @@ export async function xmlInvoiceEngine(url?: URL): Promise<XmlInvoiceEngine> {
     return (ready = await invoiceWasmEngine(source))
 }
 
-/** The engine loaded last in this realm, without loading one. */
-export const readyXmlInvoiceEngine = (): XmlInvoiceEngine | undefined => ready
-
 /**
- * Forgets `engine` for synchronous callers after it threw: a trapped
- * WebAssembly instance may hold broken state.
+ * The engine loaded last in this realm, without loading one. One that
+ * trapped since, on any path, is not given again: a trapped WebAssembly
+ * instance may hold broken state.
  */
-export function forgetXmlInvoiceEngine(engine: XmlInvoiceEngine): void {
-    if (ready === engine) ready = undefined
+export function readyXmlInvoiceEngine(): XmlInvoiceEngine | undefined {
+    if (ready && hasTrapped(ready)) ready = undefined
+    return ready
 }
 
 /**
@@ -127,10 +127,11 @@ export function forgetXmlInvoiceEngine(engine: XmlInvoiceEngine): void {
  * the module has loaded.
  */
 export function xmlInvoiceEngineSync(): XmlInvoiceEngine | undefined {
-    ready ??=
-        bundledModule === undefined
+    ready =
+        readyXmlInvoiceEngine() ??
+        (bundledModule === undefined
             ? (loadNativeSync() ?? packagedWasmSync())
-            : wasmSync(bundledModule)
+            : wasmSync(bundledModule))
     return ready
 }
 

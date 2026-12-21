@@ -538,3 +538,70 @@ test('draws text in a standard font that the PDF does not embed', async ({
         })
     await expect.poll(blackPixels).toBeGreaterThan(1000)
 })
+
+test('asks once for a standard font substitute that cannot load', async ({
+    page,
+}) => {
+    // Helvetica on two pages, the second one in a distant range: the worker
+    // reopens the PDF with the new range and must not wait for the missing
+    // substitute again.
+    const resources = '/Resources << /Font << /F1 7 0 R >> >>'
+    const pdf = pdfFromObjects([
+        '<< /Type /Catalog /Pages 2 0 R >>',
+        '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /MediaBox [0 0 360 720] >>',
+        `<< /Type /Page /Parent 2 0 R ${resources} /Contents 5 0 R >>`,
+        `<< /Type /Page /Parent 2 0 R ${resources} /Contents 6 0 R >>`,
+        stream('BT /F1 40 Tf 20 600 Td (Hallo) Tj ET 0 0 1 rg 0 0 20 20 re f'),
+        stream(
+            ' '.repeat(1500000) +
+                'BT /F1 40 Tf 20 600 Td (Welt) Tj ET 1 0 0 rg 0 0 20 20 re f',
+        ),
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    ])
+    let fontRequests = 0
+    await page
+        .context()
+        .route(/\/FoxitSans(?:-[^/?.]*)?\.pfb(?:\?.*)?$/, (route) => {
+            fontRequests++
+            return route.fulfill({ status: 404 })
+        })
+    let ranges = 0
+    await page.route('**/standard-font.pdf', (route) => {
+        const match = /^bytes=(\d+)-(\d+)$/.exec(
+            route.request().headers().range ?? '',
+        )
+        if (!match) return route.abort()
+        ranges++
+        const start = Number(match[1])
+        const end = Number(match[2])
+        return route.fulfill({
+            status: 206,
+            contentType: 'application/pdf',
+            headers: {
+                ETag: '"1"',
+                'Content-Range': `bytes ${start}-${end}/${pdf.length}`,
+            },
+            body: pdf.subarray(start, end + 1),
+        })
+    })
+    await page.evaluate(() => window.openViewerSource('/standard-font.pdf'))
+    await expect(canvas(page, 1)).toBeInViewport()
+    const initialRanges = ranges
+    await button(page, 'Next page').click()
+    await expect(canvas(page, 2)).toBeInViewport()
+    // The second page's red square shows that it was drawn.
+    await expect
+        .poll(() =>
+            canvas(page, 2).evaluate((element) => {
+                const target = element as HTMLCanvasElement
+                return Array.from(
+                    target
+                        .getContext('2d')!
+                        .getImageData(5, target.height - 5, 1, 1).data,
+                )
+            }),
+        )
+        .toEqual([255, 0, 0, 255])
+    expect(ranges).toBeGreaterThan(initialRanges)
+    expect(fontRequests).toBe(1)
+})

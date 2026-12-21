@@ -18,7 +18,6 @@ import type {
 import { readWithin } from './wasm-invoice-reader.ts'
 import { wasmUrlOf, withUndefined } from './xml-invoice-engine.ts'
 import {
-    forgetXmlInvoiceEngine,
     readyXmlInvoiceEngine,
     xmlInvoiceEngine,
     xmlInvoiceEngineSync,
@@ -62,13 +61,8 @@ function findingsWith(
     engine: XmlInvoiceEngine,
     generated: GeneratedInvoiceXml,
 ): readonly XmlInvoiceFinding[] {
-    let json: string
-    try {
-        json = readWithin(engine.validate, generated.xml, generatedLimits)
-    } catch (error) {
-        forgetXmlInvoiceEngine(engine)
-        throw error
-    }
+    // A trapped engine is not given again (see `readyXmlInvoiceEngine`).
+    const json = readWithin(engine.validate, generated.xml, generatedLimits)
     const validation = JSON.parse(json) as XmlInvoiceValidation
     withUndefined(validation)
     if (validation.status !== 'valid' && validation.status !== 'invalid') {

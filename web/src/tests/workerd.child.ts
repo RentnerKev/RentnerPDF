@@ -19,7 +19,15 @@ globalThis.fetch = (async () => {
     })
 }) as unknown as typeof fetch
 
-const { createEngine, document, page, text } = await import('../workerd.ts')
+const {
+    createEngine,
+    document,
+    exportPages,
+    getInvoiceFile,
+    mergePdfs,
+    page,
+    text,
+} = await import('../workerd.ts')
 const options = { fonts: [notoSans], defaultFont: false }
 const first = await createEngine(options).then(
     () => 'created',
@@ -27,12 +35,35 @@ const first = await createEngine(options).then(
 )
 const engine = await createEngine(options)
 const pdf = await engine.render(document({}, [page({}, [text('Hello')])]))
+const invoicePdf = await engine.render(
+    document(
+        {
+            attachments: [
+                { name: 'factur-x.xml', src: '<x/>', mimeType: 'text/xml' },
+            ],
+        },
+        [page({}, [text('Invoice')])],
+    ),
+)
 await engine.close()
+// The root functions on existing PDFs need no fonts: they run on the
+// bundled module without any.
+const invoice = await getInvoiceFile(invoicePdf)
+const exported = await exportPages(invoicePdf, { pages: [0] })
+const merged = await mergePdfs([pdf, exported])
+const isPdf = (bytes: Uint8Array) =>
+    new TextDecoder().decode(bytes.subarray(0, 5)) === '%PDF-'
 console.log(
     JSON.stringify({
         first,
         backend: engine.backend,
         rendered: pdf.byteLength > 0,
         fetches,
+        invoice: invoice && [
+            invoice.name,
+            new TextDecoder().decode(invoice.xml),
+        ],
+        exported: isPdf(exported),
+        merged: isPdf(merged),
     }),
 )
