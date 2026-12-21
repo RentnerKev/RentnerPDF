@@ -586,9 +586,12 @@ function evidenceOf(
         (other) => other !== value && other.kind === value.kind,
     )
     for (const page of pages) {
-        for (const { label, place, readings, further = [] } of page.labelled.get(
-            value.kind,
-        ) ?? []) {
+        for (const {
+            label,
+            place,
+            readings,
+            further = [],
+        } of page.labelled.get(value.kind) ?? []) {
             if (!value.target || !label.names.includes(value.target)) continue
             const shown = [
                 { place, readings },

@@ -195,7 +195,10 @@ describe('matching values', () => {
             pageOf(
                 0,
                 changed({
-                    13: ['Fälligkeitsdatum: 31.12.2026', 'Lieferdatum: 15.12.2026'],
+                    13: [
+                        'Fälligkeitsdatum: 31.12.2026',
+                        'Lieferdatum: 15.12.2026',
+                    ],
                 }),
             ),
         ])
@@ -205,10 +208,16 @@ describe('matching values', () => {
     })
 
     test('reads amounts grouped with spaces and apostrophes as well', async () => {
-        expect(await payableStatus('1234.56', 'Zahlbetrag 1 234,56 EUR')).toBe('match')
-        expect(await payableStatus('1234.56', "Total CHF 1'234.56")).toBe('match')
+        expect(await payableStatus('1234.56', 'Zahlbetrag 1 234,56 EUR')).toBe(
+            'match',
+        )
+        expect(await payableStatus('1234.56', "Total CHF 1'234.56")).toBe(
+            'match',
+        )
         // The cells `1` and `234,56`.
-        expect(await payableStatus('234.56', 'Zahlbetrag 1 234,56 EUR')).toBe('match')
+        expect(await payableStatus('234.56', 'Zahlbetrag 1 234,56 EUR')).toBe(
+            'match',
+        )
         // A difference names the amount at the end.
         expect(await payableStatus('999.99', 'Zahlbetrag 1 234,56 EUR')).toBe(
             'different: The page shows “234,56”.',
