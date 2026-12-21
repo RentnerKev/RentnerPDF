@@ -8,6 +8,7 @@ import manifest from '../../../package.json' with { type: 'json' }
 import readmeReference from '../../../references/v1.2.0-readme.json' with { type: 'json' }
 import v121Readme from '../../../references/v1.2.1-readme.json' with { type: 'json' }
 import v130Readme from '../../../references/v1.3.0-readme.json' with { type: 'json' }
+import v131Readme from '../../../references/v1.3.1-readme.json' with { type: 'json' }
 import { referenceIds } from '../../lib/publish-focus.ts'
 import { publishedReport } from '../../lib/publish.ts'
 import {
@@ -198,6 +199,11 @@ const fromV121 = (result: BenchmarkResults): BenchmarkResults => ({
 const fromV130 = (result: BenchmarkResults): BenchmarkResults => ({
     ...result,
     environment: { ...result.environment, commit: v130Readme.baselineCommit },
+})
+/** The same result, measured from the v1.3.1 tag. */
+const fromV131 = (result: BenchmarkResults): BenchmarkResults => ({
+    ...result,
+    environment: { ...result.environment, commit: v131Readme.baselineCommit },
 })
 /** Adds an e-invoice batch beside each S8 record's 1,000-invoice batch. */
 const withEInvoices = (
@@ -571,6 +577,36 @@ describe('release benchmark publication', () => {
         expect(report).toContain(
             'The published v1.3.0 values were themselves projected onto the published v1.2.1 run.',
         )
+    })
+
+    test('projects paired v1.3.1 comparisons onto the published v1.3.1 run', () => {
+        const group = withReferences('s8', 's12', 's3', 's13')
+        const comparison = compareReleases([
+            { ...group, baseline: fromV131(group.baseline) },
+        ])
+        const section = performanceSection(comparison, options)
+        expect(section).toContain(
+            '| 10,000 invoices, 4 concurrent renders | 1871.1 docs/s, 123.9 MiB | 2338.8 docs/s, 99.1 MiB | +25.0% | 935.5 docs/s, 247.8 MiB | 467.8 docs/s, 495.5 MiB |',
+        )
+        expect(section).toContain(
+            '| HTTP invoice server, timer drift p99 | 1.08 ms at 3735.0 PDFs/s | 0.86 ms at 4668.7 PDFs/s | -20.0% | 2.15 ms at 1867.5 PDFs/s | 4.31 ms at 933.7 PDFs/s |',
+        )
+        expect(section).toContain(
+            '| 500-page statement, 24,000 rows with running totals | 254.5 ms, 310.0 MiB | 203.6 ms, 248.0 MiB | -20.0% | Not supported | Not supported |',
+        )
+        const report = publishedReport(comparison, options)
+        // The tag's README shows the unprojected run, so the link names the
+        // README that published the projected values.
+        expect(report).toContain(
+            `results](${repository}/blob/${v131Readme.readmeCommit}/README.md#performance)`,
+        )
+        expect(report).not.toContain(
+            `${repository}/blob/${v131Readme.baselineCommit}/README.md`,
+        )
+        expect(report).toContain(
+            '| 100-page text report | 29.8 ms, 182.0 MiB | 5.00 ms, 5.0 MiB | ×5.968, ×36.403 | 23.9 ms, 145.6 MiB |',
+        )
+        expect(report).toContain(v131Readme.note)
     })
 
     test('requires reference versions, runner, candidate commit, complete Node.js rows and valid gates', () => {

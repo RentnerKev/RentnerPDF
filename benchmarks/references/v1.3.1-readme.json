@@ -1,0 +1,24 @@
+{
+    "baselineCommit": "db406a1cbb358f449a284f9d01246641045a3c6b",
+    "readmeCommit": "4db0647632de99221cba8f577559dd4ba6962c88",
+    "run": "50516759484",
+    "note": "The published v1.3.1 values were themselves projected onto the published v1.3.0 run after the release, so the README of the v1.3.1 tag shows them unprojected.",
+    "rows": {
+        "s8": {
+            "primary": 1871.078446412282,
+            "secondary": 129895853.98986316
+        },
+        "s13": {
+            "primary": 1.0774806941662092,
+            "secondary": 3734.9799486938973
+        },
+        "s12": {
+            "primary": 254.52158477860942,
+            "secondary": 325087826.1024126
+        },
+        "s3": {
+            "primary": 29.84170727073723,
+            "secondary": 190858129.19110054
+        }
+    }
+}

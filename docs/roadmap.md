@@ -1,10 +1,6 @@
 # Roadmap
 
-This is the direction for 2027, as of 2026-12-19. It states intentions, not promises, and has no fixed dates. [Milestones](https://github.com/RentnerKev/RentnerPDF/milestones) hold the current scope of each release.
-
-## Next release
-
-- **v1.3.2:** open, read, compare and validate electronic invoices in the PDF viewer.
+This is the direction for 2027, as of 2026-12-21. It states intentions, not promises, and has no fixed dates. [Milestones](https://github.com/RentnerKev/RentnerPDF/milestones) hold the current scope of each release.
 
 ## Later in 2027
 
