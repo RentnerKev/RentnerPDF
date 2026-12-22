@@ -94,6 +94,10 @@ fn describe(emit: Emit) -> (&'static str, Rendering) {
             "like `w-*` without `auto`, plus `none`",
             Except("`min`, `max`, `fit`"),
         ),
+        Emit::Aspect => (
+            "`--aspect-*`, fractions (`aspect-3/2`), arbitrary ratios (`aspect-[4/3]`)",
+            Yes,
+        ),
         Emit::Background => (
             "theme colors, `transparent`, `current`, arbitrary colors, `/opacity`",
             Yes,
@@ -320,7 +324,11 @@ fn utilities_section(out: &mut String, system: &StyleSystem) {
 
 /// What partly supported and newly rendered classes do on paper: the
 /// details a status cannot say. Every class listed must exist.
-const NOTES: [(&[&str], &str); 14] = [
+const NOTES: [(&[&str], &str); 15] = [
+    (
+        &["aspect-square", "aspect-video", "aspect-auto"],
+        "The ratio is that of the border box and sets the side that `w-*`, `h-*` or the layout leaves automatic. Longer content still makes the box taller, as in browsers, unless it has `min-h-0` or `overflow-hidden`. A stretched flex item keeps its stretched height; `items-start` or `self-start` keeps the ratio. A box with its ratio moves to the next page whole. Tables, rows and cells have no ratio.",
+    ),
     (
         &["overflow-hidden", "overflow-clip"],
         "Clip the content to the padding box, following rounded corners. A box split across pages clips each page's part.",

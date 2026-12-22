@@ -174,6 +174,8 @@ struct Tracks {
     runs: Vec<TrackRun>,
     gap: f32,
     extent: f32,
+    /// The tracks and gaps alone, without the space of the grid they leave.
+    used: f32,
     origins: Vec<f32>,
 }
 
@@ -234,6 +236,7 @@ impl Tracks {
             runs,
             gap,
             extent: 0.0,
+            used: 0.0,
             origins: Vec::new(),
         }
     }
@@ -381,6 +384,7 @@ impl Tracks {
             offset += (track.base + self.gap) * track.count;
             self.origins.push(offset);
         }
+        self.used = used;
         self.extent = definite.unwrap_or(used);
     }
 
@@ -517,9 +521,13 @@ impl BoxTree {
                 width: Some(width),
                 height: None,
             });
-            if node.style.size.width.is_auto() && !matches!(node.kind, BoxKind::Image(_)) {
+            if node.style.size.width.is_auto()
+                && !matches!(node.kind, BoxKind::Image(_))
+                && !node.style.width_follows_height(query.parent_size)
+            {
+                let width = (width - margin.horizontal_axis_sum()).max(0.0);
                 query.known_dimensions.width =
-                    Some((width - margin.horizontal_axis_sum()).max(0.0));
+                    Some(node.style.transfer_height_limits(width, query.parent_size));
             }
             let baseline = node.style.align(style) == Align::Baseline;
             let size = self.compute_child_layout(i.id, query).size;
@@ -541,9 +549,13 @@ impl BoxTree {
                 .map_or(AvailableSpace::MaxContent, AvailableSpace::Definite),
             style.align_content,
         );
-        let height = frame.height(rows.extent);
+        let height = frame.height(if frame.grows_with_content {
+            rows.used
+        } else {
+            rows.extent
+        });
         let inner_height = height - frame.inset.vertical_axis_sum();
-        if inner.height.is_none() && inner_height != rows.extent {
+        if frame.needs_content_height() && inner_height != rows.extent {
             rows.resolve(AvailableSpace::Definite(inner_height), style.align_content);
         }
         let mut output = LayoutOutput::from_outer_size(Size { width, height });
@@ -565,17 +577,27 @@ impl BoxTree {
             let margin = properties.margin.resolve(area.width);
             let mut query = LayoutInput::new(area);
             query.run_mode = RunMode::PerformLayout;
-            if properties.size.width.is_auto() && !replaced && !(auto.left || auto.right) {
-                query.known_dimensions.width =
-                    Some((area_width - margin.horizontal_axis_sum()).max(0.0));
-            }
-            if properties.size.height.is_auto()
+            let has_ratio = properties.aspect_ratio.is_some();
+            // An item with an aspect ratio fills the column and takes its
+            // height from there; asked to stretch, it fills the row instead
+            // (CSS Grid §6.2).
+            let stretch = properties.size.height.is_auto()
                 && !replaced
                 && align == Align::Stretch
                 && !(auto.top || auto.bottom)
-            {
+                && !(has_ratio && properties.stretches_by_default(style));
+            if stretch {
                 query.known_dimensions.height =
                     Some((area_height - margin.vertical_axis_sum()).max(0.0));
+            }
+            if properties.size.width.is_auto()
+                && !replaced
+                && !(auto.left || auto.right)
+                && !(has_ratio && stretch)
+                && !properties.width_follows_height(area)
+            {
+                let width = (area_width - margin.horizontal_axis_sum()).max(0.0);
+                query.known_dimensions.width = Some(properties.transfer_height_limits(width, area));
             }
             let mut child = self.compute_child_layout(item.id, query);
             let free_x = area_width - child.size.width - margin.horizontal_axis_sum();

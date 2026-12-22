@@ -5,10 +5,10 @@ use std::sync::Arc;
 
 use super::color::Color;
 use super::decl::{
-    Align, BorderStyle, BreakBetween, BreakInside, Corner, Decl, Direction, Display, Distribute,
-    FlexDirection, FlexWrap, FontStyle, GridLine, GridTemplate, Hyphens, LengthOrAuto, LineHeight,
-    NumericVariant, ObjectFit, ObjectPosition, Overflow, Position, Side, Size, TextAlign,
-    TextDecorationLine, TextOverflow, TextTransform, TextWrapStyle, VerticalAlign,
+    Align, AspectRatio, BorderStyle, BreakBetween, BreakInside, Corner, Decl, Direction, Display,
+    Distribute, FlexDirection, FlexWrap, FontStyle, GridLine, GridTemplate, Hyphens, LengthOrAuto,
+    LineHeight, NumericVariant, ObjectFit, ObjectPosition, Overflow, Position, Side, Size,
+    TextAlign, TextDecorationLine, TextOverflow, TextTransform, TextWrapStyle, VerticalAlign,
 };
 use super::units::Length;
 use crate::ir::{FontSynthesis, OverflowWrap, WordBreak};
@@ -94,6 +94,7 @@ pub(crate) struct ComputedStyle {
     pub(crate) min_height: Option<Size>,
     pub(crate) max_width: Option<Size>,
     pub(crate) max_height: Option<Size>,
+    pub(crate) aspect_ratio: Option<AspectRatio>,
     pub(crate) margin: Edges<LengthOrAuto>,
     pub(crate) padding: Edges<Length>,
     pub(crate) border_width: Edges<Length>,
@@ -171,6 +172,7 @@ impl ComputedStyle {
             Decl::MinHeight(value) => self.min_height = Some(*value),
             Decl::MaxWidth(value) => self.max_width = Some(*value),
             Decl::MaxHeight(value) => self.max_height = Some(*value),
+            Decl::AspectRatio(value) => self.aspect_ratio = Some(*value),
             Decl::Margin(side, value) => self.margin.set(*side, direction, *value),
             Decl::Padding(side, value) => self.padding.set(*side, direction, *value),
             Decl::BorderWidth(side, value) => self.border_width.set(*side, direction, *value),

@@ -139,6 +139,7 @@ fn simple_block_style(style: &BoxStyle) -> bool {
         && style.size == Size::default()
         && style.min_size == Size::default()
         && style.max_size == Size::default()
+        && style.aspect_ratio.is_none()
         && style.overflow == Overflow::Visible
         && style.margin == Rect::all(Dimension::ZERO)
         && style.border == Rect::all(Dimension::ZERO)

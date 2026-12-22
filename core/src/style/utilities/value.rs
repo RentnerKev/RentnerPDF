@@ -7,10 +7,12 @@ use super::table::Emit;
 use crate::style::candidate::{Modifier, ValueSpec};
 use crate::style::color::{Color, ColorError, Rgba, parse_color};
 use crate::style::decl::{
-    Corner, Decl, FontSizePairs, GridLine, GridTemplate, LengthOrAuto, LineHeight, Overflow, Side,
-    Size, Track, TrackBreadth, parse_font_stretch,
+    AspectRatio, Corner, Decl, FontSizePairs, GridLine, GridTemplate, LengthOrAuto, LineHeight,
+    Overflow, Side, Size, Track, TrackBreadth, parse_font_stretch,
 };
-use crate::style::theme::{Theme, parse_font_family, parse_font_weight, parse_line_height};
+use crate::style::theme::{
+    Theme, parse_aspect_ratio, parse_font_family, parse_font_weight, parse_line_height,
+};
 use crate::style::units::{Length, PT_PER_PX, Unit, UnitContext, parse_dimension};
 use crate::style::values::{
     Quantity, eval_quantity, function_arguments, split_top_level, split_whitespace_top_level,
@@ -108,6 +110,7 @@ fn accepts_modifier(request: &Request<'_, '_>) -> bool {
         | Emit::Basis
         | Emit::Flex
         | Emit::Inset(_) => fraction(request).is_some(),
+        Emit::Aspect => aspect_fraction(request).is_some(),
         _ => false,
     }
 }
@@ -149,6 +152,7 @@ pub(crate) fn resolve(request: &Request<'_, '_>) -> Resolved {
         Emit::MinHeight => Ok(vec![Decl::MinHeight(size(request, SizeKind::Normal)?)]),
         Emit::MaxWidth => Ok(vec![Decl::MaxWidth(size(request, SizeKind::Max)?)]),
         Emit::MaxHeight => Ok(vec![Decl::MaxHeight(size(request, SizeKind::Max)?)]),
+        Emit::Aspect => Ok(vec![Decl::AspectRatio(aspect_ratio(request)?)]),
         Emit::Basis => Ok(vec![Decl::FlexBasis(size(request, SizeKind::Normal)?)]),
         Emit::Background => match color(request)? {
             Some(value) => Ok(vec![Decl::BackgroundColor(value)]),
@@ -400,6 +404,36 @@ fn size(request: &Request<'_, '_>, kind: SizeKind) -> Result<Size, UtilityError>
         }
     }
     spacing(request).map(Size::Length)
+}
+
+/// `aspect-3/2`, `aspect-8.5/11`: two multiples of 0.25 split by the
+/// modifier, as Tailwind takes them.
+fn aspect_fraction(request: &Request<'_, '_>) -> Option<AspectRatio> {
+    let (ValueSpec::Named(width), Modifier::Named(height)) = (request.value, request.modifier)
+    else {
+        return None;
+    };
+    spacing_multiplier(width)?;
+    spacing_multiplier(height)?;
+    parse_aspect_ratio(&format!("{width}/{height}"), request.theme.units())
+}
+
+fn aspect_ratio(request: &Request<'_, '_>) -> Result<AspectRatio, UtilityError> {
+    if let Some(ratio) = aspect_fraction(request) {
+        return Ok(ratio);
+    }
+    match request.value {
+        ValueSpec::None => invalid("a value is required"),
+        ValueSpec::Named(key) => request.theme.aspect(key).map_or_else(
+            || invalid(format!("`{key}` is not an aspect ratio such as `16/9`")),
+            Ok,
+        ),
+        _ => {
+            let raw = request.raw()?.unwrap_or_default();
+            parse_aspect_ratio(&raw, request.theme.units())
+                .map_or_else(|| invalid(format!("`{raw}` is not an aspect ratio")), Ok)
+        }
+    }
 }
 
 /// Color value, or `Ok(None)` when the value is not a color (for multi-type roots).

@@ -31,9 +31,9 @@ use std::sync::{Arc, LazyLock, PoisonError, RwLock};
 pub(crate) use color::{Color, ColorKeyword, Rgba, parse_hex, parse_keyword};
 pub(crate) use computed::{ComputedStyle, Edges};
 pub(crate) use decl::{
-    Align, BorderStyle, BreakBetween, BreakInside, Direction, Display, Distribute, FlexDirection,
-    FlexWrap, GridLine, GridTemplate, LengthOrAuto, ObjectFit, ObjectPosition, Overflow, Position,
-    Size, TextTransform, Track, TrackBreadth, VerticalAlign,
+    Align, AspectRatio, BorderStyle, BreakBetween, BreakInside, Direction, Display, Distribute,
+    FlexDirection, FlexWrap, GridLine, GridTemplate, LengthOrAuto, ObjectFit, ObjectPosition,
+    Overflow, Position, Size, TextTransform, Track, TrackBreadth, VerticalAlign,
 };
 pub(crate) use document::{
     ColumnWidth, ComputedId, DocumentStyles, LineHeight, NodeStyle, PageStyle, StylePools,

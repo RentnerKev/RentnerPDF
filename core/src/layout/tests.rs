@@ -9,10 +9,12 @@
     reason = "test code asserts invariants"
 )]
 
+mod aspect_ratio;
 mod data_tables;
 mod direction;
 mod invariants;
 mod long_tables;
+mod nesting;
 mod paint;
 mod properties;
 mod references;

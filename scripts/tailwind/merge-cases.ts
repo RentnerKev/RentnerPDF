@@ -58,6 +58,7 @@ export const mergeCases: readonly MergeCase[] = [
     { name: 'radius', input: 'rounded-lg rounded-t-none rounded' },
     { name: 'border axis and side', input: 'border-x-2 border-l-4' },
     { name: 'sizing', input: 'w-1/2 w-full size-4 h-8' },
+    { name: 'aspect ratio', input: 'aspect-square aspect-3/2 aspect-video' },
     { name: 'flex', input: 'flex-1 flex-none grow' },
     { name: 'alignment', input: 'items-start items-center' },
     { name: 'gap all after axis', input: 'gap-x-4 gap-2' },

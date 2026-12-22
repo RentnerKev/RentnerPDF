@@ -2,7 +2,7 @@
 
 use crate::ir::{OverflowWrap, WordBreak};
 use crate::style::decl::{
-    Align, BorderStyle, BreakBetween, BreakInside, Corner, Decl, Display, Distribute,
+    Align, AspectRatio, BorderStyle, BreakBetween, BreakInside, Corner, Decl, Display, Distribute,
     FlexDirection, FlexWrap, FontStyle, GridLine, Hyphens, NumericVariant, ObjectFit,
     ObjectPosition, Overflow, Position, Side, Size, TextAlign, TextDecorationLine, TextOverflow,
     TextTransform, TextWrapStyle, VerticalAlign,
@@ -25,6 +25,7 @@ pub(crate) enum Emit {
     MinHeight,
     MaxWidth,
     MaxHeight,
+    Aspect,
     Basis,
     Background,
     /// Font size (+ paired line height) or text color.
@@ -143,6 +144,7 @@ pub(crate) const FUNCTIONAL: &[Functional] = &[
     functional("min-block", Emit::MinHeight),
     functional("max-inline", Emit::MaxWidth),
     functional("max-block", Emit::MaxHeight),
+    functional("aspect", Emit::Aspect),
     functional("basis", Emit::Basis),
     functional("bg", Emit::Background),
     functional("text", Emit::Text),
@@ -237,6 +239,11 @@ pub(crate) const STATIC: &[Static] = &[
     utility("static", &[Decl::Position(Position::Static)]),
     utility("relative", &[Decl::Position(Position::Relative)]),
     utility("absolute", &[Decl::Position(Position::Absolute)]),
+    utility("aspect-auto", &[Decl::AspectRatio(AspectRatio::Auto)]),
+    utility(
+        "aspect-square",
+        &[Decl::AspectRatio(AspectRatio::Ratio(1.0))],
+    ),
     utility("flex-row", &[Decl::FlexDirection(FlexDirection::Row)]),
     utility(
         "flex-row-reverse",
@@ -744,10 +751,6 @@ pub(crate) const UNSUPPORTED: &[Unsupported] = &[
     unsupported("clear-", "floats are not supported; use flex"),
     unsupported("z-", "stacking order follows document order"),
     unsupported("columns-", "multi-column layout is not supported yet"),
-    unsupported(
-        "aspect-",
-        "aspect ratios are not supported yet; use explicit w-* and h-*",
-    ),
     unsupported(
         "object-",
         "use object-contain, object-cover, object-fill, object-none, object-scale-down or a keyword position such as object-top-left",

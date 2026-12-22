@@ -1,0 +1,286 @@
+//! `aspect-*`: the ratio gives the size a box leaves automatic, in every
+//! layout mode. Text is 12 pt on lines of 18 pt; pages are 200 pt wide.
+
+use super::{Laid, assert_close, try_lay_out_with_assets, view};
+use crate::layout::flow::Mode;
+use crate::limits::Limits;
+
+const PATH: &str = "pages[0].children[0]";
+const CHILD: &str = "pages[0].children[0].children[0]";
+
+fn page(child: &str) -> Laid {
+    page_of(400.0, child)
+}
+
+fn page_of(height: f32, child: &str) -> Laid {
+    let json = format!(
+        r#"{{"v":1,"pages":[{{"size":{{"width":200,"height":{height}}},"children":[{child}]}}]}}"#
+    );
+    let assets = if child.contains(r#""asset""#) {
+        let picture = r#"<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"/>"#;
+        vec![picture.as_bytes().to_vec()]
+    } else {
+        Vec::new()
+    };
+    try_lay_out_with_assets(&json, assets, &Limits::default())
+        .unwrap_or_else(|error| panic!("layout failed: {error}"))
+}
+
+fn text(lines: usize, class: &str) -> String {
+    let text = vec!["Line"; lines].join("\\n");
+    format!(r#"{{"t":"text","text":"{text}","className":"{class}"}}"#)
+}
+
+/// An SVG of 80 × 40 px, 60 × 30 pt.
+fn picture(class: &str) -> String {
+    format!(r#"{{"t":"svg","asset":0,"className":"{class}"}}"#)
+}
+
+fn size(laid: &Laid, path: &str) -> (f32, f32) {
+    let size = laid.tree.node(laid.node(path)).layout.size;
+    (size.width, size.height)
+}
+
+#[track_caller]
+fn assert_size(laid: &Laid, path: &str, (width, height): (f32, f32)) {
+    let actual = size(laid, path);
+    assert!(
+        (actual.0 - width).abs() < 0.01 && (actual.1 - height).abs() < 0.01,
+        "expected {width} x {height}, got {} x {}",
+        actual.0,
+        actual.1
+    );
+}
+
+#[track_caller]
+fn assert_block(class: &str, children: &[String], expected: (f32, f32)) {
+    assert_size(&page(&view(class, children)), PATH, expected);
+}
+
+#[test]
+fn one_known_side_gives_the_other() {
+    // The width: given, a share of the page, or all of it.
+    assert_block("aspect-square w-20", &[], (60.0, 60.0));
+    assert_block("aspect-video w-1/2", &[], (100.0, 56.25));
+    assert_block("aspect-video", &[], (200.0, 112.5));
+    // The height.
+    assert_block("aspect-3/2 h-20", &[], (90.0, 60.0));
+    assert_block("aspect-[4/3] h-[30pt]", &[], (40.0, 30.0));
+    // Both sides are known, so there is nothing to work out.
+    assert_block("aspect-square h-10 w-20", &[], (60.0, 30.0));
+}
+
+#[test]
+fn degenerate_and_automatic_ratios_change_nothing() {
+    for class in ["aspect-auto", "aspect-0/1", "aspect-1/0", "aspect-[0]"] {
+        assert_block(&format!("{class} w-20"), &[text(1, "")], (60.0, 18.0));
+        assert_block(&format!("{class} h-20"), &[text(1, "")], (200.0, 60.0));
+    }
+    assert_block("aspect-square aspect-auto w-20", &[], (60.0, 0.0));
+}
+
+#[test]
+fn padding_and_borders_are_part_of_the_ratio() {
+    assert_block("aspect-square w-20 border-4 p-2", &[], (60.0, 60.0));
+    // A box is never smaller than its edges.
+    assert_block("aspect-[10] w-20 p-4", &[], (60.0, 24.0));
+}
+
+#[test]
+fn minimum_and_maximum_sizes_win_over_the_ratio() {
+    assert_block("aspect-square w-20 max-h-10", &[], (60.0, 30.0));
+    assert_block("aspect-square w-20 min-h-40", &[], (60.0, 120.0));
+    // An automatic width follows the limits of the height instead.
+    assert_block("aspect-square max-h-20", &[], (60.0, 60.0));
+    assert_block("aspect-video max-h-[90pt]", &[], (160.0, 90.0));
+    assert_block("aspect-square h-40 max-w-20", &[], (60.0, 120.0));
+    assert_block("aspect-square h-10 min-w-20", &[], (60.0, 30.0));
+}
+
+#[test]
+fn content_makes_a_box_larger_than_its_ratio() {
+    let long = [text(5, "")];
+    assert_block("aspect-square w-20", &long, (60.0, 90.0));
+    // Its own minimum or hidden overflow keeps the ratio.
+    assert_block("aspect-square w-20 min-h-0", &long, (60.0, 60.0));
+    assert_block("aspect-square w-20 overflow-hidden", &long, (60.0, 60.0));
+    assert_block("aspect-square w-20", &[text(1, "")], (60.0, 60.0));
+    // The same for the width that comes from the height.
+    let wide = [view("w-40", &[])];
+    assert_block("aspect-square h-20", &wide, (120.0, 60.0));
+    assert_block("aspect-square h-20 min-w-0", &wide, (60.0, 60.0));
+    // Flex columns, grids and texts grow like blocks.
+    assert_block("flex flex-col aspect-square w-20", &long, (60.0, 90.0));
+    assert_block("flex aspect-square w-20", &long, (60.0, 90.0));
+    assert_block("grid aspect-square w-20", &long, (60.0, 90.0));
+    let laid = page(&text(5, "aspect-square w-20"));
+    assert_size(&laid, PATH, (60.0, 90.0));
+    let laid = page(&text(2, "aspect-square w-20"));
+    assert_size(&laid, PATH, (60.0, 60.0));
+}
+
+#[test]
+fn children_take_percentages_of_the_height_from_the_ratio() {
+    let half = [view("h-1/2", &[])];
+    let laid = page(&view("aspect-square w-20", &half));
+    assert_size(&laid, CHILD, (60.0, 30.0));
+    let laid = page(&view("aspect-square h-20", &[view("h-full w-1/2", &[])]));
+    assert_size(&laid, CHILD, (30.0, 60.0));
+    let laid = page(&view("grid aspect-square w-20", &[view("", &[])]));
+    assert_size(&laid, CHILD, (60.0, 60.0));
+}
+
+#[test]
+fn flex_rows_take_the_width_from_the_height() {
+    let laid = page(&view(
+        "flex items-start",
+        &[
+            view("aspect-square h-10", &[]),
+            view("aspect-square w-20", &[]),
+        ],
+    ));
+    assert_size(&laid, CHILD, (30.0, 30.0));
+    assert_size(&laid, "pages[0].children[0].children[1]", (60.0, 60.0));
+    // An item stretched to a known height is as wide as its ratio says.
+    let laid = page(&view("flex h-20", &[view("aspect-video", &[])]));
+    assert_size(&laid, CHILD, (60.0 * 16.0 / 9.0, 60.0));
+    // Growing changes the height with the width.
+    let laid = page(&view(
+        "flex items-start",
+        &[
+            view("aspect-[2] flex-1", &[]),
+            view("aspect-[2] flex-1", &[]),
+        ],
+    ));
+    assert_size(&laid, CHILD, (100.0, 50.0));
+    // Stretching sets both sides, as in browsers.
+    let laid = page(&view(
+        "flex",
+        &[view("aspect-square w-10", &[]), view("h-20 w-10", &[])],
+    ));
+    assert_size(&laid, CHILD, (30.0, 60.0));
+    // An item shrinks below its ratio, down to its content.
+    let laid = page(&view(
+        "flex w-40 items-start",
+        &[view("aspect-square h-40", &[]), view("w-20 shrink-0", &[])],
+    ));
+    assert_size(&laid, CHILD, (60.0, 120.0));
+}
+
+#[test]
+fn flex_columns_take_the_height_from_the_width() {
+    let laid = page(&view("flex flex-col w-40", &[view("aspect-video", &[])]));
+    assert_size(&laid, CHILD, (120.0, 67.5));
+    let laid = page(&view(
+        "flex flex-col items-start",
+        &[
+            view("aspect-square w-20", &[]),
+            view("aspect-square h-10", &[]),
+        ],
+    ));
+    assert_size(&laid, CHILD, (60.0, 60.0));
+    assert_size(&laid, "pages[0].children[0].children[1]", (30.0, 30.0));
+    // In a column that is too short, items shrink to their content.
+    let laid = page(&view(
+        "flex flex-col w-20 h-20",
+        &[
+            view("aspect-square", &[text(1, "")]),
+            view("h-10 shrink-0", &[]),
+        ],
+    ));
+    assert_size(&laid, CHILD, (60.0, 30.0));
+}
+
+#[test]
+fn grid_items_fill_the_column_and_keep_their_ratio() {
+    let cells = [view("aspect-square", &[]), view("h-[150pt]", &[])];
+    let laid = page(&view("grid grid-cols-2", &cells));
+    assert_size(&laid, CHILD, (100.0, 100.0));
+    // Asked to stretch, an item fills the row and is as wide as its ratio.
+    for class in ["grid grid-cols-2 items-stretch", "grid grid-cols-2"] {
+        let own = if class.contains("items-") {
+            ""
+        } else {
+            "self-stretch"
+        };
+        let cells = [
+            view(&format!("aspect-[1/2] {own}"), &[]),
+            view("h-[250pt]", &[]),
+        ];
+        assert_size(&page(&view(class, &cells)), CHILD, (125.0, 250.0));
+    }
+    let laid = page(&view(
+        "grid grid-cols-[auto_1fr]",
+        &[view("aspect-video h-[90pt]", &[]), view("", &[])],
+    ));
+    assert_size(&laid, CHILD, (160.0, 90.0));
+    assert_size(&laid, "pages[0].children[0].children[1]", (40.0, 90.0));
+}
+
+#[test]
+fn positioned_boxes_use_the_side_their_insets_give() {
+    let positioned = |class: &str| {
+        let child = view(&format!("absolute {class}"), &[]);
+        page(&view("relative h-40 w-40", &[child]))
+    };
+    assert_size(&positioned("aspect-square w-20"), CHILD, (60.0, 60.0));
+    assert_size(&positioned("aspect-[2] inset-x-0"), CHILD, (120.0, 60.0));
+    assert_size(&positioned("aspect-[1/2] inset-y-0"), CHILD, (60.0, 120.0));
+    // The width wins over the height the insets give.
+    assert_size(&positioned("aspect-[2] inset-0"), CHILD, (120.0, 60.0));
+    let laid = page(&view(
+        "relative h-40 w-40",
+        &[view("absolute aspect-square", &[view("h-10 w-20", &[])])],
+    ));
+    assert_size(&laid, CHILD, (60.0, 60.0));
+}
+
+#[test]
+fn images_swap_their_own_ratio_for_the_class() {
+    let natural = |class: &str, expected: (f32, f32)| {
+        assert_size(&page(&picture(class)), PATH, expected);
+    };
+    natural("", (60.0, 30.0));
+    natural("aspect-auto", (60.0, 30.0));
+    natural("aspect-square", (60.0, 60.0));
+    natural("aspect-square w-40", (120.0, 120.0));
+    natural("aspect-square h-10", (30.0, 30.0));
+    natural("aspect-square max-h-10", (30.0, 30.0));
+    natural("aspect-square min-w-40", (120.0, 120.0));
+    natural("aspect-square w-20 p-2", (60.0, 60.0));
+    // `auto` with a ratio keeps the ratio of the image.
+    natural("aspect-[auto_1/1] w-40", (120.0, 60.0));
+    assert_block("aspect-[auto_1/1] w-40", &[], (120.0, 120.0));
+    let laid = page(&view("flex h-20", &[picture("aspect-square")]));
+    assert_size(&laid, CHILD, (60.0, 60.0));
+    let laid = page(&view(
+        "flex flex-col items-start",
+        &[picture("aspect-square w-40")],
+    ));
+    assert_size(&laid, CHILD, (120.0, 120.0));
+}
+
+#[test]
+fn tables_and_their_parts_have_no_ratio() {
+    let laid = page(
+        r#"{"t":"table","className":"aspect-square","children":[
+            {"t":"row","className":"aspect-square","children":[
+                {"t":"cell","className":"aspect-square","children":[{"t":"text","text":"A"}]}]}]}"#,
+    );
+    let (width, height) = size(&laid, PATH);
+    assert_close(width, 200.0);
+    assert!(height < 60.0, "{height}");
+}
+
+#[test]
+fn a_box_with_its_ratio_stays_whole_and_a_taller_one_breaks() {
+    let spacer = view("h-[60pt]", &[]);
+    let boxed = |lines| view("aspect-square w-20", &[text(lines, "")]);
+    let laid = page_of(90.0, &format!("{spacer},{}", boxed(2)));
+    let node = laid.node("pages[0].children[1]");
+    assert!(matches!(laid.tree.node(node).flow.mode, Mode::Atomic));
+    assert_eq!(laid.pages_of(node), [1]);
+    let laid = page_of(90.0, &format!("{spacer},{}", boxed(12)));
+    let node = laid.node("pages[0].children[1]");
+    assert!(laid.pages_of(node).len() > 1);
+}

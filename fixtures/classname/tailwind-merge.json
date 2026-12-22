@@ -247,6 +247,12 @@
             "mergedWithConfig": "size-4 h-8"
         },
         {
+            "name": "aspect ratio",
+            "input": "aspect-square aspect-3/2 aspect-video",
+            "merged": "aspect-video",
+            "mergedWithConfig": "aspect-video"
+        },
+        {
             "name": "flex",
             "input": "flex-1 flex-none grow",
             "merged": "flex-none grow",

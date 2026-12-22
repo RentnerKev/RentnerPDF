@@ -1502,6 +1502,7 @@ impl Builder<'_> {
             NodeRole::Text => 1,
             NodeRole::Image => 2,
             NodeRole::TablePart => 3,
+            NodeRole::Table => 4,
         };
         let key = StyleKey {
             computed: style.computed,

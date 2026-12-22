@@ -275,6 +275,26 @@ impl BoxTree {
             if !axes.row && stretch {
                 query.known_dimensions.width = Some((width - margins[2] - margins[3]).max(0.0));
             }
+            // With an aspect ratio, the size on the cross axis sets the one
+            // on the main axis.
+            let mut across = None;
+            if properties.aspect_ratio.is_some() {
+                if !axes.row {
+                    let width = query.known_dimensions.width.or(bounds.known.width);
+                    let width = width.unwrap_or_else(|| {
+                        let query = LayoutInput {
+                            axis: RequestedAxis::Horizontal,
+                            ..query
+                        };
+                        self.compute_child_layout(child, query).size.width
+                    });
+                    query.known_dimensions.width = Some(width);
+                } else if stretch && !wrap {
+                    across = parent
+                        .height
+                        .map(|height| (height - margins[2] - margins[3]).max(0.0));
+                }
+            }
             let mut natural_height = None;
             let basis = basis
                 .unwrap_or_else(|| {
@@ -284,7 +304,9 @@ impl BoxTree {
                         } else {
                             AvailableSpace::MaxContent
                         };
-                        self.intrinsic_width(child, parent, mode)
+                        let mut query = LayoutInput::intrinsic(parent, mode);
+                        query.known_dimensions.height = across;
+                        self.compute_child_layout(child, query).size.width
                     } else {
                         let height = self.compute_child_layout(child, query).size.height;
                         natural_height = Some(height);
@@ -307,9 +329,15 @@ impl BoxTree {
                         } else {
                             let mut query =
                                 LayoutInput::intrinsic(parent, AvailableSpace::MinContent);
-                            query.ignore_preferred_width = true;
+                            query.own_sizes = OwnSizes::Limits;
                             self.compute_child_layout(child, query).size.width
                         }
+                    } else if properties.aspect_ratio.is_some() {
+                        let query = LayoutInput {
+                            own_sizes: OwnSizes::Limits,
+                            ..query
+                        };
+                        self.compute_child_layout(child, query).size.height
                     } else {
                         natural_height
                             .unwrap_or_else(|| self.compute_child_layout(child, query).size.height)

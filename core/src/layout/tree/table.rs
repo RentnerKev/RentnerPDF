@@ -61,7 +61,7 @@ impl<'a> Builder<'a> {
     ) -> Result<BoxId, Error> {
         let id = self.push(
             style,
-            NodeRole::Container,
+            NodeRole::Table,
             Some(parent),
             index,
             BoxKind::Container,

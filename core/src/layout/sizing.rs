@@ -1,6 +1,7 @@
 //! Sizes the unfragmented box tree. Page templates and running regions
 //! share the same measurement and layout entry point.
 
+mod aspect_ratio;
 mod block;
 mod flex;
 mod grid;
@@ -10,12 +11,20 @@ use std::rc::Rc;
 
 use super::box_style::{BoxStyle, Dimension, Display};
 use super::geometry::{
-    AvailableSpace, Candidate, Layout, LayoutInput, LayoutOutput, Point, Rect, RequestedAxis,
-    RunMode, Size, clamp_size, translate,
+    AvailableSpace, Candidate, Layout, LayoutInput, LayoutOutput, OwnSizes, Point, Rect,
+    RequestedAxis, RunMode, Size, clamp_size, translate,
 };
 use super::table::compute_table_layout;
 use super::tree::{BoxId, BoxKind, BoxTree};
 use crate::style::{Align, Direction, Distribute, Overflow, Position};
+
+#[cfg(test)]
+thread_local! {
+    /// How many boxes this thread may still measure or place, answers from
+    /// a cache aside: tests of deeply nested boxes read the work from it.
+    pub(super) static LAYOUT_BUDGET: std::cell::Cell<usize> =
+        const { std::cell::Cell::new(usize::MAX) };
+}
 
 /// Intrinsic and cross-axis measurements may be requested several times by
 /// ancestors. Only measurement queries are cached. Placement always writes
@@ -24,6 +33,10 @@ use crate::style::{Align, Direction, Distribute, Overflow, Position};
 struct MeasurementCache {
     entries: Vec<(LayoutInput, LayoutOutput)>,
 }
+
+/// Measurements a box keeps. Each level of nesting asks for the same few,
+/// so that forgetting one would double the work with every level.
+const MAX_MEASUREMENTS: usize = 32;
 
 impl MeasurementCache {
     fn new() -> Self {
@@ -43,7 +56,7 @@ impl MeasurementCache {
     }
 
     fn store(&mut self, input: LayoutInput, output: &LayoutOutput) {
-        if self.entries.len() == 8 {
+        if self.entries.len() == MAX_MEASUREMENTS {
             self.entries.remove(0);
         }
         self.entries.push((input, output.clone()));
@@ -196,6 +209,9 @@ struct Frame {
     known: Size<Option<f32>>,
     min: Size<Option<f32>>,
     max: Size<Option<f32>>,
+    /// The known height comes from the aspect ratio, and taller content
+    /// makes the box taller.
+    grows_with_content: bool,
 }
 
 impl Frame {
@@ -204,10 +220,17 @@ impl Frame {
         let padding = style.padding.non_negative(parent.width);
         let border = style.border.non_negative(parent.width);
         let inset = padding + border;
-        let min = style.min_size.resolve(parent);
-        let max = style.max_size.resolve(parent);
-        let mut size = style.size.resolve(parent);
-        if input.ignore_preferred_width {
+        let own = |size: Size<Dimension>| {
+            if input.own_sizes == OwnSizes::Content {
+                Size::NONE
+            } else {
+                size.resolve(parent)
+            }
+        };
+        let min = own(style.min_size);
+        let max = own(style.max_size);
+        let mut size = own(style.size);
+        if input.own_sizes == OwnSizes::Limits {
             size.width = None;
         }
         let known = Size {
@@ -231,27 +254,65 @@ impl Frame {
             known,
             min,
             max,
+            grows_with_content: false,
         }
+    }
+
+    fn clamp_width(&self, width: f32) -> f32 {
+        let inset = self.inset.horizontal_axis_sum();
+        clamp_size(width, self.min.width, self.max.width, inset)
+    }
+
+    fn clamp_height(&self, height: f32) -> f32 {
+        let inset = self.inset.vertical_axis_sum();
+        clamp_size(height, self.min.height, self.max.height, inset)
     }
 
     fn width(&self, content: f32) -> f32 {
         let inset = self.inset.horizontal_axis_sum();
-        clamp_size(
-            self.known.width.unwrap_or(content + inset),
-            self.min.width,
-            self.max.width,
-            inset,
-        )
+        self.clamp_width(self.known.width.unwrap_or(content + inset))
     }
 
     fn height(&self, content: f32) -> f32 {
-        let inset = self.inset.vertical_axis_sum();
-        clamp_size(
-            self.known.height.unwrap_or(content + inset),
-            self.min.height,
-            self.max.height,
-            inset,
-        )
+        self.outer_height(content + self.inset.vertical_axis_sum())
+    }
+
+    /// The height of a box whose content, with its edges, is `content` tall.
+    fn outer_height(&self, content: f32) -> f32 {
+        self.clamp_height(match self.known.height {
+            Some(height) if self.grows_with_content => height.max(content),
+            Some(height) => height,
+            None => content,
+        })
+    }
+
+    /// The size of a box that is only measured and whose content has no say
+    /// in it.
+    fn settled_size(&self, input: LayoutInput) -> Option<Size<f32>> {
+        let (Some(width), Some(height)) = (self.known.width, self.known.height) else {
+            return None;
+        };
+        (!input.place() && !input.collapse && !self.grows_with_content)
+            .then_some(Size { width, height })
+    }
+
+    /// Whether the height takes measuring the content.
+    fn needs_content_height(&self) -> bool {
+        self.known.height.is_none() || self.grows_with_content
+    }
+
+    /// Limits an automatic width by the height limits, through the aspect
+    /// ratio.
+    fn transfer_height_limits(&mut self, parent: Size<Option<f32>>) {
+        let widest = self.style.transfer_height_limits(f32::INFINITY, parent);
+        let narrowest = self.style.transfer_height_limits(0.0, parent);
+        let max = self.max.width.unwrap_or(f32::INFINITY);
+        if narrowest > 0.0 {
+            self.min.width = Some(self.min.width.unwrap_or(0.0).max(narrowest.min(max)));
+        }
+        if widest.is_finite() {
+            self.max.width = Some(max.min(widest));
+        }
     }
 
     fn inner(&self) -> Size<Option<f32>> {
@@ -391,8 +452,8 @@ impl BoxTree {
         id: BoxId,
         mut input: LayoutInput,
     ) -> LayoutOutput {
-        let frame = Frame::new(&self.node(id).style, input);
-        if frame.known.width.is_none() && !input.ignore_preferred_width {
+        let mut frame = Frame::new(&self.node(id).style, input);
+        if frame.known.width.is_none() && input.own_sizes == OwnSizes::All {
             input.available_space.width = match frame.style.size.width {
                 Dimension::MinContent => AvailableSpace::MinContent,
                 Dimension::MaxContent => AvailableSpace::MaxContent,
@@ -407,10 +468,23 @@ impl BoxTree {
         {
             return output;
         }
+        #[cfg(test)]
+        {
+            let left = LAYOUT_BUDGET.get();
+            assert!(left > 0, "the layout budget of the test is used up");
+            LAYOUT_BUDGET.set(left - 1);
+        }
+        if frame.style.aspect_ratio.is_some() {
+            self.apply_aspect_ratio(id, &mut frame, input);
+        }
         let mut output = if frame.style.display == Display::None {
             LayoutOutput::default()
         } else if matches!(self.node(id).kind, BoxKind::Table(_)) {
             compute_table_layout(self, id, input)
+        } else if let Some(size) = frame.settled_size(input)
+            && !matches!(self.node(id).kind, BoxKind::Image(_))
+        {
+            LayoutOutput::from_outer_size(size)
         } else if self.node(id).children.is_empty() {
             self.leaf(id, &frame, input)
         } else {
@@ -451,7 +525,7 @@ impl BoxTree {
                 let width = frame.width(preferred);
                 let inner = (width - inset).max(0.0);
                 let height =
-                    if input.axis == RequestedAxis::Horizontal || frame.known.height.is_some() {
+                    if input.axis == RequestedAxis::Horizontal || !frame.needs_content_height() {
                         0.0
                     } else {
                         text.measure(
@@ -513,12 +587,23 @@ impl BoxTree {
             let specified = style.size.resolve(containing);
             input.known_dimensions = Size {
                 width: specified.width.or_else(|| {
+                    if style.width_follows_height(containing) {
+                        return None;
+                    }
                     stretched(left, right, containing.width, margin.horizontal_axis_sum())
+                        .map(|width| style.transfer_height_limits(width, containing))
                 }),
                 height: specified.height.or_else(|| {
                     stretched(top, bottom, containing.height, margin.vertical_axis_sum())
                 }),
             };
+            if style.aspect_ratio.is_some()
+                && specified.height.is_none()
+                && input.known_dimensions.width.is_some()
+            {
+                // The ratio takes precedence over stretching the height.
+                input.known_dimensions.height = None;
+            }
             // A shrink-to-fit width fits between the set inset (the static
             // position without insets) and the far edge, less the margins
             // (CSS 2.1 §10.3.7).

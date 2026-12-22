@@ -152,6 +152,19 @@ pub(super) enum RequestedAxis {
     Both,
 }
 
+/// Which of a box's own size properties a request applies.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum OwnSizes {
+    All,
+    /// All but the preferred width and the aspect ratio: the intrinsic
+    /// minimum of a flex item is measured independently of its preferred
+    /// width, then limited by that preferred width.
+    Limits,
+    /// None: the answer is the size of the content, which content-based
+    /// minimum and maximum sizes stand for.
+    Content,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct LayoutInput {
     pub run_mode: RunMode,
@@ -159,9 +172,7 @@ pub(super) struct LayoutInput {
     pub known_dimensions: Size<Option<f32>>,
     pub parent_size: Size<Option<f32>>,
     pub available_space: Size<AvailableSpace>,
-    /// The intrinsic minimum of a flex item is measured independently of
-    /// its preferred width, then limited by that preferred width.
-    pub ignore_preferred_width: bool,
+    pub own_sizes: OwnSizes,
     /// A block in normal flow can share its margins with its children.
     pub collapse: bool,
 }
@@ -173,7 +184,7 @@ impl LayoutInput {
             axis: RequestedAxis::Both,
             known_dimensions: Size::NONE,
             parent_size,
-            ignore_preferred_width: false,
+            own_sizes: OwnSizes::All,
             available_space: parent_size
                 .map(|size| size.map_or(AvailableSpace::MaxContent, AvailableSpace::Definite)),
             collapse: false,

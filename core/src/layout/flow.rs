@@ -123,8 +123,14 @@ impl BoxTree {
         if node.is_hidden() || (self.is_table_part(index) && !split_cell) {
             return flow;
         }
-        let definite_height =
-            !node.style.size.height.is_auto() || !node.style.max_size.height.is_auto();
+        // A box as tall as its aspect ratio asks for keeps its shape; one
+        // that taller content made longer breaks like any other.
+        let keeps_ratio = node.style.aspect_ratio.is_some_and(|ratio| {
+            node.style.size.height.is_auto() && height <= layout.size.width / ratio + EPSILON
+        });
+        let definite_height = keeps_ratio
+            || !node.style.size.height.is_auto()
+            || !node.style.max_size.height.is_auto();
         let is_root = node.parent.is_none();
         let content_end = match &node.kind {
             BoxKind::Image(_) => return flow,

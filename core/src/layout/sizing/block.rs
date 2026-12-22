@@ -91,7 +91,9 @@ impl BoxTree {
                 continue;
             }
             let style = Rc::clone(&item.style);
-            let block_fill = !matches!(item.kind, BoxKind::Image(_)) && style.size.width.is_auto();
+            let block_fill = !matches!(item.kind, BoxKind::Image(_))
+                && style.size.width.is_auto()
+                && !style.width_follows_height(parent);
             let margin = style.margin.resolve(parent.width);
             let available_width = content_width - margin.horizontal_axis_sum();
             let mut query = LayoutInput::new(parent);
@@ -99,7 +101,8 @@ impl BoxTree {
             query.collapse = true;
             query.available_space.width = AvailableSpace::Definite(available_width);
             if block_fill {
-                query.known_dimensions.width = Some(available_width.max(0.0));
+                query.known_dimensions.width =
+                    Some(style.transfer_height_limits(available_width.max(0.0), parent));
             }
             let mut child_layout = self.compute_child_layout(child, query);
             let start = child_layout.before.with(margin.top);
@@ -160,12 +163,7 @@ impl BoxTree {
         if !collapse_bottom && !through {
             y += previous.value();
         }
-        let height = clamp_size(
-            frame.known.height.unwrap_or(y + inset.bottom),
-            frame.min.height,
-            frame.max.height,
-            inset.vertical_axis_sum(),
-        );
+        let height = frame.outer_height(y + inset.bottom);
         LayoutOutput {
             size: Size { width, height },
             before,

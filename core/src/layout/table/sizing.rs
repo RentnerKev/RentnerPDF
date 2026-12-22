@@ -28,8 +28,8 @@ mod simple_cell;
 
 use crate::layout::box_style::Display;
 use crate::layout::geometry::{
-    AvailableSpace, Candidate, LayoutInput, LayoutOutput, Point, Rect, RequestedAxis, RunMode,
-    Size, clamp_size, translate,
+    AvailableSpace, Candidate, LayoutInput, LayoutOutput, OwnSizes, Point, Rect, RequestedAxis,
+    RunMode, Size, clamp_size, translate,
 };
 use crate::style::Direction;
 
@@ -99,7 +99,7 @@ impl Layout {
             padding,
             border,
             size: Size {
-                width: (!inputs.ignore_preferred_width)
+                width: (inputs.own_sizes == OwnSizes::All)
                     .then(|| style.size.width.resolve(parent_width))
                     .flatten(),
                 height: style.size.height.resolve(inputs.parent_size.height),
@@ -742,7 +742,7 @@ fn child_layout(
             known_dimensions,
             parent_size,
             available_space,
-            ignore_preferred_width: false,
+            own_sizes: OwnSizes::All,
             collapse: false,
         },
     )

@@ -10,7 +10,7 @@
 //! by its own `preserveAspectRatio`.
 
 use super::box_style::BoxStyle;
-use super::geometry::{LayoutInput, Size as BoxSize};
+use super::geometry::{LayoutInput, OwnSizes, Size as BoxSize};
 
 use crate::style::{ComputedStyle, ObjectFit, ObjectPosition, Size};
 
@@ -69,7 +69,8 @@ impl ImageLeaf {
     }
 
     /// The border-box size for a layout request. Sizes are border-box
-    /// (Tailwind's preflight), the aspect ratio applies to the content box.
+    /// (Tailwind's preflight); the natural aspect ratio applies to the
+    /// content box, one of the style (`aspect-*`) to the border box.
     pub(super) fn size(&self, style: &BoxStyle, inputs: &LayoutInput) -> BoxSize<f32> {
         let parent = inputs.parent_size;
         let edges =
@@ -89,10 +90,10 @@ impl ImageLeaf {
             .max(min_height);
         let width = content(known.width, inset.0).or_else(|| {
             content(
-                if inputs.ignore_preferred_width {
-                    None
-                } else {
+                if inputs.own_sizes == OwnSizes::All {
                     style.size.width.resolve(parent.width)
+                } else {
+                    None
                 },
                 inset.0,
             )
@@ -104,13 +105,25 @@ impl ImageLeaf {
         });
 
         let (natural_width, natural_height) = self.natural;
-        let ratio = natural_width / natural_height;
+        let height_for = |width: f32| match style.aspect_ratio {
+            Some(ratio) => border_box(width, inset.0, 1.0 / ratio, inset.1),
+            None => width / (natural_width / natural_height),
+        };
+        let width_for = |height: f32| match style.aspect_ratio {
+            Some(ratio) => border_box(height, inset.1, ratio, inset.0),
+            None => height * (natural_width / natural_height),
+        };
         let (width, height) = match (width, height) {
             (Some(width), Some(height)) => (width, height),
-            (Some(width), None) => (width, clamp(width / ratio, min_height, max_height)),
-            (None, Some(height)) => (clamp(height * ratio, min_width, max_width), height),
+            (Some(width), None) => (width, clamp(height_for(width), min_height, max_height)),
+            (None, Some(height)) => (clamp(width_for(height), min_width, max_width), height),
             (None, None) if self.compressible && inputs.available_space.width.is_minimum() => {
-                (min_width, min_width / ratio)
+                (min_width, height_for(min_width))
+            }
+            (None, None) if style.aspect_ratio.is_some() => {
+                let within = clamp(natural_width, width_for(min_height), width_for(max_height));
+                let width = clamp(within, min_width, max_width);
+                (width, clamp(height_for(width), min_height, max_height))
             }
             (None, None) => constrain(
                 (natural_width, natural_height),
@@ -151,6 +164,12 @@ impl ImageLeaf {
             clip: drawn_width > width + tolerance || drawn_height > height + tolerance,
         }
     }
+}
+
+/// The content-box size on one axis that gives the border box a size of
+/// `factor` times the other axis.
+fn border_box(content: f32, inset: f32, factor: f32, other_inset: f32) -> f32 {
+    (((content + inset) * factor).min(f32::MAX) - other_inset).max(0.0)
 }
 
 /// `value` within `min` and `max`; the minimum wins, as in CSS. Unlike

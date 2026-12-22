@@ -95,6 +95,17 @@ pub(crate) enum Size {
     None,
 }
 
+/// `aspect-ratio`: the width of a border box over its height.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum AspectRatio {
+    /// An image keeps its own ratio, other boxes have none. Ratios without
+    /// a meaning, such as `0/1`, mean the same.
+    Auto,
+    Ratio(f32),
+    /// `auto 4/3`: an image keeps its own ratio, other boxes take this one.
+    AutoOr(f32),
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Display {
     Block,
@@ -413,6 +424,7 @@ pub(crate) enum Decl {
     MinHeight(Size),
     MaxWidth(Size),
     MaxHeight(Size),
+    AspectRatio(AspectRatio),
     Margin(Side, LengthOrAuto),
     Padding(Side, Length),
     BorderWidth(Side, Length),
