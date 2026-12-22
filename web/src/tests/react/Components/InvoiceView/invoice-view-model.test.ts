@@ -7,7 +7,10 @@ import type {
     InvoiceText,
     InvoiceViewModel,
 } from '../../../../react/Components/InvoiceView/Types/invoice-view.ts'
+import { viewerText } from '../../../../react/viewer-text.ts'
 import { fixture } from '../../../fixtures.ts'
+
+const english = viewerText()
 
 async function invoiceOf(xml: string | Uint8Array): Promise<XmlInvoice> {
     const reading = await readXmlInvoice(xml)
@@ -77,7 +80,7 @@ test('shows every section of a credit note with names and formats', async () => 
     const invoice = await invoiceOf(
         fixture('e-invoices/all-fields-credit-note.cii.xml'),
     )
-    expect(seen(invoiceViewModel(invoice))).toEqual({
+    expect(seen(invoiceViewModel(invoice, english))).toEqual({
         document: [
             'Invoice number: CN-2026-0099',
             'Document type: Credit note (381)',
@@ -270,6 +273,7 @@ test('shows the same credit note in UBL syntax alike', async () => {
                             `e-invoices/all-fields-credit-note.${syntax}.xml`,
                         ),
                     ),
+                    english,
                 ),
             ),
         ),
@@ -289,6 +293,7 @@ test('shows the same credit note in UBL syntax alike', async () => {
 test('keeps the original text of every value', async () => {
     const view = invoiceViewModel(
         await invoiceOf(fixture('e-invoices/all-fields-credit-note.ubl.xml')),
+        english,
     )
     expect(originals(view.document).slice(1, 4)).toEqual([
         ['Document type', ['381']],
@@ -307,7 +312,7 @@ test('keeps the original text of every value', async () => {
 
 /** The references with a file to save, and how many lines they show. */
 const files = async (xml: string) =>
-    invoiceViewModel(await invoiceOf(xml)).references.flatMap(
+    invoiceViewModel(await invoiceOf(xml), english).references.flatMap(
         ({ label, values, attachment }) =>
             attachment ? [{ label, lines: values.length, attachment }] : [],
     )
@@ -360,6 +365,7 @@ test('leaves out what the invoice does not contain', async () => {
 <ram:ApplicableHeaderTradeSettlement><ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>
 <ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:DuePayableAmount>12.00</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>
 </ram:ApplicableHeaderTradeSettlement></rsm:SupplyChainTradeTransaction></rsm:CrossIndustryInvoice>`),
+        english,
     )
     expect(seen(view)).toEqual({
         document: [

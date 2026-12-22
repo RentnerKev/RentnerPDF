@@ -1,5 +1,11 @@
 // English names of the codes that the invoice view shows. The tables keep to
-// the codes that invoices commonly use; another code is shown alone.
+// the codes that invoices commonly use; another code is shown alone. The
+// language of the viewer brings its own names.
+import { cachedFormat } from '../../../invoice/format.ts'
+import type {
+    PdfViewerUnitName,
+    ViewerText,
+} from '../../Types/viewer-language.ts'
 
 /** Invoice type codes (UNTDID 1001) of EN 16931, XRechnung and Factur-X. */
 export const documentTypes: Readonly<Record<string, string>> = {
@@ -87,31 +93,68 @@ export const taxCategories: Readonly<Record<string, string>> = {
     B: 'Transferred VAT (Italy)',
 }
 
-/** The name of a code in a table, its own entries only. */
-export const codeName = (
-    names: Readonly<Record<string, string>>,
-    code: string,
-): string | undefined => (Object.hasOwn(names, code) ? names[code] : undefined)
+/** The names of the syntaxes of EN 16931. */
+export const syntaxNames: Readonly<Record<string, string>> = {
+    cii: 'Cross Industry Invoice (CII)',
+    'ubl-invoice': 'UBL invoice',
+    'ubl-credit-note': 'UBL credit note',
+}
 
-const displayNames = new Map<'region' | 'currency', Intl.DisplayNames>()
+/** The name of a code in the first table that has one of its own. */
+export function codeName<Name = string>(
+    code: string,
+    ...tables: readonly (Readonly<Record<string, Name>> | undefined)[]
+): Name | undefined {
+    return tables.find(
+        (table) => table?.[code] && Object.hasOwn(table, code),
+    )?.[code]
+}
+
+/** The name of a syntax in the language of the viewer. */
+export const syntaxName = ({ language }: ViewerText, syntax: string): string =>
+    codeName(syntax, language.syntaxes, syntaxNames) ?? syntax
+
+const pluralRules = new Map<string, Intl.PluralRules>()
+
+/** The name of a unit in the plural form for a decimal number. */
+export function unitForm(
+    { locale }: ViewerText,
+    number: string,
+    name: PdfViewerUnitName,
+): string {
+    if (typeof name === 'string') return name
+    // The view shows every digit, and they count: "1 Stunde", "1,0 Stunden".
+    const minimumFractionDigits = Math.min(
+        number.split('.')[1]?.length ?? 0,
+        20,
+    )
+    const rules = cachedFormat(
+        pluralRules,
+        `${locale} ${minimumFractionDigits}`,
+        () => new Intl.PluralRules(locale, { minimumFractionDigits }),
+    )
+    return name[rules.select(Number(number))] ?? name.other
+}
+
+const displayNames = new Map<string, Intl.DisplayNames>()
 
 /**
- * The English name of a country (ISO 3166-1 alpha-2) or currency (ISO 4217)
- * that the browser knows, or undefined.
+ * The name of a country (ISO 3166-1 alpha-2) or currency (ISO 4217) that the
+ * browser knows in a language, or undefined.
  */
 export function displayName(
+    locale: string,
     type: 'region' | 'currency',
     code: string,
 ): string | undefined {
     if (!(type === 'region' ? /^[A-Z]{2}$/ : /^[A-Z]{3}$/).test(code))
         return undefined
     try {
-        let names = displayNames.get(type)
-        if (names === undefined) {
-            names = new Intl.DisplayNames('en', { type, fallback: 'none' })
-            displayNames.set(type, names)
-        }
-        return names.of(code)
+        return cachedFormat(
+            displayNames,
+            `${type} ${locale}`,
+            () => new Intl.DisplayNames(locale, { type, fallback: 'none' }),
+        ).of(code)
     } catch {
         // Engines without the names of this type.
         return undefined

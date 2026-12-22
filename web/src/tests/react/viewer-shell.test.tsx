@@ -15,182 +15,39 @@ import type {
     PdfFileOptions,
     PdfFormField,
     PdfFormValues,
-    PdfOutlineItem,
-    PdfPageContent,
-    PdfViewerDocument,
 } from '../../viewer/core.ts'
 import type {
     ViewerDocumentState,
     ViewerShellProps,
-    ViewerTools,
 } from '../../react/Types/viewer.ts'
 import { annotationTools } from '../../react/viewer-annotation-tools.ts'
 import { ViewerInvoice } from '../../react/viewer-invoice.tsx'
-import { ViewerSearchBar } from '../../react/viewer-search-bar.tsx'
+import { viewerGerman } from '../../react/viewer-german.ts'
 import { ViewerShell } from '../../react/viewer-shell.tsx'
-import { ViewerSidebar } from '../../react/viewer-sidebar.tsx'
-import { ViewerToolbar } from '../../react/viewer-toolbar.tsx'
-import {
-    enter,
-    fire,
-    screenOf,
-    withReactRoot,
-    type HostElement,
-} from './client-root.ts'
+import { enter, fire, type HostElement } from './client-root.ts'
 import { withPageDocument } from './page-document.ts'
+import {
+    box,
+    byTag,
+    byText,
+    contents,
+    emptyPage,
+    fakeDocument,
+    partOf,
+    ready,
+    size,
+    tools,
+    withViewer,
+} from './viewer-screen.tsx'
 import { fixture } from '../fixtures.ts'
 import { germanPage, runsOf } from './Components/InvoiceView/invoice-pages.ts'
 
 // React exposes act() in its development build.
 const clientTest = test.skipIf(process.env.NODE_ENV === 'production')
 
-const tools: ViewerTools = {
-    Toolbar: ViewerToolbar,
-    SearchBar: ViewerSearchBar,
-    Sidebar: ViewerSidebar,
-}
-
-const size = { width: 600, height: 800 }
-const box = { x: 50, y: 100, width: 80, height: 10 }
-const emptyPage: PdfPageContent = { text: [], links: [], fields: [] }
-
-const contents: readonly PdfPageContent[] = [
-    {
-        text: [
-            { ...box, text: 'Invoice 42' },
-            { ...box, y: 200, text: 'see invoice 41', angle: 90 },
-        ],
-        links: [
-            { ...box, href: 'https://example.test/terms' },
-            { ...box, href: 'javascript:alert(1)' },
-            { ...box, page: 2, top: 300, left: 10 },
-            { ...box, page: 99 },
-        ],
-        fields: [],
-    },
-    { ...emptyPage, text: [{ ...box, text: 'Nothing to pay' }] },
-    { ...emptyPage, text: [{ ...box, text: 'Last invoice' }] },
-]
-
-const outline: readonly PdfOutlineItem[] = [
-    {
-        title: 'Terms',
-        page: 1,
-        top: 120,
-        children: [{ title: 'Payment', page: 2, children: [] }],
-    },
-    { title: 'Notes', children: [] },
-]
-
-/** A document of three pages that records what the viewer asks it for. */
-function fakeDocument(
-    overrides: Partial<PdfViewerDocument> = {},
-): PdfViewerDocument & { readonly rendered: string[] } {
-    const rendered: string[] = []
-    return {
-        rendered,
-        pageCount: contents.length,
-        isEncrypted: false,
-        getOutline: async () => outline,
-        getInvoiceFile: async () => undefined,
-        getPageSize: () => size,
-        getPageContent: async (index) => contents[index] ?? emptyPage,
-        getPdfBlob: async () => new Blob(['%PDF-']),
-        renderPage: async (index, { scale = 1, priority } = {}) => {
-            rendered.push(`${priority} ${index + 1}`)
-            return {
-                width: Math.round(size.width * scale),
-                height: Math.round(size.height * scale),
-                rgba: new Uint8ClampedArray(4),
-            }
-        },
-        close() {},
-        ...overrides,
-    }
-}
-
-const ready = (
-    document: PdfViewerDocument,
-    session: object = document,
-): ViewerDocumentState => ({
-    status: 'ready',
-    document,
-    sizes: Array.from({ length: document.pageCount }, (_, index) =>
-        document.getPageSize(index),
-    ),
-    session,
-})
-
-interface Screen {
-    readonly errors: readonly unknown[]
-    readonly viewport: HostElement
-    /** Everything with this accessible name. */
-    readonly all: (label: string) => HostElement[]
-    readonly get: (label: string) => HostElement
-    readonly click: (label: string) => Promise<Event>
-    /** Presses a key with the focus on the pages. */
-    readonly press: (
-        key: string,
-        modifiers?: Readonly<Record<string, unknown>>,
-    ) => Promise<Event>
-    /** Waits for work that the viewer starts after a pause. */
-    readonly until: (condition: () => boolean) => Promise<void>
-    readonly update: (props: Partial<ViewerShellProps>) => Promise<void>
-}
-
-async function withViewer(
-    document: ViewerDocumentState,
-    run: (screen: Screen) => Promise<void>,
-    props: Partial<ViewerShellProps> = {},
-    Viewer: React.ComponentType<ViewerShellProps> = ViewerShell,
-): Promise<void> {
-    const errors: unknown[] = []
-    const onError = (error: unknown) => void errors.push(error)
-    await withReactRoot(async (root, container) => {
-        let current = props
-        const update = async (changes: Partial<ViewerShellProps>) => {
-            current = { ...current, ...changes }
-            await React.act(async () =>
-                root.render(
-                    <Viewer
-                        document={document}
-                        tools={tools}
-                        onError={onError}
-                        {...current}
-                    />,
-                ),
-            )
-        }
-        await update({})
-        const { all, get, until } = screenOf(container)
-        const viewport = get('PDF pages')
-        await run({
-            errors,
-            viewport,
-            all,
-            get,
-            update,
-            click: async (label) => fire(get(label), 'click'),
-            press: async (key, modifiers) =>
-                fire(viewport, 'keydown', { key, ...modifiers }),
-            until,
-        })
-    })
-}
-
 const control = { ctrlKey: true }
 const isDisabled = (element: HostElement) =>
     element.getAttribute('disabled') !== undefined
-const byTag = (element: HostElement, tag: string) =>
-    element.findAll(({ tagName }) => tagName === tag)
-const byText = (element: HostElement, text: string) => {
-    const button = byTag(element, 'BUTTON').find(
-        ({ textContent }) => textContent === text,
-    )
-    if (button === undefined) throw new Error(`No button "${text}"`)
-    return button
-}
-
 clientTest(
     'shows the pages near the viewport with their text and safe links',
     async () => {
@@ -1767,6 +1624,57 @@ clientTest('saves an XML source as a PDF beside its XML', async () => {
         )
     }
 })
+
+clientTest(
+    'saves the files of an XML source in the language of the viewer',
+    async () => {
+        const xml = fixture('zugferd/factur-x.xml')
+        const writer = pdfWriter()
+        const saved: string[] = []
+        const { locale: _locale, ...germanTexts } = viewerGerman
+        for (const [language, pdfLanguage, pdfButton, reportButton] of [
+            [undefined, 'en', 'Download PDF', 'Download report'],
+            [viewerGerman, 'de', 'PDF herunterladen', 'Bericht herunterladen'],
+            [
+                { ...viewerGerman, locale: 'de-AT' },
+                'de',
+                'PDF herunterladen',
+                'Bericht herunterladen',
+            ],
+            // The locale decides, not the texts of the buttons.
+            [germanTexts, 'en', 'PDF herunterladen', 'Bericht herunterladen'],
+            [{ locale: 'fr' }, 'en', 'Download PDF', 'Download report'],
+        ] as const) {
+            writer.asked.length = 0
+            // eslint-disable-next-line no-await-in-loop -- One viewer after another.
+            await withViewer(
+                xmlSource(xml, pageReader, writer.write),
+                async ({ until, viewport, errors }) => {
+                    const source = partOf(viewport.parentNode!, 'invoiceSource')
+                    await until(validated(source))
+                    await withPageDocument(async ({ downloads }) => {
+                        await fire(byText(source, pdfButton), 'click')
+                        await until(() => downloads.length === 1)
+                        await fire(byText(source, reportButton), 'click')
+                        await until(() => downloads.length === 2)
+                        saved.push(
+                            new TextDecoder().decode(await downloads[1]!.file),
+                        )
+                    })
+                    const { layout } = writer.asked[0]!
+                    expect(JSON.parse(await layout.ir.text()).meta.lang).toBe(
+                        pdfLanguage,
+                    )
+                    expect(errors).toEqual([])
+                },
+                { tools: invoiceTools, language },
+            )
+        }
+        // Programs read the report, so it is the same in every language.
+        expect(saved).toHaveLength(5)
+        expect(new Set(saved).size).toBe(1)
+    },
+)
 
 clientTest(
     'writes one PDF of an XML source at a time and stops it with the source',

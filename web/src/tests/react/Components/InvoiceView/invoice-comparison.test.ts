@@ -9,6 +9,8 @@ import type {
     InvoiceComparison,
     InvoicePageText,
 } from '../../../../react/Components/InvoiceView/Types/invoice-comparison.ts'
+import { viewerGerman } from '../../../../react/viewer-german.ts'
+import { viewerText } from '../../../../react/viewer-text.ts'
 import {
     facturXml,
     germanPage,
@@ -17,6 +19,8 @@ import {
     withBuyerVatId,
     type PageLine,
 } from './invoice-pages.ts'
+
+const english = viewerText()
 
 const compare = async (
     pages: readonly InvoicePageText[],
@@ -28,7 +32,7 @@ const statuses = ({ fields }: InvoiceComparison) =>
     Object.fromEntries(
         fields.map(({ key, status, detail }) => [
             key,
-            detail ? `${status}: ${detail}` : status,
+            detail ? `${status}: ${detail(english)}` : status,
         ]),
     )
 
@@ -87,7 +91,11 @@ describe('the values it compares', () => {
     test('takes the values the pages of an invoice show', async () => {
         const values = comparedValues(await invoiceOf(facturXml()))
         expect(
-            values.map(({ key, label, text }) => [key, label, text.shown]),
+            values.map(({ key, label, text }) => [
+                key,
+                label(english),
+                text(english)?.shown,
+            ]),
         ).toEqual([
             ['number', 'Invoice number', 'RE-2026-0042'],
             ['issueDate', 'Issue date', 'Dec 1, 2026'],
@@ -410,7 +418,7 @@ describe('values the pages do not show reliably', () => {
         expect(new Set(comparison.fields.map(({ status }) => status))).toEqual(
             new Set(['unclear']),
         )
-        expect(comparison.fields[0]!.detail).toBe(
+        expect(comparison.fields[0]!.detail?.(english)).toBe(
             'The pages have no text to compare, as in a scan.',
         )
         expect(comparison.marks).toEqual([])
@@ -438,8 +446,36 @@ describe('values the pages do not show reliably', () => {
             'totals.payableAmount',
         )
         expect(payable.status).toBe('unclear')
-        expect(payable.detail).toBe(
+        expect(payable.detail?.(english)).toBe(
             'The invoice data has no decimal number here.',
         )
     })
+})
+
+test('names its result in the language of the viewer', async () => {
+    const german = viewerText(viewerGerman)
+    const comparison = await compare([
+        payableBy('22.12.2026'),
+        invoicePageText(1, []),
+        invoicePageText(2, []),
+    ])
+    const { label, text, detail, status } = field(comparison, 'dueDate')
+    expect(status).toBe('different')
+    expect(label(german)).toBe('Fällig am')
+    expect(text(german)?.shown).toBe('15.12.2026')
+    expect(detail?.(german)).toBe('Die Seite zeigt „22.12.2026“.')
+    // The same result in English.
+    expect(label(english)).toBe('Due date')
+    expect(text(english)?.shown).toBe('Dec 15, 2026')
+    const labels = comparison.fields.map((each) => each.label(german))
+    expect(labels).toContain('Name des Verkäufers')
+    expect(labels).toContain('Steuerbasis bei 19\u00a0%')
+    const missing = await compare([
+        pageOf(0, germanPage.slice(0, 7)),
+        invoicePageText(1, []),
+        invoicePageText(2, []),
+    ])
+    expect(field(missing, 'iban.0').detail?.(german)).toBe(
+        'Der Wert ist nicht zu finden. Die Seiten 2 und 3 haben keinen Text zum Vergleichen.',
+    )
 })

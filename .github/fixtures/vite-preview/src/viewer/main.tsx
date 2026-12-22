@@ -1,5 +1,5 @@
 import { PdfPreview } from '@rentnerkev/pdf/react'
-import PdfViewer, { openPdf } from '@rentnerkev/pdf/viewer'
+import PdfViewer, { openPdf, viewerGerman } from '@rentnerkev/pdf/viewer'
 import { createRoot } from 'react-dom/client'
 import { pdfEngine } from '../pdf/engine.ts'
 import { ControlledViewer } from './Components/ControlledViewer.tsx'
@@ -18,6 +18,7 @@ const toolbar =
           : toolbarChoice === 'invoice'
             ? { invoice: true }
             : undefined
+const language = query.get('language') === 'de' ? viewerGerman : undefined
 
 declare global {
     interface Window {
@@ -102,6 +103,7 @@ function App() {
                 <PdfViewer
                     source={state.source}
                     toolbar={toolbar}
+                    language={language}
                     onProgress={(progress) => {
                         window.viewerProgress = progress
                     }}

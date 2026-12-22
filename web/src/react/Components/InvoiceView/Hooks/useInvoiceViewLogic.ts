@@ -1,5 +1,6 @@
 import { useCallback, useId, useMemo, useState } from 'react'
 import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.ts'
+import type { ViewerText } from '../../../Types/viewer-language.ts'
 import { invoiceViewModel } from '../invoice-view-model.ts'
 import type {
     InvoiceSectionKey,
@@ -23,10 +24,11 @@ const noLines: ReadonlySet<number> = new Set()
 
 export function useInvoiceViewLogic(
     invoice: XmlInvoice,
+    text: ViewerText,
 ): InvoiceViewLogicResult {
     const id = useId()
     // An invoice with many lines formats them once.
-    const view = useMemo(() => invoiceViewModel(invoice), [invoice])
+    const view = useMemo(() => invoiceViewModel(invoice, text), [invoice, text])
     const headingIds = useMemo(
         () =>
             Object.fromEntries(

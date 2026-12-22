@@ -10,6 +10,8 @@ import { validateXmlInvoice } from '../../../../invoice/validate-xml-invoice.ts'
 import { createXmlInvoiceReport } from '../../../../invoice/xml-invoice-report.ts'
 import { InvoiceView } from '../../../../react/Components/InvoiceView/InvoiceView.tsx'
 import type { InvoiceValidationState } from '../../../../react/Components/InvoiceView/Types/invoice-validation.ts'
+import type { PdfViewerLanguage } from '../../../../react/Types/viewer-language.ts'
+import { viewerGerman } from '../../../../react/viewer-german.ts'
 import { viewerParts } from '../../../../react/viewer-styles.ts'
 import {
     fire,
@@ -41,13 +43,16 @@ const texts = (elements: readonly HostElement[]) =>
 /** The validation section, once its code has loaded. */
 const sectionOf = (view: HostElement) =>
     byTag(view, 'SECTION').find(
-        (section) => byTag(section, 'H3')[0]?.textContent === 'Validation',
+        (section) =>
+            byTag(section, 'H3').length === 1 &&
+            byPart(section, 'invoiceValidationStatus').length === 1,
     )
 
 interface ViewOptions {
     readonly validation?: InvoiceValidationState
     readonly unstyled?: boolean
     readonly nonce?: string
+    readonly language?: PdfViewerLanguage
 }
 
 async function withValidationView(
@@ -67,11 +72,11 @@ async function withValidationView(
     const errors: unknown[] = []
     const onError = (error: unknown) => void errors.push(error)
     await withReactRoot(async (root, container) => {
-        const render = (next: ViewOptions) =>
+        const render = ({ language, ...next }: ViewOptions) =>
             React.act(async () =>
                 root.render(
                     <InvoiceView
-                        part={viewerParts()}
+                        part={viewerParts({}, undefined, undefined, language)}
                         invoice={reading.invoice}
                         onError={onError}
                         {...next}
@@ -344,6 +349,35 @@ clientTest('says when the validation failed or dropped findings', async () => {
             expect(screenOf(shown).all('BR-CO-10 in Totals')).toHaveLength(1000)
         },
     )
+})
+
+clientTest('marks what stays English in a German view', async () => {
+    const xml = invalidXml()
+    const validation = await ready(xml)
+    const { locale: _locale, ...germanTexts } = viewerGerman
+    const { uncheckedParts: _parts, ...withoutParts } = viewerGerman
+    for (const [language, finding, unchecked] of [
+        [undefined, undefined, undefined],
+        [viewerGerman, 'en', undefined],
+        // Without a locale, nothing says that the view is not English.
+        [germanTexts, undefined, undefined],
+        [withoutParts, 'en', 'en'],
+    ] as const)
+        // eslint-disable-next-line no-await-in-loop -- One view after another.
+        await withValidationView(
+            xml,
+            { validation, language },
+            async (_, { view }) => {
+                const [first] = byPart(view, 'invoiceFinding')
+                const [, message] = first!.children
+                expect(message?.getAttribute('lang')).toBe(finding)
+                expect(message?.textContent).toMatch(/\S/)
+                const [list] = byPart(view, 'invoiceUnchecked')
+                expect(byTag(list!, 'LI')[0]?.getAttribute('lang')).toBe(
+                    unchecked,
+                )
+            },
+        )
 })
 
 /** The button that saves the report, if the section has one. */

@@ -20,6 +20,7 @@ export function InvoiceFindingList({
     readonly group: InvoiceFindingGroup
     readonly onShowSection: InvoiceValidationLogicResult['handler']['handleShowSection']
 }): ReactElement {
+    const { text } = part
     return (
         <details {...part('invoiceFindingGroup')} open={group.isOpen}>
             <summary>{group.title}</summary>
@@ -37,7 +38,7 @@ export function InvoiceFindingList({
                             {finding.fields.length > 0 &&
                                 ` · ${finding.fields.join(', ')}`}
                         </p>
-                        <p>{finding.message}</p>
+                        <p lang={part.english}>{finding.message}</p>
                         <p {...part('invoiceFindingPosition')}>
                             {position} <code>{finding.path}</code>
                         </p>
@@ -48,7 +49,12 @@ export function InvoiceFindingList({
                                         key={target.headingId}
                                         type="button"
                                         {...part('button', 'invoiceJumpButton')}
-                                        aria-label={`${finding.rule} in ${target.title}`}
+                                        aria-label={text(
+                                            'findingInSection',
+                                            `${finding.rule} in ${target.title}`,
+                                            finding.rule,
+                                            target.title,
+                                        )}
                                         onClick={(event) =>
                                             onShowSection(
                                                 event,

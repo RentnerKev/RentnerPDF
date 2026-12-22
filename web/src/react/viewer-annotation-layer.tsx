@@ -108,7 +108,18 @@ export const ViewerComments = memo(function ViewerComments({
                         key={id}
                         type="button"
                         {...part('commentMarker')}
-                        aria-label={`Comment: ${annotation.text || 'no text yet'}`}
+                        aria-label={
+                            annotation.text
+                                ? part.text(
+                                      'pageComment',
+                                      `Comment: ${annotation.text}`,
+                                      annotation.text,
+                                  )
+                                : part.text(
+                                      'emptyComment',
+                                      'Comment: no text yet',
+                                  )
+                        }
                         aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Delete"
                         title={annotation.text || undefined}
                         style={{

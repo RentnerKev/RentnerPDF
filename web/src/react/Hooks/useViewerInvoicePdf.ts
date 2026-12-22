@@ -12,6 +12,7 @@ export function useViewerInvoicePdf(
     write: ViewerLayoutWriter | undefined,
     invoice: ViewerInvoiceState,
     onError: (error: unknown) => void,
+    locale: string,
 ) {
     const [writing, setWriting] = useState<object>()
     const request = useRef<AbortController | undefined>(undefined)
@@ -35,9 +36,9 @@ export function useViewerInvoicePdf(
             // The view loads with the first PDF, the PDF engine in a worker.
             const { xmlInvoiceLayout } =
                 await import('../../viewer/xml-invoice-layout.ts')
-            // The PDF speaks the language of the viewer.
+            // The PDF speaks German in a German viewer, and else English.
             const layout = await xmlInvoiceLayout(file, invoice, {
-                locale: 'en',
+                locale: /^de(?:-|$)/i.test(locale) ? 'de' : 'en',
                 signal,
             })
             const pdf = await write(layout, { signal })
@@ -54,7 +55,7 @@ export function useViewerInvoicePdf(
                 setWriting(undefined)
             }
         }
-    }, [document, write, invoice, onError])
+    }, [document, write, invoice, onError, locale])
 
     return {
         canDownloadPdf: write !== undefined && invoice.status === 'ready',

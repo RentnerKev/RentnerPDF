@@ -11,21 +11,22 @@ import { InvoiceSection } from './InvoiceSection.tsx'
  * The verdict of the validation of the XML with its findings, errors first.
  * The invoice view loads it on demand.
  */
-export const InvoiceValidation = memo(function InvoiceValidation({
-    part,
-    unstyled,
-    nonce,
-    ...props
-}: InvoiceValidationProps): ReactElement {
+export const InvoiceValidation = memo(function InvoiceValidation(
+    props: InvoiceValidationProps,
+): ReactElement {
+    const { part, unstyled, nonce } = props
+    const { text } = part
     const { state, handler } = useInvoiceValidationLogic(props)
     return (
         <InvoiceSection
             part={part}
-            title="Validation"
+            title={text('validation', 'Validation')}
             headingId={state.headingId}
         >
             {!unstyled && <style nonce={nonce}>{validationCss}</style>}
-            <p {...part('invoiceNote')}>{validationNote}</p>
+            <p {...part('invoiceNote')}>
+                {text('validationNote', validationNote)}
+            </p>
             <p
                 role="status"
                 {...part('invoiceValidationStatus')}
@@ -49,24 +50,33 @@ export const InvoiceValidation = memo(function InvoiceValidation({
                         {...part('button', 'downloadInvoiceReportButton')}
                         onClick={handler.handleDownloadReport}
                     >
-                        Download report
+                        {text('downloadInvoiceReportButton', 'Download report')}
                     </button>
                 </div>
             )}
             {state.unchecked.length > 0 && (
                 <>
-                    <h4 {...part('invoiceHeading')}>Not checked</h4>
+                    <h4 {...part('invoiceHeading')}>
+                        {text('notChecked', 'Not checked')}
+                    </h4>
                     <ul {...part('invoiceUnchecked')}>
-                        {state.unchecked.map((message) => (
-                            <li key={message}>{message}</li>
+                        {state.unchecked.map(({ message, isEnglish }) => (
+                            <li
+                                key={message}
+                                lang={isEnglish ? part.english : undefined}
+                            >
+                                {message}
+                            </li>
                         ))}
                     </ul>
                 </>
             )}
             {state.isTruncated && (
                 <p {...part('invoiceNote')}>
-                    The validation found more than the 1,000 findings listed
-                    here.
+                    {text(
+                        'findingsTruncated',
+                        'The validation found more than the 1,000 findings listed here.',
+                    )}
                 </p>
             )}
             {state.groups.map((group) => (

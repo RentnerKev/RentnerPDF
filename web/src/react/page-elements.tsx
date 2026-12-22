@@ -34,8 +34,13 @@ export function PageElements({
     part,
     ...props
 }: ViewerPageOverlayProps): ReactElement {
+    const { text } = part
     const onElement = useContext(ElementContext)
-    const { state, handler, refs } = usePageElements(props, onElement)
+    const { state, handler, refs } = usePageElements(
+        props,
+        onElement,
+        text('pageElement', 'Element'),
+    )
     const { index, scale } = props
     return (
         <>
@@ -52,7 +57,11 @@ export function PageElements({
             <div
                 ref={refs.group}
                 role="group"
-                aria-label={`Elements on page ${index + 1}`}
+                aria-label={text(
+                    'pageElements',
+                    `Elements on page ${index + 1}`,
+                    index + 1,
+                )}
                 hidden={state.elements.length === 0}
                 style={layer}
                 onKeyDown={handler.handleKey}

@@ -20,22 +20,23 @@ export function InvoiceLines({
     readonly expandedLines: ReadonlySet<number>
     readonly onToggle: (index: number) => void
 }): ReactElement {
+    const { text } = part
     const amount = part('invoiceAmount')
     return (
         <table {...part('invoiceTable')} aria-labelledby={headingId}>
             <thead>
                 <tr>
-                    <th scope="col">No.</th>
-                    <th scope="col">Item</th>
+                    <th scope="col">{text('position', 'No.')}</th>
+                    <th scope="col">{text('item', 'Item')}</th>
                     <th scope="col" {...amount}>
-                        Quantity
+                        {text('quantity', 'Quantity')}
                     </th>
                     <th scope="col" {...amount}>
-                        Unit price
+                        {text('unitPrice', 'Unit price')}
                     </th>
-                    <th scope="col">VAT</th>
+                    <th scope="col">{text('tax', 'VAT')}</th>
                     <th scope="col" {...amount}>
-                        Net amount
+                        {text('netAmount', 'Net amount')}
                     </th>
                 </tr>
             </thead>

@@ -38,13 +38,11 @@ test('the viewer opens an existing PDF', async ({ page }) => {
 })
 
 /** The verdict of the validation in the invoice view. */
-const verdict = (data: Locator): Locator =>
+const verdict = (data: Locator, title = 'Validation'): Locator =>
     data
         .locator('section')
         .filter({
-            has: data
-                .page()
-                .getByRole('heading', { level: 3, name: 'Validation' }),
+            has: data.page().getByRole('heading', { level: 3, name: title }),
         })
         .getByRole('status')
 
@@ -66,18 +64,20 @@ test('the viewer compares and validates the data of a Factur-X PDF', async ({
     await expect(verdict(data)).toHaveText('Valid: no errors or warnings.')
 })
 
-test('the viewer shows an XRechnung and saves it as a PDF', async ({
+test('the viewer shows an XRechnung in German and saves it as a PDF', async ({
     page,
 }) => {
     await page.goto('/xrechnung')
-    const data = region(page, 'Invoice data')
+    const data = region(page, 'Rechnungsdaten')
     await expect(data.locator('dl > div').first()).toHaveText(
-        'Invoice numberRE-2026-0042',
+        'RechnungsnummerRE-2026-0042',
     )
-    await expect(verdict(data)).toHaveText('Valid: no errors or warnings.')
+    await expect(verdict(data, 'Prüfung')).toHaveText(
+        'Gültig: keine Fehler oder Warnungen.',
+    )
 
     const downloading = page.waitForEvent('download')
-    await invoiceButton(data, 'Download PDF').click()
+    await invoiceButton(data, 'PDF herunterladen').click()
     const download = await downloading
     expect(download.suggestedFilename()).toBe('xrechnung.pdf')
     const pdf = await readFile(await download.path())

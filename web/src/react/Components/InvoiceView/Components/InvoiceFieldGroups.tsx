@@ -16,8 +16,8 @@ export function InvoiceFieldGroups({
 }): ReactElement {
     return (
         <>
-            {groups.map((group) => (
-                <div key={group.title}>
+            {groups.map((group, index) => (
+                <div key={index}>
                     <h4 {...part('invoiceHeading')}>{group.title}</h4>
                     <InvoiceFieldList
                         part={part}

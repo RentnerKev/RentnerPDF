@@ -60,7 +60,12 @@ const startPrint = async (
     withPageDocument(async ({ frames }) => {
         const controller = new AbortController()
         const errors: unknown[] = []
-        printPdf(pdf, controller.signal, (error) => void errors.push(error))
+        printPdf(
+            pdf,
+            controller.signal,
+            (error) => void errors.push(error),
+            'PDF',
+        )
         await frames[0]!.file
         await run(frames[0]!, controller, errors)
     })
@@ -79,7 +84,7 @@ describe('a print', () => {
 
     test('does not start for a viewer that is gone', async () => {
         await withPageDocument(async ({ frames }) => {
-            printPdf(pdf, AbortSignal.abort(), () => {})
+            printPdf(pdf, AbortSignal.abort(), () => {}, 'PDF')
             expect(frames).toEqual([])
         })
     })
@@ -110,7 +115,9 @@ describe('a print', () => {
             const failure = new Error('blocked')
             refuse(failure)
             const { signal } = new AbortController()
-            expect(() => printPdf(pdf, signal, () => {})).toThrow(failure)
+            expect(() => printPdf(pdf, signal, () => {}, 'PDF')).toThrow(
+                failure,
+            )
         })
     })
 })
