@@ -18,7 +18,6 @@ use crate::interpreter::util::hash128;
 use cmap::CMap;
 use outline::OutlineFont;
 use program::FontProgram;
-use std::borrow::Cow;
 use std::cell::RefCell;
 use std::fmt::Debug;
 use std::ops::Deref;
@@ -773,19 +772,15 @@ pub(crate) fn unicode_from_name(name: &str) -> Option<char> {
 }
 
 pub(crate) fn read_to_unicode(dict: &Dict<'_>, cmap_resolver: &CMapResolverFn) -> Option<CMap> {
-    dict.get::<Stream<'_>>(TO_UNICODE)
-        .and_then(|s| s.decoded_data().ok())
-        // See PDFJS-11915, where `Identity-H` is used for `ToUnicode`. I don't
-        // believe it's valid, but at least mupdf seems to be able to deal with it.
-        .or_else(|| {
-            dict.get::<Name<'_>>(TO_UNICODE)
-                .and_then(|name| (cmap_resolver)(CMapName::from_bytes(name.as_ref())))
-                .map(|d| Cow::Owned(d.to_vec()))
-        })
-        .and_then(|data| {
-            let cmap_resolver = cmap_resolver.clone();
-            CMap::parse(&data, move |name| (cmap_resolver)(name))
-        })
+    if let Some(stream) = dict.get::<Stream<'_>>(TO_UNICODE) {
+        return CMap::from_stream(&stream, |name| (cmap_resolver)(name));
+    }
+
+    // See PDFJS-11915, where `Identity-H` is used for `ToUnicode`. I don't
+    // believe it's valid, but at least mupdf seems to be able to deal with it.
+    let name = dict.get::<Name<'_>>(TO_UNICODE)?;
+    let data = (cmap_resolver)(CMapName::from_bytes(name.as_ref()))?;
+    CMap::parse(data, |name| (cmap_resolver)(name))
 }
 
 // When mapping to glyphs, some fonts might only have a glyph for the "normalized"

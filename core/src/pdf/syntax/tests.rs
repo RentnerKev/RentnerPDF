@@ -1,4 +1,4 @@
-use super::object::{ObjRef, Object};
+use super::object::{ObjRef, Object, Stream};
 use super::{Filter, FilterParams, LoadPdfError, Pdf, decode_filter};
 
 fn object(pdf: &mut Vec<u8>, id: u32, generation: i32, body: &[u8]) -> usize {
@@ -236,4 +236,105 @@ fn data_filters_honor_ascii_groups_lzw_codes_and_predictor_rows() {
         decode_filter(&tiff, Filter::Flate, params).as_deref(),
         Some(&[0b01_10_11_00][..])
     );
+}
+
+/// The document of [`basic`] and `count` streams with a wrong length and without `endstream`,
+/// which only follows them in `tail`.
+fn damaged_streams(count: u32, tail: &[u8], with_table: bool) -> Vec<u8> {
+    let (mut data, previous) = basic();
+    if !with_table {
+        data.truncate(previous);
+    }
+    let mut entries = Vec::new();
+    for id in 5..5 + count {
+        let at = object(&mut data, id, 0, b"<< /Length 7 >>\nstream\nq Q q Q");
+        entries.push((id, at, 0, 'n'));
+    }
+    data.extend_from_slice(tail);
+    if with_table {
+        table(
+            &mut data,
+            &entries,
+            &format!("/Size {} /Prev {previous}", 5 + count),
+        );
+    }
+    data
+}
+
+#[test]
+fn damaged_streams_are_searched_in_linear_time() -> Result<(), &'static str> {
+    const COUNT: u32 = 2000;
+    for (tail, with_table) in [
+        (&b""[..], true),
+        // Without a table the reader looks for the objects, and tries to read each stream.
+        (b"", false),
+        (b" \nendstream\n", true),
+    ] {
+        let work = |count| {
+            let data = damaged_streams(count, tail, with_table);
+            super::parse_work(&data, u64::MAX).map(|work| work.bytes)
+        };
+        let half = work(COUNT / 2).map_err(|_| "half of the streams")?;
+        let all = work(COUNT).map_err(|_| "all streams")?;
+        assert!(all < half * 21 / 10, "{half} bytes, then {all}");
+
+        let data = damaged_streams(COUNT, tail, with_table);
+        let doc = Pdf::new(data).map_err(|_| "damaged PDF")?;
+        let page = doc.pages().first().ok_or("page")?;
+        assert_eq!(page.page_stream(), Some(&b"old"[..]));
+        let ids = doc.xref().ids_in_file_order();
+        assert_eq!(ids.len(), 4 + COUNT as usize);
+        // Every lookup reads the stream again.
+        for _ in 0..3 {
+            for &id in &ids[4..] {
+                let stream = doc.xref().get::<Stream>(id);
+                assert_eq!(stream.is_some(), !tail.is_empty());
+                if let Some(stream) = stream {
+                    assert!(stream.raw_data().starts_with(b"q Q q Q\nendobj"));
+                    assert!(stream.raw_data().ends_with(b"q Q q Q\nendobj"));
+                }
+            }
+        }
+        let file = doc.xref().file(doc.data()).ok_or("bytes of the file")?;
+        let searched = file.searched();
+        assert!(searched <= doc.data().len() + 10, "{searched} bytes");
+    }
+    Ok(())
+}
+
+#[test]
+fn stream_bytes_a_page_copies_several_times_are_charged() -> Result<(), &'static str> {
+    // The work of a page with 40 streams, their bytes in all and those of the file.
+    let measure = |end: &[u8]| {
+        let (mut data, previous) = basic();
+        let forms: String = (5..45).map(|id| format!("/F{id} {id} 0 R ")).collect();
+        let page = format!("<< /Type /Page /Resources << /XObject << {forms} >> >> >>");
+        let mut entries = vec![(3, object(&mut data, 3, 0, page.as_bytes()), 0, 'n')];
+        for id in 5..45 {
+            let stream = [b"<< >>\nstream\n", &[b'q'; 500][..], end].concat();
+            entries.push((id, object(&mut data, id, 0, &stream), 0, 'n'));
+        }
+        data.extend_from_slice(b"\nendstream\n");
+        table(
+            &mut data,
+            &entries,
+            &format!("/Size 45 /Prev {previous} /Root 1 0 R"),
+        );
+        let parse = super::parse_work(&data, u64::MAX).map_err(|_| "parse work")?;
+        let doc = Pdf::new(data).map_err(|_| "PDF")?;
+        let work =
+            super::content_work(&doc, 0, u64::MAX, &parse, true).map_err(|_| "content work")?;
+        let copied: usize = doc.xref().ids_in_file_order()[4..]
+            .iter()
+            .filter_map(|&id| doc.xref().get::<Stream>(id))
+            .map(|stream| stream.raw_data().len())
+            .sum();
+        Ok::<_, &'static str>((work, copied as u64, doc.data().len() as u64))
+    };
+    let (sound, copied, _) = measure(b"\nendstream")?;
+    assert_eq!(copied, 40 * 500);
+    let (overlapping, copied, length) = measure(b"")?;
+    assert!(copied > 10 * length, "{copied} of {length} bytes");
+    assert_eq!(overlapping, sound + copied - length);
+    Ok(())
 }

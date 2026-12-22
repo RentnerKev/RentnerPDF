@@ -102,16 +102,9 @@ impl TrueTypeFont {
         }
 
         match &self.kind {
-            Kind::Embedded(e) => e
-                .code_to_name(code as u8)
-                .and_then(|name| glyph_name_to_unicode(name, e.is_zapf_dingbats)),
+            Kind::Embedded(e) => e.char_code_to_unicode(code as u8),
             Kind::Standard(s) => s.char_code_to_unicode(code as u8),
         }
-
-        // TODO: The test PDFs below fail (but mutool can render them correctly).
-        // There is likely some other strategy that requires processing the font tables
-        // tests/pdfs/custom/font_truetype_7.pdf
-        // tests/pdfs/custom/font_truetype_6.pdf
     }
 }
 
@@ -180,14 +173,45 @@ impl EmbeddedKind {
             .unwrap_or(false)
     }
 
-    fn code_to_name(&self, code: u8) -> Option<&str> {
+    /// The glyph name that the PDF gives `code`.
+    fn encoded_name(&self, code: u8) -> Option<&str> {
         self.differences
             .get(&code)
             .map(|s| s.as_str())
             .or_else(|| self.encoding.map_code(code))
+    }
+
+    fn code_to_name(&self, code: u8) -> Option<&str> {
+        self.encoded_name(code)
             // See PDFJS-6410 - PDF has no base encoding, so let's fallback to
             // standard here.
             .or_else(|| standard::get(code))
+    }
+
+    /// Whether the glyph of a code is the one with the name of the code.
+    fn selects_by_name(&self) -> bool {
+        self.base_font.has_cff_outlines() || self.is_non_symbolic()
+    }
+
+    fn char_code_to_unicode(&self, code: u8) -> Option<BfString> {
+        let unicode = |name| glyph_name_to_unicode(name, self.is_zapf_dingbats);
+        let encoded = self.encoded_name(code);
+        let standard = || encoded.is_none().then(|| standard::get(code)).flatten();
+        let from_font = || {
+            Some(self.map_code(code))
+                .filter(|glyph| *glyph != GlyphId::NOTDEF)
+                .and_then(|glyph| self.base_font.glyph_text(glyph))
+        };
+
+        if let Some(text) = encoded.and_then(unicode) {
+            Some(text)
+        } else if self.selects_by_name() {
+            standard().and_then(unicode).or_else(from_font)
+        } else {
+            // The codes of a symbolic font are its own, so the font knows better what they
+            // mean than the standard encoding.
+            from_font().or_else(|| standard().and_then(unicode))
+        }
     }
 
     fn map_code(&self, code: u8) -> GlyphId {
