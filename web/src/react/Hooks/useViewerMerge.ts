@@ -37,10 +37,12 @@ export function useViewerMerge({ pages, arrange, announce }: ViewerMergeProps) {
         picker.value = ''
         if (!added.length) return
         arrange((arranged) => addFiles(arranged, added))
-        announce(
-            added.length === 1
-                ? `${added[0]!.name} added`
-                : `${added.length} PDFs added`,
+        const { name } = added[0]!
+        const count = added.length
+        announce((text) =>
+            count === 1
+                ? text('fileAdded', `${name} added`, name)
+                : text('filesAdded', `${count} PDFs added`, count),
         )
     }
     const handleMove = (file: ViewerFile, step: -1 | 1) => {
@@ -48,11 +50,22 @@ export function useViewerMerge({ pages, arrange, announce }: ViewerMergeProps) {
         if (moved === pages) return
         arrange(() => moved)
         const place = moved.files.findIndex(({ id }) => id === file.id) + 1
-        announce(`${fileLabel(file)} is now number ${place}`)
+        announce((text) => {
+            const name = fileLabel(file, text)
+            return text(
+                'fileMoved',
+                `${name} is now number ${place}`,
+                name,
+                place,
+            )
+        })
     }
     const handleRemove = (file: ViewerFile) => {
         arrange((arranged) => removeFile(arranged, file.id))
-        announce(`${fileLabel(file)} removed`)
+        announce((text) => {
+            const name = fileLabel(file, text)
+            return text('fileRemoved', `${name} removed`, name)
+        })
         // The button that had the focus is gone.
         const button = addButton.current as unknown as Focusable | null
         button?.focus()

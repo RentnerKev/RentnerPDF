@@ -76,11 +76,13 @@ export function usePdfViewerLogic(
         classNames,
         theme: initialTheme = 'auto',
         unstyled = false,
+        language,
     } = usePdfViewerAppearance(props)
     const part = useMemo(
-        () => viewerParts(classNames, className, tooltip),
-        [classNames, className, tooltip],
+        () => viewerParts(classNames, className, tooltip, language),
+        [classNames, className, tooltip, language],
     )
+    const { text } = part
     const viewer = useRef<HTMLElement>(null)
     const viewport = useRef<HTMLDivElement>(null)
     const nextScroll = useRef<{ top: number; horizontalCenter: number }>(
@@ -169,6 +171,7 @@ export function usePdfViewerLogic(
         nextScroll,
     )
     const pageCount = layout.pages.length
+    const percent = Math.round(scale * 100)
     const zoom = viewerZoomStops(scale)
 
     const goToPage = useCallback<ViewerPageNavigation>(
@@ -224,6 +227,7 @@ export function usePdfViewerLogic(
         goToPage,
         handleError,
         props,
+        text,
     )
     const forms = useViewerForms(pdf, session, onFormChange)
     const handleSidebarTab = useCallback(
@@ -258,6 +262,7 @@ export function usePdfViewerLogic(
         forms,
         formFonts,
         annotations.state.items,
+        text('printFrame', 'PDF print preview'),
     )
     const arrangement = useViewerArrangement(session, pageCount)
     const fullscreen = useViewerFullscreen(viewer, handleError)
@@ -475,7 +480,7 @@ export function usePdfViewerLogic(
             pageCount,
             canGoBack: activePage > 0,
             canGoForward: activePage + 1 < pageCount,
-            zoomLabel: `${Math.round(scale * 100)}%`,
+            zoomLabel: text('percent', `${percent}%`, percent),
             canZoomOut: pageCount > 0 && zoom.below !== undefined,
             canZoomIn: pageCount > 0 && zoom.above !== undefined,
             rotation,

@@ -43,10 +43,10 @@
 //   6. not found.
 import type {
     XmlInvoice,
-    XmlInvoiceParty,
     XmlInvoiceValue,
 } from '../../../invoice/Types/xml-invoice.ts'
 import type { PdfHighlight, PdfTextRun } from '../../../viewer/core.ts'
+import type { ViewerMessage, ViewerText } from '../../Types/viewer-language.ts'
 import type { ViewerAnnotation } from '../../viewer-annotations.ts'
 import { invoiceLabels } from './invoice-labels.ts'
 import {
@@ -79,6 +79,7 @@ import {
 } from './invoice-text.ts'
 import type {
     InvoiceComparedField,
+    InvoiceComparedText,
     InvoiceComparedValue,
     InvoiceComparison,
     InvoiceComparisonStatus,
@@ -89,7 +90,6 @@ import type {
     InvoicePageText,
     InvoiceValueKind,
 } from './Types/invoice-comparison.ts'
-import type { InvoiceText } from './Types/invoice-view.ts'
 
 /** A label found on a page. */
 interface LabelHit {
@@ -156,10 +156,13 @@ const statusOrder: readonly InvoiceComparisonStatus[] = [
     'missing',
     'match',
 ]
-const invalid: Readonly<Partial<Record<InvoiceValueKind, string>>> = {
-    amount: 'The invoice data has no decimal number here.',
-    rate: 'The invoice data has no decimal number here.',
-    date: 'The invoice data has no date of the calendar here.',
+const noNumber: ViewerMessage = (text) =>
+    text('noNumber', 'The invoice data has no decimal number here.')
+const invalid: Readonly<Partial<Record<InvoiceValueKind, ViewerMessage>>> = {
+    amount: noNumber,
+    rate: noNumber,
+    date: (text) =>
+        text('noDate', 'The invoice data has no date of the calendar here.'),
 }
 
 const isLetterOrDigit = (char: string | undefined) =>
@@ -193,144 +196,163 @@ export function comparedValues(invoice: XmlInvoice): InvoiceComparedValue[] {
     const values: InvoiceComparedValue[] = []
     const add = (
         key: string,
-        label: string,
+        label: ViewerMessage,
         kind: InvoiceValueKind,
         target: InvoiceLabelTarget | undefined,
         xml: XmlInvoiceValue | undefined,
-        text: InvoiceText | undefined,
+        text: InvoiceComparedText = () => plainText(xml),
     ) => {
-        if (xml?.value && text)
+        if (xml?.value)
             values.push({ key, label, kind, target, value: xml.value, text })
+    }
+    const addDate = (key: 'issueDate' | 'dueDate', label: ViewerMessage) => {
+        const date = invoice[key]
+        add(key, label, 'date', key, date, (text) => dateText(text, date))
     }
     add(
         'number',
-        'Invoice number',
+        (text) => text('invoiceNumber', 'Invoice number'),
         'identifier',
         'number',
         invoice.number,
-        plainText(invoice.number),
     )
-    add(
-        'issueDate',
-        'Issue date',
-        'date',
-        'issueDate',
-        invoice.issueDate,
-        dateText(invoice.issueDate),
+    addDate('issueDate', (text) => text('issueDate', 'Issue date'))
+    addDate('dueDate', (text) => text('dueDate', 'Due date'))
+    const addVatId = (
+        key: 'seller' | 'buyer' | 'taxRepresentative',
+        label: ViewerMessage,
+    ) => add(`${key}.vatId`, label, 'account', 'vatId', invoice[key]?.vatId)
+    const addName = (key: 'seller' | 'buyer', label: ViewerMessage) =>
+        add(`${key}.name`, label, 'name', undefined, invoice[key]?.name)
+    addName('seller', (text) => text('sellerName', 'Seller name'))
+    addVatId('seller', (text) => text('sellerVatId', 'Seller VAT ID'))
+    addName('buyer', (text) => text('buyerName', 'Buyer name'))
+    addVatId('buyer', (text) => text('buyerVatId', 'Buyer VAT ID'))
+    addVatId('taxRepresentative', (text) =>
+        text('taxRepresentativeVatId', 'Tax representative VAT ID'),
     )
-    add(
-        'dueDate',
-        'Due date',
-        'date',
-        'dueDate',
-        invoice.dueDate,
-        dateText(invoice.dueDate),
-    )
-    const parties: readonly (readonly [
-        key: string,
-        name: string,
-        party: XmlInvoiceParty | undefined,
-    ])[] = [
-        ['seller', 'Seller', invoice.seller],
-        ['buyer', 'Buyer', invoice.buyer],
-        ['taxRepresentative', 'Tax representative', invoice.taxRepresentative],
-    ]
-    for (const [key, name, party] of parties) {
-        if (key !== 'taxRepresentative')
-            add(
-                `${key}.name`,
-                `${name} name`,
-                'name',
-                undefined,
-                party?.name,
-                plainText(party?.name),
-            )
-        add(
-            `${key}.vatId`,
-            `${name} VAT ID`,
-            'account',
-            'vatId',
-            party?.vatId,
-            plainText(party?.vatId),
-        )
-    }
     const ibans = invoice.payment.means
         .map((means) => means.creditTransfer?.accountId)
         .filter((account) => ibanPattern.test(account?.value ?? ''))
     ibans.forEach((account, index) =>
         add(
             `iban.${index}`,
-            ibans.length === 1 ? 'IBAN' : `IBAN ${index + 1}`,
+            (text) => {
+                const label = text('iban', 'IBAN')
+                return ibans.length === 1 ? label : `${label} ${index + 1}`
+            },
             'account',
             'iban',
             account,
-            accountText(account),
+            () => accountText(account),
         ),
     )
     const currency = invoice.currency?.value || undefined
     const { totals } = invoice
     const total = (
         key: keyof XmlInvoice['totals'],
-        label: string,
+        label: ViewerMessage,
         target: InvoiceLabelTarget,
         isOptional?: true,
     ) => {
         const value = totals[key]
         if (!isOptional || !isZero(value))
-            add(
-                `totals.${key}`,
-                label,
-                'amount',
-                target,
-                value,
-                amountText(value, currency),
+            add(`totals.${key}`, label, 'amount', target, value, (text) =>
+                amountText(text, value, currency),
             )
     }
-    total('lineNetAmount', 'Sum of line net amounts', 'lineNet')
-    total('allowanceTotal', 'Allowances', 'allowances', true)
-    total('chargeTotal', 'Charges', 'charges', true)
-    total('taxExclusive', 'Total without VAT', 'taxExclusive')
-    total('taxTotal', 'VAT', 'taxTotal')
-    total('taxInclusive', 'Total with VAT', 'taxInclusive')
-    total('prepaidAmount', 'Paid in advance', 'prepaid', true)
-    total('roundingAmount', 'Rounding', 'rounding', true)
-    total('payableAmount', 'Amount due', 'payable')
+    total(
+        'lineNetAmount',
+        (text) => text('lineNetAmount', 'Sum of line net amounts'),
+        'lineNet',
+    )
+    total(
+        'allowanceTotal',
+        (text) => text('allowanceTotal', 'Allowances'),
+        'allowances',
+        true,
+    )
+    total(
+        'chargeTotal',
+        (text) => text('chargeTotal', 'Charges'),
+        'charges',
+        true,
+    )
+    total(
+        'taxExclusive',
+        (text) => text('taxExclusive', 'Total without VAT'),
+        'taxExclusive',
+    )
+    total('taxTotal', (text) => text('taxTotal', 'VAT'), 'taxTotal')
+    total(
+        'taxInclusive',
+        (text) => text('taxInclusive', 'Total with VAT'),
+        'taxInclusive',
+    )
+    total(
+        'prepaidAmount',
+        (text) => text('prepaidAmount', 'Paid in advance'),
+        'prepaid',
+        true,
+    )
+    total(
+        'roundingAmount',
+        (text) => text('roundingAmount', 'Rounding'),
+        'rounding',
+        true,
+    )
+    total(
+        'payableAmount',
+        (text) => text('payableAmount', 'Amount due'),
+        'payable',
+    )
     const rates = invoice.taxBreakdown.map(
-        ({ tax }) => rateText(tax?.rate)?.shown ?? tax?.category?.value ?? '',
+        ({ tax }) => tax?.rate?.value || tax?.category?.value,
     )
     invoice.taxBreakdown.forEach(({ tax, taxableAmount, taxAmount }, index) => {
-        const rate = rates[index]!
-        const category = tax?.category?.value
+        const rate = rates[index]
+        const category = tax?.category?.value ?? ''
         // Two breakdowns of one rate differ by their category.
-        const at =
-            rates.indexOf(rate) !== rates.lastIndexOf(rate) && category
-                ? `${rate} (${category})`
-                : rate
+        const isShared = rates.indexOf(rate) !== rates.lastIndexOf(rate)
+        const at = (text: ViewerText) => {
+            const shown = rateText(text, tax?.rate)?.shown ?? category
+            return isShared && category ? `${shown} (${category})` : shown
+        }
         const key = `taxBreakdown.${index}`
         if (!isZero(tax?.rate))
             add(
                 `${key}.rate`,
-                'VAT rate',
+                (text) => text('taxRate', 'VAT rate'),
                 'rate',
                 'rate',
                 tax?.rate,
-                rateText(tax?.rate),
+                (text) => rateText(text, tax?.rate),
             )
         add(
             `${key}.taxableAmount`,
-            `Taxable amount at ${at}`,
+            (text) => {
+                const shown = at(text)
+                return text(
+                    'taxableAmountAt',
+                    `Taxable amount at ${shown}`,
+                    shown,
+                )
+            },
             'amount',
             'taxableAmount',
             taxableAmount,
-            amountText(taxableAmount, currency),
+            (text) => amountText(text, taxableAmount, currency),
         )
         add(
             `${key}.taxAmount`,
-            `VAT at ${at}`,
+            (text) => {
+                const shown = at(text)
+                return text('taxAmountAt', `VAT at ${shown}`, shown)
+            },
             'amount',
             'taxAmount',
             taxAmount,
-            amountText(taxAmount, currency),
+            (text) => amountText(text, taxAmount, currency),
         )
     })
     return values
@@ -660,20 +682,20 @@ function uniquePlaces(places: readonly InvoicePagePlace[]): InvoicePagePlace[] {
         .toSorted((a, b) => a.page - b.page || a.start - b.start)
 }
 
-const quoted = (places: readonly InvoicePagePlace[]) => {
-    const shown = [...new Set(places.map((place) => `“${place.shown}”`))]
-    return shown.length === 1
-        ? shown[0]
-        : `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}`
-}
+/** The entries of a list in a sentence. */
+const listed = (text: ViewerText, entries: readonly (string | number)[]) =>
+    entries.length === 1
+        ? String(entries[0])
+        : `${entries.slice(0, -1).join(', ')} ${text('and', 'and')} ${entries.at(-1)}`
 
-const pageList = (pages: readonly number[]) =>
-    pages.length === 1
-        ? `Page ${pages[0]! + 1} has`
-        : `Pages ${pages
-              .slice(0, -1)
-              .map((page) => page + 1)
-              .join(', ')} and ${pages.at(-1)! + 1} have`
+/** What the pages write, each once and in quotes. */
+const quoted = (text: ViewerText, places: readonly InvoicePagePlace[]) =>
+    listed(
+        text,
+        [...new Set(places.map(({ shown }) => shown))].map((shown) =>
+            text('quoted', `“${shown}”`, shown),
+        ),
+    )
 
 /** The status of a value by the rules at the top of this file. */
 function decide(
@@ -690,7 +712,11 @@ function decide(
     if (textless.length === pageCount)
         return {
             status: 'unclear',
-            detail: 'The pages have no text to compare, as in a scan.',
+            detail: (text) =>
+                text(
+                    'noPageText',
+                    'The pages have no text to compare, as in a scan.',
+                ),
             places: [],
         }
     const { same, ambiguous, found } = evidence
@@ -702,13 +728,29 @@ function decide(
     if (same.length && differs.length)
         return {
             status: 'unclear',
-            detail: `The pages show it and ${quoted(differs)} under the same label.`,
+            detail: (text) => {
+                const values = quoted(text, differs)
+                return text(
+                    'valueAndOthers',
+                    `The pages show it and ${values} under the same label.`,
+                    values,
+                )
+            },
             places: [...same, ...differs],
         }
     if (differs.length)
         return {
             status: 'different',
-            detail: `The ${new Set(differs.map(({ page }) => page)).size === 1 ? 'page shows' : 'pages show'} ${quoted(differs)}.`,
+            detail: (text) => {
+                const values = quoted(text, differs)
+                const { size } = new Set(differs.map(({ page }) => page))
+                return text(
+                    'otherValues',
+                    `The ${size === 1 ? 'page shows' : 'pages show'} ${values}.`,
+                    values,
+                    size,
+                )
+            },
             places: differs,
         }
     if (isFound)
@@ -720,7 +762,14 @@ function decide(
     if (ambiguous.length)
         return {
             status: 'unclear',
-            detail: `The pages show ${quoted(ambiguous)}, which can be read in more than one way.`,
+            detail: (text) => {
+                const values = quoted(text, ambiguous)
+                return text(
+                    'ambiguousValues',
+                    `The pages show ${values}, which can be read in more than one way.`,
+                    values,
+                )
+            },
             places: ambiguous,
         }
     if (
@@ -729,13 +778,25 @@ function decide(
     )
         return {
             status: 'unclear',
-            detail: 'It is too short to look for without a label beside it.',
+            detail: (text) =>
+                text(
+                    'shortValue',
+                    'It is too short to look for without a label beside it.',
+                ),
             places: [],
         }
     if (textless.length)
         return {
             status: 'unclear',
-            detail: `It is not found. ${pageList(textless)} no text to compare.`,
+            detail: (text) => {
+                const pages = textless.map((page) => page + 1)
+                const isOne = pages.length === 1
+                return text(
+                    'notFoundWithoutText',
+                    `It is not found. Page${isOne ? '' : 's'} ${listed(text, pages)} ha${isOne ? 's' : 've'} no text to compare.`,
+                    pages,
+                )
+            },
             places: [],
         }
     return { status: 'missing', detail: undefined, places: [] }
@@ -794,10 +855,11 @@ export function compareInvoice(
             if (box && jumps.at(-1)?.page !== place.page)
                 jumps.push({ page: place.page, top: box.y, left: box.x })
         }
+        const { key, label, text } = value
         return {
-            key: value.key,
-            label: value.label,
-            text: value.text,
+            key,
+            label,
+            text,
             status,
             detail,
             jumps,

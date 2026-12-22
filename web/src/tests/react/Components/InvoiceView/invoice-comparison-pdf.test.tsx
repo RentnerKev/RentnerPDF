@@ -15,6 +15,7 @@ import { readXmlInvoice } from '../../../../invoice/read-xml-invoice.ts'
 import { compareInvoice } from '../../../../react/Components/InvoiceView/invoice-comparison.ts'
 import { invoicePageText } from '../../../../react/Components/InvoiceView/invoice-page-text.ts'
 import type { InvoiceComparison } from '../../../../react/Components/InvoiceView/Types/invoice-comparison.ts'
+import { viewerText } from '../../../../react/viewer-text.ts'
 import { openPdf } from '../../../../viewer/core.ts'
 import { fixture } from '../../../fixtures.ts'
 import { eInvoiceSamples } from '../../../standards/e-invoices.tsx'
@@ -49,7 +50,7 @@ const statuses = ({ fields }: InvoiceComparison) =>
     Object.fromEntries(
         fields.map(({ key, status, detail }) => [
             key,
-            detail ? `${status}: ${detail}` : status,
+            detail ? `${status}: ${detail(viewerText())}` : status,
         ]),
     )
 
@@ -195,7 +196,7 @@ describe('the Factur-X fixture of #320', () => {
         const comparison = await comparePdf(scan)
         expect(
             comparison.fields.map(
-                ({ status, detail }) => `${status}: ${detail}`,
+                ({ status, detail }) => `${status}: ${detail?.(viewerText())}`,
             ),
         ).toEqual(
             Object.keys(allMatching).map(

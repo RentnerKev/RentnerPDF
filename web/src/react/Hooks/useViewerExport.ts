@@ -5,6 +5,7 @@ import {
     type MouseEvent,
 } from 'react'
 import type { PageArrangement, ViewerExportProps } from '../Types/viewer.ts'
+import type { ViewerMessage } from '../Types/viewer-language.ts'
 import {
     describeExportError,
     exportParts,
@@ -21,19 +22,8 @@ import { useThumbnailList } from './useThumbnailList.ts'
 const countPages = (count: number) =>
     count === 1 ? '1 page' : `${count} pages`
 
-/** Says what happened to the selection, for people who cannot see the list. */
-function describeChange(
-    { selected }: PageArrangement,
-    single: (page: number) => string,
-    several: string,
-): string {
-    const [page] = selected
-    return selected.size === 1 && page !== undefined
-        ? `Page ${page + 1} ${single(page)}`
-        : `${countPages(selected.size)} ${several}`
-}
-
 export function useViewerExport({
+    part: { text },
     pages,
     arrange,
     activePage,
@@ -45,7 +35,11 @@ export function useViewerExport({
     const current = pages.active ?? activePage
     const position = order.indexOf(current)
     const list = useThumbnailList(order.length, position)
-    const [message, setMessage] = useState<string>()
+    const [message, setMessage] = useState<ViewerMessage>()
+    const announce = useCallback(
+        (next: ViewerMessage) => setMessage(() => next),
+        [],
+    )
 
     const change = useCallback(
         (next: (pages: PageArrangement) => PageArrangement) => {
@@ -55,35 +49,50 @@ export function useViewerExport({
         [arrange],
     )
 
+    // The messages say what happened to the selection, for people who cannot
+    // see the list.
+    const count = selected.size
+    const [first = 0] = selected
+    const number = first + 1
     const move = (step: -1 | 1) => {
-        if (!selected.size) return
+        if (!count) return
         const moved = movePages(pages, step)
         arrange(() => moved)
-        setMessage(
-            describeChange(
-                pages,
-                (page) => `is now number ${moved.order.indexOf(page) + 1}`,
-                step === -1 ? 'moved up' : 'moved down',
-            ),
+        const place = moved.order.indexOf(first) + 1
+        announce((text) =>
+            count === 1
+                ? text(
+                      'pageMoved',
+                      `Page ${number} is now number ${place}`,
+                      number,
+                      place,
+                  )
+                : step === -1
+                  ? text('pagesMovedUp', `${count} pages moved up`, count)
+                  : text('pagesMovedDown', `${count} pages moved down`, count),
         )
     }
     const rotate = () => {
-        if (!selected.size) return
+        if (!count) return
         const rotated = rotatePages(pages)
         arrange(() => rotated)
-        setMessage(
-            describeChange(
-                pages,
-                (page) => `is turned by ${pageRotation(rotated, page)}°`,
-                'turned by 90°',
-            ),
+        const degrees = pageRotation(rotated, first)
+        announce((text) =>
+            count === 1
+                ? text(
+                      'pageTurned',
+                      `Page ${number} is turned by ${degrees}°`,
+                      number,
+                      degrees,
+                  )
+                : text('pagesTurned', `${count} pages turned by 90°`, count),
         )
     }
     const toggleAll = () => change(toggleAllPages)
     const runExport = async () => {
         setMessage(undefined)
         const error = await onExport(exportParts(pages))
-        if (error !== undefined) setMessage(describeExportError(error, pages))
+        if (error !== undefined) announce(describeExportError(error, pages))
     }
 
     const handlePage = useCallback(
@@ -131,7 +140,7 @@ export function useViewerExport({
         event.preventDefault()
     }
 
-    const isComplete = selected.size === order.length
+    const isComplete = count === order.length
     return {
         state: {
             ...list.state,
@@ -139,15 +148,28 @@ export function useViewerExport({
             isComplete,
             exportLabel:
                 files.length > 1
-                    ? `Merge ${files.length} PDFs`
-                    : selected.size && !isComplete
-                      ? `Export ${countPages(selected.size)}`
-                      : 'Export all pages',
+                    ? text(
+                          'mergeFiles',
+                          `Merge ${files.length} PDFs`,
+                          files.length,
+                      )
+                    : count && !isComplete
+                      ? text(
+                            'exportSelectedPages',
+                            `Export ${countPages(count)}`,
+                            count,
+                        )
+                      : text('exportPagesButton', 'Export all pages'),
             status:
-                message ??
-                (selected.size
-                    ? `${selected.size} of ${countPages(order.length)} selected`
-                    : 'No pages selected'),
+                message?.(text) ??
+                (count
+                    ? text(
+                          'pagesSelected',
+                          `${count} of ${countPages(order.length)} selected`,
+                          count,
+                          order.length,
+                      )
+                    : text('noPagesSelected', 'No pages selected')),
         },
         handler: {
             handleScroll: list.handler.handleScroll,
@@ -158,7 +180,7 @@ export function useViewerExport({
             handleMoveDown: () => move(1),
             handleRotate: rotate,
             handleExport: () => void runExport(),
-            handleAnnounce: setMessage,
+            handleAnnounce: announce,
         },
         refs: list.refs,
     }

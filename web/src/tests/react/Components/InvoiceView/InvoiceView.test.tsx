@@ -4,9 +4,11 @@ import * as React from 'react'
 import { readXmlInvoice } from '../../../../invoice/read-xml-invoice.ts'
 import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.ts'
 import { InvoiceView } from '../../../../react/Components/InvoiceView/InvoiceView.tsx'
+import type { PdfViewerLanguage } from '../../../../react/Types/viewer-language.ts'
 import { viewerParts } from '../../../../react/viewer-styles.ts'
 import { fixture } from '../../../fixtures.ts'
 import { fire, withReactRoot, type HostElement } from '../../client-root.ts'
+import { markedGerman, unmarkedTexts } from '../../marked-language.ts'
 import { manyLinesInvoice } from './many-lines.ts'
 
 // React exposes act() in its development build.
@@ -33,13 +35,14 @@ const cells = (table: HostElement) =>
 async function withInvoiceView(
     invoice: XmlInvoice,
     run: (view: HostElement) => Promise<void>,
+    language?: PdfViewerLanguage,
 ): Promise<void> {
     const errors: unknown[] = []
     await withReactRoot(async (root, container) => {
         await React.act(async () =>
             root.render(
                 <InvoiceView
-                    part={viewerParts()}
+                    part={viewerParts({}, undefined, undefined, language)}
                     invoice={invoice}
                     onError={(error) => void errors.push(error)}
                 />,
@@ -206,4 +209,58 @@ clientTest('shows an invoice with many line items', async () => {
         expect(cells(table)).toHaveLength(401)
         expect(cells(table)[400]).toEqual(['DescriptionBatch 8'])
     })
+})
+
+clientTest('has each label and name from the language', async () => {
+    await withInvoiceView(
+        await creditNote(),
+        async (view) => {
+            const details = byTag(view, 'BUTTON').filter(
+                (button) => button.getAttribute('aria-expanded') === 'false',
+            )
+            for (const button of details)
+                // eslint-disable-next-line no-await-in-loop -- One line after another.
+                await fire(button, 'click')
+            const labels = ['H3', 'H4', 'TH', 'DT'].flatMap((tag) =>
+                byTag(view, tag),
+            )
+            expect(labels.length).toBeGreaterThan(80)
+            // The subject codes of the notes have no names.
+            expect(labels.flatMap(unmarkedTexts)).toEqual(['(AAI)', '(ADU)'])
+            const values = (label: string) =>
+                byTag(view, 'DT')
+                    .filter(({ textContent }) => textContent === `⟦${label}⟧`)
+                    .map((term) => term.parentNode!.children[1]!.textContent)
+            expect(values('Dokumentart')).toEqual(['⟦Gutschrift⟧ (381)'])
+            expect(values('Rechnungsdatum')).toEqual(['18.12.2026'])
+            expect(values('Abrechnungszeitraum')[0]).toBe(
+                '01.11.2026 – 30.11.2026',
+            )
+            const [lines, , taxes] = byTag(view, 'TABLE')
+            expect(cells(lines!)[0]).toEqual([
+                '1',
+                '▾ Network switch',
+                '2 ⟦Einheiten⟧ (C62)',
+                '100,00\u00a0€',
+                'S 19\u00a0%',
+                '195,00\u00a0€',
+            ])
+            expect(cells(taxes!)[1]).toEqual([
+                '⟦Steuerbefreit⟧ (E)Exempt from VAT (VATEX-EU-132)',
+                '0\u00a0%',
+                '50,00\u00a0€',
+                '0,00\u00a0€',
+            ])
+            // The XML keeps its own form behind the button.
+            await fire(byTag(view, 'BUTTON')[0]!, 'click')
+            expect(values('Rechnungsdatum')).toEqual(['20261218'])
+            expect(cells(lines!)[0]!.slice(2)).toEqual([
+                '2 C62',
+                '100.00',
+                'S 19',
+                '195.00',
+            ])
+        },
+        markedGerman,
+    )
 })

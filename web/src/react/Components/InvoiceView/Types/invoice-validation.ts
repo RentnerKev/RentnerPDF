@@ -80,6 +80,13 @@ export interface InvoiceFindingGroup {
     readonly findings: readonly InvoiceFindingItem[]
 }
 
+/** What the validation did not check, in a sentence. */
+export interface InvoiceUncheckedPart {
+    readonly message: string
+    /** The language of the viewer has no text for it. */
+    readonly isEnglish: boolean
+}
+
 /** A labelled fact of the validation, such as the profile. */
 export interface InvoiceValidationDetail {
     readonly label: string
@@ -94,8 +101,8 @@ export interface InvoiceValidationLogicResult {
         readonly summary: string
         /** The profile, the syntax and the rules that were checked. */
         readonly details: readonly InvoiceValidationDetail[]
-        /** What the validation did not check, in sentences. */
-        readonly unchecked: readonly string[]
+        /** What the validation did not check. */
+        readonly unchecked: readonly InvoiceUncheckedPart[]
         /** More findings than the list holds. */
         readonly isTruncated: boolean
         readonly groups: readonly InvoiceFindingGroup[]

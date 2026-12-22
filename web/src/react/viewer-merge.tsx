@@ -10,12 +10,13 @@ export function ViewerMerge(props: ViewerMergeProps): ReactElement {
     const { part, icons } = props
     const { state, handler, refs } = useViewerMerge(props)
     const { files } = state
+    const { text } = part
 
     // A button at the end of the list keeps the focus, so it is not disabled.
     const button = (
         action: 'moveFileUpButton' | 'moveFileDownButton' | 'removeFileButton',
         label: string,
-        text: string,
+        symbol: string,
         onClick: () => void,
         isOff = false,
     ) =>
@@ -28,15 +29,18 @@ export function ViewerMerge(props: ViewerMergeProps): ReactElement {
                 aria-disabled={isOff || undefined}
                 onClick={onClick}
             >
-                {icons?.[action] ?? text}
+                {icons?.[action] ?? symbol}
             </button>,
         )
     return (
         <>
             {files.length > 0 && (
-                <ol aria-label="PDFs to merge" {...part('mergeList')}>
+                <ol
+                    aria-label={text('mergeList', 'PDFs to merge')}
+                    {...part('mergeList')}
+                >
                     {files.map((file, index) => {
-                        const name = fileLabel(file)
+                        const name = fileLabel(file, text)
                         return (
                             <li key={file.id} {...part('mergeItem')}>
                                 <span {...part('mergeName')} title={name}>
@@ -44,14 +48,22 @@ export function ViewerMerge(props: ViewerMergeProps): ReactElement {
                                 </span>
                                 {button(
                                     'moveFileUpButton',
-                                    `Move ${name} up`,
+                                    text(
+                                        'moveFileUpButton',
+                                        `Move ${name} up`,
+                                        name,
+                                    ),
                                     '↑',
                                     () => handler.handleMove(file, -1),
                                     index === 0,
                                 )}
                                 {button(
                                     'moveFileDownButton',
-                                    `Move ${name} down`,
+                                    text(
+                                        'moveFileDownButton',
+                                        `Move ${name} down`,
+                                        name,
+                                    ),
                                     '↓',
                                     () => handler.handleMove(file, 1),
                                     index === files.length - 1,
@@ -59,7 +71,11 @@ export function ViewerMerge(props: ViewerMergeProps): ReactElement {
                                 {file.file &&
                                     button(
                                         'removeFileButton',
-                                        `Remove ${name}`,
+                                        text(
+                                            'removeFileButton',
+                                            `Remove ${name}`,
+                                            name,
+                                        ),
                                         '×',
                                         () => handler.handleRemove(file),
                                     )}
@@ -73,7 +89,7 @@ export function ViewerMerge(props: ViewerMergeProps): ReactElement {
                 accept="application/pdf,.pdf"
                 multiple
                 hidden
-                aria-label="PDFs to add"
+                aria-label={text('addFilesInput', 'PDFs to add')}
                 ref={refs.input}
                 onChange={handler.handleFiles}
             />
@@ -83,7 +99,7 @@ export function ViewerMerge(props: ViewerMergeProps): ReactElement {
                 ref={refs.addButton}
                 onClick={handler.handlePick}
             >
-                Add PDFs
+                {text('addFilesButton', 'Add PDFs')}
             </button>
         </>
     )

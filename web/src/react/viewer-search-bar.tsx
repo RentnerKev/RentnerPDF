@@ -10,17 +10,23 @@ export const ViewerSearchBar = memo(function ViewerSearchBar({
     icons,
 }: ViewerSearchBarProps): ReactElement {
     const button = viewerButtons(part, icons, false)
+    const { text } = part
     const empty = !search.matches.length
+    const label = text('searchInput', 'Find in document')
     const { focus } = search
     useEffect(() => focus(), [focus])
     return (
-        <div role="search" aria-label="PDF search" {...part('searchBar')}>
+        <div
+            role="search"
+            aria-label={text('searchBar', 'PDF search')}
+            {...part('searchBar')}
+        >
             <input
                 ref={search.input}
                 type="search"
                 form=""
-                aria-label="Find in document"
-                placeholder="Find in document"
+                aria-label={label}
+                placeholder={label}
                 maxLength={512}
                 {...part('input', 'searchInput')}
                 value={search.query}

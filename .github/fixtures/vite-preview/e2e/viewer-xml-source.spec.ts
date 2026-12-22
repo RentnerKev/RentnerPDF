@@ -304,6 +304,42 @@ test('saves the invoice as a PDF that the PDF engine writes in a worker', async 
     expect(written.text).toContain('RE-2026-0042')
 })
 
+test('writes the PDF of an invoice in the language of the viewer', async ({
+    page,
+}) => {
+    await openSources(page, '&fileName=RE-2026-0042&language=de')
+    await choose(page, Buffer.from(ciiInvoice('RE-2026-0042', '380')))
+    const data = page.getByRole('region', { name: 'Rechnungsdaten' })
+    await expect(data.locator('dl').first().locator(':scope > div')).toHaveText(
+        [
+            'RechnungsnummerRE-2026-0042',
+            'DokumentartRechnung (380)',
+            'Rechnungsdatum20.12.2026',
+            'WährungEuro (EUR)',
+            'ProfilXRECHNUNG',
+            'SyntaxCross Industry Invoice (CII)',
+        ],
+    )
+    await expect(button(page, 'XML herunterladen')).toBeVisible()
+    const saved = await download(page, 'PDF herunterladen')
+    const text = await page.evaluate(
+        async (bytes) => {
+            const opened = await window.openViewerCore(new Uint8Array(bytes))
+            try {
+                const content = await opened.getPageContent(0)
+                return content.text.map((run) => run.text).join(' ')
+            } finally {
+                opened.close()
+            }
+        },
+        [...saved],
+    )
+    expect(text).toContain('Rechnungsdatum 20.12.2026')
+    expect(text).toContain('Zahlbetrag')
+    expect(text).toContain('119,00')
+    expect(text).not.toContain('Amount due')
+})
+
 /** Holds the response to `path` until the test releases it. */
 async function holdResponse(page: Page, path: string, body: string | Buffer) {
     let release: (() => void) | undefined

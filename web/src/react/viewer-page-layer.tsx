@@ -244,12 +244,17 @@ export const ViewerPageLayer = memo(function ViewerPageLayer({
                     link.page >= pageCount
                 )
                     return null
+                const target = link.page + 1
                 return (
                     <a
                         key={i}
                         {...linkPart}
-                        href={'#page=' + String(link.page + 1)}
-                        aria-label={'Go to page ' + String(link.page + 1)}
+                        href={`#page=${target}`}
+                        aria-label={part.text(
+                            'goToPage',
+                            `Go to page ${target}`,
+                            target,
+                        )}
                         style={style}
                         onClick={(event) => {
                             event.preventDefault()
@@ -283,7 +288,11 @@ export const ViewerPageLayer = memo(function ViewerPageLayer({
                     role="note"
                     tabIndex={0}
                     {...part('pageComment')}
-                    aria-label={`Comment: ${comment.text}`}
+                    aria-label={part.text(
+                        'pageComment',
+                        `Comment: ${comment.text}`,
+                        comment.text,
+                    )}
                     title={comment.text}
                     style={{
                         position: 'absolute',

@@ -18,10 +18,11 @@ export const elementAt = (
 ): PageElement | undefined =>
     elements.findLast((element) => contains(element, x, y))
 
-/** The start of the element's text, or its `id` without any. */
+/** The start of the element's text, or else its `id` or `unnamed`. */
 export function elementLabel(
     element: PageElement,
     { text }: PdfPageContent,
+    unnamed: string,
 ): string {
     let label = ''
     for (const run of text) {
@@ -34,5 +35,5 @@ export function elementLabel(
         label += label === '' ? run.text : ` ${run.text}`
         if (label.length > MAX_LABEL) return `${label.slice(0, MAX_LABEL)}…`
     }
-    return label.trim() === '' ? (element.id ?? 'Element') : label
+    return label.trim() === '' ? (element.id ?? unnamed) : label
 }

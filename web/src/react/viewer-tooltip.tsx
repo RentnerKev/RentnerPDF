@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import { cloneElement, type ReactElement, type ReactNode } from 'react'
+import { cloneElement, type ReactElement } from 'react'
 import type { PdfViewerPart, PdfViewerToolbarIcons } from './Types/viewer.ts'
 import type { ViewerPart } from './viewer-styles.ts'
 
@@ -34,7 +34,13 @@ export function withTooltip(
     )
 }
 
-type ButtonPart = keyof PdfViewerToolbarIcons & PdfViewerPart
+/** Not those that name a file or a page. */
+type ButtonPart = Exclude<
+    keyof PdfViewerToolbarIcons & PdfViewerPart,
+    `${string}FileButton` | `moveFile${string}` | 'removeAnnotationButton'
+>
+/** The buttons whose visible text says less than their accessible name. */
+type LabelledButton = 'searchButton'
 
 export function viewerButtons(
     part: ViewerPart,
@@ -47,9 +53,11 @@ export function viewerButtons(
         shortcut: string,
         disabled: boolean,
         onClick: () => void,
-        text: ReactNode,
+        text: string,
         compact = false,
         expanded?: boolean,
+        // The texts of a button that does something else at the moment.
+        key: ButtonPart | 'exitFullscreenButton' | 'clearPagesButton' = action,
     ) =>
         withTooltip(
             part,
@@ -60,12 +68,15 @@ export function viewerButtons(
                     ? part('button', 'compactButton', action)
                     : part('button', action))}
                 disabled={disabled}
-                aria-label={label}
+                aria-label={part.text(key, label)}
                 aria-keyshortcuts={shortcut}
                 aria-expanded={expanded}
                 onClick={onClick}
             >
-                {icons?.[action] ?? text}
+                {icons?.[action] ??
+                    (compact
+                        ? text
+                        : part.text(`${key as LabelledButton}Text`, text))}
             </button>,
             nativeTitle,
         )

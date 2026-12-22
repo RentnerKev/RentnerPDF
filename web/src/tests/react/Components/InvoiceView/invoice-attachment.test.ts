@@ -9,7 +9,7 @@ const pdf = 'application/pdf'
 const binary = 'application/octet-stream'
 
 const saved = (name: string | undefined, mimeType?: string) =>
-    savedFile({ content: '', name, mimeType })
+    savedFile({ content: '', name, mimeType }, 'attachment')
 const nameOf = (name: string | undefined, mimeType = pdf) =>
     saved(name, mimeType).name
 
@@ -75,6 +75,8 @@ test('keeps a name to a single path component', () => {
     for (const name of [undefined, '', ' ', '.', '..', ' . . ', '\u202e']) {
         expect(nameOf(name)).toBe('attachment.pdf')
         expect(nameOf(name, binary)).toBe('attachment')
+        const file = { content: '', name, mimeType: pdf }
+        expect(savedFile(file, 'Anhang').name).toBe('Anhang.pdf')
     }
 })
 

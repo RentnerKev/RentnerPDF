@@ -31,6 +31,7 @@ import type { ViewerForms } from '../Hooks/useViewerForms.ts'
 import type { ViewerSearch } from '../Hooks/useViewerSearch.ts'
 import type { ViewerAnnotation } from '../viewer-annotations.ts'
 import type { PdfSearchMatch } from '../viewer-search.ts'
+import type { PdfViewerLanguage, ViewerMessage } from './viewer-language.ts'
 
 export type PdfViewerTheme = 'auto' | 'light' | 'dark'
 export type PdfViewerPageMode = 'single' | 'spread'
@@ -261,6 +262,12 @@ export interface PdfViewerAppearance {
     readonly theme?: PdfViewerTheme
     /** Omit the built-in visual styles. Supply a height on the root. */
     readonly unstyled?: boolean
+    /**
+     * The language of the texts, numbers and dates, such as `viewerGerman`,
+     * or single texts to replace. Defaults to English. Keep this value
+     * stable: create your own texts outside of the component.
+     */
+    readonly language?: PdfViewerLanguage
 }
 
 export interface PdfViewerProviderProps extends PdfViewerAppearance {
@@ -314,7 +321,7 @@ export interface PdfViewerProps extends PdfViewerAppearance {
      * when the reader closes the search.
      */
     readonly onSearchQueryChange?: (query: string) => void
-    /** Accessible name of the viewer. Defaults to "PDF viewer". */
+    /** Accessible name of the viewer. Defaults to "PDF viewer" in English. */
     readonly title?: string
     /** Set to false to hide the toolbar and disable its shortcuts. Defaults to true. */
     readonly toolbar?: boolean | PdfViewerToolbarOptions
@@ -641,7 +648,7 @@ export interface ViewerMergeProps {
     readonly pages: PageArrangement
     readonly arrange: ArrangePages
     /** Says what changed, for people who cannot see the list. */
-    readonly announce: (message: string) => void
+    readonly announce: (message: ViewerMessage) => void
 }
 
 /** What the export writes; see {@link PdfFileOptions}. */

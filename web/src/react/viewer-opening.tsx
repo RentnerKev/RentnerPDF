@@ -16,24 +16,32 @@ export const ViewerOpening = memo(function ViewerOpening({
 }): ReactElement {
     const input = useRef<HTMLInputElement>(null)
     const id = useId()
+    const { text } = part
     if (state.status === 'opening') {
         const { loaded, total } = state.progress ?? {}
+        const percent =
+            loaded !== undefined && total
+                ? Math.floor((loaded * 100) / total)
+                : undefined
         return (
             <div role="status" {...part('message', 'loading')}>
                 <div>
-                    <div>Opening PDF…</div>
+                    <div>{text('opening', 'Opening PDF…')}</div>
                     {loaded !== undefined && (
                         <>
                             <progress
                                 {...part('progress')}
-                                aria-label="PDF loading progress"
+                                aria-label={text(
+                                    'progress',
+                                    'PDF loading progress',
+                                )}
                                 max={total}
                                 value={total ? loaded : undefined}
                             />
                             <div>
-                                {total
-                                    ? Math.floor((loaded * 100) / total) + '%'
-                                    : Math.ceil(loaded / 1024) + ' KiB'}
+                                {percent === undefined
+                                    ? Math.ceil(loaded / 1024) + ' KiB'
+                                    : text('percent', `${percent}%`, percent)}
                             </div>
                         </>
                     )}
@@ -53,9 +61,11 @@ export const ViewerOpening = memo(function ViewerOpening({
             <div
                 {...part('passwordForm')}
                 role="group"
-                aria-label="Password-protected PDF"
+                aria-label={text('passwordForm', 'Password-protected PDF')}
             >
-                <label htmlFor={id}>PDF password</label>
+                <label htmlFor={id}>
+                    {text('passwordInput', 'PDF password')}
+                </label>
                 <input
                     id={id}
                     ref={input}
@@ -73,7 +83,10 @@ export const ViewerOpening = memo(function ViewerOpening({
                 />
                 {state.incorrect && (
                     <span {...part('error')} role="alert">
-                        Incorrect password. Try again.
+                        {text(
+                            'passwordIncorrect',
+                            'Incorrect password. Try again.',
+                        )}
                     </span>
                 )}
                 <button
@@ -81,7 +94,7 @@ export const ViewerOpening = memo(function ViewerOpening({
                     {...part('button', 'passwordButton')}
                     onClick={unlock}
                 >
-                    Unlock PDF
+                    {text('passwordButton', 'Unlock PDF')}
                 </button>
             </div>
         </div>

@@ -1,6 +1,10 @@
 import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.ts'
 import type { PdfTextRun } from '../../../../viewer/core.ts'
 import type { ViewerInvoiceTabProps } from '../../../Types/viewer.ts'
+import type {
+    ViewerMessage,
+    ViewerText,
+} from '../../../Types/viewer-language.ts'
 import type { ViewerAnnotation } from '../../../viewer-annotations.ts'
 import type { InvoiceText, InvoiceValueProps } from './invoice-view.ts'
 
@@ -69,16 +73,19 @@ export interface InvoiceLabel {
     readonly names: readonly InvoiceLabelTarget[]
 }
 
+/** How the view shows a compared value, once it knows its language. */
+export type InvoiceComparedText = (text: ViewerText) => InvoiceText | undefined
+
 /** A value of the invoice data that the comparison looks for. */
 export interface InvoiceComparedValue {
     /** Stable for the invoice, such as `taxBreakdown.0.rate`. */
     readonly key: string
-    readonly label: string
+    readonly label: ViewerMessage
     readonly kind: InvoiceValueKind
     readonly target: InvoiceLabelTarget | undefined
     /** The value of the XML, as the reader gives it. */
     readonly value: string
-    readonly text: InvoiceText
+    readonly text: InvoiceComparedText
 }
 
 /** The text of a page as the comparison reads it. */
@@ -117,14 +124,17 @@ export interface InvoiceJump {
     readonly left: number
 }
 
-/** The outcome for one value of the invoice data. */
+/**
+ * The outcome for one value of the invoice data. It does not depend on the
+ * language of the viewer, which only names and formats it.
+ */
 export interface InvoiceComparedField {
     readonly key: string
-    readonly label: string
-    readonly text: InvoiceText
+    readonly label: ViewerMessage
+    readonly text: InvoiceComparedText
     readonly status: InvoiceComparisonStatus
     /** What the pages show instead, or why the value is not comparable. */
-    readonly detail: string | undefined
+    readonly detail: ViewerMessage | undefined
     /** One place per page that shows the value or what stands in its place. */
     readonly jumps: readonly InvoiceJump[]
 }
@@ -144,16 +154,13 @@ export interface InvoiceComparisonProps extends InvoiceValueProps {
 /** The comparison while the pages are read, and after. */
 export type InvoiceComparisonState =
     | { readonly status: 'reading' | 'failed' }
-    | {
-          readonly status: 'ready'
-          readonly result: InvoiceComparison
-          /** How many values have each status. */
-          readonly summary: string
-      }
+    | { readonly status: 'ready'; readonly result: InvoiceComparison }
 
 export interface InvoiceComparisonLogicResult {
     readonly state: {
         readonly comparison: InvoiceComparisonState
+        /** How far the comparison is, or how many values have each status. */
+        readonly summary: string
         readonly headingId: string
     }
     readonly handler: {
