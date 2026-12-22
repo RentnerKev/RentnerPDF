@@ -166,6 +166,11 @@ const comparedPdf = (): Buffer =>
 
 /** The WebAssembly invoice reader as Vite emits it. */
 const invoiceReader = /\/rentnerpdf_invoice-[\w-]+\.wasm$/
+/**
+ * The script of the PDF engine. The sidebar changes the size of the page, and
+ * the viewer ends its worker and starts another one if it still paints then.
+ */
+const viewerWorker = /\/rentnerpdf_viewer-[\w-]+\.js$/
 /** The code of the invoice tab, which the viewer loads when it opens. */
 const tabCode = /\/(?:viewer-invoice|read-xml-invoice)-[\w-]+\.js$/
 /** The code of the comparison with the pages, which the tab loads on first use. */
@@ -296,6 +301,7 @@ test('shows the invoice beside the page and saves the original XML', async ({
         requests.filter(
             (url) =>
                 !url.startsWith('blob:') &&
+                !viewerWorker.test(new URL(url).pathname) &&
                 !tabCode.test(new URL(url).pathname) &&
                 !invoiceReader.test(new URL(url).pathname) &&
                 !comparisonCode.test(new URL(url).pathname) &&
