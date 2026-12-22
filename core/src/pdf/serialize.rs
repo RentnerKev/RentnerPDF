@@ -462,7 +462,7 @@ impl Serializer {
     /// Compresses the content streams of the pages that were not compressed yet.
     pub(crate) fn compress_pending_pages(
         &mut self,
-        compress_batch: impl FnOnce(&[&[u8]]) -> Vec<Vec<u8>>,
+        compress_batch: impl FnOnce(Vec<Arc<Vec<u8>>>) -> Vec<Vec<u8>>,
     ) {
         let total = self.pages.len();
         let start = self.first_pending_page.min(total);
@@ -473,11 +473,11 @@ impl Serializer {
         if pending.is_empty() {
             return;
         }
-        let slices: Vec<&[u8]> = pending
+        let contents = pending
             .iter()
-            .filter_map(|&index| self.pages[index].pending_bytes())
+            .filter_map(|&index| self.pages[index].pending_bytes().cloned())
             .collect();
-        let compressed = compress_batch(&slices);
+        let compressed = compress_batch(contents);
         if compressed.len() != pending.len() {
             // A batch function that returns the wrong number of streams is a caller bug;
             // the pages stay pending and are compressed when the file is written.

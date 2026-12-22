@@ -150,35 +150,38 @@ pub(crate) const SHAPING_REPORTS: usize = 128;
 /// The reports of one render, in order: never back to an earlier stage, a
 /// lower fraction or, within a stage, fewer pages. A preview that falls
 /// back to a PDF lays out again; its second layout reports nothing new.
-pub(crate) struct Progress<'a> {
-    sink: Option<&'a ProgressSink>,
+/// Clones report to the same sink, in the same order.
+#[derive(Clone)]
+pub(crate) struct Progress(Option<Arc<Reports>>);
+
+struct Reports {
+    sink: ProgressSink,
     /// The render's token: once it is cancelled, the stages that can still
     /// stop report nothing more.
-    cancel: Option<&'a CancelToken>,
+    cancel: Option<CancelToken>,
     /// The last report, locked while the sink runs, so reports from several
     /// threads reach it one at a time.
     last: Mutex<Option<RenderProgress>>,
 }
 
 /// The progress of work that reports to nobody.
-pub(crate) static NO_PROGRESS: Progress<'static> = Progress::new(None, None);
+pub(crate) static NO_PROGRESS: Progress = Progress(None);
 
-impl<'a> Progress<'a> {
-    pub(crate) const fn new(
-        sink: Option<&'a ProgressSink>,
-        cancel: Option<&'a CancelToken>,
-    ) -> Self {
-        Self {
-            sink,
-            cancel,
-            last: Mutex::new(None),
-        }
+impl Progress {
+    pub(crate) fn new(sink: Option<&ProgressSink>, cancel: Option<&CancelToken>) -> Self {
+        Self(sink.map(|sink| {
+            Arc::new(Reports {
+                sink: sink.clone(),
+                cancel: cancel.cloned(),
+                last: Mutex::new(None),
+            })
+        }))
     }
 
     /// Whether anybody receives the reports; work that only exists to
     /// report can be skipped otherwise.
     pub(crate) fn is_enabled(&self) -> bool {
-        self.sink.is_some()
+        self.0.is_some()
     }
 
     /// The start of [`RenderStage::Read`] or [`RenderStage::Layout`].
@@ -229,13 +232,18 @@ impl<'a> Progress<'a> {
     }
 
     fn report(&self, stage: RenderStage, page: Option<usize>, pages: Option<usize>, fraction: f64) {
-        let Some(sink) = self.sink else {
+        let Some(reports) = &self.0 else {
             return;
         };
-        let mut last = self.last.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut last = reports.last.lock().unwrap_or_else(PoisonError::into_inner);
         // Checked under the lock: a sink that cancels stops the reports
         // other threads are waiting to make.
-        if stage < RenderStage::Finish && self.cancel.is_some_and(CancelToken::is_cancelled) {
+        if stage < RenderStage::Finish
+            && reports
+                .cancel
+                .as_ref()
+                .is_some_and(CancelToken::is_cancelled)
+        {
             return;
         }
         let mut next = RenderProgress {
@@ -257,7 +265,7 @@ impl<'a> Progress<'a> {
             }
         }
         *last = Some(next);
-        sink.report(&next);
+        reports.sink.report(&next);
     }
 }
 

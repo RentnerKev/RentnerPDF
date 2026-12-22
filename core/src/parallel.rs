@@ -3,10 +3,18 @@
 //! A native engine admits one parallel dispatch at a time. The caller
 //! and persistent helpers share the work and synchronize before returning
 //! ordered results. Overlapping renders and WebAssembly map serially.
+//!
+//! The helpers outlive a render, so the work they get owns its data: it
+//! shares what is large through `Arc`s and copies the rest.
 
+#[cfg_attr(target_arch = "wasm32", allow(dead_code, reason = "maps serially"))]
+mod claims;
 #[cfg(not(target_arch = "wasm32"))]
 mod pool;
 
+use std::sync::Arc;
+
+use claims::Claims;
 #[cfg(not(target_arch = "wasm32"))]
 use pool::Batch;
 #[cfg(not(target_arch = "wasm32"))]
@@ -76,40 +84,45 @@ impl<'a> Parallel<'a> {
     }
 
     /// Maps independent, individually expensive jobs in input order.
-    pub(crate) fn map_expensive<T: Sync, R: Send>(
+    pub(crate) fn map_expensive<T, R>(
         self,
-        items: &[T],
-        f: impl Fn(&T) -> R + Sync + Send,
-    ) -> Vec<R> {
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Some(batch) = self.batch(items.len(), 1) {
-            return batch.map(items, 1, || (), |(), item| f(item));
-        }
-        items.iter().map(f).collect()
-    }
-
-    /// Maps in input order with one scratch state per worker or serial chunk.
-    pub(crate) fn map<T, S, R>(
-        self,
-        items: &[T],
-        init: impl Fn() -> S + Sync + Send,
-        f: impl Fn(&mut S, &T) -> R + Sync + Send,
+        jobs: &Arc<Vec<T>>,
+        f: impl Fn(&T) -> R + Send + Sync + 'static,
     ) -> Vec<R>
     where
-        T: Sync,
-        R: Send,
+        T: Send + Sync + 'static,
+        R: Send + 'static,
     {
         #[cfg(not(target_arch = "wasm32"))]
-        if let Some(batch) = self.batch(items.len(), SHAPING_ITEMS_PER_WORKER) {
-            return batch.map(items, SHAPING_CHUNK_SIZE, init, f);
+        if let Some(batch) = self.batch(jobs.len(), 1) {
+            let jobs = Arc::clone(jobs);
+            return batch.run(1, move |claims| claims.each(|index| f(&jobs[index])));
         }
-        map_chunk(items, init, f)
+        jobs.iter().map(f).collect()
     }
-}
 
-fn map_chunk<T, S, R>(items: &[T], init: impl Fn() -> S, f: impl Fn(&mut S, &T) -> R) -> Vec<R> {
-    let mut state = init();
-    items.iter().map(|item| f(&mut state, item)).collect()
+    /// Maps `items` small jobs in input order: with `serial` on the caller,
+    /// which can borrow everything, or with the work that `shared` returns
+    /// on several threads. Each of them runs that work once and claims its
+    /// share of the items.
+    pub(crate) fn map<R, W>(
+        self,
+        items: usize,
+        serial: impl FnOnce() -> Vec<R>,
+        shared: impl FnOnce() -> W,
+    ) -> Vec<R>
+    where
+        R: Send + 'static,
+        W: Fn(Claims<'_, R>) + Send + Sync + 'static,
+    {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(batch) = self.batch(items, SHAPING_ITEMS_PER_WORKER) {
+            return batch.run(SHAPING_CHUNK_SIZE, shared());
+        }
+        #[cfg(target_arch = "wasm32")]
+        let _ = (items, shared);
+        serial()
+    }
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]

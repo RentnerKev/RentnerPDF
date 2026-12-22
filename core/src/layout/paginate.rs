@@ -166,7 +166,7 @@ pub(super) fn paginate(
     reserved: &[f32],
     limits: &Limits,
     cancel: &CancelToken,
-    progress: &Progress<'_>,
+    progress: &Progress,
 ) -> Result<Pagination, Error> {
     let mut paginator = Paginator {
         tree,

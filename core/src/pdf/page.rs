@@ -8,6 +8,7 @@
 //!
 
 use std::num::NonZeroU32;
+use std::sync::Arc;
 
 use crate::geometry::Rect;
 use crate::geometry::matrix::{Bounds, Matrix};
@@ -200,7 +201,7 @@ impl Default for PageLabel {
 /// The content stream of a page.
 enum PageContent {
     /// Uncompressed, waiting for `compress_pending_pages` or the end of the document.
-    Pending(Vec<u8>),
+    Pending(Arc<Vec<u8>>),
     /// The stream object.
     Ready(Chunk),
 }
@@ -232,7 +233,7 @@ impl InternalPage {
         let resources = std::mem::take(&mut stream.resources);
         let deferred = ser.defer_page_compression && ser.settings.compress_content_streams;
         let content = if deferred {
-            PageContent::Pending(stream.content)
+            PageContent::Pending(Arc::new(stream.content))
         } else {
             let filtered = ser.filter_stream_content(&stream.content);
             let mut chunk = ser.new_chunk();
@@ -257,7 +258,7 @@ impl InternalPage {
         matches!(self.content, PageContent::Pending(_))
     }
 
-    pub(crate) fn pending_bytes(&self) -> Option<&[u8]> {
+    pub(crate) fn pending_bytes(&self) -> Option<&Arc<Vec<u8>>> {
         match &self.content {
             PageContent::Pending(bytes) => Some(bytes),
             PageContent::Ready(_) => None,

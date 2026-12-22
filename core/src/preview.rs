@@ -101,7 +101,7 @@ impl Engine {
         input: RenderInput<'_>,
         assets: &[Vec<u8>],
         request: &PreviewRequest,
-        progress: &Progress<'_>,
+        progress: &Progress,
     ) -> Result<Option<Vec<u8>>, Error> {
         let borrowed = assets
             .iter()

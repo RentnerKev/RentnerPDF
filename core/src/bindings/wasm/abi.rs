@@ -94,13 +94,18 @@ pub extern "C" fn rpdf_engine_drop(handle: u32) {
 
 #[cfg(target_arch = "wasm32")]
 #[link(wasm_import_module = "rentnerpdf")]
+// SAFETY: The facade supplies these imports with these types, and
+// WebAssembly checks the types when it instantiates the module. The safe
+// ones take and return plain numbers, so any host function is sound: the
+// callers check what they return.
 unsafe extern "C" {
     #[link_name = "length"]
-    fn host_length(index: u32) -> f64;
+    safe fn host_length(index: u32) -> f64;
+    /// Writes `len` bytes to `ptr`, which must be writable.
     #[link_name = "copy"]
     fn host_copy(index: u32, ptr: u32, len: u32) -> u32;
     #[link_name = "progress"]
-    fn host_progress(stage: u32, page: f64, pages: f64, fraction: f64);
+    safe fn host_progress(stage: u32, page: f64, pages: f64, fraction: f64);
 }
 
 /// Reports a render's progress to the host while the render runs: the
@@ -111,18 +116,14 @@ pub(super) fn report_progress(progress: &RenderProgress) {
     let count = |value: Option<usize>| value.map_or(-1.0, |value| value as f64);
     let (page, pages) = (count(progress.page), count(progress.pages));
     #[cfg(target_arch = "wasm32")]
-    // SAFETY: this synchronous import takes only numbers.
-    unsafe {
-        host_progress(progress.stage.index(), page, pages, progress.fraction);
-    }
+    host_progress(progress.stage.index(), page, pages, progress.fraction);
     #[cfg(not(target_arch = "wasm32"))]
     super::tests::host_progress(progress.stage.index(), page, pages, progress.fraction);
 }
 
 pub(super) fn buffer_length(index: u32) -> Result<u32, Error> {
     #[cfg(target_arch = "wasm32")]
-    // SAFETY: this synchronous import takes only an index and returns a number.
-    let len = unsafe { host_length(index) };
+    let len = host_length(index);
     // Only tests compile this module for other targets.
     #[cfg(not(target_arch = "wasm32"))]
     let len = super::tests::host_length(index);

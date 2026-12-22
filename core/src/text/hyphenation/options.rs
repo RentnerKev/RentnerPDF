@@ -1,5 +1,7 @@
 //! Validated automatic hyphenation settings, prepared once per render.
 
+use std::sync::Arc;
+
 use super::SOFT_HYPHEN;
 use super::patterns::Language;
 use crate::error::{Error, ErrorCode};
@@ -12,13 +14,14 @@ const MAX_EXCEPTIONS: usize = 512;
 const MAX_EXCEPTION_BYTES: usize = 256;
 const MAX_OCCURRENCE_BYTES: usize = MAX_EXCEPTION_BYTES * 4;
 
-#[derive(Default)]
+/// Clones share the exceptions.
+#[derive(Clone, Default)]
 pub(crate) struct HyphenationRules {
     min_word: Option<u16>,
     min_before: Option<u16>,
     min_after: Option<u16>,
     /// Ordered by lowercase spelling for lookup and duplicate detection.
-    exceptions: Vec<(String, Exception)>,
+    exceptions: Arc<[(String, Exception)]>,
 }
 
 struct Exception {
@@ -103,7 +106,7 @@ impl HyphenationRules {
             min_word: input.min_word,
             min_before: input.min_before,
             min_after: input.min_after,
-            exceptions,
+            exceptions: exceptions.into(),
         })
     }
 

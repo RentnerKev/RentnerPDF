@@ -1,10 +1,16 @@
 //! A single admitted batch on lazily started, persistent render helpers.
+//!
+//! The helpers outlive every batch, so a batch owns what it works on: the
+//! helpers share it through an [`Arc`] and have let go of it when the
+//! dispatch returns.
 
 use std::any::Any;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread::{self, JoinHandle};
+
+use super::claims::{Claims, Slots};
 
 /// The worker budget of an engine, including the calling thread.
 pub(crate) struct WorkPool {
@@ -41,14 +47,16 @@ impl WorkPool {
         Some(Batch {
             pool: self,
             workers,
+            items,
         })
     }
 }
 
-/// An exclusive reservation for one synchronous map.
+/// An exclusive reservation for one synchronous dispatch.
 pub(super) struct Batch<'a> {
     pool: &'a WorkPool,
     workers: usize,
+    items: usize,
 }
 
 impl Drop for Batch<'_> {
@@ -58,61 +66,28 @@ impl Drop for Batch<'_> {
 }
 
 impl Batch<'_> {
-    /// Dispatch independent work with one scratch state per participating
-    /// thread. Workers claim small batches and write to their output slots
-    /// in input order. Panics are propagated after all helpers have stopped.
-    pub(super) fn map<T: Sync, S, R: Send>(
+    /// Runs `work` on the caller and the helpers, each claiming small
+    /// chunks of the batch until none is left, and returns the results in
+    /// item order. Panics are propagated after all helpers have stopped.
+    pub(super) fn run<R: Send + 'static>(
         self,
-        items: &[T],
         chunk_size: usize,
-        init: impl Fn() -> S + Sync,
-        f: impl Fn(&mut S, &T) -> R + Sync,
+        work: impl Fn(Claims<'_, R>) + Send + Sync + 'static,
     ) -> Vec<R> {
-        let chunk_size = chunk_size.max(1);
-        let mut results: Vec<_> = (0..items.len()).map(|_| None).collect();
-        let slots: Vec<_> = results
-            .chunks_mut(chunk_size)
-            .map(|slots| Mutex::new(Some(slots)))
-            .collect();
-        let next = AtomicUsize::new(0);
-        let cancelled = AtomicBool::new(false);
-        let runtime = self.pool.runtime.get_or_init(Runtime::default);
-        runtime.run(self.workers.min(slots.len()).saturating_sub(1), &|| {
-            let _cancel_on_panic = CancelOnPanic(&cancelled);
-            let mut scratch = None;
-            while !cancelled.load(Ordering::Relaxed) {
-                let chunk = next.fetch_add(1, Ordering::Relaxed);
-                let Some(slot) = slots.get(chunk) else {
-                    break;
-                };
-                let output = slot.lock().unwrap_or_else(PoisonError::into_inner).take();
-                if let Some(output) = output {
-                    let scratch = scratch.get_or_insert_with(&init);
-                    let start = chunk * chunk_size;
-                    for (result, item) in output.iter_mut().zip(&items[start..]) {
-                        *result = Some(f(scratch, item));
-                    }
-                }
-            }
-        });
-        drop(slots);
-        // A successful dispatch filled every slot. On unwind the
-        // initialized results are dropped only after its helpers finish.
-        debug_assert!(results.iter().all(Option::is_some));
-        results.into_iter().flatten().collect()
+        let slots = Arc::new(Slots::new(self.items, chunk_size));
+        let helpers = self.workers.min(slots.chunks()).saturating_sub(1);
+        let shared = Arc::clone(&slots);
+        let job: Job = Arc::new(move || work(shared.claims()));
+        self.pool
+            .runtime
+            .get_or_init(Runtime::default)
+            .run(helpers, &job);
+        slots.take()
     }
 }
 
-struct CancelOnPanic<'a>(&'a AtomicBool);
-
-impl Drop for CancelOnPanic<'_> {
-    fn drop(&mut self) {
-        if thread::panicking() {
-            self.0.store(true, Ordering::Relaxed);
-        }
-    }
-}
-
+/// The work of one batch and everything it owns.
+type Job = Arc<dyn Fn() + Send + Sync>;
 type Panic = Box<dyn Any + Send>;
 
 #[derive(Default)]
@@ -130,7 +105,7 @@ struct Shared {
 struct State {
     helpers: Vec<Helper>,
     closed: bool,
-    job: Option<Job>,
+    /// Helpers that have not finished their part of the current batch.
     pending: usize,
     panics: Vec<Panic>,
 }
@@ -138,44 +113,15 @@ struct State {
 struct Helper {
     thread: JoinHandle<()>,
     ready: Arc<Condvar>,
-    assigned: bool,
+    job: Option<Job>,
 }
 
-#[derive(Clone, Copy)]
-struct Job {
-    data: *const (),
-    call: unsafe fn(*const ()),
-}
-
-// SAFETY: Scope::publish constructs the job from an immutable reference
-// to a Sync callback. The publishing scope waits for every assignment to
-// finish before its callback reference can expire.
-#[allow(unsafe_code)]
-unsafe impl Send for Job {}
-
-struct Scope<'a, F> {
+/// Waits for the helpers of a batch, also when the caller's part unwinds.
+struct Scope<'a> {
     shared: Option<&'a Shared>,
-    work: &'a F,
 }
 
-impl<F: Fn() + Sync> Scope<'_, F> {
-    fn publish(&self, state: &mut State, helpers: usize) {
-        // SAFETY: The guard is created before the lock holding this
-        // assignment. On both return and unwind it waits for all helpers,
-        // then clears the job under the same lock before releasing `work`.
-        state.job = Some(Job {
-            data: std::ptr::from_ref(self.work).cast(),
-            call: call::<F>,
-        });
-        state.pending = helpers;
-        for helper in &mut state.helpers[..helpers] {
-            helper.assigned = true;
-            helper.ready.notify_one();
-        }
-    }
-}
-
-impl<F> Scope<'_, F> {
+impl Scope<'_> {
     fn finish(&mut self) -> Vec<Panic> {
         let Some(shared) = self.shared.take() else {
             return Vec::new();
@@ -187,22 +133,14 @@ impl<F> Scope<'_, F> {
                 .wait(state)
                 .unwrap_or_else(PoisonError::into_inner);
         }
-        state.job = None;
         std::mem::take(&mut state.panics)
     }
 }
 
-impl<F> Drop for Scope<'_, F> {
+impl Drop for Scope<'_> {
     fn drop(&mut self) {
         discard_panics(self.finish());
     }
-}
-
-#[allow(unsafe_code)]
-unsafe fn call<F: Fn()>(data: *const ()) {
-    // SAFETY: The type agrees with the erased callback, which is borrowed
-    // by the scope until after this call returns or unwinds.
-    unsafe { (&*data.cast::<F>())() }
 }
 
 fn discard_panics(panics: impl IntoIterator<Item = Panic>) {
@@ -216,10 +154,9 @@ fn discard_panics(panics: impl IntoIterator<Item = Panic>) {
 }
 
 impl Runtime {
-    fn run(&self, helpers: usize, work: &(impl Fn() + Sync)) {
+    fn run(&self, helpers: usize, job: &Job) {
         let mut scope = Scope {
             shared: Some(&self.shared),
-            work,
         };
         let mut state = self.shared.lock();
         while state.helpers.len() < helpers {
@@ -237,13 +174,17 @@ impl Runtime {
             state.helpers.push(Helper {
                 thread,
                 ready,
-                assigned: false,
+                job: None,
             });
         }
         let helpers = helpers.min(state.helpers.len());
-        scope.publish(&mut state, helpers);
+        state.pending = helpers;
+        for helper in &mut state.helpers[..helpers] {
+            helper.job = Some(Arc::clone(job));
+            helper.ready.notify_one();
+        }
         drop(state);
-        work();
+        job();
         let mut panics = scope.finish().into_iter();
         if let Some(payload) = panics.next() {
             discard_panics(panics);
@@ -269,33 +210,28 @@ impl Drop for Runtime {
 
 impl Shared {
     fn lock(&self) -> MutexGuard<'_, State> {
-        // Callback execution and panic payload destruction are outside
-        // this lock. The guarded updates only move internal state.
+        // Jobs run, and jobs and panic payloads are destroyed, outside this
+        // lock. The guarded updates only move internal state.
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn run(&self, index: usize, ready: &Condvar) {
         let mut state = self.lock();
         loop {
-            while !state.closed && !state.helpers[index].assigned {
-                state = ready.wait(state).unwrap_or_else(PoisonError::into_inner);
-            }
-            if state.closed {
-                return;
-            }
-            state.helpers[index].assigned = false;
-            let job = state.job;
-            drop(state);
-            let result = catch_unwind(AssertUnwindSafe(|| {
-                if let Some(job) = job {
-                    // SAFETY: The scope cannot clear this job or return
-                    // until this helper decrements its pending count.
-                    #[allow(unsafe_code)]
-                    unsafe {
-                        (job.call)(job.data)
-                    };
+            let job = loop {
+                if state.closed {
+                    return;
                 }
-            }));
+                if let Some(job) = state.helpers[index].job.take() {
+                    break job;
+                }
+                state = ready.wait(state).unwrap_or_else(PoisonError::into_inner);
+            };
+            drop(state);
+            let result = catch_unwind(AssertUnwindSafe(|| job()));
+            // The caller still holds the job: this never destroys it, and
+            // the caller is the only owner once the helpers have finished.
+            drop(job);
             state = self.lock();
             if let Err(payload) = result {
                 state.panics.push(payload);

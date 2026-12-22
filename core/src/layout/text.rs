@@ -122,6 +122,40 @@ pub(super) struct Shaped {
     max_content_height: f32,
 }
 
+/// Shapes `text` in the style of `paragraph`; an inline paragraph also needs
+/// the end offset of each of its parts.
+pub(super) fn shape_parts(
+    typesetter: &mut Typesetter<'_>,
+    paragraph: &PreparedParagraph,
+    inline: Option<&InlineContent>,
+    text: &str,
+    ends: Option<&[usize]>,
+) -> Result<Shaped, Error> {
+    let mut shaped = if let Some(inline) = inline {
+        inline.shape(typesetter, paragraph, text, ends)?
+    } else if paragraph.style.font_size > 0.0 {
+        let transformed = transform(text, paragraph.transform);
+        typesetter.shape(
+            transformed.as_deref().unwrap_or(text),
+            &paragraph.style,
+            Some(&paragraph.chain),
+        )?
+    } else {
+        // A zero font size draws nothing, as in CSS.
+        ShapedText::default()
+    };
+    if paragraph.truncation.is_active() {
+        shaped.set_ellipsis(paragraph.ellipsis(typesetter)?);
+    }
+    let (min_content, max_content, max_content_height) = shaped.intrinsic_sizes(&paragraph.style);
+    Ok(Shaped {
+        min_content,
+        max_content,
+        max_content_height,
+        text: Arc::new(shaped),
+    })
+}
+
 static EMPTY_TEXT: LazyLock<ShapedText> = LazyLock::new(ShapedText::default);
 
 impl TextLeaf {
@@ -171,18 +205,7 @@ impl TextLeaf {
         typesetter: &mut Typesetter<'_>,
         text: &str,
     ) -> Result<Shaped, Error> {
-        let transformed = transform(text, self.paragraph.transform);
-        // A zero font size draws nothing, as in CSS.
-        let shaped = if self.paragraph.style.font_size > 0.0 {
-            typesetter.shape(
-                transformed.as_deref().unwrap_or(text),
-                &self.paragraph.style,
-                Some(&self.paragraph.chain),
-            )?
-        } else {
-            ShapedText::default()
-        };
-        self.sizes(typesetter, shaped)
+        shape_parts(typesetter, &self.paragraph, None, text, None)
     }
 
     pub(super) fn shape_resolved(
@@ -201,31 +224,31 @@ impl TextLeaf {
         text: &str,
         ends: Option<&[usize]>,
     ) -> Result<Shaped, Error> {
-        match &self.inline {
-            Some(inline) => {
-                let shaped = inline.shape(typesetter, &self.paragraph, text, ends)?;
-                self.sizes(typesetter, shaped)
-            }
-            None => self.shape(typesetter, text),
-        }
+        shape_parts(
+            typesetter,
+            &self.paragraph,
+            self.inline.as_deref(),
+            text,
+            ends,
+        )
     }
 
-    fn sizes(
-        &self,
-        typesetter: &mut Typesetter<'_>,
-        mut shaped: ShapedText,
-    ) -> Result<Shaped, Error> {
-        if self.paragraph.truncation.is_active() {
-            shaped.set_ellipsis(self.paragraph.ellipsis(typesetter)?);
-        }
-        let (min_content, max_content, max_content_height) =
-            shaped.intrinsic_sizes(&self.paragraph.style);
-        Ok(Shaped {
-            min_content,
-            max_content,
-            max_content_height,
-            text: Arc::new(shaped),
-        })
+    /// What [`shape_parts`] needs of the leaf, for a thread that cannot
+    /// borrow it.
+    pub(super) fn shared_style(&self) -> (Arc<PreparedParagraph>, Option<Arc<InlineContent>>) {
+        (Arc::clone(&self.paragraph), self.inline.clone())
+    }
+
+    /// The leaf's style without its text, for [`TextLeaf::with_text`] on a
+    /// thread that cannot borrow the leaf.
+    pub(super) fn without_text(&self) -> Self {
+        let mut leaf = Self::empty(
+            Arc::clone(&self.paragraph),
+            self.fill,
+            self.decorations.clone(),
+        );
+        leaf.inline.clone_from(&self.inline);
+        leaf
     }
 
     /// Makes a shaped text the leaf's text; lines are broken again by the
@@ -278,12 +301,7 @@ impl TextLeaf {
     }
 
     fn with_shape(&self, shaped: Shaped, width: f32) -> Self {
-        let mut leaf = Self::empty(
-            Arc::clone(&self.paragraph),
-            self.fill,
-            self.decorations.clone(),
-        );
-        leaf.inline.clone_from(&self.inline);
+        let mut leaf = self.without_text();
         leaf.apply(shaped);
         leaf.set_width(width);
         leaf

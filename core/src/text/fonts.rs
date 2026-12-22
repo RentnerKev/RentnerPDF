@@ -179,13 +179,14 @@ pub(crate) struct FontSnapshot {
     generation: u64,
 }
 
+/// A clone shares everything until one of the two registers a font.
 #[derive(Clone, Default)]
 pub(crate) struct FontRegistry {
     snapshot: Option<FontSnapshot>,
-    /// Shared with clones of the registry; never removed or reordered.
-    faces: Vec<Arc<Face>>,
+    /// Never removed or reordered.
+    faces: Arc<Vec<Arc<Face>>>,
     /// In registration order of each family's first face.
-    families: Vec<Family>,
+    families: Arc<Vec<Family>>,
     fallback: Arc<[FontFallbackRule]>,
 }
 
@@ -272,19 +273,19 @@ impl FontRegistry {
         let pdf = crate::pdf::text::Font::new(pdf_data, 0).ok_or_else(invalid)?;
         let face = Face::new(pdf, charmap, &sfnt, Arc::clone(&data), color);
         let key = face.info.family.to_ascii_lowercase();
-        match self
-            .families
+        let families = Arc::make_mut(&mut self.families);
+        match families
             .iter_mut()
             .find(|family| family.key == key && family.origin == origin)
         {
             Some(family) => family.faces.push(id),
-            None => self.families.push(Family {
+            None => families.push(Family {
                 key,
                 origin,
                 faces: vec![id],
             }),
         }
-        self.faces.push(Arc::new(face));
+        Arc::make_mut(&mut self.faces).push(Arc::new(face));
         self.snapshot = None;
         Ok(id)
     }

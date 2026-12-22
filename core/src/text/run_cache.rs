@@ -376,8 +376,10 @@ pub(crate) struct RunCacheStats {
     pub(crate) misses: u64,
 }
 
+/// Clones share the runs.
+#[derive(Clone)]
 pub(crate) struct RunCache {
-    shards: Box<[PaddedShard]>,
+    shards: Arc<[PaddedShard]>,
     shard_mask: usize,
     /// Entries of a shard's young generation; the old one has as many.
     young_limit: usize,
@@ -505,7 +507,7 @@ impl RunCache {
 
     pub(crate) fn stats(&self) -> RunCacheStats {
         let mut stats = RunCacheStats::default();
-        for padded in &self.shards {
+        for padded in self.shards.iter() {
             let shard = padded.lock.read().unwrap_or_else(PoisonError::into_inner);
             stats.entries += shard.young.len + shard.old.len;
             stats.hits += padded.hits.load(Ordering::Relaxed);

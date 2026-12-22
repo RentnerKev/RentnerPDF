@@ -1,6 +1,8 @@
 //! The document: pages in, file bytes out.
 //!
 
+use std::sync::Arc;
+
 use crate::pdf::configure::{ValidationError, ValidationReport};
 use crate::pdf::destination::NamedDestination;
 use crate::pdf::embed::EmbeddedFile;
@@ -96,7 +98,7 @@ impl Document {
     /// caller can compress them on several threads.
     pub fn compress_pending_pages(
         &mut self,
-        compress_batch: impl FnOnce(&[&[u8]]) -> Vec<Vec<u8>>,
+        compress_batch: impl FnOnce(Vec<Arc<Vec<u8>>>) -> Vec<Vec<u8>>,
     ) {
         self.ser.compress_pending_pages(compress_batch);
     }

@@ -37,6 +37,7 @@ mod paint;
 mod paint_style;
 mod placements;
 mod regions;
+mod shaping;
 mod sizing;
 mod structure;
 mod table;

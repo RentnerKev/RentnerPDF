@@ -4,16 +4,28 @@
 //! Async jobs take owned input, assets, and the current font snapshot. The
 //! engine's render pool sends owned results back through the completion queue.
 
-#![deny(unsafe_code)]
-
+// Unsafe code stays in the five modules that call Node-API. Their interfaces
+// are safe, and the rest of the binding uses only those.
+#[allow(unsafe_code)]
+mod bytes;
+#[forbid(unsafe_code)]
 mod completion;
 #[allow(unsafe_code)]
-mod exports;
+mod connection;
 #[allow(unsafe_code)]
+mod entry;
+#[forbid(unsafe_code)]
+mod exports;
+#[forbid(unsafe_code)]
 mod js;
+#[forbid(unsafe_code)]
 mod options;
+#[forbid(unsafe_code)]
 mod progress;
+#[allow(unsafe_code)]
 mod raw;
+#[allow(unsafe_code)]
+mod scope;
 
 use std::cell::RefCell;
 use std::ffi::CStr;

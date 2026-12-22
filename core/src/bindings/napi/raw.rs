@@ -2,8 +2,6 @@
 //! `node_api.h` and their companion type headers. The host supplies the
 //! functions at registration.
 
-#![allow(unsafe_code)]
-
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
 use std::ptr::NonNull;
 use std::sync::OnceLock;
@@ -75,6 +73,14 @@ pub(super) struct TypeTag {
     pub(super) upper: u64,
 }
 
+/// `name` without its final NUL; empty, which no symbol is, if it has none.
+const fn terminated(name: &'static str) -> &'static CStr {
+    match CStr::from_bytes_with_nul(name.as_bytes()) {
+        Ok(name) => name,
+        Err(_) => c"",
+    }
+}
+
 macro_rules! node_api {
     ($(fn $symbol:ident($($arg:ident: $arg_type:ty),* $(,)?);)*) => {
         pub(super) struct Api {
@@ -85,12 +91,7 @@ macro_rules! node_api {
             fn from_host(host: &Host) -> Result<Self, LoadError> {
                 Ok(Self {
                     $($symbol: {
-                        // SAFETY: Rust identifiers contain no NUL bytes.
-                        const NAME: &CStr = unsafe {
-                            CStr::from_bytes_with_nul_unchecked(
-                                concat!(stringify!($symbol), "\0").as_bytes(),
-                            )
-                        };
+                        const NAME: &CStr = terminated(concat!(stringify!($symbol), "\0"));
                         let address = host.symbol(NAME).ok_or(LoadError::MissingSymbol(NAME))?;
                         // SAFETY: The host's Node-API export has this matching C ABI.
                         unsafe {
@@ -292,14 +293,14 @@ pub(super) unsafe fn throw_load_error(env: Env, error: LoadError) {
         return;
     };
     // SAFETY: This export has the Node-API C calling convention and signature.
-    let throw_error = unsafe {
-        std::mem::transmute::<
+    // We are in addon registration and the message is NUL-terminated.
+    unsafe {
+        let throw_error = std::mem::transmute::<
             *mut c_void,
             unsafe extern "C" fn(Env, *const c_char, *const c_char) -> Status,
-        >(address.as_ptr())
-    };
-    // SAFETY: We are in addon registration and the message is NUL-terminated.
-    unsafe { throw_error(env, std::ptr::null(), message.as_ptr()) };
+        >(address.as_ptr());
+        throw_error(env, std::ptr::null(), message.as_ptr());
+    }
 }
 
 #[cfg(windows)]
@@ -327,14 +328,15 @@ fn pin_addon() -> Result<(), LoadError> {
 #[cfg(windows)]
 impl Host {
     fn current() -> Result<Self, LoadError> {
-        fn loaded(name: &str) -> Option<NonNull<c_void>> {
-            let name: Vec<_> = name.encode_utf16().chain(std::iter::once(0)).collect();
-            // SAFETY: name is NUL-terminated. Only already loaded host modules are considered.
-            NonNull::new(unsafe { GetModuleHandleW(name.as_ptr()) })
+        fn loaded(name: Option<&str>) -> Option<NonNull<c_void>> {
+            let name: Option<Vec<_>> =
+                name.map(|name| name.encode_utf16().chain(std::iter::once(0)).collect());
+            let name = name.as_ref().map_or(std::ptr::null(), Vec::as_ptr);
+            // SAFETY: The name is NUL-terminated, or null for the main
+            // executable. Only modules that are already loaded are found.
+            NonNull::new(unsafe { GetModuleHandleW(name) })
         }
-        // SAFETY: A null name requests the main executable's process-lifetime handle.
-        let exe = NonNull::new(unsafe { GetModuleHandleW(std::ptr::null()) });
-        let modules = [exe, loaded("node.dll"), loaded("libnode.dll")];
+        let modules = [None, Some("node.dll"), Some("libnode.dll")].map(loaded);
         if modules.iter().all(Option::is_none) {
             return Err(LoadError::HostUnavailable);
         }
@@ -392,13 +394,15 @@ fn pin_addon() -> Result<(), LoadError> {
         return Err(LoadError::PinAddon);
     }
     // SAFETY: The loader's file name is a NUL-terminated path to the live image.
-    let handle =
-        NonNull::new(unsafe { dlopen(image.file, RTLD_NOW) }).ok_or(LoadError::PinAddon)?;
-    // SAFETY: The handle is live and the symbol name is NUL-terminated.
-    let resolved = unsafe { dlsym(handle.as_ptr(), c"napi_register_module_v1".as_ptr()) };
-    if !image_at(resolved).is_some_and(|loaded| loaded.base == image.base) {
+    let library =
+        Host(NonNull::new(unsafe { dlopen(image.file, RTLD_NOW) }).ok_or(LoadError::PinAddon)?);
+    let resolved = library.symbol(c"napi_register_module_v1");
+    if !resolved
+        .and_then(|address| image_at(address.as_ptr()))
+        .is_some_and(|loaded| loaded.base == image.base)
+    {
         // SAFETY: This reference came from our dlopen and will not be used.
-        unsafe { dlclose(handle.as_ptr()) };
+        unsafe { dlclose(library.0.as_ptr()) };
         return Err(LoadError::PinAddon);
     }
     // Retain this loader reference for the life of the process. A worker
@@ -408,17 +412,16 @@ fn pin_addon() -> Result<(), LoadError> {
 
 #[cfg(unix)]
 fn image_at(address: *const c_void) -> Option<DlInfo> {
-    if address.is_null() {
-        return None;
-    }
-    let mut image = std::mem::MaybeUninit::<DlInfo>::uninit();
+    let mut image = DlInfo {
+        file: std::ptr::null(),
+        base: std::ptr::null_mut(),
+        symbol: std::ptr::null(),
+        symbol_address: std::ptr::null_mut(),
+    };
     // SAFETY: dladdr looks up the address without dereferencing it and
-    // initializes the output on success.
-    if unsafe { dladdr(address, image.as_mut_ptr()) } == 0 {
-        return None;
-    }
-    // SAFETY: The lookup succeeded and supplied all fields.
-    Some(unsafe { image.assume_init() })
+    // writes only its output.
+    let found = unsafe { dladdr(address, &mut image) } != 0;
+    found.then_some(image)
 }
 
 #[cfg(unix)]

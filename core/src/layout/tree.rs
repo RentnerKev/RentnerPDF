@@ -7,7 +7,6 @@ use std::hash::Hasher;
 use std::num::NonZeroU32;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::box_style::{BoxStyle, Display, NodeRole, StyleInput, convert};
 use super::fields::{FieldText, ResolvedText, Segment, estimate};
@@ -16,6 +15,7 @@ use super::geometry::Layout;
 use super::image::{ImageLeaf, Natural};
 use super::inline::{InlineContent, InlinePaint, InlineTagKind, InlineTagNode};
 use super::paint_style::{Decoration, fill};
+use super::shaping::{ShapeJob, shape_all};
 use super::sizing::LayoutCaches;
 use super::structure::BoxTag;
 use super::table::TableBox;
@@ -31,7 +31,6 @@ use crate::ir::{
 };
 use crate::navigation::{self, Navigation};
 use crate::parallel::Parallel;
-use crate::progress::SHAPING_REPORTS;
 use crate::style::{
     BreakBetween, BreakInside, ComputedId, ComputedStyle, Direction, DocumentStyles, LengthOrAuto,
     NodeStyle, ObjectFit, ObjectPosition, PageStyle, Position, StylePools, StyledInline,
@@ -1065,11 +1064,9 @@ impl Builder<'_> {
     }
 
     /// Shapes the text of every pending leaf, in parallel, and sets the
-    /// results in document order; reports the shaped share about
-    /// [`SHAPING_REPORTS`] times.
+    /// results in document order.
     fn shape_pending(&mut self, parallel: Parallel<'_>) -> Result<(), Error> {
         let pending = std::mem::take(&mut self.pending);
-        let text = self.text;
         // The leaves, not the tree: box styles cannot be shared
         // between threads.
         let mut jobs = Vec::with_capacity(pending.len());
@@ -1095,43 +1092,20 @@ impl Builder<'_> {
                     continue;
                 }
                 order.push(jobs.len());
-                jobs.push((leaf, text, job.ends.as_deref()));
+                jobs.push(ShapeJob {
+                    leaf,
+                    text,
+                    ends: job.ends.as_deref(),
+                });
             }
         } else {
-            jobs.extend(pending.iter().map(|job| {
-                (
-                    self.tree.text(job.id),
-                    job.text.as_ref(),
-                    job.ends.as_deref(),
-                )
+            jobs.extend(pending.iter().map(|job| ShapeJob {
+                leaf: self.tree.text(job.id),
+                text: job.text.as_ref(),
+                ends: job.ends.as_deref(),
             }));
         }
-        let progress = text.progress;
-        let total = jobs.len();
-        let step = (total / SHAPING_REPORTS).max(1);
-        let shaped = AtomicUsize::new(0);
-        let results = parallel.map(
-            &jobs,
-            || Typesetter::new(text),
-            |typesetter, &(leaf, content, ends)| {
-                let result = match leaf {
-                    Some(leaf) => leaf.shape_parts(typesetter, content, ends),
-                    None => Err(Error::new(
-                        ErrorCode::Internal,
-                        "a pending text is not a text box",
-                    )),
-                };
-                if progress.is_enabled() {
-                    let done = shaped.fetch_add(1, Ordering::Relaxed) + 1;
-                    // A paragraph that failed fails the render, which
-                    // reports nothing more.
-                    if result.is_ok() && (done.is_multiple_of(step) || done == total) {
-                        progress.shaped(done, total);
-                    }
-                }
-                result
-            },
-        );
+        let results = shape_all(&jobs, self.text, parallel);
         if reuse {
             self.apply_shapes(
                 &pending,

@@ -296,7 +296,7 @@ struct Loader<'a, 'bytes> {
     pngs: Vec<PngJob>,
     png_pixels: u64,
     #[cfg(not(target_arch = "wasm32"))]
-    svgs: Vec<SvgJob<'bytes>>,
+    svgs: Vec<SvgJob>,
     #[cfg(not(target_arch = "wasm32"))]
     svg_bytes: usize,
 }
@@ -320,10 +320,10 @@ struct PngJob {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-struct SvgJob<'a> {
+struct SvgJob {
     slot: usize,
     path: String,
-    source: Cow<'a, [u8]>,
+    source: Arc<Vec<u8>>,
     key: Option<cache::Key>,
 }
 
@@ -669,7 +669,7 @@ impl<'bytes> Loader<'_, 'bytes> {
         self.svgs.push(SvgJob {
             slot,
             path: self.ir_path(),
-            source: bytes,
+            source: Arc::new(bytes.into_owned()),
             key,
         });
         Ok(None)
@@ -681,19 +681,18 @@ impl<'bytes> Loader<'_, 'bytes> {
             return Ok(());
         }
         let context = self.context;
-        let text = context.text_context();
-        let mut jobs = std::mem::take(&mut self.svgs);
+        let text = context.text_context().owned();
+        let jobs = Arc::new(std::mem::take(&mut self.svgs));
         self.svg_bytes = 0;
-        let results = context.parallel.map_expensive(&jobs, |job| {
-            context.cancel.check()?;
+        let results = context.parallel.map_expensive(&jobs, move |job| {
+            let text = text.context();
+            text.cancel.check()?;
             svg::read(&job.source, text, 0).map_err(|error| error.at(&job.path))
         });
-        for (job, result) in jobs.drain(..).zip(results) {
+        for (job, result) in jobs.iter().zip(results) {
             let asset = Asset::Svg(Arc::new(result?));
             let asset = match job.key {
-                Some(key) => context
-                    .cache
-                    .insert(key, Arc::new(job.source.into_owned()), asset),
+                Some(key) => context.cache.insert(key, Arc::clone(&job.source), asset),
                 None => asset,
             };
             if let Asset::Svg(svg) = &asset {
@@ -701,7 +700,6 @@ impl<'bytes> Loader<'_, 'bytes> {
             }
             self.assets.slots[job.slot] = Some(asset);
         }
-        self.svgs = jobs;
         Ok(())
     }
 
@@ -769,26 +767,20 @@ impl<'bytes> Loader<'_, 'bytes> {
         if self.pngs.is_empty() {
             return Ok(());
         }
-        let context = self.context;
-        let decode = |job: &PngJob| {
-            context.cancel.check()?;
-            raster::read(Arc::clone(&job.source), &job.header, context.limits)
-                .map_err(|error| error.at(&job.path))
-        };
-        let mut jobs = std::mem::take(&mut self.pngs);
+        let (cancel, limits) = (self.context.cancel.clone(), *self.context.limits);
+        let jobs = Arc::new(std::mem::take(&mut self.pngs));
         self.png_pixels = 0;
-        if jobs.len() == 1 {
-            if let Some(job) = jobs.pop() {
-                let image = decode(&job)?;
-                self.store_raster(job.slot, job.key, job.source, image);
-            }
-        } else {
-            let results = context.parallel.map_expensive(&jobs, decode);
-            for (job, result) in jobs.drain(..).zip(results) {
-                self.store_raster(job.slot, job.key, job.source, result?);
-            }
+        let results = self
+            .context
+            .parallel
+            .map_expensive(&jobs, move |job: &PngJob| {
+                cancel.check()?;
+                raster::read(Arc::clone(&job.source), &job.header, &limits)
+                    .map_err(|error| error.at(&job.path))
+            });
+        for (job, result) in jobs.iter().zip(results) {
+            self.store_raster(job.slot, job.key, Arc::clone(&job.source), result?);
         }
-        self.pngs = jobs;
         Ok(())
     }
 
