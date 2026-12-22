@@ -126,6 +126,10 @@ fn describe(emit: Emit) -> (&'static str, Rendering) {
         ),
         Emit::Leading => ("`--leading-*`, `none`, spacing scale, arbitrary", Yes),
         Emit::Tracking => ("`--tracking-*`, arbitrary lengths", Yes),
+        Emit::Indent => (
+            "spacing scale, `px`, `--spacing-*` keys, arbitrary lengths and percentages",
+            Yes,
+        ),
         Emit::Rounded(_) => ("bare, `--radius-*`, `none`, `full`, arbitrary", Yes),
         Emit::GridCols | Emit::GridRows => (
             "count, `none`, arbitrary track lists (`[30mm_1fr_auto]`)",
@@ -329,7 +333,7 @@ fn utilities_section(out: &mut String, system: &StyleSystem) {
 
 /// What partly supported and newly rendered classes do on paper: the
 /// details a status cannot say. Every class listed must exist.
-const NOTES: [(&[&str], &str); 16] = [
+const NOTES: [(&[&str], &str); 17] = [
     (
         &["aspect-square", "aspect-video", "aspect-auto"],
         "The ratio is that of the border box and sets the side that `w-*`, `h-*` or the layout leaves automatic. Longer content still makes the box taller, as in browsers, unless it has `min-h-0` or `overflow-hidden`. A stretched flex item keeps its stretched height; `items-start` or `self-start` keeps the ratio. A box with its ratio moves to the next page whole. Tables, rows and cells have no ratio.",
@@ -369,6 +373,10 @@ const NOTES: [(&[&str], &str); 16] = [
             "decoration-red-500",
         ],
         "Drawn with the position and thickness the font specifies. The lines reach into descendants, except absolutely positioned ones; `no-underline` on a descendant does not remove them. Decoration style, thickness and offset are unsupported.",
+    ),
+    (
+        &["indent-4", "-indent-4"],
+        "Moves the first line of each paragraph in or out from the side it starts at. Lines after a line feed and the part of a paragraph on the next page are not indented. Descendants inherit the indent; `indent-0` resets it. A percentage takes the width of the paragraph.",
     ),
     (
         &["tabular-nums", "slashed-zero", "diagonal-fractions"],

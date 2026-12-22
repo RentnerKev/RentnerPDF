@@ -467,6 +467,7 @@ pub(crate) enum Decl {
     FontVariationSettings(Arc<[FontVariation]>),
     LineHeight(LineHeight),
     LetterSpacing(Length),
+    TextIndent(Length),
     /// Emitted by every font-size utility (`text-sm`, `text-sm/6`, `text-[10pt]`).
     FontSizePairs(Box<FontSizePairs>),
     TextAlign(TextAlign),

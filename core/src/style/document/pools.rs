@@ -90,6 +90,7 @@ struct TextKey {
     font_size: u32,
     font_stretch: u32,
     letter_spacing: u32,
+    text_indent: [u32; 2],
     line_height: Option<u32>,
     font_weight: u16,
     font_style: u8,
@@ -122,6 +123,10 @@ impl TextKey {
             font_size: style.font_size.to_bits(),
             font_stretch: style.font_stretch.to_bits(),
             letter_spacing: style.letter_spacing().to_bits(),
+            text_indent: [
+                style.text_indent.points.to_bits(),
+                style.text_indent.percent.to_bits(),
+            ],
             line_height: match style.line_height {
                 InheritedLineHeight::Normal => None,
                 InheritedLineHeight::Multiplier(scale) => Some((scale * style.font_size).to_bits()),

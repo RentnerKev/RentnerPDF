@@ -24,6 +24,7 @@ import { LineBreaking } from './documents/s6-line-breaking.tsx'
 import { Tables } from './documents/tables.tsx'
 import { Themes } from './documents/themes.tsx'
 import { Typography } from './documents/typography.tsx'
+import { TextIndent } from './documents/text-indent.tsx'
 import { TextTruncation } from './documents/text-truncation.tsx'
 import { WhiteSpace } from './documents/white-space.tsx'
 import type { CorpusDocument } from './Types/corpus.ts'
@@ -48,6 +49,11 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 'box-shapes',
         covers: 'aspect ratios of boxes, images, flex and grid items, outlines in every style with offsets, rounded corners, clips and page breaks',
         element: <BoxShapes />,
+    },
+    {
+        name: 'text-indent',
+        covers: 'first lines moved in and out: greedy, balanced, total-fit and justified lines, alignment, right-to-left text, percentages, inline boxes, cut lines and a paragraph across pages',
+        element: <TextIndent />,
     },
     {
         name: 'pagination',

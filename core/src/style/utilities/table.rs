@@ -42,6 +42,7 @@ pub(crate) enum Emit {
     FontStretch,
     Leading,
     Tracking,
+    Indent,
     Rounded(&'static [Corner]),
     GridCols,
     GridRows,
@@ -169,6 +170,7 @@ pub(crate) const FUNCTIONAL: &[Functional] = &[
     functional("font-stretch", Emit::FontStretch),
     functional("leading", Emit::Leading),
     signed("tracking", Emit::Tracking),
+    signed("indent", Emit::Indent),
     functional("rounded", Emit::Rounded(Corner::ALL)),
     functional(
         "rounded-t",
@@ -770,7 +772,6 @@ pub(crate) const UNSUPPORTED: &[Unsupported] = &[
         "list-",
         "list markers are not drawn; write the marker as a Text with role=\"label\" in a View with role=\"listitem\"",
     ),
-    unsupported("indent-", "text indent is not supported yet"),
     unsupported(
         "align-",
         "use align-top, align-middle, align-bottom or align-baseline",

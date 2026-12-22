@@ -12,6 +12,7 @@
 mod aspect_ratio;
 mod data_tables;
 mod direction;
+mod indent;
 mod invariants;
 mod long_tables;
 mod nesting;

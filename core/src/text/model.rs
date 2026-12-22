@@ -699,7 +699,8 @@ pub(crate) struct LineLayout {
     /// Alternate glyphs and clusters if a break split a shaped cluster or a
     /// line ends with an ellipsis.
     pub(crate) paragraph: Option<Box<ShapedParagraph>>,
-    /// Width of the widest line without hanging white space.
+    /// Width of the widest line without hanging white space, with the indent
+    /// of the first line.
     pub(crate) width: f32,
     /// Sum of the line heights.
     pub(crate) height: f32,

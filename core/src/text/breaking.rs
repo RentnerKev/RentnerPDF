@@ -127,20 +127,38 @@ impl<'a> Measure<'a> {
         }
     }
 
+    /// The same paragraph with its first line indented: every line from the
+    /// first cluster on is `indent` points wider, so whatever breaks,
+    /// justifies or cuts lines leaves room for it.
+    pub(super) fn indented(mut self, indent: f32) -> Self {
+        if indent != 0.0
+            && let Some(before) = self.buffers.advance.first_mut()
+        {
+            *before = -f64::from(indent);
+        }
+        self
+    }
+
     /// End of the visible part of `start..end` (trailing hanging clusters removed).
     pub(crate) fn visible_end(&self, start: usize, end: usize) -> usize {
         self.buffers.visible[end].max(start)
     }
 
-    /// Sum of the advances of `start..end`.
+    /// Sum of the advances of `start..end`, without an indent.
     pub(crate) fn advance(&self, start: usize, end: usize) -> f32 {
-        (self.buffers.advance[end] - self.buffers.advance[start]) as f32
+        let before = if start == 0 {
+            0.0
+        } else {
+            self.buffers.advance[start]
+        };
+        (self.buffers.advance[end] - before) as f32
     }
 
-    /// Width of `start..end` without trailing hanging clusters.
+    /// Width of `start..end` without trailing hanging clusters, with the
+    /// indent of the first line.
     pub(crate) fn width(&self, start: usize, end: usize) -> f32 {
         let visible_end = self.visible_end(start, end);
-        let width = self.advance(start, visible_end);
+        let width = (self.buffers.advance[visible_end] - self.buffers.advance[start]) as f32;
         if visible_end > start {
             // A line starting at a discretionary point uses its suffix's
             // shaped advance. The correction stays fixed at all later

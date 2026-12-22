@@ -283,6 +283,12 @@
             "mergedWithConfig": "gap-2 gap-x-4"
         },
         {
+            "name": "indent sign",
+            "input": "indent-4 -indent-4 indent-[10%]",
+            "merged": "indent-[10%]",
+            "mergedWithConfig": "indent-[10%]"
+        },
+        {
             "name": "tracking sign",
             "input": "tracking-wide -tracking-wide",
             "merged": "-tracking-wide",

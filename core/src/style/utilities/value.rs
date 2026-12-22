@@ -193,6 +193,7 @@ pub(crate) fn resolve(request: &Request<'_, '_>) -> Resolved {
             let length = tracking(request)?;
             Ok(vec![Decl::LetterSpacing(request.sign(length))])
         }
+        Emit::Indent => Ok(vec![Decl::TextIndent(request.sign(spacing(request)?))]),
         Emit::Rounded(corners) => {
             let length = radius(request)?;
             Ok(corners

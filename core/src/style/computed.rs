@@ -135,6 +135,7 @@ pub(crate) struct ComputedStyle {
     pub(crate) font_variation_settings: Option<Arc<[FontVariation]>>,
     pub(crate) line_height: Option<LineHeight>,
     pub(crate) letter_spacing: Option<Length>,
+    pub(crate) text_indent: Option<Length>,
     pub(crate) text_align: Option<TextAlign>,
     pub(crate) text_decoration_line: Option<TextDecorationLine>,
     pub(crate) text_decoration_color: Option<Color>,
@@ -219,6 +220,7 @@ impl ComputedStyle {
             }
             Decl::LineHeight(value) => self.line_height = Some(*value),
             Decl::LetterSpacing(value) => self.letter_spacing = Some(*value),
+            Decl::TextIndent(value) => self.text_indent = Some(*value),
             Decl::FontSizePairs(_) => {}
             Decl::TextAlign(value) => self.text_align = Some(*value),
             Decl::TextDecorationLine(value) => self.text_decoration_line = Some(*value),
@@ -352,6 +354,7 @@ impl Cascade {
             || style.font_variation_settings.is_some()
             || style.line_height.is_some()
             || style.letter_spacing.is_some()
+            || style.text_indent.is_some()
             || style.text_align.is_some()
             || style.text_decoration_line.is_some()
             || style.text_transform.is_some()

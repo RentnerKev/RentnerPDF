@@ -360,7 +360,11 @@ impl TextLeaf {
     }
 
     fn height_at(&mut self, width: f32) -> f32 {
-        if width + WIDTH_TOLERANCE >= self.max_content {
+        // The content sizes leave out a relative indent, so the first line
+        // can need more than the widest line did.
+        if width + WIDTH_TOLERANCE >= self.max_content
+            && self.paragraph.style.text_indent.percent == 0.0
+        {
             self.measured_lines = None;
             return self.max_content_height;
         }

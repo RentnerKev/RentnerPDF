@@ -1,0 +1,212 @@
+{
+    "v": 1,
+    "meta": {
+        "title": "Text indent",
+        "lang": "en"
+    },
+    "pages": [
+        {
+            "size": "A5",
+            "className": "p-[10mm] text-[9pt]",
+            "children": [
+                {
+                    "t": "view",
+                    "className": "grid grid-cols-2 gap-2",
+                    "children": [
+                        {
+                            "t": "view",
+                            "className": "border border-gray-300 p-2",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "indent-8",
+                                    "className": "mb-1 text-[7pt] text-teal-800"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "A new paragraph starts a little further in, so the reader sees where the next thought begins without a gap between the paragraphs.",
+                                    "className": "bg-teal-50 indent-8"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "border border-gray-300 p-2",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "indent-8 text-justify",
+                                    "className": "mb-1 text-[7pt] text-teal-800"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "A new paragraph starts a little further in, so the reader sees where the next thought begins without a gap between the paragraphs.",
+                                    "className": "bg-teal-50 indent-8 text-justify"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "border border-gray-300 p-2",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "indent-8 text-center",
+                                    "className": "mb-1 text-[7pt] text-teal-800"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "A new paragraph starts a little further in, so the reader sees where the next thought begins without a gap between the paragraphs.",
+                                    "className": "bg-teal-50 indent-8 text-center"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "border border-gray-300 p-2",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "indent-8 text-right",
+                                    "className": "mb-1 text-[7pt] text-teal-800"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "A new paragraph starts a little further in, so the reader sees where the next thought begins without a gap between the paragraphs.",
+                                    "className": "bg-teal-50 indent-8 text-right"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "border border-gray-300 p-2",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "indent-8 text-pretty",
+                                    "className": "mb-1 text-[7pt] text-teal-800"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "A new paragraph starts a little further in, so the reader sees where the next thought begins without a gap between the paragraphs.",
+                                    "className": "bg-teal-50 indent-8 text-pretty"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "border border-gray-300 p-2",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "indent-8 text-balance",
+                                    "className": "mb-1 text-[7pt] text-teal-800"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "A new paragraph starts a little further in, so the reader sees where the next thought begins without a gap between the paragraphs.",
+                                    "className": "bg-teal-50 indent-8 text-balance"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "border border-gray-300 p-2",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "indent-[25%]",
+                                    "className": "mb-1 text-[7pt] text-teal-800"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "A new paragraph starts a little further in, so the reader sees where the next thought begins without a gap between the paragraphs.",
+                                    "className": "bg-teal-50 indent-[25%]"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "border border-gray-300 p-2",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "pl-6 -indent-6",
+                                    "className": "mb-1 text-[7pt] text-teal-800"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "A new paragraph starts a little further in, so the reader sees where the next thought begins without a gap between the paragraphs.",
+                                    "className": "bg-teal-50 pl-6 -indent-6"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3 w-1/2 border border-gray-300 p-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "שלום עולם, זהו משפט ארוך מספיק כדי להישבר לכמה שורות בתוך התיבה הצרה הזאת.",
+                            "className": "bg-teal-50 indent-8",
+                            "lang": "he",
+                            "dir": "rtl"
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3 flex flex-row items-start gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "As wide",
+                            "className": "bg-teal-50 indent-4"
+                        },
+                        {
+                            "t": "text",
+                            "text": "As its text",
+                            "className": "bg-teal-50 indent-[50%]"
+                        },
+                        {
+                            "t": "text",
+                            "text": "A new paragraph starts a little further in, so the reader sees where the next thought begins without a gap between the paragraphs.",
+                            "className": "w-28 truncate bg-teal-50 indent-4"
+                        },
+                        {
+                            "t": "text",
+                            "text": [
+                                {
+                                    "t": "span",
+                                    "text": "Marked",
+                                    "className": "bg-amber-200 underline"
+                                },
+                                " text\nafter a break"
+                            ],
+                            "className": "bg-teal-50 indent-4"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "size": {
+                "width": 220,
+                "height": 110
+            },
+            "className": "p-4 text-[9pt] indent-8",
+            "children": [
+                {
+                    "t": "text",
+                    "text": "A new paragraph starts a little further in, so the reader sees where the next thought begins without a gap between the paragraphs. A new paragraph starts a little further in, so the reader sees where the next thought begins without a gap between the paragraphs. A new paragraph starts a little further in, so the reader sees where the next thought begins without a gap between the paragraphs."
+                },
+                {
+                    "t": "text",
+                    "text": "The next paragraph."
+                }
+            ]
+        }
+    ]
+}

@@ -52,8 +52,8 @@ pub use fonts::{FaceInfo, FontFallbackRule, FontId};
 pub use model::{Cluster, Glyph, Line, LineFragment, Paragraph, Run};
 pub use style::{
     FontStyle, FontVariation, Hyphens, LineHeight, NumericFigures, NumericFractions,
-    NumericSpacing, NumericVariants, ParagraphStyle, TextAlign, TextDirection, TextWrapMode,
-    TextWrapStyle, WhiteSpaceCollapse,
+    NumericSpacing, NumericVariants, ParagraphStyle, TextAlign, TextDirection, TextIndent,
+    TextWrapMode, TextWrapStyle, WhiteSpaceCollapse,
 };
 
 pub(crate) use hyphenation::{

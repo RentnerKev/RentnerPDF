@@ -225,7 +225,7 @@ fn hidden_overflow_clips_the_outlines_inside_but_not_its_own() {
 
 #[test]
 fn a_split_box_continues_its_outline_on_the_next_page() {
-    let lines = vec!["Line"; 9].join("\\n");
+    let lines = ["Line"; 9].join("\\n");
     let class = format!("ml-[10pt] w-[50pt] {RED} outline-[2pt]");
     let list = paint(60.0, &[text(&lines, &class)]);
     let pages: Vec<_> = list.pages.iter().map(outline_edges).collect();
