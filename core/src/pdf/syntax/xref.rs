@@ -7,7 +7,8 @@ use std::sync::Arc;
 
 use super::lexer::{Span, is_regular, is_white, starts_object_number};
 use super::object::{
-    Array, Bytes, Context, Dict, FromObject, MaybeRef, ObjRef, Object, Stream, identifier, parse,
+    Array, Buffer, Bytes, Context, Dict, FromObject, MaybeRef, ObjRef, Object, Stream, identifier,
+    parse,
 };
 
 // A dedicated viewer instance runs one synchronous operation at a time.
@@ -107,7 +108,7 @@ struct Directory {
 
 /// Resolves file objects and members of compressed object streams by number and generation.
 pub struct Index {
-    source: Arc<Vec<u8>>,
+    source: Arc<Buffer>,
     objects: BTreeMap<ObjRef, Location>,
     root: ObjRef,
     info: Option<ObjRef>,
@@ -136,6 +137,7 @@ impl fmt::Debug for Index {
 
 impl Index {
     pub(super) fn read(source: Arc<Vec<u8>>) -> Result<Arc<Self>, LoadPdfError> {
+        let source = Buffer::new(source);
         let data = Bytes::new(source.clone());
         let last = data
             .data()
@@ -160,7 +162,8 @@ impl Index {
     pub(crate) fn read_encrypted(
         source: Arc<Vec<u8>>,
     ) -> Result<Option<EncryptedIndex>, LoadPdfError> {
-        let file = Bytes::new(source.clone());
+        let buffer = Buffer::new(source.clone());
+        let file = Bytes::new(buffer.clone());
         let offset = source
             .windows(9)
             .rposition(|window| window == b"startxref")
@@ -202,7 +205,7 @@ impl Index {
             }
         }
         let index = Arc::new(Self {
-            source,
+            source: buffer,
             objects,
             root: directory.root.ok_or(LoadPdfError::Invalid)?,
             info: directory.info,
@@ -226,7 +229,7 @@ impl Index {
         }))
     }
 
-    fn build(source: Arc<Vec<u8>>, dir: Directory) -> Result<Arc<Self>, LoadPdfError> {
+    fn build(source: Arc<Buffer>, dir: Directory) -> Result<Arc<Self>, LoadPdfError> {
         let root = dir.root.ok_or(LoadPdfError::Invalid)?;
         let mut objects = BTreeMap::new();
         let mut members = BTreeMap::<u32, Vec<(u32, usize)>>::new();
@@ -234,7 +237,7 @@ impl Index {
             match entry {
                 Entry::Free => {}
                 Entry::File { offset, generation } => {
-                    let (id, location) = file_location(&source, number, offset, generation)?;
+                    let (id, location) = file_location(&source.data, number, offset, generation)?;
                     objects.insert(id, location);
                 }
                 Entry::Member { container, slot } => {
@@ -308,7 +311,7 @@ impl Index {
         let stream = self.get::<Stream>(id)?;
         let count = stream.dict().get::<usize>(b"N")?;
         let first = stream.dict().get::<usize>(b"First")?;
-        let decoded = Bytes::new(Arc::new(stream.decoded()?));
+        let decoded = Bytes::new(Buffer::new(Arc::new(stream.decoded()?)));
         let table = decoded.data().get(..first)?;
         let mut items = Vec::new();
         let mut pos = 0;
@@ -348,7 +351,7 @@ impl Index {
         self.info
     }
     pub(crate) fn source(&self) -> &Arc<Vec<u8>> {
-        &self.source
+        &self.source.data
     }
     /// Returns the number of indexed objects.
     #[cfg(feature = "viewer")]
@@ -383,13 +386,25 @@ impl Index {
         location
     }
 
-    /// The indexed object starts here. File objects include the following bytes
-    /// so the typed reader may honor indirect lengths and the endstream marker.
-    pub fn body(&self, id: ObjRef) -> Option<&[u8]> {
+    /// The bytes that hold an indexed object, and its position in them. For an object of the
+    /// file this is the whole file, so the typed reader may honor indirect lengths and the
+    /// endstream marker.
+    pub fn body(&self, id: ObjRef) -> Option<(&[u8], usize)> {
         match self.location(id)? {
-            Location::File { body, .. } => self.source.get(*body..),
-            Location::Packed { bytes, .. } => Some(bytes.data()),
+            Location::File { body, .. } => Some((&self.source.data, *body)),
+            Location::Packed { bytes, .. } => Some((bytes.data(), 0)),
         }
+    }
+
+    /// The bytes of the file if they are what `data` borrows. They remember the stream ends
+    /// that were found in them.
+    #[cfg(any(
+        not(target_arch = "wasm32"),
+        feature = "viewer",
+        feature = "letterhead-redraw"
+    ))]
+    pub(crate) fn file(&self, data: &[u8]) -> Option<&Buffer> {
+        std::ptr::eq(data, self.source.data.as_slice()).then_some(&*self.source)
     }
 
     /// Returns live references ordered by their source position.
@@ -437,8 +452,8 @@ impl Index {
     pub(crate) fn integer(&self, id: ObjRef) -> Option<usize> {
         // A length must be a scalar. Resolving another stream while reading its
         // length would allow a cyclic pair of /Length references to recurse.
-        let data = self.body(id)?;
-        let (value, end) = uint(data, 0)?;
+        let (data, start) = self.body(id)?;
+        let (value, end) = uint(data, start)?;
         if data.get(end).is_some_and(|&b| is_regular(b)) {
             return None;
         }

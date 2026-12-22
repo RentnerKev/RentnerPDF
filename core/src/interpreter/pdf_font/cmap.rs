@@ -20,7 +20,12 @@ pub(crate) use metadata::Metadata;
 pub use metadata::{CharacterCollection, CidFamily, WritingMode};
 pub use name::CMapName;
 
+use crate::interpreter::syntax::object::Stream;
+use crate::interpreter::syntax::object::dict::keys::USE_CMAP;
 use std::collections::BTreeMap;
+
+/// How many bytes the base CMaps that one CMap refers to may decode to in all.
+const MAX_BASE_BYTES: usize = 4 * 1024 * 1024;
 
 /// A Unicode value decoded from a CMap.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,7 +55,40 @@ impl CMap {
         get_cmap: impl Fn(CMapName<'_>) -> Option<&'a [u8]>,
     ) -> Option<Self> {
         let mut budget = parse::MAX_CMAPS;
-        parse::parse(data, &get_cmap, 0, &mut budget)
+        parse::parse(data, None, &get_cmap, 0, &mut budget)
+    }
+
+    /// Parse the CMap in `stream` with the CMaps it uses: those its `/UseCMap` entry leads to in
+    /// the file, otherwise those it names (see [`CMap::parse`]).
+    ///
+    /// A base CMap that is damaged, or beyond the limits of a chain, counts as missing.
+    pub(crate) fn from_stream<'a>(
+        stream: &Stream<'_>,
+        get_cmap: impl Fn(CMapName<'_>) -> Option<&'a [u8]>,
+    ) -> Option<Self> {
+        let mut files = vec![stream.decoded_data().ok()?];
+        let mut base_bytes = 0_usize;
+        let mut next = stream.dict().get::<Stream<'_>>(USE_CMAP);
+        while files.len() < parse::MAX_NESTING_DEPTH as usize
+            && let Some(base) = next
+            && let Ok(data) = base.decoded_data()
+        {
+            base_bytes = base_bytes.saturating_add(data.len());
+            if base_bytes > MAX_BASE_BYTES {
+                break;
+            }
+            files.push(data);
+            next = base.dict().get::<Stream<'_>>(USE_CMAP);
+        }
+
+        // Each file can take its own unit, whatever the CMaps named further down the chain take.
+        let mut budget = parse::MAX_CMAPS.saturating_sub(files.len() as u32);
+        let mut cmap = None;
+        for (depth, data) in files.iter().enumerate().rev() {
+            budget += 1;
+            cmap = parse::parse(data, cmap, &get_cmap, depth as u32, &mut budget);
+        }
+        cmap
     }
 
     /// The predefined `Identity-H` CMap.

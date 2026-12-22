@@ -23,6 +23,7 @@ pub(super) fn check_page(
         meter,
         seen: HashSet::new(),
         pending: Vec::new(),
+        disjoint: pdf.data().len(),
     };
     for (_, dict) in import_resources(page) {
         check.container(dict.data())?;
@@ -45,6 +46,8 @@ struct CopyCheck<'a, 'work> {
     meter: &'work mut Meter,
     seen: HashSet<ObjRef>,
     pending: Vec<ObjRef>,
+    /// The stream bytes the page can still copy without copying some of them twice.
+    disjoint: usize,
 }
 
 impl CopyCheck<'_, '_> {
@@ -58,6 +61,12 @@ impl CopyCheck<'_, '_> {
         if let Some(object) = self.pdf.xref().get::<Object>(reference) {
             match object {
                 Object::Stream(stream) => {
+                    // Streams of a sound file never overlap. The data of damaged ones can
+                    // reach over the streams that follow, up to a common `endstream`.
+                    let bytes = stream.raw_data().len();
+                    let repeated = bytes.saturating_sub(self.disjoint);
+                    self.disjoint = self.disjoint.saturating_sub(bytes);
+                    self.meter.charge_bytes(repeated, 1)?;
                     let dict = stream.dict();
                     self.container(dict.data())?;
                     self.dictionary(dict, |key| key != b"Length" && import_dict_key(key))?;

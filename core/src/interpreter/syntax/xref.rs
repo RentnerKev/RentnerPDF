@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use crate::pdf::syntax::Pdf as ImportedPdf;
 use crate::pdf::syntax::object::ObjRef;
+use crate::pdf::syntax::{StreamEnd, StreamEnds};
 
 use crate::interpreter::syntax::object::{Object, ObjectIdentifier, ObjectLike};
 use crate::interpreter::syntax::reader::{Reader, ReaderContext, ReaderExt};
@@ -61,11 +62,11 @@ impl XRef {
         context: &ReaderContext<'a>,
     ) -> Option<T> {
         let pdf = self.imported()?;
-        let body = pdf.xref().body(ObjRef {
+        let (data, body) = pdf.xref().body(ObjRef {
             obj_number: reference.obj_number,
             generation: reference.gen_number,
         })?;
-        let mut reader = Reader::new(body);
+        let mut reader = Reader::new_with(data, body);
         reader.skip_white_spaces_and_comments();
         if context.parent_chain_contains(&reference) {
             return None;
@@ -75,5 +76,19 @@ impl XRef {
         context.set_in_content_stream(false);
         context.set_obj_number(reference);
         reader.read_with_context(&context)
+    }
+
+    /// Where the data ends that starts at `start` of `data` and should be `length` bytes long.
+    pub(crate) fn stream_end(
+        &self,
+        data: &[u8],
+        start: usize,
+        length: Option<usize>,
+    ) -> Option<StreamEnd> {
+        match self.imported().and_then(|pdf| pdf.xref().file(data)) {
+            Some(file) => file.stream_end(start, length),
+            // A content stream or a value within an object, which its reader passes over once.
+            None => StreamEnds::default().find(data, start, length),
+        }
     }
 }

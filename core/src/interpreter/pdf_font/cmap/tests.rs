@@ -1,5 +1,7 @@
 #![allow(clippy::expect_used)]
 use super::{BfString, CMap, CMapName, CharacterCollection, CidFamily, WritingMode};
+use crate::interpreter::syntax::object::{ObjectIdentifier, Stream};
+use crate::interpreter::syntax::pdf::Pdf;
 
 const PREAMBLE: &[u8] = br#"/CIDInit /ProcSet findresource begin
 12 dict begin
@@ -455,6 +457,155 @@ fn usecmap_reads_are_limited_in_total() {
         Some(1)
     );
     assert!(CMap::parse(&b"/Base usecmap ".repeat(32), resolver(files)).is_none());
+}
+
+/// The CMap of the first of `streams`, which are the objects 3, 4 and so on of a PDF. Each has
+/// the entries of its dictionary and its data.
+fn parse_streams(
+    streams: &[(String, String)],
+    get_cmap: impl Fn(CMapName<'_>) -> Option<&'static [u8]>,
+) -> Option<CMap> {
+    let mut pdf = "%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n\
+                   2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n"
+        .to_owned();
+    for (id, (entries, data)) in (3..).zip(streams) {
+        pdf.push_str(&format!(
+            "{id} 0 obj\n<< /Type /CMap {entries} /Length {} >>\nstream\n{data}\nendstream\nendobj\n",
+            data.len()
+        ));
+    }
+    let pdf = Pdf::new(pdf.into_bytes()).expect("valid PDF");
+    let stream = pdf
+        .xref()
+        .get::<Stream<'_>>(ObjectIdentifier::new(3, 0))
+        .expect("CMap stream");
+    CMap::from_stream(&stream, get_cmap)
+}
+
+/// Streams that each use the next one and map their own index, among them `last`, which has
+/// the given entries.
+fn stream_chain(len: usize, operator: &str, last: &str) -> Vec<(String, String)> {
+    (0..len)
+        .map(|level| {
+            let entries = if level + 1 < len {
+                format!("/UseCMap {} 0 R", level + 4)
+            } else {
+                last.to_owned()
+            };
+            let data = format!(
+                "{operator} 1 begincidchar <{level:02X}> {level} endcidchar \
+                 1 beginbfchar <{level:02X}> <{:04X}> endbfchar",
+                0x41 + level
+            );
+            (entries, data)
+        })
+        .collect()
+}
+
+#[test]
+fn streams_use_the_cmaps_they_refer_to() {
+    let cmap = parse_streams(&stream_chain(3, "", ""), |_| None).expect("valid CMap");
+    for level in 0..3_u8 {
+        let code = u32::from(level);
+        assert_eq!(cmap.lookup_cid_code(code, 1), Some(code));
+        assert_eq!(cmap.lookup_bf_string(code), char(char::from(b'A' + level)));
+    }
+    assert_eq!(cmap.lookup_cid_code(3, 1), None);
+
+    // The operator gives the name of the stream, which defines a CMap of its own.
+    let own = "/Base usecmap /WMode 0 def 1 begincidchar <01> 5 endcidchar";
+    let base = "/WMode 1 def 2 begincidchar <01> 1 <02> 2 endcidchar";
+    let streams = [
+        ("/UseCMap 4 0 R".to_owned(), own.to_owned()),
+        (String::new(), base.to_owned()),
+    ];
+    let cmap = parse_streams(&streams, |_| {
+        Some(b"2 begincidchar <02> 200 <03> 300 endcidchar")
+    })
+    .expect("valid CMap");
+    // Its own mapping first, then the stream; the CMap of that name is not the base.
+    assert_eq!(cmap.lookup_cid_code(1, 1), Some(5));
+    assert_eq!(cmap.lookup_cid_code(2, 1), Some(2));
+    assert_eq!(cmap.lookup_cid_code(3, 1), None);
+    assert_eq!(cmap.metadata().writing_mode, Some(WritingMode::Horizontal));
+}
+
+#[test]
+fn streams_without_a_usable_base_stand_alone() {
+    let own = "1 begincidchar <01> 5 endcidchar";
+    let base = "1 begincidchar <02> 2 endcidchar";
+    let named = |name: CMapName<'_>| {
+        (name.as_bytes() == b"Base").then_some(&b"1 begincidchar <02> 200 endcidchar"[..])
+    };
+    // A name, other objects, a missing object, a stream that cannot be decoded, a broken CMap
+    // and the stream itself.
+    for (entries, base_entries, base) in [
+        ("/UseCMap /Base", "", base),
+        ("/UseCMap 7", "", base),
+        ("/UseCMap << /Length 3 >>", "", base),
+        ("/UseCMap 2 0 R", "", base),
+        ("/UseCMap 9 0 R", "", base),
+        ("/UseCMap 4 0 R", "/Filter /DCTDecode", base),
+        ("/UseCMap 4 0 R", "", "1 begincidchar <02> endcidchar"),
+        ("/UseCMap 3 0 R", "", base),
+    ] {
+        let streams = |operator: &str| {
+            [
+                (entries.to_owned(), format!("{operator} {own}")),
+                (base_entries.to_owned(), base.to_owned()),
+            ]
+        };
+        let alone = parse_streams(&streams(""), named).expect("valid CMap");
+        assert_eq!(alone.lookup_cid_code(1, 1), Some(5), "{entries}");
+        assert_eq!(alone.lookup_cid_code(2, 1), None, "{entries}");
+
+        // The name still counts.
+        let by_name = parse_streams(&streams("/Base usecmap"), named).expect("valid CMap");
+        assert_eq!(by_name.lookup_cid_code(1, 1), Some(5), "{entries}");
+        assert_eq!(by_name.lookup_cid_code(2, 1), Some(200), "{entries}");
+        assert!(parse_streams(&streams("/Other usecmap"), named).is_none());
+    }
+}
+
+#[test]
+fn stream_chains_end_at_the_limit() {
+    let mapped = |streams: &[(String, String)]| {
+        let cmap = parse_streams(streams, |_| None).expect("valid CMap");
+        (0..64)
+            .take_while(|&code| cmap.lookup_cid_code(code, 1) == Some(code))
+            .count()
+    };
+    assert_eq!(mapped(&stream_chain(16, "", "")), 16);
+    assert_eq!(mapped(&stream_chain(40, "", "")), 16);
+    // The last stream refers to the first one.
+    assert_eq!(mapped(&stream_chain(1, "", "/UseCMap 3 0 R")), 1);
+    assert_eq!(mapped(&stream_chain(2, "", "/UseCMap 3 0 R")), 2);
+    assert_eq!(mapped(&stream_chain(5, "", "/UseCMap 4 0 R")), 5);
+
+    // Bases that are too large in all are left out.
+    let mut streams = stream_chain(4, "", "");
+    for (_, data) in &mut streams[1..] {
+        data.push_str(&" ".repeat(super::MAX_BASE_BYTES / 2 - 100));
+    }
+    assert_eq!(mapped(&streams), 3);
+}
+
+#[test]
+fn streams_share_the_limit_of_named_cmaps() {
+    // Every stream takes its own unit; the last one can name as many as are left.
+    let base: &[u8] = b"1 begincidchar <20> 32 endcidchar";
+    let parse = |names: usize| {
+        let mut streams = stream_chain(10, "", "");
+        streams[9].1.push_str(&" /Base usecmap".repeat(names));
+        parse_streams(&streams, |_| Some(base)).expect("valid CMap")
+    };
+    let cmap = parse(22);
+    assert_eq!(cmap.lookup_cid_code(9, 1), Some(9));
+    assert_eq!(cmap.lookup_cid_code(0x20, 1), Some(32));
+    // One too many makes the last stream invalid, and only that one.
+    let cmap = parse(23);
+    assert_eq!(cmap.lookup_cid_code(8, 1), Some(8));
+    assert_eq!(cmap.lookup_cid_code(9, 1), None);
 }
 
 #[test]

@@ -475,7 +475,6 @@ fn read_cid_system_info(descendant_font: &Dict<'_>) -> Option<CharacterCollectio
 }
 
 fn read_encoding(object: &Object<'_>, cmap_resolver: &CMapResolverFn) -> Option<CMap> {
-    // TODO: Support fetching CMaps referenced via `usecmap` in the PDF.
     match object {
         Object::Name(n) => {
             let cmap_type = CMapName::from_bytes(n.deref());
@@ -489,11 +488,7 @@ fn read_encoding(object: &Object<'_>, cmap_resolver: &CMapResolverFn) -> Option<
                 }
             }
         }
-        Object::Stream(s) => {
-            let decoded = s.decoded_data().ok()?;
-            let resolver = cmap_resolver.clone();
-            CMap::parse(&decoded, move |n| (resolver)(n))
-        }
+        Object::Stream(s) => CMap::from_stream(s, |n| (cmap_resolver)(n)),
         _ => None,
     }
 }

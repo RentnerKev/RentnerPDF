@@ -36,6 +36,9 @@ impl Glyph<'_> {
     /// 1. `ToUnicode` cmap
     /// 2. Glyph name → Unicode (via Adobe Glyph List)
     /// 3. Unicode naming conventions (e.g., "uni0041", "u0041")
+    /// 4. The glyph names and the Unicode `cmap` of an embedded TrueType font. For
+    ///    the codes of a symbolic font without an encoding, they come before the
+    ///    names of the standard encoding.
     ///
     /// **For CID Fonts (Type0):**
     /// 1. `ToUnicode` cmap

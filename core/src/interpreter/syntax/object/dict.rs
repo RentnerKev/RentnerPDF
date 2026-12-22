@@ -547,6 +547,9 @@ pub(crate) mod keys {
     key!(TYPE1, b"Type1");
     key!(TYPE3, b"Type3");
 
+    // U
+    key!(USE_CMAP, b"UseCMap");
+
     // V
     key!(VERTICES_PER_ROW, b"VerticesPerRow");
 
