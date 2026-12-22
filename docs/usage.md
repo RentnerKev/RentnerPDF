@@ -2208,10 +2208,17 @@ The tab is off by default. `toolbar={{ invoice: true }}` adds it, and `sidebar="
 - Each formatted value has the text of the XML as its tooltip. **Show original values** shows every value as the XML has it.
 - Line items, allowances and charges, the VAT breakdown and the totals are tables. The item name of a line with more data, such as a description, identifiers or allowances, is a button that opens it below the line.
 - The sidebar is wider while the tab is open.
-- Supporting documents appear with their references and file names; the tab does not save files embedded in the XML.
+- Supporting documents appear with their references, file names and types. A **Download** button with the file name saves a file that the XML embeds, such as a time sheet. An external address stays a text: the viewer neither links nor loads it.
 - The tab reads and validates the XML with the WebAssembly module of the reader on the page. Where the page cannot instantiate it, for example under a Content Security Policy without `'wasm-unsafe-eval'` in `script-src`, the viewer's worker reads and validates the XML instead, as it compiles the PDF engine for such a page. The XML stays in the browser either way.
 - The [live preview](#live-preview) has no such tab.
 - An [invoice XML file](#invoice-xml-files) as the source shows the same view in place of the pages.
+
+**Embedded files** are as untrusted as the invoice. The tab decodes a file only when the reader saves it, and never opens or previews it:
+
+- The button shows the name that the file is saved under. It is the name in the XML with `_` for path separators, control characters and others that a file system rejects, and without bidirectional characters, which could disguise its extension. It avoids the names that Windows reserves and has at most 200 bytes. A file without a name gets the reference of its document. Browsers may replace further characters and rename shortcuts, such as `.lnk` files.
+- The file keeps the MIME types that EN 16931 allows: PDF, PNG, JPEG, CSV, XLSX and ODS. With one of them, a name that does not end in the extension of its type gets it, so `timesheet` with the type `application/pdf` becomes `timesheet.pdf`. A file of any other type keeps its name and is saved as `application/octet-stream`. The viewer does not check whether the content fits the type, or scan it for malware.
+- Content that is not valid Base64, or that lacks its padding, is not saved. The tab says that the file is damaged, and the error goes to `onError`.
+- `toolbar={{ download: false }}` does not hide these buttons. It removes the download of the PDF; the tab, which has its own option, keeps **Download XML**, and that file holds the embedded files as well. The part `downloadInvoiceAttachmentButton` of `classNames` styles or hides them.
 
 **Comparison with the pages** comes first in the tab. It looks for the main values of the invoice data in the text of the pages: the invoice number, the issue and due dates, the names and VAT identifiers of the parties, the IBANs, the totals, and the rate, taxable amount and VAT amount of each VAT breakdown. Allowances, charges, prepaid and rounding amounts count when they are not zero; a VAT rate of zero does not, because pages name the exemption instead. Each value is **Matches**, **Differs**, **Not found** or **Not comparable**, values that differ first. A **Page** button beside a value goes to where the pages show it, and the pages highlight what the comparison found while the tab is open. The highlights are not in the list of marks and not in a saved PDF.
 

@@ -19,6 +19,7 @@ export const invoiceCss = `@layer base{${rules(
         `§invoiceFields¨>div{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:0 8px;°2px 0}` +
         `§invoiceFields¨ dt{color:¦muted)}` +
         `§invoiceFields¨ dd{grid-column:2;margin:0;white-space:pre-line}` +
+        `§downloadInvoiceAttachmentButton¨{padding-block:4px;line-height:1.35;text-align:start}` +
         `§invoiceTable¨{width:100%;border-collapse:collapse;¥}` +
         `§invoiceTable¨ :is(th,td){°3px 4px;text-align:start;vertical-align:top;µ}` +
         `§invoiceTable¨ th{color:¦muted);font-weight:500}` +

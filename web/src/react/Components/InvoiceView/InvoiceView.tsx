@@ -96,7 +96,11 @@ export const InvoiceView = memo(function InvoiceView({
                     title="References"
                     headingId={headingIds.references}
                 >
-                    <InvoiceFieldList {...values} fields={view.references} />
+                    <InvoiceFieldList
+                        {...values}
+                        fields={view.references}
+                        onError={onError}
+                    />
                 </InvoiceSection>
             )}
             {view.lines.length > 0 && (
