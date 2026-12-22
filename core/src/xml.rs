@@ -116,8 +116,7 @@ struct Builder<'input> {
     pending: Option<(Name<'input>, usize)>,
     attributes: Vec<Attribute<'input>>,
     declarations: Vec<(&'input str, Attribute<'input>)>,
-    /// A set with zeros as values: the tables that count names have these
-    /// types too, and one type needs the code of a hash table only once.
+    /// A set with zeros as values (see `namespaces::Key`).
     attribute_names: HashMap<(Option<NonZeroU16>, &'input str), u32>,
     attribute_count: usize,
     namespaces: Namespaces<'input>,

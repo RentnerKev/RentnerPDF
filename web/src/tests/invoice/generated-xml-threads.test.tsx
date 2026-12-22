@@ -162,6 +162,10 @@ const progressOf = async (invoice: Invoice) => {
     return { error, stages: updates.map(({ stage }) => stage) }
 }
 
+/** The errors of the validations handed to render threads so far. */
+const startedChecks = (): Promise<unknown>[] =>
+    onThreads.mock.results.map(({ value }) => settle(value as Promise<string>))
+
 /** Keeps the only thread of an engine busy until the returned function runs. */
 async function keepBusy(on: Engine): Promise<() => Promise<unknown>> {
     const document = await renderToIr(
@@ -317,7 +321,7 @@ describe('asynchronous outputs of the native engine', () => {
             ),
         )
         expect(onThreads).toHaveBeenCalledTimes(1)
-        const check = settle(onThreads.mock.results[0]?.value)
+        const [check] = startedChecks()
         for (const controller of controllers) controller.abort()
         // An output from now on needs a check of its own.
         const next = single.render(document)
@@ -341,7 +345,7 @@ describe('asynchronous outputs of the native engine', () => {
                 ),
             ),
         )
-        const checks = onThreads.mock.results.map(({ value }) => settle(value))
+        const checks = startedChecks()
         await single.close()
         for (const error of await Promise.all(waiting))
             expect(error).toMatchObject({ code: 'ABORTED' })
