@@ -62,3 +62,17 @@ fn names_that_share_a_list_stay_apart() {
     assert!(!root.document_may_have("missing"));
     assert!(!root.document_may_have(""));
 }
+
+#[test]
+fn a_subtree_search_skips_the_elements_before_and_after_it() {
+    let items = "<a><b/><b/></a>".repeat(8);
+    let source = format!("<r><b/>{items}<b/></r>");
+    let document = read(&source);
+    let root = document.root_element().expect("root");
+    assert_eq!(found(root, &["b"]).len(), 18);
+    for item in root.children().filter(|node| node.local_name() == "a") {
+        assert_eq!(found(item, &["b"]), walked(item, &["b"]));
+        // An element is in its own subtree.
+        assert_eq!(found(item, &["a"]).len(), 1);
+    }
+}

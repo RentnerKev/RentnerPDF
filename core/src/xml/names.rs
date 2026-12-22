@@ -23,33 +23,46 @@ pub(crate) fn bucket(local: &str) -> usize {
 /// The elements of a document in lists by the [`bucket`] of their names,
 /// each in document order.
 pub(super) struct Names {
-    first: [Option<NodeId>; BUCKETS],
-    /// Per node: the element after it in its list.
-    next: Vec<Option<NodeId>>,
+    /// Where each list ends in `elements`; it starts where the one before
+    /// it ends.
+    ends: [usize; BUCKETS],
+    elements: Vec<NodeId>,
 }
 
 impl Names {
     pub(super) fn new(document: &Document<'_>) -> Self {
-        let mut names = Self {
-            first: [None; BUCKETS],
-            next: vec![None; document.node_count()],
-        };
-        let mut last = [None::<NodeId>; BUCKETS];
-        for node in document.descendants().filter(Node::is_element) {
-            let id = node.id();
-            let bucket = bucket(node.local_name());
-            match last[bucket].replace(id) {
-                Some(previous) => names.next[previous.get_usize()] = Some(id),
-                None => names.first[bucket] = Some(id),
-            }
+        let elements = || document.descendants().filter(Node::is_element);
+        let mut ends = [0; BUCKETS];
+        for node in elements() {
+            ends[bucket(node.local_name())] += 1;
         }
-        names
+        // The numbers of elements become the starts of the lists, which
+        // move to the ends as the lists fill.
+        let mut total = 0;
+        for end in &mut ends {
+            total += std::mem::replace(end, total);
+        }
+        let mut sorted = vec![document.root().id(); total];
+        for node in elements() {
+            let end = &mut ends[bucket(node.local_name())];
+            sorted[*end] = node.id();
+            *end += 1;
+        }
+        Self {
+            ends,
+            elements: sorted,
+        }
+    }
+
+    fn list(&self, bucket: usize) -> &[NodeId] {
+        let start = bucket.checked_sub(1).map_or(0, |before| self.ends[before]);
+        &self.elements[start..self.ends[bucket]]
     }
 
     /// False if no element is named `local`; true also for a few names
     /// that no element has.
     pub(super) fn may_have(&self, local: &str) -> bool {
-        self.first[bucket(local)].is_some()
+        !self.list(bucket(local)).is_empty()
     }
 }
 
@@ -57,9 +70,8 @@ impl Names {
 /// order.
 pub(crate) struct Candidates<'a, 'input> {
     subtree: Node<'a, 'input>,
-    names: &'a Names,
-    /// The next element of each list.
-    cursors: Vec<Option<NodeId>>,
+    /// The rest of each list.
+    lists: Vec<&'a [NodeId]>,
 }
 
 impl<'a, 'input> Candidates<'a, 'input> {
@@ -68,10 +80,16 @@ impl<'a, 'input> Candidates<'a, 'input> {
         names: &'a Names,
         locals: &mut dyn Iterator<Item = &str>,
     ) -> Self {
+        let first = subtree.id();
+        let lists = locals.map(|local| {
+            // Skips to the subtree at once: a document can have as many
+            // subtrees to search as it has elements in a list.
+            let list = names.list(bucket(local));
+            &list[list.partition_point(|&id| id < first)..]
+        });
         Self {
             subtree,
-            names,
-            cursors: locals.map(|local| names.first[bucket(local)]).collect(),
+            lists: lists.collect(),
         }
     }
 }
@@ -80,17 +98,17 @@ impl<'a, 'input> Iterator for Candidates<'a, 'input> {
     type Item = Node<'a, 'input>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        loop {
-            let id = self.cursors.iter().copied().flatten().min()?;
-            // Two names of one list have the same cursor.
-            for cursor in &mut self.cursors {
-                if *cursor == Some(id) {
-                    *cursor = self.names.next[id.get_usize()];
-                }
-            }
-            if let Some(node) = self.subtree.descendant(id) {
-                return Some(node);
+        let firsts = self.lists.iter().filter_map(|list| list.first());
+        let id = *firsts.min()?;
+        for list in &mut self.lists {
+            // Names of one bucket have the same list.
+            if let Some((&first, rest)) = list.split_first()
+                && first == id
+            {
+                *list = rest;
             }
         }
+        // The first element after the subtree ends the search.
+        self.subtree.descendant(id)
     }
 }
