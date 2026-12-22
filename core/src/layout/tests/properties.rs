@@ -68,6 +68,8 @@ const BREAK_CLASSES: &[&str] = &[
     "",
     "break-before-page",
     "break-after-page",
+    "break-before-left",
+    "break-after-right",
     "break-inside-avoid",
     "keep-with-next",
     "break-before-avoid",
@@ -86,6 +88,8 @@ const ROW_BREAKS: &[&str] = &[
     "break-before-avoid",
     "break-before-page",
     "break-after-page",
+    "break-before-right",
+    "break-after-left",
 ];
 
 const TABLE_CLASSES: &[&str] = &["", "gap-y-[2pt] gap-x-[3pt]", "border p-[2pt]", "mt-[6pt]"];

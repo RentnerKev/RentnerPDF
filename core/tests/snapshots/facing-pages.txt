@@ -1,0 +1,62 @@
+facing-pages: 7 pages
+
+page 1: 240.00 x 170.00
+  rect 0.00 0.00 240.00x170.00 #f0fdfa
+  rect 45.35 39.18 177.64x0.75 #009689
+  text 181.63 32.92 w=41.36 noto sans 400 normal 9.00pt #000000 "Chapter 1"
+  text 125.01 144.06 w=18.32 noto sans 400 normal 9.00pt #000000 "1 / 7"
+  text 45.35 61.86 w=67.66 noto sans 700 normal 14.00pt #000000 "Chapter 1"
+  text 45.35 80.17 w=147.68 noto sans 400 normal 9.00pt #000000 "This chapter starts on a right page."
+
+page 2: 240.00 x 170.00
+  rect 0.00 0.00 240.00x170.00 #f0fdfa
+  rect 17.01 39.18 177.64x0.75 #009689
+  text 17.01 32.92 w=41.36 noto sans 400 normal 9.00pt #000000 "Chapter 1"
+  text 96.66 144.06 w=18.32 noto sans 400 normal 9.00pt #000000 "2 / 7"
+
+page 3: 240.00 x 170.00
+  rect 0.00 0.00 240.00x170.00 #f0fdfa
+  rect 45.35 39.18 177.64x0.75 #009689
+  text 181.63 32.92 w=41.36 noto sans 400 normal 9.00pt #000000 "Chapter 2"
+  text 125.01 144.06 w=18.32 noto sans 400 normal 9.00pt #000000 "3 / 7"
+  text 45.35 61.86 w=67.66 noto sans 700 normal 14.00pt #000000 "Chapter 2"
+  text 45.35 80.17 w=147.68 noto sans 400 normal 9.00pt #000000 "This chapter starts on a right page."
+  rect 45.35 102.93 177.64x0.75 #000000
+  text 45.35 99.67 w=21.56 noto sans 700 normal 9.00pt #000000 "Item"
+  text 167.95 99.67 w=22.04 noto sans 700 normal 9.00pt #000000 "Page"
+  text 45.35 113.92 w=36.49 noto sans 400 normal 9.00pt #000000 "First row"
+  text 167.95 113.92 w=20.39 noto sans 400 normal 9.00pt #000000 "right"
+
+page 4: 240.00 x 170.00
+  rect 0.00 0.00 240.00x170.00 #f0fdfa
+  rect 17.01 39.18 177.64x0.75 #009689
+  text 17.01 32.92 w=41.36 noto sans 400 normal 9.00pt #000000 "Chapter 2"
+  text 96.66 144.06 w=18.32 noto sans 400 normal 9.00pt #000000 "4 / 7"
+
+page 5: 240.00 x 170.00
+  rect 0.00 0.00 240.00x170.00 #f0fdfa
+  rect 45.35 39.18 177.64x0.75 #009689
+  text 181.63 32.92 w=41.36 noto sans 400 normal 9.00pt #000000 "Chapter 2"
+  text 45.35 144.06 w=40.86 noto sans 400 normal 9.00pt #000000 "Last page"
+  rect 45.35 59.43 177.64x0.75 #000000
+  text 45.35 56.17 w=21.56 noto sans 700 normal 9.00pt #000000 "Item"
+  text 167.95 56.17 w=22.04 noto sans 700 normal 9.00pt #000000 "Page"
+  text 45.35 70.42 w=49.10 noto sans 400 normal 9.00pt #000000 "Second row"
+  text 167.95 70.42 w=20.39 noto sans 400 normal 9.00pt #000000 "right"
+
+page 6: 240.00 x 170.00
+  rect 0.00 0.00 240.00x170.00 #f0fdfa
+  rect 17.01 39.18 177.64x0.75 #009689
+  text 17.01 32.92 w=41.36 noto sans 400 normal 9.00pt #000000 "Chapter 2"
+  text 96.66 144.06 w=18.32 noto sans 400 normal 9.00pt #000000 "6 / 7"
+
+page 7: 240.00 x 170.00
+  text 110.84 144.06 w=18.32 noto sans 400 normal 9.00pt #000000 "7 / 7"
+  text 22.68 38.61 w=65.97 noto sans 700 normal 14.00pt #000000 "Appendix"
+  text 22.68 53.92 w=166.19 noto sans 400 normal 9.00pt #000000 "The blank page before it belongs to the"
+  text 22.68 67.42 w=39.23 noto sans 400 normal 9.00pt #000000 "chapters."
+
+outline
+  "Chapter 1" page 1 45.35 45.93
+  "Chapter 2" page 3 45.35 45.93
+  "Appendix" page 7 22.68 22.68

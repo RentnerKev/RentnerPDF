@@ -144,10 +144,10 @@ impl BoxTree {
                 // Breaks before the first and after the last row are
                 // breaks of the table, like those of a block's children.
                 if let Some(first) = table.header.as_ref().or(table.body.first()) {
-                    flow.break_before = flow.break_before.max(first.break_before);
+                    flow.break_before = flow.break_before.join(first.break_before);
                 }
                 if let Some(last) = table.footer.as_ref().or(table.body.last()) {
-                    flow.break_after = flow.break_after.max(last.break_after);
+                    flow.break_after = flow.break_after.join(last.break_after);
                 }
                 // Without body rows, nothing breaks: the table is atomic.
                 if table.body.is_empty() {
@@ -214,8 +214,8 @@ impl BoxTree {
                         return flow;
                     };
                     let (first, last) = (self.node(*first), self.node(*last));
-                    flow.break_before = flow.break_before.max(first.flow.break_before);
-                    flow.break_after = flow.break_after.max(last.flow.break_after);
+                    flow.break_before = flow.break_before.join(first.flow.break_before);
+                    flow.break_after = flow.break_after.join(last.flow.break_after);
                     let end = last.layout.location.y + last.layout.size.height;
                     flow.mode = Mode::Children(children.into_boxed_slice());
                     end

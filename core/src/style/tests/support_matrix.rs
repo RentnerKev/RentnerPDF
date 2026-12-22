@@ -327,7 +327,7 @@ fn utilities_section(out: &mut String, system: &StyleSystem) {
 
 /// What partly supported and newly rendered classes do on paper: the
 /// details a status cannot say. Every class listed must exist.
-const NOTES: [(&[&str], &str); 17] = [
+const NOTES: [(&[&str], &str); 18] = [
     (
         &["aspect-square", "aspect-video", "aspect-auto"],
         "The ratio is that of the border box and sets the side that `w-*`, `h-*` or the layout leaves automatic. Longer content still makes the box taller, as in browsers, unless it has `min-h-0` or `overflow-hidden`. A stretched flex item keeps its stretched height; `items-start` or `self-start` keeps the ratio. A box with its ratio moves to the next page whole. Tables, rows and cells have no ratio.",
@@ -421,12 +421,17 @@ const NOTES: [(&[&str], &str); 17] = [
             "break-before-column",
             "break-after-column",
             "break-inside-avoid-column",
+        ],
+        "Column breaks have no effect without a multi-column layout.",
+    ),
+    (
+        &[
             "break-before-left",
             "break-before-right",
             "break-after-left",
             "break-after-right",
         ],
-        "Column breaks have no effect without a multi-column layout. `left` and `right` force a page break but add no blank page to reach a left or right page.",
+        "Left pages have even numbers in the document, right pages odd ones. When the next page is of the other side, a blank page comes first: it counts and has the header, footer, background and letterhead of the page before it, but no `first` or `last` variant. The document never starts with a blank page.",
     ),
     (
         &[
@@ -469,7 +474,7 @@ fn matrix() -> String {
          RentnerPDF parses `className` with Tailwind CSS v4 semantics in Rust (D-08): units like the browser (`px` = 0.75 pt, `rem` = root font size), print units everywhere (`w-[42mm]`), arbitrary values and properties, `/opacity` and other modifiers, important (`p-4!`), negative values and \"last class wins\" per property, as with `tailwind-merge`. Theme tokens come from Tailwind's default theme, `@rentnerkev/pdf/tailwind.css` and the app theme (`themeFromCss()`, D-22).\n\n\
          Status of a class:\n\n\
          - **Rendered:** layout and paint apply it.\n\
-         - **Parsed, rendering planned:** accepted without a warning and part of the cascade, but layout or paint does not show its effect yet (opacity, `break-spaces`, text overflow, inline-level boxes, baseline alignment, column and left/right page breaks; see Notes).\n\
+         - **Parsed, rendering planned:** accepted without a warning and part of the cascade, but layout or paint does not show its effect yet (opacity, `break-spaces`, text overflow, inline-level boxes, baseline alignment, column breaks; see Notes).\n\
          - **Unsupported, with advice:** a `UNSUPPORTED_CLASS` warning names an alternative; `strict` makes it an error.\n\
          - **No effect on paper:** a `NO_EFFECT` warning; never an error.\n\n",
     );

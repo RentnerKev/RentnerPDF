@@ -60,12 +60,17 @@ impl BoxId {
 
 /// A break opportunity's rule between two siblings (CSS `break-before` /
 /// `break-after`), reduced to what paged media needs.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) enum Break {
     #[default]
     Auto,
     Avoid,
     Page,
+    /// A page break after which the content goes on with a left page, one
+    /// with an even number in the document.
+    Left,
+    /// The same with a right page, one with an odd number.
+    Right,
 }
 
 impl Break {
@@ -73,17 +78,39 @@ impl Break {
         match value {
             None | Some(BreakBetween::Auto | BreakBetween::Column) => Self::Auto,
             Some(BreakBetween::Avoid | BreakBetween::AvoidPage) => Self::Avoid,
-            // Without facing pages, `left`, `right` and `all` force a plain page break.
-            Some(
-                BreakBetween::Page | BreakBetween::Left | BreakBetween::Right | BreakBetween::All,
-            ) => Self::Page,
+            Some(BreakBetween::Page | BreakBetween::All) => Self::Page,
+            Some(BreakBetween::Left) => Self::Left,
+            Some(BreakBetween::Right) => Self::Right,
         }
     }
 
-    /// The stronger of two rules at the same break opportunity: a forced
-    /// break wins over `avoid`, which wins over `auto`.
-    pub(super) fn max(self, other: Self) -> Self {
-        Ord::max(self, other)
+    /// What this rule and `later`, that of a box further on in the document,
+    /// ask for at the same break opportunity: a forced break wins over
+    /// `avoid`, which wins over `auto`. A break to a left or right page wins
+    /// over a plain one, and the later of two such breaks over the earlier
+    /// (CSS Fragmentation 3, §4.1).
+    pub(super) fn join(self, later: Self) -> Self {
+        match (self, later) {
+            (_, Self::Left | Self::Right) => later,
+            (Self::Left | Self::Right, _) => self,
+            (Self::Page, _) | (_, Self::Page) => Self::Page,
+            (Self::Avoid, _) | (_, Self::Avoid) => Self::Avoid,
+            (Self::Auto, Self::Auto) => Self::Auto,
+        }
+    }
+
+    pub(super) fn is_forced(self) -> bool {
+        matches!(self, Self::Page | Self::Left | Self::Right)
+    }
+
+    /// Whether the content after this break may go on with a page that has
+    /// an `odd` number in the document, or needs a blank one before it.
+    pub(super) fn allows_page(self, odd: bool) -> bool {
+        match self {
+            Self::Left => !odd,
+            Self::Right => odd,
+            Self::Auto | Self::Avoid | Self::Page => true,
+        }
     }
 }
 

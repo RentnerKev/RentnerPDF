@@ -1,0 +1,214 @@
+{
+    "v": 1,
+    "meta": {
+        "title": "Facing pages",
+        "lang": "en"
+    },
+    "pages": [
+        {
+            "size": {
+                "width": 240,
+                "height": 170
+            },
+            "className": "bg-teal-50 py-[8mm] pr-[6mm] pl-[16mm] text-[9pt]",
+            "mirrorMargins": true,
+            "header": {
+                "t": "text",
+                "text": [
+                    {
+                        "t": "marker",
+                        "name": "chapter"
+                    }
+                ],
+                "className": "mb-2 border-b border-teal-600 pb-1 text-right"
+            },
+            "footer": {
+                "t": "text",
+                "text": [
+                    {
+                        "t": "pageNumber"
+                    },
+                    " / ",
+                    {
+                        "t": "totalPages"
+                    }
+                ],
+                "className": "mt-2 text-center"
+            },
+            "even": {
+                "header": {
+                    "t": "text",
+                    "text": [
+                        {
+                            "t": "marker",
+                            "name": "chapter"
+                        }
+                    ],
+                    "className": "mb-2 border-b border-teal-600 pb-1 text-left"
+                }
+            },
+            "last": {
+                "footer": {
+                    "t": "text",
+                    "text": "Last page",
+                    "className": "mt-2"
+                }
+            },
+            "children": [
+                {
+                    "t": "view",
+                    "className": "break-before-right",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Chapter 1",
+                            "className": "mb-1 text-[14pt] font-bold",
+                            "role": "h1",
+                            "markers": [
+                                {
+                                    "name": "chapter"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "text",
+                            "text": "This chapter starts on a right page."
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "break-before-right",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Chapter 2",
+                            "className": "mb-1 text-[14pt] font-bold",
+                            "role": "h1",
+                            "markers": [
+                                {
+                                    "name": "chapter"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "text",
+                            "text": "This chapter starts on a right page."
+                        }
+                    ]
+                },
+                {
+                    "t": "table",
+                    "repeatHeader": true,
+                    "className": "mt-2",
+                    "children": [
+                        {
+                            "t": "row",
+                            "header": true,
+                            "className": "border-b font-bold",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Item"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Page"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "First row"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "right"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "break-before-right",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Second row"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "right"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "size": {
+                "width": 240,
+                "height": 170
+            },
+            "className": "break-before-right p-[8mm] text-[9pt]",
+            "footer": {
+                "t": "text",
+                "text": [
+                    {
+                        "t": "pageNumber"
+                    },
+                    " / ",
+                    {
+                        "t": "totalPages"
+                    }
+                ],
+                "className": "mt-2 text-center"
+            },
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Appendix",
+                    "className": "text-[14pt] font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "text",
+                    "text": "The blank page before it belongs to the chapters."
+                }
+            ]
+        }
+    ]
+}

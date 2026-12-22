@@ -523,8 +523,8 @@ impl Decl {
                 | VerticalAlign::Super,
             )
             // No multi-column layout; no blank page to reach a left or right page.
-            | Self::BreakBefore(BreakBetween::Column | BreakBetween::Left | BreakBetween::Right)
-            | Self::BreakAfter(BreakBetween::Column | BreakBetween::Left | BreakBetween::Right)
+            | Self::BreakBefore(BreakBetween::Column)
+            | Self::BreakAfter(BreakBetween::Column)
             | Self::BreakInside(BreakInside::AvoidColumn) => false,
             _ => true,
         }

@@ -9,6 +9,7 @@ import { BoxShapes } from './documents/box-shapes.tsx'
 import { ContentLimits } from './documents/content-limits.tsx'
 import { DataTable } from './documents/data-table.tsx'
 import { Din5008Letter } from './documents/din5008-letter.tsx'
+import { FacingPages } from './documents/facing-pages.tsx'
 import { FlexGrid } from './documents/flex-grid.tsx'
 import { Graphics } from './documents/graphics.tsx'
 import { InlineText } from './documents/inline-text.tsx'
@@ -50,6 +51,11 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 'box-shapes',
         covers: 'aspect ratios of boxes, images, flex and grid items, outlines in every style with offsets, rounded corners, clips and page breaks',
         element: <BoxShapes />,
+    },
+    {
+        name: 'facing-pages',
+        covers: 'blank pages before left and right pages: headers, footers, backgrounds, mirrored margins, tables and page templates',
+        element: <FacingPages />,
     },
     {
         name: 'content-limits',

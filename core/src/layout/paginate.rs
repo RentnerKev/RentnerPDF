@@ -19,10 +19,15 @@
 //!   (the last child's bottom margin) is truncated as well: it never moves
 //!   content to another page.
 //! - `break-before-page`/`break-after-page` force breaks except at the top
-//!   of a page and after the last box; when a box cannot start on a page,
-//!   the break moves back over `break-after-avoid` (`keep-with-next`) and
-//!   `break-before-avoid` boundaries, so a heading follows its paragraph
-//!   (unless the heading is the first content of its page);
+//!   of a page and after the last box. `left` and `right` add a blank page
+//!   when the content would go on with a page of the other side: a page of
+//!   the template that ends, with its header, footer and letterhead but
+//!   neither its `first` nor its `last` variant. No blank page comes before
+//!   the document's first page.
+//! - When a box cannot start on a page, the break moves back over
+//!   `break-after-avoid` (`keep-with-next`) and `break-before-avoid`
+//!   boundaries, so a heading follows its paragraph (unless the heading is
+//!   the first content of its page);
 //!   `break-inside-avoid` keeps a box on one page if it fits on one (forced
 //!   breaks inside it still apply); paragraphs keep at least `orphans` lines
 //!   before and `widows` lines after a break.
@@ -102,6 +107,14 @@ pub(crate) struct Page {
     pub(crate) fragments: Vec<Fragment>,
 }
 
+impl Page {
+    /// Whether the page was only added to reach a left or right page: every
+    /// other one has a fragment of its page box.
+    fn is_blank(&self) -> bool {
+        self.fragments.is_empty()
+    }
+}
+
 pub(crate) struct Pagination {
     pub(crate) pages: Vec<Page>,
     pub(crate) diagnostics: Vec<Diagnostic>,
@@ -176,14 +189,18 @@ pub(super) fn paginate(
         y: 0.0,
         placed: 0,
         unforced_top: false,
-        forced_break: false,
+        forced_break: None,
         shift: 0.0,
         fragments: Vec::new(),
         diagnostics: Vec::new(),
     };
     let mut pages: Vec<Page> = Vec::new();
+    // The break before the next page, which may ask for a blank one.
+    let mut break_before = Break::Auto;
     for (index, template) in tree.templates.iter().enumerate() {
         let variants = &template.variants;
+        let root = &tree.node(template.root).flow;
+        break_before = break_before.join(root.break_before);
         let mut cont = None;
         let mut first = true;
         let mut after_forced_break = false;
@@ -199,6 +216,13 @@ pub(super) fn paginate(
                 ));
             }
             let number = pages.len();
+            if let Some(previous) = pages.last()
+                && !break_before.allows_page(number.is_multiple_of(2))
+            {
+                pages.push(blank_page(tree, previous.template, number, reserved)?);
+                break_before = Break::Auto;
+                continue;
+            }
             let unforced_top = !first && !after_forced_break;
             let place = Place {
                 first,
@@ -238,7 +262,9 @@ pub(super) fn paginate(
                 }
             }
             let progressed = paginator.placed > 0;
-            after_forced_break = std::mem::take(&mut paginator.forced_break);
+            let forced_break = paginator.forced_break.take();
+            after_forced_break = forced_break.is_some();
+            break_before = forced_break.unwrap_or_default();
             let mut fragments = std::mem::take(&mut paginator.fragments);
             let shift = if place.odd {
                 0.0
@@ -259,12 +285,12 @@ pub(super) fn paginate(
                 // Nothing was left for this page: no empty last page.
                 Step::Done if !progressed && !first => {
                     pages.pop();
-                    let page = pages.len();
+                    pages.pop_if(|page| page.is_blank());
+                    let count = pages.len();
                     paginator
                         .diagnostics
-                        .retain(|diagnostic| diagnostic.page != page);
+                        .retain(|diagnostic| diagnostic.page < count);
                     // The page before is the template's last one now.
-                    let count = pages.len();
                     let previous_first = count
                         .checked_sub(2)
                         .and_then(|before| pages.get(before))
@@ -296,11 +322,36 @@ pub(super) fn paginate(
             }
             first = false;
         }
+        break_before = root.break_after;
     }
     progress.paginated(pages.len());
     Ok(Pagination {
         pages,
         diagnostics: paginator.diagnostics,
+    })
+}
+
+/// A page without content before a left or right page: page `number` (from
+/// 0) of the output, as any other page of template `index` looks.
+fn blank_page(
+    tree: &BoxTree,
+    index: usize,
+    number: usize,
+    reserved: &[f32],
+) -> Result<Page, Error> {
+    let template = &tree.templates[index];
+    let odd = number.is_multiple_of(2);
+    let look = template.variants.look(Place {
+        first: false,
+        last: false,
+        odd,
+    });
+    Ok(Page {
+        template: index,
+        look,
+        area: tree.area(template, look, reserved)?,
+        shift: if odd { 0.0 } else { template.mirror_shift },
+        fragments: Vec::new(),
     })
 }
 
@@ -342,8 +393,8 @@ struct Paginator<'t> {
     placed: usize,
     /// The page follows an unforced break: spacing at its top is dropped.
     unforced_top: bool,
-    /// Set when a forced break ends the page.
-    forced_break: bool,
+    /// The forced break that ends the page, if one does.
+    forced_break: Option<Break>,
     /// Vertical offset of enclosing relatively positioned boxes.
     shift: f32,
     fragments: Vec<Fragment>,
@@ -366,7 +417,7 @@ impl Paginator<'_> {
         self.y = area.top;
         self.placed = 0;
         self.unforced_top = unforced_top;
-        self.forced_break = false;
+        self.forced_break = None;
         self.shift = 0.0;
         self.place(template.root, 0.0, cont, 0.0)
     }
@@ -376,7 +427,7 @@ impl Paginator<'_> {
         self.fragments.clear();
         self.diagnostics.truncate(mark);
         self.placed = 0;
-        self.forced_break = false;
+        self.forced_break = None;
     }
 
     fn checkpoint(&self) -> Checkpoint {
@@ -671,8 +722,8 @@ impl Paginator<'_> {
             // Taken before the spacing, so a child that moves on leaves none behind.
             let checkpoint = self.checkpoint();
             if child_fresh {
-                if child_node.flow.break_before == Break::Page && self.placed > 0 {
-                    self.forced_break = true;
+                if child_node.flow.break_before.is_forced() && self.placed > 0 {
+                    self.forced_break = Some(child_node.flow.break_before);
                     self.close_box(box_index, false);
                     break Step::Split(Cont::Children { index, child: None });
                 }
@@ -691,9 +742,10 @@ impl Paginator<'_> {
                     });
                     let next = children.get(index + 1).map(|next| self.tree.node(*next));
                     if let Some(next) = next
-                        && child_node.flow.break_after.max(next.flow.break_before) == Break::Page
+                        && let rule = child_node.flow.break_after.join(next.flow.break_before)
+                        && rule.is_forced()
                     {
-                        self.forced_break = true;
+                        self.forced_break = Some(rule);
                         self.close_box(box_index, false);
                         break Step::Split(Cont::Children {
                             index: index + 1,
@@ -750,7 +802,7 @@ impl Paginator<'_> {
                 .node(children[previous.index])
                 .flow
                 .break_after
-                .max(self.tree.node(children[target]).flow.break_before);
+                .join(self.tree.node(children[target]).flow.break_before);
             if between != Break::Avoid || !previous.movable {
                 break;
             }
