@@ -344,6 +344,48 @@ fn columns_make_room_for_items_that_take_their_width_from_the_row() {
     }
 }
 
+/// Both columns hold items with a ratio; the sizes are those of Chromium.
+#[test]
+fn columns_with_items_that_follow_the_row_share_the_space() {
+    let wide = "h-[10pt] w-[40pt]";
+    for (columns, first, second, expected) in [
+        // The first item asks for the height of the second one's row; the
+        // second gives way because of its own minimum.
+        (
+            "1fr_2fr",
+            ("aspect-square", ""),
+            ("aspect-square min-w-0", wide),
+            [(133.33, 133.33), (66.67, 66.67)],
+        ),
+        (
+            "1fr_1fr",
+            ("aspect-square", wide),
+            ("aspect-[2] min-w-0", wide),
+            [(100.0, 100.0), (100.0, 50.0)],
+        ),
+        // The row stays as tall as the first item made it.
+        (
+            "minmax(0,1fr)_auto",
+            ("aspect-square", ""),
+            ("aspect-square w-fit", wide),
+            [(40.0, 40.0), (160.0, 160.0)],
+        ),
+    ] {
+        let cell = |(class, content): (&str, &str)| view(class, &[view(content, &[])]);
+        let grid = format!("grid grid-cols-[{columns}] w-[200pt]");
+        let laid = page(&view(&grid, &[cell(first), cell(second)]));
+        for (index, (width, height)) in expected.into_iter().enumerate() {
+            let actual = size(&laid, &format!("pages[0].children[0].children[{index}]"));
+            assert!(
+                (actual.0 - width).abs() < 0.01 && (actual.1 - height).abs() < 0.01,
+                "{columns}, item {index}: {actual:?}"
+            );
+        }
+        let height = expected[0].1.max(expected[1].1);
+        assert!((size(&laid, "pages[0].children[0]").1 - height).abs() < 0.01);
+    }
+}
+
 #[test]
 fn height_limits_apply_to_widths_that_come_from_the_content() {
     let sized = |parent: &str, class: &str, content: &str| {

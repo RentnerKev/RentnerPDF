@@ -439,8 +439,11 @@ impl BoxTree {
             let max = width(AvailableSpace::MaxContent);
             // An item that hides its overflow has no content-based minimum
             // (CSS Grid §6.6), so `truncate` text lets a `1fr` column shrink.
+            // With an aspect ratio, a minimum of its own (`min-w-0`) does.
             let node = self.node(i.id);
-            let minimum = if node.style.overflow == Overflow::Hidden
+            let own_minimum =
+                node.style.aspect_ratio.is_some() && !node.style.min_size.width.is_auto();
+            let minimum = if (node.style.overflow == Overflow::Hidden || own_minimum)
                 && !node.style.min_size.width.is_content()
             {
                 let item = Frame::new(&node.style, LayoutInput::new(inner));
@@ -454,14 +457,15 @@ impl BoxTree {
     }
 
     /// Sizes `rows` for `items`, sorted by the rows they span, in `columns`.
-    /// Returns the height of the grid and the baselines of the rows that
-    /// align theirs.
+    /// Returns the height of the grid, which is no less than `smallest`, and
+    /// the baselines of the rows that align theirs.
     fn size_rows(
         &mut self,
         rows: &mut Tracks,
         items: &[&GridItem],
         columns: &Tracks,
         frame: &Frame,
+        smallest: f32,
     ) -> (f32, BTreeMap<i64, f32>) {
         let style = &frame.style;
         let inner = frame.inner();
@@ -507,7 +511,7 @@ impl BoxTree {
                 .map_or(AvailableSpace::MaxContent, AvailableSpace::Definite),
             style.align_content,
         );
-        let height = frame.height(rows.used);
+        let height = frame.height(rows.used).max(smallest);
         let inner_height = height - frame.inset.vertical_axis_sum();
         if frame.needs_content_height() && inner_height != rows.extent {
             rows.resolve(AvailableSpace::Definite(inner_height), style.align_content);
@@ -622,7 +626,7 @@ impl BoxTree {
             .any(|i| self.takes_width_from_row(i.id, style))
             .then(|| order.clone());
         order.sort_by_key(|i| i.row.span);
-        let (mut height, mut baselines) = self.size_rows(&mut rows, &order, &columns, frame);
+        let (mut height, mut baselines) = self.size_rows(&mut rows, &order, &columns, frame, 0.0);
         if let Some(items) = sized_again {
             let mut again = empty_columns();
             self.contribute_widths(&mut again, &items, style, inner, smallest, Some(&rows));
@@ -630,7 +634,8 @@ impl BoxTree {
             if again.origins != columns.origins {
                 columns = again;
                 rows = empty_rows();
-                (height, baselines) = self.size_rows(&mut rows, &order, &columns, frame);
+                // The columns are made for rows of this height.
+                (height, baselines) = self.size_rows(&mut rows, &order, &columns, frame, height);
             }
         }
         let mut output = LayoutOutput::from_outer_size(Size { width, height });
