@@ -35,9 +35,15 @@ struct MeasurementCache {
     entries: Vec<(LayoutInput, LayoutOutput)>,
 }
 
-/// Measurements a box keeps. Each level of nesting asks for the same few,
-/// so that forgetting one would double the work with every level.
-const MAX_MEASUREMENTS: usize = 32;
+/// Measurements a box keeps, and the most it gets where
+/// [`BoxTree::limits_measurements`] is set.
+///
+/// A box with an aspect ratio or a limit that depends on its content
+/// measures that content once more, at a size of its own. Its children then
+/// do so for each of these sizes, and the sizes would double with every
+/// level of nesting. Boxes in ordinary documents need some ten, and random
+/// combinations of classes six levels deep stay below the limit.
+pub(super) const MAX_MEASUREMENTS: usize = 64;
 
 impl MeasurementCache {
     fn new() -> Self {
@@ -61,6 +67,28 @@ impl MeasurementCache {
             self.entries.remove(0);
         }
         self.entries.push((input, output.clone()));
+    }
+
+    /// Whether the box was measured as often as it may be.
+    fn is_used_up(&self) -> bool {
+        self.entries.len() >= MAX_MEASUREMENTS
+    }
+
+    /// The last answer to a question like `input` at another size.
+    fn latest(&self, input: LayoutInput) -> LayoutOutput {
+        let alike = |key: &LayoutInput| {
+            key.axis == input.axis
+                && key.own_sizes == input.own_sizes
+                && key.collapse == input.collapse
+                && std::mem::discriminant(&key.available_space.width)
+                    == std::mem::discriminant(&input.available_space.width)
+        };
+        let mut entries = self.entries.iter().rev();
+        let found = entries
+            .clone()
+            .find(|(key, _)| alike(key))
+            .or_else(|| entries.find(|(key, _)| key.axis == input.axis));
+        found.map_or_else(LayoutOutput::default, |(_, output)| output.clone())
     }
 }
 
@@ -472,6 +500,21 @@ impl BoxTree {
                 .get(id.index())
                 .and_then(|cache| cache.get(input))
         {
+            return output;
+        }
+        if self.limits_measurements
+            && !input.place()
+            && !self.node(id).children.is_empty()
+            && let Some(cache) = self.caches.get(id.index())
+            && cache.is_used_up()
+        {
+            // Known sizes and lengths still hold; the content counts as
+            // large as it was at the last size.
+            let mut output = cache.latest(input);
+            output.size = Size {
+                width: frame.clamp_width(frame.known.width.unwrap_or(output.size.width)),
+                height: frame.clamp_height(frame.known.height.unwrap_or(output.size.height)),
+            };
             return output;
         }
         #[cfg(test)]

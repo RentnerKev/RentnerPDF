@@ -410,6 +410,10 @@ pub(super) struct BoxTree {
     /// layout passes run (`BoxTree::create_caches`, `BoxTree::drop_caches`);
     /// a box without one is measured anew.
     pub(super) caches: LayoutCaches,
+    /// Whether any box has a size that takes measuring its content once
+    /// more (an aspect ratio, `min-h-fit`): the number of measurements of
+    /// each box is limited then.
+    pub(super) limits_measurements: bool,
     /// Whether painting records where the elements with an `id` or `data-*`
     /// attributes are. Only a live preview needs it.
     pub(super) records_elements: bool,
@@ -443,6 +447,7 @@ impl BoxTree {
                 reference_fields: Vec::new(),
                 has_dynamic_content: false,
                 caches: LayoutCaches::default(),
+                limits_measurements: false,
                 records_elements: false,
             },
             typesetter: Typesetter::new(text),
@@ -1542,6 +1547,8 @@ impl Builder<'_> {
             return Rc::clone(shared);
         }
         let converted = Rc::new(convert(&input));
+        self.tree.limits_measurements |=
+            converted.aspect_ratio.is_some() || converted.has_content_limits();
         self.box_styles.insert(key, Rc::clone(&converted));
         converted
     }
