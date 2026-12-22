@@ -2125,7 +2125,7 @@ export function DocumentViewer({
 - `viewerGerman` also formats the amounts, quantities, rates and dates of the [invoice data](#invoice-data) as `1.234,56 €` and `24.12.2026`, and names codes, countries and currencies in German.
 - The texts come as an object that your app imports, so an app in English does not load them. The page that the server renders has them from the start.
 - The language can change at any time. The viewer keeps the open document, its page and what the reader entered.
-- `<PdfViewerProvider language={…}>` sets the language of all viewers in it. The [live preview](#live-preview) takes the same `language`.
+- `<PdfViewerProvider language={…}>` sets the language of all viewers in it; `language={{ locale: 'en' }}` makes one of them English again. The [live preview](#live-preview) takes the same `language`.
 
 Every text has a typed key, so you can replace single ones or add a language:
 
