@@ -211,6 +211,35 @@ fn table_rows_and_split_paragraphs_start_on_a_side() {
 }
 
 #[test]
+fn the_cells_of_a_split_row_agree_on_one_break() {
+    let cell = |name: &str, class: &str| {
+        format!(
+            r#"{{"t":"cell","children":[{},{}]}}"#,
+            text(&format!("{name}1"), ""),
+            text(&format!("{name}2"), class)
+        )
+    };
+    // The plain break of the other cell comes later or earlier.
+    for (a, b) in [
+        ("break-before-right", "break-before-page"),
+        ("break-before-page", "break-before-right"),
+        ("break-before-left", "break-before-right"),
+    ] {
+        let table = format!(
+            r#"{{"t":"table","splitRows":true,"children":[{{"t":"row","children":[{},{}]}}]}}"#,
+            cell("A", a),
+            cell("B", b)
+        );
+        let spacer = r#"{"t":"view","className":"h-[70pt]"}"#.to_owned();
+        assert_eq!(
+            pages_of(&[spacer, table]),
+            ["A1|B1", "", "A2|B2"],
+            "{a} {b}"
+        );
+    }
+}
+
+#[test]
 fn mirrored_margins_apply_to_blank_pages() {
     let extra = format!(
         r#","mirrorMargins":true,"className":"pl-[40pt] pr-[10pt]","header":{}"#,

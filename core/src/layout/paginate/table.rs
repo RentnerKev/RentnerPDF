@@ -200,7 +200,7 @@ impl Paginator<'_> {
                 && let rule = previous.break_after.join(block.break_before)
                 && rule.is_forced()
             {
-                self.forced_break = Some(rule);
+                self.force_break(rule);
                 break Some((index, None));
             }
             let last = index + 1 == table.body.len();

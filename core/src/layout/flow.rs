@@ -124,9 +124,11 @@ impl BoxTree {
             return flow;
         }
         // A box as tall as its aspect ratio asks for keeps its shape; one
-        // that taller content made longer breaks like any other.
+        // that its content or a limit made taller or shorter breaks like any
+        // other.
         let keeps_ratio = node.style.aspect_ratio.is_some_and(|ratio| {
-            node.style.size.height.is_auto() && height <= layout.size.width / ratio + EPSILON
+            node.style.size.height.is_auto()
+                && (height - layout.size.width / ratio).abs() <= EPSILON
         });
         // Limits that are the content's own height never make a box shorter
         // than its content.

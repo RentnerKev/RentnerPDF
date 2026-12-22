@@ -434,6 +434,13 @@ impl ParagraphStyle {
         if self.max_width.is_nan() || self.max_width < 0.0 {
             return invalid(format!("line width {} pt is invalid", self.max_width));
         }
+        let indent = self.text_indent;
+        if !(indent.points.is_finite() && indent.percent.is_finite()) {
+            return invalid(format!(
+                "text indent {} pt + {} % is invalid",
+                indent.points, indent.percent
+            ));
+        }
         if !self.letter_spacing.is_finite() {
             return invalid(format!(
                 "letter spacing {} pt is invalid",

@@ -446,6 +446,12 @@ impl Paginator<'_> {
         self.placed = checkpoint.placed;
     }
 
+    /// Ends the page with a forced break. The cells of a split row can each
+    /// ask for one.
+    fn force_break(&mut self, rule: Break) {
+        self.forced_break = Some(self.forced_break.map_or(rule, |other| other.join(rule)));
+    }
+
     fn note(&mut self, node: BoxId, reason: WrapReason) {
         self.diagnostics.push(Diagnostic {
             page: self.page,
@@ -723,7 +729,7 @@ impl Paginator<'_> {
             let checkpoint = self.checkpoint();
             if child_fresh {
                 if child_node.flow.break_before.is_forced() && self.placed > 0 {
-                    self.forced_break = Some(child_node.flow.break_before);
+                    self.force_break(child_node.flow.break_before);
                     self.close_box(box_index, false);
                     break Step::Split(Cont::Children { index, child: None });
                 }
@@ -745,7 +751,7 @@ impl Paginator<'_> {
                         && let rule = child_node.flow.break_after.join(next.flow.break_before)
                         && rule.is_forced()
                     {
-                        self.forced_break = Some(rule);
+                        self.force_break(rule);
                         self.close_box(box_index, false);
                         break Step::Split(Cont::Children {
                             index: index + 1,

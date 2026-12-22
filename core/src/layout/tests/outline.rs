@@ -203,6 +203,57 @@ fn outlines_are_above_later_boxes_and_below_positioned_ones() {
 }
 
 #[test]
+fn positioned_content_is_above_the_outline_of_a_box_that_hides_overflow() {
+    let children = [
+        view("absolute inset-0 bg-[#00ff00]", &[]),
+        view(&format!("h-[10pt] {RED} outline-[1pt] rounded"), &[]),
+        view("absolute inset-0 bg-[#0000ff]", &[]),
+    ];
+    let class = format!("relative overflow-hidden {RED} outline-[2pt] outline-offset-[-2pt]");
+    // The box is one fragment, or its content goes over two pages.
+    for height in ["h-[20pt] rounded", "rounded"] {
+        let mut children = children.to_vec();
+        if height == "rounded" {
+            children.push(text(&["x"; 8].join("\\n"), ""));
+        }
+        let list = paint(100.0, &[view(&format!("{class} {height}"), &children)]);
+        let page = drawn(&list.pages[0]);
+        let own = page
+            .iter()
+            .position(|item| matches!(item, Drawn::Ring([left, ..], 255) if *left == 0.0))
+            .expect("the outline of the box");
+        let kinds: Vec<_> = page[own - 1..own + 4]
+            .iter()
+            .map(|item| match item {
+                Drawn::PopClip => "end",
+                Drawn::Clip => "clip",
+                Drawn::Ring(..) => "outline",
+                Drawn::Rect(..) => "background",
+                item => panic!("{item:?}"),
+            })
+            .collect();
+        assert_eq!(
+            kinds,
+            ["end", "outline", "clip", "background", "background"],
+            "{height}"
+        );
+    }
+}
+
+#[test]
+fn corners_fit_a_line_inside_the_box() {
+    for (offset, inset) in [(42, 40.0), (25, 23.0), (2, 0.0)] {
+        let class = format!(
+            "h-[100pt] w-[100pt] rounded-tr-[100pt] {RED} outline-[2pt] outline-offset-[-{offset}pt]"
+        );
+        let end = 100.0 - inset;
+        let list = paint(200.0, &[view(&class, &[])]);
+        let edges = outline_edges(&list.pages[0]);
+        assert_eq!(edges, Some([inset, inset, end, end]), "{offset}");
+    }
+}
+
+#[test]
 fn hidden_overflow_clips_the_outlines_inside_but_not_its_own() {
     let inner = view(&format!("h-[10pt] {RED} outline-[2pt] rounded"), &[]);
     let class = format!("overflow-hidden h-[20pt] {RED} outline-[2pt] rounded");

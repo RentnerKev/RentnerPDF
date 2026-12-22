@@ -247,6 +247,17 @@ fn grid_items_fill_the_column_and_keep_their_ratio() {
         ];
         assert_size(&page(&view(class, &cells)), CHILD, (125.0, 250.0));
     }
+    // Between automatic margins, the row is as tall as the narrower item.
+    let child = view("h-[30pt] w-[60pt]", &[]);
+    for margin in ["mx-auto", "ml-auto", "mr-auto"] {
+        let item = view(
+            &format!("aspect-square {margin}"),
+            std::slice::from_ref(&child),
+        );
+        let laid = page(&view("grid", &[item]));
+        assert_size(&laid, CHILD, (60.0, 60.0));
+        assert_size(&laid, PATH, (200.0, 60.0));
+    }
     let laid = page(&view(
         "grid grid-cols-[auto_1fr]",
         &[view("aspect-video h-[90pt]", &[]), view("", &[])],
@@ -321,4 +332,9 @@ fn a_box_with_its_ratio_stays_whole_and_a_taller_one_breaks() {
     let laid = page_of(90.0, &format!("{spacer},{}", boxed(12)));
     let node = laid.node("pages[0].children[1]");
     assert!(laid.pages_of(node).len() > 1);
+    // A limit that makes it shorter does not keep it together either.
+    let short = view("aspect-square w-full max-h-fit", &[text(10, "")]);
+    let laid = page_of(100.0, &short);
+    assert_size(&laid, PATH, (200.0, 180.0));
+    assert_eq!(laid.pages_of(laid.node(PATH)), [0, 1]);
 }

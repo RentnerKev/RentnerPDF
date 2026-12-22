@@ -523,8 +523,13 @@ impl BoxTree {
                 width: Some(width),
                 height: None,
             });
+            // Between automatic margins, an item is as wide as its content,
+            // and its aspect ratio makes the height follow.
+            let narrower = node.style.aspect_ratio.is_some()
+                && (node.style.margin.left.is_auto() || node.style.margin.right.is_auto());
             if node.style.size.width.is_auto()
                 && !matches!(node.kind, BoxKind::Image(_))
+                && !narrower
                 && !node.style.width_follows_height(query.parent_size)
             {
                 let width = (width - margin.horizontal_axis_sum()).max(0.0);

@@ -342,12 +342,19 @@ impl Borders {
         let (x, y) = (outset(bounds.width), outset(bounds.height));
         let shown = |shown: bool, length: f32| if shown { length } else { 0.0 };
         let outsets = [shown(first, y), x, shown(last, y), x];
+        let bounds = bounds.outset(outsets);
+        let radii = radii.outset(outsets);
         Self {
-            bounds: bounds.outset(outsets),
+            bounds,
             widths: [shown(first, width), width, shown(last, width), width],
             colors: [Some(outline.fill); 4],
             line: outline.line,
-            radii: radii.outset(outsets),
+            // A line inside the box can be too short for large corners.
+            radii: if x < 0.0 || y < 0.0 {
+                radii.fit(bounds.width, bounds.height)
+            } else {
+                radii
+            },
         }
     }
 

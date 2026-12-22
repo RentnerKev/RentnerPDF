@@ -436,6 +436,9 @@ struct OverflowClip {
     /// The rectangle around the padding box, for link annotations; an empty
     /// clip hides all links.
     bounds: Option<Bounds>,
+    /// The fragment of the box it belongs to, and whether that is the first
+    /// and the last one.
+    area: (Bounds, bool, bool),
     /// How many outlines were pending before it: those after are inside.
     outlines: usize,
 }
@@ -723,13 +726,15 @@ impl Painter<'_, '_> {
         false
     }
 
-    /// The box absolutely positioned box `id` is hoisted to.
+    /// The box absolutely positioned box `id` is hoisted to: the closest
+    /// positioned one around it, or else the root.
     fn containing_block(&self, id: BoxId) -> Option<BoxId> {
         let tree = self.tree;
         let mut current = tree.node(id).parent;
         while let Some(ancestor) = current {
             let node = tree.node(ancestor);
-            if node.hoisted().contains(&id) {
+            if node.style.position != crate::style::Position::Static || node.parent.is_none() {
+                debug_assert!(node.hoisted().contains(&id));
                 return Some(ancestor);
             }
             current = node.parent;
@@ -777,6 +782,7 @@ impl Painter<'_, '_> {
         self.clips.push(OverflowClip {
             id,
             bounds: padding_box,
+            area: (bounds, first, last),
             outlines: self.outlines.len(),
         });
         true
@@ -834,6 +840,34 @@ impl Painter<'_, '_> {
             .take_while(|outline| inside(outline.id))
             .count();
         self.draw_outlines(self.outlines.len() - below);
+        self.draw_outline_of_clip(container);
+    }
+
+    /// Draws the outline of box `id` if it is still pending and the clip of
+    /// that box is the innermost one, which does not apply to it: the clip
+    /// ends for the outline and starts again.
+    fn draw_outline_of_clip(&mut self, id: BoxId) {
+        let Some(&OverflowClip {
+            id: clip,
+            outlines,
+            area: (bounds, first, last),
+            ..
+        }) = self.clips.last()
+        else {
+            return;
+        };
+        let own = outlines.wrapping_sub(1);
+        if clip != id
+            || self
+                .outlines
+                .get(own)
+                .is_none_or(|outline| outline.id != id)
+        {
+            return;
+        }
+        self.pop_overflow_clip();
+        self.draw_outlines(own);
+        self.push_overflow_clip(id, bounds, first, last);
     }
 
     /// A running-total row: its label and empty cells as built, its sum
@@ -1311,6 +1345,7 @@ impl Painter<'_, '_> {
         painted_children(self.tree, id, x, y, |child, x, y| {
             if has_hoisted && self.tree.node(child).is_out_of_flow() {
                 self.draw_outlines(outlines);
+                self.draw_outline_of_clip(id);
             }
             self.subtree(child, x, y);
         });

@@ -1,5 +1,5 @@
 use rentnerpdf::ir::FontSynthesis;
-use rentnerpdf::text::{FontStyle, Hyphens, Paragraph, ParagraphStyle};
+use rentnerpdf::text::{FontStyle, Hyphens, Paragraph, ParagraphStyle, TextIndent};
 use rentnerpdf::{Engine, EngineOptions, ErrorCode};
 
 use crate::common::{
@@ -223,6 +223,20 @@ fn text_needs_a_font_and_a_valid_style() {
         },
         ParagraphStyle {
             max_width: -1.0,
+            ..ParagraphStyle::default()
+        },
+        ParagraphStyle {
+            text_indent: TextIndent {
+                points: f32::NAN,
+                percent: 0.0,
+            },
+            ..ParagraphStyle::default()
+        },
+        ParagraphStyle {
+            text_indent: TextIndent {
+                points: 0.0,
+                percent: f32::INFINITY,
+            },
             ..ParagraphStyle::default()
         },
     ] {
