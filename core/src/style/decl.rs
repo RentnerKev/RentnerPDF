@@ -95,6 +95,17 @@ pub(crate) enum Size {
     None,
 }
 
+/// `aspect-ratio`: the width of a border box over its height.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum AspectRatio {
+    /// An image keeps its own ratio, other boxes have none. Ratios without
+    /// a meaning, such as `0/1`, mean the same.
+    Auto,
+    Ratio(f32),
+    /// `auto 4/3`: an image keeps its own ratio, other boxes take this one.
+    AutoOr(f32),
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Display {
     Block,
@@ -413,12 +424,17 @@ pub(crate) enum Decl {
     MinHeight(Size),
     MaxWidth(Size),
     MaxHeight(Size),
+    AspectRatio(AspectRatio),
     Margin(Side, LengthOrAuto),
     Padding(Side, Length),
     BorderWidth(Side, Length),
     BorderColor(Side, Color),
     BorderStyle(BorderStyle),
     Radius(Corner, Length),
+    OutlineWidth(Length),
+    OutlineColor(Color),
+    OutlineStyle(BorderStyle),
+    OutlineOffset(Length),
     BackgroundColor(Color),
     Opacity(f32),
     FlexDirection(FlexDirection),
@@ -451,6 +467,7 @@ pub(crate) enum Decl {
     FontVariationSettings(Arc<[FontVariation]>),
     LineHeight(LineHeight),
     LetterSpacing(Length),
+    TextIndent(Length),
     /// Emitted by every font-size utility (`text-sm`, `text-sm/6`, `text-[10pt]`).
     FontSizePairs(Box<FontSizePairs>),
     TextAlign(TextAlign),
@@ -489,7 +506,6 @@ impl Decl {
     /// with the renderer.
     #[cfg(test)]
     pub(crate) fn is_rendered(&self) -> bool {
-        const CONTENT_SIZES: [Size; 3] = [Size::MinContent, Size::MaxContent, Size::FitContent];
         match self {
             Self::Opacity(_)
             // Lays out as `pre-wrap`: preserved spaces still hang.
@@ -506,15 +522,10 @@ impl Decl {
                 | VerticalAlign::Sub
                 | VerticalAlign::Super,
             )
-            // No multi-column layout; no blank page to reach a left or right page.
-            | Self::BreakBefore(BreakBetween::Column | BreakBetween::Left | BreakBetween::Right)
-            | Self::BreakAfter(BreakBetween::Column | BreakBetween::Left | BreakBetween::Right)
+            // No multi-column layout.
+            | Self::BreakBefore(BreakBetween::Column)
+            | Self::BreakAfter(BreakBetween::Column)
             | Self::BreakInside(BreakInside::AvoidColumn) => false,
-            // Content-based minimum and maximum sizes behave as `auto`.
-            Self::MinWidth(size)
-            | Self::MinHeight(size)
-            | Self::MaxWidth(size)
-            | Self::MaxHeight(size) => !CONTENT_SIZES.contains(size),
             _ => true,
         }
     }

@@ -117,6 +117,30 @@ pub enum TextDirection {
     Rtl,
 }
 
+/// Indentation of the first line of a paragraph, as CSS `text-indent`: the
+/// sum of both parts. A negative indent moves the line out of the paragraph.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct TextIndent {
+    pub points: f32,
+    /// Percentage of the line width; nothing without a line width.
+    pub percent: f32,
+}
+
+impl TextIndent {
+    pub(crate) fn is_zero(self) -> bool {
+        self == Self::default()
+    }
+
+    /// The indentation in points of lines `max_width` wide.
+    pub(crate) fn resolve(self, max_width: f32) -> f32 {
+        if self.percent == 0.0 || !max_width.is_finite() {
+            return self.points;
+        }
+        let indent = self.points + self.percent / 100.0 * max_width;
+        if indent.is_finite() { indent } else { 0.0 }
+    }
+}
+
 /// Distance between baselines, as CSS `line-height`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum LineHeight {
@@ -169,6 +193,9 @@ pub struct ParagraphStyle {
     pub font_size: f32,
     pub line_height: LineHeight,
     pub text_align: TextAlign,
+    /// Moves the first line in from the side it starts at. Lines after a
+    /// forced break are not indented.
+    pub text_indent: TextIndent,
     pub direction: TextDirection,
     /// Line width in points; lines break at opportunities that fit (see
     /// [`text_wrap_style`](Self::text_wrap_style)). `f32::INFINITY` breaks
@@ -208,6 +235,7 @@ impl Default for ParagraphStyle {
             font_size: 12.0,
             line_height: LineHeight::default(),
             text_align: TextAlign::Start,
+            text_indent: TextIndent::default(),
             direction: TextDirection::Auto,
             max_width: f32::INFINITY,
             language: None,
@@ -405,6 +433,13 @@ impl ParagraphStyle {
         }
         if self.max_width.is_nan() || self.max_width < 0.0 {
             return invalid(format!("line width {} pt is invalid", self.max_width));
+        }
+        let indent = self.text_indent;
+        if !(indent.points.is_finite() && indent.percent.is_finite()) {
+            return invalid(format!(
+                "text indent {} pt + {} % is invalid",
+                indent.points, indent.percent
+            ));
         }
         if !self.letter_spacing.is_finite() {
             return invalid(format!(

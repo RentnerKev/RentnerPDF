@@ -2,7 +2,7 @@
 
 use crate::ir::{OverflowWrap, WordBreak};
 use crate::style::decl::{
-    Align, BorderStyle, BreakBetween, BreakInside, Corner, Decl, Display, Distribute,
+    Align, AspectRatio, BorderStyle, BreakBetween, BreakInside, Corner, Decl, Display, Distribute,
     FlexDirection, FlexWrap, FontStyle, GridLine, Hyphens, NumericVariant, ObjectFit,
     ObjectPosition, Overflow, Position, Side, Size, TextAlign, TextDecorationLine, TextOverflow,
     TextTransform, TextWrapStyle, VerticalAlign,
@@ -25,12 +25,16 @@ pub(crate) enum Emit {
     MinHeight,
     MaxWidth,
     MaxHeight,
+    Aspect,
     Basis,
     Background,
     /// Font size (+ paired line height) or text color.
     Text,
     /// Border width or color.
     Border(&'static [Side]),
+    /// Outline width or color.
+    Outline,
+    OutlineOffset,
     DecorationColor,
     /// Font weight or family.
     Font,
@@ -38,6 +42,7 @@ pub(crate) enum Emit {
     FontStretch,
     Leading,
     Tracking,
+    Indent,
     Rounded(&'static [Corner]),
     GridCols,
     GridRows,
@@ -143,6 +148,7 @@ pub(crate) const FUNCTIONAL: &[Functional] = &[
     functional("min-block", Emit::MinHeight),
     functional("max-inline", Emit::MaxWidth),
     functional("max-block", Emit::MaxHeight),
+    functional("aspect", Emit::Aspect),
     functional("basis", Emit::Basis),
     functional("bg", Emit::Background),
     functional("text", Emit::Text),
@@ -157,11 +163,14 @@ pub(crate) const FUNCTIONAL: &[Functional] = &[
     functional("border-e", Emit::Border(END)),
     functional("border-bs", Emit::Border(TOP)),
     functional("border-be", Emit::Border(BOTTOM)),
+    functional("outline", Emit::Outline),
+    signed("outline-offset", Emit::OutlineOffset),
     functional("decoration", Emit::DecorationColor),
     functional("font", Emit::Font),
     functional("font-stretch", Emit::FontStretch),
     functional("leading", Emit::Leading),
     signed("tracking", Emit::Tracking),
+    signed("indent", Emit::Indent),
     functional("rounded", Emit::Rounded(Corner::ALL)),
     functional(
         "rounded-t",
@@ -237,6 +246,11 @@ pub(crate) const STATIC: &[Static] = &[
     utility("static", &[Decl::Position(Position::Static)]),
     utility("relative", &[Decl::Position(Position::Relative)]),
     utility("absolute", &[Decl::Position(Position::Absolute)]),
+    utility("aspect-auto", &[Decl::AspectRatio(AspectRatio::Auto)]),
+    utility(
+        "aspect-square",
+        &[Decl::AspectRatio(AspectRatio::Ratio(1.0))],
+    ),
     utility("flex-row", &[Decl::FlexDirection(FlexDirection::Row)]),
     utility(
         "flex-row-reverse",
@@ -544,6 +558,13 @@ pub(crate) const STATIC: &[Static] = &[
     utility("border-double", &[Decl::BorderStyle(BorderStyle::Double)]),
     utility("border-hidden", &[Decl::BorderStyle(BorderStyle::Hidden)]),
     utility("border-none", &[Decl::BorderStyle(BorderStyle::None)]),
+    utility("outline-solid", &[Decl::OutlineStyle(BorderStyle::Solid)]),
+    utility("outline-dashed", &[Decl::OutlineStyle(BorderStyle::Dashed)]),
+    utility("outline-dotted", &[Decl::OutlineStyle(BorderStyle::Dotted)]),
+    utility("outline-double", &[Decl::OutlineStyle(BorderStyle::Double)]),
+    utility("outline-none", &[Decl::OutlineStyle(BorderStyle::None)]),
+    // Tailwind keeps this one visible in forced colors, which paper has not.
+    utility("outline-hidden", &[Decl::OutlineStyle(BorderStyle::None)]),
     utility(
         "break-before-auto",
         &[Decl::BreakBefore(BreakBetween::Auto)],
@@ -717,7 +738,6 @@ pub(crate) const UNSUPPORTED: &[Unsupported] = &[
     unsupported("drop-shadow", "filters are not supported"),
     unsupported("ring", "use border-* (rings are box shadows)"),
     unsupported("inset-ring", "use border-* (rings are box shadows)"),
-    unsupported("outline", "outlines are not supported yet; use border-*"),
     unsupported("blur", "filters are not supported"),
     unsupported("backdrop-", "filters are not supported"),
     unsupported("bg-linear-", "gradients are planned after 1.0"),
@@ -745,10 +765,6 @@ pub(crate) const UNSUPPORTED: &[Unsupported] = &[
     unsupported("z-", "stacking order follows document order"),
     unsupported("columns-", "multi-column layout is not supported yet"),
     unsupported(
-        "aspect-",
-        "aspect ratios are not supported yet; use explicit w-* and h-*",
-    ),
-    unsupported(
         "object-",
         "use object-contain, object-cover, object-fill, object-none, object-scale-down or a keyword position such as object-top-left",
     ),
@@ -756,7 +772,6 @@ pub(crate) const UNSUPPORTED: &[Unsupported] = &[
         "list-",
         "list markers are not drawn; write the marker as a Text with role=\"label\" in a View with role=\"listitem\"",
     ),
-    unsupported("indent-", "text indent is not supported yet"),
     unsupported(
         "align-",
         "use align-top, align-middle, align-bottom or align-baseline",

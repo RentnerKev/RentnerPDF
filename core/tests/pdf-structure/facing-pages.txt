@@ -1,0 +1,179 @@
+facing-pages: 7 pages, PDF 1.7
+info
+  /Title "Facing pages"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "en"
+  /Outlines
+    /Type /Outlines
+    /Count 3
+    /First
+      -
+        /Dest [page 1 /XYZ 45.354 124.073 0]
+        /Title "Chapter 1"
+      -
+        /Dest [page 3 /XYZ 45.354 124.073 0]
+        /Title "Chapter 2"
+      -
+        /Dest [page 7 /XYZ 22.677 147.323 0]
+        /Title "Appendix"
+page 1
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 240 170]
+  /Resources
+    /Font
+      - @1
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 3 bytes, FNV-1a f9982b1be47b9ec9
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 904 761]
+              /FontFile2 stream
+                data 3056 bytes, FNV-1a e861697b6f5be12f
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [57 items, FNV-1a 440524e29a5a5b33]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      - @2
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 5 bytes, FNV-1a ac3fff08a1c03e23
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [10 -240 775 765]
+              /FontFile2 stream
+                data 4160 bytes, FNV-1a 1c1905acb5115df2
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [96 items, FNV-1a a4dbc86c8ed3cd69]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Chapter 1"
+    "1 / 7"
+    "Chapter 1"
+    "This chapter starts on a right page."
+page 2
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 240 170]
+  /Resources
+    /Font
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Chapter 1"
+    "2 / 7"
+page 3
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 240 170]
+  /Resources
+    /Font
+      - @1
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Chapter 2"
+    "3 / 7"
+    "Chapter 2"
+    "This chapter starts on a right page."
+    "ItemPage"
+    "First rowright"
+page 4
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 240 170]
+  /Resources
+    /Font
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Chapter 2"
+    "4 / 7"
+page 5
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 240 170]
+  /Resources
+    /Font
+      - @1
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Chapter 2"
+    "Last page"
+    "ItemPage"
+    "Second rowright"
+page 6
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 240 170]
+  /Resources
+    /Font
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Chapter 2"
+    "6 / 7"
+page 7
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 240 170]
+  /Resources
+    /Font
+      - @1
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "7 / 7"
+    "Appendix"
+    "The blank page before it belongs to the"
+    "chapters."

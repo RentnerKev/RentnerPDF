@@ -59,12 +59,17 @@ impl BoxId {
 
 /// A break opportunity's rule between two siblings (CSS `break-before` /
 /// `break-after`), reduced to what paged media needs.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) enum Break {
     #[default]
     Auto,
     Avoid,
     Page,
+    /// A page break after which the content goes on with a left page, one
+    /// with an even number in the document.
+    Left,
+    /// The same with a right page, one with an odd number.
+    Right,
 }
 
 impl Break {
@@ -72,17 +77,39 @@ impl Break {
         match value {
             None | Some(BreakBetween::Auto | BreakBetween::Column) => Self::Auto,
             Some(BreakBetween::Avoid | BreakBetween::AvoidPage) => Self::Avoid,
-            // Without facing pages, `left`, `right` and `all` force a plain page break.
-            Some(
-                BreakBetween::Page | BreakBetween::Left | BreakBetween::Right | BreakBetween::All,
-            ) => Self::Page,
+            Some(BreakBetween::Page | BreakBetween::All) => Self::Page,
+            Some(BreakBetween::Left) => Self::Left,
+            Some(BreakBetween::Right) => Self::Right,
         }
     }
 
-    /// The stronger of two rules at the same break opportunity: a forced
-    /// break wins over `avoid`, which wins over `auto`.
-    pub(super) fn max(self, other: Self) -> Self {
-        Ord::max(self, other)
+    /// What this rule and `later`, that of a box further on in the document,
+    /// ask for at the same break opportunity: a forced break wins over
+    /// `avoid`, which wins over `auto`. A break to a left or right page wins
+    /// over a plain one, and the later of two such breaks over the earlier
+    /// (CSS Fragmentation 3, §4.1).
+    pub(super) fn join(self, later: Self) -> Self {
+        match (self, later) {
+            (_, Self::Left | Self::Right) => later,
+            (Self::Left | Self::Right, _) => self,
+            (Self::Page, _) | (_, Self::Page) => Self::Page,
+            (Self::Avoid, _) | (_, Self::Avoid) => Self::Avoid,
+            (Self::Auto, Self::Auto) => Self::Auto,
+        }
+    }
+
+    pub(super) fn is_forced(self) -> bool {
+        matches!(self, Self::Page | Self::Left | Self::Right)
+    }
+
+    /// Whether the content after this break may go on with a page that has
+    /// an `odd` number in the document, or needs a blank one before it.
+    pub(super) fn allows_page(self, odd: bool) -> bool {
+        match self {
+            Self::Left => !odd,
+            Self::Right => odd,
+            Self::Auto | Self::Avoid | Self::Page => true,
+        }
     }
 }
 
@@ -249,6 +276,9 @@ pub(super) struct BoxNode {
     /// Whether the box or a descendant sets markers or has text with
     /// placeholders, so the walk after pagination visits it.
     pub(super) dynamic: bool,
+    /// Whether the box or one in it has an aspect ratio, hidden boxes and
+    /// positioned ones inside aside: its width can depend on its height.
+    pub(super) holds_ratio: bool,
     extras: Option<Box<BoxExtras>>,
 }
 
@@ -382,6 +412,10 @@ pub(super) struct BoxTree {
     /// layout passes run (`BoxTree::create_caches`, `BoxTree::drop_caches`);
     /// a box without one is measured anew.
     pub(super) caches: LayoutCaches,
+    /// Whether any box has a size that takes measuring its content once
+    /// more (an aspect ratio, `min-h-fit`): the number of measurements of
+    /// each box is limited then.
+    pub(super) limits_measurements: bool,
     /// Whether painting records where the elements with an `id` or `data-*`
     /// attributes are. Only a live preview needs it.
     pub(super) records_elements: bool,
@@ -415,6 +449,7 @@ impl BoxTree {
                 reference_fields: Vec::new(),
                 has_dynamic_content: false,
                 caches: LayoutCaches::default(),
+                limits_measurements: false,
                 records_elements: false,
             },
             typesetter: Typesetter::new(text),
@@ -946,6 +981,20 @@ impl Builder<'_> {
         }
     }
 
+    /// Marks `id`, which has an aspect ratio, and the boxes around it whose
+    /// width can depend on that.
+    fn mark_ratio(&mut self, id: BoxId) {
+        let mut current = Some(id);
+        while let Some(id) = current {
+            let node = self.tree.node_mut(id);
+            if node.holds_ratio || node.is_hidden() {
+                break;
+            }
+            node.holds_ratio = true;
+            current = node.parent.filter(|_| !node.is_out_of_flow());
+        }
+    }
+
     /// The segments of a text with placeholders, or `None` for plain text.
     fn segments(&mut self, text: &TextContent) -> Option<Box<[Segment]>> {
         let TextContent::Parts(parts) = text else {
@@ -1406,6 +1455,7 @@ impl Builder<'_> {
             Some(Decoration::new(
                 computed,
                 self.pools.color(style.color),
+                style.font_size,
                 &box_style,
             ))
             .filter(Decoration::is_needed)
@@ -1448,6 +1498,7 @@ impl Builder<'_> {
             layout: Layout::default(),
             flow: Flow::default(),
             dynamic: false,
+            holds_ratio: false,
             extras: prepared.relative.map(|relative| {
                 Box::new(BoxExtras {
                     relative: Some(Box::new(relative)),
@@ -1455,6 +1506,9 @@ impl Builder<'_> {
                 })
             }),
         });
+        if prepared.style.aspect_ratio.is_some() {
+            self.mark_ratio(id);
+        }
         Ok(id)
     }
 
@@ -1476,6 +1530,7 @@ impl Builder<'_> {
             NodeRole::Text => 1,
             NodeRole::Image => 2,
             NodeRole::TablePart => 3,
+            NodeRole::Table => 4,
         };
         let key = StyleKey {
             computed: style.computed,
@@ -1487,6 +1542,8 @@ impl Builder<'_> {
             return Rc::clone(shared);
         }
         let converted = Rc::new(convert(&input));
+        self.tree.limits_measurements |=
+            converted.aspect_ratio.is_some() || converted.has_content_limits();
         self.box_styles.insert(key, Rc::clone(&converted));
         converted
     }

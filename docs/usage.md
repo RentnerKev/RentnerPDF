@@ -771,14 +771,22 @@ const flow = (
 )
 ```
 
-| Want                                 | Use                                                         |
-| ------------------------------------ | ----------------------------------------------------------- |
-| Start the next content on a new page | `<PageBreak />`, `break-before-page`, `break-after-page`    |
-| Keep a block on one page             | `<Keep>`, `break-inside-avoid`                              |
-| Keep a heading with what follows     | `<Keep withNext>`, `keep-with-next` (= `break-after-avoid`) |
-| Control lines at page breaks         | `widows-*`, `orphans-*` (default 2)                         |
+| Want                                 | Use                                                                                |
+| ------------------------------------ | ---------------------------------------------------------------------------------- |
+| Start the next content on a new page | `<PageBreak />`, `break-before-page`, `break-after-page`                           |
+| Start it on a left or right page     | `break-before-left`, `break-before-right`, `break-after-left`, `break-after-right` |
+| Keep a block on one page             | `<Keep>`, `break-inside-avoid`                                                     |
+| Keep a heading with what follows     | `<Keep withNext>`, `keep-with-next` (= `break-after-avoid`)                        |
+| Control lines at page breaks         | `widows-*`, `orphans-*` (default 2)                                                |
 
 A kept block that is taller than a page is split anyway; `renderDetailed()` reports it ([diagnostics](#wrap-diagnostics)).
+
+For double-sided printing, right pages are those with an odd number in the document and left pages those with an even one, whatever `numbering` prints on them. When the content would go on with a page of the other side, `break-before-right` and its relatives add a blank page first:
+
+- The blank page counts for `<PageNumber />`, `<TotalPages />` and `odd`/`even`. It belongs to the `<Page>` that ends there and shows its header, footer, background and letterhead, with the `odd` or `even` variant but never `first` or `last`.
+- Breaks that meet add one blank page at most: a side wins over a plain page break, and of two sides the later one.
+- There is no blank page before the first page of the document and none after its last content.
+- On a `<Page>`, or on its first content, `break-before-right` applies to the page it starts with: `<Page className="break-before-right">` for chapters with their own template.
 
 ## Styling
 
@@ -808,7 +816,7 @@ function Badge({ overdue }: { overdue: boolean }) {
 }
 ```
 
-The [support matrix](tailwind-support.md) lists every utility with what it does on paper: rendered, parsed with rendering planned (for example `opacity-*`, `whitespace-break-spaces`), unsupported with advice, or without effect. Its notes explain partly supported classes such as `inline-block`, `align-*` and `break-before-left`.
+The [support matrix](tailwind-support.md) lists every utility with what it does on paper: rendered, parsed with rendering planned (for example `opacity-*`, `whitespace-break-spaces`), unsupported with advice, or without effect. Its notes explain partly supported classes such as `inline-block`, `align-*` and `break-before-column`.
 
 Variants with a meaning on paper are active: `first:`, `last:`, `only:`, `odd:`, `even:`, `ltr:`, `rtl:` and `print:` (always). Interactive, dark-mode and responsive variants (`hover:`, `dark:`, `md:`, …) never match and produce an `IGNORED_VARIANT` warning, so components shared with the web app still render.
 
@@ -1197,7 +1205,7 @@ const header = (
 ```
 
 - `Image` takes the file's bytes (`Uint8Array`, `Buffer` or `ArrayBuffer`): PNG (with alpha), JPEG (embedded unchanged), GIF (first frame) and WebP. RentnerPDF never reads paths or URLs: read or fetch them yourself.
-- Sizing works like an HTML `<img>` with Tailwind's preflight: natural size (one image pixel per CSS pixel), at most the container width, aspect ratio kept. With both sizes set, `object-contain`, `object-cover` and `object-*` positions fit it.
+- Sizing works like an HTML `<img>` with Tailwind's preflight: natural size (one image pixel per CSS pixel), at most the container width, aspect ratio kept. `aspect-*` classes replace the ratio of the image. With both sizes set, or with an `aspect-*` class, `object-contain`, `object-cover` and `object-*` positions fit it.
 - `Svg` takes markup or UTF-8 `.svg` bytes. Basic shapes, paths, gradients and clipping draw as vectors. `transform` works as an attribute and as CSS (`style="transform: rotate(45deg)"`, `<style>` rules), which replaces the attribute as in browsers; `transform-origin` defaults to `0 0` of the view box. Text uses the engine's fonts and stays selectable. Embedded PNG, JPEG, GIF and WebP images use `data:` URLs. Links (`<a>`) draw their content without a PDF link. A `<switch>` draws its first child that draws and whose `requiredExtensions` and `systemLanguage` pass; no extension is supported, so Illustrator's editing data is skipped without a warning. Filters, masks, patterns, animation, `foreignObject`, external references and the CSS `font` shorthand produce `UNSUPPORTED_SVG_FEATURE` warnings. Strict mode turns these into `UNSUPPORTED_IMAGE` errors.
 - The same buffer used twice is embedded once, and the engine cache decodes the same logo once across renders.
 
@@ -2660,12 +2668,11 @@ The engine never performs network or file I/O: images, fonts, SVGs and PDFs arri
 
 | Area          | Not supported in this release                                                                                                                                                                                                                                                                         |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Text          | Vertical text; multi-column text flow; text indent; `whitespace-break-spaces` (parsed, rendering planned); decoration styles, thickness and offset                                                                                                                                                    |
+| Text          | Vertical text; multi-column text flow; `whitespace-break-spaces` (parsed, rendering planned); decoration styles, thickness and offset                                                                                                                                                                 |
 | Typography    | System fonts, hyphenation of right-to-left text and inside ligatures or cursive and Indic scripts, language-specific CJK font selection, and Dutch hyphenation in the npm builds (an optional Rust feature)                                                                                           |
 | Emoji         | sbix color fonts are untested                                                                                                                                                                                                                                                                         |
-| Layout        | Inline-level boxes (`inline`, `inline-block` lay out as blocks); content-based minimum and maximum sizes (`min-w-fit`, `max-h-max`); baseline alignment in table cells                                                                                                                                |
+| Layout        | Inline-level boxes (`inline`, `inline-block` lay out as blocks); baseline alignment in table cells                                                                                                                                                                                                    |
 | Graphics      | Opacity (parsed, rendering planned); shadows; transforms on boxes (`rotate-*`, `scale-*`; `transform` inside `Svg` markup works); 3D transforms and `transform-box` in SVG; CSS gradients                                                                                                             |
-| Pages         | Blank pages for `break-before-left` and `break-before-right`                                                                                                                                                                                                                                          |
 | Tables        | Header associations for irregular tables (`Headers`)                                                                                                                                                                                                                                                  |
 | Standards     | PDF/UA-2; PDF/UA-1 with PDF/A-1 or PDF/A-4; PDF/A files as attachments in PDF/A-2; Factur-X / ZUGFeRD in PDF/A-4, ZUGFeRD 1.0 and 2.0, Order-X; searchable text in letterheads of PDF/A and PDF/UA documents (drawn as outlines); letterheads in PDF/A and PDF/UA documents on the WebAssembly engine |
 | Accessibility | Inline structure (`Em`, `Strong`, links inside a paragraph); `Note`, `Reference`, `TOC`, `Formula`; list numbering detection                                                                                                                                                                          |

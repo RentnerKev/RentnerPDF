@@ -197,9 +197,10 @@ impl Paginator<'_> {
             let gap_before = if placed.is_empty() { 0.0 } else { gap };
             if !placed.is_empty()
                 && let Some(previous) = index.checked_sub(1).and_then(|i| table.body.get(i))
-                && previous.break_after.max(block.break_before) == Break::Page
+                && let rule = previous.break_after.join(block.break_before)
+                && rule.is_forced()
             {
-                self.forced_break = true;
+                self.force_break(rule);
                 break Some((index, None));
             }
             let last = index + 1 == table.body.len();
@@ -215,7 +216,7 @@ impl Paginator<'_> {
                 && table
                     .body
                     .get(index + 1)
-                    .is_some_and(|next| block.break_after.max(next.break_before) == Break::Avoid);
+                    .is_some_and(|next| block.break_after.join(next.break_before) == Break::Avoid);
             let cells = resume.take();
             if cells.is_some() || (!fits && self.splits(structure, block, room(index, after))) {
                 let checkpoint = self.checkpoint();
@@ -338,7 +339,7 @@ impl Paginator<'_> {
             else {
                 break;
             };
-            if previous.break_after.max(block.break_before) != Break::Avoid {
+            if previous.break_after.join(block.break_before) != Break::Avoid {
                 break;
             }
             target -= 1;
@@ -367,7 +368,7 @@ impl Paginator<'_> {
         let mut previous: Option<&RowBlock> = None;
         for block in rest {
             if let Some(previous) = previous {
-                if previous.break_after.max(block.break_before) == Break::Page {
+                if previous.break_after.join(block.break_before).is_forced() {
                     return false;
                 }
                 height += table.gap;

@@ -13,11 +13,11 @@ use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, OnceLock};
 
 use super::color::{Color, parse_color};
-use super::decl::LineHeight;
+use super::decl::{AspectRatio, LineHeight};
 use super::units::{Length, UnitContext};
 use super::values::{
     CssValueSyntax, MAX_VALUE_BYTES, Quantity, VarCache, VarError, eval_quantity, font_families,
-    split_top_level_with, substitute_vars,
+    split_top_level, split_top_level_with, substitute_vars,
 };
 use crate::text::MAX_FONT_SIZE;
 use css::read_theme_css;
@@ -126,6 +126,7 @@ pub(crate) struct Theme {
     radius: HashMap<Box<str>, Length>,
     default_radius: Option<Length>,
     containers: HashMap<Box<str>, Length>,
+    aspects: HashMap<Box<str>, AspectRatio>,
 }
 
 impl Theme {
@@ -263,6 +264,7 @@ impl Theme {
             radius: HashMap::new(),
             default_radius: None,
             containers: HashMap::new(),
+            aspects: HashMap::new(),
         };
         for name in source.theme_names() {
             let Some(value) = vars.get(name) else {
@@ -333,6 +335,10 @@ impl Theme {
         }
         if let Some(token) = key.strip_prefix("container-") {
             return insert_length(&mut self.containers, token);
+        }
+        if let Some(token) = key.strip_prefix("aspect-") {
+            let ratio = parse_aspect_ratio(value, &units);
+            return insert_token(&mut self.aspects, token, ratio);
         }
         if let Some(token) = key.strip_prefix("text-") {
             // CSS rejects a negative font size, as for `--leading-*`.
@@ -451,6 +457,10 @@ impl Theme {
         self.containers.get(key).copied()
     }
 
+    pub(crate) fn aspect(&self, key: &str) -> Option<AspectRatio> {
+        self.aspects.get(key).copied()
+    }
+
     /// Number of typed color tokens.
     #[cfg(test)]
     pub(crate) fn color_count(&self) -> usize {
@@ -491,6 +501,43 @@ pub(crate) fn parse_line_height(value: &str, units: &UnitContext) -> Option<Line
         }
         _ => None,
     }
+}
+
+/// A CSS `aspect-ratio`: `auto`, a ratio such as `16 / 9` or `1.5`, or both
+/// in either order. Numbers can be `calc()`.
+pub(crate) fn parse_aspect_ratio(value: &str, units: &UnitContext) -> Option<AspectRatio> {
+    let value = value.trim();
+    let is_auto = |word: &str| word.eq_ignore_ascii_case("auto");
+    if is_auto(value) {
+        return Some(AspectRatio::Auto);
+    }
+    let leading = value.split_once(char::is_whitespace);
+    let trailing = value.rsplit_once(char::is_whitespace);
+    let (ratio, or_auto) = match (leading, trailing) {
+        (Some((word, rest)), _) if is_auto(word) => (rest, true),
+        (_, Some((rest, word))) if is_auto(word) => (rest, true),
+        _ => (value, false),
+    };
+    let mut sides = split_top_level(ratio, '/').into_iter().map(|side| {
+        match eval_quantity(side.trim(), units)? {
+            Quantity::Number(number) if number >= 0.0 => Some(number),
+            _ => None,
+        }
+    });
+    let width = sides.next()??;
+    let height = sides.next().unwrap_or(Some(1.0))?;
+    if sides.next().is_some() {
+        return None;
+    }
+    let ratio = width / height;
+    Some(if ratio <= 0.0 || !ratio.is_finite() {
+        // CSS treats a ratio with a zero side as `auto`.
+        AspectRatio::Auto
+    } else if or_auto {
+        AspectRatio::AutoOr(ratio)
+    } else {
+        AspectRatio::Ratio(ratio)
+    })
 }
 
 /// Whether `multiplier` is a unitless `line-height`: not negative, and

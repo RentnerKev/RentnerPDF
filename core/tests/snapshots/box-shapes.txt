@@ -1,0 +1,225 @@
+box-shapes: 4 pages
+
+page 1: 419.53 x 595.28
+  text 28.35 47.59 w=232.45 noto sans 700 normal 9.00pt #005f5a "The width sets the height, the height sets the width"
+  rect 28.35 56.85 60.00x60.00 #cbfbf1
+  text 28.35 63.67 w=54.74 noto sans 400 normal 6.00pt #000000 "aspect-square w-20"
+  rect 97.35 56.85 96.00x54.00 #cbfbf1
+  text 97.35 63.67 w=50.66 noto sans 400 normal 6.00pt #000000 "aspect-video w-32"
+  rect 202.35 56.85 72.00x48.00 #cbfbf1
+  text 202.35 63.67 w=43.45 noto sans 400 normal 6.00pt #000000 "aspect-3/2 h-16"
+  rect 283.35 56.85 36.00x72.00 #cbfbf1
+  text 283.35 63.67 w=33.34 noto sans 400 normal 6.00pt #000000 "aspect-[1/2]"
+  text 283.35 72.67 w=13.51 noto sans 400 normal 6.00pt #000000 "w-12"
+  rect 328.35 56.85 30.00x60.00 #cbfbf1
+  text 328.35 63.67 w=20.29 noto sans 400 normal 6.00pt #000000 "aspect-"
+  text 328.35 72.67 w=19.38 noto sans 400 normal 6.00pt #000000 "square"
+  text 328.35 81.67 w=28.15 noto sans 400 normal 6.00pt #000000 "h-20 max-"
+  text 328.35 90.67 w=13.51 noto sans 400 normal 6.00pt #000000 "w-10"
+  text 28.35 148.09 w=172.32 noto sans 700 normal 9.00pt #005f5a "Content, padding and hidden overflow"
+  rect 28.35 157.35 60.00x60.00 #cbfbf1
+  rect 28.35 157.35 60.00x3.00 #00786f
+  rect 28.35 214.35 60.00x3.00 #00786f
+  rect 28.35 157.35 3.00x60.00 #00786f
+  rect 85.35 157.35 3.00x60.00 #00786f
+  text 37.35 173.17 w=39.67 noto sans 400 normal 6.00pt #000000 "aspect-square"
+  text 37.35 182.17 w=39.67 noto sans 400 normal 6.00pt #000000 "w-20 border-4"
+  text 37.35 191.17 w=21.16 noto sans 400 normal 6.00pt #000000 "border-"
+  text 37.35 200.17 w=33.31 noto sans 400 normal 6.00pt #000000 "teal-700 p-2"
+  rect 97.35 157.35 48.00x90.00 #cbfbf1
+  text 97.35 164.17 w=39.67 noto sans 400 normal 6.00pt #000000 "aspect-square"
+  text 97.35 173.17 w=13.51 noto sans 400 normal 6.00pt #000000 "w-16"
+  text 97.35 184.45 w=26.71 noto sans 400 normal 8.00pt #000000 "Longer"
+  text 97.35 196.45 w=28.86 noto sans 400 normal 8.00pt #000000 "content"
+  text 97.35 208.45 w=39.01 noto sans 400 normal 8.00pt #000000 "makes the"
+  text 97.35 220.45 w=35.23 noto sans 400 normal 8.00pt #000000 "box taller"
+  text 97.35 232.45 w=28.13 noto sans 400 normal 8.00pt #000000 "than its"
+  text 97.35 244.45 w=19.57 noto sans 400 normal 8.00pt #000000 "ratio."
+  rect 154.35 157.35 48.00x48.00 #cbfbf1
+  clip 154.35 157.35 48.00x48.00 6seg
+  text 154.35 164.17 w=39.67 noto sans 400 normal 6.00pt #000000 "aspect-square"
+  text 154.35 173.17 w=41.26 noto sans 400 normal 6.00pt #000000 "w-16 overflow-"
+  text 154.35 182.17 w=19.73 noto sans 400 normal 6.00pt #000000 "hidden"
+  text 154.35 193.45 w=27.29 noto sans 400 normal 8.00pt #000000 "Hidden"
+  text 154.35 205.45 w=32.34 noto sans 400 normal 8.00pt #000000 "overflow"
+  text 154.35 217.45 w=36.47 noto sans 400 normal 8.00pt #000000 "keeps the"
+  text 154.35 229.45 w=41.52 noto sans 400 normal 8.00pt #000000 "ratio of the"
+  text 154.35 241.45 w=34.35 noto sans 400 normal 8.00pt #000000 "box as is."
+  end clip
+  text 28.35 266.59 w=192.35 noto sans 700 normal 9.00pt #005f5a "Flex items: stretched, growing, in a column"
+  rect 28.35 275.85 85.33x48.00 #cbfbf1
+  text 28.35 282.67 w=35.59 noto sans 400 normal 6.00pt #000000 "aspect-video"
+  rect 122.68 275.85 48.00x48.00 #cbfbf1
+  text 122.68 282.67 w=39.67 noto sans 400 normal 6.00pt #000000 "aspect-square"
+  rect 179.68 275.85 72.00x18.00 #cbfbf1
+  text 179.68 282.67 w=27.67 noto sans 400 normal 6.00pt #000000 "aspect-[4]"
+  rect 179.68 296.85 36.00x18.00 #cbfbf1
+  text 179.68 303.67 w=27.67 noto sans 400 normal 6.00pt #000000 "aspect-[4]"
+  text 179.68 312.67 w=15.74 noto sans 400 normal 6.00pt #000000 "w-1/2"
+  rect 28.35 329.85 176.92x44.23 #cbfbf1
+  text 28.35 336.67 w=44.65 noto sans 400 normal 6.00pt #000000 "aspect-[4] flex-1"
+  rect 214.27 329.85 176.92x44.23 #cbfbf1
+  text 214.27 336.67 w=44.65 noto sans 400 normal 6.00pt #000000 "aspect-[4] flex-1"
+  text 28.35 393.32 w=113.62 noto sans 700 normal 9.00pt #005f5a "Grid items fill the column"
+  rect 28.35 402.58 52.97x52.97 #cbfbf1
+  text 28.35 409.40 w=39.67 noto sans 400 normal 6.00pt #000000 "aspect-square"
+  rect 90.32 402.58 52.97x29.80 #cbfbf1
+  text 90.32 409.40 w=35.59 noto sans 400 normal 6.00pt #000000 "aspect-video"
+  rect 152.29 436.09 52.97x26.49 #cbfbf1
+  text 152.29 442.92 w=51.82 noto sans 400 normal 6.00pt #000000 "aspect-[2] self-end"
+  rect 214.27 402.58 52.97x60.00 #f3f4f6
+  text 28.35 481.82 w=278.67 noto sans 700 normal 9.00pt #005f5a "Images: own ratio, aspect-square, with object-cover, aspect-[3]"
+  image 28.35 491.08 60.00x30.00 asset=0
+  image 97.35 491.08 60.00x60.00 asset=0
+  image 136.35 491.08 120.00x60.00 asset=0 clip 166.35 491.08 60.00x60.00
+  rect 235.35 491.08 90.00x30.00 #f3f4f6
+  image 250.35 491.08 60.00x30.00 asset=0
+
+page 2: 419.53 x 595.28
+  text 28.35 47.59 w=101.34 noto sans 700 normal 9.00pt #005f5a "Width, style and offset"
+  rect 37.35 56.85 72.71x36.00 #cbfbf1
+  text 37.35 63.67 w=57.35 noto sans 400 normal 6.00pt #000000 "h-12 outline-red-600"
+  text 37.35 72.67 w=19.69 noto sans 400 normal 6.00pt #000000 "outline"
+  rect 128.06 56.85 72.71x36.00 #cbfbf1
+  text 128.06 63.67 w=57.35 noto sans 400 normal 6.00pt #000000 "h-12 outline-red-600"
+  text 128.06 72.67 w=25.06 noto sans 400 normal 6.00pt #000000 "outline-2"
+  rect 218.77 56.85 72.71x36.00 #cbfbf1
+  text 218.77 63.67 w=57.35 noto sans 400 normal 6.00pt #000000 "h-12 outline-red-600"
+  text 218.77 72.67 w=68.95 noto sans 400 normal 6.00pt #000000 "outline-4 outline-dashed"
+  rect 309.47 56.85 72.71x36.00 #cbfbf1
+  text 309.47 63.67 w=57.35 noto sans 400 normal 6.00pt #000000 "h-12 outline-red-600"
+  text 309.47 72.67 w=66.97 noto sans 400 normal 6.00pt #000000 "outline-4 outline-dotted"
+  rect 37.35 110.85 72.71x36.00 #cbfbf1
+  text 37.35 117.67 w=57.35 noto sans 400 normal 6.00pt #000000 "h-12 outline-red-600"
+  text 37.35 126.67 w=67.89 noto sans 400 normal 6.00pt #000000 "outline-4 outline-double"
+  rect 128.06 110.85 72.71x36.00 #cbfbf1
+  text 128.06 117.67 w=57.35 noto sans 400 normal 6.00pt #000000 "h-12 outline-red-600"
+  text 128.06 126.67 w=69.79 noto sans 400 normal 6.00pt #000000 "outline-2 outline-offset-4"
+  rect 218.77 110.85 72.71x36.00 #cbfbf1
+  text 218.77 117.67 w=57.35 noto sans 400 normal 6.00pt #000000 "h-12 outline-red-600"
+  text 218.77 126.67 w=71.72 noto sans 400 normal 6.00pt #000000 "outline-2 -outline-offset-4"
+  rect 309.47 110.85 72.71x36.00 #cbfbf1
+  text 309.47 117.67 w=57.35 noto sans 400 normal 6.00pt #000000 "h-12 outline-red-600"
+  text 309.47 126.67 w=62.67 noto sans 400 normal 6.00pt #000000 "outline-2 outline-none"
+  text 28.35 166.09 w=76.37 noto sans 700 normal 9.00pt #005f5a "Rounded corners"
+  path 37.35 175.35 72.71x36.00 10seg nonzero #cbfbf1
+  text 43.35 188.17 w=56.02 noto sans 400 normal 6.00pt #000000 "h-12 rounded-lg p-2"
+  text 43.35 197.17 w=25.06 noto sans 400 normal 6.00pt #000000 "outline-2"
+  path 128.06 175.35 72.71x36.00 10seg nonzero #cbfbf1
+  text 134.06 188.17 w=56.02 noto sans 400 normal 6.00pt #000000 "h-12 rounded-lg p-2"
+  text 134.06 197.17 w=48.24 noto sans 400 normal 6.00pt #000000 "outline-4 outline-"
+  text 134.06 206.17 w=44.73 noto sans 400 normal 6.00pt #000000 "offset-4 outline-"
+  text 134.06 215.17 w=20.71 noto sans 400 normal 6.00pt #000000 "dashed"
+  path 218.77 175.35 72.71x36.00 10seg nonzero #cbfbf1
+  text 227.77 191.17 w=49.03 noto sans 400 normal 6.00pt #000000 "h-12 rounded-full"
+  text 227.77 200.17 w=35.67 noto sans 400 normal 6.00pt #000000 "p-3 outline-2"
+  text 227.77 209.17 w=43.17 noto sans 400 normal 6.00pt #000000 "outline-offset-2"
+  path 309.47 175.35 72.71x36.00 7seg nonzero #cbfbf1
+  text 315.47 188.17 w=53.96 noto sans 400 normal 6.00pt #000000 "h-12 rounded-tl-3xl"
+  text 315.47 197.17 w=58.85 noto sans 400 normal 6.00pt #000000 "p-2 outline-6 outline-"
+  text 315.47 206.17 w=19.65 noto sans 400 normal 6.00pt #000000 "double"
+  text 28.35 230.59 w=236.75 noto sans 700 normal 9.00pt #005f5a "Over later boxes, below positioned ones, inside a clip"
+  rect 37.35 239.85 84.00x24.00 #cbfbf1
+  text 37.35 246.67 w=58.87 noto sans 400 normal 6.00pt #000000 "h-8 outline-4 outline-"
+  text 37.35 255.67 w=30.76 noto sans 400 normal 6.00pt #000000 "amber-500"
+  rect 37.35 263.85 84.00x24.00 #e5e7eb
+  rect 139.35 239.85 84.00x48.00 #cbfbf1
+  text 139.35 246.67 w=76.55 noto sans 400 normal 6.00pt #000000 "relative h-16 w-28 outline-4"
+  text 139.35 255.67 w=52.38 noto sans 400 normal 6.00pt #000000 "outline-amber-500"
+  rect 136.35 236.85 90.00x3.00 #fd9a00
+  rect 136.35 287.85 90.00x3.00 #fd9a00
+  rect 136.35 236.85 3.00x54.00 #fd9a00
+  rect 223.35 236.85 3.00x54.00 #fd9a00
+  rect 199.31 233.85 30.04x12.00 #1e2939
+  text 202.31 242.95 w=24.04 noto sans 400 normal 8.00pt #ffffff "Badge"
+  rect 241.35 239.85 84.00x48.00 #f3f4f6
+  clip 241.35 239.85 84.00x48.00 6seg
+  rect 253.35 251.85 84.00x60.00 #cbfbf1
+  text 253.35 258.67 w=77.38 noto sans 400 normal 6.00pt #000000 "h-20 w-28 outline-4 outline-"
+  text 253.35 267.67 w=30.76 noto sans 400 normal 6.00pt #000000 "amber-500"
+  rect 250.35 248.85 90.00x3.00 #fd9a00
+  rect 250.35 311.85 90.00x3.00 #fd9a00
+  rect 250.35 248.85 3.00x66.00 #fd9a00
+  rect 337.35 248.85 3.00x66.00 #fd9a00
+  end clip
+  text 28.35 307.09 w=88.97 noto sans 700 normal 9.00pt #005f5a "Table rows and cells"
+  rect 28.35 316.35 362.84x18.00 #f3f4f6
+  text 31.35 328.45 w=16.24 noto sans 400 normal 8.00pt #000000 "First"
+  text 259.71 328.45 w=13.70 noto sans 400 normal 8.00pt #000000 "Cell"
+  rect 28.35 334.35 362.84x18.00 #f3f4f6
+  text 31.35 346.45 w=27.45 noto sans 400 normal 8.00pt #000000 "Second"
+  text 259.71 346.45 w=13.70 noto sans 400 normal 8.00pt #000000 "Cell"
+  rect 28.35 352.35 362.84x18.00 #f3f4f6
+  text 31.35 364.45 w=19.52 noto sans 400 normal 8.00pt #000000 "Third"
+  rect 256.71 352.35 134.47x18.00 #ffffff
+  text 259.71 364.45 w=13.70 noto sans 400 normal 8.00pt #000000 "Cell"
+  rect 36.60 56.10 74.21x0.75 #e7000b
+  rect 36.60 92.85 74.21x0.75 #e7000b
+  rect 36.60 56.10 0.75x37.50 #e7000b
+  rect 110.06 56.10 0.75x37.50 #e7000b
+  rect 126.56 55.35 75.71x1.50 #e7000b
+  rect 126.56 92.85 75.71x1.50 #e7000b
+  rect 126.56 55.35 1.50x39.00 #e7000b
+  rect 200.76 55.35 1.50x39.00 #e7000b
+  stroke 215.77 55.35 78.71x0.00 2seg w=3.00 Butt #e7000b dash [6.00 3.09] 0.000
+  stroke 292.97 53.85 0.00x42.00 2seg w=3.00 Butt #e7000b dash [6.00 3.00] 0.000
+  stroke 215.77 94.35 78.71x0.00 2seg w=3.00 Butt #e7000b dash [6.00 3.09] 0.000
+  stroke 217.27 53.85 0.00x42.00 2seg w=3.00 Butt #e7000b dash [6.00 3.00] 0.000
+  stroke 307.97 55.35 75.71x0.00 2seg w=3.00 Round #e7000b dash [0.01 5.81] 0.005
+  stroke 383.68 55.35 0.00x39.00 2seg w=3.00 Round #e7000b dash [0.01 5.56] 0.005
+  stroke 307.97 94.35 75.71x0.00 2seg w=3.00 Round #e7000b dash [0.01 5.81] 0.005
+  stroke 307.97 55.35 0.00x39.00 2seg w=3.00 Round #e7000b dash [0.01 5.56] 0.005
+  path 34.35 107.85 78.71x42.00 12seg evenodd #e7000b
+  path 36.35 109.85 74.71x38.00 12seg evenodd #e7000b
+  rect 123.56 106.35 81.71x1.50 #e7000b
+  rect 123.56 149.85 81.71x1.50 #e7000b
+  rect 123.56 106.35 1.50x45.00 #e7000b
+  rect 203.76 106.35 1.50x45.00 #e7000b
+  rect 220.27 112.35 69.71x1.50 #e7000b
+  rect 220.27 143.85 69.71x1.50 #e7000b
+  rect 220.27 112.35 1.50x33.00 #e7000b
+  rect 288.47 112.35 1.50x33.00 #e7000b
+  path 35.85 173.85 75.71x39.00 20seg evenodd #000000
+  clip 122.06 169.35 84.71x48.00 10seg
+  stroke 126.63 170.85 75.56x3.08 4seg w=3.00 Butt #000000 dash [6.00 4.17] 0.000
+  stroke 202.19 173.92 3.08x38.85 4seg w=3.00 Butt #000000 dash [6.00 5.50] 0.000
+  stroke 126.63 212.77 75.56x3.08 4seg w=3.00 Butt #000000 dash [6.00 4.17] 0.000
+  stroke 123.56 173.92 3.08x38.85 4seg w=3.00 Butt #000000 dash [6.00 5.50] 0.000
+  end clip
+  path 215.77 172.35 78.71x42.00 20seg evenodd #000000
+  path 304.97 170.85 81.71x45.00 14seg evenodd #000000
+  path 307.97 173.85 75.71x39.00 14seg evenodd #000000
+  rect 34.35 236.85 90.00x3.00 #fd9a00
+  rect 34.35 263.85 90.00x3.00 #fd9a00
+  rect 34.35 236.85 3.00x30.00 #fd9a00
+  rect 121.35 236.85 3.00x30.00 #fd9a00
+  rect 240.60 239.10 85.50x0.75 #000000
+  rect 240.60 287.85 85.50x0.75 #000000
+  rect 240.60 239.10 0.75x49.50 #000000
+  rect 325.35 239.10 0.75x49.50 #000000
+  rect 26.85 332.85 365.84x1.50 #00786f
+  rect 26.85 352.35 365.84x1.50 #00786f
+  rect 26.85 332.85 1.50x21.00 #00786f
+  rect 391.18 332.85 1.50x21.00 #00786f
+  stroke 255.96 351.97 135.97x0.00 2seg w=0.75 Butt #e7000b dash [2.25 1.57] 0.000
+  stroke 391.56 351.60 0.00x19.50 2seg w=0.75 Butt #e7000b dash [2.25 2.06] 0.000
+  stroke 255.96 370.72 135.97x0.00 2seg w=0.75 Butt #e7000b dash [2.25 1.57] 0.000
+  stroke 256.34 351.60 0.00x19.50 2seg w=0.75 Butt #e7000b dash [2.25 2.06] 0.000
+
+page 3: 220.00 x 120.00
+  text 18.00 28.24 w=118.49 noto sans 400 normal 9.00pt #000000 "Line 1 of a box across pages"
+  text 18.00 41.74 w=118.49 noto sans 400 normal 9.00pt #000000 "Line 2 of a box across pages"
+  text 18.00 55.24 w=118.49 noto sans 400 normal 9.00pt #000000 "Line 3 of a box across pages"
+  text 18.00 68.74 w=118.49 noto sans 400 normal 9.00pt #000000 "Line 4 of a box across pages"
+  text 18.00 82.24 w=118.49 noto sans 400 normal 9.00pt #000000 "Line 5 of a box across pages"
+  text 18.00 95.74 w=118.49 noto sans 400 normal 9.00pt #000000 "Line 6 of a box across pages"
+  path 9.00 9.00 202.00x99.00 16seg evenodd #00786f
+
+page 4: 220.00 x 120.00
+  text 18.00 22.24 w=118.49 noto sans 400 normal 9.00pt #000000 "Line 7 of a box across pages"
+  text 18.00 35.74 w=118.49 noto sans 400 normal 9.00pt #000000 "Line 8 of a box across pages"
+  text 18.00 49.24 w=118.49 noto sans 400 normal 9.00pt #000000 "Line 9 of a box across pages"
+  text 18.00 62.74 w=123.64 noto sans 400 normal 9.00pt #000000 "Line 10 of a box across pages"
+  text 18.00 76.24 w=123.64 noto sans 400 normal 9.00pt #000000 "Line 11 of a box across pages"
+  text 18.00 89.74 w=123.64 noto sans 400 normal 9.00pt #000000 "Line 12 of a box across pages"
+  path 9.00 12.00 202.00x90.00 16seg evenodd #00786f

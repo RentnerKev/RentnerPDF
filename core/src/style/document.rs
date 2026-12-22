@@ -32,7 +32,7 @@ use crate::ir::{
 };
 use crate::text::{
     FontStyle, FontVariation, HYPHENATION_LANGUAGES, Hyphens, MAX_FONT_SIZE, NumericVariants,
-    ParagraphStyle, TextAlign, TextDirection, TextWrapMode, TextWrapStyle, Truncation,
+    ParagraphStyle, TextAlign, TextDirection, TextIndent, TextWrapMode, TextWrapStyle, Truncation,
     WhiteSpaceCollapse, first_strong_direction, hyphenation_patterns,
 };
 use crate::warning::{Warning, WarningCode};
@@ -168,6 +168,9 @@ struct Inherited {
     /// The percentage part of `letter-spacing`: it inherits as a
     /// percentage and resolves against each text's own font size.
     letter_spacing_percent: f32,
+    /// As with `letter-spacing`, only `em` resolves where it is specified;
+    /// a percentage takes the line width of each text.
+    text_indent: TextIndent,
     text_transform: TextTransform,
     white_space_collapse: WhiteSpaceCollapse,
     text_wrap_mode: TextWrapMode,
@@ -347,6 +350,12 @@ impl Inherited {
                 )
             },
         );
+        let text_indent = style
+            .text_indent
+            .map_or(self.text_indent, |indent| TextIndent {
+                points: finite(indent.pt + indent.em * font_size),
+                percent: finite(indent.percent),
+            });
         match style.text_decoration_line {
             Some(TextDecorationLine::Underline) => decorations.underline = Some(line_color),
             Some(TextDecorationLine::Overline) => decorations.overline = Some(line_color),
@@ -374,6 +383,7 @@ impl Inherited {
             color,
             letter_spacing,
             letter_spacing_percent,
+            text_indent,
             text_transform: style.text_transform.unwrap_or(self.text_transform),
             white_space_collapse: style
                 .white_space_collapse
@@ -517,6 +527,7 @@ impl Inherited {
                 Some(SpecifiedTextAlign::Start) | None => TextAlign::Start,
             },
             letter_spacing: self.letter_spacing(),
+            text_indent: self.text_indent,
             white_space_collapse: self.white_space_collapse,
             text_wrap_mode: self.text_wrap_mode,
             word_break: self.word_break,
@@ -589,6 +600,7 @@ pub(crate) fn style_document(
         color: Rgba::BLACK,
         letter_spacing: 0.0,
         letter_spacing_percent: 0.0,
+        text_indent: TextIndent::default(),
         text_transform: TextTransform::None,
         white_space_collapse: WhiteSpaceCollapse::default(),
         text_wrap_mode: TextWrapMode::default(),

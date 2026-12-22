@@ -1,6 +1,7 @@
 //! Pagination invariants, checked on every generated document:
 //!
-//! 1. Progress: every page holds at least one line or atomic box.
+//! 1. Progress: every page holds at least one line or atomic box, except
+//!    single blank pages before a page with content.
 //! 2. Completeness and order: every visible paragraph's lines are placed
 //!    exactly once, in order, either as line fragments or inside exactly one
 //!    atomic box; leaves appear in document order.
@@ -8,12 +9,13 @@
 //!    records a `ForcedOversize` diagnostic).
 //! 4. Widows and orphans hold at every paragraph break, or a diagnostic
 //!    explains why not.
-//! 5. Forced breaks start a new page; `avoid` breaks keep siblings on one
+//! 5. Forced breaks start a new page, of the side they ask for, also between
+//!    page templates; `avoid` breaks keep siblings on one
 //!    page unless the first could not move; `break-inside-avoid` boxes stay
 //!    on one page or record `KeepTogetherTooTall`.
 //! 6. Diagnostics point at existing pages; forced content has one.
 //! 7. Tables: every visible body row is placed once and in order on
-//!    consecutive pages; header rows open every table page (the first only
+//!    consecutive pages (not counting blank ones); header rows open every table page (the first only
 //!    without `repeatHeader`), footer rows close every page (the last only
 //!    without `repeatFooter`); hidden rows are never placed; forced and
 //!    avoided breaks between row blocks hold; the carried-forward row of a
@@ -22,8 +24,8 @@
 //! 8. Text boxes are as tall as their lines at their final width, so
 //!    pagination and painting agree with the continuous layout.
 //! 9. Page templates: every page shows the header, footer and letterhead
-//!    its place selects (first, odd/even, last page of its template); page
-//!    numbers count up by one from 1 or a template's `numbering.start`; the
+//!    its place selects (first, odd/even, last page of its template; a
+//!    blank page is neither the first nor the last); page numbers count up by one from 1 or a template's `numbering.start`; the
 //!    page counts are the document's and the template's; the first and
 //!    last marker values of every page are those of the content that
 //!    starts on it, and a page without one carries the last value before.
@@ -75,9 +77,10 @@ fn templates(laid: &Laid) -> Check {
     for (index, page) in pages.iter().enumerate() {
         let template = &laid.tree.templates[page.template];
         let first = index == 0 || pages[index - 1].template != page.template;
-        let last = pages
-            .get(index + 1)
-            .is_none_or(|next| next.template != page.template);
+        let last = !is_blank(laid, index)
+            && pages
+                .get(next_page(laid, index))
+                .is_none_or(|next| next.template != page.template);
         let place = Place {
             first,
             last,
@@ -100,6 +103,16 @@ fn templates(laid: &Laid) -> Check {
             facts.number
         );
         previous = number;
+        if first && index > 0 {
+            let root = |template: usize| &laid.tree.node(laid.tree.templates[template].root).flow;
+            let rule = root(page.template - 1)
+                .break_after
+                .join(root(page.template).break_before);
+            ensure!(
+                rule.allows_page(place.odd),
+                "page {index} starts a template after a break to {rule:?}"
+            );
+        }
         let section = pages
             .iter()
             .filter(|other| other.template == page.template)
@@ -213,10 +226,32 @@ fn repeating_leaves(laid: &Laid) -> HashSet<BoxId> {
     leaves
 }
 
+/// Whether a page was only added to reach a left or right page.
+fn is_blank(laid: &Laid, page: usize) -> bool {
+    laid.pagination
+        .pages
+        .get(page)
+        .is_some_and(|page| page.fragments.is_empty())
+}
+
+/// The page on which content goes on after `page`.
+fn next_page(laid: &Laid, page: usize) -> usize {
+    if is_blank(laid, page + 1) {
+        page + 2
+    } else {
+        page + 1
+    }
+}
+
 fn progress(laid: &Laid, units: &[Unit<'_>]) -> Check {
     for page in 0..laid.page_count() {
+        let has_content = |page| units.iter().any(|unit| unit.page == page);
         ensure!(
-            units.iter().any(|unit| unit.page == page),
+            has_content(page)
+                || (is_blank(laid, page)
+                    && page > 0
+                    && has_content(page - 1)
+                    && has_content(page + 1)),
             "page {page} holds no content"
         );
     }
@@ -399,7 +434,7 @@ fn breaks(laid: &Laid, units: &[Unit<'_>], inside_atomic: &HashSet<BoxId>) -> Ch
                 .node(previous)
                 .flow
                 .break_after
-                .max(laid.tree.node(next).flow.break_before);
+                .join(laid.tree.node(next).flow.break_before);
             let (Some(previous_first), Some(previous_last), Some(next_first)) =
                 (first_unit(previous), last_unit(previous), first_unit(next))
             else {
@@ -409,9 +444,9 @@ fn breaks(laid: &Laid, units: &[Unit<'_>], inside_atomic: &HashSet<BoxId>) -> Ch
                 ));
             };
             match between {
-                Break::Page => ensure!(
-                    next_first.order == 0,
-                    "forced break before {} but it starts at unit {} of page {}",
+                Break::Page | Break::Left | Break::Right => ensure!(
+                    next_first.order == 0 && between.allows_page(next_first.page.is_multiple_of(2)),
+                    "break to {between:?} before {} but it starts at unit {} of page {}",
                     laid.tree.path(next),
                     next_first.order,
                     next_first.page
@@ -442,7 +477,7 @@ fn has_forced_break_inside(laid: &Laid, id: BoxId) -> bool {
             let [before, after] = pair else {
                 return false;
             };
-            before.break_after.max(after.break_before) == Break::Page
+            before.break_after.join(after.break_before).is_forced()
         });
     }
     let Mode::Children(children) = &node.flow.mode else {
@@ -456,8 +491,8 @@ fn has_forced_break_inside(laid: &Laid, id: BoxId) -> bool {
             .node(previous)
             .flow
             .break_after
-            .max(laid.tree.node(next).flow.break_before)
-            == Break::Page
+            .join(laid.tree.node(next).flow.break_before)
+            .is_forced()
     }) || children
         .iter()
         .any(|child| has_forced_break_inside(laid, *child))
@@ -516,7 +551,9 @@ fn table_rows(laid: &Laid, table: &TableBox, flow: &TableFlow, id: BoxId) -> Che
             continue;
         }
         // Once, or in parts on consecutive pages where rows split.
-        let consecutive = positions.windows(2).all(|pair| pair[1].0 == pair[0].0 + 1);
+        let consecutive = positions
+            .windows(2)
+            .all(|pair| pair[1].0 == next_page(laid, pair[0].0));
         ensure!(
             positions.len() == 1 || (positions.len() > 1 && table.split_rows && consecutive),
             "{} placed {} times on pages {:?}",
@@ -549,7 +586,10 @@ fn table_rows(laid: &Laid, table: &TableBox, flow: &TableFlow, id: BoxId) -> Che
         return Ok(());
     };
     ensure!(
-        body_pages == (first..=last).collect::<Vec<_>>(),
+        body_pages
+            == (first..=last)
+                .filter(|&page| !is_blank(laid, page))
+                .collect::<Vec<_>>(),
         "{path}: body rows on pages {body_pages:?}"
     );
     // Header and footer rows.
@@ -607,9 +647,10 @@ fn table_rows(laid: &Laid, table: &TableBox, flow: &TableFlow, id: BoxId) -> Che
             .and_then(|previous| flow.body.get(previous))
             .and_then(block_page)
             .is_none_or(|page| page != before_page);
-        match before.break_after.max(after.break_before) {
-            Break::Page => ensure!(
-                after_page > before_page,
+        let between = before.break_after.join(after.break_before);
+        match between {
+            Break::Page | Break::Left | Break::Right => ensure!(
+                after_page > before_page && between.allows_page(after_page.is_multiple_of(2)),
                 "{path}: forced break between row blocks {index} and {} on page {after_page}",
                 index + 1
             ),
@@ -686,7 +727,7 @@ fn totals(laid: &Laid, table: &TableBox, body_pages: &[usize], path: &str) -> Ch
         brought.len(),
         continued.len()
     );
-    for ((page, sums), (next_page, next_sums)) in carried.iter().zip(&brought) {
+    for ((page, sums), (brought_page, next_sums)) in carried.iter().zip(&brought) {
         let expected = after_page
             .get(page)
             .map(|sums| summed(sums))
@@ -697,8 +738,8 @@ fn totals(laid: &Laid, table: &TableBox, body_pages: &[usize], path: &str) -> Ch
             summed(sums)
         );
         ensure!(
-            *next_page == page + 1 && summed(next_sums) == summed(sums),
-            "{path}: brought forward {:?} on page {next_page} after {:?} carried on page {page}",
+            *brought_page == next_page(laid, *page) && summed(next_sums) == summed(sums),
+            "{path}: brought forward {:?} on page {brought_page} after {:?} carried on page {page}",
             summed(next_sums),
             summed(sums)
         );

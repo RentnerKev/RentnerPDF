@@ -11,6 +11,10 @@
 //! by their radii); a box split over pages clips the fragments of its
 //! content on every page. Images are clipped to their rounded content box.
 //!
+//! Outlines come after the content around their box: where the clip around
+//! them ends, before the next positioned box and at the end of the page, so
+//! that no background of a later box covers them.
+//!
 //! In tagged documents every item belongs to a [`MarkSpan`]: the content of
 //! a box (a leaf of the structure tree) or an artifact. Backgrounds,
 //! borders, the page background and letterhead, headers and footers,
@@ -167,8 +171,10 @@ pub(super) fn paint_subtree(
         artifact: Some(placement.artifact),
         seen: &mut seen,
         clips: Vec::new(),
+        outlines: Vec::new(),
     };
     painter.subtree(id, x, y);
+    painter.draw_outlines(0);
     if let Some(error) = painter.error {
         return Err(error);
     }
@@ -282,6 +288,7 @@ pub(super) fn paint(
             artifact: None,
             seen: &mut seen,
             clips: Vec::new(),
+            outlines: Vec::new(),
         };
         if let Some(background) = template.background {
             painter.mark(Mark::Artifact(ArtifactKind::Background));
@@ -328,6 +335,7 @@ pub(super) fn paint(
                     let saved_figures = painter.figures.take();
                     painter.as_artifact(artifact, |painter| {
                         painter.subtree(root, position.x, position.y);
+                        painter.draw_outlines(0);
                     });
                     painter.fields = saved_fields;
                     painter.tags = saved_tags;
@@ -356,6 +364,7 @@ pub(super) fn paint(
             painter.fragment(fragment);
         }
         painter.leave_clips(None);
+        painter.draw_outlines(0);
         if let Some(error) = painter.error {
             return Err(error);
         }
@@ -416,9 +425,28 @@ struct Painter<'t, 'f> {
     artifact: Option<ArtifactKind>,
     /// Atomic boxes painted before, on any page.
     seen: &'t mut HashSet<BoxId>,
-    /// Active overflow clips, outermost first. Link annotations use the
-    /// rectangular bounds of each padding box. An empty clip hides all links.
-    clips: Vec<(BoxId, Option<Bounds>)>,
+    clips: Vec<OverflowClip>,
+    /// Outlines still to be drawn, in the order of their boxes.
+    outlines: Vec<PendingOutline>,
+}
+
+/// An active overflow clip.
+struct OverflowClip {
+    id: BoxId,
+    /// The rectangle around the padding box, for link annotations; an empty
+    /// clip hides all links.
+    bounds: Option<Bounds>,
+    /// The fragment of the box it belongs to, and whether that is the first
+    /// and the last one.
+    area: (Bounds, bool, bool),
+    /// How many outlines were pending before it: those after are inside.
+    outlines: usize,
+}
+
+struct PendingOutline {
+    id: BoxId,
+    artifact: ArtifactKind,
+    lines: Borders,
 }
 
 impl Painter<'_, '_> {
@@ -569,8 +597,8 @@ impl Painter<'_, '_> {
     }
 
     fn visible_link_area(&self, mut bounds: Bounds) -> Option<Bounds> {
-        for &(_, clip) in &self.clips {
-            let clip = clip?;
+        for clip in &self.clips {
+            let clip = clip.bounds?;
             let right = (bounds.x + bounds.width).min(clip.x + clip.width);
             let bottom = (bounds.y + bounds.height).min(clip.y + clip.height);
             bounds.x = bounds.x.max(clip.x);
@@ -654,6 +682,7 @@ impl Painter<'_, '_> {
                 }
             }
             FragmentKind::Positioned => {
+                self.draw_outlines_below(fragment.node);
                 self.subtree(fragment.node, fragment.x, fragment.y);
             }
             FragmentKind::Totals { texts, .. } => {
@@ -668,8 +697,8 @@ impl Painter<'_, '_> {
     /// Pops the clips of the boxes `fragment` is not inside; all of them
     /// without a fragment.
     fn leave_clips(&mut self, fragment: Option<&Fragment>) {
-        while let Some(&(clip, _)) = self.clips.last() {
-            if fragment.is_some_and(|fragment| self.is_inside(clip, fragment)) {
+        while let Some(clip) = self.clips.last() {
+            if fragment.is_some_and(|fragment| self.is_inside(clip.id, fragment)) {
                 break;
             }
             self.pop_overflow_clip();
@@ -697,13 +726,17 @@ impl Painter<'_, '_> {
         false
     }
 
-    /// The box absolutely positioned box `id` is hoisted to.
+    /// The box absolutely positioned box `id` is hoisted to: the closest one
+    /// around it that such boxes are hoisted to at all, since a box always
+    /// takes over every one inside it. Its style does not tell: table rows
+    /// can be `relative` and never take any.
     fn containing_block(&self, id: BoxId) -> Option<BoxId> {
         let tree = self.tree;
         let mut current = tree.node(id).parent;
         while let Some(ancestor) = current {
             let node = tree.node(ancestor);
-            if node.hoisted().contains(&id) {
+            if !node.hoisted().is_empty() {
+                debug_assert!(node.hoisted().contains(&id));
                 return Some(ancestor);
             }
             current = node.parent;
@@ -748,13 +781,95 @@ impl Painter<'_, '_> {
             shapes::rounded_path(inner, &radii)
         });
         self.items.push(DisplayItem::PushClip(path));
-        self.clips.push((id, padding_box));
+        self.clips.push(OverflowClip {
+            id,
+            bounds: padding_box,
+            area: (bounds, first, last),
+            outlines: self.outlines.len(),
+        });
         true
     }
 
     fn pop_overflow_clip(&mut self) {
+        self.draw_outlines(0);
         self.clips.pop();
         self.items.push(DisplayItem::PopClip);
+    }
+
+    /// The index of the first pending outline inside the innermost clip.
+    fn first_clipped_outline(&self) -> usize {
+        let first = self.clips.last().map_or(0, |clip| clip.outlines);
+        first.min(self.outlines.len())
+    }
+
+    /// Draws the pending outlines from index `from` on that are inside the
+    /// innermost clip.
+    fn draw_outlines(&mut self, from: usize) {
+        let from = from
+            .max(self.first_clipped_outline())
+            .min(self.outlines.len());
+        for PendingOutline {
+            artifact, lines, ..
+        } in self.outlines.split_off(from)
+        {
+            self.mark(Mark::Artifact(artifact));
+            lines.paint(&mut self.items);
+        }
+    }
+
+    /// Draws the outlines of the box that positioned box `id` belongs to
+    /// and of its content: the positioned box is above them.
+    fn draw_outlines_below(&mut self, id: BoxId) {
+        if self.outlines.is_empty() {
+            return;
+        }
+        let Some(container) = self.containing_block(id) else {
+            return;
+        };
+        let inside = |mut id: BoxId| loop {
+            if id == container {
+                break true;
+            }
+            match self.tree.node(id).parent {
+                Some(parent) => id = parent,
+                None => break false,
+            }
+        };
+        // The content of the box came last, and so did its outlines.
+        let below = self.outlines[self.first_clipped_outline()..]
+            .iter()
+            .rev()
+            .take_while(|outline| inside(outline.id))
+            .count();
+        self.draw_outlines(self.outlines.len() - below);
+        self.draw_outline_of_clip(container);
+    }
+
+    /// Draws the outline of box `id` if it is still pending and the clip of
+    /// that box is the innermost one, which does not apply to it: the clip
+    /// ends for the outline and starts again.
+    fn draw_outline_of_clip(&mut self, id: BoxId) {
+        let Some(&OverflowClip {
+            id: clip,
+            outlines,
+            area: (bounds, first, last),
+            ..
+        }) = self.clips.last()
+        else {
+            return;
+        };
+        let own = outlines.wrapping_sub(1);
+        if clip != id
+            || self
+                .outlines
+                .get(own)
+                .is_none_or(|outline| outline.id != id)
+        {
+            return;
+        }
+        self.pop_overflow_clip();
+        self.draw_outlines(own);
+        self.push_overflow_clip(id, bounds, first, last);
     }
 
     /// A running-total row: its label and empty cells as built, its sum
@@ -792,16 +907,15 @@ impl Painter<'_, '_> {
     /// border belongs to the first fragment, the bottom border to the last.
     fn decoration(&mut self, id: BoxId, x: f32, y: f32, height: f32, first: bool, last: bool) {
         let node = self.tree.node(id);
-        let Some(&decoration) = node
+        let Some(decoration) = node
             .decoration
             .as_deref()
             .filter(|decoration| decoration.is_visible())
         else {
             return;
         };
-        self.mark(Mark::Artifact(
-            self.artifact.unwrap_or(ArtifactKind::Layout),
-        ));
+        let artifact = self.artifact.unwrap_or(ArtifactKind::Layout);
+        self.mark(Mark::Artifact(artifact));
         let bounds = Bounds {
             x,
             y,
@@ -810,6 +924,13 @@ impl Painter<'_, '_> {
         };
         let border = node.layout.border;
         let radii = self.radii(id, first, last, height);
+        if let Some(outline) = decoration.outline.as_deref() {
+            self.outlines.push(PendingOutline {
+                id,
+                artifact,
+                lines: Borders::outline(outline, bounds, radii, (first, last)),
+            });
+        }
         if let Some(background) = decoration.background {
             shapes::background(&mut self.items, bounds, &radii, background);
         }
@@ -1175,6 +1296,7 @@ impl Painter<'_, '_> {
         }
         let height = node.layout.size.height;
         self.navigate(id, x, y, height);
+        let outlines = self.outlines.len();
         self.decoration(id, x, y, height, true, true);
         let bounds = Bounds {
             x,
@@ -1183,6 +1305,7 @@ impl Painter<'_, '_> {
             height,
         };
         let clipped = self.push_overflow_clip(id, bounds, true, true);
+        let has_hoisted = !node.hoisted().is_empty();
         match &node.kind {
             BoxKind::Text(leaf_index) => {
                 let leaf = self.tree.text_at(*leaf_index);
@@ -1221,7 +1344,13 @@ impl Painter<'_, '_> {
                 }
             }
         }
-        painted_children(self.tree, id, x, y, |child, x, y| self.subtree(child, x, y));
+        painted_children(self.tree, id, x, y, |child, x, y| {
+            if has_hoisted && self.tree.node(child).is_out_of_flow() {
+                self.draw_outlines(outlines);
+                self.draw_outline_of_clip(id);
+            }
+            self.subtree(child, x, y);
+        });
         if clipped {
             self.pop_overflow_clip();
         }

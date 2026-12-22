@@ -123,8 +123,19 @@ impl BoxTree {
         if node.is_hidden() || (self.is_table_part(index) && !split_cell) {
             return flow;
         }
-        let definite_height =
-            !node.style.size.height.is_auto() || !node.style.max_size.height.is_auto();
+        // A box as tall as its aspect ratio asks for keeps its shape; one
+        // that its content or a limit made taller or shorter breaks like any
+        // other.
+        let keeps_ratio = node.style.aspect_ratio.is_some_and(|ratio| {
+            node.style.size.height.is_auto()
+                && (height - layout.size.width / ratio).abs() <= EPSILON
+        });
+        // Limits that are the content's own height never make a box shorter
+        // than its content.
+        let limited_height = !node.style.max_size.height.is_auto()
+            && !node.style.max_size.height.is_content()
+            && !node.style.min_size.height.is_content();
+        let definite_height = keeps_ratio || limited_height || !node.style.size.height.is_auto();
         let is_root = node.parent.is_none();
         let content_end = match &node.kind {
             BoxKind::Image(_) => return flow,
@@ -135,10 +146,10 @@ impl BoxTree {
                 // Breaks before the first and after the last row are
                 // breaks of the table, like those of a block's children.
                 if let Some(first) = table.header.as_ref().or(table.body.first()) {
-                    flow.break_before = flow.break_before.max(first.break_before);
+                    flow.break_before = flow.break_before.join(first.break_before);
                 }
                 if let Some(last) = table.footer.as_ref().or(table.body.last()) {
-                    flow.break_after = flow.break_after.max(last.break_after);
+                    flow.break_after = flow.break_after.join(last.break_after);
                 }
                 // Without body rows, nothing breaks: the table is atomic.
                 if table.body.is_empty() {
@@ -205,8 +216,8 @@ impl BoxTree {
                         return flow;
                     };
                     let (first, last) = (self.node(*first), self.node(*last));
-                    flow.break_before = flow.break_before.max(first.flow.break_before);
-                    flow.break_after = flow.break_after.max(last.flow.break_after);
+                    flow.break_before = flow.break_before.join(first.flow.break_before);
+                    flow.break_after = flow.break_after.join(last.flow.break_after);
                     let end = last.layout.location.y + last.layout.size.height;
                     flow.mode = Mode::Children(children.into_boxed_slice());
                     end

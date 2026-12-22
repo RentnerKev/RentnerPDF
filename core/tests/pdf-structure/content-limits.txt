@@ -1,0 +1,128 @@
+content-limits: 1 page, PDF 1.7
+info
+  /Title "Content limits"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "en"
+page 1
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /Font
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 5 bytes, FNV-1a ac3fbf08a1bfd163
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [5 -240 904 765]
+              /FontFile2 stream
+                data 4152 bytes, FNV-1a b693708806ea67d6
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [96 items, FNV-1a 6319fdb9a29f7b42]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 4 bytes, FNV-1a 994f6f653e2a2d6c
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [10 -10 854 765]
+              /FontFile2 stream
+                data 3520 bytes, FNV-1a 2a6643096b922c2f
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [81 items, FNV-1a 24e28a0feb49f2f1]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+    /XObject
+      - stream
+        /Type /XObject
+        /Subtype /Image
+        /BitsPerComponent 8
+        /ColorSpace /DeviceRGB
+        /Height 20
+        /Width 40
+        data 2400 bytes, FNV-1a e32722ace3b0bbbf
+  text
+    "Blocks"
+    "max-"
+    "w-"
+    "min"
+    "max-w-fit"
+    "max-w-max"
+    "max-w-full"
+    "w-4"
+    "min-"
+    "w-"
+    "min"
+    "w-4 min-w-fit"
+    "w-4 min-w-max"
+    "w-1/2 min-w-0"
+    "Flex rows"
+    "flex-1 max-w-fitflex-1flex-1"
+    "max-"
+    "w-"
+    "min"
+    "shrink min-w-maxshrink min-"
+    "w-0"
+    "Flex columns and stretched heights"
+    "flex-1 max-h-fit"
+    "flex-1"
+    "w-24w-24 max-h-fith-2 w-24 min-h-fit"
+    "Grid"
+    "min-w-maxmax-w-fitmax-"
+    "w-"
+    "min"
+    "max-"
+    "h-fit"
+    "Tables"
+    "max-w-fitsecond column"
+    "Images: natural size, w-48 max-w-fit, w-4 min-w-min, h-8 w-48 max-w-max"

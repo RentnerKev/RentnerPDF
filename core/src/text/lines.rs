@@ -63,7 +63,10 @@ pub(crate) fn lay_out(
         .discretionary
         .and_then(|words| words.materialize(base, &mut ranges));
     let shaped = paragraph.as_deref().unwrap_or(base);
-    let actual_measure = shape_measure.discretionary.map(|_| Measure::new(shaped));
+    let indent = style.text_indent.resolve(max_width);
+    let actual_measure = shape_measure
+        .discretionary
+        .map(|_| Measure::new(shaped).indented(indent));
     let measure = actual_measure.as_ref().unwrap_or(shape_measure);
     let count = ranges.len();
     let cuts: Vec<_> = text.ellipsis.as_deref().map_or_else(Vec::new, |ellipsis| {
@@ -104,11 +107,16 @@ pub(crate) fn lay_out(
         })
         .collect();
 
-    let widest = lines.iter().map(|line| line.width).fold(0.0, f32::max);
+    let line_indent = |index| if index == 0 { indent } else { 0.0 };
+    let widest = lines
+        .iter()
+        .enumerate()
+        .map(|(index, line)| line.width + line_indent(index))
+        .fold(0.0, f32::max);
     let box_width = alignment_width(max_width, widest);
     let mut top = 0.0;
-    for line in &mut lines {
-        line.x = align(style.text_align, line.rtl, box_width, line.width);
+    for (index, line) in lines.iter_mut().enumerate() {
+        line.x = align(style.text_align, line, box_width, line_indent(index));
         line.top = top;
         top += line.height;
     }
@@ -145,7 +153,8 @@ impl<'a> BreakSetup<'a> {
             .as_deref()
             .filter(|_| max_width.is_finite() && use_discretionary);
         let emergency_wrap = style.overflow_wrap != OverflowWrap::Normal && max_width.is_finite();
-        let measure = Measure::with_discretionary(paragraph, discretionary, emergency_wrap);
+        let measure = Measure::with_discretionary(paragraph, discretionary, emergency_wrap)
+            .indented(style.text_indent.resolve(max_width));
         let (line_height, strut) = line_metrics(text, style);
         let justify = style.text_align == TextAlign::Justify && max_width.is_finite();
         Self {
@@ -186,7 +195,8 @@ impl<'a> BreakSetup<'a> {
             if width > max_width + TOLERANCE {
                 // Discretionary hyphenation coalesces parts of a word. When
                 // those parts still overflow, retry with its real boundaries.
-                let fallback = Measure::with_discretionary(self.paragraph, None, true);
+                let fallback = Measure::with_discretionary(self.paragraph, None, true)
+                    .indented(style.text_indent.resolve(max_width));
                 let alternate = line_ranges(
                     self.paragraph,
                     style.text_wrap_style,
@@ -362,6 +372,8 @@ fn uncut_sizes(text: &mut ShapedText, style: &ParagraphStyle) -> (f32, f32, f32)
     // Break-word uses the same fallback during layout, but it does not
     // contribute those opportunities to the minimum content width.
     let emergency_wrap = style.overflow_wrap == OverflowWrap::Anywhere;
+    // A percentage counts as zero here (CSS Text 3, §8.1).
+    let indent = style.text_indent.resolve(f32::INFINITY);
     let minimum = |measure: &Measure<'_>| {
         greedy_lines(measure, 0.0)
             .map(|line| measure.broken_line_width(&line))
@@ -371,12 +383,13 @@ fn uncut_sizes(text: &mut ShapedText, style: &ParagraphStyle) -> (f32, f32, f32)
         overflow_shape(text, 0.0)
             .as_deref()
             .map_or(f32::INFINITY, |shape| {
-                minimum(&Measure::with_discretionary(shape, None, true))
+                minimum(&Measure::with_discretionary(shape, None, true).indented(indent))
             })
     } else {
         f32::INFINITY
     };
     if !rtl
+        && style.text_indent.is_zero()
         && text.discretionary.is_none()
         && shaped.hyphens.is_empty()
         && let Some((min, width, height, hint)) =
@@ -393,15 +406,11 @@ fn uncut_sizes(text: &mut ShapedText, style: &ParagraphStyle) -> (f32, f32, f32)
 
     // Zero-width greedy lines use the same fitting rules, including hyphens
     // and trailing spaces, without keeping every unbreakable segment.
-    let original = Measure::new(shaped);
+    let original = Measure::new(shaped).indented(indent);
     let min = if emergency_wrap {
-        minimum(&Measure::with_discretionary(shaped, None, true))
+        minimum(&Measure::with_discretionary(shaped, None, true).indented(indent))
     } else if let Some(discretionary) = text.discretionary.as_deref() {
-        minimum(&Measure::with_discretionary(
-            shaped,
-            Some(discretionary),
-            false,
-        ))
+        minimum(&Measure::with_discretionary(shaped, Some(discretionary), false).indented(indent))
     } else {
         minimum(&original)
     };
@@ -438,6 +447,9 @@ fn uncut_sizes(text: &mut ShapedText, style: &ParagraphStyle) -> (f32, f32, f32)
         if reorder {
             reorder_visual(&mut fragments, |&(level, _)| level);
             line_width = fragments.drain(..).fold(0.0, |sum, (_, width)| sum + width);
+        }
+        if line.start == 0 {
+            line_width += indent;
         }
         width = width.max(line_width);
         height += line_box.0 + line_box.1;
@@ -715,15 +727,16 @@ fn alignment_width(max_width: f32, widest: f32) -> f32 {
     }
 }
 
-/// Left edge of a line's content within `box_width`. An overflowing line is
-/// start-aligned (CSS Text 3, §6.1); so are the lines of justified text that
-/// are not stretched.
-fn align(align: TextAlign, rtl: bool, box_width: f32, width: f32) -> f32 {
-    let free = box_width - width;
+/// Left edge of a line's content within `box_width`, less the `indent` at
+/// the side the line starts at. An overflowing line is start-aligned (CSS
+/// Text 3, §6.1); so are the lines of justified text that are not stretched.
+fn align(align: TextAlign, line: &Line, box_width: f32, indent: f32) -> f32 {
+    let free = box_width - indent - line.width;
+    let left = if line.rtl { 0.0 } else { indent };
     if free <= 0.0 {
-        return if rtl { free } else { 0.0 };
+        return if line.rtl { free } else { left };
     }
-    match (align, rtl) {
+    let offset = match (align, line.rtl) {
         (TextAlign::Left, _)
         | (TextAlign::Start | TextAlign::Justify, false)
         | (TextAlign::End, true) => 0.0,
@@ -731,7 +744,8 @@ fn align(align: TextAlign, rtl: bool, box_width: f32, width: f32) -> f32 {
         | (TextAlign::Start | TextAlign::Justify, true)
         | (TextAlign::End, false) => free,
         (TextAlign::Center, _) => free / 2.0,
-    }
+    };
+    left + offset
 }
 
 /// Fast single-line layout for a non-wrapping, single-run LTR paragraph whose
@@ -749,6 +763,7 @@ pub(crate) fn single_line_layout(
         return Some(LineLayout::default());
     }
     if style.text_wrap_style == TextWrapStyle::Pretty
+        || !style.text_indent.is_zero()
         || !max_content.is_finite()
         || max_content > max_width + TOLERANCE
     {
@@ -808,23 +823,24 @@ pub(crate) fn single_line_layout(
     };
     let text_start = clusters[0].text().start;
     let text_end = clusters[clusters.len() - 1].text().end;
-    let box_width = alignment_width(max_width, width);
-    let x = align(style.text_align, false, box_width, width);
     let height = above + below;
+    let mut line = Line {
+        clusters: 0..clusters.len(),
+        text: text_start..text_end,
+        x: 0.0,
+        width,
+        top: 0.0,
+        height,
+        baseline: above,
+        rtl: false,
+        hyphenated: false,
+        spacing: Spacing::default(),
+        fragments,
+    };
+    let box_width = alignment_width(max_width, width);
+    line.x = align(style.text_align, &line, box_width, 0.0);
     Some(LineLayout {
-        lines: SmallOne::One(Line {
-            clusters: 0..clusters.len(),
-            text: text_start..text_end,
-            x,
-            width,
-            top: 0.0,
-            height,
-            baseline: above,
-            rtl: false,
-            hyphenated: false,
-            spacing: Spacing::default(),
-            fragments,
-        }),
+        lines: SmallOne::One(line),
         paragraph: None,
         width,
         height,
@@ -836,8 +852,10 @@ impl LineLayout {
     /// already established that the line still contains the same clusters.
     pub(crate) fn realign_single_line(&mut self, style: &ParagraphStyle, max_width: f32) {
         if let [line] = self.lines.as_mut_slice() {
+            let indent = style.text_indent.resolve(max_width);
+            self.width = (line.width + indent).max(0.0);
             let box_width = alignment_width(max_width, self.width);
-            line.x = align(style.text_align, line.rtl, box_width, line.width);
+            line.x = align(style.text_align, line, box_width, indent);
         }
     }
 }

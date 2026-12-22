@@ -272,7 +272,7 @@ fn decorations_reach_in_flow_descendants_with_the_decorating_color() {
 
 /// The display list of `json` as the writer gets it: tagged documents
 /// carry marks.
-fn prepared(json: &str) -> DisplayList {
+pub(super) fn prepared(json: &str) -> DisplayList {
     let limits = Limits::default();
     let ir = crate::decode::decode(json.as_bytes(), &[] as &[&[u8]], &limits).expect("document");
     let assets = super::load_assets(&ir, Vec::new(), &super::FONTS, &limits).expect("assets");
@@ -385,4 +385,34 @@ fn numeric_variants_combine_per_element_and_replace_inherited_ones() {
         own, default,
         "an element's own utilities replace the inherited ones"
     );
+}
+
+/// Table rows keep `relative` but are never a containing block.
+#[test]
+fn positioned_content_of_a_relative_row_leaves_the_clip_around_the_table() {
+    let badge = view(
+        "absolute top-0 right-0 w-10 h-5 bg-red-500",
+        &[text("Badge", "")],
+    );
+    for (row, cell, clips) in [
+        ("relative", "", 0),
+        ("", "", 0),
+        ("relative", "relative", 1),
+    ] {
+        let table = format!(
+            r#"{{"t":"table","children":[{{"t":"row","className":"{row}","children":[{{"t":"cell","className":"{cell}","children":[{},{badge}]}}]}}]}}"#,
+            text("Cell", "")
+        );
+        for outline in ["", " outline-2"] {
+            let class = format!("mt-10 overflow-hidden rounded-lg{outline}");
+            let list = paint(200.0, &[view(&class, std::slice::from_ref(&table))]);
+            let texts = clipped_texts(&list, 0);
+            assert_eq!(depth_of(&texts, "Cell"), 1);
+            assert_eq!(
+                depth_of(&texts, "Badge"),
+                clips,
+                "{row:?} {cell:?} {outline:?}"
+            );
+        }
+    }
 }

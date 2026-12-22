@@ -52,8 +52,6 @@ fn status(system: &StyleSystem, class: &str) -> Status {
 enum Rendering {
     Yes,
     Planned,
-    /// Renders except for the values named.
-    Except(&'static str),
 }
 
 impl Rendering {
@@ -61,14 +59,13 @@ impl Rendering {
         match self {
             Self::Yes => "rendered".to_owned(),
             Self::Planned => "parsed, rendering planned".to_owned(),
-            Self::Except(values) => format!("rendered; {values} parsed, rendering planned"),
         }
     }
 }
 
 /// The accepted values of a functional utility, and whether it renders.
 fn describe(emit: Emit) -> (&'static str, Rendering) {
-    use Rendering::{Except, Planned, Yes};
+    use Rendering::{Planned, Yes};
     match emit {
         Emit::Padding(_) | Emit::Gap | Emit::GapX | Emit::GapY => (
             "spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths",
@@ -88,11 +85,12 @@ fn describe(emit: Emit) -> (&'static str, Rendering) {
         ),
         Emit::MinWidth | Emit::MinHeight => (
             "spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths",
-            Except("`min`, `max`, `fit`"),
+            Yes,
         ),
-        Emit::MaxWidth | Emit::MaxHeight => (
-            "like `w-*` without `auto`, plus `none`",
-            Except("`min`, `max`, `fit`"),
+        Emit::MaxWidth | Emit::MaxHeight => ("like `w-*` without `auto`, plus `none`", Yes),
+        Emit::Aspect => (
+            "`--aspect-*`, fractions (`aspect-3/2`), arbitrary ratios (`aspect-[4/3]`)",
+            Yes,
         ),
         Emit::Background => (
             "theme colors, `transparent`, `current`, arbitrary colors, `/opacity`",
@@ -106,6 +104,11 @@ fn describe(emit: Emit) -> (&'static str, Rendering) {
             "bare (1px), integer px widths, arbitrary widths, colors with `/opacity`",
             Yes,
         ),
+        Emit::Outline => (
+            "bare (1px), integer px widths, arbitrary widths, colors with `/opacity`",
+            Yes,
+        ),
+        Emit::OutlineOffset => ("integer px, arbitrary lengths", Yes),
         Emit::DecorationColor => ("colors with `/opacity`", Yes),
         Emit::Font => (
             "`--font-weight-*`, `--font-*` families, arbitrary weight or family",
@@ -117,6 +120,10 @@ fn describe(emit: Emit) -> (&'static str, Rendering) {
         ),
         Emit::Leading => ("`--leading-*`, `none`, spacing scale, arbitrary", Yes),
         Emit::Tracking => ("`--tracking-*`, arbitrary lengths", Yes),
+        Emit::Indent => (
+            "spacing scale, `px`, `--spacing-*` keys, arbitrary lengths and percentages",
+            Yes,
+        ),
         Emit::Rounded(_) => ("bare, `--radius-*`, `none`, `full`, arbitrary", Yes),
         Emit::GridCols | Emit::GridRows => (
             "count, `none`, arbitrary track lists (`[30mm_1fr_auto]`)",
@@ -320,7 +327,11 @@ fn utilities_section(out: &mut String, system: &StyleSystem) {
 
 /// What partly supported and newly rendered classes do on paper: the
 /// details a status cannot say. Every class listed must exist.
-const NOTES: [(&[&str], &str); 14] = [
+const NOTES: [(&[&str], &str); 18] = [
+    (
+        &["aspect-square", "aspect-video", "aspect-auto"],
+        "The ratio is that of the border box and sets the side that `w-*`, `h-*` or the layout leaves automatic. Longer content still makes the box taller, as in browsers, unless it has `min-h-0` or `overflow-hidden`. A stretched flex item keeps its stretched height; `items-start` or `self-start` keeps the ratio. A grid item fills its column and is as tall as its ratio; with `mx-auto` or `w-fit` it is as tall as the row and as wide as its ratio. A box with its ratio moves to the next page whole. Tables, rows and cells have no ratio.",
+    ),
     (
         &["overflow-hidden", "overflow-clip"],
         "Clip the content to the padding box, following rounded corners. A box split across pages clips each page's part.",
@@ -341,12 +352,25 @@ const NOTES: [(&[&str], &str); 14] = [
     ),
     (
         &[
+            "outline",
+            "outline-dashed",
+            "outline-red-500",
+            "outline-offset-2",
+        ],
+        "Drawn around the border box, over the content and the boxes after it, without taking up space. Rounded corners grow with the offset; a negative offset moves the outline into the box. `overflow-hidden` of a box around it clips the outline. `outline-none` and `outline-hidden` remove it. The page itself has no outline.",
+    ),
+    (
+        &[
             "underline",
             "overline",
             "line-through",
             "decoration-red-500",
         ],
         "Drawn with the position and thickness the font specifies. The lines reach into descendants, except absolutely positioned ones; `no-underline` on a descendant does not remove them. Decoration style, thickness and offset are unsupported.",
+    ),
+    (
+        &["indent-4", "-indent-4"],
+        "Moves the first line of each paragraph in or out from the side it starts at. Lines after a line feed and the part of a paragraph on the next page are not indented. Descendants inherit the indent; `indent-0` resets it. A percentage takes the width of the paragraph.",
     ),
     (
         &["tabular-nums", "slashed-zero", "diagonal-fractions"],
@@ -397,12 +421,17 @@ const NOTES: [(&[&str], &str); 14] = [
             "break-before-column",
             "break-after-column",
             "break-inside-avoid-column",
+        ],
+        "Column breaks have no effect without a multi-column layout.",
+    ),
+    (
+        &[
             "break-before-left",
             "break-before-right",
             "break-after-left",
             "break-after-right",
         ],
-        "Column breaks have no effect without a multi-column layout. `left` and `right` force a page break but add no blank page to reach a left or right page.",
+        "Left pages have even numbers in the document, right pages odd ones. When the next page is of the other side, a blank page comes first: it counts and has the header, footer, background and letterhead of the page before it, but no `first` or `last` variant. The document never starts with a blank page.",
     ),
     (
         &[
@@ -413,7 +442,7 @@ const NOTES: [(&[&str], &str); 14] = [
             "min-h-fit",
             "max-h-max",
         ],
-        "Content-based minimum and maximum sizes behave as `auto` (`none` for `max-*`). `w-*`, `h-*` and `basis-*` with `min`, `max` and `fit` render.",
+        "The limit is the size the content has without the size classes of the box itself. As a height, `min`, `max` and `fit` all are the height of the content, also in a box with an `aspect-*` class. For an image they are its natural size, or what follows from its other side.",
     ),
 ];
 
@@ -445,7 +474,7 @@ fn matrix() -> String {
          RentnerPDF parses `className` with Tailwind CSS v4 semantics in Rust (D-08): units like the browser (`px` = 0.75 pt, `rem` = root font size), print units everywhere (`w-[42mm]`), arbitrary values and properties, `/opacity` and other modifiers, important (`p-4!`), negative values and \"last class wins\" per property, as with `tailwind-merge`. Theme tokens come from Tailwind's default theme, `@rentnerkev/pdf/tailwind.css` and the app theme (`themeFromCss()`, D-22).\n\n\
          Status of a class:\n\n\
          - **Rendered:** layout and paint apply it.\n\
-         - **Parsed, rendering planned:** accepted without a warning and part of the cascade, but layout or paint does not show its effect yet (opacity, `break-spaces`, text overflow, inline-level boxes, baseline alignment, content-based minimum and maximum sizes, column and left/right page breaks; see Notes).\n\
+         - **Parsed, rendering planned:** accepted without a warning and part of the cascade, but layout or paint does not show its effect yet (opacity, `break-spaces`, text overflow, inline-level boxes, baseline alignment, column breaks; see Notes).\n\
          - **Unsupported, with advice:** a `UNSUPPORTED_CLASS` warning names an alternative; `strict` makes it an error.\n\
          - **No effect on paper:** a `NO_EFFECT` warning; never an error.\n\n",
     );

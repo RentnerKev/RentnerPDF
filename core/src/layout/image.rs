@@ -10,7 +10,7 @@
 //! by its own `preserveAspectRatio`.
 
 use super::box_style::BoxStyle;
-use super::geometry::{LayoutInput, Size as BoxSize};
+use super::geometry::{LayoutInput, OwnSizes, Size as BoxSize};
 
 use crate::style::{ComputedStyle, ObjectFit, ObjectPosition, Size};
 
@@ -69,8 +69,16 @@ impl ImageLeaf {
     }
 
     /// The border-box size for a layout request. Sizes are border-box
-    /// (Tailwind's preflight), the aspect ratio applies to the content box.
-    pub(super) fn size(&self, style: &BoxStyle, inputs: &LayoutInput) -> BoxSize<f32> {
+    /// (Tailwind's preflight); the natural aspect ratio applies to the
+    /// content box, one of the style (`aspect-*`) to the border box.
+    /// `min` and `max` are the resolved limits of the style.
+    pub(super) fn size(
+        &self,
+        style: &BoxStyle,
+        inputs: &LayoutInput,
+        min: BoxSize<Option<f32>>,
+        max: BoxSize<Option<f32>>,
+    ) -> BoxSize<f32> {
         let parent = inputs.parent_size;
         let edges =
             style.padding.non_negative(parent.width) + style.border.non_negative(parent.width);
@@ -78,21 +86,20 @@ impl ImageLeaf {
         let content = |value: Option<f32>, inset: f32| value.map(|value| (value - inset).max(0.0));
 
         let known = inputs.known_dimensions;
-        let min_width = content(style.min_size.width.resolve(parent.width), inset.0).unwrap_or(0.0);
-        let max_width = content(style.max_size.width.resolve(parent.width), inset.0)
+        let min_width = content(min.width, inset.0).unwrap_or(0.0);
+        let max_width = content(max.width, inset.0)
             .unwrap_or(f32::INFINITY)
             .max(min_width);
-        let min_height =
-            content(style.min_size.height.resolve(parent.height), inset.1).unwrap_or(0.0);
-        let max_height = content(style.max_size.height.resolve(parent.height), inset.1)
+        let min_height = content(min.height, inset.1).unwrap_or(0.0);
+        let max_height = content(max.height, inset.1)
             .unwrap_or(f32::INFINITY)
             .max(min_height);
         let width = content(known.width, inset.0).or_else(|| {
             content(
-                if inputs.ignore_preferred_width {
-                    None
-                } else {
+                if inputs.own_sizes == OwnSizes::All {
                     style.size.width.resolve(parent.width)
+                } else {
+                    None
                 },
                 inset.0,
             )
@@ -104,13 +111,19 @@ impl ImageLeaf {
         });
 
         let (natural_width, natural_height) = self.natural;
-        let ratio = natural_width / natural_height;
+        let height_for = |width| self.height_for(width, style, inset);
+        let width_for = |height| self.width_for(height, style, inset);
         let (width, height) = match (width, height) {
             (Some(width), Some(height)) => (width, height),
-            (Some(width), None) => (width, clamp(width / ratio, min_height, max_height)),
-            (None, Some(height)) => (clamp(height * ratio, min_width, max_width), height),
+            (Some(width), None) => (width, clamp(height_for(width), min_height, max_height)),
+            (None, Some(height)) => (clamp(width_for(height), min_width, max_width), height),
             (None, None) if self.compressible && inputs.available_space.width.is_minimum() => {
-                (min_width, min_width / ratio)
+                (min_width, height_for(min_width))
+            }
+            (None, None) if style.aspect_ratio.is_some() => {
+                let within = clamp(natural_width, width_for(min_height), width_for(max_height));
+                let width = clamp(within, min_width, max_width);
+                (width, clamp(height_for(width), min_height, max_height))
             }
             (None, None) => constrain(
                 (natural_width, natural_height),
@@ -122,6 +135,45 @@ impl ImageLeaf {
             width: width + inset.0,
             height: height + inset.1,
         }
+    }
+
+    /// The height of a content box `width` wide in the image's ratio.
+    fn height_for(&self, width: f32, style: &BoxStyle, inset: (f32, f32)) -> f32 {
+        match style.aspect_ratio {
+            Some(ratio) => border_box(width, inset.0, 1.0 / ratio, inset.1),
+            None => width / (self.natural.0 / self.natural.1),
+        }
+    }
+
+    /// The width of a content box `height` tall in the image's ratio.
+    fn width_for(&self, height: f32, style: &BoxStyle, inset: (f32, f32)) -> f32 {
+        match style.aspect_ratio {
+            Some(ratio) => border_box(height, inset.1, ratio, inset.0),
+            None => height * (self.natural.0 / self.natural.1),
+        }
+    }
+
+    /// The border-box width that `min`, `max` and `fit` stand for as limits:
+    /// the one that follows from `height` or else the natural one, within
+    /// the height limits seen through the ratio. All heights are border-box.
+    pub(super) fn content_width(
+        &self,
+        style: &BoxStyle,
+        height: Option<f32>,
+        (min, max): (Option<f32>, Option<f32>),
+        inset: (f32, f32),
+    ) -> f32 {
+        let width_for = |height: f32| self.width_for((height - inset.1).max(0.0), style, inset);
+        let width = height.map_or(self.natural.0, width_for);
+        let min = min.map_or(0.0, width_for);
+        let max = max.map_or(f32::INFINITY, width_for);
+        clamp(width, min, max) + inset.0
+    }
+
+    /// The border-box height that `min`, `max` and `fit` stand for as
+    /// limits: the one of an image `width` wide, edges included.
+    pub(super) fn content_height(&self, style: &BoxStyle, width: f32, inset: (f32, f32)) -> f32 {
+        self.height_for((width - inset.0).max(0.0), style, inset) + inset.1
     }
 
     /// Places the image in a content box of `width` × `height` points by
@@ -151,6 +203,12 @@ impl ImageLeaf {
             clip: drawn_width > width + tolerance || drawn_height > height + tolerance,
         }
     }
+}
+
+/// The content-box size on one axis that gives the border box a size of
+/// `factor` times the other axis.
+fn border_box(content: f32, inset: f32, factor: f32, other_inset: f32) -> f32 {
+    (((content + inset) * factor).min(f32::MAX) - other_inset).max(0.0)
 }
 
 /// `value` within `min` and `max`; the minimum wins, as in CSS. Unlike

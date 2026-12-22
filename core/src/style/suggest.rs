@@ -83,7 +83,9 @@ const ROOT_ALIASES: &[(&str, &str)] = &[
 /// Theme keys that are valid values for a root's emit kind.
 fn value_keys(emit: Emit, theme: &Theme) -> Vec<&str> {
     match emit {
-        Emit::Background | Emit::DecorationColor | Emit::Border(_) => theme.color_keys().collect(),
+        Emit::Background | Emit::DecorationColor | Emit::Border(_) | Emit::Outline => {
+            theme.color_keys().collect()
+        }
         Emit::Text => theme.text_keys().chain(theme.color_keys()).collect(),
         Emit::Font => theme.font_keys().collect(),
         Emit::Rounded(_) => theme.radius_keys().collect(),

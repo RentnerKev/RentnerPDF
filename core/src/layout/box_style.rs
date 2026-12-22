@@ -2,9 +2,9 @@
 
 use super::geometry::{Rect, Size};
 use crate::style::{
-    Align, BorderStyle, ComputedStyle, Direction, Display as CssDisplay, Distribute, Edges,
-    FlexDirection, FlexWrap, GridLine, GridTemplate, Length, LengthOrAuto, Overflow, Position,
-    Size as CssSize, Track,
+    Align, AspectRatio, BorderStyle, ComputedStyle, Direction, Display as CssDisplay, Distribute,
+    Edges, FlexDirection, FlexWrap, GridLine, GridTemplate, Length, LengthOrAuto, Overflow,
+    Position, Size as CssSize, Track,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -16,6 +16,7 @@ pub(super) enum NodeRole {
         min_height: f32,
     },
     Container,
+    Table,
     Text,
     Image,
     TablePart,
@@ -75,6 +76,11 @@ impl Dimension {
     pub fn is_auto(self) -> bool {
         self == Self::Auto
     }
+
+    /// Whether the content decides the size.
+    pub fn is_content(self) -> bool {
+        matches!(self, Self::MinContent | Self::MaxContent | Self::FitContent)
+    }
 }
 
 impl Rect<Dimension> {
@@ -114,6 +120,10 @@ pub(super) struct BoxStyle {
     pub size: Size<Dimension>,
     pub min_size: Size<Dimension>,
     pub max_size: Size<Dimension>,
+    /// The border box's width over its height (`aspect-*`); `None` for
+    /// tables and their parts, which their content sizes, and for images
+    /// that keep their own ratio.
+    pub aspect_ratio: Option<f32>,
     pub margin: Rect<Dimension>,
     pub padding: Rect<Dimension>,
     pub border: Rect<Dimension>,
@@ -124,7 +134,9 @@ pub(super) struct BoxStyle {
     pub flex_grow: f32,
     pub flex_shrink: f32,
     pub flex_basis: Dimension,
-    pub align_items: Align,
+    /// `None` is `normal`: it stretches items like `stretch`, except those
+    /// of a grid with an aspect ratio.
+    pub align_items: Option<Align>,
     pub align_self: Align,
     pub align_content: Distribute,
     pub justify_content: Distribute,
@@ -137,10 +149,75 @@ pub(super) struct BoxStyle {
 impl BoxStyle {
     pub fn align(&self, parent: &Self) -> Align {
         if self.align_self == Align::Auto {
-            parent.align_items
+            parent.align_items.unwrap_or(Align::Stretch)
         } else {
             self.align_self
         }
+    }
+
+    /// Whether a minimum or maximum size depends on the content.
+    pub fn has_content_limits(&self) -> bool {
+        [self.min_size, self.max_size]
+            .iter()
+            .any(|size| size.width.is_content() || size.height.is_content())
+    }
+
+    /// Whether the minimum or maximum width depends on the available space
+    /// as well as on the content.
+    pub fn has_fitting_limits(&self) -> bool {
+        self.min_size.width == Dimension::FitContent || self.max_size.width == Dimension::FitContent
+    }
+
+    /// Whether the height depends on that of the parent (`h-full`).
+    pub fn is_percentage_tall(&self) -> bool {
+        matches!(self.size.height, Dimension::Length { .. })
+            && self.size.height.resolve(None).is_none()
+    }
+
+    /// Whether a grid item is as wide as its content, instead of filling
+    /// the column or having a length.
+    pub fn fits_content_across(&self) -> bool {
+        let auto_margins = self.margin.left.is_auto() || self.margin.right.is_auto();
+        self.size.width.is_content() || self.size.width.is_auto() && auto_margins
+    }
+
+    /// Whether the item stretches only because nothing else is asked for.
+    pub fn stretches_by_default(&self, parent: &Self) -> bool {
+        self.align_self == Align::Auto && parent.align_items.is_none()
+    }
+
+    /// Whether the box takes its width from its height through its aspect
+    /// ratio, instead of filling the space it is given.
+    pub fn width_follows_height(&self, parent: Size<Option<f32>>) -> bool {
+        self.aspect_ratio.is_some()
+            && self.size.width.is_auto()
+            && self.size.height.resolve(parent.height).is_some()
+    }
+
+    /// The width of the box, if it is no length, within the minimum and
+    /// maximum height, seen through the aspect ratio (CSS Sizing 4 §5.1.2).
+    pub fn transfer_height_limits(&self, width: f32, parent: Size<Option<f32>>) -> f32 {
+        if matches!(self.size.width, Dimension::Length { .. }) {
+            return width;
+        }
+        self.limit_through_ratio(width, parent)
+    }
+
+    /// `width` within the widths that the minimum and maximum height have
+    /// through the aspect ratio.
+    pub fn limit_through_ratio(&self, width: f32, parent: Size<Option<f32>>) -> f32 {
+        let Some(ratio) = self.aspect_ratio else {
+            return width;
+        };
+        let limit = |height: Dimension| {
+            height
+                .resolve(parent.height)
+                .map(|height| height.max(0.0) * ratio)
+                .filter(|width| width.is_finite())
+        };
+        width
+            .min(limit(self.max_size.height).unwrap_or(f32::INFINITY))
+            .max(limit(self.min_size.height).unwrap_or(0.0))
     }
 }
 
@@ -215,6 +292,16 @@ pub(super) fn convert(input: &StyleInput<'_>) -> BoxStyle {
             width: dimension(style.max_width),
             height: dimension(style.max_height),
         },
+        aspect_ratio: match (style.aspect_ratio, input.role) {
+            (
+                Some(AspectRatio::Ratio(ratio)),
+                NodeRole::Container | NodeRole::Text | NodeRole::Image,
+            )
+            | (Some(AspectRatio::AutoOr(ratio)), NodeRole::Container | NodeRole::Text) => {
+                Some(ratio)
+            }
+            _ => None,
+        },
         margin: if input.role == NodeRole::TablePart {
             Rect::all(Dimension::ZERO)
         } else {
@@ -239,10 +326,7 @@ pub(super) fn convert(input: &StyleInput<'_>) -> BoxStyle {
         flex_grow: style.flex_grow.unwrap_or(0.0).max(0.0),
         flex_shrink: style.flex_shrink.unwrap_or(1.0).max(0.0),
         flex_basis: dimension(style.flex_basis),
-        align_items: style
-            .align_items
-            .filter(|&value| value != Align::Auto)
-            .unwrap_or(Align::Stretch),
+        align_items: style.align_items.filter(|&value| value != Align::Auto),
         align_self: style.align_self.unwrap_or(Align::Auto),
         align_content: style.align_content.unwrap_or(Distribute::Normal),
         justify_content: style.justify_content.unwrap_or(Distribute::Normal),

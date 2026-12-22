@@ -20,6 +20,7 @@
 use crate::display::{
     DisplayItem, Fill, FillRule, FilledPath, FilledRect, LineCap, Segment, StrokedPath, VectorPath,
 };
+use crate::layout::paint_style::Outline;
 use crate::math::sin_cos_degrees;
 use crate::style::Length;
 
@@ -53,6 +54,16 @@ impl Bounds {
             height: self.height - top - bottom,
         };
         (inner.width > 0.0 && inner.height > 0.0).then_some(inner)
+    }
+
+    /// The rectangle `outsets` (top, right, bottom, left) around this one.
+    fn outset(self, [top, right, bottom, left]: [f32; 4]) -> Self {
+        Self {
+            x: self.x - left,
+            y: self.y - top,
+            width: self.width + left + right,
+            height: self.height + top + bottom,
+        }
     }
 
     fn corner(self, corner: usize) -> (f32, f32) {
@@ -172,6 +183,19 @@ impl Radii {
             shrink(bottom_right, right, bottom),
             shrink(bottom_left, left, bottom),
         ])
+    }
+
+    /// The radii of the edge `outsets` (top, right, bottom, left) around
+    /// the edge with these radii. Square corners stay square.
+    fn outset(self, outsets: [f32; 4]) -> Self {
+        let grown = self.inset(outsets.map(|outset| -outset));
+        Self(std::array::from_fn(|corner| {
+            if self.0[corner].0 > 0.0 {
+                grown.0[corner]
+            } else {
+                (0.0, 0.0)
+            }
+        }))
     }
 }
 
@@ -302,6 +326,38 @@ pub(super) struct Borders {
 }
 
 impl Borders {
+    /// The borders that draw `outline` around a fragment of a box: outside
+    /// its border edge, along its corners. Like the borders of a split box,
+    /// the top line belongs to the first fragment and the bottom one to the
+    /// last.
+    pub(super) fn outline(
+        outline: &Outline,
+        bounds: Bounds,
+        radii: Radii,
+        (first, last): (bool, bool),
+    ) -> Self {
+        let Outline { width, offset, .. } = *outline;
+        // Far inside the box, the lines of two sides meet in its middle.
+        let outset = |size: f32| (offset + width).max(width - size / 2.0);
+        let (x, y) = (outset(bounds.width), outset(bounds.height));
+        let shown = |shown: bool, length: f32| if shown { length } else { 0.0 };
+        let outsets = [shown(first, y), x, shown(last, y), x];
+        let bounds = bounds.outset(outsets);
+        let radii = radii.outset(outsets);
+        Self {
+            bounds,
+            widths: [shown(first, width), width, shown(last, width), width],
+            colors: [Some(outline.fill); 4],
+            line: outline.line,
+            // A line inside the box can be too short for large corners.
+            radii: if x < 0.0 || y < 0.0 {
+                radii.fit(bounds.width, bounds.height)
+            } else {
+                radii
+            },
+        }
+    }
+
     /// Appends the display items that draw the borders.
     pub(super) fn paint(&self, items: &mut Vec<DisplayItem>) {
         let shown = |side: usize| self.widths[side] > 0.0 && self.colors[side].is_some();

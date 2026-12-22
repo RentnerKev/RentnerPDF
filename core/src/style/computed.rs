@@ -5,10 +5,10 @@ use std::sync::Arc;
 
 use super::color::Color;
 use super::decl::{
-    Align, BorderStyle, BreakBetween, BreakInside, Corner, Decl, Direction, Display, Distribute,
-    FlexDirection, FlexWrap, FontStyle, GridLine, GridTemplate, Hyphens, LengthOrAuto, LineHeight,
-    NumericVariant, ObjectFit, ObjectPosition, Overflow, Position, Side, Size, TextAlign,
-    TextDecorationLine, TextOverflow, TextTransform, TextWrapStyle, VerticalAlign,
+    Align, AspectRatio, BorderStyle, BreakBetween, BreakInside, Corner, Decl, Direction, Display,
+    Distribute, FlexDirection, FlexWrap, FontStyle, GridLine, GridTemplate, Hyphens, LengthOrAuto,
+    LineHeight, NumericVariant, ObjectFit, ObjectPosition, Overflow, Position, Side, Size,
+    TextAlign, TextDecorationLine, TextOverflow, TextTransform, TextWrapStyle, VerticalAlign,
 };
 use super::units::Length;
 use crate::ir::{FontSynthesis, OverflowWrap, WordBreak};
@@ -94,12 +94,17 @@ pub(crate) struct ComputedStyle {
     pub(crate) min_height: Option<Size>,
     pub(crate) max_width: Option<Size>,
     pub(crate) max_height: Option<Size>,
+    pub(crate) aspect_ratio: Option<AspectRatio>,
     pub(crate) margin: Edges<LengthOrAuto>,
     pub(crate) padding: Edges<Length>,
     pub(crate) border_width: Edges<Length>,
     pub(crate) border_color: Edges<Color>,
     pub(crate) border_style: Option<BorderStyle>,
     pub(crate) border_radius: Corners<Length>,
+    pub(crate) outline_width: Option<Length>,
+    pub(crate) outline_color: Option<Color>,
+    pub(crate) outline_style: Option<BorderStyle>,
+    pub(crate) outline_offset: Option<Length>,
     pub(crate) background_color: Option<Color>,
     pub(crate) opacity: Option<f32>,
     pub(crate) flex_direction: Option<FlexDirection>,
@@ -130,6 +135,7 @@ pub(crate) struct ComputedStyle {
     pub(crate) font_variation_settings: Option<Arc<[FontVariation]>>,
     pub(crate) line_height: Option<LineHeight>,
     pub(crate) letter_spacing: Option<Length>,
+    pub(crate) text_indent: Option<Length>,
     pub(crate) text_align: Option<TextAlign>,
     pub(crate) text_decoration_line: Option<TextDecorationLine>,
     pub(crate) text_decoration_color: Option<Color>,
@@ -171,12 +177,17 @@ impl ComputedStyle {
             Decl::MinHeight(value) => self.min_height = Some(*value),
             Decl::MaxWidth(value) => self.max_width = Some(*value),
             Decl::MaxHeight(value) => self.max_height = Some(*value),
+            Decl::AspectRatio(value) => self.aspect_ratio = Some(*value),
             Decl::Margin(side, value) => self.margin.set(*side, direction, *value),
             Decl::Padding(side, value) => self.padding.set(*side, direction, *value),
             Decl::BorderWidth(side, value) => self.border_width.set(*side, direction, *value),
             Decl::BorderColor(side, value) => self.border_color.set(*side, direction, *value),
             Decl::BorderStyle(value) => self.border_style = Some(*value),
             Decl::Radius(corner, value) => self.border_radius.set(*corner, direction, *value),
+            Decl::OutlineWidth(value) => self.outline_width = Some(*value),
+            Decl::OutlineColor(value) => self.outline_color = Some(*value),
+            Decl::OutlineStyle(value) => self.outline_style = Some(*value),
+            Decl::OutlineOffset(value) => self.outline_offset = Some(*value),
             Decl::BackgroundColor(value) => self.background_color = Some(*value),
             Decl::Opacity(value) => self.opacity = Some(*value),
             Decl::FlexDirection(value) => self.flex_direction = Some(*value),
@@ -209,6 +220,7 @@ impl ComputedStyle {
             }
             Decl::LineHeight(value) => self.line_height = Some(*value),
             Decl::LetterSpacing(value) => self.letter_spacing = Some(*value),
+            Decl::TextIndent(value) => self.text_indent = Some(*value),
             Decl::FontSizePairs(_) => {}
             Decl::TextAlign(value) => self.text_align = Some(*value),
             Decl::TextDecorationLine(value) => self.text_decoration_line = Some(*value),
@@ -342,6 +354,7 @@ impl Cascade {
             || style.font_variation_settings.is_some()
             || style.line_height.is_some()
             || style.letter_spacing.is_some()
+            || style.text_indent.is_some()
             || style.text_align.is_some()
             || style.text_decoration_line.is_some()
             || style.text_transform.is_some()

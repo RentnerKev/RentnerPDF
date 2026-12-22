@@ -247,6 +247,18 @@
             "mergedWithConfig": "size-4 h-8"
         },
         {
+            "name": "aspect ratio",
+            "input": "aspect-square aspect-3/2 aspect-video",
+            "merged": "aspect-video",
+            "mergedWithConfig": "aspect-video"
+        },
+        {
+            "name": "outline",
+            "input": "outline-2 outline-red-500 outline-dashed outline-4 outline-blue-500 outline-dotted outline-offset-2 -outline-offset-1",
+            "merged": "outline-4 outline-blue-500 outline-dotted -outline-offset-1",
+            "mergedWithConfig": "outline-4 outline-blue-500 outline-dotted -outline-offset-1"
+        },
+        {
             "name": "flex",
             "input": "flex-1 flex-none grow",
             "merged": "flex-none grow",
@@ -269,6 +281,18 @@
             "input": "gap-2 gap-x-4",
             "merged": "gap-2 gap-x-4",
             "mergedWithConfig": "gap-2 gap-x-4"
+        },
+        {
+            "name": "content limits",
+            "input": "min-w-0 min-w-fit max-w-md max-w-max min-h-min min-h-4 max-h-fit",
+            "merged": "min-w-fit max-w-max min-h-4 max-h-fit",
+            "mergedWithConfig": "min-w-fit max-w-max min-h-4 max-h-fit"
+        },
+        {
+            "name": "indent sign",
+            "input": "indent-4 -indent-4 indent-[10%]",
+            "merged": "indent-[10%]",
+            "mergedWithConfig": "indent-[10%]"
         },
         {
             "name": "tracking sign",
