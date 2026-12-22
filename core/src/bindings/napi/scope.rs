@@ -146,13 +146,13 @@ plain_output! {
 /// `effect method(arguments) -> result = function(raw arguments);`, without
 /// a result for functions that have none.
 macro_rules! calls {
-    ($(
+    ($visibility:vis methods; $(
         $effect:ident $method:ident($($arg:ident: $type:ty),*) $(-> $output:ty)?
             = $function:ident($($raw:expr),*);
     )*) => {
         impl<'js> Env<'js> {
             $(
-                pub(super) fn $method(&self $(, $arg: $type)*) -> calls!(@result $($output)?) {
+                $visibility fn $method(&self $(, $arg: $type)*) -> calls!(@result $($output)?) {
                     self.$effect();
                     calls!(@call self $function($($raw),*) $(-> $output)?)
                 }
@@ -181,6 +181,8 @@ macro_rules! calls {
 }
 
 calls! {
+    pub(super) methods;
+
     quiet undefined() -> Value<'js> = napi_get_undefined();
     quiet global() -> Value<'js> = napi_get_global();
     quiet boolean(value: bool) -> Value<'js> = napi_get_boolean(value);
@@ -208,14 +210,9 @@ calls! {
     quiet read_double(value: Value<'js>) -> f64 = napi_get_value_double(value.raw);
     quiet read_bool(value: Value<'js>) -> bool = napi_get_value_bool(value.raw);
 
-    quiet new_target(info: CallbackInfo<'js>) -> Option<Value<'js>> = napi_get_new_target(info.0);
     quiet clear_exception() -> Value<'js> = napi_get_and_clear_last_exception();
     quiet throw_value(error: Value<'js>) = napi_throw(error.raw);
     quiet strong_reference(value: Value<'js>) -> raw::Ref = napi_create_reference(value.raw, 1);
-    quiet set_type_tag(object: Value<'js>, tag: &raw::TypeTag) = napi_type_tag_object(object.raw, tag);
-    quiet has_type_tag(object: Value<'js>, tag: &raw::TypeTag) -> bool
-        = napi_check_object_type_tag(object.raw, tag);
-    quiet wrapped(object: Value<'js>) -> *mut c_void = napi_unwrap(object.raw);
 
     // Setters, getters, proxies and constructors are JavaScript.
     runs_js coded_error(code: Value<'js>, message: Value<'js>) -> Value<'js>
@@ -232,6 +229,17 @@ calls! {
         = napi_new_instance(constructor.raw, args.len(), args.as_ptr().cast());
     runs_js call_function(this: Value<'js>, function: Value<'js>, args: &[Value<'js>]) -> Option<Value<'js>>
         = napi_call_function(this.raw, function.raw, args.len(), args.as_ptr().cast());
+}
+
+// Private, because `Env::unwrap` relies on the tags that `Env::wrap` sets.
+calls! {
+    methods;
+
+    quiet new_target(info: CallbackInfo<'js>) -> Option<Value<'js>> = napi_get_new_target(info.0);
+    quiet set_type_tag(object: Value<'js>, tag: &raw::TypeTag) = napi_type_tag_object(object.raw, tag);
+    quiet has_type_tag(object: Value<'js>, tag: &raw::TypeTag) -> bool
+        = napi_check_object_type_tag(object.raw, tag);
+    quiet wrapped(object: Value<'js>) -> *mut c_void = napi_unwrap(object.raw);
 }
 
 impl<'js> Env<'js> {
