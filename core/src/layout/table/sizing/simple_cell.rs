@@ -89,9 +89,11 @@ impl SimpleCell {
     }
 
     fn child_size(&self, tree: &mut BoxTree, width: f32) -> Option<Size<f32>> {
-        let leaf = tree.text_mut(self.text)?;
+        let index = tree.node(self.text).text_index()?;
+        let leaf = &mut tree.texts[index as usize];
         let inset = self.padding.horizontal_axis_sum();
         let width = (width.max(inset) - inset).max(0.0);
+        tree.caches.charge(|| leaf.line_work(width));
         let size = leaf.measure(
             Size {
                 width: Some(width),

@@ -13,7 +13,7 @@ use crate::error::Error;
 use crate::style::{LineHeight, TextDecorations, TextStyle, TextTransform};
 use crate::text::{
     Ellipsis, FontChain, FontRegistry, LineHeight as TextLineHeight, LineLayout, MeasuredLines,
-    ParagraphStyle, ShapedText, Truncation, Typesetter,
+    ParagraphStyle, ShapedText, TextWrapStyle, Truncation, Typesetter,
 };
 
 /// Underline and strikeout of fonts without `post` or `OS/2` values: the
@@ -377,12 +377,34 @@ impl TextLeaf {
             })
     }
 
-    fn height_at(&mut self, width: f32) -> f32 {
+    /// Whether no line has to wrap at `width`.
+    fn fits_on_lines(&self, width: f32) -> bool {
         // The content sizes leave out a relative indent, so the first line
         // can need more than the widest line did.
-        if width + WIDTH_TOLERANCE >= self.max_content
+        width + WIDTH_TOLERANCE >= self.max_content
             && self.paragraph.style.text_indent.percent == 0.0
-        {
+    }
+
+    /// The work of finding the height at `width`, in the units of
+    /// [`LayoutCaches::charge`](super::sizing::LayoutCaches::charge).
+    pub(super) fn line_work(&self, width: f32) -> usize {
+        let measured = self.measured_lines.as_ref();
+        if self.fits_on_lines(width) || measured.is_some_and(|lines| lines.matches_width(width)) {
+            return 0;
+        }
+        let shaped = self.shaped();
+        let clusters = shaped.paragraph.clusters.len();
+        let passes = match self.paragraph.style.text_wrap_style {
+            TextWrapStyle::Auto if shaped.has_alternate_shape() => 2,
+            TextWrapStyle::Auto => 1,
+            TextWrapStyle::Balance => 8,
+            TextWrapStyle::Pretty => 32,
+        };
+        clusters.saturating_mul(passes).div_ceil(16)
+    }
+
+    fn height_at(&mut self, width: f32) -> f32 {
+        if self.fits_on_lines(width) {
             self.measured_lines = None;
             return self.max_content_height;
         }

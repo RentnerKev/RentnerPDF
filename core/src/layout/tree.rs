@@ -843,7 +843,7 @@ impl Builder<'_> {
                 end: 0,
                 kind: slot.kind,
                 path: slot.path(index),
-                laid_out: false,
+                layouts: 0,
                 dynamic: false,
             });
             self.region = Some(region);

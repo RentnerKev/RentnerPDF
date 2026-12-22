@@ -56,6 +56,8 @@ pub(in crate::layout) fn compute_table_layout(
         tree.node_mut(id).kind = kind;
         return LayoutOutput::default();
     };
+    // Cells that hold one text are not measured as boxes of their own.
+    tree.caches.charge(|| table.cells.len());
     let layout = Layout::new(tree, id, inputs, min_size, max_size);
     let output = layout.run(tree, &mut table, inputs);
     tree.node_mut(id).kind = BoxKind::Table(table);

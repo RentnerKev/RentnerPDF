@@ -197,7 +197,8 @@ impl BoxTree {
         };
         let range = region.root.index()..region.end;
         let fixed_leaf = self.single_line_region(region.root);
-        let mut relayout = false;
+        // The first layout did not know the number of pages.
+        let mut relayout = region.layouts != facts.total();
         for node in range {
             let leaf_index = match self.nodes.get(node).map(|node| &node.kind) {
                 Some(BoxKind::Text(leaf_index)) => *leaf_index,

@@ -1,14 +1,17 @@
 //! The work of measuring nested boxes grows with their number, not with a
 //! power of their depth: every combination of layout modes and sizes that
 //! asks a box for its size several times has to find the answers again, and
-//! a document with too many queries stops looking at the content of the boxes
-//! that get most of them. Other documents get the exact layout.
+//! a box that had its measurements takes the work of further ones from a
+//! limit. As long as some is left, the layout is exact.
 //!
-//! The tests count measurements instead of taking the time.
+//! The tests count work (boxes, table cells and lines of text) instead of
+//! taking the time.
 
 use super::{Laid, lay_out, view};
 use crate::layout::geometry::Layout;
-use crate::layout::sizing::{BOX_QUERIES, DOCUMENT_QUERIES, LAYOUT_BUDGET, QUERY_LIMIT};
+use crate::layout::sizing::{
+    BOX_MEASUREMENTS, EXTRA_WORK, EXTRA_WORK_LIMIT, ExtraWork, WORK_BUDGET,
+};
 
 const MODES: [&str; 13] = [
     "",
@@ -96,6 +99,12 @@ const RATIOS_AND_LIMITS: [&str; 15] = [
     "max-h-max",
 ];
 
+const NO_EXTRA_WORK: ExtraWork = ExtraWork { shared: 0, own: 0 };
+const UNLIMITED: ExtraWork = ExtraWork {
+    shared: usize::MAX,
+    own: 0,
+};
+
 /// Levels that fit into a document, in the box around them and with a text
 /// in the last one.
 const DEEPEST: usize = 58;
@@ -135,24 +144,27 @@ fn document(content: &[String], footer: &str) -> String {
     )
 }
 
-/// Lays out `json` with `queries` exact queries next to those for each box.
-fn lay_out_with(json: &str, queries: usize) -> Laid {
-    let limit = QUERY_LIMIT.replace(queries);
+/// Lays out `json` with `extra` work beyond the measurements that every box
+/// gets, and no more than `budget` work in total. Returns the total too.
+fn lay_out_with(json: &str, extra: ExtraWork, budget: usize) -> (Laid, usize) {
+    let limit = EXTRA_WORK_LIMIT.replace(extra);
+    WORK_BUDGET.set(budget);
     let laid = lay_out(json);
-    QUERY_LIMIT.set(limit);
-    laid
+    let work = budget - WORK_BUDGET.replace(usize::MAX);
+    EXTRA_WORK_LIMIT.set(limit);
+    (laid, work)
 }
 
 /// The layout of every box of `json`, in tree order.
-fn layouts(json: &str, queries: usize) -> Vec<Layout> {
-    let laid = lay_out_with(json, queries);
+fn layouts(json: &str, extra: ExtraWork) -> Vec<Layout> {
+    let (laid, _) = lay_out_with(json, extra, usize::MAX);
     laid.tree.nodes.iter().map(|node| node.layout).collect()
 }
 
-/// Lays out `depth` levels of boxes that repeat `classes`, with no queries
-/// but those for each box, and checks that the boxes are measured at most
-/// twice as often as that on average. Work that doubles with every other
-/// level takes more than a thousand times that.
+/// Lays out `depth` levels of boxes that repeat `classes`, without extra
+/// work, and checks that it takes no more than some units for each box and
+/// each of its measurements. Work that doubles with every other level takes
+/// more than a thousand times that.
 fn assert_affordable(classes: &[String], depth: usize, level: Level) -> Laid {
     let text = r#"{"t":"text","text":"Some words"}"#;
     let mut boxes = 3;
@@ -183,9 +195,8 @@ fn assert_affordable(classes: &[String], depth: usize, level: Level) -> Laid {
     });
     // Shown when the budget runs out.
     eprintln!("{level:?} {classes:?}");
-    LAYOUT_BUDGET.set(2 * BOX_QUERIES * boxes);
-    let laid = lay_out_with(&document(&[nested], ""), 0);
-    LAYOUT_BUDGET.set(usize::MAX);
+    let budget = 8 * BOX_MEASUREMENTS * boxes;
+    let (laid, _) = lay_out_with(&document(&[nested], ""), NO_EXTRA_WORK, budget);
     for node in &laid.tree.nodes {
         let (location, size) = (node.layout.location, node.layout.size);
         for value in [location.x, location.y, size.width, size.height] {
@@ -317,32 +328,126 @@ fn affordable_layouts_are_exact() {
     let mut limited = 0;
     for (index, levels) in demanding_levels().into_iter().enumerate() {
         let json = document(&[levels], "");
-        let exact = layouts(&json, usize::MAX);
-        assert!(layouts(&json, DOCUMENT_QUERIES) == exact, "case {index}");
-        limited += usize::from(layouts(&json, 0) != exact);
+        let exact = layouts(&json, UNLIMITED);
+        assert!(layouts(&json, EXTRA_WORK) == exact, "case {index}");
+        limited += usize::from(layouts(&json, NO_EXTRA_WORK) != exact);
     }
-    assert!(limited > 0, "the queries for each box are enough");
+    assert!(limited > 0, "no case needs extra work");
+}
+
+/// Each box has some work of its own, so the number of groups does not
+/// matter.
+#[test]
+fn many_small_groups_of_nested_boxes_are_exact() {
+    let extra = ExtraWork {
+        shared: 0,
+        ..EXTRA_WORK
+    };
+    let mut limited = 0;
+    for levels in &demanding_levels()[..3] {
+        let json = document(&[levels.clone(), levels.clone()], "");
+        let exact = layouts(&json, UNLIMITED);
+        assert!(layouts(&json, extra) == exact);
+        limited += usize::from(layouts(&json, NO_EXTRA_WORK) != exact);
+    }
+    assert!(limited > 0, "no case needs extra work");
+}
+
+/// A plain table with two columns.
+fn table(rows: usize) -> String {
+    let cell = r#"{"t":"cell","children":[{"t":"text","text":"Some words"}]}"#;
+    let row = format!(r#"{{"t":"row","children":[{cell},{cell}]}}"#);
+    format!(
+        r#"{{"t":"table","children":[{}]}}"#,
+        vec![row; rows].join(",")
+    )
+}
+
+/// `depth` boxes that need extra work, next to a text each, around `content`.
+fn ratios(depth: usize, content: String) -> String {
+    let text = r#"{"t":"text","text":"Some words"}"#;
+    (0..depth).fold(content, |child, _| {
+        view(
+            "grid self-stretch p-2 m-1 aspect-square",
+            &[child, text.to_owned()],
+        )
+    })
+}
+
+/// What is measured counts, not how often.
+#[test]
+fn extra_work_includes_large_content() {
+    let text = "Some words in a long text. ".repeat(2000);
+    let text = format!(r#"{{"t":"text","text":"{text}"}}"#);
+    for content in [table(300), text] {
+        let mut single = 0;
+        for depth in [0, 8, 14, 50] {
+            let json = document(&[ratios(depth, content.clone())], "");
+            let (_, least) = lay_out_with(&json, NO_EXTRA_WORK, usize::MAX);
+            let (_, work) = lay_out_with(&json, EXTRA_WORK, usize::MAX);
+            single = single.max(least * usize::from(depth == 0));
+            // The last measurement can take more than what is left.
+            assert!(
+                work <= least + EXTRA_WORK.shared + 2 * single,
+                "{depth}: {least} {work}"
+            );
+        }
+    }
+}
+
+/// Boxes that need extra work get no more of it next to a large table.
+#[test]
+fn extra_work_does_not_grow_with_the_document() {
+    let text = r#"{"t":"text","text":"Some words"}"#.to_owned();
+    let work = |content: &[String]| {
+        let (_, work) = lay_out_with(&document(content, ""), EXTRA_WORK, usize::MAX);
+        work
+    };
+    let nested = ratios(17, text);
+    let table = table(5000);
+    let both = work(&[nested.clone(), table.clone()]);
+    assert!(both <= work(&[nested]) + work(&[table]));
+}
+
+/// A document of `pages` pages with `levels` in a footer with page numbers.
+fn with_footer(levels: &str, pages: usize) -> String {
+    let number = r#"{"t":"text","text":[{"t":"pageNumber"}]}"#;
+    let footer = format!(
+        r#","footer":{}"#,
+        view(
+            "relative h-[100pt] w-[150pt]",
+            &[levels.to_owned(), number.to_owned()]
+        )
+    );
+    let breaks = vec![view("break-before-page h-4", &[]); pages];
+    document(&breaks, &footer).replace("h-[300pt]", "")
 }
 
 /// A footer with page numbers is laid out for each page.
 #[test]
-fn footers_share_the_queries_of_the_document() {
-    let [levels, ..] = demanding_levels();
-    let number = r#"{"t":"text","text":[{"t":"pageNumber"}]}"#;
-    let footer = format!(
-        r#","footer":{}"#,
-        view("relative h-[100pt] w-[150pt]", &[levels, number.to_owned()])
-    );
-    let breaks = vec![view("break-before-page h-4", &[]); 12];
-    let json = document(&breaks, &footer).replace("h-[300pt]", "");
-    let exact = layouts(&json, usize::MAX);
-    assert!(layouts(&json, DOCUMENT_QUERIES) == exact);
-    // One layout for each page, and those before the pages are known.
-    let laid = lay_out(&json);
-    assert_eq!(laid.page_count(), 12);
-    LAYOUT_BUDGET.set(2 * BOX_QUERIES * exact.len() * (laid.page_count() + 2));
-    layouts(&json, 0);
-    LAYOUT_BUDGET.set(usize::MAX);
+fn footers_share_the_extra_work_of_the_document() {
+    for (levels, pages) in demanding_levels().iter().zip([500, 300, 200, 60]) {
+        let json = with_footer(levels, 5);
+        let exact = layouts(&json, UNLIMITED);
+        // What five of so many pages get.
+        let extra = ExtraWork {
+            shared: EXTRA_WORK.shared / pages * 5,
+            own: EXTRA_WORK.own / pages * 5,
+        };
+        assert!(layouts(&json, extra) == exact, "{pages} pages");
+    }
+    let columns = (0..50).fold(table(1), |child, _| {
+        view("flex flex-col items-start h-3/4 grow border", &[child])
+    });
+    for levels in [ratios(50, table(1)), columns] {
+        let json = with_footer(&levels, 10);
+        let (laid, least) = lay_out_with(&json, NO_EXTRA_WORK, usize::MAX);
+        assert_eq!(laid.page_count(), 10);
+        let (_, work) = lay_out_with(&json, EXTRA_WORK, usize::MAX);
+        // One share for all pages, and one before their number is known.
+        let share = EXTRA_WORK.shared + EXTRA_WORK.own * laid.tree.nodes.len();
+        assert!(work <= least + 2 * share, "{least} {work} {share}");
+    }
 }
 
 /// A box can have only answers for the other axis when its measurements are
