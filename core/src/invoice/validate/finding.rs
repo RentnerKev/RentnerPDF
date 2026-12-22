@@ -44,16 +44,18 @@ pub(super) struct Findings<'a> {
     /// True once an error was found, kept in the list or not.
     invalid: bool,
     locations: &'a Locations,
+    root: Node<'a, 'a>,
     path_budget: usize,
 }
 
 impl<'a> Findings<'a> {
-    pub(super) fn new(locations: &'a Locations) -> Self {
+    pub(super) fn new(locations: &'a Locations, root: Node<'a, 'a>) -> Self {
         Self {
             list: Vec::new(),
             truncated: false,
             invalid: false,
             locations,
+            root,
             path_budget: PATH_BUDGET,
         }
     }
@@ -62,7 +64,10 @@ impl<'a> Findings<'a> {
         (self.list, self.truncated)
     }
 
-    /// Adds a finding at `location`.
+    /// Adds a finding at the `location` of a value or group of the model,
+    /// whose path it completes (see [`Paths::Deferred`]).
+    ///
+    /// [`Paths::Deferred`]: super::super::query::Paths::Deferred
     pub(super) fn push(
         &mut self,
         rule: &'static str,
@@ -71,17 +76,42 @@ impl<'a> Findings<'a> {
         location: &Location,
         message: impl Into<String>,
     ) {
+        let location = self.completed(severity, location);
+        self.add(rule, severity, fields, location, message.into());
+    }
+
+    /// `location` with its whole path, if the list keeps the finding.
+    fn completed(&self, severity: Severity, location: &Location) -> Location {
+        let (line, column) = (location.line, location.column);
+        let mut path = String::new();
+        if self.keeps(severity)
+            && let Some(element) = self.locations.element_at(self.root, (line, column))
+        {
+            self.locations.write_path(element, &mut path);
+        }
+        path.push_str(&location.path);
+        Location { line, column, path }
+    }
+
+    fn add(
+        &mut self,
+        rule: &'static str,
+        severity: Severity,
+        fields: &'static [&'static str],
+        location: Location,
+        message: String,
+    ) {
         let error = severity == Severity::Error;
-        let finding = || Finding {
+        let finding = Finding {
             rule,
             severity,
             fields,
-            message: message.into(),
-            location: location.clone(),
+            message,
+            location,
         };
         if self.list.len() < MAX_FINDINGS {
             self.invalid |= error;
-            self.list.push(finding());
+            self.list.push(finding);
             return;
         }
         self.truncated = true;
@@ -92,7 +122,7 @@ impl<'a> Findings<'a> {
             && let Some(last) = self.list.last_mut()
         {
             self.invalid = true;
-            *last = finding();
+            *last = finding;
         }
     }
 
@@ -124,7 +154,7 @@ impl<'a> Findings<'a> {
                 location.path.push_str(name);
             }
         }
-        self.push(rule, severity, fields, &location, message);
+        self.add(rule, severity, fields, location, message.into());
     }
 
     /// Adds an error at `location`.

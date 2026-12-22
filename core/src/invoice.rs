@@ -40,7 +40,7 @@ pub use validate::{
 };
 
 use crate::xml::{self, DecodeError, Detail, ErrorKind};
-use query::Reader;
+use query::{Paths, Reader};
 
 /// The XML of an invoice.
 #[derive(Clone, Copy, Debug)]
@@ -145,7 +145,7 @@ fn unreadable(reason: Reason, message: String, position: Option<(u32, u32)>) -> 
 /// Reads the business data of an electronic invoice from its XML.
 #[must_use]
 pub fn read(source: Source<'_>, limits: &Limits) -> Reading {
-    match parse(source, limits, |parsed| parsed.invoice()) {
+    match parse(source, limits, Paths::Full, |parsed| parsed.invoice()) {
         Ok(Ok(invoice)) => Reading::Ready(Box::new(invoice)),
         Ok(Err(reading)) | Err(reading) => reading,
     }
@@ -185,10 +185,12 @@ impl Parsed<'_, '_> {
 }
 
 /// Parses the XML within the limits and hands an invoice of a supported
-/// syntax to `use_parsed`; the reading of other XML.
+/// syntax to `use_parsed`, whose model has the `paths`; the reading of
+/// other XML.
 fn parse<T>(
     source: Source<'_>,
     limits: &Limits,
+    paths: Paths,
     use_parsed: impl FnOnce(&Parsed<'_, '_>) -> T,
 ) -> Result<T, Reading> {
     let size = match source {
@@ -260,7 +262,7 @@ fn parse<T>(
     let parsed = Parsed {
         root,
         syntax,
-        reader: Reader::new(&document, budget),
+        reader: Reader::new(&document, budget, paths),
         budget,
     };
     Ok(use_parsed(&parsed))

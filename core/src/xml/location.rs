@@ -52,46 +52,72 @@ impl Scanner {
 /// The line, column and position among siblings of every element, which
 /// one pass over the document computes.
 pub(crate) struct Locations {
-    /// Per node ID: line and column of the start tag.
+    /// Per node ID: line and column of the start tag; for other nodes, of
+    /// the element that starts last before them, or zeros, so that they
+    /// ascend.
     positions: Vec<(u32, u32)>,
     /// Per node ID: one-based position among the siblings with the same
     /// namespace and local name.
     indices: Vec<u32>,
+    /// Per node ID: the length in bytes of the path.
+    path_lengths: Vec<u32>,
 }
 
 impl Locations {
     pub(crate) fn new(document: &Document<'_>) -> Self {
         let count = document.node_count();
         let mut positions = vec![(0, 0); count];
-        let mut indices = vec![0; count];
+        let mut indices = vec![0_u32; count];
+        let mut path_lengths = vec![0_u32; count];
         let source = document.source();
         let mut scanner = Scanner::default();
+        let mut position = (0, 0);
         let mut counts = Counts::default();
         for node in document.descendants() {
             let id = node.id().get_usize();
             if let Some(start) = node.start() {
                 scanner.advance(source, start);
-                if let Some(position) = positions.get_mut(id) {
-                    *position = scanner.position();
-                }
+                position = scanner.position();
+                let parent = node.parent().map_or(0, |parent| parent.id().get_usize());
+                let digits = indices[id].checked_ilog10().unwrap_or(0) as usize + 1;
+                // `/`, the name, `[`, the digits and `]`.
+                let step = node.qualified_name().len() + digits + 3;
+                path_lengths[id] =
+                    path_lengths[parent].saturating_add(u32::try_from(step).unwrap_or(u32::MAX));
             }
+            positions[id] = position;
             if node.is_element() || node.parent().is_none() {
                 counts.clear();
                 for child in node.children().filter(Node::is_element) {
                     let index = counts.next(child.expanded_id());
-                    if let Some(slot) = indices.get_mut(child.id().get_usize()) {
-                        *slot = index;
-                    }
+                    indices[child.id().get_usize()] = index;
                 }
             }
         }
-        Self { positions, indices }
+        Self {
+            positions,
+            indices,
+            path_lengths,
+        }
+    }
+
+    /// The element of the document of `root` whose start tag is at a
+    /// one-based line and column.
+    pub(crate) fn element_at<'a, 'input>(
+        &self,
+        root: Node<'a, 'input>,
+        position: (u32, u32),
+    ) -> Option<Node<'a, 'input>> {
+        let index = self.positions.partition_point(|&known| known < position);
+        root.of_document(index)
+            .filter(|node| node.is_element() && self.line_column(*node) == position)
     }
 
     /// One-based line and column of the `<` of an element's start tag.
     pub(crate) fn line_column(&self, node: Node<'_, '_>) -> (u32, u32) {
         self.positions
             .get(node.id().get_usize())
+            .filter(|_| node.is_element())
             .copied()
             .unwrap_or((0, 0))
     }
@@ -107,14 +133,9 @@ impl Locations {
 
     /// The length in bytes of the [`Self::path`] of an element.
     pub(crate) fn path_len(&self, node: Node<'_, '_>) -> usize {
-        node.ancestors()
-            .filter(Node::is_element)
-            .map(|step| {
-                let digits = self.index(step).checked_ilog10().unwrap_or(0) as usize + 1;
-                // `/`, the name, `[`, the digits and `]`.
-                step.qualified_name().len() + digits + 3
-            })
-            .fold(0, usize::saturating_add)
+        self.path_lengths
+            .get(node.id().get_usize())
+            .map_or(0, |&length| length as usize)
     }
 
     /// Appends the [`Self::path`] of an element to `path`.

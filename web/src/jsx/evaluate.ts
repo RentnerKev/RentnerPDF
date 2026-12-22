@@ -6,7 +6,7 @@
 // rejects with `ABORTED` at once instead of waiting for pending components.
 import { hostName } from '../components/host.ts'
 import { inlineTextFields, linkDestination } from '../components/inline-text.ts'
-import { InvoiceSyncContext } from '../components/invoice-sync-context.ts'
+import { InvoiceCheckContext } from '../components/invoice-check-context.ts'
 import { REACT_COMPONENT } from '../components/react-component.ts'
 import type { HostName } from '../components/Types/host.ts'
 import type {
@@ -48,6 +48,7 @@ import {
     totalPages,
     view,
 } from '../ir/factories.ts'
+import type { InvoiceXmlCheck } from '../invoice/Types/generated-xml.ts'
 import type { Placeholder, TextPart } from '../ir/ir.generated.ts'
 import { pageVariantNames } from '../ir/page-variants.ts'
 import type { DocumentInput, NodeInput } from '../ir/Types/input.ts'
@@ -923,20 +924,33 @@ const finish = (items: readonly Item[], evaluation: Evaluation): Evaluated => {
 }
 
 /**
+ * The scope that tells documents with `eInvoice` how to check their XML.
+ * Callers of `evaluate()` pass it, so that only their bundles contain it.
+ */
+export const invoiceScope = (check: InvoiceXmlCheck): Scope => ({
+    context: InvoiceCheckContext as Scope['context'],
+    value: check,
+    parent: null,
+})
+
+/**
  * Evaluates an element tree; components may be `async`. When `signal`
  * aborts, no further component runs and the promise rejects with `ABORTED`
  * at once; components already running are not interrupted, and what they
- * return is discarded.
+ * return is discarded. The tree is in `scope` from its start, such as an
+ * `invoiceScope()`; without one, a document with `eInvoice` validates its
+ * XML on this thread.
  */
 export async function evaluate(
     element: PdfElement,
     signal?: AbortSignal,
+    scope: Scope | null = null,
 ): Promise<Evaluated> {
     throwIfAborted(signal)
     const evaluation: Evaluation = { sync: false, elements: undefined, signal }
-    let items = evaluateNode(element, null, evaluation)
+    let items = evaluateNode(element, scope, evaluation)
     if (items instanceof Promise) items = await raceAbort(items, signal)
-    else if (signal !== undefined) {
+    else if (signal) {
         // The caller can still abort immediately after starting a synchronous tree.
         await evaluationCheckpoint
         throwIfAborted(signal)
@@ -955,12 +969,11 @@ export function evaluateSync(element: PdfElement): Evaluated {
         elements: undefined,
         signal: undefined,
     }
-    const scope: Scope = {
-        context: InvoiceSyncContext as Scope['context'],
-        value: true,
-        parent: null,
-    }
-    const items = evaluateNode(element, scope, evaluation)
+    const items = evaluateNode(
+        element,
+        invoiceScope({ sync: true }),
+        evaluation,
+    )
     if (items instanceof Promise) {
         void items.catch(ignore)
         throw invalid(

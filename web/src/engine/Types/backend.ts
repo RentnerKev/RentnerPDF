@@ -1,3 +1,4 @@
+import type { XmlInvoiceThreadValidator } from '../../invoice/Types/xml-invoice-reader.ts'
 import type { BackendTheme } from '../../theme/Types/theme.ts'
 import type { DataChannel } from '../channel.ts'
 import type { FontFallbackRule } from './engine.ts'
@@ -173,6 +174,11 @@ export interface Backend {
         source: Uint8Array,
         signal?: AbortSignal,
     ): Promise<BackendInvoiceFile | undefined>
+    /**
+     * Validates the XML that an output wrote for an invoice on the engine's
+     * threads; absent on WebAssembly, which has none.
+     */
+    readonly validateXmlInvoice?: XmlInvoiceThreadValidator
     /** The IR paths of the markup's elements that carry a `debug` id. */
     markupDebugPaths(markup: Uint8Array): readonly BackendDebugPath[]
     stats(): EngineStats

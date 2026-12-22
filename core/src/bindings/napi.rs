@@ -24,7 +24,7 @@ use std::sync::Arc;
 use crate::{
     CancelToken, Engine, EngineOptions, ErrorCode, FontSet, InputFormat, InvoiceFile,
     InvoiceSearch, Limits, PageExport, PageSelection, PdfMerge, ProgressSink, RenderInput,
-    RenderOutput,
+    RenderOutput, invoice,
 };
 
 use completion::{Completions, Output, OutputKind};
@@ -459,6 +459,27 @@ impl NativeEngine {
         self.spawn(env, None, move |engine, _| {
             let search = search?;
             guarded(|| engine.invoice_file(search).map(Output::Invoice))
+        })
+    }
+
+    /// Validates the XML of an invoice on a render thread; the promise
+    /// settles with the JSON of `validateXmlInvoice()`.
+    fn validate_xml_invoice<'js>(
+        &self,
+        env: &mut Env<'js>,
+        xml: String,
+        limits: invoice::Limits,
+        cancel: Option<CancelToken>,
+    ) -> Result<Value<'js>> {
+        let cancel = cancel.unwrap_or_default();
+        self.spawn(env, None, move |engine, _| {
+            // Too short to stop halfway, but it need not start.
+            cancel.check()?;
+            let _active = engine.begin();
+            guarded(|| {
+                let validation = invoice::validate(invoice::Source::Text(&xml), &limits);
+                Ok(Output::Json(validation.to_json()))
+            })
         })
     }
 

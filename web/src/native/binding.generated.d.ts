@@ -106,6 +106,12 @@ export declare class NativeEngine {
    * engine's render threads; undefined without one.
    */
   getInvoiceFile(source: Uint8Array, cancel?: NativeCancelToken | undefined | null): Promise<NativeInvoiceFile | undefined>
+  /**
+   * The JSON of the module's `validateXmlInvoice` for an XML string,
+   * validated on the engine's render threads. A cancelled validation does
+   * not start.
+   */
+  validateXmlInvoice(xml: string, maxInputBytes: number, maxDepth: number, maxElements: number, maxAttributes: number, cancel?: NativeCancelToken | undefined | null): Promise<string>
 }
 
 /** The version of the native RentnerPDF engine, read into `Engine.version`. */

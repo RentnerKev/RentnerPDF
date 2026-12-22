@@ -30,7 +30,7 @@ import type {
     ServerResult,
 } from '../../measure/Types/result.ts'
 import { runJobPoint } from '../../orchestrate/job-point.ts'
-import { massRuns } from '../../orchestrate/mass.ts'
+import { massRuns, referenceRuns } from '../../orchestrate/mass.ts'
 import { failure } from '../../orchestrate/paths.ts'
 import { residentBytes } from '../../lib/child-process.ts'
 import { invoiceScenario } from '../../scenarios/invoice.ts'
@@ -73,6 +73,15 @@ describe('S8 batches', () => {
         ])
         expect(massRuns(massScenario.quick, 4, true).slice(2)).toEqual([
             { workers: 1, documents: 24, eInvoice: true },
+        ])
+    })
+
+    test('repeat the fixed batch of the budgets with e-invoices', () => {
+        const batch = { workers: 4, documents: 1_000 }
+        expect(referenceRuns()).toEqual([batch])
+        expect(referenceRuns(true)).toEqual([
+            batch,
+            { ...batch, eInvoice: true },
         ])
     })
 

@@ -318,6 +318,24 @@ fn invoice_limit(value: f64) -> usize {
     value as usize
 }
 
+/// The four limits of `readXmlInvoice()` from the argument `first` on.
+fn invoice_limits<'js, const N: usize>(
+    env: &Env<'js>,
+    args: &js::Args<'js, N>,
+    first: usize,
+) -> Result<crate::invoice::Limits> {
+    let limit = |index: usize| {
+        env.read_double(args.required(first + index)?)
+            .map(invoice_limit)
+    };
+    Ok(crate::invoice::Limits {
+        input_bytes: limit(0)?,
+        depth: limit(1)?,
+        elements: limit(2)?,
+        attributes: limit(3)?,
+    })
+}
+
 /// The JSON that `run` makes of an invoice's XML, a string or bytes, with
 /// the arguments of `readXmlInvoice()` and `validateXmlInvoice()`.
 fn invoice_json<'js>(
@@ -325,18 +343,8 @@ fn invoice_json<'js>(
     args: &js::Args<'js, 6>,
     run: fn(crate::invoice::Source<'_>, &crate::invoice::Limits) -> String,
 ) -> Result<Value<'js>> {
-    use crate::invoice::{Limits, Source};
-    let mut limits = [0; 4];
-    for (index, limit) in limits.iter_mut().enumerate() {
-        *limit = invoice_limit(env.read_double(args.required(index + 2)?)?);
-    }
-    let [input_bytes, depth, elements, attributes] = limits;
-    let limits = Limits {
-        input_bytes,
-        depth,
-        elements,
-        attributes,
-    };
+    use crate::invoice::Source;
+    let limits = invoice_limits(env, args, 2)?;
     let json = if env.read_bool(args.required(1)?)? {
         let text = env.read_string(args.required(0)?)?;
         guarded(|| Ok(run(Source::Text(&text), &limits)))?
@@ -361,6 +369,17 @@ callback!(validate_xml_invoice, 6, |env, args| {
     invoice_json(env, &args, |source, limits| {
         crate::invoice::validate(source, limits).to_json()
     })
+});
+
+// The same validation of an XML string on the engine's render threads.
+callback!(validate_xml_invoice_async, 6, |env, args| {
+    let xml = args.required(0)?;
+    let limits = invoice_limits(env, &args, 1)?;
+    let cancel = cancel(env, args.arg(5))?;
+    let xml = env.read_string(xml)?;
+    ENGINE
+        .unwrap(env, args.this)?
+        .validate_xml_invoice(env, xml, limits, cancel)
 });
 
 #[unsafe(no_mangle)]
@@ -414,6 +433,7 @@ pub(super) unsafe extern "C" fn napi_register_module_v1(
                     method(c"stats", stats),
                     method(c"themeWarnings", theme_warnings),
                     getter(c"threads", threads),
+                    method(c"validateXmlInvoice", validate_xml_invoice_async),
                 ],
             )?;
             env.define(
