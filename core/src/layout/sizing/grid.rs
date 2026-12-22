@@ -438,7 +438,7 @@ impl BoxTree {
         // rows is not known before the columns.
         let grid_height = inner
             .height
-            .filter(|_| self.limits_measurements && items.iter().all(|i| i.y == items[0].y));
+            .filter(|_| self.has_content_sizes && items.iter().all(|i| i.y == items[0].y));
         for i in items {
             let margins = self.node(i.id).style.margin.resolve(inner.width);
             let margin = margins.horizontal_axis_sum();
@@ -634,7 +634,7 @@ impl BoxTree {
         let mut width = resolve(&mut columns);
         // Once the rows are known, such items can ask for other widths:
         // columns and rows are sized once more (CSS Grid §12.1).
-        let sized_again = (self.limits_measurements
+        let sized_again = (self.has_content_sizes
             && columns.follow_content(inner.width.is_some())
             && items.iter().any(|i| self.takes_width_from_row(i.id, style)))
         .then(|| order.clone());

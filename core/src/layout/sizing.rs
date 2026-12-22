@@ -35,18 +35,24 @@ struct MeasurementCache {
     entries: Vec<(LayoutInput, LayoutOutput)>,
 }
 
-/// Measurements a box keeps.
-const KEPT_MEASUREMENTS: usize = 8;
-
-/// Measurements a box keeps, and the most it gets, where
-/// [`BoxTree::limits_measurements`] is set.
+/// The most measurements that a box with children gets. It keeps them all:
+/// a box that forgets answers has to find them again, and those of nested
+/// boxes multiply.
 ///
-/// A box with an aspect ratio or a limit that depends on its content
-/// measures that content once more, at a size of its own. Its children then
-/// do so for each of these sizes, and the sizes would double with every
-/// level of nesting. Boxes in ordinary documents need some ten; only rare
-/// combinations of classes, nested in each other, reach the limit.
-pub(super) const MAX_MEASUREMENTS: usize = 64;
+/// Some boxes, such as columns with a relative height and boxes with an
+/// aspect ratio, ask for the size of a child at several sizes of their own.
+/// Nested in each other, they can ask for twice as many sizes with every
+/// level, which only a limit stops.
+///
+/// The documents in `fixtures/documents` need at most nine. This limit
+/// changed none of 180,000 random layouts. Of 150,000 with aspect ratios and
+/// limits from the content, it changed 192, where 64 changed 564 and 256
+/// still changed 111 for about twice the time in the worst case.
+pub(super) const MAX_MEASUREMENTS: usize = 128;
+
+/// Measurements that a box without children keeps. It is quick to measure
+/// again, and most boxes are of this kind.
+const KEPT_BY_LEAVES: usize = 8;
 
 impl MeasurementCache {
     fn new() -> Self {
@@ -489,7 +495,7 @@ impl BoxTree {
         // `resolve_content_widths`.
         if frame.known.width.is_none()
             && input.own_sizes == OwnSizes::All
-            && !(self.limits_measurements && frame.style.has_fitting_limits())
+            && !(self.has_content_sizes && frame.style.has_fitting_limits())
         {
             input.available_space.width = match frame.style.size.width {
                 Dimension::MinContent => AvailableSpace::MinContent,
@@ -505,9 +511,9 @@ impl BoxTree {
         {
             return output;
         }
-        if self.limits_measurements
-            && !input.place()
-            && !self.node(id).children.is_empty()
+        let is_leaf = self.node(id).children.is_empty();
+        if !input.place()
+            && !is_leaf
             && let Some(cache) = self.caches.get(id.index())
             && cache.is_used_up()
         {
@@ -527,7 +533,7 @@ impl BoxTree {
             LAYOUT_BUDGET.set(left - 1);
         }
         let replaced = matches!(self.node(id).kind, BoxKind::Image(_));
-        if self.limits_measurements {
+        if self.has_content_sizes {
             self.apply_measured_sizes(id, &mut frame, input);
         }
         let mut output = if frame.style.display == Display::None {
@@ -538,7 +544,7 @@ impl BoxTree {
             && !replaced
         {
             LayoutOutput::from_outer_size(size)
-        } else if self.node(id).children.is_empty() {
+        } else if is_leaf {
             self.leaf(id, &frame, input)
         } else {
             match frame.style.display {
@@ -562,10 +568,10 @@ impl BoxTree {
                 self.position_descendants(id, std::mem::take(&mut output.oof_candidates));
             }
         } else if let Some(cache) = self.caches.get_mut(id.index()) {
-            let kept = if self.limits_measurements {
-                MAX_MEASUREMENTS
+            let kept = if is_leaf {
+                KEPT_BY_LEAVES
             } else {
-                KEPT_MEASUREMENTS
+                MAX_MEASUREMENTS
             };
             cache.store(input, &output, kept);
         }

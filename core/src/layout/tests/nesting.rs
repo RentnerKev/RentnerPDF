@@ -95,6 +95,10 @@ const RATIOS_AND_LIMITS: [&str; 15] = [
     "max-h-max",
 ];
 
+/// Levels that fit into a document, in the box around them and with a text
+/// in the last one.
+const DEEPEST: usize = 58;
+
 /// What each level holds next to the level inside it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Level {
@@ -102,6 +106,8 @@ enum Level {
     WithText,
     /// In the cell of a table, next to a text.
     InTable,
+    /// Between texts and boxes with sizes relative to the level.
+    WithBoxes,
 }
 
 /// The xorshift generator, for the same documents in every run.
@@ -122,14 +128,18 @@ impl Random {
 
 /// Lays out `depth` levels of boxes that repeat `classes` and checks that
 /// it takes no more than twice the measurements that a box may get, for
-/// each of them. Work that doubles with every other level takes more than
-/// ten thousand times that.
+/// each of them. Work that doubles with every other level takes more than a
+/// thousand times that.
 fn assert_affordable(classes: &[String], depth: usize, level: Level) -> Laid {
     let text = r#"{"t":"text","text":"Some words"}"#;
     let mut boxes = 3;
     let nested = (0..depth).fold(text.to_owned(), |child, index| {
         let class = &classes[index % classes.len()];
-        boxes += 1 + usize::from(level != Level::Alone);
+        boxes += match level {
+            Level::Alone => 1,
+            Level::WithText | Level::InTable => 2,
+            Level::WithBoxes => 7,
+        };
         match level {
             Level::Alone => view(class, &[child]),
             Level::WithText => view(class, &[child, text.to_owned()]),
@@ -141,11 +151,14 @@ fn assert_affordable(classes: &[String], depth: usize, level: Level) -> Laid {
                 )
             }
             Level::InTable => view(class, &[child, text.to_owned()]),
+            Level::WithBoxes => {
+                let sized = view("w-1/2 h-full", &[text.to_owned()]);
+                let others = [text.to_owned(), sized.clone(), child, sized, text.to_owned()];
+                view(class, &others)
+            }
         }
     });
-    // The limit applies to documents with a box that measures its content.
-    let measured = view("min-h-min", &[]);
-    let page = view("relative h-[300pt] w-[150pt]", &[nested, measured]);
+    let page = view("relative h-[300pt] w-[150pt]", &[nested]);
     // Shown when the budget runs out.
     eprintln!("{level:?} {classes:?}");
     LAYOUT_BUDGET.set(2 * MAX_MEASUREMENTS * boxes);
@@ -170,6 +183,39 @@ fn one_kind_of_box_in_itself() {
                 assert_affordable(&[format!("{mode} {size}")], 50, level);
             }
         }
+    }
+}
+
+/// Boxes without an aspect ratio or a limit from the content that ask for
+/// the size of a child at many sizes, from a search that changed random
+/// combinations of classes.
+#[test]
+fn boxes_without_ratios_or_content_limits() {
+    let kinds: [&[&str]; 8] = [
+        &[
+            "grid h-1/2 flex-1",
+            "flex flex-col flex-wrap h-full max-w-1/2",
+        ],
+        &["flex flex-col items-start h-3/4 grow border"],
+        &["flex flex-col grow basis-20 shrink-0 px-1 w-fit h-3/4 my-auto -mt-1"],
+        &["flex flex-col gap-2 grow w-fit min-h-1/2 max-h-1/2 -mt-1"],
+        &["flex flex-col flex-wrap max-h-1/2 min-h-0 justify-between"],
+        &["flex flex-col flex-wrap items-center h-1/2 grow basis-1/2 -mt-1 self-end"],
+        &[
+            "flex flex-col items-start shrink-0 grow h-1/2 max-w-1/2 gap-2 p-2 basis-0 -mt-1",
+            "flex flex-col items-start max-h-1/2 p-px mt-auto min-h-full self-center min-w-20",
+        ],
+        &[
+            "flex flex-col min-h-full basis-0 flex-auto w-max -mt-1 border",
+            "flex flex-col flex-wrap flex-1 h-1/2 px-1 mt-auto max-w-3/4",
+            "flex flex-col items-start self-stretch h-full max-w-1/2 w-min",
+        ],
+    ];
+    for classes in kinds {
+        let classes: Vec<_> = classes.iter().map(ToString::to_string).collect();
+        assert_affordable(&classes, DEEPEST, Level::Alone);
+        assert_affordable(&classes, DEEPEST, Level::WithText);
+        assert_affordable(&classes, DEEPEST - 1, Level::WithBoxes);
     }
 }
 
