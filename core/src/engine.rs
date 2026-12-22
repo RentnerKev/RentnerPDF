@@ -564,6 +564,15 @@ impl Engine {
         self.workers.spawn(Box::new(move || job(&engine)));
     }
 
+    /// Like [`Engine::spawn`] for a job of about a millisecond that a render
+    /// needs before it can be queued. It does not wait for the queued
+    /// renders: while all render threads are busy, one more thread runs it.
+    #[cfg(all(not(target_arch = "wasm32"), any(test, rentnerpdf_napi)))]
+    pub(crate) fn spawn_check(self: &Arc<Self>, job: impl FnOnce(&Self) + Send + 'static) {
+        let engine = Arc::clone(self);
+        self.workers.spawn_check(Box::new(move || job(&engine)));
+    }
+
     /// Selects the work pool for one active render. Each dispatch checks
     /// again so that overlapping renders use their calling threads.
     #[cfg(not(target_arch = "wasm32"))]

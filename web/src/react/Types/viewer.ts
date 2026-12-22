@@ -267,7 +267,7 @@ export interface PdfViewerAppearance {
      * or single texts to replace. Defaults to English. Keep this value
      * stable: create your own texts outside of the component.
      */
-    readonly language?: PdfViewerLanguage
+    readonly language?: PdfViewerLanguage | undefined
 }
 
 export interface PdfViewerProviderProps extends PdfViewerAppearance {
