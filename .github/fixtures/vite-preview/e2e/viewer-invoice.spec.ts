@@ -242,7 +242,12 @@ test('shows the invoice beside the page and saves the original XML', async ({
     // Record from the click on the tab: the tab's first requests can reach
     // the test together with the end of that click.
     await open(page, pdfWith(invoice), () =>
-        page.on('request', (request) => requests.push(request.url())),
+        page.on('request', (request) => {
+            const method = request.method()
+            requests.push(
+                method === 'GET' ? request.url() : `${method} ${request.url()}`,
+            )
+        }),
     )
     const data = panel(page)
     await expect(data.getByRole('heading', { level: 3 })).toHaveText([
@@ -297,15 +302,23 @@ test('shows the invoice beside the page and saves the original XML', async ({
     expect((await download(page, 'Download XML')).toString()).toBe(invoice)
     // The tab loads its code, the invoice reader, the comparison and the
     // validation on first use; the XML never leaves the page.
+    // A request to another origin or with a query could carry it away.
+    const { origin } = new URL(page.url())
+    const expected = [
+        viewerWorker,
+        tabCode,
+        invoiceReader,
+        comparisonCode,
+        validationCode,
+    ]
     expect(
         requests.filter(
             (url) =>
                 !url.startsWith('blob:') &&
-                !viewerWorker.test(new URL(url).pathname) &&
-                !tabCode.test(new URL(url).pathname) &&
-                !invoiceReader.test(new URL(url).pathname) &&
-                !comparisonCode.test(new URL(url).pathname) &&
-                !validationCode.test(new URL(url).pathname),
+                !(
+                    url.startsWith(`${origin}/`) &&
+                    expected.some((code) => code.test(url))
+                ),
         ),
     ).toEqual([])
     expect(
