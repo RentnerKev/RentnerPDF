@@ -8,6 +8,7 @@ import type {
     XmlInvoiceParty,
     XmlInvoicePaymentMeans,
     XmlInvoicePrice,
+    XmlInvoiceSupportingDocument,
     XmlInvoiceTax,
 } from '../../../invoice/Types/xml-invoice.ts'
 import { documentTypes, paymentMeans, taxCategories } from './invoice-codes.ts'
@@ -215,6 +216,41 @@ const meansGroup = (
         field('Card holder', plainText(means.card?.holderName)),
     ])
 
+/**
+ * A supporting document with its external address, which stays a text, and
+ * the file that it embeds.
+ */
+const supportingDocument = ({
+    id,
+    description,
+    uri,
+    attachment,
+}: XmlInvoiceSupportingDocument): InvoiceField | undefined => {
+    const label = 'Supporting document'
+    const text = field(
+        label,
+        joinedText(': ', plainText(id), plainText(description)),
+        plainText(uri),
+        joinedText(
+            ', ',
+            plainText(attachment?.filename),
+            plainText(attachment?.mimeCode),
+        ),
+    )
+    return attachment?.value
+        ? {
+              label,
+              values: [],
+              ...text,
+              attachment: {
+                  content: attachment.value,
+                  name: attachment.filename?.value || id?.value,
+                  mimeType: attachment.mimeCode?.value,
+              },
+          }
+        : text
+}
+
 /** The view of an invoice, in the order of its sections. */
 export function invoiceViewModel(invoice: XmlInvoice): InvoiceViewModel {
     const invoiceCurrency = invoice.currency?.value || undefined
@@ -291,22 +327,7 @@ export function invoiceViewModel(invoice: XmlInvoice): InvoiceViewModel {
                     ),
                 ),
             ),
-            ...invoice.supportingDocuments.map((document) =>
-                field(
-                    'Supporting document',
-                    joinedText(
-                        ': ',
-                        plainText(document.id),
-                        plainText(document.description),
-                    ),
-                    plainText(document.uri),
-                    joinedText(
-                        ', ',
-                        plainText(document.attachment?.filename),
-                        plainText(document.attachment?.mimeCode),
-                    ),
-                ),
-            ),
+            ...invoice.supportingDocuments.map(supportingDocument),
         ]),
         lines: invoice.lines.map((line) => lineRow(line, money)),
         allowanceCharges: [

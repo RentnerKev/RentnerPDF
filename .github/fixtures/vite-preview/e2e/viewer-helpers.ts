@@ -66,3 +66,21 @@ export async function download(page: Page, name = 'Download PDF') {
     ])
     return buffer(await file.createReadStream())
 }
+
+/** Every byte value, which no change of encoding or line ends survives. */
+export const embeddedBytes = Buffer.from(
+    Array.from({ length: 512 }, (_, index) => index % 256),
+)
+/** The file as invoices often embed it: Base64 in indented lines. */
+export const embeddedText = embeddedBytes
+    .toString('base64')
+    .replace(/.{76}/g, '$&\n    ')
+
+/** Saves a file through a button: its suggested name and its bytes. */
+export async function saveFile(page: Page, save: () => Promise<void>) {
+    const [file] = await Promise.all([page.waitForEvent('download'), save()])
+    return {
+        name: file.suggestedFilename(),
+        bytes: await buffer(await file.createReadStream()),
+    }
+}

@@ -6,7 +6,10 @@ import {
     canvas,
     choose,
     download,
+    embeddedBytes,
+    embeddedText,
     pdfFromObjects,
+    saveFile,
     stream,
 } from './viewer-helpers.ts'
 
@@ -60,6 +63,40 @@ const manyLines = (count: number) =>
     `<i:ExchangedDocument><a:ID>RE-2026-0500</a:ID><a:TypeCode>380</a:TypeCode></i:ExchangedDocument><i:SupplyChainTradeTransaction>` +
     Array.from({ length: count }, (_, index) => line(index + 1)).join('') +
     `<a:ApplicableHeaderTradeSettlement><a:InvoiceCurrencyCode>EUR</a:InvoiceCurrencyCode></a:ApplicableHeaderTradeSettlement></i:SupplyChainTradeTransaction></i:CrossIndustryInvoice>`
+
+/** A supporting document of a CII invoice: a file, an address or both. */
+const supportingDocument = (id: string, content: string) =>
+    `<a:AdditionalReferencedDocument><a:IssuerAssignedID>${id}</a:IssuerAssignedID>${content}</a:AdditionalReferencedDocument>`
+const embedded = (type: string, name: string, content: string) =>
+    `<a:TypeCode>916</a:TypeCode><a:AttachmentBinaryObject mimeCode="${type}" filename="${name}">${content}</a:AttachmentBinaryObject>`
+
+/** An invoice with a file, a disguised one, a damaged one and an address. */
+const supportedInvoice =
+    `<i:CrossIndustryInvoice xmlns:i="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" xmlns:a="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100">` +
+    `<i:ExchangedDocument><a:ID>RE-2026-0600</a:ID><a:TypeCode>380</a:TypeCode></i:ExchangedDocument><i:SupplyChainTradeTransaction><a:ApplicableHeaderTradeAgreement>` +
+    supportingDocument(
+        'DOC-1',
+        embedded('application/pdf', 'Time sheet.pdf', embeddedText),
+    ) +
+    supportingDocument(
+        'DOC-2',
+        embedded(
+            'text/html',
+            '..\\invoice&#x202E;fdp.html',
+            Buffer.from('<script>opener.hacked = 1</script>').toString(
+                'base64',
+            ),
+        ),
+    ) +
+    supportingDocument(
+        'DOC-3',
+        embedded('text/csv', 'hours.csv', 'not Base64!'),
+    ) +
+    supportingDocument(
+        'DOC-4',
+        `<a:URIID>https://documents.example/delivery-note.pdf</a:URIID><a:TypeCode>916</a:TypeCode>`,
+    ) +
+    `</a:ApplicableHeaderTradeAgreement></i:SupplyChainTradeTransaction></i:CrossIndustryInvoice>`
 
 /** A PDF with one empty page and, if given, the XML of an invoice. */
 const pdfWith = (xml?: string, name = 'factur-x.xml'): Buffer =>
@@ -138,6 +175,9 @@ const comparisonCode = /\/invoice-comparison-[\w-]+\.js$/
  * result, and the hash of its report, which the PDF of an XML source shares.
  */
 const validationCode = /\/(?:InvoiceValidation|sha256)-[\w-]+\.js$/
+
+/** The code that saves embedded files, which the tab loads with the first. */
+const attachmentCode = /\/InvoiceAttachment-[\w-]+\.js$/
 
 const panel = (page: Page) => page.getByRole('region', { name: 'Invoice data' })
 
@@ -333,6 +373,59 @@ test('shows a UBL credit note in tables and with the original values', async ({
     await expect(fields(data.locator('dl').first()).nth(2)).toHaveText(
         'Issue dateDec 18, 2026',
     )
+})
+
+test('saves the files that the invoice embeds and opens none', async ({
+    page,
+}) => {
+    const requests: string[] = []
+    await open(page, pdfWith(supportedInvoice), () =>
+        page.on('request', (request) => requests.push(request.url())),
+    )
+    const documents = fields(section(panel(page), 'References').locator('dl'))
+    await expect(documents).toHaveText([
+        'Supporting documentDOC-1Time sheet.pdf, application/pdfDownload Time sheet.pdf',
+        /^Supporting documentDOC-2.*Download _invoicefdp\.html$/,
+        'Supporting documentDOC-3hours.csv, text/csvDownload hours.csv',
+        'Supporting documentDOC-4https://documents.example/delivery-note.pdf',
+    ])
+    // An address is a text, not a link.
+    await expect(panel(page).getByRole('link')).toHaveCount(0)
+
+    // The keyboard goes from file to file and saves them.
+    const first = button(page, 'Download Time sheet.pdf')
+    await first.focus()
+    expect(await saveFile(page, () => page.keyboard.press('Enter'))).toEqual({
+        name: 'Time sheet.pdf',
+        bytes: embeddedBytes,
+    })
+    await page.keyboard.press('Tab')
+    const disguised = button(page, 'Download _invoicefdp.html')
+    await expect(disguised).toBeFocused()
+    expect(await saveFile(page, () => page.keyboard.press('Space'))).toEqual({
+        name: '_invoicefdp.html',
+        bytes: Buffer.from('<script>opener.hacked = 1</script>'),
+    })
+
+    const error = page.getByTestId('viewer-error')
+    await expect(error).toBeEmpty()
+    await button(page, 'Download hours.csv').click()
+    await expect(documents.nth(2).getByRole('alert')).toHaveText(
+        'Could not save this file: its content is damaged.',
+    )
+    await expect(panel(page).getByRole('alert')).toHaveCount(1)
+    await expect(error).toHaveText(
+        'Error: A file embedded in the invoice is not valid Base64',
+    )
+
+    // Nothing opened, and nothing asked for the external address.
+    expect(page.context().pages()).toHaveLength(1)
+    expect(requests.filter((url) => url.includes('documents.example'))).toEqual(
+        [],
+    )
+    expect(
+        requests.filter((url) => attachmentCode.test(new URL(url).pathname)),
+    ).toHaveLength(1)
 })
 
 test('validates the invoice and goes from a finding to its section', async ({
@@ -588,6 +681,14 @@ test('reads the invoice data in the worker where the page may not compile WebAss
         status: 'invalid',
         errors: 8,
     })
+
+    // The page itself decodes and saves the embedded files.
+    await choose(page, pdfWith(supportedInvoice))
+    expect(
+        await saveFile(page, () =>
+            button(page, 'Download Time sheet.pdf').click(),
+        ),
+    ).toEqual({ name: 'Time sheet.pdf', bytes: embeddedBytes })
 })
 
 test('says what is wrong with other files', async ({ page }) => {

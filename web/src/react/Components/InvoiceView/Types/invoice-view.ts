@@ -1,5 +1,6 @@
 import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.ts'
 import type { ViewerPart } from '../../../viewer-styles.ts'
+import type { InvoiceAttachmentFile } from './invoice-attachment.ts'
 import type { InvoicePages } from './invoice-comparison.ts'
 import type { InvoiceValidationState } from './invoice-validation.ts'
 
@@ -18,6 +19,8 @@ export interface InvoiceText {
 export interface InvoiceField {
     readonly label: string
     readonly values: readonly InvoiceText[]
+    /** A file to save below the values. */
+    readonly attachment?: InvoiceAttachmentFile
 }
 
 /** Fields under a heading of their own: a party or a payment means. */
@@ -99,8 +102,8 @@ export interface InvoiceViewProps {
     readonly unstyled?: boolean
     readonly nonce?: string
     /**
-     * Called when the code of the validation section cannot be loaded or
-     * its report cannot be saved.
+     * Called when the code of a part of the view cannot be loaded, or when
+     * the report of the validation or an embedded file cannot be saved.
      */
     readonly onError: (error: unknown) => void
 }

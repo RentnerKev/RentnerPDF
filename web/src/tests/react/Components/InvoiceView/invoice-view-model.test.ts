@@ -305,6 +305,51 @@ test('keeps the original text of every value', async () => {
     )
 })
 
+test('takes the embedded files with the references', async () => {
+    const files = async (xml: string) =>
+        invoiceViewModel(await invoiceOf(xml)).references.flatMap(
+            ({ label, values, attachment }) =>
+                attachment ? [{ label, lines: values.length, attachment }] : [],
+        )
+    for (const syntax of ['cii', 'ubl']) {
+        const xml = new TextDecoder().decode(
+            fixture(`e-invoices/all-fields-credit-note.${syntax}.xml`),
+        )
+        const label = 'Supporting document'
+        const attachment = {
+            content: 'JVBERi0xLjcK',
+            name: 'timesheet.pdf',
+            mimeType: 'application/pdf',
+        }
+        // eslint-disable-next-line no-await-in-loop -- One file after another.
+        expect(await files(xml)).toEqual([{ label, lines: 3, attachment }])
+        const nameless = xml.replace(' filename="timesheet.pdf"', '')
+        // eslint-disable-next-line no-await-in-loop -- One file after another.
+        expect(await files(nameless)).toEqual([
+            { label, lines: 3, attachment: { ...attachment, name: 'SUP-1' } },
+        ])
+        const empty = xml.replace('JVBERi0xLjcK', ' ')
+        // eslint-disable-next-line no-await-in-loop -- One file after another.
+        expect(await files(empty)).toEqual([])
+    }
+    // A file with nothing to say about itself is still there to save.
+    expect(
+        await files(`<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+<cac:AdditionalDocumentReference><cac:Attachment><cbc:EmbeddedDocumentBinaryObject>QUJD</cbc:EmbeddedDocumentBinaryObject></cac:Attachment></cac:AdditionalDocumentReference>
+</Invoice>`),
+    ).toEqual([
+        {
+            label: 'Supporting document',
+            lines: 0,
+            attachment: {
+                content: 'QUJD',
+                name: undefined,
+                mimeType: undefined,
+            },
+        },
+    ])
+})
+
 test('leaves out what the invoice does not contain', async () => {
     const view = invoiceViewModel(
         await invoiceOf(`<rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100">

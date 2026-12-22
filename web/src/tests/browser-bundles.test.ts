@@ -460,7 +460,23 @@ test('loads the invoice tab of PdfViewer on demand', async () => {
     // (+902 B: the hook that validates, the task for the reader and the place
     // of the section): 29,961 bytes. It keeps the file and the name of the
     // PDF for the report of the validation (#377): +160 B, 30,121 bytes.
-    expect(total(tab)).toBeLessThanOrEqual(29 * 1024 + 512)
+    // 1.3.3: a supporting document offers its embedded file (#427): +447 B
+    // for the file in the model, the place of its button and its style,
+    // 30,338 bytes.
+    expect(total(tab)).toBeLessThanOrEqual(29 * 1024 + 768)
+    // What cleans its name, decodes and saves it comes with the first
+    // embedded file: 1,955 bytes.
+    const attachment = chunkOf(
+        'Components/InvoiceView/Components/InvoiceAttachment',
+    )
+    expect(tab).not.toContain(attachment)
+    expect(
+        total(
+            [...loadedWith(attachment)].filter(
+                (chunk) => !viewer.has(chunk) && !tab.includes(chunk),
+            ),
+        ),
+    ).toBeLessThanOrEqual(2 * 1024)
     // The section that shows the validation and its findings, 6,205 bytes,
     // comes with the first validation. It saves the report of the validation
     // (#377) with the report builder and its SHA-256, which the PDF of an XML
