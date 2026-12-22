@@ -13,6 +13,9 @@ const saved = (name: string | undefined, mimeType?: string) =>
 const nameOf = (name: string | undefined, mimeType = pdf) =>
     saved(name, mimeType).name
 
+/** The bytes that a name takes in a file system. */
+const size = (name: string) => new TextEncoder().encode(name).length
+
 test('uses the types that the validation allows, and no others', () => {
     const lists = readFileSync(
         new URL(
@@ -100,7 +103,6 @@ test('avoids the names that Windows reserves or changes', () => {
 })
 
 test('shortens a long name before its extension', () => {
-    const size = (name: string) => new TextEncoder().encode(name).length
     expect(nameOf(`${'a'.repeat(300)}.pdf`)).toBe(`${'a'.repeat(196)}.pdf`)
     expect(nameOf('a'.repeat(300), binary)).toBe('a'.repeat(200))
     // Three and four bytes a character, which stay whole.

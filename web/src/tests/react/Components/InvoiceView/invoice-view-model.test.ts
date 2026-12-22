@@ -305,12 +305,14 @@ test('keeps the original text of every value', async () => {
     )
 })
 
+/** The references with a file to save, and how many lines they show. */
+const files = async (xml: string) =>
+    invoiceViewModel(await invoiceOf(xml)).references.flatMap(
+        ({ label, values, attachment }) =>
+            attachment ? [{ label, lines: values.length, attachment }] : [],
+    )
+
 test('takes the embedded files with the references', async () => {
-    const files = async (xml: string) =>
-        invoiceViewModel(await invoiceOf(xml)).references.flatMap(
-            ({ label, values, attachment }) =>
-                attachment ? [{ label, lines: values.length, attachment }] : [],
-        )
     for (const syntax of ['cii', 'ubl']) {
         const xml = new TextDecoder().decode(
             fixture(`e-invoices/all-fields-credit-note.${syntax}.xml`),
