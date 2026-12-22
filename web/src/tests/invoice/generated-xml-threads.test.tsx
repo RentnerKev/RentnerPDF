@@ -335,7 +335,7 @@ describe('asynchronous outputs of the native engine', () => {
         await single.close()
     })
 
-    test('closing the engine drops the checks that have not started', async () => {
+    test('closing the engine cancels its checks and waits for those that run', async () => {
         const single = await createEngine({ backend: 'native', threads: 1 })
         const stop = await keepBusy(single)
         const waiting = Array.from({ length: 20 }, (_, index) =>
@@ -346,13 +346,20 @@ describe('asynchronous outputs of the native engine', () => {
             ),
         )
         const checks = startedChecks()
+        expect(checks).toHaveLength(20)
+        let running = checks.length
+        for (const check of checks) void check.then(() => (running -= 1))
         await single.close()
+        expect(running).toBe(0)
+        for (const [, , , , , cancel] of onThreads.mock.calls)
+            expect(cancel?.cancelled).toBe(true)
+        // Closing also ends the renders before them, so the thread may take a
+        // check in the moment before it is cancelled: that one runs to its end.
+        for (const error of await Promise.all(checks))
+            expect(String(error)).toMatch(/ABORTED|^undefined$/)
         for (const error of await Promise.all(waiting))
             expect(error).toMatchObject({ code: 'ABORTED' })
         await stop()
-        expect(checks).toHaveLength(20)
-        for (const error of await Promise.all(checks))
-            expect(String(error)).toContain('ABORTED')
     })
 
     test('closing the engine cancels an output that waits', async () => {
