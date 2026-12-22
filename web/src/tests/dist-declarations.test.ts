@@ -82,7 +82,7 @@ test('TypeScript 5.7 consumes the emitted declarations in NodeNext and Bundler',
                 "import { createEngine, createWorkerEngine, document, isLineCount, page, rentnerPdfMergeConfig, serveRenderWorker, text, type RentnerPdfClassGroupId, type RentnerPdfMergeConfig, type WorkerEngine, type WorkerEngineOptions } from '@rentnerkev/pdf'",
                 "import * as worker from '@rentnerkev/pdf/worker'",
                 "import * as tailwindMerge from '@rentnerkev/pdf/tailwind-merge'",
-                "import { PdfPreview, usePdf } from '@rentnerkev/pdf/react'",
+                "import { PdfPreview, usePdf, viewerGerman, type PdfLivePreviewProps, type PdfViewerProps, type PdfViewerProviderProps } from '@rentnerkev/pdf/react'",
                 'const doc = document({}, [page({}, [text("TypeScript 5.7")])])',
                 'const engine = await createEngine({ backend: "wasm" })',
                 'const typed: Uint8Array = await engine.render(doc)',
@@ -90,12 +90,15 @@ test('TypeScript 5.7 consumes the emitted declarations in NodeNext and Bundler',
                 'const aliases: [typeof worker.createWorkerEngine, typeof worker.serveRenderWorker, typeof tailwindMerge.isLineCount, tailwindMerge.RentnerPdfMergeConfig] = [createWorkerEngine, serveRenderWorker, isLineCount, rentnerPdfMergeConfig]',
                 'type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false',
                 'const sameTypes: [Same<worker.WorkerEngine, WorkerEngine>, Same<worker.WorkerEngineOptions, WorkerEngineOptions>, Same<tailwindMerge.RentnerPdfClassGroupId, RentnerPdfClassGroupId>, Same<tailwindMerge.RentnerPdfMergeConfig, RentnerPdfMergeConfig>] = [true, true, true, true]',
-                'export { aliases, PdfPreview, sameTypes, typed, usePdf }',
+                // `language={german ? viewerGerman : undefined}`, as in the docs.
+                'const language = Math.random() < 0.5 ? viewerGerman : undefined',
+                "const languages: [Pick<PdfViewerProps, 'language'>, Pick<PdfViewerProviderProps, 'language'>, Pick<PdfLivePreviewProps<string>, 'language'>] = [{ language }, { language }, { language }]",
+                'export { aliases, languages, PdfPreview, sameTypes, typed, usePdf }',
             ].join('\n'),
         )
-        for (const [module, moduleResolution] of [
-            ['NodeNext', 'NodeNext'],
-            ['ESNext', 'Bundler'],
+        for (const [module, moduleResolution, exact] of [
+            ['NodeNext', 'NodeNext', 'false'],
+            ['ESNext', 'Bundler', 'true'],
         ] as const) {
             const result = Bun.spawnSync(
                 [
@@ -120,6 +123,8 @@ test('TypeScript 5.7 consumes the emitted declarations in NodeNext and Bundler',
                     module,
                     '--moduleResolution',
                     moduleResolution,
+                    '--exactOptionalPropertyTypes',
+                    exact,
                     file,
                 ],
                 { cwd: root },

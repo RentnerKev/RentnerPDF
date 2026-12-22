@@ -37,7 +37,7 @@ export type XmlInvoiceJsonReader = (
 
 /**
  * Validates `xml` within `limits` into JSON away from the JavaScript
- * thread, as the native engine does on its render threads. It does not
+ * thread, as the native engine does on its threads. It does not
  * start once `signal` has aborted.
  */
 export type XmlInvoiceThreadValidator = (

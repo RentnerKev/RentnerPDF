@@ -150,7 +150,8 @@ async function laterFindings(
 
 /**
  * `laterFindings()` once for all outputs of the invoice that wait at the
- * same time; it is cancelled once every one of them has aborted. A
+ * same time with the same `validate`, so that none depends on the queue of
+ * another engine; it is cancelled once every one of them has aborted. A
  * validation that fails is not kept: the next output tries again.
  */
 function sharedFindings(
@@ -162,13 +163,14 @@ function sharedFindings(
     if (cache === undefined) return laterFindings(generated, validate, signal)
     const running = (cache.pending ??= {})
     let current = running[syntax]
-    if (current === undefined) {
+    if (current === undefined || current.validate !== validate) {
         const controller = new AbortController()
         const forget = (): void => {
-            // Another validation may have taken the place of a cancelled one.
+            // Another validation may have taken the place of this one.
             if (running[syntax] === started) delete running[syntax]
         }
         const started = {
+            validate,
             findings: laterFindings(
                 generated,
                 validate,
@@ -200,8 +202,7 @@ function sharedFindings(
  * checks at once with an engine that is loaded or loads at once, and keeps
  * the basic rules without one. An asynchronous output gets a promise while
  * `check.validate` runs on the threads of its engine; without it, the
- * output checks on this thread, and gets a promise while the engine for
- * that loads.
+ * output checks on this thread as soon as an engine for that has loaded.
  */
 export function checkGeneratedXml(
     generated: GeneratedInvoiceXml,
@@ -219,10 +220,7 @@ export function checkGeneratedXml(
     const cache = invoiceProfileCache(generated.invoice, generated.profile)
     const known = cache?.findings?.[generated.syntax]
     if (known !== undefined) return assertNoErrors(known)
-    const waits =
-        validate !== undefined ||
-        cache?.pending?.[generated.syntax] !== undefined
-    if (sync || !waits) {
+    if (sync || validate === undefined) {
         const engine = sync ? xmlInvoiceEngineSync() : readyXmlInvoiceEngine()
         if (engine !== undefined)
             return assertNoErrors(findingsWith(engine, generated))
