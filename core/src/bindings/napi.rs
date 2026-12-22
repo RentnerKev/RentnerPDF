@@ -474,8 +474,9 @@ impl NativeEngine {
         })
     }
 
-    /// Validates the XML of an invoice on a render thread; the promise
-    /// settles with the JSON of `validateXmlInvoice()`.
+    /// Validates the XML of an invoice off the JavaScript thread, without
+    /// waiting for the queued renders; the promise settles with the JSON of
+    /// `validateXmlInvoice()`.
     fn validate_xml_invoice<'js>(
         &self,
         env: &mut Env<'js>,
@@ -484,15 +485,20 @@ impl NativeEngine {
         cancel: Option<CancelToken>,
     ) -> Result<Value<'js>> {
         let cancel = cancel.unwrap_or_default();
-        self.spawn(env, None, move |engine, _| {
+        let open = self.open()?;
+        let (ticket, promise) = open.completions.register(env, None)?;
+        open.engine.spawn_check(move |engine| {
             // Too short to stop halfway, but it need not start.
-            cancel.check()?;
-            let _active = engine.begin();
-            guarded(|| {
-                let validation = invoice::validate(invoice::Source::Text(&xml), &limits);
-                Ok(Output::Json(validation.to_json()))
-            })
-        })
+            let validation = cancel.check().and_then(|()| {
+                let _active = engine.begin();
+                guarded(|| {
+                    let validation = invoice::validate(invoice::Source::Text(&xml), &limits);
+                    Ok(Output::Json(validation.to_json()))
+                })
+            });
+            ticket.complete(validation);
+        });
+        Ok(promise)
     }
 
     /// Runs `job` on a render thread; the promise settles with its result.

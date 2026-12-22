@@ -1,12 +1,17 @@
-import type { GeneratedInvoiceXml } from './Types/generated-xml.ts'
+import type {
+    GeneratedInvoiceXml,
+    InvoiceXmlCheck,
+} from './Types/generated-xml.ts'
 import type { Invoice, InvoiceIssue, InvoiceProfile } from './Types/invoice.ts'
 import type { XmlInvoiceFinding } from './Types/xml-invoice-validation.ts'
 
 /** The findings once a validation has run; undefined if none could load. */
 export type PendingFindings = Promise<readonly XmlInvoiceFinding[] | undefined>
 
-/** A validation that runs now, for every output that needs it. */
+/** A validation that runs now, for every output of an engine that needs it. */
 interface PendingValidation {
+    /** The engine's validation, undefined for outputs without one. */
+    readonly validate: InvoiceXmlCheck['validate']
     readonly findings: PendingFindings
     /** Cancels it, and leaves it to later outputs to start another. */
     readonly cancel: () => void

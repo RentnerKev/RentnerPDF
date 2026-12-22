@@ -351,7 +351,7 @@ callback!(ValidateXmlInvoice, 6, |env, args| {
     })
 });
 
-// The same validation of an XML string on the engine's render threads.
+// The same validation of an XML string on the engine's threads.
 callback!(ValidateXmlInvoiceAsync, 6, |env, args| {
     let xml = args.required(0)?;
     let limits = invoice_limits(env, &args, 1)?;
