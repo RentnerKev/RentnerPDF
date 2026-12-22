@@ -17,7 +17,7 @@ The `coverage` job is not required. It runs `bun run coverage` and writes the st
 
 The `text oracle` job runs the locked workspace in `tools/text-oracle` and compares cluster mapping, glyphs and line breaks with `parley_engine` on the text corpus.
 
-The `react <version>` jobs are not required. They check the React path (`@rentnerkev/pdf/react`) against React 19.0.0 (the oldest supported release), the `latest` release and the `canary` channel: each installs that version as a dev dependency (canary builds are exempt from the one-day minimum release age), builds the package, runs `web/src/tests/react` with React's development and production builds, and renders through the built package on Node.js (`.github/scripts/ci/react-smoke.ts`). A failing canary job is an early warning that React changed its server markup, not a release blocker.
+The `react <version>` jobs are not required. They check the React path (`@rentnerkev/pdf/react`) against React 19.0.0 (the oldest supported release), the `latest` release and the `canary` channel: each installs that version as a dev dependency (canary builds are exempt from the one-day minimum release age), builds the package, runs `web/src/tests/react` with React's development and production builds, and renders through the built package on Node.js (`.github/scripts/ci/react-smoke.ts`). A failing canary job is an early warning that React changed its server markup. It does not block a pull request, but the npm release needs a CI run that passed completely.
 
 The `benchmarks` job is not required. It builds RentnerPDF (pinned Rust toolchain, `bun run build`) for its adapter, installs the harness in `benchmarks/` with its own lockfile, typechecks and tests it, renders every document scenario except S11 with every adapter through the correctness gate (the WebAssembly adapter is skipped, since the job does not build that engine), and smoke-runs the orchestrator on Bun with S2 and the load scenarios S8, S9 and S13 for pdfmake and RentnerPDF. Scenarios an adapter does not support are reported as skipped tests and "not supported" in the report. Hosted runners are too noisy for comparable numbers here, so it only proves the pipeline; it catches adapters broken by competitor updates or engine changes.
 
@@ -77,7 +77,20 @@ The workflow starts when the `PR Title` run of the pull request completes, whate
 
 ## npm releases
 
-The [npm release workflow](workflows/npm-publish.yml) runs when `RentnerKev` publishes a stable GitHub release. The tag must match the committed package version and resolve to the event commit on `main`. Platforms assembles seven same-version packages from the private source manifest and records the index and tarball digests. The protected job downloads the exact artifact by ID after the consumer and framework jobs and the dependency audit gate pass.
+The [npm release workflow](workflows/npm-publish.yml) runs when `RentnerKev` publishes a stable GitHub release. The tag must match the committed package version and resolve to the event commit on `main`. Platforms assembles seven same-version packages from the private source manifest and records the index and tarball digests. The protected job downloads the exact artifact by ID after the consumer and framework jobs, the dependency audit gate and the workflow check pass.
+
+The workflow check runs beside the platform builds, before the environment asks for approval (`.github/scripts/release/workflow-runs.ts`). It requires a successful `CI`, `Rendering` and `Standards` run for the release commit:
+
+- Runs count when they come from this repository and tested the release commit: pushes to `main`, and manual runs on `main` or on the release tag. Runs of pull requests, forks and other branches do not count. The latest attempt of each workflow decides, and the whole run must succeed, including jobs that pull requests do not require, such as `coverage` and `react canary`.
+- The check waits up to 45 minutes for workflows that are still running. It stops the release at once when one failed or was cancelled, and after two minutes when one has no run. The message names each workflow with its state and link.
+- The protected job repeats the check after the approval and on every retry, before it writes to npm. A workflow that failed in the meantime stops the publication, also when some of the seven packages are already on npm.
+- `Rendering` and `Standards` start only when certain files change, and a newer push to `main` cancels older runs. Start a missing or cancelled workflow on the release tag. This tests the tagged commit even when `main` has moved on, and later pushes do not cancel it:
+
+    ```sh
+    gh workflow run rendering.yml --repo RentnerKev/RentnerPDF --ref v1.3.3
+    ```
+
+- When all three have passed, re-run the failed jobs of the release run. If the commit itself is at fault, fix it on `main` and publish a new version.
 
 Configure `npm-publish` as a protected GitHub environment with a required reviewer and deployment restricted to release tags (`v*`). If GitHub's **Prevent self-review** option is enabled, assign a separate reviewer who can approve the maintainer's deployments. Publish each release from a tested `main` commit. Obtain explicit maintainer approval for every npm publication, Trusted Publisher setup, and dist-tag change. This distribution uses npm and keeps the package and Rust engines on the same release version.
 
