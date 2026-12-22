@@ -789,16 +789,12 @@ function decide(
         return {
             status: 'unclear',
             detail: (text) => {
-                const shown = listed(
-                    text,
-                    textless.map((page) => page + 1),
-                )
-                const count = textless.length
+                const pages = textless.map((page) => page + 1)
+                const isOne = pages.length === 1
                 return text(
                     'notFoundWithoutText',
-                    `It is not found. Page${count === 1 ? '' : 's'} ${shown} ha${count === 1 ? 's' : 've'} no text to compare.`,
-                    shown,
-                    count,
+                    `It is not found. Page${isOne ? '' : 's'} ${listed(text, pages)} ha${isOne ? 's' : 've'} no text to compare.`,
+                    pages,
                 )
             },
             places: [],

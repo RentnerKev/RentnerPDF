@@ -13,8 +13,12 @@ function markEntry(entry: Entry): unknown {
     if (typeof entry === 'function')
         return (...values: never[]) =>
             mark((entry as (...values: never[]) => string)(...values))
+    // Names by code; a unit has one for each plural form.
     return Object.fromEntries(
-        Object.entries(entry ?? {}).map(([code, name]) => [code, mark(name)]),
+        Object.entries<Entry>(entry ?? {}).map(([code, name]) => [
+            code,
+            markEntry(name),
+        ]),
     )
 }
 

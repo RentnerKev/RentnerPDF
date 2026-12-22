@@ -1,8 +1,9 @@
 // English names of the codes that the invoice view shows. The tables keep to
 // the codes that invoices commonly use; another code is shown alone. The
 // language of the viewer brings its own names.
+import { cachedFormat } from '../../../invoice/format.ts'
 import type {
-    PdfViewerCodeNames,
+    PdfViewerUnitName,
     ViewerText,
 } from '../../Types/viewer-language.ts'
 
@@ -100,17 +101,40 @@ export const syntaxNames: Readonly<Record<string, string>> = {
 }
 
 /** The name of a code in the first table that has one of its own. */
-export function codeName(
+export function codeName<Name = string>(
     code: string,
-    ...tables: readonly (PdfViewerCodeNames | undefined)[]
-): string | undefined {
-    const names = tables.find((table) => table && Object.hasOwn(table, code))
-    return names?.[code]
+    ...tables: readonly (Readonly<Record<string, Name>> | undefined)[]
+): Name | undefined {
+    return tables.find(
+        (table) => table?.[code] && Object.hasOwn(table, code),
+    )?.[code]
 }
 
 /** The name of a syntax in the language of the viewer. */
 export const syntaxName = ({ language }: ViewerText, syntax: string): string =>
     codeName(syntax, language.syntaxes, syntaxNames) ?? syntax
+
+const pluralRules = new Map<string, Intl.PluralRules>()
+
+/** The name of a unit in the plural form for a decimal number. */
+export function unitForm(
+    { locale }: ViewerText,
+    number: string,
+    name: PdfViewerUnitName,
+): string {
+    if (typeof name === 'string') return name
+    // The view shows every digit, and they count: "1 Stunde", "1,0 Stunden".
+    const minimumFractionDigits = Math.min(
+        number.split('.')[1]?.length ?? 0,
+        20,
+    )
+    const rules = cachedFormat(
+        pluralRules,
+        `${locale} ${minimumFractionDigits}`,
+        () => new Intl.PluralRules(locale, { minimumFractionDigits }),
+    )
+    return name[rules.select(Number(number))] ?? name.other
+}
 
 const displayNames = new Map<string, Intl.DisplayNames>()
 
@@ -126,13 +150,11 @@ export function displayName(
     if (!(type === 'region' ? /^[A-Z]{2}$/ : /^[A-Z]{3}$/).test(code))
         return undefined
     try {
-        const key = `${type} ${locale}`
-        let names = displayNames.get(key)
-        if (names === undefined) {
-            names = new Intl.DisplayNames(locale, { type, fallback: 'none' })
-            displayNames.set(key, names)
-        }
-        return names.of(code)
+        return cachedFormat(
+            displayNames,
+            `${type} ${locale}`,
+            () => new Intl.DisplayNames(locale, { type, fallback: 'none' }),
+        ).of(code)
     } catch {
         // Engines without the names of this type.
         return undefined

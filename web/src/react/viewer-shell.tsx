@@ -50,7 +50,7 @@ export function ViewerShell(props: ViewerShellProps): ReactElement {
     return (
         <section
             aria-label={props.title ?? text('title', 'PDF viewer')}
-            lang={text.language.locale}
+            lang={text.lang}
             {...part('root')}
             data-rentnerpdf-viewer={unstyled ? 'unstyled' : 'styled'}
             data-pdf-theme={state.theme}

@@ -11,6 +11,7 @@ import { enter, fire } from './client-root.ts'
 import { germanPage, runsOf } from './Components/InvoiceView/invoice-pages.ts'
 import { markedGerman, unmarkedTexts } from './marked-language.ts'
 import {
+    box,
     byTag,
     byText,
     emptyPage,
@@ -96,6 +97,19 @@ test('takes the language of the provider and replaces single texts', () => {
     expect(french).toContain('title="Print PDF"')
     expect(rootOf(off!)).toContain('lang="en"')
     expect(off).toContain('title="Search PDF"')
+})
+
+test('an invalid locale leaves the viewer without a lang', () => {
+    for (const locale of ['', 'not a tag']) {
+        const html = renderToStaticMarkup(
+            <PdfViewer
+                source="/invoice.pdf"
+                language={{ ...viewerGerman, locale }}
+            />,
+        )
+        expect(html).not.toContain('lang=')
+        expect(html).toContain('title="PDF durchsuchen"')
+    }
 })
 
 clientTest('has each text from the language while it opens', async () => {
@@ -211,6 +225,57 @@ clientTest('has each text from the language on an open PDF', async () => {
             expect(errors).toEqual([])
         },
         { language: markedGerman, tools: allTools, sidebar: 'thumbnails' },
+    )
+})
+
+/** The tools of the viewer, with a selection on these pages. */
+const onPages = (pages: readonly number[]) => ({
+    ...allTools,
+    annotations: {
+        ...annotationTools,
+        readMarks: async () =>
+            pages.map((page) => ({
+                type: 'highlight' as const,
+                pageIndex: page - 1,
+                boxes: [box],
+                text: 'Invoice',
+            })),
+    },
+})
+
+clientTest('says which pages a highlight is on', async () => {
+    await withViewer(
+        ready(fakeDocument()),
+        async ({ press, until, update, viewport, errors }) => {
+            const root = viewport.parentNode!.parentNode!
+            for (const [pages, german, english] of [
+                [
+                    [2],
+                    'Text auf Seite 2 markiert',
+                    'Highlighted text on page 2',
+                ],
+                [
+                    [1, 2],
+                    'Text auf den Seiten 1 und 2 markiert',
+                    'Highlighted text on page 1, 2',
+                ],
+                [
+                    [1, 2, 3],
+                    'Text auf den Seiten 1, 2 und 3 markiert',
+                    'Highlighted text on page 1, 2, 3',
+                ],
+            ] as const) {
+                /* eslint-disable no-await-in-loop -- One highlight after another. */
+                await update({ language: viewerGerman, tools: onPages(pages) })
+                await press('h')
+                await until(() => root.textContent.includes(german))
+                await update({ language: undefined })
+                expect(root.textContent).toContain(english)
+                /* eslint-enable no-await-in-loop */
+            }
+            expect(errors).toEqual([])
+        },
+        { tools: onPages([1]), sidebar: 'comments' },
     )
 })
 

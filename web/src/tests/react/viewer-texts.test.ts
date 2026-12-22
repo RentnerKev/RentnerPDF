@@ -16,11 +16,13 @@ async function readComments(): Promise<ReadonlyMap<string, string>> {
     const types = await Bun.file(
         new URL('../../react/Types/viewer-language.ts', import.meta.url),
     ).text()
+    const end = types.indexOf('/** The keys of the texts')
+    expect(end).toBeGreaterThan(0)
     return new Map(
         [
-            ...types.matchAll(
-                /\/\*\*((?:(?!\*\/)[^])*)\*\/\s*readonly (\w+)\??:/g,
-            ),
+            ...types
+                .slice(0, end)
+                .matchAll(/\/\*\*((?:(?!\*\/)[^])*)\*\/\s*readonly (\w+)\??:/g),
         ].map(([, comment, key]) => [
             key!,
             comment!.replaceAll(/\s*\n\s*\*\s?/g, ' ').trim(),
@@ -50,12 +52,7 @@ const tables = {
     taxCategories,
     units: unitNames,
 }
-const noTexts = new Set([
-    'locale',
-    'uncheckedParts',
-    'unitPlurals',
-    ...Object.keys(tables),
-])
+const noTexts = new Set(['locale', 'uncheckedParts', ...Object.keys(tables)])
 
 /** What the source may say in words without a text of the language. */
 const allowed = new Set([
@@ -110,8 +107,6 @@ describe('the German texts', () => {
                 key,
                 codes(viewerGerman[key as keyof typeof tables]),
             ]).toEqual([key, codes(names)])
-        for (const unit of codes(viewerGerman.unitPlurals))
-            expect(viewerGerman.units).toHaveProperty(unit)
     })
 
     test('name the same rules of the validation as the English one', () => {
@@ -215,6 +210,28 @@ describe('viewerText', () => {
         const text = viewerText({ searchPartial: '' })
         expect(text('searchPartial', '(partial)')).toBe('')
         expect(text.locale).toBe('en')
+        expect(text.lang).toBeUndefined()
         expect(viewerText()('title', 'PDF viewer')).toBe('PDF viewer')
+    })
+
+    test('takes the English formats for a locale that is no language tag', () => {
+        for (const locale of ['', ' ', 'not a tag', 'd', 'de-', '\0']) {
+            const text = viewerText({ ...viewerGerman, locale })
+            expect([locale, text.lang, text.locale]).toEqual([
+                locale,
+                undefined,
+                'en',
+            ])
+            expect(text('title', 'PDF viewer')).toBe('PDF-Anzeige')
+        }
+        for (const [locale, tag] of [
+            ['de_DE', 'de-DE'],
+            ['DE-ch', 'de-CH'],
+            ['zh_Hant_TW', 'zh-Hant-TW'],
+        ] as const) {
+            const text = viewerText({ locale })
+            expect(text.lang).toBe(tag)
+            expect(text.locale).toBe(tag)
+        }
     })
 })

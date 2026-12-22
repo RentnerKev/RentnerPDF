@@ -41,7 +41,7 @@ export function viewerParts(
     // Every component has its part, and so the texts of the viewer.
     part.text = viewerText(language)
     // The `lang` of what stays English in a viewer of a certain language.
-    part.english = language?.locale ? 'en' : undefined
+    part.english = part.text.lang && 'en'
     return part
 }
 

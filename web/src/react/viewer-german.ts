@@ -1,7 +1,10 @@
 // The German language of the viewer. An application imports it and passes it
 // in; without that, no bundle has it.
 import { germanInvoiceTerms } from '../invoice/german-terms.ts'
-import type { PdfViewerLanguage } from './Types/viewer-language.ts'
+import type {
+    PdfViewerLanguage,
+    PdfViewerTexts,
+} from './Types/viewer-language.ts'
 
 const countPages = (count: number) =>
     count === 1 ? '1 Seite' : `${count} Seiten`
@@ -9,12 +12,17 @@ const countPages = (count: number) =>
 const countWarnings = (count: number) =>
     count === 1 ? '1 Warnung' : `${count.toLocaleString('de')} Warnungen`
 
+/** The numbers of pages as in a sentence: "1, 2 und 4". */
+const listed = (pages: readonly number[]) =>
+    pages.join(', ').replace(/, (\d+)$/, ' und $1')
+
 /**
  * The viewer in German, for its `language`. Replace single texts in a copy,
  * such as `{ ...viewerGerman, searchButtonText: 'Finden' }`, and pass
- * `locale: 'de-CH'` in one for the numbers and dates of Switzerland.
+ * `locale: 'de-CH'` in one for the numbers and dates of Switzerland. Names by
+ * code need a copy as well: `units: { ...viewerGerman.units, HUR: 'Std.' }`.
  */
-export const viewerGerman: Required<PdfViewerLanguage> = {
+export const viewerGerman: PdfViewerTexts & Required<PdfViewerLanguage> = {
     locale: 'de',
     ...germanInvoiceTerms,
 
@@ -153,7 +161,8 @@ export const viewerGerman: Required<PdfViewerLanguage> = {
     commentPlaceholder: 'Kommentar schreiben',
     pageComment: (text) => `Kommentar: ${text}`,
     emptyComment: 'Kommentar: noch kein Text',
-    highlightAdded: (pages) => `Text auf Seite ${pages} markiert`,
+    highlightAdded: (pages) =>
+        `Text auf ${pages.length === 1 ? 'Seite' : 'den Seiten'} ${listed(pages)} markiert`,
     commentAdded: (page) => `Kommentar auf Seite ${page} hinzugefügt`,
     highlightRemoved: (page) => `Markierung auf Seite ${page} entfernt`,
     commentRemoved: (page) => `Kommentar auf Seite ${page} entfernt`,
@@ -181,6 +190,7 @@ export const viewerGerman: Required<PdfViewerLanguage> = {
     downloadInvoicePdfButton: 'PDF herunterladen',
     downloadInvoiceReportButton: 'Bericht herunterladen',
     downloadInvoiceAttachmentButton: (name) => `${name} herunterladen`,
+    attachmentName: 'Anhang',
     attachmentDamaged:
         'Der Inhalt dieser Datei ist beschädigt und kann nicht gespeichert werden.',
 
@@ -214,10 +224,8 @@ export const viewerGerman: Required<PdfViewerLanguage> = {
         'Die Seiten haben keinen Text zum Vergleichen, wie bei einem Scan.',
     shortValue:
         'Der Wert ist zu kurz, um ihn ohne eine Bezeichnung daneben zu suchen.',
-    notFoundWithoutText: (pages, count) =>
-        count === 1
-            ? `Der Wert ist nicht zu finden. Seite ${pages} hat keinen Text zum Vergleichen.`
-            : `Der Wert ist nicht zu finden. Die Seiten ${pages} haben keinen Text zum Vergleichen.`,
+    notFoundWithoutText: (pages) =>
+        `Der Wert ist nicht zu finden. ${pages.length === 1 ? `Seite ${pages[0]} hat` : `Die Seiten ${listed(pages)} haben`} keinen Text zum Vergleichen.`,
 
     validation: 'Prüfung',
     validationNote:
@@ -265,23 +273,23 @@ export const viewerGerman: Required<PdfViewerLanguage> = {
     taxRepresentativeVatId: 'USt-IdNr. des Steuerbevollmächtigten',
     item: 'Artikel',
     units: {
-        C62: 'Einheit',
+        C62: { one: 'Einheit', other: 'Einheiten' },
         H87: 'Stück',
         EA: 'Stück',
         XPP: 'Stück',
-        SET: 'Set',
+        SET: { one: 'Set', other: 'Sets' },
         PR: 'Paar',
-        LS: 'Pauschale',
-        SEC: 'Sekunde',
-        MIN: 'Minute',
-        HUR: 'Stunde',
-        DAY: 'Tag',
-        WEE: 'Woche',
-        MON: 'Monat',
-        ANN: 'Jahr',
+        LS: { one: 'Pauschale', other: 'Pauschalen' },
+        SEC: { one: 'Sekunde', other: 'Sekunden' },
+        MIN: { one: 'Minute', other: 'Minuten' },
+        HUR: { one: 'Stunde', other: 'Stunden' },
+        DAY: { one: 'Tag', other: 'Tage' },
+        WEE: { one: 'Woche', other: 'Wochen' },
+        MON: { one: 'Monat', other: 'Monate' },
+        ANN: { one: 'Jahr', other: 'Jahre' },
         GRM: 'Gramm',
         KGM: 'Kilogramm',
-        TNE: 'Tonne',
+        TNE: { one: 'Tonne', other: 'Tonnen' },
         MMT: 'Millimeter',
         CMT: 'Zentimeter',
         MTR: 'Meter',
@@ -290,22 +298,8 @@ export const viewerGerman: Required<PdfViewerLanguage> = {
         MTQ: 'Kubikmeter',
         MLT: 'Milliliter',
         LTR: 'Liter',
-        KWH: 'Kilowattstunde',
+        KWH: { one: 'Kilowattstunde', other: 'Kilowattstunden' },
         P1: 'Prozent',
-    },
-    unitPlurals: {
-        C62: 'Einheiten',
-        SET: 'Sets',
-        LS: 'Pauschalen',
-        SEC: 'Sekunden',
-        MIN: 'Minuten',
-        HUR: 'Stunden',
-        DAY: 'Tage',
-        WEE: 'Wochen',
-        MON: 'Monate',
-        ANN: 'Jahre',
-        TNE: 'Tonnen',
-        KWH: 'Kilowattstunden',
     },
     chargeKind: 'Art',
     reason: 'Grund',

@@ -23,10 +23,11 @@ export function DocumentViewer({
 // #region viewer-texts
 import type { PdfViewerLanguage } from '@rentnerkev/pdf/viewer'
 
-/** German, with one text of your own. */
+/** German, with a text and the name of a unit of your own. */
 export const ownGerman: PdfViewerLanguage = {
     ...viewerGerman,
     downloadButton: 'Als PDF speichern',
+    units: { ...viewerGerman.units, HUR: 'Std.' },
 }
 
 /** English, with one text of your own. */
@@ -36,6 +37,8 @@ export const ownEnglish: PdfViewerLanguage = { title: 'Contract' }
 export const french: PdfViewerLanguage = {
     locale: 'fr',
     nextPageButton: 'Page suivante',
-    pageCount: (count) => `sur ${count}`,
+    // The count is 0 while the PDF opens.
+    pageCount: (count) => `sur ${count || '–'}`,
+    units: { HUR: { one: 'heure', other: 'heures' } },
 }
 // #endregion viewer-texts

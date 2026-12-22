@@ -201,11 +201,78 @@ describe('German formats', () => {
 
     test('name units for one and for many', () => {
         expect(units('1', 'HUR')).toBe('1 Stunde (HUR)')
-        expect(units('1.00', 'HUR')).toBe('1,00 Stunde (HUR)')
-        expect(units('0.5', 'HUR')).toBe('0,5 Stunden (HUR)')
-        expect(units('2', 'HUR')).toBe('2 Stunden (HUR)')
+        // A correction takes back one hour.
+        expect(units('-1', 'HUR')).toBe('-1 Stunde (HUR)')
+        expect(units('-2', 'HUR')).toBe('-2 Stunden (HUR)')
+        expect(units('0', 'HUR')).toBe('0 Stunden (HUR)')
+        // With decimals it is always the plural in German.
+        expect(units('1.0', 'HUR')).toBe('1,0 Stunden (HUR)')
+        expect(units('1.5', 'HUR')).toBe('1,5 Stunden (HUR)')
+        expect(units('-1.00', 'HUR')).toBe('-1,00 Stunden (HUR)')
+        expect(units(`1.${'0'.repeat(200)}`, 'HUR')).toEndWith(
+            '0 Stunden (HUR)',
+        )
         expect(units('2', 'H87')).toBe('2 Stück (H87)')
         expect(units('2', 'XYZ')).toBe('2 XYZ')
+        // Text that is no number stays as it is.
+        expect(units('1,5', 'HUR')).toBe('1,5 Stunden (HUR)')
+    })
+
+    test('a replaced unit has its name beside every number', () => {
+        const own = viewerText({
+            ...viewerGerman,
+            units: { ...viewerGerman.units, HUR: 'Std.' },
+        })
+        const hours = (text: string) =>
+            shown(quantityText(own, quantity(text, 'HUR')))
+        expect(['1', '-1', '1.5', '8'].map(hours)).toEqual([
+            '1 Std. (HUR)',
+            '-1 Std. (HUR)',
+            '1,5 Std. (HUR)',
+            '8 Std. (HUR)',
+        ])
+        expect(shown(quantityText(own, quantity('2', 'DAY')))).toBe(
+            '2 Tage (DAY)',
+        )
+    })
+
+    test('units follow the plural forms of any language', () => {
+        const polish = viewerText({
+            locale: 'pl',
+            units: {
+                HUR: {
+                    one: 'godzina',
+                    few: 'godziny',
+                    many: 'godzin',
+                    other: 'godziny',
+                },
+                // Forms that are missing take the last one.
+                DAY: { one: 'dzień', other: 'dni' },
+            },
+        })
+        const names = (unit: string) =>
+            ['1', '3', '5', '1.5'].map((text) =>
+                shown(quantityText(polish, quantity(text, unit))),
+            )
+        expect(names('HUR')).toEqual([
+            '1 godzina (HUR)',
+            '3 godziny (HUR)',
+            '5 godzin (HUR)',
+            '1,5 godziny (HUR)',
+        ])
+        expect(names('DAY')).toEqual([
+            '1 dzień (DAY)',
+            '3 dni (DAY)',
+            '5 dni (DAY)',
+            '1,5 dni (DAY)',
+        ])
+    })
+
+    test('English keeps one name for every number', () => {
+        for (const text of ['1', '-1', '1.0', '8'])
+            expect(shown(quantityText(english, quantity(text, 'HUR')))).toBe(
+                `${text} hour (HUR)`,
+            )
     })
 
     test('write dates as in Germany', () => {

@@ -35,8 +35,9 @@ const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 // and 124,214 bytes. The tab names the report of a validation after the PDF,
 // which PdfViewer passes to it (#377): +36 B, 124,250 bytes.
 // 1.3.3: each text of the viewer has a key, by which another language replaces
-// it, and the messages follow a change of the language (#426): +2,807 B,
-// 127,057 bytes. The German texts are in no bundle that does not import them.
+// it, also single names of codes, and the messages follow a change of the
+// language. The language tag is checked once (#426): +2,980 B, 127,230 bytes.
+// The German texts are in no bundle that does not import them.
 const viewerCoreBudget = 46 * 1024 + 256
 const viewerBudget = 124 * 1024 + 256
 // The canvas preview (1.3.1) and the parts of the viewer it shares, without
@@ -45,9 +46,10 @@ const viewerBudget = 124 * 1024 + 256
 // and the shared styles center custom toolbar icons. The shared shell shows
 // invoice XML in place of the pages and holds the writer for its PDF (+52 B,
 // 92,435 bytes).
-// 1.3.3: the shared parts have the keys of their texts (#426): +1,278 B,
-// 93,713 bytes.
-const livePreviewBudget = 91 * 1024 + 640
+// 1.3.3: the shared parts have the keys of their texts, and the shared code
+// for the language merges it and checks its tag (#426): +1,452 B, 93,887
+// bytes.
+const livePreviewBudget = 91 * 1024 + 768
 
 const selections = [
     {
@@ -71,7 +73,7 @@ const selections = [
     {
         entry: 'viewer',
         symbol: 'viewerGerman',
-        // 1.3.3: 14,858 bytes, of which 3.6 KB name the codes of invoices and
+        // 1.3.3: 15,006 bytes, of which 3.6 KB name the codes of invoices and
         // the fields they share with the PDF of an invoice.
         budget: 15 * 1024,
         excluded: [...engineModules, 'viewer/', 'react/pdf-viewer.js'],
@@ -480,12 +482,12 @@ test('loads the invoice tab of PdfViewer on demand', async () => {
     // 1.3.3: a supporting document offers its embedded file (#427): +447 B
     // for the file in the model, the place of its button and its style,
     // 30,338 bytes. The 180 labels and sentences of the tab have keys for
-    // another language, which also brings names of codes (#426): +3,509 B,
-    // 33,847 bytes.
+    // another language, which also brings names of codes and the plural forms
+    // of units (#426): +3,709 B, 34,047 bytes.
     expect(total(tab)).toBeLessThanOrEqual(33 * 1024 + 256)
     // What cleans its name, decodes and saves it comes with the first
-    // embedded file: 1,955 bytes. The keys of its two texts: +106 B, 2,061
-    // bytes.
+    // embedded file: 1,955 bytes. The keys of its three texts (#426): +143 B,
+    // 2,098 bytes.
     const attachment = chunkOf(
         'Components/InvoiceView/Components/InvoiceAttachment',
     )
@@ -518,7 +520,7 @@ test('loads the invoice tab of PdfViewer on demand', async () => {
     // further reading and the due date after the date of a discount in its
     // cell: +746 B, 18,479 bytes. 1.3.3: the result does not depend on the
     // language, so the labels and sentences are functions of it (#426):
-    // +793 B, 19,272 bytes.
+    // +787 B, 19,266 bytes.
     const matching = [
         ...loadedWith(chunkOf('Components/InvoiceView/invoice-comparison')),
     ].filter((chunk) => !viewer.has(chunk) && !tab.includes(chunk))

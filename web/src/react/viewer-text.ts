@@ -15,7 +15,16 @@ export function viewerText(language: PdfViewerLanguage = {}): ViewerText {
             string | ((...values: never[]) => string) | undefined
         return typeof own === 'function' ? own(...values) : (own ?? english)
     }
+    let tag: string | undefined
+    try {
+        // Some applications write `de_DE`.
+        const locale = language.locale?.replaceAll('_', '-')
+        ;[tag] = Intl.getCanonicalLocales(locale)
+    } catch {
+        // `Intl` would refuse the tag wherever the viewer formats a value.
+    }
     text.language = language
-    text.locale = language.locale ?? 'en'
+    text.lang = tag
+    text.locale = tag ?? 'en'
     return text as ViewerText
 }

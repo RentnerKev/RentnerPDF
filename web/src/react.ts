@@ -85,6 +85,7 @@ export type {
     PdfViewerCodeNames,
     PdfViewerLanguage,
     PdfViewerTexts,
+    PdfViewerUnitName,
 } from './react/Types/viewer-language.ts'
 export type {
     RenderToPdfOptions,

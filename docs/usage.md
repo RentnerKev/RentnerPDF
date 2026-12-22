@@ -2125,7 +2125,7 @@ export function DocumentViewer({
 - `viewerGerman` also formats the amounts, quantities, rates and dates of the [invoice data](#invoice-data) as `1.234,56 €` and `24.12.2026`, and names codes, countries and currencies in German.
 - The texts come as an object that your app imports, so an app in English does not load them. The page that the server renders has them from the start.
 - The language can change at any time. The viewer keeps the open document, its page and what the reader entered.
-- `<PdfViewerProvider language={…}>` sets the language of all viewers in it; `language={{ locale: 'en' }}` makes one of them English again. The [live preview](#live-preview) takes the same `language`.
+- `<PdfViewerProvider language={…}>` sets the language of all viewers in it; `language={{ locale: 'en' }}` makes one of them English again. The [live preview](#live-preview) takes the same `language`. Its variant for [PDF files in the page](#pdf-files-in-the-page) has none.
 
 Every text has a typed key, so you can replace single ones or add a language:
 
@@ -2134,10 +2134,11 @@ Every text has a typed key, so you can replace single ones or add a language:
 ```tsx
 import type { PdfViewerLanguage } from '@rentnerkev/pdf/viewer'
 
-/** German, with one text of your own. */
+/** German, with a text and the name of a unit of your own. */
 export const ownGerman: PdfViewerLanguage = {
     ...viewerGerman,
     downloadButton: 'Als PDF speichern',
+    units: { ...viewerGerman.units, HUR: 'Std.' },
 }
 
 /** English, with one text of your own. */
@@ -2147,12 +2148,16 @@ export const ownEnglish: PdfViewerLanguage = { title: 'Contract' }
 export const french: PdfViewerLanguage = {
     locale: 'fr',
     nextPageButton: 'Page suivante',
-    pageCount: (count) => `sur ${count}`,
+    // The count is 0 while the PDF opens.
+    pageCount: (count) => `sur ${count || '–'}`,
+    units: { HUR: { one: 'heure', other: 'heures' } },
 }
 ```
 
 - A text that is missing appears in English, also after an update that adds new ones. For a type error instead, annotate your object with `Required<PdfViewerLanguage>`.
-- `locale` is a BCP 47 language tag. It formats numbers and dates, and the viewer sets it as its `lang`. Use `{ ...viewerGerman, locale: 'de-CH' }` for Swiss formats. Without a `locale`, the object only replaces texts of the language around it: that of the provider, or English.
+- `locale` is a BCP 47 language tag. It formats numbers and dates, and the viewer sets it as its `lang`. Use `{ ...viewerGerman, locale: 'de-CH' }` for Swiss formats. Without a `locale`, the object only replaces texts of the language around it: that of the provider, or English. With a `locale` that is no valid tag, numbers and dates are English and the viewer has no `lang`.
+- `units`, `documentTypes`, `taxCategories`, `paymentMeansTypes`, `syntaxes` and `uncheckedParts` hold names by code. Without a `locale`, the object replaces single names as well, as in `language={{ units: { HUR: 'Std.' } }}`. A copy of `viewerGerman` has to copy the table too, as above, or its other names are English.
+- A unit has one name for every number, or one for each plural form of the language: `{ one: 'Stunde', other: 'Stunden' }`. The forms are those of `Intl.PluralRules`.
 - Keep the object outside of your component or in `useMemo()`: with a new object, the viewer renders all of its texts again.
 - In a React server component, `viewerGerman` can only be passed on. Build an object of your own from it in a client component.
 - Errors in `onError`, the [findings of the validation](#validate-invoice-xml) and the validation report stay English in every language.
@@ -2354,7 +2359,7 @@ For such a source, the browser loads only the WebAssembly module of the reader, 
 | `source`, `assetBaseUrl`, `rangeRequests`, `onProgress`, `onError`                                                                                                                                   | As for a PDF; an XML file that the first range does not hold is downloaded whole                                  |
 | `fileName`                                                                                                                                                                                           | The name for **Download XML** and, with `.pdf`, for **Download PDF**                                              |
 | `toolbar`                                                                                                                                                                                            | Only `fullscreen` and `theme`; the controls for pages, search, files and the sidebar and their shortcuts are gone |
-| `title`, `toolbarIcons`, `toolbarSelect`, `tooltip`, `nonce`, `className`, `style`, `classNames`, `theme`, `unstyled`                                                                                | As for a PDF; `classNames.invoiceSource` styles the container of the invoice                                      |
+| `title`, `toolbarIcons`, `toolbarSelect`, `tooltip`, `nonce`, `className`, `style`, `classNames`, `theme`, `unstyled`, `language`                                                                    | As for a PDF; `classNames.invoiceSource` styles the container of the invoice                                      |
 | `initialScale`, `page`, `onPageChange`, `scale`, `onScaleChange`, `searchQuery`, `onSearchQueryChange`, `sidebar`, `initialPageMode`, `password`, `formFonts`, `onFormChange`, `onAnnotationsChange` | None; they apply to the next PDF source                                                                           |
 
 ### PDF files in the page
@@ -2446,7 +2451,7 @@ export function InvoiceDownload({ draft }: { draft: Draft }) {
 - `createWorkerEngine({ worker, …options })` takes the engine options of `createEngine()` except `backend` and `threads` (fonts as bytes, `theme`, `limits`, `strict`, caches, `wasmModule`) and returns an engine with `render()` and `renderDetailed()`: the same bytes, warnings and errors (codes, IR paths, JSX sources) as `createEngine({ backend: 'wasm' })`. `worker` is a `Worker` that calls `serveRenderWorker()`, or a `MessagePort`.
 - Components are evaluated on the page. The encoder transfers the buffers it creates to the worker, and the worker transfers the PDF buffer back. Caller-owned buffers are copied once the components are evaluated (fonts when `registerFont()` is called), so they stay usable on the page and later changes do not reach a render that waits for the worker. One render at a time runs in the worker, in call order. An aborted `signal` rejects at once and a waiting render never reaches the worker; a render already in the worker finishes there and its result is dropped. `registerFont()` and `close()` work as on [`createEngine()`](#fonts-later-and-closing); `close()` also stops the worker.
 - `usePdf(document, { engine, debounceMs })` renders when the document content changes and settles for `debounceMs` (200 by default). A newer document aborts the render in progress. `state` holds `status` (`idle`, `rendering`, `done`, `failed`), the latest `pdf`, its object `url`, `pageCount`, `warnings`, `diagnostics` and `error`, and while a render runs its [`progress`](#progress). The previous PDF stays visible while a newer one renders or fails. The hook revokes its object URL when the PDF is replaced and on unmount. Pass an object with `renderDetailed()`, a promise of one, or a factory as `engine`. The hook calls the latest factory when a render starts. Changing the renderer object or promise starts a new render.
-- `<PdfPreview>` with `document` and `engine` shows the URL in an `<iframe>` (a fresh frame per PDF) and passes other props to it; `fallback` shows until the first PDF.
+- `<PdfPreview>` with `document` and `engine` shows the URL in an `<iframe>` (a fresh frame per PDF) and passes other props to it; `fallback` shows until the first PDF. The accessible name of the frame is "PDF preview" in every language: pass another one as `title`, such as `title={viewerGerman.previewTitle}`. What the frame shows comes from the browser, in the browser's language.
 - The worker engine needs neither cross-origin isolation (`Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` headers) nor `SharedArrayBuffer`; the browser check in CI runs without them. It needs module workers (`{ type: 'module' }`). A worker that fails to load, or whose module throws at the top, rejects `createWorkerEngine()` and every waiting render; a wrong `assetBaseUrl` rejects `createWorkerEngine()` with the engine's load error.
 
 ### Browser assets

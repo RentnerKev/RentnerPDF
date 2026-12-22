@@ -5,6 +5,17 @@ import type { XmlInvoiceUnchecked } from '../../invoice/Types/xml-invoice-valida
 /** Names by the code that an invoice has for them. */
 export type PdfViewerCodeNames = Readonly<Record<string, string>>
 
+/**
+ * The name of a unit beside a quantity: one name, or one for each plural form
+ * of the language as `Intl.PluralRules` tells them apart. `other` stands in
+ * for a form that has none.
+ */
+export type PdfViewerUnitName =
+    | string
+    | (Readonly<
+          Partial<Record<'zero' | 'one' | 'two' | 'few' | 'many', string>>
+      > & { readonly other: string })
+
 /** The pages, the toolbar, the search and the sidebar. */
 interface ViewerShellTexts {
     /** PDF viewer */
@@ -270,8 +281,8 @@ interface ViewerAnnotationTexts {
     readonly pageComment: (text: string) => string
     /** Comment: no text yet */
     readonly emptyComment: string
-    /** Highlighted text on page {pages}; the pages are a list such as "1, 2" */
-    readonly highlightAdded: (pages: string) => string
+    /** Highlighted text on page {pages}; the English text lists them as "1, 2" */
+    readonly highlightAdded: (pages: readonly number[]) => string
     /** Added a comment on page {page} */
     readonly commentAdded: (page: number) => string
     /** Removed the highlight on page {page} */
@@ -320,6 +331,8 @@ interface ViewerInvoiceTexts {
     readonly downloadInvoiceReportButton: string
     /** Download {name}; the result contains the name as it is, once */
     readonly downloadInvoiceAttachmentButton: (name: string) => string
+    /** attachment; names a file without a name, before its extension */
+    readonly attachmentName: string
     /** Could not save this file: its content is damaged. */
     readonly attachmentDamaged: string
 
@@ -367,8 +380,8 @@ interface ViewerInvoiceTexts {
     readonly noPageText: string
     /** It is too short to look for without a label beside it. */
     readonly shortValue: string
-    /** It is not found. Page {pages} has no text to compare., It is not found. Pages {pages} have no text to compare.; the pages are a list such as "1, 2 and 4" */
-    readonly notFoundWithoutText: (pages: string, count: number) => string
+    /** It is not found. Page {pages} has no text to compare., It is not found. Pages {pages} have no text to compare.; the English text lists them as "1, 2 and 4" */
+    readonly notFoundWithoutText: (pages: readonly number[]) => string
 
     /** Validation */
     readonly validation: string
@@ -545,9 +558,7 @@ interface ViewerInvoiceTerms {
     /** per; between a price and its base quantity */
     readonly per: string
     /** Units of measure (UN/ECE Recommendations 20 and 21). */
-    readonly units: PdfViewerCodeNames
-    /** The units beside another number than 1, where their name differs. */
-    readonly unitPlurals: PdfViewerCodeNames
+    readonly units: Readonly<Record<string, PdfViewerUnitName>>
     /** Details */
     readonly details: string
     /** Description */
@@ -692,16 +703,20 @@ export interface PdfViewerTexts
         ViewerInvoiceTerms {}
 
 /**
- * The language of a viewer, such as `viewerGerman`. A text that is missing
- * stays in English.
+ * The language of a viewer, such as `viewerGerman`. A text or name that is
+ * missing stays in English.
  */
-export interface PdfViewerLanguage extends Partial<PdfViewerTexts> {
+export interface PdfViewerLanguage extends Partial<
+    Omit<PdfViewerTexts, 'uncheckedParts'>
+> {
     /**
      * The BCP 47 tag of the language, such as `de` or `de-CH`. It becomes
      * the `lang` of the viewer and formats the numbers and dates of an
-     * invoice. Without it, they are English and the viewer has no `lang`.
+     * invoice. Without it, or with one that is not valid, they are English
+     * and the viewer has no `lang`.
      */
     readonly locale?: string
+    readonly uncheckedParts?: Partial<PdfViewerTexts['uncheckedParts']>
 }
 
 /** The keys of the texts and functions, without the names by code. */
@@ -726,6 +741,8 @@ export interface ViewerText {
         ...values: PdfViewerTextValues<Key>
     ): string
     readonly language: PdfViewerLanguage
+    /** The `lang` of the texts, for a language with a valid locale. */
+    readonly lang: string | undefined
     /** Formats numbers and dates. */
     readonly locale: string
 }

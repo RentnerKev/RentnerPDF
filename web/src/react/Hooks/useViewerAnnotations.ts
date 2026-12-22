@@ -170,13 +170,11 @@ export function useViewerAnnotations(
             const marks = await readMarks(true)
             if (marks.length) {
                 add(marks)
-                const pages = marks
-                    .map(({ pageIndex }) => pageIndex + 1)
-                    .join(', ')
+                const pages = marks.map(({ pageIndex }) => pageIndex + 1)
                 announce((text) =>
                     text(
                         'highlightAdded',
-                        `Highlighted text on page ${pages}`,
+                        `Highlighted text on page ${pages.join(', ')}`,
                         pages,
                     ),
                 )

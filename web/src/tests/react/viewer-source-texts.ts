@@ -102,7 +102,7 @@ export async function viewerSourceTexts(): Promise<SourceText[]> {
     const root = `${import.meta.dir}/../../react`
     const files = [
         ...new Glob(
-            '{viewer-*,pdf-viewer*,page-elements,live-preview}.{ts,tsx}',
+            '{viewer-*,pdf-viewer*,pdf-preview,page-elements,live-preview}.{ts,tsx}',
         ).scanSync(root),
         ...new Glob('{Hooks,Components}/**/*.{ts,tsx}').scanSync(root),
     ].map((file) => file.replaceAll('\\', '/'))

@@ -7,10 +7,10 @@ import type { InvoiceAttachmentProps } from '../Types/invoice-attachment.ts'
  * Saves a file that the invoice embeds, under the name on its button. The
  * name reads from left to right, so that its extension stays at the end.
  */
-export const InvoiceAttachment = memo(function InvoiceAttachment({
-    part,
-    ...props
-}: InvoiceAttachmentProps): ReactElement {
+export const InvoiceAttachment = memo(function InvoiceAttachment(
+    props: InvoiceAttachmentProps,
+): ReactElement {
+    const { part } = props
     const { text } = part
     const { state, handler } = useInvoiceAttachmentLogic(props)
     // The name has an element of its own, wherever the text has it.

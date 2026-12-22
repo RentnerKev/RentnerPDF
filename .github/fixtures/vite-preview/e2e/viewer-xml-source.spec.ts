@@ -323,8 +323,8 @@ test('writes the PDF of an invoice in the language of the viewer', async ({
     await expect(button(page, 'XML herunterladen')).toBeVisible()
     const saved = await download(page, 'PDF herunterladen')
     const text = await page.evaluate(
-        async (data) => {
-            const opened = await window.openViewerCore(new Uint8Array(data))
+        async (bytes) => {
+            const opened = await window.openViewerCore(new Uint8Array(bytes))
             try {
                 const content = await opened.getPageContent(0)
                 return content.text.map((run) => run.text).join(' ')

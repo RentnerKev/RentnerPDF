@@ -20,6 +20,7 @@ export type {
     PdfViewerCodeNames,
     PdfViewerLanguage,
     PdfViewerTexts,
+    PdfViewerUnitName,
 } from './react/Types/viewer-language.ts'
 export { openPdf, PdfPasswordError } from './viewer/core.ts'
 export type {

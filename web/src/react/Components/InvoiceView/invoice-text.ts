@@ -15,9 +15,10 @@ import type {
 } from '../../../invoice/Types/xml-invoice.ts'
 import type {
     PdfViewerCodeNames,
+    PdfViewerUnitName,
     ViewerText,
 } from '../../Types/viewer-language.ts'
-import { codeName, displayName, unitNames } from './invoice-codes.ts'
+import { codeName, displayName, unitForm, unitNames } from './invoice-codes.ts'
 import type { InvoiceText } from './Types/invoice-view.ts'
 
 const decimalPattern = /^[+-]?\d+(?:\.\d+)?$/
@@ -188,18 +189,16 @@ export function quantityText(
     quantity: XmlInvoiceQuantity | undefined,
 ): InvoiceText | undefined {
     const number = numberText(text, quantity)
-    const { units, unitPlurals } = text.language
+    const unit = plainText(quantity?.unitCode)
+    const name =
+        unit &&
+        codeName<PdfViewerUnitName>(unit.shown, text.language.units, unitNames)
     return (
         number &&
         joinedText(
             ' ',
             number,
-            codeText(
-                quantity?.unitCode,
-                Number(quantity?.value) === 1 ? undefined : unitPlurals,
-                units,
-                unitNames,
-            ),
+            unit && named(unit, name && unitForm(text, number.original, name)),
         )
     )
 }
