@@ -480,13 +480,19 @@ impl BoxTree {
             assert!(left > 0, "the layout budget of the test is used up");
             LAYOUT_BUDGET.set(left - 1);
         }
+        let replaced = matches!(self.node(id).kind, BoxKind::Image(_));
         if frame.style.has_content_limits() {
             self.resolve_content_widths(id, &mut frame, input);
+            if replaced {
+                self.resolve_content_heights(id, &mut frame, input);
+            }
         }
         if frame.style.aspect_ratio.is_some() {
             self.apply_aspect_ratio(id, &mut frame, input);
         }
-        if input.axis != RequestedAxis::Horizontal && frame.known.height.is_some() {
+        if replaced {
+            // Done above: the width of an image depends on its height.
+        } else if input.axis != RequestedAxis::Horizontal && frame.known.height.is_some() {
             self.resolve_content_heights(id, &mut frame, input);
         } else if frame.style.min_size.height.is_content() {
             // An automatic height already is the content's, and the minimum
@@ -498,7 +504,7 @@ impl BoxTree {
         } else if matches!(self.node(id).kind, BoxKind::Table(_)) {
             compute_table_layout(self, id, input, frame.min, frame.max)
         } else if let Some(size) = frame.settled_size(input)
-            && !matches!(self.node(id).kind, BoxKind::Image(_))
+            && !replaced
         {
             LayoutOutput::from_outer_size(size)
         } else if self.node(id).children.is_empty() {
@@ -532,7 +538,13 @@ impl BoxTree {
 
     fn leaf(&mut self, id: BoxId, frame: &Frame, input: LayoutInput) -> LayoutOutput {
         let size = match &mut self.nodes[id.index()].kind {
-            BoxKind::Image(image) => image.size(&frame.style, &input, frame.min, frame.max),
+            BoxKind::Image(image) => {
+                let mut input = input;
+                if frame.style.has_content_limits() {
+                    input.known_dimensions = frame.known;
+                }
+                image.size(&frame.style, &input, frame.min, frame.max)
+            }
             BoxKind::Text(leaf_index) => {
                 let text = &mut self.texts[*leaf_index as usize];
                 let inset = frame.inset.horizontal_axis_sum();

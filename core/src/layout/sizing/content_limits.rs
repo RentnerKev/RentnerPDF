@@ -6,11 +6,24 @@
 //! are the height of the content.
 
 use super::*;
+use crate::layout::image::ImageLeaf;
+
+/// Padding and borders together, across and down.
+fn edges(frame: &Frame) -> (f32, f32) {
+    (
+        frame.inset.horizontal_axis_sum(),
+        frame.inset.vertical_axis_sum(),
+    )
+}
+
+fn image_width(image: &ImageLeaf, frame: &Frame, height: Option<f32>) -> f32 {
+    let limits = (frame.min.height, frame.max.height);
+    image.content_width(&frame.style, height, limits, edges(frame))
+}
 
 impl BoxTree {
     /// Fills in the minimum and maximum widths of `frame` that depend on
-    /// the content of box `id`; for an image also the heights, which follow
-    /// from its natural size.
+    /// the content of box `id`.
     pub(super) fn resolve_content_widths(
         &mut self,
         id: BoxId,
@@ -22,27 +35,18 @@ impl BoxTree {
         }
         let style = Rc::clone(&frame.style);
         if let BoxKind::Image(image) = &self.node(id).kind {
-            let own = style.size.resolve(input.parent_size);
-            let given = Size {
-                width: input.known_dimensions.width.or(own.width),
-                height: input.known_dimensions.height.or(own.height),
-            };
-            let inset = (
-                frame.inset.horizontal_axis_sum(),
-                frame.inset.vertical_axis_sum(),
-            );
-            let content = image.content_size(&style, given, inset);
-            for (limits, size) in [
-                (&mut frame.min, style.min_size),
-                (&mut frame.max, style.max_size),
-            ] {
-                if size.width.is_content() {
-                    limits.width = Some(content.width);
-                }
-                if size.height.is_content() {
-                    limits.height = Some(content.height);
-                }
+            // A height that was worked out from the width has no say in it.
+            let known = input.known_dimensions;
+            let height = style.size.height.resolve(input.parent_size.height);
+            let height = height.or(known.height.filter(|_| known.width.is_none()));
+            let width = image_width(image, frame, height);
+            if style.min_size.width.is_content() {
+                frame.min.width = Some(width);
             }
+            if style.max_size.width.is_content() {
+                frame.max.width = Some(width);
+            }
+            frame.known.width = frame.known.width.map(|width| frame.clamp_width(width));
             return;
         }
         let space = match input.available_space.width {
@@ -97,11 +101,24 @@ impl BoxTree {
         input: LayoutInput,
     ) {
         let (min, max) = (frame.style.min_size.height, frame.style.max_size.height);
-        if !(min.is_content() || max.is_content())
-            || input.own_sizes == OwnSizes::Content
-            || matches!(self.node(id).kind, BoxKind::Image(_))
-        {
+        if !(min.is_content() || max.is_content()) || input.own_sizes == OwnSizes::Content {
             return;
+        }
+        let height = self.content_height(id, frame, input);
+        if min.is_content() {
+            frame.min.height = Some(height);
+        }
+        if max.is_content() {
+            frame.max.height = Some(height);
+        }
+        frame.known.height = frame.known.height.map(|height| frame.clamp_height(height));
+    }
+
+    fn content_height(&mut self, id: BoxId, frame: &Frame, input: LayoutInput) -> f32 {
+        if let BoxKind::Image(image) = &self.node(id).kind {
+            let width = input.known_dimensions.width.or(frame.known.width);
+            let width = width.unwrap_or_else(|| image_width(image, frame, None));
+            return image.content_height(&frame.style, frame.clamp_width(width), edges(frame));
         }
         let measured = LayoutInput {
             run_mode: RunMode::ComputeSize,
@@ -123,13 +140,6 @@ impl BoxTree {
             own_sizes: OwnSizes::Content,
             ..measured
         };
-        let height = self.compute_child_layout(id, query).size.height;
-        if min.is_content() {
-            frame.min.height = Some(height);
-        }
-        if max.is_content() {
-            frame.max.height = Some(height);
-        }
-        frame.known.height = frame.known.height.map(|height| frame.clamp_height(height));
+        self.compute_child_layout(id, query).size.height
     }
 }

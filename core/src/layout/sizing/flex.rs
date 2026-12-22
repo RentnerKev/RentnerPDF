@@ -168,7 +168,26 @@ fn flex_lengths(items: &mut [Item], available: f32, gaps: f32) {
     }
 }
 
+/// A size that follows from another one through an aspect ratio; nothing if
+/// there is none or it is out of range.
+fn finite(size: Option<f32>) -> f32 {
+    size.filter(|size| size.is_finite()).unwrap_or(0.0)
+}
+
 impl BoxTree {
+    /// The width of a column item that follows from the height its line gave
+    /// it, through its aspect ratio. Unlike with a height of its own, the
+    /// content does not widen it.
+    fn width_across(&self, item: &Item) -> Option<f32> {
+        let node = self.node(item.id);
+        let automatic = node.style.size.width.is_auto() && node.style.size.height.is_auto();
+        if !automatic || matches!(node.kind, BoxKind::Image(_)) {
+            return None;
+        }
+        let width = item.main * node.style.aspect_ratio?;
+        width.is_finite().then_some(width)
+    }
+
     pub(super) fn flex_layout(
         &mut self,
         id: BoxId,
@@ -348,6 +367,28 @@ impl BoxTree {
                         natural_height
                             .unwrap_or_else(|| self.compute_child_layout(child, query).size.height)
                     };
+                    // The size that follows from the cross axis counts as
+                    // content as well (Flexbox §4.5).
+                    let content = match properties.aspect_ratio {
+                        Some(ratio) if !replaced => {
+                            let transferred = if axes.row {
+                                let height = across.or(bounds.known.height);
+                                height.map(|height| bounds.clamp_height(height) * ratio)
+                            } else {
+                                query
+                                    .known_dimensions
+                                    .width
+                                    .map(|width| bounds.clamp_width(width) / ratio)
+                            };
+                            let content = content.max(finite(transferred));
+                            if axes.row {
+                                properties.transfer_height_limits(content, parent)
+                            } else {
+                                content
+                            }
+                        }
+                        _ => content,
+                    };
                     content.min(specified.unwrap_or(f32::INFINITY))
                 })
                 .max(inset);
@@ -423,6 +464,8 @@ impl BoxTree {
                 if !axes.row && !wrap && item.stretch {
                     measure.known_dimensions.width =
                         Some((width - item.margins[2] - item.margins[3]).max(0.0));
+                } else if !axes.row && !item.stretch {
+                    measure.known_dimensions.width = self.width_across(item);
                 }
                 item.cross = axes.cross(self.compute_child_layout(item.id, measure).size);
                 line.cross = line.cross.max(item.outer_cross());

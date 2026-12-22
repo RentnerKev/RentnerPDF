@@ -153,26 +153,27 @@ impl ImageLeaf {
         }
     }
 
-    /// The border-box size that `min`, `max` and `fit` stand for as limits:
-    /// on each axis the natural size, or the size that follows from the
-    /// other axis if that one is `given`.
-    pub(super) fn content_size(
+    /// The border-box width that `min`, `max` and `fit` stand for as limits:
+    /// the one that follows from `height` or else the natural one, within
+    /// the height limits seen through the ratio. All heights are border-box.
+    pub(super) fn content_width(
         &self,
         style: &BoxStyle,
-        given: BoxSize<Option<f32>>,
+        height: Option<f32>,
+        (min, max): (Option<f32>, Option<f32>),
         inset: (f32, f32),
-    ) -> BoxSize<f32> {
-        let inner = |size: f32, inset: f32| (size - inset).max(0.0);
-        BoxSize {
-            width: inset.0
-                + given.height.map_or(self.natural.0, |height| {
-                    self.width_for(inner(height, inset.1), style, inset)
-                }),
-            height: inset.1
-                + given.width.map_or(self.natural.1, |width| {
-                    self.height_for(inner(width, inset.0), style, inset)
-                }),
-        }
+    ) -> f32 {
+        let width_for = |height: f32| self.width_for((height - inset.1).max(0.0), style, inset);
+        let width = height.map_or(self.natural.0, width_for);
+        let min = min.map_or(0.0, width_for);
+        let max = max.map_or(f32::INFINITY, width_for);
+        clamp(width, min, max) + inset.0
+    }
+
+    /// The border-box height that `min`, `max` and `fit` stand for as
+    /// limits: the one of an image `width` wide, edges included.
+    pub(super) fn content_height(&self, style: &BoxStyle, width: f32, inset: (f32, f32)) -> f32 {
+        self.height_for((width - inset.0).max(0.0), style, inset) + inset.1
     }
 
     /// Places the image in a content box of `width` × `height` points by

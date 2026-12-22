@@ -159,12 +159,15 @@ fn flex_rows_take_the_width_from_the_height() {
         &[view("aspect-square w-10", &[]), view("h-20 w-10", &[])],
     ));
     assert_size(&laid, CHILD, (30.0, 60.0));
-    // An item shrinks below its ratio, down to its content.
-    let laid = page(&view(
-        "flex w-40 items-start",
-        &[view("aspect-square h-40", &[]), view("w-20 shrink-0", &[])],
-    ));
-    assert_size(&laid, CHILD, (60.0, 120.0));
+    // An item does not shrink below its ratio, unless it may be narrower.
+    for (class, width) in [("", 120.0), ("min-w-0", 60.0), ("overflow-hidden", 60.0)] {
+        let class = format!("aspect-square h-40 {class}");
+        let laid = page(&view(
+            "flex w-40 items-start",
+            &[view(&class, &[]), view("w-20 shrink-0", &[])],
+        ));
+        assert_size(&laid, CHILD, (width, 120.0));
+    }
 }
 
 #[test]
@@ -180,15 +183,50 @@ fn flex_columns_take_the_height_from_the_width() {
     ));
     assert_size(&laid, CHILD, (60.0, 60.0));
     assert_size(&laid, "pages[0].children[0].children[1]", (30.0, 30.0));
-    // In a column that is too short, items shrink to their content.
-    let laid = page(&view(
-        "flex flex-col w-20 h-20",
-        &[
-            view("aspect-square", &[text(1, "")]),
-            view("h-10 shrink-0", &[]),
-        ],
-    ));
-    assert_size(&laid, CHILD, (60.0, 30.0));
+    // In a column that is too short, items keep their ratio as well.
+    for (class, height) in [("", 60.0), ("min-h-0", 30.0)] {
+        let laid = page(&view(
+            "flex flex-col w-20 h-20",
+            &[
+                view(&format!("aspect-square {class}"), &[text(1, "")]),
+                view("h-10 shrink-0", &[]),
+            ],
+        ));
+        assert_size(&laid, CHILD, (60.0, height));
+    }
+}
+
+#[test]
+fn limits_of_flex_items_apply_through_the_ratio() {
+    let item = |parent: &str, class: &str| {
+        let class = format!("aspect-square {class}");
+        size(&page(&view(parent, &[view(&class, &[text(1, "")])])), CHILD)
+    };
+    for (parent, class, expected) in [
+        // The width a column stretches an item to counts within its limits.
+        ("flex flex-col", "max-w-[70pt]", (70.0, 70.0)),
+        ("flex flex-col h-20", "max-w-[70pt]", (70.0, 70.0)),
+        // A height limit narrows an item below its content.
+        ("flex flex-col items-start", "max-h-[10pt]", (10.0, 10.0)),
+        ("flex items-start", "max-h-[10pt]", (10.0, 10.0)),
+        ("flex", "max-h-[10pt]", (10.0, 10.0)),
+        // A width of its own does not follow the height of the line.
+        ("flex flex-col h-40 items-start", "flex-1", (120.0, 120.0)),
+        (
+            "flex flex-col h-40 items-start",
+            "flex-1 w-10",
+            (30.0, 120.0),
+        ),
+    ] {
+        let actual = item(parent, class);
+        assert!(
+            (actual.0 - expected.0).abs() < 0.01 && (actual.1 - expected.1).abs() < 0.01,
+            "{parent} | {class}: {actual:?}"
+        );
+    }
+    let (width, height) = item("flex flex-col", "max-w-fit");
+    assert!(width < 60.0);
+    assert_close(width, height);
 }
 
 #[test]

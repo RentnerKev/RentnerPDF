@@ -216,6 +216,32 @@ fn images_compare_with_their_natural_size() {
 }
 
 #[test]
+fn images_keep_to_their_limits_wherever_the_size_comes_from() {
+    // A container that stretches the picture gives it 200 × 100 pt.
+    for (parent, class, expected) in [
+        ("flex flex-col", "", (200.0, 100.0)),
+        ("flex flex-col", "max-w-fit", (60.0, 30.0)),
+        ("flex flex-col", "max-h-fit", (200.0, 100.0)),
+        ("flex flex-col", "min-h-fit h-1", (200.0, 100.0)),
+        ("flex", "w-[30pt] max-h-fit", (30.0, 15.0)),
+        ("flex items-start", "w-[400pt] min-h-fit", (200.0, 100.0)),
+        ("grid", "w-[400pt] min-h-fit", (200.0, 100.0)),
+        ("", "w-[400pt] min-h-fit", (200.0, 100.0)),
+        ("", "min-h-[60pt] max-w-fit", (120.0, 60.0)),
+        ("relative", "absolute w-40 max-w-fit", (60.0, 30.0)),
+        ("relative", "absolute h-40 max-h-fit", (60.0, 30.0)),
+        ("relative", "absolute w-4 min-w-fit", (60.0, 30.0)),
+        ("relative", "absolute h-1 min-h-fit", (60.0, 30.0)),
+    ] {
+        let actual = size_at(ITEM, &view(parent, &[picture(class)]));
+        assert!(
+            (actual.0 - expected.0).abs() < 0.01 && (actual.1 - expected.1).abs() < 0.01,
+            "{parent} | {class}: {actual:?}"
+        );
+    }
+}
+
+#[test]
 fn a_ratio_works_with_content_limits() {
     let aspect = |class: &str| size_at(BOX, &view(class, &[text(3, "")]));
     // The ratio asks for 100 × 100, the content for 54.
