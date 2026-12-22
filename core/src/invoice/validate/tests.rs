@@ -633,6 +633,61 @@ fn checks_the_price_of_the_item_among_several() {
         1,
     );
     assert!(rules_of(&report(&twice)).contains("CII-SR-441"));
+    // Nor do they hide a negative price.
+    let negative = xml
+        .replacen(price, &price.replace("82.5", "-82.5"), 1)
+        .replacen(">85</ram:ChargeAmount>", ">-85</ram:ChargeAmount>", 1);
+    let rules = report(&negative);
+    for rule in ["BR-27", "BR-28"] {
+        assert!(rules_of(&rules).contains(rule), "{rule}");
+    }
+}
+
+#[test]
+fn picks_the_release_by_the_specification() {
+    // The address scheme 0219 is withdrawn in 1.3.17 and valid in 1.3.16.
+    let plain = "urn:cen.eu:en16931:2017";
+    for name in ["document-allowance", "credit-note"] {
+        for syntax in ["cii", "ubl"] {
+            let xml = fs::read_to_string(corpus().join(format!("{name}.en16931.{syntax}.xml")))
+                .expect("fixture")
+                .replace(r#"schemeID="EM">buyer"#, r#"schemeID="0219">buyer"#);
+            assert_eq!(xml.matches(plain).count(), 1);
+            for (id, withdrawn) in [
+                (plain, true),
+                ("URN:CEN.EU:EN16931:2017", true),
+                ("", true),
+                ("urn:example:unknown", true),
+                (
+                    "urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0",
+                    true,
+                ),
+                (
+                    "urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended",
+                    true,
+                ),
+                (
+                    "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0",
+                    false,
+                ),
+                (
+                    "urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_2.3",
+                    false,
+                ),
+                (
+                    "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0#conformant#urn:xeinkauf.de:kosit:extension:xrechnung_3.0",
+                    false,
+                ),
+            ] {
+                let report = report(&xml.replace(plain, id));
+                assert_eq!(
+                    rules_of(&report).contains("BR-CL-25"),
+                    withdrawn,
+                    "{name} {syntax} {id:?}"
+                );
+            }
+        }
+    }
 }
 
 #[test]
